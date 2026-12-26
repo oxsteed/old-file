@@ -74,7 +74,7 @@ export default function BonusTenderToggle({ currency = 'USD', totalMinor = 0, on
           <span className="block font-semibold">
             {t('bonusTender.applyLine', { amount: applied })}
           </span>
-          <span className="block text-xs text-gray-600 dark:text-gray-400">
+          <span className="block text-xs text-fg-gray dark:text-gray-400">
             {t('bonusTender.balanceLine', { balance })}
           </span>
           {useBonus && (

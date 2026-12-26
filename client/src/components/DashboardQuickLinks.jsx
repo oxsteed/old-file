@@ -36,7 +36,7 @@ const WALLET_LINK = link('/wallet', 'nav.wallet', WalletCards);
 
 export const DASHBOARD_QUICK_LINKS = {
   helper: [
-    link('/helper-earnings/statements', 'statementCenter.helperEarnings', FileText),
+    link('/statements?statementRecord=helperEarnings', 'statementCenter.helperEarnings', FileText),
     link('/activity', 'helperDashboard.viewHistory', Activity, 'history'),
     link('/verify-identity', 'helperDashboard.verifyId', ShieldCheck, 'verify'),
     link('/jobs', 'helperDashboard.browseJobs', Briefcase),
@@ -69,7 +69,7 @@ export const DASHBOARD_QUICK_LINKS = {
     link('/franchise/status', 'franchiseApplicantDashboard.title', FileText),
     link('/franchise/territory', 'franchiseApplicantDashboard.territory', Store),
     link('/franchise/my-locations', 'dashboards.franchise.myLocationsTitle', MapPin),
-    link('/support/escalation', 'nav.support', ShieldCheck),
+    link('/support', 'nav.support', ShieldCheck),
     QR_GENERATOR_LINK,
     WALLET_LINK,
     link('/settings', 'nav.settings', Settings),
@@ -83,8 +83,8 @@ export const DASHBOARD_QUICK_LINKS = {
     link('/settings', 'nav.settings', Settings),
   ],
   businessOwner: [
-    link('/business/statements', 'statementCenter.business', FileText),
-    link('/restaurant-settlement/statements', 'statementCenter.restaurantSettlement', FileText),
+    link('/statements?statementRecord=business', 'statementCenter.business', FileText),
+    link('/statements?statementRecord=restaurantSettlement', 'statementCenter.restaurantSettlement', FileText),
     link('/jobs', 'nav.browseJobs', Search),
     link('/restaurants', 'nav.localFoodDirectory', UtensilsCrossed),
     link('/post-job', 'nav.postJob', FileText),

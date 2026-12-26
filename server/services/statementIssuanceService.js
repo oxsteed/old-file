@@ -27,6 +27,7 @@
  */
 
 const pool = require('../db');
+const businessCurrencies = require('./statementBusinessCurrencies');
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
 const crypto = require('crypto');
@@ -198,7 +199,7 @@ const HELPER_EARNINGS_ACCOUNTS_SQL = `
   LIMIT $3`;
 
 // Businesses with financial activity: one row per (business, currency) where
-// the currency appears on the business's invoices, partner settlements, or
+// the currency appears on the business's invoices, expenses, partner settlements, or
 // restaurants. status normalizes the business lifecycle for the shared
 // eligibility policy (deleted -> closed).
 const BUSINESS_ACCOUNTS_SQL = `
@@ -211,15 +212,7 @@ const BUSINESS_ACCOUNTS_SQL = `
          b.id::text AS cursor_a, c.currency_code AS cursor_b
   FROM businesses b
   JOIN LATERAL (
-    SELECT DISTINCT currency_code FROM (
-      SELECT currency_code FROM business_invoices WHERE business_id = b.id
-      UNION
-      SELECT s.currency_code FROM oxsteed_credit_settlements s
-        JOIN oxsteed_credit_partners p ON p.id = s.partner_id
-       WHERE p.business_id = b.id
-      UNION
-      SELECT r.currency_code FROM food_restaurants r WHERE r.business_id = b.id
-    ) currencies
+    ${businessCurrencies}
   ) c ON true
   WHERE ($1::bigint IS NULL OR (b.id, c.currency_code) > ($1::bigint, $2::text))
   ORDER BY b.id ASC, c.currency_code ASC
@@ -395,7 +388,7 @@ async function assertVerifiedArtifact(client, artifact, scope) {
      WHERE a.id = $1 AND a.snapshot_id = $2 FOR SHARE OF a`,
     [artifact?.id || null, artifact?.snapshotId || null]);
   if (!row || row.state !== 'ready' || row.kind !== 'original' || !row.storage_bucket
-      || row.issuance_key !== scope.issuanceKey || row.sha256 !== artifact.sha256
+      || row.issuance_key !== (scope.snapshotKey || scope.issuanceKey) || row.sha256 !== artifact.sha256
       || Number(row.byte_length) !== artifact.byteLength) {
     throw new AppError('Statement original is not verified for this issuance', 409, 'statement_artifact_not_ready');
   }
@@ -431,7 +424,7 @@ async function insertDocumentAndQueueEvent({ scope, document, artifact, job }) {
        WHERE customer_id = $1 AND product = $2 AND account_id = $3 AND currency_code = $4
          AND period_from = $5 AND period_to = $6`,
       [scope.customerId, scope.product, scope.scopeAccountId, scope.currency, scope.periodFrom, scope.periodTo]);
-    if (!row) {
+    if (!row || (scope.product === 'restaurant' && String(row.id) !== String(document.id))) {
       throw new AppError('Statement document row could not be resolved', 500, 'statement_document_missing');
     }
     // Idempotent on re-drive: a crash between COMMIT and completeJobStage
@@ -653,10 +646,26 @@ async function issueAccountStatement({ job, workerId, storage, hooks = {} }) {
   // resnapshots a completed original (the archived monthly document wins).
   let snapshot;
   try {
+    // Jobs and archive rows are keyed by wallet ID. Snapshot and artifact
+    // readers use the restaurant ID. Resolve the exact wallet on every retry
+    // without changing the durable job key or its pagination cursor.
+    let snapshotAccountId = scope.scopeAccountId;
+    if (scope.product === 'restaurant') {
+      const { rows: [wallet] } = await pool.query(
+        `SELECT restaurant_id FROM food_customer_wallet_accounts
+          WHERE id = $1 AND customer_id = $2 AND currency_code = $3`,
+        [scope.scopeAccountId, scope.customerId, scope.currency]);
+      if (!wallet) throw new AppError('Statement wallet unavailable', 404, 'statement_snapshot_scope_mismatch');
+      snapshotAccountId = String(wallet.restaurant_id);
+      scope.snapshotKey = jobs.issuanceKeyFor({
+        product: scope.product, accountId: snapshotAccountId, currencyCode: scope.currency,
+        periodFrom, periodTo, customerId: scope.customerId,
+      });
+    }
     snapshot = await snapshots.freezeSnapshot({
-      issuanceKey: scope.issuanceKey,
+      issuanceKey: scope.snapshotKey || scope.issuanceKey,
       product: scope.product,
-      accountId: scope.scopeAccountId,
+      accountId: snapshotAccountId,
       currency: scope.currency,
       periodFrom: scope.periodFrom,
       periodTo: scope.periodTo,
@@ -758,17 +767,7 @@ async function issueAccountStatement({ job, workerId, storage, hooks = {} }) {
 // Sends the localized in-app "statement ready" notification plus a generic
 // authenticated-link email. Only fires when the artifact is ready/verified:
 // an event is never honored for a missing or unverifiable artifact.
-// Authenticated landing pages per product. All require login; no tokens, no
-// PII, no amounts in the link or the message. Settlement products land in the
-// recipient's authenticated workspace (the coordinator wires dedicated
-// statement pages; these are the closest existing authenticated surfaces).
-const PRODUCT_ACTION_URLS = {
-  oxsteed: '/oxsteed-credit/statements/archive',
-  restaurant: '/restaurant-credit/statements/archive',
-  restaurant_settlement: '/restaurant-settlement/statements',
-  helper_earnings: '/helper-earnings/statements',
-  business: '/business/statements',
-};
+const { PRODUCT_ACTION_URLS, statementShortcut } = require('./statementShortcut');
 
 function composeStatementReadyPayload({ job, payload }) {
   return {
@@ -781,7 +780,7 @@ function composeStatementReadyPayload({ job, payload }) {
       periodFrom: payload.periodFrom,
       periodTo: payload.periodTo,
     },
-    action_url: PRODUCT_ACTION_URLS[payload.product] || '/dashboard',
+    action_url: statementShortcut(payload),
     idempotencyKey: `statement-ready:${payload.issuanceKey}`,
   };
 }

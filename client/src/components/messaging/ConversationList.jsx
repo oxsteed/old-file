@@ -10,7 +10,7 @@ import {
   Star,
   VolumeX,
 } from 'lucide-react';
-import { formatInboxTime } from '../../utils/inboxTimeFormat';
+import { formatInboxTime, formatRelativeInboxTime } from '../../utils/inboxTimeFormat';
 import { conversationSide, isGuestConversation } from '../../utils/inboxRole';
 import {
   conversationDisplayName,
@@ -51,6 +51,7 @@ import SkeletonRows from './SkeletonRows';
  */
 export default function ConversationList({
   items = [],
+  inbox = false,
   selectedId = null,
   onSelect,
   loading = false,
@@ -113,6 +114,7 @@ export default function ConversationList({
   };
   const [swipedId, setSwipedId] = useState(null);
   const touchStartRef = useRef(null);
+  const longPressRef = useRef(null);
 
   if (loading) {
     return <SkeletonRows count={6} />;
@@ -132,11 +134,13 @@ export default function ConversationList({
     : new Set(Array.isArray(selectedIds) ? selectedIds.map(String) : []);
   const selectedCount = selectedSet.size;
   const hasRowActions = Boolean(onTogglePin || onToggleMute || onToggleStar || onMarkRead || onArchive);
-  const sections = persona
-    ? groupPersonaConversations(visibleItems, persona, { userId, newInbound })
-    : showGroups && !renderItem
-      ? groupListConversations(visibleItems)
-      : [{ key: 'all', items: visibleItems }];
+  const sections = inbox && persona === 'customer'
+    ? [{ key: 'all', items: visibleItems }]
+    : persona
+      ? groupPersonaConversations(visibleItems, persona, { userId, newInbound })
+      : showGroups && !renderItem
+        ? groupListConversations(visibleItems)
+        : [{ key: 'all', items: visibleItems }];
 
   const handleRowClick = (conv) => {
     const id = String(conv.id);
@@ -151,7 +155,6 @@ export default function ConversationList({
     onSelect?.(conv);
   };
 
-  const longPressRef = useRef(null);
   const handleTouchStart = (conv) => (event) => {
     const touch = event.touches?.[0];
     if (!touch) return;
@@ -175,17 +178,21 @@ export default function ConversationList({
     else if (dx >= SWIPE_OPEN_PX) setSwipedId(null);
   };
 
-  const renderRowActions = (conv, { name, unread }) => {
-    if (!hasRowActions || selectMode || onRestore) return null;
+  const renderRowActions = (conv, { name, unread, open }) => {
+    // One row action layout (D-2482): actions exist only while the row
+    // menu is open, as an in-flow labeled panel under the row. The old
+    // always-rendered hover strip was clipped by the row height and
+    // left invisible focusable buttons in the tab order.
+    if (!open || !hasRowActions || selectMode || onRestore) return null;
     const pinned = isPinnedConversation(conv);
     const muted = isMutedConversation(conv);
     return (
-      <div className="msg-list-row-actions" role="group" aria-label={t('msgList.rowActions', { name })}>
+      <div id={`msg-row-actions-${conv.id}`} className="msg-list-row-actions" role="group" aria-label={t('msgList.rowActions', { name })}>
         {onTogglePin && (
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.3"
-            onClick={(event) => { event.stopPropagation(); onTogglePin(conv); }}
+            onClick={(event) => { event.stopPropagation(); onTogglePin(conv); setSwipedId(null); }}
             aria-label={`${pinned ? t('msgList.unpin') : t('msgList.pin')} ${name}`}
             title={pinned ? t('msgList.unpin') : t('msgList.pin')}
           >
@@ -197,7 +204,7 @@ export default function ConversationList({
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.4"
-            onClick={(event) => { event.stopPropagation(); onToggleMute(conv); }}
+            onClick={(event) => { event.stopPropagation(); onToggleMute(conv); setSwipedId(null); }}
             aria-label={`${muted ? t('msgList.unmute') : t('msgList.mute')} ${name}`}
             title={muted ? t('msgList.unmute') : t('msgList.mute')}
           >
@@ -222,7 +229,7 @@ export default function ConversationList({
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.5"
-            onClick={(event) => { event.stopPropagation(); onMarkRead(conv); }}
+            onClick={(event) => { event.stopPropagation(); onMarkRead(conv); setSwipedId(null); }}
             aria-label={`${t('msgList.markRead')} ${name}`}
             title={t('msgList.markRead')}
           >
@@ -234,7 +241,7 @@ export default function ConversationList({
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.6"
-            onClick={(event) => { event.stopPropagation(); onArchive(conv); }}
+            onClick={(event) => { event.stopPropagation(); onArchive(conv); setSwipedId(null); }}
             aria-label={`${t('msgList.archive')} ${name}`}
             title={t('msgList.archive')}
           >
@@ -302,7 +309,8 @@ export default function ConversationList({
     );
     const rowPreview = conversationRowPreview(conv, draftPreview);
     const preview = rowPreview.text || t('messages.noMessages');
-    const time = formatInboxTime(conv.last_message_at || conv.created_at);
+    const timestamp = conv.last_message_at || conv.created_at;
+    const time = inbox ? formatRelativeInboxTime(timestamp, i18n.language) : formatInboxTime(timestamp);
     const isGuestRow = isGuestConversation(conv);
     const bookingStatus = resolveBookingStatus(conv);
     const unreadCount = rowUnreadCount(conv, newInbound);
@@ -336,12 +344,6 @@ export default function ConversationList({
         <div className="messages-row-main">
           <div className="messages-row-top">
             <strong>
-              {pinned && (
-                <Pin size={13} aria-hidden className="msg-list-pin-ico" />
-              )}
-              {conv.is_starred && (
-                <Star size={13} aria-hidden className="msg-list-pin-ico" fill="currentColor" />
-              )}
               {name}
               {isGuestRow && <em className="messages-guest-badge">{t('messages.guestInquiryBadge')}</em>}
               {dualRole && !isGuestRow && (
@@ -350,6 +352,12 @@ export default function ConversationList({
                 </em>
               )}
             </strong>
+            {(pinned || conv.is_starred) && (
+              <span className="msg-list-row-flags">
+                {pinned && <Pin size={14} aria-hidden className="msg-list-flag-pin" />}
+                {conv.is_starred && <Star size={14} aria-hidden className="msg-list-flag-star" fill="currentColor" />}
+              </span>
+            )}
             {time ? <span>{time}</span> : null}
           </div>
           {businessName && (
@@ -366,14 +374,17 @@ export default function ConversationList({
                   {t(`msgList.booking.${bookingStatus}`)}
                 </span>
               ) : null}
-              <span>{conv.job_title}</span>
+              <span className="msg-job-name">
+                {conv.job_title}
+                {inbox && conv.job_id && <span> · #{String(conv.job_id).split('-')[0]}</span>}
+              </span>
               {conv.quote_amount_cents != null && (
                 <span className="msg-list-job-amount">
                   {formatCents(conv.quote_amount_cents, i18n.language || 'en')}
                 </span>
               )}
             </p>
-          ) : persona === 'customer' ? (
+          ) : persona === 'customer' && !inbox ? (
             <p className="messages-job">
               <span className="msg-list-job-chip is-none">{t('msgList.noJobYet')}</span>
             </p>
@@ -441,6 +452,8 @@ export default function ConversationList({
             className="msg-list-row-overflow"
             aria-label={t('msgShell.rowActionsFor', { name })}
             aria-expanded={swiped}
+            aria-haspopup="true"
+            aria-controls={`msg-row-actions-${conv.id}`}
             title={t('msgShell.rowActionsFor', { name })}
             onClick={(event) => {
               event.stopPropagation();
@@ -451,7 +464,7 @@ export default function ConversationList({
             <MoreVertical size={17} aria-hidden />
           </button>
         )}
-        {renderRowActions(conv, { name, unread })}
+        {renderRowActions(conv, { name, unread, open: swiped })}
       </div>
     );
   };
@@ -493,7 +506,7 @@ export default function ConversationList({
           onJumpToMessage={handleJumpToMessage}
         />
       ) : null}
-      {onSelectModeChange && (
+      {onSelectModeChange && (selectMode || !hideSelectToggle) && (
         <div className="msg-list-toolbar">
           {selectMode ? (
             <>

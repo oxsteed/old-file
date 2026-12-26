@@ -86,7 +86,7 @@ export default function OfferPushPrompt({ config: providedConfig }) {
       <div className="mt-4 flex gap-3">
         <button
           type="button"
-          className="rounded bg-orange-700 px-4 py-2 text-white disabled:opacity-50"
+          className="rounded bg-solid-orange px-4 py-2 text-on-solid disabled:opacity-85"
           disabled={busy}
           onClick={() => accept().catch(() => {})} data-track-private
         >

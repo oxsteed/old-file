@@ -46,7 +46,7 @@ window.render = (route) => root.render(
 
 const mockApi = `const request = (method, url, body) => window.request(method, url, body);
 export default {
-  get: (url) => request('get', url),
+  get: (url, config) => request('get', url, config),
   post: (url, body) => request('post', url, body),
   patch: (url, body) => request('patch', url, body),
   put: (url, body) => request('put', url, body),
@@ -138,8 +138,8 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     await page.waitForFunction(() => window.render);
     await page.evaluate(() => {
       window.calls = [];
-      window.request = async (method, url) => {
-        window.calls.push({ method, url });
+      window.request = async (method, url, body) => {
+        window.calls.push({ method, url, ...(method === 'get' && body?.params ? {params:body.params} : {}) });
         if (url.includes('/food/my/restaurants')) {
           return { data: { restaurants: [{
             id: 9,
@@ -161,6 +161,7 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
             { id: 2, name: 'Rice', category: 'dry_goods', quantity: 20, unit: 'lb', is_low: false },
           ] } };
         }
+        if (url === '/restaurants/9/operations/stores') return { data: { stores: [{ id: 91, name: 'Synthetic Downtown', timezone: 'America/New_York', is_primary: true }], brandAccess: false } };
         if (url.includes('/checklist-runs')) return { data: { runs: [{ id: 4, status: 'completed' }] } };
         if (url.includes('/checklists')) {
           return { data: { checklists: [
@@ -176,11 +177,15 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
 
     await page.getByRole('heading', { name: 'Operations', exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Floor', exact: true }).waitFor();
-    await page.getByRole('button', { name: '1 low stock', exact: true }).waitFor();
+    // Ops panels mount on first visit only, so their counts are unknown
+    // on the board: unknown hides, it never reads as a count or an
+    // all-clear. The low-stock chip appears only after Inventory has
+    // been visited and reported its real count (asserted below).
+    assert.equal(await page.getByRole('button', { name: '1 low stock', exact: true }).count(), 0, 'unknown low-stock count must not render before Inventory is visited');
     assert.equal(await page.getByRole('heading', { name: 'In-store screen control center' }).count(), 0);
     assert.equal(await page.getByRole('heading', { name: 'HQ console', exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-    assert.deepEqual(await page.evaluate(() => window.calls.filter(({ url }) => /\/screens\/control|\/reports\/|\/accounting\/|\/hq\//.test(url))), [], 'unopened screens, reports, accounting and HQ should not load their data');
+    assert.deepEqual(await page.evaluate(() => window.calls.filter(({ url }) => /\/screens\/control|\/reports\/|\/accounting\/|\/hq\/|\/inventory\/items|\/checklists|\/sops/.test(url))), [], 'unopened tools should not load their data behind the board');
 
     await page.getByRole('searchbox', { name: 'Find a tool' }).fill('ingredients');
     assert.equal(await page.locator('.fd-ops-tile:visible').count(), 1);
@@ -199,6 +204,14 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     await page.screenshot({ path: path.join(artifactDir, 'operations-desk-dark.png'), fullPage: true });
     await page.evaluate(() => { document.documentElement.className = ''; });
 
+    // First visit loads Inventory and reports its count; back on the
+    // board the now-known low-stock chip shows and opens the tool.
+    await page.getByRole('button', { name: /^Inventory\b/ }).click();
+    await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor();
+    await page.getByText('Tomatoes', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'All tools', exact: true }).click();
+    await page.getByRole('heading', { name: 'Floor', exact: true }).waitFor();
+    await page.getByRole('button', { name: '1 low stock', exact: true }).waitFor();
     await page.getByRole('button', { name: '1 low stock', exact: true }).click();
     await page.getByRole('heading', { name: 'Inventory', exact: true }).waitFor();
     await page.getByText('Tomatoes', { exact: true }).waitFor();
@@ -247,6 +260,7 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
     await page.evaluate(() => window.render('/restaurants/merchant?business=3&tab=operations&ops=checklists'));
     await page.getByRole('heading', { name: 'Checklists', exact: true }).waitFor();
     await page.getByRole('heading', { name: 'Opening', exact: true }).waitFor();
+    assert.ok(await page.evaluate(() => window.calls.some(({url,params}) => url === '/restaurants/9/checklist-runs' && params?.locationId === '91')), 'checklist runs must load for the authorized fixture store');
     assert.equal(await page.getByRole('heading', { name: 'Floor', exact: true }).count(), 0);
 
     // A display-only role must not paint a manager tool from the ops query.

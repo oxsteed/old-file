@@ -76,7 +76,7 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
         <section className="mx-auto max-w-xl px-4 py-16 text-center">
           <CheckCircle2 className="mx-auto h-10 w-10 text-green-600 dark:text-green-400" aria-hidden="true" />
           <h1 className="mt-4 text-2xl font-bold text-gray-900 dark:text-white">{t('accessControl.early.youreIn', { name })}</h1>
-          <Link to="/" className="mt-6 inline-block rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+          <Link to="/" className="mt-6 inline-block rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
             {t('accessControl.early.continue')}
           </Link>
         </section>
@@ -90,7 +90,7 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
 
   const pending = status.request?.status === 'pending';
   const denied = status.request?.status === 'denied';
-  const field = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder-gray-500 focus:border-orange-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
+  const field = 'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none focus:ring-2 focus:ring-line-orange-500/65 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
 
   return (
     <PageShell>
@@ -101,7 +101,7 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
             {t('accessControl.early.badge')}
           </span>
           <h1 className="mt-4 text-3xl font-bold text-gray-900 dark:text-white">{name}</h1>
-          <p className="mt-3 text-base text-gray-600 dark:text-gray-300">{t('accessControl.early.lead', { name })}</p>
+          <p className="mt-3 text-base text-fg-gray dark:text-gray-300">{t('accessControl.early.lead', { name })}</p>
 
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
             <div className="rounded-xl border border-gray-200 p-5 dark:border-gray-800">
@@ -111,8 +111,8 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
               </h2>
               {!user ? (
                 <>
-                  <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('accessControl.early.requestSignedOut')}</p>
-                  <Link to={signInHref} className="mt-4 inline-block rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700">
+                  <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{t('accessControl.early.requestSignedOut')}</p>
+                  <Link to={signInHref} className="mt-4 inline-block rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
                     {t('accessControl.early.signIn')}
                   </Link>
                 </>
@@ -120,14 +120,14 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
                 <p className="mt-2 rounded-lg bg-green-500/10 p-3 text-sm text-green-800 dark:text-green-300" role="status">{t('accessControl.early.requestPending')}</p>
               ) : (
                 <>
-                  <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                  <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">
                     {denied ? t('accessControl.early.requestDenied') : t('accessControl.early.requestBody')}
                   </p>
                   <label className="mt-3 block text-xs font-medium text-gray-700 dark:text-gray-300" htmlFor="early-access-note">
                     {t('accessControl.early.noteLabel')}
                   </label>
                   <textarea id="early-access-note" rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} className={`mt-1 ${field}`} />
-                  <button type="button" onClick={ask} disabled={busy === 'request'} className="mt-3 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50">
+                  <button type="button" onClick={ask} disabled={busy === 'request'} className="mt-3 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85">
                     {t('accessControl.early.requestCta')}
                   </button>
                 </>
@@ -139,7 +139,7 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
                 <KeyRound className="h-4 w-4 text-orange-600 dark:text-orange-400" aria-hidden="true" />
                 {t('accessControl.early.codeTitle')}
               </h2>
-              <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('accessControl.early.codeBody')}</p>
+              <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{t('accessControl.early.codeBody')}</p>
               {!user ? (
                 <Link to={signInHref} className="mt-4 inline-block rounded-lg border border-orange-600 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-500/10 dark:text-orange-300">
                   {t('accessControl.early.signInToRedeem')}
@@ -158,7 +158,7 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
                     placeholder="XXXXX-XXXXX"
                     className={`mt-1 font-mono tracking-widest ${field}`}
                   />
-                  <button type="submit" disabled={busy === 'redeem' || code.replace('-', '').length < 10} className="mt-3 rounded-lg border border-orange-600 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-500/10 disabled:opacity-50 dark:text-orange-300">
+                  <button type="submit" disabled={busy === 'redeem' || code.replace('-', '').length < 10} className="mt-3 rounded-lg border border-orange-600 px-4 py-2 text-sm font-semibold text-orange-700 hover:bg-orange-500/10 disabled:opacity-85 dark:text-orange-300">
                     {t('accessControl.early.codeCta')}
                   </button>
                 </>
@@ -171,7 +171,7 @@ export default function EarlyAccessPage({ featureKey: keyProp, embedded = false 
               {message.text}
             </p>
           ) : null}
-          <p className="mt-8 text-xs text-gray-500">{t('accessControl.early.footnote')}</p>
+          <p className="mt-8 text-xs text-fg-gray-muted">{t('accessControl.early.footnote')}</p>
         </div>
       </section>
     </PageShell>

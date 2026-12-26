@@ -12,6 +12,7 @@ jest.unmock('pg');
 jest.unmock('../utils/transaction');
 
 const crypto = require('crypto');
+const { bearerTokenCandidates } = require('../security/bearerTokens');
 const express = require('express');
 const request = require('supertest');
 
@@ -69,8 +70,8 @@ ddescribe('customer-first signup (real database)', () => {
     const token = start.body.token;
     await pool.query(
       `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = '2026-10-13', otp_code = $2,
-              otp_expires_at = NOW() + interval '10 minutes' WHERE token = $1`,
-      [token, hmac('123456')],
+              otp_expires_at = NOW() + interval '10 minutes' WHERE token = ANY($1::text[])`,
+      [bearerTokenCandidates(token), hmac('123456')],
     );
     return { email, token };
   }

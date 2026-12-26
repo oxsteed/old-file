@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import adminApi from '../../../lib/adminApi';
@@ -7,6 +7,7 @@ import ConfirmDialog from '../../lib/ConfirmDialog';
 import { getInternalWorkspaceMeta, internalWorkspaceSlug } from '../../../utils/internalWorkspaces';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import '../../lib/suggestDropdownAdmin.css';
+import '../../../styles/logistics/LogisticsAdminExperience.css';
 
 const EMPTY_FORM = {
   internal_name: '',
@@ -58,11 +59,11 @@ function routePath(route) {
 }
 
 function routeChipClass(route, enabled = true) {
-  if (!enabled) return 'border-gray-300 dark:border-gray-700 text-gray-500 bg-gray-50/40 dark:bg-gray-950/40';
-  if (route === 'admin_portal') return 'border-amber-500/40 text-amber-200 bg-amber-500/10';
-  if (route === 'operations') return 'border-sky-500/40 text-sky-200 bg-sky-500/10';
-  if (route === 'compliance') return 'border-violet-500/40 text-violet-200 bg-violet-500/10';
-  return 'border-emerald-500/40 text-emerald-200 bg-emerald-500/10';
+  if (!enabled) return 'border-gray-300 dark:border-gray-700 text-fg-gray-muted bg-gray-50/40 dark:bg-gray-950/40';
+  if (route === 'admin_portal') return 'border-line-amber-500/75 text-fg-amber-strong bg-amber-500/10';
+  if (route === 'operations') return 'border-line-sky-500/75 text-fg-sky-strong bg-sky-500/10';
+  if (route === 'compliance') return 'border-line-violet-500/75 text-fg-violet-strong bg-violet-500/10';
+  return 'border-line-emerald-500/75 text-fg-emerald-strong bg-emerald-500/10';
 }
 
 function statusTone(record) {
@@ -71,9 +72,11 @@ function statusTone(record) {
   return 'ready';
 }
 
-export default function LogisticsInternalAccess() {
+export default function LogisticsInternalAccess(){const {user}=useAuth();return <InternalAccessWorkspace key={JSON.stringify([user?.id,user?.role,user?.internal_access_route])} me={user}/>;}
+function InternalAccessWorkspace({me}) {
   const { t } = useTranslation();
-  const { user: me } = useAuth();
+  const live=useRef(true),saveLock=useRef(false),preferredId=useRef(null);
+  useEffect(()=>{live.current=true;return()=>{live.current=false;}},[]);
   const [records, setRecords] = useState([]);
 
   // Typeahead suggestions from the loaded internal-access rows.
@@ -108,19 +111,21 @@ export default function LogisticsInternalAccess() {
     let active = true;
     setLoading(true);
     setLoadError(false);
+    setRecords([]);setSelectedUserId(null);setForm(EMPTY_FORM);setConfirmSave(false);
     adminApi.get('/admin/super/logistics-internal-access')
       .then(({ data }) => {
         if (!active) return;
-        const nextRecords = data?.records || [];
+        if(!Array.isArray(data?.records))throw Error('Unavailable records');
+        const nextRecords = data.records;
         setRecords(nextRecords);
-        const preferred = nextRecords.find((record) => record.user_id === me?.id) || nextRecords[0] || null;
+        const preferred = nextRecords.find((record)=>String(record.user_id)===String(preferredId.current)) || nextRecords.find((record) => record.user_id === me?.id) || nextRecords[0] || null;
         setSelectedUserId(preferred?.user_id || null);
         setForm(makeForm(preferred));
       })
       .catch((err) => {
         if (!active) return;
         setLoadError(true);
-        toast.error(err?.response?.data?.error || t('adminLogisticsAccessLoadFailed'));
+        toast.error(t('adminLogisticsAccessLoadFailed'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -136,18 +141,6 @@ export default function LogisticsInternalAccess() {
 
   const updateField = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
-  };
-
-  const refreshRecords = async (targetUserId = selectedUserId) => {
-    const { data } = await adminApi.get('/admin/super/logistics-internal-access');
-    const nextRecords = data?.records || [];
-    setRecords(nextRecords);
-    const nextSelected = nextRecords.find((record) => record.user_id === targetUserId)
-      || nextRecords.find((record) => record.user_id === me?.id)
-      || nextRecords[0]
-      || null;
-    setSelectedUserId(nextSelected?.user_id || null);
-    setForm(makeForm(nextSelected));
   };
 
   const filteredRecords = useMemo(() => {
@@ -212,64 +205,65 @@ export default function LogisticsInternalAccess() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (!selectedRecord) {
+    if (!selectedRecord || loading || loadError || saveLock.current) {
       toast.error(t('adminLogisticsAccessChooseAccount'));
       return;
     }
-    setConfirmSave(true);
+    setConfirmSave({userId:selectedRecord.user_id,record:{...selectedRecord},form:{...form}});
   };
 
   const doSave = async () => {
-    setSaving(true);
+    const snapshot=confirmSave;
+    if(!snapshot||loading||loadError||saveLock.current||String(snapshot.userId)!==String(selectedUserId))throw new Error(t('adminLogisticsAccessChooseAccount'));
+    saveLock.current=true;setSaving(true);
     try {
-      await adminApi.put(`/admin/super/logistics-internal-access/${selectedRecord.user_id}`, form);
-      await refreshRecords(selectedRecord.user_id);
+      await adminApi.put(`/admin/super/logistics-internal-access/${snapshot.userId}`,snapshot.form);
+      if(!live.current)return;
       toast.success(t('adminLogisticsAccessUpdated'));
-    } catch (err) {
-      throw new Error(err?.response?.data?.error || t('adminLogisticsAccessSaveFailed'));
-    } finally {
-      setSaving(false);
-    }
+      preferredId.current=snapshot.userId;
+      setConfirmSave(false);setForm(EMPTY_FORM);setLoading(true);setRecords([]);setSelectedUserId(null);setRetryKey(n=>n+1);
+    } catch {throw new Error(t('adminLogisticsAccessSaveFailed'));}
+    finally {saveLock.current=false;if(live.current)setSaving(false);}
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 logistics-experience logistics-operator logistics-admin-experience logistics-internal-access">
       <header className="space-y-3">
         <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{t('adminLogisticsAccessTitle')}</h1>
-        <p className="max-w-5xl text-sm text-gray-600 dark:text-gray-400">
+        <p className="max-w-5xl text-sm text-fg-gray dark:text-gray-400">
           {t('adminLogisticsAccessSubtitle')}
         </p>
       </header>
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-4">
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/50 dark:bg-gray-900/50 p-5">
-          <div className="text-xs uppercase tracking-[0.22em] text-gray-500">{t('adminLogisticsAccessStaff')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.total}</div>
-          <div className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t('adminLogisticsAccessStaffHint')}</div>
+          <div className="text-xs uppercase tracking-[0.22em] text-fg-gray-muted">{t('adminLogisticsAccessStaff')}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.total}</div>
+          <div className="mt-2 text-sm text-fg-gray dark:text-gray-400">{t('adminLogisticsAccessStaffHint')}</div>
         </div>
-        <div className="rounded-xl border border-emerald-900/50 bg-emerald-950/20 p-5">
-          <div className="text-xs uppercase tracking-[0.22em] text-emerald-300/70">{t('adminLogisticsAccessActiveRecords')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.active}</div>
-          <div className="mt-2 text-sm text-emerald-100/80">{t('adminLogisticsAccessActiveRecordsHint')}</div>
+        <div className="rounded-xl border border-emerald-900/50 bg-emerald-500/11 p-5">
+          <div className="text-xs uppercase tracking-[0.22em] text-fg-emerald/70">{t('adminLogisticsAccessActiveRecords')}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.active}</div>
+          <div className="mt-2 text-sm text-fg-emerald-strong/80">{t('adminLogisticsAccessActiveRecordsHint')}</div>
         </div>
-        <div className="rounded-xl border border-amber-900/50 bg-amber-950/20 p-5">
-          <div className="text-xs uppercase tracking-[0.22em] text-amber-300/70">{t('adminLogisticsAccessNeedsSetup')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.needsSetup}</div>
-          <div className="mt-2 text-sm text-amber-100/80">{t('adminLogisticsAccessNeedsSetupHint')}</div>
+        <div className="rounded-xl border border-amber-900/50 bg-amber-500/11 p-5">
+          <div className="text-xs uppercase tracking-[0.22em] text-fg-amber/70">{t('adminLogisticsAccessNeedsSetup')}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.needsSetup}</div>
+          <div className="mt-2 text-sm text-fg-amber-strong/80">{t('adminLogisticsAccessNeedsSetupHint')}</div>
         </div>
-        <div className="rounded-xl border border-sky-900/50 bg-sky-950/20 p-5">
-          <div className="text-xs uppercase tracking-[0.22em] text-sky-300/70">{t('adminLogisticsAccessDeptUsers')}</div>
-          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{summary.internalDepartmentUsers}</div>
-          <div className="mt-2 text-sm text-sky-100/80">{t('adminLogisticsAccessDeptUsersHint')}</div>
+        <div className="rounded-xl border border-sky-900/50 bg-sky-500/11 p-5">
+          <div className="text-xs uppercase tracking-[0.22em] text-fg-sky/70">{t('adminLogisticsAccessDeptUsers')}</div>
+          <div className="mt-3 text-3xl font-semibold text-gray-900 dark:text-white">{loading||loadError?'—':summary.internalDepartmentUsers}</div>
+          <div className="mt-2 text-sm text-fg-sky-strong/80">{t('adminLogisticsAccessDeptUsersHint')}</div>
         </div>
       </section>
 
       <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 p-5">
         {loading ? (
-          <div className="text-sm text-gray-600 dark:text-gray-400">{t('adminLogisticsAccessLoading')}</div>
+          <div className="text-sm text-fg-gray dark:text-gray-400">{t('adminLogisticsAccessLoading')}</div>
         ) : loadError ? (
           <div className="flex flex-col items-start gap-3">
-            <p className="text-sm text-red-300">{t('adminLogisticsAccessLoadFailed')}</p>
+            <p className="text-sm text-fg-red">{t('adminLogisticsAccessLoadFailed')}</p>
             <button
               type="button"
               onClick={() => setRetryKey((key) => key + 1)}
@@ -285,7 +279,7 @@ export default function LogisticsInternalAccess() {
                 <div className="flex flex-col gap-4">
                   <div>
                     <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminLogisticsAccessConsole')}</h2>
-                    <p className="mt-1 text-xs text-gray-500">
+                    <p className="mt-1 text-xs text-fg-gray-muted">
                       {t('adminLogisticsAccessConsoleHint')}
                     </p>
                   </div>
@@ -315,8 +309,8 @@ export default function LogisticsInternalAccess() {
                         onClick={() => setFilter(value)}
                         className={`rounded-full border px-3 py-1.5 text-xs transition ${
                           filter === value
-                            ? 'border-orange-500/50 bg-orange-500/10 text-orange-200'
-                            : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
+                            ? 'border-line-orange-500/85 bg-orange-500/10 text-fg-orange-strong'
+                            : 'border-gray-300 dark:border-gray-700 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'
                         }`}
                       >
                         {label}
@@ -330,28 +324,28 @@ export default function LogisticsInternalAccess() {
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminLogisticsAccessQueue')}</h3>
-                    <p className="mt-1 text-xs text-gray-500">{t('adminLogisticsAccessQueueHint')}</p>
+                    <p className="mt-1 text-xs text-fg-gray-muted">{t('adminLogisticsAccessQueueHint')}</p>
                   </div>
-                  <div className="text-xs text-amber-300">{t('adminLogisticsAccessQueued', { count: provisioningQueue.length })}</div>
+                  <div className="text-xs text-fg-amber">{t('logistics.operatorOverview.previewCount', { shown: provisioningQueue.length, total: summary.needsSetup })}</div>
                 </div>
                 <div className="mt-4 space-y-2">
                   {provisioningQueue.length ? provisioningQueue.map((record) => (
                     <button
                       key={`queue-${record.user_id}`}
                       type="button"
-                      onClick={() => setSelectedUserId(record.user_id)}
-                      className="w-full rounded-lg border border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/60 px-3 py-3 text-left transition hover:border-amber-500/40 hover:bg-amber-500/5"
+                      disabled={saving||!!confirmSave} onClick={() => setSelectedUserId(record.user_id)}
+                      className="w-full rounded-lg border border-gray-200 dark:border-gray-800 bg-white/60 dark:bg-gray-900/60 px-3 py-3 text-left transition hover:border-line-amber-500/75 hover:bg-amber-500/5"
                     >
                       <div className="flex items-center justify-between gap-3">
                         <div>
                           <div className="text-sm font-medium text-gray-900 dark:text-white">{record.first_name} {record.last_name}</div>
-                          <div className="mt-1 text-xs text-gray-500">{roleLabel(record.role, t)}{record.department_names?.length ? ` · ${record.department_names.join(', ')}` : ''}</div>
+                          <div className="mt-1 text-xs text-fg-gray-muted">{roleLabel(record.role, t)}{record.department_names?.length ? ` · ${record.department_names.join(', ')}` : ''}</div>
                         </div>
-                        <div className="rounded-full border border-amber-500/30 px-2 py-1 text-[11px] text-amber-200">{t('adminLogisticsAccessNeedsSetup')}</div>
+                        <div className="rounded-full border border-line-amber-500/65 px-2 py-1 text-[11px] text-fg-amber-strong">{t('adminLogisticsAccessNeedsSetup')}</div>
                       </div>
                     </button>
                   )) : (
-                    <div className="rounded-lg border border-dashed border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 px-3 py-4 text-sm text-gray-500">
+                    <div className="rounded-lg border border-dashed border-gray-200 dark:border-gray-800 bg-white/40 dark:bg-gray-900/40 px-3 py-4 text-sm text-fg-gray-muted">
                       {t('adminLogisticsAccessQueueEmpty')}
                     </div>
                   )}
@@ -361,7 +355,7 @@ export default function LogisticsInternalAccess() {
               <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 overflow-hidden">
                 <div className="border-b border-gray-200 dark:border-gray-800 px-4 py-3">
                   <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminLogisticsAccessAccounts')}</h2>
-                  <p className="mt-1 text-xs text-gray-500">
+                  <p className="mt-1 text-xs text-fg-gray-muted">
                     {t('adminLogisticsAccessAccountsHint')}
                   </p>
                 </div>
@@ -374,7 +368,7 @@ export default function LogisticsInternalAccess() {
                       <button
                         key={record.user_id}
                         type="button"
-                        onClick={() => setSelectedUserId(record.user_id)}
+                        disabled={saving||!!confirmSave} onClick={() => setSelectedUserId(record.user_id)}
                         className={`w-full px-4 py-4 text-left transition ${
                           isSelected ? 'bg-orange-500/10' : 'hover:bg-white/60 dark:hover:bg-gray-900/60'
                         }`}
@@ -383,32 +377,32 @@ export default function LogisticsInternalAccess() {
                           <div>
                             <div className="text-sm font-medium text-gray-900 dark:text-white">
                               {record.first_name} {record.last_name}
-                              {isSelf && <span className="ml-2 text-xs text-orange-400">{t('adminLogisticsAccessYou')}</span>}
+                              {isSelf && <span className="ml-2 text-xs text-fg-orange-muted">{t('adminLogisticsAccessYou')}</span>}
                             </div>
-                            <div className="mt-1 text-xs text-gray-500">{record.email}</div>
+                            <div className="mt-1 text-xs text-fg-gray-muted">{record.email}</div>
                             {record.logistics_role && (
-                              <div className="mt-1 text-[11px] text-gray-500">{t('adminLogisticsAccessLogisticsRole', { role: logisticsRoleLabel(record.logistics_role) })}</div>
+                              <div className="mt-1 text-[11px] text-fg-gray-muted">{t('adminLogisticsAccessLogisticsRole', { role: logisticsRoleLabel(record.logistics_role) })}</div>
                             )}
                           </div>
                           <div className="text-right">
-                            <div className="text-[11px] uppercase tracking-wide text-gray-500">{roleLabel(record.role, t)}</div>
+                            <div className="text-[11px] uppercase tracking-wide text-fg-gray-muted">{roleLabel(record.role, t)}</div>
                             <div className={`mt-2 rounded-full border px-2 py-1 text-[11px] ${
                               tone === 'ready'
-                                ? 'border-emerald-500/40 text-emerald-200'
+                                ? 'border-line-emerald-500/75 text-fg-emerald-strong'
                                 : tone === 'inactive'
-                                  ? 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400'
-                                  : 'border-amber-500/40 text-amber-200'
+                                  ? 'border-gray-300 dark:border-gray-700 text-fg-gray dark:text-gray-400'
+                                  : 'border-line-amber-500/75 text-fg-amber-strong'
                             }`}>
                               {tone === 'ready' ? t('adminLogisticsAccessReady') : tone === 'inactive' ? t('adminLogisticsAccessInactive') : t('adminLogisticsAccessNeedsSetup')}
                             </div>
                           </div>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                          <span className={`rounded-full border px-2 py-1 ${record.has_record ? 'border-emerald-500/40 text-emerald-300' : 'border-gray-300 dark:border-gray-700 text-gray-500'}`}>
+                          <span className={`rounded-full border px-2 py-1 ${record.has_record ? 'border-line-emerald-500/75 text-fg-emerald' : 'border-gray-300 dark:border-gray-700 text-fg-gray-muted'}`}>
                             {record.has_record ? t('adminLogisticsAccessInternalNameValue', { name: record.internal_name }) : t('adminLogisticsAccessNoRecord')}
                           </span>
                           {(record.department_names || []).slice(0, 2).map((name) => (
-                            <span key={`${record.user_id}-${name}`} className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-emerald-200">
+                            <span key={`${record.user_id}-${name}`} className="rounded-full border border-line-emerald-500/55 bg-emerald-500/10 px-2 py-1 text-fg-emerald-strong">
                               {name}
                             </span>
                           ))}
@@ -421,7 +415,7 @@ export default function LogisticsInternalAccess() {
                       </button>
                     );
                   }) : (
-                    <div className="px-4 py-8 text-sm text-gray-500">{t('adminLogisticsAccessNoMatch')}</div>
+                    <div className="px-4 py-8 text-sm text-fg-gray-muted">{t('adminLogisticsAccessNoMatch')}</div>
                   )}
                 </div>
               </div>
@@ -429,7 +423,7 @@ export default function LogisticsInternalAccess() {
 
             <section className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-5">
               {!selectedRecord ? (
-                <div className="text-sm text-gray-600 dark:text-gray-400">{t('adminLogisticsAccessSelectAccount')}</div>
+                <div className="text-sm text-fg-gray dark:text-gray-400">{t('adminLogisticsAccessSelectAccount')}</div>
               ) : (
                 <form className="space-y-6" onSubmit={handleSubmit}>
                   <div className="grid gap-4 lg:grid-cols-[1.2fr_0.8fr]">
@@ -437,14 +431,14 @@ export default function LogisticsInternalAccess() {
                       <div className="flex items-start justify-between gap-4">
                         <div>
                           <div className="text-lg font-semibold text-gray-900 dark:text-white">{selectedRecord.first_name} {selectedRecord.last_name}</div>
-                          <div className="mt-1 text-sm text-gray-600 dark:text-gray-400">{selectedRecord.email}</div>
+                          <div className="mt-1 text-sm text-fg-gray dark:text-gray-400">{selectedRecord.email}</div>
                           <div className="mt-3 flex flex-wrap gap-2 text-xs">
                             <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">{roleLabel(selectedRecord.role, t)}</span>
                             {selectedRecord.logistics_role && (
                               <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-gray-700 dark:text-gray-300">{logisticsRoleLabel(selectedRecord.logistics_role)}</span>
                             )}
                             {(selectedRecord.department_names || []).map((name) => (
-                              <span key={`dept-${name}`} className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-1 text-emerald-200">
+                              <span key={`dept-${name}`} className="rounded-full border border-line-emerald-500/55 bg-emerald-500/10 px-2 py-1 text-fg-emerald-strong">
                                 {name}
                               </span>
                             ))}
@@ -452,10 +446,10 @@ export default function LogisticsInternalAccess() {
                         </div>
                         <div className={`rounded-full border px-3 py-1 text-xs ${
                           statusTone(selectedRecord) === 'ready'
-                            ? 'border-emerald-500/40 text-emerald-200'
+                            ? 'border-line-emerald-500/75 text-fg-emerald-strong'
                             : statusTone(selectedRecord) === 'inactive'
-                              ? 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400'
-                              : 'border-amber-500/40 text-amber-200'
+                              ? 'border-gray-300 dark:border-gray-700 text-fg-gray dark:text-gray-400'
+                              : 'border-line-amber-500/75 text-fg-amber-strong'
                         }`}>
                           {statusTone(selectedRecord) === 'ready' ? t('adminLogisticsAccessReady') : statusTone(selectedRecord) === 'inactive' ? t('adminLogisticsAccessInactive') : t('adminLogisticsAccessNeedsSetup')}
                         </div>
@@ -463,14 +457,14 @@ export default function LogisticsInternalAccess() {
                     </div>
 
                     <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 p-4">
-                      <div className="text-xs uppercase tracking-[0.22em] text-gray-500">{t('adminLogisticsAccessRoutesUnlocked')}</div>
+                      <div className="text-xs uppercase tracking-[0.22em] text-fg-gray-muted">{t('adminLogisticsAccessRoutesUnlocked')}</div>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {selectedEnabledRoutes.length ? selectedEnabledRoutes.map((route) => (
                           <span key={`enabled-${route}`} className={`rounded-full border px-2 py-1 text-xs ${routeChipClass(route, true)}`}>
                             {routeLabel(route, t)}
                           </span>
                         )) : (
-                          <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-xs text-gray-500">{t('adminLogisticsAccessNoRoutes')}</span>
+                          <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-xs text-fg-gray-muted">{t('adminLogisticsAccessNoRoutes')}</span>
                         )}
                       </div>
                     </div>
@@ -486,11 +480,11 @@ export default function LogisticsInternalAccess() {
                         type="text"
                         value={form.internal_name}
                         onChange={(event) => updateField('internal_name', event.target.value)}
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:border-orange-500 focus:outline-none"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                         placeholder={t('adminLogisticsAccessInternalNamePlaceholder')}
                         required
                       />
-                      <p className="mt-2 text-xs text-gray-500">
+                      <p className="mt-2 text-xs text-fg-gray-muted">
                         {t('adminLogisticsAccessInternalNameHint')}
                       </p>
                     </div>
@@ -501,13 +495,15 @@ export default function LogisticsInternalAccess() {
                       </label>
                       <input
                         id="security_key"
+                        autoComplete="new-password"
+
                         type="password"
                         value={form.security_key}
                         onChange={(event) => updateField('security_key', event.target.value)}
-                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:border-orange-500 focus:outline-none"
+                        className="w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                         placeholder={selectedRecord.has_record ? t('adminLogisticsAccessSecurityKeyPlaceholderKeep') : t('adminLogisticsAccessSecurityKeyPlaceholderNew')}
                       />
-                      <p className="mt-2 text-xs text-gray-500">
+                      <p className="mt-2 text-xs text-fg-gray-muted">
                         {t('adminLogisticsAccessSecurityKeyHint')}
                       </p>
                     </div>
@@ -524,11 +520,11 @@ export default function LogisticsInternalAccess() {
                       />
                       <div>
                         <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminLogisticsAccessEnableAdminPortal')}</div>
-                        <div className="mt-1 text-xs text-gray-500">
+                        <div className="mt-1 text-xs text-fg-gray-muted">
                           {t('adminLogisticsAccessEnableAdminPortalHint')}
                         </div>
                         {selectedRecord.role === 'employee' && (
-                          <div className="mt-2 text-xs text-amber-400">
+                          <div className="mt-2 text-xs text-fg-amber-muted">
                             {t('adminLogisticsAccessEmployeePortalNote')}
                           </div>
                         )}
@@ -544,7 +540,7 @@ export default function LogisticsInternalAccess() {
                       />
                       <div>
                         <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminLogisticsAccessRecordActive')}</div>
-                        <div className="mt-1 text-xs text-gray-500">
+                        <div className="mt-1 text-xs text-fg-gray-muted">
                           {t('adminLogisticsAccessRecordActiveHint')}
                         </div>
                       </div>
@@ -561,7 +557,7 @@ export default function LogisticsInternalAccess() {
                       />
                       <div>
                         <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminLogisticsAccessEnableOperations')}</div>
-                        <div className="mt-1 text-xs text-gray-500">
+                        <div className="mt-1 text-xs text-fg-gray-muted">
                           {t('adminLogisticsAccessEnableOperationsHint')}
                         </div>
                       </div>
@@ -576,16 +572,16 @@ export default function LogisticsInternalAccess() {
                       />
                       <div>
                         <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminLogisticsAccessEnableCompliance')}</div>
-                        <div className="mt-1 text-xs text-gray-500">
+                        <div className="mt-1 text-xs text-fg-gray-muted">
                           {t('adminLogisticsAccessEnableComplianceHint')}
                         </div>
                       </div>
                     </label>
                   </div>
 
-                  <div className="rounded-xl border border-blue-900/40 bg-blue-950/20 p-4">
+                  <div className="rounded-xl border border-blue-900/40 bg-blue-500/11 p-4">
                     <div className="text-sm font-medium text-gray-900 dark:text-white">{t('adminLogisticsAccessDeptDriven')}</div>
-                    <p className="mt-2 text-sm text-blue-100">
+                    <p className="mt-2 text-sm text-fg-blue-strong">
                       {t('adminLogisticsAccessDeptDrivenText')}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2 text-xs">
@@ -594,7 +590,7 @@ export default function LogisticsInternalAccess() {
                           {routeLabel(route, t)} · {routePath(route)}
                         </span>
                       )) : (
-                        <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-gray-600 dark:text-gray-400">
+                        <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-fg-gray dark:text-gray-400">
                           {t('adminLogisticsAccessNoDeptAssignment')}
                         </span>
                       )}
@@ -602,7 +598,7 @@ export default function LogisticsInternalAccess() {
                   </div>
 
                   {selectedRecord.has_record && (
-                    <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 p-4 text-sm text-gray-600 dark:text-gray-400">
+                    <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 p-4 text-sm text-fg-gray dark:text-gray-400">
                       <div>
                         {t('adminLogisticsAccessInternalIdentity')}
                         <span className="ml-2 font-medium text-gray-900 dark:text-white">{selectedRecord.internal_name}</span>
@@ -621,13 +617,13 @@ export default function LogisticsInternalAccess() {
                   )}
 
                   <div className="flex items-center justify-end gap-3">
-                    <div className="text-xs text-gray-500">
+                    <div className="text-xs text-fg-gray-muted">
                       {t('adminLogisticsAccessSaveHint')}
                     </div>
                     <button
                       type="submit"
-                      disabled={saving}
-                      className="inline-flex items-center justify-center rounded-lg bg-orange-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-50"
+                      disabled={saving||loading||loadError||!!confirmSave}
+                      className="inline-flex items-center justify-center rounded-lg bg-solid-orange px-5 py-3 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                     >
                       {saving ? t('adminLogisticsAccessSaving') : selectedRecord.has_record ? t('adminLogisticsAccessUpdate') : t('adminLogisticsAccessCreate')}
                     </button>
@@ -640,14 +636,14 @@ export default function LogisticsInternalAccess() {
       </section>
 
       <ConfirmDialog
-        open={confirmSave}
+        open={!!confirmSave}
         title={t('adminLogisticsAccessConfirmTitle')}
-        message={selectedRecord
-          ? t('adminLogisticsAccessConfirmMessage', { name: `${selectedRecord.first_name || ''} ${selectedRecord.last_name || ''}`.trim() || selectedRecord.email })
+        message={confirmSave?.record
+          ? t('adminLogisticsAccessConfirmMessage', { name: `${confirmSave.record.first_name || ''} ${confirmSave.record.last_name || ''}`.trim() || confirmSave.record.email })
           : t('adminLogisticsAccessConfirmMessageGeneric')}
-        confirmLabel={selectedRecord?.has_record ? t('adminLogisticsAccessUpdate') : t('adminLogisticsAccessCreate')}
+        confirmLabel={confirmSave?.record?.has_record ? t('adminLogisticsAccessUpdate') : t('adminLogisticsAccessCreate')}
         onConfirm={doSave}
-        onClose={() => setConfirmSave(false)}
+        onClose={() => {if(!saveLock.current)setConfirmSave(false);}}
       />
     </div>
   );

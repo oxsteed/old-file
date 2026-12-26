@@ -62,7 +62,7 @@ test('D-2472 legal registry is the single visibility-filtered source', () => {
   assert.ok(legalLocalizedPaths().includes('/legal/credit-terms'));
   assert.deepEqual(legalLinksForSurface('footer', { isHidden: (p) => p === '/terms' }).map((l) => l.key),
     ['creditTerms', 'privacy', 'security', 'cookiePolicy', 'doNotSell', 'accessibility']);
-  for (const file of ['client/src/components/Footer.jsx', 'client/src/components/messaging/MessagesListFooter.jsx',
+  for (const file of ['client/src/components/Footer.jsx',
     'client/src/pages/media/MediaFooter.jsx', 'client/src/utils/legalModal.js',
     'client/src/utils/seoMeta.js', 'client/src/components/PageMeta.jsx', 'server/routes/sitemap.js']) {
     assert.match(read(file), /legalLinks/, file);
@@ -70,11 +70,15 @@ test('D-2472 legal registry is the single visibility-filtered source', () => {
   assert.doesNotMatch(read('server/routes/sitemap.js'), /origin\}\/legal\/credit-terms/);
 });
 
-test('D-2472 pricing truth: shared Pro source, invite-only unseen in public', () => {
+test('D-2472/D-2487 pricing truth: invite-only Pro price unseen in public', () => {
   assert.equal(PRO_PLAN.inviteOnly, true);
+  // Public Pro page shows no price at all; Upgrade shows it only to
+  // existing subscribers, from the shared source.
+  assert.doesNotMatch(read('client/src/pages/ProPage.jsx'), /shared\/pricingPlans\.js/);
+  assert.match(read('client/src/pages/UpgradePage.jsx'), /shared\/pricingPlans\.js/);
+  assert.match(read('client/src/pages/UpgradePage.jsx'), /isSubscribed \? formatMoney/);
   for (const file of ['client/src/pages/ProPage.jsx', 'client/src/pages/UpgradePage.jsx']) {
-    assert.match(read(file), /shared\/pricingPlans\.js/, file);
-    assert.doesNotMatch(read(file), /\b(?:14\.99|79\.99)\b/, file);
+    assert.doesNotMatch(read(file), /\b(?:14\.99|79\.99|19\.99)\b/, file);
   }
   assert.doesNotMatch(read('client/src/pages/PricingPage.jsx'), /pro_subscription/);
   assert.doesNotMatch(read('client/src/utils/footerNavigation.js'), /link\('\/pro'/);

@@ -10,22 +10,22 @@ import { useTranslation } from 'react-i18next';
 export default function CreditDomainRecoveryLinks() {
   const { t } = useTranslation('credit');
   return (
-    <div className="mt-3 space-y-2 rounded-xl border border-gray-800 bg-gray-950/40 px-4 py-4">
-      <p className="text-sm font-semibold text-white">{t('creditDomainRecoveryTitle')}</p>
-      <p className="text-sm text-gray-400">{t('creditDomainRecoveryIntro')}</p>
+    <div className="mt-3 space-y-2 rounded-xl border border-line-gray-800 bg-surf-gray-950/40 px-4 py-4">
+      <p className="text-sm font-semibold text-fg-white">{t('creditDomainRecoveryTitle')}</p>
+      <p className="text-sm text-fg-gray-muted">{t('creditDomainRecoveryIntro')}</p>
       <ul className="space-y-1 text-sm">
         <li>
-          <Link className="text-orange-400 underline underline-offset-2 hover:text-orange-300" to="/credit/apply">
+          <Link className="text-fg-orange-muted underline underline-offset-2 hover:text-fg-orange" to="/credit/apply">
             {t('creditDomainRecoveryReapply')}
           </Link>
         </li>
         <li>
-          <Link className="text-orange-400 underline underline-offset-2 hover:text-orange-300" to="/wallet">
+          <Link className="text-fg-orange-muted underline underline-offset-2 hover:text-fg-orange" to="/wallet">
             {t('creditDomainRecoveryAppeal')}
           </Link>
         </li>
         <li>
-          <Link className="text-orange-400 underline underline-offset-2 hover:text-orange-300" to="/support/escalation">
+          <Link className="text-fg-orange-muted underline underline-offset-2 hover:text-fg-orange" to="/support/escalation">
             {t('creditDomainRecoverySupport')}
           </Link>
         </li>

@@ -70,7 +70,7 @@ describeDatabase('customer360 health scores', () => {
       await pool.query(
         `INSERT INTO instant_payouts (user_id, stripe_account_id, amount_cents, idempotency_key, status) VALUES ($1, 'acct_test', 500, $2, 'failed')`,
         [customer, `c360-health-${crypto.randomUUID()}`]);
-      await pool.query(`INSERT INTO support_tickets (user_id, name, email, status) VALUES ($1, 'H', 'h@example.invalid', 'open')`, [customer]);
+      await pool.query(`INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, status) VALUES ($1, 'H', 'h@example.invalid', 'Help', 'open')`, [customer]);
     }
     const second = await health.recompute(customer);
     expect(second.payment_band).toBe('medium');

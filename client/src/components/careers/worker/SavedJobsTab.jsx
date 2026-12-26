@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getCareerTracker, setSavedCareerJobStatus, unsaveCareerJob } from '../../../api/careers';
-import { ActionButton, Loading, LoadError, useLoad } from '../ui';
+import { setSavedCareerJobStatus, unsaveCareerJob } from '../../../api/careers';
+import { ActionButton, Loading, LoadError } from '../ui';
 import { formatDate, formatPayRange } from '../../../features/careers/careersModel';
 import DashboardEmptyState from './DashboardEmptyState';
 
@@ -9,9 +9,8 @@ import DashboardEmptyState from './DashboardEmptyState';
 // same source the old tracker tab used for saved jobs, so no new endpoint
 // exists: saved rows plus archived rows, with the same actions (apply now,
 // archive/restore, unsave).
-export default function SavedJobsTab() {
+export default function SavedJobsTab({ read: data }) {
   const { t, i18n } = useTranslation();
-  const data = useLoad(() => getCareerTracker(), []);
   if (data.loading && !data.data) return <Loading />;
   if (data.error) return <LoadError error={data.error} onRetry={data.reload} />;
   const { saved = [], archived = [] } = data.data || {};

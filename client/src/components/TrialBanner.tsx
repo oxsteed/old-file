@@ -25,20 +25,20 @@ export default function TrialBanner() {
     <div
       className={`flex items-center gap-3 px-4 py-2.5 rounded-xl border shadow-sm transition-colors ${
         urgent
-          ? 'bg-red-900/20 border-red-700/40 text-red-300'
+          ? 'bg-red-500/11 border-line-red-700/75 text-fg-red'
           : warning
-          ? 'bg-amber-900/20 border-amber-700/40 text-amber-300'
-          : 'bg-violet-900/20 border-violet-700/40 text-violet-300'
+          ? 'bg-amber-500/11 border-amber-700/40 text-fg-amber'
+          : 'bg-violet-500/11 border-violet-700/40 text-fg-violet'
       }`}
     >
       {/* Status */}
       <div className="flex flex-col min-w-0">
         <span className={`text-xs font-bold uppercase tracking-wider ${
-          urgent ? 'text-red-400' : warning ? 'text-amber-400' : 'text-violet-400'
+          urgent ? 'text-fg-red-muted' : warning ? 'text-fg-amber-muted' : 'text-fg-violet-muted'
         }`}>
           {t('trial.active')}
         </span>
-        <span className="text-sm font-semibold text-white">
+        <span className="text-sm font-semibold text-fg-white">
           {daysLeft} {daysLeft === 1 ? t('trial.dayLeft') : t('trial.daysLeft')}
         </span>
       </div>

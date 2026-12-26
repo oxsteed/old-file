@@ -1,20 +1,12 @@
 'use strict';
 const AppError = require('../utils/appError');
 const warehouseService = require('../services/warehouseService');
+const { normalizeReceiptQuantities } = require('../utils/logisticsReceiptQuantities');
 const { buildActionContext } = require('../middleware/requireLogisticsAccess');
-const { getAvailableActions, getCapability } = require('../services/logisticsStateMachine');
-
-/**
- * Staff with warehouse.manage (or admins) see all records; everyone else is
- * scoped to their own buyer/recipient records. requireLogisticsCapability
- * attaches the resolved model as req.logisticsCapabilities on the customer
- * routes; the admin router does not run it, so fall back to req.isAdmin
- * there (preserving its existing behavior exactly).
- */
-function canSeeAllWarehouse(req) {
-  if (req.isAdmin) return true;
-  return !!getCapability(req.logisticsCapabilities, 'warehouse.manage');
-}
+const { getAvailableActions } = require('../services/logisticsStateMachine');
+const {
+  canSeeAllWarehouse, canSeeAssignedDeliveries, warehouseBuyerUserId, deliveryVisibility,
+} = require('../utils/logisticsWarehouseVisibility');
 
 // ─── Warehouses ───────────────────────────────────────────────
 
@@ -70,14 +62,14 @@ exports.createReceipt = async (req, res, next) => {
 
 exports.receiveInventory = async (req, res, next) => {
   try {
-    const { received_qty, shortage_qty, damaged_qty, storage_location, notes } = req.body;
-    if (received_qty === undefined) {
-      return next(new AppError('received_qty required', 400, 'validation_failed'));
-    }
-    const receipt = await warehouseService.receiveInventory(req.params.id, {
+    const { received_qty, shortage_qty, damaged_qty, storage_location, notes } = req.body || {};
+    const quantities = normalizeReceiptQuantities({
       receivedQty: received_qty,
-      shortageQty: shortage_qty||0,
-      damagedQty:  damaged_qty||0,
+      shortageQty: shortage_qty,
+      damagedQty: damaged_qty,
+    });
+    const receipt = await warehouseService.receiveInventory(req.params.id, {
+      ...quantities,
       storageLocation: storage_location,
       notes,
       actorUserId: req.user.id,
@@ -111,8 +103,7 @@ exports.listAllocations = async (req, res, next) => {
   try {
     // Non-staff callers only ever see their own buyer records; staff with
     // warehouse.manage (or admins) may optionally filter by buyer_user_id.
-    const seeAll = canSeeAllWarehouse(req);
-    const buyerUserId = seeAll ? (req.query.buyer_user_id || null) : req.user.id;
+    const buyerUserId = warehouseBuyerUserId(req);
     const result = await warehouseService.listAllocations({
       warehouseId:   req.query.warehouse_id,
       status:        req.query.status,
@@ -162,20 +153,9 @@ exports.listDeliveryOrders = async (req, res, next) => {
     const pool = require('../db');
     // Non-staff callers only ever see their own recipient records; staff
     // with warehouse.manage (or admins) may optionally filter by recipient.
-    const seeAll = canSeeAllWarehouse(req);
-    const assignedDistributor = !seeAll && ['reseller', 'franchise_buyer'].includes(req.logisticsRole);
-    const recipientUserId = seeAll ? (req.query.recipient_user_id || null) : req.user.id;
+    const { clause, params } = deliveryVisibility(req);
     const conditions = ['1=1'];
-    const params = [];
-    if (recipientUserId) {
-      const recipientParam = params.push(recipientUserId);
-      if (assignedDistributor) {
-        const assignedParam = params.push(recipientUserId);
-        conditions.push(`(d.recipient_user_id = $${recipientParam} OR d.assigned_to = $${assignedParam})`);
-      } else {
-        conditions.push(`d.recipient_user_id = $${recipientParam}`);
-      }
-    }
+    if (clause !== '1=1') conditions.push(clause);
     if (req.query.status) { conditions.push(`d.status = $${params.push(req.query.status)}`); }
 
     const result = await pool.query(
@@ -211,7 +191,7 @@ exports.getDeliveryOrder = async (req, res, next) => {
     const delivery = await warehouseService.getDeliveryOrder(req.params.id, {
       userId: req.user.id,
       isAdmin: canSeeAllWarehouse(req),
-      allowAssigned: !canSeeAllWarehouse(req) && ['reseller', 'franchise_buyer'].includes(req.logisticsRole),
+      allowAssigned: canSeeAssignedDeliveries(req),
     });
     if (!delivery) return next(new AppError('Delivery order not found', 404, 'not_found'));
     // Advisory, additive: which status transitions the viewer may perform

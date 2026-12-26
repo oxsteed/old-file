@@ -74,6 +74,17 @@ describeDb('work agreement anti-stall (P1-3-F07)', () => {
     await db.query(fs.readFileSync(path.join(__dirname, '../migrations/697_work_agreement_records_room.sql'), 'utf8'));
     await db.query(fs.readFileSync(path.join(__dirname, '../migrations/783_work_agreement_mutual_completion.sql'), 'utf8'));
     await db.query(fs.readFileSync(path.join(__dirname, '../migrations/794_warranty_claim_under_review.sql'), 'utf8'));
+    // D-2501 storage contract for the tables this fixture builds: drawn
+    // signatures store only as *_encrypted, legacy plaintext nullable.
+    // (The full migration also touches tables outside this fixture.)
+    await db.query(`ALTER TABLE work_agreement_signatures
+      ADD COLUMN signature_data_encrypted TEXT,
+      ALTER COLUMN signature_data DROP NOT NULL`);
+    await db.query(`ALTER TABLE work_agreement_change_orders
+      ADD COLUMN proposer_signature_data TEXT,
+      ADD COLUMN decider_signature_data TEXT,
+      ADD COLUMN proposer_signature_data_encrypted TEXT,
+      ADD COLUMN decider_signature_data_encrypted TEXT`);
     for (const id of [ids.helper, ids.customer]) await db.query('INSERT INTO users(id) VALUES($1)', [id]);
     await db.query('INSERT INTO jobs(id) VALUES($1)', [ids.job]);
   });

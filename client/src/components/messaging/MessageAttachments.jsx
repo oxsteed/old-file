@@ -44,7 +44,7 @@ export default function MessageAttachments({ attachments, metadata }) {
       {attachments.map((att, position) => {
         const key = att?.url || `${att?.type || 'att'}-${position}`;
         if (att?.type === 'shared_cart') {
-          return <SharedCartCard key={att.share_token || att.url || 'shared-cart'} att={att} />;
+          return <SharedCartCard key={att.shared_cart_id || att.share_token || att.url || 'shared-cart'} att={att} />;
         }
         if (isVoiceAttachment(att)) {
           return (

@@ -23,7 +23,8 @@ export default function AgreementCard({
   const { t } = useTranslation();
   const parsed = useMemo(() => (markerText ? parseAgreementMarker(markerText) : null), [markerText]);
   const agreementId = idProp || parsed?.id || initialAgreement?.id;
-  const token = tokenProp || parsed?.token || initialAgreement?.token || '';
+  // D-2861: only a legacy marker token is presented; cards carry no token.
+  const token = tokenProp || parsed?.token || '';
 
   const [agreement, setAgreement] = useState(initialAgreement);
   const [loading, setLoading] = useState(!initialAgreement && Boolean(agreementId));
@@ -46,7 +47,6 @@ export default function AgreementCard({
       if (parsed) {
         setAgreement({
           id: parsed.id,
-          token: parsed.token,
           status: parsed.status,
           version: parsed.version,
           title: parsed.title,
@@ -84,7 +84,7 @@ export default function AgreementCard({
         `/chat/agreements/${agreementId}/respond`,
         {
           action,
-          token: token || agreement?.token,
+          token: token || undefined,
           reason: action === 'decline' ? reason || undefined : undefined,
         },
         { headers: guestAuthHeaders || undefined },

@@ -101,7 +101,8 @@ async function fixture() {
     const language = params.get('lang') || 'en';
     const theme = params.get('theme') || 'light';
     const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales',language,'credit.json'),'utf8'));
-    const styles=fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditCardsPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/components/credit/CardSecurity.css'),'utf8');
+    const legacyStyles=fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditCardsPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/components/credit/CardSecurity.css'),'utf8');
+    const styles=fs.readFileSync(path.join(root,'src/index.css'),'utf8')+'\n'+legacyStyles+'\n'+['src/styles/FoodExperience.css','src/styles/FoodFinanceExperience.css','src/pages/food/ConsumerCreditExperience.css'].map(file => fs.readFileSync(path.join(root,file),'utf8')).join('\n');
     response.setHeader('Content-Type','text/html; charset=utf-8');
     response.end(`<html data-theme="${theme}" dir="${language==='ar'?'rtl':'ltr'}"><head><style>${styles}</style></head><body><div id="root"></div>
       <script>window.language=${JSON.stringify(language)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.writes=[];
@@ -201,6 +202,13 @@ test('redesign renders in five locales, themes, RTL, mobile and reduced motion',
       await page.getByRole('menuitem',{name:t.cardsAndAccount,exact:true}).click();
       const accountDialog=page.locator('dialog.ox-credit-drawer');
       await accountDialog.waitFor();
+      await accountDialog.getByText('••••89',{exact:true}).waitFor();
+      await accountDialog.getByText('••••78',{exact:true}).waitFor();
+      assert.equal(await accountDialog.getByText('8123456789',{exact:true}).count(),0);
+      assert.equal(await accountDialog.getByText('12345678',{exact:true}).count(),0);
+      const showButtons=accountDialog.getByRole('button',{name:t.showNumber,exact:true});
+      assert.equal(await showButtons.count(),2);
+      await showButtons.nth(0).click(); await showButtons.nth(0).click();
       await accountDialog.getByText('8123456789',{exact:true}).waitFor();
       await accountDialog.getByText('12345678',{exact:true}).waitFor();
       // The drawer docks to the inline end: right edge in LTR, left edge in RTL.

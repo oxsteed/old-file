@@ -28,7 +28,7 @@ const POLL_MAX_INTERVAL_MS = 15000;
  *      attempt. The parent must mint a NEW idempotency key for the retry.
  *  - showViewAll: render the "View all my payments" link.
  */
-export default function PaymentStatusPanel({ attempt: initialAttempt, poll = true, onRetry, showViewAll = false }) {
+export default function PaymentStatusPanel({ attempt: initialAttempt, poll = true, onRetry, showViewAll = false, confirmationError = null }) {
   const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const [attempt, setAttempt] = useState(initialAttempt);
@@ -163,6 +163,7 @@ if(attempt.status==='superseded')return <div className="lx-callout" role="status
 
       {active && (
         <>
+          {confirmationError && <p role="alert" className="lx-callout lx-callout--danger">{confirmationError}</p>}
           <ol className="lx-attempt-timeline" aria-label={tx('logistics.checkout.sections.status', 'Payment status')}>
             {steps.map((step) => (
               <li

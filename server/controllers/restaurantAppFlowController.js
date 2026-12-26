@@ -23,6 +23,9 @@ const {
   reserveInventoryForOrder,
   releaseInventoryForOrder,
   consumeInventoryForOrder,
+  restoreInventoryForRefundLines,
+  assertRestockFeasible,
+  normalizeRestockItems,
 } = require('../services/restaurantInventoryOrderService');
 const posTerminal = require('../services/restaurantPosTerminalService');
 const {
@@ -73,6 +76,7 @@ const runnerDispatch = require('../services/runnerDispatch');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
 const runnerActor = require('../services/runnerActor');
+const runnerBond = require('../services/runnerBond');
 const runnerTaskFactory = require('../services/runnerTaskFactory');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
@@ -92,7 +96,7 @@ const {
   consumeManagerApproval,
   linkApproval,
 } = require('../services/restaurantStaffIdentityService');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { stripReservedFoodOrderMetadata } = require('../services/foodOrderRefundCounter');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { getClientRequestId } = require('../utils/idempotency');
@@ -4029,13 +4033,12 @@ exports.reportDeviceIssue = async (req, res, next) => {
       [restaurantId]
     );
     if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
-    const ticket = await withTransaction(pool, async (client) => createLinkedSupportTicket(client, {
+    const ticket = await withTransaction(pool, async (client) => createSupportCase(client, {
       name: normalizeString(req.body.contactName || req.body.contact_name, 160) || `${restaurant.display_name} device`,
       email: normalizeString(req.body.contactEmail || req.body.contact_email, 255) || 'support@oxsteed.com',
       subject: normalizeString(req.body.subject, 240) || `Restaurant device issue: ${restaurant.display_name}`,
       category: 'technical',
       priority: normalizeString(req.body.priority, 20) || 'normal',
-      source: 'direct',
       metadata: {
         source: 'restaurant_device',
         restaurantId,
@@ -4047,8 +4050,9 @@ exports.reportDeviceIssue = async (req, res, next) => {
         appVersion: req.body.appVersion || req.body.app_version || device.app_version || null,
         platform: req.body.platform || device.platform || null,
       },
-      initialMessage: description,
+      message: description,
       clientRequestId,
+      clientMessageId: clientRequestId,
     }), 'restaurant_device_report_issue');
     if (!ticket.replayed) {
       scheduleSupportMessageNotifications({
@@ -6217,6 +6221,15 @@ exports.recordPosPayment = async (req, res, next) => {
         'idempotency_key_required'
       );
     }
+    // D-2700: explicit dish units physically returned with this refund.
+    // Money amount alone never restocks; restock is refund-only and rides
+    // the refund idempotency key.
+    const restockItems = normalizeRestockItems(req.body.restockItems ?? req.body.restock_items);
+    if (restockItems && paymentType !== 'refund') {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        restockItems: 'Restock lines are only accepted with a refund',
+      });
+    }
     const paymentContract = normalizeRestaurantPaymentMode(
       req.body.paymentMode || req.body.payment_mode,
       paymentType === 'external'
@@ -6281,11 +6294,19 @@ exports.recordPosPayment = async (req, res, next) => {
               { existingAmountCents: replayedAmountCents, requestedAmountCents: amountCents }
             );
           }
+          const inventoryRestore = restockItems
+            ? await restoreInventoryForRefundLines(client, {
+              restaurantId, orderId, locationId: order.location_id ?? null,
+              actorUserId: req.user.id, businessId: restaurant.business_id,
+              restockItems, idempotencyKey,
+            })
+            : null;
           const reconciliation = await reconcilePosOrderPayment(client, orderId);
           return {
             payment: replayedRefunds[0],
             payments: replayedRefunds,
             ...reconciliation,
+            ...(inventoryRestore ? { inventoryRestore } : {}),
             replayed: true,
           };
         }
@@ -6421,7 +6442,15 @@ exports.recordPosPayment = async (req, res, next) => {
         }
       }
 
+      let inventoryRestore = null;
       if (paymentType === 'refund') {
+        if (restockItems) {
+          inventoryRestore = await restoreInventoryForRefundLines(client, {
+            restaurantId, orderId, locationId: order.location_id ?? null,
+            actorUserId: req.user.id, businessId: restaurant.business_id,
+            restockItems, idempotencyKey,
+          });
+        }
         const walletRefund = await refundPosWalletCreditPayment(client, {
           restaurant,
           restaurantId,
@@ -6436,7 +6465,7 @@ exports.recordPosPayment = async (req, res, next) => {
           paymentContract,
           requestMetadata: req.body.metadata,
         });
-        if (walletRefund) return walletRefund;
+        if (walletRefund) return inventoryRestore ? { ...walletRefund, inventoryRestore } : walletRefund;
         const oxsteedCreditRefund = await refundPosOxsteedCreditPayment(client, {
           restaurant,
           restaurantId,
@@ -6451,7 +6480,7 @@ exports.recordPosPayment = async (req, res, next) => {
           request: req,
           paymentContract,
         });
-        if (oxsteedCreditRefund) return oxsteedCreditRefund;
+        if (oxsteedCreditRefund) return inventoryRestore ? { ...oxsteedCreditRefund, inventoryRestore } : oxsteedCreditRefund;
         // A generic (ledger-only) refund must never silently cover a
         // processor-backed card payment: the ledger would say "refunded"
         // while the customer's card was never actually refunded through
@@ -6842,7 +6871,12 @@ exports.recordPosPayment = async (req, res, next) => {
           idempotencyKey: idempotencyKey ? `receipt:${restaurantId}:${idempotencyKey}` : null,
         });
       }
-      return { payment, ...(paymentApproval ? { approval: paymentApproval } : {}), ...reconciliation };
+      return {
+        payment,
+        ...(paymentApproval ? { approval: paymentApproval } : {}),
+        ...(inventoryRestore ? { inventoryRestore } : {}),
+        ...reconciliation,
+      };
     });
     // P3-3-F07: a recorded POS refund notifies the customer in-app + email.
     // Replays are deduped by the notification idempotency key; best-effort
@@ -7230,6 +7264,11 @@ exports.refundPosCardPayment = async (req, res, next) => {
       200
     );
     if (!idempotencyKey) throw new AppError('Idempotency-Key is required', 400, 'idempotency_key_required');
+    // D-2701: restock lines are promised on the pending refund row and
+    // executed only when the processor refund settles; a failed or pending
+    // refund never restocks, and the promise counts against the line bound
+    // so two pending refunds cannot promise the same dish unit twice.
+    const restockItems = normalizeRestockItems(req.body.restockItems ?? req.body.restock_items);
     reservation = await withTransaction(pool, async (client) => {
       const { rows: [original] } = await client.query(
         `SELECT * FROM restaurant_pos_payments
@@ -7250,10 +7289,12 @@ exports.refundPosCardPayment = async (req, res, next) => {
         [restaurantId, idempotencyKey]
       );
       if (existing) {
+        const existingRestock = existing.metadata?.inventoryRestock?.lines || null;
         if (Number(existing.food_order_id) !== Number(original.food_order_id)
           || existing.payment_type !== 'refund'
           || Number(existing.amount_cents) !== amountCents
-          || Number(existing.metadata?.originalPaymentId) !== Number(original.id)) {
+          || Number(existing.metadata?.originalPaymentId) !== Number(original.id)
+          || JSON.stringify(existingRestock) !== JSON.stringify(restockItems)) {
           throw new AppError(
             'Idempotency-Key was already used for a different refund request',
             409,
@@ -7276,6 +7317,11 @@ exports.refundPosCardPayment = async (req, res, next) => {
       if (amountCents > refundableCents) {
         throw new AppError('Refund exceeds the remaining captured amount', 409, 'refund_exceeds_payment', { refundableCents });
       }
+      if (restockItems) {
+        await assertRestockFeasible(client, {
+          restaurantId, orderId: original.food_order_id, restockItems,
+        });
+      }
       const { rows: [refundPayment] } = await client.query(
         `INSERT INTO restaurant_pos_payments
            (restaurant_id, food_order_id, shift_id, payment_type, amount_cents, status,
@@ -7290,7 +7336,10 @@ exports.refundPosCardPayment = async (req, res, next) => {
           original.provider_payment_intent_id,
           idempotencyKey,
           normalizeString(req.body.reason || req.body.note, 1000),
-          JSON.stringify({ originalPaymentId: original.id }),
+          JSON.stringify({
+            originalPaymentId: original.id,
+            ...(restockItems ? { inventoryRestock: { lines: restockItems } } : {}),
+          }),
           req.user.id,
           original.location_id ?? null,
         ]
@@ -7298,7 +7347,24 @@ exports.refundPosCardPayment = async (req, res, next) => {
       return { original, refundPayment, replayed: false };
     });
     if (reservation.replayed && reservation.refundPayment.provider_refund_id) {
-      return res.json({ payment: reservation.refundPayment, replayed: true });
+      // A settled replay still completes a promised restock that a prior
+      // attempt could not record; the restore itself is replay-safe.
+      let inventoryRestore = null;
+      if (restockItems && reservation.refundPayment.status === 'refunded') {
+        inventoryRestore = await withTransaction(pool, (client) => restoreInventoryForRefundLines(client, {
+          restaurantId,
+          orderId: reservation.original.food_order_id,
+          locationId: reservation.original.location_id ?? null,
+          actorUserId: req.user.id,
+          businessId: restaurant.business_id,
+          restockItems,
+          idempotencyKey,
+        }));
+      }
+      return res.json({
+        payment: reservation.refundPayment, replayed: true,
+        ...(inventoryRestore ? { inventoryRestore } : {}),
+      });
     }
     const refund = await posTerminal.createRefund({
       paymentIntentId: reservation.original.provider_payment_intent_id,
@@ -7362,6 +7428,31 @@ exports.refundPosCardPayment = async (req, res, next) => {
       }
       return { payment: refundPayment, ...reconciliation };
     });
+    // D-2701: the processor money has settled outside our transaction, so
+    // the restock runs in its own transaction after the refund row commits.
+    // A restock failure never rewrites the settled money truth: it is
+    // returned as inventoryRestoreError for manager follow-up and a replay
+    // with the same key completes it.
+    if (restockItems && result.payment?.status === 'refunded') {
+      try {
+        result.inventoryRestore = await withTransaction(pool, (client) => restoreInventoryForRefundLines(client, {
+          restaurantId,
+          orderId: reservation.original.food_order_id,
+          locationId: reservation.original.location_id ?? null,
+          actorUserId: req.user.id,
+          businessId: restaurant.business_id,
+          restockItems,
+          idempotencyKey,
+        }));
+      } catch (restoreErr) {
+        result.inventoryRestoreError = {
+          code: restoreErr.code || 'inventory_restock_failed',
+          message: restoreErr.message,
+        };
+      }
+    } else if (restockItems) {
+      result.inventoryRestockPending = result.payment?.status === 'pending';
+    }
     // P3-3-F07: a settled processor card refund notifies the customer in-app
     // + email. Best-effort; the refund is settled.
     if (result.payment?.status === 'refunded' && result.order?.customer_id) {
@@ -9942,7 +10033,7 @@ async function loadCrewProofTask(userId, restaurantId, taskId) {
 
 async function presentCrewProof(proof) {
   if (!proof?.storage_key) return proof;
-  const signedUrl = await getSignedDownloadUrl(proof.storage_key, 3600);
+  const signedUrl = await getSignedDownloadUrl(proof.storage_key, 900);
   return {
     ...proof,
     file_url: signedUrl,
@@ -10219,6 +10310,8 @@ exports.updateRunnerDispatch = async (req, res, next) => {
       if (!canManage && String(currentTask.assigned_to || '') !== String(req.user.id)) {
         throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
       }
+      let assigneeTier = null;
+      let assigneeOffer = null;
       if (assignedTo) {
         // Completable assignment only (D-2437): one assignee truth for
         // both tiers. A member must hold a runner-work permission; an
@@ -10245,7 +10338,8 @@ exports.updateRunnerDispatch = async (req, res, next) => {
             };
           }
         }
-        await runnerActor.assertAssigneeCanWork(client, restaurant, assignedTo, { offer });
+        assigneeTier = await runnerActor.assertAssigneeCanWork(client, restaurant, assignedTo, { offer });
+        assigneeOffer = offer;
       }
       // Phase 1 (D-2318): custody guard. Assign/reassign/unassign only
       // before pickup; picked-up/en-route food is physically with the
@@ -10330,6 +10424,24 @@ exports.updateRunnerDispatch = async (req, res, next) => {
             currentTask.assigned_to, updated.assigned_to,
             normalizeString(req.body.reason, 1000)]
         );
+      }
+      if (updated && changesAssignment) {
+        // D-2681: cover follows custody. The old runner's reservation
+        // releases before the new runner's reserves, same transaction,
+        // so cover is never double-held or silently transferred.
+        await runnerBond.releaseBondForTask(client, {
+          taskId, actorUserId: req.user.id,
+          reason: updated.assigned_to ? 'reassigned' : 'unassigned',
+        });
+        if (updated.assigned_to && assigneeTier === 'independent'
+          && assigneeOffer?.cash_collection_required) {
+          await runnerBond.reserveBondForTask(client, {
+            restaurantId, locationId: updated.location_id, taskId,
+            runnerUserId: updated.assigned_to, actorUserId: req.user.id,
+            amountCents: assigneeOffer.total_cents,
+            currency: assigneeOffer.currency_code,
+          });
+        }
       }
       return updated;
     }, 'runner_dispatch_update');
@@ -10633,6 +10745,7 @@ exports.claimRunnerTask = async (req, res, next) => {
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const task = await withTransaction(pool, async (client) => {
+      let claimBond = null;
       const { rows: [claimPresence] } = await client.query(
         `SELECT is_online FROM restaurant_runner_presence
           WHERE restaurant_id = $1 AND runner_user_id = $2 FOR UPDATE`,
@@ -10692,6 +10805,13 @@ exports.claimRunnerTask = async (req, res, next) => {
             blockers: evaluation.blockers,
           });
         }
+        if (Boolean(claimTask.cash_collection_required)
+          || runnerActor.orderCashCollectionRequired(claimTask)) {
+          claimBond = {
+            amountCents: claimTask.total_cents,
+            currency: claimTask.currency_code || restaurant.currency_code || null,
+          };
+        }
       }
       const taskParams = [req.user.id, restaurantId, taskId];
       const taskLocationFilter = locationScope.mode === 'assigned'
@@ -10732,6 +10852,16 @@ exports.claimRunnerTask = async (req, res, next) => {
         );
         if (!existing) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
         throw new AppError('This delivery offer is no longer available', 409, 'runner_offer_unavailable');
+      }
+      if (claimBond) {
+        // D-2681: claiming a cash job reserves exactly the cash due,
+        // in the claim transaction. Insufficient cover rolls the
+        // claim back; the offer stays open for an eligible runner.
+        await runnerBond.reserveBondForTask(client, {
+          restaurantId, locationId: claimed.location_id, taskId,
+          runnerUserId: req.user.id, actorUserId: req.user.id,
+          amountCents: claimBond.amountCents, currency: claimBond.currency,
+        });
       }
       return claimed;
     });
@@ -11314,6 +11444,11 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
         }
       }
       await runnerCashLedger.appendLedgerEvents(client, ledgerEvents);
+      // D-2681: cover releases when cash is fully remitted or the
+      // settlement is voided, never on completion alone.
+      await runnerBond.releaseBondForSettlement(client, {
+        settlement: updated, actorUserId: req.user.id,
+      });
       return updated;
     }, 'restaurant_runner_settlement_upsert');
     res.status(201).json({ settlement });

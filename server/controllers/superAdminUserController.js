@@ -33,6 +33,7 @@ const adminAccountRequestService = require('../services/adminAccountRequestServi
 const { latestFreshAuthEvent, FRESH_AUTH_TTL_MINUTES } = require('../middleware/requireFreshAuth');
 const { userMatchesAnyRegion } = require('../middleware/regionAuth');
 const modeRoleUtil = require('../utils/modeRole');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 const LOGISTICS_ROLE_VALUES = Object.freeze([
   'individual_buyer',
   'business_buyer',
@@ -384,6 +385,9 @@ exports.createUserFull = async (req, res) => {
       ? (countriesUtil.hasRegions(country) ? String(state).toUpperCase().trim() : String(state).trim())
       : null;
 
+    const contact = userContactColumns(generateUserId(), {
+      email: normalizedEmail, phone: phone || null,
+    });
     const result = await withTransaction(db, async (client) => {
       const { rows } = await client.query(`
         INSERT INTO users (
@@ -395,7 +399,9 @@ exports.createUserFull = async (req, res) => {
           is_active,
           onboarding_completed, onboarding_status,
           contact_completed, profile_completed, terms_accepted,
-          created_at, updated_at
+          created_at, updated_at,
+          id, email_encrypted, email_blind_index,
+          phone_encrypted, phone_blind_index
         ) VALUES (
           $1, $2, $3, $4,
           $5, $6, $7, $8, $9, $10,
@@ -408,15 +414,15 @@ exports.createUserFull = async (req, res) => {
           -- but onboarding is not complete until the user finishes it.
           FALSE, 'onboarding_in_progress',
           TRUE, TRUE, FALSE,
-          NOW(), NOW()
+          NOW(), NOW(), $19, $20, $21, $22, $23
         )
         RETURNING id, first_name, last_name, email, role,
                   default_mode, logistics_role, membership_tier, subscription_status, is_active,
                   country, preferred_currency,
                   created_at
       `, [
-        first_name.trim(), last_name.trim(), normalizedEmail, passwordHash,
-        phone || null, city || null, normalizedState, zip_code || null, country, preferredCurrency,
+        first_name.trim(), last_name.trim(), contact.email, passwordHash,
+        contact.phone, city || null, normalizedState, zip_code || null, country, preferredCurrency,
         resolvedDefaultMode, resolvedLogisticsRole, resolvedRole, tier, subscription_status,
         // ADM-176: born unverified unless an in-person attestation in this
         // request verified the type; verification workflows set these flags.
@@ -426,6 +432,8 @@ exports.createUserFull = async (req, res) => {
         verifiedColumns.has('email_verified'),
         false,
         verifiedColumns.has('background_check_passed'),
+        contact.id, contact.email_encrypted, contact.email_blind_index,
+        contact.phone_encrypted, contact.phone_blind_index,
       ]);
 
       const newUser = rows[0];
@@ -742,6 +750,15 @@ exports.editUserFull = async (req, res) => {
 
         updates.push(`${f.column} = $${p++}`);
         values.push(writeVal);
+        // D-3100: email/phone writes dual-write ciphertext + blind
+        // index from the single helper, in the same statement.
+        if (f.key === 'email' || f.key === 'phone') {
+          const contact = userContactColumns(userId, { [f.key]: writeVal });
+          updates.push(`${f.key}_encrypted = $${p++}`);
+          values.push(contact[`${f.key}_encrypted`]);
+          updates.push(`${f.key}_blind_index = $${p++}`);
+          values.push(contact[`${f.key}_blind_index`]);
+        }
         changes.push({
           field:     f.key,
           oldValue:  oldVal,

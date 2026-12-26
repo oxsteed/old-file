@@ -1,4 +1,204 @@
 {
+  "pricingPage": {
+    "title": "Pricing",
+    "heading": "Simple pricing. No hidden fees.",
+    "subtitle": "Free to join. Review published platform fees, estimate your payment split, and check the exact total before you confirm.",
+    "loading": "Loading pricing.",
+    "loadError": "Pricing could not load. Please try again.",
+    "free": "Free",
+    "noCommission": "No commission",
+    "inviteOnly": "Invite only",
+    "pricedInDashboard": "Not priced yet",
+    "processingNote": "Card processing fees charged by the payment provider are separate and are not included above.",
+    "cashbackEstimate": "Cashback estimate",
+    "defaultRateNote": "This is the default rate. The exact assigned rate shows before you confirm.",
+    "defaultRate": "{{rate}}% default",
+    "minimumFee": "minimum {{amount}}",
+    "upToRate": "Up to {{rate}}%",
+    "paidByCustomer": "Paid by the customer",
+    "paidBySeller": "Paid by the seller",
+    "calculator": "Fee calculator",
+    "amount": "Amount",
+    "channel": "Channel",
+    "currency": "Currency",
+    "country": "Country",
+    "payment": "Payment",
+    "payCard": "Card",
+    "payCredit": "OxSteed Credit",
+    "payCash": "Cash",
+    "customerPays": "Customer pays",
+    "oxsteedFee": "OxSteed fee",
+    "sellerReceives": "Seller receives",
+    "cashback": "Cashback earned",
+    "payoutTiming": "Payout is released after the work or order completes.",
+    "quoteUnavailable": "The quote could not load. Try again.",
+    "quoteLoading": "Calculating the split…",
+    "quoteInvalidAmount": "Enter a positive amount within the supported precision and maximum shown.",
+    "countryUS": "United States",
+    "countryHT": "Haiti",
+    "quoteRate": "Rate",
+    "quoteMinimum": "The minimum fee applies to this amount.",
+    "quoteCapped": "The fee is capped for this amount.",
+    "trustHeading": "How pricing stays honest",
+    "trustNoHidden": "The OxSteed fee is its own line before you confirm. Minimum fees are shown next to the rate.",
+    "trustTemplatesFree": "Every business profile template is free.",
+    "trustFirstVerifyFree": "Your first required verification is free.",
+    "trustCashback": "Bonus Credit cashback is an estimate until it vests after the dispute window, and it is removed if a payment is refunded.",
+    "trustRefunds": "If a payment is refunded, the related OxSteed fee is handled with the refund.",
+    "personas": {
+      "customers": "Customers",
+      "helpers": "Helpers",
+      "businesses": "Businesses",
+      "restaurants": "Restaurants",
+      "retail": "Retail",
+      "stations": "Stations",
+      "verify": "Verify"
+    },
+    "channels": {
+      "job": "Helper job",
+      "food": "Restaurant order",
+      "retail": "Retail products",
+      "qr": "QR payment",
+      "invoice": "Business invoice",
+      "delivery": "Local delivery",
+      "consulting": "Consulting",
+      "logistics": "Logistics",
+      "consulting_starter": "Consulting, Starter plan",
+      "consulting_pro": "Consulting, Pro plan",
+      "consulting_elite": "Consulting, Elite plan",
+      "consulting_broker": "Consulting, Broker plan",
+      "featured_placement": "Featured placement",
+      "templates": "Business templates",
+      "pro_subscription": "Pro subscription",
+      "station_cashout": "Station cash-out",
+      "verify_optional": "Optional verification",
+      "verify_optional_credit": "Optional verification in Credit",
+      "verify_first_required": "First required verification"
+    },
+    "channelNotes": {
+      "job": "Platform fees on protected jobs paid through OxSteed. Review the fee before confirming.",
+      "food": "Platform commission on restaurant orders. Card processing fees are separate.",
+      "retail": "Platform commission on retail orders.",
+      "qr": "Platform commission on QR payments. Card processing fees are separate.",
+      "invoice": "Platform commission on business invoices paid by card.",
+      "delivery": "Platform fee on delivery. The delivery price depends on distance and package and is quoted before confirmation.",
+      "consulting": "Default OxSteed cut on completed consulting work. Each consultant can set a higher cut, and the exact cut shows before work starts.",
+      "logistics": "Default OxSteed markup on logistics orders. The exact markup and landed cost show before you confirm.",
+      "consulting_starter": "Commission on completed consulting work on the Starter plan.",
+      "consulting_pro": "Commission on completed consulting work on the Pro plan.",
+      "consulting_elite": "Commission on completed consulting work on the Elite plan.",
+      "consulting_broker": "Commission when a broker mediates the work.",
+      "featured_placement": "Not available for purchase yet.",
+      "templates": "All business profile templates are free. No purchase, no trial, no paid wall.",
+      "pro_subscription": "Pro is invite only until it graduates. No public price until then.",
+      "station_cashout": "Stations post a cash-out spread inside this band. The exact spread and cash amount show before you confirm.",
+      "verify_optional": "Optional identity badge. See the published denomination.",
+      "verify_optional_credit": "Published optional verification price when using OxSteed Credit.",
+      "verify_first_required": "Published price for the first required verification."
+    },
+    "publishedHeading": "Published platform fees",
+    "publishedNote": "Choose a country and currency to see published registry terms. The calculator estimates the split for your selected payment method.",
+    "audience": "Pricing by audience",
+    "noPublishedRates": "No public price is listed for this audience and selection.",
+    "ceilingLabel": "Maximum spread",
+    "defaultLabel": "Default rate",
+    "minimumLabel": "Minimum fee",
+    "maximumLabel": "Maximum fee",
+    "capLabel": "Rate cap",
+    "pricedCurrencyOnly": "This flat price is published in {{currency}} only.",
+    "scopedJobNote": "Job fees may depend on country and payment method. Use the calculator for the current selection.",
+    "estimateForChannel": "Estimate fee",
+    "calculatorNote": "Choose a service and payment method. This is an estimate, not a payment or a final quote.",
+    "precisionHint": "Use up to {{digits}} decimal places, without grouping separators. Calculator maximum: {{max}}.",
+    "estimateScope": "Estimate for {{country}} · {{currency}}.",
+    "estimateHeading": "Estimated split",
+    "feePayer": "Fee paid by",
+    "cashReceived": "Cash received (at maximum spread)",
+    "creditSubmitted": "Credit submitted",
+    "bandEstimateNote": "Cash-out uses the published maximum spread here. The station quotes its actual spread before confirmation.",
+    "taxNote": "Taxes are not included in this estimate."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Amount ({{currency}})",
+    "minimumMinor": "Minimum subtotal (whole minor units, {{currency}})",
+    "invalid": "Enter valid amounts using the restaurant’s currency precision.",
+    "unavailable": "Currency or amount could not be verified. Refresh before making changes."
+  },
+  "trust": {
+    "title": "Trust & Verification",
+    "yourStatusTitle": "Your verification status",
+    "backgroundNotPassed": "No passed background check on record",
+    "safetySummary": "Get practical tips on hiring, working with others, and staying safe on OxSteed.",
+    "safetyPrompt": "Need safety advice?",
+    "workLabel": "Reviews and completed work",
+    "identityLabel": "Identity verification",
+    "knowWhatTitle": "Know what to look for",
+    "guestStatus": "Sign in to view your status",
+    "redesignLead": "Understand what verification means, what you can check, and where to get help.",
+    "headline": "Trust is earned, not claimed.",
+    "metaTitle": "Trust & Verification | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "Used for the open roles link, not the pay calculation.",
+        "findInsightsBody": "Search a job title and choose a currency or country to see available pay data.",
+        "findInsights": "Find pay insights",
+        "aggregation": "How reports are used",
+        "workerReports": "Anonymous pay reports",
+        "postedRangesBody": "Pay ranges from OxSteed job postings with compensation details.",
+        "postedRanges": "Posted pay ranges",
+        "howInsightsWork": "How pay insights work",
+        "insightTitle": "Understand what work pays."
+      },
+      "resourcesKicker": "Career resources"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "Trust & Verification",
+    "community": "Community"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "Explore experience guides.",
+        "lead": "Choose how you use OxSteed and follow the steps from start to finish.",
+        "kicker": "A practical guide"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "Explore local helpers, jobs, skills, neighborhood stories and community guidance on OxSteed.",
+    "metaTitle": "Community | OxSteed",
+    "resources": {
+      "aboutBody": "These resources connect you to features already available on OxSteed. There is no separate community feed or board to join.",
+      "aboutTitle": "Take part in your community",
+      "reportBody": "Let us know if something needs attention.",
+      "reportTitle": "Report a concern",
+      "respectBody": "Our community expectations.",
+      "respectTitle": "Respect",
+      "privacyBody": "How we handle your information.",
+      "privacyTitle": "Privacy",
+      "welcomeTitle": "Keep our community welcoming.",
+      "storiesCta": "Read the blog",
+      "storiesBody": "Real examples and helpful insights from people doing work in their communities.",
+      "storiesTitle": "Local stories",
+      "learnCta": "Explore DIY guides",
+      "learnBody": "Build practical skills with clear, step-by-step guides for real-world work.",
+      "learnTitle": "Learn a skill",
+      "careersCta": "Browse careers",
+      "careersBody": "Explore job openings and ways to get involved with businesses in your area.",
+      "careersTitle": "Find local opportunities",
+      "offerBody": "Post what you need, from short-term projects to ongoing support.",
+      "offerTitle": "Offer or request help",
+      "helpersCta": "Browse helpers",
+      "helpersBody": "Connect with local helpers for everyday work around your home, property or business.",
+      "helpersTitle": "Find local help",
+      "lead": "Find the people, opportunities and stories that make your neighborhood work.",
+      "headline": "Connect with your community.",
+      "kicker": "Local resources"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Plan your visit",
     "steps": "Reservation request steps",
@@ -1707,10 +1907,15 @@
     "services": "Services",
     "help": "Help",
     "compactTagline": "Local help, food, and business services.",
-    "teamAccess": "Team access (Vortex)",
+    "teamAccess": "Team access",
     "creditTerms": "OxSteed Credit terms",
     "yourAccess": "Your OxSteed",
-    "systemStatus": "System status"
+    "verification": "Verification",
+    "needHand": "Need a hand?",
+    "needHandBody": "Chat with support, or reach us at the email and phone above.",
+    "chatWithSupport": "Chat with support",
+    "systemStatus": "System status",
+    "vortexRoleUnavailable": "Unavailable"
   },
   "nav": {
     "findHelp": "Find Help",
@@ -1719,6 +1924,7 @@
     "myWork": "My Work",
     "workspace": "Workspace",
     "businessWorkspace": "Business Workspace",
+    "businessWorkspaceNamed": "{{name}} · Business workspace",
     "foodOrders": "Food Orders",
     "myApplications": "My applications",
     "account": "Account",
@@ -1832,9 +2038,12 @@
     "resumeCode": "6-digit code",
     "resumeFailed": "That email and code did not match. Check them and try again.",
     "resumeHelp": "Started on another device? Enter the email and the 6-digit code from that signup to pick up where you left off.",
-    "resumeRestored": "Your signup details were restored. Enter your password to continue.",
+    "resumeRestored": "Your signup details were restored. Enter the same email verification code to finish.",
     "resumeSubmit": "Continue signup",
-    "resumeTitle": "Continue a signup you started"
+    "resumeTitle": "Continue a signup you started",
+    "inviteLoadFailed": "Could not check your invitation. Try again.",
+    "inviteActionFailed": "The invitation action could not be confirmed. Check your pending invitation again.",
+    "referralPreviewFailed": "The referral information could not be loaded. You can retry or continue without it."
   },
   "actions": {
     "cancel": "Cancel",
@@ -1970,6 +2179,7 @@
     "success": "Booking confirmed!"
   },
   "publicInvoice": {
+    "loadUnavailable": "We couldn’t load this invoice right now. Please try again.",
     "loadingTitle": "Loading invoice",
     "unavailableTitle": "Invoice unavailable",
     "notFound": "Invoice not found or has expired",
@@ -2012,6 +2222,7 @@
     "clarityBody": "Contact {{business}} before paying if a line item looks unfamiliar.",
     "poweredBy": "Powered by OxSteed secure invoices.",
     "statusLabels": {
+      "partial": "Partially paid",
       "draft": "Draft",
       "sent": "Sent",
       "issued": "Issued",
@@ -2288,6 +2499,24 @@
       "cursorChanged": "Your feed context changed. Refresh to start again."
     },
     "spaces": {
+      "spaceName": "Space name",
+      "spaceRegion": "City, region, or county",
+      "spaceDescription": "Description (optional)",
+      "category": "Category",
+      "submitReview": "Submit for review",
+      "submitting": "Submitting…",
+      "yourSuggestions": "Your suggestions",
+      "listEmpty": "No Spaces found yet.",
+      "categoryGeneral": "General",
+      "categoryFood": "Food & dining",
+      "categoryHelpers": "Local help",
+      "categoryJobs": "Jobs & opportunities",
+      "categoryBusinesses": "Businesses",
+      "categoryEvents": "Events",
+      "categoryMutualAid": "Mutual aid",
+      "statusPending": "Pending",
+      "statusApproved": "Approved",
+      "statusRejected": "Rejected",
       "suggestionSubmitted": "Space suggestion submitted for review.",
       "suggestionError": "We could not submit that suggestion.",
       "suggest": "Suggest a Space",
@@ -3159,7 +3388,9 @@
     "successTitle": "Request received",
     "successMessage": "Your request was recorded for review. Marketing is disabled in this browser. Contact privacy@oxsteed.com for follow-up.",
     "errorRequired": "Please enter your email address.",
-    "errorFailed": "We could not submit your request. Please try again later."
+    "errorFailed": "We could not submit your request. Please try again later.",
+    "localOptOutApplied": "Marketing is disabled in this browser.",
+    "accountOptOutApplied": "Your account's sale/sharing opt-out was also recorded."
   },
   "accessibilityPage": {
     "title": "Accessibility Statement",
@@ -3202,6 +3433,15 @@
     "cookiePolicy": "Cookie Policy",
     "gpc": "Global Privacy Control is on. Marketing stays off."
   },
+  "legalPage": {
+    "home": "Home",
+    "effectiveDate": "Last updated: {{date}}",
+    "sectionsAria": "Sections in {{title}}",
+    "goBack": "Go Back",
+    "goBackAria": "Go back to previous page",
+    "backToTop": "Back to top",
+    "backToTopAria": "Return to top of page"
+  },
   "termsPage": {
     "title": "Terms of Service",
     "loading": "Loading terms of service...",
@@ -3240,6 +3480,19 @@
       "20": "20. Modifications to These Terms"
     }
   },
+  "privacyDataDownload": {
+    "downloadFailed": "The download could not be completed. The link may already have been used. Ask support for a new export.",
+    "downloadStartedBody": "Your browser was asked to save the privacy data file. Keep it somewhere safe.",
+    "downloadingTitle": "Downloading your data…",
+    "downloadingBody": "Your export is downloading now.",
+    "downloadedTitle": "Download started",
+    "downloadedBody": "Your privacy data file has been downloaded. Keep it somewhere safe. The link works once and expires 24 hours after it was sent.",
+    "successToast": "Your privacy data is downloading.",
+    "errorTitle": "Link Invalid or Expired",
+    "errorInvalidLink": "This download link is invalid. Ask support for a new export.",
+    "errorExpired": "This download link has expired or was already used (links work once and last 24 hours). Ask support for a new export.",
+    "backToPrivacy": "Back to privacy settings"
+  },
   "privacyPage": {
     "title": "Privacy Policy",
     "lastUpdated": "Last updated: October 13, 2026",
@@ -3266,6 +3519,46 @@
     }
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Reseller approval",
+      "reviewScope": "Rules and lane snapshots are informational, not approvals. Queue counts reflect the current authorized shipment scope.",
+      "visibleQueue": "Visible shipments in review states",
+      "unknownRisk": "Unknown risk lanes",
+      "adminScope": "Platform-wide administrative read access",
+      "hidden": "Not visible",
+      "purchasable": "Purchasable",
+      "notPurchasable": "Not purchasable",
+      "previewCount": "Showing {{shown}} of {{total}} records",
+      "viewAll": "View all"
+    },
+    "fulfillment": {
+      "viewAllocation": "View allocation",
+      "activeReceipts": "Active receipts",
+      "location": "Location",
+      "tracking": "Tracking number",
+      "carrier": "Carrier",
+      "deliveryMethod": "Delivery method",
+      "destination": "Destination",
+      "products": "Products",
+      "quality": "Quality score",
+      "previous": "Previous",
+      "pagination": "Results pages",
+      "limitedRecords": "Only the records returned by this view are shown.",
+      "loadedRecords": "{{count}} loaded records.",
+      "listRange": "Showing {{from}}–{{to}} of {{total}} records.",
+      "receiptAccess": "Inventory receipts are available to warehouse operations staff.",
+      "accessUnavailable": "This section is not available for your current access."
+    },
+    "marketplace": {
+      "inactiveRules": "Inactive or unconfirmed rules",
+      "publishedRulesHint": "Published rules may apply alongside product, category and account-specific checks. This list is not an approval.",
+      "scopeUnavailable": "Current workspace data is unavailable.",
+      "businessSelectionRequired": "Choose an eligible business before creating a program.",
+      "casesEmptyNote": "No claims or refund cases recorded.",
+      "casesRecordedNote": "All recorded claims and refund cases, regardless of status.",
+      "claimsRecorded": "{{count}} recorded claims",
+      "loadedRecords": "Loaded records"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "Discard unsaved changes?",
@@ -3949,10 +4242,16 @@
         "body": "Each lane may require: Commercial Invoice, Packing List, Certificate of Origin, Phytosanitary Certificate, FDA clearance, CE markings, customs entry forms, or inspection reports. Requirements are lane- and category-specific."
       },
       "riskTiers": {
+        "prohibited": "Not permitted on this lane",
+        "restricted": "Manual compliance review",
+        "managed": "Enhanced due diligence",
+        "low": "Standard processing",
         "title": "Risk Tiers"
       }
     },
     "finance": {
+      "loadedScopeUnknown": "Showing {{loaded}} orders. The total is unavailable; figures are for loaded orders only.",
+      "loadedScope": "Showing {{loaded}} of {{total}} orders. Figures are for these loaded orders only.",
       "title": "Logistics Finance",
       "subtitle": "Overview of committed value, fees, and order economics.",
       "totalCommitted": "Total Committed",
@@ -3960,6 +4259,9 @@
       "orderCount": "Order Count",
       "inTransit": "In Transit Value",
       "simulator": {
+        "splitFulfillment": "Split fulfillment",
+        "estimateNote": "Estimate only; not a quote or a payment request.",
+        "unavailable": "A complete landed-cost estimate is unavailable. Try again.",
         "title": "Landed Cost Simulator",
         "productCost": "Product Cost / Unit (USD)",
         "quantity": "Quantity",
@@ -3992,6 +4294,7 @@
       },
       "error": "We couldn't load finance data right now. Please try again.",
       "kpis": {
+        "landedValue": "Loaded order landed value",
         "totalCommitted": "Total Committed",
         "depositsPaid": "Deposits Paid",
         "orders": "Orders",
@@ -4008,6 +4311,7 @@
         "status": "Status"
       },
       "refundForm": {
+        "invalid": "Select an available order, enter a reason, and enter a positive USD amount with up to two decimal places.",
         "title": "Request a Refund Review",
         "purchaseOrder": "Purchase Order",
         "selectOrder": "— Select order —",
@@ -4020,6 +4324,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Enter a nonnegative USD amount with up to two decimal places.",
       "title": "Logistics Operations",
       "subtitle": "Full control over lanes, suppliers, orders, shipments, warehouses, pricing, and compliance.",
       "loading": "Loading stats…",
@@ -4053,6 +4358,7 @@
         "claims": "Claims"
       },
       "warehouseTable": {
+        "totalReceipts": "Total receipts",
         "title": "Warehouses",
         "warehouse": "Warehouse",
         "activeReceipts": "Active Receipts",
@@ -4180,6 +4486,21 @@
       }
     },
     "status": {
+      "active": "Active",
+      "private_label": "Private label",
+      "procurement": "Procurement",
+      "pooled": "Pooled",
+      "direct_order": "Direct order",
+      "converting": "Converting",
+      "quoting": "Quoting",
+      "distributing": "Distributing",
+      "receiving": "Receiving",
+      "refunding": "Refunding",
+      "allocated": "Allocated",
+      "ready_for_pickup": "Ready for pickup",
+      "production_complete": "Production complete",
+      "deposit_collected": "Deposit collected",
+      "awaiting_deposit": "Awaiting deposit",
       "pending_review": "Pending review",
       "revisions_requested": "Revisions requested",
       "draft": "Draft",
@@ -5188,6 +5509,7 @@
       }
     },
     "checkout": {
+      "invalidSubject": "Choose exactly one order or campaign participant before continuing.",
       "backToDashboard": "Back to buyer dashboard",
       "backToOrder": "Back to order",
       "confirm": {
@@ -5203,6 +5525,7 @@
         "submitting": "Submitting payment…"
       },
       "errors": {
+        "cardConfirmation": "Card confirmation could not be completed. Check this attempt’s status before trying again.",
         "duplicate": "This payment was already submitted. Check the payment status instead of paying again.",
         "generic": "Something went wrong. Please try again.",
         "quoteChanged": "The quote changed while you were checking out. Review the new version before paying.",
@@ -5232,6 +5555,7 @@
       },
       "missingSubject": "No order or campaign was selected for checkout.",
       "payments": {
+        "pageCount": "Showing {{from}}–{{to}} of {{total}} payment attempts.",
         "awaitingBadge": "Awaiting settlement",
         "empty": "No payment attempts yet.",
         "headers": {
@@ -5268,6 +5592,7 @@
       },
       "returnTo": "Return to {{label}}",
       "schedule": {
+        "chooseInstallment": "Choose an unpaid installment explicitly.",
         "alreadySettled": "This installment is settled. Nothing more to pay.",
         "deposit": "Deposit",
         "dueNow": "Due now",
@@ -5473,6 +5798,14 @@
       "raised_note": "Funding deadline missed; raised for staff resolution. The campaign was not advanced."
     },
     "staff": {
+      "poStepup": "Enter a fresh authenticator code to authorize this purchase-order transition.",
+      "selfReviewBlocked": "The organizer cannot review their own campaign.",
+      "totalRecords": "{{count}} total records",
+      "actionRecorded": "Action recorded.",
+      "loadedRecords": "{{count}} records loaded",
+      "exceptions": "Review exceptions",
+      "reconciliation": "Payment reconciliation",
+      "quoteHistory": "Quote versions for this record",
       "title": "Logistics operations",
       "quoteEditor": "Prepare a buyer quote",
       "subject": "Order or participation",
@@ -5626,7 +5959,10 @@
       "statusPending": "Pending",
       "statusProcessing": "Processing",
       "statusPaid": "Paid"
-    }
+    },
+    "trialAccessNote": "All new accounts start with free Pro access, including account verification tools.",
+    "accountRecordsNote": "Your helper status, verification, and settlement records stay visible in the app without requiring a payment-account setup flow.",
+    "backgroundCheckAccessNote": "Available on every account, with or without Pro."
   },
   "adminUsers": {
     "list": {
@@ -5809,6 +6145,11 @@
           "replayed": "Replayed",
           "voided": "Voided"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Price override (minor units)",
+        "priceOverrideMinorHint": "Optional integer in each source item’s recorded currency (e.g. 1999 cents means $19.99 in USD). No currency conversion is applied.",
+        "priceOverrideInvalid": "Enter a nonnegative whole number of minor units."
       }
     }
   },
@@ -6003,6 +6344,57 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "A declaration counts toward pay only after a manager confirms it."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "No eligible coworkers are available for a swap.",
+        "disputesLoadError": "Could not load your disputes. Retry before opening a new dispute.",
+        "weekView": "Week view",
+        "noPublishedShift": "No published shift",
+        "today": "Today",
+        "nextWeek": "Next week",
+        "previousWeek": "Previous week",
+        "week": "Week",
+        "thisWeek": "This week",
+        "allPublished": "All published shifts",
+        "upcoming": "Upcoming shift"
+      }
+    },
+    "posDevice": {
+      "customTable": "Custom table label",
+      "moreQty": "Increase quantity of {{name}}",
+      "lessQty": "Decrease quantity of {{name}}",
+      "shiftSince": "Since {{time}}",
+      "updated": "Menu updated {{time}}",
+      "degraded": "Needs attention",
+      "offline": "Offline",
+      "connected": "Network available",
+      "activeTicket": "Active ticket"
+    },
+    "kiosk": {
+      "orderHere": "Order here"
+    },
+    "queue": {
+      "readyHint": "These orders are ready at the counter.",
+      "preparingHint": "We’re getting these orders ready.",
+      "title": "Order status"
+    },
+    "merchantHome": {
+      "todayAt": "Today at {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "No tax rules have been configured.",
+      "emptyPromotions": "No promotions yet.",
+      "emptyStore": "No menu items are available for this store yet.",
+      "draft": "Draft",
+      "published": "Published",
+      "categories": "Categories",
+      "brandScopeBody": "You are editing the restaurant-wide menu. To change a price or availability for one location, use its store menu override.",
+      "brandScopeTitle": "Restaurant catalog (shared)",
+      "title": "Menu manager"
+    },
     "storeMenu": {
       "title": "Store menu",
       "hint": "Prices and availability apply only to this store. Brand and inventory restrictions still apply.",
@@ -6131,7 +6523,10 @@
       "suspendedNotice": "This restaurant is suspended. Ordering is disabled until it is reactivated.",
       "posShiftCloseError": "Could not close the POS shift.",
       "csvFailedSummary": "{{count}} rows failed: {{rows}}",
-      "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} items imported and published.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "No team members or stores are available to assign.",
+      "locationAccessMixedRoles": "Mixed store roles; choose a role to replace them.",
+      "locationWorkspaceEmpty": "No locations yet. Add a store to get started."
     },
     "creditCenter": {
       "recentFallback": "Recently",
@@ -6307,6 +6702,7 @@
       "multipleOpenShifts": "{{count}} shifts are open. Orders are using the first shift shown. Close the extra shifts before taking new orders."
     },
     "restaurant": {
+      "customizeItem": "Customize",
       "promoErrors": {
         "generic": "This promo code can't be used on this order.",
         "promo_sign_in_required": "Sign in to use a promo code.",
@@ -7455,7 +7851,9 @@
       "workspaceUnavailable": "That workspace is no longer available, so you’re viewing Personal Home.",
       "workspaceReady": "Your approved workspace is ready.",
       "openWorkspace": "Open your workspace",
-      "workspaceLinksUnavailable": "Workspace links unavailable, retrying."
+      "workspaceLinksUnavailable": "Workspace links unavailable, retrying.",
+      "workspaceLinksLoading": "Loading workspace links...",
+      "workspaceLinksUnavailableNoRetry": "Workspace links are unavailable right now."
     },
     "accessUpdated": "Your access was updated.",
     "viewStatus": "View status",
@@ -7984,5 +8382,972 @@
     },
     "backToOxsteed": "Back to OxSteed",
     "actionFailed": "We could not complete that action. Please try again."
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
+    "accountingEmpty": "No records have been returned yet.",
+    "approvalUnavailable": "Credit approval or funding policy could not be verified. Refresh to check the current state.",
+    "reconciliation": "Location reconciliation",
+    "related": "Related operations",
+    "notes": "Finance notes",
+    "unknown": "Unavailable",
+    "loading": "Loading",
+    "notApplicable": "Not available yet",
+    "payable": "Partner payable balance",
+    "exposure": "Outstanding customer credit",
+    "reserve": "Prepaid credit reserve",
+    "wallet": "Available wallet earnings",
+    "summary": "Separate finance balances",
+    "title": "Restaurant finance"
+  },
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Enter a whole-number amount between 1 and {{max}} minor units.",
+    "refundFullPlaceholder": "Leave blank for full refund",
+    "refundMinorUnits": "(minor units, optional)",
+    "refundAmount": "Partial refund amount"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "dismissed": "Dismissed",
+      "resolved": "Resolved",
+      "open": "Open"
+    },
+    "statusLabel": "Status"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Shared",
+      "runner": "Runner",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurant"
+    },
+    "statusLabels": {
+      "escalated": "Escalated",
+      "reopened": "Reopened",
+      "closed": "Closed",
+      "resolved": "Resolved",
+      "resolution_offered": "Resolution offered",
+      "investigating": "Investigating",
+      "awaiting_oxsteed": "Awaiting OxSteed",
+      "awaiting_customer": "Awaiting customer",
+      "awaiting_restaurant": "Awaiting restaurant",
+      "new": "New"
+    },
+    "ownerLabel": "Owner",
+    "statusLabel": "Status"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Enter a positive whole-number amount in minor units.",
+    "amountPlaceholder": "Amount in minor units",
+    "offeredResolution": "Offered resolution: {{resolution}} ({{amount}} minor units)",
+    "resolutionQueued": "Resolution queued for a second administrator. No funds have moved."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} minor units; currency not recorded",
+    "customerRequired": "Enter a customer ID or email for the integrity check.",
+    "reconciliationScope": "Reconciliation covers the entire restaurant. Customer filters apply only to customer integrity checks and statements.",
+    "integrityConfirm": "This check may lock the selected customer’s wallet if integrity verification fails. Continue?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No payout adjustments on this page.",
+      "adjustmentsPageOnly": "Adjustments on this page"
+    }
+  },
+  "oxsteedParcels": {
+    "adminDisable": "Disable",
+    "adminEnable": "Enable",
+    "adminSwitches": "Service switches",
+    "adminBondEvidence": "Custody evidence: {{custodian}}; bond reserved {{reserved}}; slash preview {{slash}}",
+    "adminPoolLine": "Premiums {{premiums}}, payouts {{payouts}}, bond forfeitures {{forfeitures}}, balance {{balance}}, cap {{cap}}, partner refunds owed {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Merchant services",
+      "diaspora_enabled": "Diaspora shipments",
+      "last_mile_enabled": "Last-mile delivery",
+      "station_parcels_enabled": "Station parcels",
+      "enabled": "Logistics enabled"
+    },
+    "updateDriverBond": "Update driver bond",
+    "offersEmpty": "No available parcel runs right now.",
+    "driverNotRegistered": "Register as a driver to see available runs.",
+    "quoteRequired": "Get an up-to-date price before sending. Choose both stations and confirm the contents declaration.",
+    "quoteEstimate": "Estimated total: {{total}}. The server recalculates the price when you send the parcel."
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "The review note could not be loaded.",
+    "invalidFilter": "A campaign filter is invalid. Clear or update the filters.",
+    "joinFailed": "Could not confirm your commitment. Please try again.",
+    "joinInvalid": "Enter a positive whole quantity and a two-letter country code if supplied.",
+    "depositRate": "Deposit per unit ({{rate}})",
+    "amountInvalid": "Enter a valid nonnegative USD amount with up to two decimal places.",
+    "depositInvalid": "Enter a deposit fraction between 0 and 1.",
+    "depositFraction": "Enter a fraction from 0 to 1 (for example, 0.30 means 30%).",
+    "pricingUnknown": "Some current pricing was not returned. Leave those fields unchanged to keep the saved amounts.",
+    "searchPartial": "Searching the first {{searched}} of {{total}} campaigns. Narrow the lane or status to search more precisely."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Express",
+      "courier": "Courier",
+      "multimodal": "Multimodal freight",
+      "rail": "Rail freight",
+      "road": "Road freight",
+      "sea_lcl": "Sea freight (LCL)",
+      "sea_fcl": "Sea freight (FCL)",
+      "air": "Air freight"
+    },
+    "noMatchingListings": "No approved listings match this search.",
+    "volume": "Volume (m³)",
+    "status": {
+      "refund_pending": "Refund pending",
+      "restocked": "Restocked",
+      "inspected": "Inspected",
+      "in_custody": "In custody",
+      "dropped_off": "Dropped off",
+      "requested": "Requested",
+      "archived": "Archived",
+      "paused": "Paused",
+      "active": "Active",
+      "distributed": "Distributed",
+      "allocation_ready": "Ready for allocation",
+      "receiving": "Receiving",
+      "delivered_to_warehouse": "Delivered to warehouse",
+      "transshipment": "Transshipment",
+      "consolidating": "Consolidating",
+      "origin_received": "Received at origin"
+    },
+    "cadenceValue": {
+      "monthly": "Monthly",
+      "biweekly": "Every two weeks",
+      "weekly": "Weekly",
+      "daily": "Daily"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Return to seller",
+      "dispose": "Dispose",
+      "resale": "Resale",
+      "restock": "Restock"
+    },
+    "reason": {
+      "other": "Other",
+      "changed_mind": "Changed mind",
+      "quality": "Quality issue",
+      "wrong_item": "Wrong item",
+      "damaged": "Damaged"
+    },
+    "documentError": "Could not open this document. Try again.",
+    "downloadDocument": "Download",
+    "documents": "Documents",
+    "weekday": "Day of the week",
+    "cadence": "Frequency",
+    "disposition": "Disposition",
+    "conditionNotes": "Condition notes (optional)",
+    "productId": "Supplier product ID (optional)",
+    "orderId": "Purchase order ID (optional)",
+    "optionalReferences": "Order and product references are optional.",
+    "quantity": "Quantity",
+    "latest100": "Showing up to the 100 most recent records.",
+    "invalidValues": "Check the required fields and enter valid values.",
+    "saved": "Saved successfully.",
+    "category": "Category",
+    "searchTitle": "Search product titles",
+    "listingCount": "{{count}} approved listings",
+    "shipmentCount": "{{count}} shipments"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Use an authenticator code",
+    "useBackup": "Use a backup code",
+    "passwordPrompt": "Sign in using your linked OxSteed account password.",
+    "identityPrompt": "Use the internal name and security key issued to you.",
+    "additionalVerification": "2FA if required",
+    "enterPassword": "Enter password",
+    "verifyIdentity": "Verify access identity",
+    "steps": "Sign-in steps"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Next",
+    "previousPage": "Previous",
+    "noEligibleAllocation": "No ready or released allocation is available in this loaded list.",
+    "currentStatus": "Current status:",
+    "releaseMessage": "Record this allocation as released to its designated recipient? The server checks the final balance and fulfillment requirements before releasing.",
+    "scheduledDate": "Scheduled date",
+    "receiptRef": "Receipt reference",
+    "receiptsNotClosed": "Receipts not closed",
+    "areaSqft": "Floor area (ft²)",
+    "warehouseCode": "Warehouse code *",
+    "actionUnavailable": "This action is unavailable for the current record or permissions.",
+    "actionFailed": "The action could not be completed. Check the current record and try again.",
+    "actionSaved": "Update saved.",
+    "noApprovalRule": "No approval required by this rule",
+    "purchaseBlocked": "Purchase not permitted by rule",
+    "rulesNotice": "Country rules are policy indicators, not confirmation of shipment clearance.",
+    "readOnly": "Your current role cannot perform these actions. Records may be limited to your authorized scope.",
+    "showing": "Showing {{shown}} of {{total}}",
+    "loaded": "{{count}} records loaded"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "Approve and activate {{name}} for sourcing?",
+    "viewSupplier": "View supplier"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "Fixed amount (USD cents)",
+    "maxUsd": "Maximum (USD)",
+    "fixedUsd": "Fixed (USD)",
+    "invalidAmounts": "Enter a nonnegative decimal rate (up to four decimal places) or whole USD cents within range."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "Enter a valid nonnegative markup decimal and customs complexity from 1 to 5.",
+    "noActiveLanes": "No active lanes returned.",
+    "activeOnly": "Only active lanes are returned by this view. Inactive lanes are not listed here."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "No country access rules returned.",
+    "allBuyerTypes": "No types selected means all buyer types.",
+    "buyerTypes": "Allowed buyer types",
+    "approvalRequired": "Approval required",
+    "purchasable": "Purchasable",
+    "visible": "Visible",
+    "categoryRequired": "Enter a category.",
+    "category": "Category",
+    "editExisting": "Edit country access rule",
+    "policyExplanation": "These rules apply to a specific country and category. Visibility, purchasing and approval are separate settings; other lane, product and buyer checks may still apply.",
+    "policySubtitle": "Manage category-specific visibility, purchasing and approval rules by country."
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "No available balance",
+      "in_transit": "In transit",
+      "cancelled": "Cancelled",
+      "canceled": "Cancelled",
+      "failed": "Failed",
+      "paid": "Paid",
+      "created": "Created",
+      "requested": "Requested",
+      "inactive": "Inactive",
+      "active": "Active",
+      "verified": "Verified",
+      "pending": "Pending"
+    },
+    "instantAmountNote": "The final amount is determined from the available instant balance when the payout is processed.",
+    "payoutResult": "Payout result",
+    "payoutAccessPending": "Payout destination changes require active helper access and completed onboarding.",
+    "instantPayoutTitle": "Instant payout",
+    "statusUnavailable": "Status unavailable",
+    "recentPayoutRequests": "Recent payout requests",
+    "minimumPayout": "Minimum {{amount}}",
+    "noCurrencyBalances": "No recorded currency balances available.",
+    "payoutPrimaryCurrency": "Headline balance · {{currency}}",
+    "reportedFormFlag": "Report’s 1099 requirement flag",
+    "reportNotice": "Reporting notice",
+    "expenseBreakdown": "Reported expense breakdown",
+    "taxCurrencyUnknown": "The report has no recorded currency or conversion basis. Values below are the reported figures only, not currency-normalized amounts.",
+    "openBooking": "Open booking",
+    "invoiceNotFound": "This invoice is unavailable to your account.",
+    "showingRecords": "Showing {{shown}} of {{total}}",
+    "overdueOnPage": "{{count}} overdue invoices on this page",
+    "currencyUnavailable": "Currency not recorded",
+    "unknownInvoiceCurrency": "{{count}} invoices have no recorded currency and are excluded from these totals.",
+    "pageAmountsNote": "Amounts are grouped by recorded currency for loaded invoices only.",
+    "loadedInvoiceTotals": "Totals on this page"
+  },
+  "qrLanding": {
+    "receivingFinalDesc": "Check your approved receiving access and payment setup. Then create a code to share.",
+    "receivingFinalTitle": "Ready to set up a payment code?",
+    "receivingFees": "Applicable platform and payment processing fees apply when customers pay by card. Check the pricing and payment details before collecting payment.",
+    "receivingAudienceDesc": "Create payment links for your products or services once your receiving access and payout setup are ready.",
+    "receivingAudienceTitle": "Eligible business owners",
+    "receivingFaq": "Card payments are processed through your connected payment account. Complete the setup and check your payout status before receiving payments.",
+    "receivingStep3": "Customers scan and pay in their browser. Payment processing and payout timing depend on the payment provider.",
+    "receivingStep1": "With approved helper or business access and charges enabled, set a fixed amount or let the customer enter it.",
+    "receivingCta": "Set up payment QR",
+    "studioCta": "Open QR Studio",
+    "receivingSubtitle": "Create a payment link after your professional receiving access and payout setup are ready. Or make a QR code for a link or label in QR Studio."
+  },
+  "qrGenerator": {
+    "templateOptions": "Label templates",
+    "pageRange": "Showing {{from}}–{{to}} of {{total}} saved codes",
+    "loadedCodes": "Codes loaded",
+    "noSavedCodes": "No saved codes in this view yet. Create and save a code to reuse it later."
+  },
+  "invoices": {
+    "stripeConfirmRetry": "Your card payment was confirmed by Stripe. Invoice confirmation did not finish. Retry confirmation; do not pay again."
+  },
+  "escrowPolicy": {
+    "timeline": {
+      "fiveSevenBusinessDays": "5–7 business days",
+      "threeBusinessDays": "3 business days",
+      "dayZero": "Day 0"
+    },
+    "acceptance": {
+      "readOnlyNotice": "This page is informational only. It does not record a signature or acceptance."
+    }
+  },
+  "qrPay": {
+    "accessApplications": "Open Applications",
+    "accessUnknown": "We couldn't confirm receiving access yet. Try again before creating a payment code.",
+    "accessChecking": "Checking receiving access",
+    "accessRequired": "Creating and reactivating payment codes requires approved helper or business access. You can still turn off existing codes.",
+    "accessTitle": "Professional access required",
+    "amountCurrency": "Amount ({{currency}})",
+    "creditPaidConfirmed": "Your OxSteed Credit payment was received.",
+    "receiptUnavailable": "This receipt could not be verified. Check the link or try again.",
+    "amountRange": "Enter an amount between {{min}} and {{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Showing latest {{count}} records.",
+    "currencyBreakdown": "Additional currency totals",
+    "statCompletedPurchases": "Completed purchases"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Enter a valid positive restaurant ID."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Payout request submitted; check the latest status."
+  },
+  "superPayouts": {
+    "chargeStatus": "Charge status"
+  },
+  "superMoney": {
+    "currencyNotReported": "Currency unavailable; reported smallest-unit amount",
+    "reportingCurrency": "Headline reporting currency: USD. Separate currency records are not combined.",
+    "reportedMinorUnits": "reported smallest-unit amount",
+    "perCurrency": "Reported by currency",
+    "metricUnknown": "Status unavailable"
+  },
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "Franchise applications"
+      },
+      "recordsUnverified": "No records returned. Data completeness has not been confirmed."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "{{count}} records loaded",
+    "ownCommission": "A different administrator must decide your own commission."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "UTC period: {{from}} to {{to}} (end exclusive, or current time for this month).",
+      "grossCommission": "Gross commission",
+      "recentPayouts": "Recent payouts · all programs",
+      "invalidPeriod": "Choose a valid past or current month.",
+      "pendingNotGuaranteed": "Subject to claim eligibility",
+      "allPrograms": "Account overview · all programs",
+      "selectProgram": "Select a program",
+      "settings": "Program closure",
+      "catalog": "Kits & catalog",
+      "fulfillment": "Orders & returns",
+      "earnings": "Earnings & statements",
+      "referrals": "Referral links & outcomes",
+      "overview": "Overview",
+      "sections": "Partner workspace"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "Required",
+          "pending": "Pending",
+          "verified": "Verified"
+        },
+        "noLoadedSweepFailures": "No open sweep failures were returned.",
+        "directoryScope": "{{count}} lender profiles loaded; up to 500 recent profiles.",
+        "queueScope": "Loaded {{count}} records; up to 100 per queue.",
+        "loadedDue": "Loaded due payouts not yet queued",
+        "loadedPending": "Loaded queue items, not a global total",
+        "permissionRequired": "You do not have the permission required for this action or read.",
+        "closeCheck": "Request early closure of raise {{id}}? The server checks its current status before allowing closure.",
+        "invalidRaise": "Enter a title, exact positive USD goal, valid rate and term.",
+        "confirmRaise": "Create draft {{title}} with goal {{goal}}, annual rate {{rate}} basis points and term {{term}} months?",
+        "confirmInvite": "Propose an invitation for {{email}}? A different administrator must approve sending it.",
+        "confirmAction": "{{action}} for {{record}}. Amount: {{amount}}.",
+        "confirmTitle": "Confirm administrative action"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Cancelled",
+        "rejected": "Rejected",
+        "released": "Released",
+        "pending_second_approval": "Awaiting second approval",
+        "pending_first_approval": "Awaiting first approval",
+        "notice_period": "Notice period"
+      },
+      "retryWithdrawal": "Retry same withdrawal",
+      "withdrawalUnknown": "The withdrawal request outcome could not be confirmed. Retry the same request rather than create another.",
+      "withdrawalConfirm": "Confirm withdrawal request",
+      "withdrawalReviewDetails": "Request {{amount}} from {{position}} ({{kind}}).",
+      "withdrawalReview": "Review withdrawal request",
+      "withdrawalInvalid": "Enter a valid USD amount within the selected position.",
+      "noActivePosition": "No active position is available for withdrawal.",
+      "bankLinked": "Bank account linked · ending {{lastFour}}",
+      "reviewAgreement": "Review agreement",
+      "agreementVersion": "Current agreement version {{version}}",
+      "agreementSigned": "Signed version {{version}}"
+    },
+    "invite": {
+      "restart": "Start invitation verification again",
+      "steps": {
+        "done": "Complete",
+        "email": "Verify and create",
+        "invite": "Invitation"
+      }
+    },
+    "dashboard": {
+      "noTax": "No tax statements recorded yet.",
+      "noWithdrawals": "No withdrawal requests recorded.",
+      "noPayout": "No upcoming payout is recorded.",
+      "noPositions": "No positions recorded yet."
+    },
+    "calculator": {
+      "invalidTerms": "The terms or remaining capacity cannot be calculated precisely.",
+      "illustrationNotice": "Illustration only. Returns and dates assume the stated terms and full repayment; they are not guaranteed."
+    },
+    "raise": {
+      "fundingResumeUnavailable": "No further payment or proof action is available here. Check your dashboard for the current position.",
+      "commitmentStatus": "Commitment {{id}} · recorded status: {{status}}",
+      "status": {
+        "pending_open_approval": "Awaiting approval",
+        "draft": "Draft",
+        "closed": "Closed",
+        "fully_funded": "Fully funded",
+        "open": "Open"
+      },
+      "paymentSubmitted": "Payment submitted. Check your position for confirmation; interest begins only after funds are confirmed.",
+      "retryReservation": "Retry same reservation",
+      "fundingUnknown": "We could not confirm the reservation outcome. Retry the same request or check your dashboard before creating another.",
+      "confirmReservation": "Confirm reservation",
+      "reviewDetails": "Reserve {{amount}} with a {{interval}}-month payout interval using {{method}}.",
+      "reviewTitle": "Review reservation",
+      "reserved": "Reserved",
+      "funded": "Already funded",
+      "remaining": "Remaining capacity"
+    },
+    "raises": {
+      "empty": "No open raises are available right now.",
+      "intro": "Review available raises and their terms before estimating returns."
+    },
+    "common": {
+      "actionFailed": "The action could not be confirmed.",
+      "loadFailed": "Unable to load this information.",
+      "cancel": "Cancel",
+      "retry": "Retry"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "Start a new application"
+    },
+    "common": {
+      "draftOutcomeUnknown": "The draft outcome could not be confirmed. Check your raises before trying to create it again.",
+      "agreementReapply": "An approved application cannot accept a new agreement here. If you have no live commitment, you can withdraw it and start a new application.",
+      "agreementRead": "I have read the controlling agreement shown above.",
+      "agreementUnavailable": "The current agreement cannot be reviewed or verified here. Acceptance and investment actions that require it are unavailable until the controlling agreement is accessible.",
+      "sectionLoadFailed": "This information could not be loaded. Try again before continuing."
+    }
+  },
+  "consultingWorkspace": {
+    "unavailable": "Not available",
+    "availabilityUnavailable": "Availability could not be loaded. Try again later.",
+    "endAfterStart": "The end time must be after the start time.",
+    "workspaceNavigation": "Consultant workspace sections",
+    "paidReturned": "Paid in returned records",
+    "noPayoutRecords": "No payout records returned",
+    "invalidProposalPrice": "Enter a valid amount for the selected currency.",
+    "followUpTimezone": "Follow-up ({{zone}})",
+    "invalidFollowUp": "Choose a valid local follow-up time."
+  },
+  "consultingFeedbackPage": {
+    "meta": "Session feedback - OxSteed Consulting",
+    "submittedMeta": "Feedback submitted - OxSteed Consulting",
+    "thankYou": "Thank you!",
+    "thanksBody": "Your feedback has been submitted. It helps us improve our consulting services.",
+    "invalid": "This feedback link is invalid, expired, or has already been used.",
+    "error": "Your feedback could not be submitted. Please try again.",
+    "eyebrow": "Consulting session",
+    "heading": "How was your consulting session?",
+    "intro": "Your feedback helps us improve our services.",
+    "ratingLabel": "Rate your session",
+    "ratingChoice": "Rating: {{count}} of 5",
+    "selectRating": "Select a rating",
+    "rating": {
+      "1": "Poor",
+      "2": "Fair",
+      "3": "Good",
+      "4": "Very good",
+      "5": "Excellent"
+    },
+    "comments": "Additional comments (optional)",
+    "placeholder": "Tell us about your session…",
+    "name": "Your name (optional)",
+    "email": "Your email (optional)",
+    "privacy": "Name and email are optional. Your feedback is linked to your consulting session.",
+    "submitting": "Submitting…",
+    "submit": "Submit feedback"
+  },
+  "consulting": {
+    "intake": {
+      "redesign": {
+        "stepOf": "Step {{step}} of {{total}}",
+        "loadingConsultant": "Checking consultant availability…",
+        "retry": "Retry",
+        "loadingConsultants": "Loading consultants…",
+        "noConsultants": "No approved consultants are listed right now. You can still submit your intake."
+      }
+    }
+  },
+  "consultingPortal": {
+    "redesign": {
+      "loadingPortal": "Loading your consulting workspace…",
+      "loadingEngagements": "Loading shared engagements…",
+      "loadingSchedule": "Loading appointment details…",
+      "loadingItems": "Loading action items…",
+      "noPackages": "No session packages are available right now.",
+      "phaseTitle": "Active phase progress",
+      "phaseBody": "See where your business is in the consulting roadmap.",
+      "itemsTitle": "Action items and due dates",
+      "itemsBody": "Keep track of next steps between sessions.",
+      "filesTitle": "Deliverables and consultant contact",
+      "filesBody": "Download shared files and review next steps.",
+      "intakeLabel": "1. Intake",
+      "intakeTitle": "Tell us what you are building",
+      "intakeBody": "Share your skill, market, setup needs, urgency and package choice.",
+      "strategyLabel": "2. Strategy",
+      "strategyTitle": "Receive a roadmap",
+      "strategyBody": "Your consultant organizes the work into phases, deliverables and action items.",
+      "executionLabel": "3. Execution",
+      "executionTitle": "Track your work here",
+      "executionBody": "Review sessions, shared files, responsibilities and next steps in one workspace."
+    }
+  },
+  "consultingUx": {
+    "initialTier": "Initial",
+    "actionUnavailable": "This action is not available for the current record.",
+    "activePackages": "Active packages",
+    "analyticsIntro": "Review recorded intake, scheduling, feedback and consultant performance.",
+    "changeRequestOnly": "An existing appointment date can only change through an approved change request.",
+    "confirmCutDecision": "{{action}} the rate request for {{name}}?",
+    "confirmFollowUp": "Send a follow-up to {{name}}?",
+    "confirmProfileDecision": "{{action}} the profile of {{name}}?",
+    "confirmReminder": "Send a session reminder to {{name}}?",
+    "confirmed": "Confirmed",
+    "conversionPeriod": "Last 30 days",
+    "createRequestDetail": "This creates a pending request. Confirm the appointment separately in the scheduler.",
+    "createSessionOptionalSchedule": "Choose both date and time to schedule an appointment, or leave both blank to create a pending request.",
+    "createSessionRequest": "Create session request",
+    "currency": "Currency",
+    "currentAssignment": "Current assignment",
+    "detail": {
+      "actionItems": "Action items",
+      "actions": "Session actions",
+      "areas": "Areas of focus",
+      "assign": "Assign consultant",
+      "bookingConfirmed": "Booking confirmed",
+      "business": "Business name",
+      "chooseConsultant": "Select a consultant",
+      "consultation": "Consultation details",
+      "contact": "Contact information",
+      "currentAssignee": "Currently assigned to {{name}}",
+      "description": "Description",
+      "email": "Email",
+      "loadingConsultants": "Loading consultants…",
+      "noAreas": "No areas selected",
+      "noDescription": "No description provided",
+      "noShow": "Mark no-show",
+      "notes": "Internal notes",
+      "phase": "Current phase",
+      "phone": "Phone",
+      "preference": "Scheduling preferences",
+      "preferredDate": "Preferred date",
+      "preferredTime": "Preferred time",
+      "saveNotes": "Save notes",
+      "tier": "Service tier",
+      "updateStatus": "Update status"
+    },
+    "feedbackPeriod": "Last 12 weeks",
+    "initialScheduleOnly": "Confirm the initial appointment in the scheduler.",
+    "invalidSessionDetails": "Enter a valid date and time, meeting link, and consultant selection.",
+    "loadedRecords": "Loaded {{count}} of {{total}} records.",
+    "localTime": "Times shown in your local time zone.",
+    "noPendingLoaded": "No pending requests in the loaded records.",
+    "noRecords": "No records were returned.",
+    "noScheduledLoaded": "No scheduled sessions in the loaded records.",
+    "pendingLoaded": "Pending requests (loaded)",
+    "permissionRequired": "You do not have the required permission.",
+    "preferredTime": "Preferred time",
+    "retry": "Retry",
+    "revenueLegacyScope": "This report does not identify every payment currency. Monetary totals are unavailable.",
+    "revenueNoCurrency": "No currency-specific amounts were returned.",
+    "revenueUnknownCurrency": "These payments have no recorded denomination. Monetary amounts are not shown.",
+    "saveSessionDetails": "Save session details",
+    "scheduledLoaded": "Scheduled sessions (loaded)",
+    "schedulerIntro": "Review requests, confirm initial appointments, and see scheduled sessions in the loaded records.",
+    "timeChoices": "These are time choices, not a live availability check.",
+    "usdGrossRevenue": "Recorded gross revenue (USD)",
+    "weekOf": "Week of {{date}}"
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "Loading…",
+      "sharedLoadFailed": "Could not load this information.",
+      "sharedRetry": "Try again",
+      "territoryInvitePageUnavailable": "This invitation is no longer available."
+    },
+    "toolOwner": {
+      "partialHistory": "Some records are not loaded yet. Counts are limited to the listed records; complete totals are unavailable.",
+      "currencyUnavailable": "A total is unavailable because at least one booking has no recorded price or currency."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "Enter valid nonnegative amounts with up to two decimal places, a three-letter currency code (if provided), and a positive whole number of stores."
+    },
+    "messages": {
+      "loading": "Loading your account…",
+      "unknownOutcome": "We could not confirm whether the application was created. Check your status before submitting again."
+    },
+    "labels": {
+      "capitalCurrency": "Capital currency",
+      "capitalCurrencyHint": "Use the currency of your capital. Leave blank to use the franchise program’s default currency.",
+      "availableCapital": "Available capital",
+      "liquidCapital": "Liquid capital"
+    }
+  },
+  "adminFranchiseInvalidMoney": "Enter a nonnegative amount with at most two decimal places.",
+  "adminFranchiseInitialFeeCurrency": "Initial fee ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Workspace sections",
+  "adminFranchiseSectionUnavailable": "This section could not be loaded. Refresh before continuing.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "Recorded amount (minor units)",
+    "currencyUnavailable": "Currency not recorded",
+    "thStatus": "Status"
+  },
+  "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Enter a valid amount using the item's currency precision."
+    }
+  },
+  "restaurantSupport": {
+    "createIntro": "Choose the order or restaurant, tell us what happened, and follow your case here.",
+    "subject": "What do you need help with?",
+    "subject_order": "A food order",
+    "subject_restaurant": "A restaurant (without an order)",
+    "recentOrders": "Recent food orders",
+    "recentRestaurants": "Restaurants from your recent orders",
+    "chooseOrder": "Choose an order",
+    "chooseRestaurant": "Choose a restaurant",
+    "ordersLoading": "Loading your recent orders…",
+    "ordersFailed": "Recent orders could not be loaded.",
+    "orderChecking": "Checking the linked order…",
+    "linkUnavailable": "The linked order could not be verified for this restaurant. Choose it from your orders or enter its reference separately.",
+    "noRecentOrders": "No recent orders are available. You can enter a reference instead.",
+    "orderOption": "{{restaurant}} · Order #{{order}} · {{date}}",
+    "restaurantReference": "Restaurant #{{id}}",
+    "enterReference": "Enter a reference instead",
+    "backToRecent": "Choose from recent orders",
+    "manualOrderHelp": "Enter the order number from your receipt. We verify your order and find the restaurant when you submit.",
+    "manualRestaurantHelp": "Enter the restaurant reference if you have it. No order number is required.",
+    "selectRequired": "Choose a valid order or restaurant and describe the issue.",
+    "emptyHelp": "Your open and previous restaurant support cases will appear here.",
+    "viewCase": "View case",
+    "unknown": "Unavailable",
+    "offeredResolution": "Offered resolution: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Missing item",
+        "wrong_item": "Wrong item",
+        "food_quality": "Food quality",
+        "late_order": "Late order",
+        "payment_problem": "Payment problem",
+        "restaurant_closed": "Restaurant closed",
+        "delivery_issue": "Delivery issue",
+        "other": "Other"
+      },
+      "resolution": {
+        "refund": "Refund",
+        "partial_refund": "Partial refund",
+        "store_credit": "Store credit",
+        "replacement_item": "Replacement item",
+        "remake_order": "Remake order",
+        "discount_code": "Discount code",
+        "apology_only": "Apology",
+        "no_action": "No action",
+        "escalate_to_oxsteed": "Escalate to OxSteed"
+      },
+      "status": {
+        "new": "New",
+        "awaiting_restaurant": "Waiting for restaurant",
+        "awaiting_customer": "Waiting for you",
+        "awaiting_oxsteed": "Waiting for OxSteed",
+        "awaiting_runner": "Waiting for delivery partner",
+        "investigating": "Under investigation",
+        "resolution_offered": "Resolution offered",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "reopened": "Reopened",
+        "escalated": "Escalated",
+        "canceled": "Canceled"
+      },
+      "priority": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "sender": {
+        "customer": "Customer",
+        "restaurant": "Restaurant",
+        "oxsteed": "OxSteed",
+        "runner": "Delivery partner",
+        "system": "System",
+        "admin": "Administrator"
+      },
+      "attachment": {
+        "proof": "Evidence",
+        "receipt": "Receipt",
+        "photo": "Photo",
+        "other": "Other"
+      },
+      "event": {
+        "case_created": "Case opened",
+        "message_added": "Message added",
+        "internal_note_added": "Note added",
+        "attachment_added": "Attachment added",
+        "case_reopened": "Case reopened",
+        "resolution_accepted": "Resolution accepted",
+        "restaurant_responded": "Restaurant replied",
+        "case_assigned": "Case assigned",
+        "resolution_offered": "Resolution offered",
+        "case_resolved": "Case resolved",
+        "escalated": "Escalated",
+        "oxsteed_replied": "OxSteed replied",
+        "deescalated": "Escalation removed",
+        "refund_approved": "Refund approved"
+      }
+    },
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "caseSummary": "Case summary",
+    "chooseFile": "Choose file",
+    "amountPlaceholder": "Amount in minor units (optional)",
+    "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
+    "noRestaurants": "No accessible restaurants."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Could not verify your total. Edit your order or try again.",
+    "modifierRange": "Choose {{min}}–{{max}}",
+    "modifierExact": "Choose {{count}}",
+    "cancelPreviewUnavailable": "Cancellation details could not be verified. Close and try again.",
+    "cancelConsentRequired": "The restaurant must agree to cancel after accepting the order. Contact support to request help.",
+    "cancelBonusPreview": "Bonus to be returned: {{amount}}",
+    "cancelFeePreview": "Preparation cancellation fee: {{amount}}",
+    "cancelChanged": "The order changed. Close and review a fresh cancellation estimate.",
+    "paidDraftChanged": "Payment succeeded for the earlier checkout. Restore that order or contact support; do not pay again."
+  },
+  "discover": {
+    "kicker": "Explore your marketplace",
+    "searchLabel": "What are you looking for?",
+    "searchPlaceholder": "Search jobs, helpers, businesses, tools or products",
+    "locationLabel": "City or area",
+    "locationPlaceholder": "City, state or area",
+    "selectedLocation": "Selected location",
+    "searchButton": "Search",
+    "locating": "Finding location…",
+    "useLocation": "Use my location",
+    "clearLocation": "Clear location",
+    "searchRadius": "Search radius",
+    "miles": "{{miles}} miles",
+    "locationFailed": "We couldn’t find your location. Enter a city or area instead.",
+    "radiusNote": "The radius applies where coordinates are available. Some listings may not have a measured distance.",
+    "listingTypes": "Listing type",
+    "allListings": "All listings",
+    "mapScope": "{{mapped}} of {{shown}} listings have map locations.",
+    "alertHeading": "Search alerts",
+    "alertDescription": "Get up to one email digest per day when matching public listings change.",
+    "anyLocation": "All locations",
+    "alertScopeNote": "Alerts save your keyword and optional coordinate-based radius, across all listing types. Typed city/area and type filters are not saved.",
+    "savedAlerts": "Saved alerts",
+    "alertsLoadFailed": "Saved alerts could not load.",
+    "noAlerts": "You have no saved alerts yet.",
+    "invalidSavedLocation": "Saved location unavailable; cannot reopen this alert.",
+    "clearRecent": "Clear history",
+    "resultsHeading": "Results for “{{query}}”",
+    "popularListings": "Popular listings",
+    "areaRadius": "Around selected location · {{miles}} mi",
+    "invalidLocation": "This search link has an invalid or incomplete location.",
+    "editLocationHint": "Enter a location or clear it before searching.",
+    "productPopularEmpty": "Popular products are not listed here yet.",
+    "emptyHint": "Try a different keyword or adjust your filters.",
+    "productSearchHint": "Enter a product keyword to find matching public products.",
+    "browseHint": "Enter a keyword or choose a different area or listing type.",
+    "moreFailed": "Could not load more listings. Your current results are still available.",
+    "searchResults": "Search results",
+    "productLocalityNote": "Product listings do not support typed city or area filtering yet.",
+    "title": "Discover",
+    "typeBusiness": "Business",
+    "actionView": "View",
+    "actionBid": "View & bid",
+    "actionRent": "View & rent",
+    "alertRadius": "Alert radius",
+    "popularInArea": "Popular in this search area"
+  },
+  "productExplore": {
+    "addToShoppingCart": "Add to shopping cart",
+    "allCurrencies": "All currencies",
+    "availabilityUnknown": "Availability unknown",
+    "available": "Available to add",
+    "cartAddFailed": "The item could not be added. Review the cart and try again.",
+    "cartAddUncertain": "We could not confirm the item was added. Check your cart before trying again.",
+    "cartCreateUncertain": "Cart creation could not be confirmed. Check your existing carts before creating another.",
+    "cartCurrencyMismatch": "Choose a draft cart in the same currency as this product.",
+    "cartReadFailed": "Your carts could not load",
+    "cartUnavailable": "This cart is no longer available. Choose a current draft cart.",
+    "categoryLoadFailed": "Categories could not load.",
+    "chooseCart": "Choose a draft cart",
+    "chooseCurrency": "Choose a currency to compare prices.",
+    "createAndAdd": "Create cart and add item",
+    "currencyFilter": "Currency",
+    "invalidPriceRange": "Enter a valid amount and range for the selected currency.",
+    "invalidQuantity": "Enter a whole quantity from 1 to 999.",
+    "itemAddedUpdatedPrice": "Item added at {{price}}, the latest price. Review your cart.",
+    "loadMore": "Load more products",
+    "newCartUsdOnly": "New carts use USD. Choose an existing draft cart in this product’s currency, if you have one.",
+    "nonUsdDraftOnly": "Online marketplace checkout currently supports USD only. You can save these items in a matching draft cart, but you cannot check out this cart online.",
+    "noCategories": "No categories are available.",
+    "noRelatedProducts": "No matching products to show yet.",
+    "noSelectedCart": "No draft cart selected",
+    "priceChanged": "The price changed. Review the updated price before adding.",
+    "priceInCurrency": "Prices in {{currency}} only",
+    "priceUnavailable": "Price unavailable",
+    "productUnavailable": "The product or its price is unavailable. Review the current details.",
+    "recommendedCount": "{{count}} recommended products loaded",
+    "refreshFailed": "Could not refresh products. Showing the last loaded results.",
+    "resultCount": "{{count}} products found",
+    "resultsUnavailable": "Results not available yet",
+    "reviewCount": "{{count}} reviews",
+    "reviewLoadFailed": "Reviews could not load.",
+    "reviewer": "Reviewer",
+    "searchTooShort": "Enter at least two characters to search.",
+    "signInToAdd": "Sign in to add",
+    "skillsLoadFailed": "Your skills could not load.",
+    "verifiedPurchase": "Verified purchase",
+    "viewProduct": "View {{name}}",
+    "changeCart": "Change cart",
+    "subtitle": "Find tools, materials and supplies. Compare prices in one currency and build a draft shopping cart.",
+    "defaultBrowseOrder": "Default (popular)"
+  },
+  "login": {
+    "agreementHeading": "Agreement and signature",
+    "rememberPasswordOnly": "Applies to password sign-in. Passkeys use the standard session.",
+    "authenticatorCode": "Authenticator code",
+    "backupCode": "Backup code",
+    "authenticatorPlaceholder": "6-digit code",
+    "backupCodePlaceholder": "8-character backup code",
+    "passkeyCancelled": "Passkey sign-in was canceled. You can try again or use your password.",
+    "tryLater": "Too many attempts or requests. Please try again later.",
+    "accountLocked": "This account is temporarily locked. Try again later.",
+    "accountUnavailable": "Sign-in is unavailable for this account. Contact support if you need help."
+  },
+  "checkout": {
+    "currencyUnsupported": "Marketplace checkout currently supports USD only. Return to your cart and use a USD cart containing only USD-priced items before starting payment. This cart cannot start a new payment."
+  },
+  "statusPage": {
+    "metaTitle": "OxSteed Status",
+    "metaDescription": "Live public status for OxSteed core services, APIs, and infrastructure.",
+    "brand": "OxSteed Status",
+    "refresh": "Refresh",
+    "lastUpdated": "Last updated",
+    "autoRefresh": "Auto-refreshes every 60 seconds",
+    "publicOnly": "Public health checks only",
+    "endpoint": "Endpoint",
+    "latency": "Latency",
+    "detail": "Detail",
+    "needHelp": "Need help?",
+    "checksCount": "{{count}} public health checks only",
+    "stateOperational": "Operational",
+    "stateDegraded": "Degraded",
+    "stateOutage": "Outage",
+    "stateUnknown": "Unknown",
+    "stateChecking": "Checking",
+    "detailOk": "ok",
+    "detailAttention": "needs attention",
+    "detailHttp": "HTTP {{code}}",
+    "headlineOperationalTitle": "Core systems operational",
+    "headlineOperationalMessage": "Every public check below is responding normally. Only the listed signals are claimed.",
+    "headlineDegradedTitle": "OxSteed is partially degraded",
+    "headlineDegradedMessage": "One or more public checks are reporting degraded health.",
+    "headlineOutageTitle": "OxSteed is experiencing an outage",
+    "headlineOutageMessage": "A critical service is explicitly reporting an outage.",
+    "headlineUnknownTitle": "Status unknown",
+    "headlineUnknownMessage": "Some checks are stale, unconfigured, or could not complete. Unknown is never shown as operational.",
+    "headlineCheckingTitle": "Checking OxSteed systems",
+    "headlineCheckingMessage": "Running live service checks now.",
+    "notCheckedYet": "Not checked yet",
+    "waitingFirstCheck": "Waiting for first check.",
+    "couldNotReach": "Could not reach service.",
+    "checkWebLabel": "Web process",
+    "checkWebDesc": "Application server liveness signal",
+    "checkApiLabel": "Core API",
+    "checkApiDesc": "Core API health signal, summarized",
+    "checkDatabaseLabel": "Database and cache",
+    "checkDatabaseDesc": "Database connectivity signal, summarized",
+    "checkPaymentsLabel": "Payments",
+    "checkPaymentsDesc": "Card payments and checkout configuration",
+    "checkCreditLabel": "OxSteed Credit",
+    "checkCreditDesc": "Credit ledger and account signal",
+    "checkVerifyLabel": "OxSteed Verify",
+    "checkVerifyDesc": "Identity verification configuration",
+    "checkSearchLabel": "Search and maps",
+    "checkSearchDesc": "Search data and maps configuration",
+    "checkDiskLabel": "Disk capacity",
+    "checkDiskDesc": "Server disk usage, warning at 70 percent and critical at 85 percent",
+    "poweredBy": "Powered by OxSteed Network",
+    "localCheckNote": "These are public read-only signals from your browser, not end-to-end tests. They do not prove that each payment, verification or order will succeed.",
+    "independentPage": "Independent status page",
+    "refreshing": "Refreshing checks…",
+    "staleCheck": "This check is stale."
+  },
+  "supportInfo": {
+    "safetyGuidance": "Safety guidance",
+    "expandGuidance": "Open each section for practical steps and what to do if something goes wrong.",
+    "trustSummary": "Learn how verification, reviews and other trust features work.",
+    "searchQuestions": "Search questions",
+    "searchPlaceholder": "Search by question or topic",
+    "clearSearch": "Clear search",
+    "stillNeedHelp": "Still need help?",
+    "helpSummary": "Contact support with your question or the order or job number, if available.",
+    "browseQuestions": "Browse questions",
+    "questionTopics": "Question topics",
+    "allTopics": "All topics",
+    "questionCount": "Questions shown: {{count}}",
+    "noQuestions": "No questions match your search and topic. Try a different search.",
+    "clearFilters": "Clear filters",
+    "identityOverview": "Identity overview",
+    "noIdentity": "No OxSteed Verify identity enrolled yet.",
+    "working": "Working…",
+    "enrollmentUnavailable": "Enrollment is currently unavailable.",
+    "credentialUnavailable": "Credential issuance is currently unavailable.",
+    "priceUnknown": "Price unavailable",
+    "statusUnknown": "Status unknown",
+    "credentialRevoked": "Revoked",
+    "noPrintJobs": "No queued cards for your stations.",
+    "assistedSessionId": "Assisted session ID",
+    "stationPrintedCard": "Card for station customer",
+    "credentialInvalid": "This credential could not be validated.",
+    "verifySections": "Verification sections",
+    "emergencyFirst": "If you feel unsafe, contact local emergency services first, then tell us.",
+    "paidPrintPrice": "Paid reissue: {{amount}}, paid in person at a station. Enter the station ID to order.",
+    "stationLookupSubject": "Customer’s OxSteed ID",
+    "tier3ReviewPending": "Tier 3 review requested. Your tier changes only after approval."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Pending workspaces",
+    "pendingWorkspacesHint": "These memberships are pending. Open Business Hub to check their status; they do not grant workspace access yet."
   }
 }

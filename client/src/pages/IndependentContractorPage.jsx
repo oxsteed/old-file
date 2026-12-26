@@ -41,11 +41,13 @@ export default function IndependentContractorPage() {
 
     // Fetch acceptance history
     fetchAcceptanceHistory();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   const fetchAcceptanceHistory = async () => {
     try {
-      if (!localStorage.getItem('user')) return;
+      // D-2768: server-verified identity, not the stored profile.
+      if (!user) return;
 
       const { data } = await api.get('/legal/contractor_agreement/history');
       setAcceptanceHistory(data.history || []);

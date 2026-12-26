@@ -30,9 +30,9 @@ function fullSnapshotRows(sql) {
   if (/assigned_helper_id/.test(sql)) return { rows: [{ id: 'job-h', status: 'in_progress', n: 1 }] };
   if (/FROM booking_requests WHERE helper_id/.test(sql)) return { rows: [{ n: 2 }] };
   if (/FROM identity_verifications/.test(sql)) return { rows: [{ status: 'processing' }] };
-  if (/FROM support_tickets/.test(sql)) return { rows: [{ id: 'tk-1', status: 'open', n: 1 }] };
+  if (/FROM support_conversations\s+WHERE customer_id/.test(sql)) return { rows: [{ id: 'tk-1', status: 'open', n: 1 }] };
   if (/FROM food_orders\s+WHERE business_id/.test(sql)) return { rows: [{ n: 4 }] };
-  if (/FROM support_conversations/.test(sql)) return { rows: [{ n: 5 }] };
+  if (/FROM support_conversations\s+WHERE business_id/.test(sql)) return { rows: [{ n: 5 }] };
   if (/FROM jobs/.test(sql) && /client_id/.test(sql) && /ORDER BY/.test(sql)) return { rows: [{ id: 'job-c', status: 'published' }] };
   if (/FROM jobs/.test(sql)) return { rows: [{ n: 1 }] };
   return { rows: [] };
@@ -123,7 +123,7 @@ describe('item 1: role-aware snapshot', () => {
     expect(s.identity.status).toBe('processing');
     expect(s.creditEntitlement.status).toBe('active');
     const text = snap.formatSnapshotForAI(s);
-    for (const link of ['/orders/501', '/disputes/77', '/jobs/job-c', '/jobs/job-h', '/support/my-tickets/tk-1', '/my-bookings', '/my-bids', '/verify-identity', '/wallet', '/oxsteed-credit']) {
+    for (const link of ['/orders/501', '/disputes/77', '/jobs/job-c', '/jobs/job-h', '/support/cases/tk-1', '/my-bookings', '/my-bids', '/verify-identity', '/wallet', '/oxsteed-credit']) {
       expect(text).toContain(link);
     }
     expect(text).toMatch(/approvals are made by OxSteed staff, never in this chat/);

@@ -189,11 +189,11 @@ describeDb('Group 12 Slice 3j: Get support (646-650)', () => {
     subject = 'Help needed',
   } = {}) {
     const { rows } = await db.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source,
+      `INSERT INTO support_conversations
+         (customer_id, guest_name, guest_email, subject, category, priority, status,
           franchise_application_id, franchise_location_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'widget', $8, $9)
-       RETURNING id, ticket_number, status, priority, category`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, case_number AS ticket_number, status, priority, category`,
       [user.id, 'Franchise Fixture', user.email, subject, category, priority, status, applicationId, locationId],
     );
     return rows[0];
@@ -306,7 +306,7 @@ describeDb('Group 12 Slice 3j: Get support (646-650)', () => {
 
       // The question is the ticket's first message.
       const { rows: messages } = await db.query(
-        'SELECT content FROM support_messages WHERE ticket_id = $1 ORDER BY created_at ASC',
+        'SELECT content FROM support_conversation_messages WHERE conversation_id = $1 ORDER BY created_at ASC',
         [asked.body.ticket.id],
       );
       expect(messages).toHaveLength(1);
@@ -685,7 +685,7 @@ describeDb('Group 12 Slice 3j: Get support (646-650)', () => {
       const resolvedTicket = await addTicket(operator, {
         applicationId, subject: 'Old leak', status: 'resolved',
       });
-      await db.query('UPDATE support_tickets SET resolved_at = NOW() WHERE id = $1', [resolvedTicket.id]);
+      await db.query('UPDATE support_conversations SET resolved_at = NOW() WHERE id = $1', [resolvedTicket.id]);
       await askPolicyQuestion(operator, applicationId, {
         subject: 'Royalty due date?', question: 'When is it due?',
       }).expect(201);
@@ -806,8 +806,8 @@ describeDb('Group 12 Slice 3j: Get support (646-650)', () => {
         .send({ reason: 'Customers are waiting' })
         .expect(201);
       await db.query(
-        `INSERT INTO support_messages (ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin)
-         VALUES ($1, $2, 'HQ Support', 'hq@example.invalid', 'A technician is on the way.', false, true)`,
+        `INSERT INTO support_conversation_messages (conversation_id, sender_id, content, message_type, is_agent)
+         VALUES ($1, $2, 'A technician is on the way.', 'text', true)`,
         [ticket.id, admin.id],
       );
       await request(app)
@@ -931,7 +931,7 @@ describeDb('Group 12 Slice 3j: Get support (646-650)', () => {
       await addTicket(operator, { applicationId, subject: 'Second' });
       // Resolving the first ticket adds a second event for it.
       await db.query(
-        `UPDATE support_tickets SET status = 'resolved', resolved_at = NOW() WHERE id = $1`,
+        `UPDATE support_conversations SET status = 'resolved', resolved_at = NOW() WHERE id = $1`,
         [firstTicket.id],
       );
 

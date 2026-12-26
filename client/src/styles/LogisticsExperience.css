@@ -1,0 +1,170 @@
+/* Opt-in delivery/logistics page-body foundation. Use the approved OxSteed
+ * orange action and the same semantic layout scale as the restaurant
+ * redesign; leave existing site navigation/footer and role adapters alone. */
+.logistics-experience {
+  --logistics-bg: #f8f8f5;
+  --logistics-surface: #fff;
+  --logistics-ink: #16213e;
+  --logistics-muted: #465164;
+  --logistics-border: #d8d9d8;
+  --logistics-brand: #e65100;
+  --logistics-accent-bg: #fff0df;
+  --logistics-accent-fg: #9a3412;
+  --logistics-action: var(--color-action,#bc3e00);
+  --logistics-action-hover: var(--color-action-hover,#8f3000);
+  --logistics-on-action: var(--color-on-action,#fff);
+  --logistics-ok-bg: #e5f5e9;
+  --logistics-ok-fg: #166534;
+  --logistics-pending-bg: #fff1d8;
+  --logistics-pending-fg: #854d0e;
+  --logistics-error-bg: #fce8e7;
+  --logistics-error-fg: #991b1b;
+  --logistics-info-bg: #e7eefb;
+  --logistics-info-fg: #1e40af;
+  --logistics-control-height: 44px;
+  --logistics-radius: 8px;
+  --logistics-panel-radius: 12px;
+  --logistics-gap: clamp(.75rem,1.8vw,1.25rem);
+  --logistics-pad: clamp(.9rem,2.2vw,1.5rem);
+  --logistics-display: Georgia,'Times New Roman',serif;
+  --logistics-heading-size: clamp(2rem,3.6vw,3rem);
+  --logistics-section-size: clamp(1.15rem,2vw,1.55rem);
+  --logistics-shadow: 0 1px 2px rgb(22 33 62 / 5%);
+  --text-primary: var(--logistics-ink);
+  --text-secondary: var(--logistics-muted);
+  color: var(--logistics-ink);
+  min-width: 0;
+  font-family: var(--font-body,inherit);
+}
+html.dark .logistics-experience,
+html[data-theme=dark] .logistics-experience {
+  --logistics-bg: var(--color-bg,#0e1828);
+  --logistics-surface: var(--color-surface,#19263b);
+  --logistics-ink: var(--color-text,#f8fafc);
+  --logistics-muted: var(--color-text-muted,#c5d0df);
+  --logistics-border: var(--color-border-strong,#546176);
+  --logistics-accent-bg: #492a1e;
+  --logistics-accent-fg: #fed7aa;
+  --logistics-ok-bg: #164b37;
+  --logistics-ok-fg: #bbf7d0;
+  --logistics-pending-bg: #533915;
+  --logistics-pending-fg: #fde68a;
+  --logistics-error-bg: #552128;
+  --logistics-error-fg: #fecaca;
+  --logistics-info-bg: #1e375e;
+  --logistics-info-fg: #bfdbfe;
+  --logistics-shadow: none;
+}
+[dir=rtl] .logistics-experience,
+.logistics-experience.logistics-operator,
+.logistics-experience.logistics-driver { --logistics-display: var(--font-body,inherit); }
+.logistics-experience:is(.delivery-page,.delivery-detail-page,.delivery-dispatch-page,.delivery-landing),
+.logistics-experience .delivery-page {
+  background: var(--logistics-bg);
+  color: var(--logistics-ink);
+}
+.logistics-experience .delivery-hero h1,
+.logistics-experience .logistics-heading {
+  color: var(--logistics-ink);
+  font-family: var(--logistics-display);
+  font-size: var(--logistics-heading-size);
+  line-height: 1.13;
+  letter-spacing: -.02em;
+  overflow-wrap: anywhere;
+}
+.logistics-experience .delivery-eyebrow,
+.logistics-experience .logistics-kicker { color: var(--logistics-accent-fg); font-weight: 700; }
+.logistics-experience .delivery-hero p,
+.logistics-experience .logistics-muted { color: var(--logistics-muted); }
+.logistics-experience :is(.delivery-panel,.delivery-estimate-card,.delivery-job-card,.delivery-info__block,.logistics-panel) {
+  min-width: 0;
+  padding: var(--logistics-pad);
+  color: var(--logistics-ink);
+  background: var(--logistics-surface);
+  border: 1px solid var(--logistics-border);
+  border-radius: var(--logistics-panel-radius);
+  box-shadow: var(--logistics-shadow);
+}
+.logistics-experience :is(.delivery-panel__heading h2,.logistics-section) {
+  color: var(--logistics-ink);
+  font-size: var(--logistics-section-size);
+  font-weight: 700;
+  line-height: 1.3;
+}
+.logistics-experience :is(.delivery-field,.delivery-field label) { color: var(--logistics-muted); }
+.logistics-experience :is(.delivery-input,.logistics-field) {
+  min-height: var(--logistics-control-height);
+  min-width: 0;
+  max-width: 100%;
+  background: var(--logistics-surface);
+  color: var(--logistics-ink);
+  border: 1px solid var(--logistics-border);
+  border-radius: var(--logistics-radius);
+  font-size: max(16px,.9rem);
+}
+.logistics-experience .delivery-input:focus,
+.logistics-experience .logistics-field:focus-visible {
+  outline: 2px solid var(--logistics-accent-fg);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.logistics-experience :is(.delivery-button,.delivery-landing-cta,.logistics-button) {
+  min-height: var(--logistics-control-height);
+  min-width: var(--logistics-control-height);
+  border-radius: var(--logistics-radius);
+  font-size: .9rem;
+  font-weight: 650;
+  line-height: 1.3;
+  padding: .65rem .85rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.logistics-experience :is(.delivery-button--primary,.delivery-landing-cta--primary,.logistics-button--primary) {
+  background: var(--logistics-action);
+  color: var(--logistics-on-action);
+  border: 1px solid var(--logistics-action);
+}
+.logistics-experience :is(.delivery-button--primary,.delivery-landing-cta--primary,.logistics-button--primary):hover:not(:disabled) {
+  background: var(--logistics-action-hover);
+  color: var(--logistics-on-action);
+}
+.logistics-experience :is(.delivery-button--secondary,.delivery-button--outline,.delivery-landing-cta--secondary,.logistics-button--secondary) {
+  background: var(--logistics-surface);
+  color: var(--logistics-ink);
+  border: 1px solid var(--logistics-border);
+}
+.logistics-experience :is(.delivery-button--secondary,.delivery-button--outline,.logistics-button--secondary):hover:not(:disabled) {
+  background: var(--logistics-accent-bg);
+  color: var(--logistics-accent-fg);
+  border-color: var(--logistics-accent-fg);
+}
+.logistics-experience :is(.delivery-button,.delivery-landing-cta,.logistics-button):focus-visible {
+  outline: 2px solid var(--logistics-accent-fg);
+  outline-offset: 3px;
+}
+.logistics-experience :is(.delivery-button,.logistics-button):disabled { cursor: not-allowed; opacity: .65; }
+.logistics-experience .delivery-alert--error { background: var(--logistics-error-bg); color: var(--logistics-error-fg); border-color: var(--logistics-error-fg); }
+.logistics-experience .delivery-alert--success { background: var(--logistics-ok-bg); color: var(--logistics-ok-fg); border-color: var(--logistics-ok-fg); }
+.logistics-experience .delivery-alert--warning { background: var(--logistics-pending-bg); color: var(--logistics-pending-fg); border-color: var(--logistics-pending-fg); }
+.logistics-experience .logistics-stack { display:grid; gap: var(--logistics-gap); min-width:0; }
+.logistics-experience .logistics-toolbar { display:flex; align-items:center; flex-wrap:wrap; gap:.65rem; min-width:0; }
+.logistics-experience .logistics-table-wrap { overflow-x:auto; min-width:0; max-width:100%; }
+.logistics-experience .logistics-table-wrap table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+.logistics-experience .logistics-table-wrap :is(th,td) { text-align:start; border-block-end:1px solid var(--logistics-border); padding:.7rem .6rem; }
+.logistics-experience .logistics-amount { font-weight:700; font-variant-numeric:tabular-nums; }
+.logistics-experience .logistics-status {
+  display:inline-flex; align-items:center; gap:.3rem; border-radius:999px; padding:.3rem .65rem;
+  border:1px solid var(--logistics-border); background:var(--logistics-bg); color:var(--logistics-ink);
+  font-size:.8rem; font-weight:650; line-height:1.35; overflow-wrap:anywhere;
+}
+.logistics-experience .logistics-status[data-tone=ok] { background:var(--logistics-ok-bg); color:var(--logistics-ok-fg); }
+.logistics-experience .logistics-status[data-tone=pending] { background:var(--logistics-pending-bg); color:var(--logistics-pending-fg); }
+.logistics-experience .logistics-status[data-tone=error] { background:var(--logistics-error-bg); color:var(--logistics-error-fg); }
+.logistics-experience .logistics-status[data-tone=info] { background:var(--logistics-info-bg); color:var(--logistics-info-fg); }
+@media(max-width:600px) {
+  .logistics-experience .delivery-hero,.logistics-experience .logistics-toolbar { align-items:flex-start; }
+  .logistics-experience .logistics-toolbar>* { max-width:100%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .logistics-experience :is(.delivery-button,.delivery-panel,.logistics-status) { transition:none; animation:none; }
+}

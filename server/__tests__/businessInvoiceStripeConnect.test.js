@@ -85,6 +85,7 @@ describe('business invoice Stripe Connect', () => {
   test('assertPaymentIntentMatchesInvoice rejects wrong Connect destination', () => {
     expect(() => assertPaymentIntentMatchesInvoice({
       paymentIntent: {
+        id: 'pi_wrong_destination',
         status: 'succeeded',
         amount: 1000,
         amount_received: 1000,
@@ -148,20 +149,31 @@ describe('business invoice Stripe Connect', () => {
   });
 
   test('fails closed and cancels when Stripe returns an unusable invoice intent', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{
+    const payer = { id: 'payer-1', email: 'payer@example.test' };
+    const invoice = { id: 12, user_id: 'issuer', client_email: payer.email, status: 'sent',
+      total: '25.00', amount_paid: '0', currency_code: 'USD' };
+    mockQuery.mockImplementation(async sql => {
+      if (sql.includes('SELECT * FROM business_invoices')) return { rows: [invoice] };
+      if (sql.includes('FROM connect_accounts')) return { rows: [{
         stripe_account_id: 'acct_invoice', charges_enabled: true, payouts_enabled: true, onboarding_complete: true,
-      }] })
-      .mockResolvedValueOnce({ rows: [] }); // invoice link is never reached
-    stripe.paymentIntents.create.mockResolvedValueOnce({ id: 'pi_invoice_missing_secret', client_secret: null });
+      }] };
+      return { rows: [] };
+    });
+    stripe.paymentIntents.create.mockImplementationOnce(async params => ({
+      id: 'pi_invoice_missing_secret', client_secret: null, status: 'requires_payment_method',
+      amount: 2500, amount_received: 0, currency: 'usd',
+      transfer_data: { destination: 'acct_invoice' },
+      metadata: params.metadata,
+    }));
+    stripe.paymentIntents.retrieve.mockImplementationOnce(async () =>
+      stripe.paymentIntents.create.mock.results[0].value);
+    stripe.paymentIntents.cancel.mockResolvedValueOnce({id:'pi_invoice_missing_secret',status:'canceled',amount_received:0});
 
     await expect(createOrReuseInvoicePaymentIntent({
-      invoice: { id: 12, user_id: 'issuer', status: 'sent', total: '25.00', amount_paid: '0', currency_code: 'USD' },
-      payerUserId: 'payer-1',
-      idempotencyKey: 'invoice-key-1',
+      invoice, payerUser: payer, idempotencyKey: 'invoice-key-1',
     })).rejects.toMatchObject({ code: 'invoice_payment_intent_unavailable', statusCode: 502 });
 
-    expect(stripe.paymentIntents.cancel).toHaveBeenCalledWith('pi_invoice_missing_secret');
+    expect(stripe.paymentIntents.cancel).toHaveBeenCalledWith('pi_invoice_missing_secret', {}, expect.objectContaining({timeout:10000}));
     expect(mockQuery.mock.calls.some(([sql]) => /UPDATE business_invoices/.test(sql))).toBe(false);
   });
 });

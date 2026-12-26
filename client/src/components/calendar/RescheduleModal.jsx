@@ -53,13 +53,13 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
   async function handleSubmit(e) {
     e.preventDefault();
     if (!proposedStart || !proposedEnd) {
-      toast.error(t('reschedule.fillBothTimes', { defaultValue: 'Please fill in both date and time fields.' }));
+      toast.error(t('reschedule.fillBothTimes'));
       return;
     }
     const start = new Date(proposedStart);
     const end   = new Date(proposedEnd);
     if (end <= start) {
-      toast.error(t('reschedule.endAfterStart', { defaultValue: 'End time must be after start time.' }));
+      toast.error(t('reschedule.endAfterStart'));
       return;
     }
 
@@ -70,10 +70,10 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
         proposed_end:   end.toISOString(),
         message:        message.trim() || null,
       });
-      toast.success(t('reschedule.requestSent', { defaultValue: 'Reschedule request sent!' }));
+      toast.success(t('reschedule.requestSent'));
       onClose();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('reschedule.sendError', { defaultValue: 'Failed to send request.' }));
+      toast.error(err?.response?.data?.error || t('reschedule.sendError'));
     } finally {
       setLoading(false);
     }
@@ -89,13 +89,13 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
       );
       toast.success(
         action === 'accept'
-          ? t('reschedule.accepted', { defaultValue: 'Reschedule accepted!' })
-          : t('reschedule.declined', { defaultValue: 'Reschedule declined.' })
+          ? t('reschedule.accepted')
+          : t('reschedule.declined')
       );
       onRescheduled?.();
       onClose();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('reschedule.respondError', { defaultValue: 'Failed to respond.' }));
+      toast.error(err?.response?.data?.error || t('reschedule.respondError'));
     } finally {
       setLoading(false);
     }
@@ -103,15 +103,15 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
 
   const otherRole = isCustomer ? 'helper' : 'customer';
   const otherLabel = isCustomer
-    ? t('calendar.helperInfo', { defaultValue: 'Helper' })
-    : t('calendar.customerInfo', { defaultValue: 'Customer' });
+    ? t('calendar.helperInfo')
+    : t('calendar.customerInfo');
 
   return (
     <div className="rsm-overlay" onClick={onClose} role="dialog" aria-modal="true"
-         aria-label={t('reschedule.title', { defaultValue: 'Propose a new time' })}>
+         aria-label={t('reschedule.title')}>
       <div className="rsm-modal" onClick={e => e.stopPropagation()}>
         <div className="rsm-header">
-          <h2>{t('reschedule.title', { defaultValue: 'Propose a new time' })}</h2>
+          <h2>{t('reschedule.title')}</h2>
           <button className="rsm-close" onClick={onClose} aria-label={t('common.aria.closeButton')} data-track="ui.1d13efaf89.1">✕</button>
         </div>
 
@@ -137,10 +137,10 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
             </div>
             <div className="rsm-pending-actions">
               <button className="rsm-btn-accept" onClick={() => handleRespond('accept')} disabled={loading} data-track="ui.1d13efaf89.2">
-                {t('reschedule.accept', { defaultValue: 'Accept' })}
+                {t('reschedule.accept')}
               </button>
               <button className="rsm-btn-decline" onClick={() => handleRespond('decline')} disabled={loading} data-track="ui.1d13efaf89.3">
-                {t('reschedule.decline', { defaultValue: 'Decline' })}
+                {t('reschedule.decline')}
               </button>
             </div>
           </div>
@@ -149,11 +149,11 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
         {/* Propose a new time form */}
         <form className="rsm-form" onSubmit={handleSubmit} data-track="ui.1d13efaf89.4">
           <p className="rsm-hint">
-            {t('reschedule.hint', { defaultValue: 'Your proposed time will be sent to the other party for approval.' })}
+            {t('reschedule.hint')}
           </p>
 
           <div className="rsm-field">
-            <label htmlFor="rsm-start">{t('reschedule.newStart', { defaultValue: 'New start time' })}</label>
+            <label htmlFor="rsm-start">{t('reschedule.newStart')}</label>
             <input
               id="rsm-start"
               type="datetime-local"
@@ -165,7 +165,7 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
           </div>
 
           <div className="rsm-field">
-            <label htmlFor="rsm-end">{t('reschedule.newEnd', { defaultValue: 'New end time' })}</label>
+            <label htmlFor="rsm-end">{t('reschedule.newEnd')}</label>
             <input
               id="rsm-end"
               type="datetime-local"
@@ -177,12 +177,12 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
           </div>
 
           <div className="rsm-field">
-            <label htmlFor="rsm-msg">{t('reschedule.message', { defaultValue: 'Message (optional)' })}</label>
+            <label htmlFor="rsm-msg">{t('reschedule.message')}</label>
             <textarea
               id="rsm-msg"
               value={message}
               onChange={e => setMessage(e.target.value)}
-              placeholder={t('reschedule.messagePlaceholder', { defaultValue: 'e.g. "Something came up, does this new time work?"' })}
+              placeholder={t('reschedule.messagePlaceholder')}
               maxLength={500}
               rows={3}
             />
@@ -190,12 +190,12 @@ export default function RescheduleModal({ appointment, isCustomer, onClose, onRe
 
           <div className="rsm-footer">
             <button type="button" className="rsm-btn-secondary" onClick={onClose} disabled={loading} data-track="ui.1d13efaf89.5">
-              {t('common.cancel', { defaultValue: 'Cancel' })}
+              {t('common.cancel')}
             </button>
             <button type="submit" className="rsm-btn-primary" disabled={loading} data-track="ui.1d13efaf89.6">
               {loading
-                ? t('reschedule.sending', { defaultValue: 'Sending…' })
-                : t('reschedule.send', { defaultValue: 'Send Request' })}
+                ? t('reschedule.sending')
+                : t('reschedule.send')}
             </button>
           </div>
         </form>

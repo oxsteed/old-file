@@ -74,6 +74,8 @@ function mockDbForOrder(order) {
     if (/FROM restaurant_pos_payments p/.test(sql) && /p\.payment_type = \$3/.test(sql)) {
       return { rows: [] };
     }
+    // D-2580: promo pro-rating locks its redemption row; no promo here.
+    if (/promo_redemption/.test(sql)) return { rows: [] };
     if (/FOR UPDATE/.test(sql)) return { rows: [order] };
     // Finding 39 pre-read: plain SELECT before step-up verification.
     if (/^SELECT total_cents, metadata, payment_status FROM food_orders/.test(sql)) return { rows: [order] };

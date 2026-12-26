@@ -88,7 +88,7 @@ test('fresh rehearsal applies all migrations then verifies guards', async () => 
     'purchase_order_state_integrity_guard,1',
     'delivery_state_integrity_guard,1',
     'food_order_terminal_integrity_guard,1',
-    'support_ticket_terminal_integrity_guard,1',
+    'support_case_terminal_integrity_guard,1',
     'payout_transactions,0',
     'booking_requests,0',
     'marketplace_orders,0',
@@ -146,7 +146,7 @@ test('catch-up rehearsal splits baseline and catch-up phases', async () => {
       phases.push(call.args.slice(1));
       cb(null, 'ok\n', '');
     }],
-    ['node -e', (cb) => cb(null, 'payout_transaction_state_integrity_guard,1\nbooking_request_state_integrity_guard,1\nmarketplace_order_state_integrity_guard,1\ndelivery_payment_state_integrity_guard,1\npurchase_order_state_integrity_guard,1\ndelivery_state_integrity_guard,1\nfood_order_terminal_integrity_guard,1\nsupport_ticket_terminal_integrity_guard,1\npayout_transactions,0\n', '')],
+    ['node -e', (cb) => cb(null, 'payout_transaction_state_integrity_guard,1\nbooking_request_state_integrity_guard,1\nmarketplace_order_state_integrity_guard,1\ndelivery_payment_state_integrity_guard,1\npurchase_order_state_integrity_guard,1\ndelivery_state_integrity_guard,1\nfood_order_terminal_integrity_guard,1\nsupport_case_terminal_integrity_guard,1\npayout_transactions,0\n', '')],
     ['docker rm', (cb) => cb(null, 'container-x\n', '')],
   ]);
   const report = await rehearseMigrations({
@@ -194,7 +194,7 @@ test('--keep leaves the rehearsal container running', async () => {
     ['docker port', (cb) => cb(null, '127.0.0.1:55440\n', '')],
     ['docker exec', (cb) => cb(null, 'accepting connections\n', '')],
     ['node ', (cb) => cb(null, 'ok\n', '')],
-    ['node -e', (cb) => cb(null, 'payout_transaction_state_integrity_guard,1\nbooking_request_state_integrity_guard,1\nmarketplace_order_state_integrity_guard,1\ndelivery_payment_state_integrity_guard,1\npurchase_order_state_integrity_guard,1\ndelivery_state_integrity_guard,1\nfood_order_terminal_integrity_guard,1\nsupport_ticket_terminal_integrity_guard,1\npayout_transactions,0\nbooking_requests,0\nmarketplace_orders,0\ndelivery_payments,0\npurchase_orders,0\n', '')],
+    ['node -e', (cb) => cb(null, 'payout_transaction_state_integrity_guard,1\nbooking_request_state_integrity_guard,1\nmarketplace_order_state_integrity_guard,1\ndelivery_payment_state_integrity_guard,1\npurchase_order_state_integrity_guard,1\ndelivery_state_integrity_guard,1\nfood_order_terminal_integrity_guard,1\nsupport_case_terminal_integrity_guard,1\npayout_transactions,0\nbooking_requests,0\nmarketplace_orders,0\ndelivery_payments,0\npurchase_orders,0\n', '')],
   ]);
   const logs = [];
   const report = await rehearseMigrations({
@@ -217,7 +217,7 @@ const guardRows = [
   'purchase_order_state_integrity_guard,1',
   'delivery_state_integrity_guard,1',
   'food_order_terminal_integrity_guard,1',
-  'support_ticket_terminal_integrity_guard,1',
+  'support_case_terminal_integrity_guard,1',
 ].join('\n');
 
 for (const [name, output, expectedMissing, expectedUnexpected] of [

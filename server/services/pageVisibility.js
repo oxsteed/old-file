@@ -44,10 +44,15 @@ function isNeverHideable(routePath) {
   let p = normalizePath(routePath);
   // A section pattern "/x/*" is judged by its base segment: hiding
   // "/login/*" is hiding the sign-in section, so it is never hideable.
+  if (p === '/*') return true;
   if (p.endsWith('/*')) p = p.slice(0, -2) || '/';
-  // Root slug profile (D-2364): '/:slug' as an exact rule would match
-  // every top-level page, so it can never be hidden as a pattern.
-  if (p === '/:slug') return true;
+  // Root slug profile (D-2364, generalized D-3121): any single-segment
+  // root pattern ('/:slug', '/:anything', '/*', and their section forms,
+  // whose base is judged above) would match every top-level page and every
+  // root-slug profile, so it can never be hidden as a pattern. A concrete
+  // root slug is a profile, not a registry page: only the profile's own
+  // visibility controls hide it.
+  if (/^\/(?::[^/]+|\*)$/.test(p)) return true;
   if (p === '/admin' || p.startsWith('/admin/')) return true;
   if (p === '/internal' || p.startsWith('/internal/')) return true;
   if (p === '/status') return true;
@@ -83,6 +88,10 @@ function segmentsOf(raw) {
 
 // Pure matching: does one rule hide one concrete path?
 function ruleMatches(rule, rawPath) {
+  // D-3121 defense in depth: a hand-edited or legacy rule row for a
+  // never-hideable pattern (above all a root pattern) matches nothing,
+  // even though validateHideable already refuses to create one.
+  if (isNeverHideable(rule.pattern)) return false;
   const pattern = normalizePath(rule.pattern);
   const target = normalizePath(rawPath);
   if (rule.scope === 'section') {

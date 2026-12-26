@@ -60,7 +60,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="w-full py-3 bg-orange-500 text-white font-semibold
+        className="w-full py-3 bg-orange-500 text-fg-white font-semibold
                    rounded-xl hover:bg-orange-600 transition" data-track="ui.f3a0f958a7.1"
       >
         {t('jobDetail.reviewBtn')}
@@ -78,7 +78,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                 <p className="text-lg font-bold text-gray-900">
                   {t('jobDetail.reviewSubmitted')}
                 </p>
-                <p className="text-sm text-gray-500 mt-1">
+                <p className="text-sm text-fg-gray-muted mt-1">
                   {t('jobDetail.reviewThanks')}
                 </p>
               </div>
@@ -91,7 +91,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   <button
                     onClick={() => setOpen(false)}
                     aria-label={t('common.aria.closeButton')}
-                    className="p-2 -me-1 text-gray-400 hover:text-gray-600 transition rounded-lg" data-track="ui.f3a0f958a7.2"
+                    className="p-2 -me-1 text-fg-gray-muted hover:text-fg-gray transition rounded-lg" data-track="ui.f3a0f958a7.2"
                   >
                     ✕
                   </button>
@@ -117,8 +117,8 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                             size={32}
                             className={`transition-colors ${
                               star <= (hovered || rating)
-                                ? 'fill-yellow-400 text-yellow-400'
-                                : 'text-gray-300'
+                                ? 'fill-yellow-400 text-fg-yellow-muted'
+                                : 'text-fg-gray'
                             }`}
                           />
                         </button>
@@ -135,7 +135,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   <div>
                     <label htmlFor="review-title" className="block text-sm font-medium text-gray-700 mb-1">
                       {t('jobDetail.headline')}
-                      <span className="text-gray-400 font-normal ms-1">
+                      <span className="text-fg-gray-muted font-normal ms-1">
                         ({t('common.optional')})
                       </span>
                     </label>
@@ -148,7 +148,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                       placeholder={t('jobDetail.headlinePlaceholder')}
                       className="w-full px-3 py-2.5 border border-gray-300
                                  rounded-lg text-sm focus:ring-2
-                                 focus:ring-orange-400 focus:outline-none"
+                                 focus:ring-line-orange-400 focus:outline-none"
                     />
                   </div>
 
@@ -156,7 +156,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   <div>
                     <label htmlFor="review-body" className="block text-sm font-medium text-gray-700 mb-1">
                       {t('jobDetail.writtenReview')}
-                      <span className="text-gray-400 font-normal ms-1">
+                      <span className="text-fg-gray-muted font-normal ms-1">
                         ({t('common.optional')})
                       </span>
                     </label>
@@ -169,10 +169,10 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                       placeholder={t('jobDetail.writtenReviewPlaceholder')}
                       className="w-full px-3 py-2.5 border border-gray-300
                                  rounded-lg text-sm focus:ring-2
-                                 focus:ring-orange-400 focus:outline-none
+                                 focus:ring-line-orange-400 focus:outline-none
                                  resize-none"
                     />
-                    <p className="text-xs text-gray-400 text-end mt-1">
+                    <p className="text-xs text-fg-gray-muted text-end mt-1">
                       {body.length}/1000
                     </p>
                   </div>
@@ -180,7 +180,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   {error && (
                     <div id="review-error"
                       role="alert"
-                      className="bg-red-50 border border-red-200
+                      className="bg-red-50 border border-line-red-200
                                     text-red-700 text-sm rounded-lg
                                     px-4 py-3">
                       {error}
@@ -192,7 +192,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                       type="button"
                       onClick={() => setOpen(false)}
                       className="flex-1 py-2.5 border border-gray-200
-                                 text-gray-600 rounded-xl text-sm
+                                 text-fg-gray rounded-xl text-sm
                                  font-medium hover:bg-gray-50 transition" data-track="ui.f3a0f958a7.5"
                     >
                       {t('common.cancel')}
@@ -200,9 +200,9 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                     <button
                       type="submit"
                       disabled={loading || !rating}
-                      className="flex-1 py-2.5 bg-orange-500 text-white
+                      className="flex-1 py-2.5 bg-orange-500 text-fg-white
                                  rounded-xl text-sm font-semibold
-                                 hover:bg-orange-600 disabled:opacity-50
+                                 hover:bg-orange-600 disabled:opacity-85
                                  disabled:cursor-not-allowed transition" data-track="ui.f3a0f958a7.6"
                     >
                       {loading ? t('jobDetail.submitting') : t('jobDetail.submitReview')}

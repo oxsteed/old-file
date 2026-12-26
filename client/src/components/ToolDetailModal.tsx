@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { X, MessageCircle, User, Star, MapPin, HelpCircle, Calendar, HardHat, ChevronLeft, ChevronRight } from 'lucide-react';
 import ToolReviewsList from './ToolReviewsList';
 import BookingModal from './BookingModal';
-import { formatRentalMoney } from '../utils/toolRentalMoney';
+import { listedRentalMoney,actualRentalAmount,knownRentalCurrency } from './toolDirectory/listedRentalMoney';
+import useToolDialog from './toolDirectory/useToolDialog';
+import useAuth from '../hooks/useAuth';
+import {translateToolDirectoryCategory} from '../utils/toolRentalsTaxonomy';
 import './ToolDetailModal.css';
 
 interface ToolDetailModalProps {
@@ -46,6 +49,8 @@ interface ToolDetailModalProps {
     owner_id?: number;
   };
   isOpen: boolean;
+  initialStart?:string;
+  initialEnd?:string;
   onClose: () => void;
   onMessage: (userId: number) => void;
   onViewProfile: (userId: number) => void;
@@ -53,14 +58,21 @@ interface ToolDetailModalProps {
 
 const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
   tool,
-  isOpen,
+  isOpen,initialStart,initialEnd,
   onClose,
   onMessage,
   onViewProfile,
 }) => {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
+  const {user}=useAuth();
+  const panel=useRef<HTMLDivElement>(null);
   const [showConditionTooltip, setShowConditionTooltip] = useState(false);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+  const viewport=useToolDialog(isOpen,onClose,panel);
+  useEffect(()=>{if(panel.current)panel.current.inert=isBookingModalOpen;},[isBookingModalOpen]);
+  const ownListing=Boolean(user&&String(user.id)===String(tool.owner_id));
+  const priceKnown=Boolean(knownRentalCurrency(tool.currency)&&actualRentalAmount(tool.daily_rate)&&Number(tool.daily_rate)>0&&(tool.requires_deposit!==true||actualRentalAmount(tool.deposit_amount)));
+  const money=(v:number|string|null|undefined)=>listedRentalMoney(v,tool.currency,i18n.language,t('toolRentalsDir.compareNotListed'),t('toolRentalsDir.currencyUnknown'));
   // 559: gallery viewer state. The gallery is the stored image_gallery
   // when present, else the single cover image for older rows.
   const gallery = Array.isArray(tool.image_gallery) && tool.image_gallery.length > 0
@@ -80,35 +92,36 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
     .map((part) => part[0])
     .join('');
 
+  const normalizedCondition=(condition:string)=>{const raw=String(condition||'').toLowerCase();return ['new','like new','excellent'].includes(raw)?'excellent':raw;};
+  const conditionKey=normalizedCondition(tool.condition);
+  const conditionLabel=['excellent','good','fair','poor'].includes(conditionKey)?t('toolRentalsDir.condition.'+conditionKey):tool.condition||t('toolRentalsDir.compareNotListed');
   const getConditionColor = (condition: string) => {
     const conditionMap: Record<string, string> = {
-      'New': 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100',
-      'Like New': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100',
-      'Good': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
-      'Fair': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100',
-      'Poor': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100',
+      'excellent': 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-100',
+      'good': 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-100',
+      'fair': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-100',
+      'poor': 'bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-100',
     };
-    return conditionMap[condition] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
+    return conditionMap[normalizedCondition(condition)] || 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-100';
   };
 
   const getConditionTooltip = (condition: string) => {
     const conditionMap: Record<string, string> = {
-      'New': t('toolRentals.conditionExcellent'),
-      'Like New': t('toolRentals.conditionExcellent'),
-      'Good': t('toolRentals.conditionGood'),
-      'Fair': t('toolRentals.conditionFair'),
-      'Poor': t('toolRentals.conditionPoor'),
+      'excellent': t('toolRentals.conditionExcellent'),
+      'good': t('toolRentals.conditionGood'),
+      'fair': t('toolRentals.conditionFair'),
+      'poor': t('toolRentals.conditionPoor'),
     };
-    return conditionMap[condition] || '';
+    return conditionMap[normalizedCondition(condition)] || '';
   };
 
   return (
-    <div className="tool-modal-overlay" onClick={onClose}>
-      <div className="tool-modal-content" onClick={(e) => e.stopPropagation()}>
+    <div className="tool-modal-overlay ox-tools-dialog" style={viewport||undefined} onClick={e=>{if(e.target===e.currentTarget&&!isBookingModalOpen)onClose();}}>
+      <div ref={panel} tabIndex={-1} role="dialog" aria-modal={!isBookingModalOpen} aria-label={tool.name} aria-hidden={isBookingModalOpen?true:undefined} className="tool-modal-content" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="tool-modal-header">
           <h2 className="tool-modal-title">{tool.name}</h2>
-          <button onClick={onClose} className="tool-modal-close-btn" aria-label="Close modal" data-track="ui.4e0d6dfc95.1">
+          <button onClick={onClose} className="tool-modal-close-btn" aria-label={t('common.close')} data-track="ui.4e0d6dfc95.1">
             <X className="w-6 h-6" />
           </button>
         </div>
@@ -174,24 +187,17 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
           {/* Main Info */}
           <div className="tool-modal-info">
             <div className="tool-modal-category-condition">
-              <span className="tool-modal-category">{tool.category}</span>
+              <span className="tool-modal-category">{translateToolDirectoryCategory(t,tool.category)}</span>
               <div className="tool-modal-condition-wrapper">
                 <span className={`tool-modal-condition ${getConditionColor(tool.condition)}`}>
-                  {tool.condition}
+                  {conditionLabel}
                 </span>
                 {getConditionTooltip(tool.condition) && (
-                  <div
-                    className="tool-modal-condition-tooltip-trigger"
-                    onMouseEnter={() => setShowConditionTooltip(true)}
-                    onMouseLeave={() => setShowConditionTooltip(false)}
-                    aria-label={getConditionTooltip(tool.condition)}
-                  >
-                    <HelpCircle className="w-3.5 h-3.5 text-gray-400" />
-                    {showConditionTooltip && (
-                      <div className="tool-modal-condition-tooltip">
-                        {getConditionTooltip(tool.condition)}
-                      </div>
-                    )}
+                  <div className="tool-modal-condition-tooltip-trigger">
+                    <button type="button" aria-expanded={showConditionTooltip} aria-label={getConditionTooltip(tool.condition)} onClick={()=>setShowConditionTooltip(v=>!v)} data-track="ui.4e0d6dfc95.8">
+                      <HelpCircle className="w-3.5 h-3.5 text-fg-gray-muted" aria-hidden="true" />
+                    </button>
+                    {showConditionTooltip && <p className="tool-modal-condition-tooltip" role="note">{getConditionTooltip(tool.condition)}</p>}
                   </div>
                 )}
               </div>
@@ -215,22 +221,22 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
             <div className="tool-modal-pricing">
               <h3 className="tool-modal-section-title">{t('toolRentals.pricing')}</h3>
               <div className="tool-modal-price-list">
-                {tool.daily_rate && (
+                {actualRentalAmount(tool.daily_rate) && (
                   <div className="tool-modal-price-item">
                     <span>{t('toolRentals.perDay')}</span>
-                    <span className="tool-modal-price-value">{formatRentalMoney(tool.daily_rate, tool.currency)}</span>
+                    <span className="tool-modal-price-value">{money(tool.daily_rate)}</span>
                   </div>
                 )}
-                {tool.weekly_rate && (
+                {actualRentalAmount(tool.weekly_rate) && (
                   <div className="tool-modal-price-item">
                     <span>{t('toolRentals.perWeek')}</span>
-                    <span className="tool-modal-price-value">{formatRentalMoney(tool.weekly_rate, tool.currency)}</span>
+                    <span className="tool-modal-price-value">{money(tool.weekly_rate)}</span>
                   </div>
                 )}
-                {tool.monthly_rate && (
+                {actualRentalAmount(tool.monthly_rate) && (
                   <div className="tool-modal-price-item">
                     <span>{t('toolRentals.perMonth')}</span>
-                    <span className="tool-modal-price-value">{formatRentalMoney(tool.monthly_rate, tool.currency)}</span>
+                    <span className="tool-modal-price-value">{money(tool.monthly_rate)}</span>
                   </div>
                 )}
               </div>
@@ -251,26 +257,20 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
                   )}
                   <div className="tool-modal-owner-text">
                     <p className="tool-modal-owner-name">{ownerName}</p>
-                    {tool.owner_rating !== undefined && (
-                      <div className="tool-modal-owner-rating">
-                        <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
-                        <span>{Number(tool.owner_rating).toFixed(1)}</span>
-                      </div>
-                    )}
                   </div>
                 </div>
 
                 {/* Right: Action Buttons */}
                 <div className="tool-modal-owner-actions-horizontal">
                   <button
-                    onClick={() => tool.owner_id && onMessage(tool.owner_id)}
+                    disabled={!tool.owner_id||ownListing} onClick={() => tool.owner_id && onMessage(tool.owner_id)}
                     className="tool-modal-action-btn tool-modal-message-btn" data-track="ui.4e0d6dfc95.2"
                   >
                     <MessageCircle className="w-4 h-4" />
                     {t('toolRentals.inquireAboutRental')}
                   </button>
                   <button
-                    onClick={() => tool.owner_id && onViewProfile(tool.owner_id)}
+                    disabled={!tool.owner_id} onClick={() => tool.owner_id && onViewProfile(tool.owner_id)}
                     className="tool-modal-action-btn tool-modal-profile-btn" data-track="ui.4e0d6dfc95.3"
                   >
                     <User className="w-4 h-4" />
@@ -294,7 +294,10 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
                   {t('toolRentals.previousRentalOverdue')}
                 </div>
               )}
-              {tool.is_available && tool.overdue_unreturned !== true && (
+              {tool.is_available&&tool.overdue_unreturned!==true&&!priceKnown&&<p role="note">{t('toolRentalsDir.priceUnavailable')}</p>}
+              {tool.is_available&&tool.overdue_unreturned!==true&&ownListing&&<p role="note">{t('toolRentalsDir.ownListing')}</p>}
+              {tool.is_available&&tool.overdue_unreturned!==true&&priceKnown&&!ownListing&&!user&&<Link className="tool-modal-booking-btn" to={'/login?next='+encodeURIComponent('/tool-rentals/'+tool.id)}>{t('toolRentalsDir.signInBooking')}</Link>}
+              {tool.is_available && tool.overdue_unreturned !== true && priceKnown && !ownListing && user && (
                 <button
                   onClick={() => setIsBookingModalOpen(true)}
                   className="tool-modal-booking-btn"
@@ -326,11 +329,7 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
       </div>
 
       {/* Booking Modal */}
-      <BookingModal
-        tool={tool}
-        isOpen={isBookingModalOpen}
-        onClose={() => setIsBookingModalOpen(false)}
-      />
+      {isBookingModalOpen && <BookingModal key={tool.id} tool={tool} initialStart={initialStart} initialEnd={initialEnd} isOpen={isBookingModalOpen} onClose={() => setIsBookingModalOpen(false)} />}
     </div>
   );
 };

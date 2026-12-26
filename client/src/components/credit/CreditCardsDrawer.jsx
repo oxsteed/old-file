@@ -35,7 +35,8 @@ function requestId() {
 }
 
 function statusLabel(status, t) {
-  return t(`cards.status.${status}`, { defaultValue: status });
+  const known = ['pending', 'active', 'frozen', 'lost', 'stolen', 'revoked', 'expired'];
+  return known.includes(status) ? t(`cards.status.${status}`) : t('statusUnknown');
 }
 
 const LIMIT_TYPES = ['pickup', 'dine_in', 'delivery'];
@@ -69,6 +70,12 @@ export default function CreditCardsDrawer({ currencyCode = 'USD' }) {
   };
 
   useEffect(() => { load(); }, []);
+  // D-3218: revealed secrets auto-mask; never linger on screen.
+  useEffect(() => {
+    if (!revealed) return undefined;
+    const timer = window.setTimeout(() => setRevealed(null), 30000);
+    return () => window.clearTimeout(timer);
+  }, [revealed]);
 
   const beginVerified = (card, action, payload = {}) => {
     setSecurityOperation({ card, action, payload, requestKey: requestId() });
@@ -184,6 +191,7 @@ export default function CreditCardsDrawer({ currencyCode = 'USD' }) {
             <span>{t('cards.newSecurityCodeLine', { code: revealed.securityCode })}</span>
           )}
           <span>{t(revealed.kind === 'number' ? 'cards.revealDescription' : 'cards.newSecurityCodeCopy')}</span>
+          <button type="button" className="ox-credit-refresh" onClick={() => setRevealed(null)} data-track-private>{t('cards.hideSecret')}</button>
         </div>
       )}
 

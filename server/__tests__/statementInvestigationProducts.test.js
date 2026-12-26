@@ -465,7 +465,7 @@ ddescribe('statement investigation: all products (disposable DB)', () => {
     expect(list.body.product).toBe('helper_earnings');
     expect(list.body.entries).toHaveLength(1);
     expect(list.body.entries[0].entryId).toBe(f.helperEntryId);
-    expect(list.body.entries[0].caseSupport).toBe('support_tickets');
+    expect(list.body.entries[0].caseSupport).toBe('support_cases');
     expect(list.body.entries[0].statusAsOf).toBe('historical');
 
     const drill = await request(app).get(entryUrl(f.helperDocId, f.helperEntryId)).set(as(f.helperId, 'helper')).expect(200);
@@ -531,15 +531,15 @@ ddescribe('statement investigation: all products (disposable DB)', () => {
       .send({ reason: 'incorrect_amount', description: 'Wrong payout' }).expect(201);
     expect(first.body.caseId).toBeTruthy();
     expect(first.body.replayed).toBe(false);
-    expect(first.body.detailUrl).toMatch('/support/my-tickets/');
+    expect(first.body.detailUrl).toMatch('/support/cases/');
     const second = await request(app).post(`${path}/cases`).set(as(f.helperId, 'helper'))
       .send({ reason: 'incorrect_amount', description: 'Wrong payout' }).expect(200);
     expect(second.body.caseId).toBe(first.body.caseId);
     expect(second.body.replayed).toBe(true);
     const cases = await request(app).get(`${path}/cases`).set(as(f.helperId, 'helper')).expect(200);
-    expect(cases.body.caseSupport).toBe('support_tickets');
+    expect(cases.body.caseSupport).toBe('support_cases');
     expect(cases.body.cases).toHaveLength(1);
-    const { rows: [ticket] } = await pool.query('SELECT metadata FROM support_tickets WHERE id = $1', [first.body.caseId]);
+    const { rows: [ticket] } = await pool.query('SELECT metadata FROM support_conversations WHERE id = $1', [first.body.caseId]);
     expect(ticket.metadata.statement.documentId).toBe(f.helperDocId);
     expect(ticket.metadata.product).toBe('helper_earnings');
   });

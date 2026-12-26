@@ -14,7 +14,9 @@ function res() {
   r.json = jest.fn((b) => { r.body = b; return r; });
   return r;
 }
-const body = { oldEndpoint: 'https://push.example/old', endpoint: 'https://push.example/new', keys: { p256dh: 'p', auth: 'a' } };
+const p256dh = Buffer.concat([Buffer.from([0x04]), Buffer.alloc(64, 7)]).toString('base64url');
+const auth = Buffer.alloc(16, 9).toString('base64url');
+const body = { oldEndpoint: 'https://push.example.com/old', endpoint: 'https://push.example.com/new', keys: { p256dh, auth } };
 
 beforeEach(() => { jest.clearAllMocks(); mockClient.query.mockReset(); db.query.mockReset(); });
 
@@ -27,7 +29,7 @@ test('moves the subscription to the new endpoint under the same user', async () 
   await rotate({ body }, r);
   expect(r.body).toEqual({ rotated: true });
   const insert = mockClient.query.mock.calls.find(([sql]) => /INSERT INTO push_subscriptions/.test(sql));
-  expect(insert[1].slice(0, 2)).toEqual(['u1', 'https://push.example/new']);
+  expect(insert[1].slice(0, 2)).toEqual(['u1', 'https://push.example.com/new']);
   expect(mockClient.query.mock.calls.some(([sql, p]) => /SET active = FALSE/.test(sql) && p[0] === body.oldEndpoint)).toBe(true);
   expect(mockClient.query).toHaveBeenCalledWith('COMMIT');
 });

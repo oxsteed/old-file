@@ -16,6 +16,7 @@ export default function FmAccordion({ sections, ns }) {
               type="button"
               className="fm-acc-button"
               aria-expanded={isOpen}
+              aria-controls={`fm-acc-${ns}-${s}`}
               onClick={() => setOpen(isOpen ? null : s)}
             >
               <span>{t(`${ns}.${s}Title`)}</span>
@@ -24,7 +25,7 @@ export default function FmAccordion({ sections, ns }) {
               </svg>
             </button>
             {isOpen ? (
-              <div className="fm-acc-body">
+              <div className="fm-acc-body" id={`fm-acc-${ns}-${s}`}>
                 <p>{t(`${ns}.${s}Body`)}</p>
                 <p>{t(`${ns}.${s}Body2`)}</p>
               </div>

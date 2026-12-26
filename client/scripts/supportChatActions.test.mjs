@@ -105,7 +105,7 @@ test('widget wiring: confirm card, server thread load, guest transcript handoff'
   assert.match(src, /\/chat\/actions\/\$\{encodeURIComponent\(action\.id\)\}\/confirm/);
   assert.match(src, /\/chat\/actions\/\$\{encodeURIComponent\(action\.id\)\}\/result/);
   assert.match(src, /image: latestUserImage\(messages\)/);
-  assert.match(src, /navigate\('\/support\/escalation', \{ state: escalationState\(\) \}\)/);
+  assert.match(src, /navigate\('\/support', \{ state: escalationState\(\) \}\)/);
   // Cookie context is optional so the widget renders outside the provider.
   assert.match(src, /useContext\(CookieConsentContext\)/);
   assert.match(src, /dir="auto"/);

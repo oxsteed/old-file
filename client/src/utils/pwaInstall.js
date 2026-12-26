@@ -17,6 +17,9 @@ import { trackEvent } from './analytics';
 const STORAGE_KEY = 'oxsteed:pwa-install';
 const SUPPRESS_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_DISMISSALS = 2;
+// MED18: install/dismissal state expires instead of banning forever
+// (new device, uninstalled app, changed mind after half a year).
+const STATE_EXPIRY_MS = 180 * 24 * 60 * 60 * 1000;
 
 function readState() {
   try {
@@ -81,8 +84,12 @@ function platformLabel() {
 
 export function canShowPrompt() {
   const state = readState();
-  if (state.installed) return false;
-  if ((state.dismissals || 0) >= MAX_DISMISSALS) return false;
+  const now = Date.now();
+  const installedFresh = state.installed
+    && (!state.installedAt || now - state.installedAt < STATE_EXPIRY_MS);
+  if (installedFresh) return false;
+  const dismissalsFresh = !state.dismissedAt || now - state.dismissedAt < STATE_EXPIRY_MS;
+  if (dismissalsFresh && (state.dismissals || 0) >= MAX_DISMISSALS) return false;
   if (state.suppressedUntil && Date.now() < state.suppressedUntil) return false;
   return true;
 }
@@ -130,7 +137,7 @@ export function initPwaInstall() {
 
   window.addEventListener('appinstalled', () => {
     deferredPrompt = null;
-    writeState({ ...readState(), installed: true });
+    writeState({ ...readState(), installed: true, installedAt: Date.now() });
     trackEvent('pwa_installed', { launch_mode: getLaunchMode(), platform: platformLabel() });
     emit({ type: 'installed' });
   });
@@ -162,6 +169,7 @@ function recordDismissal() {
   writeState({
     ...state,
     dismissals: (state.dismissals || 0) + 1,
+    dismissedAt: Date.now(),
     suppressedUntil: Date.now() + SUPPRESS_MS,
   });
 }
@@ -177,7 +185,7 @@ export async function promptInstall() {
     trackEvent('pwa_prompt_outcome', { outcome, platform: platformLabel() });
     deferredPrompt = null;
     if (outcome === 'accepted') {
-      writeState({ ...readState(), installed: true });
+      writeState({ ...readState(), installed: true, installedAt: Date.now() });
     } else {
       recordDismissal();
     }

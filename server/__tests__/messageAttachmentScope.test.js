@@ -84,7 +84,7 @@ describe('attachment re-sign ownership (read path)', () => {
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
 
     expect(res.status).toBe(200);
-    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/c-conv-1/abc123.jpg', 3600);
+    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/c-conv-1/abc123.jpg', 900);
     expect(res.body[0].attachments[0].url).toContain('https://signed.example/fresh/');
   });
 
@@ -144,7 +144,7 @@ describe('attachment re-sign ownership (read path)', () => {
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
 
     expect(res.status).toBe(200);
-    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/photo.jpg', 3600);
+    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/photo.jpg', 900);
     expect(res.body[0].attachments[0].url).toContain('https://signed.example/fresh/');
   });
 

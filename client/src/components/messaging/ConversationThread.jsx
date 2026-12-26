@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
+import SkeletonRows from './SkeletonRows';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, Check, CheckCheck, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Pin, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
 import FinancialAdvisorPanel from '../FinancialAdvisorPanel';
 import { useCapabilities } from '../../hooks/useCapabilities';
+import { InboxIdentity } from './InboxJobDetails';
+import { MessageCallActions } from './MessageCalls';
 import ConversationComposer from './ConversationComposer';
 import ConversationSearch from './ConversationSearch';
 import { parseMessageHash } from './msgSearchUtils';
@@ -32,6 +35,7 @@ import {
   pickPayableQuote,
   resolveVerifiedCounterpart,
 } from './msgThreadHelpers';
+import { scrollContainerToElement } from './threadScroll.js';
 import './MsgThread.css';import MessageAttachments from './MessageAttachments';
 import SharedFilesPanel from './SharedFilesPanel';
 
@@ -47,10 +51,11 @@ import BookingRequestCard from '../helperProfile/chat/BookingRequestCard';
 import PaymentRequestSharePanel from '../helperProfile/chat/PaymentRequestSharePanel';
 import PartsListPanel from './PartsListPanel';
 import ProviderMessengerToolbar from './ProviderMessengerToolbar';
-import MessageBubbleActions from './MessageBubbleActions';
+import MessageContextMenu from './MessageContextMenu';
+import { stopReadAloud } from './readAloudController';
 import MessageSettingsPanel from './MessageSettingsPanel';
 import MessageAnnouncer from './MessageAnnouncer';
-import ReadAloudButton from './ReadAloudButton';
+import SectionLoadError from '../SectionLoadError';
 import { altTextForAttachment, resolveThreadRtl, resolveTranslateTarget } from './messageKeyboardNav';
 import './MsgRtl.css';import PresenceDot, { LastSeenText } from './PresenceDot';
 import NotificationSettingsPanel from './NotificationSettingsPanel';
@@ -111,6 +116,7 @@ function formatTime(ts) {
 
 
 export default function ConversationThread({
+  sharedMoney = null,
   conversationId,
   role = 'customer',
   providerMode = role === 'helper',
@@ -121,9 +127,19 @@ export default function ConversationThread({
   // Slice I (items 83, 88): display prefs owned by the workspace.
   displayPrefs = null,
   onDisplayPrefsChange,
+  displayPrefsError = false,
+  onRetryDisplayPrefs = null,
   onOpenDetails = null,
+  detailsExceptionCount = 0,
+  checklistInDetails = false,
+  inbox = false,
+  jobActionRef = null,
   isMuted = false,
   onToggleMute = null,
+  conversationPinned = false,
+  onTogglePin = null,
+  conversationStarred = false,
+  onToggleStar = null,
 }) {
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
@@ -158,8 +174,39 @@ export default function ConversationThread({
   // Slice F (items 51-60): trust status, panel, per-message report, scam
   // banner dismissal, and mute-word hiding.
   const [trust, setTrust] = useState(null);
+  // D-3142: secondary thread reads fail named per section.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [sectionRetry, setSectionRetry] = useState(0);
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
   const [showTrustPanel, setShowTrustPanel] = useState(false);
   const [reportMessage, setReportMessage] = useState(null);
+  // Per-message actions live in one context menu (long-press, right-click,
+  // or the bubble overflow button); ctxMenu holds the open message + anchor.
+  const [ctxMenu, setCtxMenu] = useState(null);
+  const longPressRef = useRef(null);
+  useEffect(() => () => {
+    if (longPressRef.current) window.clearTimeout(longPressRef.current.timer);
+    stopReadAloud();
+  }, []);
+  const openMessageMenu = useCallback((id, x, y) => {
+    setCtxMenu({ id, x, y });
+  }, []);
+  const cancelLongPress = useCallback(() => {
+    if (longPressRef.current) {
+      window.clearTimeout(longPressRef.current.timer);
+      longPressRef.current = null;
+    }
+  }, []);
+  const startLongPress = useCallback((id, x, y) => {
+    cancelLongPress();
+    const timer = window.setTimeout(() => {
+      longPressRef.current = null;
+      try { navigator.vibrate?.(10); } catch { /* ignore */ }
+      openMessageMenu(id, x, y);
+    }, 500);
+    longPressRef.current = { timer, x, y };
+  }, [cancelLongPress, openMessageMenu]);
   const [scamDismissed, setScamDismissed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
 
@@ -168,8 +215,9 @@ export default function ConversationThread({
     try {
       const { data } = await api.get(`/messages/conversations/${conversationId}/trust`);
       setTrust(data);
+      clearSectionError('trust');
     } catch {
-      // Trust features degrade silently; messaging keeps working.
+      markSectionError('trust');
     }
   };
 
@@ -178,7 +226,7 @@ export default function ConversationThread({
     setShowHidden(false);
     setTrust(null);
     refreshTrust();
-  }, [conversationId]);
+  }, [conversationId, sectionRetry]);
   const [translateEnabled, setTranslateEnabled] = useState(() => {
     try { return localStorage.getItem('oxs:msg-translate') !== 'off'; } catch { return true; }
   });
@@ -242,11 +290,11 @@ export default function ConversationThread({
     let cancelled = false;
     api.get(`/messages/conversations/${conversationId}/translate-prefs`)
       .then(({ data }) => {
-        if (!cancelled && data?.prefs) setTranslatePrefs(data.prefs);
+        if (!cancelled && data?.prefs) { setTranslatePrefs(data.prefs); clearSectionError('translatePrefs'); }
       })
-      .catch(() => { /* non-fatal: auto target, per-message translate */ });
+      .catch(() => { if (!cancelled) markSectionError('translatePrefs'); });
     return () => { cancelled = true; };
-  }, [conversationId]);
+  }, [conversationId, sectionRetry]);
   const translateTarget = resolveTranslateTarget({
     prefLanguage: translatePrefs.targetLanguage,
     uiLanguage: i18n.language,
@@ -280,6 +328,35 @@ export default function ConversationThread({
     outboxPending, isOnline,
   } = chat;
 
+  // Reference behavior (Emile, 2026-12-25): tapping the composer, or the
+  // on-screen keyboard opening over it, settles the thread on the latest
+  // message instead of leaving the reader mid-history.
+  useEffect(() => {
+    const onFocusIn = (event) => {
+      if (event.target?.closest?.('.messages-composer, .msg-mobile-sheet')) {
+        scrollToLatest(reducedMotion ? 'auto' : 'smooth');
+      }
+    };
+    document.addEventListener('focusin', onFocusIn);
+    const viewport = window.visualViewport;
+    let wasKeyboardOpen = false;
+    let settleTimer = null;
+    const onViewportResize = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      const keyboardOpen = inset > 150;
+      if (keyboardOpen && !wasKeyboardOpen && document.activeElement?.closest?.('.messages-composer, .msg-mobile-sheet')) {
+        settleTimer = window.setTimeout(() => scrollToLatest('auto'), 250);
+      }
+      wasKeyboardOpen = keyboardOpen;
+    };
+    viewport?.addEventListener('resize', onViewportResize);
+    return () => {
+      document.removeEventListener('focusin', onFocusIn);
+      viewport?.removeEventListener('resize', onViewportResize);
+      if (settleTimer) window.clearTimeout(settleTimer);
+    };
+  }, [scrollToLatest, reducedMotion]);
+
   // Slice H (item 71): presence for the counterpart, refreshed on the
   // shared socket. Slice H (item 72): median first-reply latency for the
   // provider side, shown only to the customer side of the thread.
@@ -291,10 +368,10 @@ export default function ConversationThread({
     }
     let cancelled = false;
     api.get(`/messages/notify/conversations/${conversationId}/reply-stats`)
-      .then(({ data }) => { if (!cancelled) setReplyStats(data || null); })
-      .catch(() => { if (!cancelled) setReplyStats(null); });
+      .then(({ data }) => { if (!cancelled) { setReplyStats(data || null); clearSectionError('replyStats'); } })
+      .catch(() => { if (!cancelled) markSectionError('replyStats'); });
     return () => { cancelled = true; };
-  }, [conversationId, isBusinessConversation, role, otherUserId]);
+  }, [conversationId, isBusinessConversation, role, otherUserId, sectionRetry]);
 
   const replyDuration = replyStats?.medianMinutes != null
     ? formatReplyDuration(replyStats.medianMinutes)
@@ -317,8 +394,7 @@ export default function ConversationThread({
   const scrollToThreadMessage = (messageId) => {
     const element = document.getElementById(`msg-${messageId}`);
     if (!element) return false;
-    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    return true;
+    return scrollContainerToElement(element, 'smooth');
   };
 
   const jumpToThreadMessage = (messageId) => {
@@ -376,7 +452,8 @@ export default function ConversationThread({
 
   // Slice E (items 41-43, 50): money-and-booking context for the timeline,
   // the Pay shortcut, and the context panel data.
-  const money = useMoneyContext(artifactConversationId);
+  const localMoney = useMoneyContext(sharedMoney ? null : artifactConversationId, user?.id);
+  const money = sharedMoney ?? localMoney;
   // D-1635: header Pay for an accepted quote with an unpaid balance. Null
   // whenever the unpaid-payment-request shortcut owns the Pay slot.
   const headerPay = pickPayableQuote({
@@ -388,7 +465,8 @@ export default function ConversationThread({
   const scrollToUnpaidPayment = () => {
     const id = money.data?.unpaidPaymentRequest?.id;
     if (!id) return;
-    document.getElementById(`msg-payreq-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const el = document.getElementById(`msg-payreq-${id}`);
+    if (el) scrollContainerToElement(el, 'smooth');
   };
 
   // Slice C (msg 25): keep the viewer's own live location shares updating
@@ -500,6 +578,17 @@ export default function ConversationThread({
     else if (id === 'onMyWay') insertComposerText(t('messages.quickReplies.onMyWay'));
   };
 
+  useEffect(() => {
+    if (!jobActionRef) return undefined;
+    jobActionRef.current = (action) => {
+      if (isArchived || !money.data?.isCustomer) return;
+      if (action === 'pay' && money.data.unpaidPaymentRequest) scrollToUnpaidPayment();
+      else if (action === 'pay' && headerPay) handleJobAction('pay');
+      else if (action === 'changeTime' && customerHero?.canReschedule) handleJobAction('changeTime');
+    };
+    return () => { jobActionRef.current = null; };
+  });
+
   const jobActionIds = resolveComposerJobActions({
     persona: threadPersona,
     hasJob: heroHasJob,
@@ -565,7 +654,7 @@ export default function ConversationThread({
       removeMessage(messageId);
       toast.success(t('messages.deleted'));
     } catch (error) {
-      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('common.error')));
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : t('common.error'));
     }
   };
 
@@ -593,7 +682,7 @@ export default function ConversationThread({
       toast.success(t('messages.edited'));
     } catch (error) {
       // Keep the editor and draft open: failure is visible, never silent.
-      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('messages.editFailed')));
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : t('messages.editFailed'));
     }
   };
 
@@ -655,7 +744,7 @@ export default function ConversationThread({
     if (!messageId || typeof document === 'undefined') return false;
     const el = document.getElementById(messageDomId(messageId));
     if (!el) return false;
-    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (!scrollContainerToElement(el, 'smooth')) return false;
     setHighlightId(messageId);
     if (highlightTimerRef.current) clearTimeout(highlightTimerRef.current);
     highlightTimerRef.current = setTimeout(() => setHighlightId(null), 2600);
@@ -812,11 +901,14 @@ export default function ConversationThread({
     let cancelled = false;
     api.get('/messages/users/blocked')
       .then(({ data }) => {
-        if (!cancelled) setBlockedByMe((data?.blockedUsers || []).some((u) => String(u.id) === String(otherUserId)));
+        if (!cancelled) {
+          setBlockedByMe((data?.blockedUsers || []).some((u) => String(u.id) === String(otherUserId)));
+          clearSectionError('blocked');
+        }
       })
-      .catch(() => { /* non-fatal: the menu keeps offering Block */ });
+      .catch(() => { if (!cancelled) markSectionError('blocked'); });
     return () => { cancelled = true; };
-  }, [otherUserId, isBusinessConversation]);
+  }, [otherUserId, isBusinessConversation, sectionRetry]);
 
   const handleBlockUser = async () => {
     if (!otherUserId) return;
@@ -826,7 +918,7 @@ export default function ConversationThread({
       toast.success(t('messages.userBlocked'));
       setBlockedByMe(true);
     } catch (error) {
-      toast.error(error.response?.data?.error || t('messages.blockFailed'));
+      toast.error(t('messages.blockFailed'));
     }
   };
 
@@ -839,7 +931,7 @@ export default function ConversationThread({
       setBlockedByMe(false);
       resetSendBlocked();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('messages.unblockFailed'));
+      toast.error(t('messages.unblockFailed'));
     }
   };
 
@@ -872,7 +964,7 @@ export default function ConversationThread({
       refreshTrust();
       fetchMessages?.();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.pause.failed'));
+      toast.error(t('msgTrust.pause.failed'));
     }
   };
   // everything else gets generic courtesies. Booking context = the thread is
@@ -909,7 +1001,7 @@ export default function ConversationThread({
   if (loading) {
     return (
       <div className="messages-thread-loading">
-        <div className="messages-spinner" />
+        <SkeletonRows count={6} />
       </div>
     );
   }
@@ -931,6 +1023,49 @@ export default function ConversationThread({
 
   const composerDisabled = sendBlocked || counterpartInactive || conversationBlocked || paused;
 
+  const searchLabel = t('msgSearch.inThreadSearch');
+  const detailsLabel = detailsExceptionCount > 0
+    ? t('msgShell.detailsExceptions', { count: detailsExceptionCount })
+    : t('msgShell.details');
+  const threadTools = (
+    <>
+      <button
+        type="button"
+        role={inbox ? 'menuitem' : undefined}
+        className={inbox ? undefined : `messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
+        onClick={(event) => {
+          if (inbox) closeThreadMenu(event);
+          if (!showThreadSearch) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
+          openThreadOverlay('search', !showThreadSearch);
+        }}
+        aria-label={searchLabel}
+        title={searchLabel}
+        aria-pressed={showThreadSearch}
+        data-track="ui.5e3226263f.17"
+      >
+        <Search size={16} aria-hidden />{inbox && searchLabel}
+      </button>
+      {onOpenDetails && (
+        <button
+          type="button"
+          role={inbox ? 'menuitem' : undefined}
+          className={inbox ? undefined : 'messages-thread-action-icon'}
+          onClick={(event) => {
+            if (inbox) closeThreadMenu(event);
+            onOpenDetails();
+          }}
+          aria-label={detailsLabel}
+          title={detailsLabel}
+          data-track-private
+        >
+          <Info size={16} aria-hidden />{inbox && detailsLabel}
+          {!inbox && detailsExceptionCount > 0 && (
+            <span className="msg-details-exception-badge" aria-hidden>{detailsExceptionCount}</span>
+          )}
+        </button>
+      )}
+    </>
+  );
   return (
     <section className="messages-thread" dir={threadDir} aria-label={t('messages.chatWith', { name: otherName || '...' })}>
       <MessageAnnouncer messages={messages} otherTyping={otherTyping} otherName={otherName} userId={user?.id} />
@@ -938,7 +1073,7 @@ export default function ConversationThread({
       <header className="messages-thread-head">
         <button type="button" className="messages-back mobile-only" onClick={onBack} data-track="ui.5e3226263f.4">
           <ArrowLeft size={16} aria-hidden />
-          {t('common.back')}
+          <span className={inbox ? 'msg-a11y-sr-only' : undefined}>{t('common.back')}</span>
         </button>
         <div className="messages-thread-person">
           <div className="msg-notify-avatar-wrap">
@@ -959,7 +1094,15 @@ export default function ConversationThread({
                 {otherName || (role === 'helper' ? t('messages.customer') : t('common.helper'))}
               </h1>
             )}
-            {verifiedCounterpart ? (
+            {inbox && threadPresence[String(otherUserId)]?.online && (
+              <span className="inbox-online">{t('msgNotify.online')}</span>
+            )}
+            {inbox && <InboxIdentity
+              helperId={role === 'customer' && !isBusinessConversation && !businessId ? otherUserId : null}
+              verified={verifiedCounterpart}
+              business={helperBusiness}
+            />}
+            {!inbox && verifiedCounterpart ? (
               <span className="msg-trust-verified-badge">{t('msgTrust.verifiedBadge')}</span>
             ) : null}
             {/* v2 slice 3 (D-1665): context badge from the picture ("Typically
@@ -968,7 +1111,7 @@ export default function ConversationThread({
                 the customer hiring, or the helper working a lead.
                 Business-workspace threads carry no badge: the counterpart is
                 a business customer, neither hiring nor a lead. */}
-            {!isBusinessConversation && (
+            {!isBusinessConversation && (!inbox || !helperBusiness) && (
               <span className="msg-thread-context-badge">
                 {role === 'helper' ? t('messages.youAreHelper') : t('messages.youAreCustomer')}
               </span>
@@ -976,19 +1119,19 @@ export default function ConversationThread({
             {otherUserId ? (
               <LastSeenText presence={threadPresence[String(otherUserId)]} />
             ) : null}
-            {replyDuration ? (
+            {!inbox && replyDuration ? (
               <p className="msg-notify-reply-time">
                 {replyDuration.unit === 'minutes' && t('msgNotify.typicallyRepliesMinutes', { count: replyDuration.value })}
                 {replyDuration.unit === 'hours' && t('msgNotify.typicallyRepliesHours', { count: replyDuration.value })}
                 {replyDuration.unit === 'days' && t('msgNotify.typicallyRepliesDays', { count: replyDuration.value })}
               </p>
             ) : null}
-            {helperBusiness && (
+            {!inbox && helperBusiness && (
               <p className="messages-business">
                 {role === 'helper' ? t('messages.via', { name: helperBusiness }) : helperBusiness}
               </p>
             )}
-            {jobTitle && jobId && (
+            {jobTitle && jobId && !(inbox && heroHasJob) && (
               <Link to={`/jobs/${jobId}`} className="messages-job">
                 {t('messages.re', { title: jobTitle })}
               </Link>
@@ -999,6 +1142,9 @@ export default function ConversationThread({
           </div>
         </div>
         <div className="messages-thread-actions">
+          {inbox && !isBusinessConversation && !businessId && !composerDisabled && !isArchived && otherUserId && (
+            <MessageCallActions conversationId={conversationId} name={otherName} />
+          )}
           {/* D-1634: Call is a tel: link only when money-context returns a
               callable phone the viewer is already entitled to see unmasked
               (a publicly-listed business phone). Hidden otherwise: the
@@ -1051,41 +1197,43 @@ export default function ConversationThread({
               })}
             </button>
           ) : null}
-          {/* v2 slice 3 (D-1662): the picture header keeps only primary
-              actions: call, star, search, archive, overflow. The star opens
-              the existing starred view; there is no video-call capability
-              anywhere (the file imports Phone but no Video icon), so no dead
-              video button is rendered (D-1663). */}
-          <button
-            type="button"
-            className={`messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
-            onClick={() => {
-              if (!showThreadSearch) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
-              openThreadOverlay('search', !showThreadSearch);
-            }}
-            aria-label={t('msgSearch.inThreadSearch')}
-            title={t('msgSearch.inThreadSearch')}
-            aria-pressed={showThreadSearch} data-track="ui.5e3226263f.17"
-          >
-            <Search size={16} aria-hidden />
-          </button>
-          {onOpenDetails && (
+          {/* Conversation pin/star live in the header (live check
+              2026-12-24): pin previously existed only inside the list
+              row's menu and the conversation star toggle existed nowhere
+              in the thread, so both were effectively hidden. */}
+          {onTogglePin && (
             <button
               type="button"
-              className="messages-thread-action-icon"
-              onClick={onOpenDetails}
-              aria-label={t('msgShell.details')}
-              title={t('msgShell.details')}
+              className={`messages-thread-action-icon${conversationPinned ? ' on' : ''}`}
+              aria-pressed={conversationPinned}
+              aria-label={conversationPinned ? t('msgList.unpin') : t('msgList.pin')}
+              title={conversationPinned ? t('msgList.unpin') : t('msgList.pin')}
+              onClick={() => onTogglePin()}
               data-track-private
             >
-              <Info size={16} aria-hidden />
+              <Pin size={16} aria-hidden fill={conversationPinned ? 'currentColor' : 'none'} />
             </button>
           )}
+          {onToggleStar && (
+            <button
+              type="button"
+              className={`messages-thread-action-icon${conversationStarred ? ' on' : ''}`}
+              aria-pressed={conversationStarred}
+              aria-label={conversationStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              title={conversationStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+              onClick={() => onToggleStar()}
+              data-track-private
+            >
+              <Star size={16} aria-hidden fill={conversationStarred ? 'currentColor' : 'none'} />
+            </button>
+          )}
+          {!inbox && threadTools}
           <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
               <MoreHorizontal size={16} aria-hidden />
             </summary>
             <div className="messages-thread-overflow-menu" role="menu">
+              {inbox && threadTools}
               {!isBusinessConversation && (
                 <button
                   type="button"
@@ -1135,6 +1283,7 @@ export default function ConversationThread({
                   <button
                     type="button"
                     role="menuitem"
+                    disabled={Boolean(sectionErrors.blocked)}
                     onClick={(event) => {
                       if (blockedByMe) handleUnblockUser();
                       else handleBlockUser();
@@ -1260,6 +1409,8 @@ export default function ConversationThread({
           conversationId={conversationId}
           displayPrefs={displayPrefs}
           onDisplayPrefsChange={onDisplayPrefsChange}
+          displayPrefsError={displayPrefsError}
+          onRetryDisplayPrefs={onRetryDisplayPrefs}
           translatePrefs={translatePrefs}
           onTranslatePrefsChange={setTranslatePrefs}
         />
@@ -1277,6 +1428,7 @@ export default function ConversationThread({
           carries the timeline for customer/helper threads with a job, so
           the standalone strip below only renders where no hero shows it. */}
       <ThreadHero
+        inbox={inbox}
         persona={threadPersona}
         money={money.data}
         headerPay={headerPay}
@@ -1347,6 +1499,9 @@ export default function ConversationThread({
       ) : null}
 
 
+      {['trust', 'translatePrefs', 'replyStats', 'blocked'].map((section) => (
+        sectionErrors[section] ? <SectionLoadError key={section} compact onRetry={() => setSectionRetry((n) => n + 1)} /> : null
+      ))}
       {firstRiskyMessage && !scamDismissed ? (
         <ScamWarningBanner
           onReport={() => { closeThreadOverlays(); setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' }); }}
@@ -1397,7 +1552,7 @@ export default function ConversationThread({
         }}
       >
         {/* Slice E (item 47): shared job checklist card, visible to both sides. */}
-        {jobId ? (
+        {jobId && !checklistInDetails ? (
           <JobChecklistCard conversationId={artifactConversationId} jobId={jobId} />
         ) : null}
         {hasMoreMessages && messages.length > 0 && (
@@ -1468,6 +1623,24 @@ export default function ConversationThread({
                 key={msg.id}
                 id={messageDomId(msg.id)}
                 className={`messages-bubble-wrap ${isMe ? 'mine' : 'theirs'}${index === 0 ? ' msg-group-first' : ' msg-group-next'}${highlightId === msg.id ? ' msg-highlight' : ''}`}
+                onContextMenu={(event) => {
+                  if (msg._pending || msg._failed) return;
+                  event.preventDefault();
+                  openMessageMenu(msg.id, event.clientX, event.clientY);
+                }}
+                onTouchStart={(event) => {
+                  if (msg._pending || msg._failed) return;
+                  const touch = event.touches[0];
+                  if (touch) startLongPress(msg.id, touch.clientX, touch.clientY);
+                }}
+                onTouchMove={(event) => {
+                  const start = longPressRef.current;
+                  if (!start) return;
+                  const touch = event.touches[0];
+                  if (touch && (Math.abs(touch.clientX - start.x) > 10 || Math.abs(touch.clientY - start.y) > 10)) cancelLongPress();
+                }}
+                onTouchEnd={cancelLongPress}
+                onTouchCancel={cancelLongPress}
               >
                 {!isMe && index === 0 && msg.sender_name && (
                   <span className="msg-group-author">
@@ -1566,7 +1739,7 @@ export default function ConversationThread({
                               onAccepted={(data) => {
                                 const q = data?.quote || data;
                                 if (q?.kind && q?.id) {
-                                  setSchedulingQuote({ kind: q.kind, id: q.id, token: q.token });
+                                  setSchedulingQuote({ kind: q.kind, id: q.id }); // D-2822: authenticated, no token
                                   openThreadOverlay('schedule');
                                 }
                               }}
@@ -1658,47 +1831,78 @@ export default function ConversationThread({
                         )}
                       </span>
                     )}
-                    {!msg._pending && !msg._failed && isLastInGroup && <span>{formatTime(msg.created_at)}</span>}
-                    {isMe && !msg._pending && !msg._failed && receipt && (
-                      <span className={`msg-receipt${receipt.status === 'seen' ? ' seen' : ''}`}>
-                        {receipt.status === 'seen' && receipt.time
-                          ? t('msgThread.seenAt', { time: formatTime(receipt.time) })
-                          : receipt.status === 'seen'
-                            ? t('msgThread.seen')
-                            : receipt.status === 'delivered'
-                              ? t('msgThread.deliveredAt', { time: formatTime(receipt.time) })
-                              : receipt.status === 'sending'
-                                ? t('msgThread.sending')
-                                : t('msgThread.sent')}
-                      </span>
+                    {!msg._pending && !msg._failed && isLastInGroup && (
+                      <time dateTime={msg.created_at}>{formatTime(msg.created_at)}</time>
                     )}
-                    <MessageBubbleActions
-                      onCopy={async () => {
-                        try {
-                          await navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '');
-                          toast.success(t('messages.copied'));
-                        } catch {
-                          toast.error(t('messages.copyFailed'));
-                        }
-                      }}
-                      onEdit={() => handleEditMessage(msg.id)}
-                      onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => { closeThreadOverlays(); setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' }); }}
-                      onBlock={handleBlockUser}
-                      onUnblock={handleUnblockUser}
-                      onReply={() => handleReplyTo(msg)}
-                      onToggleStar={() => handleToggleStar(msg)}
-                      onViewHistory={() => handleViewHistory(msg.id)}
-                      isBlockedByMe={blockedByMe}
-                      isStarred={isStarred(msg)}
-                      canEdit={isMe && !isBusinessConversation}
-                      canDelete={isMe && !isBusinessConversation}
-                      canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
-                      canReply={!isBusinessConversation && !msg._pending && !msg._failed}
-                      canStar={!isBusinessConversation && !msg._pending && !msg._failed}
-                      showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
-                    />
-                    <ReadAloudButton text={statusCopyText || parsed.text || msg.content || ''} lang={translateTarget} />
+                    {isMe && !msg._pending && !msg._failed && receipt && (
+                      receipt.status === 'seen' ? (
+                        <span className="msg-receipt seen">
+                          <CheckCheck size={13} aria-hidden />
+                          {receipt.time
+                            ? t('msgThread.seenAt', { time: formatTime(receipt.time) })
+                            : t('msgThread.seen')}
+                        </span>
+                      ) : receipt.status === 'delivered' ? (
+                        <span className="msg-receipt" role="img" aria-label={t('msgThread.deliveredAt', { time: formatTime(receipt.time) })}>
+                          <CheckCheck size={13} aria-hidden />
+                        </span>
+                      ) : receipt.status === 'sending' ? (
+                        <span className="msg-receipt">{t('msgThread.sending')}</span>
+                      ) : (
+                        <span className="msg-receipt" role="img" aria-label={t('msgThread.sent')}>
+                          <Check size={13} aria-hidden />
+                        </span>
+                      )
+                    )}
+                    {!msg._pending && !msg._failed && (
+                      <button
+                        type="button"
+                        className="messages-bubble-menu-btn"
+                        aria-label={t('messages.shell.messageActionsAria')}
+                        aria-haspopup="menu"
+                        aria-expanded={ctxMenu?.id === msg.id}
+                        onClick={(event) => {
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          openMessageMenu(msg.id, rect.left, rect.bottom);
+                        }}
+                        data-track-private
+                      >
+                        <MoreHorizontal size={15} aria-hidden />
+                      </button>
+                    )}
+                    {ctxMenu?.id === msg.id && (
+                      <MessageContextMenu
+                        anchor={{ x: ctxMenu.x, y: ctxMenu.y }}
+                        onClose={() => setCtxMenu(null)}
+                        onCopy={async () => {
+                          try {
+                            await navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '');
+                            toast.success(t('messages.copied'));
+                          } catch {
+                            toast.error(t('messages.copyFailed'));
+                          }
+                        }}
+                        onEdit={() => handleEditMessage(msg.id)}
+                        onDelete={() => handleDeleteMessage(msg.id)}
+                        onReport={() => { closeThreadOverlays(); setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' }); }}
+                        onBlock={handleBlockUser}
+                        onUnblock={handleUnblockUser}
+                        onReply={() => handleReplyTo(msg)}
+                        onToggleStar={() => handleToggleStar(msg)}
+                        onViewHistory={() => handleViewHistory(msg.id)}
+                        isBlockedByMe={blockedByMe}
+                        isStarred={isStarred(msg)}
+                        canEdit={isMe && !isBusinessConversation}
+                        canDelete={isMe && !isBusinessConversation}
+                        canModerate={!isBusinessConversation && !isMe && Boolean(otherUserId)}
+                        canReply={!isBusinessConversation && !msg._pending && !msg._failed}
+                        canStar={!isBusinessConversation && !msg._pending && !msg._failed}
+                        showHistory={Boolean(msg.edited_at) && !isBusinessConversation}
+                        readAloudId={msg.id}
+                        readAloudText={statusCopyText || parsed.text || msg.content || ''}
+                        readAloudLang={translateTarget}
+                      />
+                    )}
                   </div>
                 </>
               )}
@@ -1820,7 +2024,6 @@ export default function ConversationThread({
                   const clientRequestId = pendingBookingRequestIdRef.current || createMessageRequestId();
                   pendingBookingRequestIdRef.current = clientRequestId;
                   const { data } = await api.post(`/chat/quotes/${schedulingQuote.kind}/${schedulingQuote.id}/schedule`, {
-                    token: schedulingQuote.token,
                     helperId,
                     businessId,
                     serviceId: slot.serviceId,
@@ -2032,7 +2235,7 @@ export default function ConversationThread({
       )}
       {isArchived ? (
         <div className="messages-archived-notice" role="status">
-          <p>{t('messages.archivedReadOnly', { defaultValue: 'This conversation is archived. Restore it to continue messaging.' })}</p>
+          <p>{t('messages.archivedReadOnly')}</p>
           {onRestore ? (
             <button type="button" onClick={onRestore} data-track="ui.5e3226263f.15">
               <RotateCcw size={15} aria-hidden />
@@ -2069,6 +2272,8 @@ export default function ConversationThread({
           )}
           <div className="msg-desktop-composer">
         <ConversationComposer
+          inbox={inbox}
+          hasBooking={Boolean(customerHero?.booking)}
           ref={composerRef}
           conversationId={conversationId}
           value={newMessage}
@@ -2082,7 +2287,7 @@ export default function ConversationThread({
           jobActions={jobActions}
           onJobAction={handleJobAction}
           quickReplies={quickReplies}
-          placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+          placeholder={inbox && otherName ? t('msgShell.inbox.compose', { name: otherName }) : role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
           disabled={composerDisabled}
           dir={threadDir}
           reducedMotion={reducedMotion}
@@ -2106,7 +2311,7 @@ export default function ConversationThread({
             jobActions={jobActions}
             onJobAction={handleJobAction}
             quickReplies={quickReplies}
-            placeholder={role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
+            placeholder={inbox && otherName ? t('msgShell.inbox.compose', { name: otherName }) : role === 'helper' ? t('messages.typeReply') : t('messages.typeAMessage')}
             disabled={composerDisabled}
             uploadAttachment={isBusinessConversation
               ? (id, file) => uploadBusinessMessageAttachment(workspaceBusinessId, id, file)

@@ -31,6 +31,7 @@ const EXPECTED = {
     STATUS_ADMIN_VIEWERS: '',
     ACCESS_TEAM_DOMAIN: 'oxsteed.cloudflareaccess.com',
     ACCESS_AUD: 'e682cad17c644656f6e10aa896a20ba2cf0e3a88ce4b1df91f9139745cd763b8',
+    STATUS_PROBE_VANTAGES: '[]',
   },
   d1_databases: [{
     binding: 'STATUS_DB',
@@ -57,6 +58,7 @@ const EXPECTED = {
       STATUS_ADMIN_VIEWERS: '',
       ACCESS_TEAM_DOMAIN: '',
       ACCESS_AUD: '',
+      STATUS_PROBE_VANTAGES: '',
     },
   },
 };

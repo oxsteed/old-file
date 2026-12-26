@@ -46,6 +46,33 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.restaurant_accounting_integrations.credentials_ciphertext',
   'public.restaurant_gift_card_fulfillments.payload_ciphertext',
   'public.verify_embeddings.ciphertext',
+  // Verify products (D-2513, D-2514): hosted provider URL and tenant
+  // webhook signing secret are v2-envelope encrypted, bound to the
+  // owning row; neither is ever read back by an endpoint.
+  'public.verify_provider_sessions.hosted_url_ciphertext',
+  'public.verify_tenants.webhook_secret_ciphertext',
+  // Local Economy P1 (D-2499): ticket detail, appointment reason and
+  // consent detail are field-encrypted (purpose identity, bound to the
+  // resident user id); no plaintext health/utility narrative is stored.
+  'public.le_tickets.detail_ciphertext',
+  'public.le_appointments.reason_ciphertext',
+  'public.le_consent_records.detail_ciphertext',
+  // Local Economy P2 (D-2502/D-2503): milestone detail bound to the
+  // resident, alert detail bound to its creator; both ciphertext only.
+  'public.le_contract_milestones.detail_ciphertext',
+  'public.le_emergency_alerts.detail_ciphertext',
+  // Local Economy P3 (D-2520..D-2522): care needs, check-in detail and
+  // partner review detail are ciphertext only.
+  'public.le_care_plans.needs_ciphertext',
+  'public.le_safety_checkins.detail_ciphertext',
+  'public.le_partner_reviews.detail_ciphertext',
+  // Local Economy remainder (D-2902/D-2903/D-2905): document title and
+  // reference, referral reason and withdrawal dispute detail are
+  // ciphertext only, bound to the resident.
+  'public.le_documents.title_ciphertext',
+  'public.le_documents.reference_ciphertext',
+  'public.le_referrals.reason_ciphertext',
+  'public.le_savings_withdrawals.dispute_detail_ciphertext',
   // Phase 2 checkpoint 2A (spec 6.5): writers encrypt, legacy plaintext
   // dual-reads until the plaintext sweeper reports zero remaining.
   'public.ccpa_data_exports.content',
@@ -54,6 +81,19 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.business_integrations.auth_refresh_token',
   // Phase 2 identity-tax slice (D-2447).
   'public.businesses.ein_encrypted',
+  // Phase 2 identity-tax slice (D-2507).
+  'public.delivery_vehicles.plate_encrypted',
+  'public.w9_records.signature_data_encrypted',
+  'public.work_agreement_signatures.signature_data_encrypted',
+  'public.work_agreement_change_orders.proposer_signature_data_encrypted',
+  'public.work_agreement_change_orders.decider_signature_data_encrypted',
+  'public.verify_identities.birth_year_encrypted',
+  // Contact slice (D-2862).
+  'public.booking_link_update_emails.email_encrypted',
+  // Users contact leg 1 (D-3100): dual-written ciphertext, plaintext
+  // dual-reads until leg 2.
+  'public.users.email_encrypted',
+  'public.users.phone_encrypted',
 ]);
 
 /**
@@ -61,6 +101,21 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Job creation retries store a digest of submitted intent and attachment
+  // hashes, not raw job content or a usable credential. Treat the derived
+  // personal fingerprint as hashed S3; authentication and actor-scoped UUID
+  // lookup (not the digest) authorize replay.
+  'public.job_creation_requests.request_hash': ['S3', 'hashed', 'SHA-256 of job-create intent and attachment digests, used only for actor-scoped replay conflict checking; no raw content or bearer secret stored.'],
+  // Batch B manual order: closed provider enum code chosen from the
+  // record modal (cash/bank_transfer/mobile_money/payment_link/other);
+  // no account identifier or user content is stored in this column.
+  'public.marketplace_manual_payments.provider': ['O1', 'plaintext-justified', 'Closed outside-payment provider enum code; carries no account identifier or user content.'],
+  // Checkout tax batch A (2026-12-23): operational money/tax records,
+  // no user content. tax_snapshot holds amounts, jurisdiction, rate,
+  // and funding-source enums from checkoutTaxEngine only.
+  'public.marketplace_orders.tax_snapshot': ['O1', 'plaintext-justified', 'Checkout tax engine snapshot (amounts, jurisdiction, rate, funding-source enums); no user content, needed for settlement/refund audit.'],
+  'public.businesses.tca_registered': ['O1', 'plaintext-justified', 'Owner-declared Haiti TCA registration flag (true/false/null); operational tax status, not an identifier.'],
+  'public.marketplace_products.is_digital': ['O1', 'plaintext-justified', 'Digital-line marker for the Haiti counsel gate; catalog attribute, no user content.'],
   // Retail decrement/catalog (2026-12-20): service-generated stock
   // movement reference (closed type enum + marketplace order id) and
   // the catalog-applied timestamp; no user content.
@@ -83,6 +138,25 @@ const OVERRIDES = {
   'public.practice_handoff_codes.practice_host': ['O1', 'plaintext-justified', 'Configured practice service host used for handoff audience binding; contains no user data.'],
   'public.practice_world_personas.persona': ['O1', 'plaintext-justified', 'Closed practice persona enum, check-constrained; not user content.'],
   'public.practice_inbox_messages.channel': ['O1', 'plaintext-justified', 'Closed notification channel enum (email/sms), check-constrained; not user content.'],
+  // Phase 2 identity-tax slice (D-2507): legacy plaintext dual-read only.
+  'public.delivery_vehicles.plate': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use plate_encrypted + plate_blind_index + plate_last4 (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.delivery_vehicles.plate_blind_index': ['S2', 'hashed', 'HMAC blind index (vehicle-plate purpose) for plate lookup/dedupe; plaintext never stored'],
+  'public.delivery_vehicles.plate_last4': ['S2', 'hashed', 'Display last-4 of the plate only; full value is plate_encrypted'],
+  'public.w9_records.signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.work_agreement_signatures.signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.work_agreement_change_orders.proposer_signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use proposer_signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.work_agreement_change_orders.decider_signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use decider_signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.verify_identities.birth_year': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof'],
+  // External provider identifiers are S2 values, not internal FKs
+  // (D-2509): the _id operational guard must not swallow them.
+  'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
+  'public.verify_audit_log.detail': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2508); legacy rows dual-read until the JSONB sweep converts them'],
+  'public.writing_style_guides.terms': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts owner-typed terms whole under the jsonb DEK (D-2643); legacy plaintext arrays dual-read until the JSONB sweep converts them'],
   // Phase 2 checkpoint 2A (spec 6.5): client secrets and the dead
   // api_webhook_secret are nulled by migration and CHECK-blocked from
   // ever being stored again; checkout resume re-fetches from Stripe.
@@ -91,9 +165,54 @@ const OVERRIDES = {
   'public.business_advanced_settings.api_webhook_secret': ['S1', 'never-stored', 'No reader or writer exists; CHECK (api_webhook_secret IS NULL) blocks re-storage'],
   'public.mobile_push_tokens.token': ['S1', 'plaintext-debt', 'phase2-usable-secrets: legacy plaintext dual-read only; new writes use token_encrypted + token_hash, sweeper nulls this column, drop after zero-plaintext proof'],
   'public.business_webhooks.webhook_secret': ['S1', 'plaintext-debt', 'phase2-usable-secrets: legacy plaintext dual-read only; new writes use webhook_secret_encrypted, sweeper nulls this column, drop after zero-plaintext proof'],
+  // Bearer-token hashing slice (D-2640..D-2643): writers store only
+  // v1.<sha256(domain:token)> via security/bearerTokens; plaintext is
+  // shown once. Legacy plaintext dual-reads until the sweeper converts
+  // it in place, so these columns are hashed, not plaintext debt. The
+  // already-hashed auth columns are recorded truthfully instead of
+  // counting as usable secrets (writers verified 2026-12-22).
+  'public.pending_registrations.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept, resume rotates'],
+  'public.users.email_verify_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept or consumed'],
+  'public.business_invite_tokens.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, never listed'],
+  'public.email_unsubscribe_tokens.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept or consumed'],
+  'public.newsletter_subscribers.unsubscribe_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept'],
+  'public.learner_portfolio_links.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, list reads tokenOnFile only'],
+  'public.learner_application_result_links.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, list reads tokenOnFile only'],
+  'public.sms_opt_in_tokens.token': ['S1', 'hashed', 'HMAC hash of the 6-digit code under a server secret (D-2641); legacy bare hash dual-read until expiry'],
+  // Read-back public-link slice (D-2820..D-2823): shown once at
+  // issuance/rotation or replaced by authenticated access; writers
+  // store only the v1 hash, legacy plaintext dual-reads until swept.
+  'public.shared_carts.share_token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2821); shown once at share, in-app reads are authenticated by share id, legacy plaintext dual-read until swept'],
+  'public.business_quotes.token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2822); shown once at create/send/link rotation, chat cards carry no token, legacy plaintext dual-read until swept'],
+  'public.helper_quotes.token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2822); chat cards carry no token, authenticated/guest access only, legacy plaintext dual-read until swept'],
+  'public.business_invoices.public_token': ['S1', 'hashed', 'v1 bearer <redacted> (D-2823); shown once at create/send, every send/resend/reminder rotates, payer inbox is authenticated, legacy plaintext dual-read until swept'],
+  'public.users.reset_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
+  'public.users.email_change_old_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
+  'public.users.email_change_new_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
+  'public.users.otp_code': ['S1', 'hashed', 'HMAC hash of the 6-digit code under OTP_HMAC_SECRET/JWT_SECRET; plaintext never stored'],
+  'public.pending_registrations.otp_code': ['S1', 'hashed', 'HMAC hash of the 6-digit code under OTP_HMAC_SECRET/JWT_SECRET; plaintext never stored'],
+  'public.sessions.refresh_token': ['S1', 'hashed', 'SHA-256 hash of the refresh token; plaintext only in the client cookie/body'],
+  'public.pending_registrations.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for resume/dedupe without reading plaintext email (D-2642)'],
+  'public.pending_registrations.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for lookup without reading plaintext phone (D-2642)'],
   'public.messages.content': ['S2', 'plaintext-debt', 'phase-messages: field-encrypt with messaging DEK'],
-  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
-  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
+  // Booking/chat/contact slice (D-2860..D-2862): shown once at
+  // issuance/replacement/renewal/delivery or replaced by authenticated
+  // access; writers store only the v1 hash, legacy plaintext dual-reads
+  // until swept. Booking update email is field-encrypted; users email/
+  // phone plaintext stays debt with the blind-index path live.
+  'public.booking_requests.recipient_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at create/replace/renew, account recipient is authenticated, legacy plaintext dual-read until swept'],
+  'public.booking_requests.status_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at create/replace/renew, account site contact is authenticated, legacy plaintext dual-read until swept'],
+  'public.booking_sponsorships.invite_token': ['S1', 'hashed', 'v1 bearer hash (D-2860); shown once at invite and emailed to the sponsor, legacy plaintext dual-read until swept'],
+  'public.booking_link_deliveries.token': ['S1', 'hashed', 'v1 bearer hash (D-2860); alternate-delivery credential shown once at delivery, revoked with the role link'],
+  'public.chat_agreements.token': ['S1', 'hashed', 'v1 bearer hash (D-2861); markers/cards carry no token, participant/guest access only, legacy plaintext dual-read until swept'],
+  'public.booking_link_update_emails.email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext dual-read only; new writes use email_encrypted + email_blind_index (D-2862), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.booking_link_update_emails.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for dedupe/removal without reading plaintext (D-2862)'],
+  'public.booking_link_deliveries.delivered_to_email': ['S2', 'plaintext-debt', 'phase2-contact: legacy plaintext only; new deliveries record delivered_to_email_blind_index and never the address (D-2862), sweeper nulls this column'],
+  'public.booking_link_deliveries.delivered_to_email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) proving the delivery address without storing it (D-2862)'],
+  'public.users.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for login/contact lookup (D-2862)'],
+  'public.users.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for phone lookup (D-2862)'],
+  'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: dual-write leg 1 live (D-3100), every writer persists email_encrypted + email_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof'],
+  'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: dual-write leg 1 live (D-3100), every writer persists phone_encrypted + phone_blind_index with plaintext; leg 2 migrates reads, then plaintext drops after sweeper proof'],
   'public.users.password_hash': ['S1', 'hashed', 'bcrypt cost 12'],
   'public.verify_embeddings.ciphertext': ['S2', 'encrypted', 'per-tenant HKDF, parent key versioned Phase 1'],
   'public.encryption_rotation_runs.report': ['O1', 'plaintext-justified', 'Operational sweep counts and key ids only; never contains plaintext or key material.'],
@@ -160,6 +279,126 @@ const OVERRIDES = {
   'public.franchise_applications.capital_currency': ['O1', 'plaintext-justified', 'ISO 4217 currency code stamped at intake for the capital amount; needed for money formatting and jurisdiction rules.'],
   'public.franchise_locations.candidate_location_id': ['O1', 'plaintext-justified', 'Foreign key to the candidate location this location was promoted from; carries no user content.'],
   'public.franchise_candidate_locations.promoted_location_id': ['O1', 'plaintext-justified', 'Foreign key to the location this candidate was promoted into; carries no user content.'],
+  // Writing Assistant (2026-12-22): actor FK and closed enums generated
+  // or whitelisted by the service (surface falls back to 'other', action
+  // is 'check' or a rewrite mode, tone is whitelist-checked against
+  // TONES in writingAssistantStore before storage); the owner-typed
+  // style-guide terms stay named S3 JSONB debt.
+  'public.writing_assistant_settings.updated_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.writing_assistant_usage.surface': ['O1', 'plaintext-justified', 'Closed surface enum whitelisted in the route (unknown values store as other); not user content.'],
+  'public.writing_assistant_usage.action': ['O1', 'plaintext-justified', 'Closed action enum generated by the route (check/rewrite/tone/clarity/translate); not user content.'],
+  'public.writing_style_guides.tone': ['O1', 'plaintext-justified', 'Closed tone enum whitelist-checked against TONES in the store before storage; not user content.'],
+  // Persisted restaurant order quotes (2026-12-22): payment_mode and
+  // order_source are closed enums validated before the quote is
+  // persisted (normalizeFoodPaymentMode / VALID_ORDER_SOURCES), and
+  // the snapshot's sole writer stores only server-priced cent amounts
+  // plus menu item ids and quantities; no user content, contact
+  // detail, address, or free text is written to any of the three.
+  'public.food_order_quotes.payment_mode': ['O1', 'plaintext-justified', 'Closed canonical payment-mode enum validated by normalizeFoodPaymentMode before persisting; not user content.'],
+  'public.food_order_quotes.order_source': ['O1', 'plaintext-justified', 'Closed order-source enum (mobile/web/kiosk/counter/tablet) validated before persisting; not user content.'],
+  'public.food_order_quotes.snapshot': ['O1', 'plaintext-justified', 'Server-priced quote snapshot written by one call site: cent amounts, menu item ids, and quantities only; no user content.'],
+  // Portal shift versions (D-2600): source is a closed CHECK enum set
+  // only by the capture trigger, and rule_snapshot is written only by
+  // that trigger from jurisdiction/labor-policy numeric parameters; no
+  // user content. The frozen hourly wage and role label stay named
+  // payroll/personal debt like their source columns.
+  'public.business_staff_shift_versions.source': ['O1', 'plaintext-justified', 'Closed source enum (published/edited/cancelled/reassigned/backfill) CHECK-constrained and set only by the capture trigger; not user content.'],
+  'public.business_staff_shift_versions.rule_snapshot': ['O1', 'plaintext-justified', 'Trigger-written snapshot of jurisdiction and labor-policy numeric parameters only; no user content.'],
+  // Local Economy P1 (D-2499): registry display names/slugs/codes are
+  // public-by-design directory fields shown to invited residents; actor
+  // FKs and service-generated idempotency keys are operational; the meter
+  // reference is hash + last-4 only, never the full reference.
+  'public.le_towns.name': ['O1', 'plaintext-justified', 'Public-by-design town display name in the service directory.'],
+  'public.le_towns.slug': ['O1', 'plaintext-justified', 'Public-by-design town URL slug in the service directory.'],
+  'public.le_towns.region_code': ['O1', 'plaintext-justified', 'Coarse region code needed for service-area matching; not user content.'],
+  'public.le_operators.name': ['O1', 'plaintext-justified', 'Public-by-design operator display name; tenant identity leads every facility surface.'],
+  'public.le_facilities.name': ['O1', 'plaintext-justified', 'Public-by-design facility display name in the service directory.'],
+  'public.le_service_offerings.name': ['O1', 'plaintext-justified', 'Public-by-design service display name in the service directory.'],
+  'public.le_subsidies.name': ['O1', 'plaintext-justified', 'Public-by-design subsidy program display name shown beside charges.'],
+  'public.le_stock_items.name': ['O1', 'plaintext-justified', 'Public-by-design pharmacy stock display name in the service directory.'],
+  'public.le_stock_items.item_code': ['O1', 'plaintext-justified', 'Operator catalog item code; carries no user content.'],
+  'public.le_consent_records.consent_version_code': ['O1', 'plaintext-justified', 'Consent text version marker needed to prove which version was granted.'],
+  'public.le_meter_accounts.meter_ref_last4': ['S2', 'hashed', 'Display last-4 of the meter reference only; the full reference is stored as meter_ref_hash'],
+  'public.le_meter_accounts.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_appointments.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_tickets.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_charges.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_charges.receipt_ref': ['O1', 'plaintext-justified', 'Operator cash-receipt reference needed to reconcile attested settlement; carries no user content.'],
+  'public.le_audit_events.entity_kind': ['O1', 'plaintext-justified', 'Closed entity-kind label generated by the service; not user content.'],
+  'public.le_audit_events.action': ['O1', 'plaintext-justified', 'Closed audit action label generated by the service; not user content.'],
+  'public.le_towns.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_operators.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_facilities.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_service_offerings.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_tariffs.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_subsidies.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_charges.settled_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_tickets.priority': ['O1', 'plaintext-justified', 'Closed priority enum (low/normal/high/urgent), check-constrained; not user content.'],
+  // Verify products (D-2513..D-2518): closed enums and operational
+  // references generated by the service. Subject/consent/referral
+  // references are hash-only (name rules classify them S1 hashed);
+  // no document, face, or contact data column exists in these tables.
+  'public.verify_provider_sessions.product': ['O1', 'plaintext-justified', 'Closed Verify product enum, check-constrained; not user content.'],
+  'public.verify_provider_sessions.provider': ['O1', 'plaintext-justified', 'Closed provider enum (didit/station), check-constrained; not user content.'],
+  'public.verify_provider_sessions.provider_session_id': ['O1', 'plaintext-justified', 'Provider session reference needed to settle the signed webhook verdict; carries no subject data.'],
+  'public.verify_provider_sessions.idempotency_key': ['O1', 'plaintext-justified', 'Tenant-supplied deduplication key scoped to the tenant; carries no subject data.'],
+  'public.verify_tenants.webhook_url': ['O1', 'plaintext-justified', 'Tenant business webhook endpoint configured by an admin; validated public HTTPS, not personal data.'],
+  'public.verify_webhook_deliveries.product': ['O1', 'plaintext-justified', 'Closed Verify product enum, check-constrained; not user content.'],
+  'public.verify_webhook_deliveries.verdict': ['O1', 'plaintext-justified', 'Closed verdict enum (pass/fail/review); the event tenants buy, no biometric data.'],
+  'public.verify_webhook_deliveries.last_error_code': ['O1', 'plaintext-justified', 'Service-generated delivery error code from a closed set; never a response body.'],
+  'public.verify_print_jobs.payment_status': ['O1', 'plaintext-justified', 'Closed payment-status enum, check-constrained; not user content.'],
+  'public.verify_print_jobs.credential_id': ['O1', 'plaintext-justified', 'Foreign key to the printed credential row; the credential token itself is never stored.'],
+  'public.verify_print_jobs.reissue_of_credential_id': ['O1', 'plaintext-justified', 'Foreign key to the rotated prior credential row; no token is stored.'],
+  'public.verify_print_jobs.requested_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.verify_print_jobs.printed_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  // Local Economy P2: alert titles and market-price names/codes/units are
+  // public-by-design directory fields; idempotency keys and actor FKs are
+  // operational. Milestone/alert narrative is encrypted (above).
+  'public.le_emergency_alerts.title': ['O1', 'plaintext-justified', 'Public-by-design emergency alert headline published to invited residents of the town.'],
+  'public.le_emergency_alerts.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_market_prices.name': ['O1', 'plaintext-justified', 'Public-by-design market price display name in the service directory.'],
+  'public.le_market_prices.item_code': ['O1', 'plaintext-justified', 'Operator catalog item code; carries no user content.'],
+  'public.le_market_prices.unit_kind': ['O1', 'plaintext-justified', 'Closed-ish unit label (item/kg/bag) needed to render the published price; not user content.'],
+  'public.le_market_prices.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_emergency_alerts.severity': ['O1', 'plaintext-justified', 'Closed severity enum (info/warning/critical), check-constrained; not user content.'],
+  'public.le_contract_milestones.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  // Local Economy P3: idempotency/client submission keys, actor FKs and
+  // closed enums are operational; offline submissions store no payload.
+  'public.le_care_plans.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_savings_plans.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_safety_checkins.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_offline_submissions.client_submission_id': ['O1', 'plaintext-justified', 'Client-generated deduplication key for offline sync; carries no user content.'],
+  'public.le_offline_submissions.error_code': ['O1', 'plaintext-justified', 'Closed service error code from offline sync; not user content.'],
+  'public.le_partner_grants.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_partner_reviews.decision': ['O1', 'plaintext-justified', 'Closed partner decision enum (approved/rejected), check-constrained; not user content.'],
+  'public.le_partner_grants.scope': ['O1', 'plaintext-justified', 'Closed partner-scope enum, check-constrained; not user content.'],
+  // Local Economy remainder (D-2900..D-2906): closed enums, dedupe and
+  // idempotency keys, lot codes and actor FKs are operational. The
+  // notification outbox stores no narrative or amount; document title
+  // and reference, referral reason and dispute detail are encrypted
+  // (above); receipt references reconcile attested cash settlement.
+  'public.le_notification_outbox.event_kind': ['O1', 'plaintext-justified', 'Closed local-economy event-kind enum, check-constrained; not user content.'],
+  'public.le_notification_outbox.entity_kind': ['O1', 'plaintext-justified', 'Closed entity-kind label generated by the service; not user content.'],
+  'public.le_notification_outbox.dedupe_key': ['O1', 'plaintext-justified', 'Service-generated notification deduplication key; carries no user content.'],
+  'public.le_notification_outbox.last_error_code': ['O1', 'plaintext-justified', 'Closed delivery error code from the notification worker; never a response body.'],
+  'public.le_documents.kind': ['O1', 'plaintext-justified', 'Closed document-kind enum, check-constrained; not user content.'],
+  'public.le_documents.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_document_shares.scope': ['O1', 'plaintext-justified', 'Closed document-share scope enum, check-constrained; not user content.'],
+  'public.le_referrals.kind': ['O1', 'plaintext-justified', 'Closed referral-kind enum, check-constrained; not user content.'],
+  'public.le_referrals.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_inventory_lots.lot_code': ['O1', 'plaintext-justified', 'Operator lot/batch code for FEFO stock truth; carries no user content.'],
+  'public.le_inventory_lots.received_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_savings_withdrawals.receipt_ref': ['O1', 'plaintext-justified', 'Operator cash-receipt reference needed to reconcile attested payout; carries no user content.'],
+  'public.le_savings_withdrawals.attested_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_savings_withdrawals.resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_savings_withdrawals.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_settlement_batches.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_settlement_batches.approved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_settlement_batches.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_settlement_lines.kind': ['O1', 'plaintext-justified', 'Closed settlement-line kind enum, check-constrained; not user content.'],
+  'public.le_settlement_lines.receipt_ref': ['O1', 'plaintext-justified', 'Operator cash-receipt reference needed to reconcile attested payout; carries no user content.'],
+  'public.le_settlement_lines.attested_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_settlement_lines.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
 };
 
 const O1_JUSTIFICATIONS = {
@@ -200,8 +439,26 @@ function classifyColumn(table, column, type) {
     || name.endsWith('_hash') || name.endsWith('_digest') || name.endsWith('_fingerprint')) {
     return { class: 'S1', protection: 'hashed', note: O1_JUSTIFICATIONS.hash, jsonb: isJsonb };
   }
+  // Type-proven operational columns (D-2509): a timestamp, boolean, or
+  // foreign key cannot carry a usable secret or readable PII whatever
+  // its name contains (otp_last_sent_at, is_background_checked,
+  // approver_staff_pin_id). Name rules below only see value columns.
+  // Birth dates stay S2: a date-typed birth_date/dob is the value itself.
+  if ((isTime && !/birth|dob/.test(name)) || name.endsWith('_at') || name.endsWith('_until')) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.timestamp, jsonb: isJsonb };
+  }
+  if (isBool) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.flag, jsonb: isJsonb };
+  }
+  if (name.endsWith('_id') || name.endsWith('_uuid') || name.endsWith('_ref') || name.endsWith('_prefix')) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.id, jsonb: isJsonb };
+  }
+  if (name.endsWith('_period') || /^routing_(rule|strategy)/.test(name)) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.status, jsonb: isJsonb };
+  }
   // S1 secrets: tokens, keys, client secrets, codes.
   if (/(^|_)(token|secret|api_key|private_key|client_secret|otp|pin|password|credential|auth_code|access_code|invite_code|reset_code|verification_code)(_|$)/.test(name)
+    && !isNumeric
     && !/(hash|digest|last4|expires|expiry|status|type|count|attempts|version)/.test(name)) {
     return { class: 'S1', protection: 'plaintext-debt', note: 'phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy', jsonb: isJsonb };
   }

@@ -21,6 +21,7 @@ function restore(key, initial) {
     ]));
     return {
       draftId: draft.draftId,
+      linkedCleared: draft.linkedCleared === true,
       form,
       attachments: draft.attachments.filter(item => item && typeof item.key === 'string').slice(0, 6),
       selectedServiceIds: draft.selectedServiceIds.filter(id => typeof id === 'string' && /^[a-f0-9-]{36}$/i.test(id)).slice(0, 25),

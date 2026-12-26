@@ -6,6 +6,7 @@ const {
   sendBusinessInvoicePreDueReminder,
   sendBusinessInvoiceOverdueReminder,
 } = require('../utils/businessInvoiceEmail');
+const { issueBearerToken } = require('../security/bearerTokens');
 
 const ADVISORY_LOCK_KEY = 419;
 const ADVISORY_LOCK_SCOPE = 6;
@@ -53,6 +54,41 @@ async function recordMilestone(client, invoiceId, code) {
   return rowCount === 1;
 }
 
+
+/**
+ * D-2823: the stored public link is a hash, so a reminder cannot read
+ * it back. Each reminder mints a fresh link; rotation, delivery, and
+ * the milestone record share one transaction, so a failed email rolls
+ * back and the previous link stays valid. The advisory lock serializes
+ * reminder runs; the guarded update also refuses a cancelled invoice.
+ */
+async function sendReminderWithRotation(client, inv, code, send) {
+  const { token, stored } = issueBearerToken();
+  await client.query('BEGIN');
+  try {
+    const { rowCount } = await client.query(
+      `UPDATE business_invoices SET public_token = $2, updated_at = NOW()
+        WHERE id = $1 AND status IN ('sent', 'partial', 'overdue')`,
+      [inv.id, stored]
+    );
+    if (rowCount !== 1) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const emailResult = await send({ ...inv, public_token: token });
+    if (!emailResult.success) {
+      await client.query('ROLLBACK');
+      return false;
+    }
+    const recorded = await recordMilestone(client, inv.id, code);
+    await client.query('COMMIT');
+    return recorded;
+  } catch (err) {
+    try { await client.query('ROLLBACK'); } catch { /* preserve original */ }
+    throw err;
+  }
+}
+
 /**
  * Mark overdue, then send pre-due (7/3/1 day) and overdue payment reminders.
  */
@@ -81,7 +117,7 @@ async function processBusinessInvoicePaymentReminders() {
 
     for (const { days, code } of PRE_DUE_MILESTONES) {
       const { rows } = await client.query(
-        `SELECT bi.id, bi.invoice_number, bi.client_email, bi.public_token,
+        `SELECT bi.id, bi.invoice_number, bi.client_email,
                 bi.total, bi.due_date, bi.currency_code, bi.business_id, bi.user_id
            FROM business_invoices bi
           WHERE bi.status IN ('sent', 'partial')
@@ -96,21 +132,20 @@ async function processBusinessInvoicePaymentReminders() {
 
       for (const inv of rows) {
         const { issuerName, language } = await resolveIssuerContext(client, inv);
-        const emailResult = await sendBusinessInvoicePreDueReminder({
-          invoice: inv,
-          recipientEmail: inv.client_email,
-          issuerName,
-          language,
-          daysBeforeDue: days,
-        });
-        if (emailResult.success && await recordMilestone(client, inv.id, code)) {
-          reminded += 1;
-        }
+        const sent = await sendReminderWithRotation(client, inv, code, (invoice) =>
+          sendBusinessInvoicePreDueReminder({
+            invoice,
+            recipientEmail: inv.client_email,
+            issuerName,
+            language,
+            daysBeforeDue: days,
+          }));
+        if (sent) reminded += 1;
       }
     }
 
     const { rows: overdueRows } = await client.query(
-      `SELECT bi.id, bi.invoice_number, bi.client_email, bi.public_token,
+      `SELECT bi.id, bi.invoice_number, bi.client_email,
               bi.total, bi.due_date, bi.currency_code, bi.business_id, bi.user_id
          FROM business_invoices bi
         WHERE bi.status = 'overdue'
@@ -122,15 +157,14 @@ async function processBusinessInvoicePaymentReminders() {
 
     for (const inv of overdueRows) {
       const { issuerName, language } = await resolveIssuerContext(client, inv);
-      const emailResult = await sendBusinessInvoiceOverdueReminder({
-        invoice: inv,
-        recipientEmail: inv.client_email,
-        issuerName,
-        language,
-      });
-      if (emailResult.success && await recordMilestone(client, inv.id, 'overdue')) {
-        reminded += 1;
-      }
+      const sent = await sendReminderWithRotation(client, inv, 'overdue', (invoice) =>
+        sendBusinessInvoiceOverdueReminder({
+          invoice,
+          recipientEmail: inv.client_email,
+          issuerName,
+          language,
+        }));
+      if (sent) reminded += 1;
     }
 
     return { locked: true, markedOverdue, reminded };

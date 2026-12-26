@@ -54,7 +54,7 @@ const { creditMutationLimiter } = require('../middleware/rateLimiter');
 const pool = require('../db');
 const { hashDocument } = require('../services/creditStatementService');
 const { openCreditDispute, formatDispute } = require('../services/oxsteedCreditService');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const entryAnnotations = require('../services/statementEntryAnnotationService');
 const { withTransaction } = require('../utils/transaction');
 
@@ -88,19 +88,19 @@ const ALL_PRODUCTS = new Set([...CREDIT_PRODUCTS, ...SETTLEMENT_PRODUCTS]);
 //   existing credit dispute system fits (openCreditDispute).
 // - restaurant: restaurant wallet ledger entries have no transaction row and
 //   no existing case API accepts ledger-entry disputes, so entries link to
-//   support tickets (deterministic client_request_id dedupe).
+//   support cases (deterministic client_request_id dedupe).
 // - restaurant_settlement: sub-bank journal entries map onto
 //   oxsteed_credit_transactions, but that journal is merchant money with no
-//   customer-dispute semantics; merchant entry questions go to support.
+//   customer-dispute semantics; merchant entry questions go to support cases.
 // - helper_earnings / business: movements are immutable source-history
 //   observations with no dispute API at all; support tickets are the case
 //   channel. No new case system is invented for any product.
 const CASE_SUPPORT = Object.freeze({
   oxsteed: 'credit_disputes',
-  restaurant: 'support_tickets',
-  restaurant_settlement: 'support_tickets',
-  helper_earnings: 'support_tickets',
-  business: 'support_tickets',
+  restaurant: 'support_cases',
+  restaurant_settlement: 'support_cases',
+  helper_earnings: 'support_cases',
+  business: 'support_cases',
 });
 
 const CASE_REASONS = Object.freeze({
@@ -682,14 +682,14 @@ function supportCaseView(row) {
     caseId: row.id, status: row.status, reasonCode: row.metadata?.reasonCode || 'statement_entry_issue',
     openedAt: row.created_at, updatedAt: row.updated_at || row.created_at,
     statement: row.metadata?.statement || null,
-    detailUrl: `/support/my-tickets/${row.id}`,
+    detailUrl: `/support/cases/${row.id}`,
   };
 }
 
 async function listSupportEntryCases(userId, clientRequestId) {
   const { rows } = await pool.query(
-    `SELECT id, status, created_at, updated_at, metadata FROM support_tickets
-     WHERE user_id = $1 AND client_request_id = $2 ORDER BY created_at DESC, id DESC`,
+    `SELECT id, status, created_at, updated_at, metadata FROM support_conversations
+     WHERE customer_id = $1 AND client_request_id = $2 ORDER BY created_at DESC, id DESC`,
     [userId, clientRequestId]);
   return rows.map(supportCaseView);
 }
@@ -715,15 +715,16 @@ async function openRestaurantEntryCase({ customerId, accountId, document, entry,
       periodFrom: document.period?.from || null, periodTo: document.period?.to || null,
     };
     const { name, email } = await userDisplayName(client, customerId);
-    const ticket = await createLinkedSupportTicket(client, {
+    const ticket = await createSupportCase(client, {
       userId: customerId, name, email,
-      subject: 'Restaurant Credit statement entry review', category: 'payment', source: 'direct',
+      subject: 'Restaurant Credit statement entry review', category: 'payment',
       metadata: { source: 'statement_investigation', reasonCode: reason.reasonCode, statement },
-      initialMessage: buildEvidenceSummary({ document, entry, maskedReference: maskReference(journal.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
+      message: buildEvidenceSummary({ document, entry, maskedReference: maskReference(journal.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
       clientRequestId: restaurantCaseRequestId(customerId, accountId, entry.id),
+      clientMessageId: restaurantCaseRequestId(customerId, accountId, entry.id),
     });
     const { rows: [stored] } = await client.query(
-      'SELECT id, status, created_at, updated_at, metadata FROM support_tickets WHERE id = $1 AND user_id = $2', [ticket.id, customerId]);
+      'SELECT id, status, created_at, updated_at, metadata FROM support_conversations WHERE id = $1 AND customer_id = $2', [ticket.id, customerId]);
     if (!stored) throw new AppError('Support case not found', 404, 'statement_case_not_found');
     return { ...supportCaseView(stored), replayed: Boolean(ticket.replayed) };
   });
@@ -748,15 +749,16 @@ async function openSettlementEntryCase({ product, userId, scope, document, entry
       periodFrom: document.period?.from || null, periodTo: document.period?.to || null,
     };
     const { name, email } = await userDisplayName(client, userId);
-    const ticket = await createLinkedSupportTicket(client, {
+    const ticket = await createSupportCase(client, {
       userId, name, email,
-      subject: SETTLEMENT_CASE_SUBJECTS[product], category: 'payment', source: 'direct',
+      subject: SETTLEMENT_CASE_SUBJECTS[product], category: 'payment',
       metadata: { source: 'statement_investigation', product, reasonCode: reason.reasonCode, statement },
-      initialMessage: buildEvidenceSummary({ document, entry, maskedReference: maskReference(rechecked.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
+      message: buildEvidenceSummary({ document, entry, maskedReference: maskReference(rechecked.referenceId), reasonLabel: REASON_LABELS[reasonKey], customerText }),
       clientRequestId: settlementCaseRequestId(product, userId, document.id, entry.id),
+      clientMessageId: settlementCaseRequestId(product, userId, document.id, entry.id),
     });
     const { rows: [stored] } = await client.query(
-      'SELECT id, status, created_at, updated_at, metadata FROM support_tickets WHERE id = $1 AND user_id = $2', [ticket.id, userId]);
+      'SELECT id, status, created_at, updated_at, metadata FROM support_conversations WHERE id = $1 AND customer_id = $2', [ticket.id, userId]);
     if (!stored) throw new AppError('Support case not found', 404, 'statement_case_not_found');
     return { ...supportCaseView(stored), replayed: Boolean(ticket.replayed) };
   });

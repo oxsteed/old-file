@@ -10,6 +10,7 @@ import {
 } from '../../api/oxsteedCredit';
 import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
+import SectionLoadError from '../SectionLoadError';
 
 // P3-10-F05: the credit-rail identity-verification request previously had no
 // client UI, so users blocked at tier 0 (no fiat funding) had no path to
@@ -25,14 +26,18 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
   const [submitting, setSubmitting] = useState(false);
   const [appealReason, setAppealReason] = useState('');
   const [appealing, setAppealing] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const data = await getOxsteedCreditIdentityVerification();
       setStatus(data || null);
+      setLoadError(false);
     } catch {
-      setStatus(null);
+      // D-3140: unknown tier is named, never rendered as tier 0 with
+      // a blind verification request form. Stale status stays.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -78,8 +83,8 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
   const verificationStatus = status?.status || 'none';
   const latest = status?.latestVerification || null;
   const limits = status?.tierLimitsCents || {};
-  const showRequestForm = !loading && (tier === 0 || verificationStatus === 'expired' || verificationStatus === 'none');
-  const showAppealForm = !loading && verificationStatus === 'rejected' && latest?.appealStatus !== 'pending';
+  const showRequestForm = !loading && !loadError && (tier === 0 || verificationStatus === 'expired' || verificationStatus === 'none');
+  const showAppealForm = !loading && !loadError && verificationStatus === 'rejected' && latest?.appealStatus !== 'pending';
 
   return (
     <section className="ox-credit-panel" aria-labelledby="identity-verification-heading" data-testid="identity-verification">
@@ -93,8 +98,9 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
       <p className="ox-credit-panel-copy">{t('identityVerification.intro')}</p>
 
       {loading && <p role="status" className="credit-modal-subtitle">{t('identityVerification.loading')}</p>}
+      {loadError && <SectionLoadError compact onRetry={load} />}
 
-      {!loading && (
+      {!loading && (!loadError || status) && (
         <dl className="ox-credit-details-list">
           <div>
             <dt>{t('identityVerification.currentTier')}</dt>
@@ -102,7 +108,7 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
           </div>
           <div>
             <dt>{t('identityVerification.statusLabel')}</dt>
-            <dd>{t(`identityVerification.status.${verificationStatus}`)}</dd>
+            <dd>{['none', 'pending', 'verified', 'rejected', 'expired'].includes(verificationStatus) ? t(`identityVerification.status.${verificationStatus}`) : t('statusUnknown')}</dd>
           </div>
           {!!limits.tier1 && (
             <div>
@@ -119,7 +125,7 @@ export default function IdentityVerificationPanel({ currency = 'USD' }) {
         </dl>
       )}
 
-      {!loading && verificationStatus === 'verified' && tier < 2 && (
+      {!loading && !loadError && verificationStatus === 'verified' && tier < 2 && (
         <form className="credit-form" onSubmit={submitRequest}>
           <p className="credit-modal-subtitle">{t('identityVerification.upgradeCopy')}</p>
           <button type="submit" className="credit-primary" disabled={submitting} onClick={() => setRequestedTier(2)}>

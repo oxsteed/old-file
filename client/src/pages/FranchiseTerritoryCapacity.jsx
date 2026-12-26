@@ -44,7 +44,7 @@ export default function FranchiseTerritoryCapacity({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="TerritoryCapacity">
       <div className="fr-detail-heading">
         <LayoutGrid size={16} className="fr-detail-heading-icon" />
         <div>
@@ -52,24 +52,25 @@ export default function FranchiseTerritoryCapacity({
           <p className="fr-detail-subtitle">{copy('capacitySubtitle')}</p>
         </div>
       </div>
+      {!capacity&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {!capacity || areas.length === 0 ? (
-        <p className="fr-detail-empty">{copy('capacityEmpty')}</p>
+        (capacity&&<p className="fr-detail-empty">{copy('capacityEmpty')}</p>)
       ) : (
         <>
           <p className="fr-doc-file-meta">
-            {copy('capacityOpen', { count: totals.open_locations ?? 0 })}
+            {copy('capacityOpen', { count: totals.open_locations ?? '—' })}
             {' · '}
-            {copy('capacityPlanned', { count: totals.planned_locations ?? 0 })}
+            {copy('capacityPlanned', { count: totals.planned_locations ?? '—' })}
             {' · '}
-            {copy('capacityCandidates', { count: totals.candidates?.total ?? 0 })}
+            {copy('capacityCandidates', { count: totals.candidates?.total ?? '—' })}
             {' · '}
-            {copy('capacityTeam', { count: totals.team_members ?? 0 })}
+            {copy('capacityTeam', { count: totals.team_members ?? '—' })}
             {' · '}
-            {copy('capacityExceptions', { count: totals.open_exceptions ?? 0 })}
+            {copy('capacityExceptions', { count: totals.open_exceptions ?? '—' })}
             {' · '}
             {totals.target_locations
-              ? copy('capacityUtilization', { pct: totals.utilization_pct ?? 0 })
+              ? copy('capacityUtilization', { pct: totals.utilization_pct ?? '—' })
               : copy('capacityNoTarget')}
           </p>
           <ul className="fr-doc-files">
@@ -78,29 +79,29 @@ export default function FranchiseTerritoryCapacity({
                 <div>
                   <div className="fr-doc-file-name">{areaLabel(area)}</div>
                   <div className="fr-doc-file-meta">
-                    {area.area_type === 'excluded' ? copy('capacityExcluded') : copy('capacityTarget', { count: area.target_locations ?? 0 })}
+                    {area.area_type === 'excluded' ? copy('capacityExcluded') : copy('capacityTarget', { count: area.target_locations ?? '—' })}
                     {' · '}
-                    {copy('capacityOpen', { count: area.open_locations ?? 0 })}
+                    {copy('capacityOpen', { count: area.open_locations ?? '—' })}
                     {' · '}
-                    {copy('capacityPlanned', { count: area.planned_locations ?? 0 })}
+                    {copy('capacityPlanned', { count: area.planned_locations ?? '—' })}
                     {' · '}
-                    {copy('capacityCandidates', { count: area.candidates?.total ?? 0 })}
+                    {copy('capacityCandidates', { count: area.candidates?.total ?? '—' })}
                     {' · '}
-                    {copy('capacityTeam', { count: area.team_members ?? 0 })}
+                    {copy('capacityTeam', { count: area.team_members ?? '—' })}
                     {' · '}
-                    {copy('capacityExceptions', { count: area.open_exceptions ?? 0 })}
+                    {copy('capacityExceptions', { count: area.open_exceptions ?? '—' })}
                   </div>
                   <div className="fr-doc-file-meta">
-                    {copy('capacityCandidatesScouting', { count: area.candidates?.scouting ?? 0 })}
+                    {copy('capacityCandidatesScouting', { count: area.candidates?.scouting ?? '—' })}
                     {' · '}
-                    {copy('capacityCandidatesShortlisted', { count: area.candidates?.shortlisted ?? 0 })}
+                    {copy('capacityCandidatesShortlisted', { count: area.candidates?.shortlisted ?? '—' })}
                     {' · '}
-                    {copy('capacityCandidatesApproved', { count: area.candidates?.approved ?? 0 })}
+                    {copy('capacityCandidatesApproved', { count: area.candidates?.approved ?? '—' })}
                     {' · '}
-                    {copy('capacityCandidatesRejected', { count: area.candidates?.rejected ?? 0 })}
+                    {copy('capacityCandidatesRejected', { count: area.candidates?.rejected ?? '—' })}
                     {' · '}
                     {area.target_locations
-                      ? copy('capacityUtilization', { pct: area.utilization_pct ?? 0 })
+                      ? copy('capacityUtilization', { pct: area.utilization_pct ?? '—' })
                       : copy('capacityNoTarget')}
                   </div>
                 </div>
@@ -114,15 +115,15 @@ export default function FranchiseTerritoryCapacity({
                 <div>
                   <div className="fr-doc-file-name">{copy('capacityUnassigned')}</div>
                   <div className="fr-doc-file-meta">
-                    {copy('capacityOpen', { count: unassigned.open_locations ?? 0 })}
+                    {copy('capacityOpen', { count: unassigned.open_locations ?? '—' })}
                     {' · '}
-                    {copy('capacityPlanned', { count: unassigned.planned_locations ?? 0 })}
+                    {copy('capacityPlanned', { count: unassigned.planned_locations ?? '—' })}
                     {' · '}
-                    {copy('capacityCandidates', { count: unassigned.candidates?.total ?? 0 })}
+                    {copy('capacityCandidates', { count: unassigned.candidates?.total ?? '—' })}
                     {' · '}
-                    {copy('capacityTeam', { count: unassigned.team_members ?? 0 })}
+                    {copy('capacityTeam', { count: unassigned.team_members ?? '—' })}
                     {' · '}
-                    {copy('capacityExceptions', { count: unassigned.open_exceptions ?? 0 })}
+                    {copy('capacityExceptions', { count: unassigned.open_exceptions ?? '—' })}
                   </div>
                 </div>
                 <span className="fr-status-badge fr-status-pending">{copy('capacityArea')}</span>

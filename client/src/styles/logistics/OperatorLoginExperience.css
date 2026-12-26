@@ -1,0 +1,58 @@
+.logistics-experience.lx-operator-login{
+  background:var(--logistics-bg);color:var(--logistics-ink);
+  min-height:100vh;min-height:100dvh;
+  display:grid;align-items:center;
+  padding-block:max(clamp(1rem,3.5vw,3.5rem),env(safe-area-inset-top)) max(clamp(1.25rem,3.5vw,3.5rem),env(safe-area-inset-bottom));
+  padding-inline:max(clamp(1rem,4vw,3.5rem),env(safe-area-inset-left)) max(clamp(1rem,4vw,3.5rem),env(safe-area-inset-right));
+}
+.lx-operator-login-layout{width:min(100%,68rem);margin-inline:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(1.5rem,5vw,5rem);align-items:center;}
+.lx-operator-login-intro{display:grid;gap:1.25rem;align-content:center;min-width:0;overflow-wrap:anywhere;}
+.lx-operator-login-brand{display:inline-flex;align-items:center;gap:.65rem;color:var(--logistics-accent-fg);font-weight:750;font-size:1rem;}
+.lx-operator-login-brand svg{flex-shrink:0;}
+.lx-operator-login-intro h1{font-size:clamp(2.1rem,4vw,3.5rem);font-family:var(--logistics-display);line-height:1.12;letter-spacing:-.025em;font-weight:700;color:var(--logistics-ink);margin:0;}
+.lx-operator-login-intro p{color:var(--logistics-muted);font-size:1rem;line-height:1.6;margin:0;}
+.lx-operator-login-guidance{display:flex;gap:.8rem;align-items:start;border:1px solid var(--logistics-border);background:var(--logistics-surface);border-radius:var(--logistics-panel-radius);padding:1rem;}
+.lx-operator-login-guidance svg{color:var(--logistics-accent-fg);flex-shrink:0;}
+.lx-operator-login-guidance p{font-size:.9rem;}
+.lx-operator-login-link{color:var(--logistics-accent-fg);font-weight:650;min-height:44px;display:inline-flex;align-items:center;justify-self:start;text-decoration:underline;text-underline-offset:.2em;}
+.lx-operator-login-card{min-width:0;display:grid;align-content:start;gap:1.25rem;padding:clamp(1rem,3vw,2rem);background:var(--logistics-surface);border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);box-shadow:var(--logistics-shadow);overflow-wrap:anywhere;}
+.lx-operator-login-steps{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.5rem .9rem;}
+.lx-operator-login-steps>li{display:flex;gap:.4rem;align-items:center;min-width:0;color:var(--logistics-muted);font-size:.76rem;line-height:1.3;flex:1 1 6rem;}
+.lx-operator-step-number{width:1.55rem;height:1.55rem;border:1px solid var(--logistics-border);border-radius:50%;display:grid;place-items:center;flex-shrink:0;}
+.lx-operator-login-steps>[data-current=true]{font-weight:750;color:var(--logistics-accent-fg);}
+.lx-operator-login-steps>[data-current=true] .lx-operator-step-number{color:var(--logistics-on-action);background:var(--logistics-action);border-color:var(--logistics-action);}
+.lx-operator-login-steps>[data-done=true] .lx-operator-step-number{color:var(--logistics-ok-fg);background:var(--logistics-ok-bg);}
+.lx-operator-login-step-heading{display:grid;gap:.5rem;}
+.lx-operator-login-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:var(--logistics-radius);color:var(--logistics-accent-fg);background:var(--logistics-accent-bg);}
+.lx-operator-login-step-heading h2{font-size:clamp(1.35rem,2.5vw,1.8rem);line-height:1.25;font-weight:750;margin:0;color:var(--logistics-ink);}
+.lx-operator-login-step-heading p,.lx-operator-login-help{line-height:1.5;font-size:.9rem;color:var(--logistics-muted);margin:0;}
+.lx-operator-login-form,.lx-operator-login-recovery{display:grid;align-content:start;gap:.8rem;min-width:0;}
+.lx-operator-login-form label{font-size:.92rem;font-weight:650;color:var(--logistics-ink);}
+.lx-operator-login .lx-operator-login-form input:not([type=hidden]){width:100%;min-width:0;min-height:48px;padding:.7rem .85rem;border:1px solid var(--logistics-border);border-radius:var(--logistics-radius);font-size:max(1rem,16px);background:var(--logistics-surface);color:var(--logistics-ink);}
+.lx-operator-login-form input::placeholder{color:var(--logistics-muted);}
+.lx-operator-login .lx-operator-login-form .lx-operator-otp{font-size:1.25rem;letter-spacing:.13em;text-align:center;font-variant-numeric:tabular-nums;}
+.lx-operator-login-secret{position:relative;min-width:0;}
+.lx-operator-login .lx-operator-login-secret input:not([type=hidden]){padding-inline-end:3.25rem;}
+.lx-operator-login-reveal{position:absolute;inset-inline-end:.15rem;inset-block-start:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent;color:var(--logistics-muted);border-radius:var(--logistics-radius);}
+.lx-operator-login :is(.lx-operator-login-primary,.lx-operator-login-secondary,.lx-operator-login-tertiary){display:inline-flex;align-items:center;justify-content:center;min-height:48px;min-width:44px;width:100%;padding:.7rem 1rem;border:1px solid transparent;border-radius:var(--logistics-radius);font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
+.lx-operator-login-primary{background:var(--logistics-action);color:var(--logistics-on-action);}
+.lx-operator-login-primary:hover:not(:disabled){background:var(--logistics-action-hover);}
+.lx-operator-login .lx-operator-login-secondary{background:var(--logistics-surface);color:var(--logistics-ink);border-color:var(--logistics-border);}
+.lx-operator-login .lx-operator-login-tertiary{background:transparent;color:var(--logistics-accent-fg);}
+.lx-operator-login :is(.lx-operator-login-secondary,.lx-operator-login-tertiary,.lx-operator-login-reveal):hover:not(:disabled){background:var(--logistics-accent-bg);color:var(--logistics-accent-fg);}
+.lx-operator-login :is(button,input):disabled{opacity:.65;cursor:not-allowed;}
+.lx-operator-login :is(a,button,input,h2):focus-visible{outline:2px solid var(--logistics-accent-fg);outline-offset:2px;}
+.lx-operator-login-notice{padding:.75rem .9rem;border-radius:var(--logistics-radius);font-size:.9rem;font-weight:600;line-height:1.5;color:var(--logistics-error-fg);background:var(--logistics-error-bg);margin:0;}
+.lx-operator-login-success{color:var(--logistics-ok-fg);background:var(--logistics-ok-bg);}
+.lx-operator-login-identity{padding:.85rem;border:1px solid var(--logistics-border);background:var(--logistics-bg);border-radius:var(--logistics-radius);display:grid;gap:.35rem;overflow-wrap:anywhere;}
+.lx-operator-login-identity p{font-size:.83rem;color:var(--logistics-muted);margin:0;}
+@media(max-width:760px){
+  .logistics-experience.lx-operator-login{align-items:start;}
+  .lx-operator-login-layout{grid-template-columns:minmax(0,1fr);max-width:32rem;gap:1rem;}
+  .lx-operator-login-intro{gap:.65rem;}
+  .lx-operator-login-intro h1{font-size:clamp(1.65rem,7vw,2.2rem);}
+  .lx-operator-login-intro>p{font-size:.9rem;line-height:1.45;}
+  .lx-operator-login-guidance{display:none;}
+  .lx-operator-login-link{font-size:.88rem;}
+  .lx-operator-login-card{gap:1rem;}
+}

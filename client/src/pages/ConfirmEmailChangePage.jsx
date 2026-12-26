@@ -81,13 +81,13 @@ export default function ConfirmEmailChangePage() {
       <main className="flex-1 flex items-center justify-center px-4">
         <div className="w-full max-w-md space-y-6">
           <div className="text-center">
-            <Link to="/" className="text-3xl font-bold text-orange-500">OxSteed</Link>
+            <Link to="/" className="text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
             <div className="mt-6 flex justify-center">
               {status === 'error'
-                ? <ShieldAlert className="h-12 w-12 text-red-500" />
+                ? <ShieldAlert className="h-12 w-12 text-fg-red-muted" />
                 : status === 'changed' || status === 'confirmed'
-                  ? <CheckCircle2 className="h-12 w-12 text-green-500" />
-                  : <Mail className="h-12 w-12 text-orange-500" />}
+                  ? <CheckCircle2 className="h-12 w-12 text-fg-green-muted" />
+                  : <Mail className="h-12 w-12 text-fg-orange-muted" />}
             </div>
             <h2 className="mt-4 text-2xl font-bold text-[var(--color-text)]">{heading}</h2>
             <p className="mt-2 text-[var(--color-text-muted)] text-sm">{subtitle}</p>
@@ -100,14 +100,14 @@ export default function ConfirmEmailChangePage() {
           )}
           {status === 'changed' && (
             <p className="text-center text-sm">
-              <Link to="/settings" className="text-orange-500 font-semibold hover:underline">
+              <Link to="/settings" className="text-fg-orange-muted font-semibold hover:underline">
                 {t('confirmEmailChange.goToSettings')}
               </Link>
             </p>
           )}
           {status === 'error' && (
             <p className="text-center text-sm">
-              <Link to="/settings" className="text-orange-500 font-semibold hover:underline">
+              <Link to="/settings" className="text-fg-orange-muted font-semibold hover:underline">
                 {t('confirmEmailChange.goToSettings')}
               </Link>
             </p>

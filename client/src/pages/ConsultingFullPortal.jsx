@@ -20,7 +20,7 @@
 //   GET /consulting/sessions/:id/action-items   → per-session items (lazy)
 //   GET /consulting/packages                    → for the empty-state CTA
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -37,6 +37,12 @@ import ConsultingPaymentModal from '../components/ConsultingPaymentModal';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
+import SectionLoadError from '../components/SectionLoadError';
+import AccessibleModal from '../components/AccessibleModal';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { moneyMinor } from '../lib/moneyExact';
+import '../styles/ConsultingExperience.css';
+import './ConsultingFullPortal.css';
 import {
   CalendarClock, CheckCircle2, Circle, AlertTriangle, FileText, User, ArrowRight,
   Sparkles, Clock, Video, Award, MessageSquare, Package, Loader2, Plus,
@@ -47,8 +53,8 @@ import {
 
 function Spinner() {
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--color-bg, #06080d)' }}>
-      <Loader2 size={24} className="animate-spin text-orange-500" />
+    <div role="status" className="co-state min-h-48 flex items-center justify-center" style={{ background: 'var(--color-bg, #06080d)' }}>
+      <Loader2 size={24} className="animate-spin text-fg-orange-muted" />
     </div>
   );
 }
@@ -57,7 +63,7 @@ function Card({ children, padding = 5, className = '', style = {} }) {
   const padMap = { 3: 'p-3', 4: 'p-4', 5: 'p-5', 6: 'p-6' };
   return (
     <section
-      className={`rounded-xl border ${padMap[padding] || 'p-5'} ${className}`}
+      className={`co-card rounded-xl border ${padMap[padding] || 'p-5'} ${className}`}
       style={{ borderColor: 'var(--color-border, #1f2937)', background: 'var(--color-surface, rgba(17,24,39,0.6))', ...style }}
     >
       {children}
@@ -75,11 +81,6 @@ function fmtDate(value, opts = {}) {
   } catch { return '—'; }
 }
 
-function fmtMoney(cents, currency = 'USD') {
-  if (cents == null) return '—';
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 0 }).format(cents / 100);
-}
-
 function classifyDue(dueDate) {
   if (!dueDate) return 'none';
   const ms = new Date(dueDate).getTime() - Date.now();
@@ -92,11 +93,12 @@ function classifyDue(dueDate) {
 
 // ── visual: phase progress ring ─────────────────────────────────────────────
 
-function PhaseRing({ pct = 0 }) {
+function PhaseRing({ pct }) {
   const radius = 36;
   const stroke = 6;
   const c = 2 * Math.PI * radius;
-  const offset = c - (Math.max(0, Math.min(100, pct)) / 100) * c;
+  const known = pct !== null && Number.isFinite(pct);
+  const offset = c - (known ? Math.max(0, Math.min(100, pct)) / 100 : 0) * c;
   return (
     <div className="relative" style={{ width: 96, height: 96 }}>
       <svg width="96" height="96" viewBox="0 0 96 96">
@@ -109,7 +111,7 @@ function PhaseRing({ pct = 0 }) {
         />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-2xl font-bold" style={{ color: 'var(--color-text, #f3f4f6)' }}>{Math.round(pct)}%</span>
+        <span className="text-2xl font-bold" style={{ color: 'var(--color-text, #f3f4f6)' }}>{known ? Math.round(pct) + '%' : '—'}</span>
       </div>
     </div>
   );
@@ -124,15 +126,15 @@ const PHASE_DEFS = [
   { key: 4, labelKey: 'consultingPortal.phases.handoff',   label: 'Handoff' },
 ];
 
-function PhaseTimeline({ currentPhase = 1, t }) {
+function PhaseTimeline({ currentPhase, t }) {
   return (
-    <ol className="flex items-stretch gap-2 overflow-x-auto pb-1">
+    <ol className="co-portal-phases">
       {PHASE_DEFS.map((p, i) => {
         const isPast = currentPhase > p.key;
         const isActive = currentPhase === p.key;
         const color = isPast ? '#10B981' : isActive ? '#F97316' : '#4B5563';
         return (
-          <li key={p.key} className="flex items-center gap-2 flex-shrink-0">
+          <li key={p.key} className="flex items-center gap-2 flex-shrink-0" aria-current={isActive ? 'step' : undefined}>
             <div
               className="flex items-center justify-center w-7 h-7 rounded-full text-xs font-bold"
               style={{ background: `${color}1A`, color, border: `1px solid ${color}55` }}
@@ -161,8 +163,8 @@ function ActionItemRow({ item, t }) {
   return (
     <li className="py-2.5 flex items-start gap-3">
       {isDone
-        ? <CheckCircle2 size={16} className="text-green-400 mt-0.5 flex-shrink-0" />
-        : <Circle size={16} className="text-gray-500 mt-0.5 flex-shrink-0" />}
+        ? <CheckCircle2 size={16} className="text-fg-green-muted mt-0.5 flex-shrink-0" />
+        : <Circle size={16} className="text-fg-gray-muted mt-0.5 flex-shrink-0" />}
       <div className="flex-1 min-w-0">
         <div className={`text-sm ${isDone ? 'line-through opacity-60' : ''}`} style={{ color: 'var(--color-text)' }}>
           {item.title}
@@ -176,14 +178,14 @@ function ActionItemRow({ item, t }) {
           <div className="text-[11px] mt-0.5 flex items-center gap-1" style={{ color: dueColor }}>
             <Clock size={10} />
             {due === 'overdue'
-              ? t('consultingPortal.dueOverdue', { defaultValue: 'Overdue · ' }) + fmtDate(item.due_date, { includeTime: false })
-              : t('consultingPortal.due', { defaultValue: 'Due ' }) + fmtDate(item.due_date, { includeTime: false })}
+              ? t('consultingPortal.dueOverdue') + fmtDate(item.due_date, { includeTime: false })
+              : t('consultingPortal.due') + fmtDate(item.due_date, { includeTime: false })}
           </div>
         )}
       </div>
       {item.priority && item.priority >= 3 && !isDone && (
         <span className="text-[10px] px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wider" style={{ background: 'rgba(239,68,68,0.12)', color: '#fca5a5' }}>
-          {t('consultingPortal.priorityHigh', { defaultValue: 'High' })}
+          {t('consultingPortal.priorityHigh')}
         </span>
       )}
     </li>
@@ -193,14 +195,15 @@ function ActionItemRow({ item, t }) {
 // ── session card (active engagement) ────────────────────────────────────────
 
 function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, schedulingBusy }) {
-  const pct = Number(session.progress_pct) || 0;
-  const phase = Number(session.current_phase) || 1;
+  const pct = session.progress_pct == null ? null : Number(session.progress_pct);
+  const phase = session.current_phase == null ? null : Number(session.current_phase);
+  const canSchedule = ['pending', 'scheduled'].includes(session.status);
   // A pending_confirmation scheduled row carries only the 1970-01-01 sentinel
   // date (its date/time columns are NOT NULL), so it must never render as a
   // real appointment. Only confirmed/completed rows show a next session;
   // sessions with no scheduled row fall back to the legacy scheduled_at.
   const hasScheduledRow = session.scheduled_id != null;
-  const isConfirmedSchedule = ['confirmed', 'completed'].includes(session.scheduled_status);
+  const isConfirmedSchedule = session.scheduled_status === 'confirmed';
   // G10-12: the stored date/time is a wall clock in the stored zone, so
   // the instant is computed in that zone and rendered in the viewer's
   // local zone (the 517 slot-picker convention), with the stored zone
@@ -212,18 +215,18 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
   const nextSessionLabel = isConfirmedSchedule && session.scheduled_date
     ? formatSessionDateTime(session.scheduled_date, session.scheduled_time, session.timezone, undefined)
       + (session.timezone ? ` · ${session.timezone}` : '')
-    : (!hasScheduledRow && session.scheduled_at ? fmtDate(session.scheduled_at) : null);
+    : (!hasScheduledRow && session.status === 'scheduled' && session.scheduled_at ? fmtDate(session.scheduled_at) : null);
 
   return (
     <Card padding={6} className="overflow-hidden" style={{ background: 'radial-gradient(circle at top left, rgba(249,115,22,0.18), transparent 35%), radial-gradient(circle at top right, rgba(56,189,248,0.12), transparent 30%), var(--color-surface)' }}>
-      <div className="flex items-start justify-between gap-6 flex-wrap">
+      <div className="co-portal-hero-layout">
         <div className="flex-1 min-w-0">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider mb-3" style={{ background: 'rgba(249,115,22,0.15)', color: '#fdba74' }}>
             <Sparkles size={11} />
-            {session.service_tier ? session.service_tier.toUpperCase() : t('consultingPortal.heroEyebrow', { defaultValue: 'Active engagement' })}
+            {session.service_tier ? session.service_tier.toUpperCase() : t('consultingPortal.heroEyebrow')}
           </div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight" style={{ color: 'var(--color-text, #f3f4f6)' }}>
-            {session.business_name || t('consultingPortal.yourJourney', { defaultValue: 'Your consulting journey' })}
+            {session.business_name || t('consultingPortal.yourJourney')}
           </h1>
           {Array.isArray(session.areas_of_help) && session.areas_of_help.length > 0 && (
             <div className="flex flex-wrap gap-1.5 mt-3">
@@ -238,12 +241,12 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
             <PhaseTimeline currentPhase={phase} t={t} />
           </div>
         </div>
-        <div className="flex flex-col items-end gap-3 flex-shrink-0">
+        <div className="co-portal-next co-stack">
           <PhaseRing pct={pct} />
           {nextSessionLabel && (
             <div className="rounded-lg border px-3 py-2 text-right" style={{ borderColor: 'rgba(148,163,184,0.2)' }}>
               <div className="text-[10px] uppercase tracking-wider" style={{ color: 'var(--color-text-muted)' }}>
-                {t('consultingPortal.nextSession', { defaultValue: 'Next session' })}
+                {t('consultingPortal.nextSession')}
               </div>
               <div className="text-sm font-semibold mt-0.5">{nextSessionLabel}</div>
               {session.meeting_link ? (
@@ -251,36 +254,37 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
                   href={session.meeting_link}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-400 hover:text-orange-300" data-track="ui.719d896ad2.1"
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.719d896ad2.1"
                 >
-                  <Video size={11} /> {t('consultingPortal.joinMeeting', { defaultValue: 'Join meeting' })}
+                  <Video size={11} /> {t('consultingPortal.joinMeeting')}
                 </a>
               ) : (
                 <button
                   type="button"
-                  onClick={() => toast(t('consultingPortal.meetingLinkSoon', { defaultValue: 'Meeting link will be available 15 min before.' }))}
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-400 hover:text-orange-300" data-track="ui.719d896ad2.1"
+                  onClick={() => toast(t('consultingPortal.meetingLinkSoon'))}
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.719d896ad2.1"
                 >
-                  <Video size={11} /> {t('consultingPortal.joinMeeting', { defaultValue: 'Join meeting' })}
+                  <Video size={11} /> {t('consultingPortal.joinMeeting')}
                 </button>
               )}
             </div>
           )}
-          {session.scheduled_id && session.consultant_assigned_id && (
+          {canSchedule && session.scheduled_id && session.consultant_assigned_id && ['confirmed', 'pending_confirmation'].includes(session.scheduled_status) && (
             <button
               type="button"
               onClick={onBookReschedule}
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white" data-track="ui.719d896ad2.2"
+              disabled={schedulingBusy}
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 co-primary" data-track="ui.719d896ad2.2"
             >
               <CalendarClock size={12} /> {t('consultingPortal.bookReschedule')}
             </button>
           )}
-          {!session.scheduled_id && (
+          {canSchedule && !session.scheduled_id && (
             <button
               type="button"
               onClick={onScheduleSession}
               disabled={schedulingBusy}
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white disabled:opacity-60" data-track="ui.719d896ad2.3"
+              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 co-primary disabled:opacity-85" data-track="ui.719d896ad2.3"
             >
               <CalendarClock size={12} /> {t('consultingPortal.scheduleSession')}
             </button>
@@ -296,9 +300,19 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
 // attendance confirmation once the start has passed, and cancellation.
 // Rendered under the hero for the active session; returns null when there
 // is nothing to act on.
-function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }) {
+function SchedulePanel({ session, detail, detailError, detailLoading, onRetryDetail, t, onChanged, onReschedule, onCancel }) {
   const [busy, setBusy] = useState('');
-  if (!session?.scheduled_id || !detail) return null;
+  const lock = useRef(false);
+  const mounted = useRef(true);
+  const epoch = useRef(currentAuthEpoch()).current;
+  const current = () => mounted.current && isCurrentAuthEpoch(epoch);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const blocked = !!busy || detailError || detailLoading;
+  if (detailLoading && !detail) return <p className="co-state" role="status">{t('consultingPortal.redesign.loadingSchedule')}</p>;
+  if (!session?.scheduled_id) return null;
+  // D-3061: an unread appointment warns with retry instead of hiding
+  // proposals, attendance, and cancellation as if none existed.
+  if (!detail) return detailError ? <SectionLoadError compact onRetry={onRetryDetail} /> : null;
   const scheduled = detail.scheduled || {};
   const proposals = (detail.proposals || []).filter((p) => p.status === 'proposed');
   const attendance = detail.attendance || [];
@@ -309,31 +323,38 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
     : false;
   const cancellable = ['confirmed', 'pending_confirmation'].includes(scheduled.status);
   const canConfirmAttendance = startPassed && !clientConfirmed && ['confirmed', 'completed'].includes(scheduled.status);
-  if (proposals.length === 0 && !canConfirmAttendance && !cancellable && !clientConfirmed && !consultantConfirmed) return null;
+  if (!detailError && proposals.length === 0 && !canConfirmAttendance && !cancellable && !clientConfirmed && !consultantConfirmed) return null;
 
   const runAction = async (key, fn, successKey) => {
+    if (blocked || lock.current || !current()) return;
+    lock.current = true;
     setBusy(key);
     try {
       await fn();
+      if (!current()) return;
       if (successKey) toast.success(t(successKey));
-      onChanged?.();
-    } catch (err) {
-      toast.error(err.response?.data?.message || t('common.errorUpdating'));
+      await onChanged?.();
+    } catch {
+      toast.error(t('common.errorUpdating'));
     } finally {
-      setBusy('');
+      lock.current = false;
+      if (current()) setBusy('');
     }
   };
 
   return (
     <Card>
+      {detailError && (
+        <div className="mb-3"><SectionLoadError compact onRetry={onRetryDetail} /></div>
+      )}
       <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
-        <CalendarClock size={16} className="text-orange-500" />
+        <CalendarClock size={16} className="text-fg-orange-muted" />
         {t('consultingPortal.schedulePanelTitle')}
       </h3>
 
       {proposals.length > 0 && (
-        <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-amber-300">
+        <div className="mb-4 rounded-lg border border-line-amber-500/75 bg-amber-500/5 p-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-fg-amber">
             {t('consultingPortal.pendingProposals')}
           </div>
           <ul className="flex flex-col gap-2">
@@ -355,9 +376,9 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
                   {p.proposed_by_role === 'client' ? (
                     <button
                       type="button"
-                      disabled={busy === `withdraw-${p.id}`}
+                      disabled={blocked}
                       onClick={() => runAction(`withdraw-${p.id}`, () => schedulingApi.withdrawReschedule(session.scheduled_id, p.id), 'scheduling.rescheduleWithdrawn')}
-                      className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-gray-700 disabled:opacity-60" data-track="ui.719d896ad2.5"
+                      className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-line-gray-700 disabled:opacity-85" data-track="ui.719d896ad2.5"
                     >
                       {t('scheduling.withdraw')}
                     </button>
@@ -365,17 +386,17 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
                     <>
                       <button
                         type="button"
-                        disabled={busy === `accept-${p.id}`}
+                        disabled={blocked}
                         onClick={() => runAction(`accept-${p.id}`, () => schedulingApi.acceptReschedule(session.scheduled_id, p.id), 'scheduling.rescheduleAccepted')}
-                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60" data-track="ui.719d896ad2.6"
+                        className="text-xs font-semibold px-2.5 py-1.5 co-primary disabled:opacity-85" data-track="ui.719d896ad2.6"
                       >
                         {t('scheduling.accept')}
                       </button>
                       <button
                         type="button"
-                        disabled={busy === `decline-${p.id}`}
+                        disabled={blocked}
                         onClick={() => runAction(`decline-${p.id}`, () => schedulingApi.declineReschedule(session.scheduled_id, p.id), 'scheduling.rescheduleDeclined')}
-                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-gray-700 disabled:opacity-60" data-track="ui.719d896ad2.7"
+                        className="text-xs font-semibold px-2.5 py-1.5 rounded-md border border-line-gray-700 disabled:opacity-85" data-track="ui.719d896ad2.7"
                       >
                         {t('scheduling.decline')}
                       </button>
@@ -392,36 +413,38 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
         {canConfirmAttendance && (
           <button
             type="button"
-            disabled={busy === 'attend'}
+            disabled={blocked}
             onClick={() => runAction('attend', () => schedulingApi.confirmAttendance(session.scheduled_id), 'scheduling.attendanceConfirmed')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-60" data-track="ui.719d896ad2.8"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 co-primary disabled:opacity-85" data-track="ui.719d896ad2.8"
           >
             <CheckCircle2 size={12} /> {t('scheduling.confirmAttendance')}
           </button>
         )}
         {clientConfirmed && (
-          <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-xs text-fg-emerald-muted">
             <CheckCircle2 size={12} /> {t('scheduling.attendanceConfirmedByYou')}
           </span>
         )}
         {consultantConfirmed && (
-          <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+          <span className="inline-flex items-center gap-1 text-xs text-fg-gray-muted">
             <CheckCircle2 size={12} /> {t('scheduling.attendanceConfirmedByConsultant')}
           </span>
         )}
         {cancellable && (
           <>
-            <button
+            {scheduled.status === 'confirmed' && session.consultant_assigned_id && <button
               type="button"
               onClick={onReschedule}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white" data-track="ui.719d896ad2.9"
+              disabled={blocked}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 co-primary" data-track="ui.719d896ad2.9"
             >
               <CalendarClock size={12} /> {t('scheduling.proposeNewTime')}
-            </button>
+            </button>}
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border border-red-700 text-red-300 hover:bg-red-600/10" data-track="ui.719d896ad2.10"
+              disabled={blocked}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border border-line-red-700 text-fg-red hover:bg-red-600/10" data-track="ui.719d896ad2.10"
             >
               {t('scheduling.cancelSession')}
             </button>
@@ -439,12 +462,12 @@ function ConsultantCard({ session, t }) {
     return (
       <Card>
         <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-          <User size={16} className="text-orange-500" />
-          {t('consultingPortal.yourConsultant', { defaultValue: 'Your consultant' })}
+          <User size={16} className="text-fg-orange-muted" />
+          {t('consultingPortal.yourConsultant')}
         </h3>
         <div className="text-xs flex items-start gap-2" style={{ color: 'var(--color-text-muted)' }}>
-          <Clock size={14} className="text-orange-400 mt-0.5 flex-shrink-0" />
-          <span>{t('consultingPortal.consultantPending', { defaultValue: 'A consultant will be assigned to you shortly. You\'ll get an email when they reach out.' })}</span>
+          <Clock size={14} className="text-fg-orange-muted mt-0.5 flex-shrink-0" />
+          <span>{t('consultingPortal.consultantPending')}</span>
         </div>
       </Card>
     );
@@ -452,15 +475,15 @@ function ConsultantCard({ session, t }) {
   return (
     <Card>
       <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
-        <User size={16} className="text-orange-500" />
-        {t('consultingPortal.yourConsultant', { defaultValue: 'Your consultant' })}
+        <User size={16} className="text-fg-orange-muted" />
+        {t('consultingPortal.yourConsultant')}
       </h3>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold" style={{ background: 'rgba(249,115,22,0.15)', color: '#fdba74' }}>
           {(session.consultant_name || '?').split(/\s+/).map(w => w[0]).slice(0, 2).join('').toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-semibold truncate">{session.consultant_name || t('consultingPortal.consultantAssigned', { defaultValue: 'Assigned consultant' })}</div>
+          <div className="text-sm font-semibold truncate">{session.consultant_name || t('consultingPortal.consultantAssigned')}</div>
           {session.consultant_email && (
             <div className="text-[11px] truncate" style={{ color: 'var(--color-text-muted)' }}>{session.consultant_email}</div>
           )}
@@ -468,9 +491,9 @@ function ConsultantCard({ session, t }) {
       </div>
       <Link
         to="/messages"
-        className="inline-flex items-center gap-1.5 text-xs mt-3 text-orange-400 hover:text-orange-300 font-semibold"
+        className="inline-flex items-center gap-1.5 text-xs mt-3 text-fg-orange-muted hover:text-fg-orange font-semibold"
       >
-        <MessageSquare size={12} /> {t('consultingPortal.openConversation', { defaultValue: 'Open conversation' })}
+        <MessageSquare size={12} /> {t('consultingPortal.openConversation')}
       </Link>
     </Card>
   );
@@ -478,25 +501,23 @@ function ConsultantCard({ session, t }) {
 
 // ── packages (empty-state CTA) ──────────────────────────────────────────────
 
-function PackageGrid({ packages, t }) {
+function PackageGrid({ packages, t, locale }) {
   if (!packages.length) return null;
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      {packages.slice(0, 3).map((p) => (
+      {packages.map((p) => (
         <Card key={p.id}>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400">{p.service_tier || p.tier}</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-orange-muted">{p.service_tier || p.tier}</div>
           <h3 className="text-lg font-semibold mt-1">{p.package_name || p.name}</h3>
           <p className="text-xs mt-1 text-[var(--color-text-muted)]">{p.description}</p>
           <div className="text-2xl font-bold mt-3">
-            {p.base_price != null
-              ? `$${Number(p.base_price).toLocaleString()}`
-              : fmtMoney(p.price_cents)}
+            {p.currency ? moneyMinor(p.base_price ?? p.price_cents, p.currency, locale) : '—'}
           </div>
           <Link
             to="/consulting-intake"
-            className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-orange-400 hover:text-orange-300"
+            className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-fg-orange-muted hover:text-fg-orange"
           >
-            {t('consultingPortal.startWith', { defaultValue: 'Start with this' })} <ArrowRight size={12} />
+            {t('consultingPortal.startWith')} <ArrowRight size={12} />
           </Link>
         </Card>
       ))}
@@ -514,79 +535,119 @@ function ParticipatingEngagements({ user }) {
   const [engagements, setEngagements] = useState([]);
   const [details, setDetails] = useState({});
   const [loaded, setLoaded] = useState(false);
+  const [listError, setListError] = useState(false);
   const [busy, setBusy] = useState('');
+  const lock = useRef(false);
+  const sequence = useRef(0);
+  const mounted = useRef(true);
+  const epoch = useRef(currentAuthEpoch()).current;
+  const current = () => mounted.current && isCurrentAuthEpoch(epoch);
 
+  // D-3061: participating reads fail named. A failed list keeps stale
+  // engagements and warns with retry instead of disappearing; a failed
+  // per-engagement confidentiality or deliverables read keeps its stale
+  // rows, suppresses the all-acknowledged claim, and blocks blind
+  // acknowledgment.
   const load = async () => {
+    const seq = ++sequence.current;
+    setLoaded(false);
     try {
       const { data } = await confidentialityApi.listParticipatingSessions();
-      const list = Array.isArray(data?.engagements) ? data.engagements : [];
+      if (!Array.isArray(data?.engagements)) throw new Error('Malformed engagements');
+      if (!current() || seq !== sequence.current) return;
+      const list = data.engagements;
       setEngagements(list);
+      setListError(false);
       const entries = await Promise.all(list.map(async (item) => {
         const [confRes, boardRes] = await Promise.all([
-          confidentialityApi.getClientConfidentiality(item.id).catch(() => null),
-          deliverablesApi.listClientDeliverables(item.id).catch(() => null),
+          confidentialityApi.getClientConfidentiality(item.id)
+            .then((res) => ({ ok: true, data: res.data }))
+            .catch(() => ({ ok: false, data: null })),
+          deliverablesApi.listClientDeliverables(item.id)
+            .then((res) => ({ ok: true, data: res.data }))
+            .catch(() => ({ ok: false, data: null })),
         ]);
-        return [item.id, {
-          confidentiality: confRes?.data || null,
-          deliverables: Array.isArray(boardRes?.data?.deliverables) ? boardRes.data.deliverables : [],
-        }];
+        return [item.id, confRes, boardRes];
       }));
-      const map = {};
-      for (const [id, detail] of entries) map[id] = detail;
-      setDetails(map);
+      if (!current() || seq !== sequence.current) return;
+      setDetails((prev) => {
+        const next = {};
+        for (const [id, confRes, boardRes] of entries) {
+          const stale = prev[id] || {};
+          next[id] = {
+            confidentiality: confRes.ok ? (confRes.data || null) : (stale.confidentiality || null),
+            confidentialityError: !confRes.ok || !Array.isArray(confRes.data?.parties),
+            deliverables: boardRes.ok
+              ? (Array.isArray(boardRes.data?.deliverables) ? boardRes.data.deliverables : [])
+              : (stale.deliverables || []),
+            deliverablesError: !boardRes.ok || !Array.isArray(boardRes.data?.deliverables),
+          };
+        }
+        return next;
+      });
     } catch {
-      toast.error(t('consultantConfidentiality.loadError', { defaultValue: 'Could not load confidentiality details.' }));
+      if (current() && seq === sequence.current) setListError(true);
     } finally {
-      setLoaded(true);
+      if (current() && seq === sequence.current) setLoaded(true);
     }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { mounted.current = true; load(); return () => { mounted.current = false; sequence.current++; }; }, []);
 
-  if (!loaded) return null;
-  if (engagements.length === 0) return null;
+  if (!loaded) return <p className="co-state" role="status">{t('consultingPortal.redesign.loadingEngagements')}</p>;
+  if (engagements.length === 0 && !listError) return null;
 
   const acknowledge = async (sessionId) => {
+    if (lock.current || !current() || listError || !details[sessionId]?.confidentiality || details[sessionId]?.confidentialityError) return;
+    lock.current = true;
     setBusy(`ack-${sessionId}`);
     try {
       await confidentialityApi.acknowledgeClientConfidentiality(sessionId);
-      toast.success(t('consultantConfidentiality.acknowledged', { defaultValue: 'Confidentiality acknowledged.' }));
+      if (!current()) return;
+      toast.success(t('consultantConfidentiality.acknowledged'));
       await load();
-    } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+    } catch {
+      toast.error(t('common.errorUpdating'));
     } finally {
-      setBusy('');
+      lock.current = false;
+      if (current()) setBusy('');
     }
   };
 
   const exportRecord = async (sessionId) => {
+    if (lock.current || !current() || listError) return;
+    lock.current = true;
     setBusy(`export-${sessionId}`);
     try {
       const { data } = await confidentialityApi.exportClientRecord(sessionId);
+      if (!current()) return;
       downloadEngagementRecord(data, sessionId);
-      toast.success(t('consultantConfidentiality.exported', { defaultValue: 'Engagement record downloaded.' }));
+      toast.success(t('consultantConfidentiality.exported'));
     } catch {
-      toast.error(t('consultantConfidentiality.exportError', { defaultValue: 'Could not export the engagement record.' }));
+      toast.error(t('consultantConfidentiality.exportError'));
     } finally {
-      setBusy('');
+      lock.current = false;
+      if (current()) setBusy('');
     }
   };
 
   const downloadDocument = async (doc) => {
+    if (!current() || listError || doc.expired) return;
     try {
       const { data } = await deliverablesApi.downloadClientDocument(doc.id);
-      if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer');
+      if (current() && data?.url) window.open(data.url, '_blank', 'noopener,noreferrer');
     } catch {
-      toast.error(t('consultantDeliverable.downloadError', { defaultValue: 'Could not prepare the download.' }));
+      toast.error(t('consultantDeliverable.downloadError'));
     }
   };
 
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold flex items-center gap-2">
-        <ShieldCheck size={18} className="text-orange-500" />
-        {t('consultantConfidentiality.participatingTitle', { defaultValue: 'Engagements you participate in' })}
+        <ShieldCheck size={18} className="text-fg-orange-muted" />
+        {t('consultantConfidentiality.participatingTitle')}
       </h2>
+      {listError && <SectionLoadError compact onRetry={load} />}
       {engagements.map((item) => {
         const detail = details[item.id] || {};
         const parties = detail.confidentiality?.parties || [];
@@ -612,41 +673,44 @@ function ParticipatingEngagements({ user }) {
               <button
                 type="button"
                 onClick={() => exportRecord(item.id)}
-                disabled={busy === `export-${item.id}`}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-orange-400 hover:text-orange-300 disabled:opacity-60 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
+                disabled={Boolean(busy) || listError}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-line-orange-400 hover:text-fg-orange disabled:opacity-85 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
               >
-                {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
+                {t('consultantConfidentiality.export')}
               </button>
             </div>
-            {pending.length === 0 ? (
-              <p className="text-xs mt-3 text-[#6ee7b7]">
-                {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
+            {(detail.confidentialityError || detail.deliverablesError) && (
+              <div className="mt-3"><SectionLoadError compact onRetry={load} /></div>
+            )}
+            {pending.length === 0 && !listError && !detail.confidentialityError && Array.isArray(detail.confidentiality?.parties) && parties.length > 0 ? (
+              <p className="text-xs mt-3 text-fg-emerald">
+                {t('consultantConfidentiality.ackDone')}
               </p>
-            ) : (
+            ) : pending.length === 0 ? null : (
               <p className="text-xs mt-3 text-[var(--color-text-muted)]">
                 {pending.map((party) => t('consultantConfidentiality.ackPending', { defaultValue: 'Still waiting on {{name}}.', name: [party.firstName, party.lastName].filter(Boolean).join(' ') || party.email || party.userId })).join(' ')}
               </p>
             )}
-            {(!myAck || !myAck.acknowledgedAt) && (
+            {!detail.confidentialityError && (!myAck || !myAck.acknowledgedAt) && (
               <div className="mt-3 flex flex-col gap-2">
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {t('consultantConfidentiality.ackStatement', { defaultValue: 'I will keep this engagement\u2019s information confidential and share it only with the people on this engagement.' })}
+                  {t('consultantConfidentiality.ackStatement')}
                 </p>
                 <div>
                   <button
                     type="button"
                     onClick={() => acknowledge(item.id)}
-                    disabled={busy === `ack-${item.id}`}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition disabled:opacity-60" data-track="ui.719d896ad2.13"
+                    disabled={Boolean(busy) || listError || detail.confidentialityError}
+                    className="inline-flex items-center gap-2 px-4 py-2 co-primary text-xs font-semibold transition disabled:opacity-85" data-track="ui.719d896ad2.13"
                   >
-                    {t('consultantConfidentiality.acknowledge', { defaultValue: 'Acknowledge confidentiality' })}
+                    {t('consultantConfidentiality.acknowledge')}
                   </button>
                 </div>
               </div>
             )}
             {myAck?.acknowledgedAt && (
-              <p className="text-xs mt-3 text-[#6ee7b7]">
-                {t('consultantConfidentiality.ackYou', { defaultValue: 'You have acknowledged confidentiality.' })}
+              <p className="text-xs mt-3 text-fg-emerald">
+                {t('consultantConfidentiality.ackYou')}
               </p>
             )}
             {(detail.deliverables || []).length > 0 && (
@@ -663,16 +727,16 @@ function ParticipatingEngagements({ user }) {
                           <li key={doc.id} className="flex items-center gap-2 text-xs">
                             <span className="flex-1 min-w-0 truncate">{doc.originalName}</span>
                             {doc.expired ? (
-                              <span className="text-[#fca5a5]">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
+                              <span className="text-fg-red">{t('consultantConfidentiality.docExpired')}</span>
                             ) : doc.expiresAt ? (
                               <span className="text-[var(--color-text-muted)]">{t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}</span>
                             ) : null}
                             <button
                               type="button"
-                              onClick={() => downloadDocument(doc)}
-                              className="font-semibold text-indigo-300 hover:text-indigo-200" data-track="ui.719d896ad2.14"
+                              onClick={() => downloadDocument(doc)} disabled={listError || detail.deliverablesError || doc.expired}
+                              className="font-semibold text-fg-indigo hover:text-fg-indigo-strong" data-track="ui.719d896ad2.14"
                             >
-                              {t('consultantDeliverable.download', { defaultValue: 'Download' })}
+                              {t('consultantDeliverable.download')}
                             </button>
                           </li>
                         ))}
@@ -692,14 +756,25 @@ function ParticipatingEngagements({ user }) {
 // ── main page ───────────────────────────────────────────────────────────────
 
 export default function ConsultingFullPortal() {
-  const { t } = useTranslation();
   const { user } = useAuth();
+  return <ConsultingPortalContent key={JSON.stringify([user?.id ?? null, currentAuthEpoch()])} user={user} />;
+}
+function ConsultingPortalContent({ user }) {
+  const { t, i18n } = useTranslation();
+  const epoch = useRef(currentAuthEpoch()).current;
+  const mounted = useRef(true);
+  const dashboardSeq = useRef(0);
+  const packageSeq = useRef(0);
+  const detailSeq = useRef(0);
+  const creatingLock = useRef(false);
+  const current = () => mounted.current && isCurrentAuthEpoch(epoch);
 
   const [sessions, setSessions] = useState([]);
   const [purchases, setPurchases] = useState([]);
   const [packages, setPackages] = useState([]);
   const [actionItems, setActionItems] = useState({});  // sessionId -> []
   const [schedulingSession, setSchedulingSession] = useState(null); // session open in the booking widget
+  const closeScheduling = useCallback(() => setSchedulingSession(null), []);
   const [paymentSession, setPaymentSession] = useState(null); // session open in the payment modal
   const [paymentReturnsToWidget, setPaymentReturnsToWidget] = useState(false);
   const [creatingSchedule, setCreatingSchedule] = useState(false);
@@ -709,82 +784,116 @@ export default function ConsultingFullPortal() {
   const [rescheduleSession, setRescheduleSession] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  // D-3061: dashboard, packages, action-item, and appointment-detail
+  // reads fail named, keep stale rows, and never render as an empty
+  // portal, missing packages, false zeros, or a missing schedule panel.
+  const [dashboardError, setDashboardError] = useState(false);
+  const [packagesError, setPackagesError] = useState(false);
+  const [actionItemsError, setActionItemsError] = useState(false);
+  const [actionItemsLoading, setActionItemsLoading] = useState(true);
+  const [detailsLoading, setDetailsLoading] = useState(true);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [actionItemsRetry, setActionItemsRetry] = useState(0);
+  const [sessionDetailsError, setSessionDetailsError] = useState(false);
 
-  // 1. Load dashboard + packages in parallel.
-  useEffect(() => {
-    let cancelled = false;
-    const safe = (url) => api.get(url).then(r => r.data).catch(() => null);
-    Promise.all([
-      safe('/consulting/portal/dashboard'),
-      safe('/consulting/packages'),
-    ]).then(([d, p]) => {
-      if (cancelled) return;
-      setSessions(Array.isArray(d?.sessions) ? d.sessions : []);
-      setPurchases(Array.isArray(d?.purchases) ? d.purchases : []);
-      setPackages(Array.isArray(p) ? p : []);
-      setLoaded(true);
-    });
-    return () => { cancelled = true; };
-  }, []);
-
-  // 2. Lazy-load action items for the active sessions.
-  useEffect(() => {
-    const targets = sessions.filter(s => ['pending', 'scheduled'].includes(s.status));
-    if (!targets.length) return;
-    let cancelled = false;
-    Promise.all(
-      targets.map(s =>
-        api.get(`/consulting/sessions/${s.id}/action-items`)
-          .then(r => ({ id: s.id, items: r.data || [] }))
-          .catch(() => ({ id: s.id, items: [] })),
-      ),
-    ).then((all) => {
-      if (cancelled) return;
-      const map = {};
-      for (const { id, items } of all) map[id] = items;
-      setActionItems(map);
-    });
-    return () => { cancelled = true; };
-  }, [sessions]);
-
-  // Re-read the dashboard (sessions + purchases) and return the sessions.
+  // Dashboard and catalog have independent generations. A stale response
+  // cannot reopen payment/scheduling or overwrite the current account.
   const fetchDashboardSessions = async () => {
+    const seq = ++dashboardSeq.current;
+    setDashboardLoading(true);
     try {
       const d = await api.get('/consulting/portal/dashboard').then(r => r.data);
-      if (Array.isArray(d?.sessions)) setSessions(d.sessions);
-      if (Array.isArray(d?.purchases)) setPurchases(d.purchases);
-      return Array.isArray(d?.sessions) ? d.sessions : sessions;
+      if (!Array.isArray(d?.sessions) || !Array.isArray(d?.purchases)) throw new Error('Malformed dashboard');
+      if (!current() || seq !== dashboardSeq.current) return null;
+      setSessions(d.sessions);
+      setPurchases(d.purchases);
+      setDashboardError(false);
+      return d.sessions;
     } catch {
-      return sessions;
+      if (current() && seq === dashboardSeq.current) setDashboardError(true);
+      return null;
+    } finally {
+      if (current() && seq === dashboardSeq.current) setDashboardLoading(false);
     }
   };
+
+  const loadPackages = async () => {
+    const seq = ++packageSeq.current;
+    try {
+      const { data } = await api.get('/consulting/packages');
+      if (!Array.isArray(data)) throw new Error('Malformed package catalog');
+      if (!current() || seq !== packageSeq.current) return;
+      setPackages(data);
+      setPackagesError(false);
+    } catch {
+      if (current() && seq === packageSeq.current) setPackagesError(true);
+    }
+  };
+  const loadPortal = async () => {
+    await Promise.all([fetchDashboardSessions(), loadPackages()]);
+    if (current()) setLoaded(true);
+  };
+  useEffect(() => {
+    mounted.current = true;
+    loadPortal();
+    return () => { mounted.current = false; dashboardSeq.current++; packageSeq.current++; detailSeq.current++; };
+  }, []);
+
+  // 2. Load action items only for the current session set.
+  useEffect(() => {
+    const targets = sessions.filter(s => ['pending', 'scheduled'].includes(s.status));
+    if (!targets.length) {
+      setActionItems({});
+      setActionItemsError(false);
+      setActionItemsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setActionItemsLoading(true);
+    Promise.all(targets.map(s =>
+      api.get(`/consulting/sessions/${s.id}/action-items`)
+        .then(r => ({ id: s.id, ok: Array.isArray(r.data), items: r.data }))
+        .catch(() => ({ id: s.id, ok: false, items: [] }))
+    )).then((all) => {
+      if (cancelled || !current()) return;
+      setActionItemsError(all.some(entry => !entry.ok));
+      setActionItems(prev => Object.fromEntries(all.map(({ id, ok, items }) => [id, ok ? items : prev[id] || []])));
+      setActionItemsLoading(false);
+    });
+    return () => { cancelled = true; };
+  }, [sessions, actionItemsRetry]);
 
   // Slice B wiring: a session with no scheduled row gets one created, then
   // proceeds to payment (the new row is unpaid by construction) and, once
   // paid, to the booking widget when a consultant is assigned.
   const handleScheduleSession = async (session) => {
-    if (!session || creatingSchedule) return;
+    if (!session || creatingLock.current || dashboardError || dashboardLoading || !current()) return;
+    creatingLock.current = true;
     setCreatingSchedule(true);
     try {
-      const { data } = await schedulingApi.createScheduledSession(
-        session.id,
-        session.consultant_assigned_id || null,
-      );
-      const updated = {
-        ...session,
-        scheduled_id: data.id,
-        scheduled_status: data.status || 'pending_confirmation',
-        scheduled_date: data.scheduled_date,
-        scheduled_time: data.scheduled_time,
-        is_paid: false,
-      };
-      setSessions((prev) => prev.map((s) => (s.id === session.id ? updated : s)));
-      setPaymentReturnsToWidget(true);
-      setPaymentSession(updated);
-    } catch (err) {
-      toast.error(t('common.errorUpdating'));
+      const { data } = await schedulingApi.createScheduledSession(session.id, session.consultant_assigned_id || null);
+      if (!current()) return;
+      // Creation can replay an existing paid or confirmed appointment.
+      // Never synthesize an unpaid row; require the current dashboard state.
+      const fresh = await fetchDashboardSessions();
+      if (!current() || !fresh) return;
+      const updated = fresh.find(s => String(s.id) === String(session.id) && String(s.scheduled_id) === String(data?.id));
+      if (!updated || !['pending_confirmation', 'confirmed'].includes(updated.scheduled_status)) return;
+      if (updated.scheduled_status === 'confirmed' && updated.consultant_assigned_id) {
+        setRescheduleSession(updated);
+      } else if (updated.is_paid === false) {
+        setPaymentReturnsToWidget(true);
+        setPaymentSession(updated);
+      } else if (updated.is_paid === true && updated.consultant_assigned_id) {
+        setSchedulingSession(updated);
+      } else if (updated.is_paid === true) {
+        toast(t('consultingPortal.consultantPending'));
+      }
+    } catch {
+      if (current()) toast.error(t('common.errorUpdating'));
     } finally {
-      setCreatingSchedule(false);
+      creatingLock.current = false;
+      if (current()) setCreatingSchedule(false);
     }
   };
 
@@ -798,8 +907,10 @@ export default function ConsultingFullPortal() {
     setPaymentReturnsToWidget(false);
     if (!paidSession || !returnToWidget) return;
     const fresh = await fetchDashboardSessions();
-    const current = fresh.find((s) => s.id === paidSession.id) || paidSession;
-    if (current.consultant_assigned_id) setSchedulingSession(current);
+    if (!current() || !fresh) return;
+    const updated = fresh.find(s => String(s.id) === String(paidSession.id) && String(s.scheduled_id) === String(paidSession.scheduled_id));
+    if (!updated || updated.is_paid !== true || updated.scheduled_status !== 'pending_confirmation') return;
+    if (updated.consultant_assigned_id) setSchedulingSession(updated);
     else toast(t('consultingPortal.consultantPending'));
   };
 
@@ -808,29 +919,35 @@ export default function ConsultingFullPortal() {
   // action (proposal answer, attendance, cancellation).
   const loadSessionDetails = async (list) => {
     const withRows = (list || []).filter((s) => s.scheduled_id);
-    if (!withRows.length) return;
+    const seq = ++detailSeq.current;
+    setDetailsLoading(true);
+    if (!withRows.length) { setSessionDetails({}); setSessionDetailsError(false); setDetailsLoading(false); return; }
     const entries = await Promise.all(
       withRows.map((s) =>
         schedulingApi.getSessionDetail(s.scheduled_id)
-          .then((r) => [s.scheduled_id, r.data])
+          .then((r) => r.data?.scheduled && Array.isArray(r.data?.proposals) && Array.isArray(r.data?.attendance) ? [s.scheduled_id, r.data] : null)
           .catch(() => null),
       ),
     );
+    if (!current() || seq !== detailSeq.current) return;
+    setDetailsLoading(false);
+    setSessionDetailsError(entries.some((entry) => !entry));
     setSessionDetails((prev) => {
-      const next = { ...prev };
+      const next = {};
+      for (const session of withRows) if (prev[session.scheduled_id]) next[session.scheduled_id] = prev[session.scheduled_id];
       for (const entry of entries) if (entry) next[entry[0]] = entry[1];
       return next;
     });
   };
 
   useEffect(() => {
-    if (sessions.length) loadSessionDetails(sessions);
+    loadSessionDetails(sessions);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessions]);
 
   const refreshSchedule = async () => {
     const fresh = await fetchDashboardSessions();
-    await loadSessionDetails(fresh);
+    if (fresh) await loadSessionDetails(fresh);
   };
 
   // Open booking for any session row: create the row first when missing,
@@ -838,7 +955,7 @@ export default function ConsultingFullPortal() {
   // booking cannot start yet. A confirmed appointment opens the
   // reschedule dialog instead: the booking widget 409s on confirmed rows.
   const openBookingFor = (session) => {
-    if (!session) return;
+    if (!session || dashboardLoading || dashboardError || creatingLock.current || !current()) return;
     if (!session.scheduled_id) { handleScheduleSession(session); return; }
     if (!session.consultant_assigned_id) { toast(t('consultingPortal.consultantPending')); return; }
     if (session.scheduled_status === 'confirmed') { setRescheduleSession(session); return; }
@@ -850,7 +967,7 @@ export default function ConsultingFullPortal() {
     [sessions],
   );
   const upcomingSessions = useMemo(
-    () => sessions.filter(s => s.status === 'scheduled' && s !== activeSession).slice(0, 5),
+    () => sessions.filter(s => s.status === 'scheduled' && s !== activeSession && (!s.scheduled_id || ['confirmed', 'pending_confirmation'].includes(s.scheduled_status))).slice(0, 5),
     [sessions, activeSession],
   );
   const pastSessions = useMemo(
@@ -880,17 +997,19 @@ export default function ConsultingFullPortal() {
   const otherOpen   = openItems.filter(i => !overdueOpen.includes(i) && !dueSoon.includes(i));
   const recentDone  = flatActionItems.filter(i => i.status === 'completed').slice(0, 4);
 
-  if (!loaded) return <Spinner />;
+  if (!loaded) return <div className="min-h-screen flex flex-col"><PageMeta title={t('consultingPortal.title')} /><Navbar /><main className="consulting-experience co-portal co-shell" aria-busy="true"><p className="co-state" role="status">{t('consultingPortal.redesign.loadingPortal')}</p><Spinner /></main><Footer /></div>;
 
   // ── EMPTY STATE ─────────────────────────────────────────────────────────
   if (sessions.length === 0) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #06080d)', color: 'var(--color-text, #f3f4f6)' }}>
-        <PageMeta title={t('consultingPortal.title', { defaultValue: 'Consulting portal' })} />
+        <PageMeta title={t('consultingPortal.title')} />
         <Navbar />
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-10 flex flex-col gap-8">
+        <main className="consulting-experience co-portal co-shell flex-1 max-w-6xl w-full mx-auto flex flex-col gap-6">
+          {dashboardError && <SectionLoadError onRetry={loadPortal} />}
+          {!dashboardError && (<>
           <section
-            className="rounded-3xl border p-6 md:p-8 overflow-hidden"
+            className="co-portal-empty co-card overflow-hidden"
             style={{
               borderColor: 'rgba(249,115,22,0.18)',
               background:
@@ -901,49 +1020,49 @@ export default function ConsultingFullPortal() {
               <div>
                 <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider" style={{ background: 'rgba(249,115,22,0.15)', color: '#fdba74' }}>
                   <Sparkles size={12} />
-                  {t('consultingPortal.emptyEyebrow', { defaultValue: 'Business launch consulting' })}
+                  {t('consultingPortal.emptyEyebrow')}
                 </div>
                 <h1 className="text-3xl md:text-5xl font-bold tracking-tight mt-4 max-w-3xl">
-                  {t('consultingPortal.emptyTitle', { defaultValue: 'Start your consulting journey' })}
+                  {t('consultingPortal.emptyTitle')}
                 </h1>
                 <p className="text-base md:text-lg mt-4 max-w-2xl" style={{ color: 'var(--color-text-muted)' }}>
-                  {t('consultingPortal.emptySubtitle', { defaultValue: 'Pick a package, share what you need help with, and an OxSteed consultant will guide you from idea to launch.' })}
+                  {t('consultingPortal.emptySubtitle')}
                 </p>
 
                 <div className="flex flex-wrap gap-3 mt-6">
                   <Link
                     to="/consulting-intake"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+                    className="inline-flex items-center gap-2 px-5 py-3 co-primary text-sm font-semibold transition"
                   >
-                    {t('consultingPortal.bookIntake', { defaultValue: 'Book your intake call' })} <ArrowRight size={16} />
+                    {t('consultingPortal.bookIntake')} <ArrowRight size={16} />
                   </Link>
                   <Link
                     to="/business-launch-status"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-orange-400 hover:text-orange-300"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-line-orange-400 hover:text-fg-orange"
                     style={{ borderColor: 'rgba(148,163,184,0.22)', color: 'var(--color-text)' }}
                   >
-                    {t('consultingPortal.viewLaunchStatus', { defaultValue: 'View launch status' })}
+                    {t('consultingPortal.viewLaunchStatus')}
                   </Link>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-8">
                   <Card padding={4} style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-                      <Compass size={11} /> {t('consultingPortal.emptyStat1Label', { defaultValue: 'Starts with clarity' })}
+                      <Compass size={11} /> {t('consultingPortal.emptyStat1Label')}
                     </div>
-                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat1Value', { defaultValue: 'Discovery, direction, and package fit' })}</div>
+                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat1Value')}</div>
                   </Card>
                   <Card padding={4} style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-                      <ClipboardCheck size={11} /> {t('consultingPortal.emptyStat2Label', { defaultValue: 'Built for execution' })}
+                      <ClipboardCheck size={11} /> {t('consultingPortal.emptyStat2Label')}
                     </div>
-                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat2Value', { defaultValue: 'Phases, deliverables, and action items' })}</div>
+                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat2Value')}</div>
                   </Card>
                   <Card padding={4} style={{ background: 'rgba(255,255,255,0.04)' }}>
                     <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-                      <ShieldCheck size={11} /> {t('consultingPortal.emptyStat3Label', { defaultValue: 'One portal after purchase' })}
+                      <ShieldCheck size={11} /> {t('consultingPortal.emptyStat3Label')}
                     </div>
-                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat3Value', { defaultValue: 'Sessions, progress, files, and consultant communication' })}</div>
+                    <div className="text-sm font-semibold mt-2">{t('consultingPortal.emptyStat3Value')}</div>
                   </Card>
                 </div>
               </div>
@@ -956,26 +1075,26 @@ export default function ConsultingFullPortal() {
                 }}
               >
                 <h2 className="text-base font-semibold flex items-center gap-2">
-                  <TrendingUp size={16} className="text-orange-500" />
-                  {t('consultingPortal.emptyPreviewTitle', { defaultValue: 'What this portal becomes after purchase' })}
+                  <TrendingUp size={16} className="text-fg-orange-muted" />
+                  {t('consultingPortal.emptyPreviewTitle')}
                 </h2>
                 <div className="mt-4 grid gap-3">
                   <div className="rounded-xl border p-3" style={{ borderColor: 'rgba(148,163,184,0.16)', background: 'rgba(255,255,255,0.03)' }}>
-                    <div className="text-xs font-semibold">Active phase progress</div>
+                    <div className="text-xs font-semibold">{t('consultingPortal.redesign.phaseTitle')}</div>
                     <div className="text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                      Know exactly where your business is in the consulting roadmap.
+                      {t('consultingPortal.redesign.phaseBody')}
                     </div>
                   </div>
                   <div className="rounded-xl border p-3" style={{ borderColor: 'rgba(148,163,184,0.16)', background: 'rgba(255,255,255,0.03)' }}>
-                    <div className="text-xs font-semibold">Action items and due dates</div>
+                    <div className="text-xs font-semibold">{t('consultingPortal.redesign.itemsTitle')}</div>
                     <div className="text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                      Keep momentum between calls instead of losing track in scattered notes.
+                      {t('consultingPortal.redesign.itemsBody')}
                     </div>
                   </div>
                   <div className="rounded-xl border p-3" style={{ borderColor: 'rgba(148,163,184,0.16)', background: 'rgba(255,255,255,0.03)' }}>
-                    <div className="text-xs font-semibold">Deliverables and consultant contact</div>
+                    <div className="text-xs font-semibold">{t('consultingPortal.redesign.filesTitle')}</div>
                     <div className="text-[11px] mt-1" style={{ color: 'var(--color-text-muted)' }}>
-                      Download files, review next steps, and know who owns the next move.
+                      {t('consultingPortal.redesign.filesBody')}
                     </div>
                   </div>
                 </div>
@@ -983,47 +1102,52 @@ export default function ConsultingFullPortal() {
             </div>
           </section>
 
+          </>)}
           <ParticipatingEngagements user={user} />
 
-          {packages.length > 0 && (
+          {!dashboardError && (
             <section className="flex flex-col gap-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Package size={18} className="text-orange-500" />
-                {t('consultingPortal.packagesTitle', { defaultValue: 'Choose a starting package' })}
+                <Package size={18} className="text-fg-orange-muted" />
+                {t('consultingPortal.packagesTitle')}
               </h2>
-              <PackageGrid packages={packages} t={t} />
+              {packagesError && <SectionLoadError compact onRetry={loadPackages} />}
+              {!packagesError && packages.length === 0 && <p className="co-state">{t('consultingPortal.redesign.noPackages')}</p>}
+              <PackageGrid packages={packages} t={t} locale={i18n.language} />
             </section>
           )}
 
+          {!dashboardError && (
           <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <Card padding={5}>
               <div className="text-[10px] uppercase tracking-wider mb-2" style={{ color: 'var(--color-text-muted)' }}>
-                1. Intake
+                {t('consultingPortal.redesign.intakeLabel')}
               </div>
-              <h3 className="text-base font-semibold mb-2">Tell us what you are building</h3>
+              <h3 className="text-base font-semibold mb-2">{t('consultingPortal.redesign.intakeTitle')}</h3>
               <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                Share the skill, market, setup needs, urgency, and package level so the right consultant can pick it up with context.
+                {t('consultingPortal.redesign.intakeBody')}
               </p>
             </Card>
             <Card padding={5}>
               <div className="text-[10px] uppercase tracking-wider mb-2" style={{ color: 'var(--color-text-muted)' }}>
-                2. Strategy
+                {t('consultingPortal.redesign.strategyLabel')}
               </div>
-              <h3 className="text-base font-semibold mb-2">Receive a real roadmap</h3>
+              <h3 className="text-base font-semibold mb-2">{t('consultingPortal.redesign.strategyTitle')}</h3>
               <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                Your consultant organizes the work into phases, deliverables, and action items so progress feels concrete from week one.
+                {t('consultingPortal.redesign.strategyBody')}
               </p>
             </Card>
             <Card padding={5}>
               <div className="text-[10px] uppercase tracking-wider mb-2" style={{ color: 'var(--color-text-muted)' }}>
-                3. Execution
+                {t('consultingPortal.redesign.executionLabel')}
               </div>
-              <h3 className="text-base font-semibold mb-2">Track everything here</h3>
+              <h3 className="text-base font-semibold mb-2">{t('consultingPortal.redesign.executionTitle')}</h3>
               <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                Sessions, files, responsibilities, and next steps stay inside one consulting workspace instead of disappearing into email threads.
+                {t('consultingPortal.redesign.executionBody')}
               </p>
             </Card>
           </section>
+          )}
         </main>
         <Footer />
       </div>
@@ -1033,17 +1157,18 @@ export default function ConsultingFullPortal() {
   // ── ACTIVE PORTAL ──────────────────────────────────────────────────────
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #06080d)', color: 'var(--color-text, #f3f4f6)' }}>
-      <PageMeta title={t('consultingPortal.title', { defaultValue: 'Consulting portal' })} />
+      <PageMeta title={t('consultingPortal.title')} />
       <Navbar />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
+      <main className="consulting-experience co-portal co-shell flex-1 max-w-6xl w-full mx-auto flex flex-col gap-6">
+        {dashboardError && <SectionLoadError compact onRetry={loadPortal} />}
         {activeSession && (
           <ActiveSessionHero
             session={activeSession}
             t={t}
             onBookReschedule={() => openBookingFor(activeSession)}
             onScheduleSession={() => handleScheduleSession(activeSession)}
-            schedulingBusy={creatingSchedule}
+            schedulingBusy={creatingSchedule || dashboardLoading || dashboardError}
           />
         )}
 
@@ -1051,8 +1176,12 @@ export default function ConsultingFullPortal() {
             for the active appointment. */}
         {activeSession?.scheduled_id && (
           <SchedulePanel
+            key={activeSession.scheduled_id}
             session={activeSession}
             detail={sessionDetails[activeSession.scheduled_id]}
+            detailError={sessionDetailsError || dashboardError}
+            detailLoading={detailsLoading || dashboardLoading}
+            onRetryDetail={() => loadSessionDetails(sessions)}
             t={t}
             onChanged={refreshSchedule}
             onReschedule={() => setRescheduleSession(activeSession)}
@@ -1068,27 +1197,27 @@ export default function ConsultingFullPortal() {
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <Target size={11} /> {t('consultingPortal.openItems', { defaultValue: 'Open action items' })}
+              <Target size={11} /> {t('consultingPortal.openItems')}
             </div>
-            <div className="text-2xl font-bold mt-1">{openItems.length}</div>
+            <div className="text-2xl font-bold mt-1">{actionItemsError || actionItemsLoading || dashboardLoading || dashboardError ? '—' : openItems.length}</div>
           </Card>
           <Card padding={4} style={overdueOpen.length > 0 ? { borderColor: 'rgba(239,68,68,0.4)', background: 'rgba(239,68,68,0.06)' } : {}}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: overdueOpen.length > 0 ? '#fca5a5' : 'var(--color-text-muted)' }}>
-              <AlertTriangle size={11} /> {t('consultingPortal.overdue', { defaultValue: 'Overdue' })}
+              <AlertTriangle size={11} /> {t('consultingPortal.overdue')}
             </div>
-            <div className="text-2xl font-bold mt-1">{overdueOpen.length}</div>
+            <div className="text-2xl font-bold mt-1">{actionItemsError || actionItemsLoading || dashboardLoading || dashboardError ? '—' : overdueOpen.length}</div>
           </Card>
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <CalendarClock size={11} /> {t('consultingPortal.upcoming', { defaultValue: 'Upcoming sessions' })}
+              <CalendarClock size={11} /> {t('consultingPortal.upcoming')}
             </div>
-            <div className="text-2xl font-bold mt-1">{upcomingSessions.length + (activeSession?.status === 'scheduled' ? 1 : 0)}</div>
+            <div className="text-2xl font-bold mt-1">{dashboardError || dashboardLoading ? '—' : sessions.filter(s => s.status === 'scheduled' && (!s.scheduled_id || s.scheduled_status === 'confirmed')).length}</div>
           </Card>
           <Card padding={4}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <Award size={11} /> {t('consultingPortal.completed', { defaultValue: 'Completed' })}
+              <Award size={11} /> {t('consultingPortal.completed')}
             </div>
-            <div className="text-2xl font-bold mt-1">{pastSessions.length}</div>
+            <div className="text-2xl font-bold mt-1">{dashboardError || dashboardLoading ? '—' : sessions.filter(s => s.status === 'completed').length}</div>
           </Card>
         </section>
 
@@ -1098,26 +1227,30 @@ export default function ConsultingFullPortal() {
             <Card>
               <header className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <Target size={16} className="text-orange-500" />
-                  {t('consultingPortal.actionItems', { defaultValue: 'Action items' })}
+                  <Target size={16} className="text-fg-orange-muted" />
+                  {t('consultingPortal.actionItems')}
                 </h3>
-                {openItems.length > 0 && (
+                {openItems.length > 0 && !actionItemsLoading && !actionItemsError && !dashboardError && !dashboardLoading && (
                   <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                     {t('consultingPortal.openItemsCount', { count: openItems.length, defaultValue: `${openItems.length} open` })}
                   </span>
                 )}
               </header>
 
-              {openItems.length === 0 && recentDone.length === 0 ? (
+              {actionItemsError && (
+                <div className="mb-3"><SectionLoadError compact onRetry={() => setActionItemsRetry((n) => n + 1)} /></div>
+              )}
+              {actionItemsLoading && <p role="status" className="co-muted">{t('consultingPortal.redesign.loadingItems')}</p>}
+              {openItems.length === 0 && recentDone.length === 0 && !actionItemsError && !actionItemsLoading && !dashboardError && !dashboardLoading ? (
                 <div className="text-xs py-2" style={{ color: 'var(--color-text-muted)' }}>
-                  {t('consultingPortal.noActionItems', { defaultValue: 'No action items yet. Your consultant will add some after your next session.' })}
+                  {t('consultingPortal.noActionItems')}
                 </div>
-              ) : (
+              ) : openItems.length === 0 && recentDone.length === 0 ? null : (
                 <>
                   {overdueOpen.length > 0 && (
                     <div className="mb-4">
                       <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold" style={{ color: '#fca5a5' }}>
-                        {t('consultingPortal.sectionOverdue', { defaultValue: 'Overdue' })}
+                        {t('consultingPortal.sectionOverdue')}
                       </div>
                       <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                         {overdueOpen.map(i => <ActionItemRow key={i.id} item={i} t={t} />)}
@@ -1127,7 +1260,7 @@ export default function ConsultingFullPortal() {
                   {dueSoon.length > 0 && (
                     <div className="mb-4">
                       <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold" style={{ color: '#fdba74' }}>
-                        {t('consultingPortal.sectionDueSoon', { defaultValue: 'Due soon' })}
+                        {t('consultingPortal.sectionDueSoon')}
                       </div>
                       <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                         {dueSoon.map(i => <ActionItemRow key={i.id} item={i} t={t} />)}
@@ -1137,7 +1270,7 @@ export default function ConsultingFullPortal() {
                   {otherOpen.length > 0 && (
                     <div className="mb-4">
                       <div className="text-[10px] uppercase tracking-wider mb-1 font-semibold" style={{ color: 'var(--color-text-muted)' }}>
-                        {t('consultingPortal.sectionLater', { defaultValue: 'Later' })}
+                        {t('consultingPortal.sectionLater')}
                       </div>
                       <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                         {otherOpen.map(i => <ActionItemRow key={i.id} item={i} t={t} />)}
@@ -1161,23 +1294,23 @@ export default function ConsultingFullPortal() {
             {upcomingSessions.length > 0 && (
               <Card>
                 <header className="flex items-center gap-2 mb-3">
-                  <CalendarClock size={16} className="text-orange-500" />
-                  <h3 className="text-sm font-semibold">{t('consultingPortal.upcomingSessionsTitle', { defaultValue: 'Upcoming sessions' })}</h3>
+                  <CalendarClock size={16} className="text-fg-orange-muted" />
+                  <h3 className="text-sm font-semibold">{t('consultingPortal.upcomingSessionsTitle')}</h3>
                 </header>
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                   {upcomingSessions.map(s => (
-                    <li key={s.id} className="py-3 flex items-center justify-between gap-3">
+                    <li key={s.id} className="co-portal-session-row py-3 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium truncate">
+                        <div className="text-sm font-medium break-words">
                           {s.service_tier ? `${s.service_tier} · ` : ''}{s.business_name || `Session #${s.id}`}
                         </div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                          {s.scheduled_status === 'pending_confirmation'
-                            ? t('consultingPortal.tba', { defaultValue: 'TBA' })
+                          {s.scheduled_id && !['confirmed', 'completed'].includes(s.scheduled_status)
+                            ? t('consultingPortal.tba')
                             : (s.scheduled_date
                               ? formatSessionDateTime(s.scheduled_date, s.scheduled_time, s.timezone, undefined)
                                 + (s.timezone ? ` · ${s.timezone}` : '')
-                              : (s.scheduled_at ? fmtDate(s.scheduled_at) : t('consultingPortal.tba', { defaultValue: 'TBA' })))}
+                              : (s.scheduled_at ? fmtDate(s.scheduled_at) : t('consultingPortal.tba')))}
                         </div>
                       </div>
                       {/* Was a dead link to /consulting/:id (no such route):
@@ -1188,16 +1321,16 @@ export default function ConsultingFullPortal() {
                         {['confirmed', 'pending_confirmation'].includes(s.scheduled_status) && (
                           <button
                             type="button"
-                            onClick={() => setCancelTarget(s)}
-                            className="text-xs text-red-400 hover:text-red-300 inline-flex items-center gap-1" data-track="ui.719d896ad2.11"
+                            onClick={() => setCancelTarget(s)} disabled={dashboardLoading || dashboardError}
+                            className="text-xs text-fg-red-muted hover:text-fg-red inline-flex items-center gap-1" data-track="ui.719d896ad2.11"
                           >
                             {t('scheduling.cancelSession')}
                           </button>
                         )}
                         <button
                           type="button"
-                          onClick={() => openBookingFor(s)}
-                          className="text-xs text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 flex-shrink-0" data-track="ui.719d896ad2.4"
+                          onClick={() => openBookingFor(s)} disabled={dashboardLoading || dashboardError || creatingSchedule}
+                          className="text-xs text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1 flex-shrink-0" data-track="ui.719d896ad2.4"
                         >
                           {t('consultingPortal.reschedule')} <ArrowRight size={11} />
                         </button>
@@ -1211,18 +1344,18 @@ export default function ConsultingFullPortal() {
             {pastSessions.length > 0 && (
               <Card>
                 <header className="flex items-center gap-2 mb-3">
-                  <Award size={16} className="text-orange-500" />
-                  <h3 className="text-sm font-semibold">{t('consultingPortal.pastSessionsTitle', { defaultValue: 'Past sessions' })}</h3>
+                  <Award size={16} className="text-fg-orange-muted" />
+                  <h3 className="text-sm font-semibold">{t('consultingPortal.pastSessionsTitle')}</h3>
                 </header>
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                   {pastSessions.map(s => (
-                    <li key={s.id} className="py-3 flex items-center justify-between gap-3">
+                    <li key={s.id} className="co-portal-session-row py-3 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium truncate">
+                        <div className="text-sm font-medium break-words">
                           {s.service_tier ? `${s.service_tier} · ` : ''}{s.business_name || `Session #${s.id}`}
                         </div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                          {t('consultingPortal.completedOn', { defaultValue: 'Completed' })} {fmtDate(s.completed_at || s.updated_at, { includeTime: false })}
+                          {t('consultingPortal.completedOn')} {fmtDate(s.completed_at || s.updated_at, { includeTime: false })}
                         </div>
                       </div>
                       {/* Dead link to /consulting/:id/feedback removed: the only
@@ -1242,8 +1375,8 @@ export default function ConsultingFullPortal() {
             {purchases.length > 0 && (
               <Card>
                 <header className="flex items-center gap-2 mb-3">
-                  <FileText size={16} className="text-orange-500" />
-                  <h3 className="text-sm font-semibold">{t('consultingPortal.activePackages', { defaultValue: 'Your packages' })}</h3>
+                  <FileText size={16} className="text-fg-orange-muted" />
+                  <h3 className="text-sm font-semibold">{t('consultingPortal.activePackages')}</h3>
                 </header>
                 <ul className="flex flex-col gap-2">
                   {purchases.map(p => (
@@ -1251,7 +1384,7 @@ export default function ConsultingFullPortal() {
                       <div className="font-medium">{p.name}</div>
                       <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                         {p.tier && <span className="uppercase tracking-wider mr-1">{p.tier}</span>}
-                        {p.completed_at ? `· ${t('consultingPortal.completedOn', { defaultValue: 'Completed' })} ${fmtDate(p.completed_at, { includeTime: false })}` : ''}
+                        {p.completed_at ? `· ${t('consultingPortal.completedOn')} ${fmtDate(p.completed_at, { includeTime: false })}` : ''}
                       </div>
                     </li>
                   ))}
@@ -1260,23 +1393,23 @@ export default function ConsultingFullPortal() {
             )}
 
             <Card style={{ background: 'rgba(249,115,22,0.06)', borderColor: 'rgba(249,115,22,0.25)' }}>
-              <h3 className="text-sm font-semibold">{t('consultingPortal.bookMoreTitle', { defaultValue: 'Need more help?' })}</h3>
+              <h3 className="text-sm font-semibold">{t('consultingPortal.bookMoreTitle')}</h3>
               <p className="text-xs mt-1 text-[var(--color-text-muted)]">
-                {t('consultingPortal.bookMoreHint', { defaultValue: 'Add another package or schedule a follow-up session with your consultant.' })}
+                {t('consultingPortal.bookMoreHint')}
               </p>
               <div className="flex flex-col gap-2 mt-3">
                 <Link
-                  to="/consulting"
-                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white"
+                  to="/consulting-intake"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 co-primary"
                 >
-                  <Plus size={12} /> {t('consultingPortal.addPackage', { defaultValue: 'Add a package' })}
+                  <Plus size={12} /> {t('consultingPortal.addPackage')}
                 </Link>
                 <Link
                   to="/messages"
-                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border hover:bg-white/5"
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border hover:bg-veil/5"
                   style={{ borderColor: 'var(--color-border)' }}
                 >
-                  <MessageSquare size={12} /> {t('consultingPortal.messageConsultant', { defaultValue: 'Message your consultant' })}
+                  <MessageSquare size={12} /> {t('consultingPortal.messageConsultant')}
                 </Link>
               </div>
             </Card>
@@ -1286,27 +1419,22 @@ export default function ConsultingFullPortal() {
 
       {/* Booking widget modal: no new route, mounted inside the portal. */}
       {schedulingSession && schedulingSession.scheduled_id && schedulingSession.consultant_assigned_id && (
-        <div
-          style={{
-            position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0, 0, 0, 0.5)', display: 'flex', alignItems: 'center',
-            justifyContent: 'center', zIndex: 1000, overflowY: 'auto', padding: '1rem',
-          }}
-          onClick={() => setSchedulingSession(null)}
-        >
-          <div onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: '540px' }}>
+        <div className="consulting-experience co-portal-modal">
+          <AccessibleModal isOpen onClose={closeScheduling} labelledBy="consulting-booking-title" maxWidth={580}>
+            <h2 id="consulting-booking-title" className="sr-only">{t('consultingPortal.bookReschedule')}</h2>
             <ConsultantScheduleSelector
               consultantId={schedulingSession.consultant_assigned_id}
               sessionId={schedulingSession.scheduled_id}
-              onScheduleConfirmed={() => { setSchedulingSession(null); fetchDashboardSessions(); }}
-              onCancel={() => setSchedulingSession(null)}
+              onScheduleConfirmed={() => { if (current()) { closeScheduling(); fetchDashboardSessions(); } }}
+              onCancel={closeScheduling}
               onPaymentRequired={() => {
-                setSchedulingSession(null);
+                if (!current()) return;
+                closeScheduling();
                 setPaymentReturnsToWidget(true);
                 setPaymentSession(schedulingSession);
               }}
             />
-          </div>
+          </AccessibleModal>
         </div>
       )}
 

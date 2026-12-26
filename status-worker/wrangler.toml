@@ -2,7 +2,9 @@
 #
 # This file is the source of truth for non-secret Cloudflare configuration.
 # Secrets stay in Cloudflare only: STATUS_PII_KEY, STATUS_HEARTBEAT_SECRET,
-# RESEND_API_KEY, and TURNSTILE_SECRET when enabled. Never add secret values,
+# STATUS_PROBE_SECRET, RESEND_API_KEY, TWILIO_ACCOUNT_SID,
+# TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_SERVICE_SID or TWILIO_FROM_NUMBER,
+# and TURNSTILE_SECRET when enabled. Never add secret values,
 # placeholder IDs, or build-time substitution to this file.
 name = "oxsteed-status"
 main = "src/index.js"
@@ -42,6 +44,11 @@ STATUS_ADMIN_VIEWERS = ""
 # Cloudflare Access JWT validation (required for admin, fail closed).
 ACCESS_TEAM_DOMAIN = "oxsteed.cloudflareaccess.com"
 ACCESS_AUD = "e682cad17c644656f6e10aa896a20ba2cf0e3a88ce4b1df91f9139745cd763b8"
+# External probe vantages beyond the Cloudflare edge, JSON array of
+# {id,label,region}. Empty means edge only: no region card is shown for a
+# vantage that does not exist. Add a node here only when it really runs
+# and reports signed results to /api/probe-report.
+STATUS_PROBE_VANTAGES = "[]"
 
 [[d1_databases]]
 binding = "STATUS_DB"
@@ -75,3 +82,4 @@ STATUS_ADMIN_EDITORS = ""
 STATUS_ADMIN_VIEWERS = ""
 ACCESS_TEAM_DOMAIN = ""
 ACCESS_AUD = ""
+STATUS_PROBE_VANTAGES = ""

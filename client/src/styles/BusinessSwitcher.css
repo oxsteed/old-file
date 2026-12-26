@@ -52,6 +52,7 @@
   font-weight: 700;
   font-size: 0.7rem;
   flex: none;
+  object-fit: cover;
 }
 
 .ox-biz-switcher__menu {

@@ -126,6 +126,44 @@ const dbReady = sectorOptIn && Boolean(database);
     })).rejects.toMatchObject({ code: 'lender_oversubscribe' });
   });
 
+  test('a full-capacity exact proof reservation replays but changed intent cannot claim again', async () => {
+    const raise = await raiseService.createRaise({
+      title: 'Replay fixture', goalCents: 100_000, annualRateBps: 800,
+      termMonths: 12, createdBy: adminA.id,
+    });
+    const otherRaise = await raiseService.createRaise({
+      title: 'Other replay fixture', goalCents: 100_000, annualRateBps: 800,
+      termMonths: 12, createdBy: adminA.id,
+    });
+    await db.query(`UPDATE lender_raises SET status = 'open', opened_at = NOW() WHERE id IN ($1, $2)`, [raise.id, otherRaise.id]);
+    const intent = {
+      raiseId: raise.id, lenderUserId: lenderUser.id, amountCents: 100_000,
+      payoutIntervalMonths: 1, paymentMethod: 'proof',
+      idempotencyKey: `lender-replay-${require('crypto').randomUUID()}`,
+    };
+    const first = await fundingService.reserveSlice(intent);
+    const again = await fundingService.reserveSlice(intent);
+    expect(again.id).toBe(first.id);
+    for (const delta of [
+      { raiseId: otherRaise.id }, { amountCents: 90_000 },
+      { payoutIntervalMonths: 2 }, { paymentMethod: 'card' },
+    ]) {
+      await expect(fundingService.reserveSlice({ ...intent, ...delta }))
+        .rejects.toMatchObject({ code: 'lender_funding_idempotency_conflict' });
+    }
+    const { rows: totals } = await db.query(
+      `SELECT id, reserved_cents FROM lender_raises WHERE id IN ($1, $2)`,
+      [raise.id, otherRaise.id],
+    );
+    expect(Number(totals.find(row => row.id === raise.id).reserved_cents)).toBe(100_000);
+    expect(Number(totals.find(row => row.id === otherRaise.id).reserved_cents)).toBe(0);
+    const { rows: commitments } = await db.query(
+      `SELECT id FROM lender_commitments WHERE lender_user_id = $1 AND idempotency_key = $2`,
+      [lenderUser.id, `${lenderUser.id}:${intent.idempotencyKey}`],
+    );
+    expect(commitments).toEqual([{ id: first.id }]);
+  });
+
   test('lender API preview-return is reachable for granted lenders', async () => {
     const raise = await raiseService.createRaise({
       title: 'API raise',

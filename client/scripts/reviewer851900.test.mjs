@@ -49,7 +49,32 @@ test('only the latest queue or detail response writes state', () => {
 });
 
 test('cursor pages append without duplicating a case', () => {
-  assert.match(queue, /function appendUnique\(prev, next\)/);
+  assert.match(queue, /function appendUnique\(prev, next, keyOf/);
   assert.match(queue, /appendUnique\(prev, d\.requests\)/);
   assert.doesNotMatch(queue, /\[\.\.\.prev, \.\.\.\(d\.requests \|\| \[\]\)\]/);
+});
+
+test('second re-audit: grant, policy, and report sections share the honest-state rules', () => {
+  // D-2540: one failed-with-retry component; no dead-end failed message
+  // remains in the policy or report sections.
+  assert.match(queue, /function LoadFailed\(\{ t, onRetry, track \}\)/);
+  for (const track of ['policy_policies_retry', 'policy_eligibility_retry', 'policy_versions_retry',
+    'policy_copy_retry', 'policy_rollback_plans_retry', 'reports_queue_age_retry',
+    'reports_volume_retry', 'reports_pending_retry', 'reports_delay_retry', 'reports_samples_retry']) {
+    assert.match(queue, new RegExp(`ui\\.admin\\.access_requests\\.${track}`), track);
+  }
+  // D-2541: grant queue/detail sequence guards and deduped appends.
+  for (const seq of ['gcSeq', 'gcDetailSeq']) {
+    assert.match(queue, new RegExp(`const ${seq} = useRef\\(0\\)`), seq);
+    assert.match(queue, new RegExp(`seq !== ${seq}\\.current|seq === ${seq}\\.current`), seq);
+  }
+  assert.match(queue, /appendUnique\(prev, d\.items, keyOf\)/);
+  assert.doesNotMatch(queue, /queue reload covers it/);
+  // D-2542: rollback plans never fail into an empty list.
+  assert.doesNotMatch(queue, /setRollbackPlans\(\[\]\)/);
+  assert.match(queue, /rollbackPlansFailed/);
+  assert.match(queue, /policySeq/);
+  // D-2543: one guarded loader owns the five report reads.
+  assert.match(queue, /guardedReport\('volume'/);
+  assert.equal((queue.match(/guardedReport\('/g) || []).length, 5);
 });

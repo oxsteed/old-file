@@ -140,6 +140,8 @@ describe('message list triage endpoints (slice A)', () => {
     db.query.mockResolvedValueOnce({
       rows: [{ id: GUEST_ID, helper_id: 'someone-else', business_id: null }],
     });
+    // D-2486: canonical access denies, then existence check keeps 403 vs 404.
+    db.query.mockResolvedValueOnce({ rows: [{ id: GUEST_ID }] });
     const res = await request(buildApp()).post(`/api/messages/conversations/guest-${GUEST_ID}/pin`);
     expect(res.status).toBe(403);
   });

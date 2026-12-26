@@ -59,7 +59,7 @@ describe('notification route compatibility', () => {
     const res = await request(buildApp()).delete('/api/notifications/55');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ success: true, unread_count: 1 });
+    expect(res.body).toEqual({ success: true, deleted: 1, unread_count: 1 });
     expect(mockQuery.mock.calls[0][1]).toEqual(['user-123', '55']);
   });
 });

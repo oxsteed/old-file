@@ -2,6 +2,7 @@
 const AppError = require('../utils/appError');
 const poService = require('../services/purchaseOrderService');
 const { calculateLandedCost } = require('../services/logisticsPricingService');
+const { nonNegativePreviewAmount, positiveInt32, validatePreviewCentRange, validatePreviewResultRange } = require('../utils/logisticsMoneyInput');
 const { buildActionContext } = require('../middleware/requireLogisticsAccess');
 const { getAvailableActions } = require('../services/logisticsStateMachine');
 
@@ -59,16 +60,19 @@ exports.transitionStatus = async (req, res, next) => {
 exports.previewLandedCost = async (req, res, next) => {
   try {
     const { unit_product_cost_usd, qty, lane_id, freight_est_usd, is_pooled } = req.body;
-    if (!unit_product_cost_usd || !qty || !lane_id) {
-      return next(new AppError('unit_product_cost_usd, qty, lane_id required', 400, 'validation_failed'));
-    }
+    const unitProductCostUSD = nonNegativePreviewAmount(unit_product_cost_usd, 'unit_product_cost_usd');
+    const quantity = positiveInt32(qty, 'qty');
+    const laneId = positiveInt32(lane_id, 'lane_id');
+    const freightEstUSD = nonNegativePreviewAmount(freight_est_usd, 'freight_est_usd', { optional: true });
+    validatePreviewCentRange(unitProductCostUSD, freightEstUSD, quantity);
     const result = await calculateLandedCost({
-      unitProductCostUSD: parseFloat(unit_product_cost_usd),
-      qty: parseInt(qty),
-      laneId: parseInt(lane_id),
-      freightEstUSD: freight_est_usd ? parseFloat(freight_est_usd) : 0,
+      unitProductCostUSD,
+      qty: quantity,
+      laneId,
+      freightEstUSD,
       isPooled: is_pooled === true || is_pooled === 'true',
     });
+    validatePreviewResultRange(result);
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 };

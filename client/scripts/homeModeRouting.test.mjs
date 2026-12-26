@@ -39,6 +39,9 @@ test('home selects the active mode without rendering the wrong landing page or b
     '../hooks/useAccessProjection': { __esModule: true, default: () => projection },
     'react-i18next': { useTranslation: () => ({ t: key => key }) },
     './RouteErrorBoundary': { __esModule: true, default: ({ children }) => children },
+    './PageLoadingState': { __esModule: true, default: () => React.createElement('i', { 'data-page-loading': 'true' }) },
+    './SessionRecoveryBoundary': { __esModule: true, default: ({ children, force }) => force
+      ? React.createElement('i', { 'data-session-recovery': 'true' }) : children },
     './featureAccess/FeatureAccessContext': { useFeatureAccess: () => featureAccess },
     'react-router-dom': { useLocation: () => ({ pathname: '/' }),
       Link: ({ to, children, ...props }) => React.createElement('a', { href: to, ...props }, children),
@@ -53,6 +56,12 @@ test('home selects the active mode without rendering the wrong landing page or b
   render(); assert.deepEqual(rendered, ['verifying']);
   auth = { user: null, loading: false };
   render(); assert.deepEqual(rendered, ['discovery']);
+  // Verification unavailable on a protected route recovers in place
+  // instead of a false sign-out redirect, even with no session hint.
+  auth = { user: null, loading: false, verificationUnavailable: true };
+  const Protected = imports['./ProtectedRoute'].default;
+  assert.match(renderToStaticMarkup(React.createElement(Protected, null, 'secret')), /data-session-recovery="true"/);
+  auth = { user: null, loading: false };
   // Domain 6 B3: verified only counts while fresh (2-year TTL), so the
   // fixture's verified user carries a fresh verification timestamp; without
   // it the client gate now fails closed, matching the server.
@@ -184,19 +193,23 @@ test('customer discovery exposes bookings while helper actions follow helper acc
   user = { role: 'helper', default_mode: 'customer' };
   hasHelperAccess = false;
   let html = render();
-  assert.match(html, /href="\/my-bookings"/);
+  // Homepage parity: one primary (Post Job), Browse Helpers secondary, Order Food quiet text.
   assert.match(html, /href="\/post-job"/);
+  assert.match(html, /href="\/restaurants"/);
+  assert.doesNotMatch(html, /href="\/my-bookings"/);
   assert.doesNotMatch(html, /href="\/jobs"/);
   // Helper access switches the hero to the work actions, whatever the role.
   user = { role: 'helper', default_mode: 'helper' };
   hasHelperAccess = true;
   html = render();
   assert.match(html, /href="\/jobs"/);
-  assert.match(html, /href="\/helper-dashboard"/);
+  assert.match(html, /href="\/restaurants"/);
+  assert.doesNotMatch(html, /href="\/helper-dashboard"/);
   user = null;
   hasHelperAccess = false;
   html = render();
   assert.match(html, /href="\/join"/);
+  assert.match(html, /href="\/restaurants"/);
   assert.match(html, /href="\/helpers"/);
   assert.doesNotMatch(html, /href="\/my-bookings"/);
 });

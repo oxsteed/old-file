@@ -4,6 +4,9 @@ import { useTranslation } from 'react-i18next';
 import { listCampaigns, listLanes } from '../../api/logistics';
 import CampaignPreview from './CampaignPreview';
 import './CampaignBrowser.css';
+import '../../styles/logistics/CampaignExperience.css';
+import { campaignProgress,campaignUsd,campaignNumber,campaignDate } from './campaignPresentation';
+import SectionLoadError from '../SectionLoadError';
 
 /**
  * CampaignBrowser - shared campaign search/filter/results component.
@@ -19,10 +22,10 @@ import './CampaignBrowser.css';
  * server excludes drafts/private campaigns (publicSafe mode). No auth is
  * required or attached here.
  *
- * Search: the campaigns list endpoint has no server-side search parameter,
- * so when a query is present the component fetches a page buffer (up to 200
- * rows, the server cap) and filters client-side across title, description,
- * product, and lane text. Lane/status filters always run server-side.
+ * Broad product/lane/title search stays client-side because the server's
+ * search currently matches title and description only. Fetch up to two
+ * actual 100-row pages, disclose the limited search scope when incomplete.
+ * Lane/status filters always run server-side.
  */
 const PAGE_LIMIT = 20;
 const SEARCH_BUFFER_LIMIT = 200;
@@ -63,19 +66,8 @@ function matchesQuery(campaign, needle) {
   return haystack.includes(needle);
 }
 
-function progressPct(campaign) {
-  const pct = Number(campaign.moq_pct);
-  if (Number.isFinite(pct)) return Math.max(0, Math.min(100, pct));
-  const target = Number(campaign.target_moq);
-  const current = Number(campaign.current_committed_qty);
-  if (target > 0 && Number.isFinite(current)) {
-    return Math.max(0, Math.min(100, Math.round((current / target) * 100)));
-  }
-  return 0;
-}
-
 export default function CampaignBrowser() {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
   const [params, setParams] = useSearchParams();
 
   const q = params.get('q') || '';
@@ -86,12 +78,18 @@ export default function CampaignBrowser() {
 
   const [searchInput, setSearchInput] = useState(q);
   const [lanes, setLanes] = useState([]);
+  const [lanesLoading,setLanesLoading]=useState(true);
+  const [lanesError,setLanesError]=useState(false);
+  const [lanesRetry,setLanesRetry]=useState(0);
+  const [loadedFilterKey,setLoadedFilterKey]=useState(null);
+  const [searchScope,setSearchScope]=useState(null);
   const [campaigns, setCampaigns] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retryNonce, setRetryNonce] = useState(0);
   const [previewId, setPreviewId] = useState(null);
+  const invalidFilter=(!!status&&!FILTER_STATUSES.includes(status))||(!!laneId&&(!/^\d+$/.test(laneId)||!Number.isSafeInteger(Number(laneId))||Number(laneId)<1));
 
   const debounceRef = useRef(null);
   const resultsTopRef = useRef(null);
@@ -103,10 +101,17 @@ export default function CampaignBrowser() {
 
   // Keep the input in sync when the URL changes from outside (e.g. back button).
   useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = null;
     setSearchInput(q);
   }, [q]);
 
   const setFilter = (patch) => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = null;
+    // If a filter changes while typing, apply both together rather than
+    // letting a stale debounced navigation restore the previous filters.
+    patch = { q: searchInput.trim(), ...patch };
     setParams((prev) => {
       const next = new URLSearchParams(prev);
       Object.entries(patch).forEach(([key, value]) => {
@@ -141,55 +146,55 @@ export default function CampaignBrowser() {
   // ── Data ────────────────────────────────────────────────────────
   useEffect(() => {
     let cancelled = false;
+    setLanesLoading(true);setLanesError(false);
     listLanes()
       .then((r) => {
-        if (!cancelled) setLanes(r.data || []);
+        if (!cancelled) {if(!Array.isArray(r?.data))throw new Error('Invalid lane list');setLanes(r.data);}
       })
-      .catch(() => {});
+      .catch(()=>{if(!cancelled)setLanesError(true);})
+      .finally(()=>{if(!cancelled)setLanesLoading(false);});
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lanesRetry]);
 
   const searching = q.length > 0;
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    listCampaigns({
-      status: status || undefined,
-      lane_id: laneId || undefined,
-      open: openOnly ? 'true' : undefined,
-      limit: searching ? SEARCH_BUFFER_LIMIT : PAGE_LIMIT,
-      offset: searching ? 0 : (page - 1) * PAGE_LIMIT,
-    })
-      .then((r) => {
-        if (cancelled) return;
-        // The list endpoint returns `orders` (legacy shape); the extended API
-        // also includes `data` when pagination params are passed. Accept both.
-        let orders = Array.isArray(r.orders) ? r.orders : Array.isArray(r.data) ? r.data : [];
-        let totalCount = Number(r.total) || 0;
-        if (searching) {
-          const needle = q.toLowerCase();
-          orders = orders.filter((c) => matchesQuery(c, needle));
-          totalCount = orders.length;
-          const start = (page - 1) * PAGE_LIMIT;
-          orders = orders.slice(start, start + PAGE_LIMIT);
-        }
-        setCampaigns(orders);
-        setTotal(totalCount);
-      })
-      .catch((e) => {
-        if (!cancelled) setError(e?.message || 'error');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
+  useEffect(()=>{
+    let cancelled=false;
+    setLoading(true);setError(null);setSearchScope(null);
+    if(invalidFilter){setError('invalid_filter');setLoading(false);return;}
+    const filters={status:status||undefined,lane_id:laneId||undefined,open:openOnly?'true':undefined};
+    const read=async(offset,limit)=>{
+      const r=await listCampaigns({...filters,limit,offset});
+      const rows=Array.isArray(r?.orders)?r.orders:Array.isArray(r?.data)?r.data:Array.isArray(r?.items)?r.items:null;
+      const actualTotal=r?.total??r?.pagination?.total;
+      if(!rows||actualTotal==null||!Number.isSafeInteger(Number(actualTotal))||Number(actualTotal)<0)throw new Error('Invalid campaign list');
+      return {rows,total:Number(actualTotal)};
     };
-  }, [q, status, laneId, openOnly, page, searching, retryNonce]);
+    (async()=>{
+      try{
+        const first=await read(searching?0:(page-1)*PAGE_LIMIT,searching?100:PAGE_LIMIT);
+        if(cancelled)return;
+        let rows=first.rows,totalCount=first.total;
+        if(searching){
+          if(first.total>rows.length&&rows.length<SEARCH_BUFFER_LIMIT){
+            const next=await read(rows.length,Math.min(100,SEARCH_BUFFER_LIMIT-rows.length));
+            if(cancelled)return;
+            rows=[...rows,...next.rows];
+            const seen=new Set();rows=rows.filter(row=>!seen.has(row.id)&&seen.add(row.id));
+          }
+          setSearchScope({searched:rows.length,total:first.total});
+          rows=rows.filter(c=>matchesQuery(c,q.toLowerCase()));totalCount=rows.length;
+          rows=rows.slice((page-1)*PAGE_LIMIT,page*PAGE_LIMIT);
+        }
+        setCampaigns(rows);setTotal(totalCount);setLoadedFilterKey(filterKey);
+      }catch{if(!cancelled){setError('load_error');setLoadedFilterKey(null);}}
+      finally{if(!cancelled)setLoading(false);}
+    })();
+    return()=>{cancelled=true;};
+  },[q,status,laneId,openOnly,page,searching,retryNonce,invalidFilter,filterKey]);
+  const ready=!loading&&!error&&loadedFilterKey===filterKey;
 
   // ── Scroll: restore saved position on mount, top on filter/page change ──
   useEffect(() => {
@@ -256,11 +261,12 @@ export default function CampaignBrowser() {
           <span className="lx-cb-visually-hidden">{t('logistics.hub.laneLabel')}</span>
           <select
             className="lx-cb-select"
-            value={laneId}
+            value={laneId} disabled={lanesLoading||lanesError}
             onChange={(e) => setFilter({ lane_id: e.target.value })}
             aria-label={t('logistics.hub.laneLabel')}
           >
             <option value="">{t('logistics.campaigns.allLanes', 'All lanes')}</option>
+            {laneId&&!lanes.some(lane=>String(lane.id)===String(laneId))&&<option value={laneId}>#{laneId}</option>}
             {lanes.map((lane) => (
               <option key={lane.id} value={lane.id}>
                 {lane.name}
@@ -294,15 +300,18 @@ export default function CampaignBrowser() {
         </label>
       </div>
 
+      {lanesLoading&&<p role="status" className="logistics-muted">{t('logistics.modal.loading')}</p>}
+      {lanesError&&<SectionLoadError compact onRetry={()=>setLanesRetry(n=>n+1)}/>}
       {/* ── Results ── */}
       <div ref={resultsTopRef} className="lx-cb-results">
-        {!loading && !error && (
+        {ready&&searchScope&&searchScope.total>searchScope.searched&&<p role="status" className="lx-campaign-search-scope">{t('logisticsCampaignRedesign.searchPartial',searchScope)}</p>}
+        {ready && (
           <p className="lx-cb-count" role="status">
             {t('logistics.hub.resultsCount', { count: total })}
           </p>
         )}
 
-        {loading && (
+        {(loading||!error&&!ready) && (
           <div className="lx-cb-loading" role="status" aria-live="polite">
             <span className="lx-cb-spinner" aria-hidden="true" />
             {t('logistics.hub.loading')}
@@ -311,14 +320,14 @@ export default function CampaignBrowser() {
 
         {error && !loading && (
           <div className="lx-cb-error" role="alert">
-            <p>{t('logistics.hub.error')}</p>
-            <button type="button" className="lx-cb-btn-secondary" onClick={retry} data-track="ui.cae85ba4cb.2">
-              {t('logistics.hub.retry')}
+            <p>{error==='invalid_filter'?t('logisticsCampaignRedesign.invalidFilter'):t('logistics.hub.error')}</p>
+            <button type="button" className="lx-cb-btn-secondary" onClick={error==='invalid_filter'?()=>setFilter({q:'',status:'',lane_id:'',open:false}):retry} data-track="ui.cae85ba4cb.2">
+              {error==='invalid_filter'?t('logistics.hub.clearFilters'):t('logistics.hub.retry')}
             </button>
           </div>
         )}
 
-        {!loading && !error && campaigns.length === 0 && (
+        {ready && campaigns.length === 0 && (
           <div className="lx-cb-empty">
             <h2 className="lx-cb-empty-title">
               {noFiltersAtAll ? t('logistics.hub.noCampaignsTitle') : t('logistics.hub.emptyTitle')}
@@ -346,10 +355,10 @@ export default function CampaignBrowser() {
           </div>
         )}
 
-        {!loading && !error && campaigns.length > 0 && (
+        {ready && campaigns.length > 0 && (
           <div className="lx-cb-grid">
             {campaigns.map((c) => {
-              const pct = progressPct(c);
+              const pct = campaignProgress(c);
               return (
                 <article key={c.id} className="lx-cb-card" aria-labelledby={`lx-cb-title-${c.id}`}>
                   <span className="lx-cb-card-lane">
@@ -365,13 +374,13 @@ export default function CampaignBrowser() {
                       {c.product_title}
                     </span>
                   )}
-                  <span className="lx-cb-progress" aria-hidden="true">
+                  {pct!==null&&<span className="lx-cb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('logistics.modal.campaign.moqProgress')}>
                     <span className="lx-cb-progress-bar" style={{ width: `${pct}%` }} />
-                  </span>
+                  </span>}
                   <span className="lx-cb-card-meta">
                     <span className="lx-cb-card-qty">
-                      {c.current_committed_qty || 0} / {c.target_moq}{' '}
-                      {t('logistics.campaigns.units', 'units')} ({pct}%)
+                      {c.current_committed_qty ?? '—'} / {c.target_moq ?? '—'}{' '}
+                      {t('logistics.campaigns.units', 'units')} ({pct===null?'—':pct+'%'})
                     </span>
                     <span
                       className={`lx-cb-pill ${STATUS_PILL_CLASS[c.status] || 'lx-cb-pill-default'}`}
@@ -380,9 +389,9 @@ export default function CampaignBrowser() {
                     </span>
                   </span>
                   <span className="lx-cb-card-foot">
-                    {c.unit_landed_cost_usd && (
+                    {campaignNumber(c.unit_landed_cost_usd)!==null && (
                       <span className="lx-cb-card-price">
-                        ${parseFloat(c.unit_landed_cost_usd).toFixed(2)}{' '}
+                        <bdi>{campaignUsd(c.unit_landed_cost_usd,i18n.language)}</bdi>{' '}
                         {t('logistics.campaigns.perUnit', '/unit landed')}
                       </span>
                     )}
@@ -394,7 +403,7 @@ export default function CampaignBrowser() {
                     {c.close_date && (
                       <span className="lx-cb-card-close">
                         {t('logistics.campaigns.closes', 'Closes')}{' '}
-                        {new Date(c.close_date).toLocaleDateString()}
+                        {campaignDate(c.close_date,i18n.language)}
                       </span>
                     )}
                     <button
@@ -412,7 +421,7 @@ export default function CampaignBrowser() {
         )}
 
         {/* ── Pagination ── */}
-        {!loading && !error && totalPages > 1 && (
+        {ready && totalPages > 1 && (
           <nav className="lx-cb-pagination" aria-label={t('logistics.hub.pageOf', { page, pages: totalPages })}>
             <button
               type="button"

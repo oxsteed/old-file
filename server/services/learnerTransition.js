@@ -43,7 +43,8 @@
 // D-987 (838): the checklist derives live from the 8f gaps and names
 // a next step per item; missing evidence never blocks a handoff.
 // D-988 (839): one open token link per application, random 32-byte
-// hex token stored raw, 7-day expiry (G-6/G-7). The public read
+// hex token, 7-day expiry (G-6/G-7); stored as a v1 bearer hash
+// since D-2640, shown once at creation. The public read
 // shows the live stage and the date it was last reached, never the
 // learner's identity.
 // D-989 (840): first assignment support opens once the application
@@ -53,7 +54,7 @@
 // and a note; the mentor is notified (D-1298) and confirms the
 // check-in themselves — the learner cannot complete it alone.
 
-const crypto = require('crypto');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
@@ -391,11 +392,12 @@ async function buildEvidenceChecklist(learnerId, openingId) {
 
 // ── 839: Application result link ──────────────────────────────────────
 
-function serializeResultLink(row) {
+function serializeResultLink(row, plaintextToken = null) {
   return {
     id: String(row.id),
     applicationId: String(row.application_id),
-    token: row.token,
+    token: plaintextToken,
+    tokenOnFile: true,
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at || null,
     createdAt: row.created_at,
@@ -438,14 +440,14 @@ async function createResultLink(learnerId, applicationId) {
         [applicationId],
       );
       if (live) throw conflict('This application already has an open result link', 'result_link_exists');
-      const token = crypto.randomBytes(32).toString('hex');
+      const { token, stored: storedToken } = issueBearerToken();
       const { rows: [row] } = await client.query(
         `INSERT INTO learner_application_result_links (application_id, learner_id, token, expires_at)
          VALUES ($1, $2, $3, NOW() + ($4 || ' days')::interval)
          RETURNING *`,
-        [applicationId, learnerId, token, String(RESULT_LINK_TTL_DAYS)],
+        [applicationId, learnerId, storedToken, String(RESULT_LINK_TTL_DAYS)],
       );
-      return serializeResultLink(row);
+      return serializeResultLink(row, token);
     }, 'learner_result_link_create');
   } catch (err) {
     // G16-B25: the one-open partial unique index lost the race for
@@ -485,8 +487,8 @@ async function revokeResultLink(learnerId, applicationId, linkId) {
 
 async function getPublicApplicationResult(token) {
   const { rows: [link] } = await pool.query(
-    `SELECT * FROM learner_application_result_links WHERE token = $1`,
-    [token],
+    `SELECT * FROM learner_application_result_links WHERE token = ANY($1::text[])`,
+    [bearerTokenCandidates(token)],
   );
   if (!linkIsLive(link)) return null;
   const { rows: [application] } = await pool.query(

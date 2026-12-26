@@ -12,6 +12,14 @@ router.post('/', authenticate, sharedCartsController.shareCart);
 // List carts shared directly with the logged-in customer
 router.get('/my', authenticate, sharedCartsController.listMySharedCarts);
 
+// Authenticated by-id access (D-2821): conversation cards and the
+// customer list carry only the share id, never a usable token.
+router.get('/by-id/:sharedCartId', authenticate, sharedCartsController.viewSharedCart);
+router.put('/by-id/:sharedCartId/items/:itemId', authenticate, sharedCartsController.modifySharedCart);
+router.post('/by-id/:sharedCartId/items', authenticate, sharedCartsController.addItemToSharedCart);
+router.delete('/by-id/:sharedCartId/items/:itemId', authenticate, sharedCartsController.removeItemFromSharedCart);
+router.post('/by-id/:sharedCartId/approve', authenticate, sharedCartsController.approveCart);
+
 // View shared cart (public - no auth required)
 router.get('/:shareToken', optionalAuth, sharedCartsController.viewSharedCart);
 

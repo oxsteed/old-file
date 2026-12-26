@@ -1,0 +1,185 @@
+/* Scoped OxSteed admin page bodies. Admin chrome, navigation and
+ * authorization remain with their existing shell and route adapters.
+ * Reuse these visual primitives for other authorized finance/ops queues. */
+.food-experience--admin {
+  --food-display: var(--food-body);
+  --food-heading-size: clamp(1.6rem,2.8vw,2.35rem);
+  --food-section-size: clamp(1.15rem,1.7vw,1.45rem);
+  --food-admin-pad: clamp(.85rem,2vw,1.25rem);
+  --food-admin-gap: clamp(.75rem,1.5vw,1rem);
+  --admin-ok-bg: #e4f4e9;
+  --admin-ok-fg: #166534;
+  --admin-pending-bg: #fff1da;
+  --admin-pending-fg: #854d0e;
+  --admin-error-bg: #fce9e7;
+  --admin-error-fg: #991b1b;
+  --admin-info-bg: #e6eefb;
+  --admin-info-fg: #1e40af;
+  --food-control-height: 44px;
+  --food-control-radius: 8px;
+  --food-panel-radius: 12px;
+  min-width: 0;
+  color: var(--food-ink);
+}
+html.dark .food-experience--admin,
+html[data-theme=dark] .food-experience--admin {
+  --admin-ok-bg: #193e2d;
+  --admin-ok-fg: #bbf7d0;
+  --admin-pending-bg: #4f3717;
+  --admin-pending-fg: #fde68a;
+  --admin-error-bg: #50242a;
+  --admin-error-fg: #fecaca;
+  --admin-info-bg: #223c63;
+  --admin-info-fg: #bfdbfe;
+}
+.food-experience--admin .admin-experience-heading {
+  color: var(--food-ink);
+  font: 700 var(--food-heading-size)/1.15 var(--food-body);
+  margin: 0 0 .4rem;
+  overflow-wrap: anywhere;
+}
+.food-experience--admin .admin-experience-section-title {
+  color: var(--food-ink);
+  font-size: var(--food-section-size);
+  font-weight: 700;
+  line-height: 1.3;
+  margin-block: 0 .6rem;
+  overflow-wrap: anywhere;
+}
+.food-experience--admin .admin-experience-muted {
+  color: var(--food-muted);
+  font-size: .9rem;
+  line-height: 1.45;
+}
+.food-experience--admin .admin-experience-kicker {
+  font-size: .76rem;
+  font-weight: 700;
+  color: var(--food-accent-text);
+  letter-spacing: .04em;
+  line-height: 1.35;
+}
+.food-experience--admin .admin-experience-panel {
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  box-shadow: var(--food-panel-shadow);
+  min-width: 0;
+  padding: var(--food-admin-pad);
+}
+.food-experience--admin .admin-experience-stack {
+  display: grid;
+  gap: var(--food-admin-gap);
+  min-width: 0;
+}
+.food-experience--admin .admin-experience-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+.food-experience--admin .admin-experience-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr));
+  gap: .65rem;
+  min-width: 0;
+}
+.food-experience--admin .admin-experience-field {
+  min-block-size: 44px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: max(16px,.875rem);
+  border-radius: var(--food-control-radius);
+}
+.food-experience--admin .admin-experience-control {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--food-control-radius);
+}
+.food-experience--admin :is(.admin-experience-control,.admin-experience-field):focus-visible {
+  outline: 2px solid var(--food-accent-text);
+  outline-offset: 3px;
+}
+.food-experience--admin .admin-experience-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .25rem .6rem;
+  border-radius: 999px;
+  border: 1px solid var(--food-border);
+  background: var(--food-bg);
+  color: var(--food-ink);
+  font-weight: 650;
+  font-size: .8rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.food-experience--admin .admin-experience-status[data-tone=ok] { background: var(--admin-ok-bg); color: var(--admin-ok-fg); }
+.food-experience--admin .admin-experience-status[data-tone=pending] { background: var(--admin-pending-bg); color: var(--admin-pending-fg); }
+.food-experience--admin .admin-experience-status[data-tone=error] { background: var(--admin-error-bg); color: var(--admin-error-fg); }
+.food-experience--admin .admin-experience-status[data-tone=info] { background: var(--admin-info-bg); color: var(--admin-info-fg); }
+.food-experience--admin .admin-experience-table-wrap {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  background: var(--food-surface);
+}
+.food-experience--admin .admin-experience-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .86rem;
+  font-variant-numeric: tabular-nums;
+}
+.food-experience--admin .admin-experience-table :is(th,td) {
+  padding: .65rem;
+  text-align: start;
+  border-block-end: 1px solid var(--food-border);
+  vertical-align: middle;
+}
+.food-experience--admin .admin-experience-table th {
+  color: var(--food-muted);
+  background: var(--food-bg);
+  font-size: .78rem;
+  font-weight: 700;
+}
+.food-experience--admin .admin-experience-table td.admin-experience-amount,
+.food-experience--admin .admin-experience-table th.admin-experience-amount {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.food-experience--admin .admin-experience-table tr:last-child td { border-block-end: 0; }
+.food-experience--admin .admin-experience-table tr[aria-selected=true] td {
+  background: var(--food-accent-bg);
+}
+.food-experience--admin .admin-experience-detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: var(--food-admin-gap);
+  min-width: 0;
+}
+.food-experience--admin .admin-experience-detail-grid :is(dt,dd) { overflow-wrap: anywhere; }
+.food-experience--admin .admin-experience-detail-grid dt {
+  color: var(--food-muted);
+  font-size: .82rem;
+  margin-block-end: .25rem;
+}
+.food-experience--admin .admin-experience-detail-grid dd { margin: 0; }
+.food-experience--admin .admin-experience-queue :is(a,button) {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.food-experience--admin .admin-experience-amount { font-variant-numeric: tabular-nums; font-weight: 650; }
+@media (max-width:600px) {
+  .food-experience--admin .admin-experience-detail-grid { grid-template-columns: 1fr; }
+  .food-experience--admin .admin-experience-toolbar > * { max-width: 100%; }
+  .food-experience--admin .admin-experience-table :is(th,td) { padding-inline: .55rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-experience--admin :is(.admin-experience-panel,.admin-experience-control,.admin-experience-status) { animation: none; transition: none; }
+}

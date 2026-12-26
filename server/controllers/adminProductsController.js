@@ -12,7 +12,7 @@ const MAX_BULK_PRODUCTS = 100;
  */
 function validateProductFields(data, { partial = false } = {}) {
   const errors = {};
-  const { name, description, category, price_cents, quantity_available, image_url, affiliate_url } = data || {};
+  const { name, description, category, price_cents, quantity_available, image_url, affiliate_url, is_digital } = data || {};
 
   if (!partial || name !== undefined) {
     if (!name || typeof name !== 'string') {
@@ -49,6 +49,10 @@ function validateProductFields(data, { partial = false } = {}) {
     }
   }
 
+  if (is_digital !== undefined && typeof is_digital !== 'boolean') {
+    errors.is_digital = 'Must be true or false';
+  }
+
   for (const [field, url] of [['image_url', image_url], ['affiliate_url', affiliate_url]]) {
     if (url !== undefined && url !== null && url !== '' && typeof url === 'string') {
       try {
@@ -80,7 +84,8 @@ async function createProduct(req, res) {
       affiliate_url,
       external_id,
       source = 'manual',
-      quantity_available = 999999
+      quantity_available = 999999,
+      is_digital = false
     } = req.body;
 
     // Comprehensive validation (shared with update/bulk paths)
@@ -93,10 +98,10 @@ async function createProduct(req, res) {
       // Create product
       const result = await client.query(
         `INSERT INTO marketplace_products
-         (name, description, category, price_cents, product_image_url, affiliate_url, external_id, source, quantity_available, avg_rating, rating_count, in_carts_count)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0)
+         (name, description, category, price_cents, product_image_url, affiliate_url, external_id, source, quantity_available, avg_rating, rating_count, in_carts_count, is_digital)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0, 0, 0, $10)
          RETURNING *`,
-        [name, description, category, price_cents, image_url, affiliate_url, external_id, source, quantity_available]
+        [name, description, category, price_cents, image_url, affiliate_url, external_id, source, quantity_available, is_digital === true]
       );
 
       const productId = result.rows[0].id;
@@ -138,6 +143,7 @@ async function updateProduct(req, res) {
       price_cents,
       image_url,
       affiliate_url,
+      is_digital,
       skills = []
     } = req.body;
 
@@ -189,6 +195,12 @@ async function updateProduct(req, res) {
       if (affiliate_url !== undefined) {
         updates.push(`affiliate_url = $${paramCount}`);
         values.push(affiliate_url);
+        paramCount++;
+      }
+
+      if (is_digital !== undefined) {
+        updates.push(`is_digital = $${paramCount}`);
+        values.push(is_digital === true);
         paramCount++;
       }
 

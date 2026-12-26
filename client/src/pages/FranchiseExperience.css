@@ -1,0 +1,136 @@
+/* Opt-in Franchise surfaces and existing franchise-specific detail classes. */
+:where(.franchise-experience,.fr-detail-card,.fr-detail,.territory-invite-page) {
+ --fr-bg:#f8f8f4; --fr-card:#fff; --fr-muted:#526074; --fr-text:#18243a; --fr-border:#d8dce2;
+ --fr-action:#b83d00; --fr-action-hover:#923100; --fr-accent:#9b3411; --fr-accent-bg:#fff0df;
+ --fr-ok:#17623d; --fr-ok-bg:#e8f6ed; --fr-warn:#8b3d08; --fr-warn-bg:#fff2df; --fr-error:#a52a30; --fr-error-bg:#fceced;
+ color:var(--fr-text);min-width:0;box-sizing:border-box;
+}
+html.dark :where(.franchise-experience,.fr-detail-card,.fr-detail,.territory-invite-page),html[data-theme=dark] :where(.franchise-experience,.fr-detail-card,.fr-detail,.territory-invite-page){
+ --fr-bg:#101827; --fr-card:#1a2536; --fr-muted:#becada; --fr-text:#f4f7fb; --fr-border:#4e5d70;
+ --fr-accent:#fed7aa; --fr-accent-bg:#482d20; --fr-ok:#bbf7d0; --fr-ok-bg:#164b37; --fr-warn:#fed7aa; --fr-warn-bg:#4b2c18; --fr-error:#fecaca; --fr-error-bg:#51232a;
+}
+.franchise-experience{background:var(--fr-bg);color:var(--fr-text)}
+.franchise-experience :is(main,section,article,aside,form,div,dl,ul,li){min-width:0;max-width:100%;box-sizing:border-box}
+.franchise-experience :is(h1,h2,h3,p,dd,dt,span,a,li),.fr-detail-card :is(h2,h3,p,dd,dt,span,a,li,code){overflow-wrap:anywhere;min-width:0}
+.franchise-experience h1 {font-size:clamp(1.7rem,3.5vw,2.55rem);line-height:1.18;letter-spacing:-.02em;font-weight:730;color:var(--fr-text)}
+.franchise-experience h2,.fr-detail-card .fr-detail-title{font-size:clamp(1.1rem,2vw,1.4rem);line-height:1.3;font-weight:700;color:var(--fr-text)}
+.fr-detail-card,.franchise-experience .fr-panel {background:var(--fr-card);border:1px solid var(--fr-border);border-radius:14px;padding:clamp(1rem,2.25vw,1.5rem);min-width:0;box-sizing:border-box}
+.fr-detail-card .fr-detail-heading-icon {color:var(--fr-accent)}
+.fr-detail-card :is(.fr-detail-subtitle,.fr-detail-empty,.fr-doc-file-meta,.fr-interview-meta,.fr-history-when,.fr-detail-list-label,.fr-followup-author) {color:var(--fr-muted)}
+.fr-detail-error,.fr-intake-identity-banner {background:var(--fr-error-bg);color:var(--fr-error);border:1px solid var(--fr-error);border-radius:10px;padding:.8rem 1rem}
+.fr-detail-card :is(.fr-detail-link,.fr-doc-download),.franchise-experience .fr-detail-link{color:var(--fr-accent)}
+.fr-detail-card .fr-interview-booked-label{color:var(--fr-ok)}
+.fr-detail-card .fr-doc-file-reason{color:var(--fr-error)}
+.fr-detail-card :is(.fr-status-badge,.fr-status-pending,.fr-status-accepted,.fr-status-rejected) {white-space:normal;max-width:100%;font-size:.8rem}
+.fr-detail-card .fr-status-badge{background:var(--fr-bg);color:var(--fr-muted)}
+.fr-detail-card .fr-status-pending{background:var(--fr-warn-bg);color:var(--fr-warn)}
+.fr-detail-card .fr-status-accepted{background:var(--fr-ok-bg);color:var(--fr-ok)}
+.fr-detail-card .fr-status-rejected{background:var(--fr-error-bg);color:var(--fr-error)}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(.fr-btn-primary,.fr-btn-ghost,.fr-doc-upload-label,.fr-doc-download,.fr-primary,.fr-secondary,.ti-button){
+ display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;min-width:44px;padding:.65rem .95rem;border-radius:8px;box-sizing:border-box;line-height:1.3;font-size:.875rem;font-weight:660;text-align:center;text-decoration:none;white-space:normal;overflow-wrap:anywhere;
+}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(.fr-btn-primary,.fr-primary,.ti-button:not(.ti-button-secondary)){background:var(--fr-action);color:#fff;border:1px solid var(--fr-action)}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(.fr-btn-primary,.fr-primary,.ti-button:not(.ti-button-secondary)):hover:not(:disabled){background:var(--fr-action-hover)}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(.fr-btn-ghost,.fr-doc-upload-label,.fr-secondary,.ti-button-secondary){background:var(--fr-card);border:1px solid var(--fr-border);color:var(--fr-text)}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(button,summary){min-inline-size:44px;border-radius:8px;white-space:normal}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) :is(button,a,input,textarea,select,summary):focus-visible{outline:2px solid var(--fr-accent);outline-offset:3px}
+:where(.franchise-experience,.fr-detail-card,.territory-invite-page) button:disabled{opacity:.5;cursor:not-allowed}
+:where(.franchise-experience,.fr-detail-card) :is(input:not([type=checkbox]):not([type=radio]):not([type=file]),textarea,select){font-size:max(1rem,16px);border-radius:8px;min-width:0;background:var(--fr-card);color:var(--fr-text);border-color:var(--fr-border)}
+:where(.franchise-experience,.fr-detail-card) label:has(input[type=checkbox]),:where(.franchise-experience,.fr-detail-card) label:has(input[type=radio]){min-height:44px;display:flex;align-items:center;gap:.6rem}
+.fr-detail-card :is(.fr-doc-file,.fr-interview-row,.fr-doc-category,.fr-followup-message){border-radius:10px;min-width:0;max-width:100%}
+.fr-detail-card .fr-doc-file > *{min-width:0;max-width:100%}
+.franchise-experience .fr-field{display:grid;gap:.4rem;min-width:0;color:var(--fr-text);font-weight:600;font-size:.9rem}
+.franchise-experience .fr-input{width:100%;border:1px solid var(--fr-border);padding:.65rem .8rem;border-radius:8px}
+.franchise-experience .fr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem}
+.franchise-experience .fr-intake-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:1.2rem;align-items:start}
+.franchise-experience .fr-intake-main {max-width:1240px;margin:auto;padding:clamp(1rem,3vw,2rem) clamp(.85rem,2vw,1.5rem) 3rem;display:grid;gap:1.25rem}
+.franchise-experience .fr-intake-hero{display:grid;gap:1rem}
+.franchise-experience .fr-muted{color:var(--fr-muted);line-height:1.6}
+.franchise-experience .fr-chip{font-size:.8rem;font-weight:700;background:var(--fr-accent-bg);color:var(--fr-accent);border-radius:999px;padding:.45rem .75rem;display:inline-flex;align-items:center;gap:.45rem;width:fit-content}
+.franchise-experience .fr-help-grid{display:grid;gap:.9rem}
+.franchise-experience .fr-help-row{display:flex;gap:.8rem;align-items:start}
+.franchise-experience .fr-help-row svg{flex:none;color:var(--fr-accent)}
+.franchise-experience .fr-section-nav{display:flex;gap:.5rem;flex-wrap:wrap}
+.franchise-experience .fr-section-nav a{min-height:44px;display:inline-flex;align-items:center}
+.franchise-experience .fr-workspace-section{scroll-margin-top:6rem}
+.franchise-experience .fr-empty,.franchise-experience .fr-loading{padding:1.3rem;border:1px solid var(--fr-border);border-radius:10px;background:var(--fr-card);color:var(--fr-muted)}
+.franchise-experience .fr-actions{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center}
+.franchise-experience .fr-masthead{border-block-start:3px solid var(--fr-accent)}
+.territory-invite-page .ti-card{background:var(--fr-card);border:1px solid var(--fr-border);border-radius:14px;padding:clamp(1rem,3vw,1.75rem);color:var(--fr-text)}
+.territory-invite-page .ti-title{font-size:clamp(1.35rem,3vw,1.75rem);font-weight:700;overflow-wrap:anywhere}
+.territory-invite-page .ti-muted{color:var(--fr-muted)}
+.territory-invite-page .ti-error{color:var(--fr-error);overflow-wrap:anywhere}
+.territory-invite-page .ti-detail-row{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);padding:.7rem;border:1px solid var(--fr-border);border-radius:8px;min-width:0}
+.territory-invite-page .ti-detail-row dd{overflow-wrap:anywhere}
+@media(max-width:700px){
+ .franchise-experience .fr-intake-grid{grid-template-columns:minmax(0,1fr)}
+ .franchise-experience .fr-actions>*{flex:1 1 auto}
+ .fr-detail-card .fr-accept-actions>*{flex:1 1 auto}
+ .fr-detail-card{padding:clamp(.8rem,3.5vw,1.25rem)}
+ .fr-detail-card :is(.fr-doc-file,.fr-interview-row){align-items:stretch}
+}
+/* Actual application cards, including the existing tenant header. */
+.franchise-experience .fr-territory-workspace,
+.fr-territory-workspace { color:var(--fr-text) }
+.fr-territory-workspace :is(.rounded-2xl,.rounded-xl).border { border-color:var(--fr-border);background:var(--fr-card);border-radius:12px }
+.fr-territory-workspace :is(.text-fg-white,.text-fg-gray-strong,.text-fg-gray){color:var(--fr-text)}
+.fr-territory-workspace :is(.text-fg-gray-muted,.text-fg-gray-400){color:var(--fr-muted)}
+.fr-territory-workspace .text-fg-orange-muted {color:var(--fr-accent)}
+.fr-territory-workspace :is(button,a.flex,a.inline-flex) {min-height:44px;min-width:44px;white-space:normal}
+.fr-territory-workspace table{width:100%;table-layout:auto;overflow-wrap:anywhere}
+.fr-territory-workspace :is(th,td){overflow-wrap:anywhere;min-width:0}
+.fr-detail-card [data-franchise-section]{min-width:0}
+.fr-detail-card .fr-doc-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.fr-detail-card :is(.fr-doc-file,.fr-doc-category-head,.fr-interview-row){flex-wrap:wrap}
+.fr-detail-card .fr-doc-file > div:last-child{display:flex;flex-wrap:wrap;gap:.5rem}
+.fr-detail-card :is(input[type=file],select,textarea){max-inline-size:100%;min-inline-size:0}
+.fr-detail-card label.fr-detail-list-label{display:block;line-height:1.4}
+.fr-detail-card .fr-detail-list-label{font-size:.8rem;letter-spacing:.02em;text-transform:none}
+.fr-detail-card .fr-doc-file-name{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .fr-territory-workspace table{display:block;overflow-x:auto}
+ .fr-territory-workspace table tbody{min-width:0}
+ .fr-detail-card .fr-doc-list{grid-template-columns:minmax(0,1fr)}
+ .fr-detail-card .fr-doc-file > div:last-child{width:100%}
+ .fr-detail-card .fr-doc-file > div:last-child > button{flex:1 1 auto}
+}
+.fr-detail .fr-section-nav{display:flex;flex-wrap:wrap;gap:.5rem}
+.fr-detail-card[data-franchise-section]{scroll-margin-top:5rem}
+.fr-detail-card[data-franchise-section] h2:focus-visible{outline:2px solid var(--fr-accent);outline-offset:4px}
+@media(max-width:768px){
+ .fr-territory-workspace table,.fr-territory-workspace table tbody {display:block;width:100%}
+ .fr-territory-workspace table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .fr-territory-workspace table tbody tr{display:grid;gap:.15rem;border:1px solid var(--fr-border);border-radius:10px;margin-block:.6rem;padding:.65rem}
+ .fr-territory-workspace table td[data-label]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.4rem;text-align:start;padding:.4rem 0;white-space:normal}
+ .fr-territory-workspace table td[data-label]::before{content:attr(data-label);font-weight:600;color:var(--fr-muted);overflow-wrap:anywhere}
+ .fr-territory-workspace table td[data-label]:last-child{align-items:center}
+}
+.fr-kpi-tile .fr-kpi-label{color:var(--fr-muted);opacity:1;line-height:1.45}
+.franchise-experience .fr-primary,.franchise-experience .fr-secondary{font-weight:660;min-height:44px}
+.franchise-experience #fr-intake-start{scroll-margin-top:5rem}
+.fr-applicant-workspace .ti-identity{align-items:flex-start}
+@media(max-width:480px){
+ .fr-applicant-workspace .ti-identity--lg{display:grid;justify-items:start;grid-template-columns:minmax(0,1fr);gap:.75rem}
+ .fr-applicant-workspace .ti-identity--lg .ti-text{width:100%;min-width:0}
+ .fr-applicant-workspace .ti-identity--lg .ti-mark{width:44px;height:44px}
+ .fr-applicant-workspace a.inline-flex{min-height:44px}
+}
+.fr-applicant-workspace main{max-width:1240px;margin-inline:auto}
+.fr-applicant-summary-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.fr-applicant-eyebrow{color:var(--fr-accent);font-weight:700;font-size:.8rem;letter-spacing:.04em}
+.fr-metric-icon{color:var(--fr-accent);flex:none}
+.fr-applicant-workspace .fr-masthead{border-block-start:3px solid var(--fr-accent)}
+.fr-applicant-workspace .fr-applicant-summary-grid article{min-width:0}
+@media(min-width:1024px){
+ .fr-applicant-summary-grid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}
+ .fr-intake-hero .fr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .fr-intake-hero .fr-grid .fr-panel{padding:1rem}
+}
+/* Existing optional express-interest component stays canonical; opt its own
+   controls into the same intake surface without changing its shared source. */
+.franchise-experience .qc-franchise-interest{background:var(--fr-card);color:var(--fr-text);border:1px solid var(--fr-border);border-radius:14px;margin:0;box-shadow:none}
+.franchise-experience .qc-franchise-interest :is(.qc-btn,.qc-linkish,.qc-input){min-height:44px;min-width:44px;border-radius:8px;white-space:normal}
+.franchise-experience .qc-franchise-interest .qc-input{max-width:100%;min-width:0;font-size:1rem}
+.franchise-experience .qc-franchise-interest .qc-btn-primary{background:var(--fr-action);color:#fff;border-color:var(--fr-action)}
+.franchise-experience .qc-franchise-interest .qc-btn-ghost{color:var(--fr-text);border-color:var(--fr-border)}

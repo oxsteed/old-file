@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { CheckSquare, Square } from 'lucide-react';
 import api from '../../api/axios';
 import './MsgMoney.css';
+import SectionLoadError from '../SectionLoadError';
 
 const KIND_ORDER = ['parts_ordered', 'arrival_time', 'completion_photo', 'note'];
 
@@ -12,15 +13,17 @@ const KIND_ORDER = ['parts_ordered', 'arrival_time', 'completion_photo', 'note']
  * Completion photos are recorded as checklist items with a detail line
  * (the photo itself is shared as a message attachment).
  */
-export default function JobChecklistCard({ conversationId, jobId = null }) {
+export default function JobChecklistCard({ conversationId, jobId = null, compact = false }) {
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [kind, setKind] = useState('parts_ordered');
   const [label, setLabel] = useState('');
   const [detail, setDetail] = useState('');
   const [saving, setSaving] = useState(false);
+  const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
     if (!conversationId) return;
@@ -29,8 +32,9 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
     try {
       const { data } = await api.get(`/messages/conversations/${conversationId}/checklist`);
       setItems(Array.isArray(data?.items) ? data.items : []);
+      setLoadError(false);
     } catch {
-      setError(t('msgMoney.checklist.loadFailed'));
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -66,6 +70,7 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
       if (data?.item) setItems((prev) => [...prev, data.item]);
       setLabel('');
       setDetail('');
+      setAdding(false);
     } catch {
       setError(t('msgMoney.checklist.saveFailed'));
     } finally {
@@ -77,16 +82,17 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
   const doneCount = items.filter((item) => item.done).length;
 
   return (
-    <section className="msg-money-checklist" aria-label={t('msgMoney.checklist.title')}>
+    <section className={`msg-money-checklist${compact ? ' msg-money-checklist--compact' : ''}`} aria-label={t('msgMoney.checklist.title')}>
       <header className="msg-money-checklist-head">
-        <h3>{t('msgMoney.checklist.title')}</h3>
+        <h3>{t(compact ? 'msgShell.inbox.checklist' : 'msgMoney.checklist.title')}</h3>
         <span className="msg-money-checklist-count">
-          {t('msgMoney.checklist.progress', { done: doneCount, total: items.length })}
+          {loadError && !items.length ? '—' : t('msgMoney.checklist.progress', { done: doneCount, total: items.length })}
         </span>
       </header>
       {loading ? <p className="msg-money-note">{t('common.loading')}</p> : null}
       {error ? <p className="msg-money-error" role="alert">{error}</p> : null}
-      {!loading && items.length === 0 ? (
+      {loadError ? <SectionLoadError compact onRetry={load} /> : null}
+      {!loading && items.length === 0 && !loadError ? (
         <p className="msg-money-note">{t('msgMoney.checklist.empty')}</p>
       ) : (
         <ul className="msg-money-checklist-items">
@@ -110,7 +116,10 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
           ))}
         </ul>
       )}
-      <div className="msg-money-checklist-add">
+      {compact && !adding && <button type="button" className="msg-money-link" onClick={() => setAdding(true)} data-track="ui.6498bac693.3">
+        {t('msgMoney.checklist.add')}
+      </button>}
+      {(!compact || adding) && <div className="msg-money-checklist-add">
         <label className="msg-money-field">
           <span>{t('msgMoney.checklist.kindLabel')}</span>
           <select value={kind} onChange={(event) => setKind(event.target.value)}>
@@ -147,8 +156,11 @@ export default function JobChecklistCard({ conversationId, jobId = null }) {
         >
           {t('msgMoney.checklist.add')}
         </button>
-      </div>
-      {jobId ? <p className="msg-money-note">{t('msgMoney.checklist.sharedNote')}</p> : null}
+        {compact && <button type="button" className="msg-money-link" onClick={() => setAdding(false)} data-track="ui.6498bac693.4">
+          {t('common.cancel')}
+        </button>}
+      </div>}
+      {jobId && (!compact || adding) ? <p className="msg-money-note">{t('msgMoney.checklist.sharedNote')}</p> : null}
     </section>
   );
 }

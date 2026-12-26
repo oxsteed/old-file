@@ -1,0 +1,69 @@
+/* Scoped to the financial audit request bodies and merchant quality audit
+ * views. Existing shared/admin request detail remains untouched elsewhere. */
+.food-audit-experience {
+  color: var(--food-ink);
+  overflow-wrap: anywhere;
+}
+.food-audit-experience .audit-finance-kicker { color: var(--food-accent-text); margin-block-end: .4rem; }
+.food-audit-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1.4fr) minmax(0,1fr);
+  align-items: start;
+  gap: var(--food-finance-gap);
+  margin-block-start: 1.25rem;
+}
+.food-audit-experience :is(.audit-finance-form,.food-audit-detail) label {
+  display: block;
+  font-size: .875rem;
+  color: var(--food-ink);
+}
+.food-audit-experience :is(.audit-finance-form,.food-audit-detail) :is(input:not([type=checkbox]):not([type=radio]),select,textarea),
+.food-restaurant-audits :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  min-block-size: 44px;
+  min-width: 0;
+  max-width: 100%;
+  background: var(--food-surface);
+  border-color: var(--food-border);
+  color: var(--food-ink);
+  border-radius: var(--food-control-radius);
+  font-size: max(16px,.875rem);
+}
+.food-audit-experience :is(.audit-finance-form,.food-audit-detail) :is(button,a),
+.food-restaurant-audits :is(button,a) {
+  min-height: 44px;
+}
+.food-audit-experience :is(button,a,input,textarea,select):focus-visible {
+  outline: 2px solid var(--food-accent-text);
+  outline-offset: 2px;
+}
+.food-audit-request-row {
+  width: 100%;
+  padding: .8rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .7rem;
+  min-height: 56px;
+  text-align: start;
+  background: var(--food-bg);
+  color: var(--food-ink);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-control-radius);
+}
+.food-audit-request-row:hover { border-color: var(--food-accent-text); background: var(--food-accent-bg); }
+.food-audit-row-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.food-audit-detail section { background: var(--food-surface); border-color: var(--food-border); }
+.audit-finance-message { margin-block-start: 1rem; padding: .8rem; border-radius: 8px; background: var(--finance-ok-bg); color: var(--finance-ok-fg); }
+.audit-finance-message-error { background: var(--finance-alert-bg); color: var(--finance-alert-fg); }
+.food-restaurant-audits :is(.fd-ops-checklist-card,.fd-ops-sop-card,.fd-ops-run-row,.fd-ops-form) {
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border-color: var(--food-border);
+  box-shadow: var(--food-panel-shadow);
+  min-width: 0;
+  border-radius: var(--food-panel-radius);
+}
+.food-restaurant-audits :is(.fd-ops-checklist-actions,.fd-ops-toolbar,.fd-ops-checklist-top,.fd-ops-run-row,.fd-row) { flex-wrap: wrap; min-width: 0; }
+.food-restaurant-audits :is(.fd-card-meta,.fd-ops-form-title,.fd-ops-subhead) { overflow-wrap: anywhere; }
+@media(max-width:800px) { .food-audit-grid { grid-template-columns: 1fr; } }

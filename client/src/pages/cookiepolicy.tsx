@@ -2,12 +2,6 @@ import LegalPageLayout from '../components/LegalPageLayout';
 import { useTranslation } from 'react-i18next';
 import { useCookieConsentContext } from '../context/CookieConsentContext';
 
-const tableStyles = {
-  table: { width: '100%', borderCollapse: 'collapse' as const, marginBottom: 24 },
-  th: { textAlign: 'start' as const, padding: '10px 12px', borderBottom: '1px solid var(--color-border)', color: 'var(--color-primary)', fontSize: 13 },
-  td: { padding: '10px 12px', borderBottom: '1px solid var(--color-border)', color: 'var(--color-text)', fontSize: 13 },
-};
-
 export default function CookiePolicyPage({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation();
   const { openSettings } = useCookieConsentContext();
@@ -18,9 +12,10 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       description={t('cookiePolicyPage.section1Text')}
       effectiveDate="2026-10-13"
       embedded={embedded}
+      sections={[{ id: 'cookiepolicy-1', label: t('cookiePolicyPage.section1Title') }, { id: 'cookiepolicy-2', label: t('cookiePolicyPage.section2Title') }, { id: 'cookiepolicy-3', label: t('cookiePolicyPage.section3Title') }, { id: 'cookiepolicy-4', label: t('cookiePolicyPage.section4Title') }, { id: 'cookiepolicy-5', label: t('cookiePolicyPage.section5Title') }, { id: 'cookiepolicy-6', label: t('cookiePolicyPage.section6Title') }, { id: 'cookiepolicy-7', label: t('cookiePolicyPage.section7Title') }, { id: 'cookiepolicy-8', label: t('cookiePolicyPage.section8Title') }, { id: 'cookiepolicy-9', label: t('cookiePolicyPage.section9Title') }, { id: 'cookiepolicy-10', label: t('cookiePolicyPage.section10Title') }]}
     >
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-1" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section1Title')}
         </h2>
         <p className="mb-3">
@@ -28,8 +23,8 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-2" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section2Title')}
         </h2>
         <p className="mb-3">
@@ -37,50 +32,50 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-3" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section3Title')}
         </h2>
-        <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label={t('cookiePolicyPage.section3Title')}><table style={tableStyles.table}>
-          <thead>
-            <tr>
-              <th style={tableStyles.th}>{t('cookiePolicyPage.tableCategory')}</th>
-              <th style={tableStyles.th}>{t('cookiePolicyPage.tablePurpose')}</th>
-              <th style={tableStyles.th}>{t('cookiePolicyPage.tableDuration')}</th>
-              <th style={tableStyles.th}>{t('cookiePolicyPage.tableRequired')}</th>
+        <div className="legal-reading__table-wrap"><table className="legal-reading__table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">{t('cookiePolicyPage.tableCategory')}</th>
+              <th scope="col" role="columnheader">{t('cookiePolicyPage.tablePurpose')}</th>
+              <th scope="col" role="columnheader">{t('cookiePolicyPage.tableDuration')}</th>
+              <th scope="col" role="columnheader">{t('cookiePolicyPage.tableRequired')}</th>
             </tr>
           </thead>
-          <tbody>
-            <tr>
-              <td style={tableStyles.td}><strong>{t('cookiePolicyPage.tableEssentialCategory')}</strong></td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableEssentialPurpose')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableEssentialDuration')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableYes')}</td>
+          <tbody role="rowgroup">
+            <tr role="row">
+              <td role="cell" data-label={t('cookiePolicyPage.tableCategory')}><strong>{t('cookiePolicyPage.tableEssentialCategory')}</strong></td>
+              <td role="cell" data-label={t('cookiePolicyPage.tablePurpose')}>{t('cookiePolicyPage.tableEssentialPurpose')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableDuration')}>{t('cookiePolicyPage.tableEssentialDuration')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableRequired')}>{t('cookiePolicyPage.tableYes')}</td>
             </tr>
-            <tr>
-              <td style={tableStyles.td}><strong>{t('cookiePolicyPage.tableAnalyticsCategory')}</strong></td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableAnalyticsPurpose')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableAnalyticsDuration')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableNo')}</td>
+            <tr role="row">
+              <td role="cell" data-label={t('cookiePolicyPage.tableCategory')}><strong>{t('cookiePolicyPage.tableAnalyticsCategory')}</strong></td>
+              <td role="cell" data-label={t('cookiePolicyPage.tablePurpose')}>{t('cookiePolicyPage.tableAnalyticsPurpose')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableDuration')}>{t('cookiePolicyPage.tableAnalyticsDuration')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableRequired')}>{t('cookiePolicyPage.tableNo')}</td>
             </tr>
-            <tr>
-              <td style={tableStyles.td}><strong>{t('cookiePolicyPage.tableMarketingCategory')}</strong></td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableMarketingPurpose')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableMarketingDuration')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableNo')}</td>
+            <tr role="row">
+              <td role="cell" data-label={t('cookiePolicyPage.tableCategory')}><strong>{t('cookiePolicyPage.tableMarketingCategory')}</strong></td>
+              <td role="cell" data-label={t('cookiePolicyPage.tablePurpose')}>{t('cookiePolicyPage.tableMarketingPurpose')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableDuration')}>{t('cookiePolicyPage.tableMarketingDuration')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableRequired')}>{t('cookiePolicyPage.tableNo')}</td>
             </tr>
-            <tr>
-              <td style={tableStyles.td}><strong>{t('cookiePolicyPage.tableFunctionalCategory')}</strong></td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableFunctionalPurpose')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableFunctionalDuration')}</td>
-              <td style={tableStyles.td}>{t('cookiePolicyPage.tableNo')}</td>
+            <tr role="row">
+              <td role="cell" data-label={t('cookiePolicyPage.tableCategory')}><strong>{t('cookiePolicyPage.tableFunctionalCategory')}</strong></td>
+              <td role="cell" data-label={t('cookiePolicyPage.tablePurpose')}>{t('cookiePolicyPage.tableFunctionalPurpose')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableDuration')}>{t('cookiePolicyPage.tableFunctionalDuration')}</td>
+              <td role="cell" data-label={t('cookiePolicyPage.tableRequired')}>{t('cookiePolicyPage.tableNo')}</td>
             </tr>
           </tbody>
         </table></div>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-4" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section4Title')}
         </h2>
         <p className="mb-3">
@@ -94,11 +89,11 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         <p className="mb-3">
           {t('cookiePolicyPage.section4Footer')}
         </p>
-        <button type="button" className="ox-btn ox-btn-outline" onClick={openSettings} data-track="ui.aac235bfd0.1">{t('footer.manageCookies')}</button>
+        <button type="button" className="legal-reading__secondary" onClick={openSettings} data-track="ui.aac235bfd0.1">{t('footer.manageCookies')}</button>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-5" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section5Title')}
         </h2>
         <p className="mb-3">
@@ -106,8 +101,8 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-6" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section6Title')}
         </h2>
         <p className="mb-3">
@@ -119,8 +114,8 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         </ul>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-7" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section7Title')}
         </h2>
         <p className="mb-3">
@@ -128,21 +123,21 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-8" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section8Title')}
         </h2>
         <p className="mb-3">
           {t('cookiePolicyPage.section8Text')}
-          <a href="/do-not-sell" className="text-orange-400 underline" data-track="ui.aac235bfd0.2">
+          <a href="/do-not-sell" className="text-fg-orange-muted underline" data-track="ui.aac235bfd0.2">
             {t('cookiePolicyPage.section8Link')}
           </a>
           {t('cookiePolicyPage.section8Suffix')}
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-9" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section9Title')}
         </h2>
         <p className="mb-3">
@@ -150,13 +145,13 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="cookiepolicy-10" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section10Title')}
         </h2>
         <p className="mb-3">
           {t('cookiePolicyPage.section10Text')}
-          <a href="mailto:privacy@oxsteed.com" className="text-orange-400 underline" data-track="ui.aac235bfd0.3">
+          <a href="mailto:privacy@oxsteed.com" className="text-fg-orange-muted underline" data-track="ui.aac235bfd0.3">
             privacy@oxsteed.com
           </a>
           {t('cookiePolicyPage.section10Suffix')}

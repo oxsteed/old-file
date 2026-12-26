@@ -15,7 +15,7 @@ const money = (cents, language) => (cents == null
 function Field({ label, children }) {
   return (
     <div>
-      <dt className="text-xs font-semibold uppercase tracking-wide text-gray-500">{label}</dt>
+      <dt className="text-xs font-semibold uppercase tracking-wide text-fg-gray-muted">{label}</dt>
       <dd className="mt-0.5 text-sm text-gray-900 dark:text-gray-100">{children ?? '—'}</dd>
     </div>
   );
@@ -44,7 +44,7 @@ export default function SupportBookingDetail() {
     return () => { cancelled = true; };
   }, [bookingId, t]);
 
-  if (loading) return <p className="p-6 text-sm text-gray-500">{t('adminSupportBooking.loading')}</p>;
+  if (loading) return <p className="p-6 text-sm text-fg-gray-muted">{t('adminSupportBooking.loading')}</p>;
   if (error) {
     return (
       <div className="p-6">
@@ -64,7 +64,7 @@ export default function SupportBookingDetail() {
           {t('adminSupportBooking.backToSupport')}
         </Link>
         <h1 className="mt-2 text-2xl font-bold">{t('adminSupportBooking.title')}</h1>
-        <p className="text-sm text-gray-500">{booking.id}</p>
+        <p className="text-sm text-fg-gray-muted">{booking.id}</p>
       </div>
 
       <section className="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
@@ -96,7 +96,7 @@ export default function SupportBookingDetail() {
             {appointment.cancellation_reason && <Field label={t('adminSupportBooking.cancellationReason')}>{appointment.cancellation_reason}</Field>}
           </dl>
         ) : (
-          <p className="text-sm text-gray-500">{t('adminSupportBooking.noAppointment')}</p>
+          <p className="text-sm text-fg-gray-muted">{t('adminSupportBooking.noAppointment')}</p>
         )}
       </section>
 
@@ -110,7 +110,7 @@ export default function SupportBookingDetail() {
           <Field label={t('adminSupportBooking.promoDiscount')}>{money(payment.promoDiscountCents, i18n.language)}</Field>
           <Field label={t('adminSupportBooking.refundedAt')}>{payment.refundedAt ? new Date(payment.refundedAt).toLocaleString(i18n.language) : '—'}</Field>
         </dl>
-        <p className="mt-3 text-xs text-gray-500">{t('adminSupportBooking.paymentNote')}</p>
+        <p className="mt-3 text-xs text-fg-gray-muted">{t('adminSupportBooking.paymentNote')}</p>
       </section>
     </div>
   );

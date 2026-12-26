@@ -1,0 +1,91 @@
+/* Opt-in Credit/customer payment body foundation. Existing navbar, footer,
+ * authentication, processor elements, and payment policy stay untouched. */
+.credit-customer-experience{
+ --credit-bg:#f8f8f5;--credit-surface:#fff;--credit-ink:#16213e;--credit-muted:#465164;--credit-border:#d8d9d8;--credit-brand:#e65100;--credit-action:#b63b00;--credit-action-hover:#963400;--credit-on-action:#fff;
+ --credit-accent-bg:#fff0df;--credit-accent-fg:#9a3412;--credit-ok-bg:#e9f7ef;--credit-ok-fg:#17623d;--credit-error-bg:#fef0f0;--credit-error-fg:#ae2828;--credit-radius:8px;--credit-card-radius:12px;--credit-gap:clamp(.75rem,1.5vw,1.25rem);--credit-pad:clamp(1rem,2vw,1.5rem);
+ color:var(--credit-ink);min-width:0;box-sizing:border-box;
+}
+html.dark .credit-customer-experience,html[data-theme=dark] .credit-customer-experience{
+ --credit-bg:var(--color-bg,#101826);--credit-surface:var(--color-surface,#1d293a);--credit-ink:var(--color-text,#f8fafc);--credit-muted:var(--color-text-muted,#c5d0df);--credit-border:var(--color-border-strong,#536075);--credit-accent-bg:#492a1e;--credit-accent-fg:#fed7aa;--credit-ok-bg:#164b37;--credit-ok-fg:#bbf7d0;--credit-error-bg:#552128;--credit-error-fg:#fecaca;
+}
+.credit-customer-experience .credit-experience-heading{font-size:clamp(1.75rem,3vw,2.6rem);line-height:1.15;letter-spacing:-.025em;font-weight:750;color:var(--credit-ink);overflow-wrap:anywhere}
+.credit-customer-experience .credit-experience-section-title{font-size:clamp(1.1rem,2vw,1.4rem);font-weight:700;color:var(--credit-ink);line-height:1.3;overflow-wrap:anywhere}
+.credit-customer-experience .credit-experience-kicker{font-size:.75rem;font-weight:750;color:var(--credit-accent-fg);letter-spacing:.08em;text-transform:uppercase}
+[dir=rtl] .credit-customer-experience .credit-experience-kicker{letter-spacing:normal}
+.credit-customer-experience .credit-experience-card{background:var(--credit-surface);color:var(--credit-ink);border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);padding:var(--credit-pad);min-width:0;box-sizing:border-box}
+.credit-customer-experience .credit-experience-muted{color:var(--credit-muted);line-height:1.6;font-size:.9rem}
+.credit-customer-experience :is(.credit-experience-primary,.credit-experience-secondary,.credit-experience-chip){display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;gap:.45rem;min-width:44px;min-height:44px;padding:.65rem .85rem;border-radius:var(--credit-radius);font-size:.875rem;line-height:1.3;font-weight:650;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
+.credit-customer-experience .credit-experience-primary{color:var(--credit-on-action);background:var(--credit-action);border:1px solid var(--credit-action)}
+.credit-customer-experience .credit-experience-primary:hover:not(:disabled){background:var(--credit-action-hover);color:var(--credit-on-action)}
+.credit-customer-experience :is(.credit-experience-secondary,.credit-experience-chip){color:var(--credit-ink);background:var(--credit-surface);border:1px solid var(--credit-border)}
+.credit-customer-experience :is(.credit-experience-secondary,.credit-experience-chip):hover:not(:disabled),.credit-customer-experience .credit-experience-chip[aria-pressed=true]{color:var(--credit-accent-fg);background:var(--credit-accent-bg);border-color:var(--credit-accent-fg)}
+.credit-customer-experience button:disabled{opacity:.55;cursor:not-allowed}
+.credit-customer-experience :focus-visible{outline:2px solid var(--credit-accent-fg);outline-offset:3px}
+.credit-customer-experience :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;min-width:0;max-width:100%;box-sizing:border-box;font-size:max(.875rem,16px)}
+.credit-customer-experience :is(.credit-experience-input,.credit-experience-select){background:var(--credit-surface);border:1px solid var(--credit-border);border-radius:var(--credit-radius);color:var(--credit-ink);padding:.65rem .75rem;width:100%}
+.credit-customer-experience .credit-experience-label{display:block;font-size:.875rem;font-weight:650;color:var(--credit-ink);margin-block-end:.4rem}
+.credit-customer-experience .credit-experience-loading{display:flex;align-items:center;gap:.65rem;color:var(--credit-muted);padding:var(--credit-pad);border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);background:var(--credit-surface)}
+.credit-customer-experience .credit-experience-error{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap;background:var(--credit-error-bg);color:var(--credit-error-fg);border-radius:var(--credit-card-radius);padding:var(--credit-pad)}
+.credit-customer-experience .credit-experience-success{display:flex;align-items:flex-start;gap:.65rem;color:var(--credit-ok-fg);background:var(--credit-ok-bg);border-radius:var(--credit-card-radius);padding:var(--credit-pad)}
+.credit-customer-experience .credit-experience-tabs{display:flex;flex-wrap:wrap;gap:.6rem;min-width:0}
+.credit-customer-experience .credit-experience-amount{font-variant-numeric:tabular-nums;color:var(--credit-ink);font-weight:750;overflow-wrap:anywhere}
+.credit-customer-experience .credit-experience-badge{display:inline-flex;align-items:center;font-size:.75rem;font-weight:650;line-height:1.3;border-radius:999px;padding:.25rem .55rem;color:var(--credit-muted);background:var(--credit-bg);border:1px solid var(--credit-border)}
+.credit-customer-experience .credit-experience-badge[data-status=active]{background:var(--credit-ok-bg);color:var(--credit-ok-fg)}
+.credit-customer-experience .credit-experience-badge[data-status=pending]{background:var(--credit-accent-bg);color:var(--credit-accent-fg)}
+.credit-customer-experience .credit-experience-badge:is([data-status=suspended],[data-status=revoked]){background:var(--credit-error-bg);color:var(--credit-error-fg)}
+.credit-customer-experience .credit-experience-chip[data-selected=true]{background:var(--credit-accent-bg);border-color:var(--credit-accent-fg);color:var(--credit-accent-fg)}
+.credit-customer-experience.credit-apply-experience :is(.text-fg-white,.text-fg-gray,.text-fg-gray-strong){color:var(--credit-ink)}
+.credit-customer-experience.credit-apply-experience .text-fg-gray-muted{color:var(--credit-muted)}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol .credit-experience-card{padding:.8rem}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol .credit-experience-card a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:var(--credit-accent-fg)}
+.credit-customer-experience.escrow-policy-experience{background:var(--credit-bg)}
+.credit-customer-experience .escrow-policy-hero{background:var(--credit-surface);border-block-end:1px solid var(--credit-border)}
+.credit-customer-experience .escrow-policy-icon{background:var(--credit-accent-bg);color:var(--credit-accent-fg)}
+.credit-customer-experience .escrow-policy-layout{min-width:0;max-width:100%;box-sizing:border-box}
+.credit-customer-experience .escrow-policy-content{min-width:0;overflow-wrap:anywhere}
+.credit-customer-experience .escrow-policy-toc{padding:1rem;border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);background:var(--credit-surface)}
+.credit-customer-experience .escrow-policy-toc a{display:flex;align-items:center;min-height:44px;border-radius:var(--credit-radius);padding:.4rem .6rem;color:var(--credit-muted)}
+.credit-customer-experience .escrow-policy-toc a:hover{background:var(--credit-accent-bg);color:var(--credit-accent-fg)}
+.credit-customer-experience .escrow-policy-section{scroll-margin-block-start:6rem;min-width:0}
+.credit-customer-experience .escrow-policy-section h2{font-size:clamp(1.25rem,2vw,1.7rem);font-weight:740;color:var(--credit-ink)}
+.credit-customer-experience.escrow-policy-experience :is(.text-fg-white,.text-fg-gray,.text-fg-gray-strong){color:var(--credit-ink)}
+.credit-customer-experience.escrow-policy-experience .text-fg-gray-muted{color:var(--credit-muted)}
+.credit-customer-experience .escrow-policy-section button{min-height:44px;min-width:44px;text-align:start}
+.credit-customer-experience .escrow-policy-section .bg-surf-gray-900\/50{background:var(--credit-surface);border-color:var(--credit-border);border-radius:var(--credit-card-radius)}
+.credit-customer-experience .escrow-policy-section .bg-surf-gray-950\/50{background:var(--credit-bg);border-color:var(--credit-border)}
+@media(max-width:760px){.credit-customer-experience .escrow-policy-hero-inner{gap:.75rem;padding-block:1.5rem}.credit-customer-experience .escrow-policy-icon{padding:.6rem}.credit-customer-experience .escrow-policy-icon svg{width:1.8rem;height:1.8rem}.credit-customer-experience .escrow-policy-layout{padding-block:1.5rem}.credit-customer-experience .escrow-policy-section{margin-block-end:2rem}.credit-customer-experience .escrow-policy-section .p-6{padding:1rem}}
+.credit-customer-experience.credit-terms-experience .credit-terms-currency{width:auto;min-width:7rem}
+.credit-customer-experience.credit-terms-experience .ox-licence-copy{color:var(--credit-muted);font-size:.95rem;line-height:1.65}
+.credit-customer-experience.credit-terms-experience .ox-licence-terms{background:var(--credit-surface);border-color:var(--credit-border);color:var(--credit-ink);line-height:1.6;overflow-wrap:anywhere}
+.credit-customer-experience.credit-terms-experience .ox-licence-terms>p{white-space:pre-wrap;color:var(--credit-ink)}
+.credit-customer-experience.credit-terms-experience .ox-licence-status{background:var(--credit-accent-bg);color:var(--credit-accent-fg);margin-inline-start:.6rem}
+.credit-customer-experience.credit-terms-experience a{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:var(--credit-accent-fg);font-weight:650}
+.credit-customer-experience.credit-apply-experience,.credit-customer-experience.credit-terms-experience{width:100%;max-width:52rem;margin-inline:auto;padding:clamp(1rem,3vw,2rem) var(--credit-pad)}
+.credit-customer-experience.credit-apply-experience{display:grid;gap:var(--credit-gap)}
+.credit-customer-experience.credit-apply-experience form{display:grid;gap:1.3rem}
+.credit-customer-experience.credit-apply-experience form:has(button.credit-experience-chip) .flex-wrap{display:flex;flex-wrap:wrap;gap:.55rem}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ul,.credit-customer-experience.credit-apply-experience .credit-experience-card ol{display:grid;gap:.65rem;list-style:none;padding:0;margin-block:.8rem}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li{display:flex;align-items:flex-start;gap:.65rem}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li>svg{flex:0 0 auto}
+.credit-customer-experience.credit-terms-experience .ox-licence-body{display:grid;gap:var(--credit-gap)}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-hero-inner{max-width:64rem;margin:0 auto;display:flex;gap:1rem;align-items:flex-start;padding:var(--credit-pad)}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-layout{display:flex;align-items:flex-start;gap:clamp(1rem,3vw,2rem);max-width:72rem;margin-inline:auto;padding:var(--credit-pad)}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-toc{flex:0 0 12rem;position:sticky;top:6rem;max-width:100%}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-toc nav{display:grid;gap:.25rem}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-content{flex:1;min-width:0}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-section{margin-block-end:2rem}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-section :is(p,li){line-height:1.65}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-section button{box-sizing:border-box;width:100%;display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.8rem}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-section button>svg{flex:0 0 auto}
+.credit-customer-experience.escrow-policy-experience .escrow-policy-section button h4{font-size:1rem;font-weight:650;margin:0}
+@media(max-width:880px){.credit-customer-experience.escrow-policy-experience .escrow-policy-layout{display:block}.credit-customer-experience.escrow-policy-experience .escrow-policy-toc{display:none}}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li.credit-experience-card{gap:.65rem;padding:.65rem}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li p{margin:.15rem 0;font-size:.875rem;line-height:1.4}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li p:first-child{font-weight:650}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li p:nth-child(2){color:var(--credit-muted)}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li[data-state=done]>svg{color:var(--credit-ok-fg)}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li[data-state=pending]>svg{color:var(--credit-accent-fg)}
+.credit-customer-experience.credit-apply-experience .credit-experience-card ol li[data-state=blocked]>svg{color:var(--credit-error-fg)}
+.credit-customer-experience.credit-terms-experience>label{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin-block:1rem}
+.credit-customer-experience.credit-terms-experience .credit-experience-card h2{margin:0 0 .6rem}
+.credit-customer-experience.credit-terms-experience .credit-experience-card p{margin:.3rem 0 .6rem}

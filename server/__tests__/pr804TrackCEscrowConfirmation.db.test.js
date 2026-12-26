@@ -35,6 +35,7 @@ const {
   submitParticipationApplication,
   reviewParticipationApplication,
 } = require('../services/invest/participation');
+const { acceptApplicationAgreement } = require('../services/invest/investApi');
 const {
   createCommitment,
   recordPartnerEscrowConfirmation,
@@ -140,6 +141,7 @@ describe('R-6 partner escrow confirmation contract', () => {
       agreementVersionId: version.id,
       idempotencyKey: `r6e-app-${crypto.randomUUID()}`,
     });
+    await acceptApplicationAgreement(investorId, application.id, version.id);
     await submitParticipationApplication({ applicationId: application.id, userId: investorId });
     await reviewParticipationApplication({
       applicationId: application.id,

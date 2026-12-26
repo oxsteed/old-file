@@ -72,7 +72,7 @@ async function handleUpload(req, res, next, kind) {
       return res.status(503).json({ error: 'File storage is not configured' });
     }
 
-    const url = await getSignedDownloadUrl(key, 3600);
+    const url = await getSignedDownloadUrl(key, 900);
     if (!url) {
       throw new AppError(
         'File download URL is temporarily unavailable',

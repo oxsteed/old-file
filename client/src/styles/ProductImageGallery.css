@@ -300,3 +300,8 @@
     font-size: 0.8rem;
   }
 }
+.ox-products-dialog .pig-main-image-button{border:0;background:transparent;display:block;width:100%;min-height:44px;padding:0;cursor:zoom-in}
+.ox-products-dialog .pig-main-image-button:focus-visible{outline:2px solid var(--color-primary);outline-offset:-3px}
+.ox-products-dialog .pig-main-image{max-width:100%;object-fit:contain}
+.ox-products-dialog .pig-explore-lightbox-image{display:block;max-width:100%;max-height:min(70dvh,42rem);object-fit:contain;margin-inline:auto}
+.ox-products-dialog .pig-explore-lightbox-nav{justify-content:center;margin-top:1rem}

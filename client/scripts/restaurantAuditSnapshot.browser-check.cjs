@@ -30,6 +30,7 @@ test('audit runner renders and scores persisted items after the template changes
     },
     bundle: true,
     write: false,
+    loader: { '.css': 'empty' },
     jsx: 'automatic',
     plugins: [{
       name: 'audit-fixture',

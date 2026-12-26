@@ -57,45 +57,45 @@ const EnforcementPolicyPage: React.FC = () => {
         {/* Header */}
         <section className="space-y-4">
           <div className="flex items-center gap-3">
-            <Shield className="w-8 h-8 text-brand-500" />
-            <h1 className="text-4xl font-bold text-white">
+            <Shield className="w-8 h-8 text-fg-brand-muted" />
+            <h1 className="text-4xl font-bold text-fg-white">
               {t('enforcementPolicy.title')}
             </h1>
           </div>
-          <p className="text-lg text-gray-300">
+          <p className="text-lg text-fg-gray">
             {t('enforcementPolicy.subtitle')}
           </p>
         </section>
 
         {/* User status if logged in */}
         {user && myStatus?.data && (
-          <section className="bg-gray-800/50 border border-gray-700 rounded-xl p-6 space-y-4">
-            <h2 className="text-xl font-semibold text-white flex items-center gap-2">
+          <section className="bg-surf-gray-800/50 border border-line-gray-700 rounded-xl p-6 space-y-4">
+            <h2 className="text-xl font-semibold text-fg-white flex items-center gap-2">
               <CheckCircle2 className="w-5 h-5" />
               {t('enforcementPolicy.yourStatus')}
             </h2>
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <p className="text-xs text-gray-400 uppercase tracking-wide">
+                <p className="text-xs text-fg-gray-muted uppercase tracking-wide">
                   {t('enforcementPolicy.overallStatus')}
                 </p>
-                <p className="text-2xl font-bold text-white mt-1">
+                <p className="text-2xl font-bold text-fg-white mt-1">
                   {myStatus.data.overallStatus}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-gray-400 uppercase tracking-wide">
+                <p className="text-xs text-fg-gray-muted uppercase tracking-wide">
                   {t('enforcementPolicy.reliability')}
                 </p>
-                <p className="text-2xl font-bold text-white mt-1">
+                <p className="text-2xl font-bold text-fg-white mt-1">
                   {myStatus.data.reputation.reliabilityScore}%
                 </p>
               </div>
             </div>
 
             {/* Stats */}
-            <div className="space-y-2 text-sm text-gray-300">
+            <div className="space-y-2 text-sm text-fg-gray">
               <div>
                 {t('enforcementPolicy.jobsCompleted')}: {myStatus.data.reputation.totalJobs}
               </div>
@@ -109,27 +109,27 @@ const EnforcementPolicyPage: React.FC = () => {
 
             {/* Active restrictions */}
             {myStatus.data.activeRestrictions?.length > 0 && (
-              <div className="mt-6 pt-6 border-t border-gray-700 space-y-4">
-                <h3 className="font-semibold text-white flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-500" />
+              <div className="mt-6 pt-6 border-t border-line-gray-700 space-y-4">
+                <h3 className="font-semibold text-fg-white flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-fg-amber-muted" />
                   {t('enforcementPolicy.activeRestrictions')}
                 </h3>
                 {myStatus.data.activeRestrictions.map((restriction: any) => (
                   <div
                     key={restriction.id}
-                    className="bg-gray-900/50 border border-amber-700/30 rounded-lg p-4 space-y-2"
+                    className="bg-surf-gray-900/50 border border-amber-700/30 rounded-lg p-4 space-y-2"
                   >
-                    <p className="font-semibold text-white">
+                    <p className="font-semibold text-fg-white">
                       {t(`enforcementPolicy.restriction.${restriction.type}`)}
                     </p>
-                    <p className="text-sm text-gray-300">{restriction.description}</p>
+                    <p className="text-sm text-fg-gray">{restriction.description}</p>
                     {restriction.canAppeal && (
                       <button
                         onClick={() => {
                           setSelectedRestriction(restriction);
                           setShowAppealForm(true);
                         }}
-                        className="text-sm text-brand-400 hover:text-brand-300 font-semibold mt-2" data-track="ui.c11508de8d.1"
+                        className="text-sm text-fg-brand-muted hover:text-fg-brand font-semibold mt-2" data-track="ui.c11508de8d.1"
                       >
                         {t('enforcementPolicy.submitAppeal')}
                       </button>
@@ -141,8 +141,8 @@ const EnforcementPolicyPage: React.FC = () => {
 
             {/* Recommendations */}
             {myStatus.data.recommendations?.length > 0 && (
-              <div className="mt-6 pt-6 border-t border-gray-700 bg-blue-900/20 border border-blue-800/50 rounded-lg p-4">
-                <p className="text-sm text-blue-200">
+              <div className="mt-6 pt-6 border-t border-line-gray-700 bg-blue-500/11 border border-blue-800/50 rounded-lg p-4">
+                <p className="text-sm text-fg-blue-strong">
                   {myStatus.data.recommendations[0]}
                 </p>
               </div>
@@ -161,22 +161,22 @@ const EnforcementPolicyPage: React.FC = () => {
           <>
             {/* Cancellation Policy */}
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold text-white">
+              <h2 className="text-2xl font-bold text-fg-white">
                 {t('enforcementPolicy.cancellationPolicyTitle')}
               </h2>
-              <p className="text-gray-300">
+              <p className="text-fg-gray">
                 {policy.data.cancellationPolicy.description}
               </p>
               <div className="space-y-3">
                 {policy.data.cancellationPolicy.thresholds.map((threshold: any) => (
                   <div
                     key={threshold.level}
-                    className="border border-gray-700 rounded-lg p-4 space-y-2"
+                    className="border border-line-gray-700 rounded-lg p-4 space-y-2"
                   >
-                    <p className="font-semibold text-white capitalize">
+                    <p className="font-semibold text-fg-white capitalize">
                       {threshold.level}: {threshold.cancellationRate}
                     </p>
-                    <p className="text-sm text-gray-300">{threshold.message}</p>
+                    <p className="text-sm text-fg-gray">{threshold.message}</p>
                   </div>
                 ))}
               </div>
@@ -184,60 +184,60 @@ const EnforcementPolicyPage: React.FC = () => {
 
             {/* Helper Late Cancel Policy */}
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold text-white">
+              <h2 className="text-2xl font-bold text-fg-white">
                 {t('enforcementPolicy.helperLateCancelTitle')}
               </h2>
-              <p className="text-gray-300">
+              <p className="text-fg-gray">
                 {policy.data.helperLateNicancePolicy.description}
               </p>
-              <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4 space-y-2">
+              <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4 space-y-2">
                 <p className="text-sm">
-                  <span className="text-gray-400">{t('enforcementPolicy.lateWindow')}:</span>
-                  <span className="text-white ml-2">{policy.data.helperLateNicancePolicy.lateWindow}</span>
+                  <span className="text-fg-gray-muted">{t('enforcementPolicy.lateWindow')}:</span>
+                  <span className="text-fg-white ml-2">{policy.data.helperLateNicancePolicy.lateWindow}</span>
                 </p>
               </div>
             </section>
 
             {/* Dispute Policy */}
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold text-white">
+              <h2 className="text-2xl font-bold text-fg-white">
                 {t('enforcementPolicy.disputePolicyTitle')}
               </h2>
-              <p className="text-gray-300">
+              <p className="text-fg-gray">
                 {policy.data.disputePolicy.description}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-                  <p className="text-xs text-gray-400 uppercase">{t('enforcementPolicy.submissionWindow')}</p>
-                  <p className="text-white font-semibold mt-1">{policy.data.disputePolicy.submissionWindow}</p>
+                <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4">
+                  <p className="text-xs text-fg-gray-muted uppercase">{t('enforcementPolicy.submissionWindow')}</p>
+                  <p className="text-fg-white font-semibold mt-1">{policy.data.disputePolicy.submissionWindow}</p>
                 </div>
-                <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-                  <p className="text-xs text-gray-400 uppercase">{t('enforcementPolicy.resolutionTime')}</p>
-                  <p className="text-white font-semibold mt-1">{policy.data.disputePolicy.resolutionTime}</p>
+                <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4">
+                  <p className="text-xs text-fg-gray-muted uppercase">{t('enforcementPolicy.resolutionTime')}</p>
+                  <p className="text-fg-white font-semibold mt-1">{policy.data.disputePolicy.resolutionTime}</p>
                 </div>
               </div>
             </section>
 
             {/* Appeals Policy */}
             <section className="space-y-4">
-              <h2 className="text-2xl font-bold text-white">
+              <h2 className="text-2xl font-bold text-fg-white">
                 {t('enforcementPolicy.appealsPolicyTitle')}
               </h2>
-              <p className="text-gray-300">
+              <p className="text-fg-gray">
                 {policy.data.appeals.description}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-                  <p className="text-xs text-gray-400 uppercase">{t('enforcementPolicy.appealWindow')}</p>
-                  <p className="text-white font-semibold mt-1">{policy.data.appeals.window}</p>
+                <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4">
+                  <p className="text-xs text-fg-gray-muted uppercase">{t('enforcementPolicy.appealWindow')}</p>
+                  <p className="text-fg-white font-semibold mt-1">{policy.data.appeals.window}</p>
                 </div>
-                <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-                  <p className="text-xs text-gray-400 uppercase">{t('enforcementPolicy.appealResponseTime')}</p>
-                  <p className="text-white font-semibold mt-1">{policy.data.appeals.responseTime}</p>
+                <div className="bg-surf-gray-800/50 border border-line-gray-700 rounded-lg p-4">
+                  <p className="text-xs text-fg-gray-muted uppercase">{t('enforcementPolicy.appealResponseTime')}</p>
+                  <p className="text-fg-white font-semibold mt-1">{policy.data.appeals.responseTime}</p>
                 </div>
               </div>
-              <div className="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4">
-                <p className="text-sm text-blue-200">{policy.data.appeals.process}</p>
+              <div className="bg-blue-500/11 border border-blue-800/50 rounded-lg p-4">
+                <p className="text-sm text-fg-blue-strong">{policy.data.appeals.process}</p>
               </div>
             </section>
           </>

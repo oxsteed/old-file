@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Search, Copy, CheckCircle, ChevronDown, AlertCircle, Clock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
 import logger from '../utils/logger';
 import { SuggestDropdown } from '../components/SuggestDropdown';
 import '../admin/lib/suggestDropdownAdmin.css';
@@ -123,6 +124,7 @@ function sanitizeLegalHtml(html, query = '') {
 
 export default function TermsOfServicePage() {
   const { t, i18n } = useTranslation();
+  const { user: authUser } = useAuth();
   const [document, setDocument] = useState(null);
   const [sections, setSections] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -231,9 +233,9 @@ export default function TermsOfServicePage() {
     if (!e.target.checked) return;
 
     try {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      const firstName = user.first_name || '';
-      const lastName = user.last_name || '';
+      // D-2768: server-verified identity, not the stored profile.
+      const firstName = authUser?.first_name || '';
+      const lastName = authUser?.last_name || '';
 
       if (!firstName || !lastName) {
         toast.error(t('termsPage.acceptAlerts.completeProfile'));

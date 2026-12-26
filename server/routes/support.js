@@ -70,16 +70,26 @@ router.post('/public/conversations/:conversationId/reopen', conversationMessageL
 
 // Public/customer ticket entry point. Guests can create tickets, and signed-in
 // users are linked automatically when a valid bearer token is present.
+router.get('/areas', authenticatedLimiter, optionalAuth, supportTicketController.getSupportAreas);
 router.post('/request', authenticatedLimiter, optionalAuth, supportTicketController.submitSupportRequest);
+
+// One Case guest surface (Phase 2): the emailed case link carries a
+// token that opens exactly one case. No account, no verification code.
+const supportCasesController = require('../controllers/supportCasesController');
+router.get('/guest/cases/:caseId', authenticatedLimiter, supportCasesController.getGuestCase);
+router.post('/guest/cases/:caseId/reply', conversationMessageLimiter, supportCasesController.replyToGuestCase);
+router.post('/guest/cases/:caseId/reopen', conversationMessageLimiter, supportCasesController.reopenGuestCase);
+router.post('/guest/cases/:caseId/resolve', conversationMessageLimiter, supportCasesController.resolveGuestCase);
 
 // All routes require authentication
 router.use(requireAuth);
 
-// Authenticated customer ticket lifecycle.
-router.get('/my-tickets', supportTicketController.getMyTickets);
-router.get('/my-tickets/:ticketId', supportTicketController.getMyTicket);
-router.post('/my-tickets/:ticketId/reopen', supportTicketController.reopenMyTicket);
-router.post('/my-tickets/:ticketId/reply', supportTicketController.replyToMyTicket);
+// Authenticated customer case lifecycle (One Case, Phase 2).
+router.get('/my-cases', supportCasesController.listMyCases);
+router.get('/my-cases/:caseId', supportCasesController.getMyCase);
+router.post('/my-cases/:caseId/reply', supportCasesController.replyToMyCase);
+router.post('/my-cases/:caseId/reopen', supportCasesController.reopenMyCase);
+router.post('/my-cases/:caseId/resolve', supportCasesController.resolveMyCase);
 
 // Slice C item 29 (G18-A6): callback requests. In-app first; phone
 // only when the user asks. No phone-call integration: this is the
@@ -1122,7 +1132,7 @@ router.get('/csat/analytics', async (req, res, next) => {
            FROM support_conversations
            WHERE status IN ('resolved', 'closed')
              AND updated_at >= NOW() - $2::interval
-             AND ($1 IS NULL OR business_id = $1)
+             AND ($1::integer IS NULL OR business_id = $1::integer)
          )
          SELECT
            (SELECT COUNT(*)::int FROM finished) AS surveys_sent,
@@ -1134,7 +1144,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          FROM support_conversation_reviews scr
          JOIN support_conversations sc ON sc.id=scr.conversation_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id=$1)`,
+           AND ($1::integer IS NULL OR sc.business_id=$1::integer)`,
         [businessId, interval]
       ),
       db.query(
@@ -1145,7 +1155,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          FROM support_conversation_reviews scr
          JOIN support_conversations sc ON sc.id = scr.conversation_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id = $1)
+           AND ($1::integer IS NULL OR sc.business_id = $1::integer)
          GROUP BY 1 ORDER BY 1 ASC`,
         [businessId, interval]
       ),
@@ -1163,7 +1173,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users u ON u.id = sa.user_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id = $1)
+           AND ($1::integer IS NULL OR sc.business_id = $1::integer)
          GROUP BY 1 ORDER BY avg_rating DESC, responses DESC`,
         [businessId, interval]
       ),
@@ -1178,7 +1188,7 @@ router.get('/csat/analytics', async (req, res, next) => {
          LEFT JOIN support_agents sa ON sa.id = sc.agent_id
          LEFT JOIN users au ON au.id = sa.user_id
          WHERE scr.created_at >= NOW() - $2::interval
-           AND ($1 IS NULL OR sc.business_id = $1)
+           AND ($1::integer IS NULL OR sc.business_id = $1::integer)
          ORDER BY scr.created_at DESC LIMIT 25`,
         [businessId, interval]
       ),

@@ -195,21 +195,23 @@ describe('support routes', () => {
     expect(mockQuery).toHaveBeenCalledTimes(2);
   });
 
-  test('creates a public support ticket for guest or mobile support requests', async () => {
+  test('creates a public support case for guest or mobile support requests', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] })
       // ADM-033: guests are never linked to an account by email, so there is
-      // no email-lookup query before the ticket INSERT.
+      // no email-lookup query before the case INSERT. One Case (Phase 2):
+      // the door writes support_conversations, never support_tickets.
       .mockResolvedValueOnce({
         rows: [{
-          id: 'ticket-1',
-          ticket_number: 'SUP-101',
-          subject: 'Inventory sync issue',
-          name: 'Guest User',
+          id: 'case-1',
+          case_number: 101,
+          status: 'open',
           priority: 'normal',
           created_at: '2026-06-24T00:00:00.000Z',
         }],
       })
+      .mockResolvedValueOnce({ rows: [{ id: 'message-1' }] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] });
 
@@ -225,23 +227,28 @@ describe('support routes', () => {
       });
 
     expect(res.status).toBe(201);
-    expect(res.body.ticket_id).toBe('ticket-1');
-    expect(res.body.ticket_number).toBe('SUP-101');
-    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_tickets/.test(sql))).toBe(true);
-    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_messages/.test(sql))).toBe(true);
+    expect(res.body.ticket_id).toBe('case-1');
+    expect(res.body.case_id).toBe('case-1');
+    expect(res.body.ticket_number).toBe(101);
+    expect(res.body.case_number).toBe(101);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_conversations/.test(sql))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toBe(true);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_tickets/.test(sql))).toBe(false);
     // ADM-033: no account planting via email for guests.
     expect(mockQuery.mock.calls.some(([sql]) => /LOWER\(email\)/.test(sql))).toBe(false);
-    const ticketInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
-    expect(ticketInsert[1][0]).toBeNull(); // user_id
+    const caseInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
+    expect(caseInsert[1][1]).toBeNull(); // customer_id
+    expect(caseInsert[1][2]).toBe('Guest User'); // guest_name
   });
 
-  test('replays a committed legacy support request without creating a second ticket', async () => {
+  test('replays a committed support request without creating a second case', async () => {
     const clientRequestId = '22222222-2222-4222-8222-222222222222';
     mockQuery
       .mockResolvedValueOnce({ rows: [] })
       // ADM-033: no guest email lookup before the INSERT.
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 1001 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: '2026-06-24T00:00:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ customer_id: null, guest_email: 'guest@example.com', metadata: {} }] })
       .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())
@@ -255,50 +262,63 @@ describe('support routes', () => {
       });
 
     expect(res.status).toBe(200);
-    expect(res.body.ticket_id).toBe('ticket-1');
-    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_messages/.test(sql))).toBe(false);
+    expect(res.body.ticket_id).toBe('case-1');
+    expect(res.body.case_number).toBe(1001);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toBe(false);
   });
 
-  test('replays an authenticated ticket reply without changing ticket state twice', async () => {
-    const clientMessageId = '33333333-3333-4333-8333-333333333333';
+  test('idempotency replay under the wrong person conflicts and leaks no ticket (D-2944)', async () => {
+    const clientRequestId = '44444444-4444-4444-8444-444444444444';
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ ...authUserRow() }] })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', status: 'waiting_user', assigned_to: null, ticket_number: 1001, subject: 'Help', name: 'Mobile', email: 'mobile@example.com' }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 'message-1', ticket_id: 'ticket-1', content: 'Following up', client_message_id: clientMessageId }] });
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: '2026-06-24T00:00:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ customer_id: null, guest_email: 'owner@example.com', metadata: {} }] })
+      .mockResolvedValueOnce({ rows: [] });
 
     const res = await request(buildApp())
-      .post('/api/support/my-tickets/ticket-1/reply')
-      .set('Authorization', authHeader())
-      .send({ content: 'Following up', clientMessageId });
-
-    expect(res.status).toBe(200);
-    expect(res.body.message.id).toBe('message-1');
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_tickets/.test(sql))).toBe(false);
-  });
-
-  test('lists the signed-in user support tickets', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ ...authUserRow(), id: ADMIN_ID, role: 'super_admin' }] })
-      .mockResolvedValueOnce({
-        rows: [{
-          id: 'ticket-1',
-          ticket_number: 'SUP-101',
-          subject: 'Inventory sync issue',
-          category: 'technical',
-          priority: 'normal',
-          status: 'open',
-          message_count: '1',
-        }],
+      .post('/api/support/request')
+      .set('Idempotency-Key', clientRequestId)
+      .send({
+        name: 'Someone Else',
+        email: 'someone@example.com',
+        subject: 'Inventory sync issue',
+        message: 'Inventory did not sync after retrying.',
       });
 
-    const res = await request(buildApp())
-      .get('/api/support/my-tickets')
-      .set('Authorization', authHeader());
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('support_request_conflict');
+    expect(res.body.ticket_id).toBeUndefined();
+    expect(res.body.ticket_number).toBeUndefined();
+  });
 
-    expect(res.status).toBe(200);
-    expect(res.body.tickets).toHaveLength(1);
-    expect(res.body.tickets[0].ticket_number).toBe('SUP-101');
+  test('signed-in ticket identity comes from the session, not supplied fields (D-2942)', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ ...authUserRow() }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-2', case_number: 1002, status: 'open', priority: 'normal', created_at: '2026-06-24T00:00:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'message-1' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const res = await request(buildApp())
+      .post('/api/support/request')
+      .set('Authorization', authHeader())
+      .send({
+        name: 'Someone Else',
+        email: 'someone@example.com',
+        subject: 'Help',
+        message: 'Please help.',
+        area: 'general',
+      });
+
+    expect(res.status).toBe(201);
+    const caseInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
+    // Identity is the session: the case links the account and carries
+    // no guest name/email at all (D-2942 on the case write path).
+    expect(caseInsert[1][1]).toBe(USER_ID);
+    expect(caseInsert[1][2]).toBeNull();
+    expect(caseInsert[1][3]).toBeNull();
   });
 
   test('keeps multipart false internal flag as a public support reply', async () => {

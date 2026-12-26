@@ -58,7 +58,7 @@ function fractionBps(cumulativeMinor, originalMinor) {
 async function planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund }) {
   const orderResult = await client.query(
     `SELECT id, customer_id, status, refund_reason, total_cents,
-            bonus_paid_minor, currency_code
+            bonus_paid_minor, credit_paid_minor, currency_code
        FROM marketplace_orders
       WHERE id = $1
       FOR UPDATE`,
@@ -141,9 +141,26 @@ async function planRefundOnClient(client, { orderId, requestedAmountCents, fullR
     const targetAfter = Math.floor((spentMinor * bpsAfter) / 10000);
     bonusShareMinor = Math.max(0, targetAfter - restoredMinor);
   }
+  // D-3168: main Credit restores at par by the same cumulative
+  // cash fraction; the approval amount is total value returned
+  // (cash + Bonus share + Credit share), pinned like the bonus.
+  const creditPaidMinor = Math.max(0, Number(order.credit_paid_minor) || 0);
+  let creditShareMinor = 0;
+  if (creditPaidMinor > 0) {
+    if (order.currency_code
+      && String(order.currency_code).toUpperCase() !== currencyCode) {
+      throw new AppError('Order Credit and payment currencies do not match', 409, 'refund_currency_mismatch');
+    }
+    const creditRestored = await require('./marketplaceCreditTender')
+      .creditRestoredMinor(client, orderId);
+    const bpsAfter = fractionBps(alreadyRefunded + amountCents, Number(transaction.amount_cents));
+    const targetAfter = Math.floor((creditPaidMinor * bpsAfter) / 10000);
+    creditShareMinor = Math.max(0, targetAfter - creditRestored);
+  }
   return {
     order, transaction, amountCents, alreadyRefunded, bonusPaidMinor,
-    bonusShareMinor, totalApprovalCents: amountCents + bonusShareMinor,
+    bonusShareMinor, creditPaidMinor, creditShareMinor,
+    totalApprovalCents: amountCents + bonusShareMinor + creditShareMinor,
     currencyCode,
   };
 }
@@ -159,6 +176,8 @@ function assertRefundPins(plan, expectedRefund, approvalExecution) {
     || mismatch(pins.alreadyRefundedCents, plan.alreadyRefunded)
     || mismatch(pins.bonusPaidMinor, plan.bonusPaidMinor)
     || mismatch(pins.bonusShareMinor, plan.bonusShareMinor)
+    || mismatch(pins.creditPaidMinor, plan.creditPaidMinor)
+    || mismatch(pins.creditShareMinor, plan.creditShareMinor)
     || mismatch(pins.totalApprovalCents, plan.totalApprovalCents)
     || (approvalExecution && Number(approvalExecution.amountCents) !== plan.totalApprovalCents)) {
     throw new AppError(
@@ -326,11 +345,52 @@ async function settleRefund(reservation, providerRefund) {
     if (fullRefund) {
       const { restockStockForOrder } = require('./marketplaceStock');
       await restockStockForOrder(client, reservation.order.id);
-      // D-2478: a full refund releases the promo usage slot in the
-      // same transaction; a partial refund keeps the redemption
-      // (the buyer kept part of the discounted order).
-      await require('./promoRedemptionService').reversePromo(client, {
-        surface: 'marketplace', referenceId: reservation.order.id, reason: 'order_refunded' });
+    }
+    // D-2580: every settled refund pro-rates the promo by the
+    // cumulative value returned (cash plus the bonus share restored
+    // at par) against the discounted order total, in this same
+    // transaction. A partial refund reverses that share of the
+    // platform funding and keeps the usage slot (the buyer kept part
+    // of the order); reaching the full total reverses the discount
+    // in full and releases the slot. Idempotent per refund row.
+    // D-3168: restore main Credit cumulatively in this same
+    // transaction as the refund settlement. Failure rolls the
+    // settlement back; the reservation reconciles and retries, so
+    // the buyer is never short the Credit share of a refund.
+    {
+      const creditPaid = Math.max(0, Number(updatedOrder.rows[0]?.credit_paid_minor) || 0);
+      const charge = Number(transaction.amount_cents || 0);
+      if (creditPaid > 0) {
+        const target = charge > 0
+          ? Math.floor((creditPaid * nextRefunded) / charge) : creditPaid;
+        await require('./marketplaceCreditTender').restoreCreditTenderInTransaction(client, {
+          orderId: reservation.order.id, creditPaidMinor: creditPaid,
+          targetMinor: target, reason: 'order_refund',
+        });
+      }
+    }
+    {
+      const orderTotal = Number(updatedOrder.rows[0]?.total_cents || 0);
+      const bonusPaid = Math.max(0, Number(updatedOrder.rows[0]?.bonus_paid_minor) || 0);
+      const creditPaid = Math.max(0, Number(updatedOrder.rows[0]?.credit_paid_minor) || 0);
+      const charge = Number(transaction.amount_cents || 0);
+      const bonusReturned = charge > 0
+        ? Math.floor((bonusPaid * nextRefunded) / charge) : bonusPaid;
+      const creditReturned = charge > 0
+        ? Math.floor((creditPaid * nextRefunded) / charge) : creditPaid;
+      if (orderTotal > 0) {
+        await require('./promoRedemptionService').applyPromoValueReturn(client, {
+          surface: 'marketplace', referenceId: reservation.order.id,
+          kind: 'refund',
+          cumulativeValueCents: Math.min(orderTotal, nextRefunded + bonusReturned + creditReturned),
+          originalValueCents: orderTotal,
+          currencyCode: transaction.currency || null,
+          reason: fullRefund ? 'order_refunded' : 'order_partially_refunded',
+          sourceReference: providerRefund.id,
+          actorUserId: refund.actor_user_id || null,
+          idempotencyKey: `marketplace-refund:${refund.id}:promo`,
+        });
+      }
     }
     let returnRefunded = null;
     if (fullRefund) {
@@ -383,7 +443,8 @@ async function notifyMarketplaceRefundSucceeded(result, breakdown = null) {
     actionUrl: order?.id != null ? `/orders/${order.id}` : null,
     cashAmountCents: breakdown?.cashAmountCents
       ?? Number(refund.amount_cents),
-    bonusShareMinor: breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0,
+    bonusShareMinor: (breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0)
+      + (breakdown?.creditShareMinor ?? result?.creditShareMinor ?? 0),
     totalApprovalCents: breakdown?.totalApprovalCents
       ?? result?.totalApprovalCents
       ?? Number(refund.amount_cents) + (breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0),
@@ -458,7 +519,7 @@ const BONUS_ONLY_REFUNDABLE_STATUSES = REFUNDABLE_STATUSES;
 
 async function probeBonusOnlyOrder(orderId) {
   const { rows } = await pool.query(
-    `SELECT o.id, o.customer_id, o.status, o.total_cents, o.bonus_paid_minor, o.discount_cents,
+    `SELECT o.id, o.customer_id, o.status, o.total_cents, o.bonus_paid_minor, o.credit_paid_minor, o.discount_cents,
             o.currency_code,
             mt.id AS transaction_id, mt.amount_cents, mt.payment_intent_id, mt.currency
        FROM marketplace_orders o
@@ -472,8 +533,9 @@ async function probeBonusOnlyOrder(orderId) {
   // D-2478: zero-charge orders settle locally whether Bonus Credit,
   // a promo, or both covered the total (promo:/bonus: marker).
   const isBonusOnly = Number(row.amount_cents) === 0
-    && /^(bonus|promo):/.test(String(row.payment_intent_id || ''))
+    && /^(bonus|promo|credit):/.test(String(row.payment_intent_id || ''))
     && (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0
+      || Math.max(0, Number(row.credit_paid_minor) || 0) > 0
       || Math.max(0, Number(row.discount_cents) || 0) > 0);
   return isBonusOnly ? row : null;
 }
@@ -500,6 +562,14 @@ async function reconcileBonusOnlyAftermath(row, orderId) {
       userId: row.customer_id, currencyCode: bonusOnlyCurrency(row),
       referenceType: 'marketplace_order', referenceId: String(orderId),
       reason: 'bonus_only_refund',
+    });
+  }
+  // D-3168: Credit-only zero-charge orders refund their Credit in
+  // full through the same cumulative restore (idempotent replay).
+  if (Math.max(0, Number(row.credit_paid_minor) || 0) > 0) {
+    await require('./marketplaceCreditTender').restoreCreditTender({
+      orderId, creditPaidMinor: Number(row.credit_paid_minor),
+      reason: 'zero_charge_refund',
     });
   }
 }
@@ -536,7 +606,7 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       movementType: dualApproval.movementType,
       forceQueue: true,
       referenceKey: dualApproval.referenceKey,
-      amountCents: Math.max(0, Number(row.bonus_paid_minor) || 0),
+      amountCents: Math.max(0, Number(row.bonus_paid_minor) || 0) + Math.max(0, Number(row.credit_paid_minor) || 0),
       currencyCode: bonusOnlyCurrency(row),
       requestedBy: dualApproval.requestedBy,
       idempotencyKey: dualApproval.idempotencyKey,
@@ -545,8 +615,11 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
         cashAmountCents: 0,
         bonusShareMinor: Math.max(0, Number(row.bonus_paid_minor) || 0),
         bonusPaidMinor: Math.max(0, Number(row.bonus_paid_minor) || 0),
+        creditShareMinor: Math.max(0, Number(row.credit_paid_minor) || 0),
+        creditPaidMinor: Math.max(0, Number(row.credit_paid_minor) || 0),
         alreadyRefundedCents: 0,
-        totalApprovalCents: Math.max(0, Number(row.bonus_paid_minor) || 0),
+        totalApprovalCents: Math.max(0, Number(row.bonus_paid_minor) || 0)
+          + Math.max(0, Number(row.credit_paid_minor) || 0),
       },
     });
     if (gate.queued) {
@@ -575,8 +648,9 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
     const tx = lockedTx.rows[0];
     if (!tx || Number(tx.order_id) !== Number(orderId)
       || Number(tx.amount_cents) !== 0
-      || !/^(bonus|promo):/.test(String(tx.payment_intent_id || ''))
+      || !/^(bonus|promo|credit):/.test(String(tx.payment_intent_id || ''))
       || (Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0
+        && Math.max(0, Number(order.credit_paid_minor) || 0) <= 0
         && Math.max(0, Number(order.discount_cents) || 0) <= 0)) {
       throw new AppError('Order is not a zero-charge order', 409, 'order_not_bonus_only');
     }
@@ -586,7 +660,10 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       amountCents: 0, alreadyRefunded: 0,
       bonusPaidMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
       bonusShareMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
-      totalApprovalCents: Math.max(0, Number(order.bonus_paid_minor) || 0),
+      creditPaidMinor: Math.max(0, Number(order.credit_paid_minor) || 0),
+      creditShareMinor: Math.max(0, Number(order.credit_paid_minor) || 0),
+      totalApprovalCents: Math.max(0, Number(order.bonus_paid_minor) || 0)
+        + Math.max(0, Number(order.credit_paid_minor) || 0),
     }, expectedRefund, approvalExecution);
     const updatedOrder = await client.query(
       `UPDATE marketplace_orders
@@ -676,6 +753,8 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
         cashAmountCents: plan.amountCents,
         bonusShareMinor: plan.bonusShareMinor,
         bonusPaidMinor: plan.bonusPaidMinor,
+        creditShareMinor: plan.creditShareMinor,
+        creditPaidMinor: plan.creditPaidMinor,
         alreadyRefundedCents: plan.alreadyRefunded,
         totalApprovalCents: plan.totalApprovalCents,
         orderStatus: plan.order.status,
@@ -686,6 +765,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
         order: plan.order, transaction: plan.transaction,
         refund: { id: null, status: 'pending', amount_cents: plan.amountCents, provider_refund_id: null },
         bonusShareMinor: plan.bonusShareMinor,
+        creditShareMinor: plan.creditShareMinor,
         totalApprovalCents: plan.totalApprovalCents,
         replay: !!gate.replay, dualApproval: gate,
       };
@@ -721,6 +801,8 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   await notifyMarketplaceRefundSucceeded(result, {
     cashAmountCents: Number(reservation.refund.amount_cents),
     bonusShareMinor: reservation.bonusShareMinor || 0,
+    creditShareMinor: reservation.creditShareMinor || 0,
+    creditShareMinor: reservation.creditShareMinor || 0,
     totalApprovalCents: reservation.totalApprovalCents
       || Number(reservation.refund.amount_cents),
   });
@@ -729,6 +811,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   return {
     ...result,
     bonusShareMinor: reservation.bonusShareMinor || 0,
+    creditShareMinor: reservation.creditShareMinor || 0,
     totalApprovalCents: reservation.totalApprovalCents
       || Number(reservation.refund.amount_cents),
   };
@@ -789,6 +872,8 @@ async function reconcileMarketplaceRefundReservation(reservation) {
   await notifyMarketplaceRefundSucceeded(result, {
     cashAmountCents: Number(reservation.refund.amount_cents),
     bonusShareMinor: reservation.bonusShareMinor || 0,
+    creditShareMinor: reservation.creditShareMinor || 0,
+    creditShareMinor: reservation.creditShareMinor || 0,
     totalApprovalCents: reservation.totalApprovalCents
       || Number(reservation.refund.amount_cents),
   });

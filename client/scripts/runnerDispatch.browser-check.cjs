@@ -102,6 +102,10 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
                       presence: { online: true, gps_status: 'granted' }, active_custody: 1, cash_outstanding_cents: 1500 },
                     { user_id: 'rep-1', role: 'representative', display_name: 'Rob Rep', can_take_runner_work: false,
                       presence: { online: false, gps_status: 'unknown' }, active_custody: 0, cash_outstanding_cents: 0 },
+                    { user_id: 'indy-1', role: 'independent_runner', tier: 'independent', display_name: 'Indy Independent',
+                      can_take_runner_work: true, independent_blockers: [], bond_currency: 'USD',
+                      bond_free_cents: 48000, bond_reserved_cents: 2000,
+                      presence: { online: true, gps_status: 'granted' }, active_custody: 1, cash_outstanding_cents: 2000 },
                   ],
                   optimization: {
                     enabled: true, mode: 'advisory', auto_assign: false,
@@ -125,6 +129,32 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
                   viewer: { user_id: 'manager-1', can_manage: true },
                 }};
                 if (url.endsWith('/runner/settlements')) return { data: { settlements: [], viewer: { user_id: 'manager-1', can_manage: true } } };
+                if (url.endsWith('/runner/independent/me')) return { data: { independent: null } };
+                if (url.endsWith('/runner/independent/stores/2')) return { data: {
+                  settings: { independent_offers_enabled: true, max_cash_cents: null, currency_code: 'USD' },
+                  members: [{ user_id: 'indy-1', email: 'indy@example.invalid', store_status: 'active',
+                    profile_status: 'active', vehicle_type: 'moto', vehicle_verified: true,
+                    identity_verified: true, appeal_status: null, bond_currency: 'USD',
+                    bond_available_cents: 50000, bond_reserved_cents: 2000, bond_free_cents: 48000,
+                    live_reservations: 1, pending_slash_requests: 0 }],
+                } };
+                if (url.endsWith('/runner/independent/stores/2/bond')) return { data: {
+                  reservations: [{ id: 5, task_id: 11, runner_user_id: 'indy-1', amount_cents: 2000,
+                    slashed_cents: 0, currency_code: 'USD', status: 'reserved' }],
+                  slash_requests: [],
+                } };
+                if (url.endsWith('/runner/independent/stores/2/reconciliation')) return { data: { reconciliation: {
+                  totals: [{ currency_code: 'USD', earnings_cents: 700, paid_cents: 0,
+                    pending_cents: 700, cash_owed_cents: 2000 }],
+                  breaks: [], reconciled: true, truncated: false,
+                } } };
+                if (url.endsWith('/runner/independent/stores/2/fairness-audit')) return { data: { fairness: {
+                  window_days: 30, decline_never_ranking_input: true,
+                  summary: { assigned: 2, completed: 1, declines: 1, flags: 0 },
+                  runners: [{ runner_user_id: 'indy-1', display_name: 'Indy Independent',
+                    tier: 'independent', assigned: 2, declines: 1, avg_payout_cents: 700 }],
+                  flags: [],
+                } } };
                 if (url.endsWith('/runner/offline/conflicts')) return { data: { conflicts: window.conflicts || [], viewer: { user_id: 'manager-1', can_manage: true } } };
                 return { data: {} };
               },
@@ -232,6 +262,16 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     const assignOptions = await page.getByLabel(tr.selectRunner).locator('option').allTextContents();
     assert.ok(assignOptions.some((o) => o.includes('Rita Runner')));
     assert.ok(!assignOptions.some((o) => o.includes('Rob Rep')));
+    // Bond / payout / fairness remainder: independent roster row with
+    // bond free cover, manager bond + reconciliation + fairness truth.
+    await page.locator('.fd-runner-roster-row strong', { hasText: 'Indy Independent' }).waitFor();
+    await page.getByText(tr.rosterIndependent, { exact: false }).first().waitFor();
+    await page.getByText(tr.bondTitle).first().waitFor();
+    await page.getByText(tr.reconTitle).waitFor();
+    await page.getByText(tr.reconOk).waitFor();
+    await page.getByText(tr.fairTitle).waitFor();
+    await page.getByText(tr.fairNoFlags).waitFor();
+    await page.getByRole('button', { name: tr.bondDeposit, exact: true }).waitFor();
     // Decline then undo.
     await page.getByRole('button', { name: tr.decline, exact: true }).click();
     await page.getByRole('button', { name: tr.undoDecline, exact: true }).waitFor();
@@ -267,6 +307,8 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     await page.evaluate(() => window.arabic());
     await page.getByText(ar.food.runner.dispatchBoard).waitFor();
     await page.getByText(ar.food.runner.optimizationTitle).waitFor();
+    await page.getByText(ar.food.runner.bondTitle).first().waitFor();
+    await page.getByText(ar.food.runner.fairTitle).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
     assert.deepEqual(errors, []);
   } finally {

@@ -1,4 +1,204 @@
 {
+  "pricingPage": {
+    "title": "Precios",
+    "heading": "Precios simples. Sin cargos ocultos.",
+    "subtitle": "Únete gratis. Consulta las tarifas publicadas, estima el desglose del pago y revisa el total exacto antes de confirmar.",
+    "loading": "Cargando precios.",
+    "loadError": "No se pudieron cargar los precios. Inténtelo de nuevo.",
+    "free": "Gratis",
+    "noCommission": "Sin comisión",
+    "inviteOnly": "Solo por invitación",
+    "pricedInDashboard": "Sin precio todavía",
+    "processingNote": "Las tarifas de procesamiento de tarjeta del proveedor de pagos son aparte y no están incluidas arriba.",
+    "cashbackEstimate": "Reembolso estimado",
+    "defaultRateNote": "Esta es la tarifa predeterminada. La tarifa exacta asignada se muestra antes de confirmar.",
+    "defaultRate": "{{rate}}% predeterminado",
+    "minimumFee": "mínimo {{amount}}",
+    "upToRate": "Hasta {{rate}}%",
+    "paidByCustomer": "Pagado por el cliente",
+    "paidBySeller": "Pagado por el vendedor",
+    "calculator": "Calculadora de cargos",
+    "amount": "Monto",
+    "channel": "Canal",
+    "currency": "Moneda",
+    "country": "País",
+    "payment": "Pago",
+    "payCard": "Tarjeta",
+    "payCredit": "Crédito OxSteed",
+    "payCash": "Efectivo",
+    "customerPays": "El cliente paga",
+    "oxsteedFee": "Cargo de OxSteed",
+    "sellerReceives": "El vendedor recibe",
+    "cashback": "Reembolso ganado",
+    "payoutTiming": "El pago se libera cuando el trabajo o el pedido termina.",
+    "quoteUnavailable": "La cotización no se pudo cargar. Inténtalo de nuevo.",
+    "quoteLoading": "Calculando la división…",
+    "quoteInvalidAmount": "Ingresa un monto positivo dentro de la precisión y el máximo indicados.",
+    "countryUS": "Estados Unidos",
+    "countryHT": "Haití",
+    "quoteRate": "Tarifa",
+    "quoteMinimum": "La tarifa mínima se aplica a este monto.",
+    "quoteCapped": "La tarifa tiene un tope para este monto.",
+    "trustHeading": "Cómo se mantienen precios honestos",
+    "trustNoHidden": "La tarifa de OxSteed es su propia línea antes de confirmar. Las tarifas mínimas se muestran junto a la tasa.",
+    "trustTemplatesFree": "Todas las plantillas de perfil comercial son gratis.",
+    "trustFirstVerifyFree": "Su primera verificación requerida es gratis.",
+    "trustCashback": "El reembolso en Bonus Credit es una estimación hasta que se consolida tras el período de disputa, y se retira si se reembolsa un pago.",
+    "trustRefunds": "Si se reembolsa un pago, la tarifa de OxSteed relacionada se maneja con el reembolso.",
+    "personas": {
+      "customers": "Clientes",
+      "helpers": "Ayudantes",
+      "businesses": "Negocios",
+      "restaurants": "Restaurantes",
+      "retail": "Comercio",
+      "stations": "Estaciones",
+      "verify": "Verificación"
+    },
+    "channels": {
+      "job": "Trabajo de ayudante",
+      "food": "Pedido de restaurante",
+      "retail": "Productos minoristas",
+      "qr": "Pago QR",
+      "invoice": "Factura comercial",
+      "delivery": "Entrega local",
+      "consulting": "Consultoría",
+      "logistics": "Logística",
+      "consulting_starter": "Consultoría, plan Starter",
+      "consulting_pro": "Consultoría, plan Pro",
+      "consulting_elite": "Consultoría, plan Elite",
+      "consulting_broker": "Consultoría, plan Broker",
+      "featured_placement": "Ubicación destacada",
+      "templates": "Plantillas comerciales",
+      "pro_subscription": "Suscripción Pro",
+      "station_cashout": "Retiro en estación",
+      "verify_optional": "Verificación opcional",
+      "verify_optional_credit": "Verificación opcional con Crédito",
+      "verify_first_required": "Primera verificación requerida"
+    },
+    "channelNotes": {
+      "job": "Tarifas de plataforma en trabajos protegidos pagados a través de OxSteed. Revisa la tarifa antes de confirmar.",
+      "food": "Comisión de plataforma en pedidos de restaurantes. Los gastos de procesamiento de tarjeta son independientes.",
+      "retail": "Comisión de plataforma en pedidos minoristas.",
+      "qr": "Comisión de plataforma en pagos QR. Los gastos de procesamiento de tarjeta son independientes.",
+      "invoice": "Comisión de plataforma en facturas comerciales pagadas con tarjeta.",
+      "delivery": "Tarifa de plataforma en entregas. El precio de la entrega depende de la distancia y del paquete y se cotiza antes de confirmar.",
+      "consulting": "Recorte predeterminado de OxSteed en consultoría completada. Cada consultor puede fijar uno mayor y el exacto se muestra antes de empezar.",
+      "logistics": "Margen predeterminado de OxSteed en pedidos de logística. El margen exacto y el costo total se muestran antes de confirmar.",
+      "consulting_starter": "Comisión sobre consultoría completada en el plan Starter.",
+      "consulting_pro": "Comisión sobre consultoría completada en el plan Pro.",
+      "consulting_elite": "Comisión sobre consultoría completada en el plan Elite.",
+      "consulting_broker": "Comisión cuando un corredor media el trabajo.",
+      "featured_placement": "Aún no disponible para compra.",
+      "templates": "Todas las plantillas de perfil comercial son gratis. Sin compra, sin prueba, sin muro de pago.",
+      "pro_subscription": "Pro es solo por invitación hasta su graduación. Sin precio público hasta entonces.",
+      "station_cashout": "Las estaciones publican un margen dentro de esta banda. El margen exacto y el efectivo se muestran antes de confirmar.",
+      "verify_optional": "Distintivo de identidad opcional. Consulta la moneda publicada.",
+      "verify_optional_credit": "Precio publicado de verificación opcional con OxSteed Credit.",
+      "verify_first_required": "Precio publicado de la primera verificación obligatoria."
+    },
+    "publishedHeading": "Tarifas publicadas de la plataforma",
+    "publishedNote": "Elige un país y una moneda para ver las condiciones publicadas en el registro. La calculadora estima el desglose según el método de pago seleccionado.",
+    "audience": "Precios por tipo de usuario",
+    "noPublishedRates": "No hay un precio público para este tipo de usuario y esta selección.",
+    "ceilingLabel": "Margen máximo",
+    "defaultLabel": "Tarifa predeterminada",
+    "minimumLabel": "Tarifa mínima",
+    "maximumLabel": "Tarifa máxima",
+    "capLabel": "Límite porcentual",
+    "pricedCurrencyOnly": "Este precio fijo se publica solo en {{currency}}.",
+    "scopedJobNote": "Las tarifas de trabajo pueden depender del país y del método de pago. Usa la calculadora para la selección actual.",
+    "estimateForChannel": "Estimar tarifa",
+    "calculatorNote": "Elige un servicio y un método de pago. Es una estimación, no un pago ni una cotización final.",
+    "precisionHint": "Usa hasta {{digits}} decimales, sin separadores de miles. Máximo de la calculadora: {{max}}.",
+    "estimateScope": "Estimación para {{country}} · {{currency}}.",
+    "estimateHeading": "Desglose estimado",
+    "feePayer": "Quién paga la tarifa",
+    "cashReceived": "Efectivo recibido (con margen máximo)",
+    "creditSubmitted": "Crédito entregado",
+    "bandEstimateNote": "El retiro de efectivo usa aquí el margen máximo publicado. La estación cotiza su margen real antes de confirmar.",
+    "taxNote": "Los impuestos no están incluidos en esta estimación."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Importe ({{currency}})",
+    "minimumMinor": "Subtotal mínimo (unidades monetarias menores enteras, {{currency}})",
+    "invalid": "Introduce importes válidos con la precisión de la moneda del restaurante.",
+    "unavailable": "No se pudo verificar la moneda o el importe. Actualiza antes de realizar cambios."
+  },
+  "trust": {
+    "title": "Confianza y verificación",
+    "yourStatusTitle": "Tu estado de verificación",
+    "backgroundNotPassed": "No consta una verificación de antecedentes aprobada",
+    "safetySummary": "Encuentra consejos prácticos para contratar, trabajar con otros y mantenerte a salvo en OxSteed.",
+    "safetyPrompt": "¿Necesitas consejos de seguridad?",
+    "workLabel": "Reseñas y trabajos completados",
+    "identityLabel": "Verificación de identidad",
+    "knowWhatTitle": "Qué debes comprobar",
+    "guestStatus": "Inicia sesión para ver tu estado",
+    "redesignLead": "Entiende qué significa la verificación, qué puedes comprobar y dónde obtener ayuda.",
+    "headline": "La confianza se gana, no se proclama.",
+    "metaTitle": "Confianza y verificación | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "Se usa para el enlace de puestos abiertos, no para calcular los salarios.",
+        "findInsightsBody": "Busca un puesto y elige una moneda o un país para ver los datos salariales disponibles.",
+        "findInsights": "Consulta datos salariales",
+        "aggregation": "Cómo se usan los informes",
+        "workerReports": "Informes salariales anónimos",
+        "postedRangesBody": "Rangos salariales de las ofertas de empleo de OxSteed que incluyen detalles de remuneración.",
+        "postedRanges": "Rangos salariales publicados",
+        "howInsightsWork": "Cómo funcionan los datos salariales",
+        "insightTitle": "Descubre cuánto se paga por el trabajo."
+      },
+      "resourcesKicker": "Recursos profesionales"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "Confianza y verificación",
+    "community": "Comunidad"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "Explora las guías de uso.",
+        "lead": "Elige cómo usas OxSteed y sigue los pasos de principio a fin.",
+        "kicker": "Una guía práctica"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "Explora colaboradores locales, empleos, habilidades, historias del vecindario y normas de la comunidad en OxSteed.",
+    "metaTitle": "Comunidad | OxSteed",
+    "resources": {
+      "aboutBody": "Estos recursos te conectan con funciones que ya están disponibles en OxSteed. No hay un tablón ni un canal comunitario independiente al que unirse.",
+      "aboutTitle": "Participa en tu comunidad",
+      "reportBody": "Avísanos si algo requiere atención.",
+      "reportTitle": "Informa de un problema",
+      "respectBody": "Las normas de nuestra comunidad.",
+      "respectTitle": "Respeto",
+      "privacyBody": "Cómo gestionamos tu información.",
+      "privacyTitle": "Privacidad",
+      "welcomeTitle": "Hagamos que nuestra comunidad sea acogedora.",
+      "storiesCta": "Leer el blog",
+      "storiesBody": "Ejemplos reales y consejos útiles de personas que trabajan en sus comunidades.",
+      "storiesTitle": "Historias locales",
+      "learnCta": "Explorar guías de bricolaje",
+      "learnBody": "Desarrolla habilidades prácticas con guías claras, paso a paso, para trabajos reales.",
+      "learnTitle": "Aprende una habilidad",
+      "careersCta": "Explorar empleos",
+      "careersBody": "Explora ofertas de empleo y formas de participar en los negocios de tu zona.",
+      "careersTitle": "Encuentra oportunidades locales",
+      "offerBody": "Publica lo que necesitas, desde proyectos a corto plazo hasta apoyo continuo.",
+      "offerTitle": "Ofrece o solicita ayuda",
+      "helpersCta": "Explorar colaboradores",
+      "helpersBody": "Conecta con colaboradores locales para tareas cotidianas en tu hogar, propiedad o negocio.",
+      "helpersTitle": "Encuentra ayuda local",
+      "lead": "Encuentra a las personas, oportunidades e historias que hacen funcionar tu vecindario.",
+      "headline": "Conecta con tu comunidad.",
+      "kicker": "Recursos locales"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Planea tu visita",
     "steps": "Pasos para solicitar una reserva",
@@ -1707,10 +1907,15 @@
     "services": "Servicios",
     "help": "Ayuda",
     "compactTagline": "Ayuda local, comida y servicios empresariales.",
-    "teamAccess": "Acceso al equipo (Vortex)",
+    "teamAccess": "Acceso al equipo",
     "creditTerms": "Términos de OxSteed Credit",
     "yourAccess": "Tu OxSteed",
-    "systemStatus": "Estado del sistema"
+    "verification": "Verificación",
+    "needHand": "¿Necesitas ayuda?",
+    "needHandBody": "Chatea con soporte o contáctanos al correo y teléfono de arriba.",
+    "chatWithSupport": "Chatear con soporte",
+    "systemStatus": "Estado del sistema",
+    "vortexRoleUnavailable": "No disponible"
   },
   "nav": {
     "findHelp": "Buscar ayuda",
@@ -1719,6 +1924,7 @@
     "myWork": "Mi trabajo",
     "workspace": "Espacio de trabajo",
     "businessWorkspace": "Espacio del negocio",
+    "businessWorkspaceNamed": "{{name}} · Espacio del negocio",
     "foodOrders": "Pedidos de comida",
     "myApplications": "Mis solicitudes",
     "account": "Cuenta",
@@ -1832,9 +2038,12 @@
     "resumeCode": "Código de 6 dígitos",
     "resumeFailed": "Ese correo y código no coinciden. Revísalos e inténtalo de nuevo.",
     "resumeHelp": "¿Empezaste en otro dispositivo? Ingresa el correo y el código de 6 dígitos de ese registro para continuar donde quedaste.",
-    "resumeRestored": "Tus datos de registro se restauraron. Ingresa tu contraseña para continuar.",
+    "resumeRestored": "Se restauraron tus datos de registro. Introduce el mismo código de verificación de correo para terminar.",
     "resumeSubmit": "Continuar registro",
-    "resumeTitle": "Continúa un registro que empezaste"
+    "resumeTitle": "Continúa un registro que empezaste",
+    "inviteLoadFailed": "No se pudo comprobar tu invitación. Inténtalo de nuevo.",
+    "inviteActionFailed": "No se pudo confirmar la acción de invitación. Vuelve a comprobar la invitación pendiente.",
+    "referralPreviewFailed": "No se pudo cargar la información de referencia. Puedes reintentar o continuar sin ella."
   },
   "actions": {
     "cancel": "Cancelar",
@@ -1970,6 +2179,7 @@
     "success": "¡Reserva confirmada!"
   },
   "publicInvoice": {
+    "loadUnavailable": "No pudimos cargar esta factura ahora. Inténtalo de nuevo.",
     "loadingTitle": "Cargando factura",
     "unavailableTitle": "Factura no disponible",
     "notFound": "La factura no se encontró o ha vencido",
@@ -2012,6 +2222,7 @@
     "clarityBody": "Contacta a {{business}} antes de pagar si una línea no te resulta familiar.",
     "poweredBy": "Con tecnología de facturas seguras de OxSteed.",
     "statusLabels": {
+      "partial": "Pagada parcialmente",
       "draft": "Borrador",
       "sent": "Enviada",
       "issued": "Emitida",
@@ -2288,6 +2499,24 @@
       "cursorChanged": "El contexto del feed cambió. Actualiza para empezar de nuevo."
     },
     "spaces": {
+      "spaceName": "Nombre del espacio",
+      "spaceRegion": "Ciudad, región o condado",
+      "spaceDescription": "Descripción (opcional)",
+      "category": "Categoría",
+      "submitReview": "Enviar para revisión",
+      "submitting": "Enviando…",
+      "yourSuggestions": "Tus sugerencias",
+      "listEmpty": "Aún no se encontraron espacios.",
+      "categoryGeneral": "General",
+      "categoryFood": "Comida y restaurantes",
+      "categoryHelpers": "Ayuda local",
+      "categoryJobs": "Empleo y oportunidades",
+      "categoryBusinesses": "Negocios",
+      "categoryEvents": "Eventos",
+      "categoryMutualAid": "Ayuda mutua",
+      "statusPending": "Pendiente",
+      "statusApproved": "Aprobado",
+      "statusRejected": "Rechazado",
       "suggestionSubmitted": "Sugerencia de espacio enviada para revisión.",
       "suggestionError": "No pudimos enviar esa sugerencia.",
       "suggest": "Sugerir un espacio",
@@ -3159,7 +3388,9 @@
     "successTitle": "Solicitud recibida",
     "successMessage": "Su solicitud se registró para revisión. El marketing está desactivado en este navegador. Contacte privacy@oxsteed.com para seguimiento.",
     "errorRequired": "Ingresa tu correo electrónico.",
-    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde."
+    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde.",
+    "localOptOutApplied": "El marketing está desactivado en este navegador.",
+    "accountOptOutApplied": "También se registró la exclusión de venta o intercambio de datos de tu cuenta."
   },
   "accessibilityPage": {
     "title": "Declaración de accesibilidad",
@@ -3202,6 +3433,15 @@
     "cookiePolicy": "Política de Cookies",
     "gpc": "Global Privacy Control está activado. Marketing permanece desactivado."
   },
+  "legalPage": {
+    "home": "Inicio",
+    "effectiveDate": "Última actualización: {{date}}",
+    "sectionsAria": "Secciones de {{title}}",
+    "goBack": "Volver",
+    "goBackAria": "Volver a la página anterior",
+    "backToTop": "Volver arriba",
+    "backToTopAria": "Regresar al inicio de la página"
+  },
   "termsPage": {
     "title": "Condiciones del servicio",
     "loading": "Cargando condiciones del servicio…",
@@ -3240,6 +3480,19 @@
       "20": "20. Modificaciones de estas condiciones"
     }
   },
+  "privacyDataDownload": {
+    "downloadFailed": "No se pudo completar la descarga. Es posible que el enlace ya se haya utilizado. Solicita a soporte una nueva exportación.",
+    "downloadStartedBody": "Se solicitó a tu navegador que guardara el archivo de datos de privacidad. Guárdalo en un lugar seguro.",
+    "downloadingTitle": "Descargando tus datos…",
+    "downloadingBody": "Tu exportación se está descargando ahora.",
+    "downloadedTitle": "Descarga iniciada",
+    "downloadedBody": "Tu archivo de datos de privacidad se ha descargado. Guárdalo en un lugar seguro: el enlace funciona una vez y caduca 24 horas después de su envío.",
+    "successToast": "Tus datos de privacidad se están descargando.",
+    "errorTitle": "Enlace no válido o caducado",
+    "errorInvalidLink": "Este enlace de descarga no es válido. Pide a soporte una nueva exportación.",
+    "errorExpired": "Este enlace de descarga ha caducado o ya se usó (los enlaces funcionan una vez y duran 24 horas). Pide a soporte una nueva exportación.",
+    "backToPrivacy": "Volver a la configuración de privacidad"
+  },
   "privacyPage": {
     "title": "Política de privacidad",
     "lastUpdated": "Última actualización: 13 de octubre de 2026",
@@ -3266,6 +3519,46 @@
     }
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Aprobación de revendedor",
+      "reviewScope": "Las reglas y rutas son informativas, no aprobaciones. Los recuentos de la cola reflejan el ámbito de envíos autorizado actualmente.",
+      "visibleQueue": "Envíos visibles en estados de revisión",
+      "unknownRisk": "Rutas con riesgo desconocido",
+      "adminScope": "Acceso administrativo de lectura a toda la plataforma",
+      "hidden": "No visible",
+      "purchasable": "Se puede comprar",
+      "notPurchasable": "No se puede comprar",
+      "previewCount": "Mostrando {{shown}} de {{total}} registros",
+      "viewAll": "Ver todo"
+    },
+    "fulfillment": {
+      "viewAllocation": "Ver asignación",
+      "activeReceipts": "Recepciones activas",
+      "location": "Ubicación",
+      "tracking": "Número de seguimiento",
+      "carrier": "Transportista",
+      "deliveryMethod": "Método de entrega",
+      "destination": "Destino",
+      "products": "Productos",
+      "quality": "Puntuación de calidad",
+      "previous": "Anterior",
+      "pagination": "Páginas de resultados",
+      "limitedRecords": "Solo se muestran los registros devueltos por esta vista.",
+      "loadedRecords": "{{count}} registros cargados.",
+      "listRange": "Mostrando {{from}}–{{to}} de {{total}} registros.",
+      "receiptAccess": "Las recepciones de inventario están disponibles para el personal de almacén.",
+      "accessUnavailable": "Esta sección no está disponible con tu acceso actual."
+    },
+    "marketplace": {
+      "inactiveRules": "Reglas inactivas o sin confirmar",
+      "publishedRulesHint": "Las reglas publicadas pueden aplicarse junto con las comprobaciones de productos, categorías y cuentas. Esta lista no constituye una aprobación.",
+      "scopeUnavailable": "Los datos de este espacio de trabajo no están disponibles.",
+      "businessSelectionRequired": "Elige una empresa elegible antes de crear un programa.",
+      "casesEmptyNote": "No hay reclamaciones ni casos de reembolso registrados.",
+      "casesRecordedNote": "Todas las reclamaciones y casos de reembolso registrados, sin importar su estado.",
+      "claimsRecorded": "{{count}} reclamaciones registradas",
+      "loadedRecords": "Registros cargados"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "¿Descartar los cambios sin guardar?",
@@ -3949,10 +4242,16 @@
       "manualApprovalRequired": "Se requiere aprobación manual",
       "noLanes": "Aún no se publicaron datos de riesgo de rutas.",
       "riskTiers": {
+        "prohibited": "No permitido en esta ruta",
+        "restricted": "Revisión manual de cumplimiento",
+        "managed": "Diligencia debida reforzada",
+        "low": "Tramitación estándar",
         "title": "Niveles de riesgo"
       }
     },
     "finance": {
+      "loadedScopeUnknown": "Se muestran {{loaded}} pedidos. El total no está disponible; las cifras corresponden solo a estos pedidos.",
+      "loadedScope": "Se muestran {{loaded}} de {{total}} pedidos. Las cifras corresponden solo a estos pedidos.",
       "title": "Finanzas de logistica",
       "subtitle": "Resumen del valor comprometido, tarifas y economia de ordenes.",
       "totalCommitted": "Total comprometido",
@@ -3960,6 +4259,9 @@
       "orderCount": "Cantidad de ordenes",
       "inTransit": "Valor en transito",
       "simulator": {
+        "splitFulfillment": "Preparación y entrega divididas",
+        "estimateNote": "Solo una estimación; no es una cotización ni una solicitud de pago.",
+        "unavailable": "No hay una estimación completa del costo en destino. Inténtalo de nuevo.",
         "calculate": "Calcular costo de llegada",
         "calculating": "Calculando…",
         "freight": "Flete est. / unidad (USD)",
@@ -3995,6 +4297,7 @@
         "totalLanded": "Total de llegada"
       },
       "kpis": {
+        "landedValue": "Valor total en destino de los pedidos cargados",
         "depositsPaid": "Depósitos pagados",
         "inTransit": "En tránsito",
         "orders": "Pedidos",
@@ -4008,6 +4311,7 @@
         "title": "Solicitudes de reembolso"
       },
       "refundForm": {
+        "invalid": "Selecciona un pedido disponible, indica un motivo e introduce un importe positivo en USD con hasta dos decimales.",
         "amount": "Monto solicitado (USD)",
         "notes": "Notas",
         "poFallback": "OC",
@@ -4020,6 +4324,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Introduce un importe no negativo en USD con hasta dos decimales.",
       "title": "Operaciones de logistica",
       "subtitle": "Control total sobre carriles, proveedores, ordenes, envios, almacenes, precios y cumplimiento.",
       "loading": "Cargando estadisticas…",
@@ -4053,6 +4358,7 @@
         "claims": "Reclamaciones"
       },
       "warehouseTable": {
+        "totalReceipts": "Total de recepciones",
         "title": "Almacenes",
         "warehouse": "Almacen",
         "activeReceipts": "Recepciones activas",
@@ -4180,6 +4486,21 @@
       }
     },
     "status": {
+      "active": "Activo",
+      "private_label": "Marca privada",
+      "procurement": "Compras",
+      "pooled": "Agrupado",
+      "direct_order": "Pedido directo",
+      "converting": "En conversión",
+      "quoting": "Cotizando",
+      "distributing": "Distribución",
+      "receiving": "Recepción",
+      "refunding": "En reembolso",
+      "allocated": "Asignado",
+      "ready_for_pickup": "Listo para recoger",
+      "production_complete": "Producción finalizada",
+      "deposit_collected": "Depósito recibido",
+      "awaiting_deposit": "Pendiente de depósito",
       "pending_review": "En revisión",
       "revisions_requested": "Cambios solicitados",
       "draft": "Borrador",
@@ -5188,6 +5509,7 @@
       "preview": "Vista previa"
     },
     "checkout": {
+      "invalidSubject": "Elige un solo pedido o participante de campaña antes de continuar.",
       "backToDashboard": "Volver al panel del comprador",
       "backToOrder": "Volver al pedido",
       "confirm": {
@@ -5203,6 +5525,7 @@
         "submitting": "Enviando el pago…"
       },
       "errors": {
+        "cardConfirmation": "No se pudo confirmar la tarjeta. Consulta el estado de este intento antes de volver a intentarlo.",
         "duplicate": "Este pago ya fue enviado. Revisa el estado del pago en lugar de pagar de nuevo.",
         "generic": "Algo salió mal. Inténtalo de nuevo.",
         "quoteChanged": "La cotización cambió mientras pagabas. Revisa la nueva versión antes de pagar.",
@@ -5232,6 +5555,7 @@
       },
       "missingSubject": "No se seleccionó ningún pedido o campaña para el pago.",
       "payments": {
+        "pageCount": "Se muestran {{from}}–{{to}} de {{total}} intentos de pago.",
         "awaitingBadge": "En espera de liquidación",
         "empty": "Aún no hay intentos de pago.",
         "headers": {
@@ -5268,6 +5592,7 @@
       },
       "returnTo": "Volver a {{label}}",
       "schedule": {
+        "chooseInstallment": "Elige explícitamente una cuota pendiente.",
         "alreadySettled": "Esta cuota está liquidada. No hay más que pagar.",
         "deposit": "Depósito",
         "dueNow": "Vence ahora",
@@ -5473,6 +5798,14 @@
       "raised_note": "Vencimiento de fondos incumplido; elevado para resolución del personal. La campaña no avanzó."
     },
     "staff": {
+      "poStepup": "Introduce un código de autenticación nuevo para autorizar esta transición del pedido de compra.",
+      "selfReviewBlocked": "El organizador no puede revisar su propia campaña.",
+      "totalRecords": "{{count}} registros en total",
+      "actionRecorded": "Acción registrada.",
+      "loadedRecords": "{{count}} registros cargados",
+      "exceptions": "Excepciones de revisión",
+      "reconciliation": "Conciliación de pagos",
+      "quoteHistory": "Versiones de cotización de este registro",
       "title": "Operaciones logísticas",
       "quoteEditor": "Preparar cotización",
       "subject": "Pedido o participación",
@@ -5626,7 +5959,10 @@
       "statusPending": "Pendiente",
       "statusProcessing": "En proceso",
       "statusPaid": "Pagado"
-    }
+    },
+    "trialAccessNote": "Todas las cuentas nuevas comienzan con acceso Pro gratuito, incluidas las herramientas de verificación de cuenta.",
+    "accountRecordsNote": "El estado de tu cuenta de ayudante, la verificación y los registros de liquidación siguen visibles en la aplicación sin necesidad de configurar una cuenta de pago.",
+    "backgroundCheckAccessNote": "Disponible en todas las cuentas, con o sin Pro."
   },
   "adminUsers": {
     "list": {
@@ -5809,6 +6145,11 @@
           "replayed": "Registrada",
           "voided": "Anulada"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Precio personalizado (unidades menores)",
+        "priceOverrideMinorHint": "Entero opcional en la moneda registrada de cada artículo de origen (p. ej., 1999 centavos equivalen a 19,99 USD). No se convierte la moneda.",
+        "priceOverrideInvalid": "Introduce un número entero no negativo de unidades menores."
       }
     }
   },
@@ -6003,6 +6344,57 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "Una declaración cuenta para tu pago solo después de que un gerente la confirme."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "No hay compañeros elegibles disponibles para un intercambio.",
+        "disputesLoadError": "No se pudieron cargar tus reclamaciones. Vuelve a intentarlo antes de abrir otra.",
+        "weekView": "Vista semanal",
+        "noPublishedShift": "No hay turno publicado",
+        "today": "Hoy",
+        "nextWeek": "Semana siguiente",
+        "previousWeek": "Semana anterior",
+        "week": "Semana",
+        "thisWeek": "Esta semana",
+        "allPublished": "Todos los turnos publicados",
+        "upcoming": "Próximo turno"
+      }
+    },
+    "posDevice": {
+      "customTable": "Etiqueta de mesa personalizada",
+      "moreQty": "Aumentar cantidad de {{name}}",
+      "lessQty": "Reducir cantidad de {{name}}",
+      "shiftSince": "Desde las {{time}}",
+      "updated": "Menú actualizado a las {{time}}",
+      "degraded": "Requiere atención",
+      "offline": "Sin conexión",
+      "connected": "Red disponible",
+      "activeTicket": "Pedido activo"
+    },
+    "kiosk": {
+      "orderHere": "Pide aquí"
+    },
+    "queue": {
+      "readyHint": "Estos pedidos están listos en el mostrador.",
+      "preparingHint": "Estamos preparando estos pedidos.",
+      "title": "Estado del pedido"
+    },
+    "merchantHome": {
+      "todayAt": "Hoy en {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "No se han configurado reglas fiscales.",
+      "emptyPromotions": "Todavía no hay promociones.",
+      "emptyStore": "Todavía no hay artículos de menú disponibles para esta tienda.",
+      "draft": "Borrador",
+      "published": "Publicado",
+      "categories": "Categorías",
+      "brandScopeBody": "Estás editando el menú de todo el restaurante. Para cambiar un precio o la disponibilidad en una ubicación, usa las opciones del menú de esa tienda.",
+      "brandScopeTitle": "Catálogo del restaurante (compartido)",
+      "title": "Gestor de menú"
+    },
     "storeMenu": {
       "title": "Menú de la sucursal",
       "hint": "Los precios y la disponibilidad solo se aplican a esta sucursal. Se mantienen las restricciones de marca e inventario.",
@@ -6131,7 +6523,10 @@
       "suspendedNotice": "Este restaurante está suspendido. Los pedidos están desactivados hasta que se reactive.",
       "posShiftCloseError": "No se pudo cerrar el turno de caja.",
       "csvFailedSummary": "{{count}} filas fallaron: {{rows}}",
-      "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} artículos importados y publicados.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "No hay miembros del equipo ni tiendas disponibles para asignar.",
+      "locationAccessMixedRoles": "Hay distintos roles de tienda; elige un rol para sustituirlos.",
+      "locationWorkspaceEmpty": "No hay ubicaciones aún. Añade una tienda para empezar."
     },
     "creditCenter": {
       "recentFallback": "Recientemente",
@@ -6307,6 +6702,7 @@
       "multipleOpenShifts": "{{count}} turnos están abiertos. Los pedidos usan el primer turno mostrado. Cierra los turnos extra antes de tomar pedidos nuevos."
     },
     "restaurant": {
+      "customizeItem": "Personalizar",
       "promoErrors": {
         "generic": "Este código promocional no se puede usar en este pedido.",
         "promo_sign_in_required": "Inicia sesión para usar un código promocional.",
@@ -7455,7 +7851,9 @@
       "workspaceUnavailable": "Ese espacio de trabajo ya no está disponible, así que estás viendo tu inicio personal.",
       "workspaceReady": "Tu espacio de trabajo aprobado está listo.",
       "openWorkspace": "Abrir tu espacio de trabajo",
-      "workspaceLinksUnavailable": "Enlaces del espacio de trabajo no disponibles, reintentando."
+      "workspaceLinksUnavailable": "Enlaces del espacio de trabajo no disponibles, reintentando.",
+      "workspaceLinksLoading": "Cargando enlaces del espacio de trabajo...",
+      "workspaceLinksUnavailableNoRetry": "Los enlaces del espacio de trabajo no están disponibles ahora."
     },
     "accessUpdated": "Tu acceso se actualizó.",
     "viewStatus": "Ver estado",
@@ -7984,5 +8382,972 @@
     },
     "backToOxsteed": "Volver a OxSteed",
     "actionFailed": "No se pudo completar esa acción. Inténtalo de nuevo."
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "No se pudieron cargar los registros contables. Actualiza antes de realizar cambios.",
+    "accountingEmpty": "Todavía no se han recibido registros.",
+    "approvalUnavailable": "No se pudo verificar la aprobación de crédito o la política de financiación. Actualiza para consultar el estado actual.",
+    "reconciliation": "Conciliación por ubicación",
+    "related": "Operaciones relacionadas",
+    "notes": "Notas financieras",
+    "unknown": "No disponible",
+    "loading": "Cargando",
+    "notApplicable": "Todavía no disponible",
+    "payable": "Saldo por pagar al socio",
+    "exposure": "Crédito pendiente de clientes",
+    "reserve": "Reserva de crédito prepagada",
+    "wallet": "Ingresos disponibles de la billetera",
+    "summary": "Saldos financieros separados",
+    "title": "Finanzas del restaurante"
+  },
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Introduce un importe entero de entre 1 y {{max}} unidades menores.",
+    "refundFullPlaceholder": "Deja en blanco para un reembolso completo",
+    "refundMinorUnits": "(unidades menores, opcional)",
+    "refundAmount": "Importe del reembolso parcial"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Oculto",
+      "dismissed": "Descartado",
+      "resolved": "Resuelto",
+      "open": "Abierto"
+    },
+    "statusLabel": "Estado"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Compartido",
+      "runner": "Repartidor",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurante"
+    },
+    "statusLabels": {
+      "escalated": "Escalado",
+      "reopened": "Reabierto",
+      "closed": "Cerrado",
+      "resolved": "Resuelto",
+      "resolution_offered": "Resolución ofrecida",
+      "investigating": "En investigación",
+      "awaiting_oxsteed": "En espera de OxSteed",
+      "awaiting_customer": "En espera del cliente",
+      "awaiting_restaurant": "En espera del restaurante",
+      "new": "Nuevo"
+    },
+    "ownerLabel": "Responsable",
+    "statusLabel": "Estado"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Introduce un importe entero positivo en unidades menores.",
+    "amountPlaceholder": "Importe en unidades menores",
+    "offeredResolution": "Resolución ofrecida: {{resolution}} ({{amount}} unidades menores)",
+    "resolutionQueued": "Resolución en espera de un segundo administrador. No se han movido fondos."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} unidades menores; moneda no registrada",
+    "customerRequired": "Introduce el ID o correo electrónico del cliente para la comprobación.",
+    "reconciliationScope": "La conciliación abarca todo el restaurante. Los filtros de cliente solo se aplican a comprobaciones de integridad y estados de cuenta del cliente.",
+    "integrityConfirm": "Esta comprobación puede bloquear la billetera del cliente seleccionado si falla la verificación de integridad. ¿Continuar?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No hay ajustes de pagos en esta página.",
+      "adjustmentsPageOnly": "Ajustes en esta página"
+    }
+  },
+  "oxsteedParcels": {
+    "adminDisable": "Desactivar",
+    "adminEnable": "Activar",
+    "adminSwitches": "Controles de servicio",
+    "adminBondEvidence": "Prueba de custodia: {{custodian}}; garantía reservada {{reserved}}; reducción prevista {{slash}}",
+    "adminPoolLine": "Primas {{premiums}}, pagos {{payouts}}, garantías confiscadas {{forfeitures}}, saldo {{balance}}, límite {{cap}}, reembolsos pendientes a socios {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Servicios para comercios",
+      "diaspora_enabled": "Envíos de la diáspora",
+      "last_mile_enabled": "Entrega de última milla",
+      "station_parcels_enabled": "Paquetes en estaciones",
+      "enabled": "Logística activa"
+    },
+    "updateDriverBond": "Actualizar la fianza del conductor",
+    "offersEmpty": "No hay recorridos de paquetes disponibles ahora.",
+    "driverNotRegistered": "Regístrate como conductor para ver los recorridos disponibles.",
+    "quoteRequired": "Obtén un precio actualizado antes de enviar. Elige ambas estaciones y confirma la declaración del contenido.",
+    "quoteEstimate": "Total estimado: {{total}}. El servidor vuelve a calcular el precio cuando envías el paquete."
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "No se pudo cargar la nota de revisión.",
+    "invalidFilter": "Un filtro de campaña no es válido. Borra o modifica los filtros.",
+    "joinFailed": "No se pudo confirmar tu compromiso. Inténtalo de nuevo.",
+    "joinInvalid": "Introduce una cantidad entera positiva y, si corresponde, un código de país de dos letras.",
+    "depositRate": "Depósito por unidad ({{rate}})",
+    "amountInvalid": "Introduce un importe válido en USD, no negativo y con hasta dos decimales.",
+    "depositInvalid": "Introduce una fracción de depósito entre 0 y 1.",
+    "depositFraction": "Introduce una fracción de 0 a 1 (por ejemplo, 0,30 equivale al 30 %).",
+    "pricingUnknown": "No se recibieron algunos precios actuales. Deja esos campos sin cambios para conservar los importes guardados.",
+    "searchPartial": "Buscando en las primeras {{searched}} de {{total}} campañas. Limita la ruta o el estado para buscar con más precisión."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Exprés",
+      "courier": "Mensajería",
+      "multimodal": "Transporte multimodal",
+      "rail": "Transporte ferroviario",
+      "road": "Transporte por carretera",
+      "sea_lcl": "Transporte marítimo (LCL)",
+      "sea_fcl": "Transporte marítimo (FCL)",
+      "air": "Transporte aéreo"
+    },
+    "noMatchingListings": "Ningún anuncio aprobado coincide con esta búsqueda.",
+    "volume": "Volumen (m³)",
+    "status": {
+      "refund_pending": "Reembolso pendiente",
+      "restocked": "Repuesto en stock",
+      "inspected": "Inspeccionado",
+      "in_custody": "En custodia",
+      "dropped_off": "Depositado",
+      "requested": "Solicitado",
+      "archived": "Archivado",
+      "paused": "Pausado",
+      "active": "Activo",
+      "distributed": "Distribuido",
+      "allocation_ready": "Listo para asignación",
+      "receiving": "En recepción",
+      "delivered_to_warehouse": "Entregado al almacén",
+      "transshipment": "Transbordo",
+      "consolidating": "En consolidación",
+      "origin_received": "Recibido en origen"
+    },
+    "cadenceValue": {
+      "monthly": "Mensual",
+      "biweekly": "Cada dos semanas",
+      "weekly": "Semanal",
+      "daily": "Diaria"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Devolver al vendedor",
+      "dispose": "Desechar",
+      "resale": "Reventa",
+      "restock": "Reponer existencias"
+    },
+    "reason": {
+      "other": "Otro",
+      "changed_mind": "Cambio de opinión",
+      "quality": "Problema de calidad",
+      "wrong_item": "Artículo incorrecto",
+      "damaged": "Dañado"
+    },
+    "documentError": "No se pudo abrir este documento. Vuelve a intentarlo.",
+    "downloadDocument": "Descargar",
+    "documents": "Documentos",
+    "weekday": "Día de la semana",
+    "cadence": "Frecuencia",
+    "disposition": "Disposición",
+    "conditionNotes": "Notas sobre el estado (opcional)",
+    "productId": "ID de producto del proveedor (opcional)",
+    "orderId": "ID de orden de compra (opcional)",
+    "optionalReferences": "Las referencias de pedido y producto son opcionales.",
+    "quantity": "Cantidad",
+    "latest100": "Se muestran hasta los 100 registros más recientes.",
+    "invalidValues": "Revisa los campos obligatorios e introduce valores válidos.",
+    "saved": "Guardado correctamente.",
+    "category": "Categoría",
+    "searchTitle": "Buscar títulos de productos",
+    "listingCount": "{{count}} anuncios aprobados",
+    "shipmentCount": "{{count}} envíos"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Usar un código de autenticación",
+    "useBackup": "Usar un código de respaldo",
+    "passwordPrompt": "Inicia sesión con la contraseña de tu cuenta OxSteed vinculada.",
+    "identityPrompt": "Usa el nombre interno y la clave de seguridad que te asignaron.",
+    "additionalVerification": "2FA si es necesaria",
+    "enterPassword": "Introducir contraseña",
+    "verifyIdentity": "Verificar identidad de acceso",
+    "steps": "Pasos de inicio de sesión"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Siguiente",
+    "previousPage": "Anterior",
+    "noEligibleAllocation": "No hay una asignación lista o liberada en esta lista cargada.",
+    "currentStatus": "Estado actual:",
+    "releaseMessage": "¿Registrar esta asignación como liberada al destinatario designado? El servidor comprueba el saldo final y los requisitos de cumplimiento antes de liberarla.",
+    "scheduledDate": "Fecha programada",
+    "receiptRef": "Referencia de recepción",
+    "receiptsNotClosed": "Recepciones no cerradas",
+    "areaSqft": "Superficie (ft²)",
+    "warehouseCode": "Código de almacén *",
+    "actionUnavailable": "Esta acción no está disponible para el registro o los permisos actuales.",
+    "actionFailed": "No se pudo completar la acción. Revisa el registro actual e inténtalo de nuevo.",
+    "actionSaved": "Actualización guardada.",
+    "noApprovalRule": "Esta regla no requiere aprobación",
+    "purchaseBlocked": "Compra no permitida por la regla",
+    "rulesNotice": "Las reglas del país indican políticas; no confirman el despacho del envío.",
+    "readOnly": "Tu rol actual no permite estas acciones. Los registros pueden limitarse a tu ámbito autorizado.",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "loaded": "{{count}} registros cargados"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "¿Aprobar y activar a {{name}} para el abastecimiento?",
+    "viewSupplier": "Ver proveedor"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "Importe fijo (centavos de USD)",
+    "maxUsd": "Máximo (USD)",
+    "fixedUsd": "Fijo (USD)",
+    "invalidAmounts": "Introduce una tasa decimal no negativa (hasta cuatro decimales) o centavos de USD enteros dentro del rango."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "Introduce un margen decimal no negativo y una complejidad aduanera del 1 al 5.",
+    "noActiveLanes": "No se devolvieron rutas activas.",
+    "activeOnly": "Esta vista solo muestra rutas activas. Las rutas inactivas no aparecen aquí."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "No se devolvieron reglas de acceso por país.",
+    "allBuyerTypes": "Si no seleccionas ningún tipo, se permiten todos.",
+    "buyerTypes": "Tipos de compradores permitidos",
+    "approvalRequired": "Requiere aprobación",
+    "purchasable": "Comprable",
+    "visible": "Visible",
+    "categoryRequired": "Introduce una categoría.",
+    "category": "Categoría",
+    "editExisting": "Editar regla de acceso por país",
+    "policyExplanation": "Estas reglas se aplican a un país y una categoría concretos. La visibilidad, la compra y la aprobación son ajustes distintos; pueden aplicarse otras comprobaciones de ruta, producto y comprador.",
+    "policySubtitle": "Gestiona las reglas de visibilidad, compra y aprobación por categoría y país."
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Sin saldo disponible",
+      "in_transit": "En tránsito",
+      "cancelled": "Cancelado",
+      "canceled": "Cancelado",
+      "failed": "Fallido",
+      "paid": "Pagado",
+      "created": "Creado",
+      "requested": "Solicitado",
+      "inactive": "Inactivo",
+      "active": "Activo",
+      "verified": "Verificado",
+      "pending": "Pendiente"
+    },
+    "instantAmountNote": "El importe final se determina según el saldo instantáneo disponible cuando se procesa el pago.",
+    "payoutResult": "Resultado del pago",
+    "payoutAccessPending": "Los cambios de destino de pago requieren acceso activo de ayudante y haber completado la incorporación.",
+    "instantPayoutTitle": "Pago instantáneo",
+    "statusUnavailable": "Estado no disponible",
+    "recentPayoutRequests": "Solicitudes de pago recientes",
+    "minimumPayout": "Mínimo {{amount}}",
+    "noCurrencyBalances": "No hay saldos disponibles con moneda registrada.",
+    "payoutPrimaryCurrency": "Saldo principal · {{currency}}",
+    "reportedFormFlag": "Indicador 1099 del informe",
+    "reportNotice": "Aviso del informe",
+    "expenseBreakdown": "Desglose de gastos informados",
+    "taxCurrencyUnknown": "El informe no incluye moneda registrada ni base de conversión. Los valores son las cifras informadas, no importes normalizados por moneda.",
+    "openBooking": "Abrir reserva",
+    "invoiceNotFound": "Esta factura no está disponible para tu cuenta.",
+    "showingRecords": "Mostrando {{shown}} de {{total}}",
+    "overdueOnPage": "{{count}} facturas vencidas en esta página",
+    "currencyUnavailable": "Moneda no registrada",
+    "unknownInvoiceCurrency": "{{count}} facturas no tienen moneda registrada y se excluyen de estos totales.",
+    "pageAmountsNote": "Los importes se agrupan por moneda registrada solo para las facturas cargadas.",
+    "loadedInvoiceTotals": "Totales de esta página"
+  },
+  "qrLanding": {
+    "receivingFinalDesc": "Comprueba tu acceso aprobado y la configuración de pagos. Después crea un código para compartir.",
+    "receivingFinalTitle": "¿Listo para configurar un código de pago?",
+    "receivingFees": "Se aplican las comisiones correspondientes de la plataforma y del procesamiento al pagar con tarjeta. Consulta los precios y detalles antes de cobrar.",
+    "receivingAudienceDesc": "Crea enlaces de pago para tus productos o servicios cuando el acceso y la configuración estén listos.",
+    "receivingAudienceTitle": "Propietarios de empresas elegibles",
+    "receivingFaq": "Los pagos con tarjeta se procesan mediante tu cuenta de pagos conectada. Completa la configuración y consulta el estado de cobros antes de recibir pagos.",
+    "receivingStep3": "Los clientes escanean y pagan en su navegador. El procesamiento y el plazo de cobro dependen del proveedor de pagos.",
+    "receivingStep1": "Con acceso aprobado como ayudante o empresa y cobros habilitados, fija un importe o permite que lo introduzca el cliente.",
+    "receivingCta": "Configurar QR de pago",
+    "studioCta": "Abrir QR Studio",
+    "receivingSubtitle": "Crea un enlace de pago cuando tu acceso profesional y la configuración de cobros estén listos. O crea un código QR para un enlace o etiqueta en QR Studio."
+  },
+  "qrGenerator": {
+    "templateOptions": "Plantillas de etiquetas",
+    "pageRange": "Mostrando {{from}}–{{to}} de {{total}} códigos guardados",
+    "loadedCodes": "Códigos cargados",
+    "noSavedCodes": "Todavía no hay códigos guardados en esta vista. Crea y guarda un código para reutilizarlo."
+  },
+  "invoices": {
+    "stripeConfirmRetry": "Stripe confirmó tu pago con tarjeta. No se completó la confirmación de la factura. Vuelve a confirmar; no pagues otra vez."
+  },
+  "escrowPolicy": {
+    "timeline": {
+      "fiveSevenBusinessDays": "5–7 días hábiles",
+      "threeBusinessDays": "3 días hábiles",
+      "dayZero": "Día 0"
+    },
+    "acceptance": {
+      "readOnlyNotice": "Esta página es solo informativa. No registra una firma ni una aceptación."
+    }
+  },
+  "qrPay": {
+    "accessApplications": "Abrir Solicitudes",
+    "accessUnknown": "Aún no pudimos confirmar el acceso para recibir pagos. Inténtalo de nuevo antes de crear un código.",
+    "accessChecking": "Comprobando acceso para recibir pagos",
+    "accessRequired": "Crear o reactivar códigos de pago requiere acceso aprobado como ayudante o empresa. Aún puedes desactivar los códigos existentes.",
+    "accessTitle": "Se requiere acceso profesional",
+    "amountCurrency": "Importe ({{currency}})",
+    "creditPaidConfirmed": "Se recibió tu pago con OxSteed Credit.",
+    "receiptUnavailable": "No se pudo verificar este recibo. Comprueba el enlace o inténtalo de nuevo.",
+    "amountRange": "Introduce un importe entre {{min}} y {{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Se muestran los últimos {{count}} registros.",
+    "currencyBreakdown": "Totales de otras monedas",
+    "statCompletedPurchases": "Compras completadas"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Introduzca un ID positivo de restaurante válido."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Solicitud de pago enviada; consulte el estado más reciente."
+  },
+  "superPayouts": {
+    "chargeStatus": "Estado del cobro"
+  },
+  "superMoney": {
+    "currencyNotReported": "Moneda no disponible; importe en unidad mínima informado",
+    "reportingCurrency": "Moneda de los totales principales: USD. No se combinan registros de distintas monedas.",
+    "reportedMinorUnits": "importe en unidad mínima informado",
+    "perCurrency": "Datos por moneda",
+    "metricUnknown": "Estado no disponible"
+  },
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "Solicitudes de franquicia"
+      },
+      "recordsUnverified": "No se devolvieron registros. No se ha confirmado que los datos estén completos."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "{{count}} registros cargados",
+    "ownCommission": "Otro administrador debe decidir sobre su propia comisión."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "Período UTC: {{from}} a {{to}} (fin exclusivo, o la hora actual para este mes).",
+      "grossCommission": "Comisión bruta",
+      "recentPayouts": "Pagos recientes · todos los programas",
+      "invalidPeriod": "Seleccione un mes pasado o el mes actual válido.",
+      "pendingNotGuaranteed": "Sujeto a los requisitos de solicitud",
+      "allPrograms": "Resumen de la cuenta · todos los programas",
+      "selectProgram": "Seleccione un programa",
+      "settings": "Cierre del programa",
+      "catalog": "Kits y catálogo",
+      "fulfillment": "Pedidos y devoluciones",
+      "earnings": "Ganancias y estados de cuenta",
+      "referrals": "Enlaces y resultados de referidos",
+      "overview": "Resumen",
+      "sections": "Espacio del socio"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "Requerido",
+          "pending": "Pendiente",
+          "verified": "Verificado"
+        },
+        "noLoadedSweepFailures": "No se devolvieron errores abiertos de procesamiento.",
+        "directoryScope": "{{count}} perfiles de prestamistas cargados; hasta 500 recientes.",
+        "queueScope": "{{count}} registros cargados; hasta 100 por cola.",
+        "loadedDue": "Pagos vencidos cargados aún sin poner en cola",
+        "loadedPending": "Registros de cola cargados, no total global",
+        "permissionRequired": "No tienes el permiso necesario para esta acción o consulta.",
+        "closeCheck": "¿Solicitar cierre anticipado de la ronda {{id}}? El servidor comprueba su estado actual antes de permitirlo.",
+        "invalidRaise": "Introduce un título, objetivo positivo exacto en USD, tasa y plazo válidos.",
+        "confirmRaise": "¿Crear borrador {{title}} con objetivo {{goal}}, tasa anual de {{rate}} puntos básicos y plazo de {{term}} meses?",
+        "confirmInvite": "¿Proponer invitación para {{email}}? Otro administrador debe aprobar su envío.",
+        "confirmAction": "{{action}} para {{record}}. Importe: {{amount}}.",
+        "confirmTitle": "Confirmar acción administrativa"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Cancelado",
+        "rejected": "Rechazado",
+        "released": "Liberado",
+        "pending_second_approval": "Pendiente de segunda aprobación",
+        "pending_first_approval": "Pendiente de primera aprobación",
+        "notice_period": "Periodo de preaviso"
+      },
+      "retryWithdrawal": "Reintentar el mismo retiro",
+      "withdrawalUnknown": "No se pudo confirmar el resultado del retiro. Reintenta la misma solicitud en lugar de crear otra.",
+      "withdrawalConfirm": "Confirmar solicitud de retiro",
+      "withdrawalReviewDetails": "Solicitar {{amount}} de {{position}} ({{kind}}).",
+      "withdrawalReview": "Revisar solicitud de retiro",
+      "withdrawalInvalid": "Introduce un importe válido en USD dentro de la posición seleccionada.",
+      "noActivePosition": "No hay una posición activa disponible para retirar.",
+      "bankLinked": "Cuenta bancaria vinculada · termina en {{lastFour}}",
+      "reviewAgreement": "Revisar acuerdo",
+      "agreementVersion": "Versión actual del acuerdo {{version}}",
+      "agreementSigned": "Versión {{version}} firmada"
+    },
+    "invite": {
+      "restart": "Reiniciar verificación de invitación",
+      "steps": {
+        "done": "Completo",
+        "email": "Verificar y crear",
+        "invite": "Invitación"
+      }
+    },
+    "dashboard": {
+      "noTax": "Todavía no hay declaraciones fiscales registradas.",
+      "noWithdrawals": "No hay solicitudes de retiro registradas.",
+      "noPayout": "No hay pagos próximos registrados.",
+      "noPositions": "Todavía no hay posiciones registradas."
+    },
+    "calculator": {
+      "invalidTerms": "No se pueden calcular con precisión las condiciones o la capacidad restante.",
+      "illustrationNotice": "Solo una ilustración. Los rendimientos y las fechas presuponen las condiciones indicadas y el reembolso íntegro; no están garantizados."
+    },
+    "raise": {
+      "fundingResumeUnavailable": "No hay más acciones de pago o comprobante disponibles aquí. Consulta tu panel para conocer la posición actual.",
+      "commitmentStatus": "Compromiso {{id}} · estado registrado: {{status}}",
+      "status": {
+        "pending_open_approval": "Pendiente de aprobación",
+        "draft": "Borrador",
+        "closed": "Cerrada",
+        "fully_funded": "Financiada por completo",
+        "open": "Abierta"
+      },
+      "paymentSubmitted": "Pago enviado. Consulta tu posición para confirmar; los intereses solo comienzan cuando se confirman los fondos.",
+      "retryReservation": "Reintentar la misma reserva",
+      "fundingUnknown": "No pudimos confirmar el resultado de la reserva. Reintenta la misma solicitud o consulta tu panel antes de crear otra.",
+      "confirmReservation": "Confirmar reserva",
+      "reviewDetails": "Reserva {{amount}} con un intervalo de pago de {{interval}} meses mediante {{method}}.",
+      "reviewTitle": "Revisar reserva",
+      "reserved": "Reservado",
+      "funded": "Ya financiado",
+      "remaining": "Capacidad restante"
+    },
+    "raises": {
+      "empty": "No hay rondas de financiación abiertas ahora.",
+      "intro": "Revisa las rondas disponibles y sus condiciones antes de estimar los rendimientos."
+    },
+    "common": {
+      "actionFailed": "No se pudo confirmar la acción.",
+      "loadFailed": "No se pudo cargar esta información.",
+      "cancel": "Cancelar",
+      "retry": "Reintentar"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "Iniciar una nueva solicitud"
+    },
+    "common": {
+      "draftOutcomeUnknown": "No se pudo confirmar el resultado del borrador. Revisa tus campañas antes de intentar crearlo nuevamente.",
+      "agreementReapply": "Una solicitud aprobada no puede aceptar un nuevo acuerdo aquí. Si no tienes un compromiso vigente, puedes retirarla e iniciar una nueva solicitud.",
+      "agreementRead": "He leído el acuerdo aplicable que se muestra arriba.",
+      "agreementUnavailable": "No se puede revisar ni verificar aquí el acuerdo vigente. La aceptación y las acciones de inversión que lo requieren no estarán disponibles hasta que se pueda acceder al acuerdo aplicable.",
+      "sectionLoadFailed": "No se pudo cargar esta información. Inténtalo de nuevo antes de continuar."
+    }
+  },
+  "consultingWorkspace": {
+    "unavailable": "No disponible",
+    "availabilityUnavailable": "No se pudo cargar la disponibilidad. Inténtalo más tarde.",
+    "endAfterStart": "La hora de finalización debe ser posterior a la de inicio.",
+    "workspaceNavigation": "Secciones del espacio de trabajo del consultor",
+    "paidReturned": "Pagado en los registros obtenidos",
+    "noPayoutRecords": "No se recibieron registros de pago",
+    "invalidProposalPrice": "Introduce un importe válido para la moneda seleccionada.",
+    "followUpTimezone": "Seguimiento ({{zone}})",
+    "invalidFollowUp": "Elige una hora local válida para el seguimiento."
+  },
+  "consultingFeedbackPage": {
+    "meta": "Comentarios sobre la sesión - OxSteed Consulting",
+    "submittedMeta": "Comentarios enviados - OxSteed Consulting",
+    "thankYou": "¡Gracias!",
+    "thanksBody": "Tus comentarios se han enviado. Nos ayudan a mejorar nuestros servicios de consultoría.",
+    "invalid": "Este enlace no es válido, ha caducado o ya se ha utilizado.",
+    "error": "No se pudieron enviar tus comentarios. Inténtalo de nuevo.",
+    "eyebrow": "Sesión de consultoría",
+    "heading": "¿Qué tal fue tu sesión de consultoría?",
+    "intro": "Tus comentarios nos ayudan a mejorar nuestros servicios.",
+    "ratingLabel": "Califica tu sesión",
+    "ratingChoice": "Calificación: {{count}} de 5",
+    "selectRating": "Selecciona una calificación",
+    "rating": {
+      "1": "Deficiente",
+      "2": "Regular",
+      "3": "Buena",
+      "4": "Muy buena",
+      "5": "Excelente"
+    },
+    "comments": "Comentarios adicionales (opcional)",
+    "placeholder": "Cuéntanos cómo fue tu sesión…",
+    "name": "Tu nombre (opcional)",
+    "email": "Tu correo electrónico (opcional)",
+    "privacy": "El nombre y el correo electrónico son opcionales. Tus comentarios están vinculados a tu sesión de consultoría.",
+    "submitting": "Enviando…",
+    "submit": "Enviar comentarios"
+  },
+  "consulting": {
+    "intake": {
+      "redesign": {
+        "stepOf": "Paso {{step}} de {{total}}",
+        "loadingConsultant": "Comprobando la disponibilidad del consultor…",
+        "retry": "Reintentar",
+        "loadingConsultants": "Cargando consultores…",
+        "noConsultants": "No hay consultores aprobados en la lista ahora mismo. Aún puedes enviar tu solicitud."
+      }
+    }
+  },
+  "consultingPortal": {
+    "redesign": {
+      "loadingPortal": "Cargando tu espacio de consultoría…",
+      "loadingEngagements": "Cargando proyectos compartidos…",
+      "loadingSchedule": "Cargando detalles de la cita…",
+      "loadingItems": "Cargando tareas…",
+      "noPackages": "No hay paquetes de sesiones disponibles ahora mismo.",
+      "phaseTitle": "Avance de la fase activa",
+      "phaseBody": "Consulta en qué punto está tu negocio dentro del plan de consultoría.",
+      "itemsTitle": "Tareas y fechas límite",
+      "itemsBody": "Lleva un registro de los próximos pasos entre sesiones.",
+      "filesTitle": "Entregables y contacto del consultor",
+      "filesBody": "Descarga archivos compartidos y revisa los próximos pasos.",
+      "intakeLabel": "1. Solicitud",
+      "intakeTitle": "Cuéntanos qué estás creando",
+      "intakeBody": "Comparte tu habilidad, mercado, necesidades, urgencia y paquete elegido.",
+      "strategyLabel": "2. Estrategia",
+      "strategyTitle": "Recibe una hoja de ruta",
+      "strategyBody": "Tu consultor organiza el trabajo en fases, entregables y tareas.",
+      "executionLabel": "3. Ejecución",
+      "executionTitle": "Haz seguimiento de tu trabajo aquí",
+      "executionBody": "Revisa sesiones, archivos compartidos, responsabilidades y próximos pasos en un solo espacio."
+    }
+  },
+  "consultingUx": {
+    "initialTier": "Inicial",
+    "actionUnavailable": "Esta acción no está disponible para el registro actual.",
+    "activePackages": "Paquetes activos",
+    "analyticsIntro": "Revisa las solicitudes, citas, comentarios y rendimiento registrados.",
+    "changeRequestOnly": "La fecha de una cita existente solo puede cambiar mediante una solicitud de cambio aprobada.",
+    "confirmCutDecision": "¿{{action}} la solicitud de tarifa para {{name}}?",
+    "confirmFollowUp": "¿Enviar un seguimiento a {{name}}?",
+    "confirmProfileDecision": "¿{{action}} el perfil de {{name}}?",
+    "confirmReminder": "¿Enviar un recordatorio de sesión a {{name}}?",
+    "confirmed": "Confirmado",
+    "conversionPeriod": "Últimos 30 días",
+    "createRequestDetail": "Esto crea una solicitud pendiente. Confirma la cita por separado en el programador.",
+    "createSessionOptionalSchedule": "Elige fecha y hora para programar una cita, o deja ambas en blanco para crear una solicitud pendiente.",
+    "createSessionRequest": "Crear solicitud de sesión",
+    "currency": "Moneda",
+    "currentAssignment": "Asignación actual",
+    "detail": {
+      "actionItems": "Tareas a realizar",
+      "actions": "Acciones de sesión",
+      "areas": "Áreas de enfoque",
+      "assign": "Asignar consultor",
+      "bookingConfirmed": "Reserva confirmada",
+      "business": "Nombre de la empresa",
+      "chooseConsultant": "Seleccionar un consultor",
+      "consultation": "Detalles de la consulta",
+      "contact": "Información de contacto",
+      "currentAssignee": "Asignado actualmente a {{name}}",
+      "description": "Descripción",
+      "email": "Correo electrónico",
+      "loadingConsultants": "Cargando consultores…",
+      "noAreas": "Ningún área seleccionada",
+      "noDescription": "No se proporcionó una descripción",
+      "noShow": "Marcar ausencia",
+      "notes": "Notas internas",
+      "phase": "Fase actual",
+      "phone": "Teléfono",
+      "preference": "Preferencias de programación",
+      "preferredDate": "Fecha preferida",
+      "preferredTime": "Hora preferida",
+      "saveNotes": "Guardar notas",
+      "tier": "Nivel de servicio",
+      "updateStatus": "Actualizar estado"
+    },
+    "feedbackPeriod": "Últimas 12 semanas",
+    "initialScheduleOnly": "Confirma la cita inicial en el programador.",
+    "invalidSessionDetails": "Introduce una fecha y hora válidas, enlace de reunión y selección de consultor.",
+    "loadedRecords": "{{count}} de {{total}} registros cargados.",
+    "localTime": "Horas en tu zona horaria local.",
+    "noPendingLoaded": "No hay solicitudes pendientes en los registros cargados.",
+    "noRecords": "No se devolvieron registros.",
+    "noScheduledLoaded": "No hay sesiones programadas en los registros cargados.",
+    "pendingLoaded": "Solicitudes pendientes (cargadas)",
+    "permissionRequired": "No tienes el permiso requerido.",
+    "preferredTime": "Hora preferida",
+    "retry": "Reintentar",
+    "revenueLegacyScope": "Este informe no identifica todas las monedas de pago. Los totales monetarios no están disponibles.",
+    "revenueNoCurrency": "No se devolvieron importes por moneda.",
+    "revenueUnknownCurrency": "Estos pagos no tienen moneda registrada. No se muestran importes monetarios.",
+    "saveSessionDetails": "Guardar detalles de sesión",
+    "scheduledLoaded": "Sesiones programadas (cargadas)",
+    "schedulerIntro": "Revisa solicitudes, confirma citas iniciales y consulta las sesiones programadas en los registros cargados.",
+    "timeChoices": "Estas son opciones de hora, no una comprobación de disponibilidad en tiempo real.",
+    "usdGrossRevenue": "Ingresos brutos registrados (USD)",
+    "weekOf": "Semana del {{date}}"
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "Cargando…",
+      "sharedLoadFailed": "No se pudo cargar esta información.",
+      "sharedRetry": "Intentar de nuevo",
+      "territoryInvitePageUnavailable": "Esta invitación ya no está disponible."
+    },
+    "toolOwner": {
+      "partialHistory": "Todavía faltan registros por cargar. Los recuentos se limitan a los registros mostrados; los totales completos no están disponibles.",
+      "currencyUnavailable": "No se puede mostrar un total porque al menos una reserva no tiene precio o moneda registrados."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "Introduce importes no negativos con hasta dos decimales, un código de moneda de tres letras si lo indicas y un número entero positivo de tiendas."
+    },
+    "messages": {
+      "loading": "Cargando tu cuenta…",
+      "unknownOutcome": "No pudimos confirmar si se creó la solicitud. Consulta tu estado antes de volver a enviarla."
+    },
+    "labels": {
+      "capitalCurrency": "Moneda del capital",
+      "capitalCurrencyHint": "Usa la moneda de tu capital. Déjalo vacío para usar la moneda predeterminada del programa.",
+      "availableCapital": "Capital disponible",
+      "liquidCapital": "Capital líquido"
+    }
+  },
+  "adminFranchiseInvalidMoney": "Introduce un importe no negativo con un máximo de dos decimales.",
+  "adminFranchiseInitialFeeCurrency": "Cuota inicial ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Secciones del espacio de trabajo",
+  "adminFranchiseSectionUnavailable": "No se pudo cargar esta sección. Actualiza antes de continuar.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "Importe registrado (unidades menores)",
+    "currencyUnavailable": "Moneda no registrada",
+    "thStatus": "Estado"
+  },
+  "adminFranchiseMetricScope": "Los recuentos por estado corresponden a los registros de esta página. El total incluye todas las coincidencias con los filtros aplicados.",
+  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Introduce un importe válido según la precisión de la moneda del artículo."
+    }
+  },
+  "restaurantSupport": {
+    "createIntro": "Elige el pedido o restaurante, cuéntanos qué ocurrió y sigue tu caso aquí.",
+    "subject": "¿Con qué necesitas ayuda?",
+    "subject_order": "Un pedido de comida",
+    "subject_restaurant": "Un restaurante (sin pedido)",
+    "recentOrders": "Pedidos de comida recientes",
+    "recentRestaurants": "Restaurantes de tus pedidos recientes",
+    "chooseOrder": "Elige un pedido",
+    "chooseRestaurant": "Elige un restaurante",
+    "ordersLoading": "Cargando tus pedidos recientes…",
+    "ordersFailed": "No se pudieron cargar los pedidos recientes.",
+    "orderChecking": "Verificando el pedido vinculado…",
+    "linkUnavailable": "No se pudo verificar el pedido vinculado para este restaurante. Elígelo entre tus pedidos o introduce su referencia por separado.",
+    "noRecentOrders": "No hay pedidos recientes disponibles. Puedes introducir una referencia.",
+    "orderOption": "{{restaurant}} · Pedido n.º {{order}} · {{date}}",
+    "restaurantReference": "Restaurante n.º {{id}}",
+    "enterReference": "Introducir una referencia",
+    "backToRecent": "Elegir entre pedidos recientes",
+    "manualOrderHelp": "Introduce el número de pedido del recibo. Verificaremos tu pedido y encontraremos el restaurante al enviar.",
+    "manualRestaurantHelp": "Introduce la referencia del restaurante si la tienes. No se necesita número de pedido.",
+    "selectRequired": "Elige un pedido o restaurante válido y describe el problema.",
+    "emptyHelp": "Aquí aparecerán tus casos de asistencia abiertos y anteriores.",
+    "viewCase": "Ver caso",
+    "unknown": "No disponible",
+    "offeredResolution": "Solución ofrecida: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Artículo faltante",
+        "wrong_item": "Artículo incorrecto",
+        "food_quality": "Calidad de la comida",
+        "late_order": "Pedido retrasado",
+        "payment_problem": "Problema de pago",
+        "restaurant_closed": "Restaurante cerrado",
+        "delivery_issue": "Problema de entrega",
+        "other": "Otro"
+      },
+      "resolution": {
+        "refund": "Reembolso",
+        "partial_refund": "Reembolso parcial",
+        "store_credit": "Crédito en tienda",
+        "replacement_item": "Artículo de sustitución",
+        "remake_order": "Rehacer pedido",
+        "discount_code": "Código de descuento",
+        "apology_only": "Disculpa",
+        "no_action": "Sin acción",
+        "escalate_to_oxsteed": "Escalar a OxSteed"
+      },
+      "status": {
+        "new": "Nuevo",
+        "awaiting_restaurant": "En espera del restaurante",
+        "awaiting_customer": "En espera de ti",
+        "awaiting_oxsteed": "En espera de OxSteed",
+        "awaiting_runner": "En espera del repartidor",
+        "investigating": "En investigación",
+        "resolution_offered": "Solución ofrecida",
+        "resolved": "Resuelto",
+        "closed": "Cerrado",
+        "reopened": "Reabierto",
+        "escalated": "Escalado",
+        "canceled": "Cancelado"
+      },
+      "priority": {
+        "low": "Baja",
+        "normal": "Normal",
+        "high": "Alta",
+        "urgent": "Urgente"
+      },
+      "sender": {
+        "customer": "Cliente",
+        "restaurant": "Restaurante",
+        "oxsteed": "OxSteed",
+        "runner": "Repartidor",
+        "system": "Sistema",
+        "admin": "Administrador"
+      },
+      "attachment": {
+        "proof": "Prueba",
+        "receipt": "Recibo",
+        "photo": "Foto",
+        "other": "Otro"
+      },
+      "event": {
+        "case_created": "Caso abierto",
+        "message_added": "Mensaje añadido",
+        "internal_note_added": "Nota añadida",
+        "attachment_added": "Archivo adjunto añadido",
+        "case_reopened": "Caso reabierto",
+        "resolution_accepted": "Solución aceptada",
+        "restaurant_responded": "El restaurante respondió",
+        "case_assigned": "Caso asignado",
+        "resolution_offered": "Solución ofrecida",
+        "case_resolved": "Caso resuelto",
+        "escalated": "Escalado",
+        "oxsteed_replied": "OxSteed respondió",
+        "deescalated": "Escalamiento retirado",
+        "refund_approved": "Reembolso aprobado"
+      }
+    },
+    "previousPage": "Anterior",
+    "nextPage": "Siguiente",
+    "caseSummary": "Resumen del caso",
+    "chooseFile": "Elegir archivo",
+    "amountPlaceholder": "Importe en unidades menores (opcional)",
+    "amountMinorInvalid": "Introduce un número entero no negativo de unidades menores en la moneda registrada.",
+    "noRestaurants": "No hay restaurantes accesibles."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "No se pudo verificar el total. Edita tu pedido o inténtalo de nuevo.",
+    "modifierRange": "Elige entre {{min}} y {{max}}",
+    "modifierExact": "Elige {{count}}",
+    "cancelPreviewUnavailable": "No se pudieron verificar los detalles de cancelación. Cierra y vuelve a intentarlo.",
+    "cancelConsentRequired": "El restaurante debe aceptar la cancelación después de aceptar el pedido. Contacta con soporte para recibir ayuda.",
+    "cancelBonusPreview": "Bono que se devolverá: {{amount}}",
+    "cancelFeePreview": "Cargo de cancelación por preparación: {{amount}}",
+    "cancelChanged": "El pedido cambió. Cierra y revisa una nueva estimación de cancelación.",
+    "paidDraftChanged": "El pago del pedido anterior se completó. Recupera ese pedido o contacta con soporte; no vuelvas a pagar."
+  },
+  "discover": {
+    "kicker": "Explora tu mercado",
+    "searchLabel": "¿Qué estás buscando?",
+    "searchPlaceholder": "Busca empleos, ayudantes, empresas, herramientas o productos",
+    "locationLabel": "Ciudad o zona",
+    "locationPlaceholder": "Ciudad, estado o zona",
+    "selectedLocation": "Ubicación seleccionada",
+    "searchButton": "Buscar",
+    "locating": "Buscando ubicación…",
+    "useLocation": "Usar mi ubicación",
+    "clearLocation": "Borrar ubicación",
+    "searchRadius": "Radio de búsqueda",
+    "miles": "{{miles}} millas",
+    "locationFailed": "No pudimos encontrar tu ubicación. Introduce una ciudad o zona.",
+    "radiusNote": "El radio se aplica cuando hay coordenadas disponibles. Es posible que algunos anuncios no tengan una distancia medida.",
+    "listingTypes": "Tipo de anuncio",
+    "allListings": "Todos los anuncios",
+    "mapScope": "{{mapped}} de {{shown}} anuncios tienen ubicación en el mapa.",
+    "alertHeading": "Alertas de búsqueda",
+    "alertDescription": "Recibe hasta un correo resumen por día cuando cambien los anuncios públicos que coincidan.",
+    "anyLocation": "Todas las ubicaciones",
+    "alertScopeNote": "Las alertas guardan tu palabra clave y radio opcional basado en coordenadas, para todos los tipos de anuncios. Los filtros por ciudad, zona y tipo no se guardan.",
+    "savedAlerts": "Alertas guardadas",
+    "alertsLoadFailed": "No se pudieron cargar las alertas guardadas.",
+    "noAlerts": "Aún no tienes alertas guardadas.",
+    "invalidSavedLocation": "Ubicación guardada no disponible; no se puede abrir esta alerta.",
+    "clearRecent": "Borrar historial",
+    "resultsHeading": "Resultados de «{{query}}»",
+    "popularListings": "Anuncios populares",
+    "areaRadius": "Alrededor de la ubicación seleccionada · {{miles}} mi",
+    "invalidLocation": "Este enlace de búsqueda tiene una ubicación no válida o incompleta.",
+    "editLocationHint": "Introduce o borra la ubicación antes de buscar.",
+    "productPopularEmpty": "Todavía no se muestran productos populares aquí.",
+    "emptyHint": "Prueba otra palabra clave o ajusta tus filtros.",
+    "productSearchHint": "Introduce una palabra clave de producto para buscar productos públicos.",
+    "browseHint": "Introduce una palabra clave o elige otra zona o tipo de anuncio.",
+    "moreFailed": "No se pudieron cargar más anuncios. Tus resultados actuales siguen disponibles.",
+    "searchResults": "Resultados de búsqueda",
+    "productLocalityNote": "Los anuncios de productos aún no admiten el filtro de ciudad o zona escrita.",
+    "title": "Descubrir",
+    "typeBusiness": "Negocio",
+    "actionView": "Ver",
+    "actionBid": "Ver y ofertar",
+    "actionRent": "Ver y alquilar",
+    "alertRadius": "Radio de alerta",
+    "popularInArea": "Anuncios populares en esta zona"
+  },
+  "productExplore": {
+    "addToShoppingCart": "Añadir al carrito",
+    "allCurrencies": "Todas las monedas",
+    "availabilityUnknown": "Disponibilidad desconocida",
+    "available": "Disponible para añadir",
+    "cartAddFailed": "No se pudo añadir el artículo. Revisa el carrito e inténtalo de nuevo.",
+    "cartAddUncertain": "No pudimos confirmar la adición. Revisa tu carrito antes de reintentar.",
+    "cartCreateUncertain": "No se pudo confirmar la creación. Revisa tus carritos antes de crear otro.",
+    "cartCurrencyMismatch": "Elige un carrito en borrador en la moneda de este producto.",
+    "cartReadFailed": "No se pudieron cargar tus carritos",
+    "cartUnavailable": "Este carrito ya no está disponible. Elige un borrador actual.",
+    "categoryLoadFailed": "No se pudieron cargar las categorías.",
+    "chooseCart": "Elige un carrito en borrador",
+    "chooseCurrency": "Elige una moneda para comparar precios.",
+    "createAndAdd": "Crear carrito y añadir artículo",
+    "currencyFilter": "Moneda",
+    "invalidPriceRange": "Introduce un importe y rango válidos para la moneda elegida.",
+    "invalidQuantity": "Introduce una cantidad entera de 1 a 999.",
+    "itemAddedUpdatedPrice": "Artículo añadido a {{price}}, el precio actualizado. Revisa tu carrito.",
+    "loadMore": "Cargar más productos",
+    "newCartUsdOnly": "Los carritos nuevos usan USD. Elige un carrito en borrador con la moneda del producto, si tienes uno.",
+    "nonUsdDraftOnly": "El pago en línea del marketplace actualmente solo admite USD. Puedes guardar estos artículos en un carrito borrador de la misma moneda, pero no puedes finalizar su compra en línea.",
+    "noCategories": "No hay categorías disponibles.",
+    "noRelatedProducts": "No hay productos coincidentes por ahora.",
+    "noSelectedCart": "No hay carrito en borrador seleccionado",
+    "priceChanged": "El precio cambió. Revisa el precio actualizado antes de añadir.",
+    "priceInCurrency": "Precios solo en {{currency}}",
+    "priceUnavailable": "Precio no disponible",
+    "productUnavailable": "El producto o su precio no están disponibles. Revisa los detalles actuales.",
+    "recommendedCount": "{{count}} productos recomendados cargados",
+    "refreshFailed": "No se pudieron actualizar los productos. Se muestran los últimos resultados.",
+    "resultCount": "{{count}} productos encontrados",
+    "resultsUnavailable": "Resultados aún no disponibles",
+    "reviewCount": "{{count}} reseñas",
+    "reviewLoadFailed": "No se pudieron cargar las reseñas.",
+    "reviewer": "Autor de la reseña",
+    "searchTooShort": "Introduce al menos dos caracteres para buscar.",
+    "signInToAdd": "Inicia sesión para añadir",
+    "skillsLoadFailed": "No se pudieron cargar tus habilidades.",
+    "verifiedPurchase": "Compra verificada",
+    "viewProduct": "Ver {{name}}",
+    "changeCart": "Cambiar carrito",
+    "subtitle": "Encuentra herramientas, materiales y suministros. Compara precios en una moneda y prepara un carrito en borrador.",
+    "defaultBrowseOrder": "Por defecto (populares)"
+  },
+  "login": {
+    "agreementHeading": "Acuerdo y firma",
+    "rememberPasswordOnly": "Se aplica al inicio de sesión con contraseña. Las llaves de acceso usan la sesión estándar.",
+    "authenticatorCode": "Código de autenticación",
+    "backupCode": "Código de respaldo",
+    "authenticatorPlaceholder": "Código de 6 dígitos",
+    "backupCodePlaceholder": "Código de respaldo de 8 caracteres",
+    "passkeyCancelled": "Se canceló el inicio de sesión con llave de acceso. Puedes volver a intentarlo o usar tu contraseña.",
+    "tryLater": "Demasiados intentos o solicitudes. Inténtalo más tarde.",
+    "accountLocked": "Esta cuenta está bloqueada temporalmente. Inténtalo más tarde.",
+    "accountUnavailable": "No se puede iniciar sesión en esta cuenta. Contacta con soporte si necesitas ayuda."
+  },
+  "checkout": {
+    "currencyUnsupported": "El pago del marketplace actualmente solo admite USD. Vuelve a tu carrito y usa un carrito en USD que contenga únicamente artículos con precio en USD antes de iniciar el pago. Este carrito no puede iniciar un nuevo pago."
+  },
+  "statusPage": {
+    "metaTitle": "Estado de OxSteed",
+    "metaDescription": "Estado público en vivo de los servicios principales, APIs e infraestructura de OxSteed.",
+    "brand": "Estado de OxSteed",
+    "refresh": "Actualizar",
+    "lastUpdated": "Última actualización",
+    "autoRefresh": "Se actualiza automáticamente cada 60 segundos",
+    "publicOnly": "Solo comprobaciones públicas de salud",
+    "endpoint": "Punto final",
+    "latency": "Latencia",
+    "detail": "Detalle",
+    "needHelp": "¿Necesitas ayuda?",
+    "checksCount": "Solo {{count}} comprobaciones públicas de estado",
+    "stateOperational": "Operativo",
+    "stateDegraded": "Degradado",
+    "stateOutage": "Interrupción",
+    "stateUnknown": "Desconocido",
+    "stateChecking": "Comprobando",
+    "detailOk": "correcto",
+    "detailAttention": "necesita atención",
+    "detailHttp": "HTTP {{code}}",
+    "headlineOperationalTitle": "Sistemas principales operativos",
+    "headlineOperationalMessage": "Todas las comprobaciones públicas responden normalmente. Solo se afirman las señales indicadas.",
+    "headlineDegradedTitle": "OxSteed está parcialmente degradado",
+    "headlineDegradedMessage": "Una o más comprobaciones públicas informan de un estado degradado.",
+    "headlineOutageTitle": "OxSteed tiene una interrupción",
+    "headlineOutageMessage": "Un servicio crítico informa explícitamente de una interrupción.",
+    "headlineUnknownTitle": "Estado desconocido",
+    "headlineUnknownMessage": "Algunas comprobaciones están desactualizadas, sin configurar o no pudieron completarse. Lo desconocido nunca se muestra como operativo.",
+    "headlineCheckingTitle": "Comprobando los sistemas de OxSteed",
+    "headlineCheckingMessage": "Ejecutando comprobaciones en vivo ahora.",
+    "notCheckedYet": "Aún no comprobado",
+    "waitingFirstCheck": "Esperando la primera comprobación.",
+    "couldNotReach": "No se pudo contactar el servicio.",
+    "checkWebLabel": "Proceso web",
+    "checkWebDesc": "Señal de actividad del servidor de aplicaciones",
+    "checkApiLabel": "API principal",
+    "checkApiDesc": "Señal resumida de estado de la API principal",
+    "checkDatabaseLabel": "Base de datos y caché",
+    "checkDatabaseDesc": "Señal de conexión a la base de datos, resumida",
+    "checkPaymentsLabel": "Pagos",
+    "checkPaymentsDesc": "Configuración de pagos con tarjeta y pago en caja",
+    "checkCreditLabel": "OxSteed Credit",
+    "checkCreditDesc": "Señal del libro mayor y las cuentas de Credit",
+    "checkVerifyLabel": "OxSteed Verify",
+    "checkVerifyDesc": "Configuración de verificación de identidad",
+    "checkSearchLabel": "Búsqueda y mapas",
+    "checkSearchDesc": "Datos de búsqueda y configuración de mapas",
+    "checkDiskLabel": "Capacidad del disco",
+    "checkDiskDesc": "Uso del disco del servidor, aviso al 70 por ciento y crítico al 85 por ciento",
+    "poweredBy": "Impulsado por OxSteed Network",
+    "localCheckNote": "Estas son señales públicas de solo lectura desde tu navegador, no pruebas de extremo a extremo. No garantizan que cada pago, verificación o pedido se complete.",
+    "independentPage": "Página de estado independiente",
+    "refreshing": "Actualizando comprobaciones…",
+    "staleCheck": "Esta comprobación está desactualizada."
+  },
+  "supportInfo": {
+    "safetyGuidance": "Guía de seguridad",
+    "expandGuidance": "Abre cada sección para conocer pasos prácticos y qué hacer si algo sale mal.",
+    "trustSummary": "Conoce cómo funcionan la verificación, las reseñas y otras funciones de confianza.",
+    "searchQuestions": "Buscar preguntas",
+    "searchPlaceholder": "Busca por pregunta o tema",
+    "clearSearch": "Borrar búsqueda",
+    "stillNeedHelp": "¿Todavía necesitas ayuda?",
+    "helpSummary": "Contacta con soporte con tu pregunta o el número de pedido o trabajo, si lo tienes.",
+    "browseQuestions": "Explorar preguntas",
+    "questionTopics": "Temas de preguntas",
+    "allTopics": "Todos los temas",
+    "questionCount": "Preguntas mostradas: {{count}}",
+    "noQuestions": "Ninguna pregunta coincide con tu búsqueda y tema. Prueba otra búsqueda.",
+    "clearFilters": "Borrar filtros",
+    "identityOverview": "Resumen de identidad",
+    "noIdentity": "Todavía no hay una identidad registrada en OxSteed Verify.",
+    "working": "Procesando…",
+    "enrollmentUnavailable": "El registro no está disponible en este momento.",
+    "credentialUnavailable": "La emisión de credenciales no está disponible en este momento.",
+    "priceUnknown": "Precio no disponible",
+    "statusUnknown": "Estado desconocido",
+    "credentialRevoked": "Revocada",
+    "noPrintJobs": "No hay tarjetas en espera para tus estaciones.",
+    "assistedSessionId": "ID de sesión asistida",
+    "stationPrintedCard": "Tarjeta para cliente de la estación",
+    "credentialInvalid": "No se pudo validar esta credencial.",
+    "verifySections": "Secciones de verificación",
+    "emergencyFirst": "Si no te sientes seguro, contacta primero con los servicios de emergencia locales y después avísanos.",
+    "paidPrintPrice": "Reemisión de pago: {{amount}}, que se paga en persona en una estación. Introduce el ID de la estación para pedirla.",
+    "stationLookupSubject": "ID OxSteed del cliente",
+    "tier3ReviewPending": "Revisión de nivel 3 solicitada. Tu nivel solo cambia tras la aprobación."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espacios de trabajo pendientes",
+    "pendingWorkspacesHint": "Estas membresías están pendientes. Abre el Centro de negocios para consultar su estado; aún no conceden acceso al espacio de trabajo."
   }
 }

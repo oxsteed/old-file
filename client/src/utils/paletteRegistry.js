@@ -40,6 +40,13 @@ export const CLIENT_PAGE_EXTRAS = [
   // verification API, which stays admin managed.
   { id: 'page:parcels', path: '/parcels', labelKey: 'commandPalette.pages.parcels', keywordsKey: 'commandPalette.keywords.parcels' },
   { id: 'page:verify-identity', path: '/verify', labelKey: 'commandPalette.pages.verifyIdentity', keywordsKey: 'commandPalette.keywords.verifyIdentity' },
+  // Local Economy remainder (D-2901): Discover/palette projection after
+  // graduation, with the invite-only safeguard intact. `featureKey`
+  // entries render only when the feature-access projection proves this
+  // person is allowed (invited, or the feature graduated and they
+  // qualify); loading, missing and uninvited projections fail closed,
+  // so the entry can never flash to someone it must stay unseen from.
+  { id: 'page:local-economy', path: '/local-economy', labelKey: 'commandPalette.pages.localEconomy', keywordsKey: 'commandPalette.keywords.localEconomy', featureKey: 'localEconomy' },
 ];
 
 export const CLIENT_ACTIONS = [

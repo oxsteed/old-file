@@ -49,16 +49,16 @@ export default function Financials() {
     <div className="p-8">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-white">{t('superFinancials.title')}</h1>
-          <p className="text-gray-400 text-sm mt-1">
+          <h1 className="text-2xl font-bold text-fg-white">{t('superFinancials.title')}</h1>
+          <p className="text-fg-gray-muted text-sm mt-1">
             {t('superFinancials.subtitle')}
           </p>
         </div>
         <button
           onClick={handleExport}
-          className="flex items-center gap-2 px-4 py-2 bg-gray-700
-                     text-gray-200 text-sm font-medium rounded-lg
-                     hover:bg-gray-600 transition"
+          className="flex items-center gap-2 px-4 py-2 bg-surf-gray-700
+                     text-fg-gray-strong text-sm font-medium rounded-lg
+                     hover:bg-surf-gray-600 transition"
         >
           <Download size={15} />
           {t('superFinancials.exportCsv')}
@@ -66,7 +66,7 @@ export default function Financials() {
       </div>
 
       {exportError && (
-        <div className="mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-red-300 text-sm">
+        <div className="mb-6 px-4 py-3 bg-red-500/12 border border-line-red-700/90 rounded-xl text-fg-red text-sm">
           <span>{exportError}</span>
         </div>
       )}
@@ -83,30 +83,30 @@ export default function Financials() {
               key: 'gross', labelKey: 'superFinancials.grossRevenue',
               value: `$${((totals.gross_revenue_cents || 0) / 100)
                 .toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-              color: 'text-green-400'
+              color: 'text-fg-green-muted'
             },
             {
               key: 'fees', labelKey: 'superFinancials.jobFees',
               value: `$${((totals.job_fee_revenue_cents || 0) / 100)
                 .toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-              color: 'text-orange-400'
+              color: 'text-fg-orange-muted'
             },
             {
               key: 'subs', labelKey: 'superFinancials.subscriptions',
               value: `$${((totals.subscription_revenue_cents || 0) / 100)
                 .toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-              color: 'text-purple-400'
+              color: 'text-fg-purple-muted'
             },
             {
               key: 'refunds', labelKey: 'superFinancials.totalRefunds',
               value: `-$${((totals.total_refunds_cents || 0) / 100)
                 .toLocaleString('en-US', { minimumFractionDigits: 2 })}`,
-              color: 'text-red-400'
+              color: 'text-fg-red-muted'
             },
           ].map(({ key, labelKey, value, color }) => (
             <div key={key}
-                 className="bg-gray-800 border border-gray-700 rounded-xl p-4">
-              <p className="text-xs text-gray-400 uppercase tracking-wider mb-2">
+                 className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-4">
+              <p className="text-xs text-fg-gray-muted uppercase tracking-wider mb-2">
                 {t(labelKey)}
               </p>
               <p className={`text-2xl font-bold ${color}`}>{value}</p>
@@ -124,8 +124,8 @@ export default function Financials() {
             className={`px-4 py-1.5 rounded-full text-xs font-semibold
                         transition ${
               type === tab.key
-                ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-gray-400 hover:text-white'
+                ? 'bg-solid-orange text-on-solid'
+                : 'bg-surf-gray-800 text-fg-gray-muted hover:text-fg-white'
             }`}
           >
             {t(tab.labelKey)}
@@ -134,12 +134,12 @@ export default function Financials() {
       </div>
 
       {/* Ledger table */}
-      <div className="bg-gray-800 border border-gray-700 rounded-2xl
+      <div className="bg-surf-gray-800 border border-line-gray-700 rounded-2xl
                       overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-700 text-gray-400
+              <tr className="border-b border-line-gray-700 text-fg-gray-muted
                              text-xs uppercase tracking-wider">
                 <th className="px-4 py-3 text-left">{t('superFinancials.colDate')}</th>
                 <th className="px-4 py-3 text-left">{t('superFinancials.colType')}</th>
@@ -149,25 +149,25 @@ export default function Financials() {
                 <th className="px-4 py-3 text-left">{t('superFinancials.colDescription')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-700/50">
+            <tbody className="divide-y divide-line-gray-700/80">
               {loading ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center
-                                             text-gray-500">
+                                             text-fg-gray-muted">
                     {t('superFinancials.loading')}
                   </td>
                 </tr>
               ) : !error && ledger.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center
-                                             text-gray-500">
+                                             text-fg-gray-muted">
                     {t('superFinancials.empty')}
                   </td>
                 </tr>
               ) : ledger.map(entry => (
                 <tr key={entry.id}
                     className="hover:bg-gray-750 transition-colors">
-                  <td className="px-4 py-3 text-gray-400 text-xs
+                  <td className="px-4 py-3 text-fg-gray-muted text-xs
                                  whitespace-nowrap">
                     {new Date(entry.created_at).toLocaleDateString('en-US', {
                       month: 'short', day: 'numeric', year: '2-digit'
@@ -177,40 +177,40 @@ export default function Financials() {
                     <span className={`px-2 py-0.5 rounded-full text-xs
                                       font-medium ${
                       entry.source_type === 'subscription'
-                        ? 'bg-purple-900 text-purple-300' :
+                        ? 'bg-surf-purple-900 text-fg-purple' :
                       entry.source_type === 'job_fee'
-                        ? 'bg-orange-900 text-orange-300' :
+                        ? 'bg-surf-orange-900 text-fg-orange' :
                       entry.source_type === 'refund'
-                        ? 'bg-red-900 text-red-300'
-                        : 'bg-gray-700 text-gray-400'
+                        ? 'bg-surf-red-900 text-fg-red'
+                        : 'bg-surf-gray-700 text-fg-gray-muted'
                     }`}>
                       {t(`superFinancials.type.${entry.source_type}`, { defaultValue: String(entry.source_type).replace(/_/g, ' ') })}
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="text-white text-xs font-medium">
+                    <p className="text-fg-white text-xs font-medium">
                       {entry.user_name || '-'}
                     </p>
-                    <p className="text-gray-500 text-xs">
+                    <p className="text-fg-gray-muted text-xs">
                       {entry.user_email || ''}
                     </p>
                   </td>
-                  <td className="px-4 py-3 text-gray-400 text-xs
+                  <td className="px-4 py-3 text-fg-gray-muted text-xs
                                  max-w-32 truncate">
                     {entry.job_title || '-'}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <span className={`font-bold font-mono text-sm ${
                       entry.amount_cents < 0
-                        ? 'text-red-400'
-                        : 'text-green-400'
+                        ? 'text-fg-red-muted'
+                        : 'text-fg-green-muted'
                     }`}>
                       {entry.amount_cents < 0 ? '-' : '+'}
                       ${(Math.abs(entry.amount_cents) / 100)
                         .toFixed(2)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-gray-500 text-xs
+                  <td className="px-4 py-3 text-fg-gray-muted text-xs
                                  max-w-xs truncate">
                     {entry.description || '-'}
                   </td>
@@ -222,14 +222,14 @@ export default function Financials() {
 
         {/* Pagination */}
         <div className="flex items-center justify-between px-4 py-3
-                        border-t border-gray-700">
-          <p className="text-xs text-gray-500">{t('superFinancials.page', { page })}</p>
+                        border-t border-line-gray-700">
+          <p className="text-xs text-fg-gray-muted">{t('superFinancials.page', { page })}</p>
           <div className="flex gap-2">
             <button
               onClick={() => setPage(p => Math.max(1, p - 1))}
               disabled={page <= 1}
-              className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs
-                         rounded-lg disabled:opacity-40 hover:bg-gray-600
+              className="px-3 py-1.5 bg-surf-gray-700 text-fg-gray text-xs
+                         rounded-lg disabled:opacity-85 hover:bg-surf-gray-600
                          transition"
             >
               {t('superFinancials.prev')}
@@ -237,8 +237,8 @@ export default function Financials() {
             <button
               onClick={() => setPage(p => p + 1)}
               disabled={ledger.length < 30}
-              className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs
-                         rounded-lg disabled:opacity-40 hover:bg-gray-600
+              className="px-3 py-1.5 bg-surf-gray-700 text-fg-gray text-xs
+                         rounded-lg disabled:opacity-85 hover:bg-surf-gray-600
                          transition"
             >
               {t('superFinancials.next')}

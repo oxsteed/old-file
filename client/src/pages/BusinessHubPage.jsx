@@ -4,10 +4,13 @@ import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import SectionLoadError from '../components/SectionLoadError';
 import LanguageSelector from '../components/LanguageSelector';
 import ThemeToggle from '../components/ThemeToggle';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
+import '../styles/BusinessOperatorAcceptance.css';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
 import { useCapabilities } from '../hooks/useCapabilities';
 const ROLE_LABEL_KEYS = {
@@ -133,6 +136,8 @@ import {
 } from '../utils/businessProfileForm';
 import { normalizeWebsite, DESCRIPTION_MAX } from '../utils/businessProfileEditor';
 import '../styles/BusinessHubPage.css';
+import '../styles/FoodExperience.css';
+import '../styles/FoodOperatorExperience.css';
 import './food/OxsteedCreditPage.css';
 import OxsteedCreditTopupPanel from '../components/credit/OxsteedCreditTopupPanel';
 import { getBusinessCreditRevenue, listBusinessCreditTopups } from '../api/businesses';
@@ -170,17 +175,17 @@ function BusinessCreditFundingTab({ businessId, members, currency }) {
         onCredited={loadHistory}
       />
       <section className="bh-card" aria-labelledby="bh-credit-history">
-        <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle', { defaultValue: 'Funded Credit' })}</h2>
+        <h2 id="bh-credit-history">{t('businessHub.creditHistoryTitle')}</h2>
         {historyLoading ? <p className="bh-loading">{t('businessHub.loading')}</p> : historyError ? (
           <div role="alert">
             <p>{t('businessHub.creditHistoryLoadFailed')}</p>
             <button type="button" className="bh-btn" onClick={loadHistory} data-track="ui.83b215c0c9.119">{t('businessHub.creditRevenueRetry')}</button>
           </div>
         ) : history.length === 0 ? (
-          <p>{t('businessHub.creditHistoryEmpty', { defaultValue: 'No member Credit funded yet.' })}</p>
+          <p>{t('businessHub.creditHistoryEmpty')}</p>
         ) : (
           <table className="bh-table">
-            <thead><tr><th>{t('businessHub.creditHistoryMember', { defaultValue: 'Member' })}</th><th>{t('businessHub.creditHistoryAmount', { defaultValue: 'Amount' })}</th><th>{t('businessHub.creditHistoryStatus', { defaultValue: 'Status' })}</th><th>{t('businessHub.creditHistoryApproval', { defaultValue: 'Approval' })}</th><th>{t('businessHub.creditHistoryReason', { defaultValue: 'Reason' })}</th></tr></thead>
+            <thead><tr><th>{t('businessHub.creditHistoryMember')}</th><th>{t('businessHub.creditHistoryAmount')}</th><th>{t('businessHub.creditHistoryStatus')}</th><th>{t('businessHub.creditHistoryApproval')}</th><th>{t('businessHub.creditHistoryReason')}</th></tr></thead>
             <tbody>
               {history.map((row) => (
                 <tr key={row.id}>
@@ -374,6 +379,7 @@ export default function BusinessHubPage() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const { businessId: workspaceBusinessId } = useParams();
+  const [workspaceQuery]=useSearchParams();
   const projection = useAccessProjection(user);
 
   // WP-104: the hub opens from the access projection only. While the
@@ -381,6 +387,8 @@ export default function BusinessHubPage() {
   // the projection is on by default and cached, so this is a first-load
   // flash, not a steady state.
   if (!hasBusinessHubAccess(projection)) {
+    if(!projection||['loading','refreshing'].includes(projection.status))return <PageShell hideNav hideFooter><div className="bh-page"><p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p></div></PageShell>;
+    if(projection.status==='temporary_failure')return <PageShell hideNav hideFooter><div className="bh-page"><div role="alert" className="bh-empty"><p>{t('businessHub.toastLoadBizFail')}</p><button className="bh-btn" onClick={()=>window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))} data-track="ui.83b215c0c9.124">{t('businessHub.tryAgain')}</button></div></div></PageShell>;
     return (
       <PageShell hideNav hideFooter>
         <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
@@ -394,7 +402,7 @@ export default function BusinessHubPage() {
     );
   }
 
-  return <BusinessHubInner key={JSON.stringify([user.id, workspaceBusinessId || ''])} />;
+  return <BusinessHubInner key={JSON.stringify([user.id,currentAuthEpoch(),workspaceBusinessId||workspaceQuery.get('biz')||''])} />;
 }
 
 function BusinessHubInner() {
@@ -418,24 +426,24 @@ function BusinessHubInner() {
   // /business/:businessId/workspace or /business/:businessId/workspace/:tab
   const routeParams = useParams();
   const location = useLocation();
-  const createdFromNav = useMemo(
-    () => tagOwnedBusiness(location.state?.createdBusiness),
-    [location.state?.createdBusiness],
-  );
+  const createdFromNav = useMemo(()=>{const row=location.state?.createdBusiness;return row?.user_id!=null&&String(row.user_id)===String(user.id)?tagOwnedBusiness(row):null;},[location.state?.createdBusiness,user.id]);
   const routeBusinessId = routeParams.businessId ? String(routeParams.businessId) : null;
+  const requestedWorkspaceId=routeBusinessId||searchParams.get('biz')||null;
+  const epoch=currentAuthEpoch();const listGeneration=useRef(0);
   const routeTab = routeParams.tab ? String(routeParams.tab) : null;
   const navigate = useNavigate();
-  const [businesses, setBusinesses]   = useState(() => createdFromNav ? [createdFromNav] : []);
-  const [bizId, setBizId]             = useState(() => routeBusinessId || (createdFromNav ? String(createdFromNav.id) : '') || localStorage.getItem(storageKey) || '');
+  const [businesses, setBusinesses]   = useState([]);
+  const [bizId, setBizId]             = useState(() => requestedWorkspaceId || (createdFromNav ? String(createdFromNav.id) : '') || localStorage.getItem(storageKey) || '');
   const [calendarFocus, setCalendarFocus] = useState('all');
   const [requestedTab, setTab]                 = useState(() => routeTab || searchParams.get('tab') || 'overview');
-  const [loadingBiz, setLoadingBiz]   = useState(!createdFromNav);
+  const [loadingBiz, setLoadingBiz]   = useState(true);
+  const [ownedListError,setOwnedListError]=useState(false);
 
   const currentBiz  = businesses.find(b => String(b.id) === String(bizId));
   const workspaceMissing = Boolean(
-    routeBusinessId
+    requestedWorkspaceId
     && !loadingBiz
-    && !businesses.some((b) => String(b.id) === routeBusinessId)
+    && !businesses.some((b) => String(b.id) === requestedWorkspaceId)
   );
   const currentRole = currentBiz?._role || null;
   const hasPermission = code => currentRole === 'owner' || currentBiz?.permissions?.includes(code) === true;
@@ -578,8 +586,16 @@ function BusinessHubInner() {
   const tab = !currentBiz || loadingBiz
     ? requestedTab
     : (visibleTabs.includes(aliasedTab) ? aliasedTab : visibleTabs[0] ?? 'team');
-  // Settle the permitted section before child panels render or start requests.
-  if (tab !== requestedTab) setTab(tab);
+  // D-2484: an unknown or impermissible tab is not a silent fallback.
+  // The derived tab above keeps child panels on a permitted section
+  // without setState during render, and the notice below names the
+  // section that could not open. Denied sections keep their existing
+  // request-access surface; this covers names that do not exist here.
+  const invalidRequestedTab = Boolean(
+    currentBiz && !loadingBiz
+    && !visibleTabs.includes(aliasedTab)
+    && !deniedTabs.includes(aliasedTab)
+  ) ? requestedTab : null;
 
   // modal state
   const [modal, setModal]     = useState(null); // 'add-biz' | 'add-inv' | 'edit-inv' | 'pay-inv' | 'add-goal' | 'edit-goal' | 'pay-tax'
@@ -627,6 +643,7 @@ function BusinessHubInner() {
   const [members, setMembers]             = useState([]);
   const [permissionsMember, setPermissionsMember] = useState(null); // S-08 overrides editor
   const [membersLoading, setMembersLoading] = useState(false);
+  const [membersRead,setMembersRead]=useState("idle");
   const [invitations, setInvitations]     = useState([]);
   const [managedBiz, setManagedBiz]       = useState([]);
   // S-11: offboarding history + rehire.
@@ -640,6 +657,9 @@ function BusinessHubInner() {
   const [tokenForm, setTokenForm]         = useState({ role: 'representative', expires_in: '7d' });
   const [generatingToken, setGeneratingToken] = useState(false);
   const [accessCodes, setAccessCodes]     = useState([]);
+  // D-3000: secondary team reads fail named, never as empty lists.
+  const [teamSectionErrors, setTeamSectionErrors] = useState({});
+  const [managedListError, setManagedListError] = useState(false);
   const [accessCodeForm, setAccessCodeForm] = useState({ role: 'employee', label: '', requires_approval: true, max_uses: '', expires_in_days: '' });
   const [generatingAccessCode, setGeneratingAccessCode] = useState(false);
   const [showOnceCode, setShowOnceCode] = useState(null); // { code, label, role } — shown once after create/rotate
@@ -680,89 +700,66 @@ function BusinessHubInner() {
   const seedBusinessFromId = useCallback(async (id) => {
     if (!id) return null;
     try {
-      return businessFromEditorResponse(await getBusiness(id));
+      const result=await getBusiness(id);
+      const row=result?.business||result;
+      if(String(row?.id)!==String(id)||row?.user_id==null||String(row.user_id)!==String(user.id))return null;
+      return businessFromEditorResponse(result);
     } catch {
       return null;
     }
-  }, []);
+  }, [user.id]);
 
   // ── load businesses (owned + managed) ───────────────────────────────────
   // /business-hub has no route id — seed from oxs:bh:lastBusinessId the same
   // way /business/:id/workspace seeds from routeBusinessId, so a list 500
   // (e.g. food_restaurants join lag) does not dead-end the hub.
   const loadBusinesses = useCallback(async () => {
-    setLoadingBiz(true);
+    const request=++listGeneration.current;
+    const current=()=>request===listGeneration.current&&isCurrentAuthEpoch(epoch);
+    setLoadingBiz(true);setOwnedListError(false);setManagedListError(false);
     try {
-      let listFailed = false;
-      let owned = [];
-      let managed = [];
-      try {
-        [owned, managed] = await Promise.all([
-          listBusinesses(),
-          listManagedBusinesses().catch(() => []),
-        ]);
-      } catch {
-        listFailed = true;
+      const [ownedResult,managedResult]=await Promise.allSettled([listBusinesses(),listManagedBusinesses()]);
+      if(!current())return;
+      const listFailed=ownedResult.status!=='fulfilled'||!Array.isArray(ownedResult.value);
+      const managedFailed=managedResult.status!=='fulfilled'||!Array.isArray(managedResult.value);
+      const owned=listFailed?[]:ownedResult.value,managed=managedFailed?[]:managedResult.value;
+      setOwnedListError(listFailed);setManagedListError(managedFailed);
+      const ownedTagged=owned.map(row=>({...row,_role:'owner'}));
+      const seen=new Set(ownedTagged.map(row=>String(row.id)));
+      let merged=mergeBusinessList([], [...ownedTagged,...managed.filter(row=>!seen.has(String(row.id))).map(row=>({...row,_role:row.role}))]);
+      const savedLs=localStorage.getItem(storageKey);
+      const seedId=resolveBusinessHubSeedId({routeBusinessId:requestedWorkspaceId,lastBusinessId:savedLs});
+      if(seedId&&!merged.some(row=>String(row.id)===String(seedId))){
+        const fetched=await seedBusinessFromId(seedId);
+        if(!current())return;
+        if(fetched)merged=mergeBusinessList(merged,[fetched]);
       }
-      const ownedTagged   = owned.map(b   => ({ ...b, _role: 'owner'    }));
-      const managedTagged = managed.map(b => ({ ...b, _role: b.role }));
-      const seen = new Set(ownedTagged.map(b => String(b.id)));
-      let merged = mergeBusinessList(
-        createdFromNav ? [createdFromNav] : [],
-        [
-          ...ownedTagged,
-          ...managedTagged.filter(b => !seen.has(String(b.id))),
-        ],
-      );
-      const savedLs = localStorage.getItem(storageKey);
-      const seedId = resolveBusinessHubSeedId({
-        routeBusinessId,
-        lastBusinessId: savedLs,
-      });
-      // Workspace URL or stored last id: seed via getBusiness when list misses/fails.
-      if (seedId && !merged.some((b) => String(b.id) === String(seedId))) {
-        const fetched = await seedBusinessFromId(seedId);
-        if (fetched) merged = mergeBusinessList(merged, [fetched]);
-      }
+      if(!current())return;
       setBusinesses(merged);
-      if (merged.length === 0) {
-        // Stale oxs:bh:lastBusinessId would otherwise keep tab effects calling /api/businesses/:id/* → 404
-        setBizId('');
-        localStorage.removeItem(storageKey);
-        setAnalytics(null);
-        setAnalyticsError(false);
-        setInvoiceData(null);
-        setTaxData(null);
-        setGoals([]);
-        setMaintenanceData({ requests: [], stats: null });
-        setMembers([]);
-        setVortexTokens([]);
-        setAccessCodes([]);
-        // Fatal toast only when nothing is seedable / list empty after seed attempt.
-        if (listFailed && !createdFromNav) toast.error(t('businessHub.toastLoadBizFail'));
-      } else {
-        // URL param (routeBusinessId) wins; fall back to localStorage, then first owned.
-        const fromUrl = routeBusinessId && merged.find(b => String(b.id) === routeBusinessId) ? routeBusinessId : null;
-        const fromLs = savedLs && merged.find(b => String(b.id) === String(savedLs)) ? String(savedLs) : null;
-        const chosen = fromUrl || fromLs || String(merged[0].id);
-        setBizId(chosen);
-        localStorage.setItem(storageKey, chosen);
-        // List failed but seed/LS kept hub usable — no fatal toast.
+      if(requestedWorkspaceId&&!merged.some(row=>String(row.id)===String(requestedWorkspaceId))){
+        setBizId(''); // explicit URL never silently switches to a different tenant
+      }else if(!merged.length){
+        setBizId('');if(!listFailed&&!managedFailed)localStorage.removeItem(storageKey);
+        setAnalytics(null);setAnalyticsError(false);setInvoiceData(null);setTaxData(null);
+        setGoals([]);setMaintenanceData({requests:[],stats:null});setMembers([]);setVortexTokens([]);setAccessCodes([]);
+      }else{
+        const fromLs=savedLs&&merged.some(row=>String(row.id)===String(savedLs))?String(savedLs):null;
+        const chosen=requestedWorkspaceId||fromLs||String(merged[0].id);
+        setBizId(chosen);localStorage.setItem(storageKey,chosen);
       }
-    } catch {
-      if (!createdFromNav) toast.error(t('businessHub.toastLoadBizFail'));
-    }
-    finally { setLoadingBiz(false); }
-  }, [t, routeBusinessId, createdFromNav, seedBusinessFromId, storageKey]);
+    }catch{
+      if(current()){setOwnedListError(true);setBusinesses([]);setBizId('');}
+    }finally{if(current())setLoadingBiz(false);}
+  }, [t,requestedWorkspaceId,seedBusinessFromId,storageKey,epoch]);
 
-  useEffect(() => { loadBusinesses(); }, [loadBusinesses]);
+  useEffect(() => {loadBusinesses();return()=>{listGeneration.current++;};},[loadBusinesses]);
 
   // G5-31 (299): the member's access can change while the hub is open
   // (removed elsewhere, role changed, re-added). Refetch on focus and
   // on the access-changed event so the list never keeps showing a
   // business the member can no longer open.
   useEffect(() => {
-    const refetch = () => { loadBusinesses().catch(() => {}); };
+    const refetch = () => { loadBusinesses(); };
     window.addEventListener('focus', refetch);
     window.addEventListener(ACCESS_CHANGED_EVENT, refetch);
     return () => {
@@ -773,12 +770,12 @@ function BusinessHubInner() {
 
   useEffect(() => {
     const b = searchParams.get('biz');
-    if (!b || !businesses.length) return;
+    if (routeBusinessId||!b||!businesses.length||loadingBiz) return;
     if (!businesses.some(x => String(x.id) === String(b))) return;
     if (String(bizId) === String(b)) return;
     setBizId(String(b));
     localStorage.setItem(storageKey, String(b));
-  }, [searchParams, businesses, bizId, storageKey]);
+  }, [searchParams,businesses,bizId,storageKey,routeBusinessId,loadingBiz]);
 
   useEffect(() => {
     // D-1288 (#888-4): on the legacy /business-hub route the ?tab= param
@@ -810,12 +807,11 @@ function BusinessHubInner() {
     if (!routeBusinessId) return;
     if (loadingBiz) return;
     const known = businesses.some((b) => String(b.id) === routeBusinessId);
-    // G5-31 (299): the routed business is gone from the member's list
-    // (removed while the tab was open, or a stale link). Land on
-    // Personal Home instead of an empty workspace; ModeHomeRoute shows
-    // the workspace-unavailable notice there. No redirect while the
-    // list is empty: a failed list must keep the try-again empty state.
-    if (!known && businesses.length > 0) { navigate('/', { replace: true }); return; }
+    // D-2484: the routed business is gone from the member's list
+    // (removed while the tab was open, a stale link, or a mistyped id).
+    // Stay on the route and show the workspace-unavailable panel with
+    // recovery links instead of silently redirecting home, which hid
+    // whether the link was wrong or access was removed.
     if (!known) return;
     if (String(bizId) !== routeBusinessId) setBizId(routeBusinessId);
     if (routeTab && routeTab !== tab) setTab(routeTab);
@@ -974,26 +970,33 @@ function BusinessHubInner() {
 
   const loadTeam = useCallback(async () => {
     if (!bizId) return;
-    setMembersLoading(true);
+    setMembersLoading(true);setMembersRead("loading");
     try {
+      // D-3000: each secondary read settles on its own. A failure keeps
+      // the stale rows and raises a named section error with retry; it
+      // never replaces tokens, codes, roles, or history with empty.
+      const errors = {};
+      const settle = (key, promise) => promise.catch(() => { errors[key] = true; return null; });
       const [m, inv, managed, tokens, codes, roles, offboarding] = await Promise.all([
         listMemberships(bizId),
         listMyInvitations(),
-        listManagedBusinesses(),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? listVortexTokens(bizId).catch(() => []) : Promise.resolve([]),
-        LAUNCH_VISIBILITY.businessHubVortexAccess ? listAccessCodes(bizId).catch(() => []) : Promise.resolve([]),
-        listJobRoles(bizId).catch(() => []),
-        listOffboardingRecords(bizId).catch(() => []),
+        settle('managed', listManagedBusinesses()),
+        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('tokens', listVortexTokens(bizId)) : Promise.resolve([]),
+        LAUNCH_VISIBILITY.businessHubVortexAccess ? settle('codes', listAccessCodes(bizId)) : Promise.resolve([]),
+        settle('roles', listJobRoles(bizId)),
+        settle('offboarding', listOffboardingRecords(bizId)),
       ]);
-      setJobRoles(roles);
-      setOffboardingRecords(offboarding);
+      setTeamSectionErrors(errors);
+      if (roles) setJobRoles(roles);
+      if (offboarding) setOffboardingRecords(offboarding);
       // listMemberships returns user_email; the team table expects member_email.
       setMembers(m.map((row) => ({ ...row, member_email: row.member_email || row.user_email })));
       setInvitations(inv);
-      setManagedBiz(managed);
-      setVortexTokens(tokens);
-      setAccessCodes(codes);
-    } catch { toast.error(t('businessHub.toastLoadTeamFail')); }
+      if (managed) setManagedBiz(managed);
+      if (tokens) setVortexTokens(tokens);
+      if (codes) setAccessCodes(codes);
+      setMembersRead("ready");
+    } catch { setMembers([]);setMembersRead("error");toast.error(t('businessHub.toastLoadTeamFail')); }
     finally { setMembersLoading(false); }
   }, [bizId, t]);
 
@@ -1197,7 +1200,7 @@ function BusinessHubInner() {
 
   // ── switcher ──────────────────────────────────────────────────────────────
   function handleSwitchBiz(id) {
-    setBizId(id);
+    if(!businesses.some(row=>String(row.id)===String(id)))return;
     localStorage.setItem(storageKey, id);
     setAnalyticsLoading(true);
     setAnalytics(null); setAnalyticsError(false); setInvoiceData(null); setTaxData(null); setGoals([]); setMaintenanceData({ requests: [], stats: null }); setPropertyOpsData(null); setTradesOpsData(null); setBeautyOpsData(null); setCreativeOpsData(null); setProfessionalOpsData(null); setContinuityOpsData(null);
@@ -1237,7 +1240,7 @@ function BusinessHubInner() {
     closeModal();
     toast.success(t('businessHub.toastBizAdded'));
     navigate(nextPath, { state: { createdBusiness: business }, replace: true });
-    loadBusinesses().catch(() => {});
+    loadBusinesses();
   }
 
   // ── invoice CRUD ──────────────────────────────────────────────────────────
@@ -1597,8 +1600,9 @@ function BusinessHubInner() {
     try {
       await generateVortexToken(bizId, tokenForm);
       toast.success(t('businessHub.toastVortexGenerated'));
-      const tokens = await listVortexTokens(bizId).catch(() => []);
-      setVortexTokens(tokens);
+      const tokens = await listVortexTokens(bizId).catch(() => null);
+      if (tokens) { setVortexTokens(tokens); setTeamSectionErrors((e) => ({ ...e, tokens: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, tokens: true }));
     } catch (e) { toast.error(e?.response?.data?.error || t('businessHub.toastVortexGenerateFail')); }
     finally { setGeneratingToken(false); }
   }
@@ -1608,8 +1612,9 @@ function BusinessHubInner() {
     try {
       await revokeVortexToken(bizId, tokenId);
       toast.success(t('businessHub.toastTokenRevoked'));
-      const tokens = await listVortexTokens(bizId).catch(() => []);
-      setVortexTokens(tokens);
+      const tokens = await listVortexTokens(bizId).catch(() => null);
+      if (tokens) { setVortexTokens(tokens); setTeamSectionErrors((e) => ({ ...e, tokens: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, tokens: true }));
     } catch { toast.error(t('businessHub.toastTokenRevokeFail')); }
   }
 
@@ -1633,8 +1638,9 @@ function BusinessHubInner() {
       }
       toast.success(t('businessHub.toastAccessCodeCreated'));
       setAccessCodeForm(current => ({ ...current, label: '', max_uses: '', expires_in_days: '' }));
-      const codes = await listAccessCodes(bizId).catch(() => []);
-      setAccessCodes(codes);
+      const codes = await listAccessCodes(bizId).catch(() => null);
+      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
     } catch (e) {
       toast.error(e?.response?.data?.error || t('businessHub.toastAccessCodeCreateFail'));
     } finally {
@@ -1647,8 +1653,9 @@ function BusinessHubInner() {
     try {
       await revokeAccessCode(bizId, codeId);
       toast.success(t('businessHub.toastAccessCodeRevoked'));
-      const codes = await listAccessCodes(bizId).catch(() => []);
-      setAccessCodes(codes);
+      const codes = await listAccessCodes(bizId).catch(() => null);
+      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
     } catch {
       toast.error(t('businessHub.toastAccessCodeRevokeFail'));
     }
@@ -1664,8 +1671,9 @@ function BusinessHubInner() {
         setShowOnceCode({ code: rotated.code, label: rotated.label, role: rotated.role });
       }
       toast.success(t('businessHub.toastCodeRotated'));
-      const codes = await listAccessCodes(bizId).catch(() => []);
-      setAccessCodes(codes);
+      const codes = await listAccessCodes(bizId).catch(() => null);
+      if (codes) { setAccessCodes(codes); setTeamSectionErrors((e) => ({ ...e, codes: false })); }
+      else setTeamSectionErrors((e) => ({ ...e, codes: true }));
     } catch {
       toast.error(t('businessHub.toastCodeRotateFail'));
     }
@@ -1890,9 +1898,9 @@ function BusinessHubInner() {
 
   // tab label resolver
   const tabLabel = (tb) => {
-    if (tb === 'workflow') return t('businessHub.tabWorkflowLabel', { defaultValue: 'Workflow System' });
+    if (tb === 'workflow') return t('businessHub.tabWorkflowLabel');
     if (tb === 'profile') return t('businessHub.tabEditProfile');
-    if (tb === 'services') return t('businessHub.tabServicesLabel', { defaultValue: 'Services & Booking' });
+    if (tb === 'services') return t('businessHub.tabServicesLabel');
     if (tb === 'gallery') return t('businessHub.tabGalleryLabel');
     if (tb === 'policies') return t('businessHub.tabPoliciesLabel');
     if (tb === 'faqs') return t('businessHub.tabFAQsLabel');
@@ -1903,41 +1911,41 @@ function BusinessHubInner() {
     if (tb === 'overview') return t('businessHub.tabOverviewLabel');
     if (tb === 'analytics') return t('businessAnalytics.title');
     if (tb === 'invoices') return t('businessHub.tabInvoicesLabel');
-    if (tb === 'credit') return t('businessHub.tabCreditLabel', { defaultValue: 'Member Credit' });
+    if (tb === 'credit') return t('businessHub.tabCreditLabel');
     if (tb === 'tax') return t('businessHub.tabTaxLabel');
     if (tb === 'goals') return t('businessHub.tabGoalsLabel');
-    if (tb === 'maintenance') return t('businessHub.tabMaintenanceLabel', { defaultValue: 'Maintenance' });
-    if (tb === 'property-ops') return t('businessHub.tabPropertyOpsLabel', { defaultValue: 'Property Ops' });
-    if (tb === 'trades-ops') return t('businessHub.tabTradesOpsLabel', { defaultValue: 'Trades Ops' });
-    if (tb === 'beauty-ops') return t('businessHub.tabBeautyOpsLabel', { defaultValue: 'Beauty Ops' });
-    if (tb === 'creative-ops') return t('businessHub.tabCreativeOpsLabel', { defaultValue: 'Creative Ops' });
-    if (tb === 'professional-ops') return t('businessHub.tabProfessionalOpsLabel', { defaultValue: 'Professional Ops' });
-    if (tb === 'continuity-ops') return t('businessHub.tabContinuityOpsLabel', { defaultValue: 'Continuity Ops' });
+    if (tb === 'maintenance') return t('businessHub.tabMaintenanceLabel');
+    if (tb === 'property-ops') return t('businessHub.tabPropertyOpsLabel');
+    if (tb === 'trades-ops') return t('businessHub.tabTradesOpsLabel');
+    if (tb === 'beauty-ops') return t('businessHub.tabBeautyOpsLabel');
+    if (tb === 'creative-ops') return t('businessHub.tabCreativeOpsLabel');
+    if (tb === 'professional-ops') return t('businessHub.tabProfessionalOpsLabel');
+    if (tb === 'continuity-ops') return t('businessHub.tabContinuityOpsLabel');
     if (tb === 'owner-console') return t('bizG56.tabs.ownerConsole');
     if (tb === 'my-work') return t('bizG56.tabs.myWork');
-    if (tb === 'calendar') return t('businessHub.tabCalendarLabel', { defaultValue: 'Schedule' });
-    if (tb === 'clients') return t('businessHub.tabClientsLabel', { defaultValue: 'Clients' });
+    if (tb === 'calendar') return t('businessHub.tabCalendarLabel');
+    if (tb === 'clients') return t('businessHub.tabClientsLabel');
     if (tb === 'media') return t('businessHub.tabMediaLabel');
     if (tb === 'ai') return t('businessHub.tabAILabel');
-    if (tb === 'messages')         return t('businessHub.tabMessagesLabel',        { defaultValue: 'Messages' });
-    if (tb === 'appointments')     return t('businessHub.tabAppointmentsLabel',    { defaultValue: 'Appointments' });
-    if (tb === 'booking-services') return t('businessHub.tabBookingServicesLabel', { defaultValue: 'Book Services' });
-    if (tb === 'products')         return t('businessHub.tabProductsLabel',        { defaultValue: 'Products' });
-    if (tb === 'service-pricing')  return t('businessHub.tabServicePricingLabel',  { defaultValue: 'Service Pricing' });
-    if (tb === 'product-pricing')  return t('businessHub.tabProductPricingLabel',  { defaultValue: 'Product Pricing' });
-    if (tb === 'loyalty')          return t('businessHub.tabLoyaltyLabel',          { defaultValue: 'Loyalty' });
-    if (tb === 'integrations')     return t('businessHub.tabIntegrationsLabel',     { defaultValue: 'Integrations' });
-    if (tb === 'expenses')         return t('businessHub.tabExpensesLabel', { defaultValue: 'Expenses' });
-    if (tb === 'quotes')           return t('businessHub.tabQuotesLabel', { defaultValue: 'Quotes' });
-    if (tb === 'recurring')        return t('businessHub.tabRecurringLabel', { defaultValue: 'Recurring' });
-    if (tb === 'staff')            return t('businessHub.tabStaffLabel', { defaultValue: 'Staff' });
-    if (tb === 'reviews-mgmt')     return t('businessHub.tabReviewsLabel', { defaultValue: 'Reviews' });
-    if (tb === 'marketing')        return t('businessHub.tabMarketingLabel', { defaultValue: 'Marketing' });
-    if (tb === 'waitlist')         return t('businessHub.tabWaitlistLabel', { defaultValue: 'Waitlist' });
-    if (tb === 'packages')         return t('businessHub.tabPackagesLabel', { defaultValue: 'Packages' });
-    if (tb === 'health')           return t('businessHub.tabHealthLabel', { defaultValue: 'Health' });
-    if (tb === 'leads')            return t('businessHub.tabLeadsLabel', { defaultValue: 'Leads' });
-    if (tb === 'msg-templates')    return t('businessHub.tabTemplatesLabel', { defaultValue: 'Templates' });
+    if (tb === 'messages')         return t('businessHub.tabMessagesLabel');
+    if (tb === 'appointments')     return t('businessHub.tabAppointmentsLabel');
+    if (tb === 'booking-services') return t('businessHub.tabBookingServicesLabel');
+    if (tb === 'products')         return t('businessHub.tabProductsLabel');
+    if (tb === 'service-pricing')  return t('businessHub.tabServicePricingLabel');
+    if (tb === 'product-pricing')  return t('businessHub.tabProductPricingLabel');
+    if (tb === 'loyalty')          return t('businessHub.tabLoyaltyLabel');
+    if (tb === 'integrations')     return t('businessHub.tabIntegrationsLabel');
+    if (tb === 'expenses')         return t('businessHub.tabExpensesLabel');
+    if (tb === 'quotes')           return t('businessHub.tabQuotesLabel');
+    if (tb === 'recurring')        return t('businessHub.tabRecurringLabel');
+    if (tb === 'staff')            return t('businessHub.tabStaffLabel');
+    if (tb === 'reviews-mgmt')     return t('businessHub.tabReviewsLabel');
+    if (tb === 'marketing')        return t('businessHub.tabMarketingLabel');
+    if (tb === 'waitlist')         return t('businessHub.tabWaitlistLabel');
+    if (tb === 'packages')         return t('businessHub.tabPackagesLabel');
+    if (tb === 'health')           return t('businessHub.tabHealthLabel');
+    if (tb === 'leads')            return t('businessHub.tabLeadsLabel');
+    if (tb === 'msg-templates')    return t('businessHub.tabTemplatesLabel');
     return tb;
   };
 
@@ -1949,6 +1957,7 @@ function BusinessHubInner() {
 
         {/* Header: tenant identity leads, workspace label second. */}
         <div className="bh-header">
+          {loadingBiz||workspaceMissing?<TenantIdentity workspaceLabel={t("tenantIdentity.businessHub")} size="lg"/>:(
           <TenantIdentity
             name={currentBiz?.business_name}
             logoUrl={currentBiz?.logo_url}
@@ -1960,7 +1969,7 @@ function BusinessHubInner() {
             <p className="bh-header-desc">{isRestaurantBusiness
               ? t('businessHub.restaurantHeaderDesc')
               : t('businessHub.serviceHeaderDesc')}</p>
-          </TenantIdentity>
+          </TenantIdentity>)}
           <div className="bh-header-actions">
             <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
             <LanguageSelector />
@@ -1972,20 +1981,20 @@ function BusinessHubInner() {
         </div>
 
         {/* Business switcher */}
-        {currentBiz?.id && <Suspense fallback={null}><TeamReadiness businessId={currentBiz.id}/></Suspense>}
         {loadingBiz ? (
-          <p className="bh-loading">{t('businessHub.loadingBusinesses')}</p>
+          <p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p>
         ) : workspaceMissing ? (
-          <div className="bh-empty">
-            <p style={{ fontWeight: 700 }}>{t('businessHub.noBiz')}</p>
-            <p>{t('businessHub.noBizDesc')}</p>
+          <div className="bh-empty" role="alert">
+            <p style={{ fontWeight: 700 }}>{t('businessHub.workspaceUnavailableTitle')}</p>
+            <p>{t('businessHub.workspaceUnavailableBody')}</p>
             <button className="bh-btn" onClick={() => loadBusinesses()} data-track="ui.83b215c0c9.2">
               {t('businessHub.tryAgain')}
             </button>
-            <button className="bh-btn primary" onClick={() => { setFormErr(''); setModal('add-biz'); }} data-track="ui.83b215c0c9.3">
-              {t('businessHub.addABusiness')}
-            </button>
+            <Link className="bh-btn primary" to="/business-hub">{t('businessHub.openBusinessHub')}</Link>
+            <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
           </div>
+        ) : (ownedListError||managedListError)&&businesses.length===0 ? (
+          <div role="alert" className="bh-empty"><p>{t("businessHub.toastLoadBizFail")}</p><button className="bh-btn" onClick={loadBusinesses} data-track="ui.83b215c0c9.125">{t("businessHub.tryAgain")}</button></div>
         ) : businesses.length === 0 ? (
           <div className="bh-empty">
             <p style={{ fontWeight: 700 }}>{t('businessHub.noBiz')}</p>
@@ -1996,9 +2005,10 @@ function BusinessHubInner() {
           </div>
         ) : (
           <>
+            {(managedListError||ownedListError) && <SectionLoadError compact onRetry={() => loadBusinesses()} />}
             <div className="bh-switcher">
-              <span className="bh-switcher-label">{t('businessHub.switcherLabel')}</span>
-              <select value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
+              <label className="bh-switcher-label" htmlFor="bh-workspace-scope">{t('businessHub.switcherLabel')}</label>
+              <select id="bh-workspace-scope" value={bizId} onChange={e => handleSwitchBiz(e.target.value)}>
                 {businesses.map(b => (
                   <option key={b.id} value={b.id}>
                     {b.business_name}
@@ -2028,7 +2038,9 @@ function BusinessHubInner() {
                 </Link>
               )}
               {bizId && ['owner', 'manager'].includes(currentRole) && <Link className="bh-view-profile-link"
-                to={isRestaurantBusiness ? `/restaurant-settlement/statements${currentBiz?.restaurant_id ? `?accountId=${encodeURIComponent(currentBiz.restaurant_id)}` : ''}` : `/business/statements?accountId=${encodeURIComponent(bizId)}`}>
+                to={isRestaurantBusiness
+                  ? `/statements?statementRecord=restaurantSettlement&businessId=${encodeURIComponent(bizId)}${currentBiz?.restaurant_id ? `&accountId=${encodeURIComponent(currentBiz.restaurant_id)}` : ''}`
+                  : `/statements?statementRecord=business&accountId=${encodeURIComponent(bizId)}`}>
                 {t(isRestaurantBusiness ? 'statementCenter.restaurantSettlement' : 'statementCenter.business')}
               </Link>}
               {bizId && canEditBizProfile && investAccess.investEnabled && <Link className="bh-view-profile-link"
@@ -2040,10 +2052,10 @@ function BusinessHubInner() {
                 <Link
                   to={`/templates?type=business&bizId=${encodeURIComponent(bizId)}`}
                   className="bh-view-profile-link"
-                  title={t('businessHub.switchTemplateTitle', { defaultValue: 'Switch this business to a different profile template' })}
+                  title={t('businessHub.switchTemplateTitle')}
                   style={{ color: '#a855f7' }}
                 >
-                  {t('businessHub.switchTemplate', { defaultValue: 'Switch template' })} ✨
+                  {t('businessHub.switchTemplate')} ✨
                 </Link>
               )}
             </div>
@@ -2078,38 +2090,38 @@ function BusinessHubInner() {
             )}
 
             {currentBiz && canEditBizProfile && (isRestaurantBusiness || tab !== 'overview') && (
-              <section className={`bh-mode-center ${isRestaurantBusiness ? 'restaurant' : 'service'}`}>
+              <section className={`bh-mode-center ${isRestaurantBusiness ? 'restaurant food-experience food-experience--operator' : 'service'}`}>
                 <div className="bh-mode-center-copy">
                   <span className="bh-mode-kicker">{isRestaurantBusiness
-                    ? t('businessHub.restaurantMode', { defaultValue: 'Restaurant operations' })
-                    : t('businessHub.serviceMode', { defaultValue: 'Service operations' })}</span>
+                    ? t('businessHub.restaurantMode')
+                    : t('businessHub.serviceMode')}</span>
                   <h2>{isRestaurantBusiness
-                    ? t('businessHub.restaurantCenterTitle', { defaultValue: 'Run orders, menu, credit, and in-store screens' })
-                    : t('businessHub.serviceCenterTitle', { defaultValue: 'Run bookings, clients, and service delivery' })}</h2>
+                    ? t('businessHub.restaurantCenterTitle')
+                    : t('businessHub.serviceCenterTitle')}</h2>
                   <p>{isRestaurantBusiness
-                    ? t('businessHub.restaurantCenterHint', { defaultValue: 'Restaurant-specific work stays in one focused dashboard. Team access and shared messages remain available below.' })
-                    : t('businessHub.serviceCenterHint', { defaultValue: 'Your workspace is organized around the customer journey: publish services, manage clients, schedule work, and follow up.' })}</p>
+                    ? t('businessHub.restaurantCenterHint')
+                    : t('businessHub.serviceCenterHint')}</p>
                 </div>
 
-                <div className="bh-mode-actions" aria-label={isRestaurantBusiness ? 'Restaurant shortcuts' : 'Service business shortcuts'}>
+                <div className="bh-mode-actions" aria-label={t(isRestaurantBusiness?"businessHub.restaurantCenterTitle":"businessHub.serviceCenterTitle")}>
                   {isRestaurantBusiness ? (
                     <>
                       <Link className="bh-mode-action primary" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=orders`}>
-                        <strong>{t('businessHub.restaurantOrders', { defaultValue: 'Orders' })}</strong>
-                        <span>{t('businessHub.restaurantOrdersHint', { defaultValue: 'Accept and prepare orders' })}</span>
+                        <strong>{t('businessHub.restaurantOrders')}</strong>
+                        <span>{t('businessHub.restaurantOrdersHint')}</span>
                       </Link>
                       <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=menu`}>
-                        <strong>{t('businessHub.restaurantMenu', { defaultValue: 'Menu' })}</strong>
-                        <span>{t('businessHub.restaurantMenuHint', { defaultValue: 'Items, prices, and availability' })}</span>
+                        <strong>{t('businessHub.restaurantMenu')}</strong>
+                        <span>{t('businessHub.restaurantMenuHint')}</span>
                       </Link>
                       <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=store`}>
-                        <strong>{t('businessHub.restaurantStore', { defaultValue: 'Store & credit' })}</strong>
-                        <span>{t('businessHub.restaurantStoreHint', { defaultValue: 'Hours, payments, locations, devices' })}</span>
+                        <strong>{t('businessHub.restaurantStore')}</strong>
+                        <span>{t('businessHub.restaurantStoreHint')}</span>
                       </Link>
                       {currentBiz.restaurant_id && (
                         <Link className="bh-mode-action" to={`/restaurants/merchant?business=${encodeURIComponent(currentBiz.id)}&tab=home#in-store-screens`}>
-                          <strong>{t('businessHub.restaurantDisplays', { defaultValue: 'In-store screens' })}</strong>
-                          <span>{t('businessHub.restaurantDisplaysHint', { defaultValue: 'Queue board, kiosk, and kitchen' })}</span>
+                          <strong>{t('businessHub.restaurantDisplays')}</strong>
+                          <span>{t('businessHub.restaurantDisplaysHint')}</span>
                         </Link>
                       )}
                     </>
@@ -2117,26 +2129,26 @@ function BusinessHubInner() {
                     <>
                       {visibleTabs.includes('services') && (
                         <button className="bh-mode-action primary" type="button" onClick={() => setTab('services')} data-track="ui.83b215c0c9.8">
-                          <strong>{t('businessHub.serviceList', { defaultValue: 'Services' })}</strong>
-                          <span>{t('businessHub.serviceListHint', { defaultValue: 'What customers can book' })}</span>
+                          <strong>{t('businessHub.serviceList')}</strong>
+                          <span>{t('businessHub.serviceListHint')}</span>
                         </button>
                       )}
                       {visibleTabs.includes('clients') && (
                         <button className="bh-mode-action" type="button" onClick={() => setTab('clients')} data-track="ui.83b215c0c9.9">
-                          <strong>{t('businessHub.serviceClients', { defaultValue: 'Clients' })}</strong>
-                          <span>{t('businessHub.serviceClientsHint', { defaultValue: 'Relationships and follow-up' })}</span>
+                          <strong>{t('businessHub.serviceClients')}</strong>
+                          <span>{t('businessHub.serviceClientsHint')}</span>
                         </button>
                       )}
                       {visibleTabs.includes('calendar') && (
                         <button className="bh-mode-action" type="button" onClick={() => setTab('calendar')} data-track="ui.83b215c0c9.10">
-                          <strong>{t('businessHub.serviceSchedule', { defaultValue: 'Schedule' })}</strong>
-                          <span>{t('businessHub.serviceScheduleHint', { defaultValue: 'Availability and appointments' })}</span>
+                          <strong>{t('businessHub.serviceSchedule')}</strong>
+                          <span>{t('businessHub.serviceScheduleHint')}</span>
                         </button>
                       )}
                       {visibleTabs.includes('messages') && (
                         <button className="bh-mode-action" type="button" onClick={() => setTab('messages')} data-track="ui.83b215c0c9.11">
-                          <strong>{t('businessHub.serviceMessages', { defaultValue: 'Messages' })}</strong>
-                          <span>{t('businessHub.serviceMessagesHint', { defaultValue: 'Customer conversations' })}</span>
+                          <strong>{t('businessHub.serviceMessages')}</strong>
+                          <span>{t('businessHub.serviceMessagesHint')}</span>
                         </button>
                       )}
                     </>
@@ -2157,7 +2169,15 @@ function BusinessHubInner() {
               />
             ) : null}
 
+            {invalidRequestedTab && (
+              <div className="bh-empty" role="alert">
+                <p style={{ fontWeight: 700 }}>{t('businessHub.unknownSectionTitle')}</p>
+                <p>{t('businessHub.unknownSectionBody', { section: invalidRequestedTab })}</p>
+              </div>
+            )}
+
             {/* Tabs */}
+            <label className="bh-mobile-tab-select"><span>{t("businessHub.menu.aria")}</span><select value={tab} onChange={e=>setTab(e.target.value)}>{visibleTabs.map(tb=><option key={tb} value={tb}>{tabLabel(tb)}</option>)}</select></label>
             <div className="bh-tabs" role="group" aria-label={t('businessHub.menu.aria')}>
               {visibleTabs.map(tb => (
                 <button key={tb} type="button" aria-pressed={tab === tb} className={`bh-tab${tab === tb ? ' active' : ''}`} onClick={() => setTab(tb)} data-track="ui.83b215c0c9.12">
@@ -2172,7 +2192,7 @@ function BusinessHubInner() {
             {canEditBizProfile && (tab === 'profile' || (profileForm && profileLifecycle.current.request?.businessId === String(bizId))) && (
               <div hidden={tab !== 'profile'}>
               <Suspense fallback={<p className="bh-loading" role="status">{t('businessHub.rooms.loadingWorkspace')}</p>}>
-              <TabErrorBoundary label={t('businessHub.tabProfileLabel', { defaultValue: 'Profile' })} resetKey="profile">
+              <TabErrorBoundary label={t('businessHub.tabProfileLabel')} resetKey="profile">
               {(profileLoading || profileLifecycle.current.request?.businessId !== String(bizId) || (!profileForm && !profileErr)) ? <p className="bh-loading" role="status">{t('businessHub.loadingProfile')}</p> :
               !profileForm && profileErr ? (
                 <div className="bh-empty" style={{ marginTop: '1rem' }}>
@@ -2218,13 +2238,13 @@ function BusinessHubInner() {
 
             {/* ── Services tab ─────────────────────────────────────── */}
             {tab === 'services' && (
-              <TabErrorBoundary label={t('businessHub.tabServicesLabel', { defaultValue: 'Services' })} resetKey="services">
+              <TabErrorBoundary label={t('businessHub.tabServicesLabel')} resetKey="services">
               {servicesLoading ? <p className="bh-loading">{t('businessHub.loadingServices')}</p> :
               <div className="space-y-6">
-                <div className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+                <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
                   <div className="mb-4">
-                    <h2 className="text-xl font-semibold text-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
-                    <p className="mt-1 text-sm leading-6 text-gray-400">
+                    <h2 className="text-xl font-semibold text-fg-white">{t('businessHub.rooms.servicesBookingTitle')}</h2>
+                    <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
                       {t('businessHub.rooms.servicesBookingDescription')}
                     </p>
                   </div>
@@ -2235,10 +2255,10 @@ function BusinessHubInner() {
                   />
                 </div>
                 {bizId && canEditBizProfile && (
-                  <div className="rounded-3xl border border-gray-800 bg-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
+                  <div className="rounded-3xl border border-line-gray-800 bg-surf-gray-900/95 px-6 py-5 shadow-[0_12px_48px_rgba(0,0,0,0.18)]">
                     <div className="mb-4">
-                      <h3 className="text-lg font-semibold text-white">{t('businessHub.rooms.bookableServiceTitle')}</h3>
-                      <p className="mt-1 text-sm leading-6 text-gray-400">
+                      <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.rooms.bookableServiceTitle')}</h3>
+                      <p className="mt-1 text-sm leading-6 text-fg-gray-muted">
                         {t('businessHub.rooms.bookableServiceDescription')}
                       </p>
                     </div>
@@ -2374,7 +2394,7 @@ function BusinessHubInner() {
             )}
 
             {tab === 'calendar' && bizId && (
-              <TabErrorBoundary label={t('businessHub.tabCalendarLabel', { defaultValue: 'Calendar' })} resetKey="calendar">
+              <TabErrorBoundary label={t('businessHub.tabCalendarLabel')} resetKey="calendar">
               <div className="space-y-6">
                 <div className="bh-calendar-wrap">
                   <div className="bh-calendar-header">
@@ -2620,7 +2640,7 @@ function BusinessHubInner() {
 
             {/* ── Team tab ─────────────────────────────────────────── */}
             {tab === 'team' && (
-              membersLoading ? <p className="bh-loading">{t('businessHub.loadingTeam')}</p> :
+              membersLoading||membersRead==="idle"||membersRead==="loading" ? <p className="bh-loading" role="status">{t('businessHub.loadingTeam')}</p> : membersRead==="error"?<SectionLoadError onRetry={loadTeam}/>:
               <TeamTab
                 members={members}
                 invitations={invitations}
@@ -2646,6 +2666,8 @@ function BusinessHubInner() {
                 onResend={handleResendInvite}
                 onExpireInvite={handleExpireInvite}
                 offboardingRecords={offboardingRecords}
+                teamSectionErrors={teamSectionErrors}
+                onRetryTeam={loadTeam}
                 lastOffboarding={lastOffboarding}
                 onRehire={handleRehire}
                 onApproveRehire={handleApproveRehire}
@@ -2669,7 +2691,7 @@ function BusinessHubInner() {
 
             {/* ── Messages tab ─────────────────────────────────────── */}
             {tab === 'messages' && bizId && canAccessMessages && (
-              <TabErrorBoundary label={t('businessHub.tabMessagesLabel', { defaultValue: 'Messages' })} resetKey="messages">
+              <TabErrorBoundary label={t('businessHub.tabMessagesLabel')} resetKey="messages">
                 {/* 289 (D-929): the support-conversation workspace, where the
                     escalation status for each conversation is shown. */}
                 <div className="bh-support-link-block">
@@ -2722,7 +2744,7 @@ function BusinessHubInner() {
 
             {/* ── Staff Scheduler ──────────────────────────────────── */}
             {tab === 'staff' && bizId && canEditBizProfile && (
-              <StaffScheduler businessId={bizId} isManager={canEditBizProfile} />
+              <StaffScheduler businessId={bizId} isManager={canEditBizProfile} restaurantExperience={isRestaurantBusiness} />
             )}
 
             {/* ── Review Manager ───────────────────────────────────── */}
@@ -2853,7 +2875,7 @@ function BusinessHubInner() {
               <p style={{ fontSize: '0.88rem', color: 'var(--muted-text)', marginBottom: '1rem' }}>
                 {t('businessHub.invoiceTotalLabel', { num: selected.invoice_number, total: fmt$(selected.total, currency) })}
               </p>
-              <p className="text-sm text-gray-400 mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
+              <p className="text-sm text-fg-gray-muted mb-3">{t('businessHub.invoiceMarkPaidMakerCheckerNote')}</p>
               <div className="bh-field"><label>{t('businessHub.fieldPaymentProofReference')}</label><input name="paymentProofReference" value={form.paymentProofReference || ''} onChange={fc} required placeholder={t('businessHub.placeholderPaymentProof')} /></div>
               <div className="bh-field"><label>{t('businessHub.fieldPaymentProofAttachment')}</label><input name="paymentProofAttachment" value={form.paymentProofAttachment || ''} onChange={fc} placeholder={t('businessHub.placeholderPaymentProofAttachment')} /></div>
               <div className="bh-field"><label>{t('businessHub.fieldAmountReceived')}</label><input type="number" name="amount" value={form.amount || ''} onChange={fc} min="0" step="0.01" /></div>
@@ -3225,6 +3247,7 @@ function BusinessHubInner() {
           </div>
         )}
 
+        {!loadingBiz&&!workspaceMissing&&currentBiz?.id && <Suspense fallback={null}><TeamReadiness key={String(currentBiz.id)} businessId={currentBiz.id}/></Suspense>}
         <PoweredByOxSteed />
       </div>
     </PageShell>
@@ -3788,15 +3811,15 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
                 <article className="bh-maint-card" key={request.id}>
                   <div className="bh-maint-main">
                     <div>
-                      <span className={`bh-status-badge bh-status-${request.status}`}>{request.status.replaceAll('_', ' ')}</span>
+                      <span className={`bh-status-badge bh-status-${request.status}`}>{['reported','acknowledged','scheduled','in_progress','completed','cancelled','closed'].includes(request.status) ? t(`businessHub.rooms.status_${request.status}`) : t('businessHub.rooms.statusUnknown')}</span>
                       <h3>{request.title}</h3>
                       <p>{request.description}</p>
                     </div>
                     <div className="bh-maint-meta">
-                      <span>{request.issue_category}</span>
-                      <span>{request.urgency}</span>
+                      <span>{['plumbing','electrical','hvac','appliance','structural','cleaning','other'].includes(request.issue_category) ? t(`businessHub.rooms.category_${request.issue_category}`) : t('businessHub.rooms.category_other')}</span>
+                      <span>{['low','normal','high','urgent','emergency'].includes(request.urgency) ? t(`businessHub.rooms.urgency_${request.urgency}`) : t('businessHub.rooms.urgency_normal')}</span>
                       <span>{fmtDate(request.created_at)}</span>
-                      {request.unit_label && <span>Unit {request.unit_label}</span>}
+                      {request.unit_label && <span>{t('businessHub.rooms.unitLabel', { unit: request.unit_label })}</span>}
                       {request.job_id && <Link to={`/jobs/${request.job_id}`}>{t('businessHub.rooms.jobCreated')}</Link>}
                     </div>
                   </div>
@@ -3862,7 +3885,7 @@ function MaintenanceRequestsTab({ businessId, data, currency, onRefresh, onUpdat
                       {t('businessHub.rooms.billTo')}
                       <select value={draft.billable_party || 'owner'} onChange={(e) => patchDraft(request.id, { billable_party: e.target.value })}>
                         {['owner', 'tenant', 'hoa', 'internal'].map((value) => (
-                          <option key={value} value={value}>{value}</option>
+                          <option key={value} value={value}>{t(`businessHub.rooms.billableParty_${value}`)}</option>
                         ))}
                       </select>
                     </label>
@@ -3935,6 +3958,7 @@ function TeamTab({
   onAccept, onDecline, onApprove, onDeny, onChangeRole,
   isOwner = false, canEditPermissions = false, onEditPermissions,
   showOnceCode, onDismissShowOnceCode,
+  teamSectionErrors = {}, onRetryTeam,
 }) {
   const { t } = useTranslation();
   const roleLabel = (role) => {
@@ -3974,6 +3998,9 @@ function TeamTab({
 
   return (
     <div className="bh-team">
+      {Object.values(teamSectionErrors).some(Boolean) && (
+        <SectionLoadError compact onRetry={onRetryTeam} />
+      )}
       {isOwner && businessId && <Suspense fallback={null}><RoleTemplates businessId={businessId}/></Suspense>}
 
       {/* ── Pending invitations received by the logged-in user ─────────── */}
@@ -4149,7 +4176,7 @@ function TeamTab({
                     onClick={() => {
                       navigator.clipboard.writeText(showOnceCode.code).then(() => {
                         toast.success(t('businessHub.btnCopied'));
-                      }).catch(() => {});
+                      }).catch(() => toast.error(t('common.sectionLoadFailed')));
                     }} data-track="ui.83b215c0c9.72"
                   >
                     {t('businessHub.btnCopy')}
@@ -4294,7 +4321,7 @@ function TeamTab({
             <tbody>
               {members.map(m => (
                 <tr key={m.id}>
-                  <td>
+                  <td data-label={t("businessHub.colNameEmail")}>
                     <div className="bh-team-member-name">
                       {m.first_name ? `${m.first_name} ${m.last_name}` : '-'}
                     </div>
@@ -4303,7 +4330,7 @@ function TeamTab({
                       <div className="bh-team-member-email">{t('businessHub.subcontractorBadge')}{m.company_name ? ` · ${m.company_name}` : ''}</div>
                     )}
                   </td>
-                  <td>
+                  <td data-label={t("businessHub.colRole")}>
                     {isOwner && m.status === 'active' ? (
                       <select
                         className="bh-select"
@@ -4320,20 +4347,20 @@ function TeamTab({
                       <span className={`bh-role-badge bh-role-${m.role}`}>{roleLabel(m.role)}</span>
                     )}
                   </td>
-                  <td>
+                  <td data-label={t("businessHub.colStatus")}>
                     <span className={`bh-status-badge bh-status-${m.status}`}>
                       {m.status === 'pending'
                         ? (m.member_id ? t('businessHub.statusAwaitingApproval') : t('businessHub.statusInviteSent'))
-                        : t('businessHub.statusActive')}
+                        : m.status==='active'?t('businessHub.statusActive'):'—'}
                     </span>
                   </td>
-                  <td style={{ fontSize: '0.82rem', color: 'var(--muted-text)' }}>
+                  <td data-label={t("businessHub.colSince")} style={{ fontSize: '0.82rem', color: 'var(--muted-text)' }}>
                     {formatDate(m.accepted_at || m.invited_at, { month: 'short', day: 'numeric', year: 'numeric' })}
                     {m.status === 'pending' && m.expires_at && (
                       <div>{t('businessHub.inviteExpires', { date: formatDate(m.expires_at, { month: 'short', day: 'numeric', year: 'numeric' }) })}</div>
                     )}
                   </td>
-                  <td>
+                  <td className="bh-team-row-actions">
                     {m.status === 'pending' && m.member_id ? (
                       // Code-join approvals are a Vortex code flow: the
                       // approve/deny APIs 503 while VORTEX_ENABLED is off, so
@@ -4360,7 +4387,7 @@ function TeamTab({
                             {t('businessHub.statusAwaitingApproval')}
                           </span>
                           {isOwner && m.rehire_owner_approval_required && !m.rehire_owner_approved_at && (
-                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.117">
+                            <button className="bh-btn primary sm" onClick={() => onApproveRehire(m)} data-track="ui.83b215c0c9.123">
                               {t('businessHub.btnApproveRehire')}
                             </button>
                           )}
@@ -4447,25 +4474,25 @@ function TeamTab({
                 <tbody>
                   {offboardingRecords.map(r => (
                     <tr key={r.id}>
-                      <td>
+                      <td data-label={t("businessHub.colNameEmail")}>
                         <div className="bh-team-member-name">{r.user_name || '-'}</div>
                         <div className="bh-team-member-email">{r.user_email || ''}</div>
                         {r.reason && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)' }}>{r.reason}</div>}
                       </td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      <td data-label={t("businessHub.offboardingRemoved")} style={{ fontSize: '0.82rem' }}>
                         {formatDate(r.removed_at, { month: 'short', day: 'numeric', year: 'numeric' })}
                         {r.rehired_at && <div style={{ color: '#4ade80' }}>{t('businessHub.offboardingRehired')}</div>}
                       </td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      <td data-label={t("businessHub.offboardingReassigned")} style={{ fontSize: '0.82rem' }}>
                         {t('businessHub.offboardingReassignedDetail', {
                           tasks: (r.crew_tasks_reassigned || 0) + (r.corrective_actions_reassigned || 0),
                           pins: r.pins_deactivated || 0,
                         })}
                       </td>
-                      <td style={{ fontSize: '0.82rem' }}>
+                      <td data-label={t("businessHub.offboardingRetainUntil")} style={{ fontSize: '0.82rem' }}>
                         {formatDate(r.retain_until, { month: 'short', day: 'numeric', year: 'numeric' })}
                       </td>
-                      <td>
+                      <td className="bh-team-row-actions">
                         {r.rehired_membership_id && !r.rehired_at ? (
                           <span>
                             {t('businessHub.offboardingRehirePending')}
@@ -4510,22 +4537,22 @@ function ServicesTab({ services, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-4">
       {list.map(svc => (
-        <div key={svc.id} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <div key={svc.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
-              <h4 className="font-semibold text-white">{svc.name}</h4>
-              {svc.description && <p className="text-sm text-gray-400 mt-1">{svc.description}</p>}
-              <p className="text-sm text-orange-400 mt-2">${svc.price || 0}{svc.price_unit === 'hour' ? '/hr' : ''}</p>
+              <h4 className="font-semibold text-fg-white">{svc.name}</h4>
+              {svc.description && <p className="text-sm text-fg-gray-muted mt-1">{svc.description}</p>}
+              <p className="text-sm text-fg-orange-muted mt-2">${svc.price || 0}{svc.price_unit === 'hour' ? '/hr' : ''}</p>
               {!svc.is_active && <span style={{ fontSize: '0.75rem', color: '#f87171', marginLeft: '0.5rem' }}>({t('businessHub.rooms.inactive')})</span>}
             </div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-gray-800 hover:bg-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(svc)} data-track="ui.83b215c0c9.84">{t('businessHub.btnEdit')}</button>
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded transition sm:flex-none" onClick={() => onDelete(svc)} data-track="ui.83b215c0c9.85">{t('businessHub.btnDelete')}</button>
+              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(svc)} data-track="ui.83b215c0c9.84">{t('businessHub.btnEdit')}</button>
+              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition sm:flex-none" onClick={() => onDelete(svc)} data-track="ui.83b215c0c9.85">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
         </div>
       ))}
-      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-orange-400 rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.86">
+      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-fg-orange-muted rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.86">
         {t('businessHub.addService')}
       </button>
     </div>
@@ -4551,16 +4578,16 @@ function GalleryTab({ gallery, businessId, onNew, onEdit, onDelete }) {
     <div className="space-y-4">
       <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
         {gallery.map(photo => (
-          <div key={photo.id} className="relative bg-gray-900 rounded-lg overflow-hidden border border-gray-800 group">
+          <div key={photo.id} className="relative bg-surf-gray-900 rounded-lg overflow-hidden border border-line-gray-800 group">
             <img src={photo.url} alt={photo.alt || photo.caption || t('businessHub.galleryPhoto')} className="w-full h-48 object-cover" loading="lazy" />
             <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition flex items-center justify-center gap-2">
-              <button className="px-3 py-1 text-sm bg-orange-600 hover:bg-orange-700 rounded text-white" onClick={() => onEdit(photo)} data-track="ui.83b215c0c9.88">{t('businessHub.btnEdit')}</button>
-              <button className="px-3 py-1 text-sm bg-red-600 hover:bg-red-700 rounded text-white" onClick={() => onDelete(photo)} data-track="ui.83b215c0c9.89">{t('businessHub.btnDelete')}</button>
+              <button className="px-3 py-1 text-sm bg-solid-orange hover:bg-solid-orange-hover rounded text-on-solid" onClick={() => onEdit(photo)} data-track="ui.83b215c0c9.88">{t('businessHub.btnEdit')}</button>
+              <button className="px-3 py-1 text-sm bg-solid-red hover:bg-solid-red-hover rounded text-on-solid" onClick={() => onDelete(photo)} data-track="ui.83b215c0c9.89">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
         ))}
       </div>
-      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-orange-400 rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.90">
+      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-fg-orange-muted rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.90">
         {t('businessHub.uploadPhotos')}
       </button>
     </div>
@@ -4585,20 +4612,20 @@ function PoliciesTab({ policies, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-4">
       {policies.map(policy => (
-        <div key={policy.id} className="bg-gray-900 border border-gray-800 rounded-lg p-4">
+        <div key={policy.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-4">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex-1">
-              <h4 className="font-semibold text-white">{policy.title}</h4>
-              <p className="text-sm text-gray-400 mt-2" style={{ whiteSpace: 'pre-wrap' }}>{policy.content}</p>
+              <h4 className="font-semibold text-fg-white">{policy.title}</h4>
+              <p className="text-sm text-fg-gray-muted mt-2" style={{ whiteSpace: 'pre-wrap' }}>{policy.content}</p>
             </div>
             <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-gray-800 hover:bg-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(policy)} data-track="ui.83b215c0c9.92">{t('businessHub.btnEdit')}</button>
-              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded transition sm:flex-none" onClick={() => onDelete(policy)} data-track="ui.83b215c0c9.93">{t('businessHub.btnDelete')}</button>
+              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition sm:flex-none" onClick={() => onEdit(policy)} data-track="ui.83b215c0c9.92">{t('businessHub.btnEdit')}</button>
+              <button className="min-h-[44px] flex-1 px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition sm:flex-none" onClick={() => onDelete(policy)} data-track="ui.83b215c0c9.93">{t('businessHub.btnDelete')}</button>
             </div>
           </div>
         </div>
       ))}
-      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-orange-400 rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.94">
+      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-fg-orange-muted rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.94">
         {t('businessHub.addPolicy')}
       </button>
     </div>
@@ -4624,26 +4651,26 @@ function FAQsTab({ faqs, businessId, onNew, onEdit, onDelete }) {
   return (
     <div className="space-y-3">
       {faqs.map(faq => (
-        <div key={faq.id} className="bg-gray-900 border border-gray-800 rounded-lg">
+        <div key={faq.id} className="bg-surf-gray-900 border border-line-gray-800 rounded-lg">
           <button
             onClick={() => setExpandedId(expandedId === faq.id ? null : faq.id)}
-            className="w-full px-4 py-3 flex justify-between items-center hover:bg-gray-800/50 transition" data-track="ui.83b215c0c9.96"
+            className="w-full px-4 py-3 flex justify-between items-center hover:bg-surf-gray-800/50 transition" data-track="ui.83b215c0c9.96"
           >
-            <h4 className="font-semibold text-white text-left">{faq.question}</h4>
-            <span className="text-gray-400">{expandedId === faq.id ? '−' : '+'}</span>
+            <h4 className="font-semibold text-fg-white text-left">{faq.question}</h4>
+            <span className="text-fg-gray-muted">{expandedId === faq.id ? '−' : '+'}</span>
           </button>
           {expandedId === faq.id && (
-            <div className="px-4 py-3 border-t border-gray-800 bg-gray-900/50">
-              <p className="text-gray-300 text-sm" style={{ whiteSpace: 'pre-wrap' }}>{faq.answer}</p>
+            <div className="px-4 py-3 border-t border-line-gray-800 bg-surf-gray-900/50">
+              <p className="text-fg-gray text-sm" style={{ whiteSpace: 'pre-wrap' }}>{faq.answer}</p>
               <div className="flex gap-2 mt-3">
-                <button className="px-3 py-1 text-sm bg-gray-800 hover:bg-gray-700 rounded transition" onClick={() => onEdit(faq)} data-track="ui.83b215c0c9.97">{t('businessHub.btnEdit')}</button>
-                <button className="px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-red-400 rounded transition" onClick={() => onDelete(faq)} data-track="ui.83b215c0c9.98">{t('businessHub.btnDelete')}</button>
+                <button className="px-3 py-1 text-sm bg-surf-gray-800 hover:bg-surf-gray-700 rounded transition" onClick={() => onEdit(faq)} data-track="ui.83b215c0c9.97">{t('businessHub.btnEdit')}</button>
+                <button className="px-3 py-1 text-sm bg-red-500/10 hover:bg-red-500/20 text-fg-red-muted rounded transition" onClick={() => onDelete(faq)} data-track="ui.83b215c0c9.98">{t('businessHub.btnDelete')}</button>
               </div>
             </div>
           )}
         </div>
       ))}
-      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-orange-400 rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.99">
+      <button className="w-full py-2 px-4 bg-orange-600/20 hover:bg-orange-600/30 text-fg-orange-muted rounded-lg transition border border-orange-600/30" onClick={onNew} data-track="ui.83b215c0c9.99">
         {t('businessHub.addFAQ')}
       </button>
     </div>
@@ -4656,21 +4683,21 @@ function HoursTab({ hours, businessId, onEdit }) {
   const list = Array.isArray(hours) ? hours : [];
 
   return (
-    <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
+    <div className="bg-surf-gray-900 border border-line-gray-800 rounded-lg p-6">
       <div className="flex justify-between items-center mb-6">
-        <h3 className="text-lg font-semibold text-white">{t('businessHub.businessHours')}</h3>
+        <h3 className="text-lg font-semibold text-fg-white">{t('businessHub.businessHours')}</h3>
         <button className="bh-btn sm" onClick={onEdit} data-track="ui.83b215c0c9.100">{t('businessHub.btnEdit')}</button>
       </div>
       <div className="space-y-4">
         {[0, 1, 2, 3, 4, 5, 6].map(dayNum => {
           const dayHours = list.find(h => h.day_of_week === dayNum);
           return (
-            <div key={dayNum} className="flex items-center justify-between p-4 bg-gray-800/50 rounded-lg">
-              <span className="font-medium text-gray-300 min-w-[100px]">{days[dayNum]}</span>
+            <div key={dayNum} className="flex items-center justify-between p-4 bg-surf-gray-800/50 rounded-lg">
+              <span className="font-medium text-fg-gray min-w-[100px]">{days[dayNum]}</span>
               {dayHours?.is_closed ? (
-                <span className="text-gray-500 italic">{t('businessHub.closed')}</span>
+                <span className="text-fg-gray-muted italic">{t('businessHub.closed')}</span>
               ) : (
-                <span className="text-gray-300">
+                <span className="text-fg-gray">
                   {dayHours?.start_time || '-'} – {dayHours?.end_time || '-'}
                 </span>
               )}

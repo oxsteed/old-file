@@ -27,7 +27,7 @@ function useDeferredModule(load, enabled) {
   };
 }
 const loadSupport = () => import('./SupportWidget'),
-  loadPalette = () => import('./CommandPalette');
+  loadPalette = () => import('./CommandPaletteExperience');
 
 export function DeferredSupportWidget() {
   const { t } = useTranslation();
@@ -57,7 +57,7 @@ export function DeferredSupportWidget() {
   return (
     <button
       type="button"
-      className="fixed right-5 bottom-5 z-50 rounded-full bg-orange-700 px-4 py-3 text-sm font-semibold text-white"
+      className="fixed end-5 bottom-[4.75rem] lg:bottom-5 z-40 min-h-[44px] rounded-full bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid"
       onClick={() => {
         setRequest({});
         setReady(true);

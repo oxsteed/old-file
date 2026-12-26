@@ -1,5 +1,6 @@
 'use strict';
 const pool = require('../db');
+const AppError = require('../utils/appError');
 const { pgStringArray } = require('../utils/pgArray');
 
 let _laneCache = null;
@@ -81,6 +82,15 @@ async function createLane(data, createdBy) {
     requires_reseller_approval, notes,
   } = data;
 
+  // Zero is an explicit valid markup, not a missing value. Keep the
+  // historical 15% default for omitted/null/empty inputs only; a boolean
+  // is not a numeric rate and must not be coerced into one.
+  if (typeof default_markup_pct === 'boolean' ||
+      (typeof default_markup_pct === 'number' && !Number.isFinite(default_markup_pct))) {
+    throw new AppError('default_markup_pct must be a valid number', 400, 'validation_failed');
+  }
+  const markupPct = default_markup_pct == null || default_markup_pct === '' ? 0.15 : default_markup_pct;
+
   const result = await pool.query(
     `INSERT INTO logistics_lanes
        (code,name,description,origin_country,destination_country,
@@ -97,7 +107,7 @@ async function createLane(data, createdBy) {
       allowed_buyer_countries||[],allowed_buyer_roles||[],restricted_categories||[],
       JSON.stringify(doc_requirements||[]),freight_options||[],
       customs_complexity||1,risk_tier||'low',fulfillment_model||'direct',
-      default_markup_pct||0.15,default_sourcing_fee_cents||0,
+      markupPct,default_sourcing_fee_cents||0,
       default_freight_est_cents||0,default_customs_fee_cents||0,
       default_warehouse_fee_cents||0,default_last_mile_cents||0,
       requires_business_verification||false,requires_manual_approval||false,

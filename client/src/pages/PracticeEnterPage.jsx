@@ -41,7 +41,7 @@ export default function PracticeEnterPage() {
       <div className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-8 text-center shadow-sm">
         <FlaskConical className="mx-auto mb-4 text-indigo-600 dark:text-indigo-300" size={34} aria-hidden="true" />
         <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t('practiceAccount.entering')}</h1>
-        {!message && <p className="mt-3 text-slate-600 dark:text-slate-300" aria-live="polite">{t('practiceAccount.working')}</p>}
+        {!message && <p className="mt-3 text-fg-slate" aria-live="polite">{t('practiceAccount.working')}</p>}
         {message && <p className="mt-3 text-red-700 dark:text-red-300" role="alert">{message}</p>}
       </div>
     </main>

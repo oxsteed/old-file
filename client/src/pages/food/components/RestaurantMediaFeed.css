@@ -28,3 +28,16 @@
   font-weight: 700;
   color: rgba(255, 255, 255, 0.85);
 }
+
+/* Keep the immersive video canvas and controls, while matching the storefront
+   outside the canvas. Older inline styles are limited to this component. */
+.rmf-feed{min-width:0;color:var(--food-ink,var(--color-text))}
+.rmf-feed button{min-height:44px;min-width:44px}
+.rmf-feed > div:first-child { flex-wrap:wrap; }
+.rmf-feed > div:first-child > p { font-family:var(--food-display,inherit);font-size:1.15rem!important; }
+.rmf-feed .rmf-action{padding:10px 16px;border:1px solid transparent;border-radius:8px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.rmf-feed .rmf-action--primary{background:var(--food-action,var(--color-action));color:var(--food-on-action,var(--color-on-action))}
+.rmf-feed .rmf-action--primary:hover{background:var(--food-action-hover,var(--color-action-hover))}
+.rmf-feed .rmf-action--secondary{background:var(--food-surface,var(--color-surface));border-color:var(--food-border,var(--color-border));color:var(--food-ink,var(--color-text))}
+.rmf-feed .rmf-action:disabled{opacity:.65;cursor:wait}
+.rmf-feed button:focus-visible { outline:3px solid var(--food-action,var(--color-primary));outline-offset:2px; }

@@ -17,6 +17,22 @@ export default function useLifeDashboard() {
   const invalidate = useCallback(() => invalidateLifeSnapshots(userIdRef.current), []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  // Shared async honest state (D-2480, extended D-2972): every section
+  // fetch records its failure by name so callers render an error with
+  // retry instead of a false empty list, a false zero, or loading that
+  // never ends. Success clears only its own section.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((prev) => {
+      if (!prev[section]) return prev;
+      const next = { ...prev };
+      delete next[section];
+      return next;
+    });
+  }, []);
 
   // ── Dashboard summary (one call to load top-level stats) ────────────
   const [summary, setSummary] = useState(null);
@@ -25,11 +41,12 @@ export default function useLifeDashboard() {
     try {
       const { data } = await getLifeSnapshot(userIdRef.current, '/life/summary');
       setSummary(data);
+      clearSectionError('summary');
       return data;
     } catch (err) {
-      console.error('fetchSummary error:', err);
+      markSectionError('summary');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   // ── Dashboard snapshot (one call for the cold mount) ──────────────────
   // Cost audit follow-up: the Dashboard cold mount fired 10 life fetches.
@@ -43,7 +60,8 @@ export default function useLifeDashboard() {
   const fetchDashboardSnapshot = useCallback(async () => {
     try {
       const { data } = await getLifeSnapshot(userIdRef.current, '/life/dashboard-snapshot');
-      if (!data) return null;
+      if (!data) { markSectionError('snapshot'); return null; }
+      clearSectionError('snapshot');
       if (data.summary) setSummary(data.summary);
       if (data.pulse) setFinancialPulse(data.pulse);
       if (data.community) setCommunity(data.community);
@@ -56,6 +74,13 @@ export default function useLifeDashboard() {
       if (data.homeTasks) setHomeTasks(data.homeTasks.home_tasks || []);
       if (data.checklist) setChecklist(data.checklist.items || []);
       if (data.savedHelpers) setSavedHelpers(data.savedHelpers.saved_helpers || []);
+      // A successful snapshot reseeds these sections, so their earlier
+      // failures no longer describe the data on screen.
+      for (const [key, section] of [['summary', 'summary'], ['pulse', 'pulse'], ['community', 'community'],
+        ['expenses', 'expenses'], ['budgets', 'budgets'], ['goals', 'goals'], ['homeTasks', 'homeTasks'],
+        ['checklist', 'checklist'], ['savedHelpers', 'savedHelpers']]) {
+        if (data[key]) clearSectionError(section);
+      }
       const seeds = [
         ['/life/summary', data.summary],
         ['/life/pulse?window=1m', data.pulse],
@@ -75,10 +100,10 @@ export default function useLifeDashboard() {
       }
       return data;
     } catch (err) {
-      console.error('fetchDashboardSnapshot error:', err);
+      markSectionError('snapshot');
       return null;
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   // ── Unified Life Pulse engine ─────────────────────────────────────────
   // window: '1w'|'2w'|'1m'|'3m'|'6m'|'1y'|'5y'|'10y'
@@ -88,13 +113,13 @@ export default function useLifeDashboard() {
     try {
       const { data } = await getLifeSnapshot(userIdRef.current, `/life/pulse?window=${window}`);
       setFinancialPulse(data ?? null);
+      clearSectionError('pulse');
       return data ?? {};
     } catch (err) {
-      console.error('fetchFinancialPulse error:', err);
-      setFinancialPulse(null);
+      markSectionError('pulse');
       return null;
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   // Pulse score settings - what sources are active
   const [pulseSettings, setPulseSettings] = useState(null);
@@ -103,11 +128,12 @@ export default function useLifeDashboard() {
     try {
       const { data } = await getLifeSnapshot(userIdRef.current, '/life/pulse/settings');
       setPulseSettings(data);
+      clearSectionError('pulseSettings');
       return data;
     } catch (err) {
-      console.error('fetchPulseSettings error:', err);
+      markSectionError('pulseSettings');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const savePulseSettings = useCallback(async (updates) => {
     try {
@@ -116,9 +142,9 @@ export default function useLifeDashboard() {
       invalidate();
       return data;
     } catch (err) {
-      console.error('savePulseSettings error:', err);
+      markSectionError('pulseSettings');
     }
-  }, [invalidate]);
+  }, [invalidate, markSectionError]);
 
   // ── Community stats ─────────────────────────────────────────────────
   const [community, setCommunity] = useState(null);
@@ -131,11 +157,12 @@ export default function useLifeDashboard() {
       const qs = params.toString() ? `?${params.toString()}` : '';
       const { data } = await getLifeSnapshot(userIdRef.current, `/life/community${qs}`);
       setCommunity(data);
+      clearSectionError('community');
       return data;
     } catch (err) {
-      console.error('fetchCommunity error:', err);
+      markSectionError('community');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   // ── Expenses ────────────────────────────────────────────────────────
   const [expenses, setExpenses] = useState([]);
@@ -147,15 +174,17 @@ export default function useLifeDashboard() {
       const qs = new URLSearchParams(params).toString();
       const { data } = await getLifeSnapshot(userIdRef.current, `/life/expenses?${qs}`);
       setExpenses(data?.expenses ?? []);
+      clearSectionError('expenses');
       setExpenseSummary(data?.summary ?? null);
       return data;
     } catch (err) {
-      setExpenses([]);
-      setError(err?.response?.data?.error || 'Failed to fetch expenses');
+      // Keep the last known rows; a failed refresh is not an empty
+      // ledger, and server English never reaches the user (D-2972).
+      markSectionError('expenses');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const createExpense = useCallback(async (expenseData) => {
     const { data } = await api.post('/life/expenses', expenseData);
@@ -191,11 +220,12 @@ export default function useLifeDashboard() {
       const qs = new URLSearchParams(params).toString();
       const { data } = await getLifeSnapshot(userIdRef.current, `/life/budgets?${qs}`);
       setBudgets(data.budgets || []);
+      clearSectionError('budgets');
       return data;
     } catch (err) {
-      console.error('fetchBudgets error:', err);
+      markSectionError('budgets');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const upsertBudget = useCallback(async (budgetData) => {
     const { data } = await api.post('/life/budgets', budgetData);
@@ -226,11 +256,12 @@ export default function useLifeDashboard() {
       const qs = new URLSearchParams(params).toString();
       const { data } = await getLifeSnapshot(userIdRef.current, `/life/goals?${qs}`);
       setGoals(data.goals || []);
+      clearSectionError('goals');
       return data;
     } catch (err) {
-      console.error('fetchGoals error:', err);
+      markSectionError('goals');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const createGoal = useCallback(async (goalData) => {
     const { data } = await api.post('/life/goals', goalData);
@@ -259,11 +290,12 @@ export default function useLifeDashboard() {
     try {
       const { data } = await getLifeSnapshot(userIdRef.current, '/life/saved-helpers');
       setSavedHelpers(data.saved_helpers || []);
+      clearSectionError('savedHelpers');
       return data;
     } catch (err) {
-      console.error('fetchSavedHelpers error:', err);
+      markSectionError('savedHelpers');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const saveHelper = useCallback(async (helperData) => {
     const { data } = await api.post('/life/saved-helpers', helperData);
@@ -286,11 +318,12 @@ export default function useLifeDashboard() {
       const qs = new URLSearchParams(params).toString();
       const { data } = await getLifeSnapshot(userIdRef.current, `/life/home-tasks?${qs}`);
       setHomeTasks(data.home_tasks || []);
+      clearSectionError('homeTasks');
       return data;
     } catch (err) {
-      console.error('fetchHomeTasks error:', err);
+      markSectionError('homeTasks');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const createHomeTask = useCallback(async (taskData) => {
     const { data } = await api.post('/life/home-tasks', taskData);
@@ -319,11 +352,12 @@ export default function useLifeDashboard() {
     try {
       const { data } = await getLifeSnapshot(userIdRef.current, '/life/checklist');
       setChecklist(data.items || []);
+      clearSectionError('checklist');
       return data;
     } catch (err) {
-      console.error('fetchChecklist error:', err);
+      markSectionError('checklist');
     }
-  }, []);
+  }, [markSectionError, clearSectionError]);
 
   const createChecklistItem = useCallback(async (itemData) => {
     const { data } = await api.post('/life/checklist', itemData);
@@ -346,7 +380,7 @@ export default function useLifeDashboard() {
   }, [invalidate]);
 
   return {
-    loading, error,
+    loading, error, sectionErrors,
 
     // Summary
     summary, fetchSummary, fetchDashboardSnapshot,

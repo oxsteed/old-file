@@ -24,4 +24,16 @@ router.patch('/independent/stores/:restaurantId/settings', rejectImpersonated, r
 router.post('/independent/stores/:restaurantId/invite', rejectImpersonated, requireRestaurantAccess(), runnerIndependent.inviteIndependentRunner);
 router.patch('/independent/stores/:restaurantId/members/:userId', rejectImpersonated, requireRestaurantAccess(), runnerIndependent.updateStoreMember);
 
+// Bond / payout / fairness remainder (D-2680..D-2685): money writes
+// reject impersonated sessions; self reads 404 for non-invitees.
+router.get('/independent/me/bond', runnerIndependent.getMyBondDetail);
+router.get('/independent/me/reconciliation', runnerIndependent.getMyReconciliation);
+router.get('/independent/me/fairness', runnerIndependent.getMyFairness);
+router.get('/independent/stores/:restaurantId/bond', requireRestaurantAccess(), runnerIndependent.getStoreBondDetail);
+router.post('/independent/stores/:restaurantId/members/:userId/bond-movements', rejectImpersonated, requireRestaurantAccess(), runnerIndependent.recordMemberBondMovement);
+router.post('/independent/stores/:restaurantId/bond-slash-requests', rejectImpersonated, requireRestaurantAccess(), runnerIndependent.requestBondSlash);
+router.post('/independent/stores/:restaurantId/bond-slash-requests/:requestId/decide', rejectImpersonated, requireRestaurantAccess(), runnerIndependent.decideBondSlash);
+router.get('/independent/stores/:restaurantId/reconciliation', requireRestaurantAccess(), runnerIndependent.getStoreReconciliation);
+router.get('/independent/stores/:restaurantId/fairness-audit', requireRestaurantAccess(), runnerIndependent.getStoreFairnessAudit);
+
 module.exports = router;

@@ -14,6 +14,12 @@ const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const vc = require('./verifyCrypto');
+const walletPass = require('./verifyWalletPass');
+const providerClient = require('./verifyProviderClient');
+const { encrypt, decrypt } = require('../utils/encryption');
+const crypto = require('crypto');
+const { encryptBirthYear } = require('../security/phase2IdentityFields');
+const { encryptJsonbPayload } = require('../security/jsonbEncryption');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,39 +27,77 @@ const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v);
 
 const PRICING_PRODUCTS = ['document_check', 'liveness_face_match', 'dedup_check',
   'dedup_enroll', 'tier_attestation', 'assisted_enrollment'];
-// Verify products checkpoint (D-2405..D-2408): one catalog truth for
-// docs, pricing, admin, and tenant availability. A product is only
-// production-available when its full provider leg can complete;
-// document, liveness, and assisted tenant checks are sandbox-only
-// until the Didit session leg is configured and built, so they fail
-// closed in production instead of selling an uncompletable event.
+// Verify products (D-2405..D-2408, D-2513..D-2518): one catalog
+// truth for docs, pricing, admin, and tenant availability.
+// Availability is computed from real capability, never hardcoded:
+// a product is production-available only when its full leg can
+// complete (external switch on, provider workflow configured for
+// document/liveness, station network for assisted, dedup switch
+// for dedup). Anything else is sandbox-only or disabled, so the
+// catalog never sells an uncompletable verification event.
 const PRODUCT_CATALOG = [
-  { product: 'document_check', endpoint: '/api/verify/tenant/document-check', production: 'sandbox_only' },
-  { product: 'liveness_face_match', endpoint: '/api/verify/tenant/liveness-face-match', production: 'sandbox_only' },
-  { product: 'dedup_check', endpoint: '/api/verify/tenant/dedup-check', production: 'dedup' },
-  { product: 'dedup_enroll', endpoint: '/api/verify/tenant/dedup-enroll', production: 'dedup' },
-  { product: 'tier_attestation', endpoint: '/api/verify/tenant/tier-attestation', production: 'external' },
-  { product: 'assisted_enrollment', endpoint: '/api/verify/tenant/assisted-enrollment', production: 'sandbox_only' },
+  { product: 'document_check', endpoint: '/api/verify/tenant/document-check', leg: 'provider' },
+  { product: 'liveness_face_match', endpoint: '/api/verify/tenant/liveness-face-match', leg: 'provider' },
+  { product: 'dedup_check', endpoint: '/api/verify/tenant/dedup-check', leg: 'dedup' },
+  { product: 'dedup_enroll', endpoint: '/api/verify/tenant/dedup-enroll', leg: 'dedup' },
+  { product: 'tier_attestation', endpoint: '/api/verify/tenant/tier-attestation', leg: 'external' },
+  { product: 'assisted_enrollment', endpoint: '/api/verify/tenant/assisted-enrollment', leg: 'station' },
 ];
-function buildProductCatalog(cfg = CONFIG_DEFAULTS) {
+function productProductionAvailable(entry, cfg, providerCaps) {
+  if (!cfg.external_api_enabled) return false;
+  if (entry.leg === 'external') return true;
+  if (entry.leg === 'dedup') return Boolean(cfg.dedup_enabled);
+  if (entry.leg === 'station') return Boolean(cfg.provider_sessions_enabled);
+  if (entry.leg === 'provider') {
+    return Boolean(cfg.provider_sessions_enabled) && Boolean(providerCaps[entry.product]);
+  }
+  return false;
+}
+function buildProductCatalog(cfg = CONFIG_DEFAULTS, providerCaps = null) {
   const external = Boolean(cfg.external_api_enabled);
+  const caps = providerCaps || providerClient.providerCapabilities();
+  const wallet = walletPass.walletCapabilities();
   return {
     policyVersion: cfg.policy_version,
+    // Tenants are invite-only by construction: an admin creates the
+    // tenant and issues scoped keys. There is no self-serve signup.
+    access: { tenantAccess: 'invite_only', selfServeSignup: false },
     terms: {
       verdictsOnly: true, biometricDataReturned: false,
       searchableGallery: false, dataSale: false,
       sandboxSyntheticOnly: true, sandboxPriceMinor: 0,
+      pricedOnTerminalVerdict: true,
+      expiredSessionPriced: false,
     },
-    products: PRODUCT_CATALOG.map((entry) => ({
-      product: entry.product, scope: entry.product, endpoint: entry.endpoint,
-      pricingMinor: { ...(cfg.pricing?.[entry.product] || {}) },
-      productionAvailable: external && (entry.production === 'external'
-        || (entry.production === 'dedup' && Boolean(cfg.dedup_enabled))),
-      sandboxAvailable: external,
-      availability: external && (entry.production === 'external'
-        || (entry.production === 'dedup' && Boolean(cfg.dedup_enabled)))
-        ? 'production' : (external ? 'sandbox_only' : 'disabled'),
-    })),
+    credentials: {
+      qr: { available: Boolean(cfg.credential_issuance_enabled) },
+      walletApple: {
+        available: Boolean(cfg.credential_issuance_enabled)
+          && Boolean(cfg.wallet_pass_enabled) && wallet.apple,
+      },
+      walletGoogle: {
+        available: Boolean(cfg.credential_issuance_enabled)
+          && Boolean(cfg.wallet_pass_enabled) && wallet.google,
+      },
+      printedCard: {
+        available: Boolean(cfg.credential_issuance_enabled),
+        firstFree: Boolean(cfg.printed_card_first_free),
+        reissuePriceMinor: Number(cfg.printed_card_price_minor || 0),
+        currencyCode: cfg.printed_card_currency || 'USD',
+        paidReissue: 'station_payment',
+      },
+    },
+    products: PRODUCT_CATALOG.map((entry) => {
+      const productionAvailable = productProductionAvailable(entry, cfg, caps);
+      return {
+        product: entry.product, scope: entry.product, endpoint: entry.endpoint,
+        pricingMinor: { ...(cfg.pricing?.[entry.product] || {}) },
+        productionAvailable,
+        sandboxAvailable: external,
+        availability: productionAvailable
+          ? 'production' : (external ? 'sandbox_only' : 'disabled'),
+      };
+    }),
   };
 }
 async function getProductCatalog() { return buildProductCatalog(await getConfig()); }
@@ -68,6 +112,10 @@ const CONFIG_DEFAULTS = {
   credential_ttl_days: 90,
   printed_card_first_free: true,
   printed_card_price_minor: 0,
+  printed_card_currency: 'USD',
+  wallet_pass_enabled: true,
+  provider_sessions_enabled: true,
+  tenant_webhooks_enabled: true,
   embedding_retention: 'account_life_plus_legal_minimum',
   didit_retention: 'shortest_delete_with_session',
   tier0_monthly_ceiling_htg_minor: 1500000,
@@ -140,6 +188,8 @@ async function setConfig({ key, value, actorUserId }) {
     if (!validatePricing(value)) bad();
   } else if (key === 'embedding_retention') {
     if (value !== 'account_life_plus_legal_minimum') bad();
+  } else if (key === 'printed_card_currency') {
+    if (!['USD', 'HTG'].includes(value)) bad();
   } else if (key === 'didit_retention') {
     if (value !== 'shortest_delete_with_session') bad();
   } else if (key === 'policy_version') {
@@ -152,11 +202,30 @@ async function setConfig({ key, value, actorUserId }) {
   await audit(pool, { actorUserId, action: 'config_set', detail: { key } });
   return getConfig();
 }
+// D-2508: verify audit detail is the first JSONB writer on the strict
+// per-value gate. Operational keys are inventoried here; S2/S3 values
+// (tenant name) encrypt per value, S1/unknown keys fail closed.
+const VERIFY_AUDIT_OPERATIONAL_KEYS = Object.freeze([
+  'key', 'keyId', 'enrolledVia', 'purpose', 'scope', 'verdict', 'scanned',
+  'incomparable', 'kind', 'credentialId', 'method', 'recoveryId',
+  'viaTrustedPerson', 'viaStationOperator', 'sandbox', 'product',
+  'syntheticVerdict', 'tier', 'status', 'reviewId', 'replacing', 'scopes',
+  // Verify products (D-2513..D-2518): print-job/session/station row
+  // references and the closed payment-status enum.
+  'paymentStatus', 'jobId', 'stationId', 'sessionId',
+]);
 async function audit(client, { actorUserId = null, identityId = null, tenantId = null, action, detail = {} }) {
+  // AAD binding is identity/tenant/actor in that order; a future reader
+  // must reconstruct the same binding from the audit row columns.
+  const safeDetail = encryptJsonbPayload(detail, {
+    table: 'verify_audit_log', column: 'detail',
+    rowId: identityId || tenantId || actorUserId || 'system',
+    operationalKeys: VERIFY_AUDIT_OPERATIONAL_KEYS,
+  });
   await client.query(
     `INSERT INTO verify_audit_log(actor_user_id, identity_id, tenant_id, action, detail)
      VALUES ($1,$2,$3,$4,$5::jsonb)`,
-    [actorUserId, identityId, tenantId, action, JSON.stringify(detail)]);
+    [actorUserId, identityId, tenantId, action, JSON.stringify(safeDetail)]);
 }
 function publicIdentity(row) {
   if (!row) return null;
@@ -260,12 +329,12 @@ async function enroll({ userId, dateOfBirth, displayName = null, countryCode = n
       const identity = await withTransaction(pool, async (client) => {
         const { rows } = await client.query(
           `INSERT INTO verify_identities
-             (user_id, oxsteed_id, entity_type, display_name, birth_year,
+             (user_id, oxsteed_id, entity_type, display_name, birth_year, birth_year_encrypted,
               age_attested_at, country_code, enrolled_via, station_id)
-           VALUES ($1,$2,$3,$4,$5,now(),$6,$7,$8) RETURNING *`,
+           VALUES ($1,$2,$3,$4,NULL,$5,now(),$6,$7,$8) RETURNING *`,
           [userId, vc.generateOxsteedId(entityType), entityType,
             displayName ? String(displayName).slice(0, 160) : null,
-            birthYear, cc, enrolledVia, stationId]);
+            encryptBirthYear(userId, birthYear), cc, enrolledVia, stationId]);
         const row = rows[0];
         await recordTierEvent(client, { ...row, tier: 0 }, 0,
           { kind: 'enrollment', enrolledVia }, userId);
@@ -302,12 +371,23 @@ async function getMyIdentity(userId) {
     printedCardPriceMinor: Number(cfg.printed_card_price_minor || 0),
     printedCardsIssued: 0,
     printedCardNextFree: Boolean(cfg.printed_card_first_free),
-    printedCardAvailable: Boolean(cfg.printed_card_first_free)
-      || Number(cfg.printed_card_price_minor || 0) === 0,
-    walletPassAvailable: false,
-    availableCredentialKinds: ['qr'],
+    printedCardCurrency: cfg.printed_card_currency || 'USD',
+    // A paid reissue is completable at a station (payment in
+    // person, token withheld until printed), so the card kind is
+    // available; the UI names the station path and the price.
+    printedCardAvailable: Boolean(cfg.credential_issuance_enabled),
+    printedCardPaidReissue: 'station_payment',
+    walletAppleAvailable: Boolean(cfg.credential_issuance_enabled)
+      && Boolean(cfg.wallet_pass_enabled) && walletPass.walletCapabilities().apple,
+    walletGoogleAvailable: Boolean(cfg.credential_issuance_enabled)
+      && Boolean(cfg.wallet_pass_enabled) && walletPass.walletCapabilities().google,
     policyVersion: cfg.policy_version,
   };
+  capabilities.walletPassAvailable = capabilities.walletAppleAvailable
+    || capabilities.walletGoogleAvailable;
+  capabilities.availableCredentialKinds = ['qr'];
+  if (capabilities.walletAppleAvailable) capabilities.availableCredentialKinds.push('wallet_apple');
+  if (capabilities.walletGoogleAvailable) capabilities.availableCredentialKinds.push('wallet_google');
   if (capabilities.printedCardAvailable) capabilities.availableCredentialKinds.push('printed_card');
   if (!identity) return { identity: null, capabilities };
   const [consents, credentials, tierEvents, trusted, printed] = await Promise.all([
@@ -327,10 +407,8 @@ async function getMyIdentity(userId) {
   capabilities.printedCardsIssued = printed.rows[0].n;
   capabilities.printedCardNextFree = Boolean(cfg.printed_card_first_free)
     && capabilities.printedCardsIssued === 0;
-  capabilities.printedCardAvailable = capabilities.printedCardNextFree
-    || capabilities.printedCardPriceMinor === 0;
-  capabilities.availableCredentialKinds = capabilities.printedCardAvailable
-    ? ['qr', 'printed_card'] : ['qr'];
+  capabilities.printedCardNextPriceMinor = capabilities.printedCardNextFree
+    ? 0 : capabilities.printedCardPriceMinor;
   return {
     identity: publicIdentity(identity), capabilities,
     consents: consents.rows, credentials: credentials.rows,
@@ -733,6 +811,14 @@ async function documentTierUpgrade({ userId }) {
 // Claims carry only what evidence proves: OxSteed ID, tier, entity.
 // The display name is self-asserted at enrollment, so it is not a
 // credential claim until a verified-name source exists.
+//
+// Wallet kinds issue only when operator signing configuration is
+// complete (D-2515); otherwise the kind is refused and unseen.
+// Printed cards always create a print job (D-2516): free cards
+// print at once (self-print payload, or a station queue job), a
+// paid reissue is a station job whose token is withheld until the
+// operator confirms payment collected in person and marks it
+// printed, so no unpaid card can prove tier.
 async function issueCredential({ userId, kind = 'qr', stationId = null }) {
   const cfg = await getConfig();
   if (!cfg.credential_issuance_enabled) fail('Credential issuance is currently off', 'verify_credential_disabled', 503);
@@ -740,16 +826,20 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
     fail('Unknown credential kind', 'verify_credential_kind_invalid');
   }
   if (kind.startsWith('wallet')) {
-    // No native Apple/Google pass signing leg exists yet. Refuse
-    // instead of issuing a payload that claims a wallet pass.
-    fail('Wallet passes are not available yet. Use the QR credential.',
-      'verify_wallet_pass_unavailable', 503);
+    const caps = walletPass.walletCapabilities();
+    const available = Boolean(cfg.wallet_pass_enabled)
+      && (kind === 'wallet_apple' ? caps.apple : caps.google);
+    if (!available) {
+      fail('Wallet passes are not available yet. Use the QR credential.',
+        'verify_wallet_pass_unavailable', 503);
+    }
   }
   if (stationId) await requireActiveStation(pool, stationId);
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
     let printedFree = false;
     let priceMinor = 0;
+    let paymentStatus = 'free';
     if (kind === 'printed_card') {
       const { rows } = await client.query(
         `SELECT COUNT(*)::int AS n FROM verify_credentials
@@ -757,10 +847,11 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
       printedFree = Boolean(cfg.printed_card_first_free) && rows[0].n === 0;
       priceMinor = printedFree ? 0 : Number(cfg.printed_card_price_minor || 0);
       if (priceMinor > 0) {
-        // No payment leg exists for a paid reprint; issuing it free
-        // while quoting a price would be a silent money decision.
-        fail('A paid printed card reprint is not available yet. Visit a station for help.',
-          'verify_printed_card_payment_required', 402);
+        if (!stationId) {
+          fail('A paid printed card reissue is completed at a station. Choose a station to order it.',
+            'verify_printed_card_station_required', 402);
+        }
+        paymentStatus = 'due';
       }
     }
     const ttlDays = Number(cfg.credential_ttl_days || 90);
@@ -772,33 +863,207 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
       exp: expiresAt.toISOString(),
     };
     // Reissue rotates: the prior credential of this kind dies, so a
-    // lost QR or card cannot keep proving tier beside its replacement.
-    await client.query(
+    // lost QR, pass, or card cannot keep proving tier beside its
+    // replacement. A queued print job for the rotated card dies too.
+    const { rows: prior } = await client.query(
       `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='rotated'
-       WHERE identity_id=$1 AND kind=$2 AND revoked_at IS NULL`, [identity.id, kind]);
+       WHERE identity_id=$1 AND kind=$2 AND revoked_at IS NULL RETURNING id`,
+      [identity.id, kind]);
+    if (prior.length) {
+      await client.query(
+        `UPDATE verify_print_jobs SET status='cancelled', cancelled_at=now(), updated_at=now()
+         WHERE credential_id = ANY($1::uuid[]) AND status='queued'`,
+        [prior.map((r) => r.id)]);
+    }
     const { rows } = await client.query(
       `INSERT INTO verify_credentials(identity_id, kind, claims, expires_at, printed_free, station_id)
        VALUES ($1,$2,$3::jsonb,$4,$5,$6) RETURNING *`,
       [identity.id, kind, JSON.stringify(claims), expiresAt, printedFree, stationId]);
     const credential = rows[0];
     const token = vc.signCredential({ ...claims, jti: credential.id });
+    let printJob = null;
+    if (kind === 'printed_card') {
+      const selfPrint = !stationId;
+      const { rows: jobs } = await client.query(
+        `INSERT INTO verify_print_jobs
+           (credential_id, identity_id, station_id, status, payment_status,
+            price_minor, currency_code, reissue_of_credential_id, requested_by,
+            printed_by, printed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
+        [credential.id, identity.id, stationId,
+          selfPrint ? 'printed' : 'queued', paymentStatus, priceMinor,
+          cfg.printed_card_currency || 'USD',
+          prior[0] ? prior[0].id : null, userId,
+          selfPrint ? userId : null, selfPrint ? new Date() : null]);
+      printJob = publicPrintJob(jobs[0]);
+    }
     await audit(client, {
       actorUserId: userId, identityId: identity.id, action: 'credential_issued',
-      detail: { kind, credentialId: credential.id },
+      detail: { kind, credentialId: credential.id, paymentStatus },
     });
+    const paidDue = paymentStatus === 'due';
+    let wallet = null;
+    if (kind === 'wallet_apple') {
+      wallet = {
+        kind, fileName: 'oxsteed-verify.pkpass',
+        contentType: 'application/vnd.apple.pkpass',
+        passBase64: walletPass.buildApplePass({
+          credentialId: credential.id, oxsteedId: identity.oxsteed_id,
+          tier: identity.tier, entity: identity.entity_type,
+          token, expiresAt: credential.expires_at,
+        }).toString('base64'),
+      };
+    } else if (kind === 'wallet_google') {
+      wallet = {
+        kind,
+        saveUrl: walletPass.buildGoogleSaveUrl({
+          credentialId: credential.id, oxsteedId: identity.oxsteed_id,
+          tier: identity.tier, entity: identity.entity_type,
+          token, expiresAt: credential.expires_at,
+        }),
+      };
+    }
     return {
       credential: {
         id: credential.id, kind, claims, expiresAt: credential.expires_at,
         printedFree, priceMinor,
+        currencyCode: cfg.printed_card_currency || 'USD',
       },
-      token,
-      walletPass: null,
+      // A paid station card carries no token until printed: the
+      // signed token is deterministic from claims plus credential
+      // id and is regenerated for the operator at print time.
+      token: paidDue ? null : token,
+      walletPass: wallet,
+      printJob,
       printedCard: kind === 'printed_card' ? {
         oxsteedId: identity.oxsteed_id, tier: identity.tier,
-        qrToken: token, notGovernmentId: true, printedFree, priceMinor,
+        qrToken: paidDue ? null : token, notGovernmentId: true,
+        printedFree, priceMinor,
+        currencyCode: cfg.printed_card_currency || 'USD',
+        paymentStatus, printJobId: printJob ? printJob.id : null,
+        stationId: stationId || null,
       } : null,
     };
   }, 'verify_issue_credential');
+}
+function publicPrintJob(row) {
+  if (!row) return null;
+  return {
+    id: row.id, credentialId: row.credential_id, stationId: row.station_id,
+    status: row.status, paymentStatus: row.payment_status,
+    priceMinor: Number(row.price_minor), currencyCode: row.currency_code,
+    reissueOfCredentialId: row.reissue_of_credential_id,
+    printedAt: row.printed_at, createdAt: row.created_at,
+  };
+}
+// Holder print jobs: status and price only, never another holder's.
+async function myPrintJobs(userId) {
+  const identity = await identityForUser(pool, userId);
+  if (!identity) return { jobs: [] };
+  const { rows } = await pool.query(
+    `SELECT * FROM verify_print_jobs WHERE identity_id=$1
+     ORDER BY created_at DESC LIMIT 50`, [identity.id]);
+  return { jobs: rows.map(publicPrintJob) };
+}
+// Station print queue: only stations the caller operates, only
+// their queued jobs. The operator sees the OxSteed ID and tier to
+// print, never contact or document data.
+async function stationPrintQueue({ operatorUserId }) {
+  const { rows: stations } = await pool.query(
+    `SELECT id, name FROM credit_stations
+     WHERE owner_user_id=$1 AND status='active' ORDER BY created_at ASC LIMIT 50`,
+    [operatorUserId]);
+  if (!stations.length) return { stations, jobs: [] };
+  const { rows } = await pool.query(
+    `SELECT j.*, i.oxsteed_id, i.tier FROM verify_print_jobs j
+     JOIN verify_identities i ON i.id=j.identity_id
+     WHERE j.station_id = ANY($1::uuid[]) AND j.status='queued'
+     ORDER BY j.created_at ASC LIMIT 100`,
+    [stations.map((st) => st.id)]);
+  return {
+    stations,
+    jobs: rows.map((row) => ({
+      ...publicPrintJob(row), oxsteedId: row.oxsteed_id, tier: row.tier,
+    })),
+  };
+}
+// Marking printed is the settlement: for a payment-due job the
+// operator attests payment was collected in person, and only then
+// is the printable card payload (with token) released. The
+// credential must still be live; a rotated or revoked card cannot
+// be printed back into validity.
+async function markPrintJobPrinted({ operatorUserId, jobId, paymentCollected = false }) {
+  if (!isUuid(jobId)) fail('Print job not found', 'verify_print_job_not_found', 404);
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT j.*, i.oxsteed_id, i.tier, i.status AS identity_status,
+              c.claims, c.expires_at AS credential_expires_at, c.revoked_at
+       FROM verify_print_jobs j
+       JOIN verify_identities i ON i.id=j.identity_id
+       JOIN verify_credentials c ON c.id=j.credential_id
+       WHERE j.id=$1 FOR UPDATE OF j`, [jobId]);
+    const job = rows[0];
+    if (!job || !job.station_id) fail('Print job not found', 'verify_print_job_not_found', 404);
+    const station = await requireActiveStation(client, job.station_id);
+    if (station.owner_user_id !== operatorUserId) {
+      fail('Print jobs can only be printed by the operator of their station',
+        'verify_print_job_operator_mismatch', 403);
+    }
+    if (job.status !== 'queued') fail('Print job is no longer queued', 'verify_print_job_closed', 409);
+    if (job.revoked_at || job.identity_status !== 'active'
+      || new Date(job.credential_expires_at).getTime() <= Date.now()) {
+      fail('This card credential is no longer valid and cannot be printed',
+        'verify_print_job_credential_invalid', 409);
+    }
+    if (job.payment_status === 'due' && paymentCollected !== true) {
+      fail('Confirm payment was collected in person before printing a paid card',
+        'verify_printed_card_payment_required', 402);
+    }
+    const nextPayment = job.payment_status === 'due' ? 'paid_at_station' : job.payment_status;
+    const { rows: updated } = await client.query(
+      `UPDATE verify_print_jobs
+       SET status='printed', payment_status=$1, printed_by=$2,
+           printed_at=now(), updated_at=now()
+       WHERE id=$3 RETURNING *`,
+      [nextPayment, operatorUserId, jobId]);
+    await audit(client, {
+      actorUserId: operatorUserId, identityId: job.identity_id,
+      action: 'printed_card_printed',
+      detail: { jobId, stationId: job.station_id, paymentStatus: nextPayment },
+    });
+    const claims = job.claims || {};
+    const token = vc.signCredential({ ...claims, jti: job.credential_id });
+    return {
+      job: publicPrintJob(updated[0]),
+      printedCard: {
+        oxsteedId: job.oxsteed_id, tier: job.tier, qrToken: token,
+        notGovernmentId: true, priceMinor: Number(job.price_minor),
+        currencyCode: job.currency_code, paymentStatus: nextPayment,
+      },
+    };
+  }, 'verify_print_job_printed');
+}
+async function cancelPrintJob({ userId, jobId }) {
+  if (!isUuid(jobId)) fail('Print job not found', 'verify_print_job_not_found', 404);
+  return withTransaction(pool, async (client) => {
+    const identity = await requireIdentity(client, userId, true);
+    const { rows } = await client.query(
+      `UPDATE verify_print_jobs
+       SET status='cancelled', cancelled_at=now(), updated_at=now()
+       WHERE id=$1 AND identity_id=$2 AND status='queued' RETURNING *`,
+      [jobId, identity.id]);
+    if (!rows[0]) fail('Print job not found or no longer queued', 'verify_print_job_not_found', 404);
+    // Cancelling the print job cancels the card: a queued paid card
+    // must not become usable by another path.
+    await client.query(
+      `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='print_cancelled'
+       WHERE id=$1 AND revoked_at IS NULL`, [rows[0].credential_id]);
+    await audit(client, {
+      actorUserId: userId, identityId: identity.id,
+      action: 'printed_card_cancelled', detail: { jobId },
+    });
+    return { job: publicPrintJob(rows[0]) };
+  }, 'verify_print_job_cancel');
 }
 async function verifyCredential({ token }) {
   const offline = vc.verifyCredentialToken(token);
@@ -1189,17 +1454,18 @@ async function adminRecoveryQueue() {
 
 // ── Enrollment sessions (assisted and diaspora sponsor) ─────────────
 async function startEnrollmentSession({ userId, kind, stationId = null, tenantId = null }) {
+  // Tenant assisted billing exists only through tenant referral
+  // sessions the tenant created with its own key (D-2517). A caller
+  // naming a tenant here could bill a tenant that never asked.
+  if (tenantId) {
+    fail('Tenant assisted enrollment starts from the tenant referral, not a self-created session',
+      'verify_tenant_session_forbidden', 403);
+  }
   if (!['self', 'assisted', 'diaspora_sponsor'].includes(kind)) {
     fail('Unknown enrollment session kind', 'verify_session_kind_invalid');
   }
   if (kind === 'assisted') await requireActiveStation(pool, stationId);
   else if (stationId) await requireActiveStation(pool, stationId);
-  if (tenantId) {
-    if (!isUuid(tenantId)) fail('tenantId is invalid', 'verify_tenant_invalid');
-    const { rows } = await pool.query(
-      'SELECT id FROM verify_tenants WHERE id=$1 AND status=\'active\'', [tenantId]);
-    if (!rows[0]) fail('Tenant is not active', 'verify_tenant_not_active', 409);
-  }
   const { rows: active } = await pool.query(
     `SELECT COUNT(*)::int AS n FROM verify_enrollment_sessions
      WHERE created_by_user_id=$1 AND status='started' AND expires_at > now()`, [userId]);
@@ -1208,7 +1474,7 @@ async function startEnrollmentSession({ userId, kind, stationId = null, tenantId
     `INSERT INTO verify_enrollment_sessions
        (kind, station_id, sponsor_user_id, created_by_user_id, tenant_id, expires_at)
      VALUES ($1,$2,$3,$4,$5, now() + INTERVAL '24 hours') RETURNING *`,
-    [kind, stationId, kind === 'diaspora_sponsor' ? userId : null, userId, tenantId]);
+    [kind, stationId, kind === 'diaspora_sponsor' ? userId : null, userId, null]);
   return rows[0];
 }
 async function completeEnrollmentSession({ sessionId, userId }) {
@@ -1233,30 +1499,7 @@ async function completeEnrollmentSession({ sessionId, userId }) {
       `UPDATE verify_enrollment_sessions
        SET status='completed', identity_id=$1, completed_at=now() WHERE id=$2`,
       [identity.id, sessionId]);
-    // Assisted enrollment is priced per successful unique enrollment
-    // that happened inside the session. A pre-existing Tier 1
-    // identity completing a fresh session bills nobody.
-    let event = null;
-    if (session.tenant_id && identity.tier >= 1) {
-      const { rows: fresh } = await client.query(
-        `SELECT 1 FROM verify_embeddings
-         WHERE identity_id=$1 AND purpose='face_dedup' AND deleted_at IS NULL
-           AND created_at >= $2 LIMIT 1`,
-        [identity.id, session.created_at]);
-      const enrolledInSession = new Date(identity.created_at).getTime()
-        >= new Date(session.created_at).getTime() - 60000;
-      if (fresh[0] && enrolledInSession) {
-        const recorded = await recordTenantEvent(client, {
-          tenantId: session.tenant_id, identityId: identity.id,
-          product: 'assisted_enrollment', verdict: 'enrolled',
-          tierAnswer: identity.tier, currencyCode: 'USD',
-          idempotencyKey: `assisted:${sessionId}`,
-          requestHash: vc.sha256(`assisted:${sessionId}`),
-        });
-        event = recorded.event;
-      }
-    }
-    return { status: 'completed', tier: identity.tier, event };
+    return { status: 'completed', tier: identity.tier, event: null };
   }, 'verify_session_complete');
 }
 async function getEnrollmentSession({ sessionId, userId }) {
@@ -1387,7 +1630,7 @@ async function findIdempotentEvent(client, { tenantId, idempotencyKey, product, 
 }
 async function recordTenantEvent(client, { tenantId, identityId = null, product, verdict,
   score = null, tierAnswer = null, currencyCode = 'USD', consentReceiptId = null,
-  idempotencyKey = null, requestHash = null }) {
+  idempotencyKey = null, requestHash = null, priceMinorOverride = null }) {
   const cfg = await getConfig(client);
   let tenant = null;
   if (tenantId) {
@@ -1395,7 +1638,10 @@ async function recordTenantEvent(client, { tenantId, identityId = null, product,
     tenant = rows[0] || null;
   }
   const sandbox = Boolean(tenant && tenant.sandbox);
-  const priceMinor = tenantId && !sandbox ? priceFor(cfg, tenant, product, currencyCode) : 0;
+  const priceMinor = tenantId && !sandbox
+    ? (priceMinorOverride !== null && priceMinorOverride !== undefined
+      ? priceMinorOverride : priceFor(cfg, tenant, product, currencyCode))
+    : 0;
   const { rows } = await client.query(
     `INSERT INTO verify_events
        (tenant_id, identity_id, product, verdict, score, tier_answer,
@@ -1634,15 +1880,17 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
   }, 'verify_tenant_dedup_enroll');
 }
 
-// Document, liveness, and assisted tenant products: sandbox tenants
-// get synthetic verdict events for integration testing; production
-// tenants fail closed until the provider session leg exists. Raw
-// subject and consent references are hashed into the fingerprint
-// only and never stored.
-async function tenantSyntheticProduct({ tenant, product, subjectRef, consentRef,
-  syntheticVerdict = 'pass', currencyCode = 'USD', idempotencyKey = null }) {
-  const cfg = await getConfig();
-  if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
+// Document, liveness, and assisted tenant products (D-2513, D-2517).
+// Sandbox tenants get synthetic verdict events for integration
+// testing, stamped and zero-priced. Production document/liveness
+// checks are hosted provider sessions: the tenant creates a
+// session, the subject completes at the provider, and the signed
+// provider webhook settles exactly one priced verdict event.
+// Production assisted enrollment is a referral bound to an active
+// station, settled by that station's operator. Raw subject and
+// consent references are hashed and never stored; the provider
+// decision payload is never stored either.
+function validateTenantProductInput({ tenant, product, subjectRef, consentRef, currencyCode, idempotencyKey }) {
   if (!tenant.scopes.includes(product)) fail(`Key lacks ${product} scope`, 'verify_scope_missing', 403);
   validateTenantCall({ currencyCode, idempotencyKey });
   if (!subjectRef || String(subjectRef).length > 200) {
@@ -1651,17 +1899,26 @@ async function tenantSyntheticProduct({ tenant, product, subjectRef, consentRef,
   if (!consentRef || String(consentRef).length > 500) {
     fail('A consent reference from the tenant is required', 'verify_consent_ref_required');
   }
+}
+function tenantProductRequestHash({ tenant, product, subjectRef, consentRef, currencyCode, extra = {} }) {
+  return vc.sha256(JSON.stringify({
+    product,
+    subjectRefHash: vc.sha256(`${tenant.id}:${subjectRef}`),
+    consentRefHash: vc.sha256(String(consentRef)),
+    currencyCode, ...extra,
+  }));
+}
+async function tenantSyntheticProduct({ tenant, product, subjectRef, consentRef,
+  syntheticVerdict = 'pass', currencyCode = 'USD', idempotencyKey = null }) {
+  const cfg = await getConfig();
+  if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
+  validateTenantProductInput({ tenant, product, subjectRef, consentRef, currencyCode, idempotencyKey });
   if (!['pass', 'fail', 'review'].includes(syntheticVerdict)) {
     fail('syntheticVerdict must be pass, fail, or review', 'verify_synthetic_verdict_invalid');
   }
-  if (!tenant.sandbox) {
-    fail('This Verify product is sandbox-only until its provider session leg is configured',
-      'verify_product_unavailable', 503);
-  }
-  const requestHash = vc.sha256(JSON.stringify({
-    product, subjectRefHash: vc.sha256(`${tenant.id}:${subjectRef}`),
-    consentRefHash: vc.sha256(String(consentRef)), syntheticVerdict, currencyCode,
-  }));
+  const requestHash = tenantProductRequestHash({
+    tenant, product, subjectRef, consentRef, currencyCode, extra: { syntheticVerdict },
+  });
   return withTransaction(pool, async (client) => {
     const replay = await findIdempotentEvent(client, {
       tenantId: tenant.id, idempotencyKey, product, requestHash,
@@ -1678,22 +1935,481 @@ async function tenantSyntheticProduct({ tenant, product, subjectRef, consentRef,
     };
   }, 'verify_tenant_synthetic_product');
 }
-const tenantDocumentCheck = (args) => tenantSyntheticProduct({ ...args, product: 'document_check' });
-const tenantLivenessFaceMatch = (args) => tenantSyntheticProduct({ ...args, product: 'liveness_face_match' });
-const tenantAssistedEnrollment = (args) => tenantSyntheticProduct({ ...args, product: 'assisted_enrollment' });
+function publicProviderSession(row, extra = {}) {
+  return {
+    sessionId: row.id, product: row.product, status: row.status,
+    verdict: ['pass', 'fail', 'review'].includes(row.status) ? row.status : null,
+    priceMinor: Number(row.price_minor), currencyCode: row.currency_code,
+    sandbox: false, expiresAt: row.expires_at,
+    eventId: row.event_id || null, ...extra,
+  };
+}
+async function findProviderSessionReplay(client, { tenant, product, idempotencyKey, requestHash }) {
+  if (!idempotencyKey) return null;
+  await advisoryLock(client, `verify:session:${tenant.id}:${idempotencyKey}`);
+  const { rows } = await client.query(
+    'SELECT * FROM verify_provider_sessions WHERE tenant_id=$1 AND idempotency_key=$2',
+    [tenant.id, idempotencyKey]);
+  const existing = rows[0] || null;
+  if (existing && (existing.product !== product || existing.request_hash !== requestHash)) {
+    fail('Idempotency key was already used for a different request',
+      'verify_idempotency_conflict', 409);
+  }
+  return existing;
+}
+function hostedUrlForSession(row) {
+  if (!row.hosted_url_ciphertext) return null;
+  try {
+    return decrypt(row.hosted_url_ciphertext, {
+      purpose: 'identity', table: 'verify_provider_sessions',
+      column: 'hosted_url_ciphertext', rowId: row.id,
+    });
+  } catch { return null; }
+}
+async function tenantProviderProduct({ tenant, product, subjectRef, consentRef,
+  currencyCode = 'USD', idempotencyKey = null }) {
+  const cfg = await getConfig();
+  if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
+  validateTenantProductInput({ tenant, product, subjectRef, consentRef, currencyCode, idempotencyKey });
+  if (!cfg.provider_sessions_enabled || !providerClient.providerConfigured(product)) {
+    fail('This Verify product is sandbox-only until its provider session leg is configured',
+      'verify_product_unavailable', 503);
+  }
+  const requestHash = tenantProductRequestHash({
+    tenant, product, subjectRef, consentRef, currencyCode,
+  });
+  const priceMinor = priceFor(cfg, tenant, product, currencyCode);
+  // Reserve the session row first (idempotency anchor), then call
+  // the provider lock-free, then bind the provider session. A
+  // provider failure cancels the reservation so the same
+  // idempotency key can retry cleanly.
+  const reserved = await withTransaction(pool, async (client) => {
+    const replay = await findProviderSessionReplay(client, {
+      tenant, product, idempotencyKey, requestHash,
+    });
+    if (replay && replay.status !== 'cancelled') return { replay };
+    if (replay) {
+      // A reservation cancelled by a provider failure may retry
+      // under the same idempotency key and fingerprint.
+      const { rows: revived } = await client.query(
+        `UPDATE verify_provider_sessions
+         SET status='pending', provider_session_id=NULL,
+             hosted_url_ciphertext=NULL,
+             expires_at=now() + INTERVAL '7 days', updated_at=now()
+         WHERE id=$1 RETURNING *`, [replay.id]);
+      return { session: revived[0] };
+    }
+    const { rows } = await client.query(
+      `INSERT INTO verify_provider_sessions
+         (tenant_id, product, subject_ref_hash, consent_ref_hash, currency_code,
+          price_minor, idempotency_key, request_hash, provider, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'didit', now() + INTERVAL '7 days')
+       RETURNING *`,
+      [tenant.id, product, vc.sha256(`${tenant.id}:${subjectRef}`),
+        vc.sha256(String(consentRef)), currencyCode, priceMinor,
+        idempotencyKey, requestHash]);
+    return { session: rows[0] };
+  }, 'verify_provider_session_reserve');
+  if (reserved.replay) {
+    const row = reserved.replay;
+    return publicProviderSession(row, {
+      hostedUrl: row.status === 'pending' ? hostedUrlForSession(row) : null,
+      replayed: true,
+    });
+  }
+  const session = reserved.session;
+  let created;
+  try {
+    created = await providerClient.createProviderSession({ product, sessionId: session.id });
+  } catch (err) {
+    await pool.query(
+      `UPDATE verify_provider_sessions
+       SET status='cancelled', updated_at=now() WHERE id=$1 AND status='pending'`,
+      [session.id]).catch(() => {});
+    throw err;
+  }
+  const { rows } = await pool.query(
+    `UPDATE verify_provider_sessions
+     SET provider_session_id=$1, hosted_url_ciphertext=$2, expires_at=$3, updated_at=now()
+     WHERE id=$4 AND status='pending' RETURNING *`,
+    [created.providerSessionId,
+      encrypt(created.hostedUrl, {
+        purpose: 'identity', table: 'verify_provider_sessions',
+        column: 'hosted_url_ciphertext', rowId: session.id,
+      }),
+      created.expiresAt, session.id]);
+  if (!rows[0]) {
+    fail('Verification session could not be bound to the provider',
+      'verify_provider_unavailable', 502);
+  }
+  await audit(pool, {
+    tenantId: tenant.id, action: 'tenant_provider_session_created',
+    detail: { product, sessionId: session.id },
+  });
+  return publicProviderSession(rows[0], { hostedUrl: created.hostedUrl });
+}
+async function tenantAssistedProduct({ tenant, subjectRef, consentRef, stationId = null,
+  currencyCode = 'USD', idempotencyKey = null }) {
+  const product = 'assisted_enrollment';
+  const cfg = await getConfig();
+  if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
+  validateTenantProductInput({ tenant, product, subjectRef, consentRef, currencyCode, idempotencyKey });
+  if (!cfg.provider_sessions_enabled) {
+    fail('Assisted enrollment is currently off', 'verify_product_unavailable', 503);
+  }
+  await requireActiveStation(pool, stationId);
+  const requestHash = tenantProductRequestHash({
+    tenant, product, subjectRef, consentRef, currencyCode, extra: { stationId },
+  });
+  const priceMinor = priceFor(cfg, tenant, product, currencyCode);
+  const referralCode = `OXA-${crypto.randomBytes(9).toString('base64url').toUpperCase()}`;
+  return withTransaction(pool, async (client) => {
+    const replay = await findProviderSessionReplay(client, {
+      tenant, product, idempotencyKey, requestHash,
+    });
+    if (replay) {
+      // The referral code is shown once; a replay never re-shows it.
+      return publicProviderSession(replay, { stationId: replay.station_id, replayed: true });
+    }
+    const { rows } = await client.query(
+      `INSERT INTO verify_provider_sessions
+         (tenant_id, product, subject_ref_hash, consent_ref_hash, currency_code,
+          price_minor, idempotency_key, request_hash, provider, station_id,
+          referral_code_hash, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'station',$9,$10, now() + INTERVAL '30 days')
+       RETURNING *`,
+      [tenant.id, product, vc.sha256(`${tenant.id}:${subjectRef}`),
+        vc.sha256(String(consentRef)), currencyCode, priceMinor,
+        idempotencyKey, requestHash, stationId, vc.sha256(referralCode)]);
+    await audit(client, {
+      tenantId: tenant.id, action: 'tenant_assisted_referral_created',
+      detail: { sessionId: rows[0].id, stationId },
+    });
+    return publicProviderSession(rows[0], { stationId, referralCode });
+  }, 'verify_tenant_assisted_referral');
+}
+async function tenantProduct(args) {
+  const { tenant, product } = args;
+  if (tenant.sandbox) return tenantSyntheticProduct(args);
+  if (product === 'assisted_enrollment') return tenantAssistedProduct(args);
+  return tenantProviderProduct(args);
+}
+const tenantDocumentCheck = (args) => tenantProduct({ ...args, product: 'document_check' });
+const tenantLivenessFaceMatch = (args) => tenantProduct({ ...args, product: 'liveness_face_match' });
+const tenantAssistedEnrollment = (args) => tenantProduct({ ...args, product: 'assisted_enrollment' });
+
+// Tenant polling: own sessions only, verdict and price only.
+async function tenantGetSession({ tenant, sessionId }) {
+  if (!isUuid(sessionId)) fail('Session not found', 'verify_session_not_found', 404);
+  const { rows } = await pool.query(
+    'SELECT * FROM verify_provider_sessions WHERE id=$1 AND tenant_id=$2',
+    [sessionId, tenant.id]);
+  if (!rows[0]) fail('Session not found', 'verify_session_not_found', 404);
+  const row = rows[0];
+  if (row.status === 'pending' && new Date(row.expires_at).getTime() <= Date.now()) {
+    const { rows: expired } = await pool.query(
+      `UPDATE verify_provider_sessions
+       SET status='expired', completed_at=now(), updated_at=now()
+       WHERE id=$1 AND status='pending' RETURNING *`, [sessionId]);
+    if (expired[0]) return publicProviderSession(expired[0]);
+  }
+  return publicProviderSession(row, {
+    hostedUrl: row.status === 'pending' && row.provider === 'didit'
+      ? hostedUrlForSession(row) : null,
+    stationId: row.station_id || null,
+  });
+}
+
+// Settlement is exactly once: the session row lock plus the event
+// idempotency key (session id) make webhook replays and operator
+// double-taps return the stored verdict at the quoted price.
+async function settleProviderSession(client, session, verdict, { identityId = null } = {}) {
+  const { rows: tenants } = await client.query(
+    'SELECT * FROM verify_tenants WHERE id=$1', [session.tenant_id]);
+  const tenant = tenants[0];
+  const { event } = await recordTenantEvent(client, {
+    tenantId: session.tenant_id, identityId,
+    product: session.product, verdict,
+    currencyCode: session.currency_code,
+    idempotencyKey: `session:${session.id}`,
+    requestHash: session.request_hash,
+    priceMinorOverride: Number(session.price_minor),
+  });
+  const { rows } = await client.query(
+    `UPDATE verify_provider_sessions
+     SET status=$1, event_id=$2, identity_id=$3, completed_at=now(), updated_at=now()
+     WHERE id=$4 RETURNING *`,
+    [verdict, event.id, identityId, session.id]);
+  await enqueueTenantWebhook(client, { tenant, session: rows[0], event });
+  await audit(client, {
+    tenantId: session.tenant_id, identityId,
+    action: 'tenant_product_settled',
+    detail: { product: session.product, verdict, sessionId: session.id },
+  });
+  return { session: rows[0], event };
+}
+// Called by the signed Didit webhook handler after signature
+// verification. Only the status crosses into Verify; the decision
+// payload is read by nobody here and stored nowhere. The seam is
+// the vendor_data label set at session creation: tenant product
+// sessions carry `verify:<sessionId>`, ordinary OxSteed user
+// sessions carry the user id. A webhook without the verify label
+// is not a tenant session and must not touch Verify state (or
+// consume the user-session path) at all.
+async function settleProviderWebhook({ providerSessionId, rawStatus, vendorData }) {
+  if (!providerSessionId) return { matched: false };
+  const label = typeof vendorData === 'string' ? vendorData : '';
+  if (!label.startsWith('verify:')) return { matched: false };
+  const expectedSessionId = label.slice('verify:'.length);
+  if (!isUuid(expectedSessionId)) return { matched: false };
+  const mapped = providerClient.verdictFromProviderStatus(rawStatus);
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT * FROM verify_provider_sessions
+       WHERE provider='didit' AND provider_session_id=$1 AND id=$2 FOR UPDATE`,
+      [String(providerSessionId), expectedSessionId]);
+    const session = rows[0];
+    if (!session) return { matched: false };
+    if (session.status !== 'pending') {
+      return { matched: true, duplicate: true, status: session.status };
+    }
+    if (!mapped.terminal) return { matched: true, pending: true };
+    if (!mapped.priced) {
+      await client.query(
+        `UPDATE verify_provider_sessions
+         SET status='expired', completed_at=now(), updated_at=now() WHERE id=$1`,
+        [session.id]);
+      await audit(client, {
+        tenantId: session.tenant_id, action: 'tenant_product_expired',
+        detail: { product: session.product, sessionId: session.id },
+      });
+      return { matched: true, status: 'expired' };
+    }
+    const settled = await settleProviderSession(client, session, mapped.verdict);
+    return { matched: true, status: settled.session.status, eventId: settled.event.id };
+  }, 'verify_provider_webhook_settle');
+}
+// Assisted settlement: only the operator of the bound station,
+// presenting the referral code. A pass requires the enrolled
+// OxSteed ID at Tier 1 or above (unique person); fail and review
+// settle without naming an identity.
+async function settleAssistedSession({ operatorUserId, sessionId, referralCode,
+  verdict, oxsteedId = null }) {
+  if (!isUuid(sessionId)) fail('Session not found', 'verify_session_not_found', 404);
+  if (!['pass', 'fail', 'review'].includes(verdict)) {
+    fail('verdict must be pass, fail, or review', 'verify_verdict_invalid');
+  }
+  if (!referralCode) fail('Referral code is required', 'verify_referral_code_required');
+  return withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT * FROM verify_provider_sessions
+       WHERE id=$1 AND product='assisted_enrollment' FOR UPDATE`, [sessionId]);
+    const session = rows[0];
+    if (!session) fail('Session not found', 'verify_session_not_found', 404);
+    const station = await requireActiveStation(client, session.station_id);
+    if (station.owner_user_id !== operatorUserId) {
+      fail('Assisted sessions settle only by the operator of their station',
+        'verify_assisted_operator_mismatch', 403);
+    }
+    const given = Buffer.from(vc.sha256(String(referralCode).trim().toUpperCase()), 'hex');
+    const expected = Buffer.from(session.referral_code_hash || '', 'hex');
+    if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+      fail('Referral code does not match this session', 'verify_referral_code_invalid', 403);
+    }
+    if (session.status !== 'pending') {
+      return publicProviderSession(session, { duplicate: true });
+    }
+    if (new Date(session.expires_at).getTime() <= Date.now()) {
+      const { rows: expired } = await client.query(
+        `UPDATE verify_provider_sessions
+         SET status='expired', completed_at=now(), updated_at=now() WHERE id=$1 RETURNING *`,
+        [sessionId]);
+      return publicProviderSession(expired[0]);
+    }
+    let identityId = null;
+    if (verdict === 'pass') {
+      const parsed = vc.parseOxsteedId(oxsteedId);
+      if (!parsed) fail('A pass requires the enrolled OxSteed ID', 'verify_id_invalid');
+      const { rows: identities } = await client.query(
+        `SELECT id, tier, status FROM verify_identities WHERE oxsteed_id=$1`,
+        [parsed.oxsteedId]);
+      if (!identities[0] || identities[0].status !== 'active' || identities[0].tier < 1) {
+        fail('A pass requires an active Tier 1 or above identity',
+          'verify_assisted_identity_not_ready', 409);
+      }
+      identityId = identities[0].id;
+    }
+    const settled = await settleProviderSession(client, session, verdict, { identityId });
+    return publicProviderSession(settled.session);
+  }, 'verify_assisted_settle');
+}
+
+// ── Tenant webhooks (D-2514) ────────────────────────────────────────
+// Secret shown once, stored encrypted. Deliveries are an outbox:
+// enqueue inside the settlement transaction, deliver after commit
+// (best effort) and by retry sweep, signed HMAC over timestamp.body.
+async function setTenantWebhook({ tenantId, webhookUrl, actorUserId }) {
+  if (!isUuid(tenantId)) fail('Tenant not found', 'verify_tenant_not_found', 404);
+  const cfg = await getConfig();
+  if (!cfg.tenant_webhooks_enabled) {
+    fail('Tenant webhooks are currently off', 'verify_webhooks_disabled', 503);
+  }
+  if (!webhookUrl) {
+    const { rows } = await pool.query(
+      `UPDATE verify_tenants
+       SET webhook_url=NULL, webhook_secret_ciphertext=NULL,
+           webhook_enabled=false, updated_at=now()
+       WHERE id=$1 RETURNING id`, [tenantId]);
+    if (!rows[0]) fail('Tenant not found', 'verify_tenant_not_found', 404);
+    await audit(pool, { actorUserId, tenantId, action: 'tenant_webhook_disabled', detail: {} });
+    return { tenantId, webhookEnabled: false };
+  }
+  const cleanUrl = providerClient.validateWebhookUrl(webhookUrl);
+  const secret = `oxv_whsec_${crypto.randomBytes(32).toString('base64url')}`;
+  const { rows } = await pool.query(
+    `UPDATE verify_tenants
+     SET webhook_url=$1, webhook_secret_ciphertext=$2,
+         webhook_enabled=true, updated_at=now()
+     WHERE id=$3 RETURNING id`,
+    [cleanUrl, encrypt(secret, {
+      purpose: 'identity', table: 'verify_tenants',
+      column: 'webhook_secret_ciphertext', rowId: tenantId,
+    }), tenantId]);
+  if (!rows[0]) fail('Tenant not found', 'verify_tenant_not_found', 404);
+  await audit(pool, { actorUserId, tenantId, action: 'tenant_webhook_set', detail: {} });
+  return { tenantId, webhookEnabled: true, webhookUrl: cleanUrl, webhookSecret: secret };
+}
+async function enqueueTenantWebhook(client, { tenant, session, event }) {
+  if (!tenant || !tenant.webhook_enabled || !tenant.webhook_url
+    || !tenant.webhook_secret_ciphertext) return null;
+  const cfg = await getConfig(client);
+  if (!cfg.tenant_webhooks_enabled) return null;
+  const { rows } = await client.query(
+    `INSERT INTO verify_webhook_deliveries
+       (tenant_id, event_id, session_id, product, verdict)
+     VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+    [tenant.id, event.id, session.id, session.product, event.verdict]);
+  return rows[0].id;
+}
+function webhookPayload(delivery, event) {
+  return {
+    type: 'verify.verdict',
+    deliveryId: delivery.id,
+    sessionId: delivery.session_id,
+    eventId: delivery.event_id,
+    product: delivery.product,
+    verdict: delivery.verdict,
+    priceMinor: event ? Number(event.price_minor) : null,
+    currencyCode: event ? event.currency_code : null,
+    sandbox: event ? Boolean(event.sandbox) : false,
+  };
+}
+async function attemptWebhookDelivery(deliveryId, { fetchImpl = fetch } = {}) {
+  const claimed = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      `SELECT d.*, t.webhook_url, t.webhook_secret_ciphertext, t.webhook_enabled,
+              e.price_minor, e.currency_code, e.sandbox
+       FROM verify_webhook_deliveries d
+       JOIN verify_tenants t ON t.id=d.tenant_id
+       LEFT JOIN verify_events e ON e.id=d.event_id
+       WHERE d.id=$1 FOR UPDATE OF d`, [deliveryId]);
+    const delivery = rows[0];
+    if (!delivery || delivery.status !== 'pending') return null;
+    if (!delivery.webhook_enabled || !delivery.webhook_url
+      || !delivery.webhook_secret_ciphertext) {
+      await client.query(
+        `UPDATE verify_webhook_deliveries
+         SET status='failed', last_error_code='webhook_disabled', updated_at=now()
+         WHERE id=$1`, [deliveryId]);
+      return null;
+    }
+    return delivery;
+  }, 'verify_webhook_claim');
+  if (!claimed) return { delivered: false, skipped: true };
+  let secret;
+  try {
+    secret = decrypt(claimed.webhook_secret_ciphertext, {
+      purpose: 'identity', table: 'verify_tenants',
+      column: 'webhook_secret_ciphertext', rowId: claimed.tenant_id,
+    });
+  } catch {
+    await pool.query(
+      `UPDATE verify_webhook_deliveries
+       SET status='failed', last_error_code='secret_unreadable', updated_at=now()
+       WHERE id=$1`, [deliveryId]);
+    return { delivered: false, errorCode: 'secret_unreadable' };
+  }
+  const result = await providerClient.deliverWebhook({
+    url: claimed.webhook_url, secret,
+    payload: webhookPayload(claimed, claimed),
+    fetchImpl,
+  });
+  const attempts = claimed.attempts + 1;
+  if (result.delivered) {
+    await pool.query(
+      `UPDATE verify_webhook_deliveries
+       SET status='delivered', attempts=$1, last_status_code=$2,
+           last_error_code=NULL, delivered_at=now(), updated_at=now()
+       WHERE id=$3`, [attempts, result.statusCode, deliveryId]);
+    return { delivered: true, attempts };
+  }
+  const exhausted = attempts >= 8;
+  const backoffMinutes = Math.min(2 ** attempts, 360);
+  await pool.query(
+    `UPDATE verify_webhook_deliveries
+     SET status=$1, attempts=$2, last_status_code=$3, last_error_code=$4,
+         next_attempt_at=now() + ($5 || ' minutes')::interval, updated_at=now()
+     WHERE id=$6`,
+    [exhausted ? 'failed' : 'pending', attempts, result.statusCode,
+      result.errorCode, String(backoffMinutes), deliveryId]);
+  return { delivered: false, attempts, exhausted, errorCode: result.errorCode };
+}
+// Retry sweep for due deliveries; safe to call from a scheduler or
+// an admin action. Bounded batch, oldest first.
+async function retryDueWebhookDeliveries({ limit = 25, fetchImpl = fetch } = {}) {
+  const { rows } = await pool.query(
+    `SELECT id FROM verify_webhook_deliveries
+     WHERE status='pending' AND next_attempt_at <= now()
+     ORDER BY next_attempt_at ASC LIMIT $1`,
+    [Math.min(Math.max(Number(limit) || 25, 1), 100)]);
+  const results = [];
+  for (const row of rows) {
+    results.push({ deliveryId: row.id, ...(await attemptWebhookDelivery(row.id, { fetchImpl })) });
+  }
+  return { attempted: results.length, results };
+}
+async function tenantWebhookDeliveries({ tenant }) {
+  const { rows } = await pool.query(
+    `SELECT id, event_id, session_id, product, verdict, status, attempts,
+            last_status_code, last_error_code, delivered_at, created_at
+     FROM verify_webhook_deliveries WHERE tenant_id=$1
+     ORDER BY created_at DESC LIMIT 50`, [tenant.id]);
+  return { deliveries: rows };
+}
+async function tenantRetryWebhookDelivery({ tenant, deliveryId, fetchImpl = fetch }) {
+  if (!isUuid(deliveryId)) fail('Delivery not found', 'verify_delivery_not_found', 404);
+  const { rows } = await pool.query(
+    `UPDATE verify_webhook_deliveries
+     SET status='pending', attempts=0, next_attempt_at=now(), updated_at=now()
+     WHERE id=$1 AND tenant_id=$2 AND status='failed' RETURNING id`,
+    [deliveryId, tenant.id]);
+  if (!rows[0]) fail('Delivery not found or not failed', 'verify_delivery_not_found', 404);
+  return attemptWebhookDelivery(deliveryId, { fetchImpl });
+}
 
 // ── Admin ───────────────────────────────────────────────────────────
 async function adminOverview() {
   const cfg = await getConfig();
   const [tiers, review, recovery, events, tenants, deletions, revocations,
-    tenantKeys, identities] = await Promise.all([
+    tenantKeys, identities, sessions, printJobs, deliveries] = await Promise.all([
     pool.query(`SELECT tier, status, COUNT(*)::int AS n FROM verify_identities GROUP BY tier, status ORDER BY tier`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_review_queue WHERE status='pending'`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_recovery_requests WHERE status='pending'`),
     pool.query(`SELECT product, verdict, sandbox, COUNT(*)::int AS n, COALESCE(SUM(price_minor),0)::bigint AS price_minor
                 FROM verify_events WHERE created_at >= now() - INTERVAL '30 days'
                 GROUP BY product, verdict, sandbox ORDER BY product, verdict, sandbox`),
-    pool.query(`SELECT t.id, t.name, t.status, t.retention_days, t.sandbox, t.created_at,
+    pool.query(`SELECT t.id, t.name, t.status, t.retention_days, t.sandbox,
+                  t.webhook_enabled, t.webhook_url, t.created_at,
                   (SELECT COUNT(*)::int FROM verify_tenant_keys k
                     WHERE k.tenant_id=t.id AND k.revoked_at IS NULL) AS active_keys
                 FROM verify_tenants t ORDER BY t.created_at DESC`),
@@ -1713,6 +2429,20 @@ async function adminOverview() {
     // status only. No account id, name, or birth data.
     pool.query(`SELECT id, oxsteed_id, tier, status, created_at
                 FROM verify_identities ORDER BY created_at DESC LIMIT 100`),
+    // Provider sessions and print jobs: product, status, price
+    // only. No subject reference, hosted URL, or referral code.
+    pool.query(`SELECT product, status, COUNT(*)::int AS n
+                FROM verify_provider_sessions
+                WHERE created_at >= now() - INTERVAL '30 days'
+                GROUP BY product, status ORDER BY product, status`),
+    pool.query(`SELECT status, payment_status, COUNT(*)::int AS n,
+                  COALESCE(SUM(price_minor),0)::bigint AS price_minor
+                FROM verify_print_jobs
+                WHERE created_at >= now() - INTERVAL '30 days'
+                GROUP BY status, payment_status ORDER BY status, payment_status`),
+    pool.query(`SELECT status, COUNT(*)::int AS n FROM verify_webhook_deliveries
+                WHERE created_at >= now() - INTERVAL '30 days'
+                GROUP BY status ORDER BY status`),
   ]);
   return {
     tiers: tiers.rows, pendingReview: review.rows[0].n,
@@ -1720,11 +2450,18 @@ async function adminOverview() {
     events30d: events.rows, tenants: tenants.rows,
     tenantKeys: tenantKeys.rows, identities: identities.rows,
     deletions30d: deletions.rows[0].n, consentRevocations30d: revocations.rows[0].n,
+    providerSessions30d: sessions.rows,
+    printJobs30d: printJobs.rows,
+    webhookDeliveries30d: deliveries.rows,
     capabilities: {
       embeddingConfigured: vc.embeddingKeyConfigured(),
       faceAdapterConfigured: vc.faceAdapterConfigured(),
       credentialConfigured: vc.credentialKeysConfigured(),
       diditConfigured: Boolean(process.env.DIDIT_API_KEY),
+      documentProviderConfigured: providerClient.providerConfigured('document_check'),
+      livenessProviderConfigured: providerClient.providerConfigured('liveness_face_match'),
+      walletAppleConfigured: walletPass.walletCapabilities().apple,
+      walletGoogleConfigured: walletPass.walletCapabilities().google,
     },
     config: cfg,
     products: buildProductCatalog(cfg),
@@ -1987,6 +2724,10 @@ module.exports = {
   issueTenantKey, revokeTenantKey, authenticateTenantKey,
   tenantTierAttestation, tenantDedupCheck, tenantDedupEnroll,
   tenantDocumentCheck, tenantLivenessFaceMatch, tenantAssistedEnrollment,
+  tenantGetSession, settleProviderWebhook, settleAssistedSession,
+  setTenantWebhook, tenantWebhookDeliveries, tenantRetryWebhookDelivery,
+  attemptWebhookDelivery, retryDueWebhookDeliveries,
+  myPrintJobs, stationPrintQueue, markPrintJobPrinted, cancelPrintJob,
   buildProductCatalog, getProductCatalog, PRODUCT_CATALOG,
   adminOverview, adminReviewQueue, adminDecideReview,
   adminSetIdentityStatus, requestTier3, adminRequestTier3: requestTier3,

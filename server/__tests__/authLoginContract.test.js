@@ -36,7 +36,7 @@ describe('auth login contract', () => {
   test('login, MFA completion, and refresh exclude soft-deleted accounts', () => {
     const fs = require('fs');
     const src = fs.readFileSync(require.resolve('../controllers/authController'), 'utf8');
-    expect(src).toMatch(/WHERE u\.email = \$1 AND u\.deleted_at IS NULL/);
+    expect(src).toMatch(/WHERE \(u\.email_blind_index = \$2 OR u\.email = \$1\) AND u\.deleted_at IS NULL/); // D-2862 dual-read
     expect(src).toMatch(/FROM users WHERE id = \$1 AND deleted_at IS NULL/);
     expect((src.match(/deleted_at IS NULL/g) || []).length).toBeGreaterThanOrEqual(4);
   });

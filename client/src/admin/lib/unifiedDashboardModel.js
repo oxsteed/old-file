@@ -86,6 +86,7 @@ export const DASHBOARD_GROUPS = Object.freeze([
     { routeKey: 'legalComplianceMetrics', labelKey: 'unifiedDashboard.groups.growth.sections.complianceMetrics' },
     { routeKey: 'visitors', labelKey: 'unifiedDashboard.groups.growth.sections.visitors' },
     { routeKey: 'logistics', labelKey: 'unifiedDashboard.groups.growth.sections.logistics' },
+    { routeKey: 'promoLifecycle', labelKey: 'unifiedDashboard.groups.growth.sections.promoLifecycle' },
   ] },
   { key: 'settings', sections: [
     { routeKey: 'settings', labelKey: 'unifiedDashboard.groups.settings.sections.settings' },
@@ -95,6 +96,7 @@ export const DASHBOARD_GROUPS = Object.freeze([
     { routeKey: 'governance', labelKey: 'unifiedDashboard.groups.settings.sections.governance' },
     { routeKey: 'modePolicies', labelKey: 'unifiedDashboard.groups.settings.sections.modePolicies' },
     { routeKey: 'countryAccess', labelKey: 'unifiedDashboard.groups.settings.sections.countryAccess' },
+    { routeKey: 'writingAssistant', labelKey: 'unifiedDashboard.groups.settings.sections.writingAssistant' },
   ] },
 ]);
 
@@ -141,6 +143,7 @@ export const GROUP_DETAIL_ROUTES = Object.freeze({
   creditCashbackStations: 'money',
   oxsteedVerify: 'money',
   oxsteedLogistics: 'money',
+  localEconomy: 'businesses',
   oxsteedCreditHealth: 'money',
   oxsteedCreditAudit: 'money',
   oxsteedCreditAuditRequests: 'money',

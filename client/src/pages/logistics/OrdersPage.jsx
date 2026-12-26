@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { displayUsd, displayDate } from './logisticsOrderDisplay';
 import { listOrders } from '../../api/logistics';
 import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
@@ -8,6 +9,7 @@ import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill'
 import OrderPreview from '../../components/logistics/OrderPreview';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/logistics/LogisticsBuyerExperience.css';
 
 const ORDER_STATUSES = [
   'draft', 'quoted', 'approved', 'awaiting_deposit', 'deposit_collected',
@@ -24,7 +26,7 @@ const ORDER_STATUSES = [
  * keyboard-operable (Enter opens the order).
  */
 export default function OrdersPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const navigate = useNavigate();
   const [orders, setOrders]   = useState([]);
@@ -35,17 +37,23 @@ export default function OrdersPage() {
   const [page, setPage]       = useState(1);
   const [previewId, setPreviewId] = useState(null);
   const limit = 20;
+  const requests = useRef(0);
+  const [loadedScope, setLoadedScope] = useState(null);
+  const currentScope = `${status}:${page}`;
 
   const load = () => {
+    const request = ++requests.current;
     setLoading(true);
+    setLoadedScope(null);
     setError(false);
     listOrders({ status: status || undefined, limit, offset: (page - 1) * limit })
-      .then((r) => { setOrders(r.orders || []); setTotal(r.total || 0); })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
+      .then((r) => { if (request === requests.current) { setOrders(r.orders || []); setTotal(r.total || 0); setLoadedScope(currentScope); } })
+      .catch(() => { if (request === requests.current) setError(true); })
+      .finally(() => { if (request === requests.current) setLoading(false); });
   };
 
-  useEffect(() => { load(); }, [status, page]);
+  useEffect(() => { setPreviewId(null); load(); return () => { requests.current += 1; }; }, [status, page]);
+  const ready = !loading && !error && loadedScope === currentScope;
 
   const totalPages = Math.ceil(total / limit);
 
@@ -54,6 +62,7 @@ export default function OrdersPage() {
   return (
     <PageShell>
       <LogisticsLayout
+        className="logistics-experience logistics-buyer-experience logistics-orders-experience"
         title={tx('logistics.orders.title', 'Purchase Orders')}
         subtitle={tx('logistics.orders.subtitle', 'Track your orders from placement through customs, warehousing, and delivery.')}
       >
@@ -77,7 +86,7 @@ export default function OrdersPage() {
             </select>
           </div>
 
-          {loading && (
+          {(loading || (!error && !ready)) && (
             <div className="lx-loading" role="status" aria-live="polite">
               <span className="lx-spinner" aria-hidden="true" />
               {tx('logistics.orders.loading', 'Loading…')}
@@ -96,15 +105,15 @@ export default function OrdersPage() {
             </div>
           )}
 
-          {!loading && !error && orders.length === 0 && (
+          {ready && orders.length === 0 && (
             <div className="lx-empty">
               <div className="lx-empty-icon" aria-hidden="true">📦</div>
               <p>{tx('logistics.orders.empty', 'No orders found.')}</p>
             </div>
           )}
 
-          {!loading && !error && orders.length > 0 && (
-            <div className="lx-table-wrap">
+          {ready && orders.length > 0 && (
+            <div className="lx-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={tx('logistics.orders.title', 'Purchase Orders')}>
               <table className="lx-table">
                 <thead>
                   <tr>
@@ -122,30 +131,21 @@ export default function OrdersPage() {
                   {orders.map((o) => (
                     <tr
                       key={o.id}
-                      tabIndex={0}
-                      role="link"
-                      aria-label={tx('logistics.orders.openOrder', 'Open order {{ref}}', { ref: o.reference })}
-                      onClick={() => openOrder(o.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          openOrder(o.id);
-                        }
-                      }}
+                      onClick={(event) => { if (!event.target.closest('a, button')) openOrder(o.id); }}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td><span className="lx-code">{o.reference}</span></td>
+                      <td><Link className="lx-code logistics-order-link" to={`/logistics/orders/${o.id}`} aria-label={tx('logistics.orders.openOrder', 'Open order {{ref}}', { ref: o.reference })}>{o.reference}</Link></td>
                       <td className="lx-t-semibold">{o.product_title || '—'}</td>
                       <td className="lx-t-small lx-t-faint">
                         {o.origin_country} → {o.destination_country}
                       </td>
                       <td>{o.qty_ordered}</td>
                       <td className="lx-t-bold lx-t-small" style={{ color: 'var(--color-primary)' }}>
-                        ${parseFloat(o.total_landed_usd || 0).toLocaleString()}
+                        {displayUsd(o.total_landed_usd, i18n.language)}
                       </td>
                       <td><LogisticsStatusPill status={o.status} /></td>
                       <td className="lx-t-small">
-                        {o.expected_arrival_date ? new Date(o.expected_arrival_date).toLocaleDateString() : '—'}
+                        {displayDate(o.expected_arrival_date, i18n.language)}
                       </td>
                       <td>
                         <button
@@ -164,7 +164,7 @@ export default function OrdersPage() {
             </div>
           )}
 
-          {!loading && !error && totalPages > 1 && (
+          {ready && totalPages > 1 && (
             <nav className="lx-pagination" aria-label={tx('logistics.orders.pagination', 'Orders pages')}>
               <button type="button" className="lx-btn-secondary" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} data-track="ui.e7ec9645e0.3">
                 ← {tx('logistics.hub.prevPage', 'Previous')}

@@ -1,85 +1,26 @@
-import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { adminListRestrictions, adminListShipments } from '../../../api/logistics';
-import '../../../styles/logistics/LogisticsHomePage.css';
-import '../../../styles/logistics/LogisticsWorkspaces.css';
-import AdminErrorState from '../../lib/AdminErrorState';
-import LogisticsStatusPill from '../../../components/logistics/LogisticsStatusPill';
-
-const RISK_LABEL_KEY = { low:'riskLow', managed:'riskManaged', restricted:'riskRestricted', prohibited:'riskProhibited' };
-
-export default function ComplianceReviewAdmin() {
-  const { t } = useTranslation();
-  const [rules, setRules] = useState([]);
-  const [shipments, setShipments] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-
-  const load = () => {
-    setLoading(true);
-    setLoadError(null);
-    Promise.all([adminListRestrictions(), adminListShipments({ limit: 100 })])
-      .then(([ruleRes, shipmentRes]) => {
-        setRules(ruleRes.data || []);
-        setShipments((shipmentRes.data || []).filter((row) => ['arrived_destination', 'customs_hold', 'customs_cleared', 'exception'].includes(row.status)));
-      })
-      .catch((err) => setLoadError(err))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => { load(); }, []);
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <h1 className="lx-page-title">{t('adminComplianceReview.title')}</h1>
-        <p className="lx-page-sub">{t('adminComplianceReview.subtitle')}</p>
-      </div>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(340px, 1fr))', gap:'1.5rem' }}>
-        {(!loading && loadError) ? (
-          <div style={{ gridColumn:'1 / -1' }}><AdminErrorState onRetry={load} /></div>
-        ) : (
-        <>
-        <div className="lx-card">
-          <h2 style={{ marginTop:0 }}>{t('adminComplianceReview.customsShipments')}</h2>
-          <div className="lx-table-wrap">
-            <table className="lx-table">
-              <thead><tr><th>{t('adminComplianceReview.table.reference')}</th><th>{t('adminComplianceReview.table.status')}</th><th>{t('adminComplianceReview.table.route')}</th></tr></thead>
-              <tbody>
-                {shipments.slice(0, 12).map((shipment) => (
-                  <tr key={shipment.id}>
-                    <td>{shipment.reference}</td>
-                    <td><LogisticsStatusPill status={shipment.status} label={t(`logistics.status.${shipment.status}`, { defaultValue: shipment.status })} /></td>
-                    <td>{shipment.origin_country} → {shipment.destination_country}</td>
-                  </tr>
-                ))}
-                {!loading && !loadError && shipments.length === 0 && <tr><td colSpan={3} className="lx-table-empty-cell">{t('adminComplianceReview.noShipments')}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="lx-card">
-          <h2 style={{ marginTop:0 }}>{t('adminComplianceReview.countryRestrictions')}</h2>
-          <div className="lx-table-wrap">
-            <table className="lx-table">
-              <thead><tr><th>{t('adminComplianceReview.rulesTable.category')}</th><th>{t('adminComplianceReview.rulesTable.country')}</th><th>{t('adminComplianceReview.rulesTable.approval')}</th><th>{t('adminComplianceReview.rulesTable.risk')}</th></tr></thead>
-              <tbody>
-                {rules.slice(0, 12).map((rule) => (
-                  <tr key={`${rule.category}-${rule.country_code}`}>
-                    <td>{rule.category}</td>
-                    <td>{rule.country_code}</td>
-                    <td>{rule.requires_approval ? t('adminComplianceReview.approvalRequired') : t('adminComplianceReview.approvalOpen')}</td>
-                    <td><LogisticsStatusPill status={rule.risk_tier} label={t(`adminLogisticsRestrictions.${RISK_LABEL_KEY[rule.risk_tier] || 'riskLow'}`, { defaultValue: rule.risk_tier })} /></td>
-                  </tr>
-                ))}
-                {!loading && !loadError && rules.length === 0 && <tr><td colSpan={4} className="lx-table-empty-cell">{t('adminComplianceReview.noRules')}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        </>
-        )}
-      </div>
-    </div>
-  );
+import React,{useCallback,useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {adminListRestrictions} from '../../../api/logistics';
+import {ROOT,ScopedAdmin,Header,ReadState,Table,Status,PageControls,ScopeCount,useCustomsQueues,useRows,REVIEW,statusLabel} from './FulfillmentAdminShared';
+const RISK_LABEL_KEY={low:'riskLow',managed:'riskManaged',restricted:'riskRestricted',prohibited:'riskProhibited'};
+export default function ComplianceReviewAdmin(){return <ScopedAdmin component={ComplianceReview}/>;}
+function ComplianceReview({scope}){
+ const {t}=useTranslation();const tx=k=>t('adminComplianceReview.'+k);
+ const [status,setStatus]=useState(''),[page,setPage]=useState(0);
+ const shipments=useCustomsQueues(scope,status,REVIEW,page);
+ const loadRules=useCallback(()=>adminListRestrictions(),[]);
+ const rules=useRows(scope,loadRules);
+ return <div className={ROOT}>
+   <Header title={tx('title')} subtitle={tx('subtitle')}/>
+   <section className="lx-card lx-admin-section"><div className="lx-admin-section-head"><h2>{tx('customsShipments')}</h2><ScopeCount read={shipments}/></div>
+     <div className="lx-admin-filter"><label htmlFor="compliance-review-status">{t('logistics.shipments.lifecycleLabel')}</label><select id="compliance-review-status" value={status} onChange={e=>{setStatus(e.target.value);setPage(0);}}><option value="">{t('adminCustoms.allStages')}</option>{REVIEW.map(s=><option key={s} value={s}>{statusLabel(t,s)}</option>)}</select></div>
+     <ReadState read={shipments} empty={tx('noShipments')}><Table label={tx('customsShipments')} headers={['reference','status','route'].map(k=>tx('table.'+k))}>
+      {(shipments.data?.rows||[]).map(s=><tr key={s.id}><td><strong>{s.reference}</strong></td><td><Status value={s.status}/></td><td>{s.origin_country||'—'} → {s.destination_country||'—'}</td></tr>)}
+     </Table></ReadState>
+     {status&&shipments.status==='ready'&&<PageControls page={page} total={shipments.data.total} setPage={setPage}/>}
+   </section>
+   <section className="lx-card lx-admin-section"><h2>{tx('countryRestrictions')}</h2><p className="lx-t-muted">{t('logisticsAdminFulfillment.rulesNotice')}</p><ReadState read={rules} empty={tx('noRules')}><Table label={tx('countryRestrictions')} headers={['category','country','approval','risk'].map(k=>tx('rulesTable.'+k))}>
+     {(rules.data?.rows||[]).map(r=><tr key={r.id||r.category+'-'+r.country_code}><td>{r.category}</td><td>{r.country_code}</td><td>{r.is_purchasable===false?t('logisticsAdminFulfillment.purchaseBlocked'):r.requires_approval===true?tx('approvalRequired'):r.requires_approval===false?t('logisticsAdminFulfillment.noApprovalRule'):'—'}</td><td>{r.risk_tier?t('adminLogisticsRestrictions.'+RISK_LABEL_KEY[r.risk_tier],{defaultValue:r.risk_tier}):'—'}</td></tr>)}
+   </Table></ReadState></section>
+ </div>;
 }

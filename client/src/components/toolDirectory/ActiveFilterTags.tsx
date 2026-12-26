@@ -21,11 +21,11 @@ interface ActiveFilterTagsProps {
 const Tag: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex items-center gap-1.5 ps-3 pe-1.5 py-1 bg-brand-900/40 text-brand-300 border border-brand-800/60 rounded-full text-xs font-medium">
+    <span className="inline-flex items-center gap-1.5 ps-3 pe-1.5 py-1 bg-brand-500/28 text-fg-brand border border-brand-800/60 rounded-full text-xs font-medium">
       {label}
       <button
         onClick={onRemove}
-        className="w-4 h-4 rounded-full bg-brand-800/60 hover:bg-brand-700 flex items-center justify-center transition-colors flex-shrink-0"
+        className="w-4 h-4 rounded-full bg-brand-500/28 hover:bg-surf-brand-700 flex items-center justify-center transition-colors flex-shrink-0"
         aria-label={t('toolRentalsDir.removeFilter', { label })} data-track="ui.7c1af35a10.1"
       >
         <X className="w-2.5 h-2.5" aria-hidden="true" />
@@ -71,15 +71,13 @@ const ActiveFilterTags: React.FC<ActiveFilterTagsProps> = ({ filters, onChange }
   if (filters.heightMax !== null)
     tags.push({ key: 'height', label: t('toolRentalsDir.heightTag', { value: filters.heightMax }), onRemove: () => onChange({ heightMax: null }) });
 
-  if (filters.radius !== null)
+  if (filters.radius !== null && filters.lat !== null && filters.lng !== null)
     tags.push({ key: 'radius', label: t('toolRentalsDir.radiusMi', { miles: filters.radius }), onRemove: () => onChange({ radius: null, lat: null, lng: null }) });
 
   if (filters.priceRange) {
     const [min, max] = filters.priceRange;
-    const label = max >= 9999
-      ? t('toolRentalsDir.priceRangeOpenTag', { min })
-      : t('toolRentalsDir.priceRangeTag', { min, max });
-    tags.push({ key: 'price', label, onRemove: () => onChange({ priceRange: null }) });
+    const label = max===null ? t('toolRentalsDir.priceRangeOpenTag',{min}) : min===null?t('toolRentalsDir.priceRangeMaxTag',{max}):t('toolRentalsDir.priceRangeTag',{min,max});
+    tags.push({ key: 'price', label:filters.priceCurrency+' '+label, onRemove: () => onChange({ priceRange: null }) });
   }
 
   filters.categories.forEach((cat) =>

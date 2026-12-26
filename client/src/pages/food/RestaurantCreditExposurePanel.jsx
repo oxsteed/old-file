@@ -15,12 +15,13 @@ import { useTranslation } from 'react-i18next';
 // credit. When exposure hits the cap, new credit requests are blocked until
 // the merchant derisks the oldest balances first (FIFO) by migrating them
 // to OxSteed Credit.
-export default function RestaurantCreditExposurePanel({ restaurant }) {
+export default function RestaurantCreditExposurePanel({ restaurant, onFinanceSnapshot }) {
   const { t } = useTranslation();
   const restaurantId = restaurant?.id;
   const currency = restaurant?.currency_code || 'USD';
   const [exposure, setExposure] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [deriskOpen, setDeriskOpen] = useState(false);
   const [deriskAmount, setDeriskAmount] = useState('');
   const [deriskConfirming, setDeriskConfirming] = useState(false);
@@ -32,7 +33,9 @@ export default function RestaurantCreditExposurePanel({ restaurant }) {
     try {
       const result = await getMerchantCreditExposure(restaurantId);
       setExposure(result || null);
+      setLoadError(false);
     } catch (error) {
+      setLoadError(true);
       toast.error(apiErrorMessage(error, t('food.creditCenter.exposure.loadError')));
     } finally {
       setLoading(false);
@@ -40,6 +43,9 @@ export default function RestaurantCreditExposurePanel({ restaurant }) {
   }, [restaurantId]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    onFinanceSnapshot?.({status:loading?'loading':loadError||!exposure?'unavailable':'ready',amountCents:exposure?.outstanding_cents??null,currencyCode:restaurant?.currency_code??null});
+  }, [exposure, loading, loadError, restaurant?.currency_code, onFinanceSnapshot]);
 
   const submitDerisk = async () => {
     const cents = parseCreditMajorAmount(deriskAmount, currency) || 0;
@@ -85,7 +91,7 @@ export default function RestaurantCreditExposurePanel({ restaurant }) {
   const deriskCents = parseCreditMajorAmount(deriskAmount, currency) || 0;
 
   return (
-    <section className="fd-section" aria-label={t('food.creditCenter.exposure.kicker')}>
+    <section className="fd-section fd-finance-exposure" aria-label={t('food.creditCenter.exposure.kicker')}>
       <div className="fd-credit-manager-head" style={{ marginBottom: '0.75rem' }}>
         <div>
           <p className="fd-credit-manager-kicker">{t('food.creditCenter.exposure.kicker')}</p>
@@ -93,7 +99,7 @@ export default function RestaurantCreditExposurePanel({ restaurant }) {
             {t('food.creditCenter.exposure.intro')}
           </p>
         </div>
-        {trialCapApplies && (
+        {!loading && !loadError && exposure?.trial_cap_applies === true && (
           <button type="button" className="fd-btn fd-btn-sm" onClick={() => { setDeriskOpen((v) => !v); setDeriskConfirming(false); }} data-track-private>
             {deriskOpen ? t('food.common.close') : t('food.creditCenter.exposure.derisk')}
           </button>
@@ -101,19 +107,19 @@ export default function RestaurantCreditExposurePanel({ restaurant }) {
       </div>
 
       {loading ? (
-        <div className="fd-empty">{t('food.creditCenter.exposure.loading')}</div>
-      ) : (
+        <div className="fd-empty" role="status">{t('food.creditCenter.exposure.loading')}</div>
+      ) : loadError || !exposure || exposure.outstanding_cents == null || exposure.trial_cap_applies == null ? (<div className="fd-finance-notice" role="alert">{t('food.creditCenter.exposure.loadError')} <button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track-private>{t('food.common.retry')}</button></div>) : (
         <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-            <div className="fd-card" style={{ flex: '1 1 160px', padding: '0.85rem 1rem' }}>
+          <div className="food-finance-summary fd-finance-submetrics">
+            <div className="food-finance-metric">
               <p className="fd-card-meta">{t('food.creditCenter.exposure.outstanding')}</p>
               <strong style={{ fontSize: '1.35rem' }}>{formatFoodMoney(outstanding, currency)}</strong>
             </div>
-            <div className="fd-card" style={{ flex: '1 1 160px', padding: '0.85rem 1rem' }}>
+            <div className="food-finance-metric">
               <p className="fd-card-meta">{t('food.creditCenter.exposure.trialCap')}</p>
               <strong style={{ fontSize: '1.35rem' }}>{trialCapApplies ? formatFoodMoney(cap, currency) : '—'}</strong>
             </div>
-            <div className="fd-card" style={{ flex: '1 1 160px', padding: '0.85rem 1rem' }}>
+            <div className="food-finance-metric">
               <p className="fd-card-meta">{t('food.creditCenter.exposure.status')}</p>
               <strong style={{ fontSize: '1.1rem', color: !trialCapApplies ? '#64748b' : atCapacity ? '#b42318' : '#15803d' }}>
                 {!trialCapApplies ? t('food.creditCenter.exposure.statusReserveEnrolled') : atCapacity ? t('food.creditCenter.exposure.statusAtCapacity') : t('food.creditCenter.exposure.statusWithinCap')}

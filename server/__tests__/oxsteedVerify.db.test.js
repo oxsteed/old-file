@@ -392,7 +392,7 @@ describeDb('oxsteed verify', () => {
     await verify.setConfig({ key: 'printed_card_price_minor', value: 500, actorUserId: admin });
     try {
       await expect(verify.issueCredential({ userId: alice, kind: 'printed_card' }))
-        .rejects.toMatchObject({ code: 'verify_printed_card_payment_required' });
+        .rejects.toMatchObject({ code: 'verify_printed_card_station_required' });
     } finally {
       await verify.setConfig({ key: 'printed_card_price_minor', value: 0, actorUserId: admin });
     }
@@ -535,7 +535,7 @@ describeDb('oxsteed verify', () => {
     expect((await verify.getMyIdentity(judy)).identity.recoveryPinSet).toBe(false);
   });
 
-  test('enrollment sessions expire honestly and price only in-session unique enrollments', async () => {
+  test('enrollment sessions expire honestly and never bill a caller-named tenant', async () => {
     const session = await verify.startEnrollmentSession({ userId: ken, kind: 'self' });
     await pool.query(
       "UPDATE verify_enrollment_sessions SET expires_at=now() - INTERVAL '1 hour' WHERE id=$1",
@@ -549,26 +549,23 @@ describeDb('oxsteed verify', () => {
     const { rows: stations } = await pool.query(
       `INSERT INTO credit_stations(owner_user_id, name, country_code, status)
        VALUES ($1,$2,'HT','active') RETURNING id`, [admin, `${tag} aid station`]);
-    // A pre-existing Tier 3 identity completing a session bills nobody.
-    const stale = await verify.startEnrollmentSession({
+    // D-2517: tenant assisted billing starts from the tenant
+    // referral the tenant created with its own key. A caller naming
+    // a tenant on a self-created session bills nobody and is refused.
+    await expect(verify.startEnrollmentSession({
       userId: admin, kind: 'assisted', stationId: stations[0].id, tenantId: tenant.id,
-    });
-    const staleDone = await verify.completeEnrollmentSession({
-      sessionId: stale.id, userId: judy,
-    });
-    expect(staleDone).toMatchObject({ status: 'completed', event: null });
-    // A unique enrollment inside the session prices once.
-    const fresh = await verify.startEnrollmentSession({
-      userId: admin, kind: 'assisted', stationId: stations[0].id, tenantId: tenant.id,
+    })).rejects.toMatchObject({ code: 'verify_tenant_session_forbidden' });
+    const assisted = await verify.startEnrollmentSession({
+      userId: admin, kind: 'assisted', stationId: stations[0].id,
     });
     await verify.enroll({ userId: ken, dateOfBirth: '1993-04-04' });
     await verify.grantConsent({ userId: ken, purpose: 'face_dedup', locale: 'ht' });
     expect((await enrollFace(ken, vec(77))).tier).toBe(1);
-    const done = await verify.completeEnrollmentSession({ sessionId: fresh.id, userId: ken });
-    expect(done.status).toBe('completed');
-    expect(done.event).toMatchObject({ product: 'assisted_enrollment', verdict: 'enrolled' });
-    expect(Number(done.event.price_minor)).toBe(150);
-    const view = await verify.getEnrollmentSession({ sessionId: fresh.id, userId: admin });
+    const done = await verify.completeEnrollmentSession({
+      sessionId: assisted.id, userId: ken,
+    });
+    expect(done).toMatchObject({ status: 'completed', event: null });
+    const view = await verify.getEnrollmentSession({ sessionId: assisted.id, userId: admin });
     expect(view).toMatchObject({ status: 'completed', tier: 1 });
   });
 

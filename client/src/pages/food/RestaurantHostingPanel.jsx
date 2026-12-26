@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -66,7 +67,10 @@ function identity(ref, payload) {
 export default function RestaurantHostingPanel({ t, restaurant }) {
   const selection = useOperationStore(restaurant),
     locationId = selection.locationId,
-    timeZone = selection.store?.timezone || restaurant.timezone || "UTC";
+    // No silent UTC day: until the store (or restaurant) timezone is
+    // known, dates are unknown and the panel says so instead of
+    // filtering reservations on a UTC calendar.
+    timeZone = selection.store?.timezone || restaurant.timezone || null;
   const text = (key, fallback) =>
     t(`restaurants.ops.hosting.${key}`, { defaultValue: fallback });
   const shared = (key) => t(`restaurants.ops.shared.${key}`);
@@ -92,8 +96,10 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
   const [tableDetail, setTableDetail] = useState(null),
     [tableDetailLoading, setTableDetailLoading] = useState(false),
     [releaseWarning, setReleaseWarning] = useState(null);
-  const [from, setFrom] = useState(() => localDate(timeZone)),
+  const [from, setFrom] = useState(""),
     [to, setTo] = useState("");
+  const [loadState, setLoadState] = useState("idle"),
+    [loadedFor, setLoadedFor] = useState("");
   const reserveKey = useRef(null),
     waitKey = useRef(null),
     generation = useRef(0),
@@ -103,7 +109,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
   useEffect(() => {
     setReservationOffset(0);
     setWaitOffset(0);
-    setFrom(localDate(timeZone));
+    setFrom(timeZone ? localDate(timeZone) : "");
     setReservation(blankReservation);
     setReservationId("");
     setWaitlist(blankWait);
@@ -114,7 +120,8 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
   }, [locationId, timeZone]);
   const load = useCallback(async () => {
     const version = ++generation.current;
-    if (!locationId) return;
+    if (!locationId || !timeZone || !from) return;
+    setLoadState((current) => (current === "ready" ? current : "loading"));
     const params = { locationId: Number(locationId) };
     const [tables, reservations, wait] = await Promise.all([
       listRestaurantTables(restaurant.id, params),
@@ -137,6 +144,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
       }),
     ]);
     if (version !== generation.current) return;
+    setLoadState("ready");
+    setLoadedFor(String(locationId));
+    setLoadedFor(String(locationId));
     setData({
       tables: tables.tables || [],
       seatings: tables.seatings || [],
@@ -157,11 +167,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
     timeZone,
   ]);
   useEffect(() => {
-    load().catch((error) =>
-      toast.error(
-        apiErrorMessage(error, t("restaurants.ops.shared.loadError")),
-      ),
-    );
+    // One inline error state with retry, not a toast per module:
+    // a failed load must never render as an empty host stand.
+    load().catch(() => setLoadState("error"));
     return () => {
       generation.current += 1;
     };
@@ -368,11 +376,32 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
       timeStyle: "short",
     }).format(new Date(iso));
   return (
-    <div className="fd-section" data-testid="restaurant-hosting-panel">
+    <div className="fd-section merchant-tool merchant-tool--host" data-testid="restaurant-hosting-panel">
       <h3>{text("title", "Host stand")}</h3>
       <OperationStorePicker t={t} selection={selection} />
-      <p className="fd-card-meta">{timeZone}</p>
-      <div className="fd-settings-grid">
+      {timeZone && <p className="fd-card-meta">{timeZone}</p>}
+      {selection.loading && (
+        <p className="fd-card-meta" role="status">{t("restaurants.ops.hosting.loading")}</p>
+      )}
+      {!selection.loading && !locationId && !selection.error && (
+        <p className="fd-card-meta" role="status">{t("restaurants.ops.hosting.noStore")}</p>
+      )}
+      {locationId && !timeZone && (
+        <p className="fd-card-meta" role="alert">{t("restaurants.ops.hosting.timezoneMissing")}</p>
+      )}
+      {locationId && timeZone && (loadState === "loading" || (loadState === "ready" && loadedFor !== String(locationId))) && (
+        <p className="fd-card-meta" role="status">{t("restaurants.ops.hosting.loading")}</p>
+      )}
+      {locationId && timeZone && loadState === "error" && (
+        <p className="fd-card-meta" role="alert">
+          {t("restaurants.ops.hosting.loadFailed")}{" "}
+          <button type="button" className="fd-btn fd-btn-sm" onClick={() => { setLoadState("loading"); load().catch(() => setLoadState("error")); }} data-track="ui.96de179235.27">
+            {t("restaurants.ops.shared.retry")}
+          </button>
+        </p>
+      )}
+      {locationId && timeZone && loadState === "ready" && loadedFor === String(locationId) && (
+      <div className="fd-settings-grid merchant-tool__host-grid">
         <section className="fd-settings-card">
           <h4>{text("tablesTitle", "Tables")}</h4>
           {canEdit && (
@@ -451,7 +480,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
             </form>
           )}
           <p className="fd-card-meta">{shared("moveHint")}</p>
+          <div className="merchant-tool__floor-wrap">
           <div
+            className="merchant-tool__floor"
             ref={canvas}
             onDragOver={(event) => event.preventDefault()}
             onDrop={drop}
@@ -478,7 +509,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
                   <button
                     key={item.id}
                     type="button"
-                    className="fd-btn"
+                    className={`fd-btn merchant-tool__floor-table${occupancy ? " merchant-tool__floor-table--occupied" : ""}`}
                     disabled={busy}
                     draggable={canEdit}
                     aria-label={`${item.name} (${item.capacity})`}
@@ -568,7 +599,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
                   </button>
                 );
               })}
-          </div>
+          </div></div>
           {tableDetail && (
             <section className="fd-settings-card" data-testid="restaurant-table-detail" aria-label={t("restaurants.ops.hosting.tableTab")}>
               <div className="fd-row" style={{ justifyContent: "space-between" }}>
@@ -661,6 +692,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
                 </button>
               </div>
             </div>
+          )}
+          {data.tables.length === 0 && (
+            <p className="fd-card-meta">{t("restaurants.ops.hosting.emptyTables")}</p>
           )}
           {data.tables.map((item) => {
             const seating = data.seatings.find(
@@ -831,6 +865,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
             </label>
           </div>
           <ul>
+            {data.reservations.length === 0 && (
+              <li className="fd-card-meta">{t("restaurants.ops.hosting.emptyReservations")}</li>
+            )}
             {data.reservations.map((item) => (
               <li key={item.id}>
                 {item.guest_name} · {item.party_size} ·{" "}
@@ -1004,6 +1041,9 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
             )}
           </select>
           <ul>
+            {data.entries.length === 0 && (
+              <li className="fd-card-meta">{t("restaurants.ops.hosting.emptyWaitlist")}</li>
+            )}
             {data.entries.map((item) => (
               <li key={item.id}>
                 {item.guest_name} · {item.party_size} ·{" "}
@@ -1089,6 +1129,7 @@ export default function RestaurantHostingPanel({ t, restaurant }) {
           </button>
         </section>
       </div>
+      )}
     </div>
   );
 }

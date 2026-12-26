@@ -1,10 +1,13 @@
 import UnsavedChangesGuard from './UnsavedChangesGuard';
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { listLanes } from '../../api/logistics';
 import toast from 'react-hot-toast';
 import '../../styles/logistics/LogisticsHomePage.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/CampaignExperience.css';
+import SectionLoadError from '../SectionLoadError';
 
 const EMPTY_FORM = {
   title: '',
@@ -44,7 +47,7 @@ function buildInitialForm(campaign) {
     expected_arrival_date: toDateInput(campaign.expected_arrival_date),
     unit_product_cost_usd: asString(campaign.unit_product_cost_usd),
     unit_freight_est_usd: asString(campaign.unit_freight_est_usd),
-    deposit_pct: asString(campaign.deposit_pct) === '' ? '0.30' : asString(campaign.deposit_pct),
+    deposit_pct: asString(campaign.deposit_pct),
     cancellation_policy: campaign.cancellation_policy || '',
     max_participants: asString(campaign.max_participants),
   };
@@ -81,16 +84,28 @@ export default function CampaignDraftForm({
 
   const [lanes, setLanes] = useState([]);
   const [lanesError, setLanesError] = useState(false);
+  const [lanesLoading,setLanesLoading]=useState(true);
+  const laneSequence=useRef(0);
+  const uid=useId();
   const [baseline] = useState(() => buildInitialForm(initialCampaign));
   const [form, setForm] = useState(() => buildInitialForm(initialCampaign));
   const [fieldErrors, setFieldErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [submitError,setSubmitError]=useState('');
 
-  useEffect(() => {
-    listLanes({ limit: 200 })
-      .then((r) => setLanes(r.data || r.lanes || []))
-      .catch(() => setLanesError(true));
-  }, []);
+  const loadLanes=useCallback(async()=>{
+    const sequence=++laneSequence.current;
+    setLanesLoading(true);setLanesError(false);
+    try{
+      const r=await listLanes({limit:200});
+      if(sequence!==laneSequence.current)return;
+      const rows=r?.data||r?.lanes;
+      if(!Array.isArray(rows))throw new Error('Invalid lane list');
+      setLanes(rows);
+    }catch{if(sequence===laneSequence.current)setLanesError(true);}
+    finally{if(sequence===laneSequence.current)setLanesLoading(false);}
+  },[]);
+  useEffect(()=>{loadLanes();return()=>{laneSequence.current++;};},[loadLanes]);
 
   const set = (k, v) => {
     setForm((f) => ({ ...f, [k]: v }));
@@ -99,27 +114,31 @@ export default function CampaignDraftForm({
 
   // Create mode: dirty once anything is entered. Edit mode: dirty once any
   // field differs from the loaded draft.
-  const dirty = mode === 'create'
-    ? Object.values(form).some((v) => String(v).trim() !== '' && v !== '0.30')
-    : Object.keys(form).some((k) => String(form[k] ?? '') !== String(baseline[k] ?? ''));
+  const dirty = Object.keys(form).some(k=>String(form[k]??'')!==String(baseline[k]??''));
 
   const selectedLane = lanes.find((l) => String(l.id) === String(form.lane_id));
 
   const validate = () => {
     const errors = {};
     if (!form.title.trim()) errors.title = tx('logistics.campaigns.new.titleRequired', 'A title is required.');
-    if (!form.lane_id) errors.lane_id = tx('logistics.campaigns.new.laneRequired', 'Choose a trade lane.');
-    if (!form.target_moq || Number(form.target_moq) < 1) {
+    if (!/^\d+$/.test(form.lane_id) || !Number.isSafeInteger(Number(form.lane_id)) || Number(form.lane_id)<1) errors.lane_id = tx('logistics.campaigns.new.laneRequired', 'Choose a trade lane.');
+    if (!form.target_moq || !Number.isSafeInteger(Number(form.target_moq)) || Number(form.target_moq) < 1) {
       errors.target_moq = tx('logistics.campaigns.new.moqRequired', 'Enter a minimum quantity of at least 1.');
     }
+    if(form.max_participants!==''&&(!Number.isSafeInteger(Number(form.max_participants))||Number(form.max_participants)<1)) errors.max_participants=tx('logistics.campaigns.new.moqRequired','Enter a minimum quantity of at least 1.');
+    for(const field of ['unit_product_cost_usd','unit_freight_est_usd']){
+      if((mode!=='edit'||form[field]!==baseline[field])&&form[field]!==''&&(!/^\d+(?:\.\d{1,2})?$/.test(form[field])||!Number.isSafeInteger(Math.round(Number(form[field])*100))))errors[field]=t('logisticsCampaignRedesign.amountInvalid');
+    }
+    if(form.deposit_pct!==''&&(!Number.isFinite(Number(form.deposit_pct))||Number(form.deposit_pct)<0||Number(form.deposit_pct)>1)) errors.deposit_pct=t('logisticsCampaignRedesign.depositInvalid');
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!validate()) return;
-    setSaving(true);
+    if(saving||lanesLoading||lanesError||!validate())return;
+    if(mode==='edit'&&!dirty)return;
+    setSaving(true);setSubmitError('');
     try {
       const payload = {
         title: form.title.trim(),
@@ -136,13 +155,18 @@ export default function CampaignDraftForm({
         cancellation_policy: form.cancellation_policy.trim() || null,
         max_participants: form.max_participants === '' ? null : Number(form.max_participants),
       };
-      const res = await onSubmit(payload);
+      // PATCH only fields the organizer actually changed. A public-safe
+      // detail omits private product/freight pricing even for some owners;
+      // never replace those unknown values with null on an unrelated edit.
+      const outgoing=mode==='edit'?Object.fromEntries(Object.entries(payload).filter(([key])=>String(form[key]??'')!==String(baseline[key]??''))):payload;
+      const res = await onSubmit(outgoing);
       toast.success(successMessage);
       if (onSuccess) onSuccess(res);
     } catch (err) {
       const data = err.response?.data;
       const msg = data?.error || data?.message || err.message;
       const blockerCodes = data?.fields?.blockers || [];
+      setSubmitError(errorMessage);
       toast.error(
         blockerCodes.length
           ? `${msg}: ${blockerCodes.map((b) => b.code?.replace(/_/g, ' ')).join('; ')}`
@@ -154,13 +178,13 @@ export default function CampaignDraftForm({
   };
 
   const err = (key) => fieldErrors[key] && (
-    <div role="alert" style={{ color: 'var(--color-error)', fontSize: '.8rem', marginTop: '.25rem', fontWeight: 600 }}>
+    <div id={uid+'-'+key+'-error'} role="alert" style={{ color: 'var(--color-error)', fontSize: '.8rem', marginTop: '.25rem', fontWeight: 600 }}>
       {fieldErrors[key]}
     </div>
   );
 
   return (
-    <div className="lx-page" style={{ maxWidth: 720 }}>
+    <div className="lx-page logistics-experience lx-campaign-draft">
       <UnsavedChangesGuard when={dirty && !saving} />
       <div style={{ marginBottom: '1rem' }}>
         <Link to={backTo} className="lx-link"
@@ -174,34 +198,36 @@ export default function CampaignDraftForm({
         <p className="lx-page-sub">{subheading}</p>
       </div>
 
-      <form className="lx-card" onSubmit={handleSubmit} data-track="ui.49286a6942.1">
+      <form className="lx-card logistics-panel" onSubmit={handleSubmit} data-track="ui.49286a6942.1">
         <div className="lx-form-group">
-          <label className="lx-label">{tx('logistics.campaigns.new.fieldTitle', 'Campaign title')} *</label>
-          <input className="lx-input" value={form.title} maxLength={300}
+          <label htmlFor={uid+'-title'} className="lx-label">{tx('logistics.campaigns.new.fieldTitle', 'Campaign title')} *</label>
+          <input className="lx-input" id={uid+'-title'} aria-invalid={!!fieldErrors.title} aria-describedby={fieldErrors.title?uid+'-title-error':undefined} value={form.title} maxLength={300}
             placeholder={tx('logistics.campaigns.new.titlePlaceholder', 'e.g. 2,000 units of solar lanterns')}
             onChange={(e) => set('title', e.target.value)} />
           {err('title')}
         </div>
 
         <div className="lx-form-group">
-          <label className="lx-label">{tx('logistics.campaigns.new.fieldDescription', 'Description')}</label>
-          <textarea className="lx-textarea" value={form.description} rows={4}
+          <label htmlFor={uid+'-description'} className="lx-label">{tx('logistics.campaigns.new.fieldDescription', 'Description')}</label>
+          <textarea className="lx-textarea" id={uid+'-description'} aria-invalid={!!fieldErrors.description} aria-describedby={fieldErrors.description?uid+'-description-error':undefined} value={form.description} rows={4}
             placeholder={tx('logistics.campaigns.new.descriptionPlaceholder',
               'What are buyers getting? Key specs, quantities, and what makes this campaign worth joining.')}
             onChange={(e) => set('description', e.target.value)} />
         </div>
 
         <div className="lx-form-group">
-          <label className="lx-label">{tx('logistics.campaigns.new.fieldLane', 'Trade lane')} *</label>
-          <select className="lx-select" value={form.lane_id} onChange={(e) => set('lane_id', e.target.value)}>
+          <label htmlFor={uid+'-lane_id'} className="lx-label">{tx('logistics.campaigns.new.fieldLane', 'Trade lane')} *</label>
+          <select className="lx-select" disabled={lanesLoading||lanesError} id={uid+'-lane_id'} aria-invalid={!!fieldErrors.lane_id} aria-describedby={fieldErrors.lane_id?uid+'-lane_id-error':undefined} value={form.lane_id} onChange={(e) => set('lane_id', e.target.value)}>
             <option value="">{tx('logistics.campaigns.new.lanePlaceholder', 'Select a trade lane')}</option>
+            {form.lane_id && !selectedLane && <option value={form.lane_id}>#{form.lane_id}</option>}
             {lanes.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.name} ({l.origin_country} → {l.destination_country}){l.risk_tier ? ` · ${l.risk_tier}` : ''}
               </option>
             ))}
           </select>
-          {lanesError && <div role="alert" style={{ color: 'var(--color-error)', fontSize: '.8rem', marginTop: '.25rem', fontWeight: 600 }}>{tx('logistics.campaigns.new.lanesFailed', 'Could not load trade lanes.')}</div>}
+          {lanesLoading && <p role="status">{t('logistics.modal.loading')}</p>}
+          {lanesError && <SectionLoadError compact onRetry={loadLanes} />}
           {err('lane_id')}
         </div>
 
@@ -220,76 +246,78 @@ export default function CampaignDraftForm({
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+        <div className="lx-campaign-form-grid">
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldTargetMoq', 'Minimum quantity (MOQ)')} *</label>
-            <input type="number" min="1" step="1" className="lx-input" value={form.target_moq}
+            <label htmlFor={uid+'-target_moq'} className="lx-label">{tx('logistics.campaigns.new.fieldTargetMoq', 'Minimum quantity (MOQ)')} *</label>
+            <input type="number" min="1" step="1" className="lx-input" id={uid+'-target_moq'} aria-invalid={!!fieldErrors.target_moq} aria-describedby={fieldErrors.target_moq?uid+'-target_moq-error':undefined} value={form.target_moq}
               onChange={(e) => set('target_moq', e.target.value)} />
             {err('target_moq')}
           </div>
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldMaxParticipants', 'Max participants (optional)')}</label>
-            <input type="number" min="1" step="1" className="lx-input" value={form.max_participants}
-              onChange={(e) => set('max_participants', e.target.value)} />
+            <label htmlFor={uid+'-max_participants'} className="lx-label">{tx('logistics.campaigns.new.fieldMaxParticipants', 'Max participants (optional)')}</label>
+            <input type="number" min="1" step="1" className="lx-input" id={uid+'-max_participants'} aria-invalid={!!fieldErrors.max_participants} aria-describedby={fieldErrors.max_participants?uid+'-max_participants-error':undefined} value={form.max_participants}
+              onChange={(e) => set('max_participants', e.target.value)} />{err('max_participants')}
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+        <div className="lx-campaign-form-grid">
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldCloseDate', 'Pledge close date')}</label>
-            <input type="date" className="lx-input" value={form.close_date}
+            <label htmlFor={uid+'-close_date'} className="lx-label">{tx('logistics.campaigns.new.fieldCloseDate', 'Pledge close date')}</label>
+            <input type="date" className="lx-input" id={uid+'-close_date'} aria-invalid={!!fieldErrors.close_date} aria-describedby={fieldErrors.close_date?uid+'-close_date-error':undefined} value={form.close_date}
               onChange={(e) => set('close_date', e.target.value)} />
           </div>
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldLockDate', 'Lock date')}</label>
-            <input type="date" className="lx-input" value={form.lock_date}
+            <label htmlFor={uid+'-lock_date'} className="lx-label">{tx('logistics.campaigns.new.fieldLockDate', 'Lock date')}</label>
+            <input type="date" className="lx-input" id={uid+'-lock_date'} aria-invalid={!!fieldErrors.lock_date} aria-describedby={fieldErrors.lock_date?uid+'-lock_date-error':undefined} value={form.lock_date}
               onChange={(e) => set('lock_date', e.target.value)} />
           </div>
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldShipDate', 'Expected ship date')}</label>
-            <input type="date" className="lx-input" value={form.expected_ship_date}
+            <label htmlFor={uid+'-expected_ship_date'} className="lx-label">{tx('logistics.campaigns.new.fieldShipDate', 'Expected ship date')}</label>
+            <input type="date" className="lx-input" id={uid+'-expected_ship_date'} aria-invalid={!!fieldErrors.expected_ship_date} aria-describedby={fieldErrors.expected_ship_date?uid+'-expected_ship_date-error':undefined} value={form.expected_ship_date}
               onChange={(e) => set('expected_ship_date', e.target.value)} />
           </div>
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldArrivalDate', 'Expected arrival date')}</label>
-            <input type="date" className="lx-input" value={form.expected_arrival_date}
+            <label htmlFor={uid+'-expected_arrival_date'} className="lx-label">{tx('logistics.campaigns.new.fieldArrivalDate', 'Expected arrival date')}</label>
+            <input type="date" className="lx-input" id={uid+'-expected_arrival_date'} aria-invalid={!!fieldErrors.expected_arrival_date} aria-describedby={fieldErrors.expected_arrival_date?uid+'-expected_arrival_date-error':undefined} value={form.expected_arrival_date}
               onChange={(e) => set('expected_arrival_date', e.target.value)} />
           </div>
         </div>
 
-        <h2 style={{ fontWeight: 700, margin: '1.25rem 0 .75rem', fontSize: '1rem' }}>
+        <h2 className="logistics-section">
           {tx('logistics.campaigns.new.pricingHeading', 'Pricing sketch')}
         </h2>
         <p style={{ color: 'var(--color-text-muted)', fontSize: '.85rem', marginBottom: '1rem' }}>
           {tx('logistics.campaigns.new.pricingHint',
             'A rough sketch is enough for the draft. OxSteed computes the landed cost; Operations confirms pricing at review.')}
         </p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+        {mode==='edit'&&['unit_product_cost_usd','unit_freight_est_usd'].some(k=>!Object.prototype.hasOwnProperty.call(initialCampaign||{},k))&&<p className="logistics-muted">{t('logisticsCampaignRedesign.pricingUnknown')}</p>}
+        <div className="lx-campaign-form-grid">
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldUnitCost', 'Unit product cost (USD)')}</label>
-            <input type="number" min="0" step="0.01" className="lx-input" value={form.unit_product_cost_usd}
-              onChange={(e) => set('unit_product_cost_usd', e.target.value)} />
+            <label htmlFor={uid+'-unit_product_cost_usd'} className="lx-label">{tx('logistics.campaigns.new.fieldUnitCost', 'Unit product cost (USD)')}</label>
+            <input type="number" min="0" step={mode==='edit'&&form.unit_product_cost_usd===baseline.unit_product_cost_usd?'any':'0.01'} className="lx-input" id={uid+'-unit_product_cost_usd'} aria-invalid={!!fieldErrors.unit_product_cost_usd} aria-describedby={fieldErrors.unit_product_cost_usd?uid+'-unit_product_cost_usd-error':undefined} value={form.unit_product_cost_usd}
+              onChange={(e) => set('unit_product_cost_usd', e.target.value)} />{err('unit_product_cost_usd')}
           </div>
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldFreight', 'Unit freight estimate (USD)')}</label>
-            <input type="number" min="0" step="0.01" className="lx-input" value={form.unit_freight_est_usd}
-              onChange={(e) => set('unit_freight_est_usd', e.target.value)} />
+            <label htmlFor={uid+'-unit_freight_est_usd'} className="lx-label">{tx('logistics.campaigns.new.fieldFreight', 'Unit freight estimate (USD)')}</label>
+            <input type="number" min="0" step={mode==='edit'&&form.unit_freight_est_usd===baseline.unit_freight_est_usd?'any':'0.01'} className="lx-input" id={uid+'-unit_freight_est_usd'} aria-invalid={!!fieldErrors.unit_freight_est_usd} aria-describedby={fieldErrors.unit_freight_est_usd?uid+'-unit_freight_est_usd-error':undefined} value={form.unit_freight_est_usd}
+              onChange={(e) => set('unit_freight_est_usd', e.target.value)} />{err('unit_freight_est_usd')}
           </div>
           <div className="lx-form-group">
-            <label className="lx-label">{tx('logistics.campaigns.new.fieldDepositPct', 'Deposit percentage')}</label>
-            <input type="number" min="0" max="1" step="0.01" className="lx-input" value={form.deposit_pct}
-              onChange={(e) => set('deposit_pct', e.target.value)} />
+            <label htmlFor={uid+'-deposit_pct'} className="lx-label">{tx('logistics.campaigns.new.fieldDepositPct', 'Deposit percentage')}</label>
+            <input type="number" min="0" max="1" step={mode==='edit'&&form.deposit_pct===baseline.deposit_pct?'any':'0.01'} className="lx-input" id={uid+'-deposit_pct'} aria-invalid={!!fieldErrors.deposit_pct} aria-describedby={fieldErrors.deposit_pct?uid+'-deposit_pct-error':undefined} value={form.deposit_pct}
+              onChange={(e) => set('deposit_pct', e.target.value)} /><small className="logistics-muted">{t('logisticsCampaignRedesign.depositFraction')}</small>{err('deposit_pct')}
           </div>
         </div>
 
         <div className="lx-form-group">
-          <label className="lx-label">{tx('logistics.campaigns.new.fieldCancellationPolicy', 'Cancellation policy')}</label>
-          <textarea className="lx-textarea" value={form.cancellation_policy} rows={3}
+          <label htmlFor={uid+'-cancellation_policy'} className="lx-label">{tx('logistics.campaigns.new.fieldCancellationPolicy', 'Cancellation policy')}</label>
+          <textarea className="lx-textarea" id={uid+'-cancellation_policy'} aria-invalid={!!fieldErrors.cancellation_policy} aria-describedby={fieldErrors.cancellation_policy?uid+'-cancellation_policy-error':undefined} value={form.cancellation_policy} rows={3}
             onChange={(e) => set('cancellation_policy', e.target.value)} />
         </div>
 
-        <div style={{ display: 'flex', gap: '.75rem', marginTop: '1rem' }}>
-          <button type="submit" className="lx-btn-primary" disabled={saving} data-track="ui.49286a6942.2">
+        {submitError&&<p role="alert" className="lx-campaign-error">{submitError}</p>}
+        <div className="logistics-toolbar lx-campaign-form-actions">
+          <button type="submit" className="lx-btn-primary" disabled={saving||lanesLoading||lanesError||(mode==='edit'&&!dirty)} data-track="ui.49286a6942.2">
             {saving
               ? tx('logistics.campaigns.new.saving', 'Saving…')
               : submitLabel}

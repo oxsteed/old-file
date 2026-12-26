@@ -13,15 +13,20 @@ const { maskEmail } = require('../utils/directQuote');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveScope, userLocationScopeClause } = require('../utils/scopeFilter');
 const { userMatchesAnyRegion, resolvePermissionScope } = require('../middleware/regionAuth');
-const escapeHtml = require('../utils/escapeHtml');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
-const { transitionTicket } = require('../services/supportTicketLifecycleService');
-const { ticketEmail } = require('../utils/supportTicketEmail');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { scheduleSupportMessageNotifications, SUPPORT_STAFF_ALERT_LIMIT } = require('../services/supportNotificationService');
 const { MAX_IMAGE_BASE64_CHARS } = require('../constants/supportChatLimits');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const supportEmployerService = require('../services/supportEmployerService');
 const { logAdminAction } = require('../services/auditService');
+const { supportAreaById, supportSlaHours } = require('../validation/supportAreas');
+const {
+  createSupportCase,
+  generateCaseAccessToken,
+  hashCaseAccessToken,
+} = require('../services/supportCaseService');
+const { getSupportAreas } = require('../services/supportAreaService');
 
 const HANDOFF_IMAGE_RE = /^data:image\/(png|jpe?g|webp);base64,([A-Za-z0-9+/=]+)$/;
 
@@ -48,34 +53,6 @@ async function handoffSnapshotSummary(userId, language) {
 
 // ─── helpers ─────────────────────────────────────────────────────────────────
 
-/** Build the full ticket object with latest message snippet for list views */
-async function fetchTicketRow(ticketId) {
-  const { rows } = await db.query(
-    `SELECT
-       t.*,
-       u.first_name  AS user_first,
-       u.last_name   AS user_last,
-       u.email       AS user_email_addr,
-       a.first_name  AS assignee_first,
-       a.last_name   AS assignee_last,
-       (SELECT COUNT(*) FROM support_messages
-         WHERE ticket_id = t.id AND is_internal = false) AS message_count,
-       (SELECT COUNT(*) FROM support_messages
-         WHERE ticket_id = t.id AND is_internal = false
-           AND is_from_admin = false
-           AND created_at > COALESCE(
-             (SELECT MAX(created_at) FROM support_messages
-               WHERE ticket_id = t.id AND is_from_admin = true),
-             '1970-01-01'
-           )) AS unread_user_replies
-     FROM support_tickets t
-     LEFT JOIN users u ON t.user_id = u.id
-     LEFT JOIN users a ON t.assigned_to = a.id
-     WHERE t.id = $1`,
-    [ticketId]
-  );
-  return rows[0] || null;
-}
 
   /** Email on-call/support admins whenever a ticket is opened (item 10).
    *  Active/deleted filters were already present; the residual gaps were
@@ -107,31 +84,29 @@ async function fetchTicketRow(ticketId) {
           supportAdmins.push(admin);
         }
       }
-      await Promise.all(supportAdmins.map((admin) =>
-        sendEmail({
+      // D-2722: branded layout with detail rows. ADM-033 still holds:
+      // guest-controlled name/subject/first_name go through the
+      // renderer's escaping, never raw interpolation.
+      await Promise.all(supportAdmins.map((admin) => {
+        const rendered = renderOxSteedEmail({
+          eyebrow: 'OXSTEED SUPPORT',
+          title: 'New Support Ticket',
+          intro: `Hi ${admin.first_name || 'there'},\n\nA new support ticket has been opened and needs review.`,
+          details: [
+            { label: 'Ticket number', value: `#${ticket.ticket_number}` },
+            { label: 'Subject', value: ticket.subject },
+            { label: 'Priority', value: ticket.priority },
+            { label: 'Requester', value: `${ticket.name} (${ticket.email})` },
+          ],
+          cta: { label: 'View in Admin Dashboard', url: absoluteUrl('/support/agent') },
+        });
+        return sendEmail({
           to: admin.email,
           subject: `[Ticket #${ticket.ticket_number}] New support ticket opened`,
-          // ADM-033: ticket.name / ticket.subject / admin.first_name are
-          // guest-controlled; escape before interpolating into HTML email.
-          html: `
-            <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;">
-              <h2 style="color:#ea580c;">New Support Ticket</h2>
-              <p>Hi ${escapeHtml(admin.first_name) || 'there'},</p>
-              <p>A new support ticket has been opened and needs review.</p>
-              <table style="border:1px solid #e5e7eb;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
-                <tr><td style="color:#6b7280;width:140px;">Ticket number</td>
-                    <td style="font-weight:bold;">#${ticket.ticket_number}</td></tr>
-                <tr><td style="color:#6b7280;">Subject</td>
-                    <td>${escapeHtml(ticket.subject)}</td></tr>
-                <tr><td style="color:#6b7280;">Priority</td>
-                    <td style="text-transform:capitalize;">${escapeHtml(ticket.priority)}</td></tr>
-                <tr><td style="color:#6b7280;">Requester</td>
-                    <td>${escapeHtml(ticket.name)} (${escapeHtml(ticket.email)})</td></tr>
-              </table>
-              <p><a href="${absoluteUrl('/support/agent')}" style="color:#ea580c;">View in Admin Dashboard</a></p>
-            </div>`,
-        }).catch((err) => { logger.error('Failed to email admin about new ticket', { err, admin: maskEmail(admin.email) }); })
-      ));
+          html: rendered.html,
+          text: rendered.text,
+        }).catch((err) => { logger.error('Failed to email admin about new ticket', { err, admin: maskEmail(admin.email) }); });
+      }));
     } catch (err) {
       logger.error('Failed to notify admins by email about new ticket', { err });
     }
@@ -174,28 +149,30 @@ async function announceNewSupportTicket({ ticket, userId, name, email, messageId
     logger.warn('Failed to schedule new-ticket notifications', { err: err.message, ticketId: ticket.id });
   }
 
-  // Confirmation email to the user
-  // ADM-033: escape the guest-supplied name/subject before embedding in HTML.
+  // Confirmation email to the user. D-2722: branded layout; ADM-033
+  // escaping is the renderer's, and a text part now ships too.
+  const receivedRendered = renderOxSteedEmail({
+    language: ticket.preferred_language,
+    eyebrow: 'OXSTEED SUPPORT',
+    title: 'We received your support request',
+    intro: `Hi ${name},\n\nWe've received your support request and a member of our team will be in touch soon.`,
+    details: [
+      { label: 'Ticket number', value: `#${ticket.ticket_number}` },
+      { label: 'Subject', value: ticket.subject },
+      { label: 'Priority', value: ticket.priority },
+    ],
+    notice: {
+      title: 'Keep this email',
+      body: `Ticket #${ticket.ticket_number} is your reference if you need to follow up.`,
+      tone: 'neutral',
+    },
+  });
   sendEmail({
     to: email,
     subject: `[Ticket #${ticket.ticket_number}] We received your support request`,
-    html: `
-        <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;">
-          <h2 style="color:#ea580c;">OxSteed Support</h2>
-          <p>Hi ${escapeHtml(name)},</p>
-          <p>We've received your support request and a member of our team will be in touch soon.</p>
-          <table style="border:1px solid #e5e7eb;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
-            <tr><td style="color:#6b7280;width:140px;">Ticket number</td>
-                <td style="font-weight:bold;">#${ticket.ticket_number}</td></tr>
-            <tr><td style="color:#6b7280;">Subject</td>
-                <td>${escapeHtml(ticket.subject)}</td></tr>
-            <tr><td style="color:#6b7280;">Priority</td>
-                <td style="text-transform:capitalize;">${escapeHtml(ticket.priority)}</td></tr>
-          </table>
-          <p style="color:#6b7280;font-size:13px;">
-            Keep this email - ticket #${ticket.ticket_number} is your reference if you need to follow up.
-          </p>
-        </div>`,
+    html: receivedRendered.html,
+    text: receivedRendered.text,
+    language: ticket.preferred_language,
   }).catch(() => { /* non-fatal */ });
 
   // Item 10: the all-admin socket broadcast is dropped. The in-app leg
@@ -228,54 +205,18 @@ function isUuid(value) {
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-/**
- * ADM-094: regional admins may only mutate tickets whose owner sits inside
- * their assigned region. Guest tickets (no user to locate) fail closed:
- * they are hidden from regional admins, matching the list/detail endpoints.
- *
- * Returns { ok: true } when the mutation may proceed, otherwise
- * { ok: false, status, body } for the caller to send. A scope that cannot
- * be established fails closed with 503 rather than serving unscoped.
- */
-async function checkTicketMutationScope(req, ticket) {
-  let scope;
-  try {
-    scope = resolveScope(req);
-  } catch (err) {
-    if (err && err.code === 'SCOPE_UNAVAILABLE') {
-      return {
-        ok: false,
-        status: err.statusCode || 503,
-        body: {
-          error: 'Request scope is temporarily unavailable. Please retry.',
-          code: err.code,
-        },
-      };
-    }
-    throw err;
-  }
-  if (scope.type === 'global') return { ok: true };
-
-  let inScope = false;
-  if (ticket.user_id) {
-    const { rows: owners } = await db.query(
-      `SELECT id, city, state, zip_code, country, latitude, longitude
-         FROM users WHERE id = $1`,
-      [ticket.user_id]
-    );
-    inScope = owners.length > 0 && userMatchesAnyRegion(owners[0], scope.regions || []);
-  }
-  if (!inScope) {
-    return {
-      ok: false,
-      status: 403,
-      body: { error: 'Access denied: ticket is outside your assigned region.' },
-    };
-  }
-  return { ok: true };
-}
 
 // ─── PUBLIC ───────────────────────────────────────────────────────────────────
+
+/** GET /api/support/areas - hub staffing/queue truth (D-2750). */
+exports.getSupportAreas = async (req, res) => {
+  try {
+    return res.json(await getSupportAreas());
+  } catch (err) {
+    logger.error('getSupportAreas error', { err });
+    return res.status(503).json({ error: 'Support areas are temporarily unavailable.', code: 'support_areas_unavailable' });
+  }
+};
 
 /**
  * POST /api/support/request
@@ -284,7 +225,20 @@ async function checkTicketMutationScope(req, ticket) {
  */
 exports.submitSupportRequest = async (req, res, next) => {
   try {
-    const { name, email, subject, message, category = 'general', priority = 'normal', sender_language = 'en' } = req.body;
+    const { name: suppliedName, email: suppliedEmail, subject, message, category = 'general', priority = 'normal', sender_language = 'en' } = req.body;
+    // D-2942: a signed-in session is the identity. Name and email come
+    // from the account, never from client-supplied fields, so a ticket
+    // linked to one person cannot carry another person's contact
+    // details (or be filed as them from a shared device). Guests type
+    // their own and stay unlinked (ADM-033 below).
+    const sessionName = req.user
+      ? [req.user.first_name, req.user.last_name].filter(Boolean).join(' ').trim()
+      : '';
+    const name = req.user ? (sessionName || suppliedName) : suppliedName;
+    const email = req.user ? (req.user.email || suppliedEmail) : suppliedEmail;
+    if (typeof name !== 'string' || typeof email !== 'string') {
+      throw new AppError('Validation failed', 400, 'validation_failed', { name: 'Name is required', email: 'Email is required' });
+    }
     const jobId = req.body?.job_id || req.body?.jobId || null;
     const clientRequestId = req.get('Idempotency-Key')
       || req.body.clientRequestId
@@ -305,13 +259,22 @@ exports.submitSupportRequest = async (req, res, next) => {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
 
-    const allowedPriority = ['low', 'normal', 'high', 'urgent'];
-    const safePriority = allowedPriority.includes(priority) ? priority : 'normal';
+    // One Case (Phase 2): priority is derived, never user-chosen. The
+    // approved design removed the priority selector; safety and dispute
+    // areas start high, everything else normal, and staff reprioritize
+    // in the workspace. A client-sent priority is ignored on purpose.
 
     // Group 1, item 40: accessibility assistance requests are a first-class
     // category, not silently downgraded to 'general'.
     const allowedCategory = ['general', 'billing', 'technical', 'account', 'dispute', 'verification', 'other', 'chat_escalation', 'accessibility'];
-    const safeCategory = allowedCategory.includes(category?.toLowerCase?.()) ? category.toLowerCase() : 'general';
+    // D-2749: hub area wins when chosen; category stores the area id so
+    // queue, SLA, macros, and staffing all read one truth.
+    const hubArea = supportAreaById(req.body.area);
+    const safeCategory = hubArea ? hubArea.id
+      : allowedCategory.includes(category?.toLowerCase?.()) ? category.toLowerCase() : 'general';
+    const safePriority = (safeCategory === 'safety' || safeCategory === 'dispute')
+      ? 'high'
+      : 'normal';
 
     // Review P1-3-F08 / P1-17-F01: complaint barrier, support-ticket entry.
     // A signed work agreement is the first stop for work-quality complaints:
@@ -383,85 +346,147 @@ exports.submitSupportRequest = async (req, res, next) => {
     try {
       await client.query('BEGIN');
 
-    // ADM-033: link the ticket to a user account ONLY when the request is
+    // ADM-033: link the case to a user account ONLY when the request is
     // authenticated. Matching a guest-supplied email against the users table
-    // lets anyone plant tickets on somebody else's account (the victim then
-    // sees the ticket under "my tickets" and follow-up emails go out in the
+    // lets anyone plant cases on somebody else's account (the victim then
+    // sees the case under "my cases" and follow-up emails go out in the
     // platform's name). Guests stay unlinked; email ownership is proven by
     // the session, not by claiming an address.
     const userId = req.user?.id || null;
 
-    const ticketRes = await client.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source, client_request_id, metadata, sla_due_at)
-       VALUES ($1, $2, $3, $4, $5, $6, 'open', 'widget', $7, $8::jsonb,
-               NOW() + (CASE $6::varchar
-                 WHEN 'urgent' THEN INTERVAL '1 hour'
-                 WHEN 'high'   THEN INTERVAL '4 hours'
-                 WHEN 'low'    THEN INTERVAL '72 hours'
-                 ELSE INTERVAL '24 hours'
-               END))
-       ON CONFLICT (client_request_id)
-       WHERE client_request_id IS NOT NULL DO NOTHING
-       RETURNING *`,
-      [
-        userId,
-        name.trim(),
-        email.trim().toLowerCase(),
-        (subject?.trim() || 'Support Request').slice(0, 500),
-        safeCategory,
-        safePriority,
-        clientRequestId,
-        JSON.stringify(linkedJobId ? { job_id: linkedJobId } : {}),
-      ]
-    );
-    let ticket = ticketRes.rows[0];
-    if (!ticket && clientRequestId) {
-      const replay = await client.query(
-        `SELECT * FROM support_tickets WHERE client_request_id = $1`,
-        [clientRequestId]
+    // One Case (Phase 2): the one door writes through the single case
+    // creation path. The ticket-era response fields stay as aliases of
+    // the case identity until Phase 4 removes them.
+    const created = await createSupportCase(client, {
+      userId,
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      subject: subject?.trim() ? subject.trim().slice(0, 500) : null,
+      message: message.trim(),
+      area: hubArea ? hubArea.id : null,
+      category: safeCategory,
+      priority: safePriority,
+      linkedType: linkedJobId ? 'job' : null,
+      linkedId: linkedJobId,
+      metadata: {
+        ...(linkedJobId ? { job_id: linkedJobId } : {}),
+        // Contextual-door context (One Case): an access request id is
+        // a digit string the handoff validated; booking ids ride as
+        // context only. The job link above is the one verified link.
+        ...(/^\d{1,18}$/.test(String(req.body?.accessRequestId || ''))
+          ? { access_request_id: String(req.body.accessRequestId) }
+          : {}),
+        ...(isUuid(String(req.body?.bookingId || ''))
+          ? { booking_id: String(req.body.bookingId) }
+          : {}),
+        ...(/^\d{1,18}$/.test(String(req.body?.toolBookingId || ''))
+          ? { tool_booking_id: String(req.body.toolBookingId) }
+          : {}),
+        sender_language: safeLanguage,
+      },
+      clientRequestId,
+      clientMessageId: clientRequestId,
+      channel: 'web_chat',
+    });
+
+    if (created.replayed) {
+      // D-2944: an idempotency key only replays for its owner. The
+      // same key under a different account, or a guest case claimed
+      // with a different email, is a conflict and leaks no case
+      // number to the wrong person.
+      const { rows: ownerRows } = await client.query(
+        `SELECT customer_id, guest_email, metadata FROM support_conversations WHERE id = $1`,
+        [created.id]
       );
-      ticket = replay.rows[0];
-      if (!ticket) throw new AppError('Support request retry could not be recovered', 409, 'support_request_retry_failed');
+      const owner = ownerRows[0] || {};
+      const replayOwned = owner.customer_id
+        ? Boolean(req.user?.id) && String(owner.customer_id) === String(req.user.id)
+        : !req.user?.id && String(owner.guest_email || '').toLowerCase() === email.trim().toLowerCase();
+      if (!replayOwned) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This support request could not be retried. Please send it again.',
+          code: 'support_request_conflict',
+        });
+      }
       await client.query('COMMIT');
       return res.status(200).json({
-        ticket_id: ticket.id,
-        ticket_number: ticket.ticket_number,
-        job_linked: Boolean(ticket.metadata?.job_id),
+        ticket_id: created.id,
+        ticket_number: created.caseNumber,
+        case_id: created.id,
+        case_number: created.caseNumber,
+        job_linked: Boolean(owner.metadata?.job_id),
+        replayed: true,
         message: 'Your support request has already been received.',
       });
     }
 
-    const { rows: messageRows } = await client.query(
-      `INSERT INTO support_messages
-         (ticket_id, sender_id, sender_name, sender_email, content,
-          sender_language, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, $6, false, false, $7)
-       RETURNING id`,
-      [ticket.id, userId, name.trim(), email.trim().toLowerCase(), message.trim(), safeLanguage, clientRequestId]
-    );
+    // Guests get an emailed case link (One Case): the token is shown
+    // once, in that email; only its hash is stored on the case.
+    let guestAccessToken = null;
+    if (!userId) {
+      guestAccessToken = generateCaseAccessToken();
+      await client.query(
+        `UPDATE support_conversations SET access_token_hash = $2 WHERE id = $1`,
+        [created.id, hashCaseAccessToken(guestAccessToken)]
+      );
+    }
 
     await client.query('COMMIT');
 
+    const caseTicketShape = {
+      id: created.id,
+      ticket_number: created.caseNumber,
+      subject: subject?.trim()
+        ? subject.trim().slice(0, 500)
+        : message.trim().split('\n').map((line) => line.trim()).find(Boolean)?.slice(0, 255) || 'Support request',
+      priority: safePriority,
+      preferred_language: safeLanguage,
+    };
     await announceNewSupportTicket({
-      ticket,
+      ticket: caseTicketShape,
       userId,
       name: name.trim(),
       email: email.trim(),
-      messageId: messageRows[0]?.id,
+      messageId: created.messageId,
       body: message,
       title: 'New support request',
     });
 
+    if (guestAccessToken) {
+      const caseUrl = absoluteUrl(`/support/guest/cases/${created.id}?t=${guestAccessToken}`);
+      const linkRendered = renderOxSteedEmail({
+        language: safeLanguage,
+        eyebrow: 'OXSTEED SUPPORT',
+        title: 'Your support case link',
+        intro: `Hi ${name.trim()},\n\nYour case #${created.caseNumber} is open. Use this link to read replies and continue the same conversation:`,
+        cta: { label: 'Open your case', url: caseUrl },
+        notice: {
+          title: 'Keep this email',
+          body: `Case #${created.caseNumber} is your reference. The link above is the only way to reopen this conversation as a guest, so do not share it.`,
+          tone: 'neutral',
+        },
+      });
+      sendEmail({
+        to: email.trim().toLowerCase(),
+        subject: `[Case #${created.caseNumber}] Your OxSteed support case link`,
+        html: linkRendered.html,
+        text: linkRendered.text,
+        language: safeLanguage,
+      }).catch(() => { /* non-fatal */ });
+    }
+
       return res.status(201).json({
-        ticket_id:     ticket.id,
-        ticket_number: ticket.ticket_number,
+        ticket_id:     created.id,
+        ticket_number: created.caseNumber,
+        case_id:       created.id,
+        case_number:   created.caseNumber,
         job_linked:    Boolean(linkedJobId),
         message: 'Your support request has been received. Check your email for confirmation.',
       });
     } catch (err) {
       await client.query('ROLLBACK');
-      logger.error('Failed to create support ticket', { err });
+      logger.error('Failed to create support case', { err });
       throw new AppError('Failed to submit support request', 500, 'support_request_failed');
     } finally {
       client.release();
@@ -522,78 +547,70 @@ exports.createChatEscalation = async (req, res, next) => {
     const email = (u.email || '').trim().toLowerCase();
     if (!email) throw new AppError('Account email is required', 400, 'validation_failed');
 
+    // One Case (Phase 2): the chat handoff opens a case through the
+    // single creation path, transcript as the first message and the
+    // staff context as a system note on the same thread.
     const client = await db.connect();
-    let ticket;
-    let messageId;
+    let created;
     try {
       await client.query('BEGIN');
-      const ticketRes = await client.query(
-        `INSERT INTO support_tickets
-           (user_id, name, email, subject, category, priority, status, source, client_request_id, metadata, sla_due_at)
-         VALUES ($1, $2, $3, $4, 'chat_escalation', 'high', 'open', 'widget', $5, $6::jsonb,
-                 NOW() + INTERVAL '4 hours')
-         ON CONFLICT (client_request_id)
-         WHERE client_request_id IS NOT NULL DO NOTHING
-         RETURNING *`,
-        [
-          userId,
-          name,
-          email,
-          String(subject || 'Chat escalation').slice(0, 500),
-          clientRequestId,
-          JSON.stringify({
-            page: pagePath,
-            transcript: transcriptText || '(no transcript captured)',
-            language: senderLanguage,
-            snapshot_summary: snapshotSummary || null,
-          }),
-        ]
-      );
-      ticket = ticketRes.rows[0];
-      if (!ticket && clientRequestId) {
-        // Replay: return the ticket this handoff already opened. Scoped to
-        // the caller so a guessed id never reveals someone else's ticket.
-        const replay = await client.query(
-          'SELECT id, ticket_number, user_id FROM support_tickets WHERE client_request_id = $1',
-          [clientRequestId]
+      created = await createSupportCase(client, {
+        userId,
+        name,
+        email,
+        subject: String(subject || 'Chat escalation').slice(0, 500),
+        message: transcriptText || '(no transcript captured)',
+        category: 'chat_escalation',
+        priority: 'high',
+        metadata: {
+          source: 'chat_escalation',
+          page: pagePath,
+          transcript: transcriptText || '(no transcript captured)',
+          language: senderLanguage,
+          snapshot_summary: snapshotSummary || null,
+        },
+        clientRequestId,
+        clientMessageId: clientRequestId,
+        channel: 'web_chat',
+      });
+      if (created.replayed) {
+        // Replay: return the case this handoff already opened. Scoped
+        // to the caller so a guessed id never reveals someone else's.
+        const { rows: ownerRows } = await client.query(
+          'SELECT customer_id FROM support_conversations WHERE id = $1',
+          [created.id]
         );
         await client.query('COMMIT');
-        const existing = replay.rows[0];
-        if (!existing || String(existing.user_id) !== String(userId)) {
+        if (!ownerRows[0] || String(ownerRows[0].customer_id) !== String(userId)) {
           throw new AppError('Chat handoff retry could not be recovered', 409, 'escalation_retry_failed');
         }
         return res.status(200).json({
-          ticket_id: existing.id,
-          ticket_number: existing.ticket_number,
+          ticket_id: created.id,
+          ticket_number: created.caseNumber,
+          case_id: created.id,
+          case_number: created.caseNumber,
           replayed: true,
           message: 'Your chat was already handed off to support.',
         });
       }
-      const messageRes = await client.query(
-        `INSERT INTO support_messages
-           (ticket_id, sender_id, sender_name, sender_email, content,
-            sender_language, is_internal, is_from_admin, client_message_id)
-         VALUES ($1, $2, $3, $4, $5, $6, false, false, $7)
-         RETURNING id`,
-        [ticket.id, userId, name, email, transcriptText || '(no transcript captured)', senderLanguage, clientRequestId]
-      );
-      messageId = messageRes.rows[0]?.id;
       // Staff-only context note: page, account summary, screenshot flag.
+      // A system message on the case thread; customer loaders read
+      // text messages only, so it never renders for the customer.
       const contextLines = [`Chat handoff context`, `Page: ${pagePath || '(unknown)'}`];
       if (snapshotSummary) contextLines.push('', snapshotSummary);
       if (image) contextLines.push('', 'The user attached a screenshot in chat (see Handoff screenshot).');
       await client.query(
-        `INSERT INTO support_messages
-           (ticket_id, sender_id, sender_name, sender_email, content,
-            sender_language, is_internal, is_from_admin)
-         VALUES ($1, NULL, 'OxSteed AI', NULL, $2, $3, true, false)`,
-        [ticket.id, contextLines.join('\n').slice(0, 5000), senderLanguage]
+        `INSERT INTO support_conversation_messages
+           (conversation_id, sender_id, sender_name, sender_email, content,
+            is_agent, message_type, created_at, updated_at)
+         VALUES ($1, NULL, 'OxSteed AI', NULL, $2, TRUE, 'system', NOW(), NOW())`,
+        [created.id, contextLines.join('\n').slice(0, 5000)]
       );
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});
       if (err instanceof AppError) throw err;
-      logger.error('Failed to create chat escalation', { err });
+      logger.error('Failed to create chat escalation case', { err });
       throw new AppError('Failed to hand off to support', 500, 'escalation_failed');
     } finally {
       client.release();
@@ -604,8 +621,8 @@ exports.createChatEscalation = async (req, res, next) => {
       require('../services/supportChatFeedback').markHandoffFollowed({ replyId: req.body.reply_id, userId });
     }
 
-    // The screenshot is stored after commit (a replay never re-uploads it)
-    // and linked from the ticket metadata; staff get a signed URL.
+    // The screenshot is stored after commit (a replay never re-uploads
+    // it) and linked from the case metadata; staff get a signed URL.
     if (image) {
       let imageKey = null;
       try {
@@ -613,10 +630,10 @@ exports.createChatEscalation = async (req, res, next) => {
         imageKey = await uploadFile(image.buffer, 'support-tickets', image.filename, image.mime);
         if (!imageKey) throw new Error('Screenshot storage unavailable');
         await db.query(
-          `UPDATE support_tickets
+          `UPDATE support_conversations
               SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('image_key', $2::text, 'image_mime', $3::text)
             WHERE id = $1`,
-          [ticket.id, imageKey, image.mime]
+          [created.id, imageKey, image.mime]
         );
         imageKey = null;
       } catch (err) {
@@ -624,24 +641,32 @@ exports.createChatEscalation = async (req, res, next) => {
           const { deleteFile } = require('../utils/storage');
           await deleteFile(imageKey).catch(() => {});
         }
-        logger.warn('chat handoff image upload failed', { err: err.message, ticketId: ticket.id });
+        logger.warn('chat handoff image upload failed', { err: err.message, caseId: created.id });
       }
     }
 
     // Same staff notifications and confirmation email as the support form.
     await announceNewSupportTicket({
-      ticket,
+      ticket: {
+        id: created.id,
+        ticket_number: created.caseNumber,
+        subject: String(subject || 'Chat escalation').slice(0, 500),
+        priority: 'high',
+        preferred_language: senderLanguage,
+      },
       userId,
       name,
       email,
-      messageId,
+      messageId: created.messageId,
       body: transcriptText || '(no transcript captured)',
       title: 'Chat handed off to support',
     });
 
     return res.status(201).json({
-      ticket_id: ticket.id,
-      ticket_number: ticket.ticket_number,
+      ticket_id: created.id,
+      ticket_number: created.caseNumber,
+      case_id: created.id,
+      case_number: created.caseNumber,
       message: 'Handed off to support with your chat attached.',
     });
   } catch (error) {
@@ -649,805 +674,44 @@ exports.createChatEscalation = async (req, res, next) => {
   }
 };
 
-/** GET /api/support/my-tickets */
-exports.getMyTickets = async (req, res) => {
-  try {
-    const { rows } = await db.query(
-      `SELECT
-         t.id, t.ticket_number, t.subject, t.category, t.priority,
-         t.status, t.created_at, t.updated_at,
-         (SELECT COUNT(*) FROM support_messages
-           WHERE ticket_id = t.id AND is_internal = false) AS message_count
-       FROM support_tickets t
-       WHERE t.user_id = $1
-       ORDER BY t.created_at DESC
-       LIMIT 50`,
-      [req.user.id]
-    );
-    return res.json({ tickets: rows });
-  } catch (err) {
-    logger.error('getMyTickets error', { err });
-    return res.status(500).json({ error: 'Failed to fetch tickets.' });
-  }
-};
-
-/** GET /api/support/my-tickets/:ticketId */
-exports.getMyTicket = async (req, res, next) => {
-  try {
-    const { rows } = await db.query(
-      `SELECT id, ticket_number, subject, category, priority, status, created_at, updated_at,
-              (metadata->'information_request'->>'requested_at' IS NOT NULL
-               AND metadata->'information_request'->>'cleared_at' IS NULL) AS information_requested,
-              metadata->'information_request'->>'requested_at' AS information_requested_at
-         FROM support_tickets
-        WHERE id = $1 AND user_id = $2`,
-      [req.params.ticketId, req.user.id]
-    );
-    if (!rows.length) {
-      throw new AppError('Support ticket not found', 404, 'ticket_not_found');
-    }
-
-    const { rows: msgs } = await db.query(
-      `SELECT id, sender_name, content, is_from_admin, created_at
-         FROM support_messages
-        WHERE ticket_id = $1 AND is_internal = false
-        ORDER BY created_at ASC`,
-      [req.params.ticketId]
-    );
-    return res.json({ ticket: rows[0], messages: msgs });
-  } catch (err) {
-    next(err);
-  }
-};
-
-/** POST /api/support/my-tickets/:ticketId/reopen */
-exports.reopenMyTicket = async (req, res, next) => {
-  try {
-    const { ticket } = await transitionTicket({
-      ticketId: req.params.ticketId, actor: req.user, status: 'open', ownerOnly: true, req,
-    });
-    notifyAdmins('support:ticket_reopened', { ticket_id: ticket.id, ticket_number: ticket.ticket_number });
-    return res.json({ ticket });
-  } catch (err) {
-    next(err);
-  }
-};
-
-/** POST /api/support/my-tickets/:ticketId/reply */
-exports.replyToMyTicket = async (req, res, next) => {
-  try {
-    const { content, sender_language = 'en' } = req.body;
-    const clientMessageId = req.get('Idempotency-Key')
-      || req.body.clientMessageId
-      || req.body.client_message_id
-      || null;
-    if (clientMessageId && !isUuid(clientMessageId)) {
-      throw new AppError('clientMessageId must be a valid UUID', 400, 'validation_failed');
-    }
-    if (!content?.trim()) {
-      throw new AppError('Message content is required', 400, 'validation_failed', { content: 'Message content cannot be empty' });
-    }
-
-    // Validate language code
-    const allowedLanguages = ['en', 'es', 'fr', 'ht', 'ar', 'de', 'it', 'pt', 'nl', 'pl', 'ja', 'zh'];
-    const safeLanguage = allowedLanguages.includes(sender_language?.toLowerCase?.()) ? sender_language.toLowerCase() : 'en';
-
-    const { rows: tRows } = await db.query(
-      `SELECT id, status, assigned_to, ticket_number, subject, name, email, metadata
-         FROM support_tickets
-        WHERE id = $1 AND user_id = $2`,
-      [req.params.ticketId, req.user.id]
-    );
-    if (!tRows.length) {
-      throw new AppError('Support ticket not found', 404, 'ticket_not_found');
-    }
-
-    const ticket = tRows[0];
-    if (['resolved', 'closed'].includes(ticket.status)) {
-      throw new AppError('This ticket is already closed', 409, 'ticket_closed');
-    }
-
-    const { rows: [msg] } = await db.query(
-      `INSERT INTO support_messages
-         (ticket_id, sender_id, sender_name, sender_email, content, sender_language, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, $6, false, false, $7)
-       ON CONFLICT (ticket_id, client_message_id)
-       WHERE client_message_id IS NOT NULL DO NOTHING
-       RETURNING *`,
-      [ticket.id, req.user.id, ticket.name, ticket.email, content.trim(), safeLanguage, clientMessageId]
-    );
-
-    let messageRow = msg;
-    const replayed = !messageRow && clientMessageId;
-    if (replayed) {
-      const replay = await db.query(
-        `SELECT * FROM support_messages WHERE ticket_id = $1 AND client_message_id = $2`,
-        [ticket.id, clientMessageId]
-      );
-      messageRow = replay.rows[0];
-      if (!messageRow) throw new AppError('Message retry could not be recovered', 409, 'message_retry_failed');
-      return res.status(200).json({ message: messageRow });
-    }
-
-    // Move back to in_progress if waiting on user response, and clear the
-    // structured information request (G18-A15): the customer answered it.
-    const openInfoRequest = ticket.metadata?.information_request;
-    const clearedInfoRequest = openInfoRequest?.requested_at && !openInfoRequest?.cleared_at
-      ? { ...openInfoRequest, cleared_at: new Date().toISOString(), cleared_by: req.user.id, cleared_via: 'customer_reply' }
-      : null;
-    if (ticket.status === 'waiting_user' || clearedInfoRequest) {
-      await db.query(
-        `UPDATE support_tickets
-            SET status = CASE WHEN status = 'waiting_user' THEN 'in_progress' ELSE status END,
-                metadata = CASE WHEN $2::jsonb IS NULL THEN metadata
-                                ELSE COALESCE(metadata, '{}'::jsonb)
-                                     || jsonb_build_object('information_request', $2::jsonb) END,
-                updated_at = NOW()
-          WHERE id = $1`,
-        [ticket.id, clearedInfoRequest ? JSON.stringify(clearedInfoRequest) : null]
-      );
-    } else {
-      await db.query(`UPDATE support_tickets SET updated_at = NOW() WHERE id = $1`, [ticket.id]);
-    }
-
-    if (ticket.assigned_to) {
-      socketService.broadcastToUser(ticket.assigned_to, 'support:user_reply', {
-        ticket_id:     ticket.id,
-        ticket_number: ticket.ticket_number,
-        subject:       ticket.subject,
-        from_name:     ticket.name,
-      });
-    } else {
-      notifyAdmins('support:user_reply', {
-        ticket_id:     ticket.id,
-        ticket_number: ticket.ticket_number,
-        subject:       ticket.subject,
-        from_name:     ticket.name,
-      });
-    }
-
-    scheduleSupportMessageNotifications({
-      ticketId: ticket.id,
-      messageId: messageRow.id,
-      senderId: req.user.id,
-      recipientIds: ticket.assigned_to ? [ticket.assigned_to] : null,
-      body: content,
-      title: 'Support customer replied',
-    });
-
-    return res.status(201).json({ message: messageRow });
-  } catch (err) {
-    next(err);
-  }
-};
-
 // ─── ADMIN ────────────────────────────────────────────────────────────────────
-
-/** GET /api/admin/support/tickets */
-exports.listTickets = async (req, res) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  try {
-    const {
-      status   = '',
-      priority = '',
-      assigned = '',   // 'me' | 'unassigned' | UUID
-      search   = '',
-      limit    = 50,
-      offset   = 0,
-      page,
-    } = req.query;
-
-    const limitN  = Math.min(Math.max(1, parseInt(limit)  || 50), 200);
-    // The admin inbox uses page/limit while older callers use offset/limit.
-    // Normalize both forms here so pagination controls advance the SQL window
-    // instead of silently returning the first page for every request.
-    const pageN = page !== undefined && Number.isFinite(Number(page))
-      ? Math.max(1, parseInt(page, 10) || 1)
-      : null;
-    const offsetN = pageN !== null
-      ? (pageN - 1) * limitN
-      : Math.max(0, parseInt(offset, 10) || 0);
-
-    const VALID_STATUSES   = ['open', 'assigned', 'in_progress', 'waiting_user', 'resolved', 'closed'];
-    const VALID_PRIORITIES = ['low', 'normal', 'high', 'urgent'];
-    const safeStatus   = VALID_STATUSES.includes(status)     ? status   : '';
-    const safePriority = VALID_PRIORITIES.includes(priority) ? priority : '';
-
-    const conditions = [];
-    const params     = [];
-    let p = 1;
-
-    if (safeStatus) {
-      conditions.push(`t.status = $${p++}`);
-      params.push(safeStatus);
-    }
-    if (safePriority) {
-      conditions.push(`t.priority = $${p++}`);
-      params.push(safePriority);
-    }
-    if (assigned === 'me') {
-      conditions.push(`t.assigned_to = $${p++}`);
-      params.push(req.user.id);
-    } else if (assigned === 'unassigned') {
-      conditions.push(`t.assigned_to IS NULL`);
-    } else if (assigned && assigned.length > 10) {
-      conditions.push(`t.assigned_to = $${p++}`);
-      params.push(assigned);
-    }
-    if (search) {
-      conditions.push(
-        `(t.subject ILIKE $${p} OR t.name ILIKE $${p} OR t.email ILIKE $${p} OR t.ticket_number::TEXT = $${p + 1})`
-      );
-      params.push(`%${search}%`, search.replace(/^#/, ''));
-      p += 2;
-    }
-
-    // E05: server-side region scoping, fail closed. Regional admins only
-    // see tickets whose owner is inside their assigned region; guest
-    // tickets (no user to locate) are hidden from regional admins.
-    // NOTE: pure geo_radius scopes cannot be expressed in SQL and match no
-    // rows here (fail closed) rather than leaking cross-region tickets.
-    const scope = resolveScope(req);
-    if (scope.type !== 'global') {
-      const frag = userLocationScopeClause('u', scope.type === 'regions' ? scope.regions : [], p);
-      conditions.push(`(u.id IS NOT NULL AND ${frag.clause})`);
-      params.push(...frag.values);
-      p = frag.nextParam;
-    }
-
-    const where = conditions.length ? 'WHERE ' + conditions.join(' AND ') : '';
-
-    const { rows } = await db.query(
-      `SELECT
-         t.id, t.ticket_number, t.subject, t.name, t.email,
-         t.category, t.priority, t.status, t.source,
-         t.assigned_at, t.first_response_at, t.created_at, t.updated_at,
-         u.first_name  AS user_first, u.last_name AS user_last,
-         a.first_name  AS assignee_first, a.last_name AS assignee_last,
-         a.id          AS assignee_id,
-         (SELECT COUNT(*) FROM support_messages
-           WHERE ticket_id = t.id AND is_internal = false) AS message_count,
-         (SELECT COUNT(*) FROM support_messages
-           WHERE ticket_id = t.id AND is_internal = false
-             AND is_from_admin = false
-             AND created_at > COALESCE(
-               (SELECT MAX(created_at) FROM support_messages
-                 WHERE ticket_id = t.id AND is_from_admin = true),
-               '1970-01-01'
-             )) AS unread_user_replies
-       FROM support_tickets t
-       LEFT JOIN users u ON t.user_id = u.id
-       LEFT JOIN users a ON t.assigned_to = a.id
-       ${where}
-       ORDER BY
-         CASE t.priority
-           WHEN 'urgent' THEN 1 WHEN 'high' THEN 2
-           WHEN 'normal' THEN 3 WHEN 'low' THEN 4
-         END,
-         t.created_at DESC
-       LIMIT $${p} OFFSET $${p + 1}`,
-      [...params, limitN, offsetN]
-    );
-
-    // ADM-122: the count query must carry the same users join as the list
-    // query — the regional ${where} fragment references u.*, so without the
-    // join regional admins get "missing FROM-clause entry for table u" 500s.
-    const { rows: [{ total }] } = await db.query(
-      `SELECT COUNT(*) AS total
-       FROM support_tickets t
-       LEFT JOIN users u ON t.user_id = u.id
-       ${where}`,
-      params
-    );
-
-    return res.json({
-      tickets: rows,
-      total: parseInt(total),
-      limit: limitN,
-      offset: offsetN,
-      page: pageN !== null ? pageN : Math.floor(offsetN / limitN) + 1,
-    });
-  } catch (err) {
-    if (err && err.code === 'SCOPE_UNAVAILABLE') {
-      return res.status(err.statusCode || 503).json({
-        error: 'Request scope is temporarily unavailable. Please retry.',
-        code: err.code,
-      });
-    }
-    logger.error('listTickets error', { err });
-    return res.status(500).json({ error: 'Failed to fetch tickets.' });
-  }
-};
-
-/** GET /api/admin/support/tickets/:ticketId */
-exports.getTicketAdmin = async (req, res) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  try {
-    const ticket = await fetchTicketRow(req.params.ticketId);
-    if (!ticket) return res.status(404).json({ error: 'Ticket not found.' });
-
-    // ADM-094: regional scope check shares the mutation helper (guest
-    // tickets fail closed for regional admins).
-    const scopeCheck = await checkTicketMutationScope(req, ticket);
-    if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
-
-    const { rows: msgs } = await db.query(
-      `SELECT
-         m.id, m.content, m.is_internal, m.is_from_admin,
-         m.sender_id, m.sender_name, m.sender_email, m.created_at,
-         u.first_name AS sender_first, u.last_name AS sender_last
-       FROM support_messages m
-       LEFT JOIN users u ON m.sender_id = u.id
-       WHERE m.ticket_id = $1
-       ORDER BY m.created_at ASC`,
-      [req.params.ticketId]
-    );
-
-    // Chat handoff screenshot (item 3): short-lived signed link for staff.
-    let handoffImageUrl = null;
-    const imageKey = ticket?.metadata && typeof ticket.metadata === 'object' ? ticket.metadata.image_key : null;
-    if (typeof imageKey === 'string' && imageKey) {
-      try {
-        const { getSignedDownloadUrl } = require('../utils/storage');
-        handoffImageUrl = await getSignedDownloadUrl(imageKey, 60 * 60);
-      } catch (err) {
-        logger.warn('chat handoff image url failed', { err: err.message });
-      }
-    }
-
-    return res.json({ ticket, messages: msgs, handoff_image_url: handoffImageUrl });
-  } catch (err) {
-    if (err && err.code === 'SCOPE_UNAVAILABLE') {
-      return res.status(err.statusCode || 503).json({
-        error: 'Request scope is temporarily unavailable. Please retry.',
-        code: err.code,
-      });
-    }
-    logger.error('getTicketAdmin error', { err });
-    return res.status(500).json({ error: 'Failed to fetch ticket.' });
-  }
-};
-
-/** POST /api/admin/support/tickets/:ticketId/claim */
-exports.claimTicket = async (req, res) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  try {
-    const { rows } = await db.query(
-      `SELECT id, user_id, status, assigned_to, ticket_number FROM support_tickets WHERE id = $1`,
-      [req.params.ticketId]
-    );
-    if (!rows.length) return res.status(404).json({ error: 'Ticket not found.' });
-
-    // ADM-094: regional admins may only claim tickets inside their region.
-    const scopeCheck = await checkTicketMutationScope(req, rows[0]);
-    if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
-
-    const ticket = rows[0];
-    if (['resolved', 'closed'].includes(ticket.status)) {
-      return res.status(409).json({ error: 'Cannot claim a closed ticket.' });
-    }
-    if (ticket.assigned_to && ticket.assigned_to !== req.user.id && !req.isSuper) {
-      return res.status(403).json({ error: 'Ticket is assigned to another admin. Only a super admin can take over.' });
-    }
-
-    // T10-F01: atomic claim. The UPDATE re-asserts eligibility (unassigned,
-    // self, or super takeover; not closed) so a competing claim that landed
-    // after our read cannot be silently overwritten. Zero rows = lost race.
-    const { rows: claimed } = await db.query(
-      `UPDATE support_tickets
-          SET assigned_to = $1, assigned_at = NOW(),
-              status = CASE WHEN status = 'open' THEN 'assigned' ELSE status END,
-              updated_at = NOW()
-        WHERE id = $2
-          AND status NOT IN ('resolved', 'closed')
-          AND (assigned_to IS NULL OR assigned_to = $1 OR $3::boolean IS TRUE)
-        RETURNING id`,
-      [req.user.id, ticket.id, !!req.isSuper]
-    );
-
-    if (!claimed.length) {
-      const { rows: fresh } = await db.query(
-        `SELECT assigned_to FROM support_tickets WHERE id = $1`,
-        [ticket.id]
-      );
-      if (!fresh.length) return res.status(404).json({ error: 'Ticket not found.' });
-      if (fresh[0].assigned_to && fresh[0].assigned_to !== req.user.id) {
-        return res.status(409).json({ error: 'Ticket was claimed by another admin.' });
-      }
-      return res.status(409).json({ error: 'Ticket could not be claimed. It may have been closed.' });
-    }
-
-    const updated = await fetchTicketRow(ticket.id);
-    notifyAdmins('support:ticket_claimed', {
-      ticket_id:       ticket.id,
-      ticket_number:   ticket.ticket_number,
-      claimed_by_id:   req.user.id,
-      claimed_by_name: `${req.user.first_name} ${req.user.last_name}`,
-    });
-
-    logger.info('Ticket claimed', { ticketId: ticket.id, adminId: req.user.id });
-    return res.json({ ticket: updated });
-  } catch (err) {
-    logger.error('claimTicket error', { err });
-    return res.status(500).json({ error: 'Failed to claim ticket.' });
-  }
-};
-
-/** POST /api/admin/support/tickets/:ticketId/unclaim */
-exports.unclaimTicket = async (req, res) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  try {
-    const { rows } = await db.query(
-      `SELECT id, user_id, status, assigned_to, ticket_number FROM support_tickets WHERE id = $1`,
-      [req.params.ticketId]
-    );
-    if (!rows.length) return res.status(404).json({ error: 'Ticket not found.' });
-
-    // ADM-094: regional admins may only unclaim tickets inside their region.
-    const scopeCheck = await checkTicketMutationScope(req, rows[0]);
-    if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
-
-    const ticket = rows[0];
-    if (ticket.assigned_to !== req.user.id && !req.isSuper) {
-      return res.status(403).json({ error: 'You can only unclaim your own tickets.' });
-    }
-
-    // T10-F01: atomic release. The UPDATE re-asserts ownership so a concurrent
-    // claim/takeover is not silently undone.
-    const { rows: released } = await db.query(
-      `UPDATE support_tickets
-          SET assigned_to = NULL, assigned_at = NULL,
-              status = CASE WHEN status = 'assigned' THEN 'open' ELSE status END,
-              updated_at = NOW()
-        WHERE id = $1
-          AND (assigned_to = $2 OR $3::boolean IS TRUE)
-        RETURNING id`,
-      [ticket.id, req.user.id, !!req.isSuper]
-    );
-
-    if (!released.length) {
-      return res.status(409).json({ error: 'Ticket assignment changed. Please refresh.' });
-    }
-
-    const updated = await fetchTicketRow(ticket.id);
-    notifyAdmins('support:ticket_updated', {
-      ticket_id: ticket.id, ticket_number: ticket.ticket_number,
-    });
-    return res.json({ ticket: updated });
-  } catch (err) {
-    logger.error('unclaimTicket error', { err });
-    return res.status(500).json({ error: 'Failed to unclaim ticket.' });
-  }
-};
-
-/** PUT /api/admin/support/tickets/:ticketId/status  - body: { status } */
-exports.updateStatus = async (req, res, next) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  const allowed = ['open', 'assigned', 'in_progress', 'waiting_user', 'resolved', 'closed'];
-  const { status } = req.body;
-  if (!allowed.includes(status)) {
-    return res.status(400).json({ error: `Invalid status. Allowed: ${allowed.join(', ')}.` });
-  }
-
-  try {
-    // ADM-094: regional admins may only change the status of tickets inside
-    // their region. Checked before transitionTicket so an out-of-region
-    // ticket can neither be read nor mutated through this endpoint.
-    const { rows: scopeRows } = await db.query(
-      `SELECT id, user_id FROM support_tickets WHERE id = $1`,
-      [req.params.ticketId]
-    );
-    if (!scopeRows.length) return res.status(404).json({ error: 'Ticket not found.' });
-    const scopeCheck = await checkTicketMutationScope(req, scopeRows[0]);
-    if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
-
-    // ADMIN-B5: resolving or closing goes through the queue closure
-    // checklist (closing note, root cause, money reference, second
-    // person) instead of the bare lifecycle transition. The region
-    // check above runs first, so an out-of-region ticket is refused
-    // before the checklist reads it. Lazy require: queueClosure
-    // imports the ticket lifecycle, and this controller is loaded by
-    // routes that queue oversight also touches.
-    let ticket; let replayed; let eventId;
-    if (status === 'resolved' || status === 'closed') {
-      const { closeQueueItem } = require('../services/queueClosure');
-      const result = await closeQueueItem(null, 'support', req.params.ticketId, req.user, {
-        closingNote: req.body?.closingNote || req.body?.closing_note,
-        rootCause: req.body?.rootCause || req.body?.root_cause || null,
-        moneyReference: req.body?.moneyReference || req.body?.money_reference || null,
-        targetStatus: status,
-        req,
-      });
-      ({ ticket, replayed, eventId } = result);
-    } else {
-      ({ ticket, replayed, eventId } = await transitionTicket({
-        ticketId: req.params.ticketId, actor: req.user, status, req,
-      }));
-    }
-    if (replayed) return res.json({ ticket });
-    notifyUser(ticket.user_id, 'support:ticket_updated', {
-      ticket_id: ticket.id, ticket_number: ticket.ticket_number, status,
-    });
-    notifyAdmins('support:ticket_updated', {
-      ticket_id: ticket.id, ticket_number: ticket.ticket_number, status,
-    });
-
-    if (status === 'resolved') {
-      sendEmail({ to: ticket.email, ...ticketEmail(ticket, 'resolved'),
-        idempotencyKey: `support-ticket-resolved:${eventId}` }).catch(() => { /* non-fatal */ });
-    }
-
-    return res.json({ ticket });
-  } catch (err) {
-    logger.error('updateStatus error', { err });
-    return next(err);
-  }
-};
-
-/** PUT /api/admin/support/tickets/:ticketId/priority  - body: { priority } */
-exports.updatePriority = async (req, res) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  const allowed = ['low', 'normal', 'high', 'urgent'];
-  const { priority } = req.body;
-  if (!allowed.includes(priority)) {
-    return res.status(400).json({ error: `Invalid priority. Allowed: ${allowed.join(', ')}.` });
-  }
-
-  try {
-    // ADM-094: regional admins may only change the priority of tickets
-    // inside their region.
-    const { rows: scopeRows } = await db.query(
-      `SELECT id, user_id FROM support_tickets WHERE id = $1`,
-      [req.params.ticketId]
-    );
-    if (!scopeRows.length) return res.status(404).json({ error: 'Ticket not found.' });
-    const scopeCheck = await checkTicketMutationScope(req, scopeRows[0]);
-    if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
-
-    const { rows } = await db.query(
-      `UPDATE support_tickets SET priority = $1, updated_at = NOW()
-        WHERE id = $2 RETURNING id, ticket_number, priority`,
-      [priority, req.params.ticketId]
-    );
-    if (!rows.length) return res.status(404).json({ error: 'Ticket not found.' });
-
-    notifyAdmins('support:ticket_updated', { ticket_id: rows[0].id, priority });
-    return res.json({ ticket: rows[0] });
-  } catch (err) {
-    logger.error('updatePriority error', { err });
-    return res.status(500).json({ error: 'Failed to update priority.' });
-  }
-};
-
-/**
- * POST /api/admin/support/tickets/:ticketId/reply
- * Body: { content, is_internal, request_information }
- * is_internal = true  → private note (admins only)
- * is_internal = false → public reply, emails user
- * request_information = true (public replies only) → the reply explicitly
- *   asks the customer for information: the ticket moves to waiting_user
- *   and a structured information_request is stamped on the ticket
- *   (G18-A15, D-1961). Without it a public reply never flips the ticket
- *   to waiting_user; replying from waiting_user without it withdraws the
- *   request and returns the ticket to in_progress.
- */
-exports.adminReply = async (req, res) => {
-  if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
-  const { content, is_internal = false, request_information = false, sender_language = 'en' } = req.body;
-  const clientMessageId = req.get('Idempotency-Key')
-    || req.body.clientMessageId
-    || req.body.client_message_id
-    || null;
-  if (!content?.trim()) return res.status(400).json({ error: 'Content is required.' });
-  if (typeof request_information !== 'boolean') {
-    return res.status(400).json({ error: 'request_information must be a boolean.' });
-  }
-  if (clientMessageId && !isUuid(clientMessageId)) {
-    return res.status(400).json({ error: 'clientMessageId must be a valid UUID' });
-  }
-
-  // Validate language code (admin reply is assumed to be in English unless specified)
-  const allowedLanguages = ['en', 'es', 'fr', 'ht', 'ar', 'de', 'it', 'pt', 'nl', 'pl', 'ja', 'zh'];
-  const safeLanguage = allowedLanguages.includes(sender_language?.toLowerCase?.()) ? sender_language.toLowerCase() : 'en';
-
-  try {
-    const { rows: tRows } = await db.query(
-      `SELECT t.*, COALESCE(u.preferred_language,
-         (SELECT sender_language FROM support_messages WHERE ticket_id = t.id ORDER BY created_at LIMIT 1), 'en') AS preferred_language
-         FROM support_tickets t LEFT JOIN users u ON u.id = t.user_id WHERE t.id = $1`,
-      [req.params.ticketId]
-    );
-    if (!tRows.length) return res.status(404).json({ error: 'Ticket not found.' });
-
-    const ticket = tRows[0];
-
-    // ADM-094: regional admins may only reply to tickets inside their region.
-    const scopeCheck = await checkTicketMutationScope(req, ticket);
-    if (!scopeCheck.ok) return res.status(scopeCheck.status).json(scopeCheck.body);
-
-    // G18-A16 (D-1961): a resolved/closed ticket takes no reply from
-    // anyone, super admins included. Reopening is the explicit path
-    // (status endpoint); a reply must never silently resurrect or
-    // annotate a closed ticket. An idempotent replay of a reply filed
-    // before closure still returns that reply below.
-    if (['resolved', 'closed'].includes(ticket.status)) {
-      if (clientMessageId) {
-        const { rows: replayRows } = await db.query(
-          `SELECT * FROM support_messages WHERE ticket_id = $1 AND client_message_id = $2`,
-          [ticket.id, clientMessageId]
-        );
-        if (replayRows[0]) return res.status(200).json({ message: replayRows[0], idempotent: true });
-      }
-      return res.status(409).json({
-        error: 'This ticket is closed. Reopen it before replying.',
-        code: 'ticket_closed',
-      });
-    }
-
-    // Regular admins can only reply on their own (or unassigned) ticket
-    if (ticket.assigned_to && ticket.assigned_to !== req.user.id && !req.isSuper) {
-      return res.status(403).json({
-        error: 'This ticket belongs to another admin. Claim it first.',
-      });
-    }
-
-    const adminName =
-      `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Support Team';
-
-    const { rows: [msg] } = await db.query(
-      `INSERT INTO support_messages
-         (ticket_id, sender_id, sender_name, sender_email, content, sender_language, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8)
-       ON CONFLICT (ticket_id, client_message_id)
-       WHERE client_message_id IS NOT NULL DO NOTHING
-       RETURNING *`,
-      [ticket.id, req.user.id, adminName, req.user.email, content.trim(), safeLanguage, Boolean(is_internal), clientMessageId]
-    );
-    const replayed = !msg && Boolean(clientMessageId);
-    let message = msg;
-    if (!message && clientMessageId) {
-      const { rows: replayRows } = await db.query(
-        `SELECT * FROM support_messages WHERE ticket_id = $1 AND client_message_id = $2`,
-        [ticket.id, clientMessageId]
-      );
-      message = replayRows[0];
-      if (!message) return res.status(409).json({ error: 'Message retry could not be recovered' });
-    }
-
-    if (replayed) {
-      return res.status(200).json({ message, idempotent: true });
-    }
-
-    // Build UPDATE SET clause
-    const sets = ['updated_at = NOW()'];
-    const updateParams = [];
-    let paramIdx = 1;
-
-    if (!ticket.first_response_at && !is_internal) {
-      sets.push('first_response_at = NOW()');
-    }
-    // G18-A15 (D-1961): waiting_user is entered only through an explicit
-    // information request, never as a side effect of replying. The
-    // request is structured state on the ticket (who, when, which
-    // message), visible to the customer, cleared by their reply, and
-    // reversible here: a public reply without the flag from
-    // waiting_user withdraws it and returns to in_progress.
-    const requestInformation = !is_internal && request_information === true;
-    const priorInfoRequest = ticket.metadata?.information_request || null;
-    let nextStatus = ticket.status;
-    let nextInfoRequest = priorInfoRequest;
-    if (requestInformation) {
-      nextStatus = 'waiting_user';
-      nextInfoRequest = {
-        requested_at: new Date().toISOString(),
-        requested_by: req.user.id,
-        message_id: message.id,
-        cleared_at: null,
-        cleared_by: null,
-        cleared_via: null,
-      };
-    } else if (!is_internal && ticket.status === 'waiting_user') {
-      nextStatus = 'in_progress';
-      if (priorInfoRequest?.requested_at && !priorInfoRequest?.cleared_at) {
-        nextInfoRequest = {
-          ...priorInfoRequest,
-          cleared_at: new Date().toISOString(),
-          cleared_by: req.user.id,
-          cleared_via: 'admin_reply_without_request',
-        };
-      }
-    } else if (!is_internal && ticket.status === 'assigned') {
-      nextStatus = 'in_progress';
-    }
-    if (!ticket.assigned_to) {
-      sets.push(`assigned_to = $${paramIdx++}`);
-      updateParams.push(req.user.id);
-      sets.push(`assigned_at = NOW()`);
-      if (!is_internal && !requestInformation && ticket.status === 'open') {
-        nextStatus = 'in_progress';
-      }
-    }
-    if (nextStatus !== ticket.status) {
-      sets.push(`status = $${paramIdx++}`);
-      updateParams.push(nextStatus);
-    }
-    if (nextInfoRequest !== priorInfoRequest) {
-      sets.push(`metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('information_request', $${paramIdx++}::jsonb)`);
-      updateParams.push(JSON.stringify(nextInfoRequest));
-    }
-    const informationRequested = Boolean(nextInfoRequest?.requested_at && !nextInfoRequest?.cleared_at);
-
-    updateParams.push(ticket.id);
-    await db.query(
-      `UPDATE support_tickets SET ${sets.join(', ')} WHERE id = $${paramIdx}`,
-      updateParams
-    );
-
-    if (!is_internal) {
-      notifyUser(ticket.user_id, 'support:admin_reply', {
-        ticket_id: ticket.id,
-        ticket_number: ticket.ticket_number,
-        subject: ticket.subject,
-        status: nextStatus,
-        information_requested: informationRequested,
-      });
-
-      scheduleSupportMessageNotifications({
-        ticketId: ticket.id,
-        messageId: message.id,
-        senderId: req.user.id,
-        recipientIds: [ticket.user_id],
-        body: content,
-        actionUrl: `/support/my-tickets/${ticket.id}`,
-      });
-
-      sendEmail({ to: ticket.email, ...ticketEmail(ticket, 'reply', content.trim()),
-        idempotencyKey: `support-ticket-reply:${message.id}` }).catch(() => { /* non-fatal */ });
-    }
-
-    notifyAdmins('support:ticket_updated', {
-      ticket_id: ticket.id,
-      ticket_number: ticket.ticket_number,
-    });
-
-    logger.info('Admin replied to ticket', {
-      ticketId: ticket.id,
-      adminId: req.user.id,
-      isInternal: is_internal,
-      informationRequested,
-      status: nextStatus,
-    });
-
-    return res.status(201).json({
-      message,
-      ticket_status: nextStatus,
-      information_requested: informationRequested,
-    });
-  } catch (err) {
-    logger.error('adminReply error', { err });
-    return res.status(500).json({ error: 'Failed to send reply.' });
-  }
-};
 
 /** GET /api/admin/support/stats */
 exports.getStats = async (req, res) => {
   if (!['admin', 'super_admin'].includes(req.user.role)) return res.status(403).json({ error: 'Admin access required.' });
   try {
+    // D-2746: stats carry the same region scope as the ticket list,
+    // so the header counts and the inbox can never disagree (stats
+    // used to be global while the list was scoped). resolved_today
+    // is real now; the card used to render a permanent dash.
+    const scope = resolveScope(req);
+    const scopeParams = [];
+    let scopeClause = '';
+    if (scope.type !== 'global') {
+      const frag = userLocationScopeClause('u', scope.type === 'regions' ? scope.regions : [], 1);
+      scopeClause = ` AND (u.id IS NOT NULL AND ${frag.clause})`;
+      scopeParams.push(...frag.values);
+    }
+    const scopedFrom = `FROM support_conversations t LEFT JOIN users u ON t.customer_id = u.id WHERE TRUE${scopeClause}`;
     const { rows: byStatus } = await db.query(
-      `SELECT status, COUNT(*) AS count FROM support_tickets GROUP BY status`
+      `SELECT t.status, COUNT(*) AS count ${scopedFrom} GROUP BY t.status`, scopeParams
     );
     const { rows: byPriority } = await db.query(
-      `SELECT priority, COUNT(*) AS count FROM support_tickets
-       WHERE status NOT IN ('resolved','closed') GROUP BY priority`
+      `SELECT t.priority, COUNT(*) AS count ${scopedFrom}
+       AND t.status NOT IN ('resolved','closed') GROUP BY t.priority`, scopeParams
     );
     const { rows: [myLoad] } = await db.query(
-      `SELECT COUNT(*) AS count FROM support_tickets
-       WHERE assigned_to = $1 AND status NOT IN ('resolved','closed')`,
+      `SELECT COUNT(*) AS count FROM support_conversations
+       WHERE agent_id IN (SELECT id FROM support_agents WHERE user_id = $1) AND status NOT IN ('resolved','closed')`,
       [req.user.id]
     );
     const { rows: [unassigned] } = await db.query(
-      `SELECT COUNT(*) AS count FROM support_tickets
-       WHERE assigned_to IS NULL AND status NOT IN ('resolved','closed')`
+      `SELECT COUNT(*) AS count ${scopedFrom}
+       AND t.agent_id IS NULL AND t.status NOT IN ('resolved','closed')`, scopeParams
+    );
+    const { rows: [resolvedToday] } = await db.query(
+      `SELECT COUNT(*) AS count ${scopedFrom}
+       AND t.resolved_at >= CURRENT_DATE`, scopeParams
     );
 
     const statusMap   = {};
@@ -1460,8 +724,15 @@ exports.getStats = async (req, res) => {
       by_priority: priorityMap,
       my_open:     parseInt(myLoad.count),
       unassigned:  parseInt(unassigned.count),
+      resolved_today: parseInt(resolvedToday.count),
     });
   } catch (err) {
+    if (err && err.code === 'SCOPE_UNAVAILABLE') {
+      return res.status(err.statusCode || 503).json({
+        error: 'Request scope is temporarily unavailable. Please retry.',
+        code: err.code,
+      });
+    }
     logger.error('getStats error', { err });
     return res.status(500).json({ error: 'Failed to fetch stats.' });
   }

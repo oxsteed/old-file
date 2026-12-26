@@ -1,6 +1,9 @@
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/LogisticsBuyerExperience.css';
 import LogisticsStatusPill from './LogisticsStatusPill';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { displayUsd, displayDate, outstandingUsd } from '../../pages/logistics/logisticsOrderDisplay';
 import { getOrder } from '../../api/logistics';
 import LogisticsModal, { LogisticsModalLoading, LogisticsModalError } from './LogisticsModal';
 
@@ -11,7 +14,7 @@ import LogisticsModal, { LogisticsModalLoading, LogisticsModalError } from './Lo
  * OrderDetailPage renders the complete view.
  */
 export default function OrderPreview({ id, open, onClose }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -34,9 +37,8 @@ export default function OrderPreview({ id, open, onClose }) {
     }
   }, [open, load]);
 
-  const balanceDue = order
-    ? Math.max(0, parseFloat(order.final_due_usd || 0) - parseFloat(order.final_paid_usd || 0))
-    : 0;
+  const depositRemaining = order ? outstandingUsd(order.deposit_due_usd, order.deposit_paid_usd) : null;
+  const finalRemaining = order ? outstandingUsd(order.final_due_usd, order.final_paid_usd) : null;
 
   return (
     <LogisticsModal
@@ -51,7 +53,7 @@ export default function OrderPreview({ id, open, onClose }) {
         <LogisticsModalError message={tx('logistics.modal.notFound', 'This item could not be found.')} />
       )}
       {!loading && !error && order && (
-        <div className="lxm-summary">
+        <div className="lxm-summary logistics-experience logistics-order-preview">
           <div className="lxm-summary-row">
             <span className="lxm-summary-label">{tx('logistics.modal.order.status', 'Status')}</span>
             <span className="lxm-summary-value">
@@ -67,19 +69,21 @@ export default function OrderPreview({ id, open, onClose }) {
             <span className="lxm-summary-value">{order.qty_ordered ?? '—'}</span>
           </div>
           <div className="lxm-summary-row">
-            <span className="lxm-summary-label">{tx('logistics.modal.order.total', 'Order total')}</span>
+            <span className="lxm-summary-label">{tx('logistics.orderDetail.finance.productTotal', 'Product total')}</span>
             <span className="lxm-summary-value">
-              {order.total_product_usd ? `$${parseFloat(order.total_product_usd).toFixed(2)}` : '—'}
+              {displayUsd(order.total_product_usd, i18n.language)}
             </span>
           </div>
           <div className="lxm-summary-row">
-            <span className="lxm-summary-label">{tx('logistics.modal.order.balanceDue', 'Balance due')}</span>
-            <span className="lxm-summary-value">${balanceDue.toFixed(2)}</span>
+            <span className="lxm-summary-label">{tx('logistics.checkout.schedule.deposit', 'Deposit')} · {tx('logistics.orderDetail.totals.remaining', 'Remaining')}</span>
+            <span className="lxm-summary-value">{displayUsd(depositRemaining, i18n.language)}</span>
+          </div>
+          <div className="lxm-summary-row"><span className="lxm-summary-label">{tx('logistics.checkout.schedule.final', 'Final balance')} · {tx('logistics.orderDetail.totals.remaining', 'Remaining')}</span><span className="lxm-summary-value">{displayUsd(finalRemaining, i18n.language)}</span>
           </div>
           <div className="lxm-summary-row">
             <span className="lxm-summary-label">{tx('logistics.modal.order.expectedArrival', 'Expected arrival')}</span>
             <span className="lxm-summary-value">
-              {order.expected_arrival_date ? new Date(order.expected_arrival_date).toLocaleDateString() : '—'}
+              {displayDate(order.expected_arrival_date, i18n.language)}
             </span>
           </div>
         </div>

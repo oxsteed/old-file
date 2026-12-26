@@ -54,7 +54,7 @@ test("restaurant operations use actual API helpers, explicit stores, correct qui
  `,
     },
     bundle: true,
-    write: false,
+    write: false, loader: { '.css': 'empty' },
     jsx: "automatic",
     plugins: [
       {

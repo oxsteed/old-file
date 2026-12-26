@@ -1,7 +1,9 @@
 import LogisticsStatusPill from './LogisticsStatusPill';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getShipment } from '../../api/logistics';
+import { useAuth } from '../../context/AuthContext';
+import { actualRecord, actualDate, useFulfillmentRead, viewerScope } from './fulfillmentReads';
 import LogisticsModal, { LogisticsModalLoading, LogisticsModalError } from './LogisticsModal';
 
 
@@ -11,28 +13,20 @@ import LogisticsModal, { LogisticsModalLoading, LogisticsModalError } from './Lo
  * ShipmentDetailPage renders the complete view.
  */
 export default function ShipmentPreview({ id, open, onClose }) {
-  const { t } = useTranslation();
+  const { user } = useAuth();
+  if (!open || !id) return null;
+  const scope = JSON.stringify([viewerScope(user), id]);
+  return <ScopedShipmentPreview key={scope} id={id} open={open} onClose={onClose} scope={scope}/>;
+}
+function ScopedShipmentPreview({id,open,onClose,scope}) {
+  const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
-  const [shipment, setShipment] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const load = useCallback(() => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    getShipment(id)
-      .then((r) => setShipment(r.data || null))
-      .catch((err) => setError(err.response?.data?.error || tx('logistics.modal.loadError', "Couldn't load this preview.")))
-      .finally(() => setLoading(false));
-  }, [id, t]);
-
-  useEffect(() => {
-    if (open) {
-      setShipment(null);
-      load();
-    }
-  }, [open, load]);
+  const query = useCallback(async () => actualRecord(await getShipment(id), id), [id]);
+  const read = useFulfillmentRead(scope, query);
+  const shipment = read.data;
+  const loading = read.status === 'loading';
+  const error = read.status === 'error' ? tx('logistics.modal.loadError', "Couldn't load this preview.") : null;
+  const load = read.refresh;
 
   return (
     <LogisticsModal
@@ -43,15 +37,15 @@ export default function ShipmentPreview({ id, open, onClose }) {
     >
       {loading && <LogisticsModalLoading />}
       {!loading && error && <LogisticsModalError message={error} onRetry={load} />}
-      {!loading && !error && !shipment && (
+      {read.status === 'not_found' && (
         <LogisticsModalError message={tx('logistics.modal.notFound', 'This item could not be found.')} />
       )}
-      {!loading && !error && shipment && (
+      {read.status === 'ready' && shipment && (
         <div className="lxm-summary">
           <div className="lxm-summary-row">
             <span className="lxm-summary-label">{tx('logistics.modal.shipment.status', 'Status')}</span>
             <span className="lxm-summary-value">
-              <LogisticsStatusPill status={shipment.status} />
+              <LogisticsStatusPill status={shipment.status} label={shipment.status ? t('logistics.status.'+shipment.status,{defaultValue:t('logisticsFulfillment.status.'+shipment.status,{defaultValue:shipment.status.replace(/_/g,' ')})}) : undefined}/>
             </span>
           </div>
           <div className="lxm-summary-row">
@@ -73,7 +67,7 @@ export default function ShipmentPreview({ id, open, onClose }) {
           <div className="lxm-summary-row">
             <span className="lxm-summary-label">{tx('logistics.modal.shipment.eta', 'ETA')}</span>
             <span className="lxm-summary-value">
-              {shipment.eta ? new Date(shipment.eta).toLocaleDateString() : '—'}
+              {actualDate(shipment.eta,i18n.resolvedLanguage||i18n.language)}
             </span>
           </div>
         </div>

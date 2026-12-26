@@ -81,7 +81,7 @@ describe('getStatementCenter service', () => {
         return { rows: [{ is_enabled: true }] };
       }
       if (sql.includes('credit_statement_documents')) {
-        return { rows: [{ id: 'doc-1', currency_code: 'USD', period_from: '2026-09-01', period_to: '2026-09-30', document }] };
+        return { rows: [{ id: 'doc-1', account_id: 7, currency_code: 'USD', period_from: '2026-09-01', period_to: '2026-09-30', document }] };
       }
       return { rows: [] };
     });
@@ -103,6 +103,35 @@ describe('getStatementCenter service', () => {
     expect(credit.scopes).toHaveLength(1);
     expect(credit.scopes[0].latestDocumentId).toBe('doc-1');
     expect(credit.scopes[0].accountId).toBe('7');
+  });
+
+  test('same-currency wallets use their own issued months and latest correction, even after closure', async () => {
+    mockQuery.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM food_customer_wallet_accounts w')) return { rows: [
+        { id: 82, restaurant_id: 9, status: 'active', currency_code: 'USD' },
+        { id: 83, restaurant_id: 10, status: 'closed', currency_code: 'USD' },
+        { id: 84, restaurant_id: 11, status: 'active', currency_code: 'USD' },
+      ] };
+      if (sql.includes('FROM credit_statement_documents') && params[1] === 'restaurant') return { rows: [
+        { id: 'a', account_id: 82, currency_code: 'USD', period_to: '2026-09-30',
+          document: { closingBalanceCents: 100 }, version_id: 'correction', version_state: 'staged',
+          revised: { closingMinor: 75 } },
+        { id: 'b', account_id: 83, currency_code: 'USD', period_to: '2026-08-31',
+          document: { closingBalanceCents: 0 } },
+        { id: 'c', account_id: 82, currency_code: 'USD', period_to: '2026-07-31',
+          document: { closingBalanceCents: 20 } },
+      ] };
+      return { rows: [] };
+    });
+    const { scopes } = (await realGetStatementCenter(CUSTOMER)).products.restaurantCredit;
+    expect(scopes[0].months).toEqual([
+      { period: '2026-09', figures: { opening: null, closing: 75 }, corrected: true, preparing: true },
+      { period: '2026-07', figures: { opening: null, closing: 20 }, corrected: false, preparing: false },
+    ]);
+    expect(scopes[1]).toMatchObject({ readOnly: true, latestDocumentId: 'b', latestPeriod: '2026-08' });
+    expect(scopes[1].months[0].figures.closing).toBe(0);
+    expect(scopes[2]).toMatchObject({ latestDocumentId: null, latestPeriod: null, months: [] });
+    expect(scopes[2].summary.lastPeriodDebits).toBeNull();
   });
 
   test('multi-currency accounts keep currencies separate', async () => {
@@ -131,7 +160,7 @@ describe('getStatementCenter service', () => {
         return { rows: [{ id: 7, currency_code: 'USD', balance_cents: 0, status: 'active' }] };
       }
       if (sql.includes("key = 'oxsteed_credit_enabled'")) return { rows: [{ is_enabled: true }] };
-      if (sql.includes('statement_account_jobs')) return { rows: [{ '?column?': 1 }] };
+      if (sql.includes('statement_account_jobs')) return { rows: [{ account_id: 7, currency_code: 'USD' }] };
       return { rows: [] };
     });
     const result = await realGetStatementCenter(CUSTOMER);

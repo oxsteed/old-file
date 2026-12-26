@@ -321,7 +321,7 @@ export default function MediaCreatorPage() {
           ) : user ? (
             <div className="media-creator-actions">
               <button type="button" className="media-secondary-button" onClick={() => openApplications(gig)} data-track="ui.3080bca441.6">{t('media.creator.reviewApplications')}</button>
-              {['open', 'awarded', 'in_progress', 'submitted'].includes(gig.status) && <button type="button" className="media-secondary-button" onClick={() => cancelGig(gig.id)} disabled={submitting || openReview('gig', gig.id)} data-track="ui.3080bca441.7">{t('media.creator.cancel', { defaultValue: 'Cancel' })}</button>}
+              {['open', 'awarded', 'in_progress', 'submitted'].includes(gig.status) && <button type="button" className="media-secondary-button" onClick={() => cancelGig(gig.id)} disabled={submitting || openReview('gig', gig.id)} data-track="ui.3080bca441.7">{t('media.creator.cancel')}</button>}
             </div>
           ) : null}
         </article>

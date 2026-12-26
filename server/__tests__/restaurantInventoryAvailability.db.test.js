@@ -64,17 +64,19 @@ if (rawUrl) {
       CREATE TEMP TABLE restaurant_inventory_order_reservations (
         id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, location_id BIGINT, inventory_item_id BIGINT,
         food_order_id BIGINT, food_order_item_id BIGINT, menu_item_id BIGINT,
-        quantity NUMERIC(12,3), status TEXT DEFAULT 'reserved', expires_at TIMESTAMPTZ, released_at TIMESTAMPTZ, consumed_at TIMESTAMPTZ);
+        quantity NUMERIC(12,3), status TEXT DEFAULT 'reserved', expires_at TIMESTAMPTZ, released_at TIMESTAMPTZ, consumed_at TIMESTAMPTZ,
+        restored_quantity NUMERIC(12,3) DEFAULT 0);
       CREATE TEMP TABLE restaurant_inventory_lots (
         id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, inventory_item_id BIGINT,
         location_id BIGINT, lot_number VARCHAR(120),
         quantity NUMERIC(12,3) NOT NULL DEFAULT 0, received_quantity NUMERIC(12,3) NOT NULL DEFAULT 0,
-        expires_at TIMESTAMPTZ, status VARCHAR(20) DEFAULT 'active', receipt_id BIGINT, received_by UUID,
+        expires_at TIMESTAMPTZ, status VARCHAR(20) DEFAULT 'active', receipt_id BIGINT, received_by UUID, transfer_id BIGINT,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_lot_consumptions (
         id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, lot_id BIGINT,
         inventory_item_id BIGINT, food_order_id BIGINT,
-        quantity NUMERIC(12,3) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
+        quantity NUMERIC(12,3) NOT NULL, restored_quantity NUMERIC(12,3) DEFAULT 0,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
       CREATE TEMP TABLE restaurant_store_menu_overrides (
         restaurant_id BIGINT, location_id BIGINT, menu_item_id BIGINT,
         price_cents INTEGER,
@@ -103,7 +105,19 @@ if (rawUrl) {
       INSERT INTO food_menu_categories VALUES (1,3,'Mains',0,TRUE);
       CREATE TEMP TABLE food_orders (id BIGINT, restaurant_id BIGINT, location_id BIGINT,
         total_cents BIGINT, created_at TIMESTAMPTZ, payment_status TEXT, status TEXT);
-      CREATE TEMP TABLE food_order_items (order_id BIGINT, menu_item_id BIGINT, quantity NUMERIC);
+      CREATE TEMP TABLE food_order_items (order_id BIGINT, menu_item_id BIGINT, quantity NUMERIC, id BIGSERIAL);
+      CREATE TEMP TABLE restaurant_inventory_modifier_mappings (
+        restaurant_id BIGINT, modifier_id BIGINT, inventory_item_id BIGINT,
+        auto_manage BOOLEAN DEFAULT TRUE, required_quantity NUMERIC,
+        conversion_factor NUMERIC DEFAULT 1, yield_percent NUMERIC DEFAULT 100);
+      CREATE TEMP TABLE food_order_item_modifiers (id BIGSERIAL, order_item_id BIGINT, modifier_id BIGINT);
+      CREATE TEMP TABLE restaurant_inventory_refund_restores (
+        id BIGSERIAL, restaurant_id BIGINT, location_id BIGINT, food_order_id BIGINT,
+        food_order_item_id BIGINT, dish_quantity INTEGER, idempotency_key TEXT,
+        payload_hash TEXT, actor_user_id UUID, created_at TIMESTAMPTZ DEFAULT NOW());
+      CREATE TEMP TABLE restaurant_pos_payments (
+        id BIGSERIAL, restaurant_id BIGINT, food_order_id BIGINT, payment_type TEXT,
+        amount_cents INTEGER, status TEXT, metadata JSONB DEFAULT '{}'::jsonb);
       INSERT INTO food_menu_items (id,restaurant_id,name,is_available,manual_available,inventory_available,inventory_availability_state,updated_at) VALUES (41,3,'Burger',TRUE,TRUE,TRUE,'available',NOW());
       INSERT INTO restaurant_inventory_items (id, restaurant_id, location_id, name, quantity, low_stock_threshold, is_active) VALUES
         (17,3,101,'Store A buns',0,0,TRUE), (18,3,202,'Store B buns',10,0,TRUE);

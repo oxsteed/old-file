@@ -60,7 +60,8 @@ function sanitizeMeta(obj) {
     'totp', 'query_norm', 'props',
     'stepupcode', 'mfacode', 'currentpin', 'activationcode', 'code_hash', 'binding_hash', 'pin_hash', 'pin_salt',
     'didit_token', 'checkr_token', 'twilio_token',
-    'aws_secret', 'redis_url', 'database_url'
+    'aws_secret', 'redis_url', 'database_url',
+    'private_key', 'pepper', 'webhook', 'dsn', 'signature_data', 'blind_index'
   ];
 
   // Deep clone and redact

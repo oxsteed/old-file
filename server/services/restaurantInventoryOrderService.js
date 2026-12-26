@@ -5,7 +5,7 @@ const pool = require('../db');
 const { syncMappedMenuAvailability } = require('./restaurantInventoryAvailabilityService');
 const { logInventoryAudit } = require('./restaurantInventoryAuditService');
 const {
-  lotTotalsSubquery, usableFromParts, consumeUsableLots, createLot, round3,
+  lotTotalsSubquery, usableFromParts, consumeUsableLots, createLot, round3, payloadHash,
 } = require('./restaurantInventoryStockService');
 
 function asPositiveNumber(value) {
@@ -451,40 +451,75 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
   return { consumed: reservations.length };
 }
 
-// Design-review item 54: restore stock consumed by a completed order when
-// that order is later cancelled or refunded. Only 'consumed' reservations
-// are selected, so a second call restores nothing (idempotent). No new
-// status or adjustment-type values: the reservation returns to 'released'
-// and the stock movement is a 'correction'. A restored row keeps both
-// consumed_at and released_at set, which distinguishes it from a
+// Design-review item 54 + D-2700: restore stock consumed by a completed
+// order when that order is later cancelled or refunded, in full or in
+// dish-unit slices for a POS partial refund. Only 'consumed' reservations
+// are selected. restored_quantity on the reservation and on each lot
+// consumption is the cumulative guard: a replay, a second partial refund,
+// or a later full cancel-restore restores only the remainder. The
+// reservation flips to 'released' only when fully restored; the stock
+// movement is a 'correction' adjustment either way. A restored row keeps
+// both consumed_at and released_at set, which distinguishes it from a
 // never-consumed release (released_at set, consumed_at null).
-async function restoreInventoryForOrder(client, { restaurantId, orderId, locationId = null, actorUserId = null, businessId = null }) {
-  const params = [restaurantId, orderId];
-  const locationFilter = locationId ? ` AND r.location_id = $${params.push(locationId)}` : '';
-  const { rows: reservations } = await client.query(
-    `SELECT r.id, r.inventory_item_id, r.quantity, r.location_id,
-            rii.name AS inventory_item_name, rii.location_id AS item_location_id,
-            rii.is_active AS item_is_active, rii.deleted_at AS item_deleted_at
-       FROM restaurant_inventory_order_reservations r
-       JOIN restaurant_inventory_items rii
-         ON rii.id = r.inventory_item_id AND rii.restaurant_id = r.restaurant_id
-      WHERE r.restaurant_id = $1 AND r.food_order_id = $2 AND r.status = 'consumed'${locationFilter}
-      ORDER BY r.inventory_item_id, r.id
-      FOR UPDATE OF r, rii`,
-    params
-  );
-  if (!reservations.length) return { restored: 0, signals: [] };
 
+function normalizeRestockItems(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (!Array.isArray(raw) || !raw.length || raw.length > 100) {
+    throw new AppError('Validation failed', 400, 'validation_failed', {
+      restockItems: 'Must be a non-empty list of order lines to restock',
+    });
+  }
+  const byItem = new Map();
+  for (const entry of raw) {
+    const orderItemId = Number(entry?.orderItemId ?? entry?.order_item_id ?? entry?.id);
+    const quantity = Number(entry?.quantity);
+    if (!Number.isInteger(orderItemId) || orderItemId <= 0
+      || !Number.isInteger(quantity) || quantity <= 0 || quantity > 10000) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        restockItems: 'Each restock line needs a valid order item and a positive whole quantity',
+      });
+    }
+    byItem.set(orderItemId, (byItem.get(orderItemId) || 0) + quantity);
+  }
+  return [...byItem.entries()]
+    .map(([orderItemId, quantity]) => ({ orderItemId, quantity }))
+    .sort((a, b) => a.orderItemId - b.orderItemId);
+}
+
+function restockPayloadHash(lines) {
+  return payloadHash({ restockItems: lines });
+}
+
+// Shared slice core. `slices` maps reservation id -> ingredient quantity to
+// restore now (already validated against the reservation remainder).
+async function restoreReservationSlices(client, {
+  restaurantId, orderId, locationId = null, actorUserId = null, businessId = null,
+  reservations, slices, noteFor,
+}) {
   const restoredInventoryItemIds = [];
   const signals = [];
   // Lot consumptions are keyed by (food_order_id, inventory_item_id), not
   // by reservation, and one order can hold several reservations for the
-  // same item (one per order line). Restoring lots per reservation would
-  // replay the same consumption rows twice, so each consumption row is
-  // restored exactly once per call.
-  const restoredLotConsumptionIds = new Set();
+  // same item (one per order line). Lot restore is therefore budgeted per
+  // item: the lot-backed share of the cumulative restored fraction, so
+  // slices across lines can never replay the same consumption row twice.
+  const itemGroups = new Map();
   for (const reservation of reservations) {
-    const quantity = Number(reservation.quantity);
+    const itemId = Number(reservation.inventory_item_id);
+    const group = itemGroups.get(itemId) || {
+      totalQuantity: 0, alreadyRestored: 0, sliceQuantity: 0, lotBudget: null,
+    };
+    group.totalQuantity = round3(group.totalQuantity + Number(reservation.quantity));
+    group.alreadyRestored = round3(group.alreadyRestored + (Number(reservation.restored_quantity) || 0));
+    group.sliceQuantity = round3(group.sliceQuantity + (slices.get(Number(reservation.id)) || 0));
+    itemGroups.set(itemId, group);
+  }
+  const restoredLotConsumptionIds = new Set();
+  let restoredCount = 0;
+  for (const reservation of reservations) {
+    const quantity = round3(slices.get(Number(reservation.id)) || 0);
+    if (quantity <= 0) continue;
+    restoredCount += 1;
     const { rows: [updatedItem] } = await client.query(
       `UPDATE restaurant_inventory_items
           SET quantity = quantity + $1, updated_at = NOW()
@@ -507,21 +542,20 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
         reservation.inventory_item_name,
         quantity,
         updatedItem.quantity,
-        `Restored after cancellation/refund of food order #${orderId}${
-          reservation.item_deleted_at || reservation.item_is_active === false
-            ? ' (item is deleted/inactive; manager review needed)' : ''}`,
+        noteFor(reservation),
         actorUserId,
         orderId,
         reservation.item_location_id ?? reservation.location_id ?? locationId,
       ]
     );
     const { rows: lotConsumptions } = await client.query(
-      `SELECT c.id, c.lot_id, c.quantity,
+      `SELECT c.id, c.lot_id, c.quantity, c.restored_quantity,
               l.status AS lot_status, l.lot_number, l.expires_at,
               l.location_id AS lot_location_id, l.receipt_id
          FROM restaurant_inventory_lot_consumptions c
          LEFT JOIN restaurant_inventory_lots l ON l.id = c.lot_id
-        WHERE c.food_order_id = $1 AND c.inventory_item_id = $2`,
+        WHERE c.food_order_id = $1 AND c.inventory_item_id = $2
+        ORDER BY c.id ASC`,
       [orderId, reservation.inventory_item_id]
     );
     if (reservation.item_deleted_at || reservation.item_is_active === false) {
@@ -533,9 +567,24 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
         needsManagerReview: true,
       });
     }
+    const group = itemGroups.get(Number(reservation.inventory_item_id));
+    if (group.lotBudget == null) {
+      const lotTotal = round3(lotConsumptions.reduce((sum, c) => sum + Number(c.quantity), 0));
+      const lotAlready = round3(lotConsumptions.reduce(
+        (sum, c) => sum + (Number(c.restored_quantity) || 0), 0));
+      const fraction = group.totalQuantity > 0
+        ? Math.min(1, (group.alreadyRestored + group.sliceQuantity) / group.totalQuantity)
+        : 0;
+      group.lotBudget = Math.max(0, round3(round3(lotTotal * fraction) - lotAlready));
+    }
     for (const consumption of lotConsumptions) {
+      if (group.lotBudget <= 0) break;
       if (restoredLotConsumptionIds.has(Number(consumption.id))) continue;
+      const remaining = round3(Number(consumption.quantity) - (Number(consumption.restored_quantity) || 0));
+      const take = round3(Math.min(remaining, group.lotBudget));
+      if (take <= 0) continue;
       restoredLotConsumptionIds.add(Number(consumption.id));
+      group.lotBudget = round3(group.lotBudget - take);
       if (consumption.expires_at && new Date(consumption.expires_at).getTime() <= Date.now()) {
         signals.push({
           inventoryItemId: Number(reservation.inventory_item_id),
@@ -543,7 +592,7 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
           reason: 'restored_lot_expired',
           lotId: consumption.lot_id ? Number(consumption.lot_id) : null,
           expiresAt: consumption.expires_at,
-          quantity: Number(consumption.quantity),
+          quantity: take,
           needsManagerReview: true,
         });
       } else if (consumption.lot_status && consumption.lot_status !== 'active') {
@@ -552,14 +601,20 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
           inventoryItemName: reservation.inventory_item_name,
           reason: 'original_lot_held_or_written_off',
           lotId: consumption.lot_id ? Number(consumption.lot_id) : null,
-          quantity: Number(consumption.quantity),
+          quantity: take,
           needsManagerReview: true,
         });
       }
       if (consumption.lot_status === 'active') {
         await client.query(
-          `UPDATE restaurant_inventory_lots SET quantity = quantity + $1, updated_at = NOW() WHERE id = $2`,
-          [Number(consumption.quantity), consumption.lot_id]
+          `WITH consumption AS (
+             UPDATE restaurant_inventory_lot_consumptions
+                SET restored_quantity = restored_quantity + $3
+              WHERE id = $4
+              RETURNING id
+           )
+           UPDATE restaurant_inventory_lots SET quantity = quantity + $1, updated_at = NOW() WHERE id = $2`,
+          [take, consumption.lot_id, take, consumption.id]
         );
       } else {
         // The original lot has since been quarantined or written off.
@@ -567,24 +622,42 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
         // would be invisible to usable stock while on-hand rose; it lands
         // in a fresh active lot carrying the original lot number, expiry,
         // and store, so the trace survives without resurrecting the hold.
+        await client.query(
+          `UPDATE restaurant_inventory_lot_consumptions
+              SET restored_quantity = restored_quantity + $1
+            WHERE id = $2`,
+          [take, consumption.id]
+        );
         await createLot(client, {
           restaurantId,
           inventoryItemId: reservation.inventory_item_id,
           locationId: consumption.lot_location_id ?? locationId,
           lotNumber: consumption.lot_number,
-          quantity: Number(consumption.quantity),
+          quantity: take,
           expiresAt: consumption.expires_at,
           receiptId: consumption.receipt_id,
           receivedBy: actorUserId,
         });
       }
     }
-    await client.query(
-      `UPDATE restaurant_inventory_order_reservations
-          SET status = 'released', released_at = COALESCE(released_at, NOW())
-        WHERE id = $1 AND status = 'consumed'`,
-      [reservation.id]
-    );
+    const restoredAfter = round3((Number(reservation.restored_quantity) || 0) + quantity);
+    const fullyRestored = restoredAfter >= round3(Number(reservation.quantity));
+    if (fullyRestored) {
+      await client.query(
+        `UPDATE restaurant_inventory_order_reservations
+            SET status = 'released', released_at = COALESCE(released_at, NOW()),
+                restored_quantity = $2
+          WHERE id = $1 AND status = 'consumed'`,
+        [reservation.id, restoredAfter]
+      );
+    } else {
+      await client.query(
+        `UPDATE restaurant_inventory_order_reservations
+            SET restored_quantity = $2
+          WHERE id = $1 AND status = 'consumed'`,
+        [reservation.id, restoredAfter]
+      );
+    }
     restoredInventoryItemIds.push(reservation.inventory_item_id);
   }
   // Restore signals are manager-review facts (expired lot, held lot,
@@ -614,7 +687,271 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
     }
   }
   await refreshMenuAvailability(client, restaurantId, restoredInventoryItemIds, locationId);
-  return { restored: reservations.length, signals };
+  return { restored: restoredCount, signals };
+}
+
+async function loadConsumedReservations(client, { restaurantId, orderId, locationId = null }) {
+  const params = [restaurantId, orderId];
+  const locationFilter = locationId ? ` AND r.location_id = $${params.push(locationId)}` : '';
+  const { rows } = await client.query(
+    `SELECT r.id, r.food_order_item_id, r.inventory_item_id, r.quantity,
+            r.restored_quantity, r.location_id, r.status,
+            rii.name AS inventory_item_name, rii.location_id AS item_location_id,
+            rii.is_active AS item_is_active, rii.deleted_at AS item_deleted_at
+       FROM restaurant_inventory_order_reservations r
+       JOIN restaurant_inventory_items rii
+         ON rii.id = r.inventory_item_id AND rii.restaurant_id = r.restaurant_id
+      WHERE r.restaurant_id = $1 AND r.food_order_id = $2
+        AND (r.status = 'consumed' OR (r.status = 'released' AND r.restored_quantity > 0))${locationFilter}
+      ORDER BY r.inventory_item_id, r.id
+      FOR UPDATE OF r, rii`,
+    params
+  );
+  return rows;
+}
+
+async function restoreInventoryForOrder(client, { restaurantId, orderId, locationId = null, actorUserId = null, businessId = null }) {
+  const reservations = await loadConsumedReservations(client, { restaurantId, orderId, locationId });
+  if (!reservations.length) return { restored: 0, signals: [] };
+  const slices = new Map(reservations.map((reservation) => [
+    Number(reservation.id),
+    round3(Number(reservation.quantity) - (Number(reservation.restored_quantity) || 0)),
+  ]));
+  return restoreReservationSlices(client, {
+    restaurantId, orderId, locationId, actorUserId, businessId, reservations, slices,
+    noteFor: (reservation) => `Restored after cancellation/refund of food order #${orderId}${
+      reservation.item_deleted_at || reservation.item_is_active === false
+        ? ' (item is deleted/inactive; manager review needed)' : ''}`,
+  });
+}
+
+// D-2700/D-2701: POS partial-refund restock. Money never infers stock: the
+// operator names the dish units that physically came back, and only those
+// units' ingredient share is restored, in the same transaction as the
+// refund money leg. Cumulative dish units per line can never exceed the
+// line quantity; a line whose stock was never consumed (still reserved or
+// already released) fails closed before any money moves, because restocking
+// it would invent ingredients. Lines with no recipe mapping restore
+// nothing and are recorded as such. Replay is keyed by the refund
+// idempotency key: the same key with the same lines returns the recorded
+// restore, the same key with different lines is a conflict.
+async function restoreInventoryForRefundLines(client, {
+  restaurantId, orderId, locationId = null, actorUserId = null, businessId = null,
+  restockItems, idempotencyKey,
+}) {
+  const lines = normalizeRestockItems(restockItems);
+  if (!lines) return null;
+  if (!idempotencyKey) {
+    throw new AppError('Idempotency-Key is required to restock a refund', 400, 'idempotency_key_required');
+  }
+  const hash = restockPayloadHash(lines);
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+    [`inventory-restock:${restaurantId}:${idempotencyKey}`]);
+  const { rows: existing } = await client.query(
+    `SELECT food_order_id, food_order_item_id, dish_quantity, payload_hash
+       FROM restaurant_inventory_refund_restores
+      WHERE restaurant_id = $1 AND idempotency_key = $2
+      ORDER BY food_order_item_id ASC`,
+    [restaurantId, idempotencyKey]
+  );
+  if (existing.length) {
+    if (existing.some((row) => Number(row.food_order_id) !== Number(orderId) || row.payload_hash !== hash)) {
+      throw new AppError(
+        'Idempotency-Key was already used for a different restock request',
+        409, 'idempotency_key_conflict'
+      );
+    }
+    return {
+      replayed: true,
+      lines: existing.map((row) => ({
+        orderItemId: Number(row.food_order_item_id), quantity: Number(row.dish_quantity),
+      })),
+      restored: 0,
+      signals: [],
+    };
+  }
+
+  const { rows: orderItems } = await client.query(
+    `SELECT id, quantity FROM food_order_items WHERE order_id = $1 AND id = ANY($2::bigint[]) FOR UPDATE`,
+    [orderId, lines.map((line) => line.orderItemId)]
+  );
+  if (orderItems.length !== lines.length) {
+    throw new AppError('Validation failed', 400, 'validation_failed', {
+      restockItems: 'Some restock lines do not belong to this order',
+    });
+  }
+  const { rows: prior } = await client.query(
+    `SELECT food_order_item_id, COALESCE(SUM(dish_quantity), 0)::int AS dish_quantity
+       FROM restaurant_inventory_refund_restores
+      WHERE restaurant_id = $1 AND food_order_id = $2
+      GROUP BY food_order_item_id`,
+    [restaurantId, orderId]
+  );
+  const priorByItem = new Map(prior.map((row) => [Number(row.food_order_item_id), Number(row.dish_quantity)]));
+  // Dish units promised by a pending processor card refund are already
+  // spoken for: a generic leg restocking them now would strand the card
+  // leg's restock at settlement. A promise under this same key is this
+  // restock itself (shared-key legs), not a second claim.
+  const { rows: pendingPromises } = await client.query(
+    `SELECT idempotency_key, metadata FROM restaurant_pos_payments
+      WHERE restaurant_id = $1 AND food_order_id = $2
+        AND payment_type = 'refund' AND status = 'pending'
+        AND metadata ? 'inventoryRestock'`,
+    [restaurantId, orderId]
+  );
+  for (const payment of pendingPromises) {
+    if (payment.idempotency_key === idempotencyKey) continue;
+    for (const entry of payment.metadata?.inventoryRestock?.lines || []) {
+      const itemId = Number(entry.orderItemId);
+      priorByItem.set(itemId, (priorByItem.get(itemId) || 0) + Number(entry.quantity || 0));
+    }
+  }
+  for (const line of lines) {
+    const orderItem = orderItems.find((item) => Number(item.id) === line.orderItemId);
+    const already = priorByItem.get(line.orderItemId) || 0;
+    if (already + line.quantity > Number(orderItem.quantity)) {
+      throw new AppError(
+        'Restock quantity exceeds the units sold on this line',
+        409, 'inventory_restock_exceeds_line',
+        { orderItemId: line.orderItemId, lineQuantity: Number(orderItem.quantity), alreadyRestocked: already }
+      );
+    }
+    line.cumulativeQuantity = already + line.quantity;
+    line.lineQuantity = Number(orderItem.quantity);
+  }
+
+  const reservations = await loadConsumedReservations(client, { restaurantId, orderId, locationId });
+  const reservationsByOrderItem = new Map();
+  for (const reservation of reservations) {
+    const list = reservationsByOrderItem.get(Number(reservation.food_order_item_id)) || [];
+    list.push(reservation);
+    reservationsByOrderItem.set(Number(reservation.food_order_item_id), list);
+  }
+  // A restocked line with reservations in any other state was never
+  // consumed (or was already fully restored by a cancel): refuse rather
+  // than invent stock. Lines with no reservations at all have no recipe
+  // mapping and restore nothing.
+  const { rows: otherStates } = await client.query(
+    `SELECT DISTINCT food_order_item_id FROM restaurant_inventory_order_reservations
+      WHERE restaurant_id = $1 AND food_order_id = $2 AND status <> 'consumed'
+        AND food_order_item_id = ANY($3::bigint[])`,
+    [restaurantId, orderId, lines.map((line) => line.orderItemId)]
+  );
+  const otherStateItems = new Set(otherStates.map((row) => Number(row.food_order_item_id)));
+  const slices = new Map();
+  for (const line of lines) {
+    const lineReservations = reservationsByOrderItem.get(line.orderItemId) || [];
+    if (lineReservations.some((r) => r.status === 'released')
+      || (!lineReservations.length && otherStateItems.has(line.orderItemId))) {
+      throw new AppError(
+        'This line was never consumed from inventory, so it cannot be restocked',
+        409, 'inventory_restock_not_consumed', { orderItemId: line.orderItemId }
+      );
+    }
+    for (const reservation of lineReservations.filter((r) => r.status === 'consumed')) {
+      // Cumulative rounding: the ingredient target for the cumulative dish
+      // units minus what earlier slices already restored, so the final
+      // unit restores the exact remainder with no drift.
+      const target = line.cumulativeQuantity >= line.lineQuantity
+        ? Number(reservation.quantity)
+        : round3(Number(reservation.quantity) * line.cumulativeQuantity / line.lineQuantity);
+      const slice = round3(target - (Number(reservation.restored_quantity) || 0));
+      if (slice < 0) {
+        throw new AppError('Inventory changed before this refund could restock', 409,
+          'inventory_consistency_conflict', { orderItemId: line.orderItemId });
+      }
+      slices.set(Number(reservation.id), slice);
+    }
+  }
+
+  for (const line of lines) {
+    await client.query(
+      `INSERT INTO restaurant_inventory_refund_restores
+         (restaurant_id, location_id, food_order_id, food_order_item_id,
+          dish_quantity, idempotency_key, payload_hash, actor_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [restaurantId, locationId, orderId, line.orderItemId, line.quantity, idempotencyKey, hash, actorUserId]
+    );
+  }
+  const result = await restoreReservationSlices(client, {
+    restaurantId, orderId, locationId, actorUserId, businessId, reservations, slices,
+    noteFor: () => `Restocked after partial refund of food order #${orderId}`,
+  });
+  return {
+    replayed: false,
+    lines: lines.map((line) => ({ orderItemId: line.orderItemId, quantity: line.quantity })),
+    restored: result.restored,
+    signals: result.signals,
+  };
+}
+
+// Read-only feasibility check for refund legs whose money moves outside the
+// transaction first (processor card refunds): validates the same bounds
+// without mutating, counting restocks already promised by pending card
+// refunds so two pending refunds cannot promise the same dish unit twice.
+async function assertRestockFeasible(client, { restaurantId, orderId, restockItems, excludePaymentId = null }) {
+  const lines = normalizeRestockItems(restockItems);
+  if (!lines) return null;
+  const { rows: orderItems } = await client.query(
+    `SELECT id, quantity FROM food_order_items WHERE order_id = $1 AND id = ANY($2::bigint[])`,
+    [orderId, lines.map((line) => line.orderItemId)]
+  );
+  if (orderItems.length !== lines.length) {
+    throw new AppError('Validation failed', 400, 'validation_failed', {
+      restockItems: 'Some restock lines do not belong to this order',
+    });
+  }
+  const { rows: prior } = await client.query(
+    `SELECT food_order_item_id, COALESCE(SUM(dish_quantity), 0)::int AS dish_quantity
+       FROM restaurant_inventory_refund_restores
+      WHERE restaurant_id = $1 AND food_order_id = $2
+      GROUP BY food_order_item_id`,
+    [restaurantId, orderId]
+  );
+  const promised = new Map(prior.map((row) => [Number(row.food_order_item_id), Number(row.dish_quantity)]));
+  const { rows: pending } = await client.query(
+    `SELECT id, metadata FROM restaurant_pos_payments
+      WHERE restaurant_id = $1 AND food_order_id = $2
+        AND payment_type = 'refund' AND status = 'pending'
+        AND metadata ? 'inventoryRestock'`,
+    [restaurantId, orderId]
+  );
+  for (const payment of pending) {
+    if (excludePaymentId && Number(payment.id) === Number(excludePaymentId)) continue;
+    const promisedLines = payment.metadata?.inventoryRestock?.lines || [];
+    for (const entry of promisedLines) {
+      const itemId = Number(entry.orderItemId);
+      promised.set(itemId, (promised.get(itemId) || 0) + Number(entry.quantity || 0));
+    }
+  }
+  for (const line of lines) {
+    const orderItem = orderItems.find((item) => Number(item.id) === line.orderItemId);
+    if ((promised.get(line.orderItemId) || 0) + line.quantity > Number(orderItem.quantity)) {
+      throw new AppError(
+        'Restock quantity exceeds the units sold on this line',
+        409, 'inventory_restock_exceeds_line',
+        { orderItemId: line.orderItemId, lineQuantity: Number(orderItem.quantity) }
+      );
+    }
+  }
+  const { rows: states } = await client.query(
+    `SELECT food_order_item_id, status, COUNT(*)::int AS n
+       FROM restaurant_inventory_order_reservations
+      WHERE restaurant_id = $1 AND food_order_id = $2
+        AND food_order_item_id = ANY($3::bigint[])
+      GROUP BY food_order_item_id, status`,
+    [restaurantId, orderId, lines.map((line) => line.orderItemId)]
+  );
+  for (const line of lines) {
+    const lineStates = states.filter((row) => Number(row.food_order_item_id) === line.orderItemId);
+    if (lineStates.length && !lineStates.some((row) => row.status === 'consumed')) {
+      throw new AppError(
+        'This line was never consumed from inventory, so it cannot be restocked',
+        409, 'inventory_restock_not_consumed', { orderItemId: line.orderItemId }
+      );
+    }
+  }
+  return lines;
 }
 
 async function releaseExpiredInventoryReservations() {
@@ -649,5 +986,8 @@ module.exports = {
   releaseInventoryForOrder,
   consumeInventoryForOrder,
   restoreInventoryForOrder,
+  restoreInventoryForRefundLines,
+  assertRestockFeasible,
+  normalizeRestockItems,
   releaseExpiredInventoryReservations,
 };

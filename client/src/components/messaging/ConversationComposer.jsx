@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Plus, Send, Smile, X,
+  CalendarClock, Check, Clock, Image, Loader2, Paperclip, Plus, Send, Smile, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -39,6 +39,8 @@ import './MsgComposer.css';import {
 } from '../../utils/msgMedia';
 import { compressImageFile } from '../../utils/msgMediaImage';
 import './MsgMedia.css';
+import WritingAssistant from '../writing/WritingAssistant';
+import SectionLoadError from '../SectionLoadError';
 
 const MAX_CHARS = 4000;
 const MAX_ALT_TEXT = 200;
@@ -59,6 +61,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   inputRef,
   starters = [],
   showStarters = false,
+  inbox = false,
+  hasBooking = false,
   quickReplies = [],
   // v2 slice 4: persona job actions, rendered first when a job exists
   // (thread-owned: [{ id, label }]); onJobAction(id) runs the existing
@@ -90,6 +94,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const [mention, setMention] = useState(null); // { query, start, activeIndex }
   const [members, setMembers] = useState(null);
   const [scheduled, setScheduled] = useState([]);
+  const [scheduledError, setScheduledError] = useState(false);
+  const [membersError, setMembersError] = useState(false);
   const [scheduleText, setScheduleText] = useState('');
   const [scheduleTime, setScheduleTime] = useState('');
   const [editingScheduledId, setEditingScheduledId] = useState(null);
@@ -137,8 +143,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       const { data } = await api.get(`/messages/conversations/${conversationId}/scheduled`);
       if (conversationIdRef.current !== requestedConversationId) return;
       setScheduled(Array.isArray(data) ? data : []);
+      setScheduledError(false);
     } catch {
-      if (conversationIdRef.current === requestedConversationId) setScheduled([]);
+      // D-3142: stale scheduled tray stays under a named warning.
+      if (conversationIdRef.current === requestedConversationId) setScheduledError(true);
     }
   }, [conversationId]);
 
@@ -165,6 +173,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     setUploadName('');
     setPlusOpen(false);
     setMembers(null);
+    setMembersError(false);
+    setScheduled([]);
+    setScheduledError(false);
     closePopovers();
     loadScheduled();
   }, [conversationId, loadScheduled, closePopovers]);
@@ -187,6 +198,23 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
   };
 
+  const loadMembers = useCallback(() => {
+    if (!conversationId) return;
+    const requestedConversationId = conversationId;
+    api.get(`/messages/conversations/${conversationId}/members`)
+      .then(({ data }) => {
+        if (conversationIdRef.current === requestedConversationId) {
+          setMembers(Array.isArray(data) ? data : []);
+          setMembersError(false);
+        }
+      })
+      .catch(() => {
+        // D-3142: unknown member list is named with retry; it never
+        // renders as nobody to mention.
+        if (conversationIdRef.current === requestedConversationId) setMembersError(true);
+      });
+  }, [conversationId]);
+
   const handleChange = (event) => {
     onChange(event);
     autoResize(event.target);
@@ -194,18 +222,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     const found = parseMentionQuery(event.target.value, caret);
     if (found) {
       setMention({ ...found, activeIndex: 0 });
-      if (members === null && conversationId) {
-        const requestedConversationId = conversationId;
-        api.get(`/messages/conversations/${conversationId}/members`)
-          .then(({ data }) => {
-            if (conversationIdRef.current === requestedConversationId) {
-              setMembers(Array.isArray(data) ? data : []);
-            }
-          })
-          .catch(() => {
-            if (conversationIdRef.current === requestedConversationId) setMembers([]);
-          });
-      }
+      if (members === null && conversationId) loadMembers();
+
     } else {
       setMention(null);
     }
@@ -555,7 +573,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       setEditingScheduledId(null);
       loadScheduled();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('msgComposer.scheduleFailed'));
+      toast.error(t('msgComposer.scheduleFailed'));
     } finally {
       setScheduleSaving(false);
     }
@@ -600,36 +618,61 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {plusOpen && jobActions.length > 0 && !disabled && (
-        <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
-          {jobActions.map((action, index) => (
-            <button
-              key={action.id}
-              type="button"
-              className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
-              onClick={() => onJobAction?.(action.id)} data-track-private
-            >
-              {action.label}
+      {inbox && !plusOpen && !disabled && !showStarters && !(value || '').trim() && (
+        <div className="inbox-replies" role="group" aria-label={t('messages.quickReplies.title')}>
+          {['thanks', hasBooking ? 'gateCode' : 'update', 'soundsGood'].map((key) => (
+            <button type="button" key={key} onClick={() => insertQuickReply(t(`msgShell.inbox.${key}`).replace(/…$/, ' '))} data-track-private>
+              <Check size={12} aria-hidden />{t(`msgShell.inbox.${key}`)}
             </button>
           ))}
         </div>
       )}
-
-      {plusOpen && quickReplies.length > 0 && !disabled && (
-        <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
-          {quickReplies.map((reply, index) => (
-            <button
-              key={`${index}-${reply}`}
-              type="button"
-              className="messages-quick-reply"
-              onClick={() => insertQuickReply(reply)} data-track="ui.ed6bf3c432.2"
-            >
-              {reply}
-            </button>
-          ))}
+      {plusOpen && !disabled && (
+        <div className="msg-plus-panel" role="group" aria-label={t('messages.shell.moreActions')}>
+          {jobActions.length > 0 && (
+            <section className="msg-plus-section" aria-label={t('msgShell.dealTools')}>
+              <h3>{t('msgShell.dealTools')}</h3>
+              <div className="messages-quick-replies messages-job-actions">
+                {jobActions.map((action, index) => (
+                  <button key={action.id} type="button"
+                    className={`messages-quick-reply${index === 0 ? ' messages-quick-reply--primary' : ''}`}
+                    onClick={() => onJobAction?.(action.id)} data-track-private>
+                    {action.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {quickReplies.length > 0 && (
+            <section className="msg-plus-section" aria-label={t('messages.quickReplies.title')}>
+              <h3>{t('messages.quickReplies.title')}</h3>
+              <div className="messages-quick-replies">
+                {quickReplies.map((reply, index) => (
+                  <button key={`${index}-${reply}`} type="button" className="messages-quick-reply"
+                    onClick={() => insertQuickReply(reply)} data-track="ui.ed6bf3c432.2">
+                    {reply}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          {enableTemplates && (
+            <section className="msg-plus-section" aria-label={t('msgComposer.templatesTitle')}>
+              <h3>{t('msgComposer.templatesTitle')}</h3>
+              <MessageTemplates onUse={insertTemplateBody} onClose={() => setPlusOpen(false)} />
+            </section>
+          )}
+          <section className="msg-plus-section" aria-label={t('msgShell.writingTools')}>
+            <h3>{t('msgShell.writingTools')}</h3>
+            <WritingAssistant value={value}
+              onChange={(next) => onChange({ target: { value: next } })}
+              surface="messages" disabled={disabled} />
+          </section>
         </div>
       )}
 
+      {scheduledError ? <SectionLoadError compact onRetry={loadScheduled} /> : null}
+      {mention && membersError ? <SectionLoadError compact onRetry={loadMembers} /> : null}
       {scheduled.length > 0 && (
         <div className="msg-scheduled-tray" aria-label={t('msgComposer.scheduledTitle')}>
           <p className="msg-scheduled-tray-title">{t('msgComposer.scheduledTitle')}</p>
@@ -770,6 +813,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         aria-hidden="true"
       />
 
+      <form className="messages-composer-row" onSubmit={(event) => { event.preventDefault(); submit(); }} data-track="ui.ed6bf3c432.6">
       <div className="messages-composer-tools">
         <button
           type="button"
@@ -790,7 +834,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         >
           {uploading ? <Loader2 size={16} className="animate-spin" /> : <Image size={16} />}
         </button>
-        <button
+        {(!inbox || plusOpen) && <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={disabled || uploading || !conversationId}
@@ -798,9 +842,10 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           title={t('messages.attachFile')} data-track="ui.ed6bf3c432.5"
         >
           <Paperclip size={16} />
-        </button>
-        {plusOpen && (
+        </button>}
+        {(inbox || plusOpen) && (
         <span className="msg-composer-extra-tools">
+          <VoiceRecorder disabled={disabled || uploading || !conversationId} onAttach={handleVoiceAttach} />
           <button
             type="button"
             onClick={() => setPopover(popover === 'emoji' ? null : 'emoji')}
@@ -811,6 +856,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <Smile size={16} aria-hidden />
           </button>
+          {plusOpen && <>
           <button
             type="button"
             onClick={() => setPopover(popover === 'gif' ? null : 'gif')}
@@ -821,7 +867,6 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <span aria-hidden>GIF</span>
           </button>
-          <VoiceRecorder disabled={disabled || uploading || !conversationId} onAttach={handleVoiceAttach} />
           <LocationShare disabled={disabled || !conversationId} onShare={handleLocationShare} />
           <button
             type="button"
@@ -833,23 +878,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           >
             <CalendarClock size={16} aria-hidden />
           </button>
-          {enableTemplates && (
-            <button
-              type="button"
-              onClick={() => setPopover(popover === 'templates' ? null : 'templates')}
-              disabled={disabled}
-              aria-label={t('msgComposer.templatesTitle')}
-              title={t('msgComposer.templatesTitle')}
-              aria-expanded={popover === 'templates'} data-track="ui.ed6bf3c432.17"
-            >
-              <MessageSquare size={16} aria-hidden />
-            </button>
-          )}
+          </>}
           {popover === 'emoji' && <EmojiPicker onInsert={insertEmoji} onClose={() => setPopover(null)} />}
           {popover === 'gif' && <GifPicker onInsert={handleGifInsert} onClose={() => setPopover(null)} />}
-          {popover === 'templates' && (
-            <MessageTemplates onUse={insertTemplateBody} onClose={() => setPopover(null)} />
-          )}
           {popover === 'schedule' && (
             <div className="msg-composer-popover" role="dialog" aria-label={t('msgComposer.scheduleSend')}>
               <div className="msg-composer-popover-head">
@@ -902,7 +933,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           )}
         </span>
         )}
-        <span>{t('messages.shiftEnter')}</span>
+        <span className="msg-a11y-sr-only">{t('messages.shiftEnter')}</span>
         {footer.showDraftSaved && (
           <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>
         )}
@@ -911,7 +942,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             {t('messages.characterCount', { count: remaining })}
           </span>
         ) : (
-          <span>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
+          <span className={inbox ? 'msg-a11y-sr-only' : undefined}>{t('messages.characterMax', { max: footer.characterHint.max.toLocaleString() })}</span>
         )}
       </div>
 
@@ -924,13 +955,6 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         />
       ) : null}
 
-      <form
-        className="messages-composer-row"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submit();
-        }} data-track="ui.ed6bf3c432.6"
-      >
         <textarea
           ref={textareaRef}
           value={value}
@@ -947,7 +971,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
           aria-multiline="true"
         />
         <button type="submit" disabled={!canSend} aria-label={t('messages.sendMessage')} data-track="ui.ed6bf3c432.7">
-          {sending || uploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+          {sending || uploading ? <Loader2 size={18} className="animate-spin" /> : <Send size={16} />}
+          {inbox && <span>{t('common.send')}</span>}
         </button>
       </form>
     </div>

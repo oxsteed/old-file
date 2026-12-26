@@ -141,7 +141,7 @@ async function deliverEvent(row) {
         // here would be appended to the localized translation.
         body: row.reference ? '(' + row.reference + ')' : '',
         data: { deliveryJobId: event.jobId, eventId: event.eventId, eventType: event.eventType },
-        action_url: '/delivery/jobs/' + event.jobId,
+        action_url: `/delivery/jobs/${event.jobId}`,
         idempotencyKey: 'delivery-event:' + row.event_id + ':' + userId,
       });
       if (result?.success !== true) throw new Error('delivery_notification_failed');

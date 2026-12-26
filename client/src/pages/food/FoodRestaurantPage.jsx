@@ -9,6 +9,7 @@
 // and direct payment proof capture.
 
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import PageLoadingState from '../../components/PageLoadingState';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -66,9 +67,13 @@ import JsonLd, { buildBreadcrumbList } from '../../components/JsonLd';
 import { getPublicSiteUrl } from '../../utils/seoDescription';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
+import '../../styles/FoodExperience.css';
 import '../../styles/FoodRestaurantPage.css';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import PromoCodeField from '../../components/food/PromoCodeField';
 import PublicReservationRequest from './PublicReservationRequest';
+import { isRestaurantAcceptingOnline, isRestaurantOnlineOrderingBlocked } from './restaurantDiscovery';
+import SectionLoadError from '../../components/SectionLoadError';
 
 // Stripe for in-checkout card payments and credit top-ups. Same lazy pattern
 // as the /restaurant-credit page: null when the publishable key is missing,
@@ -223,7 +228,12 @@ const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 // ─── Main page component ─────────────────────────────────────────────────────
 // Snapshot data is supplied only to renderToStaticMarkup: effects and handlers
 // are never mounted for the admin customer-view snapshot.
-export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTab = 'menu', snapshotCategory = null } = {}) {
+export default function FoodRestaurantPage(props={}) {
+  const {restaurantId}=useParams(),location=useLocation();
+  const explicitLocation=new URLSearchParams(location.search).get('locationId')||'';
+  return <FoodRestaurantPageBody key={JSON.stringify([restaurantId,explicitLocation])} {...props}/>;
+}
+function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu', snapshotCategory = null } = {}) {
   const { restaurantId } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -232,11 +242,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const { user } = useAuth();
 
   // Data
-  const [data, setData] = useState(customerSnapshot);
   const [storeId, setStoreId] = useState(() => new URLSearchParams(location.search).get('locationId') || '');
+  const menuScope=JSON.stringify([restaurantId,storeId]);
+  const [menuRecord,setMenuRecord]=useState(()=>customerSnapshot?{scope:menuScope,data:customerSnapshot}:null);
+  const data=menuRecord?.scope===menuScope?menuRecord.data:null;
   const [menuRevision, setMenuRevision] = useState(0);
   useEffect(() => { setStoreId(new URLSearchParams(location.search).get('locationId') || ''); }, [restaurantId, location.search]);
   const [loading, setLoading] = useState(!customerSnapshot);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [stripeClient, setStripeClient] = useState(null);
   useEffect(() => {
     if (!customerSnapshot) setStripeClient(getStripePromise());
@@ -259,6 +272,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [dietaryFilter, setDietaryFilter] = useState('all');
   const [excludedAllergens, setExcludedAllergens] = useState([]);
   const [saved, setSaved] = useState(false);
+  const [favoritesError, setFavoritesError] = useState(false);
+  const [favoritesRetry, setFavoritesRetry] = useState(0);
   const [saveSaving, setSaveSaving] = useState(false);
   const [deliveryMode, setDeliveryMode] = useState('pickup');
   // Message-the-restaurant composer
@@ -307,13 +322,18 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [customTipText, setCustomTipText] = useState('');
   // Server-authoritative order quote (tax, service fee, delivery fee, tip,
   // discount). The checkout displays this total, not the client estimate.
-  const [quote, setQuote] = useState(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteRecord, setQuoteRecord] = useState(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
+  const [quoteExpired, setQuoteExpired] = useState(false);
+  const [quoteFetching, setQuoteLoading] = useState(false);
   // Non-promo quote failures surface inline (promo failures keep their own
   // promoError channel); Place stays disabled while a quote is failed.
-  const [quoteError, setQuoteError] = useState(null);
+  const [quoteFailure, setQuoteError] = useState(null);
   const [addressError, setAddressError] = useState('');
   const quoteRequestRef = useRef(0);
+  const paidQuoteRef = useRef(null);
+  const paidQuoteScopeRef=useRef(null);
+  const activeCheckoutScope=useRef(null);
   const paymentFlipNoticeRef = useRef(null);
   const menuSectionRef = useRef(null);
   // Payment mode matches the backend restaurant payment contract:
@@ -347,6 +367,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [oxsteedCreditEligibility, setOxsteedCreditEligibility] = useState(null);
   const [oxsteedCreditEligibilityLoading, setOxsteedCreditEligibilityLoading] = useState(false);
   const [placing, setPlacing] = useState(false);
+  const placingLock = useRef(false);
   const [placedOrder, setPlacedOrder] = useState(null);
   const [placedTrackingToken, setPlacedTrackingToken] = useState(null);
   const orderIdempotencyRef = useRef({ key: null, fingerprint: null });
@@ -382,11 +403,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     let alive = true;
     listFavoriteRestaurants()
       .then((ids) => {
-        if (alive) setSaved(ids.map(Number).includes(Number(restaurantId)));
+        if (alive) {
+          setSaved(ids.map(Number).includes(Number(restaurantId)));
+          setFavoritesError(false);
+        }
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setFavoritesError(true); });
     return () => { alive = false; };
-  }, [user, restaurantId]);
+  }, [user, restaurantId, favoritesRetry]);
 
   // ── Dish favorites (P2-8-F14: favorite-items endpoints had no client UI) ──
   const [favoriteItemIds, setFavoriteItemIds] = useState([]);
@@ -399,9 +423,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       .then((d) => {
         if (alive) setFavoriteItemIds(d?.favoriteItemIds || []);
       })
-      .catch(() => {});
+      .catch(() => { if (alive) setFavoritesError(true); });
     return () => { alive = false; };
-  }, [user]);
+  }, [user, favoritesRetry]);
 
   // NOTE: modalItemFavorited is computed after the modalItem declaration
   // below (TDZ: reading modalItem earlier crashes the render).
@@ -468,8 +492,17 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     let alive = true;
     setLoading(true);
     getFoodRestaurant(restaurantId, storeId ? { locationId: storeId } : {})
-      .then((d) => { if (alive) setData(d); })
-      .catch(() => { if (alive) setData(null); })
+      .then((d) => { if (alive) {
+        if(!d?.restaurant||String(d.restaurant.id)!==String(restaurantId)||(storeId&&String(d.location?.id)!==String(storeId))||!Array.isArray(d.menu)||!Array.isArray(d.uncategorizedItems))throw Error('Restaurant profile unavailable');
+        setMenuRecord({scope:menuScope,data:d});setLoadFailed(false);
+      } })
+      .catch((err) => {
+        if (!alive) return;
+        // MED10: only a real 404 is "not found"; an outage must not
+        // read as a closed/missing restaurant.
+        setMenuRecord({scope:menuScope,data:null});
+        setLoadFailed(err?.response?.status!==404);
+      })
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [restaurantId, storeId, menuRevision]);
@@ -569,11 +602,33 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       if (e.key !== 'Escape') return;
       if (modalItem) { setModalItem(null); return; }
       if (messageOpen) { if (!sendingMessage) setMessageOpen(false); return; }
-      if (cartOpen) { setCartOpen(false); setCartStep('cart'); }
+      if (cartOpen && !placing) { setCartOpen(false); setCartStep('cart'); }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [modalItem, messageOpen, sendingMessage, cartOpen]);
+  }, [modalItem, messageOpen, sendingMessage, cartOpen, placing]);
+
+  // A sheet is a real modal, not just an aria-modal declaration. Move
+  // keyboard focus into the topmost sheet and trap Tab until it closes.
+  const sheetKind = modalItem ? 'dish' : creditSheetOpen ? 'credit' : messageOpen ? 'message' : cartOpen ? cartStep : '';
+  useEffect(() => {
+    if (!sheetKind) return;
+    const opener=document.activeElement;
+    const sheet=Array.from(document.querySelectorAll('.rp-root .rp-sheet[role="dialog"]')).at(-1);
+    if(!sheet)return;
+    const focusable=()=>Array.from(sheet.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')).filter(el=>el.getClientRects().length>0&&el.getAttribute('aria-hidden')!=='true');
+    const frame=requestAnimationFrame(()=>{if(!sheet.contains(document.activeElement))sheet.focus({preventScroll:true});});
+    const trap=e=>{
+      if(e.key!=='Tab')return;
+      const nodes=focusable(),first=nodes[0],last=nodes[nodes.length-1],active=document.activeElement;
+      if(!nodes.length){e.preventDefault();sheet.focus();return;}
+      if(!sheet.contains(active)||active===sheet){e.preventDefault();(e.shiftKey?last:first).focus();return;}
+      if(e.shiftKey&&active===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',trap);
+    return ()=>{cancelAnimationFrame(frame);document.removeEventListener('keydown',trap);if(opener?.isConnected)opener.focus({preventScroll:true});};
+  },[sheetKind]);
 
   // N2 — Deep links: shared links carry the active tab and the open dish as
   // ?tab= and ?dish= query params. The URL is the source of truth on a fresh
@@ -1136,6 +1191,40 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     if (requested <= 0 || !loyaltyBalance) return 0;
     return Math.min(requested, Math.max(0, loyaltyBalance.pointsBalance));
   }, [loyaltyPointsText, loyaltyBalance]);
+  // Bind the quote to exactly the request that will be submitted. Comparing
+  // synchronously in render prevents a previous total from flashing as current
+  // during the debounce, including quantity, store, actor and address changes.
+  const quoteFulfillment = deliveryMode === 'delivery' ? 'delivery' : 'pickup';
+  const quotePayload = {
+    orderSource: 'web',
+    locationId: data?.location?.id ?? (storeId || undefined),
+    fulfillmentType: quoteFulfillment,
+    paymentMode: apiPaymentMode,
+    tipCents,
+    allergenExclusions: excludedAllergens,
+    items: orderItemsPayload,
+    ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+    ...(deliverySlot === 'later' && scheduledFor ? { scheduledFor } : {}),
+    ...(loyaltyPointsToRedeem > 0 ? { loyaltyPointsToRedeem } : {}),
+    ...(quoteFulfillment === 'delivery' ? { deliveryAddress: buildDeliveryAddress({
+      line1: addressLine1, line2: addressLine2, city: addressCity, state: addressState,
+      zip: addressZip, country: restaurant?.address_country, instructions: addressInstructions,
+      lat: addressLat, lng: addressLng,
+    }) } : {}),
+  };
+  const checkoutScope=JSON.stringify([restaurantId,user?.id??null]);
+  activeCheckoutScope.current=checkoutScope;
+  const quoteKey = JSON.stringify([restaurantId, user?.id ?? null, currency, quotePayload]);
+  const recoveryQuoteId=paidQuoteScopeRef.current===checkoutScope?paidQuoteRef.current:null;
+  const canRequestQuote = cartOpen && cartItems.length > 0 && !!restaurantId && !!restaurant
+    && cartStep !== 'confirmed' && (quoteFulfillment !== 'delivery' || !!addressLine1.trim());
+  const currentQuote = quoteRecord?.key === quoteKey && (quoteRecord?.retry === quoteRetry||quoteRecord?.value?.quoteId===recoveryQuoteId) ? quoteRecord.value : null;
+  const quote = canRequestQuote ? currentQuote : null;
+  const quoteError = quoteFailure?.key === quoteKey && quoteFailure?.retry === quoteRetry ? quoteFailure.message : null;
+  const quoteFailedCurrent = quoteFailure?.key === quoteKey && quoteFailure?.retry === quoteRetry;
+  const quoteLoading = canRequestQuote && (quoteFetching || (!quote && !quoteFailedCurrent));
+  const hasCurrentQuote = !!quote?.quoteId && (!recoveryQuoteId || recoveryQuoteId===quote.quoteId) && (!quoteExpired || recoveryQuoteId===quote.quoteId);
+  const reviewTotal = hasCurrentQuote ? formatFoodMoney(quote.totalCents, currency) : '—';
   // Authoritative total from the server quote when available; the client
   // estimate is only a fallback (it omits tax and service fees).
   const displayTotalCents = quote && Number.isFinite(Number(quote.totalCents))
@@ -1174,96 +1263,72 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     return () => { alive = false; };
   }, [user, restaurantId, oxsteedCreditAccount, oxsteedCreditPartner, cartItems.length, displayTotalCents, creditCurrency, oxsteedCreditOrderType, oxsteedCreditCategories, oxsteedCreditMenuItemIds]);
 
-  // ── Authoritative order quote ─────────────────────────────────────────
-  // The server re-prices every order from the DB (tax, service fee, tip,
-  // delivery fee, validated discounts), so checkout displays the server
-  // quote total instead of the client estimate. Re-quotes (debounced) when
-  // the cart, tip, promo, fulfillment mode, address, or payment mode changes.
+  // Requote only when the actual draft changes, not when moving between
+  // checkout steps. Preserve a paid quote for exact same-draft recovery.
   useEffect(() => {
-    if (!cartOpen || cartItems.length === 0 || !restaurantId || cartStep === 'confirmed') {
-      setQuote(null);
-      setQuoteError(null);
-      setQuoteLoading(false);
-      return undefined;
-    }
-    const fulfillmentType = deliveryMode === 'delivery' ? 'delivery' : 'pickup';
-    // The quote endpoint requires a delivery address for delivery quotes, so
-    // wait until the customer types one instead of quoting against an error.
-    if (fulfillmentType === 'delivery' && !addressLine1.trim()) {
-      setQuote(null);
-      setQuoteError(null);
-      setQuoteLoading(false);
-      return undefined;
+    const requestId = ++quoteRequestRef.current;
+    setQuoteLoading(false);
+    setQuoteError(null);
+    setQuoteExpired(false);
+    if (!canRequestQuote) return;
+    if (recoveryQuoteId) {
+      if(currentQuote?.quoteId!==recoveryQuoteId)setQuoteError({key:quoteKey,retry:quoteRetry,message:t('foodAcceptance.paidDraftChanged')});
+      return;
     }
     setQuoteLoading(true);
-    const requestId = (quoteRequestRef.current || 0) + 1;
-    quoteRequestRef.current = requestId;
     const timer = setTimeout(async () => {
       try {
-        const payload = {
-          orderSource: 'web',
-          locationId: data?.location?.id ?? (storeId || undefined),
-          fulfillmentType,
-          paymentMode: apiPaymentMode,
-          tipCents,
-          allergenExclusions: excludedAllergens,
-          items: orderItemsPayload,
-        };
-        if (promoCode.trim()) {
-          payload.discountCode = promoCode.trim();
+        const nextQuote = await quoteFoodOrder(restaurantId, quotePayload);
+        if (quoteRequestRef.current !== requestId) return;
+        const validMinor = value => (typeof value === 'number' || /^\d+$/.test(String(value)))
+          && Number.isSafeInteger(Number(value)) && Number(value) >= 0;
+        const quoteCurrency = nextQuote?.currencyCode ?? nextQuote?.currency_code;
+        if (!nextQuote?.quoteId || quoteCurrency !== currency ||
+            String(nextQuote?.restaurantId ?? nextQuote?.restaurant_id) !== String(restaurantId)
+            || !['subtotalCents','taxCents','serviceFeeCents','deliveryFeeCents','discountCents','tipCents','totalCents'].every(key => validMinor(nextQuote[key]))
+            || !Number.isFinite(Date.parse(nextQuote.expiresAt)) || Date.parse(nextQuote.expiresAt) <= Date.now()) {
+          setQuoteRecord(null);
+          setQuoteError({key:quoteKey,retry:quoteRetry,message:t('foodAcceptance.quoteUnavailable')});
+          return;
         }
-        // P3-9-F01: loyalty redemption is validated server-side; the quote
-        // must reflect it so the displayed total matches the placed order.
-        if (loyaltyPointsToRedeem > 0) {
-          payload.loyaltyPointsToRedeem = loyaltyPointsToRedeem;
-        }
-        if (fulfillmentType === 'delivery') {
-          // Forward the autocomplete coordinates and the customer's own
-          // city/state/zip/instructions: radius-limited restaurants reject
-          // quotes without coordinates, and the restaurant's city is never
-          // a substitute for the customer's.
-          payload.deliveryAddress = buildDeliveryAddress({
-            line1: addressLine1,
-            line2: addressLine2,
-            city: addressCity,
-            state: addressState,
-            zip: addressZip,
-            country: restaurant?.address_country,
-            instructions: addressInstructions,
-            lat: addressLat,
-            lng: addressLng,
-          });
-        }
-        const nextQuote = await quoteFoodOrder(restaurantId, payload);
-        if (quoteRequestRef.current === requestId) {
-          setQuote(nextQuote);
-          setQuoteError(null);
-          setPromoError(null);
-        }
+        setQuoteRecord({key:quoteKey,retry:quoteRetry,value:nextQuote});
+        setPromoError(null);
       } catch (err) {
-        if (quoteRequestRef.current === requestId) {
-          setQuote(null);
-          const code = err?.response?.data?.code;
-          const message = err?.response?.data?.error?.message
-            || err?.response?.data?.message
-            || err?.response?.data?.error;
-          if (promoCode.trim() && typeof code === 'string' && code.startsWith('promo_')) {
-            setPromoError(code);
-            setQuoteError(null);
-          } else {
-            // Surface non-promo failures verbatim (delivery-area and
-            // coordinate errors included) instead of silently falling back
-            // to the tax-and-fee-free client estimate.
-            setQuoteError(typeof message === 'string' ? message : null);
-            setPromoError(null);
-          }
+        if (quoteRequestRef.current !== requestId) return;
+        setQuoteRecord(null);
+        const code = err?.response?.data?.code;
+        const message = err?.response?.data?.error?.message || err?.response?.data?.message || err?.response?.data?.error;
+        if (promoCode.trim() && typeof code === 'string' && code.startsWith('promo_')) {
+          setPromoError(code);
+          setQuoteError({key:quoteKey,retry:quoteRetry,message:t('foodAcceptance.quoteUnavailable')});
+        } else {
+          setPromoError(null);
+          setQuoteError({key:quoteKey,retry:quoteRetry,message:typeof message === 'string' && message.trim() ? message : t('foodAcceptance.quoteUnavailable')});
         }
       } finally {
         if (quoteRequestRef.current === requestId) setQuoteLoading(false);
       }
     }, 450);
+    return () => {
+      clearTimeout(timer);
+      if (quoteRequestRef.current === requestId) ++quoteRequestRef.current;
+    };
+    // quoteKey contains the full immutable wire draft; retry is explicit.
+  }, [canRequestQuote, quoteKey, quoteRetry]);
+  useEffect(() => {
+    if (!quote) return;
+    const remaining = Date.parse(quote.expiresAt) - Date.now();
+    if (remaining <= 0) { setQuoteExpired(true); return; }
+    const timer = setTimeout(() => setQuoteExpired(true), remaining + 20);
     return () => clearTimeout(timer);
-  }, [cartOpen, cartItems.length, restaurantId, cartStep, deliveryMode, addressLine1, addressLine2, addressCity, addressState, addressZip, addressInstructions, addressLat, addressLng, apiPaymentMode, tipCents, promoCode, loyaltyPointsToRedeem, excludedAllergens, orderItemsPayload, restaurant, data?.location?.id, storeId]);
+  }, [quote]);
+  const retryQuote = () => { if(!recoveryQuoteId){setQuoteRetry(n => n + 1); setPromoError(null);} };
+  const requireCurrentQuote = () => {
+    if (hasCurrentQuote && !quoteLoading && !quoteError &&
+      (Date.parse(quote.expiresAt) > Date.now() || paidQuoteRef.current === quote.quoteId)) return true;
+    toast.error(quoteError || (quoteExpired ? t('food.restaurant.quoteExpired') : t('food.restaurant.quoteLoading')));
+    return false;
+  };
 
   // P3-9-F01: fetch the signed-in customer's loyalty balance for this
   // restaurant when the checkout opens so points can be viewed and redeemed.
@@ -1389,12 +1454,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   // here with the succeeded intent id. The server re-verifies the intent
   // (402 otherwise), so no order is ever placed on a failed payment.
   const placeOrderAfterPayment = async (stripePaymentIntentId, { fulfillmentType, paymentMode, externalPaymentSubmission }) => {
+        if(activeCheckoutScope.current!==checkoutScope)throw Error(t('food.restaurant.paidOrderRecovery'));
         const payload = {
           orderSource: 'web',
           locationId: data?.location?.id ?? (storeId || undefined),
           fulfillmentType,
           // Canonical restaurant payment contract mode (card checkout is pay_now).
           paymentMode,
+          quoteId: quote?.quoteId || undefined,
           allergenExclusions: excludedAllergens,
           // CC4: promo codes are validated server-side for every payment mode.
           discountCode: promoCode.trim() ? promoCode.trim() : undefined,
@@ -1482,7 +1549,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         setCartItems([]);
         setTipPreset('none');
         setCustomTipText('');
-        setQuote(null);
+        setQuoteRecord(null);
         setPaymentReference('');
         setPaymentNote('');
         setKitchenNotes('');
@@ -1505,11 +1572,22 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   // Mint a Stripe PaymentIntent for the current card total. Shared by the
   // CardElement flow and the Express Checkout flow.
   const createCardIntent = async () => {
-    const intentIdempotencyKey = globalThis.crypto?.randomUUID?.()
-      || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (!quote?.quoteId) {
+      throw new Error(t('food.restaurant.quoteExpired'));
+    }
+    if (quote.expiresAt && Date.parse(quote.expiresAt) <= Date.now()
+      && paidQuoteRef.current !== quote.quoteId) {
+      throw new Error(t('food.restaurant.quoteExpired'));
+    }
+    // One quote, one card leg: the idempotency key is stable per
+    // quote so a retry after a paid-but-unplaced order reuses the
+    // same PaymentIntent instead of charging again. The server
+    // derives the amount from the persisted quote.
+    const intentIdempotencyKey = `food-quote-${quote.quoteId}`;
     const intent = await createFoodCardPaymentIntent({
       restaurantId,
-      amountCents: displayTotalCents,
+      quoteId: quote.quoteId,
+      amountCents: quote.totalCents ?? displayTotalCents,
       currency,
       idempotencyKey: intentIdempotencyKey,
       useBonus: bonus.useBonus,
@@ -1523,10 +1601,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
 
   const submitOrder = async () => {
     if (cartItems.length === 0) return;
-    if (quoteError || quoteLoading) {
-      toast.error(quoteError || t('food.restaurant.quoteLoading'));
-      return;
-    }
+    if (!requireCurrentQuote() || placingLock.current) return;
     if (!user && !['pay_at_restaurant', 'oxsteed_credit'].includes(paymentMethod)) {
       toast.error(t('food.restaurant.guestPaymentUnavailable'));
       return;
@@ -1562,6 +1637,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       toast.error(t('food.restaurant.proofRequiredError'));
       return;
     }
+    placingLock.current=true;
     setPlacing(true);
     try {
       // CC7: card payments confirm the Stripe PaymentIntent before the order
@@ -1586,6 +1662,12 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           );
           return;
         }
+        if (intent.status === 'succeeded') {
+          // Paid-quote recovery: this quote already paid; never
+          // confirm (charge) again, just place the order.
+          paidQuoteRef.current = quote?.quoteId || null;paidQuoteScopeRef.current=checkoutScope;
+          stripePaymentIntentId = intent.paymentIntentId;
+        } else {
         const { error, paymentIntent } = await cardFormRef.current.confirmCardPayment(intent.clientSecret);
         if (error) {
           setCardError(error.message || t('food.restaurant.cardPaymentFailed'));
@@ -1599,12 +1681,20 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           return;
         }
         stripePaymentIntentId = paymentIntent.id;
+        paidQuoteRef.current = quote?.quoteId || null;paidQuoteScopeRef.current=checkoutScope;
+        }
       }
       await placeOrderAfterPayment(stripePaymentIntentId, { fulfillmentType, paymentMode, externalPaymentSubmission });
+      paidQuoteRef.current = null;paidQuoteScopeRef.current=null;
     } catch (err) {
-      const message = err?.response?.data?.error?.message || err?.response?.data?.message;
-      toast.error(typeof message === 'string' ? message : t('food.order.placeError'));
+      if (paidQuoteRef.current) {
+        toast.error(t('food.restaurant.paidOrderRecovery'));
+      } else {
+        const message = err?.response?.data?.error?.message || err?.response?.data?.message;
+        toast.error(typeof message === 'string' ? message : t('food.order.placeError'));
+      }
     } finally {
+      placingLock.current=false;
       setPlacing(false);
     }
   };
@@ -1614,7 +1704,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   // express payment method, then shares placeOrderAfterPayment. Only offered
   // for card payments; the server re-verifies the intent (402 otherwise).
   const handleExpressConfirm = async () => {
-    if (cartItems.length === 0) return;
+    if (cartItems.length === 0 || !requireCurrentQuote() || placingLock.current) return;
     if (subtotalCents < minimumOrderCents && minimumOrderCents > 0) {
       toast.error(t('food.restaurant.minimumOrderNotMet', { price: formatFoodMoney(minimumOrderCents, currency) }));
       return;
@@ -1624,10 +1714,21 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       setCardError(t('food.restaurant.cardIntentError'));
       return;
     }
+    placingLock.current=true;
     setPlacing(true);
     setCardError('');
     try {
       const intent = await createCardIntent();
+      if (intent.status === 'succeeded') {
+        paidQuoteRef.current = quote?.quoteId || null;paidQuoteScopeRef.current=checkoutScope;
+        await placeOrderAfterPayment(intent.paymentIntentId, {
+          fulfillmentType: deliveryMode === 'delivery' ? 'delivery' : 'pickup',
+          paymentMode: apiPaymentMode,
+          externalPaymentSubmission: null,
+        });
+        paidQuoteRef.current = null;paidQuoteScopeRef.current=null;
+        return;
+      }
       const { error, paymentIntent } = await instances.stripe.confirmPayment({
         elements: instances.elements,
         clientSecret: intent.clientSecret,
@@ -1642,12 +1743,18 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         setCardError(t('food.restaurant.cardPaymentFailed'));
         return;
       }
+      paidQuoteRef.current = quote?.quoteId || null;paidQuoteScopeRef.current=checkoutScope;
       await placeOrderAfterPayment(paymentIntent.id, {
         fulfillmentType: deliveryMode === 'delivery' ? 'delivery' : 'pickup',
         paymentMode: apiPaymentMode,
         externalPaymentSubmission: null,
       });
+      paidQuoteRef.current = null;paidQuoteScopeRef.current=null;
     } catch (err) {
+      if (paidQuoteRef.current) {
+        setCardError(t('food.restaurant.paidOrderRecovery'));
+        return;
+      }
       setCardError(
         err?.response?.data?.error?.message
         || err?.response?.data?.message
@@ -1655,6 +1762,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         || t('food.restaurant.cardIntentError')
       );
     } finally {
+      placingLock.current=false;
       setPlacing(false);
     }
   };
@@ -1717,14 +1825,32 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     }
   }, [paymentMethod, oxsteedCreditPaymentIssue]);
   // ── Loading / not found ─────────────────────────────────────────────────
-  if (loading) {
+  if (loading||menuRecord?.scope!==menuScope) {
     return (
       <>
         <Navbar />
-        <div className="rp-root">
-          <div className="rp-loading-screen">
-            <div className="rp-loading-spinner" />
-            <p>{t('food.restaurant.loadingMenu')}</p>
+        <div className="rp-root food-experience">
+          <PageLoadingState />
+        </div>
+        <Footer />
+      </>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <>
+        <Navbar />
+        <div className="rp-root food-experience">
+          <div className="rp-not-found" role="alert">
+            <p className="font-semibold">{t('common.sectionLoadFailed')}</p>
+            <button
+              type="button"
+              onClick={() => setMenuRevision((value) => value + 1)}
+              className="min-h-[44px] rounded-xl border-0 bg-[#ff8c00] px-7 py-3 font-semibold text-on-solid" data-track="ui.a612ceb6f0.78"
+            >
+              {t('common.retry')}
+            </button>
           </div>
         </div>
         <Footer />
@@ -1742,7 +1868,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           noIndex
         />
         <Navbar />
-        <div className="rp-root">
+        <div className="rp-root food-experience">
           <div className="rp-not-found">
             <div style={{ fontSize: 48 }}>🍽️</div>
             <p style={{ fontWeight: 600 }}>{t('food.restaurant.notFoundTitle')}</p>
@@ -1795,7 +1921,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const rating = parseFloat(restaurant.avg_rating || 0) || 0;
   const ratingDisplay = rating > 0 ? rating.toFixed(1) : t('food.restaurant.new');
   const reviewCount = Number(restaurant.review_count || 0) || 0;
-  const isOpen = restaurant.is_open !== false;
+  const isOpen = isRestaurantAcceptingOnline(restaurant);
   // F-24: prefer the structured hours code + params from the server so the
   // status line localizes; hours_message stays as the English fallback.
   const HOURS_DAY_NAME = { sun: 'sunday', mon: 'monday', tue: 'tuesday', wed: 'wednesday', thu: 'thursday', fri: 'friday', sat: 'saturday' };
@@ -1811,9 +1937,16 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       default: return null;
     }
   })();
-  const openStatus = localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
-  const todayHours = localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
-  const priceRange = settings.priceRange || settings.price_range || '$$';
+  const acceptingSource = restaurant.accepting_online_source;
+  const pausedStatus = (acceptingSource === 'channel_pause' || acceptingSource === 'legacy_pause')
+    ? t('food.home.discovery.ordersPaused')
+    : acceptingSource === 'channel_disabled'
+      ? t('food.home.discovery.onlineUnavailable')
+      : (acceptingSource === 'restaurant_not_active' || acceptingSource === 'store_inactive')
+        ? t('food.home.discovery.notAcceptingOrders')
+        : null;
+  const openStatus = pausedStatus || localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
+  const priceRange = settings.priceRange || settings.price_range || null;
   const prepMin = Number(restaurant.prep_time_min || 20) || 20;
   const delivTime = t('food.restaurant.minuteRange', { start: prepMin, end: prepMin + 10 });
   const isPickup = deliveryMode !== 'delivery';
@@ -1886,7 +2019,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       photoGrad: gradFor(section.name),
       hasTag: !!firstTag,
       tagLabel: firstTag ? t(`food.restaurant.tags.${firstTag}`, { defaultValue: cap(firstTag) }) : '',
-      canOrder: item.is_available !== false && restaurant.accepts_online_orders !== false,
+      canOrder: item.is_available !== false && !isRestaurantOnlineOrderingBlocked(restaurant),
     };
   };
 
@@ -1966,7 +2099,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       return {
         summary: `${firstName}${more}`,
         date: o.created_at ? new Date(o.created_at).toLocaleDateString(i18n.resolvedLanguage) : '',
-        total: formatFoodMoney(o.total_cents || 0, currency),
+        total: /^[A-Z]{3}$/.test(o.currency_code||'')&&o.total_cents!=null ? formatFoodMoney(o.total_cents,o.currency_code) : '—',
         thumbGrad: gradFor(firstName),
         items,
       };
@@ -1984,7 +2117,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     // An item with a required modifier group can never be ordered with an
     // empty modifier list (the server rejects it), so route straight to the
     // modal instead of toasting a success the order cannot keep.
-    if (itemHasRequiredModifierGroup(item)) {
+    if (itemHasRequiredModifierGroup(item) || (item.modifierGroups||[]).some(g=>Number(g.minSelect??g.min_select??0)>0)) {
       openModal(item);
       return;
     }
@@ -2012,8 +2145,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     const groups = item.modifierGroups || [];
     const initial = {};
     groups.forEach((g) => {
-      const radio = (g.maxSelect || g.max_select) === 1;
-      if (radio && g.isRequired) {
+      const radio = Number(g.maxSelect ?? g.max_select ?? 1) === 1;
+      if (radio && (g.isRequired || Number(g.minSelect??g.min_select??0)>0)) {
         const firstOpt = (g.options || []).find((o) => o.isAvailable !== false);
         if (firstOpt) initial[g.id] = firstOpt.id;
       } else if (!radio) {
@@ -2026,24 +2159,26 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     setModalSelections(initial);
   };
   const modalGroups = (modalItem?.modifierGroups || []).map((g) => {
-    const radio = (g.maxSelect || g.max_select) === 1;
+    const radio = Number(g.maxSelect ?? g.max_select ?? 1) === 1;
     const sel = modalSelections[g.id];
+    const minSelect=Math.max(g.isRequired?1:0,Number(g.minSelect??g.min_select??0));
+    const maxSelect=Math.max(0,Number(g.maxSelect??g.max_select??1));
     const opts = (g.options || []).filter((o) => o.isAvailable !== false);
     return {
-      id: g.id, name: g.name, isRadio: radio, isCheckbox: !radio, isRequired: g.isRequired,
+      id: g.id, name: g.name, isRadio: radio, isCheckbox: !radio, isRequired: minSelect>0,minSelect,maxSelect,
       radioOptions: radio ? opts.map((o) => ({
         id: o.id, label: o.name, priceCents: Number(o.priceDeltaCents) || 0,
         isSelected: sel === o.id,
-        onSelect: () => setModalSelections((p) => ({ ...p, [g.id]: o.id })),
+        onSelect: () => setModalSelections((p) => ({ ...p, [g.id]: minSelect===0&&p[g.id]===o.id?null:o.id })),
       })) : [],
       checkboxOptions: !radio ? opts.map((o) => {
         const arr = Array.isArray(sel) ? sel : [];
         const checked = arr.includes(o.id);
         return {
-          id: o.id, label: o.name, priceCents: Number(o.priceDeltaCents) || 0, isChecked: checked,
+          id: o.id, label: o.name, priceCents: Number(o.priceDeltaCents) || 0, isChecked: checked, disabled: !checked&&arr.length>=maxSelect,
           onToggle: () => setModalSelections((p) => {
             const cur = Array.isArray(p[g.id]) ? p[g.id] : [];
-            return { ...p, [g.id]: checked ? cur.filter((x) => x !== o.id) : [...cur, o.id] };
+            return { ...p, [g.id]: cur.includes(o.id) ? cur.filter((x) => x !== o.id) : cur.length<maxSelect ? [...cur, o.id] : cur };
           }),
         };
       }) : [],
@@ -2052,7 +2187,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const modalExtraCents = (modalItem?.modifierGroups || []).reduce((sum, g) => {
     const sel = modalSelections[g.id];
     const opts = g.options || [];
-    if ((g.maxSelect || g.max_select) === 1) {
+    if (Number(g.maxSelect ?? g.max_select ?? 1) === 1) {
       const o = opts.find((x) => x.id === sel);
       return sum + (o ? Number(o.priceDeltaCents) || 0 : 0);
     }
@@ -2062,19 +2197,20 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const modalUnitCents = (Number(modalItem?.price_cents) || 0) + modalExtraCents;
   const modalLineTotal = formatFoodMoney(modalUnitCents * modalQty, currency);
   const modalMissingRequired = (modalItem?.modifierGroups || []).some((g) => {
-    if (!g.isRequired) return false;
-    const sel = modalSelections[g.id];
-    if ((g.maxSelect || g.max_select) === 1) return !sel;
-    return !(Array.isArray(sel) && sel.length);
+    const min=Math.max(g.isRequired?1:0,Number(g.minSelect??g.min_select??0));
+    const max=Math.max(0,Number(g.maxSelect??g.max_select??1));
+    const sel=modalSelections[g.id];
+    const count=Array.isArray(sel)?sel.length:sel!=null?1:0;
+    return count<min||count>max;
   });
   const modalAddToCart = () => {
-    if (!modalItem) return;
+    if (!modalItem || modalMissingRequired) return;
     const ids = [];
     const names = [];
     (modalItem.modifierGroups || []).forEach((g) => {
       const sel = modalSelections[g.id];
       const opts = g.options || [];
-      if ((g.maxSelect || g.max_select) === 1) {
+      if (Number(g.maxSelect ?? g.max_select ?? 1) === 1) {
         const o = opts.find((x) => x.id === sel);
         if (o) { ids.push(o.id); names.push(o.name); }
       } else if (Array.isArray(sel)) {
@@ -2240,6 +2376,46 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     return rows;
   })();
 
+  const cartContents = (preview = false) => (
+    <>
+                  <div className="rp-cart-lines">
+                    {cartItems.map((ci) => (
+                      <div key={ci.id} className="rp-cart-line">
+                        <div style={{ width: 52, height: 52, borderRadius: 10, background: ci.image ? `center/cover url(${ci.image})` : ci.photoGrad, flexShrink: 0 }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', lineHeight: 1.3, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ci.name}</p>
+                          {(ci.modifierNames?.length > 0 || ci.notes) && (
+                            <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[...(ci.modifierNames || []), ci.notes].filter(Boolean).join(' · ')}</p>
+                          )}
+                          <p style={{ fontSize: 13, fontWeight: 700, color: accent }}>{formatFoodMoney(ci.unitCents * ci.qty, currency)}</p>
+                        </div>
+                        <div className="rp-cart-quantity">
+                          <button onClick={() => decLine(ci.id)} aria-label={t('workList.decrease')} style={{ width: 28, height: 28, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', lineHeight: 1 }} data-track="ui.a612ceb6f0.29">−</button>
+                          <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', minWidth: 18, textAlign: 'center' }}>{ci.qty}</span>
+                          <button onClick={() => incLine(ci.id)} aria-label={t('workList.increase')} style={{ width: 28, height: 28, borderRadius: 8, background: accent, border: 'none', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', lineHeight: 1 }} data-track="ui.a612ceb6f0.30">+</button>
+                          <button onClick={() => removeLine(ci.id)} aria-label={t('food.restaurant.removeItem', { item: ci.name })} title={t('food.restaurant.removeItem', { item: ci.name })} className="rp-cart-remove-btn" data-track="ui.a612ceb6f0.53">×</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="rp-cart-total">
+                    {(preview ? summaryRows.filter((row) => row.key === 'subtotal') : summaryRows).map((row, i) => (
+                      <div key={row.key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#64748b', marginBottom: i === summaryRows.length - 1 ? 14 : 6 }}>
+                        <span>{row.label}</span>
+                        <span style={{ fontWeight: 600, color: row.tone === 'green' ? '#15803d' : '#0f172a' }}>
+                          {row.free ? t('food.restaurant.free') : formatFoodMoney(row.amount, currency)}
+                        </span>
+                      </div>
+                    ))}
+                    {!preview && <div className="rp-total-row"><span>{t(!cartOpen ? 'food.restaurant.subtotal' : 'food.order.total')}</span><strong>{preview || !cartOpen ? formatFoodMoney(subtotalCents, currency) : reviewTotal}{quoteLoading ? ' …' : ''}</strong></div>}
+                    {quoteError && (
+                      <p role="alert" className="rp-quote-error">{quoteError}</p>
+                    )}
+                      <button onClick={() => { setCartOpen(true); setCartStep('details'); }} className="rp-checkout-btn" data-track="ui.a612ceb6f0.31">{preview ? t('checkout.cartCheckout') : !hasCurrentQuote || quoteLoading ? t('checkout.cartCheckout') : t('food.restaurant.checkoutTotal', { total: reviewTotal })}</button>
+                  </div>
+    </>
+  );
+
   // ── Render ─────────────────────────────────────────────────────────────────
   // SEO: openingHours are built only from structured operating_hours
   // (open/close pairs). Free-text or localized hours strings are never
@@ -2310,7 +2486,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         { name: restaurant.display_name, url: publicUrl },
       ])} />}
       <Navbar />
-      <div className="rp-root" style={rootStyle}>
+      <div className="rp-root food-experience" style={rootStyle}>
         <div className="rp-page-wrap">
 
           {/* ── Active order recovery banner ── */}
@@ -2339,14 +2515,6 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
             );
           })()}
 
-          {/* ── Cuisine pills row (decorative quick filters) ── */}
-          <div className="rp-type-row">
-              <span className="rp-type-pill" style={{ borderColor: accent, background: accent, color: 'var(--color-primary-text)' }}>{emoji} {cuisineLabel}</span>
-            {modeLabels.map((label) => (
-              <span key={label} className="rp-type-pill">{label}</span>
-            ))}
-          </div>
-
           {/* ── Hero ── */}
           <div className="rp-hero-wrap" style={{ background: coverBg }}>
             {restaurant.cover_photo_url && (
@@ -2359,27 +2527,33 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               </pattern>
               <rect width="100%" height="100%" fill="url(#rp-dp)" />
             </svg>
-            {rating > 0 && (
-              <div className="rp-hero-rating"><span style={{ color: '#fbbf24' }}>★</span>{ratingDisplay}</div>
-            )}
-            <div className="rp-hero-status">
-              <span className={`rp-status-dot${isOpen ? '' : ' closed'}`} />{openStatus}
-            </div>
           </div>
 
           {/* ── Info card ── */}
           <div className="rp-info-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 }}>
-              <div style={{ width: 68, height: 68, borderRadius: 16, background: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, border: '3px solid #fff', boxShadow: '0 2px 16px rgba(0,0,0,0.16)', marginTop: -32, flexShrink: 0, overflow: 'hidden' }}>
-                {restaurant.logo_url
-                  ? <img src={restaurant.logo_url} alt={restaurant.display_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : emoji}
+            {user && favoritesError && (
+              <div style={{ marginBottom: 10 }}>
+                <SectionLoadError compact onRetry={() => setFavoritesRetry((n) => n + 1)} />
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            )}
+            <div className="rp-identity-row">
+              <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={accent} size="xl" className="rp-tenant">
+                <p className="rp-tenant-status"><span className={`rp-status-dot${isOpen ? '' : ' closed'}`} />{openStatus} · {meta}</p>
+                {address && <p className="rp-tenant-meta">{address}</p>}
+              </TenantIdentity>
+              <div className="rp-identity-actions">
+                <button type="button" className="rp-reservation-cta" onClick={() => {
+                  setActiveTab('info');
+                  requestAnimationFrame(() => {
+                    const target = document.getElementById('rp-reservation-info');
+                    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                    target?.focus({ preventScroll: true });
+                  });
+                }} data-track="food_restaurant_reservation_jump">{t('food.restaurant.reservation.title')}</button>
                 <button onClick={handleMessageClick} aria-label={t('food.restaurant.messageAria')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.2">
                   {`✉ ${t('food.restaurant.message')}`}
                 </button>
-                <button onClick={handleSaveToggle} disabled={saveSaving} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.3">
+                <button onClick={handleSaveToggle} disabled={saveSaving || (Boolean(user) && favoritesError)} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.3">
                   {saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}
                 </button>
                 <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b' }} data-track="ui.a612ceb6f0.4">{`↗ ${t('food.restaurant.share')}`}</button>
@@ -2388,15 +2562,12 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 )}
               </div>
             </div>
-            <div style={{ display: 'inline-flex', background: accentBg, color: accent, padding: '2px 9px', borderRadius: 4, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 5 }}>{cuisineLabel}</div>
-            <h1 style={{ fontFamily: SERIF, fontSize: 28, fontWeight: 400, color: 'var(--color-text)', lineHeight: 1.15, letterSpacing: '-0.01em', marginBottom: 4 }}>{restaurant.display_name}</h1>
-            <p style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 10 }}>{meta}</p>
             {data?.locations?.length > 1 && <div className="fd-field">
               <label htmlFor="restaurant-store-picker">{t('food.storeMenu.store')}</label>
               <select id="restaurant-store-picker" value={String(data?.location?.id || storeId)}
                 disabled={cartItems.length > 0 || cartStep === 'confirmed'} onChange={(event) => {
                   setStoreId(event.target.value);
-                  setQuote(null);
+                  setQuoteRecord(null);
                   setModalItem(null);
                   const params = new URLSearchParams(location.search);
                   params.set('locationId', event.target.value);
@@ -2414,13 +2585,10 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text)' }}>{ratingDisplay}</span>
                 <span style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>({reviewCount})</span>
               </div>
-              <span style={{ color: '#e2e8f0' }}>·</span>
-              <span style={{ fontSize: 14, fontWeight: 600, color: '#64748b' }}>{priceRange}</span>
-              <span style={{ color: '#e2e8f0' }}>·</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: isOpen ? '#10b981' : '#94a3b8', flexShrink: 0 }} />
-                <span style={{ fontSize: 13, color: '#475569' }}>{todayHours}</span>
-              </span>
+              {priceRange && <>
+                <span className="rp-meta-dot" aria-hidden="true">·</span>
+                <span className="rp-tenant-meta">{priceRange}</span>
+              </>}
             </div>
             {/* Fulfillment toggle */}
             <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: 10, padding: 3, marginBottom: 12 }}>
@@ -2430,7 +2598,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               <button onClick={() => setDeliveryMode('pickup')} style={{ flex: 1, height: 36, borderRadius: 8, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s', background: isPickup ? '#fff' : 'transparent', color: isPickup ? '#0f172a' : '#94a3b8', boxShadow: isPickup ? '0 1px 4px rgba(0,0,0,0.1)' : 'none' }} data-track="ui.a612ceb6f0.7">🏪 {t('food.order.pickup')}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingBottom: 14 }}>
-              {[['🕐', delivTime], ['💳', delivFee], ['📦', delivMin]].map(([ic, label]) => (
+              {[...(Number(restaurant.prep_time_min) > 0 ? [['🕐', delivTime]] : []), ['💳', delivFee], ['📦', delivMin]].map(([ic, label]) => (
                 <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 9999, padding: '5px 12px' }}>
                   <span style={{ fontSize: 12 }}>{ic}</span>
                   <span style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{label}</span>
@@ -2441,22 +2609,32 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
 
           <div className="rp-mobile-only rp-divider-block" />
 
+              {/* Tab bar */}
+              <div className="rp-tab-sticky">
+                {tabs.map((tab) => {
+                  const on = activeTab === tab.key;
+                  return (
+                    <button key={tab.key} onClick={() => setActiveTab(tab.key)} aria-pressed={on} style={{ padding: '12px 22px', border: 'none', background: 'none', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#0f172a' : '#94a3b8', cursor: 'pointer', whiteSpace: 'nowrap', borderBottom: on ? `2px solid ${accent}` : '2px solid transparent', minHeight: 44, flexShrink: 0 }} data-track="ui.a612ceb6f0.17">{tab.label}</button>
+                  );
+                })}
+              </div>
+
           <div className="rp-main-grid">
             {/* ── Sidebar (desktop) ── */}
             <div className="rp-sidebar">
-              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 14, marginBottom: 14 }}>
-                <button onClick={handleStartOrder} style={{ width: '100%', height: 48, background: accent, color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer', marginBottom: 8 }} data-track="ui.a612ceb6f0.8">
-                  {hasCart ? t('food.restaurant.orderItems', { count: cartCount }) : t('food.restaurant.startOrder')}
-                </button>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={handleMessageClick} aria-label={t('food.restaurant.messageAria')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.9">{`✉ ${t('food.restaurant.message')}`}</button>
-                  <button onClick={handleSaveToggle} disabled={saveSaving} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.10">{saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}</button>
-                  <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#64748b', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.11">{`↗ ${t('food.restaurant.share')}`}</button>
-                </div>
-                {user && (
-                  <button onClick={() => setCreditModalOpen(true)} aria-label={t('food.restaurant.requestCredit')} style={{ width: '100%', height: 40, marginTop: 8, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.12">{t('food.restaurant.requestCredit')}</button>
-                )}
-              </div>
+              {!cartOpen && (
+                <aside className="rp-desktop-cart" aria-label={t('food.order.yourOrder')}>
+                  <header><h2>{t('food.order.yourOrder')}</h2><p>{isPickup ? t('food.order.pickup') : t('food.fulfillment.delivery')}</p></header>
+                  {cartItems.length > 0 ? cartContents(true) : (
+                    <div className="rp-cart-empty">
+                      <p>{t('food.restaurant.emptyCart')}</p>
+                      <small>{t('food.restaurant.emptyCartHelp')}</small>
+                      <button type="button" className="food-button food-button--secondary rp-start-order" onClick={handleStartOrder} data-track="ui.a612ceb6f0.8">{t('food.restaurant.startOrder')}</button>
+                    </div>
+                  )}
+                  <PoweredByOxSteed className="rp-powered" />
+                </aside>
+              )}
               {hours.length > 0 && (
                 <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden', marginBottom: 14 }}>
                   <div style={{ padding: '14px 16px' }}>
@@ -2470,6 +2648,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 </div>
               )}
               <PublicReservationRequest
+                key={JSON.stringify([restaurantId,data?.location?.id||storeId,user?.id||null])}
                 t={t}
                 restaurantId={restaurantId}
                 locationId={data?.location?.id || storeId}
@@ -2507,9 +2686,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
             </div>
 
             {/* ── Main column ── */}
-            <div>
+            <div className="rp-main-column">
               {/* Sticky search + dietary chips */}
-              <div className="rp-sticky-search">
+              <div className={`rp-sticky-search${activeTab === 'menu' ? '' : ' rp-search-inactive'}`}>
                 <div className="rp-menu-search-row">
                   <SuggestDropdown
                     id={`rp-dish-search-${restaurant.id}`}
@@ -2536,7 +2715,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   {dietaryChips.map((chip) => {
                     const on = dietaryFilter === chip.key;
                     return (
-                      <button key={chip.key} onClick={() => setDietaryFilter(chip.key)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 13px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', color: on ? accent : '#475569', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', minHeight: 34, cursor: 'pointer', flexShrink: 0 }} data-track="ui.a612ceb6f0.16">{chip.label}</button>
+                      <button key={chip.key} onClick={() => setDietaryFilter(chip.key)} aria-pressed={on} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 13px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', color: on ? accent : '#475569', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', minHeight: 34, cursor: 'pointer', flexShrink: 0 }} data-track="ui.a612ceb6f0.16">{chip.label}</button>
                     );
                   })}
                 </div>
@@ -2566,16 +2745,6 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 )}
               </div>
 
-              {/* Tab bar */}
-              <div className="rp-tab-sticky">
-                {tabs.map((tab) => {
-                  const on = activeTab === tab.key;
-                  return (
-                    <button key={tab.key} onClick={() => setActiveTab(tab.key)} style={{ padding: '12px 22px', border: 'none', background: 'none', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#0f172a' : '#94a3b8', cursor: 'pointer', whiteSpace: 'nowrap', borderBottom: on ? `2px solid ${accent}` : '2px solid transparent', minHeight: 44, flexShrink: 0 }} data-track="ui.a612ceb6f0.17">{tab.label}</button>
-                  );
-                })}
-              </div>
-
               {/* ── MENU ── */}
               {activeTab === 'menu' && (
                 <div className="rp-panel rp-panel-wrap" ref={menuSectionRef}>
@@ -2584,7 +2753,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       {sections.map((sec) => {
                         const on = String(sec.id) === String(validCatId);
                         return (
-                          <button key={sec.id} onClick={() => { setActiveCategory(String(sec.id)); setSearchQuery(''); }} style={{ padding: '5px 15px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accent : '#fff', color: on ? '#fff' : '#475569', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', minHeight: 34, flexShrink: 0 }} data-track="ui.a612ceb6f0.18">{sec.name}</button>
+                          <button key={sec.id} onClick={() => { setActiveCategory(String(sec.id)); setSearchQuery(''); }} aria-pressed={on} style={{ padding: '5px 15px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accent : '#fff', color: on ? '#fff' : '#475569', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', minHeight: 34, flexShrink: 0 }} data-track="ui.a612ceb6f0.18">{sec.name}</button>
                         );
                       })}
                     </div>
@@ -2617,28 +2786,25 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   {/* Featured grid */}
                   {showGrid && (
                     <div style={{ padding: '14px 16px 4px' }}>
-                      <p style={{ ...sectionLabel, marginBottom: 10 }}>{gridLabel}</p>
+                      <h2 className="rp-section-heading">{gridLabel}</h2>
                       <div className="rp-menu-grid">
                         {filteredMenu.map((item) => (
-                          <div key={item.id} id={`menu-item-${item.id}`} style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #f1f5f9', background: '#fff', boxShadow: highlightItemId === String(item.id) ? '0 0 0 3px #f97316, 0 1px 3px rgba(0,0,0,0.06)' : '0 1px 3px rgba(0,0,0,0.06)', transition: 'box-shadow 0.3s ease' }}>
-                            <div onClick={() => item.canOrder && openModal(item)} style={{ cursor: item.canOrder ? 'pointer' : 'default' }}>
-                              <div style={{ height: 96, background: item.image_url ? `center/cover url(${item.image_url})` : item.photoGrad, position: 'relative', overflow: 'hidden' }}>
-                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)' }} />
-                                {item.hasTag && (
-                                  <span style={{ position: 'absolute', top: 7, left: 7, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 9999, backdropFilter: 'blur(4px)' }}>{item.tagLabel}</span>
-                                )}
-                              </div>
-                              <div style={{ padding: '10px 10px 6px' }}>
-                                <p style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>{item.name}</p>
-                              </div>
+                          <article key={item.id} id={`menu-item-${item.id}`} className={`rp-menu-card${highlightItemId === String(item.id) ? ' rp-menu-card-highlight' : ''}`}>
+                            <div className="rp-menu-photo">
+                              {item.image_url ? <img src={item.image_url} alt="" loading="lazy" /> : <span className="rp-menu-photo-placeholder" aria-hidden="true">{emoji}</span>}
+                              {item.hasTag && <span className="rp-menu-item-tag">{item.tagLabel}</span>}
                             </div>
-                            <div style={{ padding: '0 10px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: accent }}>{item.priceStr}</span>
-                              {item.canOrder && (
-                                <button onClick={() => quickAdd(item)} style={{ width: 30, height: 30, borderRadius: 8, background: accent, color: '#fff', border: 'none', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 300, lineHeight: 1 }} data-track="ui.a612ceb6f0.20">+</button>
-                              )}
+                            <div className="rp-menu-card-body">
+                              <h3>{item.name}</h3>
+                              {item.description && <p>{item.description}</p>}
+                              {item.is_available === false && <span className="rp-menu-sold-out">{t('food.restaurant.soldOut')}</span>}
+                              <strong className="rp-menu-price">{item.priceStr}</strong>
+                              {item.canOrder && <div className="rp-menu-card-actions">
+                                <button type="button" onClick={() => openModal(item)} className="rp-customize-btn" data-track="food_restaurant_customize_featured">{t('food.restaurant.customizeItem')}</button>
+                                <button type="button" onClick={() => quickAdd(item)} className="rp-add-btn" data-track="ui.a612ceb6f0.20"><span aria-hidden="true">+</span> {t('common.add')}</button>
+                              </div>}
                             </div>
-                          </div>
+                          </article>
                         ))}
                       </div>
                     </div>
@@ -2650,27 +2816,26 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       {hasSearch && (
                         <p style={{ ...sectionLabel, fontSize: 12, margin: '10px 0' }}>{t('food.restaurant.searchResults', { count: filteredMenu.length, query: searchQuery })}</p>
                       )}
+                      <div className="rp-menu-list">
                       {filteredMenu.map((item) => (
-                        <div key={item.id} id={`menu-item-${item.id}`} style={{ display: 'grid', gridTemplateColumns: '1fr 68px', gap: 12, padding: '13px 0', borderBottom: '1px solid #f8fafc', alignItems: 'start', opacity: item.is_available === false ? 0.55 : 1, borderRadius: 8, boxShadow: highlightItemId === String(item.id) ? '0 0 0 3px #f97316' : 'none', transition: 'box-shadow 0.3s ease' }}>
-                          <div onClick={() => item.canOrder && openModal(item)} style={{ minWidth: 0, cursor: item.canOrder ? 'pointer' : 'default' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 3 }}>
-                              <span style={{ fontSize: 15, fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>{item.name}</span>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: accent, whiteSpace: 'nowrap', flexShrink: 0 }}>{item.priceStr}</span>
-                            </div>
-                            {item.description && <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.45 }}>{item.description}</p>}
-                            {item.is_available === false && <p style={{ fontSize: 12, color: '#ef4444', fontWeight: 600, marginTop: 4 }}>{t('food.restaurant.soldOut')}</p>}
-                            {item.hasTag && (
-                              <span style={{ display: 'inline-flex', marginTop: 5, background: accentBg, color: accent, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 9999 }}>{item.tagLabel}</span>
-                            )}
+                        <article key={item.id} id={`menu-item-${item.id}`} className={`rp-menu-card${highlightItemId === String(item.id) ? ' rp-menu-card-highlight' : ''}`}>
+                          <div className="rp-menu-photo">
+                            {item.image_url ? <img src={item.image_url} alt="" loading="lazy" /> : <span className="rp-menu-photo-placeholder" aria-hidden="true">{emoji}</span>}
+                            {item.hasTag && <span className="rp-menu-item-tag">{item.tagLabel}</span>}
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                            <div onClick={() => item.canOrder && openModal(item)} style={{ width: 64, height: 64, borderRadius: 10, background: item.image_url ? `center/cover url(${item.image_url})` : item.photoGrad, cursor: item.canOrder ? 'pointer' : 'default' }} />
-                            {item.canOrder && (
-                              <button onClick={() => quickAdd(item)} style={{ width: 32, height: 32, borderRadius: 8, background: accent, color: '#fff', border: 'none', fontSize: 19, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 300, lineHeight: 1 }} data-track="ui.a612ceb6f0.21">+</button>
-                            )}
+                          <div className="rp-menu-card-body">
+                            <h3>{item.name}</h3>
+                            {item.description && <p>{item.description}</p>}
+                            {item.is_available === false && <span className="rp-menu-sold-out">{t('food.restaurant.soldOut')}</span>}
+                            <strong className="rp-menu-price">{item.priceStr}</strong>
+                            {item.canOrder && <div className="rp-menu-card-actions">
+                              <button type="button" onClick={() => openModal(item)} className="rp-customize-btn" data-track="food_restaurant_customize_list">{t('food.restaurant.customizeItem')}</button>
+                              <button type="button" onClick={() => quickAdd(item)} className="rp-add-btn" data-track="ui.a612ceb6f0.21"><span aria-hidden="true">+</span> {t('common.add')}</button>
+                            </div>}
                           </div>
-                        </div>
+                        </article>
                       ))}
+                      </div>
                       {isEmpty && (
                         <div style={{ textAlign: 'center', padding: '40px 16px' }}>
                           <div style={{ fontSize: 36, marginBottom: 10 }}>🔍</div>
@@ -2694,13 +2859,16 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       </div>
                     )) : <p style={{ fontSize: 13, color: '#94a3b8' }}>{t('food.restaurant.hoursUnavailable')}</p>}
                   </div>
+                  <div id="rp-reservation-info" tabIndex={-1}>
                   <PublicReservationRequest
+                    key={JSON.stringify([restaurantId,data?.location?.id||storeId,user?.id||null])}
                     t={t}
                     restaurantId={restaurantId}
                     locationId={data?.location?.id || storeId}
                     locations={data?.locations || []}
                     accent={accent}
                   />
+                  </div>
                   {address && (
                     <div style={{ padding: 16, borderBottom: '1px solid #f1f5f9' }}>
                       <p style={sectionLabel}>{t('food.restaurant.location')}</p>
@@ -2845,8 +3013,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         {/* ── Cart / checkout drawer ── */}
         {cartOpen && (
           <>
-            <div className="rp-sheet-backdrop" onClick={() => { setCartOpen(false); setCartStep('cart'); }} />
-            <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={t('food.order.yourOrder')}>
+            <div className="rp-sheet-backdrop" onClick={() => { if(!placing){setCartOpen(false);setCartStep('cart');} }} />
+            <div className="rp-sheet rp-order-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-label={t('food.order.yourOrder')}>
               <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px', flexShrink: 0 }}>
                 <div style={{ width: 36, height: 4, borderRadius: 2, background: '#e2e8f0' }} />
               </div>
@@ -2855,20 +3023,37 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               {cartStep === 'cart' && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 20px 12px', borderBottom: '1px solid #f1f5f9', flexShrink: 0 }}>
                   <div><h2 style={{ fontSize: 18, fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>{t('food.order.yourOrder')}</h2><p style={{ fontSize: 13, color: '#64748b', marginTop: 2 }}>{restaurant.display_name}</p></div>
-                  <button onClick={() => setCartOpen(false)} aria-label={t('food.common.close')} style={closeBtn} data-track="ui.a612ceb6f0.25">×</button>
+                  <button disabled={placing} onClick={() => setCartOpen(false)} aria-label={t('food.common.close')} style={closeBtn} data-track="ui.a612ceb6f0.25">×</button>
                 </div>
               )}
               {(cartStep === 'details' || cartStep === 'payment') && (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 20px 12px', borderBottom: '1px solid #f1f5f9', flexShrink: 0 }}>
-                  <button onClick={() => setCartStep(cartStep === 'payment' ? 'details' : 'cart')} aria-label={t('food.common.back')} style={{ width: 36, height: 36, borderRadius: '50%', background: '#f1f5f9', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', flexShrink: 0 }} data-track="ui.a612ceb6f0.26">←</button>
+                  <button disabled={placing||!!recoveryQuoteId} onClick={() => setCartStep(cartStep === 'payment' ? 'details' : 'cart')} aria-label={t('food.common.back')} style={{ width: 36, height: 36, borderRadius: '50%', background: '#f1f5f9', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', flexShrink: 0 }} data-track="ui.a612ceb6f0.26">←</button>
                   <div style={{ flex: 1 }}>
                     <h2 style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>{cartStep === 'payment' ? t('food.restaurant.payment') : detailsTitle}</h2>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                      <div style={{ width: 20, height: 3, borderRadius: 2, background: accent }} />
-                      <div style={{ width: 20, height: 3, borderRadius: 2, background: cartStep === 'payment' ? accent : '#e2e8f0' }} />
-                    </div>
+
                   </div>
-                  <button onClick={() => setCartOpen(false)} aria-label={t('food.common.close')} style={closeBtn} data-track="ui.a612ceb6f0.27">×</button>
+                  <button disabled={placing} onClick={() => setCartOpen(false)} aria-label={t('food.common.close')} style={closeBtn} data-track="ui.a612ceb6f0.27">×</button>
+                </div>
+              )}
+
+              {cartStep !== 'confirmed' && (
+                <div className="rp-checkout-context">
+                  <ol className="rp-progress">
+                    {[
+                      ['cart', t('checkout.crumbCart')],
+                      ['details', detailsTitle],
+                      ['payment', t('food.restaurant.payment')],
+                    ].map(([key, label], index) => {
+                      const current = ['cart', 'details', 'payment'].indexOf(cartStep);
+                      return <li key={key} className={index <= current ? 'rp-progress-current' : ''} aria-current={index === current ? 'step' : undefined}>
+                        <span aria-hidden="true">{index < current ? '✓' : index + 1}</span><span>{label}</span>
+                      </li>;
+                    })}
+                  </ol>
+                  <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={accent} size="sm" headingLevel={null} className="rp-sheet-tenant">
+                    <p className="rp-tenant-meta">{meta}</p>
+                  </TenantIdentity>
                 </div>
               )}
 
@@ -2883,49 +3068,12 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               )}
 
               {/* ② cart items */}
-              {cartStep === 'cart' && cartItems.length > 0 && (
-                <>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '4px 20px 0' }}>
-                    {cartItems.map((ci) => (
-                      <div key={ci.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid #f8fafc' }}>
-                        <div style={{ width: 52, height: 52, borderRadius: 10, background: ci.image ? `center/cover url(${ci.image})` : ci.photoGrad, flexShrink: 0 }} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', lineHeight: 1.3, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ci.name}</p>
-                          {(ci.modifierNames?.length > 0 || ci.notes) && (
-                            <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[...(ci.modifierNames || []), ci.notes].filter(Boolean).join(' · ')}</p>
-                          )}
-                          <p style={{ fontSize: 13, fontWeight: 700, color: accent }}>{formatFoodMoney(ci.unitCents * ci.qty, currency)}</p>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                          <button onClick={() => decLine(ci.id)} style={{ width: 28, height: 28, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', lineHeight: 1 }} data-track="ui.a612ceb6f0.29">−</button>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', minWidth: 18, textAlign: 'center' }}>{ci.qty}</span>
-                          <button onClick={() => incLine(ci.id)} style={{ width: 28, height: 28, borderRadius: 8, background: accent, border: 'none', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', lineHeight: 1 }} data-track="ui.a612ceb6f0.30">+</button>
-                          <button onClick={() => removeLine(ci.id)} aria-label={t('food.restaurant.removeItem', { item: ci.name })} title={t('food.restaurant.removeItem', { item: ci.name })} className="rp-cart-remove-btn" data-track="ui.a612ceb6f0.53">×</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ padding: '14px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0 }}>
-                    {summaryRows.map((row, i) => (
-                      <div key={row.key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#64748b', marginBottom: i === summaryRows.length - 1 ? 14 : 6 }}>
-                        <span>{row.label}</span>
-                        <span style={{ fontWeight: 600, color: row.tone === 'green' ? '#15803d' : '#0f172a' }}>
-                          {row.free ? t('food.restaurant.free') : formatFoodMoney(row.amount, currency)}
-                        </span>
-                      </div>
-                    ))}
-                    {quoteError && (
-                      <p role="alert" className="rp-quote-error">{quoteError}</p>
-                    )}
-                      <button onClick={() => { setCartOpen(true); setCartStep('details'); }} disabled={Boolean(quoteError) || quoteLoading} className="rp-checkout-btn" data-track="ui.a612ceb6f0.31">{quoteLoading ? t('food.restaurant.checkoutTotalLoading', { total: formatFoodMoney(displayTotalCents, currency) }) : t('food.restaurant.checkoutTotal', { total: formatFoodMoney(displayTotalCents, currency) })}</button>
-                  </div>
-                </>
-              )}
+              {cartStep === 'cart' && cartItems.length > 0 && cartContents()}
 
               {/* ③ details step */}
               {cartStep === 'details' && (
                 <>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 0' }}>
+                  <div className="rp-checkout-scroll">
                     {!user && (
                       <div className="rp-guest-note-box">
                         <p style={{ fontSize: 14, lineHeight: 1.7, color: '#64748b' }}>
@@ -2988,7 +3136,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           {timeSlots.map((slot) => {
                             const on = deliverySlot === slot.id;
                             return (
-                              <button key={slot.id} onClick={() => setDeliverySlot(slot.id)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderRadius: 10, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.32">
+                              <button key={slot.id} onClick={() => setDeliverySlot(slot.id)} aria-pressed={on} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderRadius: 10, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.32">
                                 <div>
                                   <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 2 }}>{slot.label}</p>
                                   <p style={{ fontSize: 12, color: '#94a3b8' }}>{slot.sub}</p>
@@ -3096,8 +3244,13 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           </>
                         )}
                       </>
+                    <section className="rp-details-summary">
+                      <header><h3>{t('food.restaurant.orderSummary')}</h3><span>{t('food.restaurant.itemsRecap', { count: cartCount })}</span></header>
+                      {summaryRows.map((row) => <div className="rp-summary-row" key={row.key}><span>{row.label}</span><strong>{row.free ? t('food.restaurant.free') : formatFoodMoney(row.amount, currency)}</strong></div>)}
+                      <div className="rp-total-row"><span>{t('food.order.total')}</span><strong>{reviewTotal}{quoteLoading ? ' …' : ''}</strong></div>
+                    </section>
                   </div>
-                  <div style={{ padding: '14px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0 }}>
+                  <div className="rp-checkout-footer">
                       <button
                         onClick={() => {
                           // Never let a blank delivery address fall back to the
@@ -3121,17 +3274,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           setGuestContactError('');
                           setCartStep('payment');
                         }}
-                        style={{
-                          width: '100%',
-                          height: 52,
-                          background: accent,
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: 12,
-                          fontSize: 16,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }} data-track="ui.a612ceb6f0.35"
+                        className="rp-checkout-btn" data-track="ui.a612ceb6f0.35"
                       >
                         {t('food.restaurant.continueToPayment')}
                       </button>
@@ -3142,14 +3285,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               {/* ④ payment step */}
               {cartStep === 'payment' && (
                 <>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 0' }}>
+                  <div className="rp-checkout-scroll">
                     <p style={{ ...sectionLabel, color: '#64748b' }}>{t('food.restaurant.paymentMethod')}</p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
                       {paymentMethods.map((pm) => {
                         const on = paymentMethod === pm.id;
-                        const disabled = Boolean(pm.disabled);
+                        const disabled = placing || Boolean(pm.disabled) || !!recoveryQuoteId;
                         return (
-                          <button key={pm.id} disabled={disabled} onClick={() => !disabled && setPaymentMethod(pm.id)} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.38">
+                          <button key={pm.id} disabled={disabled} onClick={() => !disabled && setPaymentMethod(pm.id)} aria-pressed={on} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.38">
                             <span style={{ fontSize: 24, flexShrink: 0 }}>{pm.icon}</span>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 2 }}>{pm.label}</p>
@@ -3160,6 +3303,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                         );
                       })}
                     </div>
+                    {paymentMethod === 'pay_at_restaurant' && (
+                      <p className="rp-payment-note">{t(isPickup ? 'food.restaurant.counterPaymentNote' : 'food.restaurant.deliveryPaymentNote')}</p>
+                    )}
                     {user && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, margin: '-8px 2px 18px', padding: '11px 13px', borderRadius: 12, background: '#fff8ed', border: '1px solid #fed7aa' }}>
                         <div style={{ minWidth: 0 }}>
@@ -3326,7 +3472,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                     <>
                       <PromoCodeField
                         value={promoCode}
-                        onChange={setPromoCode}
+                        onChange={(value)=>{if(!placing&&!recoveryQuoteId)setPromoCode(value);}}
                         error={promoError}
                         discountCents={Math.max(0, Number(quote?.discountCents || 0) - Number(quote?.loyaltyDiscountCents || 0))}
                         formatMoney={(cents) => formatFoodMoney(cents, currency)}
@@ -3347,7 +3493,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 20 }}>
                           <input
                             value={loyaltyPointsText}
-                            onChange={(e) => setLoyaltyPointsText(e.target.value.replace(/[^0-9]/g, '').slice(0, 7))}
+                            disabled={placing||!!recoveryQuoteId} onChange={(e) => setLoyaltyPointsText(e.target.value.replace(/[^0-9]/g, '').slice(0, 7))}
                             placeholder={t('food.restaurant.loyaltyPlaceholder')}
                             inputMode="numeric"
                             aria-label={t('food.restaurant.loyaltyPoints')}
@@ -3386,7 +3532,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           <button
                             key={String(opt.id)}
                             type="button"
-                            onClick={() => setTipPreset(opt.id)}
+                            disabled={placing||!!recoveryQuoteId} aria-pressed={tipPreset===opt.id} onClick={() => setTipPreset(opt.id)}
                             style={{ height: 40, padding: '0 16px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', color: on ? accent : '#475569', fontSize: 13, fontWeight: 700, cursor: 'pointer' }} data-track="ui.a612ceb6f0.47"
                           >
                             {opt.label}
@@ -3397,6 +3543,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                     {tipPreset === 'custom' && (
                       <input
                         value={customTipText}
+                        disabled={placing||!!recoveryQuoteId}
                         onChange={(e) => setCustomTipText(e.target.value.replace(/[^0-9.]/g, ''))}
                         placeholder={t('food.restaurant.tipCustomPlaceholder')}
                         inputMode="decimal"
@@ -3449,23 +3596,23 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           </span>
                         </div>
                       ))}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}><span style={{ color: '#0f172a' }}>{t('food.order.total')}</span><span style={{ color: '#0f172a' }}>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</span></div>
+                      <div className="rp-total-row"><span>{t('food.order.total')}</span><strong>{reviewTotal}{quoteLoading ? ' …' : ''}</strong></div>
                       {quote?.cashback_preview?.bonus_minor > 0 && (
                         <div className="food-cashback-preview">
                           {t('paymentRail.cashbackFoodPreview', { amount: formatFoodMoney(quote.cashback_preview.bonus_minor, quote.cashback_preview.currency_code || currency) })}
                         </div>
                       )}
                       {user && ['card', 'oxsteed_credit', 'restaurant_credit'].includes(paymentMethod) && (
-                        <div className="food-bonus-tender">
+                        <fieldset className="food-bonus-tender" disabled={placing||!!recoveryQuoteId} style={{border:0,padding:0,minWidth:0}}>
                           <BonusTenderToggle
                             currency={currency}
                             totalMinor={displayTotalCents}
-                            onChange={setBonus}
+                            onChange={(value)=>{if(!placing&&!recoveryQuoteId)setBonus(value);}}
                           />
-                        </div>
+                        </fieldset>
                       )}
                     </div>
-                    <p style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
+                    {paymentMethod !== 'pay_at_restaurant' && (<p style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
                       {['restaurant_credit', 'oxsteed_credit'].includes(paymentMethod)
                         ? t('food.restaurant.creditChargeNote')
                         : paymentMethod === 'direct_payment'
@@ -3473,18 +3620,18 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           : paymentMethod === 'card'
                             ? t('food.restaurant.cardChargeNote')
                             : t(isPickup ? 'food.restaurant.counterPaymentNote' : 'food.restaurant.deliveryPaymentNote')}
-                    </p>
+                    </p>)}
                   </div>
-                  <div style={{ padding: '14px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0 }}>
-                    {quoteError && (
-                      <p role="alert" className="rp-quote-error">{quoteError}</p>
+                  <div className="rp-checkout-footer">
+                    {(quoteError || (quoteExpired && !hasCurrentQuote)) && (
+                      <div className="rp-quote-retry"><p role="alert" className="rp-quote-error">{quoteError || t('food.restaurant.quoteExpired')}</p><button type="button" className="rp-checkout-btn" onClick={retryQuote} disabled={quoteLoading || placing || !!recoveryQuoteId} data-track="ui.a612ceb6f0.79">{t('common.retry')}</button></div>
                     )}
                     <button
                       onClick={submitOrder}
-                      disabled={placing || proofUploading || quoteLoading || Boolean(quoteError) || (paymentMethod === 'direct_payment' && requireExternalPaymentProof && !externalPaymentHasSubmission)}
+                      disabled={placing || proofUploading || !hasCurrentQuote || quoteLoading || Boolean(quoteError) || (paymentMethod === 'direct_payment' && requireExternalPaymentProof && !externalPaymentHasSubmission)}
                       className="rp-place-btn" data-track="ui.a612ceb6f0.49"
                     >
-                      {placing ? t('food.restaurant.placingOrder') : quoteLoading ? t('food.restaurant.checkoutTotalLoading', { total: formatFoodMoney(displayTotalCents, currency) }) : t('food.restaurant.placeOrderTotal', { total: formatFoodMoney(displayTotalCents, currency) })}
+                      {placing ? t('food.restaurant.placingOrder') : !hasCurrentQuote || quoteLoading ? t('food.restaurant.checkoutTotalLoading') : t('food.restaurant.placeOrderTotal', { total: reviewTotal })}
                     </button>
                   </div>
                 </>
@@ -3503,7 +3650,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   ? t('food.restaurant.minuteRange', { start: prepMin + slotOffsetMin, end: prepMin + 10 + slotOffsetMin })
                   : delivTime;
                 return (
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px' }}>
+                  <div className="rp-confirmed-content">
+                    <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={accent} size="sm" headingLevel={null} className="rp-sheet-tenant"><p className="rp-tenant-meta">{meta}</p></TenantIdentity>
                     <div style={{ width: 72, height: 72, borderRadius: '50%', background: accentBg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, marginBottom: 16, color: accent }}>✓</div>
                     <h2 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 400, color: '#0f172a', marginBottom: 8, textAlign: 'center' }}>{t('food.order.confirmedTitle')}</h2>
                     <p style={{ fontSize: 14, color: '#64748b', textAlign: 'center', lineHeight: 1.65, marginBottom: 12 }}>
@@ -3543,6 +3691,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   </div>
                 );
               })()}
+              <PoweredByOxSteed className="rp-sheet-powered" />
             </div>
           </>
         )}
@@ -3570,7 +3719,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         {messageOpen && (
           <>
             <div className="rp-sheet-backdrop" onClick={() => !sendingMessage && setMessageOpen(false)} />
-            <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={t('food.restaurant.messageTitle', { name: restaurant.display_name })}>
+            <div className="rp-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-label={t('food.restaurant.messageTitle', { name: restaurant.display_name })}>
               <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid #f1f5f9', position: 'relative', flexShrink: 0 }}>
                 <div style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 36, height: 4, borderRadius: 2, background: '#e2e8f0' }} />
                 <button onClick={() => !sendingMessage && setMessageOpen(false)} aria-label={t('food.common.close')} style={{ position: 'absolute', top: 14, right: 14, width: 36, height: 36, borderRadius: '50%', background: '#f1f5f9', color: '#64748b', border: 'none', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }} data-track="ui.a612ceb6f0.51">×</button>
@@ -3612,7 +3761,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         {modalItem && (
           <>
             <div className="rp-sheet-backdrop" onClick={() => setModalItem(null)} />
-            <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={modalItem.name}>
+            <div className="rp-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-label={modalItem.name}>
               <div style={{ height: 190, background: modalItem.image_url ? `center/cover url(${modalItem.image_url})` : (modalItem.photoGrad || gradFor(modalItem.sectionName)), position: 'relative', flexShrink: 0 }}>
                 <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to bottom,transparent 40%,rgba(0,0,0,0.55) 100%)' }} />
                 <div style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 36, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.4)' }} />
@@ -3638,16 +3787,17 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 )}
                 {modalGroups.map((group) => (
                   <div key={group.id} style={{ padding: '16px 20px', borderTop: '1px solid #f1f5f9' }}>
-                    <p style={{ ...sectionLabel, color: '#64748b', marginBottom: 10 }}>{group.name}{group.isRequired && <span style={{ color: accent, marginLeft: 6, textTransform: 'none', letterSpacing: 0 }}>{t('food.restaurant.required')}</span>}</p>
+                    <p style={{ ...sectionLabel, color: '#64748b', marginBottom: 10 }}><bdi>{group.name}</bdi>{group.isRequired && <span style={{ color: accent, marginInlineStart: 6, textTransform: 'none', letterSpacing: 0 }}>{t('food.restaurant.required')}</span>}</p>
+                    <p className="rp-modifier-range">{group.minSelect===group.maxSelect?t('foodAcceptance.modifierExact',{count:group.minSelect}):t('foodAcceptance.modifierRange',{min:group.minSelect,max:group.maxSelect})}</p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                       {group.isRadio && group.radioOptions.map((opt) => (
-                        <button key={opt.id} onClick={opt.onSelect} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderRadius: 10, border: `1.5px solid ${opt.isSelected ? accent : '#e2e8f0'}`, background: opt.isSelected ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.56">
+                        <button key={opt.id} aria-pressed={opt.isSelected} onClick={opt.onSelect} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderRadius: 10, border: `1.5px solid ${opt.isSelected ? accent : '#e2e8f0'}`, background: opt.isSelected ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.56">
                           <span style={{ fontSize: 14, color: '#0f172a', fontWeight: opt.isSelected ? 600 : 400 }}>{opt.label}{opt.priceCents ? <span style={{ color: '#64748b', fontWeight: 400 }}> +{formatFoodMoney(opt.priceCents, currency)}</span> : null}</span>
                           <Radio on={opt.isSelected} accent={accent} />
                         </button>
                       ))}
                       {group.isCheckbox && group.checkboxOptions.map((opt) => (
-                        <button key={opt.id} onClick={opt.onToggle} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderRadius: 10, border: `1.5px solid ${opt.isChecked ? accent : '#e2e8f0'}`, background: opt.isChecked ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.57">
+                        <button key={opt.id} aria-pressed={opt.isChecked} disabled={opt.disabled} onClick={opt.onToggle} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '11px 14px', borderRadius: 10, border: `1.5px solid ${opt.isChecked ? accent : '#e2e8f0'}`, background: opt.isChecked ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.57">
                           <span style={{ fontSize: 14, color: '#0f172a', fontWeight: opt.isChecked ? 600 : 400 }}>{opt.label}{opt.priceCents ? <span style={{ color: '#64748b', fontWeight: 400 }}> +{formatFoodMoney(opt.priceCents, currency)}</span> : null}</span>
                           <span style={{ width: 20, height: 20, borderRadius: 5, border: `2px solid ${opt.isChecked ? accent : '#cbd5e1'}`, background: opt.isChecked ? accent : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                             {opt.isChecked && <span style={{ color: '#fff', fontSize: 12, fontWeight: 700, lineHeight: 1 }}>✓</span>}
@@ -3659,7 +3809,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 ))}
                 <div style={{ padding: '16px 20px', borderTop: '1px solid #f1f5f9' }}>
                   <p style={{ ...sectionLabel, color: '#64748b', marginBottom: 8 }}>{t('food.restaurant.specialInstructions')} <span style={{ textTransform: 'none', fontWeight: 400, color: '#94a3b8' }}>({t('food.restaurant.optional')})</span></p>
-                  <textarea value={modalInstructions} onChange={(e) => setModalInstructions(e.target.value)} maxLength={500} placeholder={t('food.restaurant.specialInstructionsPlaceholder')} style={{ width: '100%', height: 80, border: '1.5px solid #e2e8f0', borderRadius: 10, padding: 12, fontSize: 14, color: '#0f172a', resize: 'none', outline: 'none', background: '#f8fafc', lineHeight: 1.5 }} />
+                  <textarea aria-label={t('food.restaurant.specialInstructions')} value={modalInstructions} onChange={(e) => setModalInstructions(e.target.value)} maxLength={500} placeholder={t('food.restaurant.specialInstructionsPlaceholder')} style={{ width: '100%', height: 80, border: '1.5px solid #e2e8f0', borderRadius: 10, padding: 12, fontSize: 14, color: '#0f172a', resize: 'none', outline: 'none', background: '#f8fafc', lineHeight: 1.5 }} />
                 </div>
                 <div style={{ height: 16 }} />
               </div>
@@ -3667,9 +3817,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               <div style={{ padding: '12px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0, background: '#fff' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#f1f5f9', borderRadius: 12, padding: 4 }}>
-                    <button onClick={() => setModalQty((q) => Math.max(1, q - 1))} style={{ width: 38, height: 38, borderRadius: 9, border: 'none', background: '#fff', fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', lineHeight: 1, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} data-track="ui.a612ceb6f0.58">−</button>
+                    <button aria-label={t('workList.decrease')} onClick={() => setModalQty((q) => Math.max(1, q - 1))} style={{ width: 38, height: 38, borderRadius: 9, border: 'none', background: '#fff', fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', lineHeight: 1, boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }} data-track="ui.a612ceb6f0.58">−</button>
                     <span style={{ fontSize: 17, fontWeight: 700, color: '#0f172a', minWidth: 26, textAlign: 'center' }}>{modalQty}</span>
-                    <button onClick={() => setModalQty((q) => Math.min(99, q + 1))} style={{ width: 38, height: 38, borderRadius: 9, border: 'none', background: accent, fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', lineHeight: 1 }} data-track="ui.a612ceb6f0.59">+</button>
+                    <button aria-label={t('workList.increase')} onClick={() => setModalQty((q) => Math.min(99, q + 1))} style={{ width: 38, height: 38, borderRadius: 9, border: 'none', background: accent, fontSize: 22, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', lineHeight: 1 }} data-track="ui.a612ceb6f0.59">+</button>
                   </div>
                   <button onClick={modalAddToCart} disabled={modalMissingRequired} style={{ flex: 1, height: 50, background: accent, color: '#fff', border: 'none', borderRadius: 12, fontSize: 15, fontWeight: 700, cursor: modalMissingRequired ? 'not-allowed' : 'pointer', opacity: modalMissingRequired ? 0.5 : 1, whiteSpace: 'nowrap' }} data-track="ui.a612ceb6f0.60">{t('food.restaurant.addQuantity', { count: modalQty, total: modalLineTotal })}</button>
                 </div>
@@ -3986,7 +4136,7 @@ function CreditTopupSheet({ restaurantId, restaurantName, currency, wallet, onCl
   return (
     <>
       <div className="rp-sheet-backdrop" onClick={close} />
-      <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={t('food.restaurant.creditSheetTitle')}>
+      <div className="rp-sheet" role="dialog" tabIndex={-1} aria-modal="true" aria-label={t('food.restaurant.creditSheetTitle')}>
         <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid #f1f5f9', position: 'relative', flexShrink: 0 }}>
           <div style={{ position: 'absolute', top: 10, left: '50%', transform: 'translateX(-50%)', width: 36, height: 4, borderRadius: 2, background: '#e2e8f0' }} />
           <button onClick={close} aria-label={t('food.common.close')} style={{ position: 'absolute', top: 14, right: 14, width: 36, height: 36, borderRadius: '50%', background: '#f1f5f9', color: '#64748b', border: 'none', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', lineHeight: 1 }} data-track="ui.a612ceb6f0.63">×</button>

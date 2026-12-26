@@ -15,7 +15,10 @@ import PageShell from "../components/PageShell";
 import FoodQueueBoardPage from "../pages/food/FoodQueueBoardPage";
 import FoodKioskPage from "../pages/food/FoodKioskPage";
 import ScreenControlCenter from "./ControlCenter";
+import "../styles/FoodExperience.css";
+import "../styles/FoodDeviceExperience.css";
 import "./screens.css";
+import TenantIdentity, { PoweredByOxSteed } from "../components/TenantIdentity";
 const EMPTY_BOARD = { preparing: [], ready: [] };
 const known = new Set([
   "pair",
@@ -100,11 +103,12 @@ function Appliance({ id, role, device, preview, onForget }) {
     (device?.expiresAt && new Date(device.expiresAt).getTime() <= clock)
   )
     return (
-      <main className="rs-screen">
-        <h1>{f("deviceUnauthorized")}</h1>
+      <main className="rs-screen food-experience food-experience--device rs-authorization-screen">
+        <section className="rs-card food-device-panel"><h1>{f("deviceUnauthorized")}</h1>
         <button className="fd-btn" onClick={onForget} data-track="ui.1f9ac1c42a.1">
           {f("pairAgain")}
-        </button>
+        </button></section>
+        <PoweredByOxSteed />
       </main>
     );
   const station = state.configuration.stationLabel || stationFilter || null,
@@ -118,19 +122,18 @@ function Appliance({ id, role, device, preview, onForget }) {
       }))
       .filter((o) => role !== "kitchen" || !station || o.items.length);
   return (
-    <main className="rs-screen">
-      <header className="rs-screen-heading">
+    <main className={`rs-screen food-experience food-experience--device rs-screen--${role}${["kitchen", "expeditor"].includes(role) ? " food-device-highcontrast" : ""}`}>
+      <header className="rs-screen-heading food-device-masthead">
         <div>
-          <p className="rs-eyebrow">
-            {state.snapshot?.restaurant.name || f("storeOperations")}
-          </p>
-          <h1>
-            {f(`roles.${role}`)}
-            {station ? ` · ${station}` : ""}
-          </h1>
+          <TenantIdentity
+            name={state.snapshot?.restaurant?.name}
+            logoUrl={state.snapshot?.restaurant?.logoUrl || state.snapshot?.restaurant?.logo_url}
+            workspaceLabel={`${f(`roles.${role}`)}${station ? ` · ${station}` : ""}`}
+            size="lg"
+          />
         </div>
         <div className="rs-toolbar">
-          <span className={`rs-status rs-${state.status}`} role="status">
+          <span className={`rs-status food-device-state rs-${state.status}`} data-tone={state.status === "online" ? "ok" : ["offline", "unauthorized"].includes(state.status) ? "danger" : state.status === "degraded" ? "warn" : "info"} role="status">
             {f(`states.${state.status}`)}
           </span>
           <button className="fd-btn fd-btn-secondary" onClick={state.refresh} data-track="ui.1f9ac1c42a.2">
@@ -141,7 +144,7 @@ function Appliance({ id, role, device, preview, onForget }) {
           </button>
         </div>
       </header>
-      <p className="rs-sync-line">
+      <p className="rs-sync-line" aria-live="off">
         {f("lastSync")}:{" "}
         {state.lastSync
           ? new Date(state.lastSync).toLocaleTimeString()
@@ -167,9 +170,11 @@ function Appliance({ id, role, device, preview, onForget }) {
         <FoodQueueBoardPage
           managedBoard={state.snapshot?.board || EMPTY_BOARD}
           managedStatus={state.status}
+          managedTenantVisible={Boolean(state.snapshot?.restaurant?.name)}
         />
       ) : role === "kiosk" ? (
         <FoodKioskPage
+          managedShell managedTenantVisible={Boolean(state.snapshot?.restaurant?.name)}
           key={state.scope}
           managed={
             device
@@ -189,13 +194,14 @@ function Appliance({ id, role, device, preview, onForget }) {
           preview={preview}
         />
       ) : role === "pos" ? (
-        <section className="rs-card">
+        <section className="rs-card food-device-panel">
           <h2>{f("posStaffRequired")}</h2>
           <p>{f("posStaffHint")}</p>
           <Link className="fd-btn" to={`/restaurants/pos/${id}`}>
             {f("openPos")}
           </Link>
           <FoodKioskPage
+            managedShell managedTenantVisible={Boolean(state.snapshot?.restaurant?.name)}
             managed={
               device
                 ? {
@@ -267,9 +273,9 @@ function Appliance({ id, role, device, preview, onForget }) {
                 >
                   <header>
                     <h2>#{order.queue_number}</h2>
-                    <strong>{f(`orderStates.${order.status}`)}</strong>
+                    <strong className="food-device-state" data-tone={order.status === "ready" ? "ok" : overdue ? "warn" : "info"}>{f(`orderStates.${order.status}`)}</strong>
                   </header>
-                  <p>
+                  <p className="rs-ticket-timing">
                     {f("elapsed", { minutes: elapsed })}
                     {overdue ? ` · ${f("overdue")}` : ""} ·{" "}
                     {f(`fulfillment.${order.fulfillment_type}`)}
@@ -470,6 +476,7 @@ function Appliance({ id, role, device, preview, onForget }) {
             {f("changeDevice")}
           </button>
         )}
+        <PoweredByOxSteed />
       </footer>
     </main>
   );
@@ -500,7 +507,8 @@ export default function ManagedScreen() {
   const preview = query.get("preview") === "1" && !!user;
   if ((!device && !preview) || role === "pair")
     return (
-      <main className="rs-pair-page">
+      <main className="rs-pair-page food-experience food-experience--device">
+        <section className="rs-card food-device-panel rs-pairing-entry">
         <h1>{f("pairScreen")}</h1>
         <p>{f("pairInstructions")}</p>
         <form
@@ -531,11 +539,15 @@ export default function ManagedScreen() {
               setBusy(false);
             }
           }} data-track="ui.1f9ac1c42a.12"
+          data-track-private
         >
           <label>
             {f("pairingCode")}
             <input
+              className="food-device-field rs-code-input"
               autoComplete="off"
+              spellCheck={false}
+              dir="ltr"
               autoCapitalize="characters"
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -547,7 +559,9 @@ export default function ManagedScreen() {
             {f("pairScreen")}
           </button>
         </form>
-        {error && <p role="alert">{f("pairFailed")}</p>}
+        {error && <p className="rs-notice" role="alert">{f("pairFailed")}</p>}
+        </section>
+        <PoweredByOxSteed />
       </main>
     );
   return (

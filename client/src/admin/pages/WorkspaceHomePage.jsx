@@ -41,19 +41,19 @@ export default function WorkspaceHomePage() {
   return (
     <div className="p-6">
       <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t(config.titleKey)}</h1>
-      <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('adminHome.subtitle')}</p>
+      <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{t('adminHome.subtitle')}</p>
       {items.length === 0 ? (
-        <p className="mt-6 text-sm text-gray-600 dark:text-gray-400">{t('adminHome.empty')}</p>
+        <p className="mt-6 text-sm text-fg-gray dark:text-gray-400">{t('adminHome.empty')}</p>
       ) : (
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {items.map(({ to, labelKey, icon: Icon, external }) => (
             <li key={to}>
               {external ? (
-                <a href={to} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm font-semibold text-gray-900 hover:border-orange-400 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
+                <a href={to} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm font-semibold text-gray-900 hover:border-line-orange-400 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
                   <Icon size={18} aria-hidden="true" />{t(labelKey)}
                 </a>
               ) : (
-                <Link to={to} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm font-semibold text-gray-900 hover:border-orange-400 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
+                <Link to={to} className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-sm font-semibold text-gray-900 hover:border-line-orange-400 dark:border-gray-800 dark:bg-gray-900 dark:text-white">
                   <Icon size={18} aria-hidden="true" />{t(labelKey)}
                 </Link>
               )}

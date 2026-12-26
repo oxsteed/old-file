@@ -132,7 +132,7 @@ function QuietHoursPanel() {
     >
       {loading ? (
         <div className="flex items-center justify-center py-8">
-          <div className="animate-spin h-6 w-6 border-2 border-orange-500 border-t-transparent rounded-full" />
+          <div className="animate-spin h-6 w-6 border-2 border-line-orange-500 border-t-transparent rounded-full" />
         </div>
       ) : (
         <div>
@@ -236,7 +236,7 @@ export default function NotificationSettings() {
           {/* Page header */}
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center shrink-0">
-              <Bell size={20} className="text-orange-400" />
+              <Bell size={20} className="text-fg-orange-muted" />
             </div>
             <div>
               <h1 className="notification-settings__page-title text-2xl font-bold">{t('notifications.title')}</h1>
@@ -305,7 +305,7 @@ export default function NotificationSettings() {
           {/* Content */}
           {loading ? (
             <div className="flex items-center justify-center py-24">
-              <div className="animate-spin h-8 w-8 border-2 border-orange-500 border-t-transparent rounded-full" />
+              <div className="animate-spin h-8 w-8 border-2 border-line-orange-500 border-t-transparent rounded-full" />
             </div>
           ) : (
             <div className="space-y-6">

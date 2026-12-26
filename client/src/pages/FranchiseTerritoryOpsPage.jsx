@@ -5,7 +5,7 @@
  * Shows territory KPIs, helper roster, compliance status, and quick actions.
  */
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -13,7 +13,7 @@ import {
   MapPin, RefreshCw, CheckCircle2, Clock, AlertTriangle,
   ArrowRight, TrendingUp, Building2,
 } from 'lucide-react';
-import api from '../api/axios';
+import { FranchiseSectionNavigation,FranchiseSession,useFranchiseApi,franchiseList,franchiseDetail,franchiseCount,franchiseMoney } from './FranchiseExperience';
 import PageShell from '../components/PageShell';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import FranchiseBoundarySummary from './FranchiseBoundarySummary';
@@ -50,67 +50,42 @@ import useAccessProjection from '../hooks/useAccessProjection';
 // ── Helpers ──────────────────────────────────────────────────────────────────
 // Zero-decimal currencies (mirrors server revenueDivisor): their minor unit
 // is the major unit, so cents must not be divided by 100.
-const ZERO_DECIMAL_CURRENCIES = new Set([
-  'bif', 'clp', 'djf', 'gnf', 'jpy', 'kmf', 'krw', 'mga',
-  'pyg', 'rwf', 'ugx', 'vnd', 'vuv', 'xaf', 'xof', 'xpf',
-]);
-// G12R-B11 (global-first): no USD assumption anywhere in formatting. An
-// unknown or missing code renders the plain amount with no invented
-// currency symbol; a code Intl rejects renders as code text.
-const fmtCents = (c, currencyCode) => {
-  const raw = String(currencyCode || '');
-  const code = /^[A-Za-z]{3}$/.test(raw) ? raw.toUpperCase() : null;
-  const divisor = code && ZERO_DECIMAL_CURRENCIES.has(code.toLowerCase()) ? 1 : 100;
-  const major = (c ?? 0) / divisor;
-  if (!code) return major.toFixed(0);
-  try {
-    if (Math.abs(major) >= 1_000) {
-      return new Intl.NumberFormat(undefined, {
-        style: 'currency', currency: code, notation: 'compact', maximumFractionDigits: 1,
-      }).format(major);
-    }
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency', currency: code, maximumFractionDigits: 0,
-    }).format(major);
-  } catch {
-    return `${code} ${major.toFixed(0)}`;
-  }
-};
-const fmt = (n) => (n ?? 0).toLocaleString();
+const fmtCents=(value,currency)=>franchiseMoney(value,currency);
+const fmt=franchiseCount;
 const pct = (n) => n != null ? `${n}%` : '—';
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded-xl bg-gray-800 ${className}`} />;
+  return <div className={`animate-pulse rounded-xl bg-surf-gray-800 ${className}`} />;
 }
 
 function KpiTile({ icon: Icon, label, value, sub, accent = 'emerald', loading }) {
   const colors = {
-    emerald: 'text-emerald-400 border-emerald-500/20 bg-emerald-500/8',
-    orange:  'text-orange-400  border-orange-500/20  bg-orange-500/8',
-    blue:    'text-blue-400    border-blue-500/20    bg-blue-500/8',
-    purple:  'text-purple-400  border-purple-500/20  bg-purple-500/8',
-    rose:    'text-rose-400    border-rose-500/20    bg-rose-500/8',
+    emerald: 'text-fg-emerald-muted border-line-emerald-500/55 bg-emerald-500/8',
+    orange:  'text-fg-orange-muted  border-line-orange-500/55  bg-orange-500/8',
+    blue:    'text-fg-blue-muted    border-line-blue-500/55    bg-blue-500/8',
+    purple:  'text-fg-purple-muted  border-line-purple-500/55  bg-purple-500/8',
+    rose:    'text-fg-rose-muted    border-line-rose-500/55    bg-rose-500/8',
   };
   return (
-    <div className={`rounded-2xl border p-4 flex flex-col gap-1.5 ${colors[accent]}`}>
+    <div className={`fr-kpi-tile rounded-2xl border p-4 flex flex-col gap-1.5 ${colors[accent]}`}>
       <div className="flex items-center justify-between">
-        <p className="text-xs uppercase tracking-wide opacity-70">{label}</p>
+        <p className="fr-kpi-label text-xs font-semibold">{label}</p>
         <Icon size={14} />
       </div>
-      {loading ? <Skeleton className="h-7 w-20" /> : <p className="text-xl font-bold text-white">{value}</p>}
-      {!loading && sub && <p className="text-xs opacity-60">{sub}</p>}
+      {loading ? <Skeleton className="h-7 w-20" /> : <p className="text-xl font-bold text-fg-white">{value}</p>}
+      {!loading && sub && <p className="fr-kpi-label text-xs">{sub}</p>}
     </div>
   );
 }
 
 const STATUS_COLOR = {
-  pending:   'bg-yellow-500/15 text-yellow-400',
-  approved:  'bg-emerald-500/15 text-emerald-400',
-  launched:  'bg-purple-500/15 text-purple-400',
-  inquiry:   'bg-gray-500/15 text-gray-400',
-  diligence: 'bg-blue-500/15 text-blue-400',
-  rejected:  'bg-red-500/15 text-red-400',
+  pending:   'bg-yellow-500/15 text-fg-yellow-muted',
+  approved:  'bg-emerald-500/15 text-fg-emerald-muted',
+  launched:  'bg-purple-500/15 text-fg-purple-muted',
+  inquiry:   'bg-gray-500/15 text-fg-gray-muted',
+  diligence: 'bg-blue-500/15 text-fg-blue-muted',
+  rejected:  'bg-red-500/15 text-fg-red-muted',
 };
 
 // D-2446 (B8): localized status labels, never raw enums.
@@ -135,6 +110,13 @@ const TRAINING_LABEL_KEYS = {
 
 // ── Main ──────────────────────────────────────────────────────────────────────
 export default function FranchiseTerritoryOpsPage() {
+  return <FranchiseSession Component={TerritorySelection}/>;
+}
+function TerritorySelection(){
+  const [selectedApplicationId,setSelectedApplicationId]=useState("");
+  return <TerritoryWorkspace key={String(selectedApplicationId)} selectedApplicationId={selectedApplicationId} setSelectedApplicationId={setSelectedApplicationId}/>;
+}
+function TerritoryWorkspace({selectedApplicationId,setSelectedApplicationId}) {
   const { user } = useAuth();
   const accessProjection = useAccessProjection(user);
   const { t } = useTranslation();
@@ -145,10 +127,12 @@ export default function FranchiseTerritoryOpsPage() {
   // Group 12 Slice 3b (607): the boundary summary rides the applicant
   // detail endpoint, loaded for whichever territory the stats resolved.
   const [boundaryDetail, setBoundaryDetail] = useState(null);
+  const [boundaryRead,setBoundaryRead]=useState("loading");
+  const [boundaryRetry,setBoundaryRetry]=useState(0);
   // G-26: one franchisee, two territories. The operator picks which
   // territory to view; the choice travels as ?application_id=.
   const [applications, setApplications] = useState([]);
-  const [selectedApplicationId, setSelectedApplicationId] = useState('');
+  const loadSeq=useRef(0);
   // Group 12 Slice 3c (612): the opening-team designation scope — which
   // location launch (or the whole territory) a roster toggle applies to —
   // and the role new members get.
@@ -159,33 +143,37 @@ export default function FranchiseTerritoryOpsPage() {
   const projectedAccess = accessProjection?.access || accessProjection;
   const projectionControlsTerritory = Boolean(accessProjection?.flags?.accessProjection);
   const hasFranchiseAccess = projectedAccess?.personal?.includes('franchise.operate');
-  const territoryBlocked = projectionControlsTerritory && !hasFranchiseAccess;
+  const projectionPending=!accessProjection || ["loading","refreshing"].includes(accessProjection.status);
+  const canLoad=!!user && (!!hasFranchiseAccess || accessProjection?.status==="rollback" || (accessProjection?.status==="ready" && accessProjection?.flags?.accessProjection===false));
+  const territoryBlocked=!canLoad;
+  const api=useFranchiseApi(selectedApplicationId,canLoad);
 
   useEffect(() => {
     if (territoryBlocked) {
       setApplications([]);
-      setSelectedApplicationId('');
+
       return undefined;
     }
     let cancelled = false;
     api.get('/franchise/my-applications')
       .then((res) => {
         if (cancelled) return;
-        const rows = Array.isArray(res.data?.applications) ? res.data.applications : [];
+        const rows=franchiseList(res.data?.applications);
         setApplications(rows);
-        const operable = rows.filter((a) => ['approved', 'launched'].includes(a.status));
-        if (operable.length === 1) setSelectedApplicationId(operable[0].id);
+        // The list includes applicants as well as owners; only the stats
+        // endpoint can resolve the current operable owner territory.
       })
       .catch(() => { if (!cancelled) setApplications([]); });
     return () => { cancelled = true; };
-  }, [territoryBlocked]);
+  }, [territoryBlocked,api,selectedApplicationId]);
   // G12R-B11 (global-first): no client-side currency default. Empty means
   // "not picked yet": the request omits ?currency= and the server scopes
   // revenue to the agreement currency, else the first available ledger
   // currency, and names it in the response for the selector below.
   const [currency, setCurrency] = useState('');
   const load = useCallback(async () => {
-    setLoading(true);
+    const request=++loadSeq.current;
+    setLoading(true);setHelpers([]);
     setError(null);
     try {
       const appParam = selectedApplicationId ? `&application_id=${selectedApplicationId}` : '';
@@ -196,14 +184,17 @@ export default function FranchiseTerritoryOpsPage() {
         api.get(`/franchise/territory-stats${statsQuery ? `?${statsQuery}` : ''}`),
         api.get(`/franchise/territory-helpers${helpersQuery}`),
       ]);
-      setStats(sRes.data);
-      setHelpers(hRes.data?.helpers ?? []);
+      if(request!==loadSeq.current||!api.active())return;
+      if(typeof sRes.data?.has_territory!=="boolean"||(sRes.data.has_territory&&selectedApplicationId&&String(sRes.data?.application?.id)!==String(selectedApplicationId)))throw new Error("Invalid territory response");
+      const rows=franchiseList(hRes.data?.helpers);
+      if(!selectedApplicationId&&sRes.data.has_territory&&sRes.data.application?.id){setSelectedApplicationId(sRes.data.application.id);return;}
+      setStats(sRes.data);setHelpers(rows);
     } catch (e) {
-      setError(t('franchiseTerritoryPage.errors.loadFailure'));
+      if(request===loadSeq.current&&api.active()){setStats(null);setError(t('franchiseTerritoryPage.errors.loadFailure'));}
     } finally {
-      setLoading(false);
+      if(request===loadSeq.current&&api.active())setLoading(false);
     }
-  }, [t, currency, selectedApplicationId]);
+  }, [t,currency,selectedApplicationId,api]);
 
   useEffect(() => {
     if (territoryBlocked) {
@@ -222,27 +213,29 @@ export default function FranchiseTerritoryOpsPage() {
       setBoundaryDetail(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setBoundaryDetail(null);setBoundaryRead("loading");
     api.get(`/franchise/my-applications/${resolvedApplicationId}`)
-      .then((res) => { if (!cancelled) setBoundaryDetail(res.data); })
-      .catch(() => { if (!cancelled) setBoundaryDetail(null); });
+      .then((res) => { if (!cancelled) {setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));setBoundaryRead("ready");} })
+      .catch(() => { if (!cancelled) {setBoundaryDetail(null);setBoundaryRead("error");} });
     return () => { cancelled = true; };
-  }, [resolvedApplicationId, territoryBlocked]);
+  }, [resolvedApplicationId, territoryBlocked,boundaryRetry,api]);
 
   // Group 12 Slice 3d (619): the territory coverage rollup for the
   // resolved territory — read-only, rolled up from the linked business.
   const [coverage, setCoverage] = useState(null);
+  const [coverageRead,setCoverageRead]=useState("loading");
+  const [coverageRetry,setCoverageRetry]=useState(0);
   useEffect(() => {
     if (!resolvedApplicationId || territoryBlocked) {
       setCoverage(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setCoverage(null);setCoverageRead("loading");
     api.get(`/franchise/my-applications/${resolvedApplicationId}/coverage`)
-      .then((res) => { if (!cancelled) setCoverage(res.data); })
-      .catch(() => { if (!cancelled) setCoverage(null); });
+      .then((res) => { if (!cancelled){if(!res.data||typeof res.data!=="object")throw new Error("Invalid coverage response");setCoverage(res.data);setCoverageRead("ready");} })
+      .catch(() => { if (!cancelled){setCoverage(null);setCoverageRead("error");} });
     return () => { cancelled = true; };
-  }, [resolvedApplicationId, territoryBlocked]);
+  }, [resolvedApplicationId, territoryBlocked,coverageRetry]);
 
   // G12-A5 (D-649): the training catalogue for the assign form — the
   // active modules of the linked business's restaurants. An empty list
@@ -269,36 +262,43 @@ export default function FranchiseTerritoryOpsPage() {
   const [territoryCases, setTerritoryCases] = useState([]);
   const [caseTotal, setCaseTotal] = useState(null);
   const [caseLoadingMore, setCaseLoadingMore] = useState(false);
+  const [caseRetry,setCaseRetry]=useState(0);
+  const [caseRead,setCaseRead]=useState({signature:null,state:"loading"});
+  const caseSignature=JSON.stringify([resolvedApplicationId,caseStatus,caseLocationId,caseType]);
+  const caseCurrent=useRef(caseSignature);caseCurrent.current=caseSignature;
+  const caseReady=caseRead.signature===caseSignature&&caseRead.state==="ready";
   useEffect(() => {
     if (!resolvedApplicationId || territoryBlocked) {
       setTerritoryCases([]);
       setCaseTotal(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setTerritoryCases([]);setCaseTotal(null);setCaseRead({signature:caseSignature,state:"loading"});
     const params = new URLSearchParams({ status: caseStatus, type: caseType });
     if (caseLocationId) params.set('location_id', caseLocationId);
     api.get(`/franchise/my-applications/${resolvedApplicationId}/cases?${params.toString()}`)
       .then((res) => {
         if (cancelled) return;
-        setTerritoryCases(res.data?.cases ?? []);
+        setTerritoryCases(franchiseList(res.data?.cases));setCaseRead({signature:caseSignature,state:"ready"});
         setCaseTotal(typeof res.data?.total === 'number' ? res.data.total : null);
       })
-      .catch(() => { if (!cancelled) { setTerritoryCases([]); setCaseTotal(null); } });
+      .catch(() => { if (!cancelled) { setTerritoryCases([]);setCaseTotal(null);setCaseRead({signature:caseSignature,state:"error"}); } });
     return () => { cancelled = true; };
-  }, [resolvedApplicationId, territoryBlocked, caseStatus, caseType, caseLocationId]);
+  }, [resolvedApplicationId, territoryBlocked, caseStatus, caseType, caseLocationId, caseRetry, caseSignature]);
 
   // G12-B6 (D-660): append the next case page, cursoring from the last
   // shown case's id.
   async function loadMoreCases() {
     const last = territoryCases[territoryCases.length - 1];
-    if (!last || !resolvedApplicationId || caseLoadingMore) return;
+    if (!caseReady || !last || !resolvedApplicationId || caseLoadingMore) return;
     setCaseLoadingMore(true);
     try {
       const params = new URLSearchParams({ status: caseStatus, type: caseType, before: last.id });
       if (caseLocationId) params.set('location_id', caseLocationId);
       const res = await api.get(`/franchise/my-applications/${resolvedApplicationId}/cases?${params.toString()}`);
-      setTerritoryCases((prev) => [...prev, ...(res.data?.cases ?? [])]);
+      if(caseCurrent.current!==caseSignature)return;
+      const rows=franchiseList(res.data?.cases);
+      setTerritoryCases(prev=>[...prev,...rows.filter(row=>!prev.some(old=>String(old.id)===String(row.id)&&old.kind===row.kind))]);
       if (typeof res.data?.total === 'number') setCaseTotal(res.data.total);
     } catch {
       setError(t('dashboards.franchise.casesLoadFailed'));
@@ -315,36 +315,43 @@ export default function FranchiseTerritoryOpsPage() {
   const [ticketTotal, setTicketTotal] = useState(null);
   const [ticketLoadingMore, setTicketLoadingMore] = useState(false);
   const [ticketRefresh, setTicketRefresh] = useState(0);
+  const [ticketRetry,setTicketRetry]=useState(0);
+  const [ticketRead,setTicketRead]=useState({signature:null,state:"loading"});
+  const ticketSignature=JSON.stringify([resolvedApplicationId,ticketStatus,ticketLocationId,ticketRefresh]);
+  const ticketCurrent=useRef(ticketSignature);ticketCurrent.current=ticketSignature;
+  const ticketReady=ticketRead.signature===ticketSignature&&ticketRead.state==="ready";
   useEffect(() => {
     if (!resolvedApplicationId || territoryBlocked) {
       setTerritoryTickets([]);
       setTicketTotal(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setTerritoryTickets([]);setTicketTotal(null);setTicketRead({signature:ticketSignature,state:"loading"});
     const params = new URLSearchParams({ status: ticketStatus });
     if (ticketLocationId) params.set('location_id', ticketLocationId);
     api.get(`/franchise/my-applications/${resolvedApplicationId}/support-tickets?${params.toString()}`)
       .then((res) => {
         if (cancelled) return;
-        setTerritoryTickets(res.data?.tickets ?? []);
+        setTerritoryTickets(franchiseList(res.data?.tickets));setTicketRead({signature:ticketSignature,state:"ready"});
         setTicketTotal(typeof res.data?.total === 'number' ? res.data.total : null);
       })
-      .catch(() => { if (!cancelled) { setTerritoryTickets([]); setTicketTotal(null); } });
+      .catch(() => { if (!cancelled) { setTerritoryTickets([]);setTicketTotal(null);setTicketRead({signature:ticketSignature,state:"error"}); } });
     return () => { cancelled = true; };
-  }, [resolvedApplicationId, territoryBlocked, ticketStatus, ticketLocationId, ticketRefresh]);
+  }, [resolvedApplicationId, territoryBlocked, ticketStatus, ticketLocationId, ticketRefresh, ticketRetry, ticketSignature]);
 
   // G12-B6 (D-660): append the next ticket page, cursoring from the
   // last shown ticket's id.
   async function loadMoreTickets() {
     const last = territoryTickets[territoryTickets.length - 1];
-    if (!last || !resolvedApplicationId || ticketLoadingMore) return;
+    if (!ticketReady || !last || !resolvedApplicationId || ticketLoadingMore) return;
     setTicketLoadingMore(true);
     try {
       const params = new URLSearchParams({ status: ticketStatus, before: last.id });
       if (ticketLocationId) params.set('location_id', ticketLocationId);
       const res = await api.get(`/franchise/my-applications/${resolvedApplicationId}/support-tickets?${params.toString()}`);
-      setTerritoryTickets((prev) => [...prev, ...(res.data?.tickets ?? [])]);
+      if(ticketCurrent.current!==ticketSignature)return;
+      const rows=franchiseList(res.data?.tickets);
+      setTerritoryTickets(prev=>[...prev,...rows.filter(row=>!prev.some(old=>String(old.id)===String(row.id)))]);
       if (typeof res.data?.total === 'number') setTicketTotal(res.data.total);
     } catch {
       setError(t('dashboards.franchise.ticketsLoadFailed'));
@@ -378,38 +385,40 @@ export default function FranchiseTerritoryOpsPage() {
   // Group 12 Slice 3f (630): the territory coverage trend for the
   // resolved territory — coverage % by day and by week over time.
   const [coverageTrend, setCoverageTrend] = useState(null);
+  const [coverageTrendRead,setCoverageTrendRead]=useState("loading");
+  const [coverageTrendRetry,setCoverageTrendRetry]=useState(0);
   useEffect(() => {
     if (!resolvedApplicationId || territoryBlocked) {
       setCoverageTrend(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setCoverageTrend(null);setCoverageTrendRead("loading");
     api.get(`/franchise/my-applications/${resolvedApplicationId}/coverage-trend`)
-      .then((res) => { if (!cancelled) setCoverageTrend(res.data); })
-      .catch(() => { if (!cancelled) setCoverageTrend(null); });
+      .then((res) => { if (!cancelled){if(!res.data||typeof res.data!=="object")throw new Error("Invalid coverage response");setCoverageTrend(res.data);setCoverageTrendRead("ready");} })
+      .catch(() => { if (!cancelled){setCoverageTrend(null);setCoverageTrendRead("error");} });
     return () => { cancelled = true; };
-  }, [resolvedApplicationId, territoryBlocked]);
+  }, [resolvedApplicationId, territoryBlocked,coverageTrendRetry]);
 
   // Group 12 Slice 3g (631-635): the exception resolution lists — the
   // escalation queue and the corrective-action checklist for the
   // resolved territory. The resolution state itself rides the boundary
   // detail; these lists are the working surface on top of it.
-  const [escalations, setEscalations] = useState([]);
-  const [correctiveActions, setCorrectiveActions] = useState([]);
+  const [escalations, setEscalations] = useState(null);
+  const [correctiveActions, setCorrectiveActions] = useState(null);
   const [resolutionRefresh, setResolutionRefresh] = useState(0);
   useEffect(() => {
     if (!resolvedApplicationId || territoryBlocked) {
-      setEscalations([]);
-      setCorrectiveActions([]);
+      setEscalations(null);
+      setCorrectiveActions(null);
       return undefined;
     }
-    let cancelled = false;
+    let cancelled = false;setEscalations(null);setCorrectiveActions(null);
     api.get(`/franchise/my-applications/${resolvedApplicationId}/escalations`)
-      .then((res) => { if (!cancelled) setEscalations(res.data?.escalations ?? []); })
-      .catch(() => { if (!cancelled) setEscalations([]); });
+      .then((res) => { if (!cancelled) setEscalations(franchiseList(res.data?.escalations)); })
+      .catch(() => { if (!cancelled) setEscalations(undefined); });
     api.get(`/franchise/my-applications/${resolvedApplicationId}/corrective-actions`)
-      .then((res) => { if (!cancelled) setCorrectiveActions(res.data?.corrective_actions ?? []); })
-      .catch(() => { if (!cancelled) setCorrectiveActions([]); });
+      .then((res) => { if (!cancelled) setCorrectiveActions(franchiseList(res.data?.corrective_actions)); })
+      .catch(() => { if (!cancelled) setCorrectiveActions(undefined); });
     return () => { cancelled = true; };
   }, [resolvedApplicationId, territoryBlocked, resolutionRefresh]);
 
@@ -418,7 +427,7 @@ export default function FranchiseTerritoryOpsPage() {
     setResolutionRefresh((v) => v + 1);
     try {
       const res = await api.get(`/franchise/my-applications/${resolvedApplicationId}`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch {
       // The list refresh above still runs; the bundle reload is best-effort.
     }
@@ -430,7 +439,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.get(`/franchise/my-applications/${resolvedApplicationId}`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch {
       setError(t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -700,7 +709,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/launch-plan/${stepId}/status`, { status });
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch {
       setError(t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -712,7 +721,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/locations/${locationId}/milestones/${milestoneId}/status`, { status });
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch {
       setError(t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -724,7 +733,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/locations/${locationId}/services`, body);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
       throw err;
@@ -735,7 +744,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/locations/${locationId}/launch`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -747,7 +756,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/locations/${locationId}/confirm-opening`, body);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
       throw err;
@@ -760,7 +769,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/invitations`, body);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
       return { token: res.data.new_invite_token, email: body.email };
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
@@ -772,7 +781,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/invitations/${inviteId}/cancel`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -820,7 +829,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/training`, body);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
       throw err;
@@ -831,7 +840,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/training/${assignmentId}/complete`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -841,7 +850,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.delete(`/franchise/my-applications/${resolvedApplicationId}/training/${assignmentId}`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -879,7 +888,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/announcements/${announcementId}/read`);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
     }
@@ -891,7 +900,7 @@ export default function FranchiseTerritoryOpsPage() {
     if (!resolvedApplicationId) return;
     try {
       const res = await api.post(`/franchise/my-applications/${resolvedApplicationId}/standards/${standardId}/acknowledge`, formData);
-      setBoundaryDetail(res.data);
+      setBoundaryDetail(franchiseDetail(res.data,resolvedApplicationId));
     } catch (err) {
       setError(err?.response?.data?.error || t('franchiseTerritoryPage.errors.loadFailure'));
       throw err;
@@ -934,12 +943,12 @@ export default function FranchiseTerritoryOpsPage() {
   const isUnavailable = (source) => unavailableSources.has(source);
   const royaltyCurrencyCode = royalties?.currency_code || '';
   const royaltyRate = royalties?.royalty_bps == null
-    ? '—' : (royalties.royalty_bps / 100).toFixed(1);
+    ? '—' : (royalties.royalty_bps / 100).toFixed(2);
   const marketingFeeRate = royalties?.marketing_fee_bps == null
-    ? '—' : (royalties.marketing_fee_bps / 100).toFixed(1);
+    ? '—' : (royalties.marketing_fee_bps / 100).toFixed(2);
   // The currency the server actually scoped the revenue to; falls back to
   // the selected currency while loading or if an older response omits it.
-  const revenueCurrencyCode = kpis.revenue_currency_code || currency;
+  const revenueCurrencyCode = kpis.revenue_currency_code || "";
   // G12R-B11: selector options are the currencies the server actually
   // holds for this territory, never a hardcoded USD entry.
   const currencyOptions = [...new Set([
@@ -952,20 +961,21 @@ export default function FranchiseTerritoryOpsPage() {
     : app.training_status || '—';
 
   if (territoryBlocked) {
+    if(projectionPending||accessProjection?.status==="temporary_failure")return <PageShell hideNav hideFooter><div className="franchise-experience fr-my-locations-page p-6"><section className="fr-detail-card"><p role={projectionPending?"status":"alert"}>{t(projectionPending?"dashboards.franchise.sharedLoading":"dashboards.franchise.sharedLoadFailed")}</p><Link to="/franchise/status" className="fr-secondary">{t("franchiseTerritoryPage.noTerritory.viewApplication")}</Link></section></div></PageShell>;
     return (
       <PageShell hideNav hideFooter>
-        <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4">
+        <div className="franchise-experience min-h-screen flex items-center justify-center px-4">
           <div className="max-w-lg text-center space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/20">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-line-orange-500/55">
               <Building2 size={13} />
               {t('franchiseTerritoryPage.noTerritory.badge')}
             </div>
             <TenantIdentity workspaceLabel={t('franchiseTerritoryPage.noTerritory.title')} size="lg" className="justify-center">
-              <p className="text-gray-400 text-sm leading-relaxed mt-2">
+              <p className="text-fg-gray-muted text-sm leading-relaxed mt-2">
                 {t('franchiseTerritoryPage.noTerritory.description')}
               </p>
             </TenantIdentity>
-            <Link to="/franchise/status" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+            <Link to="/franchise/status" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
               {t('franchiseTerritoryPage.noTerritory.viewApplication')} <ArrowRight size={14} />
             </Link>
           </div>
@@ -983,27 +993,28 @@ export default function FranchiseTerritoryOpsPage() {
     const offerPending = stats.acceptance_status === 'offered';
     return (
       <PageShell hideNav hideFooter>
-        <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4">
+        <div className="franchise-experience min-h-screen flex items-center justify-center px-4">
           <div className="max-w-lg text-center space-y-5">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/20">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-line-orange-500/55">
               <Building2 size={13} />
               {t('franchiseTerritoryPage.noTerritory.badge')}
             </div>
             <TenantIdentity workspaceLabel={t('franchiseTerritoryPage.noTerritory.title')} size="lg" className="justify-center">
-              <p className="text-gray-400 text-sm leading-relaxed mt-2">
+              <p className="text-fg-gray-muted text-sm leading-relaxed mt-2">
                 {offerPending
                   ? t('franchiseTerritoryPage.noTerritory.offeredDescription')
                   : t('franchiseTerritoryPage.noTerritory.description')}
               </p>
             </TenantIdentity>
             <div className="flex gap-3 justify-center flex-wrap">
-              <Link to="/franchise/status" className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+              {selectedApplicationId&&<button className="fr-btn-ghost" onClick={()=>setSelectedApplicationId("")} data-track="ui.35001a967e.3">{t("franchiseTerritoryPage.territory.newest")}</button>}
+              <Link to="/franchise/status" className="flex items-center gap-2 px-4 py-2.5 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                 {offerPending
                   ? t('franchiseTerritoryPage.noTerritory.reviewOffer')
                   : t('franchiseTerritoryPage.noTerritory.viewApplication')} <ArrowRight size={14} />
               </Link>
               {!offerPending && (
-                <Link to="/franchise/apply" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-gray-700 text-sm font-semibold hover:bg-gray-800 transition">
+                <Link to="/franchise/apply" className="flex items-center gap-2 px-4 py-2.5 rounded-full border border-line-gray-700 text-sm font-semibold hover:bg-surf-gray-800 transition">
                   {t('franchiseTerritoryPage.noTerritory.applyNow')}
                 </Link>
               )}
@@ -1014,9 +1025,10 @@ export default function FranchiseTerritoryOpsPage() {
     );
   }
 
+  if(error&&!stats&&!loading)return <PageShell hideNav hideFooter><main className="franchise-experience min-h-screen p-6"><section className="fr-detail-card"><div role="alert">{error}</div>{operableApplications.length>1&&<label className="fr-field">{t("franchiseTerritoryPage.territory.label")}<select className="fr-input" value={selectedApplicationId} onChange={e=>setSelectedApplicationId(e.target.value)}>{operableApplications.map(row=><option key={row.id} value={row.id}>{row.desired_brand_name||[row.desired_city,row.desired_region,row.desired_country].filter(Boolean).join(", ")||row.id}</option>)}</select></label>}<button className="fr-btn-primary" onClick={load} data-track="ui.35001a967e.4">{t("dashboards.franchise.sharedRetry")}</button><Link className="fr-btn-ghost" to="/franchise/status">{t("franchiseTerritoryPage.noTerritory.viewApplication")}</Link></section></main></PageShell>;
   return (
     <PageShell hideNav hideFooter>
-      <div className="min-h-screen bg-gray-950 text-white px-4 py-8 md:px-8">
+      <div className="franchise-experience fr-territory-workspace min-h-screen px-4 py-8 md:px-8">
         <div className="max-w-6xl mx-auto space-y-6">
 
           {/* ── Header ─────────────────────────────────────────────── */}
@@ -1026,22 +1038,22 @@ export default function FranchiseTerritoryOpsPage() {
               workspaceLabel={t('tenantIdentity.franchiseTerritory')}
               size="lg"
             >
-              <p className="flex items-center gap-2 text-xs text-orange-400 font-semibold uppercase tracking-wide mt-1">
-                <MapPin size={14} className="text-orange-400" />
+              <p className="flex items-center gap-2 text-xs text-fg-orange-muted font-semibold uppercase tracking-wide mt-1">
+                <MapPin size={14} className="text-fg-orange-muted" />
                 {loading ? '…' : territory || t('franchiseTerritoryPage.header.territoryFallback')}
               </p>
             </TenantIdentity>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/franchise/my-locations"
-              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-800 bg-gray-900 text-gray-400 hover:text-white text-sm transition"
+              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-line-gray-800 bg-surf-gray-900 text-fg-gray-muted hover:text-fg-white text-sm transition"
             >
               <MapPin size={14} />
               {t('dashboards.franchise.myLocationsTitle')}
             </Link>
             <button
               onClick={load}
-              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-gray-800 bg-gray-900 text-gray-400 hover:text-white text-sm transition" data-track="ui.35001a967e.1"
+              className="self-start flex items-center gap-2 px-3 py-2 rounded-xl border border-line-gray-800 bg-surf-gray-900 text-fg-gray-muted hover:text-fg-white text-sm transition" data-track="ui.35001a967e.1"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
               {t('franchiseTerritoryPage.actions.refresh')}
@@ -1050,23 +1062,23 @@ export default function FranchiseTerritoryOpsPage() {
           </div>
 
           {error && (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm p-3 flex items-center gap-2">
+            <div className="rounded-xl bg-red-500/10 border border-line-red-500/55 text-fg-red-muted text-sm p-3 flex items-center gap-2">
               <AlertTriangle size={14} /> {error}
             </div>
           )}
 
           {/* ── Status strip ───────────────────────────────────────── */}
           {!loading && app.status && (
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 flex flex-wrap items-center gap-3">
-              <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_COLOR[app.status] ?? 'bg-gray-700 text-gray-300'}`}>
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-4 flex flex-wrap items-center gap-3">
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_COLOR[app.status] ?? 'bg-surf-gray-700 text-fg-gray'}`}>
                 {APPLICATION_STATUS_LABEL_KEYS[app.status]
                   ? t(`dashboards.franchise.${APPLICATION_STATUS_LABEL_KEYS[app.status]}`)
                   : app.status}
               </span>
-              <span className="text-xs text-gray-500 ml-auto">
-                {t('franchiseTerritoryPage.status.agreementLabel')}: <span className="text-gray-300">{app.agreement_status ? t(`franchiseTerritoryPage.status.agreementValues.${app.agreement_status}`) : '—'}</span>
+              <span className="text-xs text-fg-gray-muted ml-auto">
+                {t('franchiseTerritoryPage.status.agreementLabel')}: <span className="text-fg-gray">{app.agreement_status ? t(`franchiseTerritoryPage.status.agreementValues.${app.agreement_status}`) : '—'}</span>
                 {'  ·  '}
-                {t('franchiseTerritoryPage.status.trainingLabel')}: <span className="text-gray-300">{trainingLabel}</span>
+                {t('franchiseTerritoryPage.status.trainingLabel')}: <span className="text-fg-gray">{trainingLabel}</span>
               </span>
             </div>
           )}
@@ -1075,14 +1087,14 @@ export default function FranchiseTerritoryOpsPage() {
           <div className="flex items-center gap-4 flex-wrap">
             {operableApplications.length > 1 && (
               <div className="flex items-center gap-2">
-                <label htmlFor="territory-application" className="text-xs text-gray-400">
+                <label htmlFor="territory-application" className="text-xs text-fg-gray-muted">
                   {t('franchiseTerritoryPage.territory.label')}
                 </label>
                 <select
                   id="territory-application"
                   value={selectedApplicationId}
                   onChange={(e) => setSelectedApplicationId(e.target.value)}
-                  className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
                 >
                   <option value="">{t('franchiseTerritoryPage.territory.newest')}</option>
                   {operableApplications.map((application) => (
@@ -1096,14 +1108,14 @@ export default function FranchiseTerritoryOpsPage() {
             )}
             {currencyOptions.length > 0 && (
             <div className="flex items-center gap-2">
-            <label htmlFor="territory-revenue-currency" className="text-xs text-gray-400">
+            <label htmlFor="territory-revenue-currency" className="text-xs text-fg-gray-muted">
               {t('franchiseTerritoryPage.currency.label')}
             </label>
             <select
               id="territory-revenue-currency"
               value={currency || revenueCurrencyCode}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+              onChange={(e) => {setLoading(true);setCurrency(e.target.value);}}
+              className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
             >
               {currencyOptions.map((code) => (
                 <option key={code} value={code}>{code}</option>
@@ -1125,8 +1137,8 @@ export default function FranchiseTerritoryOpsPage() {
               value={isUnavailable('revenue') ? '—' : fmtCents(kpis.revenue_30d_cents, revenueCurrencyCode)} sub={isUnavailable('revenue') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : `${t('franchiseTerritoryPage.kpis.revenueTotal', { amount: fmtCents(kpis.revenue_total_cents, revenueCurrencyCode) })}${revenueCurrencyCode ? ` (${revenueCurrencyCode})` : ''}`} accent="purple" />
             <KpiTile icon={ShieldCheck} label={t('franchiseTerritoryPage.kpis.compliance')}          loading={loading}
               value={pct(app.compliance_pct)} sub={t('franchiseTerritoryPage.compliance.stepsComplete', {
-                done: app.checklist_done ?? 0,
-                total: app.checklist_all ?? 0,
+                done: app.checklist_done ?? '—',
+                total: app.checklist_all ?? '—',
               })} accent="emerald" />
           </div>
 
@@ -1135,51 +1147,51 @@ export default function FranchiseTerritoryOpsPage() {
               cards show what the territory owes and has accrued, and
               which location earned what. */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
-              <h2 className="text-sm font-semibold text-gray-200 mb-4 flex items-center gap-2">
-                <DollarSign size={14} className="text-purple-400" /> {t('franchiseTerritoryPage.royalties.title')}
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
+              <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
+                <DollarSign size={14} className="text-fg-purple-muted" /> {t('franchiseTerritoryPage.royalties.title')}
               </h2>
               {loading
                 ? <Skeleton className="h-3 w-full" />
                 : !royalties
-                  ? <p className="text-xs text-gray-400">{isUnavailable('royalties')
+                  ? <p className="text-xs text-fg-gray-muted">{isUnavailable('royalties')
                       ? t('franchiseTerritoryPage.royalties.unavailable')
                       : t('franchiseTerritoryPage.royalties.noTerms')}</p>
                   : (
                     <>
                       <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <p className="text-xs uppercase tracking-wide text-gray-500">{t('franchiseTerritoryPage.royalties.royalty30d')}</p>
-                          <p className="text-xl font-bold text-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.royalty_30d_cents, royaltyCurrencyCode)}</p>
-                          <p className="text-xs text-gray-500 mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.royaltyTotal', { amount: fmtCents(royalties.royalty_total_cents, royaltyCurrencyCode) })}</p>
+                          <p className="text-xs uppercase tracking-wide text-fg-gray-muted">{t('franchiseTerritoryPage.royalties.royalty30d')}</p>
+                          <p className="text-xl font-bold text-fg-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.royalty_30d_cents, royaltyCurrencyCode)}</p>
+                          <p className="text-xs text-fg-gray-muted mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.royaltyTotal', { amount: fmtCents(royalties.royalty_total_cents, royaltyCurrencyCode) })}</p>
                         </div>
                         <div>
-                          <p className="text-xs uppercase tracking-wide text-gray-500">{t('franchiseTerritoryPage.royalties.marketingFee30d')}</p>
-                          <p className="text-xl font-bold text-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.marketing_fee_30d_cents, royaltyCurrencyCode)}</p>
-                          <p className="text-xs text-gray-500 mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.marketingFeeTotal', { amount: fmtCents(royalties.marketing_fee_total_cents, royaltyCurrencyCode) })}</p>
+                          <p className="text-xs uppercase tracking-wide text-fg-gray-muted">{t('franchiseTerritoryPage.royalties.marketingFee30d')}</p>
+                          <p className="text-xl font-bold text-fg-white mt-1">{isUnavailable('royalties') ? '—' : fmtCents(royalties.marketing_fee_30d_cents, royaltyCurrencyCode)}</p>
+                          <p className="text-xs text-fg-gray-muted mt-1">{isUnavailable('royalties') ? t('franchiseTerritoryPage.kpis.dataUnavailable') : t('franchiseTerritoryPage.royalties.marketingFeeTotal', { amount: fmtCents(royalties.marketing_fee_total_cents, royaltyCurrencyCode) })}</p>
                         </div>
                       </div>
-                      <p className="text-xs text-gray-500 mt-4">{t('franchiseTerritoryPage.royalties.terms', { royaltyRate, marketingRate: marketingFeeRate, currency: royaltyCurrencyCode })}</p>
+                      <p className="text-xs text-fg-gray-muted mt-4">{t('franchiseTerritoryPage.royalties.terms', { royaltyRate, marketingRate: marketingFeeRate, currency: royaltyCurrencyCode })}</p>
                     </>
                   )}
             </div>
 
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
-              <h2 className="text-sm font-semibold text-gray-200 mb-4 flex items-center gap-2">
-                <MapPin size={14} className="text-emerald-400" /> {t('franchiseTerritoryPage.locations.title')}
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
+              <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
+                <MapPin size={14} className="text-fg-emerald-muted" /> {t('franchiseTerritoryPage.locations.title')}
               </h2>
               {loading
                 ? <Skeleton className="h-3 w-full" />
                 : isUnavailable('locations')
-                  ? <p className="text-xs text-gray-400">{t('franchiseTerritoryPage.locations.unavailable')}</p>
+                  ? <p className="text-xs text-fg-gray-muted">{t('franchiseTerritoryPage.locations.unavailable')}</p>
                   : locations.length === 0
-                    ? <p className="text-xs text-gray-400">{t('franchiseTerritoryPage.locations.noLocations')}</p>
+                    ? <p className="text-xs text-fg-gray-muted">{t('franchiseTerritoryPage.locations.noLocations')}</p>
                     : (
                       <>
-                        {isUnavailable('jobs') && <p className="text-xs text-amber-400 mb-3">{t('franchiseTerritoryPage.locations.jobsUnavailable')}</p>}
+                        {isUnavailable('jobs') && <p className="text-xs text-fg-amber-muted mb-3">{t('franchiseTerritoryPage.locations.jobsUnavailable')}</p>}
                         <table className="w-full text-xs">
                           <thead>
-                            <tr className="text-left text-gray-500 border-b border-gray-800">
+                            <tr className="text-left text-fg-gray-muted border-b border-line-gray-800">
                               <th className="py-1.5 pr-2 font-medium">{t('franchiseTerritoryPage.locations.location')}</th>
                               <th className="py-1.5 pr-2 font-medium text-right">{t('franchiseTerritoryPage.locations.jobsPosted')}</th>
                               <th className="py-1.5 pr-2 font-medium text-right">{t('franchiseTerritoryPage.locations.completed')}</th>
@@ -1189,12 +1201,12 @@ export default function FranchiseTerritoryOpsPage() {
                           </thead>
                           <tbody>
                             {locations.map((loc) => (
-                              <tr key={loc.location_id} className="border-b border-gray-800/60 last:border-0 text-gray-300">
-                                <td className="py-2 pr-2 font-medium text-white">{loc.location_name}{loc.city ? ` · ${loc.city}` : ''}</td>
-                                <td className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_posted_30d)}</td>
-                                <td className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_completed_30d)}</td>
-                                <td className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_active)}</td>
-                                <td className="py-2 text-right">{isUnavailable('jobs') ? '—' : pct(loc.completion_rate)}</td>
+                              <tr key={loc.location_id} className="border-b border-line-gray-800/80 last:border-0 text-fg-gray">
+                                <td data-label={t('franchiseTerritoryPage.locations.location')} className="py-2 pr-2 font-medium text-fg-white">{loc.location_name}{loc.city ? ` · ${loc.city}` : ''}</td>
+                                <td data-label={t('franchiseTerritoryPage.locations.jobsPosted')} className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_posted_30d)}</td>
+                                <td data-label={t('franchiseTerritoryPage.locations.completed')} className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_completed_30d)}</td>
+                                <td data-label={t('franchiseTerritoryPage.locations.active')} className="py-2 pr-2 text-right">{isUnavailable('jobs') ? '—' : fmt(loc.jobs_active)}</td>
+                                <td data-label={t('franchiseTerritoryPage.locations.completion')} className="py-2 text-right">{isUnavailable('jobs') ? '—' : pct(loc.completion_rate)}</td>
                               </tr>
                             ))}
                           </tbody>
@@ -1208,28 +1220,28 @@ export default function FranchiseTerritoryOpsPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             {/* Compliance card */}
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
-              <h2 className="text-sm font-semibold text-gray-200 mb-4 flex items-center gap-2">
-                <ShieldCheck size={14} className="text-emerald-400" /> {t('franchiseTerritoryPage.compliance.title')}
+            <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
+              <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
+                <ShieldCheck size={14} className="text-fg-emerald-muted" /> {t('franchiseTerritoryPage.compliance.title')}
               </h2>
               {loading
                 ? <Skeleton className="h-3 w-full" />
                 : (
                   <>
-                    <div className="flex items-center justify-between text-xs text-gray-500 mb-1.5">
+                    <div className="flex items-center justify-between text-xs text-fg-gray-muted mb-1.5">
                       <span>{t('franchiseTerritoryPage.compliance.stepsComplete', {
-                        done: app.checklist_done ?? 0,
-                        total: app.checklist_all ?? 0,
+                        done: app.checklist_done ?? '—',
+                        total: app.checklist_all ?? '—',
                       })}</span>
-                      <span className="font-bold text-white">{pct(app.compliance_pct)}</span>
+                      <span className="font-bold text-fg-white">{pct(app.compliance_pct)}</span>
                     </div>
-                    <div className="h-2 rounded-full bg-gray-800 overflow-hidden">
+                    <div className="h-2 rounded-full bg-surf-gray-800 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all"
                         style={{ width: `${app.compliance_pct ?? 0}%` }}
                       />
                     </div>
-                    <div className="mt-3 space-y-1.5 text-xs text-gray-400">
+                    <div className="mt-3 space-y-1.5 text-xs text-fg-gray-muted">
                       {[
                         [t('franchiseTerritoryPage.compliance.labels.agreement'),      app.agreement_status === 'signed',   app.agreement_status],
                         [t('franchiseTerritoryPage.compliance.labels.training'),       app.training_status === 'completed',  trainingLabel],
@@ -1237,11 +1249,11 @@ export default function FranchiseTerritoryOpsPage() {
                       ].map(([label, done, val]) => (
                         <div key={label} className="flex items-center gap-2">
                           {done
-                            ? <CheckCircle2 size={12} className="text-emerald-400 shrink-0" />
-                            : <Clock size={12} className="text-yellow-400 shrink-0" />
+                            ? <CheckCircle2 size={12} className="text-fg-emerald-muted shrink-0" />
+                            : <Clock size={12} className="text-fg-yellow-muted shrink-0" />
                           }
                           <span className="flex-1">{label}</span>
-                          <span className={done ? 'text-emerald-400' : 'text-yellow-300'}>{val ?? '—'}</span>
+                          <span className={done ? 'text-fg-emerald-muted' : 'text-fg-yellow'}>{val ?? '—'}</span>
                         </div>
                       ))}
                     </div>
@@ -1251,37 +1263,39 @@ export default function FranchiseTerritoryOpsPage() {
             </div>
 
             {/* Quick actions */}
-            <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
-              <h2 className="text-sm font-semibold text-gray-200 mb-4 flex items-center gap-2">
-                <TrendingUp size={14} className="text-orange-400" /> {t('franchiseTerritoryPage.actionsCard.title')}
+            <div className="lg:col-span-2 rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
+              <h2 className="text-sm font-semibold text-fg-gray-strong mb-4 flex items-center gap-2">
+                <TrendingUp size={14} className="text-fg-orange-muted" /> {t('franchiseTerritoryPage.actionsCard.title')}
               </h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 {[
-                  { to: '/franchise/status', icon: Building2, label: t('franchiseTerritoryPage.actionsCard.viewApplication.title'), sub: t('franchiseTerritoryPage.actionsCard.viewApplication.sub'), color: 'text-orange-400' },
-                  { to: '/business-hub',           icon: TrendingUp, label: t('franchiseTerritoryPage.actionsCard.growth.title'),       sub: t('franchiseTerritoryPage.actionsCard.growth.sub'),       color: 'text-emerald-400' },
-                  { to: '/learn',            icon: Star,       label: t('franchiseTerritoryPage.actionsCard.training.title'),     sub: t('franchiseTerritoryPage.actionsCard.training.sub'),     color: 'text-blue-400' },
-                  { to: '/jobs',             icon: Hammer,     label: t('franchiseTerritoryPage.actionsCard.jobs.title'),        sub: t('franchiseTerritoryPage.actionsCard.jobs.sub'),        color: 'text-purple-400' },
+                  { to: '/franchise/status', icon: Building2, label: t('franchiseTerritoryPage.actionsCard.viewApplication.title'), sub: t('franchiseTerritoryPage.actionsCard.viewApplication.sub'), color: 'text-fg-orange-muted' },
+                  { to: '/business-hub',           icon: TrendingUp, label: t('franchiseTerritoryPage.actionsCard.growth.title'),       sub: t('franchiseTerritoryPage.actionsCard.growth.sub'),       color: 'text-fg-emerald-muted' },
+                  { to: '/learn',            icon: Star,       label: t('franchiseTerritoryPage.actionsCard.training.title'),     sub: t('franchiseTerritoryPage.actionsCard.training.sub'),     color: 'text-fg-blue-muted' },
+                  { to: '/jobs',             icon: Hammer,     label: t('franchiseTerritoryPage.actionsCard.jobs.title'),        sub: t('franchiseTerritoryPage.actionsCard.jobs.sub'),        color: 'text-fg-purple-muted' },
                 ].map(({ to, icon: Icon, label, sub, color }) => (
-                  <Link key={to} to={to} className="flex items-center gap-3 p-3 rounded-xl bg-gray-800/50 hover:bg-gray-800 border border-gray-700/50 hover:border-gray-600 transition group">
+                  <Link key={to} to={to} className="flex items-center gap-3 p-3 rounded-xl bg-surf-gray-800/50 hover:bg-surf-gray-800 border border-line-gray-700/80 hover:border-line-gray-600 transition group">
                     <Icon size={16} className={`${color} shrink-0`} />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-white">{label}</p>
-                      <p className="text-xs text-gray-500">{sub}</p>
+                      <p className="text-sm font-semibold text-fg-white">{label}</p>
+                      <p className="text-xs text-fg-gray-muted">{sub}</p>
                     </div>
-                    <ArrowRight size={12} className="text-gray-600 group-hover:text-gray-400 transition" />
+                    <ArrowRight size={12} className="text-fg-gray group-hover:text-fg-gray-muted transition" />
                   </Link>
                 ))}
               </div>
             </div>
           </div>
 
+          {boundaryDetail&&<FranchiseSectionNavigation sections={[["BoundarySummary","boundaryTitle"],["LaunchPlan","launchPlanTitle"],["OpenLocations","openLocationsTitle"],["TerritoryInvitations","territoryInvitesTitle"],["Standards","standardsTitle"],["SupportHistory","supportHistoryTitle"]]}/>}
+          {resolvedApplicationId&&boundaryRead!=="ready"&&<section className="fr-detail-card">{boundaryRead==="loading"?<p role="status">{t("dashboards.franchise.sharedLoading")}</p>:<div role="alert">{t("dashboards.franchise.sharedLoadFailed")} <button className="fr-btn-ghost" onClick={()=>setBoundaryRetry(n=>n+1)} data-track="ui.35001a967e.5">{t("dashboards.franchise.sharedRetry")}</button></div>}</section>}
           {/* ── Helper roster ───────────────────────────────────────── */}
           {/* Group 12 Slice 3b (607): the structured boundary summary for
               the resolved territory (operator read-only). */}
           {boundaryDetail && (
             <FranchiseBoundarySummary
               areas={boundaryDetail.territory_areas || []}
-              territoryExclusive={boundaryDetail.application?.territory_exclusive === true}
+              territoryExclusive={boundaryDetail.application?.territory_exclusive ?? null}
               territorySummary={boundaryDetail.application?.territory_summary || null}
             />
           )}
@@ -1336,11 +1350,11 @@ export default function FranchiseTerritoryOpsPage() {
           )}
 
           {/* Group 12 Slice 3d (619): territory coverage planning. */}
-          {boundaryDetail && <FranchiseCoveragePlan coverage={coverage} />}
+          {boundaryDetail && <FranchiseCoveragePlan coverage={coverage} readState={coverageRead} onRetry={()=>setCoverageRetry(n=>n+1)} />}
 
           {/* Group 12 Slice 3f (630, D-330): the territory coverage trend —
               coverage % by day and by week over time. */}
-          {boundaryDetail && <FranchiseCoverageTrend trend={coverageTrend} />}
+          {boundaryDetail && <FranchiseCoverageTrend trend={coverageTrend} readState={coverageTrendRead} onRetry={()=>setCoverageTrendRetry(n=>n+1)} />}
 
           {/* Group 12 Slice 3d (620): the HQ announcement feed. */}
           {boundaryDetail && (
@@ -1406,7 +1420,9 @@ export default function FranchiseTerritoryOpsPage() {
               and location. */}
           {boundaryDetail && (
             <FranchiseTerritoryTickets
-              tickets={territoryTickets}
+              tickets={ticketReady?territoryTickets:[]}
+              readState={ticketRead.signature===ticketSignature?ticketRead.state:"loading"}
+              onRetry={()=>setTicketRetry(n=>n+1)}
               locations={boundaryDetail.locations || []}
               status={ticketStatus}
               locationId={ticketLocationId}
@@ -1536,7 +1552,9 @@ export default function FranchiseTerritoryOpsPage() {
               handoffs in one view. */}
           {boundaryDetail && (
             <FranchiseTerritoryCases
-              cases={territoryCases}
+              cases={caseReady?territoryCases:[]}
+              readState={caseRead.signature===caseSignature?caseRead.state:"loading"}
+              onRetry={()=>setCaseRetry(n=>n+1)}
               locations={boundaryDetail.locations || []}
               status={caseStatus}
               type={caseType}
@@ -1568,7 +1586,9 @@ export default function FranchiseTerritoryOpsPage() {
               reason; HQ sees the same queue. */}
           {boundaryDetail && (
             <FranchiseExceptionEscalations
-              escalations={escalations}
+              escalations={Array.isArray(escalations)?escalations:[]}
+              readState={escalations===null?"loading":Array.isArray(escalations)?"ready":"error"}
+              onRetry={()=>setResolutionRefresh(n=>n+1)}
               canEscalate
               onEscalate={escalateTicket}
             />
@@ -1581,7 +1601,9 @@ export default function FranchiseTerritoryOpsPage() {
           {boundaryDetail && (
             <FranchiseExceptionResolution
               resolution={boundaryDetail.exception_resolution || null}
-              correctiveActions={correctiveActions}
+              correctiveActions={Array.isArray(correctiveActions)?correctiveActions:[]}
+              readState={correctiveActions===null?"loading":Array.isArray(correctiveActions)?"ready":"error"}
+              onRetry={()=>setResolutionRefresh(n=>n+1)}
               members={boundaryDetail.territory_members || []}
               canAssign
               canCreateAction
@@ -1595,26 +1617,26 @@ export default function FranchiseTerritoryOpsPage() {
             />
           )}
 
-          <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-sm font-semibold text-gray-200 flex items-center gap-2">
-                <Users size={14} className="text-blue-400" /> {t('franchiseTerritoryPage.helpersSection.title')}
+              <h2 className="text-sm font-semibold text-fg-gray-strong flex items-center gap-2">
+                <Users size={14} className="text-fg-blue-muted" /> {t('franchiseTerritoryPage.helpersSection.title')}
               </h2>
-              <span className="text-xs text-gray-500">{t('franchiseTerritoryPage.helpersSection.found', { count: helpers.length })}</span>
+              <span className="text-xs text-fg-gray-muted">{t('franchiseTerritoryPage.helpersSection.found', { count: helpers.length })}</span>
             </div>
             {/* Group 12 Slice 3c (612): the opening-team designation
                 scope — a roster toggle applies to this location launch,
                 or to the whole territory when no location is picked. */}
             <div className="flex items-center gap-4 flex-wrap mb-4">
               <div className="flex items-center gap-2">
-                <label htmlFor="opening-team-scope" className="text-xs text-gray-400">
+                <label htmlFor="opening-team-scope" className="text-xs text-fg-gray-muted">
                   {t('dashboards.franchise.openingTeamScopeLabel')}
                 </label>
                 <select
                   id="opening-team-scope"
                   value={openingTeamScope}
                   onChange={(e) => setOpeningTeamScope(e.target.value)}
-                  className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
                 >
                   <option value="">{t('dashboards.franchise.openingTeamScopeTerritory')}</option>
                   {(boundaryDetail?.locations || []).map((location) => (
@@ -1623,14 +1645,14 @@ export default function FranchiseTerritoryOpsPage() {
                 </select>
               </div>
               <div className="flex items-center gap-2">
-                <label htmlFor="opening-team-role" className="text-xs text-gray-400">
+                <label htmlFor="opening-team-role" className="text-xs text-fg-gray-muted">
                   {t('dashboards.franchise.openingTeamRoleLabel')}
                 </label>
                 <select
                   id="opening-team-role"
                   value={openingTeamRole}
                   onChange={(e) => setOpeningTeamRole(e.target.value)}
-                  className="rounded-xl border border-gray-800 bg-gray-900 px-2.5 py-1.5 text-sm text-white"
+                  className="rounded-xl border border-line-gray-800 bg-surf-gray-900 px-2.5 py-1.5 text-sm text-fg-white"
                 >
                   <option value="member">{t('dashboards.franchise.openingTeamMember')}</option>
                   <option value="lead">{t('dashboards.franchise.openingTeamLead')}</option>
@@ -1639,18 +1661,19 @@ export default function FranchiseTerritoryOpsPage() {
             </div>
             {loading
               ? <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-12" />)}</div>
+              : isUnavailable("helpers") ? <p role="alert" className="fr-detail-empty">{t("franchiseTerritoryPage.kpis.dataUnavailable")}</p>
               : helpers.length === 0
                 ? (
                   <div className="text-center py-8">
-                    <p className="text-sm text-gray-500">{t('franchiseTerritoryPage.helpersSection.emptyTitle')}</p>
-                    <p className="text-xs text-gray-600 mt-1">{t('franchiseTerritoryPage.helpersSection.emptyDescription')}</p>
+                    <p className="text-sm text-fg-gray-muted">{t('franchiseTerritoryPage.helpersSection.emptyTitle')}</p>
+                    <p className="text-xs text-fg-gray mt-1">{t('franchiseTerritoryPage.helpersSection.emptyDescription')}</p>
                   </div>
                 )
                 : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-xs text-gray-500 border-b border-gray-800">
+                        <tr className="text-xs text-fg-gray-muted border-b border-line-gray-800">
                           <th className="text-left pb-2 font-normal">{t('franchiseTerritoryPage.helpersSection.table.helper')}</th>
                           <th className="text-left pb-2 font-normal">{t('franchiseTerritoryPage.helpersSection.table.location')}</th>
                           <th className="text-right pb-2 font-normal">{t('franchiseTerritoryPage.helpersSection.table.rating')}</th>
@@ -1662,29 +1685,29 @@ export default function FranchiseTerritoryOpsPage() {
                       </thead>
                       <tbody>
                         {helpers.slice(0, 20).map((h) => (
-                          <tr key={h.user_id} className="border-b border-gray-800/50 hover:bg-gray-800/30 transition">
-                            <td className="py-2 font-medium text-gray-200">
+                          <tr key={h.user_id} className="border-b border-line-gray-800/72 hover:bg-surf-gray-800/30 transition">
+                            <td data-label={t('franchiseTerritoryPage.helpersSection.table.helper')} className="py-2 font-medium text-fg-gray-strong">
                               {h.first_name} {h.last_name}
-                              <span className="block text-xs text-gray-500">{h.email}</span>
+                              <span className="block text-xs text-fg-gray-muted">{h.email}</span>
                             </td>
-                            <td className="py-2 text-gray-400 text-xs">{[h.city, h.state].filter(Boolean).join(', ') || '—'}</td>
-                            <td className="py-2 text-right text-orange-400">{h.avg_rating ? Number(h.avg_rating).toFixed(2) : '—'}</td>
-                            <td className="py-2 text-right text-gray-400">{h.total_reviews ?? 0}</td>
-                            <td className="py-2 text-right">
+                            <td data-label={t('franchiseTerritoryPage.helpersSection.table.location')} className="py-2 text-fg-gray-muted text-xs">{[h.city, h.state].filter(Boolean).join(', ') || '—'}</td>
+                            <td data-label={t('franchiseTerritoryPage.helpersSection.table.rating')} className="py-2 text-right text-fg-orange-muted">{h.avg_rating!=null ? Number(h.avg_rating).toFixed(2) : '—'}</td>
+                            <td data-label={t('franchiseTerritoryPage.helpersSection.table.reviews')} className="py-2 text-right text-fg-gray-muted">{h.total_reviews ?? "—"}</td>
+                            <td data-label={t('franchiseTerritoryPage.helpersSection.table.verified')} className="py-2 text-right">
                               {h.is_identity_verified || h.is_background_checked
-                                ? <CheckCircle2 size={13} className="text-emerald-400 ml-auto" />
-                                : <Clock size={13} className="text-gray-600 ml-auto" />
+                                ? <CheckCircle2 size={13} role="img" aria-label={t("common.yes")} className="text-fg-emerald-muted ms-auto" />
+                                : <Clock size={13} role="img" aria-label={h.is_identity_verified===false&&h.is_background_checked===false?t("common.no"):"—"} className="text-fg-gray ms-auto" />
                               }
                             </td>
-                            <td className="py-2 text-right">
-                              <span className={`inline-block w-2 h-2 rounded-full ${h.is_available_now ? 'bg-emerald-400' : 'bg-gray-600'}`} />
+                            <td data-label={t('franchiseTerritoryPage.helpersSection.table.available')} className="py-2 text-right">
+                              <span className={`inline-block w-2 h-2 rounded-full ${h.is_available_now ? 'bg-emerald-400' : 'bg-surf-gray-600'}`} role="img" aria-label={h.is_available_now===true?t("common.yes"):h.is_available_now===false?t("common.no"):"—"} />
                             </td>
-                            <td className="py-2 text-right">
+                            <td data-label={t('dashboards.franchise.openingTeamTitle')} className="py-2 text-right">
                               <button
                                 type="button"
                                 disabled={teamBusy}
                                 onClick={() => toggleOpeningTeam(h)}
-                                className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${h.opening_team ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.35001a967e.2"
+                                className={`px-2.5 py-1 rounded-full text-xs font-semibold transition ${h.opening_team ? 'bg-emerald-500/15 text-fg-emerald-muted hover:bg-emerald-500/25' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'}`} data-track="ui.35001a967e.2"
                               >
                                 {h.opening_team
                                   ? `${t('dashboards.franchise.openingTeamRemove')}${h.opening_team_role === 'lead' ? ` · ${t('dashboards.franchise.openingTeamLead')}` : ''}`
@@ -1696,7 +1719,7 @@ export default function FranchiseTerritoryOpsPage() {
                       </tbody>
                     </table>
                     {helpers.length > 20 && (
-                      <p className="text-xs text-gray-500 text-center mt-3">{t('franchiseTerritoryPage.helpersSection.showingTop', { count: helpers.length })}</p>
+                      <p className="text-xs text-fg-gray-muted text-center mt-3">{t('franchiseTerritoryPage.helpersSection.showingTop', { count: helpers.length })}</p>
                     )}
                   </div>
                 )

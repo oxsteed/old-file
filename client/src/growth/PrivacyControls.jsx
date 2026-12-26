@@ -165,7 +165,7 @@ export default function PrivacyControls() {
                   </label>
                   <button
                     type="button"
-                    className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50 dark:bg-gray-100 dark:text-gray-900"
+                    className="rounded bg-surf-gray-900 px-3 py-1 text-fg-white disabled:opacity-85 dark:bg-gray-100 dark:text-gray-900"
                     data-track="growth_age_attest_submit"
                     disabled={!ageChecked}
                     onClick={() => ageAction("/activity/age-verification/attest", { adult: true, version: age.attestation_version })}

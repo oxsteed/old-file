@@ -47,7 +47,7 @@ function ConfirmPayment({ clientSecret, onComplete, onError }) {
       <PaymentElement />
       <button
         type="submit"
-        className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+        className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
         disabled={busy || !stripe}
       >
         {busy ? t('lender.common.loading') : t('lender.payment.confirm')}
@@ -60,7 +60,7 @@ export default function LenderStripePayment({ clientSecret, onComplete, onError 
   const { t } = useTranslation();
   if (!clientSecret) return null;
   if (!stripePromise) {
-    return <p className="mt-3 text-sm text-amber-300">{t('lender.payment.stripeUnavailable')}</p>;
+    return <p className="mt-3 text-sm text-fg-amber">{t('lender.payment.stripeUnavailable')}</p>;
   }
   return (
     <Elements stripe={stripePromise} options={{ clientSecret }}>

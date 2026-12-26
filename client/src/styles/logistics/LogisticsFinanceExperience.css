@@ -1,0 +1,48 @@
+/* Opt-in finance overview and buyer payment history; no admin, chrome or checkout restyling. */
+.logistics-finance-experience .logistics-finance-stack { display:grid; gap:var(--logistics-gap); min-width:0; }
+.logistics-finance-experience .lx-two-col { align-items:start; gap:var(--logistics-gap); }
+.logistics-finance-experience .lx-card { display:grid; gap:12px; min-width:0; }
+.logistics-finance-experience .lx-card-title { margin:0; }
+.logistics-finance-experience .logistics-finance-scope { margin:0 0 12px; padding:10px 12px; border:1px solid var(--logistics-border); border-radius:8px; color:var(--logistics-muted); font-size:.88rem; background:var(--logistics-surface); }
+.logistics-finance-experience .lx-kpi-value { font-size:clamp(1.15rem, 2vw, 1.7rem); overflow-wrap:anywhere; }
+.logistics-finance-experience .lx-kpi-label { font-size:.84rem; }
+.logistics-finance-experience .lx-kv-row { align-items:center; gap:12px; }
+.logistics-finance-experience :is(.lx-review-box,.lx-kv-divider) { padding:12px; background:var(--logistics-bg); border:1px solid var(--logistics-border); border-radius:10px; min-width:0; }
+.logistics-finance-experience .logistics-finance-total { font-size:clamp(1.25rem,2vw,1.7rem); font-weight:750; font-variant-numeric:tabular-nums; color:var(--logistics-ink); padding:8px 0 14px; }
+.logistics-finance-experience .logistics-finance-total small { font-size:.82rem; font-weight:600; color:var(--logistics-muted); }
+.logistics-finance-experience .logistics-finance-form,.logistics-finance-experience .logistics-finance-fieldset { display:grid; min-width:0; gap:8px; }
+.logistics-finance-experience .logistics-finance-fieldset { border:0; padding:0; margin:0; }
+.logistics-finance-experience .logistics-finance-form label { color:var(--logistics-muted); }
+.logistics-finance-experience .logistics-finance-form button { margin-block-start:8px; }
+.logistics-finance-experience :is(button:disabled,select:disabled,input:disabled) { cursor:not-allowed; opacity:.6; }
+.logistics-finance-experience .lx-table-wrap { position:relative; min-width:0; max-width:100%; overflow:auto; }
+.logistics-finance-experience .lx-table { min-width:660px; }
+.logistics-finance-experience .lx-table :is(th,td) { font-variant-numeric:tabular-nums; text-align:start; vertical-align:middle; }
+.logistics-finance-experience .lx-table th { white-space:nowrap; }
+.logistics-finance-experience .lx-table a { display:inline-flex; min-height:44px; align-items:center; color:var(--logistics-accent-fg); text-decoration:underline; }
+.logistics-finance-experience .lx-item-card { display:grid; gap:8px; }
+.logistics-finance-experience .lx-item-card p { margin:0; }
+.logistics-finance-experience .lx-item-card-head { flex-wrap:wrap; }
+.logistics-finance-experience .logistics-finance-settlement-note { display:block; margin-block-start:5px; color:var(--logistics-muted); line-height:1.35; }
+.logistics-finance-experience .lx-pagination { justify-content:space-between; flex-wrap:wrap; gap:10px; }
+@media(max-width:640px) {
+ .logistics-finance-experience .lx-two-col,.logistics-finance-experience .lx-form-grid-2 { grid-template-columns:minmax(0,1fr); }
+ .logistics-finance-experience .lx-kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .logistics-finance-experience .lx-kv-row { flex-wrap:wrap; }
+ .logistics-finance-experience .logistics-finance-form button { width:100%; }
+}
+.logistics-finance-experience .logistics-finance-stack .lx-table-wrap { max-height:560px; }
+.logistics-finance-experience .logistics-finance-stack .lx-table th { position:sticky; top:0; z-index:1; }
+.logistics-finance-experience .lx-kpi-icon { display:inline-flex; align-items:center; justify-content:center; color:var(--logistics-accent-fg); }
+/* Keep payment method, amount, and actual status visible together on small
+ * screens. Header semantics stay present, with localized visual labels. */
+@media(max-width:640px) {
+ .lx-layout.logistics-payments-experience .lx-layout-content .lx-table-wrap { border:none; background:transparent; overflow:visible; }
+ .lx-layout.logistics-payments-experience .lx-layout-content .lx-table { display:block; min-width:0; width:100%; }
+ .logistics-payments-experience .lx-table thead { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+ .logistics-payments-experience .lx-table tbody { display:grid; gap:10px; min-width:0; }
+ .logistics-payments-experience .lx-table tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; padding:12px; border:1px solid var(--logistics-border); background:var(--logistics-surface); border-radius:10px; }
+ .lx-layout.logistics-payments-experience .lx-layout-content .lx-table td { display:block; min-width:0; padding:0; border:0; text-align:start!important; overflow-wrap:anywhere; }
+ .logistics-payments-experience .lx-table td::before { content:attr(data-label); display:block; font-size:.72rem; font-weight:650; color:var(--logistics-muted); margin-block-end:4px; }
+ .logistics-payments-experience .lx-table td .logistics-status { white-space:normal; max-width:100%; }
+}

@@ -860,6 +860,11 @@
     "title": "Life Dashboard Home Tasks"
   },
   {
+    "path": "/local-economy",
+    "section": "local-economy",
+    "title": "Local Economy"
+  },
+  {
     "path": "/logistics",
     "section": "logistics",
     "title": "Logistics"
@@ -1490,6 +1495,11 @@
     "title": "Settings Your Data"
   },
   {
+    "path": "/shared-cart/by-id/:sharedCartId",
+    "section": "shared-cart",
+    "title": "Shared Cart By Id Shared Cart Id"
+  },
+  {
     "path": "/statements",
     "section": "statements",
     "title": "Statements"
@@ -1540,6 +1550,16 @@
     "title": "Support Callbacks"
   },
   {
+    "path": "/support/cases",
+    "section": "support",
+    "title": "Support Cases"
+  },
+  {
+    "path": "/support/cases/:caseId",
+    "section": "support",
+    "title": "Support Cases Case Id"
+  },
+  {
     "path": "/support/chat",
     "section": "support",
     "title": "Support Chat"
@@ -1550,6 +1570,16 @@
     "title": "Support Escalation"
   },
   {
+    "path": "/support/guest/cases/:caseId",
+    "section": "support",
+    "title": "Support Guest Cases Case Id"
+  },
+  {
+    "path": "/support/my-tickets",
+    "section": "support",
+    "title": "Support My Tickets"
+  },
+  {
     "path": "/support/my-tickets/:ticketId",
     "section": "support",
     "title": "Support My Tickets Ticket Id"
@@ -1558,6 +1588,11 @@
     "path": "/support/report",
     "section": "support",
     "title": "Report an Issue"
+  },
+  {
+    "path": "/tax-reports",
+    "section": "tax-reports",
+    "title": "Tax Reports"
   },
   {
     "path": "/templates",
@@ -1608,6 +1643,11 @@
     "path": "/verify",
     "section": "verify",
     "title": "Verify"
+  },
+  {
+    "path": "/verify/products",
+    "section": "verify",
+    "title": "Verify Products"
   },
   {
     "path": "/vortex",

@@ -10,6 +10,11 @@ import WorkspaceOverviewStrip, { WorkspaceDataErrorBanner } from '../../componen
 import toast from 'react-hot-toast';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/CampaignExperience.css';
+import {campaignProgress} from '../../components/logistics/campaignPresentation';
+import SectionLoadError from '../../components/SectionLoadError';
+import {Users,Package,Ship,Truck,Clock3} from 'lucide-react';
 
 /**
  * OrganizerDashboardPage - organizer workspace overview (Phase 2 refactor).
@@ -18,7 +23,11 @@ import '../../styles/logistics/LogisticsWorkspaces.css';
  * strip carries the one clear next step and recent activity; status pills
  * use theme tokens. Data errors and zero-activity states stay distinct.
  */
-export default function OrganizerDashboardPage() {
+export default function OrganizerDashboardPage(){
+  const {user}=useAuth();
+  return <OrganizerWorkspace key={user?.id||'guest'}/>;
+}
+function OrganizerWorkspace(){
   const { user } = useAuth();
   const { t } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
@@ -28,6 +37,12 @@ export default function OrganizerDashboardPage() {
   const [deliveries, setDeliveries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [sectionErrors,setSectionErrors]=useState({});
+  const [revisionErrors,setRevisionErrors]=useState({});
+  const [campaignPage,setCampaignPage]=useState(1);
+  const [campaignTotal,setCampaignTotal]=useState(null);
+  const [participationLimit,setParticipationLimit]=useState(10);
+  const pageSize=12;
   // Authoritative workspace metrics (see BuyerDashboardPage): headline
   // counts must not be derived from `limit: N` list responses.
   const [counts, setCounts] = useState(null);
@@ -37,62 +52,54 @@ export default function OrganizerDashboardPage() {
   const [submitting, setSubmitting] = useState(null); // campaign id being submitted
 
   const loadVersion = useRef(0);
-  const load = async () => {
-    const version = ++loadVersion.current;
-    setLoading(true);
-    setLoadError(false);
-    setCounts(null);
-    setCountsError(false);
-    setRevisionNotes({});
-    const [countResult, listResult] = await Promise.allSettled([
+  const load=async()=>{
+    const version=++loadVersion.current;
+    setLoading(true);setLoadError(false);setSectionErrors({});setCounts(null);setCountsError(false);setRevisionNotes({});setRevisionErrors({});
+    const results=await Promise.allSettled([
       getDashboardCounts('organizer'),
-      Promise.all([
-        listOrganizerCampaigns({ limit: 100 }),
-        getMyParticipation(),
-        listShipments({ limit: 20 }),
-        listDeliveries({ limit: 20 }),
-      ]),
+      listOrganizerCampaigns({limit:pageSize,offset:(campaignPage-1)*pageSize}),
+      getMyParticipation(),listShipments({limit:20}),listDeliveries({limit:20}),
     ]);
-    if (version !== loadVersion.current) return;
-    if (countResult.status === 'fulfilled' && countResult.value?.counts) {
-      setCounts(countResult.value.counts);
-    } else {
-      setCountsError(true);
-    }
-    if (listResult.status === 'fulfilled') {
-      const [campaignRes, partRes, shipmentRes, deliveryRes] = listResult.value;
-      const rows = campaignRes.orders || campaignRes.data || [];
+    if(version!==loadVersion.current)return;
+    const errors={};
+    const countResult=results[0];
+    if(countResult.status==='fulfilled'&&countResult.value?.counts)setCounts(countResult.value.counts);
+    else setCountsError(true);
+    const campaignResult=results[1],response=campaignResult.status==='fulfilled'?campaignResult.value:null;
+    const rows=response?.orders??response?.data;
+    if(Array.isArray(rows)){
       setCampaigns(rows);
-      setParticipation(partRes.data || []);
-      setShipments(shipmentRes.shipments || []);
-      setDeliveries(deliveryRes.data || []);
-      const needingNotes = rows.filter(row => row.approval_state === 'revisions_requested');
-      Promise.all(needingNotes.map(row => getCampaignApprovalHistory(row.id)
-        .then(h => ({ id: row.id, history: h.data || [] }))
-        .catch(() => ({ id: row.id, history: [] }))))
-        .then(results => {
-          if (version !== loadVersion.current) return;
-          const notes = {};
-          results.forEach(({ id, history }) => {
-            const latest = [...history].reverse().find(d => d.reason);
-            if (latest) notes[id] = { reason: latest.reason, by: latest.reviewer_name };
-          });
-          setRevisionNotes(notes);
+      const total=response.total??response.pagination?.total;
+      setCampaignTotal(total!=null&&Number.isSafeInteger(Number(total))?Number(total):null);
+      if(rows.length===0&&Number(total)>0&&campaignPage>1){setCampaignPage(Math.max(1,Math.ceil(Number(total)/pageSize)));}
+      const needingNotes=rows.filter(row=>row.approval_state==='revisions_requested');
+      Promise.allSettled(needingNotes.map(row=>getCampaignApprovalHistory(row.id))).then(all=>{
+        if(version!==loadVersion.current)return;
+        const notes={}, failures={};
+        all.forEach((result,index)=>{
+          const id=needingNotes[index].id;
+          if(result.status!=='fulfilled'||!Array.isArray(result.value?.data)){failures[id]=true;return;}
+          const latest=[...result.value.data].reverse().find(d=>d.reason);
+          if(latest)notes[id]={reason:latest.reason,by:latest.reviewer_name};
         });
-    } else {
-      setLoadError(true);
+        setRevisionNotes(notes);setRevisionErrors(failures);
+      });
+    }else{errors.campaigns=true;setCampaigns([]);setCampaignTotal(null);}
+    for(const [index,key,selector,apply] of [
+      [2,'participation','data',setParticipation],[3,'shipments','shipments',setShipments],[4,'deliveries','data',setDeliveries]
+    ]){
+      const result=results[index];
+      const data=result.status==='fulfilled'?result.value?.[selector]:null;
+      if(Array.isArray(data))apply(data);else{errors[key]=true;apply([]);}
     }
-    setLoading(false);
+    setSectionErrors(errors);setLoadError(Object.keys(errors).length>0);setLoading(false);
   };
-
-  useEffect(() => {
-    load();
-    return () => { loadVersion.current += 1; };
-  }, [user?.id]);
+  useEffect(()=>{load();return()=>{loadVersion.current++;};},[user?.id,campaignPage]);
 
   // Submit a draft for Operations review. Server returns 422 + blockers when
   // the draft is not ready; each blocker is localized by its code.
   const handleSubmitForReview = async (campaign) => {
+    if(loading||sectionErrors.campaigns||submitting!==null)return;
     setSubmitting(campaign.id);
     try {
       await submitCampaignForReview(campaign.id);
@@ -130,11 +137,11 @@ export default function OrganizerDashboardPage() {
   const totalCampaigns = counts ? counts.totalCampaigns : campaigns.length;
   const totalShipments = counts ? counts.totalShipments : shipments.length;
   const totalDeliveries = counts ? counts.totalDeliveries : deliveries.length;
-  const metricValue = (value) => (counts ? value : '—');
+  const metricValue = (value) => counts && value!=null ? value : '—';
 
   // One clear next step, driven by workspace state. Suppressed while any
   // data source failed.
-  const nextStep = (loadError || countsError)
+  const nextStep = (loading || !counts || loadError || countsError)
     ? null
     : campaignsNeedingMomentum > 0
       ? {
@@ -194,6 +201,7 @@ export default function OrganizerDashboardPage() {
   return (
     <PageShell>
       <LogisticsLayout
+        className="logistics-experience lx-campaign-experience lx-organizer-experience"
         title={tx('logistics.organizer.title', 'Organizer Dashboard')}
         subtitle={tx('logistics.organizer.subtitle', 'Run pooled campaigns like a coordinator, keep MOQ momentum visible, and move locked orders cleanly into shipping and community handoff.')}
         actions={
@@ -211,31 +219,57 @@ export default function OrganizerDashboardPage() {
         }
       >
         <div className="lx-workspaces">
-          <div className="lx-dashboard-hero">
-            <div className="lx-card lx-dashboard-hero-main">
-              <div className="lx-dashboard-kicker">{tx('logistics.organizer.kicker', 'Organizer workspace')}</div>
-              <h2 className="lx-page-title">{tx('logistics.organizer.title', 'Organizer Dashboard')}</h2>
-              <p className="lx-page-sub">{tx('logistics.organizer.subtitle', 'Run pooled campaigns like a coordinator, keep MOQ momentum visible, and move locked orders cleanly into shipping and community handoff.')}</p>
-              <div className="lx-dashboard-stat-grid">
-                <div className="lx-dashboard-stat">
-                  <div className="lx-dashboard-stat-value">{metricValue(activeCampaigns)}</div>
-                  <div className="lx-dashboard-stat-label">{tx('logistics.organizer.stats.inMotion.label', 'Campaigns still in motion')}</div>
-                  <div className="lx-dashboard-stat-meta">{tx('logistics.organizer.stats.inMotion.meta', 'Across open, deposit, lock, and placement phases.')}</div>
-                </div>
-                <div className="lx-dashboard-stat">
-                  <div className="lx-dashboard-stat-value">{metricValue(committedUnits)}</div>
-                  <div className="lx-dashboard-stat-label">{tx('logistics.organizer.stats.committedUnits.label', 'Committed units')}</div>
-                  <div className="lx-dashboard-stat-meta">{tx('logistics.organizer.stats.committedUnits.meta', 'Demand already captured from your pooled network.')}</div>
-                </div>
-                <div className="lx-dashboard-stat">
-                  <div className="lx-dashboard-stat-value">{metricValue(handoffDeliveries)}</div>
-                  <div className="lx-dashboard-stat-label">{tx('logistics.organizer.stats.handoffs.label', 'Handoffs to coordinate')}</div>
-                  <div className="lx-dashboard-stat-meta">{tx('logistics.organizer.stats.handoffs.meta', 'Delivery legs still moving toward community recipients.')}</div>
-                </div>
-              </div>
-            </div>
+          {(loadError || countsError) && !loading && <WorkspaceDataErrorBanner onRetry={load} />}
 
-            <div className="lx-dashboard-side">
+          <WorkspaceOverviewStrip
+            loading={loading}
+            loadError={loadError || countsError}
+            nextStep={nextStep}
+            recentActivity={recentActivity}
+            emptyActivityText={t('logistics.workspace.organizer.recentActivity.empty')}
+          />
+
+          <div className="lx-key-metrics">
+            {[
+              {
+                label: tx('logistics.organizer.metrics.campaigns.label', 'Organizer campaigns'),
+                value: metricValue(totalCampaigns),
+                icon: Users,
+                note: tx('logistics.organizer.metrics.campaigns.note', 'Total campaigns you currently own or coordinate.'),
+              },
+              {label:tx('logistics.organizer.stats.inMotion.label','Campaigns still in motion'),value:metricValue(activeCampaigns),icon:Clock3,note:tx('logistics.organizer.stats.inMotion.meta','Across open, deposit, lock, and placement phases.')},
+              {
+                label: tx('logistics.organizer.metrics.committedUnits.label', 'Committed units'),
+                value: metricValue(committedUnits),
+                icon: Package,
+                note: tx('logistics.organizer.metrics.committedUnits.note', 'Useful for judging network buying power across all campaigns.'),
+              },
+              {
+                label: tx('logistics.organizer.metrics.shipments.label', 'Tracked shipments'),
+                value: metricValue(totalShipments),
+                icon: Ship,
+                note: tx('logistics.organizer.metrics.shipments.note', 'Movement that now affects organizer updates and handoffs.'),
+              },
+              {
+                label: tx('logistics.organizer.metrics.deliveries.label', 'Delivery handoffs'),
+                value: metricValue(totalDeliveries),
+                icon: Truck,
+                note: tx('logistics.organizer.metrics.deliveries.note', 'Final-mile coordination you may need to message around.'),
+              },
+            ].map((metric) => (
+              <div key={metric.label} className="lx-key-metric-card">
+                <div className="lx-key-metric-top">
+                  <div className="lx-key-metric-value">{metric.value}</div>
+                  <div className="lx-key-metric-icon" aria-hidden="true"><metric.icon size={21}/></div>
+                </div>
+                <div className="lx-key-metric-label">{metric.label}</div>
+                <div className="lx-key-metric-note">{metric.note}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="lx-campaign-pressure-grid">
+            <div className="lx-campaign-pressure-items">
               <div className="lx-card">
                 <h2 className="lx-dashboard-panel-title">{tx('logistics.organizer.pressure.title', 'Organizer pressure points')}</h2>
                 <p className="lx-dashboard-panel-copy">{tx('logistics.organizer.pressure.copy', 'This is the fast read on where organizer energy should go next: recruiting, deposits, or handoff execution.')}</p>
@@ -284,62 +318,17 @@ export default function OrganizerDashboardPage() {
             </div>
           </div>
 
-          {(loadError || countsError) && !loading && <WorkspaceDataErrorBanner onRetry={load} />}
-
-          <WorkspaceOverviewStrip
-            loading={loading}
-            loadError={loadError || countsError}
-            nextStep={nextStep}
-            recentActivity={recentActivity}
-            emptyActivityText={t('logistics.workspace.organizer.recentActivity.empty')}
-          />
-
-          <div className="lx-key-metrics">
-            {[
-              {
-                label: tx('logistics.organizer.metrics.campaigns.label', 'Organizer campaigns'),
-                value: metricValue(totalCampaigns),
-                icon: '🤝',
-                note: tx('logistics.organizer.metrics.campaigns.note', 'Total campaigns you currently own or coordinate.'),
-              },
-              {
-                label: tx('logistics.organizer.metrics.committedUnits.label', 'Committed units'),
-                value: metricValue(committedUnits),
-                icon: '📦',
-                note: tx('logistics.organizer.metrics.committedUnits.note', 'Useful for judging network buying power across all campaigns.'),
-              },
-              {
-                label: tx('logistics.organizer.metrics.shipments.label', 'Tracked shipments'),
-                value: metricValue(totalShipments),
-                icon: '🚢',
-                note: tx('logistics.organizer.metrics.shipments.note', 'Movement that now affects organizer updates and handoffs.'),
-              },
-              {
-                label: tx('logistics.organizer.metrics.deliveries.label', 'Delivery handoffs'),
-                value: metricValue(totalDeliveries),
-                icon: '🚚',
-                note: tx('logistics.organizer.metrics.deliveries.note', 'Final-mile coordination you may need to message around.'),
-              },
-            ].map((metric) => (
-              <div key={metric.label} className="lx-key-metric-card">
-                <div className="lx-key-metric-top">
-                  <div className="lx-key-metric-value">{metric.value}</div>
-                  <div className="lx-key-metric-icon" aria-hidden="true">{metric.icon}</div>
-                </div>
-                <div className="lx-key-metric-label">{metric.label}</div>
-                <div className="lx-key-metric-note">{metric.note}</div>
-              </div>
-            ))}
-          </div>
-
           <div className="lx-card lx-mb-6">
             <div className="lx-section-header">
               <h2 className="lx-section-title">{tx('logistics.organizer.campaigns.title', 'Organizer campaigns')}</h2>
               <Link to="/logistics/campaigns" className="lx-link">{tx('logistics.organizer.campaigns.browse', 'Browse campaigns')}</Link>
             </div>
             <div className="lx-campaign-grid">
-              {campaigns.slice(0, 6).map((campaign) => {
-                const approvalState = campaign.approval_state || 'draft';
+              {loading&&<p role="status">{t('logistics.modal.loading')}</p>}
+              {!loading&&sectionErrors.campaigns&&<SectionLoadError compact onRetry={load}/>}
+              {!loading&&!sectionErrors.campaigns&&campaigns.map((campaign) => {
+                const approvalState = campaign.approval_state || 'unknown';
+                const pct=campaignProgress(campaign);
                 const canSubmit = ['draft', 'revisions_requested'].includes(approvalState);
                 const note = revisionNotes[campaign.id];
                 return (
@@ -348,11 +337,9 @@ export default function OrganizerDashboardPage() {
                     <h3 className="lx-campaign-title">
                       <Link to={`/logistics/campaigns/${campaign.id}`} className="lx-link">{campaign.title}</Link>
                     </h3>
-                    <div className="lx-progress-wrap" role="img" aria-label={tx('logistics.organizer.campaigns.moqProgress', 'MOQ progress: {{pct}} percent', { pct: Math.min(campaign.moq_pct || 0, 100) })}>
-                      <div className="lx-progress-bar" style={{ width: `${Math.min(campaign.moq_pct || 0, 100)}%` }} />
-                    </div>
+                    {pct===null?<p className="logistics-muted">—</p>:<div className="lx-progress-wrap" role="progressbar" aria-label={tx('logistics.organizer.campaigns.moqProgress', 'MOQ progress: {{pct}} percent', { pct })} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div className="lx-progress-bar" style={{ width: `${pct}%` }} /></div>}
                     <div className="lx-campaign-meta">
-                      <span>{tx('logistics.organizer.campaigns.participants', '{{count}} participants', { count: campaign.participant_count || 0 })}</span>
+                      <span>{tx('logistics.organizer.campaigns.participants', '{{count}} participants', { count: campaign.participant_count ?? '—' })}</span>
                       <LogisticsStatusPill status={campaign.status} />
                     </div>
                     <div className="lx-campaign-meta" style={{ marginTop: '.5rem' }}>
@@ -362,7 +349,7 @@ export default function OrganizerDashboardPage() {
                           type="button"
                           className="lx-action-secondary"
                           style={{ fontSize: '.78rem', padding: '.35rem .8rem' }}
-                          disabled={submitting === campaign.id}
+                          disabled={submitting!==null||loading||sectionErrors.campaigns}
                           onClick={() => handleSubmitForReview(campaign)} data-track="ui.2bf9d4fd33.1"
                         >
                           {submitting === campaign.id
@@ -380,8 +367,9 @@ export default function OrganizerDashboardPage() {
                         </Link>
                       )}
                     </div>
+                    {revisionErrors[campaign.id]&&<div role="alert" className="lx-campaign-revision-note">{t('logisticsCampaignRedesign.revisionUnavailable')}</div>}
                     {note && (
-                      <div style={{ marginTop: '.5rem', fontSize: '.8rem', color: 'var(--color-error)', background: 'var(--color-error)', borderRadius: '.5rem', padding: '.5rem .75rem' }}>
+                      <div className="lx-campaign-revision-note">
                         <strong>{tx('logistics.campaigns.approval.latestRevisionNote', 'Latest review note')}</strong>
                         {note.by ? ` (${note.by})` : ''}: {note.reason}
                       </div>
@@ -389,10 +377,13 @@ export default function OrganizerDashboardPage() {
                   </div>
                 );
               })}
-              {!loading && !loadError && campaigns.length === 0 && (
+              {!loading && !sectionErrors.campaigns && campaigns.length === 0 && (
                 <div className="lx-card lx-t-faint">{tx('logistics.organizer.campaigns.empty', 'No organizer campaigns yet. Start one from the campaigns workspace.')}</div>
               )}
             </div>
+            {!loading&&!sectionErrors.campaigns&&campaignTotal!=null&&campaignTotal>pageSize&&<nav className="logistics-toolbar lx-campaign-pager" aria-label={t('logistics.hub.pageOf',{page:campaignPage,pages:Math.ceil(campaignTotal/pageSize)})}>
+              <button className="lx-btn-secondary" type="button" disabled={campaignPage<=1} onClick={()=>setCampaignPage(p=>p-1)} data-track="ui.2bf9d4fd33.2">{t('common.previous')}</button><span>{t('logistics.hub.pageOf',{page:campaignPage,pages:Math.ceil(campaignTotal/pageSize)})}</span><button className="lx-btn-secondary" type="button" disabled={campaignPage*pageSize>=campaignTotal} onClick={()=>setCampaignPage(p=>p+1)} data-track="ui.2bf9d4fd33.3">{t('common.next')}</button>
+            </nav>}
           </div>
 
           <div className="lx-dashboard-grid">
@@ -401,6 +392,7 @@ export default function OrganizerDashboardPage() {
                 <h2 className="lx-section-title">{tx('logistics.organizer.commitments.title', 'My commitments as participant')}</h2>
                 <Link to="/logistics/campaigns" className="lx-link">{tx('logistics.organizer.commitments.open', 'Open participation')}</Link>
               </div>
+              {loading&&<p role="status">{t('logistics.modal.loading')}</p>}{sectionErrors.participation&&<SectionLoadError compact onRetry={load}/>}
               <div className="lx-table-wrap">
                 <table className="lx-table">
                   <thead>
@@ -411,19 +403,20 @@ export default function OrganizerDashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {participation.slice(0, 5).map((row) => (
+                    {!loading&&!sectionErrors.participation&&participation.slice(0,participationLimit).map((row) => (
                       <tr key={row.id}>
                         <td><Link to={`/logistics/campaigns/${row.pooled_order_id}`} className="lx-link">{row.order_title}</Link></td>
                         <td>{row.committed_qty}</td>
                         <td><LogisticsStatusPill status={row.order_status || row.status} /></td>
                       </tr>
                     ))}
-                    {!loading && !loadError && participation.length === 0 && (
+                    {!loading && !sectionErrors.participation && participation.length === 0 && (
                       <tr><td colSpan={3} className="lx-table-empty-cell">{tx('logistics.organizer.commitments.empty', 'No campaign commitments yet.')}</td></tr>
                     )}
                   </tbody>
                 </table>
               </div>
+              {!loading&&!sectionErrors.participation&&participation.length>participationLimit&&<button type="button" className="lx-btn-secondary" onClick={()=>setParticipationLimit(n=>n+10)} data-track="ui.2bf9d4fd33.4">{t('common.loadMore','Load more')}</button>}
             </div>
 
             <div className="lx-card">

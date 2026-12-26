@@ -1,10 +1,14 @@
 import { useNavigate } from 'react-router-dom';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Zap, ListChecks } from 'lucide-react';
 import api from '../../api/axios';
-import QuickCompose, { QuickModeToggle } from './QuickCompose';
+import QuickCompose from './QuickCompose';
+import { markJobIntent,clearJobIntent } from '../../utils/postJobIntent';
+import { supportsPricedJob, exactJobBudgetMinor, appendJobBudget } from '../../utils/postJobMoney';
+import { formatMoney } from '../../lib/format';
+import { fromMinor } from '../../shared/money';
 import useProfilePrefill, { rememberLastSubmission } from '../../hooks/useProfilePrefill';
 import { CAT_BY_ID, CATEGORY_NAMES, categoryI18nKey } from '../../constants/jobCategories';
 import { postJobFieldErrors } from '../../utils/jobEditModel';
@@ -24,15 +28,15 @@ const NAME_TO_ID = Object.fromEntries(Object.entries(CATEGORY_NAMES).map(([id, n
 export function QuickPostChoice({ onPick }) {
   const { t } = useTranslation();
   return (
-    <div className="qc-page">
+    <div className="qc-page ox-account-container">
       <nav className="qc-crumb" aria-label={t('postJob.breadcrumb')}>
         <Link to="/">{t('postJob.home')}</Link><span aria-hidden="true">›</span>
         <Link to="/jobs">{t('postJob.jobs')}</Link><span aria-hidden="true">›</span>
         <span aria-current="page">{t('postJob.title')}</span>
       </nav>
       <p className="qc-kicker">{t('quickPost.kicker')}</p>
-      <h1 className="qc-h1">{t('quickPost.choiceTitle')}</h1>
-      <p className="qc-lead">{t('quickPost.choiceLead')}</p>
+      <h1 className="qc-h1 ox-account-heading">{t('quickPost.choiceTitle')}</h1>
+      <p className="qc-lead ox-account-lead">{t('quickPost.choiceLead')}</p>
       <div className="qc-choice-grid">
         <section className="qc-choice featured" aria-labelledby="qc-choice-quick">
           <span className="qc-choice-ico" aria-hidden="true"><Zap size={22} /></span>
@@ -87,17 +91,17 @@ export function QuickPostHomeEntry({ title }) {
 
 function jobToSeed(job) {
   if (!job) return null;
-  const categoryId = NAME_TO_ID[String(job.category_name || '').toLowerCase()] || (CAT_BY_ID[job.category_name] ? job.category_name : '');
+  const categoryId = NAME_TO_ID[String(job.original_category_name || job.category_name || '').toLowerCase()] || (CAT_BY_ID[job.category_name] ? job.category_name : '');
   return {
-    text: String(job.description || ''),
+    text: String(job.original_description ?? job.description ?? ''),
     values: {
-      title: job.title || '',
+      title: job.original_title ?? job.title ?? '',
       categoryId: categoryId || 'other',
       locationCity: job.location_city || '',
       locationState: job.location_state || '',
       locationZip: job.location_zip || '',
       locationCountry: job.location_country || '',
-      budget: job.budget_type === 'fixed' && (job.budget_max || job.budget_min) ? String(job.budget_max || job.budget_min) : '',
+      budget: job.budget_type==='fixed' && (job.budget_max_cents??job.budget_min_cents)!=null && Number.isSafeInteger(Number(job.budget_max_cents??job.budget_min_cents)) ? (fromMinor(Number(job.budget_max_cents??job.budget_min_cents),job.currency_code)||'') : '',
       // Post again: the customer always picks a new date.
       when: 'pick_date',
       scheduledDate: '',
@@ -110,19 +114,25 @@ function jobToSeed(job) {
  * form with the same server rules (title ≥ 10, description ≥ 50, city,
  * country). Posting is free; Credit is held as escrow only at hire.
  */
-export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, seedText = '', repostId = '', carry = null }) {
+export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, seedText = '', repostId = '', carry = null, currency, activeSession=()=>true }) {
   const { t } = useTranslation();
   const prefill = useProfilePrefill('job');
   const [repost, setRepost] = useState(repostId ? undefined : null);
+  const [repostError,setRepostError]=useState(false);
+  const [repostRetry,setRepostRetry]=useState(0);
+  const [pending,setPending]=useState(false);
+  const [uncertain,setUncertain]=useState(false);
+  const lock=useRef(false);
+  const intent=useRef(null);
 
   useEffect(() => {
     if (!repostId) return undefined;
-    let active = true;
+    let active = true;setRepost(undefined);setRepostError(false);
     api.get(`/jobs/${encodeURIComponent(repostId)}`, { timeout: 10000 })
-      .then(({ data }) => { if (active) setRepost(jobToSeed(data?.job || data)); })
-      .catch(() => { if (active) setRepost(null); });
+      .then(({ data }) => { if (active && activeSession()) {const job=data?.job||data;if(!job?.id || String(job.id)!==String(repostId) || String(job.client_id)!==String(prefill.userId)){setRepostError(true);setRepost(null);}else {const seed=jobToSeed(job);if(job.currency_code!==currency || !supportsPricedJob(currency))seed.values.budget='';setRepost(seed);}} })
+      .catch(() => { if (active && activeSession()){setRepostError(true);setRepost(null);} });
     return () => { active = false; };
-  }, [repostId]);
+  }, [repostId,repostRetry]);
 
   const categoryOptions = useMemo(() => Object.values(CAT_BY_ID).map((o) => ({ value: o.id, label: t(`postJob.categories.${categoryI18nKey(o.id)}`, o.name) })), [t]);
   const whenOptions = [
@@ -131,6 +141,7 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
     { value: 'pick_date', label: t('quickPost.pickDate') },
   ];
 
+  if(repostError)return <div className="ox-account-state" role="alert">{t('postJob.prefillFromBookingError')} <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>setRepostRetry(n=>n+1)} data-track="ui.32b0b04885.5">{t('common.retry')}</button><Link to="/my-jobs" className="ox-account-action ox-account-action--tertiary">{t('postJob.viewMyJobs')}</Link></div>;
   if (repost === undefined) return <p className="qc-hint-line" role="status">{t('quickCompose.loading')}</p>;
 
   const profileLocation = {
@@ -168,13 +179,13 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
     photos: { max: 5, maxBytes: MAX_FILE_BYTES, accept: 'image/jpeg,image/png,image/webp,image/gif' },
     location: { city: 'locationCity', state: 'locationState', zip: 'locationZip', country: 'locationCountry' },
     chips: [{ name: 'when', label: t('quickPost.when'), options: whenOptions, extra: dateField }],
-    inline: [{ name: 'budget', label: t('quickPost.budgetOptional'), type: 'number', min: 1, step: '1', inputMode: 'decimal', placeholder: '$' }],
+    inline: supportsPricedJob(currency) ? [{ name: 'budget', label: t('quickPost.budgetOptional')+' ('+currency+')', type: 'number', min: 0.01, step: '0.01', inputMode: 'decimal', placeholder: currency }] : [],
     keepUserValues: ['budget'],
     suggestOptions: { categoryNames: CATEGORY_NAMES, allowed: Object.keys(CATEGORY_NAMES) },
     derive: (fields) => ({
       title: fields.title || '',
       categoryId: CAT_BY_ID[fields.category] ? fields.category : 'other',
-      budget: fields.budget ? String(fields.budget) : undefined,
+      budget: supportsPricedJob(currency) && fields.budget && exactJobBudgetMinor(String(fields.budget),currency)!==null ? String(fields.budget) : undefined,
       ...(fields.urgency === 'asap' ? { when: 'asap' } : {}),
     }),
     switchLabel: t('quickPost.useDetailedLink'),
@@ -207,7 +218,7 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
             </span>
           ),
         },
-        { name: 'budget', label: t('quickPost.budget'), type: 'number', min: 1, step: '1', format: (v) => (v ? `$${v}` : t('postJob.openToBids')) },
+        ...(supportsPricedJob(currency)?[{ name:'budget',label:t('quickPost.budget')+' ('+currency+')',type:'number',min:0.01,step:'0.01',format:(v)=>(v?formatMoney(v,{currency}):t('postJob.openToBids')) }]:[]),
       ],
       suggestedHint: t('quickPost.categorySuggested'),
       lowConfidenceHint: t('quickPost.categoryCheck'),
@@ -230,12 +241,13 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
         if (!values.scheduledDate) errs.when = t('quickPost.pickDateRequired');
         else if (values.scheduledDate < todayIso()) errs.when = t('quickPost.pastDate');
       }
-      if (values.budget !== '' && values.budget !== undefined && !(Number(values.budget) > 0)) errs.budget = t('quickPost.budgetInvalid');
+      if(!currency)errs.budget=t('postJob.budgetCurrencyUnavailable');else if(values.budget!==''&&values.budget!==undefined&&exactJobBudgetMinor(values.budget,currency)===null)errs.budget=t('quickPost.budgetInvalid');
       return errs;
     },
   };
 
   const submit = async (values, photos) => {
+    if(!activeSession() || lock.current || uncertain)return;
     const fd = new FormData();
     const category = CAT_BY_ID[values.categoryId] ? values.categoryId : 'other';
     fd.append('title', String(values.title || '').trim());
@@ -247,14 +259,8 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
     fd.append('location_country', String(values.locationCountry || '').trim());
     fd.append('site_access', 'easy');
     fd.append('job_type_label', 'one_time');
-    const budget = Number(values.budget);
-    if (values.budget !== '' && budget > 0) {
-      fd.append('budget_type', 'fixed');
-      fd.append('budget_min', String(budget));
-      fd.append('budget_max', String(budget));
-    } else {
-      fd.append('budget_type', 'open');
-    }
+    const hasBudget=values.budget!==''&&values.budget!=null;
+    if(!appendJobBudget(fd,hasBudget?'fixed':'open',values.budget,currency))throw new Error(t('postJob.budgetCurrencyUnavailable'));
     if (values.when === 'pick_date') {
       fd.append('urgency', 'flexible');
       fd.append('scheduled_date', values.scheduledDate);
@@ -264,31 +270,49 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
     fd.append('requirements', '[]');
     fd.append('notes', '');
     (photos || []).forEach((file) => fd.append('media', file));
-    try {
-      const job = await createJob(fd);
-      rememberLastSubmission(prefill.userId, 'job', {
-        locationCity: values.locationCity, locationState: values.locationState, locationZip: values.locationZip, locationCountry: values.locationCountry,
+    intent.current={fd,key:crypto.randomUUID(),values};
+    await sendIntent(intent.current);
+  };
+
+  const sendIntent=async(current)=>{
+    if(!activeSession() || lock.current || !current)return;
+    lock.current=true;setPending(true);
+    try{
+      markJobIntent(prefill.userId,current.key);
+      const job=await createJob(current.fd,{idempotencyKey:current.key});
+      if(!activeSession())return;
+      if(!job?.id){setUncertain(true);return;}
+      clearJobIntent(prefill.userId,current.key);intent.current=null;setUncertain(false);
+      rememberLastSubmission(prefill.userId,'job',{
+        locationCity:current.values.locationCity,locationState:current.values.locationState,locationZip:current.values.locationZip,locationCountry:current.values.locationCountry,
       });
-      onPosted(job, values);
-    } catch (err) {
-      const fields = err?.response?.data?.fields;
-      if (fields) throw new Error(Object.values(postJobFieldErrors(fields, t)).join(' '));
-      throw new Error(err?.response?.data?.error || t('postJob.errorToast'));
-    }
+      onPosted(job,current.values);
+    }catch(err){
+      if(!activeSession())return;
+      const code=err?.response?.data?.code;
+      if(['job_creation_idempotency_conflict','job_creation_result_unavailable'].includes(code)){intent.current=null;setUncertain(true);return;}
+      if(!err?.response||Number(err.response.status)>=500||Number(err.response.status)===409){setUncertain(true);return;}
+      clearJobIntent(prefill.userId,current.key);intent.current=null;setUncertain(false);
+      const fields=err?.response?.data?.fields;
+      if(fields)throw new Error(Object.values(postJobFieldErrors(fields,t)).join(' '));
+      throw new Error(t('postJob.errorToast'));
+    }finally{lock.current=false;if(activeSession())setPending(false);}
   };
 
   return (
-    <div className="qc-page">
+    <div className="qc-page ox-account-container">
       <nav className="qc-crumb" aria-label={t('postJob.breadcrumb')}>
         <Link to="/">{t('postJob.home')}</Link><span aria-hidden="true">›</span>
         <Link to="/jobs">{t('postJob.jobs')}</Link><span aria-hidden="true">›</span>
         <span aria-current="page">{repostId ? t('quickPost.postAgain') : t('quickPost.quickTitle')}</span>
       </nav>
       <p className="qc-kicker">{t('quickPost.kicker')}</p>
-      <h1 className="qc-h1">{repostId ? t('quickPost.postAgainTitle') : t('quickPost.quickTitle')}</h1>
-      <p className="qc-lead">{repostId ? t('quickPost.postAgainLead') : t('quickPost.lead')}</p>
-      <QuickModeToggle mode="quick" onChange={(mode) => { if (mode === 'detailed') onSwitchDetailed({ text: initialText, values: initialValues }, []); }}
-        quickLabel={t('quickPost.quickTitle')} detailedLabel={t('quickPost.detailedTitle')} />
+      <h1 className="qc-h1 ox-account-heading">{repostId ? t('quickPost.postAgainTitle') : t('quickPost.quickTitle')}</h1>
+      <p className="qc-lead ox-account-lead">{repostId ? t('quickPost.postAgainLead') : t('quickPost.lead')}</p>
+      <p className="qc-hint-line">{t('postJob.budgetCurrency',{currency:currency||t('postJob.notSet')})}</p>
+      {!supportsPricedJob(currency)&&<p role="note" className="qc-hint-line warn">{t('postJob.budgetCurrencyUnavailable')}</p>}
+      {uncertain&&<div role="alert" className="ox-account-state">{t('postJob.publishUncertain')} {intent.current?<button type="button" disabled={pending} onClick={()=>sendIntent(intent.current).catch(()=>setUncertain(true))} className="ox-account-action ox-account-action--primary" data-track="ui.32b0b04885.6">{t('postJob.retrySamePost')}</button>:<button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(prefill.userId);setUncertain(false);}} data-track="ui.32b0b04885.7">{t('postJob.checkedJobsStartNew')}</button>}<Link to="/my-jobs" className="ox-account-action ox-account-action--secondary">{t('postJob.viewMyJobs')}</Link></div>}
+      <div inert={pending||uncertain?true:undefined}>
       <QuickCompose
           config={config}
           initialText={initialText}
@@ -296,6 +320,7 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
           onSubmit={submit}
           onSwitchDetailed={(values, photos) => onSwitchDetailed({ text: values.text, values }, photos)}
         />
+      </div>
     </div>
   );
 }

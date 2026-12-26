@@ -7,6 +7,9 @@
 // audit.view, everything here is manager-only. Each section degrades
 // to an explanatory note on 403 instead of failing the whole panel.
 
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './RestaurantFinanceWorkspace.css';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOperationStore, OperationStorePicker, permits, requestIdentity } from './restaurantOperationsContext';
@@ -24,6 +27,7 @@ import {
   updateTipPoolSettings,
   declareCashTip,
   listCashTipsForReview,
+  getScheduleAcknowledgementQueue,
   confirmCashTipDeclaration,
   rejectCashTipDeclaration,
   listPayRuns,
@@ -40,9 +44,9 @@ import {
   voidPayRunDisbursement,
 } from '../../api/restaurants';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 function errCode(err) {
   return err?.response?.data?.error?.code || err?.response?.data?.code || null;
@@ -77,6 +81,9 @@ export function PayrollPanel({ t, restaurant, from, to }) {
   // tips. The employee panel shows a "pendingReview" note on these
   // rows, but until now no manager surface could ever review them.
   const [pendingTips, setPendingTips] = useState(null);
+  // D-2601: manager acknowledgement queue for published shifts.
+  const [ackQueue, setAckQueue] = useState(null);
+  const [ackQueueError, setAckQueueError] = useState(false);
   const [pendingTipsError, setPendingTipsError] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -289,6 +296,15 @@ export function PayrollPanel({ t, restaurant, from, to }) {
   }, [restaurantId, from, to, canManageTips]);
   useEffect(() => { loadPendingTips(); }, [loadPendingTips]);
 
+  const loadAckQueue = useCallback(() => {
+    if (!canManageTips) { setAckQueue(null); return; }
+    setAckQueueError(false);
+    getScheduleAcknowledgementQueue(restaurantId)
+      .then((queue) => setAckQueue(queue))
+      .catch(() => { setAckQueueError(true); setAckQueue(null); });
+  }, [restaurantId, canManageTips]);
+  useEffect(() => { loadAckQueue(); }, [loadAckQueue]);
+
   const reviewCashTip = async (declaration, decision) => {
     setReviewBusy(declaration.id);
     try {
@@ -384,16 +400,16 @@ export function PayrollPanel({ t, restaurant, from, to }) {
   };
 
   return (
-    <div>
+    <div className="food-experience food-experience--finance fd-payroll-finance">
       <OperationStorePicker t={t} selection={selection}/>
       {/* ── Labor & payroll ── */}
       <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.payroll.title')}</h3>
       {laborError === 'payroll' ? (
         <p className="fd-ops-notice">{t('restaurants.ops.reports.payroll.permissionNote')}</p>
       ) : laborError === 'generic' ? (
-        <div className="fd-empty" role="alert"><p>{t('restaurants.ops.reports.payroll.loadError')}</p></div>
+        <div className="fd-empty" role="alert"><p>{t('restaurants.ops.reports.payroll.loadError')}</p><button type="button" className="fd-btn fd-btn-secondary" onClick={loadLabor} data-track="ui.aa258f5ea1.35">{t('restaurants.ops.shared.retry')}</button></div>
       ) : !labor ? (
-        <div className="fd-empty">{t('food.common.loading')}</div>
+        <div className="fd-empty" role="status">{t('food.common.loading')}</div>
       ) : (
         <>
           <div className="fd-ops-checklists-grid">
@@ -488,7 +504,7 @@ export function PayrollPanel({ t, restaurant, from, to }) {
       ) : payRunsError === 'generic' ? (
         <div className="fd-empty" role="alert"><p>{t('restaurants.ops.reports.payRuns.loadError')}</p><button type="button" className="fd-btn fd-btn-sm" onClick={loadPayRuns} data-track="ui.aa258f5ea1.13">{t('restaurants.ops.shared.retry')}</button></div>
       ) : !payRuns ? (
-        <div className="fd-empty">{t('food.common.loading')}</div>
+        <div className="fd-empty" role="status">{t('food.common.loading')}</div>
       ) : (
         <>
           {canManagePayRuns && (
@@ -806,7 +822,7 @@ export function PayrollPanel({ t, restaurant, from, to }) {
           {pendingTipsError ? (
             <p role="alert">{t('restaurants.ops.reports.tipPool.reviewError')} <button type="button" className="fd-btn fd-btn-sm" onClick={loadPendingTips} data-track="ui.aa258f5ea1.31">{t('restaurants.ops.shared.retry')}</button></p>
           ) : !pendingTips ? (
-            <div className="fd-empty">{t('food.common.loading')}</div>
+            <div className="fd-empty" role="status">{t('food.common.loading')}</div>
           ) : pendingTips.length === 0 ? (
             <EmptyState icon={Users} title={t('restaurants.ops.reports.tipPool.reviewEmpty')} />
           ) : (
@@ -823,10 +839,52 @@ export function PayrollPanel({ t, restaurant, from, to }) {
         </div>
       )}
 
+      {/* ── Shift confirmations (D-2601) ── */}
+      {canManageTips && (
+        <div className="fd-card">
+          <p className="fd-card-meta">{t('restaurants.ops.reports.ackQueue.title')}</p>
+          <p className="fd-card-meta">{t('restaurants.ops.reports.ackQueue.intro')}</p>
+          {ackQueueError ? (
+            <p role="alert">{t('restaurants.ops.reports.ackQueue.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={loadAckQueue} data-track="ui.aa258f5ea1.34">{t('restaurants.ops.shared.retry')}</button></p>
+          ) : !ackQueue ? (
+            <div className="fd-empty" role="status">{t('food.common.loading')}</div>
+          ) : (ackQueue.shifts || []).length === 0 ? (
+            <EmptyState icon={Users} title={t('restaurants.ops.reports.ackQueue.empty')} />
+          ) : (
+            <>
+              <p className="fd-card-meta">
+                {t('restaurants.ops.reports.ackQueue.summary', {
+                  acknowledged: ackQueue.counts?.acknowledged || 0,
+                  needs: ackQueue.counts?.needs_acknowledgement || 0,
+                  changed: ackQueue.counts?.changed_since_acknowledgement || 0,
+                })}
+              </p>
+              {ackQueue.truncated && <p className="fd-card-meta">{t('restaurants.ops.reports.ackQueue.truncated')}</p>}
+              {(ackQueue.shifts || []).filter((shift) => shift.acknowledgement_state !== 'acknowledged').slice(0, 50).map((shift) => (
+                <div key={shift.id} className="fd-ops-inventory-row">
+                  <span>{shift.employee_name || ''}</span>
+                  <span className="fd-card-meta">
+                    {shift.shift_date} · <bdi dir="ltr">{shift.start_time}–{shift.end_time}</bdi>
+                    {shift.location_name ? ` · ${shift.location_name}` : ''}
+                    {shift.role_label ? ` · ${shift.role_label}` : ''}
+                    {shift.version_number != null ? ` · ${t('restaurants.ops.reports.ackQueue.version', { version: shift.version_number })}` : ''}
+                  </span>
+                  <span className="fd-card-meta">
+                    {t(shift.acknowledgement_state === 'changed_since_acknowledgement'
+                      ? 'food.employeePortal.schedule.changedSinceAcknowledgement'
+                      : 'food.employeePortal.schedule.needsAcknowledgement')}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+      )}
+
       {/* ── Exceptions ── */}
       <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.exceptions.title')}</h3>
       {exceptionsError ? <div role="alert">{t('restaurants.ops.shared.loadError')} <button type="button" className="fd-btn" onClick={loadLabor} data-track="ui.aa258f5ea1.8">{t('restaurants.ops.shared.retry')}</button></div> : !exceptions ? (
-        <div className="fd-empty">{t('food.common.loading')}</div>
+        <div className="fd-empty" role="status">{t('food.common.loading')}</div>
       ) : (exceptions.employees || []).length === 0 ? (
         <EmptyState icon={Users} title={t('restaurants.ops.reports.exceptions.none')} />
       ) : (
@@ -869,7 +927,7 @@ export function PayrollPanel({ t, restaurant, from, to }) {
       {exceptions?.punch_enforcement && (exceptions.punch_enforcement.locations || []).length > 0 && (
         <>
           <h4 className="fd-ops-subhead">{t('restaurants.ops.reports.exceptions.punchEnforcement.title')}</h4>
-          <div className="fd-table-scroll">
+          <div className="fd-table-scroll food-finance-table-wrap">
             <table>
               <thead>
                 <tr>
@@ -899,7 +957,7 @@ export function PayrollPanel({ t, restaurant, from, to }) {
       {activityError ? (
         <p className="fd-ops-notice">{activityError==='permission'?t('restaurants.ops.reports.activity.permissionNote'):t('restaurants.ops.shared.loadError')} <button type="button" className="fd-btn" onClick={loadActivity} data-track="ui.aa258f5ea1.11">{t('restaurants.ops.shared.retry')}</button></p>
       ) : !activity ? (
-        <div className="fd-empty">{t('food.common.loading')}</div>
+        <div className="fd-empty" role="status">{t('food.common.loading')}</div>
       ) : (
         <>
           <div className="fd-ops-inventory-row">

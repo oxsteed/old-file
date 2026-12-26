@@ -296,6 +296,9 @@ const NOTIFICATION_TYPES = [
   { type: 'supplier_order_ready', group: 'orders' },
   { type: 'statement_report_updated', group: 'statements' },
   { type: 'credit_station_suspended', group: 'credit' },
+  { type: 'credit_station_transaction_completed', group: 'credit' },
+  { type: 'credit_station_reversal_requested', group: 'credit' },
+  { type: 'credit_station_reversal_completed', group: 'credit' },
   { type: 'learn_mentor_matched', group: 'media' },
   { type: 'learn_assessment_withdrawn', group: 'media' },
   // Slice 6f (D-841): the buyer hears when the supplier flags a delay
@@ -615,6 +618,7 @@ const NOTIFICATION_TYPES = [
   { type: 'safety_sos', group: 'support' },
   { type: 'support_follow_up_due', group: 'support' },
   { type: 'support_sla_breach', group: 'support' },
+  { type: 'support_conversation_sla_breach', group: 'support' },
   { type: 'warranty_claim_filed', group: 'support' },
   { type: 'warranty_claim_updated', group: 'support' },
   { type: 'account_banned', group: 'account' },
@@ -799,6 +803,9 @@ const NOTIFICATION_TYPES = [
   { type: 'lender_withdrawal_released', group: 'payments' },
   { type: 'lender_raise_opened', group: 'account' },
   { type: 'lender_invite_sent', group: 'account' },
+  // Local Economy remainder (D-2900): one opt-out toggle for every
+  // local service update delivered by the notification outbox worker.
+  { type: 'local_economy_update', group: 'appointments' },
 ];
 
 const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'statements', 'support', 'account', 'other'];

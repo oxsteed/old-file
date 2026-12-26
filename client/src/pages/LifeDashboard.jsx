@@ -24,12 +24,15 @@
 // Everything is best-effort — if one endpoint is down or missing, that card
 // shows an empty/loading state but the page still renders.
 
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
-import { getLifeSnapshot } from '../api/lifeSnapshot';
-import { appLocale, formatLifeCents, formatLifeDollars, lifeCurrencyForUser } from '../lib/lifeMoney';
+import { getLifeSnapshot, invalidateLifeSnapshots } from '../api/lifeSnapshot';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { formatDateExact, exactDecimal, formatMajorExact } from '../lib/creditCustomerRead';
+import { appLocale, lifeCurrencyForUser } from '../lib/lifeMoney';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
@@ -41,31 +44,31 @@ import {
 function Card({ title, icon, action, children }) {
   return (
     <section
-      className="rounded-xl border bg-gray-900/40 backdrop-blur"
+      className="ox-account-panel ox-life-card"
       style={{
         borderColor: 'var(--color-border, #1f2937)',
         background: 'var(--color-surface, rgba(17,24,39,0.6))',
       }}
     >
-      <header className="flex items-center justify-between gap-3 px-5 pt-4 pb-2">
+      <header className="ox-dashboard-card-header flex items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           {icon}
-          <h3 className="text-sm font-semibold tracking-tight" style={{ color: 'var(--color-text, #e5e7eb)' }}>
+          <h3 className="ox-account-section-title" style={{ color: 'var(--color-text, #e5e7eb)' }}>
             {title}
           </h3>
         </div>
         {action}
       </header>
-      <div className="px-5 pb-5">{children}</div>
+      <div className="ox-life-card-body">{children}</div>
     </section>
   );
 }
 
 function StatRow({ label, value, hint }) {
   return (
-    <div className="flex items-baseline justify-between py-1">
-      <span className="text-xs uppercase tracking-wide" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>{label}</span>
-      <div className="text-right">
+    <div className="ox-life-stat-row flex items-baseline justify-between py-1">
+      <span className="ox-dashboard-meta" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>{label}</span>
+      <div className="text-end">
         <div className="text-base font-semibold" style={{ color: 'var(--color-text, #f3f4f6)' }}>{value}</div>
         {hint && <div className="text-[10px]" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>{hint}</div>}
       </div>
@@ -80,7 +83,7 @@ function StatRow({ label, value, hint }) {
 
 function PulseRing({ score }) {
   // score 0..100
-  if (score == null) {
+  if (score == null || !Number.isFinite(Number(score))) {
     return <div className="text-sm" style={{ color: 'var(--color-text-muted)' }}>—</div>;
   }
   const radius = 36;
@@ -115,7 +118,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (vehicles.length > 0) {
     suggestions.push({
       id: 'car_maintenance',
-      icon: <Car size={16} className="text-yellow-400" />,
+      icon: <Car size={16} className="text-fg-yellow-muted" />,
       title: t('dashboards.life.crossSell.scheduleCarMaintenance'),
       subtitle: t('dashboards.life.crossSell.carSubtitle', { count: vehicles.length }),
       href: '/helpers?categories=Automotive',
@@ -128,7 +131,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (homes.length > 0) {
     suggestions.push({
       id: 'home_repair',
-      icon: <Home size={16} className="text-blue-400" />,
+      icon: <Home size={16} className="text-fg-blue-muted" />,
       title: t('dashboards.life.crossSell.homeMaintenance'),
       subtitle: t('dashboards.life.crossSell.homeSubtitle', { count: homes.length }),
       href: '/helpers?categories=Home+Repair',
@@ -146,21 +149,21 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (shortfallGoal) {
     suggestions.push({
       id: 'tool_rental',
-      icon: <Hammer size={16} className="text-orange-400" />,
+      icon: <Hammer size={16} className="text-fg-orange-muted" />,
       title: t('dashboards.life.crossSell.earnSideIncome'),
       subtitle: t('dashboards.life.crossSell.toolSubtitle', { goal: shortfallGoal.title }),
-      href: '/tool-rentals/list',
+      href: '/tool-rentals',
       cta: t('dashboards.life.crossSell.listTools'),
       color: 'orange',
     });
   }
 
   // Negative monthly net → suggest posting skills as a helper
-  const net = summary ? (summary.total_income || 0) - (summary.total_expenses || 0) : null;
+  const net = summary?.net != null && Number.isFinite(Number(summary.net)) ? Number(summary.net) : null;
   if (net !== null && net < 0) {
     suggestions.push({
       id: 'become_helper',
-      icon: <Wrench size={16} className="text-green-400" />,
+      icon: <Wrench size={16} className="text-fg-green-muted" />,
       title: t('dashboards.life.crossSell.turnSkills'),
       subtitle: t('dashboards.life.crossSell.helperSubtitle'),
       href: '/join?mode=helper',
@@ -193,7 +196,7 @@ function CrossSellPanel({ vehicles, homes, goals, expenses, summary, loaded, t }
   );
   if (!loaded || suggestions.length === 0) return null;
   return (
-    <Card title={t('dashboards.life.crossSell.title')} icon={<Sparkles size={16} className="text-orange-500" />}>
+    <Card title={t('dashboards.life.crossSell.title')} icon={<Sparkles size={16} className="text-fg-orange-muted" />}>
       <div className="grid sm:grid-cols-2 gap-3 pt-1">
         {suggestions.map((s) => {
           const c = COLOR_MAP[s.color] || COLOR_MAP.orange;
@@ -223,12 +226,12 @@ function CrossSellPanel({ vehicles, homes, goals, expenses, summary, loaded, t }
 export default function LifeDashboard() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const epoch=currentAuthEpoch();
   // D-1618/D-1619: money locale follows the language selected in-app, and
   // the currency is the user's own (preferred_currency, else their
   // country's). No USD default, no browser-locale default.
   const moneyLocale = appLocale(i18n?.language);
   const moneyCurrency = lifeCurrencyForUser(user);
-  const moneyOpts = { currency: moneyCurrency, locale: moneyLocale };
 
   const [pulse, setPulse] = useState(null);
   const [needs, setNeeds] = useState([]);
@@ -250,6 +253,9 @@ export default function LifeDashboard() {
 
   useEffect(() => {
     let cancelled = false;
+    if(!user?.id)return;
+    setLoaded(false);
+    if(loadAttempt>0)invalidateLifeSnapshots(user.id);
     // Cost audit 2026-11-13 item 3: the /life/* and /house/my fetches go
     // through the shared lifeSnapshot cache, so a Dashboard mount followed
     // by this page within 5s reuses the pulse, summary, goals, and homes
@@ -265,44 +271,32 @@ export default function LifeDashboard() {
       safeGet('/life/summary'),
       safeGet('/life/expenses?limit=5'),
       safeGet('/life/goals'),
-      safeGet('/life/home-tasks'),
+      safeGet('/life/home-tasks?completed=false&section=home'),
       safeGet('/vehicles/my'),
       safeGet('/house/my'),
     ]).then((all) => {
-      if (cancelled) return;
-      const sectionKeys = ['pulse', 'needs', 'projection', 'suggestions', 'summary', 'expenses', 'goals', 'homeTasks', 'vehicles', 'homes'];
-      const failed = {};
-      all.forEach((res, i) => { if (!res.ok) failed[sectionKeys[i]] = true; });
+      if (cancelled || !isCurrentAuthEpoch(epoch)) return;
+      const rows = (data,key) => Array.isArray(data?.[key]) ? data[key] : Array.isArray(data) ? data : null;
+      const [p,n,pr,s,sm,ex,g,ht,v,h] = all.map(result=>result.data);
+      const finances=sm?.finances || null;
+      const sections={pulse:p?.pulse_score!=null || p?.no_data===true?p:null,needs:rows(n,'planned_needs'),
+        projection:pr?.projected_fixed_expenses!=null?pr:null,suggestions:rows(s,'suggestions'),
+        summary:finances,expenses:rows(ex,'expenses'),goals:rows(g,'goals'),
+        homeTasks:rows(ht,'home_tasks'),vehicles:rows(v,'vehicles'),homes:rows(h,'homes')};
+      const failed={};Object.entries(sections).forEach(([key,value])=>{if(value==null)failed[key]=true;});
       setFailedSections(failed);
-      const [p, n, pr, s, sm, ex, g, ht, v, h] = all.map((r) => r.data);
-      // The pulse endpoint returns { pulse_score, score_breakdown } while
-      // this page renders pulse.score.{overall,label,coverage,buffer,
-      // reliability,obligations}; normalize once here.
-      setPulse(p ? {
-        score: {
-          overall: p.pulse_score,
-          label: null,
-          coverage: p.score_breakdown?.coverage,
-          buffer: p.score_breakdown?.buffer,
-          reliability: p.score_breakdown?.reliability,
-          obligations: p.score_breakdown?.obligations,
-        },
-      } : null);
-      setNeeds(Array.isArray(n?.items) ? n.items : (Array.isArray(n) ? n : []));
-      setProjection(pr);
-      setSuggestions(Array.isArray(s?.items) ? s.items : (Array.isArray(s) ? s : []));
-      // /life/summary returns { finances: { total_income, total_expenses,
-      // net, ... }, ... }; this page reads summary.total_income directly.
-      setSummary(sm?.finances || sm);
-      setExpenses(Array.isArray(ex?.expenses) ? ex.expenses : []);
-      setGoals(Array.isArray(g?.goals) ? g.goals : (Array.isArray(g) ? g : []));
-      setHomeTasks(Array.isArray(ht?.home_tasks) ? ht.home_tasks : (Array.isArray(ht) ? ht : []));
-      setVehicles(Array.isArray(v?.vehicles) ? v.vehicles : (Array.isArray(v) ? v : []));
-      setHomes(Array.isArray(h?.homes) ? h.homes : (Array.isArray(h) ? h : []));
+      // Normalize only actual server fields. No result is never zero or an empty list.
+      setPulse(sections.pulse ? {score:{
+        overall:p.no_data?null:p.pulse_score,label:p.no_data?t('dashboard.pulse.noData'):null,coverage:p.score_breakdown?.coverage,
+        buffer:p.score_breakdown?.buffer,reliability:p.score_breakdown?.reliability,obligations:p.score_breakdown?.obligations,
+      }} : null);
+      setNeeds(sections.needs || []);setProjection(sections.projection);setSuggestions(sections.suggestions || []);
+      setSummary(sections.summary);setExpenses(sections.expenses || []);setGoals(sections.goals || []);
+      setHomeTasks(sections.homeTasks || []);setVehicles(sections.vehicles || []);setHomes(sections.homes || []);
       setLoaded(true);
     });
     return () => { cancelled = true; };
-  }, [loadAttempt]);
+  }, [loadAttempt,user?.id,epoch]);
 
   const next30Need = useMemo(() => {
     if (!needs.length) return null;
@@ -311,49 +305,51 @@ export default function LifeDashboard() {
       .sort((a, b) => new Date(a.due_date) - new Date(b.due_date))[0] || null;
   }, [needs]);
 
-  const monthlyNet = summary
-    ? ((summary.total_income || 0) - (summary.total_expenses || 0))
-    : null;
+  const monthlyNet = summary?.net != null && Number.isFinite(Number(summary.net)) ? Number(summary.net) : null;
+  const count=(section,items,cap)=>loaded && !failedSections[section] ? (cap && items.length>=cap ? `≥${items.length}` : items.length) : '—';
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
       <Navbar />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
+      <main className="ox-account-container ox-dashboard-body ox-life-dashboard flex-1 flex flex-col gap-6 py-6">
         <section>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {t('dashboards.life.title', { defaultValue: 'Your life, at a glance' })}
+          <h1 className="ox-account-heading">
+            {t('dashboards.life.title')}
           </h1>
-          <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
-            {t('dashboards.life.subtitle', { defaultValue: 'Track your finances, plan ahead, and stay on top of home and car.' })}
+          <p className="ox-account-lead" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
+            {t('dashboards.life.subtitle')}
           </p>
         </section>
+        <AccountDashboardIntro />
+        {!loaded && <p role="status" className="ox-account-state">{t('common.loading')}</p>}
 
         {/* UI-gap fix 1: a failed fetch is not empty data. Show the failure
             with a retry instead of "nothing logged yet" states. */}
         {loaded && Object.keys(failedSections).length > 0 && (
-          <div role="alert" className="flex items-center justify-between gap-3 rounded-xl p-4" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
-            <span className="text-sm" style={{ color: '#fca5a5' }}>{t('dashboards.life.loadFailed')}</span>
+          <div role="alert" className="ox-dashboard-error flex flex-wrap items-center justify-between gap-3 rounded-xl p-4" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
+            <span className="text-sm text-fg-red">{t('dashboards.life.loadFailed')}</span>
             <button
               type="button"
               onClick={() => { setLoaded(false); setFailedSections({}); setLoadAttempt((a) => a + 1); }}
-              className="shrink-0 text-sm font-semibold text-red-300 underline" data-track="ui.3a64f0eab7.2"
+              className="ox-account-action ox-account-action--secondary" data-track="ui.3a64f0eab7.2"
             >
               {t('common.retry')}
             </button>
           </div>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {loaded && <>
+        <div className="ox-dashboard-grid grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card
-            title={t('dashboards.life.pulse', { defaultValue: 'Life Pulse' })}
-            icon={<HeartPulse size={16} className="text-orange-500" />}
+            title={t('dashboards.life.pulse')}
+            icon={<HeartPulse size={16} className="text-fg-orange-muted" />}
           >
             <div className="flex items-center gap-4">
               <PulseRing score={pulse?.score?.overall} />
               <div className="flex-1">
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                  {pulse?.score?.label || t('dashboards.life.pulseHint', { defaultValue: 'How healthy your money is right now' })}
+                  {pulse?.score?.label || t('dashboards.life.pulseHint')}
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
                   <div>
@@ -378,37 +374,37 @@ export default function LifeDashboard() {
           </Card>
 
           <Card
-            title={t('dashboards.life.thisMonth', { defaultValue: 'This month' })}
-            icon={<Wallet size={16} className="text-orange-500" />}
+            title={t('dashboards.life.thisMonth')}
+            icon={<Wallet size={16} className="text-fg-orange-muted" />}
           >
-            <StatRow label={t('dashboards.life.income', { defaultValue: 'Income' })} value={formatLifeDollars(summary?.total_income, moneyOpts)} />
-            <StatRow label={t('dashboards.life.expenses', { defaultValue: 'Expenses' })} value={formatLifeDollars(summary?.total_expenses, moneyOpts)} />
+            <StatRow label={t('dashboards.life.income')} value={formatMajorExact(summary?.total_income, moneyCurrency, moneyLocale)} />
+            <StatRow label={t('dashboards.life.expenses')} value={formatMajorExact(summary?.total_expenses, moneyCurrency, moneyLocale)} />
             <StatRow
-              label={t('dashboards.life.net', { defaultValue: 'Net' })}
-              value={monthlyNet == null ? '—' : formatLifeDollars(monthlyNet, moneyOpts)}
-              hint={monthlyNet != null && monthlyNet < 0 ? t('dashboards.life.netNegative', { defaultValue: 'You spent more than you earned' }) : null}
+              label={t('dashboards.life.net')}
+              value={monthlyNet == null ? '—' : formatMajorExact(summary?.net, moneyCurrency, moneyLocale)}
+              hint={monthlyNet != null && monthlyNet < 0 ? t('dashboards.life.netNegative') : null}
             />
           </Card>
 
           <Card
-            title={t('dashboards.life.next30', { defaultValue: 'Next 90 days' })}
-            icon={<CalendarClock size={16} className="text-orange-500" />}
+            title={t('dashboards.life.next30')}
+            icon={<CalendarClock size={16} className="text-fg-orange-muted" />}
           >
             <StatRow
-              label={t('dashboards.life.expectedSpend', { defaultValue: 'Expected spend' })}
-              value={formatLifeCents(projection?.total_cents, moneyOpts)}
+              label={t('dashboards.life.expectedSpend')}
+              value={formatMajorExact(projection?.projected_fixed_expenses, moneyCurrency, moneyLocale)}
             />
             <StatRow
-              label={t('dashboards.life.upcomingNeeds', { defaultValue: 'Active needs' })}
-              value={needs.length}
+              label={t('dashboards.life.upcomingNeeds')}
+              value={count('needs',needs,100)}
             />
             {next30Need && (
               <div className="mt-3 p-3 rounded-lg" style={{ background: 'rgba(249,115,22,0.08)', border: '1px solid rgba(249,115,22,0.2)' }}>
                 <div className="text-[11px] uppercase tracking-wide" style={{ color: '#F97316' }}>{t('dashboards.life.nextUp')}</div>
                 <div className="text-sm font-semibold mt-0.5">{next30Need.title}</div>
                 <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                  {next30Need.due_date ? new Date(next30Need.due_date).toLocaleDateString() : ''}
-                  {next30Need.estimated_cost ? ` · ${formatLifeCents((next30Need.estimated_cost || 0) * 100, moneyOpts)}` : ''}
+                  {next30Need.due_date ? formatDateExact(next30Need.due_date,moneyLocale) : ''}
+                  {next30Need.estimated_cost != null ? ` · ${formatMajorExact(next30Need.estimated_cost, moneyCurrency, moneyLocale)}` : ''}
                 </div>
               </div>
             )}
@@ -417,13 +413,13 @@ export default function LifeDashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card
-            title={t('dashboards.life.recentExpenses', { defaultValue: 'Recent activity' })}
-            icon={<Wallet size={16} className="text-orange-500" />}
-            action={<Link to="/life-dashboard/expenses" className="text-xs font-semibold text-orange-400 underline">{t('lifePages.viewAll')}</Link>}
+            title={t('dashboards.life.recentExpenses')}
+            icon={<Wallet size={16} className="text-fg-orange-muted" />}
+            action={<Link to="/life-dashboard/expenses" className="text-xs font-semibold text-fg-orange-muted underline">{t('lifePages.viewAll')}</Link>}
           >
             {expenses.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {failedSections.expenses ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noExpenses', { defaultValue: 'Nothing logged yet. Start by adding an expense.' }) : t('common.loading', { defaultValue: 'Loading...' }))}
+                {failedSections.expenses ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noExpenses') : t('common.loading'))}
               </div>
             ) : (
               <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -432,11 +428,11 @@ export default function LifeDashboard() {
                     <div className="min-w-0">
                       <div className="text-sm truncate">{e.description || e.category}</div>
                       <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                        {new Date(e.occurred_at).toLocaleDateString()} · {e.category}
+                        {formatDateExact(e.occurred_at,moneyLocale)} · {e.category}
                       </div>
                     </div>
-                    <div className={`text-sm font-semibold ${e.type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
-                      {e.type === 'income' ? '+' : '-'}{formatLifeCents(Math.round(parseFloat(e.amount || 0) * 100), moneyOpts)}
+                    <div className={`text-sm font-semibold ${e.type === 'income' ? 'text-fg-green-muted' : 'text-fg-red-muted'}`}>
+                      {exactDecimal(e.amount) ? (e.type === 'income' ? '+' : '-') + formatMajorExact(e.amount,moneyCurrency,moneyLocale) : '—'}
                     </div>
                   </li>
                 ))}
@@ -445,27 +441,27 @@ export default function LifeDashboard() {
           </Card>
 
           <Card
-            title={t('dashboards.life.goals', { defaultValue: 'Goals' })}
-            icon={<Target size={16} className="text-orange-500" />}
-            action={<Link to="/life-dashboard/goals" className="text-xs font-semibold text-orange-400 underline">{t('lifePages.viewAll')}</Link>}
+            title={t('dashboards.life.goals')}
+            icon={<Target size={16} className="text-fg-orange-muted" />}
+            action={<Link to="/life-dashboard/goals" className="text-xs font-semibold text-fg-orange-muted underline">{t('lifePages.viewAll')}</Link>}
           >
             {goals.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {failedSections.goals ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noGoals', { defaultValue: 'Set your first savings goal to start tracking progress.' }) : t('common.loading', { defaultValue: 'Loading...' }))}
+                {failedSections.goals ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noGoals') : t('common.loading'))}
               </div>
             ) : (
               <ul className="flex flex-col gap-3">
                 {goals.slice(0, 4).map((g) => {
-                  const pct = g.target_value > 0 ? Math.min(100, Math.round((g.current_value / g.target_value) * 100)) : 0;
+                  const pct = g.target_value > 0 && g.current_value != null && Number.isFinite(Number(g.current_value)) ? Math.max(0, Math.min(100, Math.round((g.current_value / g.target_value) * 100))) : null;
                   return (
                     <li key={g.id}>
                       <div className="flex justify-between items-baseline">
                         <span className="text-sm font-medium">{g.title}</span>
-                        <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{pct}%</span>
+                        <span className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>{pct == null ? '—' : `${pct}%`}</span>
                       </div>
-                      <div className="mt-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(148,163,184,0.15)' }}>
+                      {pct!=null && <div className="mt-1 h-1.5 rounded-full overflow-hidden" style={{ background: 'rgba(148,163,184,0.15)' }}>
                         <div className="h-full" style={{ width: `${pct}%`, background: '#F97316' }} />
-                      </div>
+                      </div>}
                     </li>
                   );
                 })}
@@ -474,13 +470,13 @@ export default function LifeDashboard() {
           </Card>
 
           <Card
-            title={t('dashboards.life.homeTasks', { defaultValue: 'Home tasks' })}
-            icon={<ListChecks size={16} className="text-orange-500" />}
-            action={<Link to="/life-dashboard/home-tasks" className="text-xs font-semibold text-orange-400 underline">{t('lifePages.viewAll')}</Link>}
+            title={t('dashboards.life.homeTasks')}
+            icon={<ListChecks size={16} className="text-fg-orange-muted" />}
+            action={<Link to="/life-dashboard/home-tasks" className="text-xs font-semibold text-fg-orange-muted underline">{t('lifePages.viewAll')}</Link>}
           >
             {homeTasks.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {failedSections.homeTasks ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noHomeTasks', { defaultValue: 'No open tasks. Add one to keep track.' }) : t('common.loading', { defaultValue: 'Loading...' }))}
+                {failedSections.homeTasks ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noHomeTasks') : t('common.loading'))}
               </div>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -489,7 +485,7 @@ export default function LifeDashboard() {
                     <span className="truncate pr-2">{tk.title}</span>
                     {tk.due_date && (
                       <span className="text-[11px] whitespace-nowrap" style={{ color: 'var(--color-text-muted)' }}>
-                        {new Date(tk.due_date).toLocaleDateString()}
+                        {formatDateExact(tk.due_date,moneyLocale)}
                       </span>
                     )}
                   </li>
@@ -499,18 +495,18 @@ export default function LifeDashboard() {
           </Card>
 
           <Card
-            title={t('dashboards.life.suggestions', { defaultValue: 'Suggestions for you' })}
-            icon={<Lightbulb size={16} className="text-orange-500" />}
+            title={t('dashboards.life.suggestions')}
+            icon={<Lightbulb size={16} className="text-fg-orange-muted" />}
           >
             {suggestions.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {failedSections.suggestions ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noSuggestions', { defaultValue: 'You\'re all caught up. Nice work.' }) : t('common.loading', { defaultValue: 'Loading...' }))}
+                {failedSections.suggestions ? t('dashboards.life.sectionFailed') : (loaded ? t('dashboards.life.noSuggestions') : t('common.loading'))}
               </div>
             ) : (
               <ul className="flex flex-col gap-2">
                 {suggestions.slice(0, 5).map((s, i) => (
                   <li key={i} className="text-sm flex items-start gap-2">
-                    <ArrowRight size={14} className="mt-0.5 text-orange-400 flex-shrink-0" />
+                    <ArrowRight size={14} className="mt-0.5 text-fg-orange-muted flex-shrink-0" />
                     <span>{s.title || s.message || s}</span>
                   </li>
                 ))}
@@ -533,34 +529,34 @@ export default function LifeDashboard() {
           {/* Detail pages now exist, so these tiles link again (they were
               de-linked while the destinations did not exist). */}
           <Link to="/vehicles" className="rounded-lg border p-4 flex items-center gap-3 hover:bg-orange-500/5 transition" style={{ borderColor: 'var(--color-border)' }}>
-            <Car size={20} className="text-orange-500" />
+            <Car size={20} className="text-fg-orange-muted" />
             <div>
-              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.garage', { defaultValue: 'Garage' })}</div>
-              <div className="text-lg font-semibold">{vehicles.length}</div>
+              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.garage')}</div>
+              <div className="text-lg font-semibold">{count('vehicles',vehicles)}</div>
             </div>
           </Link>
           <Link to="/house" className="rounded-lg border p-4 flex items-center gap-3 hover:bg-orange-500/5 transition" style={{ borderColor: 'var(--color-border)' }}>
-            <Home size={20} className="text-orange-500" />
+            <Home size={20} className="text-fg-orange-muted" />
             <div>
-              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.properties', { defaultValue: 'Properties' })}</div>
-              <div className="text-lg font-semibold">{homes.length}</div>
+              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.properties')}</div>
+              <div className="text-lg font-semibold">{count('homes',homes)}</div>
             </div>
           </Link>
           <div className="rounded-lg border p-4 flex items-center gap-3" style={{ borderColor: 'var(--color-border)' }}>
-            <CalendarClock size={20} className="text-orange-500" />
+            <CalendarClock size={20} className="text-fg-orange-muted" />
             <div>
-              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.plannedNeeds', { defaultValue: 'Planned needs' })}</div>
-              <div className="text-lg font-semibold">{needs.length}</div>
+              <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.plannedNeeds')}</div>
+              <div className="text-lg font-semibold">{count('needs',needs,100)}</div>
             </div>
           </div>
           <Link to="/post-job" className="rounded-lg border p-4 hover:bg-orange-500/5 transition flex items-center gap-3 bg-orange-500/10" style={{ borderColor: 'rgba(249,115,22,0.4)' }}>
-            <ArrowRight size={20} className="text-orange-500" />
+            <ArrowRight size={20} className="text-fg-orange-muted" />
             <div>
-              <div className="text-xs text-orange-300">{t('dashboards.life.needHelp', { defaultValue: 'Need help today?' })}</div>
-              <div className="text-sm font-semibold">{t('dashboards.life.postJob', { defaultValue: 'Post a job' })}</div>
+              <div className="text-xs text-fg-orange">{t('dashboards.life.needHelp')}</div>
+              <div className="text-sm font-semibold">{t('dashboards.life.postJob')}</div>
             </div>
           </Link>
-        </div>
+        </div></>}
       </main>
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-8">

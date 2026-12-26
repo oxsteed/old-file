@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './AuditFinanceExperience.css';
 // Local Food Directory — Quality audits panel (franchise ops).
 // Mounted inside FoodMerchantPage's Operations tab. Talks to /api/restaurants.
 //
@@ -11,6 +14,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { ClipboardList, CheckCircle2 } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
+import SectionLoadError from '../../components/SectionLoadError';
 import {
   listAuditTemplates, createAuditTemplate, updateAuditTemplate, deleteAuditTemplate,
   startAuditRun, listAuditRuns, getAuditRun, completeAuditRun,
@@ -19,9 +23,9 @@ import {
 } from '../../api/restaurants';
 import { scoreAuditItemOffline, addAuditFindingOffline } from '../../api/restaurantsOffline';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
 const AUDIT_CATEGORIES = ['general', 'kitchen', 'front_of_house', 'cleaning', 'food_safety', 'safety'];
@@ -79,6 +83,7 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
   const [activeTemplate, setActiveTemplate] = useState(null);
   const [viewingRunId, setViewingRunId] = useState(null);
   const [staff, setStaff] = useState([]);
+  const [staffError, setStaffError] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -108,10 +113,13 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
   }, [restaurantId, t, onStats, isManager, offset, selection.locationId]);
   useEffect(() => { load(); }, [load]);
 
-  useEffect(() => {
+  const loadStaff = useCallback(() => {
     if (!isManager) return;
-    listRestaurantStaff(restaurantId).then(setStaff).catch(() => {});
+    listRestaurantStaff(restaurantId)
+      .then((rows) => { setStaff(rows); setStaffError(false); })
+      .catch(() => setStaffError(true));
   }, [restaurantId, isManager]);
+  useEffect(() => { loadStaff(); }, [loadStaff]);
 
   const start = async (templateId) => {
     try {
@@ -146,7 +154,7 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
     }
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
 
   if (activeRunId) {
     return (
@@ -169,17 +177,23 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
         t={t}
         restaurantId={restaurantId}
         auditId={viewingRunId}
+        timeZone={selection.store?.timezone || restaurant.timezone || 'UTC'}
         onClose={() => setViewingRunId(null)}
       />
     );
   }
 
   return (
-    <div>
+    <div className="food-experience food-experience--finance food-audit-experience food-restaurant-audits">
       <OperationStorePicker t={t} selection={selection} />
+      {staffError && (
+        <div style={{ marginBottom: '0.75rem' }}>
+          <SectionLoadError compact onRetry={loadStaff} />
+        </div>
+      )}
       <div className="fd-row">
-        <button type="button" className="fd-btn" disabled={!offset} onClick={()=>setOffset(n=>Math.max(0,n-15))} data-track="ui.0bf8f8ca2a.31">{t('restaurants.ops.shared.previous')}</button>
-        <button type="button" className="fd-btn" disabled={runs.length<15} onClick={()=>setOffset(n=>n+15)} data-track="ui.0bf8f8ca2a.32">{t('restaurants.ops.shared.next')}</button>
+        <button type="button" className="fd-btn" disabled={loadError || !offset} onClick={()=>setOffset(n=>Math.max(0,n-15))} data-track="ui.0bf8f8ca2a.31">{t('restaurants.ops.shared.previous')}</button>
+        <button type="button" className="fd-btn" disabled={loadError || runs.length<15} onClick={()=>setOffset(n=>n+15)} data-track="ui.0bf8f8ca2a.32">{t('restaurants.ops.shared.next')}</button>
       </div>
       <div className={`fd-ops-toolbar${bare ? ' fd-ops-toolbar--end' : ''}`}>
         {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.audits.title', 'Quality audits')}</h3>}
@@ -235,7 +249,7 @@ export function AuditsPanel({ t, restaurant, bare, onStats }) {
                 {t('restaurants.ops.audits.itemCount', '{{count}} items', { count: (tmpl.items || []).length })}
               </p>
               <div className="fd-ops-checklist-actions">
-                <button type="button" className="fd-btn fd-btn-sm" onClick={() => start(tmpl.id)} data-track="ui.0bf8f8ca2a.3">
+                <button type="button" className="fd-btn fd-btn-sm" disabled={loadError} onClick={() => start(tmpl.id)} data-track="ui.0bf8f8ca2a.3">
                   {t('restaurants.ops.audits.start', 'Start audit')}
                 </button>
                 {canAuthor && (
@@ -539,7 +553,7 @@ function AuditRunView({ t, restaurantId, auditId, templateItems, staff, isManage
     }
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
   if (!audit) return null;
 
   const completed = audit.status === 'completed';
@@ -562,7 +576,7 @@ function AuditRunView({ t, restaurantId, auditId, templateItems, staff, isManage
   }));
 
   return (
-    <div>
+    <div className="food-experience food-experience--finance food-audit-experience food-restaurant-audits">
       <div className="fd-ops-toolbar">
         <h3 className="fd-ops-panel-title">
           {t('restaurants.ops.audits.conductingTitle', 'Conducting audit')}: {audit.template_name}
@@ -1007,13 +1021,13 @@ function AuditRunDetail({ t, restaurantId, auditId, onClose, timeZone = 'UTC' })
       .finally(() => setLoading(false));
   }, [restaurantId, auditId, t]);
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
   if (!audit) return null;
 
   const pct = audit.status === 'completed' ? scorePct(audit.total_score, audit.max_score) : null;
 
   return (
-    <div>
+    <div className="food-experience food-experience--finance food-audit-experience food-restaurant-audits">
       <div className="fd-ops-toolbar">
         <h3 className="fd-ops-panel-title">
           {t('restaurants.ops.audits.runDetailTitle', 'Audit')}: {audit.template_name}

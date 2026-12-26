@@ -125,7 +125,7 @@ export default function ProvisioningIntakeForm({ t, request, onSaved }) {
           type="button"
           disabled={busy}
           onClick={save}
-          className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85"
           data-track="ui.access.applications.provisioning_intake_save"
         >
           {t('progressiveAccess.provisioning.intake.save', { ns: NS })}

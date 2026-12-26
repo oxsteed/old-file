@@ -85,9 +85,11 @@ from memory. Old in-app page stays deployable until cutover soaks 14 days.
 
 ## Cost
 
-Expected $0 to $5 per month excluding SMS. SMS notifications are phase 2.
-Set a Cloudflare billing alert. Watch the watcher with one external ping
-independent of Cloudflare, alerting Emile if status itself goes dark.
+Expected $0 to $5 per month excluding SMS volume. SMS is built (below)
+but stays honestly unconfigured until Twilio secrets exist; no number
+purchase happens in code. Set a Cloudflare billing alert. Watch the
+watcher with one external ping independent of Cloudflare, alerting
+Emile if status itself goes dark.
 
 ## Probe and admin configuration
 
@@ -116,3 +118,41 @@ independent of Cloudflare, alerting Emile if status itself goes dark.
   env after cutover redirects it here. Unset means no redirect, so this
   wiring ships before DNS moves and changes nothing publicly.
 - Set `TURNSTILE_SECRET` to require Turnstile on subscribe.
+- SMS subscribe (D-2800/D-2801): set Worker secrets
+  `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and
+  `TWILIO_MESSAGING_SERVICE_SID` (or `TWILIO_FROM_NUMBER`). Until then
+  the snapshot reports `channels.sms: false`, the page hides the text
+  option, and the API refuses SMS subscribe with 503. Double opt-in is
+  a hashed 6-digit code (15-minute expiry, attempt cap); phone numbers
+  are AES-GCM encrypted with a blind index like email. Every text
+  carries STOP plus a signed delete link; inbound STOP at
+  `POST /api/sms/inbound` is Twilio-signature verified before it
+  deletes anything. Point the Twilio number/messaging-service inbound
+  webhook at that URL when enabling. E.164 only; a bare national
+  number is refused rather than guessed.
+- Probe vantages (D-2802/D-2803): the Cloudflare edge vantage always
+  exists. External nodes exist only when registered in the reviewed
+  `STATUS_PROBE_VANTAGES` var (JSON array of `{id,label,region}`) and
+  reporting signed measurements to `POST /api/probe-report` with
+  `STATUS_PROBE_SECRET` (see `scripts/probe-report.mjs`). No Haiti or
+  diaspora card appears before a real node there reports. A registered
+  vantage with no report in 3 minutes shows Unknown/stale. Component
+  state aggregates fresh vantages: failing majority is major, failing
+  minority is partial, unknown never votes.
+- Admin remainder (D-2804): `/admin` loads one overview (components,
+  vantages, soak, channel honesty, subscriber counts with no export,
+  audit and notification logs), picks incidents from the real list,
+  confirms or dismisses auto-drafts with human words, cancels
+  maintenance, and edits degraded thresholds with a second admin.
+  Lifecycle templates ship in five locales.
+- Soak and retention (D-2805/D-2806): the seven-day probe soak is
+  evaluated from real daily rollups per component and listed with
+  blockers in admin and the public snapshot; cutover readiness is
+  never rounded up. Scheduled runs prune raw samples after 35 days
+  and daily rollups after 400 days; audit and notification logs stay.
+- Break-glass: if Cloudflare Access is unavailable, admin stays locked
+  by design (no header-only fallback). Recovery is Emile's Cloudflare
+  account recovery plus re-issuing Access policy; test it before
+  cutover, not during an outage. A second admin in
+  `STATUS_ADMIN_COMMANDERS` is required before threshold changes can
+  complete (two-person rule).

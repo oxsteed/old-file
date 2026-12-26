@@ -22,7 +22,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
   const { socket } = useSocket();
   const employer = side === 'employer';
   const thread = useLoad(() => (employer ? getTeamCareerMessages(applicationId) : getMyCareerMessages(applicationId)), [applicationId, side]);
-  const templates = useLoad(() => (employer && ctx ? listMessageTemplates(ctx).catch(() => []) : Promise.resolve([])), [employer, ctx?.businessId, ctx?.employerType]);
+  const templates = useLoad(() => (employer && ctx ? listMessageTemplates(ctx) : Promise.resolve([])), [employer, ctx?.businessId, ctx?.employerType]);
   const [body, setBody] = useState('');
   const [templateId, setTemplateId] = useState('');
   const [sending, setSending] = useState(false);
@@ -59,7 +59,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
       <p className="ox-careers-subtle">{employer ? t('careers.mk.messages.teamHint') : t('careers.mk.messages.candidateHint')}</p>
       {thread.loading && !thread.data ? <Loading /> : null}
       <LoadError error={thread.error} onRetry={thread.reload} />
-      {!thread.loading && !messages.length ? <Empty>{t('careers.mk.messages.empty')}</Empty> : null}
+      {!thread.loading && !messages.length && !thread.error ? <Empty>{t('careers.mk.messages.empty')}</Empty> : null}
       <ol className="ox-careers-thread">
         {messages.map((m) => (
           <li key={m.id} className={`ox-careers-message${m.mine ? ' mine' : ''}`}>
@@ -85,6 +85,7 @@ export default function MessageThread({ applicationId, side = 'candidate', ctx =
           </li>
         ))}
       </ol>
+      {employer ? <LoadError error={templates.error} onRetry={templates.reload} /> : null}
       <form className="ox-careers-panel" onSubmit={send} data-track-private>
         {employer && (templates.data || []).length ? (
           <label className="ox-careers-field" htmlFor={`tpl-${applicationId}`}>

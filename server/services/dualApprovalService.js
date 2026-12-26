@@ -356,13 +356,15 @@ async function listPendingMoneyMovementApprovals({ limit = 50, offset = 0 } = {}
         // share at par); the checker sees the order state and the
         // bonus portion instead of approving a bare amount.
         const { rows: [order] } = await pool.query(
-          `SELECT status, total_cents, bonus_paid_minor FROM marketplace_orders WHERE id = $1`,
+          `SELECT status, total_cents, bonus_paid_minor, credit_paid_minor FROM marketplace_orders WHERE id = $1`,
           [payload.orderId]
         );
         if (order) {
           const bonusShare = Number(payload.bonusShareMinor || 0);
+          const creditShare = Number(payload.creditShareMinor || 0);
           resolvedSubject = `Marketplace order ${payload.orderId} (total ${order.total_cents} cents`
-            + (bonusShare > 0 ? `, includes ${bonusShare} bonus restored` : '') + ')';
+            + (bonusShare > 0 ? `, includes ${bonusShare} bonus restored` : '')
+            + (creditShare > 0 ? `, includes ${creditShare} OxSteed Credit restored` : '') + ')';
           subjectStatus = order.status;
         }
       } else if (row.movement_type === 'job_refund' && payload.jobId) {

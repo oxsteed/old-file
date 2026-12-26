@@ -354,9 +354,12 @@ function verifyPageHasNoHardcodedUiText(relativePath, { allowedJsxText = [], all
   const legacyEnglish = readJson(catalog);
   const missingKeys = [];
   const hasKey = (key) => {
-    const resolve = (candidate) => candidate.split('.').reduce((value, part) => value?.[part], legacyEnglish);
+    // D-2748: same lookup i18next uses (flat dotted keys included),
+    // not a second nested-only resolver that false-flags support keys.
     const isLeaf = (value) => value !== undefined && (value === null || typeof value !== 'object' || Array.isArray(value));
-    return isLeaf(resolve(key)) || isLeaf(resolve(`${key}_one`)) || isLeaf(resolve(`${key}_other`));
+    return isLeaf(resolveCatalogKey(legacyEnglish, key))
+      || isLeaf(resolveCatalogKey(legacyEnglish, `${key}_one`))
+      || isLeaf(resolveCatalogKey(legacyEnglish, `${key}_other`));
   };
   for (const match of source.matchAll(/\bt\(\s*(['"])([A-Za-z0-9_.-]+)\1/g)) {
     if (!hasKey(match[2])) {
@@ -867,6 +870,24 @@ verifyPageHasNoHardcodedUiText('src/pages/MyBookingsPage.tsx');
 verifyPageHasNoHardcodedUiText('src/pages/food/FoodOrderConfirmation.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/OrderHistoryPage.jsx');
 verifyPageHasNoHardcodedUiText('src/pages/OrderDetailsPage.jsx');
-verifyPageHasNoHardcodedUiText('src/pages/SupportEscalationPage.jsx');
-verifyPageHasNoHardcodedUiText('src/pages/SupportTicketDetailPage.jsx');
+// One Case (Phase 2): SupportEscalationPage and the ticket detail
+// page are deleted; the case surfaces take their place in the gate.
+verifyPageHasNoHardcodedUiText('src/pages/SupportHubPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportMyCasesPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportCaseDetailPage.jsx');
+verifyPageHasNoHardcodedUiText('src/pages/SupportGuestCasePage.jsx');
+verifyPageHasNoHardcodedUiText('src/components/support/SupportCaseThread.jsx');
+// D-2748: support agent/admin surfaces are in the gate too; raw keys
+// there were invisible to verify:i18n because the pages were unlisted.
+for (const supportPage of [
+  'src/admin/pages/SupportAgentChat.jsx',
+  'src/admin/pages/SupportAgentDashboard.jsx',
+  'src/admin/pages/SupportAgentManagement.jsx',
+  'src/admin/pages/SupportAgentOnboarding.jsx',
+  'src/admin/pages/SupportCallbacks.jsx',
+  'src/components/support/SupportConversationWorkspace.jsx',
+]) verifyPageHasNoHardcodedUiText(supportPage, {
+  // Keyboard shortcut glyphs, not prose.
+  allowedJsxText: supportPage.endsWith('SupportConversationWorkspace.jsx') ? ['j/k', 'r'] : [],
+});
 verifyCreditTranslationSurface();

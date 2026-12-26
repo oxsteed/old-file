@@ -2,6 +2,15 @@ const pool = require('../db');
 const crypto = require('crypto');
 const { withTransaction } = require('../utils/transaction');
 const { logBusinessAction } = require('../services/businessAuditLog');
+const {
+  issueBearerToken, bearerTokenCandidates, withoutBearerToken,
+} = require('../security/bearerTokens');
+
+// D-2822: read-back serializers never return the stored token form.
+// The plaintext exists only in the create/send/link-rotation response
+// that minted it (shown once); every other read is tokenOnFile only.
+const serializeQuote = (row) => withoutBearerToken(row, 'token', 'tokenOnFile');
+const serializeInvoice = (row) => withoutBearerToken(row, 'public_token', 'publicTokenOnFile');
 
 const VALID_STATUSES = new Set(['draft', 'sent', 'approved', 'declined', 'expired', 'converted']);
 
@@ -88,7 +97,7 @@ exports.listQuotes = async (req, res, next) => {
       [...params, parseInt(limit), parseInt(offset)]
     );
     const total = await pool.query(`SELECT COUNT(*) FROM business_quotes ${where}`, params);
-    res.json({ quotes: rows.rows, total: parseInt(total.rows[0].count) });
+    res.json({ quotes: rows.rows.map(serializeQuote), total: parseInt(total.rows[0].count) });
   } catch (err) { next(err); }
 };
 
@@ -100,7 +109,7 @@ exports.getQuote = async (req, res, next) => {
       'SELECT * FROM business_quotes WHERE id=$1 AND business_id=$2', [quoteId, businessId]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Not found' });
-    res.json(row.rows[0]);
+    res.json(serializeQuote(row.rows[0]));
   } catch (err) { next(err); }
 };
 
@@ -114,8 +123,8 @@ exports.getQuoteByToken = async (req, res, next) => {
               b.business_name, b.logo_url AS business_logo_url, b.currency_code
          FROM business_quotes q
          LEFT JOIN businesses b ON b.id = q.business_id
-        WHERE q.token = $1 AND q.status <> 'draft'`,
-      [token]
+        WHERE q.token = ANY($1::text[]) AND q.status <> 'draft'`,
+      [bearerTokenCandidates(token)]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Not found' });
     res.json(row.rows[0]);
@@ -138,13 +147,15 @@ exports.createQuote = async (req, res, next) => {
 
   try {
     const { subtotal, tax, total } = calculateTotals(normalizedItems.items, taxRate);
-    const token = crypto.randomBytes(16).toString('hex');
+    const { token, stored: storedToken } = issueBearerToken();
     const row = await pool.query(
       `INSERT INTO business_quotes (business_id, client_name, client_email, title, line_items, subtotal_cents, tax_rate, total_cents, valid_until, token,standard_terms,created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING *`,
-      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, valid_until, token,req.body.standard_terms??null,req.user?.id||null]
+      [businessId, client_name, client_email, title, JSON.stringify(normalizedItems.items), subtotal, taxRate, total, valid_until, storedToken,req.body.standard_terms??null,req.user?.id||null]
     );
-    res.status(201).json(row.rows[0]);
+    // Shown once (D-2822): the draft link activates on send, which
+    // rotates again; list/detail reads never hand the token back.
+    res.status(201).json({ ...serializeQuote(row.rows[0]), token });
   } catch (err) { next(err); }
 };
 
@@ -220,7 +231,7 @@ exports.updateQuote = async (req, res, next) => {
         total, nextContent.valid_until,
         status, quoteId, businessId,req.body.standard_terms??null]
     );
-    res.json(row.rows[0]);
+    res.json(serializeQuote(row.rows[0]));
   } catch (err) { next(err); }
 };
 
@@ -230,12 +241,35 @@ exports.sendQuote = async (req, res, next) => {
   try {
     // Groups 5-6 item 226: quotes above the approval threshold need an approver.
     await require('../services/businessOwner/policyService').assertQuoteSendAllowed(pool, businessId, quoteId, req.businessRole, req.permissions);
+    // Sending mints the public link (D-2822): rotate so the shown-once
+    // plaintext in this response is the only usable copy; any link
+    // copied from the draft creation response stops working here.
+    const { token, stored: storedToken } = issueBearerToken();
     const row = await pool.query(
-      `UPDATE business_quotes SET status='sent', updated_at=NOW() WHERE id=$1 AND business_id=$2 AND status='draft' RETURNING *`,
-      [quoteId, businessId]
+      `UPDATE business_quotes SET status='sent', token=$3, updated_at=NOW() WHERE id=$1 AND business_id=$2 AND status='draft' RETURNING *`,
+      [quoteId, businessId, storedToken]
     );
     if (!row.rows.length) return res.status(404).json({ error: 'Not found or not in draft status' });
-    res.json(row.rows[0]);
+    res.json({ ...serializeQuote(row.rows[0]), token });
+  } catch (err) { next(err); }
+};
+
+// POST /:businessId/quotes/:quoteId/link — mint a fresh public link.
+// The stored form is a hash, so a lost link cannot be read back; this
+// rotation is the honest replacement and invalidates the old link.
+exports.rotateQuoteLink = async (req, res, next) => {
+  const { businessId } = req.params;
+  const quoteId = req.params.quoteId || req.params.id;
+  try {
+    const { token, stored: storedToken } = issueBearerToken();
+    const row = await pool.query(
+      `UPDATE business_quotes SET token=$3, updated_at=NOW()
+        WHERE id=$1 AND business_id=$2 AND status <> 'draft' RETURNING id, status`,
+      [quoteId, businessId, storedToken]
+    );
+    if (!row.rows.length) return res.status(404).json({ error: 'Not found or quote is still a draft' });
+    res.set('Cache-Control', 'no-store');
+    res.json({ id: row.rows[0].id, status: row.rows[0].status, token, tokenOnFile: true });
   } catch (err) { next(err); }
 };
 
@@ -265,11 +299,11 @@ exports.respondToQuote = async (req, res, next) => {
     const outcome = await withTransaction(pool, async (client) => {
       const { rows: [quote] } = await client.query(
         `SELECT * FROM business_quotes
-          WHERE token = $1
+          WHERE token = ANY($1::text[])
             AND status = 'sent'
             AND (valid_until IS NULL OR valid_until >= CURRENT_DATE)
           FOR UPDATE`,
-        [token]
+        [bearerTokenCandidates(token)]
       );
       if (!quote) return null;
       const ip = responseIp(req);
@@ -374,7 +408,7 @@ exports.convertToInvoice = async (req, res, next) => {
     const subtotal = Number(quote.subtotal_cents || 0) / 100;
     const total = Number(quote.total_cents || 0) / 100;
     const taxAmount = Math.round((total - subtotal) * 100) / 100;
-    const publicToken = crypto.randomUUID();
+    const { token: publicToken, stored: storedPublicToken } = issueBearerToken();
     const invoiceRow = await client.query(
       `INSERT INTO business_invoices
          (user_id, business_id, invoice_number, client_name, client_email,
@@ -385,7 +419,7 @@ exports.convertToInvoice = async (req, res, next) => {
         businessRow.rows[0].user_id, businessId, invoiceNumber,
         quote.client_name, quote.client_email, dueDate, subtotal,
         quote.tax_rate || 0, taxAmount, total, JSON.stringify(lineItems),
-        `Generated from quote ${quoteId}${quote.title ? `: ${quote.title}` : ''}${quote.standard_terms ? `\n\n${quote.standard_terms}` : ''}`, publicToken,
+        `Generated from quote ${quoteId}${quote.title ? `: ${quote.title}` : ''}${quote.standard_terms ? `\n\n${quote.standard_terms}` : ''}`, storedPublicToken,
       ]
     );
     await client.query(
@@ -393,7 +427,7 @@ exports.convertToInvoice = async (req, res, next) => {
       [quoteId, invoiceRow.rows[0].id]
     );
     await client.query('COMMIT');
-    res.status(201).json(invoiceRow.rows[0]);
+    res.status(201).json({ ...serializeInvoice(invoiceRow.rows[0]), publicTokenOnFile: true, publicToken });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch { /* preserve the original database error */ }
     next(err);

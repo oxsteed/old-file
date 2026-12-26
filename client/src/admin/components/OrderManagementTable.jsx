@@ -45,10 +45,10 @@ export default function OrderManagementTable({ orders, onRowClick }) {
               className="border-b border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700 cursor-pointer transition"
             >
               <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">#{order.id}</td>
-              <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
+              <td className="px-6 py-4 text-sm text-fg-gray dark:text-gray-400">
                 {order.customerName}
               </td>
-              <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
+              <td className="px-6 py-4 text-sm text-fg-gray dark:text-gray-400">
                 {order.customerEmail}
               </td>
               <td className="px-6 py-4 text-sm">
@@ -59,7 +59,7 @@ export default function OrderManagementTable({ orders, onRowClick }) {
               <td className="px-6 py-4 text-sm text-right font-semibold text-gray-900 dark:text-white">
                 {formatPrice(order.totalCents)}
               </td>
-              <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
+              <td className="px-6 py-4 text-sm text-fg-gray dark:text-gray-400">
                 {formatDate(order.createdAt)}
               </td>
             </tr>

@@ -23,12 +23,12 @@ export default function AdminHelperHandbacks({ userId }) {
   if (failed) return <p role="alert">{c('failed')}</p>;
   if (!data) return null;
   return <div>
-    <p className="text-xs text-gray-500">{c('hint')}</p>
+    <p className="text-xs text-fg-gray-muted">{c('hint')}</p>
     <p className="text-sm">{c('counts', data.counts)}</p>
-    {data.handbacks.length === 0 ? <p className="text-sm text-gray-500">{c('empty')}</p> : <ul className="space-y-2">
+    {data.handbacks.length === 0 ? <p className="text-sm text-fg-gray-muted">{c('empty')}</p> : <ul className="space-y-2">
       {data.handbacks.map((h) => <li key={h.id} className="text-sm">
         <bdi>{h.jobTitle || h.jobId}</bdi> · {t(`helperG4.handback.reasons.${h.reasonCode}`)} · <time dateTime={h.createdAt}>{formatDate(h.createdAt, { locale: i18n.language })}</time>
-        {h.note && <p dir="auto" className="text-xs text-gray-500">{h.note}</p>}
+        {h.note && <p dir="auto" className="text-xs text-fg-gray-muted">{h.note}</p>}
       </li>)}
     </ul>}
   </div>;

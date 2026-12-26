@@ -54,6 +54,16 @@ test('no Ox/O text-tile substitute anywhere user-visible', () => {
   for (const p of ['server/utils/emailTemplate.js', 'client/public/offline.html', 'client/public/trouble.html']) {
     assert.doesNotMatch(read(p), />Ox</, `${p} regained the Ox text badge`);
   }
+  // D-3123: the tile scan covers every user-visible shell, not only
+  // client/src: public HTML, server-rendered templates and prerender.
+  const shellOffenders = [];
+  for (const dir of ['client/public', 'server/utils', 'server/middleware', 'server/services']) {
+    for (const file of walk(join(repoRoot, dir))) {
+      if (!/\.(html|js)$/.test(file)) continue;
+      if (tile.test(readFileSync(file, 'utf8'))) shellOffenders.push(file);
+    }
+  }
+  assert.deepEqual(shellOffenders, [], `text-tile logo substitute in a shell: ${shellOffenders.join(', ')}`);
 });
 
 test('email, offline, trouble and prerender shell carry the real logo', () => {
@@ -63,7 +73,7 @@ test('email, offline, trouble and prerender shell carry the real logo', () => {
   }
   assert.match(read('client/public/sw.js'), /'\/icons\/icon-192\.png'/, 'logo must be precached for offline pages');
   assert.match(read('server/middleware/prerenderHelperProfile.js'), /<img src="\/icons\/icon-192\.png"/);
-  assert.match(read('client/src/pages/about.tsx'), /<OxSteedIcon className="about-visual-card__logo"/);
+  assert.match(read('client/src/pages/about.tsx'), /<OxsteedAnimatedLogo size=\{40\} variant="full" \/>/);
 });
 
 test('every server PDF header draws the shared brand asset', () => {
@@ -95,4 +105,65 @@ test('performance budget stays wired', () => {
   assert.ok(budget.maxInitialJavaScriptBytes > 0 && budget.maxInitialGzipBytes > 0);
   assert.match(read('.github/workflows/ci.yml'), /measurePwaStartup\.mjs/);
   assert.match(read('client/index.html'), /id="oxsteed-critical-shell"/);
+});
+
+test('full-variant brand moment lives once, on About (D-2727)', () => {
+  assert.match(read('client/src/pages/about.tsx'), /<OxsteedAnimatedLogo size=\{40\} variant="full" \/>/);
+  const walk = (dir) => readdirSync(dir).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  });
+  const fullUses = walk(join(clientRoot, 'src'))
+    .filter((file) => /\.(jsx|tsx)$/.test(file))
+    .filter((file) => /variant="full"/.test(readFileSync(file, 'utf8')));
+  assert.deepEqual(
+    fullUses.map((file) => file.slice(file.indexOf('src/'))),
+    ['src/pages/about.tsx'],
+    'full variant is one brand moment, not a loading state',
+  );
+});
+
+test('known-layout waits use shared skeletons, guards use the logo (D-2726)', () => {
+  const skeleton = read('client/src/components/ui/Skeleton.jsx');
+  for (const name of ['SkeletonBlock', 'SkeletonText', 'SkeletonCard', 'SkeletonList', 'SkeletonTable']) {
+    assert.match(skeleton, new RegExp(`export function ${name}`), `missing ${name}`);
+  }
+  assert.match(skeleton, /ox-skeleton/, 'skeletons use the token shimmer');
+  assert.match(read('client/src/index.css'), /prefers-reduced-motion: reduce\) \{\n  \.ox-skeleton \{ animation: none; \}/);
+  // Migrated surfaces never regain a page-level generic spinner.
+  for (const p of [
+    'client/src/App.jsx',
+    'client/src/components/ProtectedRoute.jsx',
+    'client/src/components/DeviceOrStaffRoute.jsx',
+    'client/src/components/LogisticsOperatorGuard.jsx',
+    'client/src/admin/AdminApp.jsx',
+    'client/src/admin/lib/GrantGuard.jsx',
+    'client/src/pages/BusinessOwnerDashboard.jsx',
+    'client/src/pages/BusinessRoleDashboardBase.jsx',
+  ]) {
+    assert.doesNotMatch(read(p), /animate-spin[^"]*rounded-full|rounded-full[^"]*animate-spin/, `${p} regained a page spinner`);
+  }
+  for (const p of [
+    'client/src/components/ProtectedRoute.jsx',
+    'client/src/components/DeviceOrStaffRoute.jsx',
+    'client/src/components/LogisticsOperatorGuard.jsx',
+  ]) {
+    assert.match(read(p), /<PageLoadingState \/>/, `${p} unknown wait must show the animated logo`);
+  }
+  for (const p of [
+    'client/src/admin/AdminApp.jsx',
+    'client/src/admin/lib/GrantGuard.jsx',
+    'client/src/pages/ActivityPage.jsx',
+    'client/src/pages/BusinessOwnerDashboard.jsx',
+    'client/src/pages/BusinessRoleDashboardBase.jsx',
+  ]) {
+    assert.match(read(p), /Skeleton(List|Table)/, `${p} known-layout wait must show a skeleton`);
+  }
+});
+
+test('prerender documents stream instead of buffering (D-2725)', () => {
+  const middleware = read('server/middleware/prerenderHelperProfile.js');
+  assert.match(middleware, /streamPrerenderHtml\(res, html\)/);
+  assert.doesNotMatch(middleware, /res\.send\(html\)/, 'buffered prerender send returned');
+  assert.match(read('server/utils/prerenderStream.js'), /X-Accel-Buffering/);
 });

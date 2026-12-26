@@ -27,6 +27,18 @@ describe('checked-in registry', () => {
     expect(registry.debtBaseline.length).toBeGreaterThan(0);
   });
 
+  test('job creation replay stores only operational references and a non-bearer hashed intent', () => {
+    const table = registry.tables['public.job_creation_requests'];
+    expect(Object.keys(table).sort()).toEqual([
+      'client_id', 'client_request_id', 'created_at', 'job_id', 'match_count', 'notify_count', 'request_hash',
+    ]);
+    expect(table.request_hash.slice(0, 2)).toEqual(['S3', 'hashed']);
+    for (const key of Object.keys(table).filter((key) => key !== 'request_hash')) {
+      expect(table[key].slice(0, 2)).toEqual(['O1', 'plaintext-justified']);
+    }
+    expect(registry.debtBaseline.some((key) => key.startsWith('public.job_creation_requests.'))).toBe(false);
+  });
+
   test('every JSONB column is inventoried with pending key-path status', () => {
     let jsonb = 0;
     for (const columns of Object.values(registry.tables)) {

@@ -1,5 +1,5 @@
 const pool = require('../db');
-const crypto = require('crypto');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
 
@@ -200,13 +200,13 @@ async function unsubscribeFromAll(req, res) {
 // Generate unsubscribe token for email links
 async function generateUnsubscribeToken(userId, category = null) {
   try {
-    const token = crypto.randomBytes(32).toString('hex');
+    const { token, stored: storedToken } = issueBearerToken();
 
     await pool.query(
       `INSERT INTO email_unsubscribe_tokens (user_id, token, category)
        VALUES ($1, $2, $3)
        ON CONFLICT DO NOTHING`,
-      [userId, token, category]
+      [userId, storedToken, category]
     );
 
     return token;
@@ -227,8 +227,8 @@ async function handleUnsubscribeLink(req, res) {
 
     const result = await pool.query(
       `SELECT user_id, category FROM email_unsubscribe_tokens
-       WHERE token = $1 AND used_at IS NULL`,
-      [token]
+       WHERE token = ANY($1::text[]) AND used_at IS NULL`,
+      [bearerTokenCandidates(token)]
     );
 
     if (!result.rows.length) {
@@ -272,8 +272,8 @@ async function handleUnsubscribeLink(req, res) {
     await pool.query(
       `UPDATE email_unsubscribe_tokens
        SET used_at = CURRENT_TIMESTAMP
-       WHERE token = $1`,
-      [token]
+       WHERE token = ANY($1::text[])`,
+      [bearerTokenCandidates(token)]
     );
 
     logger.info('User unsubscribed via email link', { userId: user_id, category });
@@ -301,8 +301,8 @@ async function consumeUnsubscribeToken(token) {
 
   const result = await pool.query(
     `SELECT user_id, category FROM email_unsubscribe_tokens
-     WHERE token = $1 AND used_at IS NULL`,
-    [token]
+     WHERE token = ANY($1::text[]) AND used_at IS NULL`,
+    [bearerTokenCandidates(token)]
   );
 
   if (!result.rows.length) {
@@ -342,8 +342,8 @@ async function consumeUnsubscribeToken(token) {
   await pool.query(
     `UPDATE email_unsubscribe_tokens
      SET used_at = CURRENT_TIMESTAMP
-     WHERE token = $1`,
-    [token]
+     WHERE token = ANY($1::text[])`,
+    [bearerTokenCandidates(token)]
   );
 
   return { userId: user_id, category };

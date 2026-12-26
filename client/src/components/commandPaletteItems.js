@@ -78,14 +78,25 @@ function deliveryLabel(order, t) {
 }
 
 // Every live endpoint below is caller-scoped server-side (customer_id or
-// the caller's own rows) and fails closed to [] on error, so the palette
-// never surfaces another user's orders, bookings, or conversations. This
-// is the fail-closed scope rule: a missing or failed scope yields
-// nothing, never everything.
+// the caller's own rows), so the palette never surfaces another user's
+// orders, bookings, or conversations. D-3151: a failed section is named
+// in failedSections and warns with retry in the dialog; it never reads
+// as having no orders, bookings, conversations, or Discover results.
+// Successful sections still render beside the warning.
+async function settleSections(entries) {
+  const results = await Promise.allSettled(entries.map(([, load]) => load()));
+  const items = [];
+  const failedSections = [];
+  results.forEach((result, index) => {
+    if (result.status === 'fulfilled') items.push(...result.value);
+    else failedSections.push(entries[index][0]);
+  });
+  return { items, failedSections };
+}
+
 async function loadBookings() {
   return api.get('/bookings', { params: { limit: 10 } })
-    .then(({ data }) => (Array.isArray(data?.data) ? data.data : []))
-    .catch(() => []);
+    .then(({ data }) => (Array.isArray(data?.data) ? data.data : []));
 }
 
 async function loadConversations() {
@@ -93,29 +104,27 @@ async function loadConversations() {
     .then(({ data }) => {
       const payload = data?.data ?? data;
       return Array.isArray(payload) ? payload : (payload?.conversations || []);
-    })
-    .catch(() => []);
+    });
 }
 
-/** Lazily fetch the user's most recent bookings and conversations. Never throws. */
+/** Lazily fetch the user's most recent bookings and conversations. */
 export async function fetchDynamicRecents(t) {
-  const [bookings, conversations] = await Promise.all([
-    loadBookings().then((list) => list.slice(0, MAX_DYNAMIC).map((booking) => ({
+  return settleSections([
+    ['bookings', () => loadBookings().then((list) => list.slice(0, MAX_DYNAMIC).map((booking) => ({
       id: `booking:${booking.id}`,
       path: '/my-bookings',
       label: bookingLabel(booking, t),
       keywords: 'booking appointment reservation',
       group: 'bookings',
-    }))),
-    loadConversations().then((list) => list.slice(0, MAX_DYNAMIC).map((conversation) => ({
+    })))],
+    ['conversations', () => loadConversations().then((list) => list.slice(0, MAX_DYNAMIC).map((conversation) => ({
       id: `conversation:${conversation.id}`,
       path: `/messages/${conversation.id}`,
       label: conversationLabel(conversation, t),
       keywords: 'message chat conversation',
       group: 'conversations',
-    }))),
+    })))],
   ]);
-  return [...bookings, ...conversations];
 }
 
 // Open marketplace orders: pending, paid, processing. Completed, cancelled,
@@ -127,11 +136,11 @@ const ACTIVE_BOOKING_STATUSES = new Set(['pending', 'accepted', 'confirmed', 'in
 /**
  * Live items for the palette (palette item 3, D-723): the user's own open
  * orders, food deliveries in transit, active bookings, and conversations.
- * Ranked live-first by the pure ordering; never throws.
+ * Ranked live-first by the pure ordering.
  */
 export async function fetchLiveItems(t) {
-  const [orders, deliveries, bookings, conversations] = await Promise.all([
-    api.get('/orders', { params: { limit: 10 } })
+  return settleSections([
+    ['orders', () => api.get('/orders', { params: { limit: 10 } })
       .then(({ data }) => {
         const list = Array.isArray(data?.data) ? data.data : [];
         return list
@@ -145,9 +154,8 @@ export async function fetchLiveItems(t) {
             group: 'orders',
             livePick: true,
           }));
-      })
-      .catch(() => []),
-    api.get('/food/my/orders', { params: { status: 'active', limit: MAX_LIVE } })
+      })],
+    ['deliveries', () => api.get('/food/my/orders', { params: { status: 'active', limit: MAX_LIVE } })
       .then(({ data }) => {
         const list = Array.isArray(data?.orders) ? data.orders : [];
         return list.slice(0, MAX_LIVE).map((order) => ({
@@ -158,9 +166,8 @@ export async function fetchLiveItems(t) {
           group: 'deliveries',
           livePick: true,
         }));
-      })
-      .catch(() => []),
-    loadBookings().then((list) => list
+      })],
+    ['bookings', () => loadBookings().then((list) => list
       .filter((booking) => ACTIVE_BOOKING_STATUSES.has(booking.status))
       .slice(0, MAX_LIVE)
       .map((booking) => ({
@@ -170,30 +177,30 @@ export async function fetchLiveItems(t) {
         keywords: 'booking appointment reservation',
         group: 'bookings',
         livePick: true,
-      }))),
-    loadConversations().then((list) => list.slice(0, MAX_DYNAMIC).map((conversation) => ({
+      })))],
+    ['conversations', () => loadConversations().then((list) => list.slice(0, MAX_DYNAMIC).map((conversation) => ({
       id: `conversation:${conversation.id}`,
       path: `/messages/${conversation.id}`,
       label: conversationLabel(conversation, t),
       keywords: 'message chat conversation',
       group: 'conversations',
       livePick: true,
-    }))),
+    })))],
   ]);
-  return [...orders, ...deliveries, ...bookings, ...conversations];
 }
 
 /**
  * Live Discover results for the palette (palette item 4, D-724): the same
  * `/discover` search the Discover page runs, capped at 5. Results carry
  * their own `url`, so the palette navigates straight to the result. Only
- * relative in-app URLs are kept; anything else is dropped. Never throws.
+ * relative in-app URLs are kept; anything else is dropped. A failed
+ * read is named in failedSections (D-3151), never as no results.
  * The caller ranks these after the user's own items (mergeDiscoverResults).
  */
 export async function fetchDiscoverItems(t, query) {
   const q = String(query || '').trim();
-  if (!q) return [];
-  return api.get('/discover', { params: { q, limit: 5 } })
+  if (!q) return { items: [], failedSections: [] };
+  return settleSections([['discover', () => api.get('/discover', { params: { q, limit: 5 } })
     .then(({ data }) => {
       const list = Array.isArray(data?.results) ? data.results : [];
       return list
@@ -206,6 +213,5 @@ export async function fetchDiscoverItems(t, query) {
           keywords: `${result.subtitle || ''} ${result.type || ''}`,
           group: 'discover',
         }));
-    })
-    .catch(() => []);
+    })]]);
 }

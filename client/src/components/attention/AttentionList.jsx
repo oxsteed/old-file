@@ -197,7 +197,7 @@ export default function AttentionList({
   if (status === 'error' || (status === 'ready' && hasPartialFailures && sorted.length === 0)) {
     return (
       <div className="attention-state" role="alert">
-        <AlertTriangle size={32} className="text-amber-500" aria-hidden="true" />
+        <AlertTriangle size={32} className="text-fg-amber-muted" aria-hidden="true" />
         <p className="attention-state__title">{t('list.partialFailure')}</p>
         {error && <p className="attention-state__text">{String(error)}</p>}
         <button type="button" className="attention-btn attention-btn--primary" onClick={onRetry} data-track="ui.d267ab4eff.2">

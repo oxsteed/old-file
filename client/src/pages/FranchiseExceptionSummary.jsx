@@ -1,17 +1,11 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3f (628, D-327): the service exception summary — the
 // territory's support tickets aggregated (D-293: tickets own exceptions).
@@ -48,7 +42,7 @@ export default function FranchiseExceptionSummary({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ExceptionSummary">
       <div className="fr-detail-heading">
         <AlertTriangle size={16} className="fr-detail-heading-icon" />
         <div>
@@ -56,9 +50,10 @@ export default function FranchiseExceptionSummary({
           <p className="fr-detail-subtitle">{copy('exceptionSubtitle')}</p>
         </div>
       </div>
+      {!summary&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {!summary || summary.total === 0 ? (
-        <p className="fr-detail-empty">{copy('exceptionEmpty')}</p>
+        (summary&&<p className="fr-detail-empty">{copy('exceptionEmpty')}</p>)
       ) : (
         <>
           <ul className="fr-doc-files">
@@ -68,9 +63,9 @@ export default function FranchiseExceptionSummary({
                 <div className="fr-doc-file-meta">
                   {copy('exceptionUrgentOpen', { count: urgentCount })}
                   {' · '}
-                  {copy('exceptionResolved', { count: summary.closed_count ?? 0 })}
+                  {copy('exceptionResolved', { count: summary.closed_count ?? '—' })}
                   {' · '}
-                  {copy('exceptionTotal', { count: summary.total ?? 0 })}
+                  {copy('exceptionTotal', { count: summary.total ?? '—' })}
                 </div>
               </div>
               <span className={`fr-status-badge ${openCount > 0 ? 'fr-status-rejected' : 'fr-status-accepted'}`}>

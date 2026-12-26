@@ -80,7 +80,7 @@ function QuickStatusMenu({ request, onStatusRequest }) {
         aria-label={t('businessLaunchAdmin.statusMenuLabel')}
         style={{ padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', fontSize: '0.78rem', color: 'var(--color-text)' }}
       >
-        {t('businessLaunchAdmin.statusButton', { defaultValue: 'Status' })} ▾
+        {t('businessLaunchAdmin.statusButton')} ▾
       </button>
       {open && (
         <div style={{ position: 'absolute', right: 0, top: '100%', zIndex: 100, background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '8px', minWidth: '160px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)', overflow: 'hidden' }}>
@@ -151,7 +151,7 @@ export default function BusinessLaunchAdmin() {
   const confirmArchive = async () => {
     const req = archiveTarget;
     await axios.patch(`/consulting/business-launch/requests/${req.id}`, { status: 'archived' });
-    toast.success(t('businessLaunchAdmin.requestArchived', { defaultValue: 'Request archived' }));
+    toast.success(t('businessLaunchAdmin.requestArchived'));
     setArchiveTarget(null);
     reload();
   };
@@ -178,9 +178,9 @@ export default function BusinessLaunchAdmin() {
       a.download = `business-launch-requests-${new Date().toISOString().slice(0, 10)}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      toast.success(t('businessLaunchAdmin.exportStarted', { defaultValue: 'Export downloaded' }));
+      toast.success(t('businessLaunchAdmin.exportStarted'));
     } catch (err) {
-      toast.error(t('businessLaunchAdmin.exportFailed', { defaultValue: 'Export failed. Please try again.' }));
+      toast.error(t('businessLaunchAdmin.exportFailed'));
     }
   }
 
@@ -195,23 +195,23 @@ export default function BusinessLaunchAdmin() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '2rem' }}>
       {/* Breadcrumb */}
       <nav style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
-        <Link to="/admin" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('businessLaunchAdmin.breadcrumbAdmin', { defaultValue: 'Admin' })}</Link>
+        <Link to="/admin" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('businessLaunchAdmin.breadcrumbAdmin')}</Link>
         {' / '}
-        <Link to="/admin/consulting" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('businessLaunchAdmin.breadcrumbConsulting', { defaultValue: 'Consulting' })}</Link>
+        <Link to="/admin/consulting" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t('businessLaunchAdmin.breadcrumbConsulting')}</Link>
         {' / '}
-        <span>{t('businessLaunchAdmin.breadcrumbCurrent', { defaultValue: 'Business Launch' })}</span>
+        <span>{t('businessLaunchAdmin.breadcrumbCurrent')}</span>
       </nav>
 
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: '0 0 0.25rem', fontSize: '1.75rem', fontWeight: 700 }}>{t('businessLaunchAdmin.title', { defaultValue: 'Founder Development Program' })}</h1>
+          <h1 style={{ margin: '0 0 0.25rem', fontSize: '1.75rem', fontWeight: 700 }}>{t('businessLaunchAdmin.title')}</h1>
           <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
             {t('businessLaunchAdmin.totalRequests', { defaultValue: '{{count}} total requests', count: pagination.total || 0 })}
           </p>
         </div>
         <button onClick={exportCSV} style={{ ...btnStyle, background: 'none', border: '1px solid var(--color-border)', color: 'var(--color-text)' }}>
-          {t('businessLaunchAdmin.exportCsv', { defaultValue: 'Export CSV' })}
+          {t('businessLaunchAdmin.exportCsv')}
         </button>
       </div>
 
@@ -240,38 +240,38 @@ export default function BusinessLaunchAdmin() {
             onQueryChange={(q) => { setSearch(q); setPage(1); }}
             onSelect={(item) => { setSearch(item.title || ''); setPage(1); }}
             recentsKey="oxsteed_admin_business_launch_search_recents"
-            placeholder={t('businessLaunchAdmin.searchPlaceholder', { defaultValue: 'Search name, email...' })}
-            ariaLabel={t('businessLaunchAdmin.searchPlaceholder', { defaultValue: 'Search name, email...' })}
+            placeholder={t('businessLaunchAdmin.searchPlaceholder')}
+            ariaLabel={t('businessLaunchAdmin.searchPlaceholder')}
             className="sd-admin-adaptive"
           />
         </div>
         <select style={inputStyle} value={filters.package} onChange={e => { setFilters(f => ({ ...f, package: e.target.value })); setPage(1); }}>
-          <option value="">{t('businessLaunchAdmin.filterAllPackages', { defaultValue: 'All Packages' })}</option>
-          <option value="foundation">{t('businessLaunchAdmin.packageFoundation', { defaultValue: 'Foundation ($750)' })}</option>
-          <option value="launch">{t('businessLaunchAdmin.packageLaunch', { defaultValue: 'Launch ($1,500)' })}</option>
-          <option value="accelerator">{t('businessLaunchAdmin.packageAccelerator', { defaultValue: 'Accelerator ($3,000)' })}</option>
+          <option value="">{t('businessLaunchAdmin.filterAllPackages')}</option>
+          <option value="foundation">{t('businessLaunchAdmin.packageFoundation')}</option>
+          <option value="launch">{t('businessLaunchAdmin.packageLaunch')}</option>
+          <option value="accelerator">{t('businessLaunchAdmin.packageAccelerator')}</option>
         </select>
         <select style={inputStyle} value={filters.urgency} onChange={e => { setFilters(f => ({ ...f, urgency: e.target.value })); setPage(1); }}>
-          <option value="">{t('businessLaunchAdmin.filterAllUrgency', { defaultValue: 'All Urgency' })}</option>
-          <option value="exploring">{t('businessLaunchAdmin.urgencyExploring', { defaultValue: 'Just Exploring' })}</option>
+          <option value="">{t('businessLaunchAdmin.filterAllUrgency')}</option>
+          <option value="exploring">{t('businessLaunchAdmin.urgencyExploring')}</option>
           <option value="two_weeks">2 Weeks</option>
           <option value="one_month">1 Month</option>
           <option value="asap">ASAP</option>
         </select>
         <select style={inputStyle} value={filters.state} onChange={e => { setFilters(f => ({ ...f, state: e.target.value })); setPage(1); }}>
-          <option value="">{t('businessLaunchAdmin.filterAllStates', { defaultValue: 'All States' })}</option>
+          <option value="">{t('businessLaunchAdmin.filterAllStates')}</option>
           {['CA', 'TX', 'FL', 'NY', 'PA', 'IL', 'OH', 'GA', 'NC', 'MI', 'NJ', 'VA', 'WA', 'AZ', 'MA', 'TN', 'IN', 'MO', 'MD', 'WI', 'CO', 'MN', 'SC', 'AL', 'LA', 'KY', 'OR', 'OK', 'CT', 'UT', 'IA', 'NV', 'AR', 'MS', 'KS', 'NM', 'NE', 'WV', 'ID', 'HI', 'NH', 'ME', 'RI', 'MT', 'DE', 'SD', 'ND', 'AK', 'DC', 'VT', 'WY'].map(st => <option key={st} value={st}>{st}</option>)}
         </select>
         <input
           type="text"
-          placeholder={t('businessLaunchAdmin.countryPlaceholder', { defaultValue: 'Country code' })}
+          placeholder={t('businessLaunchAdmin.countryPlaceholder')}
           value={filters.country}
           onChange={e => { setFilters(f => ({ ...f, country: e.target.value.toUpperCase() })); setPage(1); }}
           style={{ ...inputStyle, minWidth: '120px' }}
         />
         {(search || filters.status || filters.package || filters.urgency || filters.state || filters.country) && (
           <button onClick={() => { setSearch(''); setFilters({ status: '', package: '', urgency: '', state: '', country: '' }); setPage(1); }} style={{ ...inputStyle, background: 'none', cursor: 'pointer', color: 'var(--color-text-muted)' }}>
-            {t('businessLaunchAdmin.clearAll', { defaultValue: 'Clear All' })}
+            {t('businessLaunchAdmin.clearAll')}
           </button>
         )}
       </div>
@@ -283,8 +283,8 @@ export default function BusinessLaunchAdmin() {
         <AdminErrorState onRetry={reload} />
       ) : requests.length === 0 ? (
         <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '3rem', textAlign: 'center' }}>
-          <p style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('businessLaunchAdmin.emptyTitle', { defaultValue: 'No requests found' })}</p>
-          <p style={{ color: 'var(--color-text-muted)' }}>{t('businessLaunchAdmin.emptyBody', { defaultValue: 'Try adjusting your filters or search terms.' })}</p>
+          <p style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('businessLaunchAdmin.emptyTitle')}</p>
+          <p style={{ color: 'var(--color-text-muted)' }}>{t('businessLaunchAdmin.emptyBody')}</p>
         </div>
       ) : (
         <div style={{ overflowX: 'auto', marginBottom: '2rem' }}>
@@ -319,7 +319,7 @@ export default function BusinessLaunchAdmin() {
                         <div style={{ color: 'var(--color-text-muted)' }}>{req.consultant_assignment_status || 'assigned'}</div>
                       </div>
                     ) : (
-                      <span style={{ color: 'var(--color-text-muted)' }}>{t('businessLaunchAdmin.unassigned', { defaultValue: 'Unassigned' })}</span>
+                      <span style={{ color: 'var(--color-text-muted)' }}>{t('businessLaunchAdmin.unassigned')}</span>
                     )}
                   </td>
                   <td style={{ padding: '0.85rem 1rem' }}>
@@ -334,11 +334,11 @@ export default function BusinessLaunchAdmin() {
                   <td style={{ padding: '0.85rem 1rem' }}>
                     <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', alignItems: 'center' }}>
                       <button onClick={() => setSelectedRequest(req)} style={{ padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}>
-                        {t('businessLaunchAdmin.view', { defaultValue: 'View' })}
+                        {t('businessLaunchAdmin.view')}
                       </button>
                       <QuickStatusMenu request={req} onStatusRequest={(request, newStatus) => setStatusTarget({ request, newStatus })} />
                       <button onClick={() => archiveRequest(req)} aria-label={t('businessLaunchAdmin.archiveLabel')} style={{ padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid #EF4444', background: 'none', color: '#EF4444', fontSize: '0.78rem', cursor: 'pointer' }}>
-                        {t('businessLaunchAdmin.archive', { defaultValue: 'Archive' })}
+                        {t('businessLaunchAdmin.archive')}
                       </button>
                     </div>
                   </td>
@@ -352,11 +352,11 @@ export default function BusinessLaunchAdmin() {
       {/* Pagination */}
       {pagination.pages > 1 && (
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1rem', marginBottom: '2rem', alignItems: 'center' }}>
-          <button style={btnStyle} disabled={page === 1} onClick={() => setPage(p => p - 1)}>{'← '}{t('businessLaunchAdmin.previousPage', { defaultValue: 'Previous' })}</button>
+          <button style={btnStyle} disabled={page === 1} onClick={() => setPage(p => p - 1)}>{'← '}{t('businessLaunchAdmin.previousPage')}</button>
           <span style={{ padding: '0.5rem 1rem', color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
             {t('businessLaunchAdmin.pageOf', { defaultValue: 'Page {{page}} of {{pages}}', page, pages: pagination.pages })}
           </span>
-          <button style={btnStyle} disabled={page === pagination.pages} onClick={() => setPage(p => p + 1)}>{t('businessLaunchAdmin.nextPage', { defaultValue: 'Next' })} {'→'}</button>
+          <button style={btnStyle} disabled={page === pagination.pages} onClick={() => setPage(p => p + 1)}>{t('businessLaunchAdmin.nextPage')} {'→'}</button>
         </div>
       )}
 

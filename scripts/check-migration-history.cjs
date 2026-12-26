@@ -25,6 +25,20 @@ const RETIMESTAMPED = [
     '20261109231752_payout_transactions_completed_at.sql', '85a2fe3faed37ce159592aab72671c2b530fd912'],
 ];
 
+// 2026-12-22: two migrations merged to backup (never to default, so never
+// recorded in production) picked the same 20261222160000 prefix:
+// credit_wallet_capability_roles and station_consent_workspace. The
+// station file is renamed one minute later, byte-preserving and keeping
+// the runner order (credit first, station second); its statements are all
+// IF NOT EXISTS. Unlike the PR #699 repair this is not keyed to one base
+// SHA, because the backup base advances while the repair PR is open; the
+// allowance is the exact old name, new name and blob, and it is inert
+// once merged because the old name then no longer exists in the base.
+const BACKUP_ONLY_RETIMESTAMPED = [
+  ['20261222160000_station_consent_workspace.sql',
+    '20261222160100_station_consent_workspace.sql', 'b6962e71b0610d06492d0498bff6f277ad3b5006'],
+];
+
 // server/migrations runs in NUMERIC prefix order (Q11, server/migrationOrder.js)
 // and new files must use a YYYYMMDDHHMMSS_ timestamp prefix. ClickHouse
 // migrations keep their own letter-prefixed text order.
@@ -51,12 +65,17 @@ function prefixOf(dir, base) {
 }
 
 function violations(before, after, baseSha) {
-  if (baseSha === REPAIR_BASE && RETIMESTAMPED.every(([oldName, newName, blob]) =>
+  const exactRenames = renames => renames.every(([oldName, newName, blob]) =>
     before.get(SERVER_DIR + oldName) === blob && !after.has(SERVER_DIR + oldName)
       && !before.has(SERVER_DIR + newName) && after.get(SERVER_DIR + newName) === blob
-  )) {
+  );
+  const allowed = [
+    ...(baseSha === REPAIR_BASE && exactRenames(RETIMESTAMPED) ? RETIMESTAMPED : []),
+    ...(exactRenames(BACKUP_ONLY_RETIMESTAMPED) ? BACKUP_ONLY_RETIMESTAMPED : []),
+  ];
+  if (allowed.length) {
     before = new Map(before);
-    for (const [oldName] of RETIMESTAMPED) before.delete(SERVER_DIR + oldName);
+    for (const [oldName] of allowed) before.delete(SERVER_DIR + oldName);
   }
   const errors = [];
   for (const [name, contents] of before) {

@@ -61,6 +61,13 @@ function installLedgerDispatch() {
         ],
       });
     }
+    if (text.includes("'ledger' AS source") && text.includes('FROM platform_ledger')) {
+      expect(text).toMatch(/amount_cents,\s*currency,\s*description/);
+      return Promise.resolve({rows:[
+        {id:'fixture-jpy',source:'ledger',created_at:'2026-01-02',amount_cents:'1234',currency:'JPY',label:'subscription'},
+        {id:'fixture-kwd',source:'ledger',created_at:'2026-01-03',amount_cents:'1005',currency:'KWD',label:'job_fee'},
+      ]});
+    }
     if (text.includes('FROM subscriptions') && text.includes("status = 'active'")) {
       return Promise.resolve({ rows: [{ count: '3' }] });
     }
@@ -88,6 +95,16 @@ describe('T36 follow-up: subscriptions revenue channel uses the (source, currenc
     expect(subscriptions.count).toBe(3);
   });
 
+  test('recent ledger records preserve actual currency and original integer amount',async()=>{
+    installLedgerDispatch();
+    const res=makeRes();
+    await controller.getMoneyOverview({query:{}},res);
+    const rows=res.json.mock.calls[0][0].recentMovements;
+    expect(rows).toEqual(expect.arrayContaining([
+      expect.objectContaining({id:'fixture-jpy',currency:'JPY',amount_cents:'1234'}),
+      expect.objectContaining({id:'fixture-kwd',currency:'KWD',amount_cents:'1005'})
+    ]));
+  });
   test('non-USD subscription rows stay out of the USD headline channel', async () => {
     installLedgerDispatch();
     const res = makeRes();

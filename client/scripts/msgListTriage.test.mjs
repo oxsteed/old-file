@@ -196,3 +196,10 @@ test('socket update returns null for an unknown conversation', () => {
   assert.equal(applyIncomingConversationUpdate([conv()], 'missing', { unreadDelta: 1 }), null);
   assert.equal(applyIncomingConversationUpdate(null, 'a', {}), null);
 });
+
+test('Active Jobs excludes closed work without changing the all-bookings filter', () => {
+  assert.equal(matchesListFilter({ job_id: 'job', booking_status: 'accepted' }, 'active-jobs'), true);
+  assert.equal(matchesListFilter({ job_id: 'job', booking_status: 'completed' }, 'active-jobs'), false);
+  assert.equal(matchesListFilter({ job_id: 'job', booking_status: 'completed' }, 'bookings'), true);
+  assert.equal(matchesListFilter({}, 'active-jobs'), false);
+});

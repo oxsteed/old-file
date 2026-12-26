@@ -100,9 +100,9 @@ test('AdminLayout does not register a Cmd+K listener; CommandPalette remains the
   assert.match(layout, /adminNav\.collapseGroup/);
   assert.match(layout, /adminNav\.expandGroup/);
   assert.match(layout, /adminNav\.superTag/);
-  assert.match(layout, /bg-purple-700 text-white/);
+  assert.match(layout, /bg-solid-purple text-on-solid/);
 
-  const palette = read('src/components/CommandPalette.jsx');
+  const palette = read('src/components/CommandPaletteExperience.jsx');
   assert.match(palette, /function usePaletteHotkey/);
   assert.match(palette, /event\.key\.toLowerCase\(\) === 'k'/);
   const app = read('src/admin/AdminApp.jsx');

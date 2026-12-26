@@ -21,7 +21,7 @@ test('capabilities revalidate on a TTL and fail closed for AI on error', () => {
 
 test('support widget renders the AI chat only when aiSupport is available', () => {
   const widget = read('src/components/SupportWidget.jsx');
-  assert.match(widget, /if \(!isAvailable\('aiSupport'\)\)/);
+  assert.match(widget, /if \(!isAvailable\('aiSupport'\) \|\| unavailableLatchedRef\.current\)/);
   assert.match(widget, /supportWidget\.talkToHuman/);
 });
 

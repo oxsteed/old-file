@@ -21,7 +21,6 @@ const DirectCatalogPanels = lazy(() =>
 );
 
 const SHOW_DISCOVER_SEARCH_TAB = LAUNCH_VISIBILITY.discoverEverything;
-const SHOW_BUSINESS_ASCENSION_CONSULTING = LAUNCH_VISIBILITY.businessAscension;
 
 const SKILL_SLUGS = [
   { slug: 'electrical',   icon: '⚡' },
@@ -113,7 +112,7 @@ function HomeCompanySection() {
           <div className="hp-company-hero">
             <div className="hp-company-copy">
               <p className="hp-company-kicker">
-                {t('homePage.company.kicker', { defaultValue: 'OxSteed as a company' })}
+                {t('homePage.company.kicker')}
               </p>
               <div className="hp-company-title-row">
                 <span className="hp-company-logo" aria-hidden="true">
@@ -140,23 +139,23 @@ function HomeCompanySection() {
             <div className="hp-company-catalog-slot hp-company-panel--wide direct-catalog-content">
               {catalogLoading && (
                 <div className="hp-company-catalog-state">
-                  {t('directCatalog.loading', { defaultValue: 'Loading Direct services...' })}
+                  {t('directCatalog.loading')}
                 </div>
               )}
               {!catalogLoading && catalogError && (
                 <div className="hp-company-catalog-state">
-                  {t('directCatalog.loadError', { defaultValue: 'Direct services are temporarily unavailable.' })}
+                  {t('directCatalog.loadError')}
                 </div>
               )}
               {!catalogLoading && !catalogError && (
-                <Suspense fallback={<div className="hp-company-catalog-state">{t('directCatalog.loading', { defaultValue: 'Loading Direct services...' })}</div>}>
+                <Suspense fallback={<div className="hp-company-catalog-state">{t('directCatalog.loading')}</div>}>
                   <DirectCatalogPanels profile={catalogProfile} />
                 </Suspense>
               )}
             </div>
 
             <div className="hp-company-panel hp-company-panel--wide">
-              <h3>{t('homePage.company.travelCities', { defaultValue: 'Travel cities' })}</h3>
+              <h3>{t('homePage.company.travelCities')}</h3>
               <div className="hp-chip-grid">
                 {profile.travelCities.map((item) => (
                   <span key={item} className="hp-chip hp-chip--blue">{item}</span>
@@ -167,19 +166,19 @@ function HomeCompanySection() {
 
           <div className="hp-company-actions">
             <Link to="/direct/request-quote" className="hp-btn hp-btn-primary hp-btn-lg hp-company-btn">
-              {t('homePage.company.requestQuote', { defaultValue: 'Request a quote' })}
+              {t('homePage.company.requestQuote')}
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
                 <polyline points="9 18 15 12 9 6" />
               </svg>
             </Link>
             <Link to="/direct/view-quote" className="hp-btn hp-btn-outline hp-btn-lg hp-company-btn-secondary">
-              {t('homePage.company.viewQuote', { defaultValue: 'View quote' })}
+              {t('homePage.company.viewQuote')}
             </Link>
             <Link to="/direct/service-area" reloadDocument className="hp-btn hp-btn-outline hp-btn-lg hp-company-btn-secondary">
-              {t('homePage.company.checkServiceArea', { defaultValue: 'Check service area' })}
+              {t('homePage.company.checkServiceArea')}
             </Link>
             <Link to="/direct/services" className="hp-btn hp-btn-outline hp-btn-lg hp-company-btn-secondary">
-              {t('homePage.company.viewServices', { defaultValue: 'View services' })}
+              {t('homePage.company.viewServices')}
             </Link>
           </div>
         </div>
@@ -550,7 +549,7 @@ function HomeSearch() {
             title={t('homePage.search.availTodayTitle')} data-track="ui.5679b5a524.7"
           >
             <span className={`hp-avail-dot${availToday ? ' hp-avail-dot--on' : ''}`} aria-hidden="true" />
-            {t('homePage.search.availToday')}
+            {t('homePage.search.availTodayShort')}
           </button>
         )}
 
@@ -605,7 +604,7 @@ export default function HomePage() {
 
   return (
     <PageShell>
-    <div className="hp-root">
+    <div className="hp-root ox-density-consumer">
       <PageMeta url="https://oxsteed.com/" />
       {/* SEO: Organization + WebSite. No sameAs: the repo declares no
           OxSteed social profile URLs, so none are claimed here. */}
@@ -635,8 +634,24 @@ export default function HomePage() {
         <LiveHelpersHeroCard />
       </section>
 
-      {/* -- Recently viewed helpers (continue where you left off) -- */}
-      <RecentlyViewedStrip kind="helpers" className="hp-section hp-container" />
+      {/* -- One strip: Recently viewed (signed-in) + Popular searches -- */}
+      <section className="hp-container" aria-label={t('homePage.popularSearches')}>
+        <div className="hp-strip">
+          {user ? <RecentlyViewedStrip kind="helpers" variant="chips" className="hp-strip-recent" /> : null}
+          <div className="hp-popular">
+            <span className="hp-popular-label">{t('homePage.popularSearches')}</span>
+            {[
+              { slug: 'plumbing', label: t('homePage.popularChips.plumbing') },
+              { slug: 'cleaning', label: t('homePage.popularChips.houseCleaning') },
+              { slug: 'moving', label: t('homePage.popularChips.movingHelp') },
+              { slug: 'landscaping', label: t('homePage.popularChips.lawnCare') },
+              { slug: null, label: t('homePage.popularChips.handyman') },
+            ].map(chip => (
+              <Link key={chip.label} to={chip.slug ? `/helpers?skill=${chip.slug}` : '/helpers'} className="hp-popular-chip">{chip.label}</Link>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* -- Browse by skill -- */}
       <section className="hp-section">
@@ -694,7 +709,7 @@ export default function HomePage() {
               aria-expanded={skillsExpanded}
               aria-controls="hp-skills-overflow" data-track="ui.5679b5a524.9"
             >
-              {skillsExpanded ? t('homePage.skills.showFewer') : t('homePage.skills.showMore', { count: SKILL_TILES.length - 4 })}
+              {skillsExpanded ? t('homePage.skills.showFewer') : t('homePage.skills.showMore', { count: SKILL_TILES.length - 5 })}
               <svg
                 className={`hp-skills-chevron${skillsExpanded ? ' hp-skills-chevron--up' : ''}`}
                 width="16"
@@ -714,49 +729,60 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* -- Business Ascension Consulting Section -- */}
-      {SHOW_BUSINESS_ASCENSION_CONSULTING && (
-      <section className="hp-section hp-consulting-section">
+      {/* -- Food and Direct lanes: quiet doors, hero keeps the primary -- */}
+      <section className="hp-section">
         <div className="hp-container">
-          <div className="hp-consulting-intro">
-            <h2 className="hp-consulting-title">{t('homePage.consulting.heading')}</h2>
-            <p className="hp-consulting-subcopy">
-              {t('homePage.consulting.subcopy')}
-            </p>
+          <div className="hp-section-head">
+            <h2 className="hp-section-title">{t('homePage.lanes.title')}</h2>
+            <p className="hp-section-sub">{t('homePage.lanes.sub')}</p>
           </div>
-          <div className="hp-consulting-grid">
-            <div className="hp-consulting-block" style={{'--icon': '👥'}}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--hp-primary)', opacity: 0.7, marginBottom: '0.5rem' }} aria-hidden="true">
-                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              </svg>
-              <h3 className="hp-consulting-subtitle">{t('homePage.consulting.subtitle1')}</h3>
-              <p className="hp-consulting-text">{t('homePage.consulting.desc1')}</p>
+          <div className="hp-lanes">
+            <div className="hp-lane hp-lane--food">
+              <span className="hp-lane-eyebrow">{t('homePage.lanes.foodEyebrow')}</span>
+              <span className="hp-lane-headline">{t('homePage.lanes.foodHeadline')}</span>
+              <span className="hp-lane-desc">{t('homePage.lanes.foodDesc')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.foodCheck1')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.foodCheck2')}</span>
+              <span className="hp-lane-actions">
+                <Link to="/restaurants" className="hp-lane-cta">{t('homePage.lanes.foodCta')} ›</Link>
+                <span className="hp-lane-note">{t('homePage.lanes.foodNote')}</span>
+              </span>
             </div>
-            <div className="hp-consulting-block" style={{'--icon': '🚀'}}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--hp-primary)', opacity: 0.7, marginBottom: '0.5rem' }} aria-hidden="true">
-                <path d="M4.5 16.5c-1.5-1.26-2-5-2-8.5a9 9 0 0 1 18 0c0 3.5-.5 7.26-2 8.5M12 8v5M8 13h8"/>
-              </svg>
-              <h3 className="hp-consulting-subtitle">{t('homePage.consulting.subtitle2')}</h3>
-              <p className="hp-consulting-text">{t('homePage.consulting.desc2')}</p>
+            <div className="hp-lane hp-lane--direct">
+              <span className="hp-lane-eyebrow">{t('homePage.lanes.directEyebrow')}</span>
+              <span className="hp-lane-headline">{t('homePage.lanes.directHeadline')}</span>
+              <span className="hp-lane-desc">{t('homePage.lanes.directDesc')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.directCheck1')}</span>
+              <span className="hp-lane-check">✓ {t('homePage.lanes.directCheck2')}</span>
+              <span className="hp-lane-actions">
+                <Link to="/direct/services" className="hp-lane-cta">{t('homePage.lanes.directCta')} ›</Link>
+              </span>
+              <span className="hp-lane-price">{t('homePage.lanes.directPriceLine')}</span>
             </div>
-          </div>
-          <div className="hp-consulting-cta">
-            <div>
-              <Link
-                to="/direct/request-quote"
-                className="hp-btn hp-btn-primary hp-btn-lg hp-consulting-btn"
-                style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                {t('homePage.consulting.ctaButton')}
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-              </Link>
-              <p className="hp-consulting-price">{t('homePage.consulting.ctaPrice')}</p>
-            </div>
-            <p className="hp-consulting-subtext">{t('homePage.consulting.ctaSubtext')}</p>
           </div>
         </div>
       </section>
-      )}
+
+      {/* -- How it works -- */}
+      <section className="hp-section hp-section-alt">
+        <div className="hp-container">
+          <div className="hp-section-head">
+            <h2 className="hp-section-title">{t('homePage.how.title')}</h2>
+            <p className="hp-section-sub">{t('homePage.how.sub')}</p>
+          </div>
+          <div className="hp-how">
+            {[1, 2, 3].map(step => (
+              <div key={step} className="hp-how-step">
+                <div className="hp-how-top">
+                  <span className="hp-how-num" aria-hidden="true">{step}</span>
+                  <h3 className="hp-how-title">{t(`homePage.how.step${step}Title`)}</h3>
+                </div>
+                <p className="hp-how-desc">{t(`homePage.how.step${step}Desc`)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
 
       {/* -- Helper CTA -- */}
       <section className="hp-section hp-cta-section">
@@ -780,9 +806,9 @@ export default function HomePage() {
                     {user ? t('homePage.cta.viewDashboard') : t('homePage.cta.listSkills')}
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                   </Link>
-                  <Link to={user?.role === 'customer' ? '/post-job' : '/join'} className="hp-btn hp-btn-outline hp-btn-lg">
-                    {user?.role === 'customer' ? t('homePage.cta.postJob') : t('homePage.cta.postJobInstead')}
-                  </Link>
+                  {!user && (
+                    <Link to="/post-job" className="hp-cta-quiet">{t('homePage.cta.postJobInstead')}</Link>
+                  )}
                 </>
               )}
             </div>

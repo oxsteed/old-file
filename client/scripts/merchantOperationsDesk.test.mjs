@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { resolveOperationsDesk } from '../src/pages/food/merchantOperationsDesk.js';
 
 const managerTools = ['screens', 'hosting', 'checklists', 'inventory', 'sops', 'training', 'audits', 'hq', 'brand-hq', 'accounting', 'store-hub', 'reports', 'help'];
@@ -44,4 +45,13 @@ test('managers keep a permitted tool and an unknown ops value returns to the boa
     rewrite: false,
     nextOps: null,
   });
+});
+
+// D-3216 merchant live IA parity.
+test('merchant home truth: accepting badge, pause gated, one setup, tenant title', () => {
+  const src = fs.readFileSync(new URL('../src/pages/food/MerchantHomeV2.jsx', import.meta.url), 'utf8');
+  assert.match(src, /restaurant\.name \|\| t\('food\.merchantHome\.title'\)/);
+  assert.match(src, /stores\.length > 1/);
+  assert.match(src, /state\.accepting/);
+  assert.equal((src.match(/setupBlockers\.map/g) || []).length, 0);
 });

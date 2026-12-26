@@ -13,12 +13,12 @@ jest.mock('../middleware/adminAuth', () => ({
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('../services/supportTicketLinkService', () => ({
-  createLinkedSupportTicket: jest.fn(),
+jest.mock('../services/supportCaseService', () => ({
+  createSupportCase: jest.fn(),
 }));
 
 const disputeController = require('../controllers/disputeController');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 
 const USER_ID = '00000000-0000-4000-8000-000000000123';
 const JOB_ID = '00000000-0000-4000-8000-000000000456';
@@ -44,7 +44,7 @@ beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
   mockHasGlobalGrant.mockResolvedValue(false);
-  createLinkedSupportTicket.mockResolvedValue({
+  createSupportCase.mockResolvedValue({
     id: '00000000-0000-4000-8000-000000000999',
     ticket_number: 'SUP-100',
   });
@@ -142,8 +142,8 @@ describe('job dispute creation idempotency', () => {
     expect(second.status).toBe(200);
     expect(second.body).toEqual(expect.objectContaining({ idempotent: true }));
     expect(second.body.dispute).toEqual(expect.objectContaining({ id: dispute.id }));
-    expect(createLinkedSupportTicket).toHaveBeenCalledTimes(1);
-    expect(createLinkedSupportTicket.mock.calls[0][1]).toEqual(expect.objectContaining({
+    expect(createSupportCase).toHaveBeenCalledTimes(1);
+    expect(createSupportCase.mock.calls[0][1]).toEqual(expect.objectContaining({
       clientRequestId: REQUEST_ID,
     }));
     expect(mockQuery.mock.calls.filter(([sql]) => /SELECT id, role FROM users/.test(sql))).toHaveLength(1);

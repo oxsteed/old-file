@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import useAppResume from '../../hooks/useAppResume';
 import { useSocket } from '../../hooks/useSocket';
@@ -33,7 +33,6 @@ import {
   listOxsteedCreditHolds,
   getOxsteedCreditEligiblePartnerPage,
   getOxsteedCreditStatement,
-  getOxsteedCreditStatementPeriods,
   downloadOxsteedCreditStatement,
   downloadOxsteedCreditAccountLetter,
   getOxsteedCreditTransactionPage,
@@ -61,7 +60,10 @@ import {
 } from '../../api/oxsteedCredit';
 import toast from 'react-hot-toast';
 import './OxsteedCreditPage.css';
-import { listArchive, downloadArchiveDocument } from '../../api/creditStatements';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
 import { formatCreditMinorUnits, getCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
@@ -83,6 +85,7 @@ import IdentityVerificationPanel from '../../components/credit/IdentityVerificat
 import CreditDrawer from '../../components/credit/CreditDrawer';
 import CreditCardsDrawer from '../../components/credit/CreditCardsDrawer';
 import OxsteedCreditTopupPanel from '../../components/credit/OxsteedCreditTopupPanel';
+import SectionLoadError from '../../components/SectionLoadError';
 
 const money = formatCreditMinorUnits;
 
@@ -238,7 +241,9 @@ export default function OxsteedCreditPage() {
   const [limitSummary, setLimitSummary] = useState(null);
   const [limitSummaryError, setLimitSummaryError] = useState(false);
   const [accounts, setAccounts] = useState([]);
+  const navigate = useNavigate();
   const [selectedCurrency, setSelectedCurrency] = useState(() => readCreditUiState(globalThis.localStorage).currency);
+  const openStatements = () => navigate(`/statements?statementRecord=oxsteedCredit&currency=${encodeURIComponent(selectedCurrency)}`);
   const [partners, setPartners] = useState([]);
   const [partnerSearch, setPartnerSearch] = useState('');
   const [partnerOrderType, setPartnerOrderType] = useState('');
@@ -248,20 +253,18 @@ export default function OxsteedCreditPage() {
   const [railStatus, setRailStatus] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [statement, setStatement] = useState(null);
-  const [statementPeriods, setStatementPeriods] = useState([]);
-  const [statementPeriodsOpen, setStatementPeriodsOpen] = useState(false);
-  // Issued monthly documents by "year-month": when a closed month has an
-  // issued original, View/Download serve the immutable document (with its
-  // amendment state) instead of re-rendering the live interim report.
-  const [issuedStatements, setIssuedStatements] = useState({});
-  const [issuedStatementsLoading, setIssuedStatementsLoading] = useState(false);
-  const [viewingPeriod, setViewingPeriod] = useState(null);
   const [disputes, setDisputes] = useState([]);
   const [disputePagination, setDisputePagination] = useState(null);
   // Group 13 Slice 4j (697): the customer's consent history, derived from
-  // the existing acceptance records; a failed load leaves the section
-  // empty rather than blocking the wallet.
+  // the existing acceptance records; D-3140: a failed load is named
+  // with retry rather than rendering as no consent history.
   const [consentHistory, setConsentHistory] = useState(null);
+  // D-3140: secondary reads fail named per section; stale rows stay
+  // under the warning and false-empty copy suppresses.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
+  const [evidenceErrors, setEvidenceErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -351,6 +354,8 @@ export default function OxsteedCreditPage() {
   const [cards, setCards] = useState([]);
   const [accountDetails, setAccountDetails] = useState(null);
   const [accountDetailsLoading, setAccountDetailsLoading] = useState(false);
+  const [accountDetailsRetry, setAccountDetailsRetry] = useState(0);
+  const [revealedAccountFields, setRevealedAccountFields] = useState({});
   // Self-serve conversion quote (D-794): the quote the drawer requested,
   // shown with rate, fee, and expiry before the customer confirms.
   const [conversionTargetCurrency, setConversionTargetCurrency] = useState('');
@@ -387,59 +392,84 @@ export default function OxsteedCreditPage() {
       let preferredCurrency = currencyCode && accountCurrencies.includes(currencyCode)
         ? currencyCode
         : accountCurrencies[0] || currencyCode || null;
+      const settle = (promise) => promise
+        .then((value) => ({ value, error: false }))
+        .catch(() => ({ value: null, error: true }));
       if (!preferredCurrency) {
-        const home = await getTopupCurrency().catch(() => null);
-        preferredCurrency = home?.currencyCode || null;
+        const homeSettled = await settle(getTopupCurrency());
+        if (!isCurrentRequest()) return;
+        if (homeSettled.error) markSectionError('home'); else clearSectionError('home');
+        preferredCurrency = homeSettled.value?.currencyCode || null;
       }
       const accountResult = preferredCurrency
         ? await getOxsteedCreditAccount({ currencyCode: preferredCurrency })
         : null;
-      const [partnerResult, holdResult, railResult, statementResult, disputeResult, limitResult, eligibilityResult, periodsResult, consentResult] = await Promise.all([
-        preferredCurrency ? getOxsteedCreditEligiblePartnerPage({ currencyCode: preferredCurrency, limit: 50, offset: 0 }).catch(() => null) : Promise.resolve(null),
-        listOxsteedCreditHolds({ currencyCode: preferredCurrency, status: 'all', limit: 50, offset: 0 }).catch(() => null),
-        getOxsteedCreditStatus().catch(() => null),
-        getOxsteedCreditStatement({ limit: 50, currencyCode: preferredCurrency }).catch(() => null),
-        getOxsteedCreditDisputePage({ limit: 50, offset: 0 }).catch(() => null),
+      const [partnerSettled, holdSettled, railSettled, statementSettled, disputeSettled, limitResult, eligibilitySettled, consentSettled] = await Promise.all([
+        preferredCurrency ? settle(getOxsteedCreditEligiblePartnerPage({ currencyCode: preferredCurrency, limit: 50, offset: 0 })) : Promise.resolve({ value: null, error: false }),
+        settle(listOxsteedCreditHolds({ currencyCode: preferredCurrency, status: 'all', limit: 50, offset: 0 })),
+        settle(getOxsteedCreditStatus()),
+        settle(getOxsteedCreditStatement({ limit: 50, currencyCode: preferredCurrency })),
+        settle(getOxsteedCreditDisputePage({ limit: 50, offset: 0 })),
         getOxsteedCreditLimitSummary({ currencyCode: preferredCurrency }).then((value) => ({ value, error: !value })).catch(() => ({ value: null, error: true })),
-        // The from_restaurant conversion allowlist; a fetch failure leaves
-        // the dropdown unfiltered and the server gate still enforces.
-        getRestaurantConversionEligibility().catch(() => null),
-        getOxsteedCreditStatementPeriods({ currencyCode: preferredCurrency }).catch(() => []),
-        getConsentHistory().catch(() => null),
+        // The from_restaurant conversion allowlist; D-3140: a fetch
+        // failure is named and blocks from-restaurant conversion
+        // instead of leaving the dropdown silently unfiltered.
+        settle(getRestaurantConversionEligibility()),
+        settle(getConsentHistory()),
       ]);
       if (!isCurrentRequest()) return;
-      setStatementPeriods(Array.isArray(periodsResult) ? periodsResult : []);
+      const settledSections = {
+        partners: partnerSettled, holds: holdSettled, rail: railSettled,
+        statement: statementSettled, disputes: disputeSettled,
+        eligibility: eligibilitySettled, consent: consentSettled,
+      };
+      for (const [section, settled] of Object.entries(settledSections)) {
+        if (settled.error) markSectionError(section); else clearSectionError(section);
+      }
       const knownAccounts = Array.isArray(existingAccounts) ? existingAccounts : [];
       const hasSelectedAccount = knownAccounts.some((item) => item.currencyCode === accountResult?.currencyCode);
       setAccounts(hasSelectedAccount || !accountResult ? knownAccounts : [...knownAccounts, accountResult]);
       setSelectedCurrency(accountResult?.currencyCode || preferredCurrency);
       setAccount(accountResult);
-      setHolds(Array.isArray(holdResult?.holds) ? holdResult.holds : []);
-      if (holdRequestId === holdPageRequestRef.current) setHoldPagination(holdResult?.pagination || null);
-      setRailStatus(railResult);
+      if (!holdSettled.error) {
+        setHolds(Array.isArray(holdSettled.value?.holds) ? holdSettled.value.holds : []);
+        if (holdRequestId === holdPageRequestRef.current) setHoldPagination(holdSettled.value?.pagination || null);
+      }
+      if (!railSettled.error) setRailStatus(railSettled.value);
       setLimitSummary(limitResult?.value || null);
       setLimitSummaryError(Boolean(limitResult?.error));
-      if (isCurrentRequest()) {
-        const ids = Array.isArray(eligibilityResult?.enabledRestaurantIds)
-          ? eligibilityResult.enabledRestaurantIds
+      if (!eligibilitySettled.error && isCurrentRequest()) {
+        const ids = Array.isArray(eligibilitySettled.value?.enabledRestaurantIds)
+          ? eligibilitySettled.value.enabledRestaurantIds
           : null;
         setConversionEligibility(ids ? ids.map((id) => String(id)) : null);
       }
-      if (partnerRequestId === partnerPageRequestRef.current) {
-        setPartners(Array.isArray(partnerResult?.partners) ? partnerResult.partners : []);
-        setPartnerPagination(partnerResult?.pagination || null);
+      if (!partnerSettled.error && partnerRequestId === partnerPageRequestRef.current) {
+        setPartners(Array.isArray(partnerSettled.value?.partners) ? partnerSettled.value.partners : []);
+        setPartnerPagination(partnerSettled.value?.pagination || null);
       }
-      setDisputes(Array.isArray(disputeResult?.disputes) ? disputeResult.disputes : []);
-      setDisputePagination(disputeResult?.pagination || null);
-      setConsentHistory(consentResult && Array.isArray(consentResult.consents) && Array.isArray(consentResult.disclosures) ? consentResult : null);
-      if (statementResult) {
-        setStatement(statementResult);
-        setTransactions(Array.isArray(statementResult.transactions) ? statementResult.transactions : []);
-      } else {
-        const transactionResult = preferredCurrency ? await getOxsteedCreditTransactionPage({ limit: 50, currencyCode: preferredCurrency }) : null;
+      if (!disputeSettled.error) {
+        setDisputes(Array.isArray(disputeSettled.value?.disputes) ? disputeSettled.value.disputes : []);
+        setDisputePagination(disputeSettled.value?.pagination || null);
+      }
+      if (!consentSettled.error) {
+        const consentResult = consentSettled.value;
+        setConsentHistory(consentResult && Array.isArray(consentResult.consents) && Array.isArray(consentResult.disclosures) ? consentResult : null);
+      }
+      if (!statementSettled.error && statementSettled.value) {
+        setStatement(statementSettled.value);
+        setTransactions(Array.isArray(statementSettled.value.transactions) ? statementSettled.value.transactions : []);
+      } else if (!statementSettled.error) {
+        const transactionSettled = preferredCurrency
+          ? await settle(getOxsteedCreditTransactionPage({ limit: 50, currencyCode: preferredCurrency }))
+          : { value: null, error: false };
         if (!isCurrentRequest()) return;
-        setStatement(null);
-        setTransactions(Array.isArray(transactionResult?.transactions) ? transactionResult.transactions : []);
+        if (transactionSettled.error) {
+          markSectionError('statement');
+        } else {
+          setStatement(null);
+          setTransactions(Array.isArray(transactionSettled.value?.transactions) ? transactionSettled.value.transactions : []);
+        }
       }
     } catch (error) {
       if (isCurrentRequest()) {
@@ -465,14 +495,15 @@ export default function OxsteedCreditPage() {
     writeCreditUiState(globalThis.localStorage, { currency: selectedCurrency, activityTab });
   }, [selectedCurrency, activityTab]);
 
-  // The hero card thumbnail needs the customer's cards; a failed load
-  // leaves the thumbnail in its "get a card" state, never an error page.
+  // The hero card thumbnail needs the customer's cards; D-3140: a
+  // failed load is named with retry, never rendered as no card.
   const loadCards = useCallback(async () => {
     try {
       const rows = await listOxsteedCreditCards();
       setCards(Array.isArray(rows) ? rows : []);
+      clearSectionError('cards');
     } catch {
-      // Non-critical: the hero thumbnail falls back to "Get a card".
+      markSectionError('cards');
     }
   }, []);
 
@@ -487,17 +518,11 @@ export default function OxsteedCreditPage() {
     let cancelled = false;
     setAccountDetailsLoading(true);
     getOxsteedCreditAccountDetails({ currencyCode: selectedCurrency })
-      .then((details) => { if (!cancelled) setAccountDetails(details); })
-      .catch(() => { /* Non-critical: the drawer shows the empty state. */ })
+      .then((details) => { if (!cancelled) { setAccountDetails(details); clearSectionError('accountDetails'); } })
+      .catch(() => { if (!cancelled) markSectionError('accountDetails'); })
       .finally(() => { if (!cancelled) setAccountDetailsLoading(false); });
     return () => { cancelled = true; };
-  }, [activeDrawer, selectedCurrency]);
-
-  // The statements drawer opens onto the monthly archive directly; the
-  // toggle inside still collapses it.
-  useEffect(() => {
-    if (activeDrawer === 'statements') setStatementPeriodsOpen(true);
-  }, [activeDrawer]);
+  }, [activeDrawer, selectedCurrency, accountDetailsRetry]);
 
   // Live balance (D-445): re-fetch quietly on resume, the way WalletPage
   // does, and on the server's balance nudge. The payload carries no amounts,
@@ -515,8 +540,18 @@ export default function OxsteedCreditPage() {
   const changeCurrency = (event) => {
     const currencyCode = event.target.value;
     setSelectedCurrency(currencyCode);
-    setIssuedStatements({});
     setAccountDetails(null);
+    // D-3140: rows from the previous currency are wrong-context, not
+    // stale; clear them before refetching so a failed read cannot
+    // present another currency's partners, holds, or activity.
+    setPartners([]);
+    setPartnerPagination(null);
+    setHolds([]);
+    setHoldPagination(null);
+    setTransactions([]);
+    setStatement(null);
+    setDisputes([]);
+    setDisputePagination(null);
     setConversionQuote(null);
     setConversionQuoteId('');
     setConversionTargetCurrency('');
@@ -613,58 +648,6 @@ export default function OxsteedCreditPage() {
     }
   };
 
-  // Issued-document index for the Monthly statements panel: one archive
-  // lookup per panel open (not per row), keyed by year-month so each row
-  // can show whether an immutable original exists and its amendment state.
-  const loadIssuedStatements = useCallback(async (currencyCode) => {
-    setIssuedStatementsLoading(true);
-    try {
-      const result = await listArchive({ product: 'oxsteed', currency: currencyCode, perPage: 100 });
-      const index = {};
-      for (const item of (result?.items || [])) {
-        const from = String(item?.period?.from || '');
-        const match = /^(\d{4})-(\d{2})-01$/.exec(from);
-        if (!match) continue;
-        index[`${Number(match[1])}-${Number(match[2])}`] = {
-          documentId: item.id,
-          corrected: Boolean(item.corrected),
-          superseded: Boolean(item.superseded),
-        };
-      }
-      setIssuedStatements(index);
-    } catch {
-      // Non-critical: rows without an issued document keep the interim view.
-      setIssuedStatements({});
-    } finally {
-      setIssuedStatementsLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    if (statementPeriodsOpen) loadIssuedStatements(selectedCurrency);
-  }, [statementPeriodsOpen, selectedCurrency, loadIssuedStatements]);
-
-  const downloadIssuedStatement = async (issued, period) => {
-    setDownloading(true);
-    try {
-      const response = await downloadArchiveDocument(issued.documentId);
-      const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `oxsteed-credit-statement-${period.year}-${String(period.month).padStart(2, '0')}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      toast.success(t('statementDownloaded'));
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setDownloading(false);
-    }
-  };
-
   const refreshPartnerDirectory = async ({ append = false, offset = 0, search = partnerSearch, orderType = partnerOrderType } = {}) => {
     if (append && (loadingMorePartners || !partnerPagination?.hasMore)) return;
     const requestId = ++partnerPageRequestRef.current;
@@ -746,47 +729,6 @@ export default function OxsteedCreditPage() {
     } finally {
       setDownloading(false);
     }
-  };
-
-  const downloadPeriodStatement = async (period) => {
-    setDownloading(true);
-    try {
-      const response = await downloadOxsteedCreditStatement({ from: period.from, to: period.to, currencyCode: selectedCurrency });
-      const blob = response.data instanceof Blob ? response.data : new Blob([response.data], { type: 'text/csv;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `oxsteed-credit-statement-${period.from}-${period.to}.csv`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      URL.revokeObjectURL(url);
-      toast.success(t('statementDownloaded'));
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setDownloading(false);
-    }
-  };
-
-  const viewPeriodStatement = async (period) => {
-    setRefreshing(true);
-    try {
-      const periodStatement = await getOxsteedCreditStatement({ from: period.from, to: period.to, limit: 50, offset: 0, currencyCode: selectedCurrency });
-      setStatement(periodStatement);
-      setTransactions(Array.isArray(periodStatement?.transactions) ? periodStatement.transactions : []);
-      setViewingPeriod(period);
-      document.getElementById('credit-activity')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
-  const clearPeriodView = () => {
-    setViewingPeriod(null);
-    load({ quiet: true, currencyCode: selectedCurrency });
   };
 
   const loadOlderActivity = async () => {
@@ -970,12 +912,17 @@ export default function OxsteedCreditPage() {
     setEvidenceNote('');
     setEvidenceFile(null);
     if (evidenceByDispute[dispute.id] || evidenceLoadingId === dispute.id) return;
+    await loadDisputeEvidence(dispute);
+  };
+
+  const loadDisputeEvidence = async (dispute) => {
     setEvidenceLoadingId(dispute.id);
     try {
       const evidence = await listOxsteedCreditDisputeEvidence(dispute.id);
       setEvidenceByDispute((current) => ({ ...current, [dispute.id]: evidence }));
-    } catch (error) {
-      toast.error(safeCreditErrorMessage(error, t('errorLoad')));
+      setEvidenceErrors((current) => ({ ...current, [dispute.id]: false }));
+    } catch {
+      setEvidenceErrors((current) => ({ ...current, [dispute.id]: true }));
     } finally {
       setEvidenceLoadingId(null);
     }
@@ -1018,8 +965,9 @@ export default function OxsteedCreditPage() {
       const page = await listOxsteedCreditTopupPage({ status: 'pending', limit: 25, offset: 0 });
       setPendingTopups(Array.isArray(page.topups) ? page.topups : []);
       setPendingTopupsHasMore(Boolean(page.pagination?.hasMore));
+      clearSectionError('pendingTopups');
     } catch {
-      // Pending top-ups are non-critical; the page stays usable.
+      markSectionError('pendingTopups');
     }
   }, []);
 
@@ -1028,8 +976,9 @@ export default function OxsteedCreditPage() {
       const page = await listOxsteedCreditTopupPage({ status: 'failed', limit: 25, offset: 0 });
       setFailedTopups(Array.isArray(page.topups) ? page.topups : []);
       setFailedTopupsHasMore(Boolean(page.pagination?.hasMore));
+      clearSectionError('failedTopups');
     } catch {
-      // Failed top-ups are non-critical; the page stays usable.
+      markSectionError('failedTopups');
     }
   }, []);
 
@@ -1038,8 +987,9 @@ export default function OxsteedCreditPage() {
       const page = await listOxsteedCreditTopupPage({ status: 'requires_attention', limit: 25, offset: 0 });
       setAttentionTopups(Array.isArray(page.topups) ? page.topups : []);
       setAttentionTopupsHasMore(Boolean(page.pagination?.hasMore));
+      clearSectionError('attentionTopups');
     } catch {
-      // Held top-ups are non-critical; the page stays usable.
+      markSectionError('attentionTopups');
     }
   }, []);
 
@@ -1090,7 +1040,7 @@ export default function OxsteedCreditPage() {
       } catch (error) {
         // Surface the server message verbatim: a not-found recipient and
         // a failed lookup must not look alike.
-        setTransferRecipientError(error?.response?.data?.message || error?.response?.data?.error || t('errorLoad'));
+        setTransferRecipientError(t('errorLoad'));
       } finally {
         setTransferRecipientLoading(false);
       }
@@ -1117,7 +1067,7 @@ export default function OxsteedCreditPage() {
         setTransferFeeQuote(quote);
       } catch (error) {
         setTransferFeeQuote(null);
-        setTransferFeeQuoteError(error?.response?.data?.message || error?.response?.data?.error || t('errorLoad'));
+        setTransferFeeQuoteError(t('errorLoad'));
       } finally {
         setTransferFeeQuoteLoading(false);
       }
@@ -1339,7 +1289,7 @@ export default function OxsteedCreditPage() {
         noIndex
       />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-platform">
         <div className="ox-credit-shell">
           <header className="ox-credit-hero">
             <div>
@@ -1360,7 +1310,7 @@ export default function OxsteedCreditPage() {
                     <button type="button" className="ox-credit-menu-backdrop" aria-label={t('redesign.closeMenu')} onClick={() => setMenuOpen(false)} />
                     <div className="ox-credit-menu" role="menu">
                       <Link role="menuitem" to="/wallet" onClick={() => setMenuOpen(false)}><ArrowDownLeft size={16} aria-hidden="true" /> {t('backToWallet')}</Link>
-                      <button type="button" role="menuitem" onClick={() => openDrawer('statements')}><Receipt size={16} aria-hidden="true" /> {t('statements.link', { defaultValue: 'Statements' })}</button>
+                      <button type="button" role="menuitem" onClick={openStatements}><Receipt size={16} aria-hidden="true" /> {t('statements.link')}</button>
                       <button type="button" role="menuitem" onClick={() => openDrawer('account')}><WalletCards size={16} aria-hidden="true" /> {t('redesign.cardsAndAccount')}</button>
                       <Link role="menuitem" to="/credit/apply" onClick={() => setMenuOpen(false)}><ArrowUpRight size={16} aria-hidden="true" /> {t('creditApplyTitle')}</Link>
                     </div>
@@ -1374,6 +1324,13 @@ export default function OxsteedCreditPage() {
           <CreditDisclosuresPanel currency={selectedCurrency} />
 
           {railStatus && !railStatus.enabled && <section className="ox-credit-rail-note" role="status"><AlertCircle size={19} /><div><strong>{t('pausedTitle')}</strong><span>{t('pausedBody')}</span></div></section>}
+          {['home', 'partners', 'holds', 'rail', 'statement', 'disputes', 'eligibility', 'consent'].map((section) => (
+            sectionErrors[section] ? <SectionLoadError key={section} compact onRetry={() => load({ quiet: true, currencyCode: selectedCurrency })} /> : null
+          ))}
+          {sectionErrors.cards ? <SectionLoadError compact onRetry={loadCards} /> : null}
+          {sectionErrors.pendingTopups ? <SectionLoadError compact onRetry={loadPendingTopups} /> : null}
+          {sectionErrors.failedTopups ? <SectionLoadError compact onRetry={loadFailedTopups} /> : null}
+          {sectionErrors.attentionTopups ? <SectionLoadError compact onRetry={loadAttentionTopups} /> : null}
 
           {/* ── Balances at a glance ────────────────────────────────────
             One card per product so the two credit systems are never
@@ -1412,8 +1369,8 @@ export default function OxsteedCreditPage() {
                   </button>
                   <button type="button" className="ox-credit-card-thumb" onClick={() => openDrawer('cards')}>
                     <CreditCard size={20} aria-hidden="true" />
-                    <span>{primaryCard ? (formatMaskedCardNumber(primaryCard.credentialLast4) || t('cards.noCredential')) : t('redesign.getCard')}</span>
-                    <small>{primaryCard ? (primaryCard.nickname || (primaryCard.cardType === 'physical' ? t('cards.physicalCard') : t('cards.virtualCard'))) : t('redesign.noCardYet')}</small>
+                    <span>{primaryCard ? (formatMaskedCardNumber(primaryCard.credentialLast4) || t('cards.noCredential')) : sectionErrors.cards ? t('statusUnknown') : t('redesign.getCard')}</span>
+                    <small>{primaryCard ? (primaryCard.nickname || (primaryCard.cardType === 'physical' ? t('cards.physicalCard') : t('cards.virtualCard'))) : sectionErrors.cards ? t('statusUnknown') : t('redesign.noCardYet')}</small>
                   </button>
                 </div>
                 {moneyOutReason && <p className="ox-credit-blocked-note" role="status">{t(moneyOutReason === 'railPaused' ? 'redesign.moneyOutBlockedRail' : 'redesign.moneyOutBlockedAccount')}</p>}
@@ -1466,11 +1423,9 @@ export default function OxsteedCreditPage() {
                 </div>
                 {activityTab === 'all' && (
                   <>
-{viewingPeriod
-                    ? <p className="ox-credit-panel-copy" role="status">{t('viewingPeriodStatement', { month: new Date(viewingPeriod.year, viewingPeriod.month - 1, 1).toLocaleDateString(t.lng || undefined, { month: 'long', year: 'numeric' }) })} <button type="button" className="ox-credit-detail-link" onClick={clearPeriodView}>{t('backToRecentActivity')}</button></p>
-                    : <p className="ox-credit-panel-copy">{t('statementCopy', { from: statement?.period?.from || 'recent', to: statement?.period?.to || 'today' })}</p>}
+                    <p className="ox-credit-panel-copy">{t('statementCopy', { from: statement?.period?.from || 'recent', to: statement?.period?.to || 'today' })}</p>
                   {statement && <div className="ox-credit-statement-summary"><div><span>{t('credits')}</span><strong className="positive">+{money(statement.totalCreditsCents, currency)}</strong></div><div><span>{t('debits')}</span><strong className="negative">-{money(statement.totalDebitsCents, currency)}</strong></div><div><span>{t('closingBalance')}</span><strong>{money(statement.closingBalanceCents, currency)}</strong></div></div>}
-                  {!transactions.length ? <div className="ox-credit-empty"><Clock3 size={27} /><strong>{t('noActivity')}</strong><span>{t('activityCopy')}</span></div> : <div className="ox-credit-transaction-list">{transactions.map((transaction) => { const positive = transaction.direction === 'credit' || ['load', 'refund'].includes(transaction.transactionType); const orderPath = transactionOrderPath(transaction); return <article key={transaction.id}><span className={`ox-credit-transaction-icon ${positive ? 'positive' : 'negative'}`}>{positive ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</span><div><strong>{transactionLabel(transaction, t)}</strong><span>{transaction.description || t('ledgerEntry')}</span><small>{dateTime(transaction.postedAt || transaction.createdAt, t)}{transaction.orderId ? ` · ${t('orderNumber', { id: transaction.orderId })}` : ''}</small><div className="ox-credit-transaction-actions"><Link to={transactionDetailPath(transaction, currency)} className="ox-credit-detail-link"><Receipt size={12} /> {t('viewDetails')}</Link>{orderPath && <Link to={orderPath} className="ox-credit-order-link">{t('viewOrder')}</Link>}<button type="button" className="ox-credit-dispute-button" onClick={() => { if (String(disputeTransactionId) !== String(transaction.id)) disputeRequestKeyRef.current = ''; setDisputeTransactionId(transaction.id); }}>{t('reportProblem')}</button></div></div><div className="ox-credit-transaction-amount"><b className={positive ? 'positive' : 'negative'}>{positive ? '+' : '-'}{money(transaction.amountCents, transaction.currencyCode || currency)}</b>{transaction.balanceAfterCents !== null && transaction.balanceAfterCents !== undefined && <small className="ox-credit-running-balance">{t('balanceAfterLabel', { balance: money(transaction.balanceAfterCents, transaction.currencyCode || currency) })}</small>}</div></article>; })}</div>}
+                  {!transactions.length && !sectionErrors.statement ? <div className="ox-credit-empty"><Clock3 size={27} /><strong>{t('noActivity')}</strong><span>{t('activityCopy')}</span></div> : !transactions.length ? null : <div className="ox-credit-transaction-list">{transactions.map((transaction) => { const positive = transaction.direction === 'credit' || ['load', 'refund'].includes(transaction.transactionType); const orderPath = transactionOrderPath(transaction); return <article key={transaction.id}><span className={`ox-credit-transaction-icon ${positive ? 'positive' : 'negative'}`}>{positive ? <ArrowDownLeft size={17} /> : <ArrowUpRight size={17} />}</span><div><strong>{transactionLabel(transaction, t)}</strong><span>{transaction.description || t('ledgerEntry')}</span><small>{dateTime(transaction.postedAt || transaction.createdAt, t)}{transaction.orderId ? ` · ${t('orderNumber', { id: transaction.orderId })}` : ''}</small><div className="ox-credit-transaction-actions"><Link to={transactionDetailPath(transaction, currency)} className="ox-credit-detail-link"><Receipt size={12} /> {t('viewDetails')}</Link>{orderPath && <Link to={orderPath} className="ox-credit-order-link">{t('viewOrder')}</Link>}<button type="button" className="ox-credit-dispute-button" onClick={() => { if (String(disputeTransactionId) !== String(transaction.id)) disputeRequestKeyRef.current = ''; setDisputeTransactionId(transaction.id); }}>{t('reportProblem')}</button></div></div><div className="ox-credit-transaction-amount"><b className={positive ? 'positive' : 'negative'}>{positive ? '+' : '-'}{money(transaction.amountCents, transaction.currencyCode || currency)}</b>{transaction.balanceAfterCents !== null && transaction.balanceAfterCents !== undefined && <small className="ox-credit-running-balance">{t('balanceAfterLabel', { balance: money(transaction.balanceAfterCents, transaction.currencyCode || currency) })}</small>}</div></article>; })}</div>}
                   {statement?.hasMore && <button type="button" className="ox-credit-load-more" onClick={loadOlderActivity} disabled={loadingMore || refreshing}><RefreshCw size={14} className={loadingMore ? 'ox-credit-spin' : ''} /> {loadingMore ? t('loadingOlderActivity') : t('loadOlderActivity')}</button>}
                   {disputeTransactionId && <form className="ox-credit-dispute-form" onSubmit={submitDispute}><strong>{t('reportTransactionProblem')}</strong><span>{t('disputeCopy')}</span><select value={disputeReason} onChange={(event) => setDisputeReason(event.target.value)}><option value="incorrect_amount">{t('disputeIncorrectAmount')}</option><option value="unauthorized">{t('disputeUnauthorized')}</option><option value="duplicate">{t('disputeDuplicate')}</option><option value="restaurant_issue">{t('disputeRestaurantIssue')}</option><option value="other">{t('other')}</option></select><textarea required maxLength={4000} value={disputeDescription} onChange={(event) => setDisputeDescription(event.target.value)} placeholder={t('tellWhatHappened')} rows={3} /><div><button type="button" onClick={() => { setDisputeTransactionId(null); disputeRequestKeyRef.current = ''; }}>{t('cancel')}</button><button type="submit" disabled={disputeSubmitting}>{disputeSubmitting ? t('submitting') : t('submitDispute')}</button></div></form>}
                   <div className="ox-credit-security-note"><AlertCircle size={15} /> {t('needHelpTransaction')} <Link to="/support/escalation">{t('contactSupport')}</Link></div>
@@ -1482,7 +1437,7 @@ export default function OxsteedCreditPage() {
 <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('reservationHistory')}</p><h2>{t('creditHolds')}</h2></div><span className="ox-credit-count">{holds.length}{holdPagination?.hasMore ? '+' : ''}</span></div><p className="ox-credit-panel-copy">{t('holdsCopy')}</p>{!!activeHolds.length && <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('activeReservations')}</strong><span>{activeHolds.length}</span></div><div className="ox-credit-hold-list">{activeHolds.map((hold) => <article key={hold.id}><div><strong>{holdTitle(hold, t)}</strong><span>{holdSubtitle(hold, t)}</span><small>{holdTerminalDate(hold, t)}</small></div><div className="ox-credit-hold-end"><span className="ox-credit-hold-status active">{holdStatusLabel(hold.status, t)}</span><b>{money(hold.amountCents, hold.currencyCode || currency)}</b></div></article>)}</div></div>}{!!holdHistory.length && <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('completedReservations')}</strong><span>{holdHistory.length}</span></div><div className="ox-credit-hold-list">{holdHistory.map((hold) => <article key={hold.id}><div><strong>{holdTitle(hold, t)}</strong><span>{holdSubtitle(hold, t)}</span><small>{holdTerminalDate(hold, t)}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${hold.status}`}>{holdStatusLabel(hold.status, t)}</span><b>{money(hold.amountCents, hold.currencyCode || currency)}</b>{hold.status === 'expired' && hold.kind !== 'reservation' && <button type="button" className="ox-credit-hold-action" onClick={() => reauthorizeHold(hold)} disabled={reauthorizingHoldId === hold.id}>{reauthorizingHoldId === hold.id ? t('reauthorizing') : t('reauthorizeHold')}</button>}</div></article>)}</div></div>}{holdPagination?.hasMore && <button type="button" className="ox-credit-load-more" onClick={loadMoreHolds} disabled={loadingMoreHolds || refreshing}><RefreshCw size={14} className={loadingMoreHolds ? 'ox-credit-spin' : ''} /> {loadingMoreHolds ? t('loadingOlderHolds') : t('loadOlderHolds')}</button>}
 <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('authorizationControls')}</p><h2 id="credit-release-heading">{t('unusedAuthorizations')}</h2></div></div><p className="ox-credit-panel-copy">{t('cancelAuthorizationCopy')}</p><div className="ox-credit-release-list">{releasableHolds.map((hold) => <div key={hold.id}><div><strong>{hold.restaurantName || t('partnerRestaurant')}</strong><span>{money(hold.amountCents, hold.currencyCode || currency)} · {holdTerminalDate(hold, t)}</span></div><button type="button" onClick={() => releaseHold(hold)} disabled={releasingHoldId === hold.id}>{releasingHoldId === hold.id ? t('releasing') : t('releaseHold')}</button></div>)}</div>
                     </>
-                  ) : (
+                  ) : sectionErrors.holds ? null : (
                     <div className="ox-credit-empty"><Clock3 size={27} /><strong>{t('redesign.noHolds')}</strong><span>{t('redesign.noHoldsCopy')}</span></div>
                   )
                 )}
@@ -1493,7 +1448,7 @@ export default function OxsteedCreditPage() {
 {attentionTopups.length > 0 && (<><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-attention-topups-heading">{t('attentionTopups')}</h2></div><span className="ox-credit-count">{attentionTopups.length}{attentionTopupsHasMore ? '+' : ''}</span></div><p className="ox-credit-panel-copy">{t('attentionTopupsCopy')}</p><div className="ox-credit-hold-list">{attentionTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.expiresAt ? ` · ${t('expiresAt', { date: dateTime(topup.expiresAt, t) })}` : ''}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div></>)}
 <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('pendingActivity')}</p><h2 id="credit-failed-topups-heading">{t('failedTopups')}</h2></div><span className="ox-credit-count">{failedTopups.length}{failedTopupsHasMore ? '+' : ''}</span></div><p className="ox-credit-panel-copy">{t('failedTopupsCopy')}</p><div className="ox-credit-hold-list">{failedTopups.map((topup) => <article key={topup.id}><div><strong>{money(topup.amountCents, topup.currencyCode || currency)}</strong><span>{topupStatusLabel(topup.status, t)}</span><small>{t('requestedAt', { date: dateTime(topup.createdAt, t) })}{topup.fundedByBusinessId && topup.fundingState ? ` · ${t(`walletTopup.fundingState_${topup.fundingState}`)}` : ''}</small></div><div className="ox-credit-hold-end"><span className={`ox-credit-hold-status ${topup.status}`}>{topupStatusLabel(topup.status, t)}</span><button type="button" className="ox-credit-detail-link" onClick={() => openTopupDrawer(topup.id)}>{t('viewTopup')}</button></div></article>)}</div>
                     </>
-                  ) : (
+                  ) : (sectionErrors.pendingTopups || sectionErrors.failedTopups || sectionErrors.attentionTopups) ? null : (
                     <div className="ox-credit-empty"><Clock3 size={27} /><strong>{t('redesign.noPendingActivity')}</strong><span>{t('redesign.noPendingActivityCopy')}</span></div>
                   )
                 )}
@@ -1509,7 +1464,7 @@ export default function OxsteedCreditPage() {
                   <div className="ox-credit-dispute-evidence">
                     <button type="button" className="ox-credit-evidence-toggle" onClick={() => toggleDisputeEvidence(dispute)}>{evidenceOpenId === dispute.id ? t('disputeEvidenceHide') : t('disputeEvidenceShow', { count: dispute.evidenceCount || 0 })}</button>
                     {evidenceOpenId === dispute.id && <div className="ox-credit-evidence-body">
-                      {evidenceLoadingId === dispute.id ? <span>{t('loadingOlderActivity')}</span> : ((evidenceByDispute[dispute.id] || []).length === 0 ? <span>{t('disputeEvidenceEmpty')}</span> : (evidenceByDispute[dispute.id] || []).map((item) => <div key={item.id} className="ox-credit-evidence-item">{item.kind === 'file' ? <a href={item.downloadUrl} target="_blank" rel="noreferrer">{t('disputeEvidenceDownload', { filename: item.originalFilename })}</a> : <span>{item.note}</span>}{item.kind === 'file' && item.note && <span>{item.note}</span>}<small>{dateTime(item.submittedAt, t)}</small></div>))}
+                      {evidenceLoadingId === dispute.id ? <span>{t('loadingOlderActivity')}</span> : evidenceErrors[dispute.id] ? <SectionLoadError compact onRetry={() => loadDisputeEvidence(dispute)} /> : ((evidenceByDispute[dispute.id] || []).length === 0 ? <span>{t('disputeEvidenceEmpty')}</span> : (evidenceByDispute[dispute.id] || []).map((item) => <div key={item.id} className="ox-credit-evidence-item">{item.kind === 'file' ? <a href={item.downloadUrl} target="_blank" rel="noreferrer">{t('disputeEvidenceDownload', { filename: item.originalFilename })}</a> : <span>{item.note}</span>}{item.kind === 'file' && item.note && <span>{item.note}</span>}<small>{dateTime(item.submittedAt, t)}</small></div>))}
                       {['open', 'in_review'].includes(dispute.status) && <form className="ox-credit-evidence-form" onSubmit={(event) => submitDisputeEvidence(event, dispute)}>
                         <label><span>{t('disputeEvidenceNoteLabel')}</span><textarea value={evidenceNote} onChange={(event) => setEvidenceNote(event.target.value)} maxLength={2000} rows={2} placeholder={t('disputeEvidenceNotePlaceholder')} /></label>
                         <label><span>{t('disputeEvidenceFileLabel')}</span><input type="file" accept="image/*,.pdf,.txt,.doc,.docx" onChange={(event) => setEvidenceFile(event.target.files?.[0] || null)} /></label>
@@ -1519,7 +1474,7 @@ export default function OxsteedCreditPage() {
                   </div>
                 </div></article>)}</div>{disputePagination?.hasMore && <button type="button" className="ox-credit-load-more" onClick={loadMoreDisputes} disabled={loadingMoreDisputes}><RefreshCw size={14} className={loadingMoreDisputes ? 'ox-credit-spin' : ''} /> {loadingMoreDisputes ? t('loadingOlderActivity') : t('loadOlderActivity')}</button>}
                     </>
-                  ) : (
+                  ) : sectionErrors.disputes ? null : (
                     <div className="ox-credit-empty"><ShieldCheck size={27} /><strong>{t('redesign.noDisputes')}</strong><span>{t('redesign.noDisputesCopy')}</span></div>
                   )
                 )}
@@ -1532,16 +1487,16 @@ export default function OxsteedCreditPage() {
                     <div className="ox-credit-hold-list">{visiblePartners.slice(0, 3).map((partner) => (
                       <article key={partner.partnerId}><div><strong>{partner.restaurantName || t('partnerRestaurant')}</strong><span>{[partner.city, partner.state].filter(Boolean).join(', ') || t('locationNotListed')}</span></div></article>
                     ))}</div>
-                  ) : (
+                  ) : sectionErrors.partners ? null : (
                     <div className="ox-credit-empty"><Store size={27} /><strong>{t('noPartnerRestaurants')}</strong><span>{t('creditBecomesSpendable')}</span></div>
                   )}
                   <button type="button" className="ox-credit-secondary-link" onClick={() => openDrawer('directory')}>{t('redesign.browseAllDirectory')} <ArrowUpRight size={15} /></button>
                 </section>
 
                 <section className="ox-credit-panel ox-credit-rail-card" aria-labelledby="credit-rail-statements-heading">
-                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('statementArchiveEyebrow')}</p><h2 id="credit-rail-statements-heading">{t('monthlyStatements')}</h2></div><span className="ox-credit-count">{statementPeriods.length}</span></div>
+                  <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('statementArchiveEyebrow')}</p><h2 id="credit-rail-statements-heading">{t('monthlyStatements')}</h2></div></div>
                   <p className="ox-credit-panel-copy">{t('monthlyStatementsCopy')}</p>
-                  <button type="button" className="ox-credit-load-more" onClick={() => openDrawer('statements')}>{t('redesign.viewStatements')}</button>
+                  <button type="button" className="ox-credit-load-more" onClick={openStatements}>{t('redesign.viewStatements')}</button>
                 </section>
 
                 <section className="ox-credit-panel ox-credit-rail-card" aria-labelledby="credit-rail-help-heading">
@@ -1561,7 +1516,7 @@ export default function OxsteedCreditPage() {
 
           <CreditDrawer open={activeDrawer === 'topup'} onClose={closeDrawer} title={t('redesign.addCredit')}>
             {railStatus && !railStatus.enabled && <p className="ox-credit-panel-copy" role="status">{t('pausedBody')}</p>}
-            <OxsteedCreditTopupPanel key={drawerTopupId || 'new'} currency={selectedCurrency} disabled={railStatus?.enabled === false} initialTopupId={drawerTopupId} onCredited={() => load({ quiet: true, currencyCode: selectedCurrency })} />
+            <OxsteedCreditTopupPanel key={drawerTopupId || 'new'} currency={selectedCurrency} disabled={railStatus?.enabled === false || Boolean(sectionErrors.rail)} initialTopupId={drawerTopupId} onCredited={() => load({ quiet: true, currencyCode: selectedCurrency })} />
           </CreditDrawer>
 
           <CreditDrawer open={activeDrawer === 'send'} onClose={closeDrawer} title={t('transferTitle')}>
@@ -1582,7 +1537,7 @@ accountStatus === 'active' && limitSummary?.transfers?.enabled && <section class
 
           <CreditDrawer open={activeDrawer === 'pay'} onClose={closeDrawer} title={t('authorizeInStorePayment')}>
             {accountStatus === 'active' && partners.length > 0 ? (
-accountStatus === 'active' && partners.length > 0 && <section className="ox-credit-panel ox-credit-authorize-panel" aria-labelledby="credit-authorize-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('customerAuthorization')}</p><h2 id="credit-authorize-heading">{t('authorizeInStorePayment')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('authorizeCopy')}</p><form className="ox-credit-authorize-form" onSubmit={submitHold}><label>{t('restaurant')}<select required value={holdPartnerId} onChange={(event) => { const nextPartnerId = event.target.value; const nextPartner = partners.find((partner) => String(partner.partnerId) === String(nextPartnerId)); setHoldPartnerId(nextPartnerId); setHoldOrderType(nextPartner?.allowedOrderTypes?.[0] || 'pickup'); }}><option value="">{t('selectRestaurant')}</option>{partners.map((partner) => <option key={partner.partnerId} value={partner.partnerId}>{partner.restaurantName}{partner.city ? ` · ${partner.city}` : ''}</option>)}</select></label><label>{t('orderType')}<select required value={holdOrderType} onChange={(event) => setHoldOrderType(event.target.value)}>{holdOrderTypes.map((type) => <option key={type} value={type}>{localizeCreditOrderType(type, t)}</option>)}</select></label><label>{t('amount')}<input required inputMode="decimal" value={holdAmount} onChange={(event) => setHoldAmount(event.target.value)} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><label>{t('purposeOptional')}<input value={holdPurpose} onChange={(event) => setHoldPurpose(event.target.value)} maxLength={100} placeholder={t('restaurantPurchase')} /></label><button type="submit" disabled={holdSubmitting}>{holdSubmitting ? t('creatingAuthorization') : t('createAuthorization')}</button></form>{createdHold?.id && <div className="ox-credit-created-hold"><strong>{t('holdIdInstruction')}</strong><code>{createdHold.id}</code><span>{t('holdDetails', { amount: money(createdHold.amountCents, createdHold.currencyCode || currency), date: dateTime(createdHold.expiresAt, t) })}</span><button type="button" onClick={copyHoldId}>{t('copyHoldId')}</button></div>}</section>
+accountStatus === 'active' && partners.length > 0 && <section className="ox-credit-panel ox-credit-authorize-panel" aria-labelledby="credit-authorize-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('customerAuthorization')}</p><h2 id="credit-authorize-heading">{t('authorizeInStorePayment')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('authorizeCopy')}</p><form className="ox-credit-authorize-form" onSubmit={submitHold}><label>{t('restaurant')}<select required value={holdPartnerId} onChange={(event) => { const nextPartnerId = event.target.value; const nextPartner = partners.find((partner) => String(partner.partnerId) === String(nextPartnerId)); setHoldPartnerId(nextPartnerId); setHoldOrderType(nextPartner?.allowedOrderTypes?.[0] || 'pickup'); }}><option value="">{t('selectRestaurant')}</option>{partners.map((partner) => <option key={partner.partnerId} value={partner.partnerId}>{partner.restaurantName}{partner.city ? ` · ${partner.city}` : ''}</option>)}</select></label><label>{t('orderType')}<select required value={holdOrderType} onChange={(event) => setHoldOrderType(event.target.value)}>{holdOrderTypes.map((type) => <option key={type} value={type}>{localizeCreditOrderType(type, t)}</option>)}</select></label><label>{t('amount')}<input required inputMode="decimal" value={holdAmount} onChange={(event) => setHoldAmount(event.target.value)} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><label>{t('purposeOptional')}<input value={holdPurpose} onChange={(event) => setHoldPurpose(event.target.value)} maxLength={100} placeholder={t('restaurantPurchase')} /></label><button type="submit" disabled={holdSubmitting || Boolean(sectionErrors.partners)}>{holdSubmitting ? t('creatingAuthorization') : t('createAuthorization')}</button></form>{createdHold?.id && <div className="ox-credit-created-hold"><strong>{t('holdIdInstruction')}</strong><code>{createdHold.id}</code><span>{t('holdDetails', { amount: money(createdHold.amountCents, createdHold.currencyCode || currency), date: dateTime(createdHold.expiresAt, t) })}</span><button type="button" onClick={copyHoldId}>{t('copyHoldId')}</button></div>}</section>
 
               
             ) : (
@@ -1639,7 +1594,7 @@ accountStatus === 'active' && partners.length > 0 && <section className="ox-cred
 
           <CreditDrawer open={activeDrawer === 'restaurantConvert'} onClose={closeDrawer} title={t('convertRestaurantCredit')}>
             {accountStatus === 'active' ? (
-accountStatus === 'active' && <section className="ox-credit-panel ox-credit-restaurant-conversion-panel" aria-labelledby="credit-restaurant-conversion-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('restaurantCreditEyebrow')}</p><h2 id="credit-restaurant-conversion-heading">{t('convertRestaurantCredit')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('restaurantConversionCopy')}</p><form className="ox-credit-authorize-form" onSubmit={submitRestaurantConversion}><label>{t('direction')}<select value={restaurantConversionDirection} onChange={(event) => { setRestaurantConversionDirection(event.target.value); setRestaurantConversionRestaurantId(''); }}><option value="to_restaurant">{t('directionToRestaurant')}</option><option value="from_restaurant">{t('directionFromRestaurant')}</option></select></label><label>{t('restaurant')}<select required value={restaurantConversionRestaurantId} onChange={(event) => setRestaurantConversionRestaurantId(event.target.value)} disabled={noConversionEligiblePartners}><option value="">{t('selectRestaurant')}</option>{conversionEligiblePartners.map((partner) => <option key={partner.partnerId} value={partner.restaurantId || partner.partnerId}>{partner.restaurantName}{partner.city ? ` · ${partner.city}` : ''}</option>)}</select></label>{noConversionEligiblePartners && <p className="ox-credit-panel-copy" role="status">{t('restaurantConversionNoneEligible')}</p>}<label>{t('amount')}<input required inputMode="decimal" value={restaurantConversionAmount} onChange={(event) => { setRestaurantConversionAmount(event.target.value); setCreatedRestaurantConversion(null); }} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><button type="submit" disabled={restaurantConversionSubmitting || noConversionEligiblePartners}>{restaurantConversionSubmitting ? t('convertingRestaurantCredit') : t('convertRestaurantCredit')}</button></form>{createdRestaurantConversion?.id && <div className="ox-credit-created-hold"><strong>{t('restaurantConversionCompleted')}</strong><span>{t('restaurantConversionDetails', { source: money(createdRestaurantConversion.sourceAmountCents, createdRestaurantConversion.currencyCode), target: money(createdRestaurantConversion.convertedAmountCents, createdRestaurantConversion.currencyCode) })}</span><code>{createdRestaurantConversion.id}</code></div>}</section>
+accountStatus === 'active' && <section className="ox-credit-panel ox-credit-restaurant-conversion-panel" aria-labelledby="credit-restaurant-conversion-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('restaurantCreditEyebrow')}</p><h2 id="credit-restaurant-conversion-heading">{t('convertRestaurantCredit')}</h2></div><ShieldCheck size={20} /></div><p className="ox-credit-panel-copy">{t('restaurantConversionCopy')}</p><form className="ox-credit-authorize-form" onSubmit={submitRestaurantConversion}><label>{t('direction')}<select value={restaurantConversionDirection} onChange={(event) => { setRestaurantConversionDirection(event.target.value); setRestaurantConversionRestaurantId(''); }}><option value="to_restaurant">{t('directionToRestaurant')}</option><option value="from_restaurant">{t('directionFromRestaurant')}</option></select></label><label>{t('restaurant')}<select required value={restaurantConversionRestaurantId} onChange={(event) => setRestaurantConversionRestaurantId(event.target.value)} disabled={noConversionEligiblePartners}><option value="">{t('selectRestaurant')}</option>{conversionEligiblePartners.map((partner) => <option key={partner.partnerId} value={partner.restaurantId || partner.partnerId}>{partner.restaurantName}{partner.city ? ` · ${partner.city}` : ''}</option>)}</select></label>{noConversionEligiblePartners && !sectionErrors.eligibility && <p className="ox-credit-panel-copy" role="status">{t('restaurantConversionNoneEligible')}</p>}<label>{t('amount')}<input required inputMode="decimal" value={restaurantConversionAmount} onChange={(event) => { setRestaurantConversionAmount(event.target.value); setCreatedRestaurantConversion(null); }} placeholder={amountPlaceholder(currency, railStatus?.currencyMetadata)} /></label><button type="submit" disabled={restaurantConversionSubmitting || noConversionEligiblePartners || (isFromRestaurantDirection && Boolean(sectionErrors.eligibility))}>{restaurantConversionSubmitting ? t('convertingRestaurantCredit') : t('convertRestaurantCredit')}</button></form>{createdRestaurantConversion?.id && <div className="ox-credit-created-hold"><strong>{t('restaurantConversionCompleted')}</strong><span>{t('restaurantConversionDetails', { source: money(createdRestaurantConversion.sourceAmountCents, createdRestaurantConversion.currencyCode), target: money(createdRestaurantConversion.convertedAmountCents, createdRestaurantConversion.currencyCode) })}</span><code>{createdRestaurantConversion.id}</code></div>}</section>
 
                   
             ) : (
@@ -1656,10 +1611,11 @@ accountStatus === 'active' && <section className="ox-credit-panel ox-credit-rest
               <div className="ox-credit-loading" role="status" aria-live="polite">{t('loadingAccount')}</div>
             ) : accountDetails ? (
               <dl className="ox-credit-details-list">
-                <div><dt>{t('redesign.accountNumber')}</dt><dd>{accountDetails.accountNumber || '—'}</dd><button type="button" className="ox-credit-detail-link" onClick={() => copyText(accountDetails.accountNumber, t('redesign.copied'))}>{t('redesign.copy')}</button></div>
-                <div><dt>{t('redesign.memberCode')}</dt><dd>{accountDetails.memberCode || '—'}</dd><button type="button" className="ox-credit-detail-link" onClick={() => copyText(accountDetails.memberCode, t('redesign.copied'))}>{t('redesign.copy')}</button></div>
+                {[{ key: 'accountNumber', label: t('redesign.accountNumber'), value: accountDetails.accountNumber }, { key: 'memberCode', label: t('redesign.memberCode'), value: accountDetails.memberCode }].map((field) => { const revealed = Boolean(revealedAccountFields[field.key]); const masked = field.value ? `••••${String(field.value).slice(-2)}` : '—'; return <div key={field.key}><dt>{field.label}</dt><dd>{revealed ? field.value : masked}</dd><button type="button" className="ox-credit-detail-link" aria-pressed={revealed} onClick={() => setRevealedAccountFields((current) => ({ ...current, [field.key]: !revealed }))}>{revealed ? t('redesign.hideNumber') : t('redesign.showNumber')}</button>{revealed && <button type="button" className="ox-credit-detail-link" onClick={() => copyText(field.value, t('redesign.copied'))}>{t('redesign.copy')}</button>}</div>; })}
                 <div><dt>{t('redesign.accountHolder')}</dt><dd>{accountDetails.accountHolderName || '—'}</dd></div>
               </dl>
+            ) : sectionErrors.accountDetails ? (
+              <SectionLoadError compact onRetry={() => setAccountDetailsRetry((n) => n + 1)} />
             ) : (
               <div className="ox-credit-empty"><ShieldCheck size={27} /><strong>{t('redesign.accountDetailsUnavailable')}</strong></div>
             )}
@@ -1675,6 +1631,7 @@ accountStatus === 'active' && <section className="ox-credit-panel ox-credit-rest
                 <button type="submit" disabled={letterBusy}>{letterBusy ? t('confirmingWithdrawal') : t('redesign.downloadLetter')}</button>
               </form>
             )}
+{sectionErrors.consent && !consentHistory ? <SectionLoadError compact onRetry={() => load({ quiet: true, currencyCode: selectedCurrency })} /> : null}
 {consentHistory && <section className="ox-credit-panel" aria-labelledby="credit-consent-history-heading"><div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('consentHistory.eyebrow')}</p><h2 id="credit-consent-history-heading">{t('consentHistory.title')}</h2></div></div><p className="ox-credit-panel-copy">{t('consentHistory.copy')}</p>{!consentHistory.consents.length && !consentHistory.disclosures.length ? <div className="ox-credit-empty"><ShieldCheck size={27} /><strong>{t('consentHistory.empty')}</strong></div> : <>{!!consentHistory.consents.length && <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('consentHistory.consentsTitle')}</strong><span>{consentHistory.consents.length}</span></div><div className="ox-credit-hold-list">{consentHistory.consents.map((row, index) => <article key={`${row.consentType}-${row.acceptedAt}-${index}`}><div><strong>{consentTypeLabel(row.consentType, t)}</strong><span>{t('consentHistory.versionLabel', { version: row.version })}</span><small>{t('consentHistory.acceptedAtLabel', { date: dateTime(row.acceptedAt, t) })}</small></div></article>)}</div></div>}{!!consentHistory.disclosures.length && <div className="ox-credit-hold-group"><div className="ox-credit-hold-group-title"><strong>{t('consentHistory.disclosuresTitle')}</strong><span>{consentHistory.disclosures.length}</span></div><div className="ox-credit-hold-list">{consentHistory.disclosures.map((row, index) => <article key={`${row.disclosureKind}-${row.acceptedAt}-${index}`}><div><strong>{disclosureKindLabel(row.disclosureKind, t)}</strong><span>{row.version !== null && row.version !== undefined ? t('consentHistory.versionLabel', { version: row.version }) : t('consentHistory.versionPending')}</span><small>{t('consentHistory.acceptedAtLabel', { date: dateTime(row.acceptedAt, t) })}</small></div></article>)}</div></div>}</>}</section>}
           <section className="ox-credit-panel ox-credit-error-policy" aria-labelledby="credit-error-policy-heading">
             <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('errorPolicyEyebrow')}</p><h2 id="credit-error-policy-heading">{t('errorPolicyTitle')}</h2></div><ShieldCheck size={20} /></div>
@@ -1695,82 +1652,18 @@ accountStatus === 'active' && <section className="ox-credit-panel ox-credit-rest
                   <div className="ox-credit-panel-heading"><div><p className="ox-credit-eyebrow">{t('partnerNetwork')}</p><h2>{t('whereSpend')}</h2></div><span className="ox-credit-count">{visiblePartners.length}{visiblePartners.length !== partners.length ? ` / ${partners.length}` : ''}</span></div>
                   <p className="ox-credit-panel-copy">{t('partnerNetworkCopy')}</p>
                   {accountStatus === 'active' && <form className="ox-credit-partner-filters" onSubmit={submitPartnerFilters}><label><Search size={15} /><input aria-label={t('searchEligible')} value={partnerSearch} onChange={(event) => setPartnerSearch(event.target.value)} placeholder={t('searchRestaurantCity')} /></label><select aria-label={t('searchEligible')} value={partnerOrderType} onChange={(event) => setPartnerOrderType(event.target.value)}><option value="">{t('allOrderTypes')}</option>{partnerOrderTypes.map((type) => <option key={type} value={type}>{localizeCreditOrderType(type, t)}</option>)}</select><button type="submit" className="ox-credit-partner-search" disabled={refreshing}>{refreshing ? t('searching') : t('search')}</button></form>}
-                  {accountStatus !== 'active' || (!partners.length && !hasPartnerFilters) ? <div className="ox-credit-empty"><Store size={27} />{accountStatus !== 'active' ? <><strong>{t('creditAccountStatus', { status: creditStatusLabel(accountStatus, t) })}</strong><span>{t('partnerHidden')}</span>{account?.statusReason && <span>{t('creditAccountStatusReason', { reason: account.statusReason })}</span>}{account?.statusChangedAt && <span>{t('creditAccountStatusChangedAt', { date: dateTime(account.statusChangedAt, t) })}</span>}<CreditDomainRecoveryLinks /></> : <><strong>{t('noPartnerRestaurants')}</strong><span>{t('creditBecomesSpendable')}</span></>}</div> : !visiblePartners.length ? <div className="ox-credit-empty"><Search size={27} /><strong>{t('noEligibleMatch')}</strong><span>{t('tryAnother')}</span><button type="button" className="ox-credit-clear-filters" onClick={clearPartnerFilters}>{t('clearFilters')}</button></div> : <><div className="ox-credit-partner-list">{visiblePartners.map((partner) => <article className="ox-credit-partner" key={partner.partnerId}><div className="ox-credit-partner-mark">{partner.logoUrl ? <img src={partner.logoUrl} alt="" /> : <Building2 size={21} />}</div><div className="ox-credit-partner-content"><div className="ox-credit-partner-title"><div><h3>{partner.restaurantName || t('partnerRestaurant')}</h3><span>{[partner.city, partner.state].filter(Boolean).join(', ') || t('locationNotListed')}</span></div><span className="ox-credit-eligible"><ShieldCheck size={14} /> {t('eligible')}</span></div><div className="ox-credit-tags">{(partner.allowedOrderTypes || []).map((type) => <span key={type}>{localizeCreditOrderType(type, t)}</span>)}{partner.hasCustomerEntitlement && <span>{t('customerEntitlement')}</span>}</div><p>{partner.customerTerms || t('termsFallback')}</p><div className="ox-credit-partner-meta"><span>{geographySummary(partner, t)}</span>{partnerLimit(partner, t)}{partner.dailyCustomerLimitCents ? <span>{t('dailyLimit', { amount: money(partner.dailyCustomerLimitCents, partner.currencyCode) })}</span> : null}{partner.lifetimeCustomerLimitCents ? <span>{t('lifetimeLimit', { amount: money(partner.lifetimeCustomerLimitCents, partner.currencyCode) })}</span> : null}{partner.allowedCategories?.length ? <span>{t('coveredCategories', { count: partner.allowedCategories.length })}</span> : null}</div>{partner.restaurantId ? <Link className="ox-credit-partner-link" to={`/restaurants/r/${partner.restaurantId}`}>{t('openMenu')} <ArrowUpRight size={14} /></Link> : null}</div></article>)}</div>{partnerPagination?.hasMore && <button type="button" className="ox-credit-load-more" onClick={loadMorePartners} disabled={loadingMorePartners}>{loadingMorePartners ? t('loadingMoreRestaurants') : t('showMoreRestaurants')}</button>}</>}
+                  {accountStatus !== 'active' || (!partners.length && !hasPartnerFilters) ? <div className="ox-credit-empty"><Store size={27} />{accountStatus !== 'active' ? <><strong>{t('creditAccountStatus', { status: creditStatusLabel(accountStatus, t) })}</strong><span>{t('partnerHidden')}</span>{account?.statusReason && <span>{t('creditAccountStatusReason', { reason: account.statusReason })}</span>}{account?.statusChangedAt && <span>{t('creditAccountStatusChangedAt', { date: dateTime(account.statusChangedAt, t) })}</span>}<CreditDomainRecoveryLinks /></> : sectionErrors.partners ? null : <><strong>{t('noPartnerRestaurants')}</strong><span>{t('creditBecomesSpendable')}</span></>}</div> : !visiblePartners.length && !sectionErrors.partners ? <div className="ox-credit-empty"><Search size={27} /><strong>{t('noEligibleMatch')}</strong><span>{t('tryAnother')}</span><button type="button" className="ox-credit-clear-filters" onClick={clearPartnerFilters}>{t('clearFilters')}</button></div> : <><div className="ox-credit-partner-list">{visiblePartners.map((partner) => <article className="ox-credit-partner" key={partner.partnerId}><div className="ox-credit-partner-mark">{partner.logoUrl ? <img src={partner.logoUrl} alt="" /> : <Building2 size={21} />}</div><div className="ox-credit-partner-content"><div className="ox-credit-partner-title"><div><h3>{partner.restaurantName || t('partnerRestaurant')}</h3><span>{[partner.city, partner.state].filter(Boolean).join(', ') || t('locationNotListed')}</span></div><span className="ox-credit-eligible"><ShieldCheck size={14} /> {t('eligible')}</span></div><div className="ox-credit-tags">{(partner.allowedOrderTypes || []).map((type) => <span key={type}>{localizeCreditOrderType(type, t)}</span>)}{partner.hasCustomerEntitlement && <span>{t('customerEntitlement')}</span>}</div><p>{partner.customerTerms || t('termsFallback')}</p><div className="ox-credit-partner-meta"><span>{geographySummary(partner, t)}</span>{partnerLimit(partner, t)}{partner.dailyCustomerLimitCents ? <span>{t('dailyLimit', { amount: money(partner.dailyCustomerLimitCents, partner.currencyCode) })}</span> : null}{partner.lifetimeCustomerLimitCents ? <span>{t('lifetimeLimit', { amount: money(partner.lifetimeCustomerLimitCents, partner.currencyCode) })}</span> : null}{partner.allowedCategories?.length ? <span>{t('coveredCategories', { count: partner.allowedCategories.length })}</span> : null}</div>{partner.restaurantId ? <Link className="ox-credit-partner-link" to={`/restaurants/r/${partner.restaurantId}`}>{t('openMenu')} <ArrowUpRight size={14} /></Link> : null}</div></article>)}</div>{partnerPagination?.hasMore && <button type="button" className="ox-credit-load-more" onClick={loadMorePartners} disabled={loadingMorePartners}>{loadingMorePartners ? t('loadingMoreRestaurants') : t('showMoreRestaurants')}</button>}</>}
                   <Link to="/restaurants" className="ox-credit-secondary-link">{t('browseParticipating')} <ArrowUpRight size={15} /></Link>
                 </section>
 
                 
           </CreditDrawer>
 
-          <CreditDrawer open={activeDrawer === 'statements'} onClose={closeDrawer} title={t('monthlyStatements')}>
-            {statementPeriods.length ? (
-!!statementPeriods.length && (
-                  <section className="ox-credit-panel ox-credit-statements-panel" aria-labelledby="credit-statements-heading">
-                    <div className="ox-credit-panel-heading">
-                      <div><p className="ox-credit-eyebrow">{t('statementArchiveEyebrow')}</p><h2 id="credit-statements-heading">{t('monthlyStatements')}</h2></div>
-                      <button type="button" className="ox-credit-load-more" onClick={() => setStatementPeriodsOpen((open) => !open)} aria-expanded={statementPeriodsOpen}>
-                        {statementPeriodsOpen ? t('hideStatements') : t('showStatements')}
-                      </button>
-                    </div>
-                    <p className="ox-credit-panel-copy">{t('monthlyStatementsCopy')}</p>
-                    {statementPeriodsOpen && (() => {
-                      const byYear = {};
-                      statementPeriods.forEach((period) => {
-                        (byYear[period.year] = byYear[period.year] || []).push(period);
-                      });
-                      return Object.keys(byYear).sort((a, b) => Number(b) - Number(a)).map((year) => (
-                        <div key={year} className="ox-credit-statement-year">
-                          <strong className="ox-credit-statement-year-label">{year}</strong>
-                          {byYear[year].map((period) => {
-                            // An issued original exists for this month: View
-                            // opens the immutable document (with amendment
-                            // state) and Download serves it, instead of
-                            // re-rendering the live interim report.
-                            const issued = issuedStatements[`${period.year}-${period.month}`];
-                            return (
-                              <div key={`${period.year}-${period.month}`} className="ox-credit-statement-row">
-                                <span>{new Date(period.year, period.month - 1, 1).toLocaleDateString(t.lng || undefined, { month: 'long' })} · {t('transactionsInMonth', { count: period.transactionCount })}</span>
-                                {issued && (
-                                  <span className={`ox-credit-statement-badge${issued.corrected || issued.superseded ? ' amended' : ''}`}>
-                                    {issued.corrected || issued.superseded ? t('statementAmended') : t('statementIssued')}
-                                  </span>
-                                )}
-                                <div className="ox-credit-statement-actions">
-                                  {issued ? (
-                                    <>
-                                      <Link
-                                        className="ox-credit-detail-link"
-                                        to={`/oxsteed-credit/statements/archive?currency=${encodeURIComponent(selectedCurrency)}&year=${period.year}&month=${period.month}`}
-                                      >{t('viewStatement')}</Link>
-                                      <button type="button" className="ox-credit-download" onClick={() => downloadIssuedStatement(issued, period)} disabled={downloading}><Download size={14} /> {t('downloadIssued')}</button>
-                                    </>
-                                  ) : (
-                                    <>
-                                      <button type="button" className="ox-credit-detail-link" onClick={() => viewPeriodStatement(period)}>{t('viewStatement')}</button>
-                                      <button type="button" className="ox-credit-download" onClick={() => downloadPeriodStatement(period)} disabled={downloading}><Download size={14} /> {t('downloadCsv')}</button>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      ));
-                    })()}
-                  </section>
-                )
-
-                
-            ) : (
-              <div className="ox-credit-empty"><Receipt size={27} /><strong>{t('redesign.noStatements')}</strong><span>{t('redesign.noStatementsCopy')}</span></div>
-            )}
-          </CreditDrawer>
-
           <CreditDrawer open={activeDrawer === 'more'} onClose={closeDrawer} title={t('redesign.more')}>
             <div className="ox-credit-menu-list">
               <button type="button" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('convert')}>{t('convertCredit')}</button>
               <button type="button" disabled={Boolean(moneyOutReason)} onClick={() => openDrawer('restaurantConvert')}>{t('convertRestaurantCredit')}</button>
-              <button type="button" onClick={() => openDrawer('statements')}>{t('monthlyStatements')}</button>
+              <button type="button" onClick={openStatements}>{t('monthlyStatements')}</button>
               <button type="button" onClick={() => openDrawer('account')}>{t('redesign.cardsAndAccount')}</button>
             </div>
             {moneyOutReason && <p className="ox-credit-blocked-note" role="status">{t(moneyOutReason === 'railPaused' ? 'redesign.moneyOutBlockedRail' : 'redesign.moneyOutBlockedAccount')}</p>}

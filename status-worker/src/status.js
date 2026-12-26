@@ -34,7 +34,7 @@ export function isStale(updatedAt, now = Date.now()) {
 // components, stale means Unknown, money unknowns advise caution.
 export function deriveHeadline(components, { stale = false } = {}) {
   const checked = components.filter((c) => c.state !== 'unknown').length;
-  const scope = `${checked} of ${components.length} components reporting; edge probes and app heartbeats`;
+  const scope = `${checked} of ${components.length} components reporting; measured probe vantages and app heartbeats only`;
   if (stale) return { state: 'unknown', title: 'Status unknown: checks are stale', scope };
   const major = components.filter((c) => c.state === 'major_outage');
   if (major.length) return { state: 'major_outage', title: `Major outage: ${major.map((c) => c.name).join(', ')}`, scope };
@@ -126,6 +126,12 @@ export function publicComponent(c, extra = {}) {
   return {
     id: c.id, name: c.name, description: c.description, state: c.state || 'unknown',
     probeType: c.probe, dependencies: c.dependencies || [], money: Boolean(c.money),
+    // Plain-language probe location (spec 3.3): heartbeat components are
+    // proven by the app heartbeat, everything else by named vantages.
+    probeLocation: c.probe === 'heartbeat'
+      ? 'app heartbeat'
+      : Object.keys(c.vantageStates || { 'cloudflare-edge': 1 }).join(', '),
+    vantageStates: c.vantageStates || null,
     latency: extra.latency || { p50: null, p95: null, p99: null, samples: 0 },
     uptime90d: extra.uptime90d ?? null, historySince: extra.historySince ?? null,
     bars: extra.bars || [], since: extra.since ?? null,

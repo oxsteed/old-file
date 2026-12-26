@@ -8,6 +8,7 @@ import { getPublicSiteUrl } from '../utils/seoDescription';
 import { ensureLegalContentLoaded } from '../i18n';
 import { TermsBlocks } from './terms/TermsBlocks';
 import type { TermsBlock } from './terms/termsTypes';
+import { Search } from 'lucide-react';
 import { SuggestDropdown } from '../components/SuggestDropdown';
 import './LegalPolicyPage.css';
 
@@ -26,7 +27,8 @@ function isLegalContentFile(x: unknown): x is LegalContentFile {
     typeof x === 'object' &&
     x !== null &&
     'sections' in x &&
-    typeof (x as LegalContentFile).sections === 'object'
+    typeof (x as LegalContentFile).sections === 'object' &&
+    (x as LegalContentFile).sections !== null && !Array.isArray((x as LegalContentFile).sections)
   );
 }
 
@@ -45,6 +47,7 @@ function firstParagraphText(blocks: TermsBlock[]): string {
   if (paragraph.text) return paragraph.text;
   return (paragraph.segments || [])
     .map((segment) => {
+      if (segment === null) return '';
       if (typeof segment === 'string') return segment;
       if ('strong' in segment) return segment.strong;
       if ('mailto' in segment) return segment.mailto;
@@ -71,6 +74,10 @@ type LegalPolicyPageProps = {
   embedded?: boolean;
   contentOverride?: LegalContentFile | null;
   updatedLabel?: string | null;
+  titleOverride?: string;
+  statusOverride?: 'loading' | 'error' | 'empty';
+  statusMessage?: string;
+  onRetry?: () => void;
 };
 
 export default function LegalPolicyPage({
@@ -83,35 +90,50 @@ export default function LegalPolicyPage({
   embedded = false,
   contentOverride = null,
   updatedLabel = null,
+  titleOverride,
+  statusOverride,
+  statusMessage,
+  onRetry,
 }: LegalPolicyPageProps) {
   const { t, i18n } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
-  const [legalContentReady, setLegalContentReady] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const lang = (i18n.resolvedLanguage || i18n.language || 'en').split(/[-_]/)[0].toLowerCase();
+  const scope = `${lang}:${retryNonce}`;
+  const [loaded, setLoaded] = useState<{scope: string; status: 'ready' | 'error'} | null>(null);
+  const contentStatus = loaded?.scope === scope ? loaded.status : 'loading';
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [target, setTarget] = useState<{ id: string; focus: boolean } | null>(null);
+  const pk = (suffix: string) => `${i18nPrefix}.${suffix}`;
+  const title = titleOverride || t(pk('title'));
 
   useEffect(() => {
+    if (contentOverride || statusOverride || lang === 'en') return;
     let active = true;
-    setLegalContentReady(false);
-    void ensureLegalContentLoaded(i18n.resolvedLanguage || i18n.language).then(() => {
-      if (active) setLegalContentReady(true);
-    });
+    void ensureLegalContentLoaded(lang)
+      .then(() => {
+        if (!isLegalContentFile(i18n.getResource(lang, 'translation', contentKey))) throw new Error('Legal locale unavailable');
+        if (active) setLoaded({ scope, status: 'ready' });
+      })
+      .catch(() => { if (active) setLoaded({ scope, status: 'error' }); });
     return () => { active = false; };
-  }, [i18n.language, i18n.resolvedLanguage]);
+  }, [i18n, lang, scope, contentKey, contentOverride, statusOverride]);
 
-  const pk = (suffix: string) => `${i18nPrefix}.${suffix}`;
-
-  const legalData = useMemo((): LegalContentFile => {
+  const legalData = useMemo((): LegalContentFile | null => {
+    if (statusOverride) return null;
     if (contentOverride) return contentOverride;
-    if (!legalContentReady) return fallbackContent;
-    const raw = t(contentKey, { returnObjects: true });
-    if (isLegalContentFile(raw)) return raw;
-    return fallbackContent;
-  }, [t, i18n.language, contentKey, fallbackContent, legalContentReady, contentOverride]);
+    if (lang === 'en') return fallbackContent;
+    if (contentStatus !== 'ready') return null;
+    const raw = i18n.getResource(lang, 'translation', contentKey);
+    return isLegalContentFile(raw) ? raw : null;
+  }, [i18n, lang, contentKey, fallbackContent, contentStatus, contentOverride, statusOverride]);
+  const status = statusOverride || (legalData ? 'ready' : contentStatus === 'error' ? 'error' : 'loading');
 
   const sectionMeta = useMemo(
     () =>
-      sectionIds.map((id) => {
+      sectionIds.filter((id) => Boolean(legalData?.sections[String(id)]?.blocks?.length)).map((id) => {
         const key = String(id);
-        const sec = legalData.sections[key];
+        const sec = legalData?.sections[key];
         return {
           id,
           match: (sec?.search ?? '').toLowerCase(),
@@ -122,7 +144,7 @@ export default function LegalPolicyPage({
   );
 
   const metaDescription = useMemo(
-    () => firstParagraphText(legalData.sections['1']?.blocks ?? []),
+    () => firstParagraphText(legalData?.sections['1']?.blocks ?? []),
     [legalData],
   );
 
@@ -134,7 +156,7 @@ export default function LegalPolicyPage({
     const matched = sectionMeta
       .filter(({ id, match }) => {
         if (String(id) === q) return true;
-        return match.includes(q);
+        return match.replace(/\s+/g, ' ').includes(q);
       })
       .map((x) => x.id);
     return matched.length ? new Set(matched) : new Set<number>();
@@ -152,157 +174,133 @@ export default function LegalPolicyPage({
   const sectionHidden = (id: number) =>
     visibleSectionIds !== null && !visibleSectionIds.has(id);
 
-  const lastScrolledFirstId = useRef<number | null>(null);
-
-  // Typeahead items for the in-page search: every section heading.
   const sectionSuggestItems = useMemo(
-    () =>
-      tocLinks.map(({ id, label }) => ({
-        id: `${sectionAnchorPrefix}-${id}`,
-        title: label,
-      })),
+    () => tocLinks.map(({ id, label }) => ({ id: `${sectionAnchorPrefix}-${id}`, title: label })),
     [tocLinks, sectionAnchorPrefix]
   );
 
-  const handleSectionSelect = (item: { id: string; title: string }) => {
-    setSearchQuery(item.title || '');
-    if (item.id) {
-      globalThis.document
-        .getElementById(item.id)
-        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+  const revealSection = (id: string, focus = true) => {
+    setSearchQuery('');
+    rootRef.current?.querySelector('details[open]')?.removeAttribute('open');
+    setTarget({ id, focus });
+    if (!embedded && window.location.hash !== `#${id}`) window.location.hash = id;
   };
+  const handleSectionSelect = (item: {id: string; title: string}) => revealSection(item.id);
+
+  // Keep native full-page hash semantics (including Back/Forward and initial
+  // deep links). In the embedded reader the dialog scrolls without altering
+  // the hash or making an extra modal history entry.
   useEffect(() => {
-    if (visibleSectionIds === null) {
-      lastScrolledFirstId.current = null;
-      return;
+    if (embedded || !legalData) return;
+    const syncHash = () => {
+      const id = window.location.hash.slice(1);
+      if (sectionIds.some((n) => id === `${sectionAnchorPrefix}-${n}`)) {
+        setSearchQuery('');
+        setTarget((current) => current?.id === id ? current : { id, focus: false });
+      }
+    };
+    syncHash();
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, [embedded, legalData, sectionIds, sectionAnchorPrefix]);
+  useEffect(() => {
+    if (!target || !legalData || searchQuery) return;
+    const section = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('section[id]') || [])
+      .find((node) => node.id === target.id);
+    if (section) {
+      const frame = requestAnimationFrame(() => {
+        if (target.focus) section.focus({preventScroll: true});
+        section.scrollIntoView({ block: 'start', behavior: 'auto' });
+        setTarget(null);
+      });
+      return () => cancelAnimationFrame(frame);
     }
-    const firstId = sectionIds.find((m) => visibleSectionIds.has(m));
-    if (firstId === undefined) {
-      lastScrolledFirstId.current = null;
-      return;
-    }
-    if (lastScrolledFirstId.current === firstId) return;
-    lastScrolledFirstId.current = firstId;
-    globalThis.document
-      .getElementById(`${sectionAnchorPrefix}-${firstId}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [visibleSectionIds, sectionIds, sectionAnchorPrefix]);
+  }, [target, legalData, searchQuery]);
 
   const searchInputId = `${sectionAnchorPrefix}-search`;
-
-  // Inside a modal the table of contents scrolls the dialog body instead
-  // of writing a hash entry, so Back still closes the modal in one step.
-  // The full page keeps native hash links for deep linking.
+  const sectionHref = (id: number) => `${embedded ? (contentKey === 'privacyContent' ? '/privacy' : '/terms') : ''}#${sectionAnchorPrefix}-${id}`;
   const handleTocClick = (event: ReactMouseEvent<HTMLAnchorElement>, id: number) => {
-    if (!embedded) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    event.currentTarget.closest('details')?.removeAttribute('open');
-    globalThis.document
-      .getElementById(`${sectionAnchorPrefix}-${id}`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    revealSection(`${sectionAnchorPrefix}-${id}`);
   };
 
   return (
     <PageShell hideNav={embedded} hideFooter={embedded} mainId={embedded ? 'media-legal-content' : 'main-content'}>
       {/* Embedded in a modal over another page, this document must not
           claim the tab title or canonical URL of the page underneath. */}
-      {!embedded && <PageMeta title={t(pk('title'))} description={metaDescription} />}
+      {!embedded && <PageMeta title={title} description={metaDescription} />}
       {/* SEO: BreadcrumbList for the legal pages rendered by this component
           (terms, privacy). The title is the page's own rendered H1 text and
           the URL is the page's real route path. */}
       {!embedded && <JsonLd data={buildBreadcrumbList([
         { name: 'Home', url: `${getPublicSiteUrl()}/` },
-        { name: t(pk('title')), url: `${getPublicSiteUrl()}${typeof window !== 'undefined' ? window.location.pathname : ''}` },
+        { name: title, url: `${getPublicSiteUrl()}${typeof window !== 'undefined' ? window.location.pathname : ''}` },
       ])} />}
-      <div className="min-h-screen bg-gray-950 text-gray-300 flex flex-col">
-        <div className="bg-gradient-to-r from-orange-600/20 via-orange-500/10 to-transparent border-b border-gray-800">
-          <div className="max-w-4xl mx-auto px-4 py-10 flex items-center gap-4">
-            <div className="bg-orange-500/20 p-3 rounded-xl">
-              <HeroIcon className="w-8 h-8 text-orange-400" />
-            </div>
-            <div>
-              <h1 className="text-3xl font-bold text-white">{t(pk('title'))}</h1>
-              <p className="text-gray-400 text-sm mt-1">{updatedLabel || t(pk('lastUpdated'))}</p>
-              {i18n.language !== 'en' && (
-                <p className="text-gray-500 text-xs mt-2 max-w-xl">
-                  {t(pk('translationDisclaimer'))}
-                </p>
-              )}
+      <div ref={rootRef} className={`legal-policy-experience${embedded ? ' legal-policy-embedded' : ''}`} dir={i18n.dir()} lang={lang}>
+        <header className="legal-policy-hero">
+          <div className="legal-policy-hero-inner">
+            <div className="legal-policy-icon" aria-hidden="true"><HeroIcon className="legal-policy-glyph" /></div>
+            <div className="legal-policy-heading">
+              <h1>{title}</h1>
+              {status === 'ready' && <p className="legal-policy-updated">{updatedLabel || t(pk('lastUpdated'))}</p>}
+              {status === 'ready' && lang !== 'en' && <p className="legal-policy-disclaimer">{t(pk('translationDisclaimer'))}</p>}
             </div>
           </div>
-        </div>
+        </header>
 
-        <div className="flex-1">
-          <div className="max-w-6xl mx-auto px-4 py-12 flex gap-10 items-start">
-            <aside
-              className="sticky top-20 shrink-0 w-52 max-lg:hidden"
-              aria-label={t(pk('onThisPageAria'))}
-            >
-              <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">
-                {t(pk('onThisPage'))}
-              </p>
-              <nav className="flex flex-col gap-1 text-sm">
+        {status !== 'ready' ? (
+          <div className="legal-policy-state" role={status === 'error' ? 'alert' : 'status'}>
+            <p>{statusMessage || t(status === 'error' ? 'common.errorLoading' : 'common.loading')}</p>
+            {status === 'error' && <button type="button" className="legal-policy-button" onClick={statusOverride && onRetry ? onRetry : (() => setRetryNonce((n) => n + 1))} data-track="ui.c56180cb05.3">{t('common.retry')}</button>}
+          </div>
+        ) : (
+          <div className="legal-policy-grid">
+            <aside className="legal-policy-sidebar" aria-label={t(pk('onThisPageAria'))}>
+              <h2 className="legal-policy-toc-title">{t(pk('onThisPage'))}</h2>
+              <nav className="legal-policy-toc">
                 {tocLinks.map(({ id, label }) => (
-                  <a
-                    key={id}
-                    href={`#${sectionAnchorPrefix}-${id}`}
-                    onClick={(event) => handleTocClick(event, id)}
-                    className="text-gray-400 hover:text-orange-400" data-track="ui.c56180cb05.1"
-                  >
-                    {label}
-                  </a>
+                  <a key={id} href={sectionHref(id)} onClick={(event) => handleTocClick(event, id)} data-track="ui.c56180cb05.1">{label}</a>
                 ))}
               </nav>
             </aside>
-            <div className="flex-1 min-w-0 text-sm leading-relaxed">
-              {embedded && (
-                <details className="legal-toc-collapsed">
-                  <summary>{t(pk('onThisPage'))}</summary>
-                  <nav aria-label={t(pk('onThisPageAria'))}>
-                    {tocLinks.map(({ id, label }) => (
-                      <a
-                        key={id}
-                        href={`#${sectionAnchorPrefix}-${id}`}
-                        onClick={(event) => handleTocClick(event, id)} data-track="ui.c56180cb05.2"
-                      >
-                        {label}
-                      </a>
-                    ))}
-                  </nav>
-                </details>
-              )}
-              <SuggestDropdown
-                id={searchInputId}
-                className="sd-theme-dark w-full mb-8"
-                items={sectionSuggestItems}
-                value={searchQuery}
-                onQueryChange={setSearchQuery}
-                onSelect={handleSectionSelect}
-                recentsKey={`oxsteed_legal_search_recents_${sectionAnchorPrefix}`}
-                placeholder={t(pk('searchPlaceholder'))}
-                ariaLabel={t(pk('searchLabel'))}
-              />
+            <article className="legal-policy-document" aria-label={title}>
+              <details className="legal-toc-collapsed">
+                <summary>{t(pk('onThisPage'))}</summary>
+                <nav className="legal-policy-toc" aria-label={t(pk('onThisPageAria'))}>
+                  {tocLinks.map(({ id, label }) => (
+                    <a key={id} href={sectionHref(id)} onClick={(event) => handleTocClick(event, id)} data-track="ui.c56180cb05.2">{label}</a>
+                  ))}
+                </nav>
+              </details>
+              <div className="legal-policy-search">
+                <label htmlFor={searchInputId}>{t(pk('searchLabel'))}</label>
+                <div className="legal-policy-search-row">
+                  <div className="legal-policy-search-control">
+                    <Search aria-hidden="true" className="legal-policy-search-icon" />
+                    <SuggestDropdown id={searchInputId} inputId={searchInputId}
+                      className="legal-policy-suggest"
+                      items={sectionSuggestItems} value={searchQuery}
+                      onQueryChange={setSearchQuery} onSelect={handleSectionSelect}
+                      recentsKey={`oxsteed_legal_search_recents_${sectionAnchorPrefix}`}
+                      placeholder={t(pk('searchPlaceholder'))} ariaLabel={t(pk('searchLabel'))} />
+                  </div>
+                  {searchQuery && <button type="button" className="legal-policy-secondary" onClick={() => setSearchQuery('')} data-track="ui.c56180cb05.4">{t('common.reset')}</button>}
+                </div>
+                {visibleSectionIds?.size === 0 && <p className="legal-policy-no-results" role="status">{t('common.noResults')}</p>}
+              </div>
               {sectionIds.map((id) => {
-                const sec = legalData.sections[String(id)];
+                const sec = legalData?.sections[String(id)];
                 if (!sec?.blocks?.length) return null;
                 return (
-                  <section
-                    key={id}
-                    id={`${sectionAnchorPrefix}-${id}`}
-                    hidden={sectionHidden(id)}
-                    className="mb-8"
-                  >
-                    <TermsBlocks
-                      blocks={sec.blocks}
-                      emailLabel={t(pk('emailLabel'))}
-                    />
+                  <section key={id} id={`${sectionAnchorPrefix}-${id}`} hidden={sectionHidden(id)} className="legal-policy-section" tabIndex={-1} aria-label={mainTocLabel(sec.blocks)}>
+                    <TermsBlocks blocks={sec.blocks} emailLabel={t(pk('emailLabel'))} />
                   </section>
                 );
               })}
-            </div>
+            </article>
           </div>
-        </div>
+        )}
       </div>
     </PageShell>
   );

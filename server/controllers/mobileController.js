@@ -3,17 +3,12 @@ const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
 const {
   isInvoicePayer,
-  stripeInvoiceCurrency,
   businessInvoiceStripeConnectEnabled,
   invoiceBalanceCents: sharedInvoiceBalanceCents,
 } = require('../utils/businessInvoiceHelpers');
-const { withTransaction } = require('../utils/transaction');
 const {
   createOrReuseInvoicePaymentIntent,
-  resolveInvoiceStripeConnectDestination,
-  assertConnectDestinationReady,
-  assertPaymentIntentMatchesInvoice,
-  applyInvoiceCardPayment,
+  confirmLinkedInvoiceCardPayment,
 } = require('../services/businessInvoiceStripeConnectService');
 const { uploadFile, getPublicUrl, deleteFile } = require('../utils/storage');
 const countriesUtil = require('../utils/countries');
@@ -26,6 +21,7 @@ const {
 const logger = require('../utils/logger');
 const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
+const { userContactColumns } = require('../security/contactFields');
 const accessService = require('../services/access/accessService');
 const accessFlags = require('../services/access/flags');
 const { isHelperActor } = require('../middleware/requireAccess');
@@ -553,13 +549,9 @@ exports.createInvoicePaymentIntent = async (req, res, next) => {
       throw new AppError('Invoice is already paid', 409, 'invoice_already_paid');
     }
 
-    const idempotencyKey = normalizeString(req.body?.idempotencyKey, 160)
-      || `invoice-card:${invoice.id}:${req.user.id}:${balanceCents}`;
-
     const { paymentIntent, balanceCents: intentCents, connect } = await createOrReuseInvoicePaymentIntent({
       invoice,
-      payerUserId: req.user.id,
-      idempotencyKey,
+      payerUser: req.user,
     });
 
     res.json({
@@ -595,31 +587,13 @@ exports.confirmInvoicePayment = async (req, res, next) => {
       });
     }
 
-    const connect = assertConnectDestinationReady(
-      await resolveInvoiceStripeConnectDestination(invoice),
-    );
-    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
-    const expectedAmountCents = invoiceBalanceCents(invoice);
-    const check = assertPaymentIntentMatchesInvoice({
-      paymentIntent,
-      invoice,
-      payerUserId: req.user.id,
-      connect,
-      expectedAmountCents,
+    const result = await confirmLinkedInvoiceCardPayment({
+      invoiceId: invoice.id, payerUser: req.user, paymentIntentId,
     });
-    if (!check.ok) {
-      return res.status(409).json({
-        success: false,
-        error: `Payment status: ${paymentIntent.status}`,
-        status: paymentIntent.status,
-      });
+    if (!result.ok) {
+      return res.status(409).json({ success: false, error: `Payment status: ${result.status}`, status: result.status });
     }
-
-    const amountPaid = expectedAmountCents / 100;
-    const updated = await withTransaction(pool, (client) => applyInvoiceCardPayment(client, {
-      invoiceId: invoice.id,
-      amountDollars: amountPaid,
-    }));
+    const updated = result.invoice;
 
     res.json({
       success: true,
@@ -1085,9 +1059,14 @@ exports.updateMobileProfile = async (req, res, next) => {
       }
     }
 
+    // D-3100: a supplied phone dual-writes ciphertext + blind index;
+    // an omitted phone keeps the existing representations.
+    const contact = phone ? userContactColumns(req.user.id, { phone }) : null;
     const { rows: [updated] } = await client.query(
       `UPDATE users
           SET phone = CASE WHEN $1::text IS NULL THEN phone ELSE $1 END,
+              phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $9 END,
+              phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $10 END,
               preferred_language = CASE WHEN $2::text IS NULL THEN preferred_language ELSE $2 END,
               country = CASE WHEN $3::text IS NULL THEN country ELSE $3 END,
               address_line1 = CASE WHEN $4::text IS NULL THEN address_line1 ELSE $4 END,
@@ -1098,7 +1077,7 @@ exports.updateMobileProfile = async (req, res, next) => {
         WHERE id = $8
         RETURNING *`,
       [
-        phone === undefined ? null : phone,
+        contact ? contact.phone : null,
         preferredLanguage === undefined ? null : preferredLanguage,
         country === undefined ? null : country,
         addressLine1 === undefined ? null : addressLine1,
@@ -1106,6 +1085,8 @@ exports.updateMobileProfile = async (req, res, next) => {
         state === undefined ? null : state,
         zip === undefined ? null : zip,
         req.user.id,
+        contact ? contact.phone_encrypted : null,
+        contact ? contact.phone_blind_index : null,
       ]
     );
     if (!updated) {

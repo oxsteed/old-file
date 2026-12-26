@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
@@ -17,6 +17,9 @@ import axios from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import '../styles/ConsultingExperience.css';
+import './ConsultantWorkspace.css';
 
 const DAYS_OF_WEEK = [
   { value: 0, labelKey: 'consultantAvailabilityPage.dayLabels.sunday' },
@@ -35,32 +38,32 @@ function formatTimeRange(startTime, endTime, t, locale) {
   return `${start.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })} - ${end.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })}`;
 }
 
-function SummaryCard({ icon: Icon, label, value, hint, accent = 'text-white' }) {
+function SummaryCard({ icon: Icon, label, value, hint, accent = 'text-fg-white' }) {
   return (
-    <div className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
+    <div className="co-card p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-500">{label}</span>
-        <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-          <Icon className="h-4.5 w-4.5 text-gray-300" />
+        <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-gray-muted">{label}</span>
+        <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
+          <Icon className="h-4.5 w-4.5 text-fg-gray" />
         </div>
       </div>
       <div className={`text-3xl font-semibold ${accent}`}>{value}</div>
-      <p className="mt-2 text-sm leading-6 text-gray-500">{hint}</p>
+      <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{hint}</p>
     </div>
   );
 }
 
 function SectionPanel({ icon: Icon, eyebrow, title, children, aside = null }) {
   return (
-    <section className="rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
+    <section className="co-card p-5 lg:p-6">
       <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-            <Icon className="h-5 w-5 text-gray-300" />
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
+            <Icon className="h-5 w-5 text-fg-gray" />
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{eyebrow}</p>
-            <h2 className="text-2xl font-semibold text-white">{title}</h2>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{eyebrow}</p>
+            <h2 className="text-2xl font-semibold text-fg-white">{title}</h2>
           </div>
         </div>
         {aside}
@@ -71,12 +74,18 @@ function SectionPanel({ icon: Icon, eyebrow, title, children, aside = null }) {
 }
 
 export default function ConsultantAvailabilityPage() {
-  const { t, i18n } = useTranslation();
   const { user } = useAuth();
-  const consultantId = user?.id;
+  return <AvailabilityWorkspace key={JSON.stringify([user?.id, user?.role, currentAuthEpoch()])} consultantId={user?.id} />;
+}
+function AvailabilityWorkspace({consultantId}) {
+  const { t, i18n } = useTranslation();
   const [availability, setAvailability] = useState([]);
   const [blockedDates, setBlockedDates] = useState([]);
+  const [availabilityState, setAvailabilityState] = useState('loading');
+  const [blockedState, setBlockedState] = useState('loading');
   const [loading, setLoading] = useState(false);
+  const mounted=useRef(true), epoch=useRef(currentAuthEpoch()), lock=useRef(false), sequence=useRef({availability:0,blocked:0});
+  const current=()=>mounted.current&&isCurrentAuthEpoch(epoch.current);
   const [newAvailability, setNewAvailability] = useState({
     dayOfWeek: 1,
     startTime: '09:00',
@@ -89,92 +98,83 @@ export default function ConsultantAvailabilityPage() {
   });
 
   useEffect(() => {
-    if (!consultantId) return;
-    loadAvailability();
-    loadBlockedDates();
+    mounted.current=true;
+    if (consultantId) { loadAvailability(); loadBlockedDates(); }
+    return () => { mounted.current=false; sequence.current.availability++; sequence.current.blocked++; };
   }, [consultantId]);
 
-  const loadAvailability = async () => {
-    if (!consultantId) return;
+  async function loadAvailability() {
+    if (!consultantId || !current()) return;
+    const ticket=++sequence.current.availability;
+    setAvailabilityState('loading');
     try {
-      setLoading(true);
-      const response = await axios.get(`/scheduling/consultants/${consultantId}/availability`);
-      setAvailability(response.data || []);
-    } catch (err) {
-      toast.error(t('consultantAvailabilityPage.errorLoadingAvailability') || t('common.errorLoading'));
+      const {data}=await axios.get(`/scheduling/consultants/${consultantId}/availability`);
+      if(!current()||ticket!==sequence.current.availability)return;
+      if(!Array.isArray(data))throw new Error('Invalid response');
+      setAvailability(data);
+      setAvailabilityState('ready');
+    } catch {
+      if(current()&&ticket===sequence.current.availability)setAvailabilityState('error');
+    }
+  }
+  async function loadBlockedDates() {
+    if (!consultantId || !current()) return;
+    const ticket=++sequence.current.blocked;
+    setBlockedState('loading');
+    try {
+      const {data}=await axios.get(`/scheduling/consultants/${consultantId}/blocked-dates`);
+      if(!current()||ticket!==sequence.current.blocked)return;
+      if(!Array.isArray(data))throw new Error('Invalid response');
+      setBlockedDates(data);
+      setBlockedState('ready');
+    } catch {
+      if(current()&&ticket===sequence.current.blocked)setBlockedState('error');
+    }
+  }
+  const chooseDay=day=>{
+    const existing=availability.find(slot=>Number(slot.day_of_week)===day);
+    setNewAvailability({dayOfWeek:day,startTime:existing?.start_time?.slice(0,5)||'09:00',endTime:existing?.end_time?.slice(0,5)||'17:00',isActive:existing?.is_active??true});
+  };
+  useEffect(()=>{
+    if(availabilityState==='ready')chooseDay(newAvailability.dayOfWeek);
+  },[availabilityState]);
+
+  async function mutate(action,reload,success,error) {
+    if(!consultantId||lock.current||!current())return;
+    lock.current=true;setLoading(true);
+    try {
+      await action();
+      if(!current())return;
+      toast.success(t(success));
+      await reload();
+    } catch {
+      if(current())toast.error(t(error));
     } finally {
-      setLoading(false);
+      lock.current=false;
+      if(current())setLoading(false);
     }
-  };
-
-  const loadBlockedDates = async () => {
-    if (!consultantId) return;
-    try {
-      const response = await axios.get(`/scheduling/consultants/${consultantId}/blocked-dates`);
-      setBlockedDates(response.data || []);
-    } catch (err) {
-      toast.error(t('consultantAvailabilityPage.errorLoadingBlockedDates') || t('common.errorLoading'));
+  }
+  const handleSaveAvailability=()=>{
+    if(availabilityState!=='ready')return;
+    if(!newAvailability.startTime||!newAvailability.endTime||newAvailability.startTime>=newAvailability.endTime) {
+      toast.error(t('consultingWorkspace.endAfterStart')); return;
     }
+    return mutate(()=>axios.post(`/scheduling/consultants/${consultantId}/availability`,newAvailability),loadAvailability,'scheduling.availabilitySaved','consultantAvailabilityPage.errorSavingAvailability');
   };
-
-  const handleSaveAvailability = async () => {
-    if (!consultantId || loading) return;
-    try {
-      if (!newAvailability.startTime || !newAvailability.endTime) {
-        toast.error(t('consultantAvailabilityPage.errorTimeRange'));
-        return;
-      }
-
-      setLoading(true);
-      await axios.post(`/scheduling/consultants/${consultantId}/availability`, newAvailability);
-      toast.success(t('scheduling.availabilitySaved'));
-      setNewAvailability({
-        dayOfWeek: 1,
-        startTime: '09:00',
-        endTime: '17:00',
-        isActive: true,
-      });
-      await loadAvailability();
-    } catch (err) {
-      toast.error(t('consultantAvailabilityPage.errorSavingAvailability') || t('common.errorUpdating'));
-    } finally {
-      setLoading(false);
-    }
+  const handleAddBlockedDate=()=>{
+    if(blockedState!=='ready')return;
+    if(!newBlockedDate.blockedDate){toast.error(t('consultantAvailabilityPage.dateRequired'));return;}
+    return mutate(async()=>{
+      await axios.post(`/scheduling/consultants/${consultantId}/blocked-dates`,newBlockedDate);
+      if(current())setNewBlockedDate({blockedDate:'',reason:''});
+    },loadBlockedDates,'scheduling.blockedDateAdded','consultantAvailabilityPage.errorAddingBlockedDate');
   };
-
-  const handleAddBlockedDate = async () => {
-    if (!consultantId || loading) return;
-    try {
-      if (!newBlockedDate.blockedDate) {
-        toast.error(t('consultantAvailabilityPage.dateRequired'));
-        return;
-      }
-
-      setLoading(true);
-      await axios.post(`/scheduling/consultants/${consultantId}/blocked-dates`, newBlockedDate);
-      toast.success(t('scheduling.blockedDateAdded'));
-      setNewBlockedDate({ blockedDate: '', reason: '' });
-      await loadBlockedDates();
-    } catch (err) {
-      toast.error(t('consultantAvailabilityPage.errorAddingBlockedDate') || t('common.errorUpdating'));
-    } finally {
-      setLoading(false);
-    }
+  const handleRemoveBlockedDate=dateId=>{
+    if(blockedState!=='ready'||!blockedDates.some(date=>date.id===dateId))return;
+    return mutate(()=>axios.delete(`/scheduling/consultants/${consultantId}/blocked-dates/${dateId}`),loadBlockedDates,'scheduling.blockedDateRemoved','consultantAvailabilityPage.errorRemovingBlockedDate');
   };
-
-  const handleRemoveBlockedDate = async (dateId) => {
-    if (!consultantId) return;
-    try {
-      setLoading(true);
-      await axios.delete(`/scheduling/consultants/${consultantId}/blocked-dates/${dateId}`);
-      toast.success(t('scheduling.blockedDateRemoved'));
-      await loadBlockedDates();
-    } catch (err) {
-      toast.error(t('consultantAvailabilityPage.errorRemovingBlockedDate') || t('common.errorUpdating'));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const unavailable=value=>value==='error'?'—':'…';
+  const dateLabel=(date,options)=>new Date(String(date).slice(0,10)+'T00:00:00Z').toLocaleDateString(i18n.language,{timeZone:'UTC',...options});
 
   const slotsByDay = useMemo(() => {
     const grouped = new Map();
@@ -193,8 +193,9 @@ export default function ConsultantAvailabilityPage() {
   );
 
   const nextBlockedDate = useMemo(() => {
-    const sorted = [...blockedDates].sort((a, b) => new Date(a.blocked_date) - new Date(b.blocked_date));
-    return sorted[0] || null;
+    const sorted = [...blockedDates].sort((a, b) => String(a.blocked_date).localeCompare(String(b.blocked_date)));
+    const today=new Date().toISOString().slice(0,10);
+    return sorted.find(row=>String(row.blocked_date).slice(0,10)>=today) || null;
   }, [blockedDates]);
 
   return (
@@ -205,19 +206,19 @@ export default function ConsultantAvailabilityPage() {
         url={`${window.location.origin}/consultant-availability`}
       />
 
-      <div className="min-h-screen bg-[#06080d] text-gray-100">
+      <div className="consulting-experience co-availability min-h-screen">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-          <section className="overflow-hidden rounded-[34px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.2),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(14,165,233,0.12),_transparent_26%),#0d1016] p-6 lg:p-8">
+          <section className="co-header co-card p-5 lg:p-8">
             <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
               <div className="max-w-3xl">
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-orange-200">
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line-orange-500/60 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                   <CalendarClock className="h-3.5 w-3.5" />
                   {t('consultantAvailabilityPage.badge')}
                 </div>
-                <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
+                <h1 className="text-3xl font-semibold tracking-tight text-fg-white lg:text-4xl">
                   {t('consultantAvailabilityPage.heading')}
                 </h1>
-                <p className="mt-4 text-sm leading-7 text-gray-300 lg:text-base">
+                <p className="mt-4 text-sm leading-7 text-fg-gray lg:text-base">
                   {t('consultantAvailabilityPage.intro')}
                 </p>
               </div>
@@ -225,7 +226,7 @@ export default function ConsultantAvailabilityPage() {
               <div className="flex flex-wrap gap-3">
                 <Link
                   to="/consulting/contractor-dashboard"
-                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-gray-500 hover:text-white"
+                  className="co-secondary inline-flex items-center gap-2"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   {t('consultantAvailabilityPage.backToDashboard')}
@@ -238,36 +239,36 @@ export default function ConsultantAvailabilityPage() {
             <SummaryCard
               icon={Clock3}
               label={t('consultantAvailabilityPage.summaryActiveDays')}
-              value={loading ? '...' : activeDaysCount}
+              value={availabilityState==='ready' ? activeDaysCount : unavailable(availabilityState)}
               hint={t('consultantAvailabilityPage.summaryActiveDaysHint')}
             />
             <SummaryCard
               icon={CalendarDays}
               label={t('consultantAvailabilityPage.summaryWeeklySlots')}
-              value={loading ? '...' : availability.length}
+              value={availabilityState==='ready' ? availability.length : unavailable(availabilityState)}
               hint={t('consultantAvailabilityPage.summaryWeeklySlotsHint')}
             />
             <SummaryCard
               icon={ShieldCheck}
               label={t('consultantAvailabilityPage.summaryBlockedDates')}
-              value={loading ? '...' : blockedDates.length}
+              value={blockedState==='ready' ? blockedDates.length : unavailable(blockedState)}
               hint={t('consultantAvailabilityPage.summaryBlockedDatesHint')}
             />
             <SummaryCard
               icon={MapPinned}
               label={t('consultantAvailabilityPage.nextTimeOff')}
               value={
-                loading
-                  ? '...'
+                blockedState!=='ready'
+                  ? unavailable(blockedState)
                   : nextBlockedDate
-                    ? new Date(nextBlockedDate.blocked_date).toLocaleDateString(i18n.language, {
+                    ? dateLabel(nextBlockedDate.blocked_date, {
                       month: 'short',
                       day: 'numeric',
                     })
                     : t('consultantAvailabilityPage.none')
               }
               hint={t('consultantAvailabilityPage.summaryNextTimeOffHint')}
-              accent="text-orange-300"
+              accent="text-fg-orange"
             />
           </section>
 
@@ -277,27 +278,27 @@ export default function ConsultantAvailabilityPage() {
               eyebrow={t('consultantAvailabilityPage.scheduleBuilder')}
               title={t('scheduling.recurringSchedule')}
               aside={
-                <div className="rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantAvailabilityPage.controlsHeading')}</p>
-                  <p className="mt-1 max-w-xs text-sm leading-6 text-gray-400">
+                <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('consultantAvailabilityPage.controlsHeading')}</p>
+                  <p className="mt-1 max-w-xs text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.controlsBody')}
                   </p>
                 </div>
               }
             >
-              <p className="mb-5 text-sm leading-6 text-gray-400">
+              <p className="mb-5 text-sm leading-6 text-fg-gray-muted">
                 {t('scheduling.recurringDesc')}
               </p>
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
                     {t('scheduling.dayOfWeek')}
                   </label>
                   <select
                     value={newAvailability.dayOfWeek}
-                    onChange={(e) => setNewAvailability({ ...newAvailability, dayOfWeek: parseInt(e.target.value, 10) })}
-                    className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                    onChange={(e) => chooseDay(parseInt(e.target.value,10))} disabled={loading||availabilityState!=='ready'} aria-label={t('scheduling.dayOfWeek')}
+                    className="co-input w-full"
                   >
                     {DAYS_OF_WEEK.map((day) => (
                       <option key={day.value} value={day.value}>{t(day.labelKey)}</option>
@@ -307,35 +308,35 @@ export default function ConsultantAvailabilityPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
                       {t('scheduling.startTime')}
                     </label>
                     <input
-                      type="time"
+                      type="time" aria-label={t("scheduling.startTime")} disabled={loading||availabilityState!=='ready'}
                       value={newAvailability.startTime}
                       onChange={(e) => setNewAvailability({ ...newAvailability, startTime: e.target.value })}
-                      className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                      className="co-input w-full"
                     />
                   </div>
                   <div>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
+                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
                       {t('scheduling.endTime')}
                     </label>
                     <input
-                      type="time"
+                      type="time" aria-label={t("scheduling.endTime")} disabled={loading||availabilityState!=='ready'}
                       value={newAvailability.endTime}
                       onChange={(e) => setNewAvailability({ ...newAvailability, endTime: e.target.value })}
-                      className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                      className="co-input w-full"
                     />
                   </div>
                 </div>
               </div>
 
-              <label className="mt-4 flex items-center justify-between rounded-2xl border border-gray-800 bg-[#111318] px-4 py-3 text-sm text-white">
+              <label className="mt-4 flex items-center justify-between rounded-2xl border border-line-gray-800 bg-surf-hex-111318 px-4 py-3 text-sm text-fg-white">
                 <span>{t('scheduling.active')}</span>
                 <input
                   type="checkbox"
-                  checked={newAvailability.isActive}
+                  checked={newAvailability.isActive} disabled={loading||availabilityState!=='ready'}
                   onChange={(e) => setNewAvailability({ ...newAvailability, isActive: e.target.checked })}
                   className="h-4 w-4 accent-orange-500" data-track="ui.b5abfc3c26.1"
                 />
@@ -344,8 +345,8 @@ export default function ConsultantAvailabilityPage() {
               <div className="mt-5">
                 <button
                 onClick={handleSaveAvailability}
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50" data-track="ui.b5abfc3c26.2"
+                  disabled={loading||availabilityState!=='ready'}
+                  className="co-primary inline-flex items-center gap-2" data-track="ui.b5abfc3c26.2"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                   {loading ? t('common.saving') : t('consultantAvailabilityPage.saveAvailability')}
@@ -358,23 +359,23 @@ export default function ConsultantAvailabilityPage() {
               eyebrow={t('consultantAvailabilityPage.liveWeeklyView')}
               title={t('scheduling.currentSchedule')}
               aside={
-                <div className="rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3 text-right">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantAvailabilityPage.loadedNow')}</p>
-                  <p className="mt-1 text-xl font-semibold text-white">{loading ? '...' : availability.length}</p>
+                <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3 text-right">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('consultantAvailabilityPage.loadedNow')}</p>
+                  <p className="mt-1 text-xl font-semibold text-fg-white">{availabilityState==='ready' ? availability.length : unavailable(availabilityState)}</p>
                 </div>
               }
             >
-              {availability.length ? (
+              {availabilityState==='loading'?<p role="status" className="co-state">{t('common.loading')}</p>:availabilityState==='error'?<div className="co-state"><p role="alert">{t('consultantAvailabilityPage.errorLoadingAvailability')}</p><button type="button" className="co-secondary" onClick={loadAvailability} data-track="ui.b5abfc3c26.5">{t('common.retry')}</button></div>:availability.length ? (
                 <div className="grid gap-3 md:grid-cols-2">
                   {DAYS_OF_WEEK.map((day) => {
                     const daySlots = slotsByDay.get(day.value) || [];
                     const hasActive = daySlots.some((slot) => slot.is_active);
 
                     return (
-                      <article key={day.value} className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
+                      <article key={day.value} className="co-card p-4">
                         <div className="mb-3 flex items-center justify-between gap-3">
-                            <h3 className="text-lg font-semibold text-white">{t(day.labelKey)}</h3>
-                          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${hasActive ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border border-gray-700 bg-gray-900/70 text-gray-400'}`}>
+                            <h3 className="text-lg font-semibold text-fg-white">{t(day.labelKey)}</h3>
+                          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${hasActive ? 'border border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald' : 'border border-line-gray-700 bg-surf-gray-900/70 text-fg-gray-muted'}`}>
                           {hasActive ? t('scheduling.active') : t('scheduling.inactive')}
                           </span>
                         </div>
@@ -382,11 +383,11 @@ export default function ConsultantAvailabilityPage() {
                         {daySlots.length ? (
                           <div className="space-y-2">
                             {daySlots.map((slot) => (
-                              <div key={slot.id} className="rounded-2xl border border-gray-800 bg-gray-900/70 px-3 py-2.5">
-                            <div className="text-sm font-medium text-white">
+                              <div key={slot.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/70 px-3 py-2.5">
+                            <div className="text-sm font-medium text-fg-white">
                                   {formatTimeRange(slot.start_time, slot.end_time, t, i18n.language)}
                                 </div>
-                                <div className="mt-1 text-xs text-gray-500">
+                                <div className="mt-1 text-xs text-fg-gray-muted">
                                   {slot.is_active
                                     ? t('consultantAvailabilityPage.slotActiveDesc')
                                     : t('consultantAvailabilityPage.slotInactiveDesc')}
@@ -395,7 +396,7 @@ export default function ConsultantAvailabilityPage() {
                             ))}
                           </div>
                         ) : (
-                          <div className="rounded-2xl border border-dashed border-gray-700 bg-gray-900/40 px-3 py-5 text-sm text-gray-500">
+                          <div className="rounded-2xl border border-dashed border-line-gray-700 bg-surf-gray-900/40 px-3 py-5 text-sm text-fg-gray-muted">
                             {t('consultantAvailabilityPage.noRecurringHours')}
                           </div>
                         )}
@@ -404,12 +405,12 @@ export default function ConsultantAvailabilityPage() {
                   })}
                 </div>
               ) : (
-                <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                    <CalendarClock className="h-6 w-6 text-gray-400" />
+                <div className="rounded-[26px] border border-dashed border-line-gray-700 bg-surf-hex-111318 px-5 py-10 text-center">
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-line-gray-800 bg-surf-gray-900/80">
+                    <CalendarClock className="h-6 w-6 text-fg-gray-muted" />
                   </div>
-                  <h3 className="text-lg font-semibold text-white">{t('consultantAvailabilityPage.noScheduleSaved')}</h3>
-                  <p className="mt-2 text-sm leading-6 text-gray-400">
+                  <h3 className="text-lg font-semibold text-fg-white">{t('consultantAvailabilityPage.noScheduleSaved')}</h3>
+                  <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.noScheduleSavedBody')}
                   </p>
                 </div>
@@ -423,41 +424,41 @@ export default function ConsultantAvailabilityPage() {
               eyebrow={t('consultantAvailabilityPage.timeOff')}
               title={t('scheduling.blockedDates')}
               aside={
-                <div className="rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantAvailabilityPage.useFor')}</p>
-                  <p className="mt-1 max-w-xs text-sm leading-6 text-gray-400">
+                <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('consultantAvailabilityPage.useFor')}</p>
+                  <p className="mt-1 max-w-xs text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.useForBody')}
                   </p>
                 </div>
               }
             >
-              <p className="mb-5 text-sm leading-6 text-gray-400">
+              <p className="mb-5 text-sm leading-6 text-fg-gray-muted">
                 {t('scheduling.blockedDatesDesc')}
               </p>
 
               <div className="grid gap-3 md:grid-cols-2">
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
                     {t('scheduling.date')}
                   </label>
                   <input
-                    type="date"
+                    type="date" aria-label={t("scheduling.date")} disabled={loading||blockedState!=='ready'}
                     value={newBlockedDate.blockedDate}
                     onChange={(e) => setNewBlockedDate({ ...newBlockedDate, blockedDate: e.target.value })}
-                    className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                    className="co-input w-full"
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
+                  <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
                     {t('scheduling.reason')}
                   </label>
                   <input
-                    type="text"
+                    type="text" aria-label={t("scheduling.reason")} disabled={loading||blockedState!=='ready'}
                     placeholder={t('consultantAvailabilityPage.reasonPlaceholder')}
                     value={newBlockedDate.reason}
                     onChange={(e) => setNewBlockedDate({ ...newBlockedDate, reason: e.target.value })}
-                    className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                    className="co-input w-full"
                   />
                 </div>
               </div>
@@ -465,8 +466,8 @@ export default function ConsultantAvailabilityPage() {
               <div className="mt-5">
                 <button
                   onClick={handleAddBlockedDate}
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-50" data-track="ui.b5abfc3c26.3"
+                  disabled={loading||blockedState!=='ready'}
+                  className="co-primary inline-flex items-center gap-2" data-track="ui.b5abfc3c26.3"
                 >
                   {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
                   {loading ? t('common.saving') : t('scheduling.addBlockedDate')}
@@ -479,33 +480,33 @@ export default function ConsultantAvailabilityPage() {
               eyebrow={t('consultantAvailabilityPage.protectedDates')}
               title={t('scheduling.timeOff')}
               aside={
-                <div className="rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3 text-right">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantAvailabilityPage.protectedDates')}</p>
-                  <p className="mt-1 text-xl font-semibold text-white">{loading ? '...' : blockedDates.length}</p>
+                <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3 text-right">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('consultantAvailabilityPage.protectedDates')}</p>
+                  <p className="mt-1 text-xl font-semibold text-fg-white">{blockedState==='ready' ? blockedDates.length : unavailable(blockedState)}</p>
                 </div>
               }
             >
-              {blockedDates.length ? (
+              {blockedState==='loading'?<p role="status" className="co-state">{t('common.loading')}</p>:blockedState==='error'?<div className="co-state"><p role="alert">{t('consultantAvailabilityPage.errorLoadingBlockedDates')}</p><button className="co-secondary" type="button" onClick={loadBlockedDates} data-track="ui.b5abfc3c26.6">{t('common.retry')}</button></div>:blockedDates.length ? (
                 <div className="space-y-3">
                   {[...blockedDates]
                     .sort((a, b) => new Date(a.blocked_date) - new Date(b.blocked_date))
                     .map((blocked) => (
-                      <article key={blocked.id} className="flex flex-col gap-3 rounded-[24px] border border-gray-800 bg-[#111318] p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <article key={blocked.id} className="flex flex-col gap-3 co-card p-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
-                          <div className="text-base font-semibold text-white">
-                            {new Date(blocked.blocked_date).toLocaleDateString(i18n.language, {
+                          <div className="text-base font-semibold text-fg-white">
+                            {dateLabel(blocked.blocked_date, {
                               weekday: 'long',
                               month: 'long',
                               day: 'numeric',
                               year: 'numeric',
                             })}
                           </div>
-                          <div className="mt-1 text-sm text-gray-400">{blocked.reason || t('consultantAvailabilityPage.noReasonAdded')}</div>
+                          <div className="mt-1 text-sm text-fg-gray-muted">{blocked.reason || t('consultantAvailabilityPage.noReasonAdded')}</div>
                         </div>
                         <button
                           onClick={() => handleRemoveBlockedDate(blocked.id)}
-                          disabled={loading}
-                          className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50" data-track="ui.b5abfc3c26.4"
+                          disabled={loading||blockedState!=='ready'}
+                          className="inline-flex items-center justify-center gap-2 rounded-2xl border border-line-red-500/65 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-fg-red-strong transition hover:bg-red-500/20 disabled:opacity-85" data-track="ui.b5abfc3c26.4"
                         >
                           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           {t('common.remove')}
@@ -514,12 +515,12 @@ export default function ConsultantAvailabilityPage() {
                     ))}
                 </div>
               ) : (
-                <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
-                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                    <ShieldCheck className="h-6 w-6 text-gray-400" />
+                <div className="rounded-[26px] border border-dashed border-line-gray-700 bg-surf-hex-111318 px-5 py-10 text-center">
+                  <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-line-gray-800 bg-surf-gray-900/80">
+                    <ShieldCheck className="h-6 w-6 text-fg-gray-muted" />
                   </div>
-                  <h3 className="text-lg font-semibold text-white">{t('consultantAvailabilityPage.noBlockedDates')}</h3>
-                  <p className="mt-2 text-sm leading-6 text-gray-400">
+                  <h3 className="text-lg font-semibold text-fg-white">{t('consultantAvailabilityPage.noBlockedDates')}</h3>
+                  <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.noBlockedDatesBody')}
                   </p>
                 </div>

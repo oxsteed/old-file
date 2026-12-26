@@ -97,7 +97,7 @@ test('freshness i18n keys exist in all five credit catalogs', async () => {
 test('the three report views render the freshness they were given', async () => {
   const center = await readFile(
     new URL('../src/pages/food/StatementCenterPage.jsx', import.meta.url), 'utf8');
-  assert.match(center, /freshnessText\(value\.freshness\)/);
+  assert.match(center, /freshnessText\(selected\.freshness\)/);
   assert.match(center, /freshness\.state !== 'none'/);
 
   const archive = await readFile(

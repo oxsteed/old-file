@@ -28,6 +28,17 @@ function profilePath(row: Helper): string {
   return helperProfilePath({ id: row.id, profileSlug: slug });
 }
 
+function distanceMiles(from: { lat: number; lng: number } | null, row: Helper): number | null {
+  const lat = (row as any).location_lat;
+  const lng = (row as any).location_lng;
+  if (!from || lat == null || lng == null) return null;
+  const rad = (d: number) => (d * Math.PI) / 180;
+  const dLat = rad(Number(lat) - from.lat);
+  const dLng = rad(Number(lng) - from.lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(from.lat)) * Math.cos(rad(Number(lat))) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
 function mergeSkillServiceLabels(row: Helper): string[] {
   const out: string[] = [];
   const seen = new Set<string>();
@@ -248,7 +259,7 @@ export default function LiveHelpersHeroCard() {
 
         {displayedHelpers.length > 0 ? (
           <div style={{ maxHeight: '210px', overflowY: 'auto' }}>
-            {displayedHelpers.map((helper, i) => {
+            {displayedHelpers.slice(0, 3).map((helper, i) => {
               const isBusiness = helper.type === 'business';
               const isRestaurant = helper.type === 'restaurant';
               const displayName = helper.businessName || helper.ownerName || '';
@@ -265,7 +276,7 @@ export default function LiveHelpersHeroCard() {
                     gap: '0.75rem',
                     padding: '0.625rem 0',
                     borderTop: '1px solid var(--hp-divider)',
-                    opacity: i === currentIndex ? 1 : 0.5,
+                    opacity: 1,
                     transition: 'opacity 0.3s ease',
                     textDecoration: 'none',
                     color: 'inherit',
@@ -328,7 +339,7 @@ export default function LiveHelpersHeroCard() {
                             ? t('liveHelpers.badgeBusiness')
                             : t('liveHelpers.badgeHelper')}
                       </span>
-                      <span className="truncate">{displayName.split(' ')[0]}</span>
+                      <span style={{ overflowWrap: 'anywhere' }}>{displayName}</span>
                       {(helper.verified || helper.backgroundChecked) && (
                         <CheckCircle2
                           width={12}
@@ -352,6 +363,10 @@ export default function LiveHelpersHeroCard() {
                         ✓ {t('liveHelpers.verified')}
                       </div>
                     )}
+                    <div style={{ fontSize: '.7rem', color: 'var(--hp-text-muted)' }}>
+                      {t('liveHelpers.availableNow')}
+                      {(() => { const d = distanceMiles(userLocation, helper); return d != null ? ` · ${d.toFixed(1)} mi` : ''; })()}
+                    </div>
                     {preview.length > 0 && (
                       <div
                         style={{
@@ -407,12 +422,27 @@ export default function LiveHelpersHeroCard() {
                         letterSpacing: '0.05em',
                       }}
                     >
-                      {'★'.repeat(Math.round(helper.rating || 4.5))}
+                      {helper.rating > 0 ? `★ ${Number(helper.rating).toFixed(1)} · ${t('liveHelpers.reviewsCount', { count: helper.reviewCount || 0 })}` : t('liveHelpers.noReviews')}
                     </div>
                   </div>
                 </Link>
               );
             })}
+            <Link
+              to="/helpers"
+              style={{
+                display: 'block',
+                textAlign: 'center',
+                padding: '0.625rem 0 0.125rem',
+                borderTop: '1px solid var(--hp-divider)',
+                fontSize: '.8rem',
+                fontWeight: 600,
+                color: 'var(--hp-primary)',
+                textDecoration: 'none',
+              }}
+            >
+              {t('liveHelpers.viewEveryone')} ›
+            </Link>
           </div>
         ) : (
           !isLoading_ && (

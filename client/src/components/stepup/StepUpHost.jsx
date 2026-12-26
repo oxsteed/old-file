@@ -124,7 +124,7 @@ export default function StepUpHost() {
             <h2 id="ox-stepup-title" className="text-lg font-semibold text-gray-900 dark:text-white">
               {request.title || t('stepUp.title')}
             </h2>
-            <p id="ox-stepup-body" className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+            <p id="ox-stepup-body" className="mt-2 text-sm text-fg-gray dark:text-gray-300">
               {request.body || t('stepUp.body')}
             </p>
             <label className="mt-4 block text-start">
@@ -144,7 +144,7 @@ export default function StepUpHost() {
                 disabled={verifying}
                 aria-invalid={error ? 'true' : undefined}
                 aria-describedby={error ? 'ox-stepup-error' : undefined}
-                className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-3 text-center font-mono text-lg tracking-widest text-gray-900 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/40 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
+                className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-3 text-center font-mono text-lg tracking-widest text-gray-900 outline-none focus:border-line-orange-500 focus:ring-2 focus:ring-line-orange-500/75 disabled:opacity-85 dark:border-gray-700 dark:bg-gray-950 dark:text-white"
               />
             </label>
             {error && (
@@ -158,14 +158,14 @@ export default function StepUpHost() {
               type="button"
               onClick={() => settle(null)}
               disabled={verifying}
-              className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
+              className="min-h-11 rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-85 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800"
             >
               {request.cancelLabel || t('stepUp.cancel')}
             </button>
             <button
               type="submit"
               disabled={verifying || !code.trim()}
-              className="min-h-11 rounded-lg bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-500 disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"
             >
               {verifying ? t('stepUp.verifying') : (request.submitLabel || t('stepUp.verify'))}
             </button>

@@ -107,10 +107,12 @@ function addAdditionalSecurityHeaders(req, res, next) {
     res.set('Pragma', 'no-cache');
   }
 
-  // Permissions policy (Chromium). Media's optional "use my device location"
-  // flow needs same-origin geolocation; keep unrelated sensitive capabilities
-  // disabled.
-  res.set('Permissions-Policy', 'geolocation=(self), microphone=(), camera=(), payment=()');
+  // Messages can be reached by client-side navigation from any app document.
+  // Browsers still require device permission. Never delegate to embeds or APIs.
+  const appDocument = req.method === 'GET' && req.headers?.accept?.includes('text/html')
+    && !/^\/(api|admin|uploads)(\/|$)/.test(req.path);
+  const devices = appDocument ? '(self)' : '()';
+  res.set('Permissions-Policy', `geolocation=(self), microphone=${devices}, camera=${devices}, payment=()`);
 
   // STS header if HTTPS
   if (req.protocol === 'https') {

@@ -12,7 +12,7 @@ import EditProfileTab from '../../components/EditProfileTab';
 export default function HelperProfileEditPage() {
   const { t } = useTranslation();
   return (
-    <div className="min-h-screen flex flex-col bg-gray-950">
+    <div className="min-h-screen flex flex-col bg-surf-gray-950">
       <PageMeta title={t('helperProfileEdit.title')} noIndex />
       <Navbar />
       <main className="flex-1 max-w-[1180px] mx-auto w-full px-4 py-8">

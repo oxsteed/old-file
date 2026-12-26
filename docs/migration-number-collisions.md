@@ -36,6 +36,20 @@ No overlapping tables.
 
 No overlapping tables or constraints.
 
+## 20261222160000 (two files, backup only, repaired 2026-12-22)
+
+`20261222160000_credit_wallet_capability_roles.sql` and
+`20261222160000_station_consent_workspace.sql` merged to `backup` on
+2026-12-22 (PRs #1256 and #1254) with the same timestamp prefix, failing
+`migrationOrder.test.js`. Neither file reached `old-files-claude`, so
+neither name was recorded in production. The station file was renamed
+byte-preserving to `20261222160100_station_consent_workspace.sql`,
+keeping the runner order (credit first, station second); its statements
+are all `IF NOT EXISTS`. `scripts/check-migration-history.cjs` carries
+the exact old name, new name and blob as a one-off repair allowance,
+inert once the rename merges. This is not a precedent for renaming any
+migration that has reached the default branch.
+
 ## Rule going forward
 
 This section supersedes every earlier forward-looking rule in this file,

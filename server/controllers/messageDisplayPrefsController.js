@@ -14,6 +14,7 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { conversationParticipantSql } = require('../services/chatThreadAccess');
 
 const TRANSLATE_LANGUAGES = ['auto', 'en', 'es', 'fr', 'ht', 'ar'];
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -95,7 +96,7 @@ async function putDisplayPrefs(req, res) {
 async function isConversationParticipant(userId, conversationId) {
   const { rows } = await pool.query(
     `SELECT 1 FROM conversations c
-      WHERE c.id = $1 AND (c.customer_id = $2 OR c.helper_id = $2)
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2')}
      UNION
      SELECT 1 FROM business_conversations bc
       WHERE bc.id = $1 AND (
@@ -105,6 +106,8 @@ async function isConversationParticipant(userId, conversationId) {
           SELECT 1 FROM business_members bm
            WHERE bm.business_id = bc.business_id
              AND bm.member_id = $2 AND bm.status = 'active'
+             AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+             AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
         )
       )
      LIMIT 1`,

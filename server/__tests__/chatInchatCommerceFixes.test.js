@@ -23,8 +23,8 @@ jest.mock('../services/chatThreadAccess', () => {
   const conv = { id: CONV, customer_id: CUSTOMER, helper_id: HELPER, business_id: null };
   return {
     assertConversationParticipant: jest.fn(async (userId) => (userId ? conv : null)),
-    assertGuestInquiryAccess: jest.fn(async () => null),
-    assertBusinessAccess: jest.fn(async () => null),
+    assertGuestInquiryAccess: jest.fn(async () => ({ id: 'gs1', helper_id: HELPER, business_id: null, guest_name: 'G', guest_email: 'g@x.com' })),
+    assertBusinessAccess: jest.fn(async () => ({ id: 'b1', user_id: HELPER, business_name: 'Biz' })),
     resolveGuestFromRequest: jest.fn(async () => null),
     isProviderOnConversation: jest.fn((userId, c) => String(userId) === String((c || {}).helper_id)),
     isCustomerOnConversation: jest.fn((userId, c) => String(userId) === String((c || {}).customer_id)),

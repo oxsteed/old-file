@@ -57,21 +57,21 @@ export function ProductPricingManager({ businessId }) {
       setForm({ name: '', type: 'volume', description: '', priority: 50, appliesToType: 'all', adjustment: { type: 'percentage', value: 0 }, startDate: '', endDate: '' });
       setShowModal(false);
       loadRules();
-      toast.success(t('pricing.ruleCreated', { defaultValue: 'Pricing rule created' }));
+      toast.success(t('pricing.ruleCreated'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('common.errorCreating'));
     }
   };
 
   const handleDelete = async (ruleId) => {
-    if (!window.confirm(t('common.confirmDeleteRule', { defaultValue: 'Delete this rule?' }))) return;
+    if (!window.confirm(t('common.confirmDeleteRule'))) return;
     try {
       await api.delete(`/businesses/${businessId}/product-pricing/rules/${ruleId}`);
       setRules(rules.filter(r => r.id !== ruleId));
       if (selectedRule?.id === ruleId) setSelectedRule(null);
-      toast.success(t('common.deleted', { defaultValue: 'Deleted' }));
+      toast.success(t('common.deleted'));
     } catch {
-      toast.error(t('common.failedToDelete', { defaultValue: 'Failed to delete' }));
+      toast.error(t('common.failedToDelete'));
     }
   };
 
@@ -93,22 +93,22 @@ export function ProductPricingManager({ businessId }) {
   };
 
   const typeLabel = (type) => ({
-    volume:    t('pricing.volumeBased',      { defaultValue: 'Volume-Based' }),
-    promotion: t('pricing.timeLimited',      { defaultValue: 'Promotion' }),
-    bundle:    t('pricing.bundleOffer',      { defaultValue: 'Bundle' }),
-    segment:   t('pricing.customerSegment', { defaultValue: 'Customer Segment' }),
-    seasonal:  t('pricing.seasonal',        { defaultValue: 'Seasonal' }),
+    volume:    t('pricing.volumeBased'),
+    promotion: t('pricing.timeLimited'),
+    bundle:    t('pricing.bundleOffer'),
+    segment:   t('pricing.customerSegment'),
+    seasonal:  t('pricing.seasonal'),
   }[type] || type);
 
   return (
     <div className="product-pricing-manager">
       <div className="ppm-header">
         <div>
-          <h2>{t('pricing.productRulesTitle', { defaultValue: 'Product Pricing Rules' })}</h2>
-          <p className="ppm-desc">{t('pricing.productRulesDesc', { defaultValue: 'Volume discounts, promotions, bundles, and seasonal pricing for your products.' })}</p>
+          <h2>{t('pricing.productRulesTitle')}</h2>
+          <p className="ppm-desc">{t('pricing.productRulesDesc')}</p>
         </div>
         <button className="ppm-btn-primary" onClick={() => setShowModal(true)} data-track="ui.13087bac6c.1">
-          + {t('pricing.addRule', { defaultValue: 'Add Rule' })}
+          + {t('pricing.addRule')}
         </button>
       </div>
 
@@ -116,9 +116,9 @@ export function ProductPricingManager({ businessId }) {
         <p className="ppm-loading">{t('common.loading')}</p>
       ) : rules.length === 0 ? (
         <div className="ppm-empty">
-          <p>{t('pricing.noRules', { defaultValue: 'No pricing rules yet' })}</p>
+          <p>{t('pricing.noRules')}</p>
           <button className="ppm-btn-secondary" onClick={() => setShowModal(true)} data-track="ui.13087bac6c.2">
-            {t('pricing.createFirst', { defaultValue: 'Create your first rule' })}
+            {t('pricing.createFirst')}
           </button>
         </div>
       ) : (
@@ -143,7 +143,7 @@ export function ProductPricingManager({ businessId }) {
               {rule.startDate && (
                 <p className="ppm-dates">
                   {new Date(rule.startDate).toLocaleDateString()} –{' '}
-                  {rule.endDate ? new Date(rule.endDate).toLocaleDateString() : t('common.ongoing', { defaultValue: 'ongoing' })}
+                  {rule.endDate ? new Date(rule.endDate).toLocaleDateString() : t('common.ongoing')}
                 </p>
               )}
               <button
@@ -162,12 +162,12 @@ export function ProductPricingManager({ businessId }) {
       {showModal && (
         <div className="ppm-modal-overlay" onClick={() => setShowModal(false)}>
           <div className="ppm-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('pricing.createNewRule', { defaultValue: 'New Pricing Rule' })}</h3>
+            <h3>{t('pricing.createNewRule')}</h3>
             <form onSubmit={handleCreate} data-track="ui.13087bac6c.5">
               <label>{t('common.name')} *</label>
               <input type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} required />
 
-              <label>{t('pricing.type', { defaultValue: 'Type' })} *</label>
+              <label>{t('pricing.type')} *</label>
               <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })}>
                 {RULE_TYPES.map(rt => <option key={rt} value={rt}>{typeLabel(rt)}</option>)}
               </select>
@@ -175,23 +175,23 @@ export function ProductPricingManager({ businessId }) {
               <label>{t('common.description')}</label>
               <textarea value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} rows="2" />
 
-              <label>{t('pricing.priority', { defaultValue: 'Priority' })} (1–100, lower fires first)</label>
+              <label>{t('pricing.priority')} (1–100, lower fires first)</label>
               <input type="number" min="1" max="100" value={form.priority} onChange={e => setForm({ ...form, priority: e.target.value })} />
 
-              <label>{t('pricing.adjustment', { defaultValue: 'Discount / Adjustment' })}</label>
+              <label>{t('pricing.adjustment')}</label>
               <div className="ppm-adj-row">
                 <select value={form.adjustment.type} onChange={e => setForm({ ...form, adjustment: { ...form.adjustment, type: e.target.value } })}>
-                  <option value="percentage">{t('pricing.percentage', { defaultValue: 'Percentage off' })}</option>
-                  <option value="fixed">{t('pricing.fixedAmount', { defaultValue: 'Fixed amount off ($)' })}</option>
-                  <option value="multiplier">{t('pricing.multiplier', { defaultValue: 'Price multiplier' })}</option>
+                  <option value="percentage">{t('pricing.percentage')}</option>
+                  <option value="fixed">{t('pricing.fixedAmount')}</option>
+                  <option value="multiplier">{t('pricing.multiplier')}</option>
                 </select>
                 <input type="number" step="0.01" min="0" value={form.adjustment.value} onChange={e => setForm({ ...form, adjustment: { ...form.adjustment, value: parseFloat(e.target.value) } })} />
               </div>
 
-              <label>{t('pricing.validFrom', { defaultValue: 'Valid from' })}</label>
+              <label>{t('pricing.validFrom')}</label>
               <input type="datetime-local" value={form.startDate} onChange={e => setForm({ ...form, startDate: e.target.value })} />
 
-              <label>{t('pricing.validUntil', { defaultValue: 'Valid until' })}</label>
+              <label>{t('pricing.validUntil')}</label>
               <input type="datetime-local" value={form.endDate} onChange={e => setForm({ ...form, endDate: e.target.value })} />
 
               <div className="ppm-modal-actions">
@@ -210,9 +210,9 @@ export function ProductPricingManager({ businessId }) {
             <h3>{selectedRule.name}</h3>
             <button className="ppm-close-btn" onClick={() => setSelectedRule(null)} data-track="ui.13087bac6c.8">✕</button>
           </div>
-          <p><strong>{t('pricing.type', { defaultValue: 'Type' })}:</strong> {typeLabel(selectedRule.type)}</p>
-          <p><strong>{t('pricing.priority', { defaultValue: 'Priority' })}:</strong> {selectedRule.priority}</p>
-          <p><strong>{t('pricing.adjustment', { defaultValue: 'Adjustment' })}:</strong> {adjLabel(selectedRule)}</p>
+          <p><strong>{t('pricing.type')}:</strong> {typeLabel(selectedRule.type)}</p>
+          <p><strong>{t('pricing.priority')}:</strong> {selectedRule.priority}</p>
+          <p><strong>{t('pricing.adjustment')}:</strong> {adjLabel(selectedRule)}</p>
           <p><strong>{t('common.status')}:</strong> {selectedRule.isActive ? '🟢 Active' : '🔴 Inactive'}</p>
           {selectedRule.description && <p>{selectedRule.description}</p>}
         </div>

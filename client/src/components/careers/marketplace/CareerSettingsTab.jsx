@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { getCareerPreferences, getMyReferrals, getScreenerDefaults, saveScreenerDefaults, updateCareerPreferences } from '../../../api/careers';
@@ -15,12 +15,15 @@ export default function CareerSettingsTab() {
   const errorText = useCareerErrors();
   const prefs = useLoad(() => getCareerPreferences(), []);
   const defaults = useLoad(() => getScreenerDefaults(), []);
-  const referrals = useLoad(() => getMyReferrals().catch(() => null), []);
+  const referrals = useLoad(() => getMyReferrals(), []);
   const [answers, setAnswers] = useState({});
   useEffect(() => { if (defaults.data) setAnswers(defaults.data); }, [defaults.data]);
 
+  const lock = useRef(false), [patching,setPatching] = useState(false);
   const patch = async (body) => {
-    try { prefs.setData(await updateCareerPreferences(body)); toast.success(t('careers.mk.settings.saved')); } catch (err) { toast.error(errorText(err)); }
+    if (lock.current) return;
+    lock.current=true;setPatching(true);
+    try { prefs.setData(await updateCareerPreferences(body)); toast.success(t('careers.mk.settings.saved')); } catch (err) { toast.error(errorText(err)); } finally { lock.current=false;setPatching(false); }
   };
   if (prefs.loading && !prefs.data) return <Loading />;
   if (prefs.error) return <LoadError error={prefs.error} onRetry={prefs.reload} />;
@@ -31,14 +34,14 @@ export default function CareerSettingsTab() {
       <section className="ox-careers-section">
         <h2>{t('careers.mk.settings.availableTitle')}</h2>
         <p className="ox-careers-subtle">{t('careers.mk.settings.availableHint')}</p>
-        <Check id="show-online" label={t('careers.mk.settings.showOnline')} checked={p.show_online_status} onChange={(v) => patch({ show_online_status: v })} />
+        <Check id="show-online" label={t('careers.mk.settings.showOnline')} checked={p.show_online_status} disabled={patching} onChange={(v) => patch({ show_online_status: v })} />
         {p.show_online_status ? (
           <div className="ox-careers-actions">
             {p.available_now
               ? <span className="ox-careers-chip ok">{t('careers.mk.settings.availableUntil', { when: formatWhen(p.available_now_until, undefined, i18n.language) })}</span>
               : null}
-            {AVAILABLE_NOW_HOURS.map((h) => <ActionButton key={h} onClick={() => patch({ available_now_hours: h })}>{t('careers.mk.settings.availableFor', { count: h })}</ActionButton>)}
-            {p.available_now ? <ActionButton onClick={() => patch({ available_now_hours: 0 })}>{t('careers.mk.settings.availableStop')}</ActionButton> : null}
+            {AVAILABLE_NOW_HOURS.map((h) => <ActionButton key={h} disabled={patching} onClick={() => patch({ available_now_hours: h })}>{t('careers.mk.settings.availableFor', { count: h })}</ActionButton>)}
+            {p.available_now ? <ActionButton disabled={patching} onClick={() => patch({ available_now_hours: 0 })}>{t('careers.mk.settings.availableStop')}</ActionButton> : null}
           </div>
         ) : null}
       </section>
@@ -47,19 +50,21 @@ export default function CareerSettingsTab() {
         <p className="ox-careers-subtle">{t('careers.mk.settings.smsHint')}</p>
         {!p.sms_available ? <Notice>{t('careers.mk.settings.smsUnavailable')}</Notice> : null}
         {p.sms_available && !p.phone_verified ? <Notice tone="warn">{t('careers.mk.settings.smsVerifyPhone')}</Notice> : null}
-        <Check id="sms-opt-in" label={t('careers.mk.settings.smsConsent')} checked={p.sms_opt_in} disabled={!p.sms_available} onChange={(v) => patch({ sms_opt_in: v })} />
+        <Check id="sms-opt-in" label={t('careers.mk.settings.smsConsent')} checked={p.sms_opt_in} disabled={patching || !p.sms_available} onChange={(v) => patch({ sms_opt_in: v })} />
       </section>
       <section className="ox-careers-section">
         <h2>{t('careers.mk.settings.defaultsTitle')}</h2>
         <p className="ox-careers-subtle">{t('careers.mk.settings.defaultsHint')}</p>
-        <ScreenerFields questions={questions} answers={answers} onChange={setAnswers} />
-        <ActionButton primary onClick={async () => {
+        <LoadError error={defaults.error} onRetry={defaults.reload} />
+        {defaults.loading ? <Loading /> : !defaults.error && defaults.data ? <ScreenerFields questions={questions} answers={answers} onChange={setAnswers} /> : null}
+        <ActionButton primary disabled={defaults.loading || !defaults.data || Boolean(defaults.error)} onClick={async () => {
           const body = Object.fromEntries(DEFAULTABLE.map((c) => [c, answers[c] === undefined || (Array.isArray(answers[c]) && !answers[c].length) ? '' : answers[c]]));
           defaults.setData(await saveScreenerDefaults(body));
           toast.success(t('careers.mk.settings.saved'));
         }}
         >{t('careers.mk.common.save')}</ActionButton>
       </section>
+      {referrals.error ? <section className="ox-careers-section"><LoadError error={referrals.error} onRetry={referrals.reload} /></section> : null}
       {referrals.data?.enabled ? (
         <section className="ox-careers-section">
           <h2>{t('careers.mk.referrals.title')}</h2>

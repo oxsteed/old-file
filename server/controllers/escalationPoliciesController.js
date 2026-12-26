@@ -272,7 +272,7 @@ async function triggerEscalation(req, res) {
             policy_id: String(policyId),
             step_number: 1,
           },
-          action_url: '/admin/support',
+          action_url: '/admin/support/chat', // D-2744: escalations are conversations
           idempotencyKey: `escalation:${historyResult.rows[0].id}:assigned:${escalatedToUserId}`,
         });
       } else {

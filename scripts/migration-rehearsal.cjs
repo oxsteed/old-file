@@ -69,7 +69,7 @@ const GUARD_CHECKS = [
   { table: 'purchase_orders', trigger: 'purchase_order_state_integrity_guard', column: 'status', known: ['draft', 'quoted', 'approved', 'awaiting_deposit', 'deposit_collected', 'placed_with_supplier', 'in_production', 'production_complete', 'ready_for_pickup', 'in_transit', 'customs_review', 'cleared', 'warehoused', 'allocated', 'fulfilled', 'closed', 'cancelled'] },
   { table: 'delivery_jobs', trigger: 'delivery_state_integrity_guard', column: 'status', known: null },
   { table: 'food_orders', trigger: 'food_order_terminal_integrity_guard', column: 'status', known: null },
-  { table: 'support_tickets', trigger: 'support_ticket_terminal_integrity_guard', column: 'status', known: null },
+  { table: 'support_conversations', trigger: 'support_case_terminal_integrity_guard', column: 'status', known: null },
 ];
 
 function buildVerifySql() {

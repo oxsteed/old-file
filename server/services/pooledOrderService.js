@@ -260,6 +260,17 @@ async function getPooledOrder(id, { viewerUserId = null, includePrivate = false 
   const order = result.rows[0];
   if (!order) return null;
 
+  // Organizers must be able to see their own saved draft inputs. Keep the
+  // public projection and participant privacy unchanged, and bind BOTH
+  // campaign and organizer IDs when loading these two editable cost fields.
+  if (!includePrivate && viewerUserId && String(order.organizer_user_id) === String(viewerUserId)) {
+    const savedPricing = await pool.query(
+      'SELECT unit_product_cost_usd, unit_freight_est_usd FROM pooled_orders WHERE id = $1 AND organizer_user_id = $2',
+      [id, viewerUserId]
+    );
+    if (savedPricing.rows[0]) Object.assign(order, savedPricing.rows[0]);
+  }
+
   const participants = await pool.query(
     includePrivate
       ? `SELECT * FROM pooled_order_participants WHERE pooled_order_id = $1 ORDER BY created_at`
@@ -343,7 +354,7 @@ async function createPooledOrder(data, organizerUserId, { userCountry = null, us
       organizerUserId,organizer_business_id,target_moq,unit_product_cost_usd,
       unit_freight_est_usd,unitMarkupUSD,unitFeesUSD,unitLandedCostUSD,
       close_date,lock_date,expected_ship_date,expected_arrival_date,
-      cancellation_policy,deposit_pct||0.30,max_participants,
+      cancellation_policy,deposit_pct == null || deposit_pct === '' ? 0.30 : deposit_pct,max_participants,
       destination_warehouse_id,notes,
     ]
   );
@@ -403,7 +414,7 @@ async function rolloverCampaign(id, userId, { userCountry = null, userRole = nul
         data.close_date || null, data.lock_date || null,
         data.expected_ship_date || order.expected_ship_date || null,
         data.expected_arrival_date || order.expected_arrival_date || null,
-        order.cancellation_policy, order.deposit_pct || 0.30,
+        order.cancellation_policy, order.deposit_pct ?? 0.30,
         order.max_participants, order.destination_warehouse_id,
         data.notes !== undefined ? data.notes : order.notes,
       ]
@@ -608,7 +619,7 @@ async function joinPooledOrder(pooledOrderId, userId, { committedQty, businessId
       `SELECT * FROM pooled_orders WHERE id = $1 FOR UPDATE`, [pooledOrderId]
     );
     const order = orderRes.rows[0];
-    if (!order) throw new Error('pooled_order_not_found');
+    if (!order || order.approval_state !== 'approved') throw new Error('pooled_order_not_found');
     if (!['open','pledging'].includes(order.status)) throw new Error('pooled_order_not_open');
     if (order.close_date && new Date() > new Date(order.close_date)) throw new Error('pooled_order_closed');
 

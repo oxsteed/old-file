@@ -15104,7 +15104,7 @@
     "heroSubtitle": "একটি অ্যাকাউন্ট। আপনি কিভাবে দেখাতে চান তা বেছে নিন।",
     "heroNote": "আপনি ইন-অ্যাপ সুইচার থেকে যেকোনো সময় আপনার মোড পরিবর্তন করতে পারেন।",
     "modeLabel": "হিসাবে যোগদান করছি",
-    "termsLabel": "আমি <a href='/terms' target='_blank' class='text-orange-400 underline'>পরিষেবার শর্তাবলী</a> এবং <a href='/privacy' target='_blank' class='text-orange-400 underline'>গোপনীয়তা নীতিতে</a> সম্মত।",
+    "termsLabel": "আমি <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>পরিষেবার শর্তাবলী</a> এবং <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>গোপনীয়তা নীতিতে</a> সম্মত।",
     "submit": "চালিয়ে যান",
     "submitting": "যাচাইকরণ কোড পাঠানো হচ্ছে...",
     "otpTitle": "আপনার ইমেইল চেক করুন",

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { getOpeningScreeners, saveOpeningScreeners } from '../../../api/careers';
-import { Check, Field, Loading, Notice, useCareerErrors, useLoad } from '../ui';
+import { Check, Field, Loading, LoadError, Notice, useCareerErrors, useLoad } from '../ui';
 import { SCREENER_PRESETS } from '../../../features/careers/marketplaceModel';
 
 const EDU = SCREENER_PRESETS.education.choices;
@@ -63,6 +63,9 @@ export default function ScreenersEditor({ openingId }) {
     setAutoReject(Boolean(data.data.auto_reject));
   }, [data.data]);
   if (data.loading && !data.data) return <Loading />;
+  // D-3141: never edit or save over an unknown screener set; a blind
+  // save would replace the employer's questions with an empty list.
+  if (data.error && !data.data) return <LoadError error={data.error} onRetry={data.reload} />;
   const set = (i) => (patch) => setQuestions((qs) => qs.map((q, j) => (j === i ? { ...q, ...patch } : q)));
   const used = new Set(questions.map((q) => q.preset_code).filter(Boolean));
   const save = async () => {
@@ -80,6 +83,7 @@ export default function ScreenersEditor({ openingId }) {
     <fieldset className="ox-careers-section">
       <legend>{t('careers.mk.screener.editorTitle')}</legend>
       <p className="ox-careers-subtle">{t('careers.mk.screener.editorHint')}</p>
+      <LoadError error={data.error} onRetry={data.reload} />
       {questions.map((q, i) => (
         <div key={q.key} className="ox-careers-app">
           <div className="ox-careers-row">
@@ -130,7 +134,7 @@ export default function ScreenersEditor({ openingId }) {
       ) : null}
       <Check id="sq-auto" label={t('careers.mk.screener.autoReject')} checked={autoReject} onChange={setAutoReject} />
       {autoReject ? <Notice>{t('careers.mk.screener.autoRejectHint')}</Notice> : null}
-      <button type="button" className="ox-careers-btn primary" onClick={save} data-track="ui.d380d56764.3">{t('careers.mk.screener.save')}</button>
+      <button type="button" className="ox-careers-btn primary" disabled={Boolean(data.error)} onClick={save} data-track="ui.d380d56764.3">{t('careers.mk.screener.save')}</button>
     </fieldset>
   );
 }

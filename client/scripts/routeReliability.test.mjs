@@ -8,7 +8,7 @@ import React from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
 import { Writable } from 'node:stream';
 import { dashboardKeyForMode } from '../src/utils/modeAccess.js';
-import { normalizeLaunchDashboardMode } from '../src/utils/launchScope.js';
+import { LAUNCH_VISIBILITY, normalizeLaunchDashboardMode } from '../src/utils/launchScope.js';
 import { diditGateSatisfied } from '../src/utils/diditGate.js';
 import { isHelperOnboardingRedirectRequired } from '../src/utils/protectedRouteGates.js';
 
@@ -23,12 +23,15 @@ test('account and business pages do not inherit helper work eligibility', () => 
   let user;
   let pathname;
   let complete = false;
+  let verificationUnavailable = false;
   const module = { exports: {} };
   vm.runInNewContext(code, { module, exports: module.exports, require(name) {
     if (name === 'react-router-dom') return { Navigate() {}, useLocation: () => ({ pathname }) };
-    if (name === '../context/AuthContext') return { useAuth: () => ({ user, loading: false, isOnboardingComplete: complete, isHelperOnboardingComplete: complete }) };
+    if (name === '../context/AuthContext') return { useAuth: () => ({ user, loading: false, verificationUnavailable, isOnboardingComplete: complete, isHelperOnboardingComplete: complete }) };
     if (name === '../utils/diditGate') return { diditGateSatisfied };
     if (name === '../utils/protectedRouteGates') return { isHelperOnboardingRedirectRequired };
+    if (name === './PageLoadingState') return { __esModule: true, default: function PageLoadingState() {} };
+    if (name === './SessionRecoveryBoundary') return { __esModule: true, default: function SessionRecoveryBoundary() {} };
     return require(name);
   } });
   const render = (props = {}) => {
@@ -61,6 +64,10 @@ test('account and business pages do not inherit helper work eligibility', () => 
   assert.equal(render(), '/verify-email');
   user = null;
   assert.equal(render(), '/login');
+  verificationUnavailable = true;
+  const recovery = module.exports.default({ children: 'allowed' });
+  assert.equal(recovery.type.name, 'SessionRecoveryBoundary');
+  assert.equal(recovery.props.force, true);
 });
 
 test('main and admin route imports use resilient lazy loading', () => {
@@ -165,22 +172,30 @@ test('dashboard downloads and renders only the active account mode', async () =>
   const code = transformSync(root('src/pages/SmartDashboard.jsx'), {
     loader: 'jsx', format: 'cjs', jsx: 'automatic', supported: { 'dynamic-import': false },
   }).code;
-  for (const [mode, expected] of [
+  for (const [mode, expected, projected = false, search = '', personalLifeDashboard = true] of [
     ['customer', 'Dashboard'], ['helper', 'HelperDashboard'],
     ['business_owner', 'BusinessOwnerDashboard'], ['business_manager', 'BusinessManagerDashboard'],
     ['business_representative', 'BusinessRepresentativeDashboard'], ['business_employee', 'BusinessEmployeeDashboard'],
+    ['life_only', 'LifeDashboard'], ['tool_owner', 'ToolOwnerDashboard'],
+    ['franchise_applicant','FranchiseApplicantDashboard'], ['consultant','ConsultantContractorDashboard'],
+    ['tool_owner','Dashboard',false,'?tab=skills'], ['tool_owner','ToolOwnerDashboard',false,'?tab=skills',false],
+    ...['customer','helper','life_only','tool_owner','business_owner','business_manager','business_representative','business_employee','franchise_applicant','consultant'].map(mode=>[mode,'Dashboard',true]),
   ]) {
     const loaded = [];
     const module = { exports: {} };
-    vm.runInNewContext(code, { module, exports: module.exports, require(name) {
-      if (name === 'react-router-dom') return { useNavigate: () => () => {} };
+    vm.runInNewContext(code, { module, exports: module.exports, URLSearchParams, require(name) {
+      if (name === 'react-router-dom') return { useNavigate: () => () => {}, useLocation: () => ({search}) };
       if (name === '../hooks/useAuth') return { useAuth: () => ({ user: { default_mode: mode }, loading: false }) };
-      if (name === '../hooks/useAccessProjection') return { __esModule: true, ACCESS_CHANGED_EVENT: 'oxsteed:access-changed', default: () => ({ flags: { accessProjection: false } }) };
+      if (name === '../hooks/useAccessProjection') return { __esModule: true, ACCESS_CHANGED_EVENT: 'oxsteed:access-changed', default: () => ({ status:'ready',flags: { accessProjection: projected } }) };
       if (name === '../utils/lazyWithRetry') return { lazyWithRetry: React.lazy };
       if (name === '../utils/modeAccess') return { dashboardKeyForMode };
-      if (name === '../utils/launchScope') return { normalizeLaunchDashboardMode };
+      if (name === '../utils/launchScope') return { normalizeLaunchDashboardMode, LAUNCH_VISIBILITY: {...LAUNCH_VISIBILITY,personalLifeDashboard} };
+      if (name.startsWith('../components/PageLoadingState')) return { default: () => null, __esModule: true };
       if (name === '../growth/OfferCard') return { default: () => null, __esModule: true };
       if (name === '../components/PersonaWorkspaceNotice') return { default: () => null, __esModule: true };
+      if (name === '../api/authSessionEpoch') return { currentAuthEpoch:()=>1 };
+      if (name === '../components/AccountDashboardIntro') return {AccountDashboardIntroProvider: ({children})=>children};
+      if (name.endsWith('.css')) return {};
       if (name.startsWith('./')) {
         const page = name.slice(2);
         loaded.push(page);

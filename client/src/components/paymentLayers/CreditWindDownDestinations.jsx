@@ -5,6 +5,7 @@ import api from '../../api/axios';
 import { formatMoney } from '../../shared/money.js';
 import usePaymentLayersConfig from '../../hooks/usePaymentLayersConfig';
 import CreditPayoutDestinations from './CreditPayoutDestinations';
+import SectionLoadError from '../SectionLoadError';
 import { formatDay } from './creditLicenceClient';
 import './CreditLicencePanels.css';
 
@@ -29,17 +30,27 @@ export default function CreditWindDownDestinations() {
   const scrolled = useRef(false);
   const lang = i18n.language;
 
-  const load = useCallback(() => {
+  // D-3081: holder status and destinations settle independently;
+  // failure is named with retry and stale rows stay, so a failed
+  // read never renders as no holdings or no payout accounts.
+  const [statusError, setStatusError] = useState(false);
+  const [destinationsError, setDestinationsError] = useState(false);
+  const loadDestinations = useCallback(async () => {
+    try {
+      const { data: list } = await api.get('/payment-layers/payout-destinations');
+      setDestinations(list.destinations || []);
+      if (Number.isFinite(Number(list.cooling_off_days))) setCoolingOffDays(Number(list.cooling_off_days));
+      setDestinationsError(false);
+    } catch { setDestinationsError(true); }
+  }, []);
+  const load = useCallback(async () => {
     if (cashoutOn) return;
-    api.get('/payment-layers/credit/wind-down/mine').then(({ data }) => {
-      setStatus(data);
-      if (!data?.destinations_allowed) return;
-      api.get('/payment-layers/payout-destinations').then(({ data: list }) => {
-        setDestinations(list.destinations || []);
-        if (Number.isFinite(Number(list.cooling_off_days))) setCoolingOffDays(Number(list.cooling_off_days));
-      }).catch(() => {});
-    }).catch(() => setStatus(null));
-  }, [cashoutOn]);
+    try {
+      const { data } = await api.get('/payment-layers/credit/wind-down/mine');
+      setStatus(data); setStatusError(false);
+      if (data?.destinations_allowed) loadDestinations();
+    } catch { setStatusError(true); }
+  }, [cashoutOn, loadDestinations]);
   useEffect(() => { load(); }, [load]);
 
   const visible = !cashoutOn && Boolean(status?.destinations_allowed);
@@ -48,7 +59,9 @@ export default function CreditWindDownDestinations() {
     scrolled.current = true;
     document.getElementById(PAYOUT_DESTINATIONS_ANCHOR)?.scrollIntoView?.({ block: 'start' });
   }, [visible, location.hash]);
-  if (!visible) return null;
+  if (!visible) {
+    return !cashoutOn && statusError ? <SectionLoadError compact onRetry={load} /> : null;
+  }
 
   const holdings = status.holdings || [];
   const firstMissing = holdings.find((h) => h.destination === 'missing') || holdings[0] || null;
@@ -74,7 +87,10 @@ export default function CreditWindDownDestinations() {
             ))}
           </ul>
         )}
+        {statusError && <SectionLoadError compact onRetry={load} />}
+        {destinationsError && <SectionLoadError compact onRetry={loadDestinations} />}
         <CreditPayoutDestinations
+          loadError={destinationsError}
           destinations={destinations}
           coolingOffDays={coolingOffDays}
           defaultCountry=""

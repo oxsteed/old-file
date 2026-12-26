@@ -89,3 +89,12 @@ test('groupCardNumber groups a 16-digit number in fours', () => {
   assert.equal(groupCardNumber('9700 1234 5678 9012'), '9700 1234 5678 9012');
   assert.equal(groupCardNumber(''), '');
 });
+
+test('account and member numbers are masked until explicit reveal', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const page = await readFile(new URL('../src/pages/food/OxsteedCreditPage.jsx', import.meta.url), 'utf8');
+  assert.match(page, /revealedAccountFields/);
+  assert.match(page, /••••\$\{String\(field\.value\)\.slice\(-2\)\}/);
+  assert.doesNotMatch(page, /<dd>\{accountDetails\.accountNumber/);
+  assert.doesNotMatch(page, /<dd>\{accountDetails\.memberCode/);
+});

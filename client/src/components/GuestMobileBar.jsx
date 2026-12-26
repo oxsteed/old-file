@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PrefetchLink from './PrefetchLink';
 import { hasPageStickyBar, subscribeStickyBars } from '../utils/stickyBarRegistry';
+import { MONEY_ROUTE_PREFIXES, useKeyboardOpen } from '../utils/keyboardOpen';
 
 // Guest mobile bottom bar v2 (item 30, approved 2026-12-14 22:27,
 // D-2199). Guests on mobile get Join OxSteed as the primary action and
@@ -11,13 +12,14 @@ import { hasPageStickyBar, subscribeStickyBars } from '../utils/stickyBarRegistr
 // returns on scroll up, stays pinned at the top and bottom of the page,
 // yields to a page sticky bar, and is not rendered once signed in,
 // when the persona buttons take over.
-const EXCLUDED_PREFIXES = ['/admin', '/login', '/join', '/register', '/media', '/display', '/kiosk'];
+const EXCLUDED_PREFIXES = ['/admin', '/login', '/join', '/register', '/media', '/display', '/kiosk', ...MONEY_ROUTE_PREFIXES];
 
 export default function GuestMobileBar() {
   const { t } = useTranslation();
   const location = useLocation();
   const [pageBar, setPageBar] = useState(hasPageStickyBar());
   const [hidden, setHidden] = useState(false);
+  const keyboardOpen = useKeyboardOpen();
   useEffect(() => subscribeStickyBars(setPageBar), []);
   useEffect(() => {
     let lastY = window.scrollY;
@@ -32,7 +34,7 @@ export default function GuestMobileBar() {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [location.pathname]);
-  if (pageBar) return null;
+  if (pageBar || keyboardOpen) return null;
   if (EXCLUDED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix))) return null;
   return (
     <nav

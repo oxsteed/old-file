@@ -9,12 +9,22 @@ const FUZZ_MILES  = 2;
 const MILES_TO_DEG = 1 / 69.0;
 
 const fuzzCoords = (lat, lng) => {
-  if (!lat || !lng) return { lat: null, lng: null };
+  const coordinate = (value) => {
+    if (typeof value === 'number') return value;
+    if (typeof value === 'string' && value.trim()) return Number(value);
+    return NaN;
+  };
+  const exactLat = coordinate(lat);
+  const exactLng = coordinate(lng);
+  if (!Number.isFinite(exactLat) || Math.abs(exactLat) > 90
+      || !Number.isFinite(exactLng) || Math.abs(exactLng) > 180) {
+    return { lat: null, lng: null };
+  }
   const latFuzz = ((crypto.randomInt(0, 4000) - 2000) / 2000) * FUZZ_MILES * MILES_TO_DEG;
   const lngFuzz = ((crypto.randomInt(0, 4000) - 2000) / 2000) * FUZZ_MILES * MILES_TO_DEG;
   return {
-    lat: parseFloat((parseFloat(lat) + latFuzz).toFixed(6)),
-    lng: parseFloat((parseFloat(lng) + lngFuzz).toFixed(6)),
+    lat: parseFloat((exactLat + latFuzz).toFixed(6)),
+    lng: parseFloat((exactLng + lngFuzz).toFixed(6)),
   };
 };
 exports.fuzzCoords = fuzzCoords;

@@ -29,6 +29,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Home, CalendarDays, Wallet, CalendarClock, ArrowLeftRight } from 'lucide-react';
 import { getEmployeePortalBootstrap } from '../../api/food';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
@@ -43,6 +44,8 @@ import RestaurantSwapsPanel from './RestaurantSwapsPanel';
 import { accentOnColor, accentTextColor, formatInTimeZone } from './RestaurantEmployeePortalShared';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodWorkforceExperience.css';
 import './RestaurantEmployeePortalPage.css';
 
 export const PORTAL_TAB_IDS = ['myshift', 'schedule', 'mypay', 'availability', 'swaps'];
@@ -50,6 +53,7 @@ export const PORTAL_TAB_IDS = ['myshift', 'schedule', 'mypay', 'availability', '
 // period; old ?tab=mytips deep links land on My pay.
 const PORTAL_TAB_ALIASES = { mytips: 'mypay' };
 const DEFAULT_TAB = 'myshift';
+const PORTAL_TAB_ICONS = { myshift: Home, schedule: CalendarDays, mypay: Wallet, availability: CalendarClock, swaps: ArrowLeftRight };
 const KNOWN_ROLES = ['owner', 'manager', 'employee', 'staff'];
 
 // Same validation as the public restaurant page: a stored accent must
@@ -70,8 +74,7 @@ function renderTabContent(tab, restaurant) {
   if (tab === 'myshift') {
     return (
       <>
-        <RestaurantTimeClockCard restaurant={restaurant} />
-        <RestaurantPortalHomeSections restaurant={restaurant} />
+        <RestaurantTimeClockCard restaurant={restaurant} afterSummary={<RestaurantPortalHomeSections restaurant={restaurant} />} />
         <RestaurantShiftLedgerPanel restaurant={restaurant} />
       </>
     );
@@ -185,8 +188,9 @@ export default function RestaurantEmployeePortalPage() {
   const onTabKeyDown = (event) => {
     const index = PORTAL_TAB_IDS.indexOf(tab);
     let nextIndex = null;
-    if (event.key === 'ArrowRight') nextIndex = (index + 1) % PORTAL_TAB_IDS.length;
-    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + PORTAL_TAB_IDS.length) % PORTAL_TAB_IDS.length;
+    const direction = document.documentElement.dir === 'rtl' ? -1 : 1;
+    if (event.key === 'ArrowRight') nextIndex = (index + direction + PORTAL_TAB_IDS.length) % PORTAL_TAB_IDS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - direction + PORTAL_TAB_IDS.length) % PORTAL_TAB_IDS.length;
     else if (event.key === 'Home') nextIndex = 0;
     else if (event.key === 'End') nextIndex = PORTAL_TAB_IDS.length - 1;
     if (nextIndex != null) {
@@ -255,7 +259,7 @@ export default function RestaurantEmployeePortalPage() {
 
   return (
     <div
-      className="ep-root"
+      className="ep-root food-experience food-experience--workforce ep-personal-experience"
       style={{
         '--portal-accent': accent,
         '--portal-accent-text': accentTextColor(accent, isDark),
@@ -305,10 +309,9 @@ export default function RestaurantEmployeePortalPage() {
               <p className="ep-header-meta">
                 <bdi dir="ltr">{storeTime}</bdi>
                 {storeTimeZone ? <> · <bdi>{storeTimeZone}</bdi></> : null}
-                {' · '}
-                <span role="status">{online ? t('food.employeePortal.online') : t('food.employeePortal.offline')}</span>
               </p>
             </TenantIdentity>
+            <span className={`ep-connection${online ? ' ep-connection-ok' : ' ep-connection-offline'}`} role="status"><span aria-hidden="true" />{online ? t('food.employeePortal.online') : t('food.employeePortal.offline')}</span>
             <div className="ep-header-actions">
               {myRestaurants.length > 1 && (
                 <label className="ep-field ep-header-picker">
@@ -354,8 +357,9 @@ export default function RestaurantEmployeePortalPage() {
             aria-label={t('food.employeePortal.title')}
             onKeyDown={onTabKeyDown}
           >
-            {PORTAL_TAB_IDS.map((tabId) => (
-              <button
+            {PORTAL_TAB_IDS.map((tabId) => {
+              const Icon = PORTAL_TAB_ICONS[tabId];
+              return <button
                 key={tabId}
                 ref={(node) => { tabRefs.current[tabId] = node; }}
                 type="button"
@@ -367,9 +371,10 @@ export default function RestaurantEmployeePortalPage() {
                 className={`ep-tab${tab === tabId ? ' ep-tab-active' : ''}`}
                 onClick={() => goToTab(tabId)}
               >
-                {t(`food.employeePortal.tabs.${tabId}`)}
-              </button>
-            ))}
+                <Icon size={21} aria-hidden="true" />
+                <span>{t(`food.employeePortal.tabs.${tabId}`)}</span>
+              </button>;
+            })}
           </div>
           <main
             className="ep-content"
@@ -377,6 +382,7 @@ export default function RestaurantEmployeePortalPage() {
             id={`ep-panel-${tab}`}
             aria-labelledby={`ep-tab-${tab}`}
           >
+            {tab === 'myshift' && <h2 className="ep-page-heading">{t('food.employeePortal.tabs.myshift')}</h2>}
             {renderTabContent(tab, portalRestaurant)}
             <section className="ep-section ep-support">
               <h2>{t('food.employeePortal.supportTitle')}</h2>

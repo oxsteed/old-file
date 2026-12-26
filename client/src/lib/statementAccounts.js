@@ -63,3 +63,59 @@ export function statementAccountPath(record, scope, userId, archive = false) {
   }
   return `${record.root}/statements${archive && record.personal ? '/archive' : ''}${params.size ? `?${params}` : ''}`;
 }
+
+// Helper earnings belong to the person, even though the product uses the
+// settlement archive. A company and its restaurant scopes share one owner.
+export function statementOwner(account) {
+  return account.group === 'personal' || account.key === 'work:helper' ? 'personal' : account.key;
+}
+
+export function statementChoices(accounts, params, userId) {
+  const matches = (key, value) => !params.has(key) || params.get(key) === String(value ?? '');
+  const choices = [];
+  for (const account of accounts) {
+    if (!matches('statementAccount', account.key) || !matches('owner', statementOwner(account))) continue;
+    for (const record of account.records) {
+      if (!matches('statementRecord', record.key)) continue;
+      for (const scope of record.scopes) {
+        if (matches('statementScope', scope.scopeKey) && matches('currency', scope.currency)
+          && matches('restaurantId', scope.restaurantId) && matches('businessId', scope.businessId)
+          && matches('accountId', statementScopeAccountId(record, scope, userId))) {
+          choices.push({ account, record, scope });
+        }
+      }
+    }
+  }
+  return choices;
+}
+
+export function monthRange(period) {
+  if (!/^20\d\d-(0[1-9]|1[0-2])$/.test(period)) return null;
+  const [year, month] = period.split('-').map(Number);
+  return { from: `${period}-01`, to: new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10) };
+}
+
+export function statementMonths(scopes, now = new Date()) {
+  const cursor = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const latest = cursor.toISOString().slice(0, 7);
+  const first = scopes.flatMap(scope => [
+    scope.firstPeriod, scope.latestPeriod, ...(scope.months || []).map(row => row.period),
+  ]).filter(monthRange).sort()[0] || latest;
+  const periods = [];
+  while (cursor.toISOString().slice(0, 7) >= first) {
+    periods.push(cursor.toISOString().slice(0, 7));
+    cursor.setUTCMonth(cursor.getUTCMonth() - 1);
+  }
+  return periods;
+}
+
+export function statementVersions(original) {
+  if (!original) return [];
+  const versions = [...(original.versions || [])].sort((a, b) => b.revision - a.revision);
+  // Never present a superseded file as current if the chain is incomplete.
+  if (original.superseded && (!versions.length || versions[0].superseded
+    || (original.supersession?.latestVersionId && versions[0].id !== original.supersession.latestVersionId))) {
+    throw new Error('Incomplete statement history');
+  }
+  return [...versions, original];
+}

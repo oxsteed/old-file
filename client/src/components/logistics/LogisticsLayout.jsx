@@ -2,6 +2,8 @@ import { useAuth } from '../../context/AuthContext';
 import LogisticsNav from './LogisticsNav';
 import '../../styles/logistics/LogisticsHomePage.css';
 import './LogisticsLayout.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/LogisticsWorkspaceExperience.css';
 
 /**
  * LogisticsLayout - shared wrapper for all Logistics pages.

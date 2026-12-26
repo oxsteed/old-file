@@ -108,7 +108,9 @@ function project(facts, { openRequestCount = 0, version = 0 } = {}) {
   if ((facts.grants || []).some((g) => g.capability === 'franchise.operate' && grantIsEffective(g, now))) {
     personal.add('franchise.operate');
   }
-  const organizations = (facts.businesses || []).map((b) => ({ type: 'business', id: String(b.id), name: b.name || null, role: b.role }));
+  // D-2780: tenant identity for navigation labels: real name plus logo,
+  // so footer/account controls lead with the tenant, not a generic label.
+  const organizations = (facts.businesses || []).map((b) => ({ type: 'business', id: String(b.id), name: b.name || null, logoUrl: b.logo_url || b.logoUrl || null, role: b.role }));
   const locations = (facts.restaurantLocations || []).map((location) => ({
     type: 'restaurant_location',
     scopeType: 'restaurant_location',
@@ -116,6 +118,8 @@ function project(facts, { openRequestCount = 0, version = 0 } = {}) {
     name: location.name || null,
     restaurantId: String(location.restaurant_id),
     businessId: String(location.business_id),
+    businessName: location.business_name || location.businessName || null,
+    logoUrl: location.logo_url || location.logoUrl || null,
     role: location.role || null,
   }));
   return { version, personal: [...personal].sort((a, b) => (a === CUSTOMER ? -1 : b === CUSTOMER ? 1 : a.localeCompare(b))), organizations, locations, openRequestCount };

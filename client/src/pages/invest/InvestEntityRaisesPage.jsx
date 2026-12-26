@@ -12,10 +12,14 @@ import PageShell from '../../components/PageShell';
 import EmptyState from '../../components/EmptyState';
 import { Inbox } from 'lucide-react';
 import { listMyOpportunities } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, fundingProgress, opportunityStatusLabel } from '../../utils/invest';
-import { InvestError, InvestLoading, InvestNotice, InvestSection, formatInvestDate, investButtonClassName, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, fundingProgress, InvestError, InvestLoading, InvestNotice, InvestSection, formatInvestDate, investButtonClassName, investSecondaryButtonClassName } from './InvestShared';
 
 export default function InvestEntityRaisesPage() {
+  return <InvestPageScope Content={InvestEntityRaisesPageContent} />;
+}
+function InvestEntityRaisesPageContent() {
+  const life = useInvestLifecycle();
   const { user } = useAuth();
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
@@ -27,30 +31,31 @@ export default function InvestEntityRaisesPage() {
   const preselectedBusiness = searchParams.get('businessId') || '';
 
   const load = useCallback(async () => {
-    setLoading(true);
+    const token = life.readStart();
+    setLoading(true); setOpportunities(null);
     setError(null);
     try {
       const data = await listMyOpportunities('publication_date');
-      setOpportunities(Array.isArray(data?.opportunities) ? data.opportunities : []);
+      if (life.readCurrent(token)) setOpportunities(investList(data?.opportunities));
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.entity.raises.error.loadFailed'));
+      if (life.readCurrent(token)) setError(e?.response?.data?.error || e.message || t('invest.entity.raises.error.loadFailed'));
     } finally {
-      setLoading(false);
+      if (life.readCurrent(token)) setLoading(false);
     }
-  }, [t]);
+  }, [t, life]);
 
-  useEffect(() => { if (access.investEnabled) load(); else if (projection) setLoading(false); }, [access.investEnabled, projection, load]);
+  useEffect(() => { if (access.investEnabled) load(); else if (!projectionPending(projection)) setLoading(false); return () => life.invalidate(); }, [access.investEnabled, projection, load, life]);
 
   const raiseHref = preselectedBusiness ? `/invest/entity/raise?businessId=${encodeURIComponent(preselectedBusiness)}` : '/invest/entity/raise';
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.entity.raises.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.entity.raises.intro')}</p>
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.raises.title')}</h1>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.raises.intro')}</p>
 
-        {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
-        {projection && !access.investEnabled ? (
+        {(projectionPending(projection) || loading) ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6"><InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice></div>
         ) : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /></div> : null}
@@ -67,19 +72,19 @@ export default function InvestEntityRaisesPage() {
               const progress = fundingProgress(opportunity.targetCents, opportunity.reservedCents, opportunity.completedCents);
               return (
                 <InvestSection key={opportunity.id} title={opportunity.title}>
-                  <p className="text-sm text-gray-300">
+                  <p className="text-sm text-fg-gray">
                     {opportunityStatusLabel(opportunity.status, t)}
                     {' - '}
                     {t('invest.entity.raises.card.target', { amount: formatInvestCents(opportunity.targetCents, 'USD') })}
                   </p>
-                  <p className="text-sm text-gray-300">
+                  <p className="text-sm text-fg-gray">
                     {t('invest.entity.raises.card.committed', { amount: formatInvestCents(progress.reservedCents, 'USD') })}
                     {' - '}
                     {t('invest.entity.raises.card.completed', { amount: formatInvestCents(progress.completedCents, 'USD') })}
                     {' - '}
-                    {t('invest.entity.raises.card.progress', { percent: progress.percent })}
+                    {t('invest.entity.raises.card.progress', { percent: progress.percent ?? '—' })}
                   </p>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-fg-gray-muted">
                     {t('invest.entity.raises.card.deadline', { date: formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet') })}
                   </p>
                   <div className="flex flex-wrap gap-2">

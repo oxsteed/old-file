@@ -30,7 +30,7 @@ router.put('/preferences/type-opt-outs', authenticate, notifCtrl.setTypeOptOut);
 // Public - needed before the browser can call pushManager.subscribe()
 router.get('/webpush/public-key',     webPushCtrl.getPublicKey);
 
-router.post('/webpush/subscribe',     authenticate, webPushCtrl.subscribe);
+router.post('/webpush/subscribe',     authenticate, strictLimiter, webPushCtrl.subscribe);
 // P1-269: called by the service worker on pushsubscriptionchange when no tab
 // is open (no bearer token there). Proof of ownership is the old endpoint,
 // an unguessable capability URL already registered to a user.

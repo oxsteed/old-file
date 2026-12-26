@@ -10,7 +10,9 @@ test('high-risk admin and support controls keep accessible labels after refactor
   const templates = read('src/admin/pages/TemplateManagement.jsx');
   const supportAgents = read('src/admin/pages/SupportAgentManagement.jsx');
   const supportPerformance = read('src/admin/pages/SupportPerformanceAnalytics.jsx');
-  const support = read('src/pages/SupportEscalationPage.jsx');
+  // One Case (Phase 2): the escalation page is deleted; the one-door
+  // case form is the support surface whose controls keep labels.
+  const support = read('src/components/support/SupportTicketForm.jsx');
 
   assert.match(users, /function CreateUserModal[\s\S]*?const \{ t \} = useTranslation\(\);/);
   assert.match(users, /function ResetPasswordModal[\s\S]*?const \{ t \} = useTranslation\(\);/);
@@ -37,6 +39,7 @@ test('high-risk admin and support controls keep accessible labels after refactor
 
   assert.match(templates, /common\.refresh/);
   assert.match(templates, /adminTemplates\.closePreview/);
-  assert.match(support, /support\.escalation\.attachImage[\s\S]*?aria-label/);
-  assert.match(support, /common\.send[\s\S]*?type="submit"/);
+  assert.match(support, /htmlFor=\{`\$\{idPrefix\}-message`\}/);
+  assert.match(support, /type="submit"/);
+  assert.match(support, /support\.hub\.send/);
 });

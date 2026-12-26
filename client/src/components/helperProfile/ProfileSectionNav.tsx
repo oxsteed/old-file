@@ -37,8 +37,8 @@ const ProfileSectionNav: React.FC<ProfileSectionNavProps> = ({ items, openId, on
             aria-pressed={openId === item.id}
             className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
               openId === item.id
-                ? 'bg-brand-500 text-white'
-                : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
+                ? 'bg-solid-brand text-on-solid'
+                : 'text-fg-gray hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
             }`} data-track="ui.5e7ac57b7d.1"
           >
             {item.label}

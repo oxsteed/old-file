@@ -160,7 +160,7 @@ export function getInternalWorkspaceMeta(workspace) {
     slug,
     label: formatWorkspaceLabel(code),
     icon: 'Building2',
-    accent: 'from-slate-400 via-slate-500 to-slate-700',
+    accent: 'from-slate-400 via-slate-500 to-surf-slate-700',
     mission: 'Runs a company-wide internal function for OxSteed.',
     launchObjective: 'Keep the department staffed, aligned, and accountable as OxSteed expands.',
     owns: ['Department planning', 'Cross-functional execution', 'Operational readiness'],

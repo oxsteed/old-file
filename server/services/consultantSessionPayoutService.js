@@ -26,7 +26,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { formatConsultingMoney } = require('./consultingCurrency');
-const { getCutFloorBps, effectiveCutBps } = require('./consultantCutService');
+const { getCutFloorBps, effectiveCutBps, defaultCutBps } = require('./consultantCutService');
 const { sendNotification } = require('./notificationService');
 
 const PAYOUT_STATUSES = ['pending', 'paid', 'void'];
@@ -226,7 +226,7 @@ async function createPayoutForCompletedSession(client, { session, adminUserId, o
   const profile = profileRows[0] || {};
   const floorBps = await getCutFloorBps();
   const cutBps = effectiveCutBps(
-    profile.default_oxsteed_cut_bps ?? 2000,
+    profile.default_oxsteed_cut_bps ?? defaultCutBps(),
     floorBps,
     profile.cut_below_floor_approved_bps
   );

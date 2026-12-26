@@ -5,7 +5,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { authLimiter, loginLimiter, authSessionLimiter, authLookupLimiter, strictLimiter, passwordResetLimiter, passwordResetVerifyLimiter } = require('../middleware/rateLimiter');
+const { authLimiter, loginLimiter, authSessionLimiter, authSessionTokenLimiter, authLookupLimiter, strictLimiter, passwordResetLimiter, passwordResetVerifyLimiter } = require('../middleware/rateLimiter');
 const { verifyCaptcha, captchaClientConfig } = require('../middleware/verifyCaptcha'); // audit L1 hook point (off by default)
 const {
   login,
@@ -60,8 +60,8 @@ router.post('/forgot-password', passwordResetLimiter, forgotPassword);
 // L2: /reset-password only reads {token, password}; it gets its own
 // token-keyed limiter (the email-keyed one above always missed here).
 router.post('/reset-password', passwordResetVerifyLimiter, resetPassword);
-router.post('/refresh', authSessionLimiter, refreshToken);
-router.post('/logout', authSessionLimiter, logout);
+router.post('/refresh', authSessionLimiter, authSessionTokenLimiter, refreshToken);
+router.post('/logout', authSessionLimiter, authSessionTokenLimiter, logout);
 
 // Customer registration flow (3-step)
 // Public bot-check widget config for every client form whose route uses

@@ -18,10 +18,11 @@ const notificationService = require('../services/notificationService');
 const smsNotificationService = require('../services/smsNotificationService');
 const { notifyRefundIssued } = require('../services/refundNotification');
 const emailService = require('../services/emailService');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
 const { sanitizeMessage } = require('../utils/messageSanitizer');
 const { ensureBusinessConversation, mirrorMessage } = require('../services/businessConversationSync');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { getClientRequestId } = require('../utils/idempotency');
 const { enqueueKitchenPrinterJobs } = require('../services/restaurantKitchenPrinterService');
@@ -33,7 +34,10 @@ const storeMenu = require('../services/restaurantStoreMenuService');
 // Merchant home v2 (D-2313): single channel-acceptance gate (legacy
 // pause flags + per-channel pauses) for quote and order creation,
 // which also covers kiosk/screens order paths that funnel here.
-const { assertChannelAccepting } = require('../services/restaurantMerchantHomeService');
+const {
+  assertChannelAccepting, publicChannelState, onlineChannelPausesSql,
+} = require('../services/restaurantMerchantHomeService');
+const orderQuotes = require('../services/restaurantOrderQuoteService');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { listBusinessCategories } = require('../services/businessCategories');
 // Canonical business subtype values (businessCategories.js) keyed by
@@ -975,15 +979,32 @@ function trackingTokenEquals(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-function attachRestaurantHours(row) {
+function attachRestaurantHours(row, location = null) {
   if (!row || typeof row !== 'object') return row;
-  const hours = evaluateOperatingHours(row.operating_hours, row.timezone);
-  const closureUntil = row.temporarily_closed_until ? new Date(row.temporarily_closed_until) : null;
+  const { online_channel_pauses: onlinePauses, ...rest } = row;
+  // D-3030: one accepting truth. is_open / is_accepting_online_orders_now
+  // are the immediate online state assertChannelAccepting enforces at
+  // quote/create (status, disabled channel, legacy pause, temporary
+  // closure, per-channel pause, closed hours), evaluated at the
+  // selected store when one is resolved. hours_open keeps the pure
+  // wall-clock signal so a paused-but-open kitchen never reads as
+  // closed hours, and scheduled ordering stays distinguishable.
+  const state = publicChannelState(rest, onlinePauses, { location });
+  const hours = evaluateOperatingHours(
+    location?.operating_hours && Object.keys(location.operating_hours).length
+      ? location.operating_hours
+      : rest.operating_hours,
+    location?.timezone || rest.timezone
+  );
+  const closureUntil = rest.temporarily_closed_until ? new Date(rest.temporarily_closed_until) : null;
   const isTemporarilyClosed = closureUntil && !Number.isNaN(closureUntil.getTime()) && closureUntil > new Date();
-  const acceptsNow = row.is_accepting_orders_now !== false;
   return {
-    ...row,
-    is_open: hours.isOpen && acceptsNow && !isTemporarilyClosed,
+    ...rest,
+    is_open: state.accepting,
+    hours_open: state.hoursOpen,
+    is_accepting_online_orders_now: state.accepting,
+    accepting_online_source: state.source,
+    accepting_online_paused_until: state.pausedUntil,
     hours_message: isTemporarilyClosed
       ? `Temporarily closed until ${closureUntil.toISOString()}`
       : hours.message,
@@ -997,6 +1018,15 @@ function attachRestaurantHours(row) {
   };
 }
 
+function decorateRestaurantListRow({ total_count: _totalCount, settings: _settings, ...row }) {
+  return attachRestaurantHours({
+    ...row,
+    delivery_fee_cents: resolveDeliveryFeeCents({ ...row, settings: _settings }),
+    delivery_radius_meters: resolveDeliveryRadiusMeters(row),
+    service_area_radius_meters: resolveDeliveryRadiusMeters(row),
+  });
+}
+
 const RESTAURANT_SORTS = new Set(['recommended', 'rating', 'fastest', 'distance']);
 
 function normalizeRestaurantSort(value) {
@@ -1007,12 +1037,7 @@ function normalizeRestaurantSort(value) {
 function restaurantListResponse(rows, limit, offset) {
   const total = Number(rows[0]?.total_count);
   const safeTotal = Number.isSafeInteger(total) && total >= 0 ? total : rows.length;
-  const restaurants = rows.map(({ total_count: _totalCount, settings: _settings, ...row }) => attachRestaurantHours({
-    ...row,
-    delivery_fee_cents: resolveDeliveryFeeCents({ ...row, settings: _settings }),
-    delivery_radius_meters: resolveDeliveryRadiusMeters(row),
-    service_area_radius_meters: resolveDeliveryRadiusMeters(row),
-  }));
+  const restaurants = rows.map(decorateRestaurantListRow);
   const nextOffset = offset + restaurants.length;
   return {
     restaurants,
@@ -1660,8 +1685,15 @@ function publicRestaurantPayload(restaurant) {
     brand_accent_hex: restaurant.brand_accent_hex,
     operating_hours: restaurant.operating_hours,
     timezone: restaurant.timezone,
+    status: restaurant.status,
     is_open: restaurant.is_open,
+    hours_open: restaurant.hours_open,
+    is_accepting_online_orders_now: restaurant.is_accepting_online_orders_now,
+    accepting_online_source: restaurant.accepting_online_source,
+    accepting_online_paused_until: restaurant.accepting_online_paused_until,
     hours_message: restaurant.hours_message,
+    hours_message_code: restaurant.hours_message_code,
+    hours_message_params: restaurant.hours_message_params,
     opens_at: restaurant.opens_at,
     closes_at: restaurant.closes_at,
     is_verified: restaurant.is_verified,
@@ -2328,15 +2360,19 @@ async function notifyFoodOrderReady(order, restaurant) {
       // Review P3-844: emailService.send throws on provider failure but
       // returns null when no provider is configured. A null result must fail
       // loud into the non-blocking catch below, never log as "sent".
+      // D-2722: guest food mail uses the branded layout; the dark
+      // checkoutCompletionHtml document remains only as the web
+      // completion page, never as email.
+      const guestRendered = renderOxSteedEmail({
+        title,
+        intro: body,
+        cta: { label: 'Track your order', url: trackUrl },
+      });
       const emailResult = await emailService.send({
         to: order.guest_email,
         subject: `${title} ${queue}`.trim(),
-        html: checkoutCompletionHtml({
-          title,
-          detail: body,
-          actionLabel: 'Track your order',
-          actionHref: trackUrl,
-        }),
+        html: guestRendered.html,
+        text: guestRendered.text,
       });
       if (!emailResult) {
         throw new Error('Email provider not configured - guest order notification not sent');
@@ -2538,12 +2574,14 @@ exports.listRestaurants = async (req, res, next) => {
       filters.push(`fr.address_country = $${params.length}`);
     }
 
-    // Open-now uses the platform's accepting-orders signal: the manual
-    // accepting flag plus no active temporary closure. Wall-clock hours
-    // still render per card via attachRestaurantHours; the hours JSON shape
-    // is not evaluated in SQL.
+    // D-3030 open-now: SQL prefilters the cheap indefinite signals;
+    // wall-clock hours and per-channel pauses are evaluated in JS from
+    // the same publicChannelState checkout enforces, scanning ahead in
+    // batches below so a closed-hours or channel-paused restaurant can
+    // never occupy an open-now slot.
     const openNow = String(req.query.open_now || req.query.openNow || '').toLowerCase() === 'true';
     if (openNow) {
+      filters.push(`fr.accepts_online_orders = TRUE`);
       filters.push(`fr.is_accepting_orders_now = TRUE`);
       filters.push(`(fr.temporarily_closed_until IS NULL OR fr.temporarily_closed_until <= NOW())`);
     }
@@ -2590,8 +2628,8 @@ exports.listRestaurants = async (req, res, next) => {
       orderBy = 'fr.featured_rank ASC, fr.avg_rating DESC';
     }
 
-    const { rows } = await pool.query(
-      `SELECT fr.id, fr.business_id, fr.display_name, fr.slug, fr.description,
+    const listSql = (batchLimit, batchOffset) => ({
+      text: `SELECT fr.id, fr.business_id, fr.display_name, fr.slug, fr.description,
               fr.cuisine_tags, fr.cover_photo_url, fr.logo_url,
               fr.address_city, fr.address_state, fr.address_country,
               fr.latitude, fr.longitude, fr.currency_code, fr.fulfillment_modes,
@@ -2600,7 +2638,8 @@ exports.listRestaurants = async (req, res, next) => {
               COALESCE(fr.estimated_delivery_minutes, fr.prep_time_min, 30)::int AS estimated_delivery_minutes,
               fr.price_level,
               fr.is_featured, fr.featured_rank, fr.featured_until, fr.discovery_status,
-              fr.is_accepting_orders_now, fr.temporarily_closed_until,
+              fr.status, fr.is_accepting_orders_now, fr.temporarily_closed_until,
+              ${onlineChannelPausesSql('fr')},
               fr.minimum_order_cents, fr.delivery_fee_cents, fr.settings,
               fr.delivery_radius_meters, fr.service_area_radius_meters, fr.order_count,
               fr.last_ordered_at, fr.last_reviewed_at,
@@ -2625,14 +2664,64 @@ exports.listRestaurants = async (req, res, next) => {
           AND owner.email_verified = TRUE
           AND owner.onboarding_completed = TRUE
         ORDER BY ${orderBy}
-        LIMIT $${params.push(limit)} OFFSET $${params.push(offset)}`,
-      params
-    );
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      values: [...params, batchLimit, batchOffset],
+    });
+    const fetchBatch = async (batchLimit, batchOffset) => {
+      const { text, values } = listSql(batchLimit, batchOffset);
+      const { rows } = await pool.query(text, values);
+      return rows;
+    };
 
-    // Campaign analytics (Item 10): featured placements rendered = impressions.
-    // Fire-and-forget; cannot break the response.
-    trackFeaturedImpressions(req, rows);
-    res.json(restaurantListResponse(rows, limit, offset));
+    if (!openNow) {
+      const rows = await fetchBatch(limit, offset);
+      // Campaign analytics (Item 10): featured placements rendered = impressions.
+      // Fire-and-forget; cannot break the response.
+      trackFeaturedImpressions(req, rows);
+      return res.json(restaurantListResponse(rows, limit, offset));
+    }
+
+    // Open-now scan: collect accepting restaurants until the requested
+    // page plus one lookahead is filled, the candidate set is
+    // exhausted, or the scan cap is hit. The cap bounds per-request
+    // hours evaluation; hitting it reports hasMore with a lower-bound
+    // total instead of inventing an exact count.
+    const OPEN_NOW_SCAN_CAP = 500;
+    const OPEN_NOW_BATCH = 100;
+    const collected = [];
+    let scanned = 0;
+    let exhausted = false;
+    while (collected.length <= offset + limit && scanned < OPEN_NOW_SCAN_CAP) {
+      const batchSize = Math.min(OPEN_NOW_BATCH, OPEN_NOW_SCAN_CAP - scanned);
+      // eslint-disable-next-line no-await-in-loop
+      const batch = await fetchBatch(batchSize, scanned);
+      if (!batch.length) { exhausted = true; break; }
+      scanned += batch.length;
+      for (const row of batch) {
+        const decorated = decorateRestaurantListRow(row);
+        if (decorated.is_accepting_online_orders_now) collected.push(decorated);
+      }
+      if (batch.length < batchSize) { exhausted = true; break; }
+    }
+    const page = collected.slice(offset, offset + limit);
+    // An empty page at the scan cap must not report hasMore with a
+    // nextOffset equal to offset, or load-more loops forever.
+    const hasMore = page.length > 0
+      && (collected.length > offset + limit || !exhausted);
+    trackFeaturedImpressions(req, page);
+    return res.json({
+      restaurants: page,
+      limit,
+      offset,
+      pagination: {
+        limit,
+        offset,
+        total: exhausted ? collected.length : Math.max(collected.length, offset + page.length + (hasMore ? 1 : 0)),
+        totalIsLowerBound: !exhausted,
+        hasMore,
+        nextOffset: hasMore ? offset + page.length : null,
+      },
+    });
   } catch (err) {
     if (!isMissingRelationError(err)) return next(err);
     try {
@@ -2860,7 +2949,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
 
     const selectedLocationId = storeMenu.locationId(req.query?.locationId ?? req.query?.location_id);
     const { rows: restaurants } = await pool.query(
-      `SELECT fr.*, ${storeMenu.locationSql('$2')},
+      `SELECT fr.*, ${storeMenu.locationSql('$2')}, ${onlineChannelPausesSql('fr')},
               (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ls.id, 'name', ls.name,
                 'address_city', ls.address_city, 'status', ls.status) ORDER BY ls.is_primary DESC, ls.id), '[]'::jsonb)
                 FROM restaurant_locations ls WHERE ls.restaurant_id=fr.id) AS public_locations,
@@ -2911,7 +3000,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
 
     const menuData = await loadRestaurantMenu(restaurantId, { locationId: selectedStore?.id ?? null });
 
-    const payload = publicRestaurantPayload(attachRestaurantHours(restaurant));
+    const payload = publicRestaurantPayload(attachRestaurantHours(restaurant, selectedStore || null));
     if (!adminPreview) payload.oxsteed_pay_url = await getOwnerOxsteedPayUrl(restaurant.business_id);
 
     res.json({
@@ -3646,7 +3735,7 @@ exports.quoteOrder = async (req, res, next) => {
       oxsteedCreditEligibility,
     };
     // Cashback preview from the real fee math (D-2227): card mode
-    // estimates commission from FOOD_CARD_FEE_BPS, other modes zero
+    // estimates commission from the pricing registry food rule, other modes zero
     // platform bonus; a merchant boost may preview. Best-effort: a
     // preview failure never fails the quote, and absent/zero hides.
     try {
@@ -3664,6 +3753,48 @@ exports.quoteOrder = async (req, res, next) => {
       logger.warn('[food] cashback quote preview failed', { error: previewErr.message });
       quote.cashback_preview = null;
     }
+    // Persisted quote: the priced snapshot the customer approves is
+    // stored with an expiry and request fingerprint. Card intents
+    // take their amount from this row and order creation consumes
+    // it, deleting the client-amount intent and the paid-but-no-order
+    // blind spot. Fail closed if the quote cannot be saved.
+    const requestFingerprint = orderQuotes.quoteRequestFingerprint({
+      restaurantId,
+      locationId: selectedStore?.id ?? null,
+      fulfillmentType,
+      orderSource,
+      items,
+      tipCents,
+      discountCode,
+      loyaltyPoints: requestedLoyaltyPoints,
+      scheduledFor: quoteScheduledEarly,
+      deliveryAddress,
+    });
+    const persisted = await orderQuotes.persistQuote(pool, {
+      restaurantId,
+      locationId: selectedStore?.id ?? null,
+      customerId: req.user?.id || null,
+      paymentMode: paymentContract.canonical,
+      fulfillmentType,
+      orderSource,
+      totalCents,
+      currencyCode: quote.currency_code,
+      requestFingerprint,
+      snapshot: {
+        subtotalCents, discountCents, taxCents, serviceFeeCents,
+        deliveryFeeCents, tipCents, totalCents,
+        lineItems: lineItems.map((line) => ({
+          menuItemId: line.menuItemId, quantity: line.quantity,
+          unitPriceCents: line.unitPriceCents,
+          modifierTotalCents: line.modifierTotalCents,
+          lineTotalCents: line.lineTotalCents,
+        })),
+      },
+    });
+    quote.quoteId = persisted.id;
+    quote.quote_id = persisted.id;
+    quote.expiresAt = persisted.expiresAt;
+    quote.expires_at = persisted.expiresAt;
     res.json({
       quote,
       supportedPaymentModes: quote.paymentContract.supportedModes,
@@ -3742,6 +3873,34 @@ exports.createOrder = async (req, res, next) => {
         request: req.body,
       })
       : null;
+
+    // Paid-quote recovery: a card charge that already succeeded
+    // against a persisted quote must always land as an order the
+    // merchant can see, fulfill, cancel, or refund. A pause, closure,
+    // or hours change after payment therefore does not reject this
+    // order; the quote was priced while the channel accepted. The
+    // full intent verification still runs inside the transaction.
+    const requestedQuoteId = orderQuotes.normalizeQuoteId(req.body.quoteId || req.body.quote_id);
+    let paidQuoteRecovery = false;
+    if (paymentContract.canonical === 'card' && requestedQuoteId
+      && hasRestaurantStripeCheckout()) {
+      try {
+        const recoveryQuote = await orderQuotes.loadQuote(pool, requestedQuoteId);
+        const recoveryIntentId = normalizeString(
+          req.body.stripePaymentIntentId || req.body.stripe_payment_intent_id, 255
+        );
+        if (recoveryQuote && recoveryIntentId
+          && recoveryQuote.payment_intent_id === recoveryIntentId
+          && !orderQuotes.quoteBindingError(recoveryQuote, {
+            restaurantId, customerId: sessionCustomerId, allowExpired: true,
+          })) {
+          const recoveryIntent = await stripe.paymentIntents.retrieve(recoveryIntentId);
+          paidQuoteRecovery = recoveryIntent?.status === 'succeeded';
+        }
+      } catch (_) {
+        paidQuoteRecovery = false;
+      }
+    }
 
     // Bonus tender spent inside the order transaction (its own
     // transaction underneath); if order creation rolls back after
@@ -3902,7 +4061,8 @@ exports.createOrder = async (req, res, next) => {
       }
       const requestedSource = normalizeString(req.body.orderSource || req.body.order_source, 24) || 'mobile';
       const isInStore = IN_STORE_SOURCES.has(requestedSource);
-      if (isInStore ? !restaurant.accepts_in_store_orders : !restaurant.accepts_online_orders) {
+      if (!paidQuoteRecovery
+        && (isInStore ? !restaurant.accepts_in_store_orders : !restaurant.accepts_online_orders)) {
         throw new AppError('Restaurant is not accepting orders from this channel', 409, 'restaurant_not_accepting_orders');
       }
       // D-2313: one channel gate for legacy pause flags and per-channel
@@ -3931,15 +4091,17 @@ exports.createOrder = async (req, res, next) => {
           });
         }
       }
-      await assertChannelAccepting(client, {
-        restaurant,
-        locationId: orderLocationId,
-        location: orderLocation || null,
-        channel: isInStore ? 'in_store' : 'online',
-        inTransaction: true,
-        evaluateAt: createEvaluateAt,
-      });
-      if (!isInStore && !createEvaluateAt) {
+      if (!paidQuoteRecovery) {
+        await assertChannelAccepting(client, {
+          restaurant,
+          locationId: orderLocationId,
+          location: orderLocation || null,
+          channel: isInStore ? 'in_store' : 'online',
+          inTransaction: true,
+          evaluateAt: createEvaluateAt,
+        });
+      }
+      if (!paidQuoteRecovery && !isInStore && !createEvaluateAt) {
         // Scheduled orders already passed the gate's scheduled-hours
         // check (and the F-11 validation below); only immediate
         // orders gate on hours right now.
@@ -3978,7 +4140,7 @@ exports.createOrder = async (req, res, next) => {
       const pacingLimit = Math.max(0, Math.floor(Number(
         storePacingLimit === null || storePacingLimit === undefined ? inheritedPacingLimit : storePacingLimit
       ) || 0));
-      if (pacingLimit > 0) {
+      if (!paidQuoteRecovery && pacingLimit > 0) {
         const channelSources = isInStore ? Array.from(IN_STORE_SOURCES) : ['mobile', 'web'];
         const { rows: [pacing] } = await client.query(
           `SELECT COUNT(*)::int AS accepted_count, MIN(created_at) AS oldest_at
@@ -4101,7 +4263,7 @@ exports.createOrder = async (req, res, next) => {
           });
         }
         const msFromNow = parsed.getTime() - Date.now();
-        if (msFromNow <= 0) {
+        if (!paidQuoteRecovery && msFromNow <= 0) {
           throw new AppError('Validation failed', 400, 'validation_failed', {
             scheduledFor: 'Scheduled time must be in the future',
           });
@@ -4113,7 +4275,7 @@ exports.createOrder = async (req, res, next) => {
         }
         scheduledFor = parsed.toISOString();
       }
-      if (scheduledFor) {
+      if (!paidQuoteRecovery && scheduledFor) {
         // F-11: a scheduled order must land inside operating hours; until
         // now any future time within 48h was accepted, including 3 AM for a
         // lunch-only kitchen.
@@ -4129,7 +4291,9 @@ exports.createOrder = async (req, res, next) => {
         }
       }
       // Items 369, 370, 393: holiday hours, pickup slot quotas, emergency closures.
-      await require('../services/restaurantPersona/ownerService').assertOrderAllowed(client, { restaurantId, locationId: orderLocationId, scheduledFor, timezone: orderTimezone });
+      if (!paidQuoteRecovery) {
+        await require('../services/restaurantPersona/ownerService').assertOrderAllowed(client, { restaurantId, locationId: orderLocationId, scheduledFor, timezone: orderTimezone });
+      }
       // F-11: daypart enforcement at the fulfillment instant (the scheduled
       // time for later orders, otherwise now), mirroring quoteOrder.
       const daypartInstant = scheduledFor ? new Date(scheduledFor) : new Date();
@@ -4381,6 +4545,7 @@ exports.createOrder = async (req, res, next) => {
       // other than a succeeded intent for exactly this order total fails with
       // 402 and no order is created.
       let cardPaymentIntentId = null;
+      let cardQuoteId = null;
       // D-2227: the platform fee actually charged, read back from the
       // verified PaymentIntent (never recomputed from env, which may
       // have changed since the intent was created). Other modes
@@ -4416,13 +4581,14 @@ exports.createOrder = async (req, res, next) => {
         // on must still be this order's total.
         const { rows: bindingRows } = await client.query(
           `SELECT id, customer_id, idempotency_key, status,
-                  gross_amount_cents, bonus_paid_minor, amount_cents
+                  gross_amount_cents, bonus_paid_minor, amount_cents, quote_id
              FROM food_card_payment_intents
             WHERE restaurant_id = $1 AND stripe_payment_intent_id = $2
             ORDER BY id LIMIT 1 FOR UPDATE`,
           [restaurantId, cardPaymentIntentId]
         );
         const binding = bindingRows[0] || null;
+        cardQuoteId = binding?.quote_id ? String(binding.quote_id) : null;
         bonusPaidMinor = Math.max(0, Number(binding?.bonus_paid_minor) || 0);
         if (bonusPaidMinor > 0) {
           // HIGH4: the reduced charge is only honest while the
@@ -4477,6 +4643,49 @@ exports.createOrder = async (req, res, next) => {
         }
       }
 
+      // Persisted-quote consumption: the order must be the cart the
+      // quote priced, at the quoted total. Card orders derive the
+      // quote from the intent binding when the client lost it; a
+      // mismatched client quoteId fails closed. Expiry never strands
+      // a paid leg (payment_started quotes stay consumable), while an
+      // unpaid expired quote must be re-quoted before money moves.
+      const effectiveQuoteId = requestedQuoteId || cardQuoteId;
+      if (requestedQuoteId && cardQuoteId && requestedQuoteId !== cardQuoteId) {
+        throw new AppError('This card payment belongs to a different quote', 409, 'food_quote_request_mismatch', {
+          quoteId: requestedQuoteId,
+        });
+      }
+      let consumedQuote = null;
+      if (effectiveQuoteId) {
+        consumedQuote = await orderQuotes.loadQuote(client, effectiveQuoteId, { forUpdate: true });
+        const orderFingerprint = orderQuotes.quoteRequestFingerprint({
+          restaurantId,
+          locationId: orderLocationId,
+          fulfillmentType,
+          orderSource,
+          items,
+          tipCents: tip,
+          discountCode,
+          loyaltyPoints: requestedLoyaltyPoints,
+          scheduledFor,
+          deliveryAddress,
+        });
+        orderQuotes.assertQuoteBinding(consumedQuote, {
+          restaurantId,
+          customerId: orderCustomerId,
+          totalCents: total,
+          currencyCode: normalizeCurrency(restaurant.currency_code),
+          requestFingerprint: orderFingerprint,
+          allowExpired: paymentContract.canonical === 'card',
+        });
+        if (paymentContract.canonical === 'card' && consumedQuote.payment_intent_id
+          && consumedQuote.payment_intent_id !== cardPaymentIntentId) {
+          throw new AppError('This quote was paid with a different card payment', 409, 'food_quote_request_mismatch', {
+            quoteId: effectiveQuoteId,
+          });
+        }
+      }
+
       const trackingToken = createTrackingToken();
       const trackingTokenHash = hashTrackingToken(trackingToken);
       const discountMetadata = discount > 0
@@ -4520,6 +4729,7 @@ exports.createOrder = async (req, res, next) => {
           ...(scheduledFor ? { scheduledFor } : {}),
           ...(pickupContact ? { pickupContact } : {}),
           ...(cardPaymentIntentId ? { cardPaymentIntentId } : {}),
+          ...(effectiveQuoteId ? { quoteId: effectiveQuoteId } : {}),
           pricing: { taxRateBps, taxInclusive: taxPolicy.taxInclusive, taxJurisdiction: restaurant.tax_jurisdiction || null, serviceFeeBps, taxCents: tax, taxBreakdown: orderTax.breakdown, serviceFeeCents },
           ...(paymentContract.canonical === 'direct_payment' || externalPaymentSubmission ? {
             externalPayment: {
@@ -4576,6 +4786,7 @@ exports.createOrder = async (req, res, next) => {
           ...(scheduledFor ? { scheduledFor } : {}),
           ...(pickupContact ? { pickupContact } : {}),
           ...(cardPaymentIntentId ? { cardPaymentIntentId } : {}),
+          ...(effectiveQuoteId ? { quoteId: effectiveQuoteId } : {}),
           pricing: { taxRateBps, taxInclusive: taxPolicy.taxInclusive, taxJurisdiction: restaurant.tax_jurisdiction || null, taxBreakdown: orderTax.breakdown, serviceFeeBps, taxCents: tax, serviceFeeCents },
           ...(paymentContract.canonical === 'direct_payment' || externalPaymentSubmission ? {
             externalPayment: {
@@ -4765,6 +4976,22 @@ exports.createOrder = async (req, res, next) => {
       // failure rolled back an order whose card payment had already
       // succeeded. The intent id is stored on the order row itself, which
       // is the fallback webhook reconciliation already uses.
+
+      if (consumedQuote) {
+        const { rows: consumedRows } = await client.query(
+          `UPDATE food_order_quotes
+              SET status = 'consumed', consumed_order_id = $2,
+                  consumed_at = NOW(), updated_at = NOW()
+            WHERE id = $1 AND status IN ('active', 'payment_started')
+            RETURNING id`,
+          [effectiveQuoteId, created.id]
+        );
+        if (!consumedRows[0]) {
+          throw new AppError('This order quote was already used', 409, 'food_quote_consumed', {
+            quoteId: effectiveQuoteId,
+          });
+        }
+      }
 
       const createdOrderItems = [];
       for (const normalized of normalizedItems) {
@@ -5276,14 +5503,17 @@ exports.createCardPaymentIntent = async (req, res, next) => {
   // winner's live reserve). Try-lock only: a racer fails closed
   // with 409 and the client retries into the reuse path.
   let intentLockClient = null;
-  let intentLockKey = null;
+  let intentLockKeys = [];
   const releaseIntentLock = async () => {
     if (!intentLockClient) return;
     const client = intentLockClient;
     intentLockClient = null;
-    try {
-      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [intentLockKey]);
-    } catch (_) { /* connection release below drops the lock */ }
+    for (const key of intentLockKeys) {
+      try {
+        await client.query('SELECT pg_advisory_unlock(hashtext($1))', [key]);
+      } catch (_) { /* connection release below drops the lock */ }
+    }
+    intentLockKeys = [];
     client.release();
   };
   try {
@@ -5292,19 +5522,19 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     if (!hasRestaurantStripeCheckout()) {
       throw new AppError('Stripe payments are not configured', 503, 'stripe_not_configured');
     }
-    // Money-safety: never trust a client amount blindly. There is no persisted
-    // quote draft to re-price from here, so the client amount is accepted only
-    // inside hard sanity bounds; the order total is re-derived server-side at
-    // order creation and the intent is verified against it.
-    const amountCents = parsePositiveInt(req.body.amountCents ?? req.body.amount_cents, 0);
-    if (!amountCents || amountCents < FOOD_CARD_INTENT_MIN_CENTS || amountCents > FOOD_CARD_INTENT_MAX_CENTS) {
-      throw new AppError('Validation failed', 400, 'validation_failed', {
-        amountCents: `Amount must be between ${FOOD_CARD_INTENT_MIN_CENTS} and ${FOOD_CARD_INTENT_MAX_CENTS} cents`,
+    // Money-safety: the amount comes from the persisted server quote,
+    // never from the client. A client amount, when sent, must match
+    // the quote exactly or the intent is refused before any charge
+    // can exist. This deletes the old sanity-bounds-only client
+    // amount that could pay a total no order would ever match.
+    const quoteId = orderQuotes.normalizeQuoteId(req.body.quoteId || req.body.quote_id);
+    if (!quoteId) {
+      throw new AppError('Validation failed', 400, 'food_quote_required', {
+        quoteId: 'A server order quote is required before card payment',
       });
     }
-    const currency = normalizeCurrency(
-      req.body.currency || req.body.currencyCode || req.body.currency_code
-    );
+    const clientAmountCents = req.body.amountCents ?? req.body.amount_cents;
+    const clientCurrency = req.body.currency || req.body.currencyCode || req.body.currency_code;
     const idempotencyKey = normalizeString(
       req.get('Idempotency-Key') || req.body.idempotencyKey || req.body.idempotency_key,
       120
@@ -5342,7 +5572,30 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     );
     const restaurant = restaurants[0];
     if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
-    if (normalizeCurrency(restaurant.currency_code) !== currency) {
+    const quote = await orderQuotes.loadQuote(pool, quoteId);
+    orderQuotes.assertQuoteBinding(quote, {
+      restaurantId,
+      customerId: req.user?.id || null,
+      currencyCode: normalizeCurrency(restaurant.currency_code),
+    });
+    if (quote.payment_mode !== 'card') {
+      throw new AppError('This quote was not priced for card payment', 409, 'food_quote_payment_mode_mismatch', {
+        quoteId, paymentMode: quote.payment_mode,
+      });
+    }
+    const amountCents = Number(quote.total_cents);
+    if (!amountCents || amountCents < FOOD_CARD_INTENT_MIN_CENTS || amountCents > FOOD_CARD_INTENT_MAX_CENTS) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        amountCents: `Amount must be between ${FOOD_CARD_INTENT_MIN_CENTS} and ${FOOD_CARD_INTENT_MAX_CENTS} cents`,
+      });
+    }
+    if (clientAmountCents != null && Number(clientAmountCents) !== amountCents) {
+      throw new AppError('The card amount does not match the server quote', 409, 'food_quote_total_mismatch', {
+        quoteId, quotedTotalCents: amountCents,
+      });
+    }
+    const currency = normalizeCurrency(quote.currency_code);
+    if (clientCurrency && normalizeCurrency(clientCurrency) !== currency) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         currency: 'Currency must match the restaurant currency',
       });
@@ -5362,20 +5615,34 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       );
     }
 
-    intentLockKey = `food-card-intent:${restaurantId}:${idempotencyKey}`;
+    // Serialize per idempotency key AND per quote: one quote gets
+    // exactly one card leg even if a client mints a fresh key.
+    intentLockKeys = [
+      `food-card-intent:${restaurantId}:${idempotencyKey}`,
+      `food-card-intent-quote:${restaurantId}:${quoteId}`,
+    ];
     intentLockClient = await pool.connect();
-    const { rows: lockRows } = await intentLockClient.query(
-      'SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [intentLockKey]);
-    if (!lockRows[0]?.locked) {
-      await releaseIntentLock();
-      throw new AppError('This card payment is already being started; retry in a moment', 409, 'card_payment_intent_in_progress');
+    for (const lockKey of intentLockKeys) {
+      const { rows: lockRows } = await intentLockClient.query(
+        'SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [lockKey]);
+      if (!lockRows[0]?.locked) {
+        await releaseIntentLock();
+        throw new AppError('This card payment is already being started; retry in a moment', 409, 'card_payment_intent_in_progress');
+      }
+    }
+    // Re-read the quote under the lock: a racer may have started
+    // payment (or consumed it) since the first read.
+    const lockedQuote = await orderQuotes.loadQuote(pool, quoteId);
+    if (lockedQuote) {
+      quote.status = lockedQuote.status;
+      quote.payment_intent_id = lockedQuote.payment_intent_id;
     }
     // Idempotent reuse: the same (restaurant, idempotencyKey) pair resolves to
     // the original PaymentIntent instead of authorizing a second charge. A key
     // reused with different payment terms is a client bug: fail closed.
     const { rows: existingIntents } = await pool.query(
       `SELECT stripe_payment_intent_id, amount_cents, currency_code, status,
-              gross_amount_cents, bonus_paid_minor, customer_id
+              gross_amount_cents, bonus_paid_minor, customer_id, quote_id
          FROM food_card_payment_intents
         WHERE restaurant_id = $1 AND idempotency_key = $2`,
       [restaurantId, idempotencyKey]
@@ -5401,6 +5668,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       const existingBonus = Math.max(0, Number(existing.bonus_paid_minor) || 0);
       const tenderRequest = require('../services/bonusTenderService').parseBonusRequest(req.body);
       if (existingGross !== amountCents || normalizeCurrency(existing.currency_code) !== currency
+        || (existing.quote_id && String(existing.quote_id) !== quoteId)
         || (!tenderRequest.useBonus && existingBonus > 0)) {
         throw new AppError('This idempotency key was already used with different payment terms', 409, 'card_payment_idempotency_conflict');
       }
@@ -5436,9 +5704,19 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       return res.json({
         clientSecret: usable.clientSecret,
         paymentIntentId: usable.id,
+        status: reusedIntent.status || null,
+        quoteId,
         amountCents: Number(existing.amount_cents),
         grossAmountCents: existingGross,
         bonusPaidMinor: existingBonus,
+      });
+    }
+    if (quote.payment_intent_id || quote.status === 'payment_started' || quote.status === 'consumed') {
+      // One quote, one card leg. A retry must reuse the original
+      // idempotency key (handled above); minting a second intent for
+      // the same quote is how a customer gets charged twice.
+      throw new AppError('Card payment already started for this quote', 409, 'food_quote_payment_already_started', {
+        quoteId, paymentIntentId: quote.payment_intent_id || null,
       });
     }
 
@@ -5466,7 +5744,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       }
     }
     const chargeAmountCents = amountCents - bonusPaidMinor;
-    const feeBps = Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
+    const feeBps = Math.max(0, Math.min(10000, require('../pricing/pricingRegistry').currentRule('food', { currency: 'USD' }).rateBps || 0));
     // Fee stays gross-based: bonus does not shrink the platform fee,
     // and the restaurant settles total minus fee once the top-up
     // transfer lands. Capped at the charge Stripe will carry.
@@ -5519,6 +5797,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
             business_id: String(restaurant.business_id),
             customer_id: req.user?.id ? String(req.user.id) : '',
             idempotency_key: idempotencyKey,
+            quote_id: quoteId,
             ...(bonusPaidMinor > 0 ? {
               bonus_paid_minor: String(bonusPaidMinor),
               gross_amount_cents: String(amountCents),
@@ -5545,8 +5824,8 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       `INSERT INTO food_card_payment_intents
          (restaurant_id, customer_id, idempotency_key, stripe_payment_intent_id,
           amount_cents, currency_code, status,
-          gross_amount_cents, bonus_paid_minor, bonus_spend_reference)
-       VALUES ($1, $2, $3, $4, $5, $6, 'created', $7, $8, $9)
+          gross_amount_cents, bonus_paid_minor, bonus_spend_reference, quote_id)
+       VALUES ($1, $2, $3, $4, $5, $6, 'created', $7, $8, $9, $10)
        ON CONFLICT (restaurant_id, idempotency_key) DO NOTHING`,
       [
         restaurantId,
@@ -5558,9 +5837,17 @@ exports.createCardPaymentIntent = async (req, res, next) => {
         amountCents,
         bonusPaidMinor > 0 ? bonusPaidMinor : null,
         bonusPaidMinor > 0 ? `food_card_intent/${restaurantId}:${idempotencyKey}` : null,
+        quoteId,
       ]
     );
     intentPersisted = true;
+    await pool.query(
+      `UPDATE food_order_quotes
+          SET status = 'payment_started', payment_intent_id = $2,
+              customer_id = COALESCE(customer_id, $3), updated_at = NOW()
+        WHERE id = $1 AND status = 'active'`,
+      [quoteId, createdPaymentIntent.id, req.user?.id || null]
+    );
     const { rows: storedIntents } = await pool.query(
       `SELECT stripe_payment_intent_id
          FROM food_card_payment_intents
@@ -5581,6 +5868,8 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     res.status(201).json({
       clientSecret: responseUsable.clientSecret,
       paymentIntentId: responseUsable.id,
+      status: responseIntent.status || null,
+      quoteId,
       amountCents: chargeAmountCents,
       grossAmountCents: amountCents,
       bonusPaidMinor,
@@ -5682,11 +5971,20 @@ exports.listRestaurantOrders = async (req, res, next) => {
       filters.push(`NOT (COALESCE(fo.metadata->>'paymentMode', '') = 'pay_now' AND fo.payment_status = 'requires_payment')`);
       // F-11: hold scheduled orders until fire time, as in scope=active.
       filters.push(SCHEDULED_ORDER_HOLD_SQL);
-      filters.push(`(fo.created_at AT TIME ZONE COALESCE(
+      // Store business day, not the UTC/restaurant-default day.
+      filters.push(`((fo.created_at AT TIME ZONE COALESCE(
+        (SELECT loc.timezone FROM restaurant_locations loc
+          WHERE loc.id = fo.location_id AND loc.restaurant_id = fo.restaurant_id),
         (SELECT fr.timezone FROM food_restaurants fr WHERE fr.id = fo.restaurant_id), 'UTC'
-      ))::date = (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(
+      )) - (COALESCE((SELECT loc.day_start_hour FROM restaurant_locations loc
+          WHERE loc.id = fo.location_id AND loc.restaurant_id = fo.restaurant_id), 0)
+        * INTERVAL '1 hour'))::date = ((CURRENT_TIMESTAMP AT TIME ZONE COALESCE(
+        (SELECT loc.timezone FROM restaurant_locations loc
+          WHERE loc.id = fo.location_id AND loc.restaurant_id = fo.restaurant_id),
         (SELECT fr.timezone FROM food_restaurants fr WHERE fr.id = fo.restaurant_id), 'UTC'
-      ))::date`);
+      )) - (COALESCE((SELECT loc.day_start_hour FROM restaurant_locations loc
+          WHERE loc.id = fo.location_id AND loc.restaurant_id = fo.restaurant_id), 0)
+        * INTERVAL '1 hour'))::date`);
     }
     if (source === 'pos' || source === 'in_store') {
       params.push(Array.from(IN_STORE_SOURCES));
@@ -5784,6 +6082,16 @@ exports.listRestaurantOrders = async (req, res, next) => {
     }
     let summary = null;
     if (includeMeta) {
+      // Today is each store's business day (store timezone +
+      // day-start), never the UTC or restaurant-default day, and an
+      // assigned member's summary is scoped to their stores exactly
+      // like the order list above it.
+      const summaryParams = [restaurantId];
+      let summaryScope = '';
+      if (storeScope.mode === 'assigned') {
+        summaryParams.push(storeScope.location_ids);
+        summaryScope = ` AND fo.location_id = ANY($${summaryParams.length}::bigint[])`;
+      }
       const { rows: summaryRows } = await pool.query(
         `SELECT COUNT(*) FILTER (WHERE fo.status IN ('received','accepted'))::int AS new_orders,
                 COUNT(*) FILTER (WHERE fo.status = 'preparing')::int AS preparing_orders,
@@ -5795,10 +6103,14 @@ exports.listRestaurantOrders = async (req, res, next) => {
                 COUNT(*)::int AS total_orders
            FROM food_orders fo
            JOIN food_restaurants fr ON fr.id = fo.restaurant_id
-          WHERE fo.restaurant_id = $1
-            AND (fo.created_at AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date =
-                (CURRENT_TIMESTAMP AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date`,
-        [restaurantId]
+           LEFT JOIN restaurant_locations loc
+             ON loc.id = fo.location_id AND loc.restaurant_id = fo.restaurant_id
+          WHERE fo.restaurant_id = $1${summaryScope}
+            AND ((fo.created_at AT TIME ZONE COALESCE(loc.timezone, fr.timezone, 'UTC'))
+                  - (COALESCE(loc.day_start_hour, 0) * INTERVAL '1 hour'))::date =
+                ((CURRENT_TIMESTAMP AT TIME ZONE COALESCE(loc.timezone, fr.timezone, 'UTC'))
+                  - (COALESCE(loc.day_start_hour, 0) * INTERVAL '1 hour'))::date`,
+        summaryParams
       );
       summary = summaryRows[0] || null;
     }
@@ -10624,14 +10936,13 @@ exports.createRestaurantReport = async (req, res, next) => {
     const reportPriority = ['food_safety', 'fraud', 'inappropriate'].includes(reason) ? 'high' : 'normal';
 
     const result = await withTransaction(pool, async (client) => {
-      const supportTicket = await createLinkedSupportTicket(client, {
+      const supportTicket = await createSupportCase(client, {
         userId: req.user.id,
         name: reporterName,
         email: reporterEmail,
         subject: `Restaurant report: ${restaurant.display_name}`,
         category: `restaurant_${reason}`,
         priority: reportPriority,
-        source: 'direct',
         metadata: {
           app: 'oxsteed-main-ios',
           source: 'restaurant_report',
@@ -10639,7 +10950,7 @@ exports.createRestaurantReport = async (req, res, next) => {
           businessId: restaurant.business_id ? String(restaurant.business_id) : null,
           reason,
         },
-        initialMessage: [
+        message: [
           `Restaurant: ${restaurant.display_name}`,
           `Reason: ${reason}`,
           '',

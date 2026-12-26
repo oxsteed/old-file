@@ -377,7 +377,7 @@ export function BusinessIntegrations({ businessId }) {
       setSavingIntegration('stripe');
       const response = await api.post(`/businesses/${businessId}/integrations/stripe/continue-setup`);
       if (response.data?.already_ready) {
-        toast.success(t('businessHub.integrations.stripeReady', { defaultValue: 'Ready for card pay' }));
+        toast.success(t('businessHub.integrations.stripeReady'));
         await loadIntegrations();
         return;
       }
@@ -570,13 +570,13 @@ export function BusinessIntegrations({ businessId }) {
       <div className={`bi-integration-card bi-stripe-connect-card ${integrations.stripe_ready_for_checkout ? 'enabled' : integrations.stripe_connected ? 'pending' : 'disabled'}`}>
         <div className="bi-integration-header">
           <span className="bi-integration-icon">💳</span>
-          <h4>{t('businessHub.integrations.stripeTitle', { defaultValue: 'Stripe Connect' })}</h4>
+          <h4>{t('businessHub.integrations.stripeTitle')}</h4>
           <span className={`bi-status-badge ${integrations.stripe_ready_for_checkout ? 'active' : 'inactive'}`}>
             {integrations.stripe_ready_for_checkout ? <Check size={14} /> : <X size={14} />}
             {integrations.stripe_ready_for_checkout
-              ? t('businessHub.integrations.stripeReady', { defaultValue: 'Ready for card pay' })
+              ? t('businessHub.integrations.stripeReady')
               : integrations.stripe_connected
-                ? t('businessHub.integrations.stripeIncomplete', { defaultValue: 'Onboarding incomplete' })
+                ? t('businessHub.integrations.stripeIncomplete')
                 : t('businessHub.integrations.notConnected')}
           </span>
         </div>
@@ -617,7 +617,7 @@ export function BusinessIntegrations({ businessId }) {
               onClick={handleFinishStripeSetup}
               disabled={savingIntegration === 'stripe'} data-track="ui.f5d8f073bf.2"
             >
-              {savingIntegration === 'stripe' ? t('businessHub.integrations.saving') : t('businessHub.integrations.stripeFinishInStripe', { defaultValue: 'Open Stripe to finish requirements' })}
+              {savingIntegration === 'stripe' ? t('businessHub.integrations.saving') : t('businessHub.integrations.stripeFinishInStripe')}
             </button>
           ) : (
             <button

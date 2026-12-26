@@ -53,7 +53,7 @@ function claimSql() {
 test('calculate excludes fully refunded orders from both the total and the claim', async () => {
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/FROM affiliate_payouts keyed/, { rows: [] }],
     [/SELECT affiliate_commissions\.id,/, { rows: [
       { id: 11, kept_cents: '1500' },
       { id: 12, kept_cents: '600' },
@@ -89,7 +89,7 @@ test('calculate excludes fully refunded orders from both the total and the claim
 test('calculate pro-rates partially refunded orders on the kept share only', async () => {
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/FROM affiliate_payouts keyed/, { rows: [] }],
     [/SELECT affiliate_commissions\.id,/, { rows: [
       { id: 11, kept_cents: '1600' },
       { id: 12, kept_cents: '1000' },
@@ -123,7 +123,7 @@ test('calculate pro-rates partially refunded orders on the kept share only', asy
 test('calculate excludes zero-kept rows from the claim (G15-A4, D-902)', async () => {
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/FROM affiliate_payouts keyed/, { rows: [] }],
     [/SELECT affiliate_commissions\.id,/, { rows: [
       { id: 11, kept_cents: '1500' },
       { id: 12, kept_cents: '0' },
@@ -147,7 +147,7 @@ test('calculate excludes zero-kept rows from the claim (G15-A4, D-902)', async (
 test('calculate throws no_commissions when every kept share is zero (G15-A4, D-902)', async () => {
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/FROM affiliate_payouts keyed/, { rows: [] }],
     // Numeric strings, as node-pg returns them: the old `=== 0` guard
     // treated "0" as truthy and inserted a zero payout that processPayout
     // then 422d into a pending-forever stranding.
@@ -173,7 +173,7 @@ test('calculate disputes a critically flagged row and pays only the clean rows (
   ));
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/FROM affiliate_payouts keyed/, { rows: [] }],
     [/SELECT affiliate_commissions\.id,/, { rows: [
       { id: 11, order_id: 42, kept_cents: '1500' },
       { id: 12, order_id: 43, kept_cents: '600' },
@@ -206,7 +206,7 @@ test('calculate holds an unscreenable row and throws commissions_held_for_review
   detectAffiliateeFraud.mockResolvedValueOnce(null);
   route([
     [/FROM affiliate_programs WHERE id/, { rows: [{ id: 3, helper_id: 'owner' }] }],
-    [/FROM affiliate_payouts WHERE idempotency_key/, { rows: [] }],
+    [/FROM affiliate_payouts keyed/, { rows: [] }],
     [/SELECT affiliate_commissions\.id,/, { rows: [{ id: 11, order_id: 42, kept_cents: '1500' }] }],
   ]);
   const { res, next } = await calculate();

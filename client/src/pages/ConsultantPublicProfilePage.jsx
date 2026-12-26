@@ -12,16 +12,22 @@ import Footer from '../components/Footer';
 import api from '../api/axios';
 import { schedulingApi } from '../api/scheduling';
 import { moneyMinor } from '../lib/moneyExact';
+import '../styles/ConsultingExperience.css';
 import './ConsultantPublicProfilePage.css';
 
 export default function ConsultantPublicProfilePage() {
   const { userId } = useParams();
+  return <PublicProfile key={userId} userId={userId} />;
+}
+function PublicProfile({ userId }) {
   const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState('');
   const [profile, setProfile] = useState(null);
-  const [nextAvailable, setNextAvailable] = useState([]);
+  const [nextAvailable, setNextAvailable] = useState(null);
+  const [availabilityError, setAvailabilityError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,14 +36,22 @@ export default function ConsultantPublicProfilePage() {
         setLoading(true);
         setNotFound(false);
         setError('');
+        setProfile(null);
+        setNextAvailable(null);
+        setAvailabilityError(false);
         const { data } = await api.get(`/consulting/contractor/public/${encodeURIComponent(userId)}`);
         if (cancelled) return;
+        if (!data?.profile || String(data.profile.user_id) !== String(userId)) throw new Error("Invalid consultant profile");
         setProfile(data.profile);
+        setLoading(false);
         try {
           const slots = await schedulingApi.getNextAvailableDates(userId, 30, 60);
-          if (!cancelled) setNextAvailable(slots.data || []);
+          if (!cancelled) {
+            if (!Array.isArray(slots.data)) throw new Error('Invalid availability');
+            setNextAvailable(slots.data);
+          }
         } catch {
-          if (!cancelled) setNextAvailable([]);
+          if (!cancelled) setAvailabilityError(true);
         }
       } catch (err) {
         if (cancelled) return;
@@ -49,7 +63,7 @@ export default function ConsultantPublicProfilePage() {
     }
     load();
     return () => { cancelled = true; };
-  }, [userId, t]);
+  }, [userId, retry, t]);
 
   const name = profile ? `${profile.first_name || ''} ${profile.last_name || ''}`.trim() : '';
   const pricing = profile?.pricingSummary;
@@ -64,34 +78,38 @@ export default function ConsultantPublicProfilePage() {
         url={`${window.location.origin}/consultants/${encodeURIComponent(userId)}`}
       />
       <Navbar />
-      <main className="cpp-main">
-        {loading && <p className="cpp-muted">{t('consultantPublicProfile.loading')}</p>}
+      <main className="consulting-experience cpp-main">
+        {loading && <p role="status" className="co-state cpp-muted">{t('consultantPublicProfile.loading')}</p>}
         {notFound && (
           <div>
             <h1 className="cpp-title">{t('consultantPublicProfile.notFound.title')}</h1>
             <p className="cpp-body-muted">{t('consultantPublicProfile.notFound.body')}</p>
             <p className="cpp-link-row">
-              <Link to="/consulting-intake" className="cpp-link">{t('consultantPublicProfile.notFound.intakeLink')}</Link>
+              <Link to="/consulting-intake" className="cpp-link co-secondary">{t('consultantPublicProfile.notFound.intakeLink')}</Link>
             </p>
           </div>
         )}
-        {error && <p role="alert" className="cpp-error">{error}</p>}
+        {error && <div className="co-card co-state"><p role="alert" className="cpp-error">{error}</p><button type="button" className="co-secondary" onClick={() => setRetry(n => n+1)}>{t("common.retry")}</button></div>}
         {profile && (
-          <article>
+          <article className="cpp-layout">
+            <header className="cpp-hero co-card">
             <p className="cpp-eyebrow">{t('consultantPublicProfile.eyebrow')}</p>
             <h1 className="cpp-name">{name}</h1>
             {profile.headline && <p className="cpp-headline">{profile.headline}</p>}
             {!profile.accepts_new_referrals && (
               <p role="status" className="cpp-notice">{t('consultantPublicProfile.notAccepting')}</p>
             )}
+            {profile.accepts_new_referrals && <Link to={`/consulting-intake?consultant=${encodeURIComponent(profile.user_id)}`} className="co-primary cpp-hero-cta">{t("consultantPublicProfile.bookLink")}</Link>}
+            </header>
+            <div className="cpp-content">
             {profile.bio && (
-              <section className="cpp-section">
+              <section className="cpp-section co-card">
                 <h2 className="cpp-section-title">{t('consultantPublicProfile.sections.about')}</h2>
                 <p className="cpp-bio">{profile.bio}</p>
               </section>
             )}
 
-            <section className="cpp-section">
+            <section className="cpp-section co-card">
               <h2 className="cpp-section-title">{t('consultantPublicProfile.sections.specialties')}</h2>
               {(profile.specialties || []).length ? (
                 <ul className="cpp-chips">
@@ -117,15 +135,15 @@ export default function ConsultantPublicProfilePage() {
               </dl>
             </section>
 
-            <section className="cpp-section">
+            <section className="cpp-section co-card">
               <h2 className="cpp-section-title">{t('consultantPublicProfile.sections.pricing')}</h2>
               <p className="cpp-price">
-                {t('consultantPublicProfile.pricing.minimum', { amount: moneyMinor(pricing?.minimum_package_price_cents || 0, pricing?.currency || 'USD', i18n.language || 'en') })}
+                {pricing?.minimum_package_price_cents != null && /^[A-Z]{3}$/.test(pricing?.currency || '') ? t('consultantPublicProfile.pricing.minimum', { amount: moneyMinor(pricing.minimum_package_price_cents, pricing.currency, i18n.language || 'en') }) : t('consultingWorkspace.unavailable')}
               </p>
               <p className="cpp-note">{t('consultantPublicProfile.pricing.note')}</p>
             </section>
 
-            <section className="cpp-section">
+            <section className="cpp-section co-card">
               <h2 className="cpp-section-title">{t('consultantPublicProfile.sections.portfolio')}</h2>
               {portfolio.length ? (
                 <ul className="cpp-portfolio">
@@ -135,7 +153,7 @@ export default function ConsultantPublicProfilePage() {
                       {item.description && <p className="cpp-portfolio-desc">{item.description}</p>}
                       {item.link_url && (
                         <p className="cpp-link-row">
-                          <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="cpp-link">{t('consultantPublicProfile.portfolio.viewWork')}</a>
+                          <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="cpp-link co-secondary">{t('consultantPublicProfile.portfolio.viewWork')}</a>
                         </p>
                       )}
                     </li>
@@ -146,13 +164,13 @@ export default function ConsultantPublicProfilePage() {
               )}
             </section>
 
-            <section className="cpp-section">
+            <section className="cpp-section co-card">
               <h2 className="cpp-section-title">{t('consultantPublicProfile.sections.availability')}</h2>
-              {nextAvailable.length ? (
+              {availabilityError ? <p role="alert" className="cpp-muted">{t("consultingWorkspace.availabilityUnavailable")}</p> : nextAvailable === null ? <p role="status" className="cpp-muted">{t("consultantPublicProfile.loading")}</p> : nextAvailable.length ? (
                 <ul className="cpp-chips">
                   {nextAvailable.slice(0, 7).map((dateObj) => (
                     <li key={dateObj.date} className="cpp-date">
-                      {new Date(dateObj.date).toLocaleDateString(dateLocale, { weekday: 'short', month: 'short', day: 'numeric' })}
+                      {new Date(dateObj.date.slice(0, 10) + 'T00:00:00Z').toLocaleDateString(dateLocale, { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })}
                     </li>
                   ))}
                 </ul>
@@ -161,10 +179,11 @@ export default function ConsultantPublicProfilePage() {
               )}
               {profile.accepts_new_referrals && (
                 <p className="cpp-link-row">
-                  <Link to={`/consulting-intake?consultant=${encodeURIComponent(profile.user_id)}`} className="cpp-link">{t('consultantPublicProfile.bookLink')}</Link>
+                  <Link to={`/consulting-intake?consultant=${encodeURIComponent(profile.user_id)}`} className="cpp-link co-secondary">{t('consultantPublicProfile.bookLink')}</Link>
                 </p>
               )}
             </section>
+            </div>
           </article>
         )}
       </main>

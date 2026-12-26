@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import { Home, Receipt, UtensilsCrossed, Wallet, Settings, ClipboardList, ShoppingBag, Clock, ChefHat, Palette, UserCheck, MapPin, Tag, ClipboardCheck, Package, BookOpen, GraduationCap, ShieldCheck, BarChart3, HelpingHand, Tv, CalendarDays, CreditCard, Building2, Network, WifiOff, Monitor, Thermometer } from 'lucide-react';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
 import api from '../../api/axios';
+import {useAuth} from '../../context/AuthContext';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import RestaurantOfflineCardQueue from './RestaurantOfflineCardQueue';
 import {
   listMyFoodRestaurants,
@@ -49,7 +51,9 @@ import { resolveOperationsDesk } from './merchantOperationsDesk';
 import PageShell from '../../components/PageShell';
 import MerchantHomeV2 from './MerchantHomeV2';
 import RestaurantOperatorShell from './RestaurantOperatorShell';
+import { localDate, storeInstant } from './restaurantOperationsContext';
 import '../../styles/FoodPages.css';
+import '../../styles/BusinessOperatorAcceptance.css';
 
 const NEXT_STATUS = {
   received: 'preparing',
@@ -121,14 +125,15 @@ function formatOrderDateTime(value) {
   }).format(date);
 }
 
-function historyStartDate(range) {
+function historyStartDate(range, timeZone) {
   if (range === 'all') return null;
   const days = Number(range);
   if (!Number.isFinite(days)) return null;
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - Math.max(0, days - 1));
-  return date.toISOString();
+  // Restaurant calendar, not the viewer's device or UTC day.
+  const tz = timeZone || 'UTC';
+  const today = localDate(tz);
+  const start = new Date(Date.parse(`${today}T00:00:00Z`) - Math.max(0, days - 1) * 86400000);
+  return storeInstant(start.toISOString().slice(0, 10), tz);
 }
 
 function paymentModeLabel(t, order) {
@@ -163,6 +168,7 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
   const [refundAmount, setRefundAmount] = useState('');
   const [refundAmountError, setRefundAmountError] = useState(false);
   const [refundReason, setRefundReason] = useState('');
+  const [restockQuantities, setRestockQuantities] = useState({});
   const [refunding, setRefunding] = useState(false);
 
   if (!order) {
@@ -242,11 +248,21 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
     try {
       // Review follow-up (D-2200): keep the modal open when the refund
       // was refused, so the entered amount and reason are not lost.
-      const ok = await onRefund(order, parsed.empty ? undefined : parsed.minor, refundReason.trim());
+      const restockItems = items
+        .map((item) => ({
+          orderItemId: Number(item.id),
+          quantity: Number(restockQuantities[item.id] || 0),
+        }))
+        .filter((line) => Number.isInteger(line.orderItemId) && line.orderItemId > 0 && line.quantity > 0);
+      const ok = await onRefund(
+        order, parsed.empty ? undefined : parsed.minor, refundReason.trim(),
+        restockItems.length ? restockItems : undefined
+      );
       if (ok === false) return;
       setShowRefundModal(false);
       setRefundAmount('');
       setRefundReason('');
+      setRestockQuantities({});
     } finally {
       setRefunding(false);
     }
@@ -488,6 +504,31 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
               placeholder={t('food.merchant.refundReasonPlaceholder')}
               className="fd-modal-input"
             />
+            {items.length > 0 && (
+              <div className="fd-split-items">
+                <p>{t('food.merchant.refundRestockHint')}</p>
+                {items.map(item => (
+                  <label key={item.id} className="fd-split-item">
+                    <span>{item.quantity}x {item.itemName || item.item_name}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max={item.quantity}
+                      step="1"
+                      aria-label={t('food.merchant.refundRestockQuantity', {
+                        item: item.itemName || item.item_name,
+                      })}
+                      value={restockQuantities[item.id] || ''}
+                      onChange={e => setRestockQuantities((prev) => ({
+                        ...prev, [item.id]: e.target.value,
+                      }))}
+                      placeholder="0"
+                      className="fd-modal-input"
+                    />
+                  </label>
+                ))}
+              </div>
+            )}
             <div className="fd-modal-actions">
               <button type="button" className="fd-btn fd-btn-secondary" onClick={() => setShowRefundModal(false)} disabled={refunding} data-track="ui.17b0c32a57.19">
                 {t('common.cancel', 'Cancel')}
@@ -509,6 +550,7 @@ function OrdersTab({ t, restaurant }) {
   const [summary, setSummary] = useState(null);
   const [meta, setMeta] = useState({ total: 0, hasMore: false });
   const [feedError, setFeedError] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState('active');
   const [search, setSearch] = useState('');
@@ -534,7 +576,7 @@ function OrdersTab({ t, restaurant }) {
         q: deferredSearch || undefined,
         status: statusFilter === 'all' ? undefined : statusFilter,
         fulfillment: fulfillmentFilter === 'all' ? undefined : fulfillmentFilter,
-        from: view === 'history' ? historyStartDate(historyRange) || undefined : undefined,
+        from: view === 'history' ? historyStartDate(historyRange, restaurant.timezone) || undefined : undefined,
         limit: ORDER_PAGE_SIZE,
         offset: page * ORDER_PAGE_SIZE,
         includeMeta: 1,
@@ -548,12 +590,13 @@ function OrdersTab({ t, restaurant }) {
         return null;
       });
       setFeedError(false);
+      setHasLoaded(true);
     } catch {
       if (requestSequence === requestSequenceRef.current) setFeedError(true);
     } finally {
       if (!quiet && requestSequence === requestSequenceRef.current) setLoading(false);
     }
-  }, [deferredSearch, fulfillmentFilter, historyRange, page, restaurant.id, statusFilter, view]);
+  }, [deferredSearch, fulfillmentFilter, historyRange, page, restaurant.id, restaurant.timezone, statusFilter, view]);
 
   useEffect(() => {
     load();
@@ -710,7 +753,7 @@ function OrdersTab({ t, restaurant }) {
     }
   };
 
-  const refund = async (order, amountCents, reason) => {
+  const refund = async (order, amountCents, reason, restockItems) => {
     try {
       const mode = orderPaymentMode(order);
       // P2-4-F01: online card orders (pay_now/card) carry the Stripe intent at
@@ -722,6 +765,13 @@ function OrdersTab({ t, restaurant }) {
       // amount (or an already partially-refunded order) is rejected rather
       // than silently refunding the whole order.
       if (['pay_now', 'card'].includes(mode)) {
+        if (restockItems?.length) {
+          // Online card refunds restore the full order through the status
+          // transition; a partial restock selection would be silently
+          // widened, so refuse it instead of guessing.
+          toast.error(t('food.merchant.refundRestockCardUnsupported'));
+          return false;
+        }
         if (!['completed', 'cancelled'].includes(order.status)) {
           toast.error(t('food.merchant.cardRefundUseCancel'));
           return false;
@@ -759,14 +809,17 @@ function OrdersTab({ t, restaurant }) {
         orderId: order.id,
         amountCents,
         reason: reason || '',
+        restockItems: restockItems || [],
       });
-      await api.post(`/restaurants/${restaurant.id}/pos/orders/${order.id}/refund`, {
+      const { data: refundResult } = await api.post(`/restaurants/${restaurant.id}/pos/orders/${order.id}/refund`, {
         amount_cents: amountCents,
         reason,
+        ...(restockItems?.length ? { restockItems } : {}),
       }, {
         headers: { 'Idempotency-Key': idempotencyKey },
       });
       toast.success(t('food.merchant.refundSuccess'));
+      notifyRestoreSignals(refundResult);
       reloadAfterAction();
       return true;
     } catch (err) {
@@ -804,16 +857,16 @@ function OrdersTab({ t, restaurant }) {
       </header>
 
       <div className="fd-order-summary" aria-label={t('food.merchant.orderCenter.todaySummary', "Today's summary")}>
-        <div><span aria-hidden>●</span><strong>{Number(summary?.new_orders || 0)}</strong><small>{t('food.merchant.orderCenter.newOrders', 'New')}</small></div>
-        <div><span aria-hidden>◷</span><strong>{Number(summary?.preparing_orders || 0)}</strong><small>{t('food.merchant.orderCenter.preparing', 'Preparing')}</small></div>
-        <div><span aria-hidden>✓</span><strong>{Number(summary?.ready_orders || 0)}</strong><small>{t('food.merchant.orderCenter.ready', 'Ready')}</small></div>
-        <div><span aria-hidden>▣</span><strong>{Number(summary?.completed_orders || 0)}</strong><small>{t('food.merchant.orderCenter.completedToday', 'Completed today')}</small></div>
-        <div className="fd-order-summary-sales"><span aria-hidden>¤</span><strong>{formatFoodMoney(summary?.paid_sales_cents || 0, restaurant.currency_code)}</strong><small>{t('food.merchant.orderCenter.paidSalesToday', 'Paid sales today')}</small></div>
+        <div><span aria-hidden>●</span><strong>{summary ? Number(summary.new_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.newOrders', 'New')}</small></div>
+        <div><span aria-hidden>◷</span><strong>{summary ? Number(summary.preparing_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.preparing', 'Preparing')}</small></div>
+        <div><span aria-hidden>✓</span><strong>{summary ? Number(summary.ready_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.ready', 'Ready')}</small></div>
+        <div><span aria-hidden>▣</span><strong>{summary ? Number(summary.completed_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.completedToday', 'Completed today')}</small></div>
+        <div className="fd-order-summary-sales"><span aria-hidden>¤</span><strong>{summary ? formatFoodMoney(summary.paid_sales_cents || 0, restaurant.currency_code) : '—'}</strong><small>{t('food.merchant.orderCenter.paidSalesToday', 'Paid sales today')}</small></div>
       </div>
 
       <div className="fd-order-view-tabs" role="tablist" aria-label={t('food.merchant.orderCenter.orderViews', 'Order views')}>
         <button type="button" role="tab" aria-selected={view === 'active'} className={view === 'active' ? 'fd-active' : ''} onClick={() => selectView('active')} data-track="ui.17b0c32a57.21">
-          {t('food.merchant.orderCenter.live', 'Live')} <span>{view === 'active' ? meta.total : Number(summary?.new_orders || 0) + Number(summary?.preparing_orders || 0) + Number(summary?.ready_orders || 0)}</span>
+          {t('food.merchant.orderCenter.live', 'Live')} <span>{view === 'active' ? (hasLoaded ? meta.total : '—') : (summary ? Number(summary.new_orders || 0) + Number(summary.preparing_orders || 0) + Number(summary.ready_orders || 0) : '—')}</span>
         </button>
         <button type="button" role="tab" aria-selected={view === 'history'} className={view === 'history' ? 'fd-active' : ''} onClick={() => selectView('history')} data-track="ui.17b0c32a57.22">
           {t('food.merchant.orderCenter.history', 'Order history')}
@@ -849,7 +902,15 @@ function OrdersTab({ t, restaurant }) {
       <div className="fd-order-workspace">
         <div className="fd-order-list" aria-busy={loading}>
           {loading && orders.length === 0 && <div className="fd-order-loading">{t('food.merchant.orderCenter.loading', 'Loading orders…')}</div>}
-          {!loading && orders.length === 0 && (
+          {!loading && orders.length === 0 && feedError && !hasLoaded && (
+            <div className="fd-order-empty" role="alert">
+              <span aria-hidden>!</span>
+              <h3>{t('food.merchant.orderCenter.unavailable')}</h3>
+              <p>{t('food.merchant.orderCenter.loadError', 'Some order information could not be loaded.')}</p>
+              <button type="button" className="fd-btn" onClick={() => load()} data-track="ui.17b0c32a57.71">{t('food.common.retry', 'Retry')}</button>
+            </div>
+          )}
+          {!loading && orders.length === 0 && !(feedError && !hasLoaded) && (
             <div className="fd-order-empty">
               <span aria-hidden>{view === 'active' ? '✓' : '⌕'}</span>
               <h3>{view === 'active' ? t('food.merchant.noOrders') : t('food.merchant.orderCenter.noHistory', 'No orders match these filters')}</h3>
@@ -1825,6 +1886,17 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
         label: t('restaurants.ops.hq.chip', 'HQ'),
       },
     );
+    // Ops panels mount on first visit only (no six eager module
+    // loads/toasts behind the host stand), so their counts are
+    // unknown until visited. Unknown hides; it never reads as a
+    // count, a zero, or an all-clear.
+    const knownCounts = {
+      checklists: checklistCount, runs: runCount, inventory: itemCount ?? lowCount,
+      sops: sopCount, training: trainingAssigned, audits: openActions,
+    };
+    for (let i = chips.length - 1; i >= 0; i -= 1) {
+      if (chips[i].key in knownCounts && knownCounts[chips[i].key] == null) chips.splice(i, 1);
+    }
   }
   const moduleCatalog = [
     { key: 'screens', group: 'floor', icon: Monitor, title: t('restaurants.ops.desk.screensTitle', 'In-store screens'), desc: t('restaurants.ops.desk.screensDesc', 'Kitchen, kiosk, queue, and the devices on the floor.'), manager: false },
@@ -1916,7 +1988,7 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
   };
 
   return (
-    <div className="fd-section fd-ops-desk">
+    <div className="fd-section fd-ops-desk fd-merchant-workspace">
       <header className="fd-ops-desk-head">
         <div>
           <h2>{t('restaurants.ops.title', 'Operations')}</h2>
@@ -2060,32 +2132,32 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
         )}
         {canManageRestaurant && (
           <SettingsCard icon={ClipboardCheck} title={t('restaurants.ops.checklists.title', 'Checklists')} desc={t('restaurants.ops.opChecklistsDesc', 'Daily opening, closing, and safety routines your team runs.')} cardKey="checklists" registerRef={registerCard} wide hidden={active !== 'checklists'}>
-            <ChecklistsPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'checklists'}><ChecklistsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={Thermometer} title={t('restaurants.ops.temperature.title', 'Temperature logs')} desc={t('restaurants.ops.temperature.desc', 'Daily fridge and freezer readings, checked against each area range.')} cardKey="temperature-logs" registerRef={registerCard} wide hidden={active !== 'temperature-logs'}>
-            <TemperatureLogsPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'temperature-logs'}><TemperatureLogsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={Package} title={t('restaurants.ops.inventory.title', 'Inventory')} desc={t('restaurants.ops.opInventoryDesc', 'Ingredients and supplies on hand, with low-stock alerts.')} cardKey="inventory" registerRef={registerCard} wide hidden={active !== 'inventory'}>
-            <InventoryPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'inventory'}><InventoryPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={BookOpen} title={t('restaurants.ops.sops.title', 'SOP library')} desc={t('restaurants.ops.opSopsDesc', 'How things are done, written down for the whole team.')} cardKey="sops" registerRef={registerCard} wide hidden={active !== 'sops'}>
-            <SopsPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'sops'}><SopsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={GraduationCap} title={t('restaurants.ops.training.title', 'Staff training')} desc={t('restaurants.ops.opTrainingDesc', 'Lessons and quizzes assigned to your team, with completion tracking.')} cardKey="training" registerRef={registerCard} wide hidden={active !== 'training'}>
-            <TrainingPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} />
+            <VisitedOperation active={active === 'training'}><TrainingPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={ShieldCheck} title={t('restaurants.ops.audits.title', 'Quality audits')} desc={t('restaurants.ops.opAuditsDesc', 'Score inspections, log findings, and track corrective actions to closure.')} cardKey="audits" registerRef={registerCard} wide hidden={active !== 'audits'}>
-            <AuditsPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} />
+            <VisitedOperation active={active === 'audits'}><AuditsPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
@@ -2170,6 +2242,10 @@ function hasRestaurantPermission(restaurant, requested) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 export default function FoodMerchantPage() {
+  const auth=useAuth();
+  return <MerchantWorkspace key={JSON.stringify([auth?.user?.id??null,currentAuthEpoch()])} authPending={Boolean(auth&&(auth.loading||!auth.user))}/>;
+}
+function MerchantWorkspace({authPending}) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -2179,6 +2255,9 @@ export default function FoodMerchantPage() {
   const [restaurants, setRestaurants] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [loadedScope,setLoadedScope]=useState(null);
+  const listGeneration=useRef(0);
+  const epoch=currentAuthEpoch();
   const [selectedId, setSelectedId] = useState(null);
   const [tab, setTab] = useState('home');
   const [setupKey, setSetupKey] = useState(0);
@@ -2195,22 +2274,29 @@ export default function FoodMerchantPage() {
     }
   }, [requestedTab]);
 
+  const scope=requestedBusinessId||'';
   const load = useCallback(() => {
+    const request=++listGeneration.current;
+    setLoading(true);setLoadError(false);
+    if(authPending)return;
     listMyFoodRestaurants()
       .then((rows) => {
-        setRestaurants(rows);
-        setLoadError(false);
+        if(request!==listGeneration.current||!isCurrentAuthEpoch(epoch))return;
+        if(!Array.isArray(rows))throw new Error('Invalid restaurant list');
+        setRestaurants(rows);setLoadError(false);
         const requested = requestedBusinessId
           ? rows.find((restaurant) => String(restaurant.business_id || restaurant.businessId) === String(requestedBusinessId))
           : null;
-        setSelectedId((prev) => requested?.id || prev || rows[0]?.id || null);
+        setSelectedId(prev=>requestedBusinessId ? requested?.id??null : rows.find(r=>String(r.id)===String(prev))?.id??rows[0]?.id??null);
       })
-      .catch(() => { setLoadError(true); })
-      .finally(() => setLoading(false));
-  }, [requestedBusinessId]);
-  useEffect(() => { load(); }, [load]);
+      .catch(() => {if(request===listGeneration.current&&isCurrentAuthEpoch(epoch)){setRestaurants([]);setSelectedId(null);setLoadError(true);}})
+      .finally(() => {if(request===listGeneration.current&&isCurrentAuthEpoch(epoch)){setLoadedScope(scope);setLoading(false);}});
+  }, [requestedBusinessId,scope,epoch,authPending]);
+  useEffect(() => { load();return()=>{listGeneration.current++;}; }, [load]);
 
-  const selected = restaurants.find((r) => r.id === selectedId) || restaurants[0] || null;
+  const currentList=loadedScope===scope&&!loading&&!loadError&&!authPending;
+  const selected = currentList ? restaurants.find((r)=>String(r.id)===String(selectedId)) || null : null;
+  const requestedUnavailable=currentList&&!!requestedBusinessId&&!selected;
   const canManageRestaurant = hasRestaurantPermission(selected, ['restaurant.manage', 'settings.manage']);
   const canManageCredit = hasRestaurantPermission(selected, ['credit.manage']);
   const canViewSettings = hasRestaurantPermission(selected, ['settings.view', 'settings.manage', 'restaurant.manage']);
@@ -2237,6 +2323,8 @@ export default function FoodMerchantPage() {
     return tabs;
   }, [canManageCredit, canManageDisplays, canManagePayouts, canManageRestaurant, canReadPayouts, canViewSettings, selected]);
 
+  const requestedTabKey=requestedTab==='store'?'settings':requestedTab;
+  const effectiveTab=availableTabs.includes(requestedTabKey)?requestedTabKey:availableTabs.includes(tab)?tab:availableTabs[0]||null;
   const goToTab = useCallback((nextTab, params) => {
     if (!availableTabs.includes(nextTab)) return;
     setTab(nextTab);
@@ -2290,10 +2378,10 @@ export default function FoodMerchantPage() {
     setSetupKey((k) => k + 1);
   }, [load]);
 
-  if (loading) {
+  if (loading||loadedScope!==scope||authPending) {
     return (
       <PageShell>
-        <div className="fd-empty fd-merchant-loading">
+        <div className="fd-empty fd-merchant-loading" role="status" aria-label={t('businessHub.loadingBusinesses')}>
           <span className="fd-merchant-loading-dot" />
           <span className="fd-merchant-loading-dot" />
           <span className="fd-merchant-loading-dot" />
@@ -2304,8 +2392,9 @@ export default function FoodMerchantPage() {
 
   const hasDashboard = restaurants.length > 0 && selected;
 
-  const onboarding = showOnboarding && (
+  const onboarding = showOnboarding && !loadError && !requestedUnavailable && (
     <RestaurantSetupGuide
+      key={String(selected?.id??"new")}
       t={t}
       restaurants={restaurants}
       selected={setupForNew ? null : selected}
@@ -2339,8 +2428,8 @@ export default function FoodMerchantPage() {
             </div>
           </div>
         </div>
-        <div className="fd-merchant-body">
-          {loadError ? (
+        <div className="fd-merchant-body food-experience food-experience--operator">
+          {requestedUnavailable ? <section className="fd-section" role="alert"><h2>{t("businessHub.workspaceUnavailableTitle")}</h2><p>{t("businessHub.workspaceUnavailableBody")}</p><div className="fd-merchant-recovery"><button type="button" className="fd-btn" onClick={load} data-track="ui.17b0c32a57.72">{t("food.common.retry")}</button><Link className="fd-btn fd-btn-secondary" to="/business-hub">{t("businessHub.openBusinessHub")}</Link></div></section> : loadError ? (
             <div className="fd-section" role="alert">
               <div className="fd-order-feed-error" style={{ marginBottom: '1rem' }}>
                 {t('food.merchant.restaurantListError')}
@@ -2369,13 +2458,13 @@ export default function FoodMerchantPage() {
       <RestaurantOperatorShell
         restaurant={selected}
         tabs={shellTabs}
-        activeTab={tab}
+        activeTab={effectiveTab}
         onTabChange={goToTab}
         scopeControl={(
           <>
             <select
-              value={selectedId || ''}
-              onChange={(e) => setSelectedId(Number(e.target.value))}
+              value={String(selected.id)}
+              onChange={(e) => {const target=restaurants.find(r=>String(r.id)===e.target.value);if(!target)return;setShowOnboarding(false);setSelectedId(target.id);const next=new URLSearchParams(searchParams);const business=target.business_id||target.businessId;if(business)next.set('business',String(business));else next.delete('business');next.delete('setup');next.delete('ops');setSearchParams(next,{replace:true});}}
               aria-label={t('food.merchant.selectRestaurant')}
             >
               {restaurants.map((r) => (
@@ -2415,10 +2504,11 @@ export default function FoodMerchantPage() {
       >
         <div
           role="tabpanel"
-          id={`merchant-panel-${tab}`}
-          aria-labelledby={`merchant-tab-${tab}`}
+          key={String(selected.id)}
+          id={`merchant-panel-${effectiveTab}`}
+          aria-labelledby={`merchant-tab-${effectiveTab}`}
         >
-          {tab === 'home' && (
+          {effectiveTab === 'home' && (
             <MerchantHomeV2
               key={selected.id}
               t={t}
@@ -2432,21 +2522,21 @@ export default function FoodMerchantPage() {
               } : null}
             />
           )}
-          {tab === 'myshift' && (
+          {effectiveTab === 'myshift' && (
             <RestaurantMyShiftPanel
               restaurant={selected}
               canManageRestaurant={canManageRestaurant}
             />
           )}
-          {tab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
-          {tab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
-          {tab === 'payouts' && (
+          {effectiveTab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
+          {effectiveTab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
+          {effectiveTab === 'payouts' && (
             <>
               <RestaurantFinanceWorkspace key={selected.id} restaurant={selected} canManagePayouts={canManagePayouts} canReadPayouts={canReadPayouts} canManageCredit={canManageCredit} />
               {canManageRestaurant && <RestaurantOfflineCardQueue key={`offline-${selected.id}`} restaurant={selected} />}
             </>
           )}
-          {tab === 'settings' && canViewSettings && (
+          {effectiveTab === 'settings' && canViewSettings && (
             <SettingsTab
               t={t}
               i18n={i18n}
@@ -2457,12 +2547,12 @@ export default function FoodMerchantPage() {
               onSetupChanged={() => setSetupKey((k) => k + 1)}
             />
           )}
-          {tab === 'schedule' && canManageRestaurant && selected.business_id && (
+          {effectiveTab === 'schedule' && canManageRestaurant && selected.business_id && (
             <div className="fd-section">
-              <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} />
+              <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} restaurantExperience />
             </div>
           )}
-          {tab === 'operations' && (
+          {effectiveTab === 'operations' && (
             <OperationsView
               key={selected.id}
               t={t}
@@ -2470,7 +2560,7 @@ export default function FoodMerchantPage() {
               canManageRestaurant={canManageRestaurant}
             />
           )}
-          {tab === 'displays' && (
+          {effectiveTab === 'displays' && (
             <DisplayFleetPanel t={t} restaurant={selected} />
           )}
         </div>

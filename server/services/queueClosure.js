@@ -29,7 +29,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
-const { transitionTicket } = require('./supportTicketLifecycleService');
+const { transitionTicket } = require('./supportCaseLifecycleService');
 const incidentStore = require('./incidentStore');
 const { transitionComplianceCase } = require('./complianceCaseService');
 const { sendNotification } = require('./notificationService');
@@ -88,11 +88,11 @@ function supportRowInScope(row, scope) {
 async function assertSupportItemInScope(client, itemId, scope) {
   if (!scope || scope.type === 'global') return;
   const { rows } = await client.query(
-    `SELECT t.user_id, u.city AS owner_city, u.state AS owner_state,
+    `SELECT t.customer_id AS user_id, u.city AS owner_city, u.state AS owner_state,
             u.zip_code AS owner_zip_code, u.country AS owner_country,
             u.latitude AS owner_latitude, u.longitude AS owner_longitude
-       FROM support_tickets t
-       LEFT JOIN users u ON u.id = t.user_id
+       FROM support_conversations t
+       LEFT JOIN users u ON u.id = t.customer_id
       WHERE t.id = $1`,
     [itemId]
   );
@@ -163,21 +163,21 @@ async function lastReopenedAt(client, queue, itemId) {
 async function fetchQueueRows(client, queue, { itemId = null, limit = 100 } = {}) {
   if (queue === 'support') {
     const { rows } = await client.query(
-      `SELECT t.id, t.ticket_number, t.subject, t.status, t.priority, t.category,
-              t.user_id, t.created_at, t.assigned_to, t.assigned_at, t.first_response_at,
+      `SELECT t.id, t.case_number AS ticket_number, t.subject, t.status, t.priority, t.category,
+              t.customer_id AS user_id, t.created_at, t.agent_id AS assigned_to, t.assigned_at, t.first_response_at,
               t.metadata,
               u.first_name || ' ' || u.last_name AS owner_name,
               ou.city AS owner_city, ou.state AS owner_state,
               ou.zip_code AS owner_zip_code, ou.country AS owner_country,
               ou.latitude AS owner_latitude, ou.longitude AS owner_longitude,
-              (SELECT MAX(e.created_at) FROM support_ticket_events e
-                WHERE e.ticket_id = t.id
-                  AND (t.assigned_to IS NULL OR e.actor_id = t.assigned_to)) AS last_owner_event_at,
+              (SELECT MAX(e.changed_at) FROM support_conversation_lifecycle_events e
+                WHERE e.conversation_id = t.id
+                  AND (t.agent_id IS NULL OR e.changed_by = t.agent_id)) AS last_owner_event_at,
               d.id AS linked_dispute_id, d.status AS linked_dispute_status,
               d.resolution AS linked_dispute_resolution, d.refund_amount AS linked_dispute_refund
-         FROM support_tickets t
-         LEFT JOIN users u ON u.id = t.assigned_to
-         LEFT JOIN users ou ON ou.id = t.user_id
+         FROM support_conversations t
+         LEFT JOIN users u ON u.id = t.agent_id
+         LEFT JOIN users ou ON ou.id = t.customer_id
          LEFT JOIN disputes d ON d.support_ticket_id = t.id
         WHERE t.status NOT IN ('resolved', 'closed')
           AND ($2::uuid IS NULL OR t.id = $2)
@@ -317,9 +317,9 @@ async function getClosureChecklist(dbClient, queue, itemId, { row = null, closin
               ou.city AS owner_city, ou.state AS owner_state,
               ou.zip_code AS owner_zip_code, ou.country AS owner_country,
               ou.latitude AS owner_latitude, ou.longitude AS owner_longitude
-         FROM support_tickets t
+         FROM support_conversations t
          LEFT JOIN disputes d ON d.support_ticket_id = t.id
-         LEFT JOIN users ou ON ou.id = t.user_id
+         LEFT JOIN users ou ON ou.id = t.customer_id
         WHERE t.id = $1`,
       [itemId]
     )).rows[0];
@@ -644,11 +644,11 @@ async function reassignQueueItem(dbClient, queue, itemId, actor, { toOwnerId, re
 
   let fromOwnerId = null;
   if (queue === 'support') {
-    const { rows } = await client.query('SELECT assigned_to FROM support_tickets WHERE id = $1', [itemId]);
+    const { rows } = await client.query('SELECT agent_id AS assigned_to FROM support_conversations WHERE id = $1', [itemId]);
     if (!rows.length) throw new AppError('Support ticket not found', 404, 'queue_item_not_found');
     fromOwnerId = rows[0].assigned_to;
     await client.query(
-      'UPDATE support_tickets SET assigned_to = $1, assigned_at = NOW(), updated_at = NOW() WHERE id = $2',
+      'UPDATE support_conversations SET agent_id = $1, assigned_at = NOW(), updated_at = NOW() WHERE id = $2',
       [toOwnerId, itemId]
     );
   } else if (queue === 'incident') {

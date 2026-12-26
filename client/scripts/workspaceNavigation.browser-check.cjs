@@ -65,6 +65,18 @@ test('workspace navigation defers inactive editors and remains usable during del
       await context.route('**/assets/BusinessProfileEditor-*.js', async route => { await profileHeld; await route.continue(); });
       await context.route('**/assets/BusinessCreationWizard-*.js', async route => { await wizardHeld; await route.continue(); });
       const tabs = page.locator('.bh-tabs');
+      const mobileSelect = page.getByRole('combobox', { name: catalog.businessHub.menu.aria, exact: true });
+      const isMobile = width === 390;
+      const selectPanel = async (key, label) => {
+        if (isMobile) {
+          await mobileSelect.selectOption(key);
+          assert.equal(await mobileSelect.inputValue(), key);
+        } else {
+          const button = tabs.getByRole('button', { name: label, exact: true });
+          await button.click();
+          assert.equal(await button.getAttribute('aria-pressed'), 'true');
+        }
+      };
       try {
         let start = Date.now();
         await page.goto(fixture.origin + (startFromApproval ? '/settings/access' : '/business/4/workspace'));
@@ -77,7 +89,14 @@ test('workspace navigation defers inactive editors and remains usable during del
           await page.getByRole('link', { name: 'Open sector', exact: true }).click();
           await page.waitForURL('**/business-hub');
         }
-        await tabs.locator('.active').waitFor();
+        if (isMobile) {
+          await mobileSelect.waitFor();
+          assert.equal(await mobileSelect.inputValue(), 'overview');
+          assert.equal(await tabs.isVisible(), false, 'mobile uses the single native section picker');
+        } else {
+          await tabs.locator('.active').waitFor();
+          assert.equal(await mobileSelect.isVisible(), false, 'desktop uses the visible tab row');
+        }
         await page.locator('.bh-switcher').waitFor();
         timings.push({ language, transition: 'cold-workspace', ms: Date.now() - start });
         assert.equal(await page.getByRole('main').count(), 1);
@@ -87,11 +106,17 @@ test('workspace navigation defers inactive editors and remains usable during del
         for (const editor of editors) assert.equal(assets.some(asset => asset.includes(`/${editor}-`)), false, `${editor} is not needed for overview`);
 
         const profileTab = tabs.getByRole('button', { name: catalog.businessHub.tabEditProfile, exact: true });
-        await profileTab.focus();
-        assert.equal(await profileTab.evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
-        await page.keyboard.press('Enter');
+        if (isMobile) {
+          await mobileSelect.focus();
+          assert.equal(await mobileSelect.evaluate(node => document.activeElement === node), true);
+          await selectPanel('profile', catalog.businessHub.tabEditProfile);
+        } else {
+          await profileTab.focus();
+          assert.equal(await profileTab.evaluate(node => getComputedStyle(node).outlineStyle), 'solid');
+          await page.keyboard.press('Enter');
+          assert.equal(await profileTab.getAttribute('aria-pressed'), 'true');
+        }
         await page.getByRole('status').filter({ hasText: catalog.businessHub.rooms.loadingWorkspace }).waitFor();
-        assert.equal(await profileTab.getAttribute('aria-pressed'), 'true');
         // Tenant chrome, not consumer chrome: no Navbar/Footer on the
         // hub; the tenant name leads, workspace label second, small
         // Powered by OxSteed footer, exit link stays usable while the
@@ -103,14 +128,14 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(await page.locator('.bh-page > .ti-powered-by').count(), 1);
         assert.equal(await page.locator('.bh-page > .ti-powered-by').getByText(catalog.tenantIdentity.poweredBy, { exact: true }).count(), 1);
         assert.ok(await page.getByRole('link', { name: catalog.tenantIdentity.exitHome, exact: true }).isEnabled());
-        assert.ok(await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).isEnabled());
-        await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).click();
+        assert.ok(isMobile ? await mobileSelect.isEnabled() : await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).isEnabled());
+        await selectPanel('overview', catalog.businessHub.tabOverview);
         // The retained profile panel stays mounted under `hidden` while its
         // editor chunk loads, so its fallback remains in the DOM alongside
         // any visible one; assert no loading status is visible instead of
         // a strict single-element hidden wait.
         await page.waitForFunction(text => ![...document.querySelectorAll('.bh-loading')].some(node => node.textContent.includes(text) && node.checkVisibility()), catalog.businessHub.rooms.loadingWorkspace);
-        await tabs.getByRole('button', { name: catalog.businessHub.tabEditProfile, exact: true }).click();
+        await selectPanel('profile', catalog.businessHub.tabEditProfile);
         releaseProfile();
         await page.locator('.bpe-studio').waitFor();
         if (width === 390) await page.getByRole('combobox', { name: catalog.profileStudio.sections, exact: true }).selectOption('identity');
@@ -119,7 +144,7 @@ test('workspace navigation defers inactive editors and remains usable during del
         assert.equal(await page.getByRole('button', { name: catalog.businessHub.btnSaveProfile, exact: true }).isEnabled(), true);
         const profileReads = fixture.state.requests.filter(request => request.path === '/api/businesses/4/profile-edit').length;
         start = Date.now();
-        await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).click();
+        await selectPanel('overview', catalog.businessHub.tabOverview);
         await page.locator('.bpe-studio').waitFor({ state: 'hidden' });
         assert.equal(await page.evaluate(() => {
           const event = new Event('beforeunload', { cancelable: true });
@@ -131,7 +156,7 @@ test('workspace navigation defers inactive editors and remains usable during del
           window.dispatchEvent(event);
           return event.defaultPrevented;
         }), false, 'a hidden editor must not intercept save shortcuts for another tool');
-        await tabs.getByRole('button', { name: catalog.businessHub.tabEditProfile, exact: true }).click();
+        await selectPanel('profile', catalog.businessHub.tabEditProfile);
         await page.locator('.bpe-studio').waitFor();
         assert.equal(await page.locator('#bh-business-name').inputValue(), 'Unsent profile draft');
         assert.equal(await page.getByRole('button', { name: catalog.businessHub.btnSaveProfile, exact: true }).isEnabled(), true, 'returning does not replace the unsaved baseline');

@@ -1703,7 +1703,7 @@ function NeedCard({ need, currency = 'USD', onEdit, onCancel, onComplete, onUpda
 
         {need.published_job_id && (
           <Link to={`/jobs/${need.published_job_id}`} className="pn-find-helper">
-            {t('plannedNeeds.viewPostedJob', { defaultValue: 'View posted job' })}
+            {t('plannedNeeds.viewPostedJob')}
           </Link>
         )}
 
@@ -1767,7 +1767,7 @@ function NeedCard({ need, currency = 'USD', onEdit, onCancel, onComplete, onUpda
           )}
           {readyForJob && onPostJob && (
             <button type="button" className="pn-card-action-btn primary" onClick={onPostJob} data-track="ui.9f3c395c29.30">
-              {t('plannedNeeds.postJobNow', { defaultValue: 'Post job' })}
+              {t('plannedNeeds.postJobNow')}
             </button>
           )}
           {onComplete && (

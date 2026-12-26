@@ -1,7 +1,11 @@
 import { useMemo, useState, useEffect, useCallback, useRef, Fragment } from 'react';
+import SkeletonRows from './SkeletonRows';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Mail, ArrowLeft, Send, Loader2, FileText, Receipt, ScrollText, ClipboardList } from 'lucide-react';
+import { Mail, ArrowLeft, Send, Loader2, FileText, Pin, Receipt, ScrollText, ClipboardList, Star, ChevronDown, ChevronUp, MoreHorizontal, Plus, Smile, HelpCircle, Check, Image, Paperclip, X } from 'lucide-react';
+import EmojiPicker from './EmojiPicker';
+import VoiceRecorder from './VoiceRecorder';
+import MessageAttachments from './MessageAttachments';
 import QuoteCard from '../helperProfile/chat/QuoteCard';
 import QuoteSharePanel from '../helperProfile/chat/QuoteSharePanel';
 import PopSharePanel from '../helperProfile/chat/PopSharePanel';
@@ -18,6 +22,7 @@ import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/ch
 import { parseBookingRequestMarker, stripBookingRequestMarkers } from '../helperProfile/chat/messengerBookingRequests.js';
 import BookingRequestCard from '../helperProfile/chat/BookingRequestCard.jsx';
 import {
+  appendGuestMessage,
   deriveGuestAsk,
   deriveLatestQuote,
   formatGuestQuoteAmount,
@@ -26,10 +31,13 @@ import {
   isDisplayableQuote,
   resolveGuestQuoteStatusLabel,
 } from './guestThreadHelpers.js';
+import { scrollContainerToBottom } from './threadScroll.js';
 import './MsgThread.css';
+import './MsgComposer.css';
 import { parseClientIntakeMarker, parseClientIntakeResponseMarker, stripClientIntakeMarkers } from '../helperProfile/chat/messengerIntakes.js';
 import '../helperProfile/chat/MessengerDock.css';
 import api from '../../api/axios';
+import { uploadGuestInquiryAttachment } from '../../api/chat';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import { useAuth } from '../../context/AuthContext';
 import { useSocket } from '../../hooks/useSocket';
@@ -42,7 +50,7 @@ function notifyMessagesRead(conversationId) {
   window.dispatchEvent(new CustomEvent('oxsteed:messages-read', { detail: { conversationId } }));
 }
 
-export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack }) {
+export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack, isPinned = false, onTogglePin = null, isStarred = false, onToggleStar = null }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const params = useParams();
@@ -57,13 +65,40 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   const [sending, setSending] = useState(false);
   const pendingMessageIdRef = useRef(null);
   const [sendError, setSendError] = useState('');
+  const [pendingAttachment, setPendingAttachment] = useState(null);
+  const [uploading, setUploading] = useState(false);
   const [showQuoteShare, setShowQuoteShare] = useState(false);
   const [showPopShare, setShowPopShare] = useState(false);
   const [showAgreementShare, setShowAgreementShare] = useState(false);
   const [showIntakeShare, setShowIntakeShare] = useState(false);
   const [followUpIntakeId, setFollowUpIntakeId] = useState(null);
+  // The guest header block (name, date, live hint, hero) is reference
+  // material over the thread: it collapses to a slim Guest · email bar
+  // and stays that way per device (Emile, 2026-12-25).
+  const [headerCollapsed, setHeaderCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('oxs:msg-guest-header-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleHeaderCollapsed = () => {
+    setHeaderCollapsed((value) => {
+      const next = !value;
+      try {
+        window.localStorage.setItem('oxs:msg-guest-header-collapsed', next ? '1' : '0');
+      } catch {
+        // Storage unavailable: the toggle still works for the session.
+      }
+      return next;
+    });
+  };
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
   const bottomRef = useRef(null);
   const composerRef = useRef(null);
+  const imageInputRef = useRef(null);
 
   const inquiryUuid = useMemo(() => {
     const raw = String(rawId || '').trim();
@@ -82,12 +117,17 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
     // composed for one guest must never carry into another guest's thread.
     setDraft('');
     setSendError('');
+    setPendingAttachment(null);
+    setUploading(false);
     setMessages([]);
     setShowQuoteShare(false);
     setShowPopShare(false);
     setShowAgreementShare(false);
     setShowIntakeShare(false);
     setFollowUpIntakeId(null);
+    setMenuOpen(false);
+    setToolsOpen(false);
+    setEmojiOpen(false);
     pendingMessageIdRef.current = null;
   }, [inquiryUuid]);
 
@@ -143,7 +183,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   }, [loadMessages]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+    // Container-scoped: scrollIntoView here dragged the whole page down on
+    // every send and uncovered the site footer (live check 2026-12-24).
+    scrollContainerToBottom(bottomRef.current, 'smooth');
   }, [messages.length]);
 
   // Live updates when guest sends (provider socket)
@@ -163,7 +205,8 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
           incoming?.content ||
           '',
       ).trim();
-      if (!content) return;
+      const attachments = incoming?.message?.attachments || incoming?.attachments || [];
+      if (!content && (!Array.isArray(attachments) || attachments.length === 0)) return;
       const senderType = String(
         incoming?.message?.sender_type ||
           incoming?.senderType ||
@@ -175,32 +218,27 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
           incoming?.messageId ||
           `live-${Date.now()}`,
       );
-      setMessages((prev) => {
-        if (prev.some((m) => String(m.id) === id)) return prev;
-        return [
-          ...prev,
-          {
-            id,
-            sender_type: senderType,
-            sender_name: incoming?.senderName || incoming?.message?.sender_name || '',
-            message: content,
-            content,
-            // D-1633: keep the live quote-event meta so the bubble
-            // renderer can show a system event line for the label-only
-            // socket echo (emitQuoteStatusToThread has no marker).
-            quoteStatus: (typeof incoming?.message === 'object' && incoming.message?.quoteStatus)
-              || incoming?.quoteStatus
-              || undefined,
-            quoteKind: (typeof incoming?.message === 'object' && incoming.message?.quoteKind)
-              || incoming?.quoteKind
-              || undefined,
-            quoteId: (typeof incoming?.message === 'object' && incoming.message?.quoteId)
-              || incoming?.quoteId
-              || undefined,
-            created_at: incoming?.message?.created_at || new Date().toISOString(),
-          },
-        ];
-      });
+      setMessages((prev) => appendGuestMessage(prev, {
+        id,
+        sender_type: senderType,
+        sender_name: incoming?.senderName || incoming?.message?.sender_name || '',
+        message: content,
+        content,
+        attachments,
+        // D-1633: keep the live quote-event meta so the bubble
+        // renderer can show a system event line for the label-only
+        // socket echo (emitQuoteStatusToThread has no marker).
+        quoteStatus: (typeof incoming?.message === 'object' && incoming.message?.quoteStatus)
+          || incoming?.quoteStatus
+          || undefined,
+        quoteKind: (typeof incoming?.message === 'object' && incoming.message?.quoteKind)
+          || incoming?.quoteKind
+          || undefined,
+        quoteId: (typeof incoming?.message === 'object' && incoming.message?.quoteId)
+          || incoming?.quoteId
+          || undefined,
+        created_at: incoming?.message?.created_at || new Date().toISOString(),
+      }));
       if (senderType === 'guest' && document.visibilityState === 'visible' && document.hasFocus()) {
         api.post(`/messages/guest-inquiries/${inquiryUuid}/mark-read`)
           .then(() => notifyMessagesRead(`guest-${inquiryUuid}`))
@@ -239,7 +277,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   const sendReply = async (event) => {
     event?.preventDefault?.();
     const text = draft.trim();
-    if (!text || !inquiryUuid || sending) return;
+    if ((!text && !pendingAttachment) || !inquiryUuid || sending || uploading) return;
     const clientMessageId = pendingMessageIdRef.current || createMessageRequestId();
     pendingMessageIdRef.current = clientMessageId;
     setSending(true);
@@ -248,17 +286,44 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
       const { data } = await api.post(`/messages/guest-inquiries/${inquiryUuid}/messages`, {
         message: text,
         clientMessageId,
+        attachments: pendingAttachment ? [pendingAttachment] : [],
       });
-      setMessages((prev) => [...prev, data]);
+      setMessages((prev) => appendGuestMessage(prev, data));
       setDraft('');
+      setPendingAttachment(null);
       pendingMessageIdRef.current = null;
     } catch (err) {
       setSendError(
-        err?.response?.data?.error || t('messages.guestInquirySendError'),
+        t('messages.guestInquirySendError'),
       );
     } finally {
       setSending(false);
     }
+  };
+
+  const uploadGuestAttachment = async (file) => {
+    if (!file || !inquiryUuid) return;
+    setUploading(true);
+    setSendError('');
+    try {
+      const meta = await uploadGuestInquiryAttachment(inquiryUuid, file);
+      setPendingAttachment(meta);
+    } catch {
+      setSendError(t('messages.attachUploadFailed'));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleImageChange = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    uploadGuestAttachment(file);
+  };
+
+  const handleVoiceAttach = (blob) => {
+    const file = new File([blob], `voice-note-${Date.now()}.webm`, { type: 'video/webm' });
+    uploadGuestAttachment(file);
   };
 
   // D-1653: composer quick actions insert text only; nothing sends until
@@ -276,7 +341,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   if (loading) {
     return (
       <div className="messages-thread-loading">
-        <div className="messages-spinner" />
+        <SkeletonRows count={6} />
       </div>
     );
   }
@@ -314,6 +379,13 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
         resolveGuestQuoteStatusLabel(displayQuote.status, t),
       ].filter(Boolean)
     : [];
+  // The slim info bar under the thread header (Emile's reference
+  // picture, 2026-12-25): an accepted quote reads as the active job.
+  const infoBarJob = displayQuote
+    ? displayQuote.status === 'accepted'
+      ? `${t('messages.guestActiveJob')}: ${displayQuote.title || t('messages.quoteShare.button')} (${formatGuestQuoteAmount(displayQuote, i18n.language)})`
+      : heroQuoteParts.join(' · ')
+    : '';
 
   const formatGuestTime = (value) => {
     if (!value) return '';
@@ -325,7 +397,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
   const formatGuestDay = (dayKey) => {
     const date = new Date(`${dayKey}T12:00:00`);
     if (Number.isNaN(date.getTime())) return dayKey;
-    return date.toLocaleDateString(i18n.language, { year: 'numeric', month: 'short', day: 'numeric' });
+    return date.toLocaleDateString(i18n.language, { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
   return (
@@ -353,56 +425,136 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
         </div>
       ) : (
         <div className="messages-guest-card messages-guest-card--live" style={{ position: 'relative' }}>
-          <div className="messages-guest-card-head">
+          {/* Thread header and info bar follow Emile's reference
+              picture (2026-12-25): avatar + name + Guest · Live in-app,
+              an Email action, pin/star in the overflow menu, then one
+              slim bar (email · job · Show/Hide guest info & actions)
+              that collapses every piece of reference material. The
+              picture's Call button is omitted: a guest thread has no
+              call path, and a dead control is a defect. */}
+          <header className="messages-guest-thread-head">
             {embedded && onBack && (
               <button type="button" className="messages-back msg-guest-back" onClick={onBack} data-track-private>
                 <ArrowLeft size={16} aria-hidden />
                 {t('common.back')}
               </button>
             )}
-            <div>
-              <p className="messages-kicker">{t('messages.guestInquiryBadge')}</p>
+            <span className="messages-guest-avatar" aria-hidden>
+              {(guestName || '?').trim().charAt(0).toUpperCase()}
+              <span className="messages-guest-presence" />
+            </span>
+            <div className="messages-guest-head-main">
               <h1>{guestName}</h1>
-              <p>{guestEmail}</p>
+              <p>{t('messages.guestLiveInApp')}</p>
+            </div>
+            <div className="messages-guest-head-actions">
+              {mailto && (
+                <a href={mailto} className="messages-guest-action-btn" data-track="ui.ad1a37c5b3.3">
+                  <Mail size={16} aria-hidden />
+                  {t('messages.guestEmailButton')}
+                </a>
+              )}
+              {(onTogglePin || onToggleStar) && (
+                <div className="messages-guest-overflow">
+                  <button
+                    type="button"
+                    className="messages-guest-action-btn messages-guest-action-btn--icon"
+                    aria-haspopup="menu"
+                    aria-expanded={menuOpen}
+                    aria-label={t('messages.guestMoreActions')}
+                    title={t('messages.guestMoreActions')}
+                    onClick={() => setMenuOpen((value) => !value)}
+                    data-track-private
+                  >
+                    <MoreHorizontal size={18} aria-hidden />
+                  </button>
+                  {menuOpen && (
+                    <div className="messages-guest-menu" role="menu">
+                      {onTogglePin && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-pressed={isPinned}
+                          onClick={() => { setMenuOpen(false); onTogglePin(); }}
+                          data-track-private
+                        >
+                          <Pin size={15} aria-hidden fill={isPinned ? 'currentColor' : 'none'} />
+                          {isPinned ? t('msgList.unpin') : t('msgList.pin')}
+                        </button>
+                      )}
+                      {onToggleStar && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          aria-pressed={isStarred}
+                          onClick={() => { setMenuOpen(false); onToggleStar(); }}
+                          data-track-private
+                        >
+                          <Star size={15} aria-hidden fill={isStarred ? 'currentColor' : 'none'} />
+                          {isStarred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </header>
+
+          <button
+            type="button"
+            className="messages-guest-infobar"
+            aria-expanded={!headerCollapsed}
+            onClick={toggleHeaderCollapsed}
+            data-track-private
+          >
+            <Mail size={14} aria-hidden />
+            <strong>{guestEmail}</strong>
+            {infoBarJob && (
+              <>
+                <span aria-hidden>·</span>
+                <span className="messages-guest-infobar-job">{infoBarJob}</span>
+              </>
+            )}
+            <span aria-hidden>·</span>
+            {headerCollapsed ? <ChevronDown size={15} aria-hidden /> : <ChevronUp size={15} aria-hidden />}
+            <span className="messages-guest-infobar-label">
+              {headerCollapsed ? t('messages.guestShowInfo') : t('messages.guestHideInfo')}
+            </span>
+          </button>
+
+          {!headerCollapsed && (
+            <div className="messages-guest-info">
               {createdAt && (
                 <p className="messages-guest-time">{new Date(createdAt).toLocaleString()}</p>
               )}
               <p className="messages-guest-live-hint">{t('messages.guestInquiryLiveHint')}</p>
+              <p className="messages-guest-info-ask">
+                <strong>{heroTitle}</strong>
+                {guestAsk.text ? <> &ldquo;{guestAsk.text}&rdquo;</> : null}
+              </p>
+              {heroQuoteParts.length > 0 ? (
+                <p className="messages-guest-info-quote">{heroQuoteParts.join(' · ')}</p>
+              ) : null}
+              <div className="messages-guest-info-invite">
+                <div>
+                  <strong>{t('msgShell.guestInviteTitle')}</strong>
+                  <p>{t('msgShell.guestInviteBody', { name: guestName || t('messages.guestInquiryBadge') })}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => insertComposerText(t('msgShell.guestInviteText', {
+                    url: `${window.location.origin}/join`,
+                  }))}
+                  data-track-private
+                >
+                  {t('msgShell.guestInviteAction')}
+                </button>
+              </div>
             </div>
-            {mailto && (
-              <a href={mailto} className="messages-guest-mail" data-track="ui.ad1a37c5b3.3">
-                <Mail size={16} aria-hidden />
-                {t('messages.replyByEmail')}
-              </a>
-            )}
-          </div>
+          )}
 
-          <section className="messages-guest-hero" aria-label={heroTitle}>
-            <p className="messages-kicker">{t('messages.guestHeroKicker')}</p>
-            <h2>{heroTitle}</h2>
-            {guestAsk.text ? (
-              <p className="messages-guest-hero-ask">&ldquo;{guestAsk.text}&rdquo;</p>
-            ) : null}
-            {heroQuoteParts.length > 0 ? (
-              <p className="messages-guest-hero-quote">{heroQuoteParts.join(' · ')}</p>
-            ) : null}
-          </section>
-
-          <section className="msg-guest-invite-banner" aria-label={t('msgShell.guestInviteTitle')}>
-            <div>
-              <strong>{t('msgShell.guestInviteTitle')}</strong>
-              <p>{t('msgShell.guestInviteBody', { name: guestName || t('messages.guestInquiryBadge') })}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => insertComposerText(t('msgShell.guestInviteText', {
-                url: `${window.location.origin}/join`,
-              }))}
-              data-track-private
-            >
-              {t('msgShell.guestInviteAction')}
-            </button>
-          </section>
+          <div className="messages-guest-scroll">
 
           <div className="messages-guest-thread" role="log" aria-live="polite">
             {loadingMessages && threadMessages.length === 0 ? (
@@ -436,16 +588,13 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
               // D-1649: the shared bubble markup the signed-in thread uses
               // (.messages-bubble-wrap mine/theirs + .messages-bubble +
               // .messages-bubble-meta). A guest message is "them", a helper
-              // reply is "me". The sender name stays visible on guest
-              // bubbles: the mockup shows "10:33 AM · home check" under
-              // them. There is no read-receipt source for guest threads,
-              // so helper bubbles show the time only, never an invented Seen.
+              // reply is "me". Both sides show the time only: Emile's
+              // reference picture (2026-12-25) supersedes the earlier
+              // mockup's "time · name" guest meta. There is no read-receipt
+              // source for guest threads, so helper bubbles never show an
+              // invented Seen.
               const bubbleTime = formatGuestTime(m.created_at);
-              const bubbleMeta = fromGuest
-                ? bubbleTime
-                  ? `${bubbleTime} · ${guestName || t('messages.guestInquiryBadge')}`
-                  : guestName || t('messages.guestInquiryBadge')
-                : bubbleTime;
+              const bubbleMeta = bubbleTime;
               const bubble = (
                 <div
                   key={m.id}
@@ -470,6 +619,9 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
                     return (
                       <>
                         {body ? <p className="messages-guest-bubble-body">{body}</p> : null}
+                        {Array.isArray(m.attachments) && m.attachments.length > 0 ? (
+                          <MessageAttachments attachments={m.attachments} />
+                        ) : null}
                         {quoteParsed ? (
                           <QuoteCard markerText={raw} isProvider isAuthenticated guestVerified={false} />
                         ) : null}
@@ -541,8 +693,10 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             ))}
             <div ref={bottomRef} />
           </div>
+          </div>
 
-          <div className="messages-guest-composer-tools" style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+          {toolsOpen && (
+          <div className="messages-guest-composer-tools">
             <button
               type="button"
               className="messages-quote-share-btn"
@@ -576,6 +730,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
               {t('messages.clientIntake.button')}
             </button>
           </div>
+          )}
           {showQuoteShare && (
             <QuoteSharePanel
               open={showQuoteShare}
@@ -673,58 +828,172 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
               }}
             />
           )}
-          <form className="messages-guest-composer" onSubmit={sendReply} data-track="ui.ad1a37c5b3.10">
+          <form className="messages-composer messages-guest-composer" onSubmit={sendReply} data-track="ui.ad1a37c5b3.10">
             {sendError ? (
               <p className="messages-guest-send-error" role="alert">{sendError}</p>
             ) : null}
-            <div className="messages-guest-quick-actions">
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handleImageChange}
+              aria-hidden="true"
+            />
+            {pendingAttachment ? (
+              <div className="messages-pending-attachment" role="status">
+                {pendingAttachment.mimeType?.startsWith('image/') ? (
+                  <img src={pendingAttachment.url} alt={pendingAttachment.name || t('messages.attachImage')} />
+                ) : (
+                  <Paperclip size={16} aria-hidden />
+                )}
+                <span>{pendingAttachment.name || t('messages.attachImage')}</span>
+                <button
+                  type="button"
+                  onClick={() => setPendingAttachment(null)}
+                  aria-label={t('common.remove') || 'Remove'}
+                  data-track-private
+                >
+                  <X size={14} aria-hidden />
+                </button>
+              </div>
+            ) : null}
+            <div className="messages-guest-quick-actions" role="group" aria-label={t('messages.quickReplies.title')}>
               <button
                 type="button"
                 className="messages-quote-share-btn"
                 onClick={() => insertComposerText(t('messages.guestQuickPriceListText'))}
                 disabled={sending} data-track="ui.ad1a37c5b3.12"
               >
+                <FileText size={14} aria-hidden />
                 {t('messages.guestQuickPriceList')}
               </button>
               <button
                 type="button"
                 className="messages-quote-share-btn"
-                onClick={() => insertComposerText(t('messages.guestQuickAskNeedsText'))}
+                onClick={() => setShowIntakeShare(true)}
                 disabled={sending} data-track="ui.ad1a37c5b3.13"
               >
+                <ClipboardList size={14} aria-hidden />
+                {t('messages.guestQuickIntakeForm')}
+              </button>
+              <button
+                type="button"
+                className="messages-quote-share-btn"
+                onClick={() => insertComposerText(t('messages.guestQuickAskNeedsText'))}
+                disabled={sending} data-track="ui.ad1a37c5b3.14"
+              >
+                <HelpCircle size={14} aria-hidden />
                 {t('messages.guestQuickAskNeeds')}
               </button>
               <button
                 type="button"
                 className="messages-quote-share-btn"
-                onClick={() => setShowIntakeShare(true)}
-                disabled={sending} data-track="ui.ad1a37c5b3.14"
+                onClick={() => insertComposerText(`${t('msgShell.inbox.thanks')} `)}
+                disabled={sending} data-track-private
               >
-                {t('messages.guestQuickIntakeForm')}
+                <Check size={14} aria-hidden />
+                {t('msgShell.inbox.thanks')}
+              </button>
+              <button
+                type="button"
+                className="messages-quote-share-btn"
+                onClick={() => insertComposerText(`${t('msgShell.inbox.soundsGood')} `)}
+                disabled={sending} data-track-private
+              >
+                <Check size={14} aria-hidden />
+                {t('msgShell.inbox.soundsGood')}
+              </button>
+              <button
+                type="button"
+                className="messages-quote-share-btn"
+                aria-expanded={toolsOpen}
+                onClick={() => setToolsOpen((value) => !value)}
+                disabled={sending}
+                data-track-private
+              >
+                <Plus size={14} aria-hidden />
+                {t('messages.guestMoreActions')}
               </button>
             </div>
-            <textarea
-              ref={composerRef}
-              className="messages-guest-composer-input"
-              rows={3}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder={t('messages.guestInquiryReplyPlaceholder')}
-              maxLength={4000}
-              disabled={sending}
-            />
-            <button
-              type="submit"
-              className="messages-guest-composer-send"
-              disabled={sending || !draft.trim()} data-track="ui.ad1a37c5b3.11"
-            >
-              {sending ? (
-                <Loader2 size={16} className="animate-spin" aria-hidden />
-              ) : (
-                <Send size={16} aria-hidden />
-              )}
-              {t('messages.guestInquirySendReply')}
-            </button>
+            <div className="messages-composer-row messages-guest-composer-row">
+              <div className="messages-composer-tools" role="group" aria-label={t('helperProfile.chat.messageComposer')}>
+                <button
+                  type="button"
+                  aria-label={t('messages.shell.moreActions')}
+                  title={t('messages.shell.moreActions')}
+                  onClick={() => setToolsOpen((value) => !value)}
+                  disabled={sending}
+                  aria-expanded={toolsOpen}
+                  data-track-private
+                >
+                  <Plus size={18} aria-hidden />
+                </button>
+                <button
+                  type="button"
+                  aria-label={t('messages.attachImage')}
+                  title={t('messages.attachImage')}
+                  onClick={() => imageInputRef.current?.click()}
+                  disabled={sending || uploading}
+                  data-track-private
+                >
+                  <Image size={18} aria-hidden />
+                </button>
+                <VoiceRecorder
+                  disabled={sending || uploading}
+                  onAttach={handleVoiceAttach}
+                  onCancel={() => {}}
+                />
+                <div className="messages-guest-emoji">
+                  <button
+                    type="button"
+                    className="messages-guest-composer-icon"
+                    aria-expanded={emojiOpen}
+                    aria-label={t('msgComposer.emojiPickerTitle')}
+                    title={t('msgComposer.emojiPickerTitle')}
+                    onClick={() => setEmojiOpen((value) => !value)}
+                    disabled={sending}
+                    data-track-private
+                  >
+                    <Smile size={20} aria-hidden />
+                  </button>
+                  {emojiOpen && (
+                    <EmojiPicker
+                      onInsert={(emoji) => setDraft((prev) => prev + emoji)}
+                      onClose={() => setEmojiOpen(false)}
+                    />
+                  )}
+                </div>
+              </div>
+              <textarea
+                ref={composerRef}
+                className="messages-guest-composer-input"
+                rows={1}
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendReply();
+                  }
+                }}
+                placeholder={t('msgShell.inbox.compose', { name: guestName || t('messages.guestInquiryBadge') })}
+                maxLength={4000}
+                disabled={sending}
+              />
+              <button
+                type="submit"
+                className="messages-guest-composer-send"
+                disabled={sending || uploading || (!draft.trim() && !pendingAttachment)} data-track="ui.ad1a37c5b3.11"
+              >
+                {sending ? (
+                  <Loader2 size={16} className="animate-spin" aria-hidden />
+                ) : (
+                  <Send size={16} aria-hidden />
+                )}
+                {t('common.send')}
+              </button>
+            </div>
           </form>
         </div>
       )}

@@ -7,7 +7,7 @@
  * Accessible only to users with an investor.reporting grant, admin, or super_admin.
  */
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -34,24 +34,25 @@ import PageShell from '../components/PageShell';
 import api from '../api/axios';
 import InvestorEvidencePanel from '../components/investor/InvestorEvidencePanel';
 import EntityReportingSection from '../components/investor/EntityReportingSection';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { formatAdminMinor, exactAdminInteger } from '../admin/lib/creditAdminAmounts';
+import '../styles/InvestorExperience.css';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-const fmt = (n) => (n ?? 0).toLocaleString();
-const fmtK = (cents) => {
-  const d = (cents ?? 0) / 100;
-  if (d >= 1_000_000) return `$${(d / 1_000_000).toFixed(1)}M`;
-  if (d >= 1_000) return `$${(d / 1_000).toFixed(1)}K`;
-  return `$${d.toFixed(0)}`;
-};
-const pct = (v) => (v == null ? '—' : `${v}%`);
+const fmt = n => {const value=exactAdminInteger(n);return value===null?'—':new Intl.NumberFormat().format(value);};
+// KPI revenue is explicitly the server's USD slice, not a mixed currency sum.
+const fmtK = cents => formatAdminMinor(cents,'USD',(typeof document!=='undefined'&&document.documentElement.lang)||'en');
+const pct = v => v==null||!Number.isFinite(Number(v))?'—':`${v}%`;
 const delta = (cur, prev) => {
-  if (!prev) return null;
-  return Math.round(((cur - prev) / prev) * 100);
+  const a=exactAdminInteger(cur),b=exactAdminInteger(prev);
+  if (a===null||b===null||b===0n) return null;
+  const result=Number(a-b)/Number(b)*100;
+  return Number.isFinite(result)?Math.round(result):null;
 };
 
 // ── Sub-components ────────────────────────────────────────────────────────────
 function Skeleton({ className = '' }) {
-  return <div className={`animate-pulse rounded bg-gray-800 ${className}`} />;
+  return <div className={`animate-pulse rounded bg-surf-gray-800 ${className}`} />;
 }
 
 function DeltaBadge({ value }) {
@@ -59,7 +60,7 @@ function DeltaBadge({ value }) {
   const up = value >= 0;
   return (
     <span className={`inline-flex items-center gap-0.5 text-xs font-medium px-1.5 py-0.5 rounded-full
-      ${up ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+      ${up ? 'bg-emerald-500/15 text-fg-emerald-muted' : 'bg-red-500/15 text-fg-red-muted'}`}>
       {up ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
       {Math.abs(value)}%
     </span>
@@ -68,22 +69,22 @@ function DeltaBadge({ value }) {
 
 function KpiCard({ icon: Icon, label, value, sub, deltaPct, loading, accent = 'emerald' }) {
   const colors = {
-    emerald: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    orange: 'text-orange-400  bg-orange-500/10  border-orange-500/20',
-    blue: 'text-blue-400    bg-blue-500/10    border-blue-500/20',
-    purple: 'text-purple-400  bg-purple-500/10  border-purple-500/20',
-    rose: 'text-rose-400    bg-rose-500/10    border-rose-500/20',
+    emerald: 'text-fg-emerald-muted bg-emerald-500/10 border-line-emerald-500/55',
+    orange: 'text-fg-orange-muted  bg-orange-500/10  border-line-orange-500/55',
+    blue: 'text-fg-blue-muted    bg-blue-500/10    border-line-blue-500/55',
+    purple: 'text-fg-purple-muted  bg-purple-500/10  border-line-purple-500/55',
+    rose: 'text-fg-rose-muted    bg-rose-500/10    border-line-rose-500/55',
   };
   const c = colors[accent] ?? colors.emerald;
   return (
-    <div className={`rounded-2xl border p-4 flex flex-col gap-2 ${c}`}>
+    <div className={`investor-panel investor-kpi p-4 flex flex-col gap-2 ${c}`}>
       <div className="flex items-center justify-between">
         <p className="text-xs uppercase tracking-wide opacity-70">{label}</p>
         <Icon size={15} />
       </div>
       {loading
         ? <Skeleton className="h-7 w-24" />
-        : <p className="text-2xl font-bold text-white">{value}</p>
+        : <p className="text-2xl font-bold text-fg-white">{value}</p>
       }
       {!loading && (
         <div className="flex items-center gap-2">
@@ -97,7 +98,7 @@ function KpiCard({ icon: Icon, label, value, sub, deltaPct, loading, accent = 'e
 
 // Simple SVG bar chart (no deps)
 function MiniBarChart({ data = [], height = 64, emptyLabel }) {
-  if (!data.length) return <p className="text-xs text-gray-600 text-center py-4">{emptyLabel}</p>;
+  if (!data.length) return <p className="text-xs text-fg-gray text-center py-4">{emptyLabel}</p>;
   const maxVal = Math.max(...data.map(d => d.value), 1);
   return (
     <svg viewBox={`0 0 ${data.length * 24} ${height}`} className="w-full" preserveAspectRatio="none">
@@ -123,7 +124,7 @@ function MiniBarChart({ data = [], height = 64, emptyLabel }) {
 
 // Multi-series area chart (SVG, no deps)
 function AreaChart({ rows = [], height = 120, noDataLabel, series }) {
-  if (!rows.length) return <p className="text-xs text-gray-600 text-center py-4">{noDataLabel}</p>;
+  if (!rows.length) return <p className="text-xs text-fg-gray text-center py-4">{noDataLabel}</p>;
   const w = 600; const h = height;
   const maxVal = Math.max(...rows.flatMap(r => series.map(s => Number(r[s.key] ?? 0))), 1);
   const xStep = w / Math.max(rows.length - 1, 1);
@@ -155,9 +156,9 @@ function AreaChart({ rows = [], height = 120, noDataLabel, series }) {
             fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" />
         ))}
       </svg>
-      <div className="flex gap-4 mt-1">
+      <div className="flex flex-wrap gap-4 mt-1">
         {series.map(s => (
-          <span key={s.key} className="flex items-center gap-1 text-xs text-gray-400">
+          <span key={s.key} className="flex items-center gap-1 text-xs text-fg-gray-muted">
             <span className="inline-block w-2 h-2 rounded-full" style={{ background: s.color }} />
             {s.label}
           </span>
@@ -186,19 +187,19 @@ function PipelineRow({ status, count, total, labels }) {
     archived: { color: 'bg-gray-500', icon: GitBranch },
   };
   const known = Object.prototype.hasOwnProperty.call(cfg, status);
-  const c = known ? cfg[status] : { color: 'bg-gray-600', icon: GitBranch };
+  const c = known ? cfg[status] : { color: 'bg-surf-gray-600', icon: GitBranch };
   const Icon = c.icon;
   const barW = total > 0 ? Math.round((count / total) * 100) : 0;
   const label = (known && labels[status]) || labels.unknown;
 
   return (
     <div className="flex items-center gap-3">
-      <Icon size={14} className="text-gray-400 shrink-0" />
-      <p className="text-sm leading-tight text-gray-300 w-32 shrink-0">{label}</p>
-      <div className="flex-1 h-1.5 rounded-full bg-gray-800">
+      <Icon size={14} className="text-fg-gray-muted shrink-0" />
+      <p className="text-sm leading-tight text-fg-gray w-32 shrink-0">{label}</p>
+      <div className="flex-1 h-1.5 rounded-full bg-surf-gray-800">
         <div className={`h-full rounded-full ${c.color}`} style={{ width: `${barW}%` }} />
       </div>
-      <p className="text-sm font-semibold text-white w-6 text-right">{count}</p>
+      <p className="text-sm font-semibold text-fg-white w-6 text-right">{count}</p>
     </div>
   );
 }
@@ -210,11 +211,11 @@ function PipelineRow({ status, count, total, labels }) {
 function DatasetRecoveryNote({ dataset }) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-      <p className="text-xs text-gray-300 leading-relaxed">
+    <div className="rounded-xl border border-line-amber-500/65 bg-amber-500/10 p-3">
+      <p className="text-xs text-fg-gray leading-relaxed">
         {t('investorDashboard.datasetRecovery.copy', { dataset: t(`investorDashboard.entityReporting.datasets.labels.${dataset}`) })}
       </p>
-      <Link to="/settings/applications" className="mt-1 inline-block text-xs font-semibold text-orange-400 hover:text-orange-300">
+      <Link to="/settings/applications" className="mt-1 inline-block text-xs font-semibold text-fg-orange-muted hover:text-fg-orange">
         {t('investorDashboard.datasetRecovery.action')}
       </Link>
     </div>
@@ -222,7 +223,11 @@ function DatasetRecoveryNote({ dataset }) {
 }
 
 // ── Main component ────────────────────────────────────────────────────────────
-export default function InvestorDashboardPage() {
+export default function InvestorDashboardPage(){
+  const {user}=useAuth();
+  return <InvestorReportingWorkspace key={JSON.stringify([user?.id,user?.role,currentAuthEpoch()])}/>;
+}
+function InvestorReportingWorkspace() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { t, i18n } = useTranslation();
@@ -246,10 +251,14 @@ export default function InvestorDashboardPage() {
   // plain error.
   const [errorCode, setErrorCode] = useState(null);
   const [errorDataset, setErrorDataset] = useState(null);
+  const [datasetErrors,setDatasetErrors]=useState({});
+  const [datasetFreshness,setDatasetFreshness]=useState({});
+  const [loadedScope,setLoadedScope]=useState(null);
+  const generation=useRef(0);
 
   const legacyInvestor = ['admin', 'super_admin'].includes(user?.role);
   const projectedAccess = accessProjection?.access || accessProjection;
-  const hasInvestorAccess = legacyInvestor || projectedAccess?.personal?.includes('investor.reporting');
+  const hasInvestorAccess = legacyInvestor || (accessProjection?.status==='ready' && projectedAccess?.personal?.includes('investor.reporting'));
   // Slice 5g, 731: reporting-only mode. A viewer with investor.reporting
   // but no investor.participate sees the reports without any way to commit;
   // the banner names that mode instead of leaving it implicit. Admins are
@@ -260,6 +269,8 @@ export default function InvestorDashboardPage() {
     && !['loading', 'refreshing'].includes(accessProjection.status);
   const audienceDatasets = projectedAccess?.investorAudience?.datasets || null;
   const audienceDatasetKey = audienceDatasets ? audienceDatasets.join('|') : null;
+  const readScope=JSON.stringify([user?.id,currentAuthEpoch(),period,audienceDatasetKey,projectedAccess?.investorAudience,hasInvestorAccess]);
+  const currentScope=useRef(readScope);currentScope.current=readScope;
   const datasetAllowed = useCallback((dataset) => (
     audienceDatasetKey == null
     || audienceDatasetKey.split('|').includes(dataset)
@@ -282,42 +293,44 @@ export default function InvestorDashboardPage() {
   }, [user, legacyInvestor, projectionSettled, hasInvestorAccess, navigate]);
 
   const load = useCallback(async (p = period) => {
-    setLoading(true);
-    setError(null);
-    setErrorCode(null);
-    setErrorDataset(null);
-    try {
-      const [k, c, f, s] = await Promise.all([
-        api.get('/investor/kpis', { params: { period: p } }).then(r => r.data),
-        datasetAllowed('revenue')
-          ? api.get('/investor/revenue-chart', { params: { period: p } }).then(r => r.data)
-          : Promise.resolve({ chart: [] }),
-        datasetAllowed('franchise')
-          ? api.get('/investor/franchise').then(r => r.data)
-          : Promise.resolve({ pipeline: [], total: 0 }),
-        datasetAllowed('supply_demand')
-          ? api.get('/investor/supply-demand').then(r => r.data)
-          : Promise.resolve({ weekly: [], categories: [] }),
-      ]);
-      if (k.error) throw new Error(k.error);
-      setKpis(k.kpis);
-      setKpiScope(k.scope ?? null);
-      setKpiFreshness(k.freshness ?? null);
-      setChart(c.chart ?? []);
-      setFranchise(f);
-      setSupDem(s);
-    } catch (e) {
-      setError(e.response?.data?.error || e.message || t('investorDashboard.error.loadFailed'));
-      setErrorCode(e.response?.data?.code || null);
-      setErrorDataset(e.response?.data?.dataset || null);
-    } finally {
-      setLoading(false);
-    }
-  }, [datasetAllowed, period, t]);
+    if(!hasInvestorAccess)return;
+    const mine=++generation.current,epoch=currentAuthEpoch(),scope=readScope;
+    const current=()=>generation.current===mine&&currentScope.current===scope&&isCurrentAuthEpoch(epoch);
+    setLoading(true); setLoadedScope(null);
+    setError(null); setErrorCode(null); setErrorDataset(null);setDatasetErrors({});setDatasetFreshness({});
+    setKpis(null);setKpiScope(null);setKpiFreshness(null);setChart([]);setFranchise(null);setSupDem(null);
+    const requests = [
+      api.get('/investor/kpis',{params:{period:p}}).then(r=>r.data),
+      datasetAllowed('revenue')?api.get('/investor/revenue-chart',{params:{period:p,currency:'USD'}}).then(r=>r.data):Promise.resolve(null),
+      datasetAllowed('franchise')?api.get('/investor/franchise').then(r=>r.data):Promise.resolve(null),
+      datasetAllowed('supply_demand')?api.get('/investor/supply-demand').then(r=>r.data):Promise.resolve(null)
+    ];
+    const results=await Promise.allSettled(requests);
+    if(!current())return;
+    const names=['kpis','revenue','franchise','supply_demand'];
+    const valid=[r=>r?.kpis&&typeof r.kpis==='object'&&!r.error,r=>r===null||Array.isArray(r.chart),r=>r===null||Array.isArray(r.pipeline),r=>r===null||Array.isArray(r.weekly)&&Array.isArray(r.categories)];
+    const failures={};let primary=null;
+    results.forEach((r,i)=>{
+      if(r.status==='rejected'||!valid[i](r.value)){failures[names[i]]=true;primary??=r.reason||new Error('Invalid dataset');}
+    });
+    const k=results[0].value;
+    if(!failures.kpis){setKpis(k.kpis);setKpiScope(k.scope ?? null);setKpiFreshness(k.freshness ?? null);}
+    if(!failures.revenue)setChart(results[1].value?.chart ?? []);
+    if(!failures.franchise)setFranchise(results[2].value);
+    if(!failures.supply_demand)setSupDem(results[3].value);
+    if(primary){setError(t('investorDashboard.error.loadFailed'));setErrorCode(primary.response?.data?.code||null);setErrorDataset(primary.response?.data?.dataset||null);}
+    setDatasetErrors(failures);setDatasetFreshness(Object.fromEntries(names.slice(1).map((name,i)=>[name, results[i+1].value?.freshness||null])));setLoadedScope(scope);setLoading(false);
+  }, [datasetAllowed, period, t, hasInvestorAccess, readScope]);
 
   useEffect(() => {
     if (hasInvestorAccess) load(period);
+    return ()=>{++generation.current;};
   }, [period, load, hasInvestorAccess]);
+  const displayLoading=loading||loadedScope!==readScope;
+  const sourceUnreported=(dataset,source)=>datasetFreshness[dataset]?.state==='partial' && (datasetFreshness[dataset]?.unavailableSources||[]).includes(source);
+  const emptyLabel=dataset=>datasetFreshness[dataset]?.state==='current'?t('investorDashboard.noData'):t('investorDashboard.freshness.recordsUnverified');
+  const datasetNote=dataset=>datasetFreshness[dataset]?.state==='partial'?<p role="status" className="investor-note">{t('investorDashboard.freshness.partialCopy',{sources:(datasetFreshness[dataset]?.unavailableSources||[]).map(source=>t('investorDashboard.freshness.sources.'+source)).join(', ')})}</p>:null;
+  const dataCurrent=hasInvestorAccess&&loadedScope===readScope&&!loading;
 
   const periods = [
     { key: '7d', label: t('investorDashboard.periods.sevenDays') },
@@ -350,33 +363,39 @@ export default function InvestorDashboardPage() {
     color: '#f97316',
   }));
 
-  const k = kpis ?? {};
+  const unavailable=new Set(kpiFreshness?.unavailableSources||[]);
+  const k = dataCurrent && kpis && kpiFreshness?.state ? {...kpis} : {};
+  const groups={users:['new_users_cur','new_users_prev','total_users','verified_users','total_customers','total_helpers'],
+    helper_profiles:['avg_helper_rating','verified_helpers'],jobs:['new_jobs_cur','new_jobs_prev','completion_rate','completion_rate_all_time'],
+    platform_ledger:['revenue_cur_cents','revenue_prev_cents','revenue_mtd_cents','sub_revenue_cur_cents','refunds_cur_cents'],
+    subscriptions:['active_subscriptions'],payouts:['pending_payouts_cents']};
+  for(const [source,keys] of Object.entries(groups))if(unavailable.has(source))keys.forEach(key=>delete k[key]);
   const revDelta = delta(k.revenue_cur_cents, k.revenue_prev_cents);
   const userDelta = delta(k.new_users_cur, k.new_users_prev);
   const jobDelta = delta(k.new_jobs_cur, k.new_jobs_prev);
 
   return (
     <PageShell>
-      <div className="min-h-screen bg-gray-950 text-white px-4 py-8 md:px-8">
+      <div className="investor-experience investor-workspace investor-reporting px-4 py-8 md:px-8">
         <div className="max-w-7xl mx-auto space-y-6">
 
           {/* ── Header ─────────────────────────────────────────────── */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-widest text-emerald-400">{t('investorDashboard.header.mode')}</p>
+              <p className="investor-eyebrow">{t('investorDashboard.header.mode')}</p>
               <h1 className="text-2xl font-bold mt-0.5">{t('investorDashboard.header.title')}</h1>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {/* Period selector */}
-              <div className="flex rounded-xl bg-gray-900 border border-gray-800 overflow-hidden text-sm">
+              <div className="investor-periods flex text-sm">
                 {periods.map((p) => (
                   <button
-                    key={p.key}
+                    key={p.key} aria-pressed={period===p.key}
                     onClick={() => setPeriod(p.key)}
                     className={`px-3 py-1.5 transition-colors ${
                       period === p.key
-                        ? 'bg-emerald-600 text-white font-semibold'
-                        : 'text-gray-400 hover:text-white'
+                        ? 'investor-period-active font-semibold'
+                        : 'text-fg-gray-muted hover:text-fg-white'
                     }`} data-track="ui.183b878c73.1"
                   >
                     {p.label}
@@ -384,8 +403,8 @@ export default function InvestorDashboardPage() {
                 ))}
               </div>
               <button
-                onClick={() => load(period)}
-                className="p-2 rounded-xl bg-gray-900 border border-gray-800 text-gray-400 hover:text-white"
+                onClick={() => load(period)} disabled={!hasInvestorAccess || displayLoading} aria-label={t('investorDashboard.actions.refresh')}
+                className="p-2 rounded-xl bg-surf-gray-900 border border-line-gray-800 text-fg-gray-muted hover:text-fg-white"
                 title={t('investorDashboard.actions.refresh')} data-track="ui.183b878c73.2"
               >
                 <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
@@ -396,48 +415,48 @@ export default function InvestorDashboardPage() {
           {/* Slice 5h, 736 (D-779): a missing scope is recoverable — name
               what is missing and where to re-apply, instead of the bare
               server message. Any other load failure stays a plain error. */}
-          {error && (errorCode === 'investor_audience_required' || errorCode === 'access_required' || errorCode === 'investor_dataset_not_granted') ? (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-sm font-semibold text-white">{t('investorDashboard.scopeRecovery.title')}</p>
-              <p className="mt-1 text-sm text-gray-300 leading-relaxed">
+          {dataCurrent && error && (errorCode === 'investor_audience_required' || errorCode === 'access_required' || errorCode === 'investor_dataset_not_granted') ? (
+            <div className="rounded-2xl border border-line-amber-500/75 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-fg-white">{t('investorDashboard.scopeRecovery.title')}</p>
+              <p className="mt-1 text-sm text-fg-gray leading-relaxed">
                 {errorDataset
                   ? t('investorDashboard.scopeRecovery.copyDataset', { dataset: t(`investorDashboard.entityReporting.datasets.labels.${errorDataset}`) })
                   : t('investorDashboard.scopeRecovery.copy')}
               </p>
-              <Link to="/settings/applications" className="mt-2 inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+              <Link to="/settings/applications" className="mt-2 inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                 {t('investorDashboard.scopeRecovery.action')}
               </Link>
             </div>
-          ) : error ? (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm p-3">
+          ) : dataCurrent && error ? (
+            <div className="rounded-xl bg-red-500/10 border border-line-red-500/55 text-fg-red-muted text-sm p-3">
               {error}
             </div>
           ) : null}
 
           {/* Slice 5g, 731: reporting-only mode copy. */}
           {reportingOnly && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-sm font-semibold text-white">{t('investorDashboard.reportingOnly.title')}</p>
-              <p className="mt-1 text-sm text-gray-300 leading-relaxed">{t('investorDashboard.reportingOnly.copy')}</p>
-              <Link to="/invest" className="mt-2 inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+            <div className="rounded-2xl border border-line-amber-500/75 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-fg-white">{t('investorDashboard.reportingOnly.title')}</p>
+              <p className="mt-1 text-sm text-fg-gray leading-relaxed">{t('investorDashboard.reportingOnly.copy')}</p>
+              <Link to="/invest" className="mt-2 inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                 {t('investorDashboard.reportingOnly.action')}
               </Link>
             </div>
           )}
 
           {/* G-45: KPIs are platform totals, not position reporting. */}
-          {!loading && kpiScope?.type === 'platform_wide' && (
-            <p className="text-xs text-gray-400">{t('investorDashboard.scope.platformWide')}</p>
+          {dataCurrent && kpiScope?.type === 'platform_wide' && (
+            <p className="text-xs text-fg-gray-muted">{t('investorDashboard.scope.platformWide')}</p>
           )}
 
           {/* G-45 (D-1320): position-scoped KPIs. Jobs, revenue, GMV,
               take rate, subscriptions and payouts are scoped to the
               caller's positions; user and helper totals stay
               platform-wide and are labeled as such. */}
-          {!loading && kpiScope?.type === 'position' && (
+          {dataCurrent && kpiScope?.type === 'position' && (
             <>
-              <p className="text-xs text-gray-400">{t('investorDashboard.scope.position', { count: kpiScope.entityIds?.length ?? 0 })}</p>
-              <p className="text-xs text-gray-400">{t('investorDashboard.scope.positionPlatformWide')}</p>
+              <p className="text-xs text-fg-gray-muted">{t('investorDashboard.scope.position', { count: kpiScope.entityIds?.length ?? 0 })}</p>
+              <p className="text-xs text-fg-gray-muted">{t('investorDashboard.scope.positionPlatformWide')}</p>
             </>
           )}
 
@@ -445,92 +464,94 @@ export default function InvestorDashboardPage() {
               A current read names when the figures were computed; a
               partial read names the sources that could not be loaded, so
               a zero below is never mistaken for a real value. */}
-          {!loading && kpiFreshness?.state === 'current' && kpiFreshness.computedAt && (
-            <p className="text-xs text-gray-400">{t('investorDashboard.freshness.current', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(kpiFreshness.computedAt)) })}</p>
+          {dataCurrent && kpiFreshness?.state === 'current' && kpiFreshness.computedAt && Number.isFinite(Date.parse(kpiFreshness.computedAt)) && (
+            <p className="text-xs text-fg-gray-muted">{t('investorDashboard.freshness.current', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(kpiFreshness.computedAt)) })}</p>
           )}
-          {!loading && kpiFreshness?.state === 'partial' && (
-            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-              <p className="text-sm font-semibold text-white">{t('investorDashboard.freshness.partialTitle')}</p>
-              <p className="mt-1 text-sm text-gray-300 leading-relaxed">
+          {dataCurrent && kpiFreshness?.state === 'partial' && (
+            <div className="rounded-2xl border border-line-amber-500/75 bg-amber-500/10 p-4">
+              <p className="text-sm font-semibold text-fg-white">{t('investorDashboard.freshness.partialTitle')}</p>
+              <p className="mt-1 text-sm text-fg-gray leading-relaxed">
                 {t('investorDashboard.freshness.partialCopy', { sources: (kpiFreshness.unavailableSources ?? []).map((source) => t(`investorDashboard.freshness.sources.${source}`)).join(', ') })}
               </p>
             </div>
           )}
 
           {/* ── KPI grid ───────────────────────────────────────────── */}
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
-            <KpiCard icon={DollarSign} label={t('investorDashboard.kpis.revenuePeriod')} loading={loading}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <KpiCard icon={DollarSign} label={t('investorDashboard.kpis.revenuePeriod')} loading={displayLoading}
               value={fmtK(k.revenue_cur_cents)}
               sub={t('investorDashboard.kpis.mtd', { value: fmtK(k.revenue_mtd_cents) })}
               deltaPct={revDelta} accent="emerald" />
-            <KpiCard icon={Users} label={t('investorDashboard.kpis.newUsers')} loading={loading}
+            <KpiCard icon={Users} label={t('investorDashboard.kpis.newUsers')} loading={displayLoading}
               value={fmt(k.new_users_cur)}
               sub={t('investorDashboard.kpis.totalUsers', { value: fmt(k.total_users) })}
               deltaPct={userDelta} accent="blue" />
-            <KpiCard icon={Briefcase} label={t('investorDashboard.kpis.newJobs')} loading={loading}
+            <KpiCard icon={Briefcase} label={t('investorDashboard.kpis.newJobs')} loading={displayLoading}
               value={fmt(k.new_jobs_cur)}
               sub={t('investorDashboard.kpis.completionRates', { period: pct(k.completion_rate), allTime: pct(k.completion_rate_all_time) })}
               deltaPct={jobDelta} accent="orange" />
-            <KpiCard icon={Activity} label={t('investorDashboard.kpis.activeSubscriptions')} loading={loading}
+            <KpiCard icon={Activity} label={t('investorDashboard.kpis.activeSubscriptions')} loading={displayLoading}
               value={fmt(k.active_subscriptions)}
               sub={t('investorDashboard.kpis.subscriptionRevenue', { value: fmtK(k.sub_revenue_cur_cents) })}
               accent="purple" />
-            <KpiCard icon={Star} label={t('investorDashboard.kpis.avgHelperRating')} loading={loading}
-              value={k.avg_helper_rating ? k.avg_helper_rating.toFixed(2) : '—'}
+            <KpiCard icon={Star} label={t('investorDashboard.kpis.avgHelperRating')} loading={displayLoading}
+              value={k.avg_helper_rating!=null&&Number.isFinite(Number(k.avg_helper_rating)) ? Number(k.avg_helper_rating).toFixed(2) : '—'}
               sub={t('investorDashboard.kpis.verifiedHelpers', { value: fmt(k.verified_helpers) })}
               accent="orange" />
-            <KpiCard icon={TrendingDown} label={t('investorDashboard.kpis.refunds')} loading={loading}
+            <KpiCard icon={TrendingDown} label={t('investorDashboard.kpis.refunds')} loading={displayLoading}
               value={fmtK(k.refunds_cur_cents)}
               sub={t('investorDashboard.kpis.pendingPayouts', { value: fmtK(k.pending_payouts_cents) })}
               accent="rose" />
           </div>
 
-          {datasetAllowed('evidence') && <InvestorEvidencePanel period={period} />}
+          {hasInvestorAccess && datasetAllowed('evidence') && <InvestorEvidencePanel key={readScope} period={period} />}
 
           {/* ── Revenue chart + franchise pipeline ─────────────────── */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             {/* Revenue chart */}
-            <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="lg:col-span-2 investor-panel p-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.charts.revenueBySource')}</h2>
-                <BarChart2 size={15} className="text-gray-500" />
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.charts.revenueBySource')}</h2>
+                <BarChart2 size={15} className="text-fg-gray-muted" />
               </div>
-              {loading
+              {displayLoading
                 ? <Skeleton className="h-28 w-full" />
                 : !datasetAllowed('revenue')
                   ? <DatasetRecoveryNote dataset="revenue" />
+                  : datasetErrors.revenue ? <p role="alert" className="investor-error">{t('investorDashboard.error.loadFailed')}</p>
                 : (
-                  <AreaChart
-                    rows={chart}
+                  <>{datasetNote('revenue')}<AreaChart
+                    rows={sourceUnreported('revenue','platform_ledger')?[]:chart}
                     height={110}
-                    noDataLabel={t('investorDashboard.noData')}
+                    noDataLabel={emptyLabel('revenue')}
                     series={chartSeries}
-                  />
+                  /></>
                 )
               }
             </div>
 
             {/* Franchise pipeline */}
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="investor-panel p-5">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.pipeline.title')}</h2>
-                <GitBranch size={15} className="text-gray-500" />
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.pipeline.title')}</h2>
+                <GitBranch size={15} className="text-fg-gray-muted" />
               </div>
               {/* G-45: franchise pipeline is scoped to the investor's positions. */}
-              {!loading && franchise?.scope?.type === 'position' && (
-                <p className="text-xs text-gray-400 mb-3">
+              {dataCurrent && franchise?.scope?.type === 'position' && (
+                <p className="text-xs text-fg-gray-muted mb-3">
                   {t('investorDashboard.scope.position', { count: franchise.scope.entityIds?.length ?? 0 })}
                 </p>
               )}
-              {!loading && franchise?.scope?.type === 'platform_wide' && (
-                <p className="text-xs text-gray-400 mb-3">{t('investorDashboard.scope.platformWide')}</p>
+              {dataCurrent && franchise?.scope?.type === 'platform_wide' && (
+                <p className="text-xs text-fg-gray-muted mb-3">{t('investorDashboard.scope.platformWide')}</p>
               )}
-              {loading
+              {displayLoading
                 ? <div className="space-y-3">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-4" />)}</div>
                 : !datasetAllowed('franchise')
                   ? <DatasetRecoveryNote dataset="franchise" />
-                : franchise?.pipeline?.length
+                  : datasetErrors.franchise ? <p role="alert" className="investor-error">{t('investorDashboard.error.loadFailed')}</p>
+                : sourceUnreported('franchise','franchise_applications') ? datasetNote('franchise') : franchise?.pipeline?.length
                   ? (
                     <div className="space-y-3">
                       {franchise.pipeline.map(row => (
@@ -542,12 +563,12 @@ export default function InvestorDashboardPage() {
                           labels={pipelineLabels}
                         />
                       ))}
-                      <p className="text-xs text-gray-500 pt-1">
+                      <p className="text-xs text-fg-gray-muted pt-1">
                         {t('investorDashboard.pipeline.total', { count: fmt(franchise.total) })}
                       </p>
                     </div>
                   )
-                  : <p className="text-xs text-gray-600">{t('investorDashboard.pipeline.empty')}</p>
+                  : <p className="text-xs text-fg-gray">{datasetFreshness.franchise?.state==='current'?t('investorDashboard.pipeline.empty'):emptyLabel('franchise')}</p>
               }
             </div>
           </div>
@@ -556,58 +577,60 @@ export default function InvestorDashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
 
             {/* Weekly job trend */}
-            <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="investor-panel p-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.trends.weekly')}</h2>
-                <TrendingUp size={15} className="text-gray-500" />
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.trends.weekly')}</h2>
+                <TrendingUp size={15} className="text-fg-gray-muted" />
               </div>
-              {loading
+              {displayLoading
                 ? <Skeleton className="h-16 w-full" />
                 : !datasetAllowed('supply_demand')
                   ? <DatasetRecoveryNote dataset="supply_demand" />
-                : <MiniBarChart data={weeklyBars} height={64} emptyLabel={t('investorDashboard.noData')} />
+                  : datasetErrors.supply_demand ? <p role="alert" className="investor-error">{t('investorDashboard.error.loadFailed')}</p>
+                : <>{datasetNote('supply_demand')}<MiniBarChart data={sourceUnreported('supply_demand','jobs')?[]:weeklyBars} height={64} emptyLabel={emptyLabel('supply_demand')} /></>
               }
-              {!loading && datasetAllowed('supply_demand') && (
-                <div className="mt-2 flex items-center justify-between text-xs text-gray-500">
-                  <span>{t('investorDashboard.trends.helpersAvailableNow', { count: fmt(supDem?.helpers_available) })}</span>
-                  <span>{t('investorDashboard.trends.listed', { count: fmt(supDem?.helpers_listed) })}</span>
+              {dataCurrent && !datasetErrors.supply_demand && datasetAllowed('supply_demand') && (
+                <div className="mt-2 flex items-center justify-between text-xs text-fg-gray-muted">
+                  <span>{t('investorDashboard.trends.helpersAvailableNow', { count: fmt(sourceUnreported('supply_demand','helper_profiles')?null:supDem?.helpers_available) })}</span>
+                  <span>{t('investorDashboard.trends.listed', { count: fmt(sourceUnreported('supply_demand','helper_profiles')?null:supDem?.helpers_listed) })}</span>
                 </div>
               )}
             </div>
 
             {/* Top categories */}
-            <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
+            <div className="lg:col-span-2 investor-panel p-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.charts.topCategories')}</h2>
-                <Zap size={15} className="text-gray-500" />
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.charts.topCategories')}</h2>
+                <Zap size={15} className="text-fg-gray-muted" />
               </div>
-              {loading
+              {displayLoading
                 ? <div className="space-y-2">{[1, 2, 3].map(i => <Skeleton key={i} className="h-4" />)}</div>
                 : !datasetAllowed('supply_demand')
                   ? <DatasetRecoveryNote dataset="supply_demand" />
+                  : datasetErrors.supply_demand ? <p role="alert" className="investor-error">{t('investorDashboard.error.loadFailed')}</p>
                 : (
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="text-xs text-gray-500 border-b border-gray-800">
-                          <th className="text-left pb-2 font-normal">{t('investorDashboard.charts.table.category')}</th>
-                          <th className="text-right pb-2 font-normal">{t('investorDashboard.charts.table.jobs')}</th>
-                          <th className="text-right pb-2 font-normal">{t('investorDashboard.charts.table.completed')}</th>
-                          <th className="text-right pb-2 font-normal">{t('investorDashboard.charts.table.avgBids')}</th>
+                        <tr className="text-xs text-fg-gray-muted border-b border-line-gray-800">
+                          <th className="text-start pb-2 font-normal">{t('investorDashboard.charts.table.category')}</th>
+                          <th className="text-end pb-2 font-normal">{t('investorDashboard.charts.table.jobs')}</th>
+                          <th className="text-end pb-2 font-normal">{t('investorDashboard.charts.table.completed')}</th>
+                          <th className="text-end pb-2 font-normal">{t('investorDashboard.charts.table.avgBids')}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {(supDem?.categories ?? []).slice(0, 8).map(cat => (
-                          <tr key={cat.category} className="border-b border-gray-800/50">
-                            <td className="py-1.5 text-gray-200">{cat.category}</td>
-                            <td className="py-1.5 text-right text-gray-300">{fmt(cat.total)}</td>
-                            <td className="py-1.5 text-right text-emerald-400">{fmt(cat.completed)}</td>
-                            <td className="py-1.5 text-right text-gray-400">{cat.avg_bids ?? '—'}</td>
+                        {(sourceUnreported('supply_demand','jobs')?[]:(supDem?.categories ?? [])).slice(0, 8).map(cat => (
+                          <tr key={cat.category} className="border-b border-line-gray-800/72">
+                            <td className="py-1.5 text-fg-gray-strong">{cat.category}</td>
+                            <td className="py-1.5 text-end text-fg-gray">{fmt(cat.total)}</td>
+                            <td className="py-1.5 text-end text-fg-emerald-muted">{fmt(cat.completed)}</td>
+                            <td className="py-1.5 text-end text-fg-gray-muted">{cat.avg_bids ?? '—'}</td>
                           </tr>
                         ))}
-                        {!(supDem?.categories?.length) && (
+                        {(sourceUnreported('supply_demand','jobs')||!supDem?.categories?.length) && (
                           <tr>
-                            <td colSpan={4} className="py-4 text-center text-xs text-gray-600">{t('investorDashboard.charts.noCategoryData')}</td>
+                            <td colSpan={4} className="py-4 text-center text-xs text-fg-gray">{datasetFreshness.supply_demand?.state==='current'?t('investorDashboard.charts.noCategoryData'):emptyLabel('supply_demand')}</td>
                           </tr>
                         )}
                       </tbody>
@@ -619,9 +642,9 @@ export default function InvestorDashboardPage() {
           </div>
 
           {/* ── User health summary ─────────────────────────────────── */}
-          <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
-            <h2 className="font-semibold text-sm text-gray-200 mb-4">{t('investorDashboard.users.title')}</h2>
-            {loading
+          <div className="investor-panel p-5">
+            <h2 className="font-semibold text-sm text-fg-gray-strong mb-4">{t('investorDashboard.users.title')}</h2>
+            {displayLoading
               ? <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-12" />)}</div>
               : (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-center">
@@ -631,9 +654,9 @@ export default function InvestorDashboardPage() {
                     { label: t('investorDashboard.users.helpers'), value: fmt(k.total_helpers) },
                     { label: t('investorDashboard.users.verifiedUsers'), value: fmt(k.verified_users) },
                   ].map(item => (
-                    <div key={item.label} className="rounded-xl bg-gray-800/50 p-3">
-                      <p className="text-xs text-gray-500 mb-0.5">{item.label}</p>
-                      <p className="text-lg font-bold text-white">{item.value}</p>
+                    <div key={item.label} className="rounded-xl bg-surf-gray-800/50 p-3">
+                      <p className="text-xs text-fg-gray-muted mb-0.5">{item.label}</p>
+                      <p className="text-lg font-bold text-fg-white">{item.value}</p>
                     </div>
                   ))}
                 </div>
@@ -642,7 +665,7 @@ export default function InvestorDashboardPage() {
           </div>
 
           {/* ── Slice 5f, 726: entity reporting (entity summary) ───── */}
-          <EntityReportingSection />
+          {hasInvestorAccess && <EntityReportingSection key={readScope} />}
 
         </div>
       </div>

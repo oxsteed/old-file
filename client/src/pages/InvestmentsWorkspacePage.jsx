@@ -7,6 +7,7 @@ import useAccessProjection from '../hooks/useAccessProjection';
 import PageShell from '../components/PageShell';
 import { investAccessFromProjection, investorWorkspaceSections } from '../utils/invest';
 import { InvestLoading, InvestNotice } from './invest/InvestShared';
+import '../styles/InvestorExperience.css';
 
 const ICONS = {
   reports: FileText,
@@ -25,16 +26,16 @@ export default function InvestmentsWorkspacePage() {
 
   return (
     <PageShell>
-      <div className="min-h-screen bg-gray-950 px-4 py-8 text-white md:px-8">
+      <div className="investor-experience investor-workspace px-4 py-8 md:px-8">
         <div className="mx-auto max-w-6xl space-y-8">
           <header className="max-w-3xl">
-            <p className="text-xs uppercase tracking-[0.2em] text-emerald-400">
+            <p className="investor-eyebrow">
               {t('investorDashboard.header.mode')}
             </p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">
               {t('invest.workspace.title')}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-gray-300">
+            <p className="mt-3 text-base leading-relaxed text-fg-gray">
               {t('invest.workspace.intro')}
             </p>
           </header>
@@ -59,23 +60,23 @@ export default function InvestmentsWorkspacePage() {
                 return (
                   <section
                     key={section.id}
-                    className="flex min-h-[250px] flex-col rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-lg"
+                    className="investor-panel investor-workspace-card flex flex-col p-5 sm:p-6"
                   >
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-300">
+                      <div className="investor-auth-mark">
                         <Icon size={22} aria-hidden="true" />
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${section.available ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-200'}`}>
+                      <span className={`investor-badge ${section.available ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-amber-500/15 text-fg-amber-strong'}`}>
                         {t(statusKey)}
                       </span>
                     </div>
                     <h2 className="mt-6 text-xl font-semibold">{t(section.titleKey)}</h2>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-400">
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-fg-gray-muted">
                       {t(section.descriptionKey)}
                     </p>
                     <Link
-                      to={section.to}
-                      className="mt-6 inline-flex items-center justify-center rounded-lg bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-900"
+                      to={section.id==='reports' && section.available ? '/investor/dashboard' : section.to}
+                      className="investor-primary mt-6"
                     >
                       {t(actionKey)}
                     </Link>
@@ -85,7 +86,7 @@ export default function InvestmentsWorkspacePage() {
             </div>
           ) : null}
 
-          <p className="max-w-3xl text-xs leading-relaxed text-gray-500">
+          <p className="max-w-3xl text-xs leading-relaxed text-fg-gray-muted">
             {t('invest.common.riskNotice')}
           </p>
         </div>

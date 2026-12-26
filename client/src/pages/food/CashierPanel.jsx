@@ -7,6 +7,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { formatFoodMoney } from "../../api/food";
+import TenantIdentity, { PoweredByOxSteed } from "../../components/TenantIdentity";
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
+import './RestaurantPOSExperience.css';
 import {
   getCashierLocations,
   listCashierTransactions,
@@ -51,6 +55,7 @@ function TransactionRow({ transaction: tx, t }) {
 
 export default function CashierPanel({
   restaurantId,
+  restaurant,
   device,
   pickedLocationId,
   onPickLocation,
@@ -430,10 +435,12 @@ export default function CashierPanel({
   const activeLocation = (locations || []).find((location) => location.id === activeLocationId);
 
   return (
-    <div className="fd-screen" data-track-private>
+    <div className="food-experience food-experience--device fd-screen fd-cashier-workspace" data-track-private>
       <div className="fd-cashier-panel">
         <div className="fd-screen-header">
-          <h1 className="fd-screen-title">{t("cashier.title")}</h1>
+          <TenantIdentity name={restaurant?.display_name || restaurant?.name} logoUrl={restaurant?.logo_url} workspaceLabel={t("cashier.title")} accentHex={restaurant?.brand_accent_hex}>
+            {activeLocation?.name && <p className="fd-cashier-note">{activeLocation.name}</p>}
+          </TenantIdentity>
           <button
             type="button"
             className="fd-btn fd-btn-secondary fd-btn-sm"
@@ -516,7 +523,7 @@ export default function CashierPanel({
           )}
           {shiftError && <p role="alert">{t(`cashier.${shiftError}`)}</p>}
           {shiftLoading && <p>{t("cashier.loading")}</p>}
-          {!shiftLoading && !shiftData?.shift && (
+          {!shiftLoading && !shiftError && !shiftData?.shift && (
             <>
               <p className="fd-cashier-note">{t("cashier.noShift")}</p>
               <div className="fd-field">
@@ -545,7 +552,7 @@ export default function CashierPanel({
               )}
             </>
           )}
-          {!shiftLoading && shiftData?.shift && (
+          {!shiftLoading && !shiftError && shiftData?.shift && (
             <>
               <p>
                 <strong>{t("cashier.shiftOpen")}</strong>
@@ -560,10 +567,10 @@ export default function CashierPanel({
               {shiftData.summary && (
                 <>
                   <h3>{t("cashier.summaryTitle")}</h3>
-                  <p>{t("cashier.transactionCount", { count: shiftData.summary.transactionCount })}</p>
+                  <div className="fd-cashier-metrics"><p>{t("cashier.transactionCount", { count: shiftData.summary.transactionCount })}</p>
                   <p>{t("cashier.redemptionTotal", { count: shiftData.summary.redemptionCount, amount: formatFoodMoney(shiftData.summary.redemptionCents, shiftData.summary.currencyCode) })}</p>
                   <p>{t("cashier.cashOutTotal", { count: shiftData.summary.cashOutCount, amount: formatFoodMoney(shiftData.summary.cashOutCents, shiftData.summary.currencyCode) })}</p>
-                  <p>{t("cashier.refundTotal", { count: shiftData.summary.refundCount, amount: formatFoodMoney(shiftData.summary.refundCents, shiftData.summary.currencyCode) })}</p>
+                  <p>{t("cashier.refundTotal", { count: shiftData.summary.refundCount, amount: formatFoodMoney(shiftData.summary.refundCents, shiftData.summary.currencyCode) })}</p></div>
                 </>
               )}
               <div className="fd-cashier-row">
@@ -834,6 +841,7 @@ export default function CashierPanel({
           </div>
         </div>
       )}
+      <PoweredByOxSteed />
     </div>
   );
 }

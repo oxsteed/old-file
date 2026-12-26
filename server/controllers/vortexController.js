@@ -2,7 +2,7 @@
 // Vortex token system: helpers generate single-use 64-char tokens so
 // representatives can self-onboard to a business without email invite.
 
-const crypto = require('crypto');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const pool   = require('../db');
 const logger = require('../utils/logger');
 const { sendNotification } = require('../services/notificationService');
@@ -64,7 +64,7 @@ async function generateToken(req, res) {
     }
     const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000);
 
-    const token = crypto.randomBytes(32).toString('hex'); // 64-char hex
+    const { token, stored: storedToken } = issueBearerToken(); // shown once, hash stored (D-2640)
 
     // owner_id      = real business owner (biz.user_id) - for redemption guard & notifications
     // created_by_id = actual requester (may be a manager) - for listTokens visibility
@@ -72,11 +72,11 @@ async function generateToken(req, res) {
       `INSERT INTO business_invite_tokens
          (business_id, owner_id, created_by_id, token, role, expires_at)
        VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, token, role, expires_at, created_at, created_by_id`,
-      [biz.id, biz.user_id, req.user.id, token, role, expiresAt]
+       RETURNING id, role, expires_at, created_at, created_by_id`,
+      [biz.id, biz.user_id, req.user.id, storedToken, role, expiresAt]
     );
 
-    return res.status(201).json({ token: record });
+    return res.status(201).json({ token: { ...record, token } });
   } catch (err) {
     logger.error('generateToken error', { err: err.message });
     return res.status(500).json({ error: 'Failed to generate token' });
@@ -86,10 +86,9 @@ async function generateToken(req, res) {
 // ── GET /api/businesses/:id/vortex-tokens ─────────────────────────────────────
 // Owner or manager lists tokens for a business.
 //
-// Secret visibility rules:
-//   • ACTIVE tokens → the secret is NEVER returned here (NULL). The full
-//     token string is shown exactly once, at creation time (generateToken).
-//   • Used / revoked / expired tokens → plaintext is fine (they are inert).
+// Secret visibility rules (D-2640): only the hash is stored, so the
+// secret is NEVER returned here (NULL) in any state. The full token
+// string is shown exactly once, at creation time (generateToken).
 //
 // The redeemer's email is masked (first char + '@' + domain) to limit PII
 // exposure in the list view.
@@ -101,10 +100,7 @@ async function listTokens(req, res) {
     const { rows } = await pool.query(
       `SELECT
          t.id,
-         CASE
-           WHEN t.used_at IS NOT NULL OR t.is_revoked OR t.expires_at < NOW() THEN t.token
-           ELSE NULL
-         END AS token,
+         NULL AS token,
          t.role,
          t.expires_at,
          t.used_at,
@@ -205,12 +201,12 @@ async function redeemToken(req, res) {
               b.business_name, b.is_active
        FROM business_invite_tokens t
        JOIN businesses b ON b.id = t.business_id
-       WHERE t.token       = $1
+       WHERE t.token       = ANY($1::text[])
          AND t.used_at    IS NULL
          AND t.is_revoked  = FALSE
        LIMIT 1
        FOR UPDATE`,
-      [token.trim()]
+      [bearerTokenCandidates(token.trim())]
     );
 
     if (!record) {

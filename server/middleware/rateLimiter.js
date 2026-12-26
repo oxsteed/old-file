@@ -172,7 +172,28 @@ function _clearDisplayDeviceCache() {
   displayDeviceCache.clear();
 }
 
-// General API rate limiter: 200 requests per 15 minutes per IP (unauthenticated only)
+// One limiter truth (D-2481): budgets split by method class. Safe reads
+// (GET/HEAD) are browsing; mutations are writes. They never share one
+// bucket, so ordinary guest browsing of home, menus and cart cannot
+// exhaust the write budget (or the reverse), which is how a shared
+// 200-per-15-minutes bucket took guest home and cart down under audit
+// load. Expensive or enumerable reads keep their own tighter route
+// limiters (discover, directory, geo) on top of the read budget.
+const isSafeRead = (req) => ['GET', 'HEAD'].includes(String(req.method || 'GET').toUpperCase());
+
+// D-2764: session refresh/logout are not guest mutations. With an expired
+// access cookie the verified-user check reads anonymous, so these POSTs
+// used to burn the shared per-IP guest mutation budget (200/15m) on top of
+// their own limiter: a building, station or carrier NAT full of signed-in
+// browsers reloading could exhaust it and read as a mass logout. They keep
+// only their dedicated session limiters below.
+const isAuthSessionRequest = (req) => {
+  const path = String(req.originalUrl || req.url || '').split(/[?#]/)[0];
+  return /\/api\/auth\/(?:refresh|logout)$/.test(path);
+};
+
+// General API rate limiter: 200 mutations per 15 minutes per IP
+// (unauthenticated only). Safe reads use guestReadLimiter below.
 const generalLimiter = rateLimit({
   ...createStoreOption('rl:general:'),
   windowMs: 15 * 60 * 1000,
@@ -181,7 +202,10 @@ const generalLimiter = rateLimit({
   // Verified paired displays skip the anonymous IP bucket too: their own
   // deviceApiLimiter counts them per pairing id, so a restaurant full of TVs
   // on one Wi-Fi never exhausts the shared IP budget.
-  skip: async (req) => getVerifiedAuthUserId(req) !== null || (await getVerifiedDisplayDevice(req)) !== null,
+  skip: async (req) => isSafeRead(req)
+    || isAuthSessionRequest(req)
+    || getVerifiedAuthUserId(req) !== null
+    || (await getVerifiedDisplayDevice(req)) !== null,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
@@ -190,7 +214,27 @@ const generalLimiter = rateLimit({
   },
 });
 
-// Authenticated API rate limiter: 500 requests per 15 minutes per user ID.
+// Guest safe-read budget: 900 reads per 15 minutes per IP. A single guest
+// home or cart visit fans out to session, catalog, menu, cart and geo
+// reads, and shared NAT addresses (carrier, campus, cafe) put many real
+// guests behind one IP. Route-level limiters still bound scraping.
+const guestReadLimiter = rateLimit({
+  ...createStoreOption('rl:guest_read:'),
+  windowMs: 15 * 60 * 1000,
+  max: 900,
+  skip: async (req) => !isSafeRead(req)
+    || getVerifiedAuthUserId(req) !== null
+    || (await getVerifiedDisplayDevice(req)) !== null,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many requests. Please try again later.',
+    code: 'rate_limited',
+    retryAfter: '15 minutes',
+  },
+});
+
+// Authenticated API rate limiter: 500 mutations per 15 minutes per user ID.
 // Keyed by user ID so each account gets its own bucket regardless of IP
 // (avoids penalising everyone on a shared network).
 const authenticatedLimiter = rateLimit({
@@ -198,12 +242,33 @@ const authenticatedLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 500,
   // No-token/invalid-token requests remain in the anonymous IP bucket.
-  skip: (req) => getVerifiedAuthUserId(req) === null,
+  // Safe reads use authenticatedReadLimiter so dashboard and messages
+  // polling cannot exhaust the mutation budget.
+  skip: (req) => isSafeRead(req) || isAuthSessionRequest(req) || getVerifiedAuthUserId(req) === null,
   keyGenerator: (req) => `user:${getVerifiedAuthUserId(req)}`,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: 'Too many requests. Please try again later.',
+    retryAfter: '15 minutes',
+  },
+});
+
+// Authenticated safe-read budget: 1800 reads per 15 minutes per user.
+// Dashboard, messages and workspace surfaces poll and fan out on focus,
+// reconnect and resume; that browsing must not read as abuse or block
+// the same user's writes.
+const authenticatedReadLimiter = rateLimit({
+  ...createStoreOption('rl:auth_user_read:'),
+  windowMs: 15 * 60 * 1000,
+  max: 1800,
+  skip: (req) => !isSafeRead(req) || getVerifiedAuthUserId(req) === null,
+  keyGenerator: (req) => `user:${getVerifiedAuthUserId(req)}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many requests. Please try again later.',
+    code: 'rate_limited',
     retryAfter: '15 minutes',
   },
 });
@@ -222,16 +287,56 @@ const loginLimiter = rateLimit({
   },
 });
 
-// Session refresh/logout are normal browser activity, not credential attempts.
-// They remain bounded in addition to the global API limit.
+// Session refresh/logout are normal browser activity, not credential
+// attempts (D-2764). Two budgets, neither of which a reload storm behind
+// shared NAT can exhaust for other people:
+//  - per-IP, failures only: successful rotations never count, so many
+//    signed-in browsers on one address cannot lock each other out, while
+//    token guessing from that address stays bounded;
+//  - per-session (hash of the presented refresh token, IP fallback):
+//    one session cannot rotate unboundedly, and varying the presented
+//    token still lands in the per-IP failure budget above.
 const authSessionLimiter = rateLimit({
   ...createStoreOption('rl:auth_session:'),
   windowMs: 15 * 60 * 1000,
   max: 120,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
     error: 'Too many requests. Please try again later.',
+    code: 'rate_limited',
+    retryAfter: '15 minutes',
+  },
+});
+
+function presentedRefreshToken(req) {
+  if (typeof req.body?.refreshToken === 'string' && req.body.refreshToken) return req.body.refreshToken;
+  const header = req.headers?.cookie;
+  if (typeof header === 'string') {
+    const match = header.match(/(?:^|;\s*)oxsteed_rt=([^;]+)/);
+    if (match) {
+      try { return decodeURIComponent(match[1]); } catch { return match[1]; }
+    }
+  }
+  return null;
+}
+
+const authSessionTokenLimiter = rateLimit({
+  ...createStoreOption('rl:auth_session_token:'),
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  keyGenerator: (req) => {
+    const token = presentedRefreshToken(req);
+    return token
+      ? `rt:${crypto.createHash('sha256').update(token).digest('hex').slice(0, 32)}`
+      : `ip:${req.ip}`;
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many requests. Please try again later.',
+    code: 'rate_limited',
     retryAfter: '15 minutes',
   },
 });
@@ -1126,9 +1231,14 @@ module.exports = {
   getVerifiedDisplayDevice,
   _clearDisplayDeviceCache,
   generalLimiter,
+  guestReadLimiter,
   authenticatedLimiter,
+  authenticatedReadLimiter,
+  isSafeRead,
   loginLimiter,
   authSessionLimiter,
+  authSessionTokenLimiter,
+  isAuthSessionRequest,
   authLookupLimiter,
   authLimiter,
   strictLimiter,

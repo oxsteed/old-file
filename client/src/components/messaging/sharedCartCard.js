@@ -16,6 +16,9 @@ export function formatSharedCartTotal(totalCents, currency) {
 }
 
 export function sharedCartHref(att) {
+  // D-2821: new cards carry only the share id (authenticated access).
+  // Legacy attachments with a token/url dual-read until they age out.
+  if (att && att.shared_cart_id) return `/shared-cart/by-id/${att.shared_cart_id}`;
   const token = att && att.share_token ? String(att.share_token) : '';
   if (token) return `/shared-cart/${token}`;
   const url = String((att && att.url) || '');

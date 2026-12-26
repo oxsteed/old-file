@@ -1,14 +1,13 @@
 import { useState, useEffect, useId, lazy, Suspense } from 'react';
 import OxSteedIcon from './OxSteedIcon';
 import { createPortal } from 'react-dom';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import PrefetchLink from './PrefetchLink';
 import { useAuth } from '../context/AuthContext';
-import { redeemVortexToken } from '../api/businesses';
-import { previewVortexCode, redeemVortexCode } from '../api/vortex';
 import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { useTranslation } from 'react-i18next';
-import { footerNavigation } from '../utils/footerNavigation';
+import { footerNavigation, footerYourOxSteed } from '../utils/footerNavigation';
+import { navItemDisplayLabel } from '../utils/tenantNavigation';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
@@ -19,10 +18,12 @@ import { resolveVisitorLocation, FALLBACK_LOCATION } from '../utils/visitorLocat
 import { legalLinksForSurface } from '../shared/legalLinks.js';
 import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
 import './Footer.css';
+import './TenantIdentity.css';
 
 // Below the fold on every page: keep the newsletter form out of the
 // initial bundle (PWA startup budget); the fallback reserves its height.
 const NewsletterSignup = lazy(() => import('./NewsletterSignup'));
+const VortexModal = lazy(() => import('./FooterJoinModal'));
 
 const OXSTEED_MAIN_PHONE = '+1 (937) 408-5169';
 
@@ -79,9 +80,17 @@ export default function Footer() {
   const featureAccess = useFeatureAccess();
   // Footer links follow the same sector rules as the nav (off sectors and,
   // for new accounts, sectors outside the starter set are left out).
-  const groups = footerNavigation(user, { showSupportWorkspace, projection: accessProjection })
+  const groups = footerNavigation(user)
     .map((group) => ({ ...group, links: filterNavItems(group.links, featureAccess) }))
     .filter((group) => !Array.isArray(group.links) || group.links.length);
+  // Your OxSteed strip (approved mockup): signed-in only, a stable lane
+  // above the columns. The shell renders for every signed-in account from
+  // first paint with reserved height, so the projection resolving never
+  // shifts the columns; guests never see the strip.
+  const yourOxSteed = filterNavItems(
+    footerYourOxSteed(user, { showSupportWorkspace, projection: accessProjection }),
+    featureAccess,
+  );
 
   // Site links (D-1803): social profiles + store badges from
   // GET /api/site-links. Each icon/badge renders only when its URL is set.
@@ -102,12 +111,19 @@ export default function Footer() {
     return () => { active = false; };
   }, [user?.id, user?.city, user?.state]);
 
-  const locationPill = location.region
-    ? t('footer.locationPill', { city: location.city, region: location.region })
-    : t('footer.locationCityOnly', { city: location.city });
-  const neighborsLine = location.state
-    ? t('footer.connectingNeighbors', { city: location.city, state: location.state })
-    : t('footer.connectingNeighborsCity', { city: location.city });
+  // D-2967: the Springfield fallback is the brand home, never presented
+  // as the visitor's own location.
+  const isFallbackLocation = location.source === 'fallback';
+  const locationPill = isFallbackLocation
+    ? t('footer.brandHomePill')
+    : location.region
+      ? t('footer.locationPill', { city: location.city, region: location.region })
+      : t('footer.locationCityOnly', { city: location.city });
+  const neighborsLine = isFallbackLocation
+    ? t('footer.connectingNeighborsEverywhere')
+    : location.state
+      ? t('footer.connectingNeighbors', { city: location.city, state: location.state })
+      : t('footer.connectingNeighborsCity', { city: location.city });
 
   return (
     <>
@@ -169,6 +185,28 @@ export default function Footer() {
           </div>
         </div>
 
+        {user && (
+          <nav className="site-footer__your-oxsteed" aria-label={t('footer.yourAccess')}>
+            <span className="site-footer__your-oxsteed-label">{t('footer.yourAccess')}</span>
+            <span className="site-footer__your-oxsteed-links">
+              {yourOxSteed.map(item => (
+                <FooterLink
+                  key={item.id || `${item.to}::${item.labelKey}`}
+                  to={item.to}
+                  ariaLabel={item.tenantName ? navItemDisplayLabel(item, t, true) : undefined}
+                >
+                  {item.tenantName && (item.tenantLogoUrl ? (
+                    <img className="ti-mark ti-mark--logo ti-mark--nav" src={item.tenantLogoUrl} alt="" aria-hidden="true" onError={(e) => { e.currentTarget.style.display = 'none'; }} />
+                  ) : (
+                    <span className="ti-mark ti-mark--initial ti-mark--nav" aria-hidden="true">{Array.from(item.tenantName)[0].toUpperCase()}</span>
+                  ))}
+                  <bdi>{navItemDisplayLabel(item, t)}</bdi>
+                </FooterLink>
+              ))}
+            </span>
+          </nav>
+        )}
+
         <div className="site-footer__link-grid">
           {groups.map(group => {
             const open = openGroup === group.id;
@@ -193,19 +231,43 @@ export default function Footer() {
                   </button>
                 </h2>
                 <div id={`${footerId}-${group.id}-links`} className="site-footer__group-links">
-                  {group.links.map(item => (
-                    <FooterLink
-                      key={`${item.to}::${item.labelKey}`}
-                      to={item.to}
-                      ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
+                  {group.links.map(item => (item.action === 'join-team' ? (
+                    <button
+                      key={`action::${item.labelKey}`}
+                      type="button"
+                      className="site-footer__link site-footer__join-button"
+                      onClick={() => setVortexOpen(true)}
+                      data-track="ui.footer.vortex_redeem"
                     >
                       {t(item.labelKey)}
+                    </button>
+                  ) : (
+                    <FooterLink key={`${item.to}::${item.labelKey}`} to={item.to}>
+                      {item.to === '/status' && (
+                        <span className="site-footer__status-dot" aria-hidden="true" />
+                      )}
+                      {t(item.labelKey)}
                     </FooterLink>
-                  ))}
+                  )))}
                 </div>
               </nav>
             );
           })}
+        </div>
+
+        <div className="site-footer__support-lane">
+          <div className="site-footer__support-copy">
+            <p className="site-footer__support-heading">{t('footer.needHand')}</p>
+            <p className="site-footer__support-body">{t('footer.needHandBody')}</p>
+          </div>
+          <button
+            type="button"
+            className="site-footer__support-button"
+            onClick={() => window.dispatchEvent(new CustomEvent('oxsteed:open-support'))}
+            data-track="ui.footer.chat_with_support"
+          >
+            {t('footer.chatWithSupport')}
+          </button>
         </div>
 
         <hr className="site-footer__divider" />
@@ -215,10 +277,7 @@ export default function Footer() {
             <p className="site-footer__copyright">&copy; {year} {t('footer.copyrightSuffix')}<br />{neighborsLine}</p>
             <nav className="site-footer__legal-links" aria-label={t('footer.legal')}>
               {legalLinksForSurface('footer', { isHidden: isPageHiddenCached }).map((link) => (
-                <span key={link.key} className="site-footer__legal-item">
-                  <FooterLink to={link.path}>{t(link.labelKey)}</FooterLink>
-                  <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-                </span>
+                <FooterLink key={link.key} to={link.path}>{t(link.labelKey)}</FooterLink>
               ))}
               <button
                 type="button"
@@ -229,16 +288,6 @@ export default function Footer() {
                 {t('footer.manageCookies')}
               </button>
             </nav>
-            {user && (
-              <button
-                type="button"
-                className="site-footer__link"
-                onClick={() => setVortexOpen(true)}
-                data-track="ui.footer.vortex_redeem"
-              >
-                {t('footer.joinTeamWithCode')}
-              </button>
-            )}
           </div>
           <div className="site-footer__badges">
             {(siteLinks.appStore || siteLinks.googlePlay) && (
@@ -275,10 +324,6 @@ export default function Footer() {
                 )}
               </div>
             )}
-            <p className="site-footer__verified">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-              {t('footer.verifiedSafeLocal')}
-            </p>
           </div>
         </div>
       </div>
@@ -286,13 +331,13 @@ export default function Footer() {
     </footer>
     {/* Vortex redeem modal - portalled to body to avoid footer stacking context */}
     {vortexOpen && createPortal(
-      <VortexModal
+      <Suspense fallback={null}><VortexModal
         initialToken={vortexPrefill}
         onClose={() => {
           setVortexOpen(false);
           setVortexPrefill('');
         }}
-      />,
+      /></Suspense>,
       document.body
     )}
     </>
@@ -301,341 +346,4 @@ export default function Footer() {
 
 function FooterLink({ to, children, ariaLabel }) {
   return <PrefetchLink className="site-footer__link" to={to} aria-label={ariaLabel}>{children}</PrefetchLink>;
-}
-
-function VortexModal({ onClose, initialToken = '' }) {
-  const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { user } = useAuth();
-  const [tab, setTab] = useState(initialToken ? 'token' : 'code');
-
-  // Legacy token tab state
-  const [token, setToken]   = useState(initialToken);
-  const [error, setError]   = useState('');
-  const [success, setSuccess] = useState(null);
-  const [loading, setLoading] = useState(false);
-
-  // Code tab state
-  const [code, setCode] = useState('');
-  const [codePreview, setCodePreview] = useState(null);
-  const [codeLoading, setCodeLoading] = useState(false);
-  const [codeError, setCodeError] = useState('');
-  const [codeResult, setCodeResult] = useState(null); // { status, name } after redeem
-
-  useEffect(() => {
-    if (initialToken) { setToken(initialToken); setTab('token'); }
-  }, [initialToken]);
-
-  // UI gaps item 13: Escape dismisses, matching the other modals.
-  useEffect(() => {
-    const handler = (event) => { if (event.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [onClose]);
-
-  function stashAndGoToLogin(value) {
-    if (value) {
-      try {
-        sessionStorage.setItem('oxs:vortexToken', value);
-      } catch {
-        /* ignore */
-      }
-    }
-    navigate(`/login?next=${encodeURIComponent('/')}`);
-  }
-
-  async function handleRedeem() {
-    setError('');
-    if (!user) {
-      const raw = token.trim();
-      stashAndGoToLogin(raw.length === 64 ? raw : null);
-      return;
-    }
-    const raw = token.trim();
-    if (raw.length !== 64) {
-      setError(t('footer.vortexTokenError'));
-      return;
-    }
-    setLoading(true);
-    try {
-      const result = await redeemVortexToken(raw);
-      setSuccess(result);
-    } catch (e) {
-      setError(e?.response?.data?.error || t('footer.vortexRedeemFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  function codeApiError(e) {
-    return e?.response?.data?.error?.message
-      || e?.response?.data?.message
-      || t('footer.vortexCodeError');
-  }
-
-  async function handleCodeCheck(e) {
-    if (e) e.preventDefault();
-    setCodeError('');
-    if (!user) {
-      const raw = code.trim();
-      stashAndGoToLogin(raw || null);
-      return;
-    }
-    const raw = code.trim();
-    if (!raw) {
-      setCodeError(t('footer.vortexCodeError'));
-      return;
-    }
-    setCodeLoading(true);
-    try {
-      const data = await previewVortexCode(raw);
-      setCodePreview(data);
-    } catch (e) {
-      setCodeError(codeApiError(e));
-    } finally {
-      setCodeLoading(false);
-    }
-  }
-
-  async function handleCodeRedeem() {
-    if (!codePreview) return;
-    setCodeError('');
-    setCodeLoading(true);
-    try {
-      const result = await redeemVortexCode(code.trim());
-      // Pending stays in the modal; active shows the success panel. No forced navigation.
-      setCodeResult({ status: result.status, name: result.business_name });
-      setCode('');
-      setCodePreview(null);
-    } catch (e) {
-      setCodeError(codeApiError(e));
-    } finally {
-      setCodeLoading(false);
-    }
-  }
-
-  const overlayStyle = {
-    position: 'fixed', inset: 0, zIndex: 9999,
-    background: 'rgba(0,0,0,0.7)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    padding: '1rem',
-  };
-  const boxStyle = {
-    background: 'var(--color-surface)',
-    border: '1px solid var(--color-border)',
-    borderRadius: '16px',
-    padding: '2rem',
-    width: '100%',
-    maxWidth: '480px',
-    color: 'var(--color-text)',
-  };
-  const tabButtonStyle = (active) => ({
-    flex: 1, border: 'none', borderRadius: '8px',
-    padding: '0.5rem', cursor: 'pointer',
-    fontSize: '0.85rem', fontWeight: 600,
-    background: active ? 'var(--color-primary)' : 'transparent',
-    color: active ? '#fff' : 'var(--color-text-muted)',
-  });
-  const primaryButtonStyle = (disabled) => ({
-    background: disabled ? 'var(--color-primary-light)' : 'var(--color-primary)',
-    border: 'none', borderRadius: '8px',
-    padding: '0.5rem 1.25rem',
-    cursor: disabled ? 'not-allowed' : 'pointer',
-    color: '#fff',
-    fontWeight: 600,
-    fontSize: '0.875rem',
-    opacity: disabled ? 0.7 : 1,
-  });
-  const cancelButtonStyle = {
-    background: 'none', border: '1px solid var(--color-border)', borderRadius: '8px',
-    padding: '0.5rem 1rem', cursor: 'pointer',
-    color: 'var(--color-text-muted)', fontSize: '0.875rem',
-  };
-  const inputStyle = {
-    width: '100%',
-    padding: '0.6rem 0.75rem',
-    border: '1px solid var(--color-border)',
-    borderRadius: '8px',
-    background: 'var(--color-bg)',
-    color: 'var(--color-text)',
-    fontFamily: 'monospace',
-    fontSize: '0.85rem',
-    letterSpacing: '0.04em',
-    boxSizing: 'border-box',
-    marginBottom: '0.5rem',
-  };
-  const descStyle = {
-    margin: '0 0 1rem', fontSize: '0.875rem',
-    color: 'var(--color-text-muted)', lineHeight: 1.55,
-  };
-
-  const codeDone = Boolean(codeResult);
-  const anySuccess = Boolean(success) || codeDone;
-
-  return (
-    <div style={overlayStyle} onClick={e => e.target === e.currentTarget && onClose()}>
-      <div style={boxStyle} role="dialog" aria-modal="true" aria-label={t('footer.vortexTitle')}>
-        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 700 }}>{t('footer.vortexTitle')}</h2>
-
-        {!anySuccess && (
-          <>
-            <div style={{ display: 'flex', gap: '0.25rem', margin: '0 0 1rem', background: 'var(--color-bg)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '0.25rem' }} role="tablist">
-              <button type="button" role="tab" aria-selected={tab === 'code'} onClick={() => setTab('code')} style={tabButtonStyle(tab === 'code')} data-track="ui.618acf1427.4">
-                {t('footer.vortexTabCode')}
-              </button>
-              <button type="button" role="tab" aria-selected={tab === 'token'} onClick={() => setTab('token')} style={tabButtonStyle(tab === 'token')} data-track="ui.618acf1427.5">
-                {t('footer.vortexTabToken')}
-              </button>
-            </div>
-
-            {!user && (
-              <p style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', margin: '0 0 1rem', lineHeight: 1.5 }}>
-                {t('footer.vortexSignInHint')}{' '}
-                <Link to={`/login?next=${encodeURIComponent('/')}`} style={{ color: 'var(--color-primary)', fontWeight: 600 }}>
-                  {t('footer.vortexSignIn')}
-                </Link>
-              </p>
-            )}
-          </>
-        )}
-
-        {tab === 'code' ? (
-          codeResult ? (
-            <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>✅</div>
-              <p style={{ fontWeight: 700, fontSize: '1.1rem', margin: '0 0 0.5rem' }}>
-                {codeResult.status === 'active'
-                  ? t('footer.vortexCodeRedeemed', { name: codeResult.name })
-                  : t('footer.vortexCodePending')}
-              </p>
-              <button onClick={onClose} style={{ background: 'var(--color-primary)', border: 'none', borderRadius: '8px', padding: '0.6rem 1.5rem', cursor: 'pointer', color: '#fff', fontWeight: 600, fontSize: '0.9rem' }} data-track="ui.618acf1427.6">
-                {t('footer.vortexContinue')}
-              </button>
-            </div>
-          ) : (
-            <>
-              <p style={descStyle}>{t('footer.vortexCodeDesc')}</p>
-              {!codePreview ? (
-                <>
-                  <form onSubmit={handleCodeCheck} data-track="ui.618acf1427.7">
-                    <input
-                      type="text"
-                      placeholder={t('footer.vortexCodePlaceholder')}
-                      aria-label={t('footer.vortexTabCode')}
-                      value={code}
-                      onChange={e => { setCode(e.target.value.toUpperCase()); setCodeError(''); }}
-                      maxLength={32}
-                      style={inputStyle}
-                      autoComplete="off"
-                      spellCheck="false"
-                    />
-                  </form>
-                  {codeError && (
-                    <p style={{ color: '#f87171', fontSize: '0.85rem', margin: '0 0 0.75rem' }}>{codeError}</p>
-                  )}
-                  <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                    <button onClick={onClose} style={cancelButtonStyle} data-track="ui.618acf1427.8">
-                      {t('footer.vortexCancel')}
-                    </button>
-                    <button
-                      onClick={handleCodeCheck}
-                      disabled={codeLoading || !code.trim()}
-                      style={primaryButtonStyle(codeLoading || !code.trim())} data-track="ui.618acf1427.9"
-                    >
-                      {codeLoading
-                        ? t('footer.vortexJoining')
-                        : user
-                          ? t('footer.vortexJoin')
-                          : t('footer.vortexContinueToLogin')}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div style={{ border: '1px solid var(--color-border)', borderRadius: '10px', padding: '1rem', marginBottom: '1rem' }}>
-                    <p style={{ fontWeight: 700, fontSize: '1rem', margin: '0 0 0.25rem' }}>{codePreview.business_name}</p>
-                    <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', margin: 0 }}>
-                      {t('footer.vortexRole', { role: codePreview.role })}
-                    </p>
-                  </div>
-                  {codeError && (
-                    <p style={{ color: '#f87171', fontSize: '0.85rem', margin: '0 0 0.75rem' }}>{codeError}</p>
-                  )}
-                  <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                    <button
-                      onClick={() => { setCodePreview(null); setCodeError(''); }}
-                      style={cancelButtonStyle} data-track="ui.618acf1427.10"
-                    >
-                      {t('footer.vortexCancel')}
-                    </button>
-                    <button
-                      onClick={handleCodeRedeem}
-                      disabled={codeLoading}
-                      style={primaryButtonStyle(codeLoading)} data-track="ui.618acf1427.11"
-                    >
-                      {codeLoading ? t('footer.vortexJoining') : t('footer.vortexJoin')}
-                    </button>
-                  </div>
-                </>
-              )}
-            </>
-          )
-        ) : !success ? (
-          <>
-            <p style={descStyle}>{t('footer.vortexTokenDesc')}</p>
-            <input
-              type="text"
-              placeholder={t('footer.vortexPlaceholder')}
-              aria-label={t('footer.vortexTabToken')}
-              value={token}
-              onChange={e => { setToken(e.target.value); setError(''); }}
-              maxLength={64}
-              style={inputStyle}
-              autoComplete="off"
-              spellCheck="false"
-            />
-            <p style={{ fontSize: '0.78rem', color: 'var(--color-text-faint)', margin: '0 0 1rem' }}>
-              {t('footer.vortexChars', { count: token.length })}
-            </p>
-
-            {error && (
-              <p style={{ color: '#f87171', fontSize: '0.85rem', margin: '0 0 0.75rem' }}>{error}</p>
-            )}
-
-            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-              <button onClick={onClose} style={cancelButtonStyle} data-track="ui.618acf1427.12">
-                {t('footer.vortexCancel')}
-              </button>
-              <button
-                onClick={handleRedeem}
-                disabled={loading || token.trim().length !== 64}
-                style={primaryButtonStyle(loading || token.trim().length !== 64)} data-track="ui.618acf1427.13"
-              >
-                {loading
-                  ? t('footer.vortexJoining')
-                  : user
-                    ? t('footer.vortexJoin')
-                    : t('footer.vortexContinueToLogin')}
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <div style={{ textAlign: 'center', padding: '1rem 0' }}>
-              <div style={{ fontSize: '2.5rem', marginBottom: '0.75rem' }}>✅</div>
-              <p style={{ fontWeight: 700, fontSize: '1.1rem', margin: '0 0 0.5rem' }}>
-                {t('footer.vortexSuccess', { name: success.business_name })}
-              </p>
-              <p style={{ color: 'var(--color-text-muted)', fontSize: '0.875rem', margin: '0 0 1.5rem' }}>
-                {t('footer.vortexRole', { role: success.role })}
-              </p>
-              <button onClick={onClose} style={{ background: 'var(--color-primary)', border: 'none', borderRadius: '8px', padding: '0.6rem 1.5rem', cursor: 'pointer', color: '#fff', fontWeight: 600, fontSize: '0.9rem' }} data-track="ui.618acf1427.14">
-                {t('footer.vortexContinue')}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
-  );
 }

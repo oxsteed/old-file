@@ -340,6 +340,34 @@
 
   .msg-mobile-sheet .msg-mobile-sheet-row {
     padding: 4px 8px;
+    align-items: flex-end;
+  }
+
+  /* One-row composer (Emile, 2026-12-25): the attach, emoji and voice
+     tools ride in the input row itself instead of a second row under it.
+     The character hint yields its space to the input; the send button
+     still refuses an over-limit message. */
+  .msg-mobile-sheet .msg-mobile-action-bar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 0;
+    border-top: none;
+  }
+
+  .msg-mobile-sheet .msg-mobile-action-bar button {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 10px;
+  }
+
+  .msg-mobile-sheet .msg-mobile-action-hint {
+    display: none;
+  }
+
+  .msg-mobile-sheet .msg-mobile-sheet-row textarea {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .msg-mobile-sheet--expanded {

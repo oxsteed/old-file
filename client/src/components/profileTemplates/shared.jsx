@@ -278,7 +278,7 @@ export function SpecialtyPill({ label, pillClass = '', tone = 'neutral' }) {
 export function ProcessStep({ number, title, description, numBg = 'var(--tone-info-border)', textClass = '', descClass = '' }) {
   return (
     <div className="flex gap-3 items-start">
-      <div className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-white"
+      <div className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-fg-white"
         style={{ background: numBg }}>
         {number}
       </div>

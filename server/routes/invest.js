@@ -120,7 +120,7 @@ router.post('/opportunities/:id/documents', authenticate, invest, suspended, ctr
 router.get('/opportunities/:id/documents', authenticate, invest, suspended, ctrl.listDocuments);
 router.get('/documents/:id', authenticate, invest, suspended, ctrl.getDocument);
 
-// Support tied to an investment or opportunity (same support_tickets
+// Support tied to an investment or opportunity (same support case
 // surface as POST /api/support-reports, linked by metadata).
 router.post('/support-requests', authenticate, invest, suspended, ctrl.createSupportRequest);
 router.get('/support-requests', authenticate, invest, suspended, ctrl.listSupportRequests);

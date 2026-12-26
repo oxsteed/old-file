@@ -15104,7 +15104,7 @@
     "heroSubtitle": "1つのアカウント。参加方法を選んでください。",
     "heroNote": "アプリ内の切り替えから、いつでもモードを変更できます。",
     "modeLabel": "参加方法",
-    "termsLabel": "<a href='/terms' target='_blank' class='text-orange-400 underline'>利用規約</a>および<a href='/privacy' target='_blank' class='text-orange-400 underline'>プライバシーポリシー</a>に同意します。",
+    "termsLabel": "<a href='/terms' target='_blank' class='text-fg-orange-muted underline'>利用規約</a>および<a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>プライバシーポリシー</a>に同意します。",
     "submit": "続行",
     "submitting": "確認コードを送信中…",
     "otpTitle": "メールをご確認ください",

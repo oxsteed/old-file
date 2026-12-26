@@ -36,7 +36,7 @@ beforeEach(() => {
   stripeMock.paymentIntents.retrieve.mockReset();
   stripeMock.paymentIntents.capture.mockReset();
   stripeMock.refunds.create.mockReset();
-  delete process.env.FOOD_CARD_FEE_BPS;
+  require('../pricing/pricingRegistry').setActiveRules(require('../pricing/pricingRegistry').SEED_RULES);
 });
 
 describe('restaurantPosTerminalService.createPaymentIntent (F-06)', () => {
@@ -58,8 +58,11 @@ describe('restaurantPosTerminalService.createPaymentIntent (F-06)', () => {
     expect(options).toEqual({ idempotencyKey: 'pos-intent:77:key-1' });
   });
 
-  test('applies the FOOD_CARD_FEE_BPS platform fee like the online path', async () => {
-    process.env.FOOD_CARD_FEE_BPS = '200'; // 2%
+  test('applies the pricing registry food fee like the online path', async () => {
+    const registry = require('../pricing/pricingRegistry');
+    registry.setActiveRules(registry.SEED_RULES.map((r) => (
+      r.channel === 'food' ? { ...r, rateBps: 200 } : r
+    )));
     mockConnectRow({ stripe_account_id: ACCOUNT_ID, charges_enabled: true });
     await posTerminal.createPaymentIntent({
       amountCents: 10000,

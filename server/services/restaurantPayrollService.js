@@ -1993,12 +1993,85 @@ function payTransparency(employee, currency) {
   };
 }
 
+// D-2603: tip pool formula display. The employee sees the exact
+// formula that priced their tip-out: pooling on or off, each rule's
+// percent, target and weight basis, and which settings row answered.
+// No rule is summarized into a vaguer sentence than the math itself.
+function tipPoolFormula(settings) {
+  if (!settings) return { pooling_enabled: false, rules: [], source: null };
+  return {
+    pooling_enabled: settings.pooling_enabled === true,
+    source: settings.source || null,
+    rules: (settings.tip_out_rules || []).map((rule) => ({
+      target_type: rule.target_type,
+      target_key: rule.target_key || null,
+      percent_bps: Number(rule.percent_bps),
+      weight_basis: rule.weight_basis || 'equal',
+    })),
+  };
+}
+
+// D-2604: estimate-versus-final line diff. When a finalized or paid
+// run covers exactly the requested period, each pay line shows the
+// estimate, the final frozen line, and the difference. A period with
+// no matching final run is an honest null with a reason code, never a
+// diff against a different period dressed up as this one.
+const DIFF_LINES = [
+  ['regular_hours', 'hours'], ['overtime_hours', 'hours'],
+  ['doubletime_hours', 'hours'], ['regular_wages_cents', 'money'],
+  ['overtime_wages_cents', 'money'], ['doubletime_wages_cents', 'money'],
+  ['meal_break_premium_cents', 'money'],
+  ['predictability_premium_cents', 'money'], ['gross_tips_cents', 'money'],
+  ['tip_out_cents', 'money'], ['tip_in_cents', 'money'],
+  ['net_tips_cents', 'money'], ['total_pay_cents', 'money'],
+];
+function estimateFinalDiff(employee, finalLine) {
+  if (!employee || !finalLine) return null;
+  return DIFF_LINES.map(([key, kind]) => {
+    const estimate = employee[key] == null ? null : Number(employee[key]);
+    const final = finalLine[key] == null ? null : Number(finalLine[key]);
+    return {
+      key, kind, estimate, final,
+      difference: estimate == null || final == null
+        ? null
+        : Math.round((final - estimate) * 100) / 100,
+    };
+  });
+}
+
 // The caller's own pay for a period: their single computeLabor row
 // (hours, wages, premiums, tips, total) or null when they are not on
 // the roster / earned nothing in the period.
 async function getMyPay({ restaurant, fromDate, toDate, userId, locationIds = null }) {
   const labor = await computeLabor({ restaurant, fromDate, toDate, locationIds, userId });
   const employee = (labor.employees || []).find((e) => e.user_id === userId) || null;
+  // D-2603/D-2604: formula and final comparison ride the same payload
+  // as the estimate, so the panel never fetches a second truth.
+  const singleLocationId = Array.isArray(locationIds) && locationIds.length === 1
+    ? locationIds[0] : null;
+  const tipPool = tipPoolFormula(await getTipPoolSettings(restaurant.id, singleLocationId));
+  let finalComparison = { available: false, reason: 'no_final_run_for_period', lines: null };
+  const { rows: [finalRow] } = await pool.query(
+    `SELECT pr.id AS pay_run_id, pr.status, l.*
+       FROM restaurant_pay_runs pr
+       JOIN restaurant_pay_run_lines l ON l.pay_run_id = pr.id
+      WHERE pr.restaurant_id = $1 AND pr.status = ANY($4::text[])
+        AND l.staff_user_id = $2
+        AND pr.period_from = $3::date AND pr.period_to = $5::date
+      ORDER BY pr.id DESC LIMIT 1`,
+    [restaurant.id, userId, labor.from_date, PAY_STUB_STATUSES, labor.to_date]
+  );
+  if (finalRow && employee) {
+    finalComparison = {
+      available: true,
+      reason: null,
+      pay_run_id: Number(finalRow.pay_run_id),
+      status: finalRow.status,
+      lines: estimateFinalDiff(employee, finalRow),
+    };
+  } else if (finalRow) {
+    finalComparison = { available: false, reason: 'no_estimate_for_period', lines: null };
+  }
   return {
     from_date: labor.from_date,
     to_date: labor.to_date,
@@ -2007,6 +2080,8 @@ async function getMyPay({ restaurant, fromDate, toDate, userId, locationIds = nu
     currency_minor_unit_decimals: labor.currency_minor_unit_decimals,
     employee,
     transparency: payTransparency(employee, labor.currency),
+    tip_pool_formula: tipPool,
+    final_comparison: finalComparison,
   };
 }
 
@@ -2929,6 +3004,8 @@ module.exports = {
   getMyTips,
   getMyPay,
   payTransparency,
+  tipPoolFormula,
+  estimateFinalDiff,
   listMyPayStubs,
   getMyPayStub,
   getRoster,

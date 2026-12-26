@@ -11,54 +11,28 @@
 // ─── Fee Constants ────────────────────────────────────────────
 // Rates come from the pricing registry (server/pricing/pricingRegistry.js),
 // the single pricing truth. Do not reintroduce literals here.
-const { SEED_RULES } = require('../pricing/pricingRegistry');
-const _rule = (channel) => SEED_RULES.find((r) => r.channel === channel);
-const FEES = {
+const { currentRule } = require('../pricing/pricingRegistry');
 
-  // Tier 1 - Free directory. No platform fees ever.
-  TIER_1: {
-    platform_pct: 0,
-    platform_min: 0,
-    description:  'No platform fee - off-platform transaction',
-  },
-
-  // Tier 2 - Subscription only. If parties voluntarily use
-  // platform payment, Tier 3 rates apply automatically.
-  TIER_2_SUBSCRIPTION: {
-    monthly_cents: _rule('pro_subscription').flatMinorUsd,
-    description:   'Pro helper subscription',
-  },
-
-  // Tier 3 - OxSteed Protection (optional paid protection, NOT legal escrow)
-  // Customer pays agreed job value via direct charge on helper's Stripe account.
-  // OxSteed's entire cut is the application_fee: 7.1% or $5 minimum.
-  // That's it - one simple fee to run the platform.
-  TIER_3: {
-    platform_pct: _rule('job').rateBps / 10000,
-    platform_min: _rule('job').minMinorUsd,
-    description:  'OxSteed Protection - coordinated card payment with dispute mediation',
-  },
-};
-
-// ─── DB-backed overrides (cached) ─────────────────────────────
-let _cache = null;
-let _cacheTs = 0;
-const CACHE_TTL_MS = 60_000;
-
-const DEFAULTS = {
-  platform_fee_pct:         FEES.TIER_3.platform_pct,
-  platform_fee_min_cents:   FEES.TIER_3.platform_min,
-  tier2_subscription_cents: FEES.TIER_2_SUBSCRIPTION.monthly_cents,
-};
-
-function invalidateCache() { _cache = null; }
+// Tier 3 / QR application fee, read from the active registry rule on
+// every calculation so an approved pricing draft changes the charge,
+// the public page and the quote together (D-2487). Seed rules are the
+// fallback until the DB cache warms at startup.
+function tier3Rule(channel = 'job') {
+  const rule = currentRule(channel, { currency: 'USD' });
+  return {
+    platform_pct: (rule.rateBps || 0) / 10000,
+    platform_min: rule.minMinorUsd || 0,
+    platform_cap_pct: rule.maxRateBps == null ? null : rule.maxRateBps / 10000,
+    description: 'OxSteed Protection - coordinated card payment with dispute mediation',
+  };
+}
 
 /**
  * Calculate fees for a Tier 3 OxSteed Protection job.
  *
  * Direct-charge model:
  *   - Customer is charged `jobValueCents` on the helper's connected account.
- *   - OxSteed's `application_fee_amount` = 7.1% of job value (or $5 min).
+ *   - OxSteed's `application_fee_amount` = the registry job rate (with its minimum).
  *   - Stripe deducts card processing fees from the helper's charge.
  *   - Helper receives: jobValueCents - application_fee - stripe_processing_fee.
  *   - OxSteed receives: application_fee (deposited to platform account).
@@ -66,18 +40,21 @@ function invalidateCache() { _cache = null; }
  * @param {number} jobValueCents - Agreed job value in cents (what the customer pays)
  * @returns {object} Full fee breakdown in cents
  */
-exports.calculateTier3Fees = (jobValueCents) => {
+exports.calculateTier3Fees = (jobValueCents, channel = 'job') => {
   if (!jobValueCents || jobValueCents <= 0) {
     throw new Error('Job value must be a positive number.');
   }
 
-  const f = FEES.TIER_3;
+  const f = tier3Rule(channel);
 
-  // OxSteed platform fee: 7.1% or $5 minimum
-  const platformFeeCents = Math.max(
-    f.platform_min,
-    Math.round(jobValueCents * f.platform_pct)
-  );
+  // Registry rate with its USD minimum, capped at the charge itself:
+  // an application fee can never exceed the amount Stripe carries,
+  // matching the pricing quote engine to the minor unit.
+  let platformFeeCents = Math.max(f.platform_min, Math.round(jobValueCents * f.platform_pct));
+  if (f.platform_cap_pct != null) {
+    platformFeeCents = Math.min(platformFeeCents, Math.floor(jobValueCents * f.platform_cap_pct));
+  }
+  platformFeeCents = Math.min(jobValueCents, platformFeeCents);
 
   // Effective take rate (before Stripe processing fees)
   const effectiveTakeRatePct =
@@ -105,12 +82,8 @@ exports.calculateTier3Fees = (jobValueCents) => {
  * @param {'pro'} planSlug
  */
 exports.getSubscriptionPrice = (planSlug) => {
-  const map = {
-    pro: FEES.TIER_2_SUBSCRIPTION.monthly_cents,
-  };
-  const price = map[planSlug];
-  if (!price) throw new Error(`Unknown plan slug: ${planSlug}`);
-  return price;
+  if (planSlug !== 'pro') throw new Error(`Unknown plan slug: ${planSlug}`);
+  return currentRule('pro_subscription', { currency: 'USD' }).flatMinorUsd;
 };
 
 /**
@@ -136,13 +109,7 @@ exports.validateFeeBreakdown = (storedBreakdown, jobValueCents) => {
   };
 };
 
-// Export constants for use in other modules
-exports.FEES = FEES;
-// NOTE: DEFAULTS and invalidateCache are legacy stubs from an earlier DB-backed
-// cache design that was never fully implemented. They are retained for backward
-// compatibility but do nothing meaningful (I-15).
-exports.DEFAULTS = DEFAULTS;
-exports.invalidateCache = invalidateCache;
+exports.tier3Rule = tier3Rule;
 
 /**
  * Apply a platform-credit discount (referral/promo credit) to a job payment.

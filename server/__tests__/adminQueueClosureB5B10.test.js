@@ -64,18 +64,15 @@ function mockTicketDb(initial = {}) {
   const state = { row: supportRow(initial), stampParams: null };
   mockQuery.mockImplementation(async (sql, params) => {
     if (/^(BEGIN|COMMIT|ROLLBACK)/.test(sql)) return { rows: [] };
-    if (/SELECT id, user_id FROM support_tickets/.test(sql)) {
-      return { rows: [{ id: state.row.id, user_id: state.row.user_id }] };
-    }
-    if (/FROM support_tickets t/.test(sql)) return { rows: [state.row] };
-    if (/UPDATE support_tickets SET status/.test(sql)) {
+    if (/FROM support_conversations t/.test(sql)) return { rows: [state.row] };
+    if (/UPDATE support_conversations SET status/.test(sql)) {
       state.row = { ...state.row, status: params[1] };
       return { rows: [state.row] };
     }
-    if (/INSERT INTO support_ticket_events/.test(sql)) {
-      return { rows: [{ id: `evt-${params[4]}` }] };
+    if (/INSERT INTO support_conversation_lifecycle_events/.test(sql)) {
+      return { rows: [{ id: `evt-${params[2]}` }] };
     }
-    if (/UPDATE support_tickets\s+SET metadata/.test(sql)) {
+    if (/UPDATE support_conversations\s+SET metadata/.test(sql)) {
       state.stampParams = params;
       return { rows: [] };
     }
@@ -187,60 +184,6 @@ describe('ADMIN-B10 compliance checklist is honest', () => {
       'decision_recorded', 'customer_notified', 'money_block_resolved',
     ]);
     expect(checklist.canClose).toBe(true);
-  });
-});
-
-describe('ADMIN-B5 support status route goes through the checklist', () => {
-  const statusReq = (body) => ({
-    user: { id: OTHER_ID, role: 'super_admin' }, isSuper: true,
-    assigned_regions: null, params: { ticketId: TICKET_ID }, body, headers: {},
-  });
-
-  test('resolve without a closing note is refused before any transition', async () => {
-    mockTicketDb();
-    const res = resDouble(); const next = jest.fn();
-    await supportController.updateStatus(statusReq({ status: 'resolved' }), res, next);
-    expect(next).toHaveBeenCalledWith(expect.objectContaining({
-      status: 400, code: 'validation_failed',
-    }));
-    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE support_tickets SET status/.test(sql))).toBe(false);
-  });
-
-  test('resolve with note and root cause closes and keys the email to the event', async () => {
-    const state = mockTicketDb();
-    const res = resDouble(); const next = jest.fn();
-    await supportController.updateStatus(statusReq({
-      status: 'resolved',
-      closingNote: 'Reset the account and confirmed with the customer.',
-      rootCause: 'Expired session token',
-    }), res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.json.mock.calls[0][0].ticket.status).toBe('resolved');
-    expect(state.stampParams).toContain('Expired session token');
-    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({
-      idempotencyKey: 'support-ticket-resolved:evt-resolved',
-    }));
-  });
-
-  test('closed stays closed, including from open', async () => {
-    mockTicketDb({ status: 'open' });
-    const res = resDouble(); const next = jest.fn();
-    await supportController.updateStatus(statusReq({
-      status: 'closed',
-      closingNote: 'Duplicate of the earlier ticket, merged there.',
-      rootCause: 'Customer filed twice',
-    }), res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.json.mock.calls[0][0].ticket.status).toBe('closed');
-    expect(sendEmail).not.toHaveBeenCalled();
-  });
-
-  test('non-closing transitions are unchanged', async () => {
-    mockTicketDb({ status: 'in_progress' });
-    const res = resDouble(); const next = jest.fn();
-    await supportController.updateStatus(statusReq({ status: 'waiting_user' }), res, next);
-    expect(next).not.toHaveBeenCalled();
-    expect(res.json.mock.calls[0][0].ticket.status).toBe('waiting_user');
   });
 });
 
@@ -363,7 +306,7 @@ describe('ADMIN-B9 queue oversight scoping and reassign eligibility', () => {
       query: jest.fn(async (sql) => {
         if (/FROM admin_permission_grants/.test(sql)) return { rows: regionalGrant ? [{ '?column?': 1 }] : [] };
         if (/SELECT id, role, is_active FROM users/.test(sql)) return { rows: ownerRow ? [ownerRow] : [] };
-        if (/SELECT assigned_to FROM/.test(sql)) return { rows: [{ assigned_to: OWNER_ID }] };
+        if (/assigned_to FROM/.test(sql)) return { rows: [{ assigned_to: OWNER_ID }] };
         if (/SELECT COALESCE\(commander_id/.test(sql)) return { rows: [{ owner: OWNER_ID }] };
         return { rows: [] };
       }),

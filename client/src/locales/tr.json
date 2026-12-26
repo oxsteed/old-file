@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Tek hesap. Nasıl görünmek istediğinizi seçin.",
     "heroNote": "Modunuzu uygulama içi değiştiriciden istediğiniz zaman değiştirebilirsiniz.",
     "modeLabel": "Katılıyorum:",
-    "termsLabel": "<a href='/terms' target='_blank' class='text-orange-400 underline'>Kullanım Şartları</a> ve <a href='/privacy' target='_blank' class='text-orange-400 underline'>Gizlilik Politikası</a>'nı kabul ediyorum.",
+    "termsLabel": "<a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Kullanım Şartları</a> ve <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Gizlilik Politikası</a>'nı kabul ediyorum.",
     "submit": "Devam Et",
     "submitting": "Doğrulama kodu gönderiliyor...",
     "otpTitle": "E-postanızı kontrol edin",

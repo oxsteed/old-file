@@ -215,20 +215,20 @@ describeDb('two PINs: separation, step-up, remedy', () => {
       amountMinor: 5000, currencyCode: 'HTG',
     });
     await expect(stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       pin: '2468', customerUserId: remedyUser,
     })).rejects.toMatchObject({ code: 'pin_not_set' });
     await stations.setPin({ userId: remedyUser, pin: '2468' });
     const before = await walletBalance(remedyUser, 'HTG');
     const done = await stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       pin: '2468', customerUserId: remedyUser,
     });
     expect(done.transaction).toBeTruthy();
     expect(await walletBalance(remedyUser, 'HTG')).toBe(before + 5000);
     // Replay moves nothing twice.
     await expect(stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       pin: '2468', customerUserId: remedyUser,
     })).rejects.toBeTruthy();
     expect(await walletBalance(remedyUser, 'HTG')).toBe(before + 5000);
@@ -244,7 +244,7 @@ describeDb('two PINs: separation, step-up, remedy', () => {
       amountMinor: 3000, currencyCode: 'HTG',
     });
     await expect(stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       pin: '1357', customerUserId: customer,
     })).rejects.toMatchObject({ code: 'pin_locked' });
     // The route-level step-up reset is proven above; the service
@@ -253,7 +253,7 @@ describeDb('two PINs: separation, step-up, remedy', () => {
     expect(reset.lockoutCleared).toBe(true);
     const before = await walletBalance(customer, 'HTG');
     const done = await stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       pin: '1357', customerUserId: customer,
     });
     expect(done.transaction).toBeTruthy();
@@ -288,7 +288,7 @@ describeDb('two PINs: separation, step-up, remedy', () => {
       amountMinor: 2000, currencyCode: 'HTG',
     });
     const done = await stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       pin: '2468', phone, countryCode: 'HT',
     });
     expect(done.transaction).toBeTruthy();

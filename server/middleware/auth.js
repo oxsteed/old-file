@@ -51,13 +51,13 @@ function generateTokens(user, extraClaims = {}) {
   } : {};
   const accessToken = jwt.sign(
     // F-16: `typ` is set last so no caller-supplied claim can override it.
-    { id: user.id, email: user.email, role: user.role, ...extraClaims, ...practiceClaims, sid, typ: ACCESS_TOKEN_TYPE },
+    { id: user.id, email: user.email, role: user.role, ...extraClaims, ...practiceClaims, sid, jti: crypto.randomUUID(), typ: ACCESS_TOKEN_TYPE },
     JWT_SECRET,
     { expiresIn: JWT_EXPIRES_IN, algorithm: 'HS256' }
   );
   // B6 (D-1013): admin/super_admin refresh tokens expire in 12h, not 7d.
   const refreshToken = jwt.sign(
-    { id: user.id, type: 'refresh', ...practiceClaims },
+    { id: user.id, type: 'refresh', ...practiceClaims, jti: crypto.randomUUID() },
     JWT_SECRET,
     { expiresIn: isAdminRole(user.role) ? adminRefreshExpiresIn() : REFRESH_EXPIRES_IN, algorithm: 'HS256' }
   );
@@ -206,7 +206,7 @@ async function authenticate(req, res, next) {
     ? bearerToken
     : cookieToken || bearerToken;
   if (!token) {
-    return res.status(401).json({ error: 'No token provided' });
+    return res.status(401).json({ error: 'No token provided', code: 'no_token' });
   }
   try {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
@@ -216,10 +216,10 @@ async function authenticate(req, res, next) {
     // refresh, passkey-challenge, internal-access and guest tokens share
     // the signing secret and are all refused here.
     if (decoded.isMfaToken) {
-      return res.status(401).json({ error: 'MFA token cannot be used for API access' });
+      return res.status(401).json({ error: 'MFA token cannot be used for API access', code: 'invalid_token_type' });
     }
     if (decoded.type === 'refresh') {
-      return res.status(401).json({ error: 'Refresh token cannot be used for API access' });
+      return res.status(401).json({ error: 'Refresh token cannot be used for API access', code: 'invalid_token_type' });
     }
     if (!isAccessTokenPayload(decoded)) {
       return res.status(401).json({ error: 'Invalid token', code: 'invalid_token_type' });
@@ -244,7 +244,7 @@ async function authenticate(req, res, next) {
       // revocation cache.
       const check = await verifyImpersonationSession(token, decoded);
       if (!check.valid) {
-        return res.status(401).json({ error: check.error });
+        return res.status(401).json({ error: check.error, code: 'token_revoked' });
       }
       req.isImpersonated   = true;
       req.impersonatedBy   = decoded.impersonated_by;
@@ -255,7 +255,7 @@ async function authenticate(req, res, next) {
       const tokenId  = crypto.createHash('sha256').update(token).digest('hex');
       const isRevoked = await tokenRevocationService.isRevoked(tokenId, decoded.id, decoded.iat);
       if (isRevoked) {
-        return res.status(401).json({ error: 'Token has been revoked' });
+        return res.status(401).json({ error: 'Token has been revoked', code: 'token_revoked' });
       }
     }
 
@@ -301,7 +301,7 @@ async function authenticate(req, res, next) {
 
     const user = rows[0];
     if (!user) {
-      return res.status(401).json({ success: false, message: 'User no longer exists' });
+      return res.status(401).json({ success: false, message: 'User no longer exists', code: 'user_not_found' });
     }
     const authPath = `${req.baseUrl || ''}${req.path || ''}` || req.originalUrl?.split('?')[0] || '';
     if (user.is_suspended) {
@@ -323,7 +323,7 @@ async function authenticate(req, res, next) {
       }
     }
     if (!user.is_active) {
-      return res.status(403).json({ error: 'Account suspended' });
+      return res.status(403).json({ error: 'Account suspended', code: 'account_inactive' });
     }
 
     // Review P2-1-F04: the super-admin "Restrict" action was a dead flag —
@@ -471,9 +471,9 @@ async function authenticate(req, res, next) {
       });
     }
     if (err.name === 'TokenExpiredError') {
-      return res.status(401).json({ error: 'Token expired' });
+      return res.status(401).json({ error: 'Token expired', code: 'token_expired' });
     }
-    return res.status(401).json({ error: 'Invalid token' });
+    return res.status(401).json({ error: 'Invalid token', code: 'invalid_token' });
   }
 }
 

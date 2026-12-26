@@ -21,7 +21,9 @@ const { getClientRequestId } = require('../utils/idempotency');
 const paymentRails = require('../services/paymentRails');
 const paymentFlags = require('../services/paymentLayerFlags');
 const { normalizeCountryCode, isValidTimeZone, defaultCurrencyFor } = require('../validation/countries');
-const { normalizeCurrency } = require('../validation/money');
+const { currencyExponent } = require('../validation/money');
+const { normalizeCreateBudget, resolveCurrency } = require('../services/jobCreateBudget');
+const jobCreateReplay = require('../services/jobCreateReplay');
 const {
   translateRecordForRequest,
   translateRecordsForRequest,
@@ -57,230 +59,257 @@ function platformJobPaymentsEnabled() {
 // Create a new job (wizard publish)
 exports.createJob = async (req, res, next) => {
   const uploadedMediaKeys = [];
+  let creationRequest = null;
+  let ledgerInsertAttempted = false;
   try {
-    const {
-      title, description,
-      category_id, category_name, category,
-      budget_type, budget, budget_min, budget_max, budget_min_cents, budget_max_cents, currency_code,
-      urgency, site_access, job_type_label, notes,
-      location_address, location_city, location_state, location_zip, location_country,
-      location_lat, location_lng,
-      requirements, media_urls,
-      // Legacy fields kept for backward compat
-      job_type, priority, scheduled_date,
-            // New fields from Planned Needs merge
-      scheduled_time, recurrence,
-      preferred_helper_id, preferred_helper_name,
-      private_notes,
-      // Phase 7: Business Skills
-      required_skills,
-    } = req.body;
+    creationRequest = jobCreateReplay.getCreationRequest(req);
+    const prepareInsert = async () => {
+      const {
+        title, description,
+        category_id, category_name, category,
+        budget_type, budget, budget_min, budget_max, budget_min_cents, budget_max_cents, currency_code,
+        urgency, site_access, job_type_label, notes,
+        location_address, location_city, location_state, location_zip, location_country,
+        location_lat, location_lng,
+        requirements, media_urls,
+        // Legacy fields kept for backward compat
+        job_type, priority, scheduled_date,
+              // New fields from Planned Needs merge
+        scheduled_time, recurrence,
+        preferred_helper_id, preferred_helper_name,
+        private_notes,
+        // Phase 7: Business Skills
+        required_skills,
+      } = req.body;
 
-    // Multipart (FormData) sends JSON fields as strings
-    let parsedRequiredSkills = required_skills;
-    if (typeof parsedRequiredSkills === 'string' && parsedRequiredSkills.trim()) {
-      try {
-        parsedRequiredSkills = JSON.parse(parsedRequiredSkills);
-      } catch {
-        parsedRequiredSkills = [];
+      // Multipart (FormData) sends JSON fields as strings
+      let parsedRequiredSkills = required_skills;
+      if (typeof parsedRequiredSkills === 'string' && parsedRequiredSkills.trim()) {
+        try {
+          parsedRequiredSkills = JSON.parse(parsedRequiredSkills);
+        } catch {
+          parsedRequiredSkills = [];
+        }
       }
-    }
-    let parsedRequirements = requirements;
-    if (typeof parsedRequirements === 'string' && parsedRequirements.trim()) {
-      try {
-        parsedRequirements = JSON.parse(parsedRequirements);
-      } catch {
-        parsedRequirements = [];
+      let parsedRequirements = requirements;
+      if (typeof parsedRequirements === 'string' && parsedRequirements.trim()) {
+        try {
+          parsedRequirements = JSON.parse(parsedRequirements);
+        } catch {
+          parsedRequirements = [];
+        }
       }
-    }
 
-    // ── Validate with the shared job schema (validation/jobSchema.js) ───────────
-    const singleBudgetInput = budget !== undefined && budget !== null && budget !== '';
-    const { patch: canonicalInput } = jobSchema.normalizeJobInput({
-      title, description, category_name: category_name || category,
-      budget_type: budget_type || (singleBudgetInput ? 'fixed' : 'open'),
-      budget, budget_min, budget_max,
-      ...(budget_min_cents !== undefined ? { budget_min_cents } : {}),
-      ...(budget_max_cents !== undefined ? { budget_max_cents } : {}),
-      urgency: urgency || undefined, site_access: site_access || undefined,
-      recurrence: recurrence || undefined, notes, private_notes,
-      location_address, location_city, location_state, location_zip, location_country,
-      location_lat, location_lng, scheduled_date, scheduled_time,
-      requirements: parsedRequirements, required_skills: parsedRequiredSkills,
-    }, { mode: 'legacy' });
-    for (const key of ['title', 'description', 'location_city', 'location_country']) {
-      if (!Object.prototype.hasOwnProperty.call(canonicalInput, key)) canonicalInput[key] = null;
-    }
-    const errs = jobSchema.validateJobFields(canonicalInput, { mode: 'create' });
-    if (Object.keys(errs).length) {
-      // `location` mirrors location_city for clients built before the shared schema.
-      if (errs.location_city) errs.location = errs.location_city;
-      throw new AppError('Validation failed', 422, 'validation_failed', errs);
-    }
-
-    // ── Resolve category ──────────────────────────────────────────────────────────────────────────
-    const finalCategoryId   = category_id   || null;
-    const finalCategoryName = category_name || category || null;
-
-    // ── Resolve media - upload files to S3 ─────────────────────────────────────────────────────
-    let mediaArr = [];
-    if (req.files && req.files.length > 0) {
-      const uploads = await Promise.allSettled(
-        req.files.map(f => uploadFile(f.buffer, 'jobs', f.originalname, f.mimetype))
+      // ── Validate with the shared job schema (validation/jobSchema.js) ───────────
+      // Resolve the denomination before interpreting any major-unit input.
+      // Country fallback and launch flags retain their existing behavior.
+      const locationCountryCode = normalizeCountryCode(String(req.body.location_country_code || location_country || ''));
+      const fallbackCurrency = paymentFlags.isEnabled('PAYMENT_RAILS') && locationCountryCode
+        ? defaultCurrencyFor(locationCountryCode) : 'USD';
+      const currencyResolution = resolveCurrency(currency_code, fallbackCurrency);
+      const resolvedCurrencyCode = currencyResolution.currency;
+      const budgetInput = normalizeCreateBudget(
+        { budget_type, budget, budget_min, budget_max, budget_min_cents, budget_max_cents },
+        currencyResolution
       );
-      const storedKeys = uploads
-        .filter(r => r.status === 'fulfilled' && r.value)
-        .map(r => r.value);
-      uploadedMediaKeys.push(...storedKeys);
-      const failed = uploads.length - storedKeys.length;
-      if (failed > 0) {
-        // Do not publish a job with a partial media set. Remove any objects
-        // that did upload before returning a retryable, explicit error.
-        await Promise.allSettled(storedKeys.map((key) => deleteFile(key)));
-        uploadedMediaKeys.length = 0;
-        throw new AppError(
-          'One or more job media files could not be uploaded. Please retry.',
-          502,
-          'job_media_upload_failed',
-          { failedFiles: String(failed), totalFiles: String(req.files.length) }
+      const { patch: canonicalInput } = jobSchema.normalizeJobInput({
+        title, description, category_name: category_name || category,
+        ...budgetInput,
+        urgency: urgency || undefined, site_access: site_access || undefined,
+        recurrence: recurrence || undefined, notes, private_notes,
+        location_address, location_city, location_state, location_zip, location_country,
+        location_lat, location_lng, scheduled_date, scheduled_time,
+        requirements: parsedRequirements, required_skills: parsedRequiredSkills,
+      }, { mode: 'legacy' });
+      for (const key of ['title', 'description', 'location_city', 'location_country']) {
+        if (!Object.prototype.hasOwnProperty.call(canonicalInput, key)) canonicalInput[key] = null;
+      }
+      const errs = jobSchema.validateJobFields(canonicalInput, { mode: 'create' });
+      if (Object.keys(errs).length) {
+        // `location` mirrors location_city for clients built before the shared schema.
+        if (errs.location_city) errs.location = errs.location_city;
+        throw new AppError('Validation failed', 422, 'validation_failed', errs);
+      }
+
+      // ── Resolve category ──────────────────────────────────────────────────────────────────────────
+      const finalCategoryId   = category_id   || null;
+      const finalCategoryName = category_name || category || null;
+
+      // ── Resolve media - upload files to S3 ─────────────────────────────────────────────────────
+      let mediaArr = [];
+      if (req.files && req.files.length > 0) {
+        const uploads = await Promise.allSettled(
+          req.files.map(f => uploadFile(f.buffer, 'jobs', f.originalname, f.mimetype))
         );
+        const storedKeys = uploads
+          .filter(r => r.status === 'fulfilled' && r.value)
+          .map(r => r.value);
+        uploadedMediaKeys.push(...storedKeys);
+        const failed = uploads.length - storedKeys.length;
+        if (failed > 0) {
+          // Do not publish a job with a partial media set. Remove any objects
+          // that did upload before returning a retryable, explicit error.
+          await Promise.allSettled(storedKeys.map((key) => deleteFile(key)));
+          uploadedMediaKeys.length = 0;
+          throw new AppError(
+            'One or more job media files could not be uploaded. Please retry.',
+            502,
+            'job_media_upload_failed',
+            { failedFiles: String(failed), totalFiles: String(req.files.length) }
+          );
+        }
+        mediaArr = storedKeys.map((key) => getPublicUrl(key));
+        if (mediaArr.some((url) => !url)) {
+          throw new AppError(
+            'One or more job media files could not be made available. Please retry.',
+            503,
+            'job_media_url_unavailable'
+          );
+        }
+      } else if (media_urls) {
+        try {
+          mediaArr = typeof media_urls === 'string'
+            ? JSON.parse(media_urls)
+            : (Array.isArray(media_urls) ? media_urls : []);
+        } catch {
+          mediaArr = [];
+        }
       }
-      mediaArr = storedKeys.map((key) => getPublicUrl(key));
-      if (mediaArr.some((url) => !url)) {
-        throw new AppError(
-          'One or more job media files could not be made available. Please retry.',
-          503,
-          'job_media_url_unavailable'
+      if (mediaArr.length > 12) {
+        throw new AppError('A job can include at most 12 media items', 400, 'validation_failed');
+      }
+      mediaArr = mediaArr.map((url) => validateMediaUrl(url, 'media_urls'));
+
+      // ── Resolve budget: integer cents are canonical (dollars mirror them) ──
+      const resolvedBudgetType = canonicalInput.budget_type || 'open';
+      const budgetMinCents = resolvedBudgetType === 'open' ? null : (canonicalInput.budget_min_cents ?? null);
+      const budgetMaxCents = resolvedBudgetType === 'open' ? null
+        : (canonicalInput.budget_max_cents ?? (resolvedBudgetType === 'fixed' ? budgetMinCents : null));
+      const scale = 10 ** currencyExponent(resolvedCurrencyCode);
+      const resolvedBudgetMin = budgetMinCents === null ? null : budgetMinCents / scale;
+      const resolvedBudgetMax = budgetMaxCents === null ? null : budgetMaxCents / scale;
+      const jobTimeZone = paymentFlags.isEnabled('JOB_TIMEZONES')
+        ? [req.body.timezone, req.user.timezone].find((zone) => isValidTimeZone(zone)) || null
+        : null;
+      const isUrgent           = (urgency === 'asap') || (priority === 'urgent');
+
+      // Use the validated canonical pair, not truthiness on the raw
+      // JSON/multipart inputs. Zero is a valid latitude or longitude.
+      const exactLat = canonicalInput.location_lat ?? null;
+      const exactLng = canonicalInput.location_lng ?? null;
+      const hasGeo = Number.isFinite(exactLat) && Number.isFinite(exactLng);
+      const approx = hasGeo ? fuzzCoords(exactLat, exactLng) : { lat: null, lng: null };
+
+      // ── Serialise requirements ─────────────────────────────────────────────────────────────────────────
+      let reqJson = '[]';
+      if (parsedRequirements) {
+        reqJson = typeof parsedRequirements === 'string'
+          ? parsedRequirements
+          : JSON.stringify(parsedRequirements);
+      }
+
+      // ── Process required skills ────────────────────────────────────────────────────────────────────────
+      let skillsJson = '[]';
+      let skillIds = '{}';
+      if (parsedRequiredSkills && Array.isArray(parsedRequiredSkills) && parsedRequiredSkills.length > 0) {
+        // Validate skill count
+        if (parsedRequiredSkills.length > 20) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            required_skills: 'Maximum 20 skills allowed'
+          });
+        }
+        const numericIds = parsedRequiredSkills
+          .map((s) => s && (s.id ?? s.skill_id))
+          .filter((id) => id !== undefined && id !== null && String(id).trim() !== '' && Number.isFinite(Number(id)));
+        // Extract IDs for efficient filtering and store full objects (INT[] must be integers only)
+        skillIds = numericIds.length ? `{${numericIds.map((id) => Math.trunc(Number(id))).join(',')}}` : '{}';
+        skillsJson = JSON.stringify(parsedRequiredSkills);
+      }
+
+      // ── Schedule: scheduled_start_at is canonical (legacy mirrors via trigger) ──
+      const scheduledStartAt = canonicalInput.scheduled_start_at ?? null;
+      const scheduledPrecision = canonicalInput.scheduled_precision ?? null;
+
+      return async (client) => {
+        const { rows: inserted } = await client.query(
+          `INSERT INTO jobs (
+              client_id, title, description,
+              category_id, category_name,
+              budget_type, budget_min, budget_max,
+              urgency, is_urgent,
+              site_access, job_type_label, notes,
+              location_address, location_city, location_state, location_zip, location_country,
+              location_lat, location_lng,
+              location_point,
+              location_approx_lat, location_approx_lng,
+              requirements, media_urls,
+              required_skills, skill_ids,
+              scheduled_start_at, scheduled_precision, recurrence,
+              preferred_helper_id, preferred_helper_name,
+              private_notes,
+              currency_code, budget_min_cents, budget_max_cents,
+              location_country_code, timezone,
+              status, expires_at
+           )
+           VALUES (
+              $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
+              $11,$12,$13,$14,$15,$16,$17,$18,
+              $19,$20,
+              ${hasGeo ? `ST_SetSRID(ST_MakePoint($20::float,$19::float),4326)::geography` : 'NULL'},
+              $21,$22,$23,$24,$25,
+              $26,$27,$28,$29,$30,$31,$32,
+              $33,$34,$35,
+              $36,$37,
+              'published', now() + interval '30 days'
+           )
+           RETURNING *`,
+          [
+            req.user.id, title.trim(), description.trim(),
+            finalCategoryId, finalCategoryName,
+            resolvedBudgetType, resolvedBudgetMin, resolvedBudgetMax,
+            urgency || 'flexible', isUrgent,
+            site_access || 'easy', job_type_label || job_type || 'one_time', notes || null,
+            location_address || null, location_city, location_state || null, location_zip || null, location_country || null,
+            hasGeo ? exactLat : null, hasGeo ? exactLng : null,
+            approx.lat, approx.lng,
+            reqJson, mediaArr,
+            skillsJson, skillIds,
+            scheduledStartAt, scheduledPrecision, recurrence || 'none',
+            preferred_helper_id || null, preferred_helper_name || null,
+            private_notes || null,
+            resolvedCurrencyCode, budgetMinCents, budgetMaxCents,
+            locationCountryCode, jobTimeZone,
+          ]
         );
-      }
-    } else if (media_urls) {
-      try {
-        mediaArr = typeof media_urls === 'string'
-          ? JSON.parse(media_urls)
-          : (Array.isArray(media_urls) ? media_urls : []);
-      } catch {
-        mediaArr = [];
-      }
+        if (inserted[0]?.id && ['published', 'matched'].includes(inserted[0].status)) {
+          await enqueueJobEvent(client, { jobId: inserted[0].id, eventType: EVENT_TYPES.PUBLISHED, coalesce: false });
+          await require('../growth/emit').emitDomainEvent(client,'job.posted',{job_id:String(inserted[0].id)}, {userId:req.user.id,req});
+        }
+        return inserted;
+      };
+    };
+
+    let creation;
+    if (creationRequest) {
+      creation = await withTransaction(pool, async (client) => {
+        await jobCreateReplay.lockCreationRequest(client, creationRequest);
+        const replay = await jobCreateReplay.findCreationReplay(client, creationRequest);
+        if (replay) return { rows: [replay.job], replay };
+        // Only the first request holding this actor/key lock uploads
+        // media, validates and inserts. Keep the ledger, job and outbox
+        // atomic. No-key callers continue preparing outside the DB txn.
+        const insert = await prepareInsert();
+        const rows = await insert(client);
+        ledgerInsertAttempted = true;
+        await jobCreateReplay.recordCreationRequest(client, creationRequest, rows[0].id);
+        return { rows, replay: null };
+      }, 'create_job');
+    } else {
+      const insert = await prepareInsert();
+      creation = { rows: await withTransaction(pool, insert, 'create_job'), replay: null };
     }
-    if (mediaArr.length > 12) {
-      throw new AppError('A job can include at most 12 media items', 400, 'validation_failed');
-    }
-    mediaArr = mediaArr.map((url) => validateMediaUrl(url, 'media_urls'));
+    const { rows, replay } = creation;
 
-    // ── Resolve budget: integer cents are canonical (dollars mirror them) ──
-    const resolvedBudgetType = canonicalInput.budget_type || 'open';
-    const budgetMinCents = resolvedBudgetType === 'open' ? null : (canonicalInput.budget_min_cents ?? null);
-    const budgetMaxCents = resolvedBudgetType === 'open' ? null
-      : (canonicalInput.budget_max_cents ?? (resolvedBudgetType === 'fixed' ? budgetMinCents : null));
-    const resolvedBudgetMin = budgetMinCents === null ? null : budgetMinCents / 100;
-    const resolvedBudgetMax = budgetMaxCents === null ? null : budgetMaxCents / 100;
-    // ISO country code (always derived; additive) + job time zone and local
-    // currency (payment layers; flags default off → today's behaviour).
-    const locationCountryCode = normalizeCountryCode(String(req.body.location_country_code || location_country || ''));
-    const jobTimeZone = paymentFlags.isEnabled('JOB_TIMEZONES')
-      ? [req.body.timezone, req.user.timezone].find((zone) => isValidTimeZone(zone)) || null
-      : null;
-    const resolvedCurrencyCode = currency_code
-      ? String(currency_code).trim().toUpperCase().slice(0, 3)
-      : (paymentFlags.isEnabled('PAYMENT_RAILS') && locationCountryCode ? defaultCurrencyFor(locationCountryCode) : 'USD');
-    if (currency_code && paymentFlags.isEnabled('PAYMENT_RAILS') && !normalizeCurrency(resolvedCurrencyCode)) {
-      throw new AppError('Unsupported currency', 400, 'validation_failed', { currency_code: 'currency_unsupported' });
-    }
-    const isUrgent           = (urgency === 'asap') || (priority === 'urgent');
-
-    // ── Fuzz public coords ───────────────────────────────────────────────────────────────────────────
-    const approx = fuzzCoords(location_lat, location_lng);
-
-    // ── Serialise requirements ─────────────────────────────────────────────────────────────────────────
-    let reqJson = '[]';
-    if (parsedRequirements) {
-      reqJson = typeof parsedRequirements === 'string'
-        ? parsedRequirements
-        : JSON.stringify(parsedRequirements);
-    }
-
-    // ── Process required skills ────────────────────────────────────────────────────────────────────────
-    let skillsJson = '[]';
-    let skillIds = '{}';
-    if (parsedRequiredSkills && Array.isArray(parsedRequiredSkills) && parsedRequiredSkills.length > 0) {
-      // Validate skill count
-      if (parsedRequiredSkills.length > 20) {
-        throw new AppError('Validation failed', 400, 'validation_failed', {
-          required_skills: 'Maximum 20 skills allowed'
-        });
-      }
-      const numericIds = parsedRequiredSkills
-        .map((s) => s && (s.id ?? s.skill_id))
-        .filter((id) => id !== undefined && id !== null && String(id).trim() !== '' && Number.isFinite(Number(id)));
-      // Extract IDs for efficient filtering and store full objects (INT[] must be integers only)
-      skillIds = numericIds.length ? `{${numericIds.map((id) => Math.trunc(Number(id))).join(',')}}` : '{}';
-      skillsJson = JSON.stringify(parsedRequiredSkills);
-    }
-
-    // ── Build location_point expression ─────────────────────────────────────────────────────────────
-    const hasGeo = location_lat && location_lng;
-
-    // ── Schedule: scheduled_start_at is canonical (legacy mirrors via trigger) ──
-    const scheduledStartAt = canonicalInput.scheduled_start_at ?? null;
-    const scheduledPrecision = canonicalInput.scheduled_precision ?? null;
-
-    const rows = await withTransaction(pool, async (client) => {
-    const { rows: inserted } = await client.query(
-      `INSERT INTO jobs (
-          client_id, title, description,
-          category_id, category_name,
-          budget_type, budget_min, budget_max,
-          urgency, is_urgent,
-          site_access, job_type_label, notes,
-          location_address, location_city, location_state, location_zip, location_country,
-          location_lat, location_lng,
-          location_point,
-          location_approx_lat, location_approx_lng,
-          requirements, media_urls,
-          required_skills, skill_ids,
-          scheduled_start_at, scheduled_precision, recurrence,
-          preferred_helper_id, preferred_helper_name,
-          private_notes,
-          currency_code, budget_min_cents, budget_max_cents,
-          location_country_code, timezone,
-          status, expires_at
-       )
-       VALUES (
-          $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,
-          $11,$12,$13,$14,$15,$16,$17,$18,
-          $19,$20,
-          ${hasGeo ? `ST_SetSRID(ST_MakePoint($20::float,$19::float),4326)::geography` : 'NULL'},
-          $21,$22,$23,$24,$25,
-          $26,$27,$28,$29,$30,$31,$32,
-          $33,$34,$35,
-          $36,$37,
-          'published', now() + interval '30 days'
-       )
-       RETURNING *`,
-      [
-        req.user.id, title.trim(), description.trim(),
-        finalCategoryId, finalCategoryName,
-        resolvedBudgetType, resolvedBudgetMin, resolvedBudgetMax,
-        urgency || 'flexible', isUrgent,
-        site_access || 'easy', job_type_label || job_type || 'one_time', notes || null,
-        location_address || null, location_city, location_state || null, location_zip || null, location_country || null,
-        location_lat  || null, location_lng || null,
-        approx.lat, approx.lng,
-        reqJson, mediaArr,
-        skillsJson, skillIds,
-        scheduledStartAt, scheduledPrecision, recurrence || 'none',
-        preferred_helper_id || null, preferred_helper_name || null,
-        private_notes || null,
-        resolvedCurrencyCode, budgetMinCents, budgetMaxCents,
-        locationCountryCode, jobTimeZone,
-      ]
-    );
-    if (inserted[0]?.id && ['published', 'matched'].includes(inserted[0].status)) {
-      await enqueueJobEvent(client, { jobId: inserted[0].id, eventType: EVENT_TYPES.PUBLISHED, coalesce: false });
-      await require('../growth/emit').emitDomainEvent(client,'job.posted',{job_id:String(inserted[0].id)}, {userId:req.user.id,req});
-    }
-    return inserted;
-    }, 'create_job');
     // The committed job row now owns these media objects. Keep them even if a
     // later best-effort notification or response step fails.
     uploadedMediaKeys.length = 0;
@@ -289,6 +318,15 @@ exports.createJob = async (req, res, next) => {
     const safeJob = serializeJob(rows[0], { role: 'owner' });
     const createdEtag = jobEtag(rows[0]);
     if (createdEtag) res.set('ETag', createdEtag);
+    if (replay) {
+      // Missing counts mean the first request has not persisted its
+      // best-effort scoring result. Never rerun matching or fanout here.
+      return res.status(201).json({
+        ...safeJob, replayed: true,
+        match_count: replay.matchCount ?? null,
+        notify_count: replay.notifyCount ?? null,
+      });
+    }
 
     // ── Synchronous match scoring ───────────────────────────────────────────────────────────────────────
     let matchResult = { total: 0, notified: 0 };
@@ -297,6 +335,12 @@ exports.createJob = async (req, res, next) => {
     } catch (matchErr) {
       // Never fail the publish because of match scoring
       logger.error('Match scoring error (non-fatal)', { jobId: rows[0]?.id, error: matchErr.message });
+    }
+
+    if (creationRequest) {
+      try {
+        await jobCreateReplay.recordCreationMatchCounts(pool, creationRequest, rows[0].id, matchResult || {});
+      } catch (countErr) { /* job committed; do not fail or invent replay counts */ }
     }
 
     // ── Clear the user's draft ──────────────────────────────────────────────────────────────────────────
@@ -327,7 +371,24 @@ exports.createJob = async (req, res, next) => {
       notify_count: matchResult.notified || 0,
     });
   } catch (err) {
-    await Promise.allSettled(uploadedMediaKeys.map((key) => deleteFile(key)));
+    let preserveUploads = false;
+    if (creationRequest && ledgerInsertAttempted && uploadedMediaKeys.length) {
+      // A COMMIT acknowledgement can be lost after the job actually
+      // committed. Recheck under the same lock before removing objects.
+      // If another same-key retry committed while we were waiting, or the
+      // database is unreachable, retain the uploads conservatively. An
+      // orphan is safer than deleting media a committed job may own.
+      try {
+        preserveUploads = await withTransaction(pool, async (client) => {
+          await jobCreateReplay.lockCreationRequest(client, creationRequest);
+          return Boolean(await jobCreateReplay.readCreationRequest(client, creationRequest));
+        }, 'job_create_media_cleanup_check');
+      } catch (checkErr) {
+        preserveUploads = true;
+        logger.warn('Unable to confirm job creation outcome; uploaded media retained');
+      }
+    }
+    if (!preserveUploads) await Promise.allSettled(uploadedMediaKeys.map((key) => deleteFile(key)));
     // Log full error details for debugging job creation failures
     logger.error('[createJob] Error inserting job', {
       userId: req.user?.id,
@@ -2219,8 +2280,7 @@ async function afterJobCompleted(result, actorId) {
               updated_at = CURRENT_TIMESTAMP
         WHERE converted_to_job_id = $1 AND status = 'accepted'
         RETURNING id, customer_id, helper_id, service_name, requested_date,
-                  recipient_user_id, site_contact_user_id,
-                  recipient_token, status_token`,
+                  recipient_user_id, site_contact_user_id`,
       [result.id]
     );
     for (const row of linked) {

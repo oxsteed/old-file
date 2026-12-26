@@ -74,7 +74,7 @@ export default function RootSlugPage() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             {t('rootSlug.ambiguousTitle')}
           </h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+          <p className="mt-2 text-sm text-fg-gray dark:text-gray-300">
             {t('rootSlug.ambiguousDescription', { slug })}
           </p>
           <div className="mt-6 flex flex-col gap-3">
@@ -82,12 +82,12 @@ export default function RootSlugPage() {
               <Link
                 key={`${candidate.type}:${candidate.id}`}
                 to={{ pathname: candidate.canonicalPath, search: location.search }}
-                className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-left shadow-sm transition hover:border-teal-500 dark:border-gray-700 dark:bg-gray-900"
+                className="rounded-xl border border-gray-200 bg-white px-4 py-3 text-left shadow-sm transition hover:border-line-teal-500 dark:border-gray-700 dark:bg-gray-900"
               >
                 <span className="block font-semibold text-gray-900 dark:text-white">
                   {candidate.displayName || candidate.slug}
                 </span>
-                <span className="mt-0.5 block text-sm text-gray-500 dark:text-gray-400">
+                <span className="mt-0.5 block text-sm text-fg-gray-muted dark:text-gray-400">
                   {candidate.type === 'business'
                     ? t('rootSlug.businessProfile')
                     : t('rootSlug.helperProfile')}
@@ -109,7 +109,7 @@ export default function RootSlugPage() {
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           {isError ? t('rootSlug.errorTitle') : t('rootSlug.notFoundTitle')}
         </h1>
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+        <p className="mt-2 text-sm text-fg-gray dark:text-gray-300">
           {isError
             ? t('rootSlug.errorDescription')
             : t('rootSlug.notFoundDescription', { slug })}

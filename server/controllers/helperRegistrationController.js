@@ -1,6 +1,7 @@
 // server/controllers/helperRegistrationController.js
 const crypto = require('crypto');
-const { setSessionCookies, setAccessTokenCookie } = require('../utils/authCookies');
+const { bodyTokens } = require('../utils/authCookies');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 const pool = require('../db');
 const bcrypt = require('bcrypt');
 const { generateTokens } = require('../middleware/auth');
@@ -8,6 +9,10 @@ const { issueSessionCsrf } = require('../middleware/csrf');
 const { formatAuthUser } = require('./authController');
 const { sendOTPEmail } = require('../utils/email');
 const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
+const { encryptSignature } = require('../security/phase2IdentityFields');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
+const { blindIndex } = require('../utils/blindIndex');
+const { generateUserId, userContactColumns } = require('../security/contactFields');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -166,7 +171,7 @@ async function startRegistration(req, res) {
     const otp_expires = otpExpiry();
 
     // Generate a unique token for this registration
-    const token = crypto.randomBytes(32).toString('hex');
+    const { token, stored: storedToken } = issueBearerToken();
 
     const hasRole = await pendingRegistrationsHasRoleColumn();
 
@@ -203,11 +208,12 @@ async function startRegistration(req, res) {
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
-             role, otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13,$14,$15,$16)
-          RETURNING token
+             role, otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at,
+             email_blind_index, phone_blind_index)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13,$14,$15,$16,$17,$18)
+          RETURNING id
         `, [
-          token,
+          storedToken,
           normalized.email,
           password_hash,
           normalized.firstName,
@@ -223,16 +229,19 @@ async function startRegistration(req, res) {
           prior.otp_attempts || 0,
           prior.otp_locked_until || null,
           prior.otp_last_sent_at || null,
+          blindIndex('contact-email', 'email', normalized.email),
+          blindIndex('contact-phone', 'phone', normalized.phone),
         ])
       : await pool.query(`
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
-             otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-          RETURNING token
+             otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at,
+             email_blind_index, phone_blind_index)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+          RETURNING id
         `, [
-          token,
+          storedToken,
           normalized.email,
           password_hash,
           normalized.firstName,
@@ -248,14 +257,16 @@ async function startRegistration(req, res) {
           prior.otp_attempts || 0,
           prior.otp_locked_until || null,
           prior.otp_last_sent_at || null,
+          blindIndex('contact-email', 'email', normalized.email),
+          blindIndex('contact-phone', 'phone', normalized.phone),
         ]);
 
     await sendOTPEmail(normalized.email, otp, resolveRequestLanguage(req));
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
 
     res.status(201).json({
       message: 'OTP sent to email',
-      token: result.rows[0].token,
+      token,
     });
   } catch (err) {
     if (err?.code === '22001') {
@@ -285,9 +296,9 @@ async function verifyOTP(req, res) {
               terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
               signup_device_fingerprint
        FROM pending_registrations
-       WHERE token = $1 AND role = 'helper'
+       WHERE token = ANY($1::text[]) AND role = 'helper'
        FOR UPDATE`,
-      [token]
+      [bearerTokenCandidates(token)]
     );
 
     if (!rows.length) {
@@ -320,10 +331,10 @@ async function verifyOTP(req, res) {
               WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
               ELSE otp_locked_until
             END
-          WHERE token = $1
+          WHERE token = ANY($1::text[])
             AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           RETURNING otp_attempts, otp_locked_until`,
-        [token],
+        [bearerTokenCandidates(token)],
       );
       await client.query('COMMIT');
       if (!bumped.length) {
@@ -359,6 +370,10 @@ async function verifyOTP(req, res) {
         ? (countriesUtil.hasRegions(countryU) ? rawState.toUpperCase() : rawState)
         : null;
       const preferredCurrency = countriesUtil.getDefaultCurrency(countryU);
+      // D-3100: plaintext, ciphertext and blind indexes from one helper.
+      const contact = userContactColumns(generateUserId(), {
+        email: reg.email, phone: reg.phone || null,
+      });
 
       const userResult = await client.query(`
         INSERT INTO users (email, password_hash, first_name, last_name, phone, zip_code,
@@ -366,18 +381,25 @@ async function verifyOTP(req, res) {
                            role, email_verified, onboarding_status, onboarding_completed,
                            membership_tier, profile_completed, tier_selected, terms_accepted, contact_completed,
                            terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
-                           trial_started_at, trial_ends_at, signup_device_fingerprint)
+                           trial_started_at, trial_ends_at, signup_device_fingerprint,
+                           email_blind_index, phone_blind_index,
+                           id, email_encrypted, phone_encrypted)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'helper', true, 'verified_pending_onboarding', FALSE,
                 'tier1', FALSE, TRUE, TRUE, $12,
                 $13, $14, $15, $16,
-                $17, $18, $19)
+                $17, $18, $19, $20, $21, $22, $23, $24)
         RETURNING id
-      `, [reg.email, reg.password_hash, reg.first_name, reg.last_name,
-          reg.phone || null, reg.zip_code || null,
+      `, [contact.email, reg.password_hash, reg.first_name, reg.last_name,
+          contact.phone, reg.zip_code || null,
           cityU, stateU, addr1, countryU, preferredCurrency,
           Boolean(reg.phone && reg.zip_code),
           reg.terms_accepted_at, reg.terms_version, reg.terms_acceptance_ip || null, reg.terms_acceptance_ua || null,
-          trial_started_at, trial_ends_at, reg.signup_device_fingerprint || null]);
+          trial_started_at, trial_ends_at, reg.signup_device_fingerprint || null,
+          contact.email_blind_index,
+          contact.phone_blind_index,
+          contact.id,
+          contact.email_encrypted,
+          contact.phone_encrypted]);
 
       userId = userResult.rows[0].id;
 
@@ -448,20 +470,14 @@ async function verifyOTP(req, res) {
     );
 
     const tokens = generateTokens(fullRows[0]);
-    // Persist the refresh token so subsequent /auth/refresh calls work
-    const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    await pool.query(
-      "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-      [userId, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid]
-    );
-    setSessionCookies(res, tokens);
+    const issued = await insertSession(pool, { user: fullRows[0], tokens });
+    setIssuedSessionCookies(res, tokens, issued);
 
     await issueSessionCsrf(res, userId, tokens.sid);
     res.json({
       message: 'Email verified',
       user: formatAuthUser(fullRows[0]),
-      accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
+      ...bodyTokens(req, tokens),
     });
   } catch (err) {
     if (client) {
@@ -488,7 +504,7 @@ async function resendOTP(req, res) {
     const otp_expires = otpExpiry();
 
     const lookup = token
-      ? { where: 'token = $3', value: token }
+      ? { where: 'token = ANY($3::text[])', value: bearerTokenCandidates(token) }
       : { where: 'email = $3', value: String(email).trim().toLowerCase() };
 
     const { rows } = await pool.query(
@@ -507,7 +523,7 @@ async function resendOTP(req, res) {
       // issuing a code either way (D-2427).
       const { rows: existing } = await pool.query(
         `SELECT otp_locked_until FROM pending_registrations
-          WHERE ${token ? 'token = $1' : 'email = $1'} AND role = 'helper' LIMIT 1`,
+          WHERE ${token ? 'token = ANY($1::text[])' : 'email = $1'} AND role = 'helper' LIMIT 1`,
         [lookup.value],
       );
       if (!existing.length) {
@@ -545,9 +561,12 @@ async function submitOnboardingProfile(req, res) {
       return res.status(400).json({ error: 'Required profile fields missing' });
 
     // Update contact fields on users table (no bio/skills - those live in helper_profiles)
+    const contact = userContactColumns(userId, { phone });
     const { rowCount } = await pool.query(`
       UPDATE users SET
         phone             = $1,
+        phone_encrypted   = $7,
+        phone_blind_index = $8,
         city              = $2,
         state             = $3,
         zip_code          = $4,
@@ -556,7 +575,8 @@ async function submitOnboardingProfile(req, res) {
         onboarding_status = CASE WHEN onboarding_status = 'verified_pending_onboarding'
                                  THEN 'onboarding_in_progress' ELSE onboarding_status END
       WHERE id = $5 AND (role = 'helper' OR $6::boolean)
-    `, [phone, city, state, zip_code, userId, approved]);
+    `, [contact.phone, city, state, zip_code, userId, approved,
+        contact.phone_encrypted, contact.phone_blind_index]);
     if (!rowCount) return res.status(404).json({ error: 'Helper not found' });
 
     // Upsert bio and location into helper_profiles
@@ -677,12 +697,12 @@ async function saveW9(req, res) {
       await client.query(
         `INSERT INTO w9_records
          (user_id, legal_name, business_name, tax_classification, ssn_last4, tin_encrypted,
-          address, signature_data, signed_at, ip_address, user_agent, year_applicable)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11)`,
+          address, signature_data, signature_data_encrypted, signed_at, ip_address, user_agent, year_applicable)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, NOW(), $9, $10, $11)`,
         [
           userId, legalName, businessName || null, taxClassification,
           maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId }),
-          address, signatureData,
+          address, encryptSignature('w9', userId, signatureData),
           hashIP(req.ip || 'unknown'), req.headers['user-agent'] || '',
           new Date().getUTCFullYear()
         ]
@@ -757,9 +777,9 @@ async function acceptPendingTerms(req, res) {
            terms_acceptance_ip = $3,
            terms_acceptance_ua = $4,
            signup_device_fingerprint = $5
-       WHERE token = $1 AND role = 'helper' AND COALESCE(account_created, false) = false
+       WHERE token = ANY($1::text[]) AND role = 'helper' AND COALESCE(account_created, false) = false
        RETURNING id`,
-      [token, termsVersion,
+      [bearerTokenCandidates(token), termsVersion,
         hashIP(req.ip || 'unknown')?.slice(0, TERMS_IP_HASH_MAX_LEN) || null,
         String(req.headers['user-agent'] || '').slice(0, 500),
         readDeviceFingerprint(req)] // Review P2-6-F12

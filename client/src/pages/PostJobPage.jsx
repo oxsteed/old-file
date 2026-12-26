@@ -5,21 +5,26 @@ import { useNavigate, useSearchParams, useLocation, Link } from 'react-router-do
 import useJobs from '../hooks/useJobs';
 import useAuth from '../hooks/useAuth';
 import { formatMoney } from '../lib/format';
-import { getDefaultCurrency } from '../lib/countries';
+import { pendingJobIntent, markJobIntent, clearJobIntent } from '../utils/postJobIntent';
+import { jobBudgetCurrency, supportsPricedJob, exactJobBudgetMinor, appendJobBudget } from '../utils/postJobMoney';
 import { fetchBookingPrefillForJob } from '../api/bookings';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import '../styles/PostJobPage.css';
+import '../styles/AccountExperience.css';
+import '../styles/PostJobExperience.css';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { useTranslation } from 'react-i18next';
 import { useCapabilities } from '../hooks/useCapabilities';
 import AddressAutocomplete from '../components/AddressAutocomplete';
-import PriceGuidance from '../components/PriceGuidance';
 import { SCHEMA_LIMITS, postJobFieldErrors } from '../utils/jobEditModel';
 import { notifyMoneyMoment } from '../utils/pwaInstall';
 import { notifyPushMoment } from '../utils/pushPrompt';
 import QuickPostFlow, { QuickPostChoice } from '../components/quick/QuickPostFlow';
+import WritingAssistant from '../components/writing/WritingAssistant';
+import SectionLoadError from '../components/SectionLoadError';
 
 import { CATEGORIES, CAT_BY_ID } from '../constants/jobCategories';
 
@@ -36,6 +41,7 @@ function CategorySelect({ value, onChange, error, t }) {
   const [search, setSearch]     = React.useState('');
   const [activeIdx, setActiveIdx] = React.useState(-1);
   const wrapRef  = React.useRef(null);
+  const triggerRef = React.useRef(null);
   const inputRef = React.useRef(null);
   const listRef  = React.useRef(null);
 
@@ -117,6 +123,7 @@ function CategorySelect({ value, onChange, error, t }) {
     setOpen(false);
     setSearch('');
     setActiveIdx(-1);
+    triggerRef.current?.focus();
   }
 
   function handleKeyDown(e) {
@@ -133,6 +140,7 @@ function CategorySelect({ value, onChange, error, t }) {
     } else if (e.key === 'Escape') {
       setOpen(false);
       setSearch('');
+      triggerRef.current?.focus();
     }
   }
 
@@ -141,7 +149,7 @@ function CategorySelect({ value, onChange, error, t }) {
   return (
     <div className="pjw-cat-wrap" ref={wrapRef}>
       <button
-        type="button"
+        type="button" ref={triggerRef}
         className={`pjw-cat-trigger${error ? ' has-error' : ''}${open ? ' is-open' : ''}`}
         onClick={openDropdown}
         onKeyDown={handleKeyDown}
@@ -253,6 +261,14 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
   const recorderRef = React.useRef(null);
   const chunksRef   = React.useRef([]);
   const timerRef    = React.useRef(null);
+  const modalRef=useRef(null);
+  const discarded=useRef(false);
+  const closeRef=useRef(onClose);closeRef.current=onClose;
+  useEffect(()=>{
+    discarded.current=false;const previous=document.activeElement,overflow=document.body.style.overflow;document.body.style.overflow='hidden';modalRef.current?.focus();
+    const key=e=>{if(e.key==='Escape'){e.preventDefault();cancelCapture();}else if(e.key==='Tab'){const items=[...(modalRef.current?.querySelectorAll('button:not(:disabled)')||[])].filter(el=>el.getClientRects().length);if(!items.length)return;const first=items[0],last=items[items.length-1];if(e.shiftKey&&(document.activeElement===first||document.activeElement===modalRef.current)){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
+    document.addEventListener('keydown',key);return()=>{discarded.current=true;document.body.style.overflow=overflow;document.removeEventListener('keydown',key);if(previous?.isConnected)previous.focus();};
+  },[]);
 
   const [phase, setPhase]   = React.useState('init'); // init | preview | recording | processing | error
   const [errMsg, setErrMsg] = React.useState('');
@@ -296,6 +312,8 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
     };
   }, [mode, t]);
 
+  function cancelCapture(){discarded.current=true;const recorder=recorderRef.current;if(recorder?.state==='recording'){recorder.onstop=null;recorder.stop();}stopStream();closeRef.current();}
+
   function stopStream() {
     clearInterval(timerRef.current);
     streamRef.current?.getTracks().forEach(t => t.stop());
@@ -309,6 +327,7 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
     canvas.height = video.videoHeight;
     canvas.getContext('2d').drawImage(video, 0, 0);
     canvas.toBlob(blob => {
+      if(discarded.current || !blob)return;
       const file = new File([blob], `photo_${Date.now()}.jpg`, { type: 'image/jpeg' });
       stopStream();
       onCapture(file);
@@ -319,15 +338,17 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
   function startRecording() {
     const stream = streamRef.current;
     const preferred = mode === 'video' ? 'video/webm;codecs=vp8,opus' : 'audio/webm;codecs=opus';
+    if(typeof MediaRecorder==='undefined'){setErrMsg(t('postJob.capture.startError',{error:''}));setPhase('error');return;}
     const options = MediaRecorder.isTypeSupported(preferred) ? { mimeType: preferred } : {};
-    const recorder = new MediaRecorder(stream, options);
+    let recorder;try{recorder=new MediaRecorder(stream,options);}catch(err){setErrMsg(t('postJob.capture.startError',{error:''}));setPhase('error');return;}
     chunksRef.current = [];
     recorder.ondataavailable = e => { if (e.data.size > 0) chunksRef.current.push(e.data); };
     recorder.onstop = () => {
+      if(discarded.current)return;
       const mimeType = recorder.mimeType || (mode === 'video' ? 'video/webm' : 'audio/webm');
       const ext      = mode === 'video' ? 'webm' : 'webm';
       const blob = new Blob(chunksRef.current, { type: mimeType });
-      const file = new File([blob], `${mode}_${Date.now()}.${ext}`, { type: mimeType });
+      const file = new File([blob], `${mode}_${Date.now()}.${ext}`, { type: mimeType.split(';')[0] });
       stopStream();
       onCapture(file);
       onClose();
@@ -354,13 +375,13 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
               :                    t('postJob.capture.recordAudio');
 
   return (
-    <div style={{ position:'fixed', inset:0, zIndex:9999, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', padding:'1rem' }}>
+    <div className="pjw-capture-overlay" role="dialog" aria-modal="true" aria-label={title} ref={modalRef} tabIndex={-1} onMouseDown={e=>{if(e.target===e.currentTarget)cancelCapture();}} style={{ position:'fixed', inset:0, zIndex:9999, background:'rgba(0,0,0,0.85)', display:'flex', alignItems:'center', justifyContent:'center', padding:'1rem' }}>
       <div style={{ background:'#18181b', borderRadius:'1rem', overflow:'hidden', width:'100%', maxWidth:'480px', boxShadow:'0 25px 60px rgba(0,0,0,0.6)' }}>
 
         {/* Header */}
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'1rem 1.25rem', borderBottom:'1px solid #3f3f46' }}>
           <span style={{ color:'#fff', fontWeight:600, fontSize:'0.9375rem' }}>{title}</span>
-          <button onClick={() => { stopStream(); onClose(); }}
+          <button onClick={cancelCapture} aria-label={t('common.close')}
             style={{ background:'none', border:'none', color:'#71717a', cursor:'pointer', fontSize:'1.25rem', lineHeight:1, padding:'0.25rem' }} data-track="ui.2ed5b810ee.3">✕</button>
         </div>
 
@@ -368,7 +389,7 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
         {phase === 'error' && (
           <div style={{ padding:'2rem', textAlign:'center' }}>
             <p style={{ color:'#f87171', marginBottom:'1.25rem', fontSize:'0.875rem', lineHeight:1.5 }}>{errMsg}</p>
-            <button onClick={() => { stopStream(); onClose(); }}
+            <button onClick={cancelCapture}
               style={{ background:'#3f3f46', color:'#fff', border:'none', borderRadius:'0.5rem', padding:'0.625rem 1.5rem', cursor:'pointer', fontSize:'0.875rem' }} data-track="ui.2ed5b810ee.4">
               {t('postJob.capture.close')}
             </button>
@@ -396,7 +417,7 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
                 style={{ flex:1, background:'#f97316', color:'#fff', border:'none', borderRadius:'0.5rem', padding:'0.75rem', fontWeight:600, fontSize:'0.9375rem', cursor:'pointer' }} data-track="ui.2ed5b810ee.5">
                 {t('postJob.capture.snapPhoto')}
               </button>
-              <button onClick={() => { stopStream(); onClose(); }}
+              <button onClick={cancelCapture}
                 style={{ background:'#3f3f46', color:'#e4e4e7', border:'none', borderRadius:'0.5rem', padding:'0.75rem 1.25rem', cursor:'pointer', fontSize:'0.875rem' }} data-track="ui.2ed5b810ee.6">
                 {t('postJob.cancel')}
               </button>
@@ -425,7 +446,7 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
                   </button>
                 </>
               )}
-              <button onClick={() => { stopStream(); onClose(); }}
+              <button onClick={cancelCapture}
                 style={{ background:'#27272a', color:'#a1a1aa', border:'none', borderRadius:'0.5rem', padding:'0.75rem 1.25rem', cursor:'pointer', fontSize:'0.875rem' }} data-track="ui.2ed5b810ee.9">
                 {t('postJob.cancel')}
               </button>
@@ -456,7 +477,7 @@ function LiveCaptureModal({ mode, onCapture, onClose }) {
               </>
             )}
             <br />
-            <button onClick={() => { stopStream(); onClose(); }}
+            <button onClick={cancelCapture}
               style={{ marginTop:'1.25rem', background:'none', color:'#71717a', border:'none', cursor:'pointer', fontSize:'0.875rem' }} data-track="ui.2ed5b810ee.12">
               {t('postJob.cancel')}
             </button>
@@ -489,7 +510,7 @@ const INIT = {
   },
   requiredSkills: [],
   categorySuggestion: null,
-  budgetType: 'open', budgetAmount: 800, budgetAmountHourly: 45,
+  budgetType: 'open', budgetAmount: 800, budgetAmountHourly: 45, budgetCurrency: null,
       // ── Scheduling & recurrence (merged from Planned Needs) ──
     scheduledDate: '', scheduledTime: '',
     recurrence: 'none', // none | weekly | biweekly | monthly
@@ -510,13 +531,15 @@ function sliderPct(val, min, max) {
 }
 
 function formatBudgetAmount(type, value, currency, t) {
-  const amount = formatMoney(value, { currency, minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  if(!currency || exactJobBudgetMinor(value,currency)===null) return t('postJob.notSet');
+  const amount = formatMoney(value, { currency });
   if (type === 'hourly') return t('postJob.hourlyRateShort', { amount });
   return t('postJob.fixedPriceShort', { amount });
 }
 
-function formatBudgetDisplay(form, currency = 'USD', t) {
+function formatBudgetDisplay(form, currency, t) {
   if (form.budgetType === 'open') return t('postJob.openToBids');
+  if(form.budgetCurrency!==currency)return t('postJob.reviewBudgetCurrency');
   if (form.budgetType === 'hourly') {
     return formatBudgetAmount('hourly', form.budgetAmountHourly, currency, t);
   }
@@ -560,12 +583,19 @@ function SkillSearch({ onAddSkill }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
+  // D-3022: a failed skill lookup is named with exact-query retry and
+  // keeps stale results; it never reads as no matching skills.
+  const [searchError, setSearchError] = useState(false);
+  const sequence=useRef(0);
+  useEffect(()=>()=>{sequence.current++;},[]);
   const { t } = useTranslation();
 
   const handleSearch = useCallback(async (q) => {
-    setQuery(q);
+    const token=++sequence.current;
+    setQuery(q);setResults([]);setSearchError(false);
     if (!q.trim()) {
       setResults([]);
+      setSearchError(false);setLoading(false);
       return;
     }
     setLoading(true);
@@ -573,11 +603,14 @@ function SkillSearch({ onAddSkill }) {
       const res = await api.get('/user-skills/lookup', {
         params: { q, limit: 20 }
       });
-      setResults(res.data.skills || []);
-    } catch (err) {
-      setResults([]);
+      if(token!==sequence.current)return;
+      if(!Array.isArray(res.data?.skills))throw Error('Invalid skills response');
+      setResults(res.data.skills);
+      setSearchError(false);
+    } catch {
+      if(token===sequence.current)setSearchError(true);
     } finally {
-      setLoading(false);
+      if(token===sequence.current)setLoading(false);
     }
   }, []);
 
@@ -585,6 +618,7 @@ function SkillSearch({ onAddSkill }) {
     <div style={{ position: 'relative' }}>
       <input
         type="text"
+        aria-label={t('postJob.addSkill')}
         placeholder={t('postJob.addSkill')}
         value={query}
         onChange={(e) => handleSearch(e.target.value)}
@@ -593,6 +627,11 @@ function SkillSearch({ onAddSkill }) {
         autoComplete="off"
       />
       {loading && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>{t('common.loading')}</div>}
+      {searchError && (
+        <div className="mt-2">
+          <SectionLoadError compact onRetry={() => handleSearch(query)} />
+        </div>
+      )}
       {query && results.length > 0 && (
         <div style={{
           position: 'absolute',
@@ -612,9 +651,10 @@ function SkillSearch({ onAddSkill }) {
               key={skill.id}
               type="button"
               onClick={() => {
-                onAddSkill(skill);
+                sequence.current++;onAddSkill(skill);
                 setQuery('');
                 setResults([]);
+                setSearchError(false);
               }}
               style={{
                 display: 'block',
@@ -636,7 +676,7 @@ function SkillSearch({ onAddSkill }) {
           ))}
         </div>
       )}
-      {query && !loading && results.length === 0 && (
+      {query && !loading && !searchError && results.length === 0 && (
         <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>
           {t('businessSkills.noResults')}
         </div>
@@ -647,6 +687,10 @@ function SkillSearch({ onAddSkill }) {
 
 // ─── Main component ──────────────────────────────────────────────────────────
 export default function PostJobPage() {
+  const { user } = useAuth();
+  return <PostJobWizard key={JSON.stringify([user?.id, currentAuthEpoch()])} />;
+}
+function PostJobWizard() {
   const { t } = useTranslation();
   const { isAvailable } = useCapabilities();
   const geocodingAvailable = isAvailable('geocoding');
@@ -660,10 +704,20 @@ export default function PostJobPage() {
   const [searchParams] = useSearchParams();
   const location = useLocation();
   const { user }  = useAuth();
-  const currency = user?.preferred_currency
-    || (user?.country ? getDefaultCurrency(user.country) : null)
-    || 'USD';
+  const currency = jobBudgetCurrency(user);
   const { createJob } = useJobs();
+  const epoch = useRef(currentAuthEpoch()).current;
+  const mounted = useRef(true);
+  const activeSession = useCallback(() => mounted.current && isCurrentAuthEpoch(epoch), [epoch]);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const publishLock = useRef(false);
+  const pendingPublish = useRef(null);
+  const draftWriteLock = useRef(false);
+  const queuedDraft = useRef(null);
+  const geoGeneration = useRef(0);
+  const helperGeneration = useRef(0);
+  const wizardHeading = useRef(null);
+  const [uncertainPublish, setUncertainPublish] = useState(()=>Boolean(pendingJobIntent(user?.id)));
 
   // Pre-selected helper from "Book Now" on a helper profile page
   const directHelperId   = searchParams.get('helperId')   || '';
@@ -680,14 +734,14 @@ export default function PostJobPage() {
   const isMaintenanceRequestMode = flowMode === 'maintenance_request';
 
   const bookingPrefillApplied = useRef(false);
-  const [form, setForm]     = useState(INIT);
+  const [form, setForm] = useState(()=>({...INIT,budgetCurrency:currency}));
   const [quickKey, setQuickKey] = useState(0);
   // Quick post → Detailed: carry the text, derived title/category, location,
   // timing, budget and photos into the 4-step form (nothing is retyped).
   const carryQuickToDetailed = useCallback(({ text, values = {} }, photos = []) => {
     const files = (photos || []).slice(0, 5);
     const cat = CAT_BY_ID[values.categoryId] ? values.categoryId : '';
-    const budget = Number(values.budget);
+    const budget = exactJobBudgetMinor(values.budget,currency);
     setForm((f) => ({
       ...f,
       title: values.title || f.title,
@@ -700,15 +754,16 @@ export default function PostJobPage() {
       locationCountry: values.locationCountry ?? f.locationCountry,
       urgency: values.when === 'asap' ? 'asap' : values.when === 'pick_date' ? 'flexible' : (values.when === 'this_week' ? 'this_week' : f.urgency),
       scheduledDate: values.when === 'pick_date' ? (values.scheduledDate || '') : f.scheduledDate,
-      budgetType: budget > 0 ? 'fixed' : f.budgetType,
-      budgetAmount: budget > 0 ? budget : f.budgetAmount,
+      budgetType: budget !== null ? 'fixed' : 'open',
+      budgetAmount: budget !== null ? String(values.budget) : f.budgetAmount,
+      budgetCurrency: currency,
       mediaTab: files.length ? 'photos' : f.mediaTab,
       mediaFiles: files.length ? files : f.mediaFiles,
       mediaPreviews: files.length ? files.map((file) => URL.createObjectURL(file)) : f.mediaPreviews,
       step: 1,
     }));
     navigate('/post-job?flow=detailed', { replace: true });
-  }, [navigate]);
+  }, [navigate,currency]);
   const [errors, setErrors] = useState({});
   const [draftReady, setDraftReady] = useState(false);
   const [serverDraftReady, setServerDraftReady] = useState(false);
@@ -716,6 +771,9 @@ export default function PostJobPage() {
   // Quick create: a saved detailed draft on this device skips the
   // Quick/Detailed choice and reopens the draft where the user left it.
   const [hasLocalDraft, setHasLocalDraft] = useState(false);
+  const [serverDraftChecked, setServerDraftChecked] = useState(false);
+  const [existingOtherDraft,setExistingOtherDraft]=useState(false);
+  const [draftWriteError, setDraftWriteError] = useState(false);
   const draftEdits = useRef(0);
   // UI gaps item 5: per-tab stash so switching media tabs keeps each
   // tab's files in-session instead of discarding them.
@@ -744,6 +802,20 @@ export default function PostJobPage() {
     return () => { active = false; };
   }, [shareId]);
     const [helperHints, setHelperHints] = useState([]);
+  // D-3022: secondary reads on this page fail named, keep stale state,
+  // and retry the exact fetch. Server draft autosave stays off while
+  // the server draft state is unknown, so a failed read cannot be
+  // overwritten by an empty form.
+  const [helperHintsError, setHelperHintsError] = useState(false);
+  const [prefillError, setPrefillError] = useState(false);
+  const [prefillRetry, setPrefillRetry] = useState(0);
+  const [prefillApplied, setPrefillApplied] = useState(false);
+  const [draftLoadError, setDraftLoadError] = useState(false);
+  const [draftRetry, setDraftRetry] = useState(0);
+  const [geocodeError, setGeocodeError] = useState(false);
+  const isolatedEntry = useRef(Boolean(shareId || fromBookingId || flowMode || directHelperId || repostId || quickFlowParam==='quick' || location.state?.bookingPrefill)).current;
+  const draftLoadStarted = useRef(false);
+  const draftInitialRevision = useRef(null);
 
   const photoInputRef       = useRef(null);
   const videoInputRef       = useRef(null);
@@ -753,10 +825,24 @@ export default function PostJobPage() {
 
   const [liveCapture, setLiveCapture] = useState(null); // 'photo' | 'video' | 'audio' | null
 
-  const set = useCallback((patch) => { if (!Object.keys(patch).every(k => k === "draftSaving")) { setDraftRecovery(previous=>['restored','serverUpdated'].includes(previous)?null:previous); } setForm(f => ({ ...f, ...patch })); }, []);
-  const setReq = useCallback((key, patch) =>
-    setForm(f => ({ ...f, requirements: { ...f.requirements, [key]: { ...f.requirements[key], ...patch } } })),
-  []);
+  const set = useCallback((patch) => {
+    const internal = Object.keys(patch).every(k => ['draftSaving','geocoding','submitting','submitted','submittedJob','locationLat','locationLng'].includes(k));
+    if (!internal) {
+      draftEdits.current++;
+      setDraftRecovery(previous => ['restored','serverUpdated'].includes(previous) ? null : previous);
+    }
+    if (['locationCity','locationState','locationZip','locationCountry'].some(k=>Object.prototype.hasOwnProperty.call(patch,k))) {
+      geoGeneration.current++;
+      setGeocodeError(false);
+      if (!Object.prototype.hasOwnProperty.call(patch,'locationLat')) patch={...patch,locationLat:null,locationLng:null,geocoding:false};
+    }
+    if(['budgetType','budgetAmount','budgetAmountHourly'].some(k=>Object.prototype.hasOwnProperty.call(patch,k)))patch={...patch,budgetCurrency:currency};
+    setForm(f => ({ ...f, ...patch }));
+  }, [currency]);
+  const setReq = useCallback((key, patch) => {
+    draftEdits.current++;
+    setForm(f => ({ ...f, requirements: { ...f.requirements, [key]: { ...f.requirements[key], ...patch } } }));
+  }, []);
 
   // Prefill from direct booking (failed / expired) — normal post-job flow still required
   useEffect(() => {
@@ -768,6 +854,7 @@ export default function PostJobPage() {
         statePrefill.locationCountry || user?.country || ''
       );
       bookingPrefillApplied.current = true;
+      setPrefillApplied(true);
       setForm((f) => ({
         ...f,
         title: statePrefill.title || f.title,
@@ -783,16 +870,21 @@ export default function PostJobPage() {
     }
     if (!fromBookingId) return;
     let cancelled = false;
+    const revision = draftEdits.current;
     (async () => {
       try {
         const res = await fetchBookingPrefillForJob(fromBookingId);
         const prefill = res?.prefill;
-        if (!prefill || cancelled) return;
+        if (cancelled || !activeSession()) return;
+        if (!prefill) { setPrefillError(true); return; }
+        if (revision !== draftEdits.current) { setPrefillError(true); return; }
         const locationPatch = parsePrefillLocation(
           prefill.locationInput,
           prefill.locationCountry || user?.country || ''
         );
         bookingPrefillApplied.current = true;
+        setPrefillApplied(true);
+        setPrefillError(false);
         setForm((f) => ({
           ...f,
           title: prefill.title || f.title,
@@ -805,11 +897,13 @@ export default function PostJobPage() {
         }));
         navigate('/post-job', { replace: true });
       } catch {
-        /* user can still post manually */
+        // D-3022: manual posting stays possible, but the failed prefill
+        // is named with retry instead of reading as an empty booking.
+        if (!cancelled) setPrefillError(true);
       }
     })();
     return () => { cancelled = true; };
-  }, [fromBookingId, location.state, navigate, user?.country]);
+  }, [fromBookingId, location.state, navigate, user?.country, prefillRetry]);
 
   useEffect(() => {
     if (!isMaintenanceRequestMode || bookingPrefillApplied.current || fromBookingId || location.state?.bookingPrefill) return;
@@ -841,38 +935,58 @@ export default function PostJobPage() {
   useEffect(() => {
     let active = true;
     const revision = draftEdits.current;
-    if (!user?.id || shareId || sharedApplied.current || fromBookingId || flowMode || location.state?.bookingPrefill) { setDraftReady(true);setServerDraftReady(true); return; }
+    if (!user?.id) { setDraftReady(true);setServerDraftChecked(true); return; }
+    if (isolatedEntry) setDraftReady(true);
+    // D-3022: a retry reruns only the server read. It never re-restores
+    // the local snapshot over edits made since the first attempt.
+    const firstAttempt = !draftLoadStarted.current;
+    draftLoadStarted.current = true;
+    if (draftInitialRevision.current === null) draftInitialRevision.current = revision;
     (async () => {
-      const local = await readJobDraft(user.id);
-      if (!active) return;
+      const local = firstAttempt && !isolatedEntry ? await readJobDraft(user.id) : null;
+      if (!active || !activeSession()) return;
       if (local && revision === draftEdits.current) {
         const files=local.files||[], previews=files.map(file=>URL.createObjectURL(file));
         // UI gaps item 5: the store only ever persists photos, so a
         // restore carrying files belongs on the photos tab even when the
         // saved tab was video/audio (the non-photos save preserved them).
-        setForm(f=>({...f,...local.payload,step:Math.min(4,Math.max(1,local.wizard_step||1)),mediaTab:files.length?'photos':(local.mediaTab||'photos'),mediaFiles:files,mediaPreviews:previews}));
+        setForm(f=>({...f,...local.payload,budgetCurrency:local.payload?.budgetCurrency||null,termsAccepted:false,submitting:false,submitted:false,submittedJob:null,geocoding:false,draftSaving:false,step:Math.min(4,Math.max(1,local.wizard_step||1)),mediaTab:files.length?'photos':(local.mediaTab||'photos'),mediaFiles:files,mediaPreviews:previews}));
         setDraftRecovery((local.photoCount||0)>files.length?'photosUnavailable':'restored');setHasLocalDraft(true);setDraftReady(true);
       }
       setDraftReady(true);
       try {
         const {data}=await api.get('/jobs/draft',{timeout:8000});
-        if(active && data && revision===draftEdits.current && (!local || Date.parse(data.updated_at)>local.savedAt)) {
-          setForm(f=>({...f,...data.payload,mediaFiles:f.mediaFiles,mediaPreviews:f.mediaPreviews,mediaTab:f.mediaFiles.length?'photos':(data.payload?.mediaTab||f.mediaTab),step:Math.min(4,Math.max(1,data.wizard_step||1)),draftId:data.id}));
+        // A null body is the server saying no draft exists. Applying a
+        // found draft is safe only while nothing was typed since the
+        // first attempt; typed work is never replaced by a retry.
+        if(data!==null && (!data || typeof data!=='object' || !data.id || !data.payload || typeof data.payload!=='object' || Array.isArray(data.payload)))throw Error('Invalid draft response');
+        const untouched = draftEdits.current === draftInitialRevision.current;
+        if(active && activeSession() && data && !isolatedEntry && untouched && (!local || Date.parse(data.updated_at)>local.savedAt)) {
+          setForm(f=>({...f,...data.payload,budgetCurrency:data.payload?.budgetCurrency||null,termsAccepted:false,submitting:false,submitted:false,submittedJob:null,geocoding:false,draftSaving:false,mediaFiles:f.mediaFiles,mediaPreviews:f.mediaPreviews,mediaTab:f.mediaFiles.length?'photos':(data.payload?.mediaTab||f.mediaTab),step:Math.min(4,Math.max(1,data.wizard_step||1)),draftId:data.id}));
+          setHasLocalDraft(true);
           if(local)setDraftRecovery('serverUpdated');
         }
-      } catch { /* No verified account draft exists on this device. */ }
-      if(active)setServerDraftReady(true);
+        if(active && activeSession()){if(isolatedEntry || !untouched)setExistingOtherDraft(Boolean(data));setDraftLoadError(false);setServerDraftReady(true);setServerDraftChecked(true);}
+      } catch {
+        // D-3022: unknown server draft state. Warn with retry and keep
+        // server autosave off so this form cannot overwrite a draft
+        // that failed to load.
+        if(active){setDraftLoadError(true);setServerDraftChecked(true);}
+      }
     })();
     return()=>{active=false;};
-  }, [user?.id,flowMode,fromBookingId,location.state]);
+  }, [user?.id,draftRetry]);
 
   // Store files locally only. Neither backgrounding nor reconnecting submits a job.
   useEffect(()=>{
-    if(!draftReady || !user?.id || form.submitted || flowMode || fromBookingId || (!draftEdits.current && !form.title && !form.description && !form.mediaFiles.length)) return;
+    if(!draftReady || !user?.id || form.submitted || form.submitting || uncertainPublish || flowMode || fromBookingId || directHelperId || repostId || quickFlowParam==='quick' || (!draftEdits.current && !form.title && !form.description && !form.mediaFiles.length)) return;
     let active=true;
     const save=()=>{
+      if (!activeSession() || publishLock.current) return;
       const {submitting,submitted,submittedJob,geocoding,draftSaving,mediaPreviews,mediaFiles,...payload}=form;
-      return saveJobDraft(user.id,{payload,wizard_step:form.step,mediaTab:form.mediaTab,files:mediaFiles}).then(result=>{
+      delete payload.termsAccepted;
+      const photoFiles=form.mediaTab==='photos'?mediaFiles:mediaStash.current.photos?.files;
+      return saveJobDraft(user.id,{payload,wizard_step:form.step,mediaTab:photoFiles?'photos':form.mediaTab,files:photoFiles||mediaFiles}).then(result=>{
         if(active)setDraftRecovery(previous=>!result.saved?'storageFailed':!result.photosSaved?'photosUnavailable':['restored','serverUpdated'].includes(previous)?previous:null);
       });
     };
@@ -881,24 +995,41 @@ export default function PostJobPage() {
     const hidden=()=>{if(document.visibilityState==='hidden')save();};
     window.addEventListener('pagehide',save);document.addEventListener('visibilitychange',hidden);
     return()=>{active=false;clearTimeout(localDraftTimer.current);window.removeEventListener('pagehide',save);document.removeEventListener('visibilitychange',hidden);};
-  }, [draftReady,user?.id,form.title,form.categoryId,form.description,form.locationCity,form.locationState,form.locationZip,form.locationCountry,form.requirements,form.budgetType,form.budgetAmount,form.budgetAmountHourly,form.urgency,form.notes,form.step,form.mediaTab,form.mediaFiles,form.submitted,flowMode,fromBookingId]);
+  }, [draftReady,user?.id,form.title,form.categoryId,form.description,form.locationCity,form.locationState,form.locationZip,form.locationCountry,form.requirements,form.budgetType,form.budgetAmount,form.budgetAmountHourly,form.budgetCurrency,form.urgency,form.notes,form.step,form.mediaTab,form.mediaFiles,form.submitted,form.submitting,uncertainPublish,form.requiredSkills,form.scheduledDate,form.scheduledTime,form.recurrence,form.privateNotes,form.preferredHelperId,form.preferredHelperName,form.siteAccess,form.jobType,form.locationLat,form.locationLng,flowMode,fromBookingId,directHelperId,repostId,quickFlowParam]);
 
-  // ── Auto-save draft (debounced 2 s) ──────────────────────────────────────
+  const persistServerDraft = async (snapshot) => {
+    if (!activeSession() || publishLock.current || existingOtherDraft || uncertainPublish || !serverDraftReady) return false;
+    if(draftWriteLock.current){queuedDraft.current=snapshot;return false;}
+    draftWriteLock.current = true;
+    const { submitting, submitted, submittedJob, geocoding, draftSaving, mediaPreviews, mediaFiles, termsAccepted, ...payload } = snapshot;
+    set({ draftSaving: true });
+    try {
+      await api.put('/jobs/draft', { wizard_step: snapshot.step, payload });
+      if (activeSession()) setDraftWriteError(false);
+      return activeSession();
+    } catch {
+      if (activeSession()) setDraftWriteError(true);
+      return false;
+    } finally {
+      draftWriteLock.current = false;
+      const queued=queuedDraft.current;queuedDraft.current=null;
+      if(activeSession()&&!publishLock.current&&queued)void persistServerDraft(queued);
+      else if (activeSession()) set({ draftSaving: false });
+    }
+  };
+
+  // Auto-save only an actual modified detailed draft after a successful
+  // server read. A failed read must not be overwritten by empty/default values.
   useEffect(() => {
-    if (!serverDraftReady || form.submitted) return;
-    clearTimeout(draftTimer.current);
-    draftTimer.current = setTimeout(() => {
-      const { submitting, submitted, submittedJob, geocoding, draftSaving, mediaPreviews, mediaFiles, ...payload } = form;
-      set({ draftSaving: true });
-      api.put('/jobs/draft', { wizard_step: form.step, payload })
-        .catch(() => {})
-        .finally(() => set({ draftSaving: false }));
-    }, 2000);
+    if (!serverDraftReady || isolatedEntry || existingOtherDraft || form.submitted || form.submitting || uncertainPublish || !draftEdits.current || quickFlowParam==='quick' || publishLock.current) return;
+    draftTimer.current = setTimeout(() => { void persistServerDraft(form); }, 2000);
     return () => clearTimeout(draftTimer.current);
-  }, [serverDraftReady, form.title, form.categoryId, form.description,
+  }, [serverDraftReady, existingOtherDraft, form.title, form.categoryId, form.description,
       form.locationCity, form.locationState, form.locationZip, form.locationCountry,
-      form.requirements, form.budgetType, form.budgetAmount, form.budgetAmountHourly,
-      form.urgency, form.notes, form.step]);
+      form.requirements, form.budgetType, form.budgetAmount, form.budgetAmountHourly, form.budgetCurrency,
+      form.urgency, form.notes, form.step, form.requiredSkills, form.scheduledDate,
+      form.scheduledTime, form.recurrence, form.privateNotes, form.preferredHelperId,
+      form.preferredHelperName, form.siteAccess, form.jobType, form.mediaTab, form.submitted, form.submitting, uncertainPublish]);
 
   // ── Success modal focus management & cleanup ────────────────────────────────
   useEffect(() => {
@@ -928,6 +1059,8 @@ export default function PostJobPage() {
     }));
   }, [draftReady, user?.id, user?.city, user?.state, user?.zip_code, user?.country]);
 
+  useEffect(()=>()=>{Object.values(mediaStash.current).forEach(entry=>entry.previews.forEach(URL.revokeObjectURL));},[]);
+
   // ── Clear submitted state on unmount to prevent stale state ────────────────
   useEffect(() => {
     return () => {
@@ -939,6 +1072,7 @@ export default function PostJobPage() {
 
   // ── Category selection & suggestions ─────────────────────────────────────
   function handleCategoryChange(id, name) {
+    draftEdits.current++;
     const cat = CAT_BY_ID[id];
     if (!cat) { set({ categoryId: id, categoryName: name, categorySuggestion: null }); return; }
 
@@ -974,23 +1108,52 @@ export default function PostJobPage() {
     const zip     = form.locationZip.trim();
     const country = form.locationCountry.trim();
     // Need at minimum a city to geocode
-    if (!city) return;
+    if (!city) { setGeocodeError(false); return; }
     const parts = [city, state, zip, country].filter(Boolean);
     const q = parts.join(', ');
+    const token = ++geoGeneration.current;
     set({ geocoding: true });
     try {
       const { data } = await api.get(`/geo/suggest?q=${encodeURIComponent(q)}`);
-      if (data && data.length > 0) {
+      if (!activeSession() || token !== geoGeneration.current) return;
+      if (Array.isArray(data) && data.length > 0) {
         const hit = data[0];
         // Only update lat/lng from geocoder — never overwrite what the user typed
         set({
-          locationLat: hit.lat || null,
-          locationLng: hit.lng || null,
+          locationLat: hit.lat != null && hit.lng != null && hit.lat !== '' && hit.lng !== '' && Number.isFinite(Number(hit.lat)) && Math.abs(Number(hit.lat))<=90 && Number.isFinite(Number(hit.lng)) && Math.abs(Number(hit.lng))<=180 ? Number(hit.lat) : null,
+          locationLng: hit.lat != null && hit.lng != null && hit.lat !== '' && hit.lng !== '' && Number.isFinite(Number(hit.lat)) && Math.abs(Number(hit.lat))<=90 && Number.isFinite(Number(hit.lng)) && Math.abs(Number(hit.lng))<=180 ? Number(hit.lng) : null,
         });
       }
-    } catch (_) {}
-    finally { set({ geocoding: false }); }
+      else { set({ locationLat:null, locationLng:null }); }
+      setGeocodeError(false);
+    } catch {
+      // D-3022: typed location stays; unknown coordinates are named
+      // with retry instead of silently posting without them.
+      if(activeSession() && token===geoGeneration.current){set({locationLat:null,locationLng:null});setGeocodeError(true);}
+    }
+    finally { if(activeSession() && token===geoGeneration.current)set({ geocoding: false }); }
   }
+
+  // Preferred-helper lookup: stale hints stay under a named warning on
+  // failure; retry reruns the exact current query.
+  const searchHelpers = useCallback(async (value) => {
+    const token = ++helperGeneration.current;
+    setHelperHints([]);
+    if (value.length < 2) {
+      setHelperHints([]);
+      setHelperHintsError(false);
+      return;
+    }
+    try {
+      const r = await api.get(`/helpers?query=${encodeURIComponent(value)}&limit=5`);
+      if(!activeSession() || token!==helperGeneration.current)return;
+      if(!Array.isArray(r.data?.helpers))throw Error('Invalid helpers response');
+      setHelperHints(r.data.helpers);
+      setHelperHintsError(false);
+    } catch {
+      if(activeSession() && token===helperGeneration.current)setHelperHintsError(true);
+    }
+  }, [activeSession]);
 
   // ── Media handling ────────────────────────────────────────────────────────
   function handleMediaFiles(files) {
@@ -1003,7 +1166,7 @@ export default function PostJobPage() {
 
     const maxFiles = form.mediaTab === 'photos' ? 5 : 1;
     const picked = Array.from(files);
-    const valid = picked.filter(f => allowed.includes(f.type)).slice(0, maxFiles - form.mediaFiles.length);
+    const valid = picked.filter(f => allowed.includes(f.type.split(';')[0]) && f.size <= 10*1024*1024).slice(0, maxFiles - form.mediaFiles.length);
     // UI gaps item 14: the allow-list and caps are unchanged, but a pick
     // that drops files (wrong type, including iPhone HEIC, or over the
     // per-tab cap) must say so instead of silently keeping nothing.
@@ -1034,6 +1197,7 @@ export default function PostJobPage() {
   }
 
   function removeMedia(idx) {
+    draftEdits.current++;
     URL.revokeObjectURL(form.mediaPreviews[idx]);
     setForm(f => ({
       ...f,
@@ -1050,6 +1214,13 @@ export default function PostJobPage() {
   // ── Validation ────────────────────────────────────────────────────────────
   function validateStep(n) {
     const errs = {};
+    if (n === 3) {
+      if (form.budgetType!=='open' && form.budgetCurrency!==currency) errs.budget=t('postJob.reviewBudgetCurrency');
+      else if (!currency || form.budgetType !== 'open' && !supportsPricedJob(currency)) errs.budget=t('postJob.budgetCurrencyUnavailable');
+      else if (form.budgetType !== 'open' && exactJobBudgetMinor(form.budgetType==='hourly'?form.budgetAmountHourly:form.budgetAmount,currency)===null) errs.budget = t('quickPost.budgetInvalid');
+      if (form.urgency==='next_week') errs.urgency=t('postJob.reviewTiming');
+      if (form.scheduledDate && form.scheduledDate < new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10)) errs.scheduledDate=t('quickPost.pastDate');
+    }
     if (n === 1) {
       if (!form.title.trim() || form.title.trim().length < SCHEMA_LIMITS.titleMin) errs.title       = t('postJob.titleValidation');
       if (!form.categoryId)                                        errs.categoryId  = t('postJob.categoryValidation');
@@ -1062,10 +1233,11 @@ export default function PostJobPage() {
 
   function nextStep() {
     const errs = validateStep(form.step);
-    if (Object.keys(errs).length) { setErrors(errs); return; }
+    if (Object.keys(errs).length) { setErrors(errs); requestAnimationFrame(()=>document.querySelector('.pjw-root .has-error, .pjw-root [aria-invalid=true]')?.focus()); return; }
     setErrors({});
     set({ step: form.step + 1 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(()=>wizardHeading.current?.focus({preventScroll:true}));
   }
 
   function prevStep() {
@@ -1081,6 +1253,8 @@ export default function PostJobPage() {
     if (form.step === 4) { handleSubmit(); return; }
     const errs = validateStep(1);
     if (Object.keys(errs).length) { setErrors(errs); set({ step: 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const budgetErrors = validateStep(3);
+    if(Object.keys(budgetErrors).length){setErrors(budgetErrors);set({step:3});return;}
     setErrors({});
     set({ step: 4 });
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1090,44 +1264,54 @@ export default function PostJobPage() {
   // report failure. The form-actions button still navigates to the
   // dashboard on success; the sidebar button confirms in place.
   async function saveDraftManually(navigateAfter) {
-    try {
-      await api.put('/jobs/draft', { wizard_step: form.step, payload: form });
-      toast.success(t('postJob.draftSaved'));
-      if (navigateAfter) navigate('/dashboard');
-    } catch {
-      toast.error(t('postJob.draftSaveFailed'));
-    }
+    clearTimeout(draftTimer.current);
+    if (!activeSession() || publishLock.current || uncertainPublish || draftWriteLock.current) return;
+    if(existingOtherDraft){setDraftWriteError(true);return;}
+    if (!serverDraftReady) { setDraftWriteError(true); toast.error(t('postJob.draftSaveFailed')); return; }
+    const saved = await persistServerDraft(form);
+    if (!activeSession()) return;
+    if (saved) {
+      const {mediaFiles,mediaPreviews,termsAccepted,submitting,submitted,submittedJob,geocoding,draftSaving,...payload}=form;
+      const photos=form.mediaTab==='photos'?mediaFiles:mediaStash.current.photos?.files;
+      await saveJobDraft(user.id,{payload,wizard_step:form.step,mediaTab:photos?'photos':form.mediaTab,files:photos||mediaFiles});
+      if(!activeSession())return;
+      toast.success(t('postJob.draftSaved')); if (navigateAfter) navigate('/dashboard'); }
+    else toast.error(t('postJob.draftSaveFailed'));
   }
 
   // ── Submit ────────────────────────────────────────────────────────────────
   async function handleSubmit() {
-    if (!form.termsAccepted) { setErrors({ terms: 'You must accept the terms to post.' }); return; }
+    if (!activeSession() || publishLock.current || uncertainPublish || draftWriteLock.current) return;
+    if (!form.termsAccepted) { setErrors({ terms: t('quickCompose.required') }); return; }
     // UI gaps item 4: never post with invalid step-1 fields, even when a
     // restored draft lands straight on Review. Bounce to step 1, where
     // the fields and their errors render, instead of sending bad data.
     const step1Errs = validateStep(1);
     if (Object.keys(step1Errs).length) { setErrors(step1Errs); set({ step: 1 }); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const budgetErrors=validateStep(3);
+    if(Object.keys(budgetErrors).length){setErrors(budgetErrors);set({step:3});return;}
+    publishLock.current = true;
+    clearTimeout(draftTimer.current);
+    clearTimeout(localDraftTimer.current);
     set({ submitting: true });
     setErrors({});
     try {
       const fd = new FormData();
       fd.append('title',         form.title.trim());
       // category_id is a DB integer FK - frontend uses string slugs, so only send category_name
-      fd.append('category_name', form.categoryName || form.categoryId);
+      fd.append('category_name', CAT_BY_ID[form.categoryId]?.name || form.categoryName || form.categoryId);
       fd.append('description',   form.description.trim());
       fd.append('location_city',    form.locationCity.trim());
       fd.append('location_state',   form.locationState.trim());
       fd.append('location_zip',     form.locationZip.trim());
       fd.append('location_country', form.locationCountry.trim());
-      if (form.locationLat) fd.append('location_lat', form.locationLat);
-      if (form.locationLng) fd.append('location_lng', form.locationLng);
+      if (form.locationLat != null && form.locationLng != null && Number.isFinite(Number(form.locationLat)) && Number.isFinite(Number(form.locationLng)) && Math.abs(Number(form.locationLat))<=90 && Math.abs(Number(form.locationLng))<=180) { fd.append('location_lat', form.locationLat); fd.append('location_lng', form.locationLng); }
       fd.append('site_access',   form.siteAccess);
       fd.append('job_type_label',form.jobType);
-      fd.append('budget_type',   form.budgetType);
-      if (form.budgetType === 'fixed')  { fd.append('budget_min', form.budgetAmount); fd.append('budget_max', form.budgetAmount); }
-      if (form.budgetType === 'hourly') { fd.append('budget_min', form.budgetAmountHourly); }
+      if(!appendJobBudget(fd,form.budgetType,form.budgetType==='hourly'?form.budgetAmountHourly:form.budgetAmount,currency)) {setErrors({budget:t('postJob.budgetCurrencyUnavailable')});set({step:3});return;}
       fd.append('urgency',       form.urgency);
       fd.append('notes',         form.notes);
+      fd.append('private_notes', form.privateNotes);
       if (form.scheduledDate) fd.append('scheduled_date', form.scheduledDate);
       if (form.scheduledTime) fd.append('scheduled_time', form.scheduledTime);
       if (form.recurrence && form.recurrence !== 'none') fd.append('recurrence', form.recurrence);
@@ -1142,7 +1326,7 @@ export default function PostJobPage() {
 
       // Validate file sizes before uploading
       const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-      form.mediaFiles.forEach(f => {
+      allSelectedMedia.map(x=>x.file).forEach(f => {
         if (f.size > MAX_FILE_SIZE) {
           throw new Error(`File "${f.name}" is too large. Maximum file size is 10MB.`);
         }
@@ -1154,37 +1338,60 @@ export default function PostJobPage() {
       const prefName = form.preferredHelperName || directHelperName;
       if (prefName) fd.append('preferred_helper_name', prefName);
 
-      const job = await createJob(fd);
-
-      // Clear draft
-      api.delete('/jobs/draft').catch(() => {});
-      clearJobDraft(user.id);
-      set({ submitted: true, submittedJob: job });
+      const intent = { fd, key: crypto.randomUUID() };
+      pendingPublish.current = intent;
+      await publishIntent(intent);
     } catch (err) {
-      // Extract field-level validation errors first
-      if (err?.response?.data?.fields) {
-        // The server returns stable codes per field (shared job schema).
-        setErrors(postJobFieldErrors(err.response.data.fields, t));
-      } else {
-        // Fallback to error message
-        const msg = err?.response?.data?.error || err?.message || t('postJob.errorToast');
-        setErrors({ submit: msg });
-      }
-      // Log error details for debugging
-      console.error('[PostJob] createJob failed:', {
-        status: err?.response?.status,
-        error: err?.response?.data?.error,
-        fields: err?.response?.data?.fields,
-        message: err?.message,
-      });
+      if(activeSession())setErrors({submit:t('postJob.errorToast')});
     } finally {
-      set({ submitting: false });
+      publishLock.current = false;
+      if(activeSession())set({ submitting: false });
     }
+  }
+
+  async function publishIntent(intent) {
+    try {
+      markJobIntent(user.id,intent.key);
+      const job=await createJob(intent.fd,{idempotencyKey:intent.key});
+      if(!activeSession())return;
+      if(!job?.id){setUncertainPublish(true);return;}
+      // Server clears the published user's draft on commit; avoid a second
+      // unscoped delete of a newly created draft.
+      clearJobIntent(user.id,intent.key);
+      pendingPublish.current=null;
+      setUncertainPublish(false);
+      await clearJobDraft(user.id).catch(()=>{});
+      if(activeSession())set({submitted:true,submittedJob:job});
+    } catch(err) {
+      if(!activeSession())return;
+      // An interrupted response, server 5xx or in-progress/replay conflict
+      // cannot prove absence of creation. Keep exact payload + key.
+      const code=err?.response?.data?.code;
+      if(['job_creation_idempotency_conflict','job_creation_result_unavailable'].includes(code)){pendingPublish.current=null;setUncertainPublish(true);}
+      else if(!err?.response || Number(err.response.status)>=500 || Number(err.response.status)===409){
+        setUncertainPublish(true);
+      }else{
+        clearJobIntent(user.id,intent.key);
+        pendingPublish.current=null;
+        setUncertainPublish(false);
+        if(err?.response?.data?.fields){const fields=err.response.data.fields;setErrors({...postJobFieldErrors(fields,t),submit:t('postJob.errorToast')});if(Object.keys(fields).some(k=>['title','description','category_name','location_city','location_country','location'].includes(k)))set({step:1});else if(Object.keys(fields).some(k=>['budget_min_cents','budget_max_cents','scheduled_start_at','urgency','private_notes','notes'].includes(k)))set({step:3});}
+        else setErrors({submit:t('postJob.errorToast')});
+      }
+    }
+  }
+
+  async function retryPublish(){
+    if(!activeSession() || publishLock.current || !pendingPublish.current)return;
+    publishLock.current=true;
+    set({submitting:true});
+    try{await publishIntent(pendingPublish.current);}
+    finally{publishLock.current=false;if(activeSession())set({submitting:false});}
   }
 
   // ── Sidebar summary ───────────────────────────────────────────────────────
   const locationDisplay = getLocationDisplay(form);
-  const isReady = !!(form.title.trim().length >= 10 && form.categoryId && form.locationCity.trim() && form.locationCountry.trim());
+  const isReady = Object.keys(validateStep(1)).length===0 && Object.keys(validateStep(3)).length===0 && form.termsAccepted;
+  const allSelectedMedia = ['photos','video','audio'].flatMap(tab=> {const entry=tab===form.mediaTab?{files:form.mediaFiles,previews:form.mediaPreviews}:mediaStash.current[tab];return (entry?.files||[]).map((file,index)=>({file,src:entry.previews[index],tab}));});
   const activeReqs = activeRequirements(form.requirements);
   const stepMeta = {
     1: {
@@ -1219,6 +1426,7 @@ export default function PostJobPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="pjw-success-title"
+            onKeyDown={e=>{if(e.key!=='Tab')return;const buttons=successModalRef.current?.querySelectorAll('button:not(:disabled)');if(!buttons?.length)return;const first=buttons[0],last=buttons[buttons.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}}
           >
             <div className="pjw-success-card">
               <div className="pjw-success-icon" aria-hidden="true">
@@ -1235,15 +1443,15 @@ export default function PostJobPage() {
                 <button
                   type="button"
                   className="pjw-btn pjw-btn-primary pjw-btn-full"
-                  onClick={() => navigate('/dashboard')}
-                  aria-label={t('postJob.viewMyJobsAriaLabel')} data-track="ui.2ed5b810ee.45"
+                  onClick={() => navigate('/my-jobs')}
+                  aria-label={t('postJob.viewMyJobs')} data-track="ui.2ed5b810ee.45"
                 >
                   {t('postJob.viewMyJobs')}
                 </button>
                 <button
                   type="button"
                   className="pjw-btn pjw-btn-secondary pjw-btn-full"
-                  onClick={() => { setForm(INIT); setErrors({}); setQuickKey((k) => k + 1); }}
+                  onClick={() => { Object.values(mediaStash.current).forEach(entry=>entry.previews.forEach(URL.revokeObjectURL));form.mediaPreviews.forEach(URL.revokeObjectURL);mediaStash.current={};draftEdits.current=0;setForm({...INIT,budgetCurrency:currency}); setErrors({}); setQuickKey((k) => k + 1); }}
                   aria-label={t('postJob.postAnotherJobAriaLabel')} data-track="ui.2ed5b810ee.46"
                 >
                   {t('postJob.postAnotherJob')}
@@ -1255,7 +1463,7 @@ export default function PostJobPage() {
   );
 
   // ── Quick create entry ───────────────────────────────────────────────────
-  const specialEntry = Boolean(directHelperId || fromBookingId || flowMode || shareId || searchParams.has('share_error') || location.state?.bookingPrefill);
+  const specialEntry = Boolean(directHelperId || fromBookingId || flowMode || shareId || prefillApplied || sharedApplied.current || searchParams.has('share_error') || location.state?.bookingPrefill);
   const quickMode = !specialEntry && (quickFlowParam === 'quick' || Boolean(repostId));
   const showChoice = !specialEntry && !quickFlowParam && !repostId && !hasLocalDraft;
   const pickFlow = (flow) => {
@@ -1264,17 +1472,18 @@ export default function PostJobPage() {
     navigate(`/post-job?${next.toString()}`, { state: quickSeedText ? { quickSeed: quickSeedText } : undefined });
   };
 
-  if (showChoice && user?.id && !draftReady) {
+  if (uncertainPublish && !pendingPublish.current && (showChoice || quickMode)) return <PageShell><div className="ox-post-job-experience ox-account-container"><div role="alert" className="ox-account-state">{t('postJob.publishUncertain')} <Link to="/my-jobs" className="ox-account-action ox-account-action--primary">{t('postJob.viewMyJobs')}</Link><button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(user.id);setUncertainPublish(false);}} data-track="ui.2ed5b810ee.48">{t('postJob.checkedJobsStartNew')}</button></div></div></PageShell>;
+  if (showChoice && user?.id && (!draftReady || !serverDraftChecked)) {
     // Wait for the on-device draft check so a saved draft is not hidden
     // behind the choice screen (it reads IndexedDB, so this is brief).
-    return <PageShell><div className="qc-page" aria-busy="true" /></PageShell>;
+    return <PageShell><div className="qc-page ox-account-state" role="status" aria-busy="true">{t('common.loading')}</div></PageShell>;
   }
 
   if (showChoice) {
     return (
       <PageShell>
         <PageMeta title={t('postJob.title')} description={t('postJob.metaDescription')} url="https://oxsteed.com/post-job" noIndex={true} />
-        <QuickPostChoice onPick={pickFlow} />
+        <div className="ox-post-job-experience">{draftLoadError && <SectionLoadError compact onRetry={() => {setServerDraftChecked(false);setDraftRetry(n=>n+1);}} />}<QuickPostChoice onPick={pickFlow} /></div>
       </PageShell>
     );
   }
@@ -1282,11 +1491,13 @@ export default function PostJobPage() {
   if (quickMode) {
     return (
       <PageShell>
-        <div className="pjw-root">
+        <div className="pjw-root ox-post-job-experience">
           <PageMeta title={t('quickPost.quickTitle')} description={t('postJob.metaDescription')} url="https://oxsteed.com/post-job" noIndex={true} />
           <QuickPostFlow
             key={`${quickKey}-${repostId}`}
             createJob={createJob}
+            currency={currency}
+            activeSession={activeSession}
             seedText={quickSeedText}
             repostId={repostId}
             onPosted={(job, values) => set({ submitted: true, submittedJob: job, locationCity: values.locationCity || '' })}
@@ -1301,16 +1512,26 @@ export default function PostJobPage() {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <PageShell>
-      <div className="pjw-root">
+      <div className="pjw-root ox-post-job-experience">
         <PageMeta
           title={t('postJob.title')}
           description={t('postJob.metaDescription')}
           url="https://oxsteed.com/post-job"
           noIndex={true}
         />
-        <main className="pjw-main-wrap" onInputCapture={() => {draftEdits.current++;}}>
+        <main className="pjw-main-wrap ox-account-container">
+          {form.submitting && <p className="ox-account-state" role="status">{t('postJob.submitting')}</p>}
+          {uncertainPublish && <div className="ox-account-state" role="alert">{t('postJob.publishUncertain')} {pendingPublish.current ? <button type="button" disabled={form.submitting} onClick={retryPublish} className="ox-account-action ox-account-action--primary" data-track="ui.2ed5b810ee.49">{t('postJob.retrySamePost')}</button> : <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(user.id);setUncertainPublish(false);}} data-track="ui.2ed5b810ee.50">{t('postJob.checkedJobsStartNew')}</button>} <Link to="/my-jobs" className="ox-account-action ox-account-action--secondary">{t('postJob.viewMyJobs')}</Link></div>}
+          {existingOtherDraft&&<div className="ox-account-state" role="status">{t('postJob.otherDraftPreserved')} <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>setExistingOtherDraft(false)} data-track="ui.2ed5b810ee.51">{t('postJob.replaceDraftConfirm')}</button></div>}
+          {draftWriteError && <p role="alert" className="ox-account-state">{t('postJob.draftSaveFailed')}</p>}
           {draftRecovery && <p role="status" className="pjw-draft-recovery">{t(`pwaExperience.${draftRecovery}`)}</p>}
-          {shareStatus && <p role={shareStatus === 'error' ? 'alert' : 'status'} className="rounded-xl border border-orange-500/30 p-4">{t(shareStatus === 'error' ? 'pwaShell.shareError' : 'pwaShell.sharedReady')}</p>}
+          {shareStatus && <p role={shareStatus === 'error' ? 'alert' : 'status'} className="rounded-xl border border-line-orange-500/65 p-4">{t(shareStatus === 'error' ? 'pwaShell.shareError' : 'pwaShell.sharedReady')}</p>}
+          {draftLoadError && (
+            <div className="mb-3"><SectionLoadError compact onRetry={() => setDraftRetry((n) => n + 1)} /></div>
+          )}
+          {prefillError && (
+            <div className="mb-3"><SectionLoadError compact onRetry={() => setPrefillRetry((n) => n + 1)} /></div>
+          )}
 
           {/* ── Page header ────────────────────────────────────────────────── */}
           <header className="pjw-hero">
@@ -1322,8 +1543,8 @@ export default function PostJobPage() {
             <div className="pjw-hero-grid">
               <div className="pjw-hero-copy">
                 <div className="pjw-hero-kicker">{t('postJob.hero.kicker')}</div>
-                <h1 className="pjw-page-title">{t('postJob.title')}</h1>
-                <p className="pjw-page-sub">{t('postJob.hero.subtitle')}</p>
+                <h1 className="pjw-page-title ox-account-heading">{t('postJob.title')}</h1>
+                <p className="pjw-page-sub ox-account-lead">{t('postJob.hero.subtitle')}</p>
 
 
                 <div className="pjw-hero-trust">
@@ -1351,7 +1572,7 @@ export default function PostJobPage() {
                 <a href={`/helpers/${directHelperId}`} style={{ marginLeft:'auto', color:'#fb923c', textDecoration:'underline', whiteSpace:'nowrap' }} data-track="ui.2ed5b810ee.14">{t('postJob.viewProfile')}</a>
               </div>
             )}
-            {fromBookingId && (
+            {prefillApplied && !prefillError && (
               <div style={{ marginTop:'12px', padding:'12px 16px', background:'rgba(59,130,246,0.08)', border:'1px solid rgba(59,130,246,0.25)', borderRadius:'12px', fontSize:'13px', color:'#93c5fd' }}>
                 {t('postJob.prefillFromBooking', 'We pulled details from your booking request. Review everything below before posting publicly.')}
               </div>
@@ -1371,7 +1592,7 @@ export default function PostJobPage() {
             return (
               <React.Fragment key={n}>
                 {i > 0 && <div className="pjw-step-line" aria-hidden="true" />}
-                <div className={`pjw-step ${cls}`} role="listitem">
+                <div className={`pjw-step ${cls}`} role="listitem" aria-current={n===form.step?'step':undefined}>
                   <div className="pjw-step-dot">
                     {n < form.step ? <CheckIcon size={12} /> : n}
                   </div>
@@ -1383,7 +1604,7 @@ export default function PostJobPage() {
         </div>
 
         <section className="pjw-step-intro">
-          <div className="pjw-step-intro-copy">
+          <div className="pjw-step-intro-copy" ref={wizardHeading} tabIndex={-1}>
             <span className="pjw-step-intro-eyebrow">{stepMeta.eyebrow}</span>
             <h2>{stepMeta.title}</h2>
             <p>{stepMeta.body}</p>
@@ -1399,21 +1620,21 @@ export default function PostJobPage() {
             </div>
             <div className="pjw-step-stat">
               <span className="pjw-step-stat-label">{t('postJob.mediaAdded')}</span>
-              <strong>{form.mediaFiles.length}</strong>
+              <strong>{allSelectedMedia.length}</strong>
             </div>
           </div>
         </section>
 
-        <div className="pjw-two-col">
+        <div className="pjw-two-col" inert={(form.submitting || uncertainPublish) ? true : undefined}>
           {/* ── Steps column ──────────────────────────────────────────────── */}
           <div>
 
             {/* ═══ STEP 1 - Job Details ═════════════════════════════════ */}
             {form.step === 1 && (
-              <div className="pjw-card">
+              <div className="pjw-card ox-account-panel">
                 <div className="pjw-section-label">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-                  Step 1 of 4 - Job Details
+                  {t('postJob.stepJobDetails')}
                 </div>
 
                 {/* Title */}
@@ -1454,6 +1675,7 @@ export default function PostJobPage() {
                     value={form.description}
                     onChange={e => set({ description: e.target.value })}
                   />
+                  <WritingAssistant value={form.description} onChange={(description) => set({ description })} surface="jobs" />
                   <div className="pjw-char-count">{form.description.length}/{SCHEMA_LIMITS.descriptionMax}</div>
                   {errors.description && <div className="pjw-field-error">{errors.description}</div>}
                 </div>
@@ -1464,6 +1686,9 @@ export default function PostJobPage() {
                     {t('postJob.locationSection')}
                     {form.geocoding && <span className="pjw-geocoding-spinner" style={{ position: 'static', transform: 'none', marginLeft: '0.25rem' }} aria-label={t('postJob.locating')} />}
                   </label>
+                  {geocodeError && (
+                    <div className="mb-3"><SectionLoadError compact onRetry={handleLocationBlur} /></div>
+                  )}
 
                   {/* Row 1: City + State/Region */}
                   <div className="pjw-field-row" style={{ marginBottom: '0.75rem' }}>
@@ -1565,7 +1790,7 @@ export default function PostJobPage() {
                   <div className="pjw-media-tabs" role="group" aria-label={t('postJob.mediaType')}>
                     {['photos','video','audio'].map(tab => (
                       <button
-                        key={tab} type="button"
+                        key={tab} type="button" aria-pressed={form.mediaTab===tab}
                         className={`pjw-media-tab${form.mediaTab===tab?' is-active':''}`}
                         onClick={() => switchMediaTab(tab)} data-track="ui.2ed5b810ee.15"
                       >
@@ -1583,7 +1808,7 @@ export default function PostJobPage() {
                     onDragOver={e => { e.preventDefault(); e.currentTarget.classList.add('is-dragover'); }}
                     onDragLeave={e => e.currentTarget.classList.remove('is-dragover')}
                     role="button" tabIndex={0}
-                    onKeyDown={e => e.key === 'Enter' && photoInputRef.current?.click()}
+                    onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();(form.mediaTab==='photos'?photoInputRef:form.mediaTab==='video'?videoInputRef:audioInputRef).current?.click();}}}
                     aria-label={t('postJob.clickToUpload', { type: t(`postJob.mediaTabs.${form.mediaTab}`) })} data-track="ui.2ed5b810ee.16"
                   >
                     <div className="pjw-drop-icon">{form.mediaTab === 'photos' ? '📷' : form.mediaTab === 'video' ? '🎬' : '🎙'}</div>
@@ -1635,7 +1860,7 @@ export default function PostJobPage() {
 
             {/* ═══ STEP 2 - Requirements ════════════════════════════════ */}
             {form.step === 2 && (
-              <div className="pjw-card">
+              <div className="pjw-card ox-account-panel">
                 <div className="pjw-section-label">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                   {t('postJob.step2')}
@@ -1661,15 +1886,15 @@ export default function PostJobPage() {
                 <div className="pjw-req-grid" role="group" aria-label={t('postJob.jobRequirements')}>
 
                   {/* License */}
-                  <div className={`pjw-req-toggle${form.requirements.license.enabled?' is-selected':''}`} onClick={() => setReq('license',{ enabled:!form.requirements.license.enabled })} role="checkbox" aria-checked={form.requirements.license.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('license',{enabled:!form.requirements.license.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.license.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('license',{ enabled:!form.requirements.license.enabled })} role="checkbox" aria-checked={form.requirements.license.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('license',{enabled:!form.requirements.license.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.license')}</div><div className="pjw-req-desc">{t('postJob.licenseDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.license.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.license.enabled?' is-open':''}`} aria-hidden={!form.requirements.license.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.license.enabled?' is-open':''}`} aria-hidden={!form.requirements.license.enabled} inert={!form.requirements.license.enabled ? '' : undefined}>
                       <label>{t('postJob.licenseTypeRequired')}</label>
                       <select className="pjw-select" value={form.requirements.license.licenseType} onClick={e=>e.stopPropagation()} onChange={e=>setReq('license',{licenseType:e.target.value})}>
                         <option value="">{t('postJob.licenseTypes.select')}</option>
@@ -1683,15 +1908,15 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Insurance */}
-                  <div className={`pjw-req-toggle${form.requirements.insurance.enabled?' is-selected':''}`} onClick={() => setReq('insurance',{ enabled:!form.requirements.insurance.enabled })} role="checkbox" aria-checked={form.requirements.insurance.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('insurance',{enabled:!form.requirements.insurance.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.insurance.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('insurance',{ enabled:!form.requirements.insurance.enabled })} role="checkbox" aria-checked={form.requirements.insurance.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('insurance',{enabled:!form.requirements.insurance.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.insurance')}</div><div className="pjw-req-desc">{t('postJob.insuranceDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.insurance.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.insurance.enabled?' is-open':''}`} aria-hidden={!form.requirements.insurance.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.insurance.enabled?' is-open':''}`} aria-hidden={!form.requirements.insurance.enabled} inert={!form.requirements.insurance.enabled ? '' : undefined}>
                       <label>{t('postJob.minimumCoverageAmount')}</label>
                       <select className="pjw-select" value={form.requirements.insurance.minCoverage} onClick={e=>e.stopPropagation()} onChange={e=>setReq('insurance',{minCoverage:e.target.value})}>
                         <option value="300k">$300,000</option>
@@ -1703,15 +1928,15 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Skill Level */}
-                  <div className={`pjw-req-toggle${form.requirements.skillLevel.enabled?' is-selected':''}`} onClick={() => setReq('skillLevel',{ enabled:!form.requirements.skillLevel.enabled })} role="checkbox" aria-checked={form.requirements.skillLevel.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('skillLevel',{enabled:!form.requirements.skillLevel.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.skillLevel.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('skillLevel',{ enabled:!form.requirements.skillLevel.enabled })} role="checkbox" aria-checked={form.requirements.skillLevel.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('skillLevel',{enabled:!form.requirements.skillLevel.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.skillLevel')}</div><div className="pjw-req-desc">{t('postJob.skillLevelDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.skillLevel.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.skillLevel.enabled?' is-open':''}`} aria-hidden={!form.requirements.skillLevel.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.skillLevel.enabled?' is-open':''}`} aria-hidden={!form.requirements.skillLevel.enabled} inert={!form.requirements.skillLevel.enabled ? '' : undefined}>
                       <label>{t('postJob.minimumSkillLevel')}</label>
                       <select className="pjw-select" value={form.requirements.skillLevel.minLevel} onClick={e=>e.stopPropagation()} onChange={e=>setReq('skillLevel',{minLevel:e.target.value})}>
                         <option value="beginner">{t('postJob.skillLevels.beginner')}</option>
@@ -1723,30 +1948,30 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Own Tools */}
-                  <div className={`pjw-req-toggle${form.requirements.ownTools.enabled?' is-selected':''}`} onClick={() => setReq('ownTools',{ enabled:!form.requirements.ownTools.enabled })} role="checkbox" aria-checked={form.requirements.ownTools.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('ownTools',{enabled:!form.requirements.ownTools.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.ownTools.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('ownTools',{ enabled:!form.requirements.ownTools.enabled })} role="checkbox" aria-checked={form.requirements.ownTools.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('ownTools',{enabled:!form.requirements.ownTools.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.ownTools')}</div><div className="pjw-req-desc">{t('postJob.ownToolsDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.ownTools.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.ownTools.enabled?' is-open':''}`} aria-hidden={!form.requirements.ownTools.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.ownTools.enabled?' is-open':''}`} aria-hidden={!form.requirements.ownTools.enabled} inert={!form.requirements.ownTools.enabled ? '' : undefined}>
                       <label>{t('postJob.specificToolsNeeded')} <span style={{fontWeight:400}}>({t('postJob.specificToolsNeededHint')})</span></label>
                       <input className="pjw-input" type="text" placeholder={t('postJob.toolsExample')} value={form.requirements.ownTools.toolList} onClick={e=>e.stopPropagation()} onChange={e=>setReq('ownTools',{toolList:e.target.value})} />
                     </div>
                   </div>
 
                   {/* Crew Size */}
-                  <div className={`pjw-req-toggle${form.requirements.crewSize.enabled?' is-selected':''}`} onClick={() => setReq('crewSize',{ enabled:!form.requirements.crewSize.enabled })} role="checkbox" aria-checked={form.requirements.crewSize.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('crewSize',{enabled:!form.requirements.crewSize.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.crewSize.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('crewSize',{ enabled:!form.requirements.crewSize.enabled })} role="checkbox" aria-checked={form.requirements.crewSize.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('crewSize',{enabled:!form.requirements.crewSize.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.crewSize')}</div><div className="pjw-req-desc">{t('postJob.crewSizeDesc')}</div></div>
                       </div>
                       <div className="pjw-req-check" aria-hidden="true">{form.requirements.crewSize.enabled && <CheckIcon/>}</div>
                     </div>
-                    <div className={`pjw-req-detail${form.requirements.crewSize.enabled?' is-open':''}`} aria-hidden={!form.requirements.crewSize.enabled}>
+                    <div className={`pjw-req-detail${form.requirements.crewSize.enabled?' is-open':''}`} aria-hidden={!form.requirements.crewSize.enabled} inert={!form.requirements.crewSize.enabled ? '' : undefined}>
                       <label>{t('postJob.minimumCrewSize')}</label>
                       <select className="pjw-select" value={form.requirements.crewSize.minCrew} onClick={e=>e.stopPropagation()} onChange={e=>setReq('crewSize',{minCrew:Number(e.target.value)})}>
                         <option value={1}>{t('postJob.crewOptions.solo')}</option>
@@ -1758,8 +1983,8 @@ export default function PostJobPage() {
                   </div>
 
                   {/* Background Check */}
-                  <div className={`pjw-req-toggle${form.requirements.backgroundCheck.enabled?' is-selected':''}`} onClick={() => setReq('backgroundCheck',{ enabled:!form.requirements.backgroundCheck.enabled })} role="checkbox" aria-checked={form.requirements.backgroundCheck.enabled} tabIndex={0} onKeyDown={e=>e.key===' '&&setReq('backgroundCheck',{enabled:!form.requirements.backgroundCheck.enabled})}>
-                    <div className="pjw-req-header">
+                  <div className={`pjw-req-toggle${form.requirements.backgroundCheck.enabled?' is-selected':''}`}>
+                    <div className="pjw-req-header" onClick={() => setReq('backgroundCheck',{ enabled:!form.requirements.backgroundCheck.enabled })} role="checkbox" aria-checked={form.requirements.backgroundCheck.enabled} tabIndex={0} onKeyDown={e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();setReq('backgroundCheck',{enabled:!form.requirements.backgroundCheck.enabled});}}}>
                       <div style={{display:'flex',alignItems:'flex-start',gap:'.5rem'}}>
                         <svg className="pjw-req-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
                         <div><div className="pjw-req-name">{t('postJob.backgroundCheck')}</div><div className="pjw-req-desc">{t('postJob.backgroundCheckDesc')}</div></div>
@@ -1830,7 +2055,7 @@ export default function PostJobPage() {
 
             {/* ═══ STEP 3 - Budget & Timeline ══════════════════════════ */}
             {form.step === 3 && (
-              <div className="pjw-card">
+              <div className="pjw-card ox-account-panel">
                 <div className="pjw-section-label">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
                   {t('postJob.step3BudgetTimeline')}
@@ -1839,13 +2064,15 @@ export default function PostJobPage() {
                 {/* Budget type tabs */}
                 <div className="pjw-budget-tabs" role="group" aria-label={t('postJob.budgetType')}>
                   {['fixed','hourly','open'].map(type => (
-                    <button key={type} type="button" className={`pjw-tab-btn${form.budgetType===type?' is-active':''}`}
+                    <button key={type} type="button" disabled={type!=='open' && !supportsPricedJob(currency)} aria-pressed={form.budgetType===type} className={`pjw-tab-btn${form.budgetType===type?' is-active':''}`}
                       onClick={() => set({ budgetType: type })} data-track="ui.2ed5b810ee.23">
                       {t(`postJob.budgetTabs.${type}`)}
                     </button>
                   ))}
                 </div>
 
+                <p className="pjw-sublabel">{t('postJob.budgetCurrency', { currency:currency || t('postJob.notSet') })}</p>
+                {!supportsPricedJob(currency)&&<p className="pjw-callout" role="note">{t('postJob.budgetCurrencyUnavailable')}</p>}
                 {/* Slider (fixed / hourly) */}
                 {form.budgetType !== 'open' && (() => {
                   const cfg = BUDGET_CFG[form.budgetType];
@@ -1871,18 +2098,17 @@ export default function PostJobPage() {
                         <span>{formatBudgetAmount(form.budgetType, cfg.min, currency, t)}</span>
                         <span>{formatBudgetAmount(form.budgetType, cfg.max, currency, t)}</span>
                       </div>
-                      {form.budgetType === 'hourly' && (
-                        <PriceGuidance
-                          source="jobs"
-                          category={form.categoryName}
-                          state={form.locationState}
-                        />
-                      )}
+                      <label htmlFor="pjw-budget-exact" className="pjw-sublabel">{t('postJob.budgetAmountAria')}</label>
+                      <input id="pjw-budget-exact" inputMode="decimal" type="text" className="pjw-input" value={val} onChange={e=>set(form.budgetType==='hourly'?{budgetAmountHourly:e.target.value}:{budgetAmount:e.target.value})} />
                     </div>
                   );
                 })()}
 
                 {/* Open to bids note */}
+                {errors.urgency && <p role="alert" className="pjw-field-error">{errors.urgency}</p>}
+                {form.budgetType!=='open'&&form.budgetCurrency!==currency&&<div className="pjw-callout">{t('postJob.reviewBudgetCurrency')} <button type="button" className="pjw-btn pjw-btn-secondary" onClick={()=>set({budgetType:form.budgetType})} data-track="ui.2ed5b810ee.52">{t('postJob.confirmBudgetCurrency')}</button></div>}
+                {errors.budget && <p role="alert" className="pjw-field-error">{errors.budget}</p>}
+                {errors.scheduledDate && <p role="alert" className="pjw-field-error">{errors.scheduledDate}</p>}
                 {form.budgetType === 'open' && (
                   <div className="pjw-callout" role="note">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
@@ -1896,7 +2122,7 @@ export default function PostJobPage() {
                 <div className="pjw-field">
                   <label>{t('postJob.urgency')}</label>
                   <div className="pjw-pill-group" role="group" aria-label={t('postJob.urgency')}>
-                    {[['asap','urgencyASAP'],['this_week','urgencyThisWeek'],['next_week','urgencyNextWeek'],['flexible','urgencyFlexible']].map(([val,key]) => (
+                    {[['asap','urgencyASAP'],['this_week','urgencyThisWeek'],['this_month','urgencyThisMonth'],['flexible','urgencyFlexible']].map(([val,key]) => (
                       <button key={val} type="button"
                         className={`pjw-pill${form.urgency===val?' is-active':''}`}
                         onClick={() => set({ urgency: val })}
@@ -1950,20 +2176,22 @@ export default function PostJobPage() {
                 onChange={e => {
                   const v = e.target.value;
                   set({ preferredHelperName: v, preferredHelperId: '' });
-                  if (v.length >= 2) {
-                    api.get(`/helpers?query=${encodeURIComponent(v)}&limit=5`)
-                      .then(r => setHelperHints(r.data.helpers || []))
-                      .catch(() => setHelperHints([]));
-                  } else { setHelperHints([]); }
+                  searchHelpers(v);
                 }}
                 onBlur={() => setTimeout(() => setHelperHints([]), 200)} />
+              {helperHintsError && (
+                <div className="mb-3">
+                  <SectionLoadError compact onRetry={() => searchHelpers(form.preferredHelperName)} />
+                </div>
+              )}
               {helperHints.length > 0 && (
                 <ul className="pjw-autocomplete">
                   {helperHints.map(h => (
                     <li key={h.id}
                       onMouseDown={() => {
-                        set({ preferredHelperId: h.id, preferredHelperName: h.ownerName });
+                        helperGeneration.current++; set({ preferredHelperId: h.id, preferredHelperName: h.ownerName });
                         setHelperHints([]);
+                        setHelperHintsError(false);
                       }}>
                       {h.ownerName} {h.rating ? `★ ${h.rating}` : ''}
                     </li>
@@ -1983,7 +2211,7 @@ export default function PostJobPage() {
 
             {/* ═══ STEP 4 - Review & Post ══════════════════════════════ */}
             {form.step === 4 && (
-              <div className="pjw-card">
+              <div className="pjw-card ox-account-panel">
                 <div className="pjw-section-label">
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
                   {t('postJob.stepReviewPostLabel')}
@@ -2089,7 +2317,7 @@ export default function PostJobPage() {
                 </div>
                 <div className="pjw-review-row">
                   <span className="pjw-review-label">{t('postJob.urgency')}</span>
-                  <span className="pjw-review-value">{{ asap: t('postJob.urgencyASAP'), this_week: t('postJob.urgencyThisWeek'), next_week: t('postJob.urgencyNextWeek'), flexible: t('postJob.urgencyFlexible') }[form.urgency]}</span>
+                  <span className="pjw-review-value">{{ asap: t('postJob.urgencyASAP'), this_week: t('postJob.urgencyThisWeek'), this_month: t('postJob.urgencyThisMonth'), next_week: t('postJob.urgencyNextWeek'), flexible: t('postJob.urgencyFlexible') }[form.urgency]}</span>
                   <button
                     className="pjw-edit-btn"
                     type="button"
@@ -2114,17 +2342,18 @@ export default function PostJobPage() {
                   </div>
                 )}
 
+                {form.privateNotes&&<div className="pjw-review-row"><span className="pjw-review-label">{t('postJob.privateNotes')}</span><span className="pjw-review-value">{form.privateNotes}</span><button type="button" className="pjw-edit-btn" onClick={()=>set({step:3})} data-track="ui.2ed5b810ee.53">{t('postJob.edit')}</button></div>}
                 {/* Media review */}
-                {form.mediaPreviews.length > 0 && (
+                {allSelectedMedia.length > 0 && (
                   <div className="pjw-review-row">
                     <span className="pjw-review-label">{t('postJob.media')}</span>
                     <div className="pjw-review-value">
                       <div className={`pjw-preview-grid${form.mediaTab !== 'photos' ? ' pjw-preview-grid--media' : ''}`} style={{ maxWidth:'300px' }}>
-                        {form.mediaPreviews.map((src,i) => (
-                          <div key={i} className={`pjw-preview-item${form.mediaTab === 'video' ? ' pjw-preview-item--video' : form.mediaTab === 'audio' ? ' pjw-preview-item--audio' : ''}`}>
-                            {form.mediaTab === 'photos' && <img src={src} alt={t('postJob.mediaNumber', { number: i + 1 })} />}
-                            {form.mediaTab === 'video'  && <video src={src} controls playsInline />}
-                            {form.mediaTab === 'audio'  && <audio src={src} controls />}
+                        {allSelectedMedia.map(({src,tab},i) => (
+                          <div key={i} className={`pjw-preview-item${tab === 'video' ? ' pjw-preview-item--video' : tab === 'audio' ? ' pjw-preview-item--audio' : ''}`}>
+                            {tab === 'photos' && <img src={src} alt={t('postJob.mediaNumber', { number: i + 1 })} />}
+                            {tab === 'video'  && <video src={src} controls playsInline />}
+                            {tab === 'audio'  && <audio src={src} controls />}
                           </div>
                         ))}
                       </div>
@@ -2178,7 +2407,7 @@ export default function PostJobPage() {
               </button>
               <div className="pjw-form-actions-right">
                 <button type="button" className="pjw-btn pjw-btn-ghost"
-                  onClick={() => saveDraftManually(true)} data-track="ui.2ed5b810ee.40">
+                  disabled={form.draftSaving||form.submitting||uncertainPublish} onClick={() => saveDraftManually(true)} data-track="ui.2ed5b810ee.40">
                   {t('postJob.saveDraft')}
                 </button>
                 {form.step < 4
@@ -2186,7 +2415,7 @@ export default function PostJobPage() {
                       {t('postJob.nextStep')}
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
                     </button>
-                  : <button type="button" className="pjw-btn pjw-btn-primary" disabled={form.submitting || !form.termsAccepted} onClick={handleSubmit} data-track="ui.2ed5b810ee.42">
+                  : <button type="button" className="pjw-btn pjw-btn-primary" disabled={form.submitting || !form.termsAccepted || uncertainPublish || form.draftSaving} onClick={handleSubmit} data-track="ui.2ed5b810ee.42">
                       {form.submitting ? t('postJob.submitting') : t('postJob.postAndInvite')}
                       {!form.submitting && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>}
                     </button>
@@ -2238,13 +2467,13 @@ export default function PostJobPage() {
                 </p>
                 <button type="button" className="pjw-btn pjw-btn-primary pjw-btn-full"
                   onClick={sidebarSubmit}
-                  disabled={form.submitting} data-track="ui.2ed5b810ee.43">
+                  disabled={form.submitting || uncertainPublish || form.draftSaving} data-track="ui.2ed5b810ee.43">
                   {form.submitting ? t('postJob.submitting') : t('postJob.submitJob')}
                   {!form.submitting && <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>}
                 </button>
                 <button type="button" className="pjw-btn pjw-btn-secondary pjw-btn-full"
                   style={{ fontSize:'.8rem' }}
-                  onClick={() => saveDraftManually(false)} data-track="ui.2ed5b810ee.44">
+                  disabled={form.draftSaving||form.submitting||uncertainPublish} onClick={() => saveDraftManually(false)} data-track="ui.2ed5b810ee.44">
                   {t('postJob.saveDraft')}
                 </button>
                 {form.draftSaving && <p className="pjw-draft-saving">{t('postJob.savingDraft')}</p>}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { getAccountSnapshot, invalidateAccountSnapshots } from '../api/accountSnapshot';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from './useSocket';
+import { settleSections } from '../lib/asyncState';
 
 // Cost audit 2026-11-04 item 12: the unread-message count used to be
 // fetched separately by Navbar and by Dashboard, each maintaining its own
@@ -12,7 +13,7 @@ import { useSocket } from './useSocket';
 const stores = new Map();
 function getStore(userId) {
   if (stores.has(userId)) return stores.get(userId);
-  let state = { unreadCount: 0 };
+  let state = { unreadCount: 0, error: false, loaded: false };
   const listeners = new Set();
   const update = (patch) => { state = { ...state, ...patch }; listeners.forEach((fn) => fn()); };
   const store = {
@@ -25,22 +26,29 @@ function getStore(userId) {
       if (store.pending) return store.pending;
       store.pending = (async () => {
         try {
-          const [msgRes, guestRes] = await Promise.allSettled([
-            getAccountSnapshot(userId, '/messages/conversations'),
-            getAccountSnapshot(userId, '/messages/guest-inquiries'),
-          ]);
-          const convos = msgRes.status === 'fulfilled'
-            ? (msgRes.value.data?.conversations || msgRes.value.data || [])
-            : [];
-          const guestInquiries = guestRes.status === 'fulfilled'
-            ? (guestRes.value.data?.inquiries || guestRes.value.data || [])
-            : [];
+          const settled = await settleSections({
+            conversations: getAccountSnapshot(userId, '/messages/conversations'),
+            guestInquiries: getAccountSnapshot(userId, '/messages/guest-inquiries'),
+          });
+          if (settled.hasFailure) {
+            // A partial failure keeps the last honest count. Recomputing
+            // from the surviving section alone would drop the badge
+            // toward a false zero (D-2480).
+            update({ error: true });
+            return;
+          }
+          const convos = settled.values.conversations.data?.conversations
+            || settled.values.conversations.data || [];
+          const guestInquiries = settled.values.guestInquiries.data?.inquiries
+            || settled.values.guestInquiries.data || [];
           update({
+            error: false,
+            loaded: true,
             unreadCount:
               (Array.isArray(convos) ? convos : []).filter((c) => Number(c.unread_count) > 0).length
               + (Array.isArray(guestInquiries) ? guestInquiries : []).filter((i) => Number(i.unread_count) > 0).length,
           });
-        } catch { /* a failed count refresh keeps the last count */ }
+        } catch { update({ error: true }); /* a failed count refresh keeps the last count */ }
         finally { store.pending = null; }
       })();
       return store.pending;

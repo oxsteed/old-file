@@ -6,6 +6,8 @@ import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
+import SectionLoadError from '../components/SectionLoadError';
+import PageLoadingState from '../components/PageLoadingState';
 import './MyQuotesPage.css';
 import { formatMoney, normalizeCurrency, fromMinor } from '../shared/money.js';
 
@@ -75,20 +77,22 @@ export default function MyQuotesPage() {
     setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
   }, { notificationTypes: ['quote_*', 'quote'] });
 
-  useEffect(() => {
-    let cancelled = false;
-    api.get('/quote-requests/my')
+  const load = React.useCallback(() => {
+    setLoading(true);
+    setFailed(false);
+    return api.get('/quote-requests/my')
       .then((r) => {
-        if (!cancelled) setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
+        setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        setFailed(true);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        setLoading(false);
       });
-    return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const toggleSelect = (id) => {
     setSelected((prev) => {
@@ -114,13 +118,13 @@ export default function MyQuotesPage() {
         </p>
 
         {loading ? (
-          <p className="text-sm mt-6">{t('common.loading')}</p>
+          <PageLoadingState />
         ) : failed ? (
-          <p role="alert" className="text-sm mt-6 text-red-300">{t('myQuotes.loadFailed')}</p>
+          <div className="mt-6"><SectionLoadError onRetry={load} /></div>
         ) : requests.length === 0 ? (
           <div className="mt-6">
             <p className="text-sm text-muted">{t('myQuotes.empty')}</p>
-            <Link to="/request-quote" className="text-sm text-orange-400 underline mt-2 inline-block">
+            <Link to="/request-quote" className="text-sm text-fg-orange-muted underline mt-2 inline-block">
               {t('myQuotes.requestQuote')}
             </Link>
           </div>
@@ -129,7 +133,7 @@ export default function MyQuotesPage() {
             <div className="flex items-center gap-3 mt-6 mb-3">
               <button
                 type="button"
-                className="text-sm font-semibold px-3 py-2 rounded-lg border disabled:opacity-50"
+                className="text-sm font-semibold px-3 py-2 rounded-lg border disabled:opacity-85"
                 disabled={selected.length < 2 || comparing}
                 onClick={() => setComparing(true)}
               >
@@ -213,9 +217,9 @@ export default function MyQuotesPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-semibold">{r.service_category || t('myQuotes.untitledRequest')}</h2>
-                        <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300">{statusLabel(t, r.status)}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-surf-gray-800 text-fg-gray">{statusLabel(t, r.status)}</span>
                         {r.deadline_passed && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-red-900/40 text-red-300">
+                          <span className="text-xs px-2 py-0.5 rounded bg-red-500/14 text-fg-red">
                             {t('myQuotes.deadlinePassed')}
                           </span>
                         )}
@@ -235,7 +239,7 @@ export default function MyQuotesPage() {
                     </div>
                     <Link
                       to={`/direct/quotes/${r.id}`}
-                      className="text-sm text-orange-400 underline shrink-0"
+                      className="text-sm text-fg-orange-muted underline shrink-0"
                     >
                       {t('myQuotes.view')}
                     </Link>

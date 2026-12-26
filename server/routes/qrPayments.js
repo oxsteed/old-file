@@ -621,7 +621,7 @@ router.post('/pay/:code/checkout', qrCheckoutLimiter, async (req, res, next) => 
       });
     }
 
-    const fees = calculateTier3Fees(amountCents);
+    const fees = calculateTier3Fees(amountCents, 'qr');
     const baseUrl = publicBaseUrl();
 
     const session = await stripe.checkout.sessions.create(
@@ -642,7 +642,8 @@ router.post('/pay/:code/checkout', qrCheckoutLimiter, async (req, res, next) => 
           },
         ],
         payment_intent_data: {
-          application_fee_amount: fees.application_fee_cents,
+          // QR is 0% at launch: omit the application fee entirely at 0.
+          ...(fees.application_fee_cents > 0 ? { application_fee_amount: fees.application_fee_cents } : {}),
           metadata: {
             qr_payment: 'true',
             qr_code_id: code.id,

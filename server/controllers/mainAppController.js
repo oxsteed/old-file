@@ -3,12 +3,14 @@
 const pool = require('../db');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { verifyPaymentRequestBusiness } = require('../services/paymentRequestBusiness');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const slotEngine = require('../services/bookingSlotEngine');
 const mainAppContracts = require('../models/mainAppContractsModel');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
+const { presentNotificationDestination } = require('../utils/notificationPresentation');
+const { publicChannelState, onlineChannelPausesSql } = require('../services/restaurantMerchantHomeService');
 
 function parseLimit(value, fallback = 4, max = 12) {
   const parsed = Number.parseInt(String(value), 10);
@@ -385,7 +387,7 @@ function tintForActivityType(type) {
 async function queryActivitySupportCases(userId, limit) {
   const { rows } = await pool.query(
     `SELECT t.id,
-            t.ticket_number,
+            t.case_number AS ticket_number,
             t.subject,
             t.category,
             t.priority,
@@ -393,11 +395,11 @@ async function queryActivitySupportCases(userId, limit) {
             t.created_at,
             t.updated_at,
             (SELECT COUNT(*)
-               FROM support_messages sm
-              WHERE sm.ticket_id = t.id
-                AND sm.is_internal = FALSE) AS message_count
-       FROM support_tickets t
-      WHERE t.user_id = $1
+               FROM support_conversation_messages sm
+              WHERE sm.conversation_id = t.id
+                AND sm.message_type <> 'internal_note') AS message_count
+       FROM support_conversations t
+      WHERE t.customer_id = $1
       ORDER BY COALESCE(t.updated_at, t.created_at) DESC
       LIMIT $2`,
     [userId, limit]
@@ -416,7 +418,7 @@ async function queryActivitySupportCases(userId, limit) {
     eventAt: toIso(row.updated_at || row.created_at),
     isUnread: row.status === 'waiting_user',
     actionLabel: 'View Case',
-    actionUrl: `/support/my-tickets/${row.id}`,
+    actionUrl: `/support/cases/${row.id}`,
     canMarkRead: false,
     canDelete: false,
   }));
@@ -548,8 +550,10 @@ async function queryPopularRestaurants(limit) {
             (COALESCE(fr.is_featured, FALSE) AND (fr.featured_until IS NULL OR fr.featured_until > NOW())) AS is_featured,
             CASE WHEN (COALESCE(fr.is_featured, FALSE) AND (fr.featured_until IS NULL OR fr.featured_until > NOW())) THEN COALESCE(fr.featured_rank, 1000) ELSE 1000 END::int AS featured_rank,
             COALESCE(fr.discovery_status, 'visible') AS discovery_status,
+            fr.status,
             COALESCE(fr.is_accepting_orders_now, TRUE) AS is_accepting_orders_now,
-            fr.temporarily_closed_until,
+            fr.temporarily_closed_until, fr.operating_hours, fr.timezone,
+            ${onlineChannelPausesSql('fr')},
             COALESCE(fr.minimum_order_cents, 0)::int AS minimum_order_cents,
             COALESCE(fr.delivery_fee_cents, 0)::int AS delivery_fee_cents,
             fr.settings,
@@ -606,7 +610,12 @@ async function queryPopularRestaurants(limit) {
     [limit]
   );
 
-  return rows.map((row) => ({
+  return rows.map((row) => {
+    // D-3030: isOrderable is the immediate online accepting state
+    // checkout enforces (closed hours / channel pause included); the
+    // shelf may still list a popular closed restaurant, honestly.
+    const accepting = publicChannelState(row, row.online_channel_pauses);
+    return {
     id: String(row.id),
     name: row.name,
     cuisine: row.cuisine,
@@ -617,13 +626,15 @@ async function queryPopularRestaurants(limit) {
     isFeatured: Boolean(row.is_featured),
     featuredRank: Number(row.featured_rank || 1000),
     discoveryStatus: row.discovery_status || 'visible',
-    isAcceptingOrdersNow: Boolean(row.is_accepting_orders_now),
+    isAcceptingOrdersNow: accepting.accepting,
+    acceptingOnlineSource: accepting.source,
+    acceptingOnlinePausedUntil: accepting.pausedUntil,
     temporarilyClosedUntil: row.temporarily_closed_until || null,
     minimumOrderCents: Number(row.minimum_order_cents || 0),
     deliveryFeeCents: resolveDeliveryFeeCents(row),
     currencyCode: row.currency_code || 'USD',
     acceptsOnlineOrders: Boolean(row.accepts_online_orders),
-    isOrderable: Boolean(row.accepts_online_orders) && Boolean(row.is_accepting_orders_now),
+    isOrderable: accepting.accepting,
     pickupEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('pickup') : true,
     deliveryEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('delivery') : false,
     dineInEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('dine_in') : false,
@@ -639,7 +650,8 @@ async function queryPopularRestaurants(limit) {
     longitude: row.longitude === null ? null : Number(row.longitude),
     hasLocation: row.latitude !== null && row.longitude !== null,
     promo: row.promo_title || null,
-  }));
+    };
+  });
 }
 
 async function queryPublicActivity(limit) {
@@ -1279,14 +1291,14 @@ async function queryUserActivity(userId, limit) {
   }));
 }
 
-async function queryActivityNotifications(userId, limit) {
+async function queryActivityNotifications(userId, limit, user = null) {
   const { rows } = await pool.query(
     `SELECT id,
             type,
             title,
             body,
             data,
-            data->>'action_url' AS action_url,
+            COALESCE(action_url, data->>'action_url') AS action_url,
             is_read,
             created_at
        FROM notifications
@@ -1311,7 +1323,8 @@ async function queryActivityNotifications(userId, limit) {
       eventAt: toIso(row.created_at),
       isUnread: row.is_read !== true,
       actionLabel: row.is_read === true ? null : 'View',
-      actionUrl: row.action_url || null,
+      actionUrl: presentNotificationDestination(row.action_url, user).action_url,
+      destinationKind: presentNotificationDestination(row.action_url, user).destination_kind,
       canMarkRead: true,
       canDelete: true,
     };
@@ -1586,7 +1599,7 @@ function compareActivityEvents(a, b) {
   return ia === ib ? 0 : (ia < ib ? 1 : -1);
 }
 
-async function pagedActivityNotifications(userId, limit, cursor, q) {
+async function pagedActivityNotifications(userId, limit, cursor, q, user = null) {
   const params = [userId];
   const keyset = activityKeyset(params, cursor, { timeExpr: 'n.created_at', idExpr: 'n.id', source: 'notification' });
   const search = activitySearch(params, q, ['n.title', 'n.body']);
@@ -1612,7 +1625,9 @@ async function pagedActivityNotifications(userId, limit, cursor, q) {
       // the same predicate the bell badge count uses.
       isUnread: row.is_read === false,
       actionLabel: row.is_read === true ? null : 'View',
-      actionUrl: row.action_url || null, canMarkRead: true, canDelete: true,
+      actionUrl: presentNotificationDestination(row.action_url, user).action_url,
+      destinationKind: presentNotificationDestination(row.action_url, user).destination_kind,
+      canMarkRead: true, canDelete: true,
     };
   });
 }
@@ -1763,14 +1778,14 @@ async function pagedActivitySupportCases(userId, limit, cursor, q) {
   const params = [userId];
   const timeExpr = 'COALESCE(t.updated_at, t.created_at)';
   const keyset = activityKeyset(params, cursor, { timeExpr, idExpr: 't.id', source: 'support_case' });
-  const search = activitySearch(params, q, ['t.subject', 't.ticket_number::text']);
+  const search = activitySearch(params, q, ['t.subject', 't.case_number::text']);
   params.push(limit);
   const { rows } = await pool.query(
-    `SELECT t.id, t.ticket_number, t.subject, t.category, t.priority, t.status, t.created_at, t.updated_at,
+    `SELECT t.id, t.case_number AS ticket_number, t.subject, t.category, t.priority, t.status, t.created_at, t.updated_at,
             ${timeExpr}::text AS cursor_at,
-            (SELECT COUNT(*) FROM support_messages sm WHERE sm.ticket_id = t.id AND sm.is_internal = FALSE) AS message_count
-       FROM support_tickets t
-      WHERE t.user_id = $1${keyset}${search}
+            (SELECT COUNT(*) FROM support_conversation_messages sm WHERE sm.conversation_id = t.id AND sm.message_type <> 'internal_note') AS message_count
+       FROM support_conversations t
+      WHERE t.customer_id = $1${keyset}${search}
       ORDER BY ${timeExpr} DESC, t.id::text DESC
       LIMIT $${params.length}`,
     params,
@@ -1783,7 +1798,7 @@ async function pagedActivitySupportCases(userId, limit, cursor, q) {
     tintKey: row.priority === 'high' || row.priority === 'urgent' ? 'primary' : 'secondary',
     eventAt: toIso(row.updated_at || row.created_at), cursorAt: row.cursor_at,
     isUnread: row.status === 'waiting_user',
-    actionLabel: 'View Case', actionUrl: `/support/my-tickets/${row.id}`, canMarkRead: false, canDelete: false,
+    actionLabel: 'View Case', actionUrl: `/support/cases/${row.id}`, canMarkRead: false, canDelete: false,
   }));
 }
 
@@ -1832,7 +1847,7 @@ async function getActivityFeedPaged(req, res, next) {
     const wanted = new Set(filter === 'all' ? ACTIVITY_SOURCE_KEYS : ACTIVITY_FILTER_SOURCES[filter]);
     const pageSize = limit + 1;
     const loaders = {
-      notifications: () => pagedActivityNotifications(userId, pageSize, cursor, q),
+      notifications: () => pagedActivityNotifications(userId, pageSize, cursor, q, req.user),
       bids: () => pagedActivityBids(userId, pageSize, cursor, q),
       food_orders: () => pagedActivityFoodOrders(userId, pageSize, cursor, q),
       bookings: () => pagedActivityBookings(userId, pageSize, cursor, q),
@@ -1885,7 +1900,7 @@ exports.getActivityFeed = async (req, res, next) => {
     const userId = req.user.id;
 
     const [notifications, bids, foodOrders, bookings, messages, supportCases, restaurantSupportCases] = await Promise.all([
-      loadActivitySource('notifications', () => queryActivityNotifications(userId, sourceLimit)),
+      loadActivitySource('notifications', () => queryActivityNotifications(userId, sourceLimit, req.user)),
       loadActivitySource('bids', () => queryActivityBids(userId, sourceLimit)),
       loadActivitySource('foodOrders', () => queryActivityFoodOrders(userId, sourceLimit)),
       loadActivitySource('bookings', () => queryActivityBookings(userId, sourceLimit)),
@@ -2311,8 +2326,8 @@ exports.createPaymentRequest = async (req, res, next) => {
     ).trim();
     const directProofLink = normalizeHttpsUrl(directProofLinkValue);
     const requesterId = String(req.user.id);
-    const payerId = req.body.payerId || req.body.payer_id || null;
-    const payeeId = req.body.payeeId || req.body.payee_id || req.user.id;
+    let payerId = req.body.payerId || req.body.payer_id || null;
+    let payeeId = req.body.payeeId || req.body.payee_id || req.user.id;
 
     if (!amountCents) errors.amountCents = 'Amount must be a positive cent value.';
     if (!validSourceTypes.has(sourceType)) errors.sourceType = 'Unsupported payment request source.';
@@ -2327,10 +2342,159 @@ exports.createPaymentRequest = async (req, res, next) => {
     if (Object.keys(errors).length) {
       return res.status(400).json({ error: { code: 'validation_failed', fields: errors } });
     }
+    // D-2581: promo fields are server-owned. A client copy in
+    // metadata must never forge a reserved/redeemed promo state.
+    for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy',
+      'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents',
+      'marketplaceOrderId', 'guaranteeStatus', 'paymentGuaranteed',
+      'checkoutTaxSnapshot']) {
+      delete clientMetadata[key];
+    }
+    const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
+      ? req.body.promoCode.trim() : null;
+    let manualPromo = null;
+    if (promoCode) {
+      const idempotencyKey = req.get?.('Idempotency-Key') || req.body.idempotencyKey || req.body.idempotency_key || null;
+      const currencyCode = String(req.body.currencyCode || req.body.currency_code || 'USD').toUpperCase();
+      if (sourceType !== 'other' || settlementMode !== 'manual_direct'
+        || currencyCode !== 'USD' || !idempotencyKey
+        || (payerId && String(payerId) !== requesterId)
+        || String(payeeId) !== requesterId
+        || !(req.body.sourceId || req.body.source_id)) {
+        return res.status(400).json({ error: { code: 'promo_manual_invalid',
+          message: 'A promo code on a manual payment record requires your own marketplace cart, manual settlement, USD, and an idempotency key.',
+          fields: { promoCode: 'Promo code cannot be applied to this payment record.' } } });
+      }
+      try {
+        manualPromo = await require('../services/manualProofPromoService')
+          .evaluateManualProofPromo(pool, {
+            userId: req.user.id,
+            cartId: req.body.sourceId || req.body.source_id,
+            body: req.body, code: promoCode, amountCents,
+          });
+      } catch (promoErr) {
+        if (promoErr?.code === 'checkout_currency_unsupported') {
+          return res.status(promoErr.status || 409).json({
+            error: { code: promoErr.code, message: promoErr.message } });
+        }
+        if (promoErr && typeof promoErr.code === 'string'
+          && (promoErr.code.startsWith('promo_'))) {
+          return res.status(promoErr.status || promoErr.statusCode || 409).json({
+            error: { code: promoErr.code, message: promoErr.message,
+              fields: { promoCode: promoErr.message } } });
+        }
+        throw promoErr;
+      }
+    }
+    // D-3171: checkout outside-payment is server-priced and
+    // seller-addressed, never an orderless self-record. The amount
+    // must equal the priced cart total (minus promo), the payee is
+    // the single seller's owner (who alone can confirm), proof is
+    // required up front, and any pending card intent for the cart
+    // retires first so the buyer cannot pay twice.
+    let checkoutManual = null;
+    if (req.body.checkoutCart === true) {
+      const idempotencyKey = req.get?.('Idempotency-Key') || req.body.idempotencyKey || req.body.idempotency_key || null;
+      const currencyCode = String(req.body.currencyCode || req.body.currency_code || 'USD').toUpperCase();
+      const proofCode = String(clientMetadata.confirmationCode || '').trim();
+      const proofRef = String(clientMetadata.proofLink || directProofLink || '').trim();
+      if (req.isImpersonated) {
+        return res.status(403).json({ error: { code: 'impersonation_blocked',
+          message: 'Impersonated sessions cannot record checkout payments.' } });
+      }
+      if (sourceType !== 'other' || settlementMode !== 'manual_direct'
+        || currencyCode !== 'USD' || !idempotencyKey
+        || !(req.body.sourceId || req.body.source_id)) {
+        return res.status(400).json({ error: { code: 'checkout_manual_invalid',
+          message: 'A checkout payment record requires your cart, manual settlement, USD, and an idempotency key.' } });
+      }
+      if (!proofCode && !proofRef) {
+        return res.status(400).json({ error: { code: 'checkout_manual_proof_required',
+          message: 'Add a confirmation reference or proof link for the outside payment.',
+          fields: { proof: 'Confirmation reference or proof link is required.' } } });
+      }
+      const cartId = req.body.sourceId || req.body.source_id;
+      const manualSvc = require('../services/manualProofPromoService');
+      let priced;
+      try {
+        priced = manualPromo ? manualPromo.priced
+          : await manualSvc.priceManualProofCart(pool, { userId: req.user.id, cartId, body: req.body });
+      } catch (priceErr) {
+        return res.status(priceErr.status || priceErr.statusCode || 409).json({
+          error: { code: priceErr.code || 'checkout_manual_unpriceable', message: priceErr.message } });
+      }
+      const expectedCents = priced.totalCents - (manualPromo ? manualPromo.evaluation.discountCents : 0);
+      if (amountCents !== expectedCents) {
+        return res.status(409).json({ error: { code: 'checkout_manual_amount_mismatch',
+          message: 'The recorded amount must equal the checkout total.' } });
+      }
+      if (!priced.allItemsHaveSeller || priced.sellerBusinessIds.length !== 1
+        || priced.sellerOwnerIds.length !== 1) {
+        return res.status(409).json({ error: { code: 'checkout_manual_multi_seller',
+          message: 'Outside payment is available for single-seller carts only; pay by card for this cart.' } });
+      }
+      if (String(priced.sellerOwnerIds[0]) === String(req.user.id)) {
+        return res.status(409).json({ error: { code: 'self_purchase_blocked',
+          message: 'You cannot buy from your own business.' } });
+      }
+      const { rows: openManual } = await pool.query(
+        `SELECT id, idempotency_key FROM main_app_payment_requests
+          WHERE source_type = 'other' AND source_id = $1
+            AND settlement_mode = 'manual_direct'
+            AND status IN ('requested', 'viewed')
+            AND (payer_id = $2 OR requester_id = $2)
+          LIMIT 1`, [String(cartId), req.user.id]);
+      if (openManual.length && String(openManual[0].idempotency_key || '') !== String(idempotencyKey)) {
+        return res.status(409).json({ error: { code: 'checkout_manual_open',
+          message: 'An outside-payment record is already open for this cart.' } });
+      }
+      // Duplicate proof refuses before anything retires, so the
+      // buyer keeps their card checkout when proof was reused.
+      try {
+        const subordersSvc = require('../services/marketplaceSuborders');
+        const fingerprints = subordersSvc.proofFingerprints({
+          proofLink: proofRef || null, confirmationCode: proofCode || null,
+          provider: req.body.externalProvider || req.body.external_provider || null,
+          payerId: req.user.id, payeeId: priced.sellerOwnerIds[0],
+          amountMinor: amountCents, currencyCode: 'USD',
+        });
+        const duplicate = await subordersSvc.findDuplicateManualProof(pool, fingerprints);
+        if (duplicate) {
+          const { rows: [owner] } = await pool.query(
+            'SELECT requester_id, idempotency_key FROM main_app_payment_requests WHERE id = $1',
+            [duplicate.payment_request_id]);
+          const isReplay = owner
+            && String(owner.requester_id) === String(req.user.id)
+            && String(owner.idempotency_key || '') === String(idempotencyKey);
+          if (!isReplay) {
+            return res.status(409).json({ error: {
+              code: 'checkout_manual_duplicate_proof',
+              message: 'This payment proof was already used for another order.',
+              fields: { proof: 'This payment proof was already used for another order.' } } });
+          }
+        }
+      } catch (dupErr) {
+        if (dupErr && dupErr.code === 'checkout_manual_duplicate_proof') throw dupErr;
+        // Pre-migration databases have no fingerprint table yet; the
+        // in-transaction check remains authoritative once it exists.
+        if (!dupErr || dupErr.code !== '42P01') throw dupErr;
+      }
+      // Retire pending card orders for this cart (verified cancel).
+      const checkoutCtrl = require('./cartCheckoutController');
+      const pendings = await checkoutCtrl.listPendingOrders(cartId, req.user.id);
+      for (const pending of pendings) {
+        await checkoutCtrl.retirePendingOrder(pending, 'checkout_manual_payment_chosen');
+      }
+      payerId = req.user.id;
+      payeeId = priced.sellerOwnerIds[0];
+      checkoutManual = { priced, cartId, sellerBusinessId: priced.sellerBusinessIds[0] };
+    }
     // Decision 9: the client-sent business id must match the server-derived one.
-    const businessCheck = await verifyPaymentRequestBusiness(req.body.businessId ?? req.body.business_id, {
-      sourceType, sourceId: req.body.sourceId || req.body.source_id || null, payeeId,
-    });
+    const businessCheck = checkoutManual
+      ? { ok: true, businessId: checkoutManual.sellerBusinessId }
+      : await verifyPaymentRequestBusiness(req.body.businessId ?? req.body.business_id, {
+        sourceType, sourceId: req.body.sourceId || req.body.source_id || null, payeeId,
+      });
     if (!businessCheck.ok) {
       return res.status(400).json({ error: { code: businessCheck.code, message: 'The business does not match this payment request.', fields: { businessId: 'The business does not match this payment request.' } } });
     }
@@ -2353,8 +2517,52 @@ exports.createPaymentRequest = async (req, res, next) => {
         noChargeCreated: true,
         ...clientMetadata,
         ...(directProofLink ? { proofLink: directProofLink } : {}),
+        ...(checkoutManual ? {
+          checkoutCart: true,
+          checkoutLines: checkoutManual.priced.lines,
+          sellerBusinessId: checkoutManual.sellerBusinessId,
+          checkoutTotalCents: checkoutManual.priced.totalCents,
+          guaranteeStatus: 'not_guaranteed',
+          paymentGuaranteed: false,
+          checkoutTaxSnapshot: checkoutManual.priced.taxSnapshot || null,
+        } : {}),
+        ...(manualPromo ? {
+          promoCode: manualPromo.evaluation.code,
+          promoDiscountCents: manualPromo.evaluation.discountCents,
+          promoFundedBy: manualPromo.evaluation.fundedBy,
+          promoStatus: 'reserved',
+          promoSubtotalCents: manualPromo.priced.subtotalCents,
+          promoTotalBeforeDiscountCents: manualPromo.priced.totalCents,
+        } : {}),
         clientMetadata,
       },
+      ...((manualPromo || checkoutManual) ? {
+        expiresAt: new Date(Date.now()
+          + require('../services/manualProofPromoService').MANUAL_PROOF_PROMO_TTL_DAYS * 86400000),
+        onCreate: async (client, row) => {
+          if (manualPromo) {
+            await require('../services/manualProofPromoService')
+              .reserveManualProofPromo(client, {
+                userId: req.user.id, paymentRequest: row, code: promoCode,
+                priced: manualPromo.priced, evaluation: manualPromo.evaluation,
+              });
+          }
+          if (checkoutManual) {
+            // Full order record in the same transaction: parent +
+            // suborder + items + stock reserve + proof fingerprint.
+            await require('../services/marketplaceManualOrder')
+              .createManualOrderInTransaction(client, {
+                paymentRequest: row, userId: req.user.id,
+                priced: checkoutManual.priced,
+                discountCents: manualPromo ? manualPromo.evaluation.discountCents : 0,
+                provider: req.body.externalProvider || req.body.external_provider || null,
+                confirmationCode: String(clientMetadata.confirmationCode || '').trim() || null,
+                proofLink: directProofLink
+                  || String(clientMetadata.proofLink || '').trim() || null,
+              });
+          }
+        },
+      } : {}),
     });
 
     return res.status(202).json({
@@ -2494,6 +2702,36 @@ exports.confirmPaymentRequest = async (req, res, next) => {
       proofLink: directProofAttachment ? null : (proofLink || null),
       proofAttachment: directProofAttachment,
       note: note || null,
+      // D-2581: a held manual-proof promo redeems in the same
+      // transaction as the confirmation; no promo is a no-op.
+      onConfirm: async (client, row) => {
+        await require('../services/manualProofPromoService')
+          .redeemManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id });
+        const manualOrderSvc = require('../services/marketplaceManualOrder');
+        if (confirmationCode || proofLink) {
+          await manualOrderSvc.updateManualProofInTransaction(client, {
+            paymentRequest: row, confirmationCode: confirmationCode || null,
+            proofLink: proofLink || null,
+          });
+        }
+        await manualOrderSvc.confirmManualOrderInTransaction(client, {
+          paymentRequest: row, actorUserId: req.user.id });
+        // D-3171: seller-confirmed outside payment clears exactly
+        // the priced lines from the buyer's cart, in this transaction.
+        const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
+        if (meta.checkoutCart && Array.isArray(meta.checkoutLines)) {
+          for (const line of meta.checkoutLines) {
+            await client.query(
+              `UPDATE shopping_cart_items SET quantity = quantity - $3
+                WHERE cart_id = $1 AND product_id = $2 AND quantity > $3`,
+              [row.source_id, line.productId, line.quantity]);
+            await client.query(
+              `DELETE FROM shopping_cart_items
+                WHERE cart_id = $1 AND product_id = $2 AND quantity <= $3`,
+              [row.source_id, line.productId, line.quantity]);
+          }
+        }
+      },
     });
 
     if (!request) {
@@ -2515,6 +2753,50 @@ exports.confirmPaymentRequest = async (req, res, next) => {
       },
       paymentRequest: await presentPaymentRequest(request),
       message: 'Payment receipt confirmed in the app.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.cancelPaymentRequest = async (req, res, next) => {
+  try {
+    const requestId = Number.parseInt(String(req.params.requestId), 10);
+    if (!Number.isFinite(requestId) || requestId <= 0) {
+      return res.status(400).json({
+        error: { code: 'validation_failed', fields: { requestId: 'Valid request ID is required.' } },
+      });
+    }
+    const request = await mainAppContracts.cancelPaymentRequest({
+      requestId,
+      userId: req.user.id,
+      // D-2581: cancelling releases a held manual-proof promo in the
+      // same transaction; no promo is a no-op.
+      onCancel: async (client, row) => {
+        await require('../services/manualProofPromoService')
+          .releaseManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id });
+        await require('../services/marketplaceManualOrder')
+          .cancelManualOrderInTransaction(client, { paymentRequest: row });
+      },
+    });
+    if (!request) {
+      return res.status(404).json({
+        error: {
+          code: 'payment_request_not_cancellable',
+          message: 'Payment request was not found, already settled, or you are not a participant.',
+        },
+      });
+    }
+    return res.json({
+      contract: {
+        version: 'main-payment-request-v1',
+        generatedAt: new Date().toISOString(),
+        moneyMoved: false,
+        processorPaymentCreated: false,
+        cancelled: true,
+      },
+      paymentRequest: await presentPaymentRequest(request),
+      message: 'Payment record cancelled. Any held promo code was released.',
     });
   } catch (err) {
     next(err);
@@ -2583,6 +2865,31 @@ exports.submitPaymentProof = async (req, res, next) => {
       });
     }
 
+    // Duplicate proof on a checkout manual order refuses here too,
+    // before the record's fingerprints move.
+    const { rows: [existingRequest] } = await pool.query(
+      `SELECT id, payer_id, payee_id, amount_cents, external_provider, metadata
+         FROM main_app_payment_requests
+        WHERE id = $1 AND payer_id = $2 AND status IN ('requested', 'viewed')`,
+      [requestId, req.user.id]);
+    if (existingRequest?.metadata?.checkoutCart) {
+      try {
+        await require('../services/marketplaceManualOrder')
+          .updateManualProofInTransaction(pool, {
+            paymentRequest: existingRequest,
+            provider: existingRequest.external_provider,
+            confirmationCode: confirmationCode || null,
+            proofLink: proofLink || proofAttachment?.url || null,
+          });
+      } catch (dupErr) {
+        if (dupErr && dupErr.code === 'checkout_manual_duplicate_proof') {
+          return res.status(409).json({ error: {
+            code: dupErr.code, message: dupErr.message,
+            fields: { proof: dupErr.message } } });
+        }
+        throw dupErr;
+      }
+    }
     const request = await mainAppContracts.submitPaymentProof({
       requestId,
       userId: req.user.id,
@@ -2864,10 +3171,10 @@ exports.getDisputeRefunds = async (req, res, next) => {
       `SELECT d.id, d.source_type, d.source_id, d.transaction_reference, d.reason, d.details, d.refund_method,
               d.requested_refund_cents, d.currency_code, d.status, d.support_ticket_uuid,
               d.opened_at, d.resolved_at,
-              t.ticket_number AS support_ticket_number,
+              t.case_number AS support_ticket_number,
               t.status AS support_ticket_status
          FROM main_app_payment_disputes d
-         LEFT JOIN support_tickets t ON t.id = d.support_ticket_uuid
+         LEFT JOIN support_conversations t ON t.id = d.support_ticket_uuid OR t.support_ticket_id = d.support_ticket_uuid
         WHERE d.user_id = $1
         ORDER BY d.opened_at DESC
         LIMIT 100`,
@@ -2895,7 +3202,7 @@ exports.getDisputeRefunds = async (req, res, next) => {
           id: String(row.support_ticket_uuid),
           ticketNumber: row.support_ticket_number === null ? null : Number(row.support_ticket_number),
           status: row.support_ticket_status || null,
-          actionUrl: `/support/my-tickets/${row.support_ticket_uuid}`,
+          actionUrl: `/support/cases/${row.support_ticket_uuid}`,
         } : null,
         openedAt: toIso(row.opened_at),
         resolvedAt: toIso(row.resolved_at),
@@ -2941,14 +3248,13 @@ exports.createDisputeRefund = async (req, res, next) => {
       );
       const user = userRows[0] || {};
       const userName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || 'OxSteed user';
-      const supportTicket = await createLinkedSupportTicket(client, {
+      const supportTicket = await createSupportCase(client, {
         userId: req.user.id,
         name: userName,
         email: user.email || req.user.email || 'support@oxsteed.com',
         subject: `Refund request: ${normalizedSourceType}`,
         category: 'refund_dispute',
         priority: 'normal',
-        source: 'direct',
         metadata: {
           source: 'main_app_payment_dispute',
           sourceType: normalizedSourceType,
@@ -2959,7 +3265,7 @@ exports.createDisputeRefund = async (req, res, next) => {
           currencyCode,
           app: 'oxsteed-main',
         },
-        initialMessage: [
+        message: [
           `A refund/dispute request was opened from OxSteed Main.`,
           `Source: ${normalizedSourceType}`,
           sourceId ? `Source ID: ${sourceId}` : null,
@@ -3406,33 +3712,29 @@ exports.createSupportReport = async (req, res, next) => {
     const priority = /payment|safety|fraud|charge|refund/i.test(category) ? 'high' : 'normal';
     const subject = `OxSteed Main report: ${category}`;
 
-    const ticketResult = await pool.query(
-      `INSERT INTO support_tickets
-        (user_id, name, email, subject, category, priority, source, metadata, client_request_id)
-       VALUES ($1, $2, $3, $4, $5, $6, 'direct', $7, $8)
-       ON CONFLICT (client_request_id)
-       WHERE client_request_id IS NOT NULL DO NOTHING
-       RETURNING id, ticket_number, status, priority, created_at`,
-      [
-        req.user.id,
-        name,
-        email,
+    // One Case: the report opens a support case through the single
+    // creation path (which writes the first message and resolves
+    // clientRequestId replays). The response keeps its ticket-era
+    // shape; ticket_number is the case number.
+    let ticket;
+    try {
+      ticket = await createSupportCase(pool, {
+        userId: req.user.id,
         subject,
-        category.toLowerCase().replace(/\s+/g, '_'),
+        message: details,
+        category: category.toLowerCase().replace(/\s+/g, '_'),
         priority,
-        JSON.stringify({ app: 'oxsteed-main-ios', category }),
-        clientRequestId,
-      ]
-    );
-    let ticket = ticketResult.rows[0];
-    if (!ticket && clientRequestId) {
-      const replay = await pool.query(
-        `SELECT id, ticket_number, status, priority, created_at
-           FROM support_tickets WHERE client_request_id = $1`,
-        [clientRequestId]
-      );
-      ticket = replay.rows[0];
-      if (!ticket) return res.status(409).json({ error: { code: 'retry_recovery_failed', message: 'Support report retry could not be recovered.' } });
+        metadata: { app: 'oxsteed-main-ios', category, reporter_name: name, reporter_email: email },
+        clientRequestId: clientRequestId || null,
+        clientMessageId: clientRequestId || null,
+      });
+    } catch (caseError) {
+      if (clientRequestId) {
+        return res.status(409).json({ error: { code: 'retry_recovery_failed', message: 'Support report retry could not be recovered.' } });
+      }
+      throw caseError;
+    }
+    if (ticket.replayed) {
       return res.status(200).json({
         idempotent: true,
         ticket: {
@@ -3445,19 +3747,9 @@ exports.createSupportReport = async (req, res, next) => {
       });
     }
 
-    const messageResult = await pool.query(
-      `INSERT INTO support_messages
-        (ticket_id, sender_id, sender_name, sender_email, content, is_internal, is_from_admin, client_message_id)
-       VALUES ($1, $2, $3, $4, $5, FALSE, FALSE, $6)
-       ON CONFLICT (ticket_id, client_message_id)
-       WHERE client_message_id IS NOT NULL DO NOTHING
-       RETURNING id`,
-      [ticket.id, req.user.id, name, email, details, clientRequestId]
-    );
-
     scheduleSupportMessageNotifications({
       ticketId: ticket.id,
-      messageId: messageResult.rows[0]?.id,
+      messageId: ticket.messageId,
       body: details,
       title: 'New support report',
     });

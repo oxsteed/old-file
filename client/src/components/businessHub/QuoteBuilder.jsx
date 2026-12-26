@@ -51,8 +51,27 @@ function QuoteBuilderContent({ businessId }) {
   };
 
   const sendQuote = async (id) => {
-    try { await api.post(`/businesses/${businessId}/quotes/${id}/send`); toast.success(t('businessQuotes.toastSent')); load(); }
+    try {
+      const res = await api.post(`/businesses/${businessId}/quotes/${id}/send`);
+      // Shown once (D-2822): copy the minted link now; it cannot be
+      // read back later, only replaced through the copy-link rotation.
+      if (res.data?.token) copyLink(res.data.token);
+      toast.success(t('businessQuotes.toastSentLinkCopied'));
+      load();
+    }
     catch { toast.error(t('businessQuotes.toastSendFailed')); }
+  };
+
+  const copyFreshLink = async (id) => {
+    try {
+      const res = await api.post(`/businesses/${businessId}/quotes/${id}/link`);
+      if (res.data?.token) {
+        copyLink(res.data.token);
+        setCopied(id);
+        setTimeout(() => setCopied(null), 2000);
+        toast.success(t('businessQuotes.toastLinkRotated'));
+      }
+    } catch { toast.error(t('businessQuotes.toastSendFailed')); }
   };
 
   const deleteQuote = async (id) => {
@@ -159,7 +178,7 @@ function QuoteBuilderContent({ businessId }) {
               <div style={{ fontWeight: 700, fontSize: '1.1rem', whiteSpace: 'nowrap' }}>${(q.total_cents / 100).toFixed(2)}</div>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 {q.status === 'draft' && <button onClick={() => sendQuote(q.id)} title={t('businessQuotes.actions.send')} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: '#3b82f6' }} data-track="ui.2ef93d209d.7"><Send size={16} /></button>}
-                {q.token && <button onClick={() => copyLink(q.token)} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted-text)' }} data-track="ui.2ef93d209d.8">{copied === q.token ? <Check size={16} color="#10b981" /> : <Copy size={16} />}</button>}
+                {q.status !== 'draft' && q.tokenOnFile && <button onClick={() => copyFreshLink(q.id)} title={t('businessQuotes.actions.copyLink')} aria-label={t('businessQuotes.actions.copyLink')} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted-text)' }} data-track="ui.2ef93d209d.8">{copied === q.id ? <Check size={16} color="#10b981" /> : <Copy size={16} />}</button>}
                 {/* G5R-B1: sent quote content is locked server-side; only drafts edit. */}
                 {q.status === 'draft' && <button onClick={() => { setEditing(q); const items = (q.line_items || []).map(l => ({ ...l, unit_price_cents: (l.unit_price_cents / 100).toFixed(2) })); setForm({ client_name: q.client_name, client_email: q.client_email || '', title: q.title, line_items: items.length ? items : [emptyLine()], tax_rate: q.tax_rate || 0, valid_until: q.valid_until?.split('T')[0] || '', standard_terms: q.standard_terms || '' }); setView('form'); }} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: 'var(--muted-text)' }} data-track="ui.2ef93d209d.9"><FileText size={16} /></button>}
                 <button onClick={() => deleteQuote(q.id)} title={t('businessQuotes.deleteConfirm')} style={{ padding: '0.4rem', border: 'none', background: 'transparent', cursor: 'pointer', color: '#ef4444' }} data-track="ui.2ef93d209d.10"><Trash2 size={16} /></button>

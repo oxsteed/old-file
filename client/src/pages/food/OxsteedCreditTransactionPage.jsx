@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -18,11 +18,13 @@ import Navbar from '../../components/Navbar';
 import Footer from '../../components/Footer';
 import PageMeta from '../../components/PageMeta';
 import { getOxsteedCreditTransaction } from '../../api/oxsteedCredit';
-import { formatCreditMinorUnits } from '../../lib/creditCurrency';
+import { formatStatementMoney } from '../../lib/creditStatementFormat';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import './OxsteedCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
 
-const money = formatCreditMinorUnits;
 
 function dateTime(value, t) {
   return formatCreditDateTime(value, t('noDate'), t.lng);
@@ -82,35 +84,51 @@ function referenceLabel(value, t) {
 }
 
 export default function OxsteedCreditTransactionPage() {
-  const { t } = useTranslation('credit');
+  const { transactionId } = useParams();
+  const [searchParams] = useSearchParams();
+  return <CreditTransactionContent key={JSON.stringify([transactionId, searchParams.get('currency') || 'USD'])} />;
+}
+
+function CreditTransactionContent() {
+  const { t, i18n } = useTranslation('credit');
   const { transactionId } = useParams();
   const [searchParams] = useSearchParams();
   const currencyCode = searchParams.get('currency') || 'USD';
   const [transaction, setTransaction] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const requestVersion = useRef(0);
 
   const load = async () => {
+    const version = ++requestVersion.current;
     setLoading(true);
     setError('');
+    setTransaction(null);
     try {
-      setTransaction(await getOxsteedCreditTransaction(transactionId, { currencyCode }));
+      const current = await getOxsteedCreditTransaction(transactionId, { currencyCode });
+      if (version === requestVersion.current) setTransaction(current);
     } catch (requestError) {
+      if (version !== requestVersion.current) return;
       const message = errorMessage(requestError, t);
       setError(message);
       toast.error(message);
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   };
 
   useEffect(() => {
     load();
+    return () => { requestVersion.current += 1; };
   }, [transactionId, currencyCode]);
 
-  const printReceipt = () => window.print();
+  const printReceipt = () => { if (!loading && !error && transaction) window.print(); };
   const positive = transaction?.direction === 'credit';
   const currency = transaction?.currencyCode || currencyCode;
+  const language = i18n.resolvedLanguage || i18n.language || 'en';
+  const money = (amount, code) => formatStatementMoney(amount, code, language);
+  const signedAmount = Number.isSafeInteger(transaction?.amountCents)
+    ? (positive ? transaction.amountCents : -transaction.amountCents) : null;
   const orderPath = transaction?.orderId ? `/food/orders/${transaction.orderId}` : null;
   // Group 13 Slice 4b (659): the server only exposes an original transaction
   // the customer can open, so this link never dead-ends.
@@ -122,7 +140,7 @@ export default function OxsteedCreditTransactionPage() {
     <>
       <PageMeta title={t('transactionReceipt')} description={t('transactionDescription')} noIndex />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-transaction">
         <div className="ox-credit-shell">
           <Link to="/oxsteed-credit" className="ox-credit-back"><ArrowLeft size={16} /> {t('backToCredit')}</Link>
           <header className="ox-credit-hero">
@@ -131,7 +149,7 @@ export default function OxsteedCreditTransactionPage() {
               <h1>{t('transactionReceipt')}</h1>
               <p>{t('transactionDescription')}</p>
             </div>
-            <button type="button" className="ox-credit-refresh ox-credit-print-button" onClick={printReceipt} disabled={!transaction}><Printer size={16} /> {t('printPdf')}</button>
+            <button type="button" className="ox-credit-refresh ox-credit-print-button" onClick={printReceipt} disabled={loading || Boolean(error) || !transaction}><Printer size={16} /> {t('printPdf')}</button>
           </header>
 
           {loading ? <div className="ox-credit-loading">{t('loadingTransaction')}</div> : error ? (
@@ -146,13 +164,13 @@ export default function OxsteedCreditTransactionPage() {
               <section className={`ox-credit-receipt-card ${positive ? 'positive' : 'negative'}`}>
                 <div className="ox-credit-receipt-top">
                   <span className="ox-credit-receipt-icon">{positive ? <ArrowDownLeft size={22} /> : <ArrowUpRight size={22} />}</span>
-                  <div><p className="ox-credit-eyebrow">{transactionLabel(transaction, t)}</p><strong>{positive ? '+' : '-'}{money(transaction.amountCents, currency)}</strong><span>{dateTime(transaction.postedAt || transaction.createdAt, t)}</span></div>
+                  <div><p className="ox-credit-eyebrow">{transactionLabel(transaction, t)}</p><strong><bdi dir="ltr">{positive && signedAmount !== null ? '+' : ''}{money(signedAmount, currency)}</bdi></strong><span>{dateTime(transaction.postedAt || transaction.createdAt, t)}</span></div>
                   <span className="ox-credit-receipt-status"><ShieldCheck size={14} /> {t('posted')}</span>
                 </div>
                 <div className="ox-credit-receipt-grid">
                   <div><span>{t('currencyLabel')}</span><strong>{currency}</strong></div>
                   <div><span>{t('activityType')}</span><strong>{transactionLabel(transaction, t)}</strong></div>
-                  <div><span>{t('balanceAfter')}</span><strong>{money(transaction.balanceAfterCents, currency)}</strong></div>
+                  <div><span>{t('balanceAfter')}</span><strong><bdi dir="ltr">{money(transaction.balanceAfterCents, currency)}</bdi></strong></div>
                   <div><span>{t('transactionId')}</span><strong>{transaction.id}</strong></div>
                 </div>
               </section>

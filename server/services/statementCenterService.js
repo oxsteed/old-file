@@ -20,7 +20,7 @@
  *                     { currency, amountCents } or null. Missing data is an
  *                     explicit null ('unavailable' in the UI), never a
  *                     reassuring zero. Unlike currencies are never combined.
- *   scopes          — per (account, currency) detail driving the preview modal
+ *   scopes          — account and currency detail, with issued months and revised figures
  *
  * Summary terminology per product (mirrors the statement services):
  * - OxSteed Credit / Restaurant Credit: current balance, last-period
@@ -43,6 +43,7 @@
  */
 
 const pool = require('../db');
+const businessCurrencies = require('./statementBusinessCurrencies');
 const logger = require('../utils/logger');
 const { assessDatasetFreshness } = require('./statementFreshness');
 
@@ -52,6 +53,7 @@ const CURRENCY_PATTERN = /^[A-Z]{3}$/;
 function amount(currency, amountCents) {
   const code = String(currency || '').toUpperCase();
   if (!CURRENCY_PATTERN.test(code)) return null;
+  if (amountCents == null) return null;
   const cents = Number(amountCents);
   if (!Number.isSafeInteger(cents)) return null;
   return { currency: code, amountCents: cents };
@@ -72,6 +74,7 @@ function docNumber(document, path) {
     if (!node || typeof node !== 'object') return null;
     node = node[key];
   }
+  if (node == null) return null;
   const value = Number(node);
   return Number.isSafeInteger(value) ? value : null;
 }
@@ -113,55 +116,99 @@ async function creditRailEnabled() {
   }
 }
 
-async function latestCreditDocuments(userId, product) {
-  // Newest issued document per currency for this customer/product.
-  const { rows } = await pool.query(
-    `SELECT id, currency_code, period_from, period_to, document
-       FROM credit_statement_documents
-      WHERE customer_id = $1 AND product = $2
-      ORDER BY period_to DESC, currency_code ASC`,
-    [userId, product]);
-  const byCurrency = new Map();
+// Keep the original archive ID for the version chain. Monthly figures come
+// from the highest published revision, even when its PDF is still rendering.
+// Only the compact totals below leave this service, never the source rows.
+function revisionJoin(foreignKey) {
+  return `LEFT JOIN LATERAL (
+    SELECT v.id, v.document #> '{totals,revised}' AS revised, a.state
+      FROM statement_amendment_versions v
+      LEFT JOIN statement_artifacts a ON a.id = v.artifact_id
+     WHERE v.${foreignKey} = d.id
+     ORDER BY v.revision_number DESC, v.id DESC LIMIT 1
+  ) revision ON true`;
+}
+
+function indexDocuments(rows, accountColumn, product) {
+  const documents = new Map();
   for (const row of rows) {
-    if (!byCurrency.has(row.currency_code)) byCurrency.set(row.currency_code, row);
+    const key = `${row[accountColumn]}:${row.currency_code}`;
+    if (!documents.has(key)) documents.set(key, { ...row, months: [] });
+    const corrected = Boolean(row.version_id);
+    const value = (original, revised) => corrected
+      ? docNumber(row.revised, revised) : docNumber(row.document, original);
+    const figures = product === 'helper_earnings' ? {
+      earned: value('postedEarningsCents', 'postedMinor'),
+      settled: value('settledPayoutsCents', 'settledMinor'),
+      payable: value('closingPayableCents', 'closingMinor'),
+    } : product === 'business' ? {
+      invoiced: value('receivables.invoicedCents', 'invoicedMinor'),
+      outstanding: value('receivables.closingOutstandingCents', 'closingMinor'),
+    } : product === 'restaurant_settlement' ? {
+      outstanding: value('closingBalanceCents', 'closingMinor'),
+    } : {
+      opening: value('openingBalanceCents', 'openingMinor'),
+      closing: value('closingBalanceCents', 'closingMinor'),
+    };
+    documents.get(key).months.push({
+      period: periodMonth(row.period_to), corrected, figures,
+      preparing: corrected && row.version_state !== 'ready',
+    });
   }
-  return byCurrency;
+  return documents;
+}
+
+async function latestCreditDocuments(userId, product) {
+  const { rows } = await pool.query(
+    `SELECT d.id, d.account_id, d.currency_code, d.period_to, d.document,
+            revision.id AS version_id, revision.revised, revision.state AS version_state
+       FROM credit_statement_documents d
+       ${revisionJoin('original_document_id')}
+      WHERE d.customer_id = $1 AND d.product = $2
+      ORDER BY d.period_to DESC, d.currency_code ASC`,
+    [userId, product]);
+  return indexDocuments(rows, 'account_id', product);
 }
 
 async function creditPreparing(userId, product) {
   const { rows } = await pool.query(
-    `SELECT 1 FROM statement_account_jobs
-      WHERE customer_id = $1 AND product = $2 AND state = ANY($3::varchar[])
-      LIMIT 1`,
+    `SELECT DISTINCT account_id, currency_code FROM statement_account_jobs
+      WHERE customer_id = $1 AND product = $2 AND state = ANY($3::varchar[])`,
     [userId, product, PREPARING_JOB_STATES]);
-  return rows.length > 0;
+  return new Set(rows.map(row => `${row.account_id}:${row.currency_code}`));
 }
 
 // ── Product builders ─────────────────────────────────────────────────────────
 
 async function buildOxsteedCredit(userId) {
   const { rows: accounts } = await pool.query(
-    `SELECT id, currency_code, balance_cents, status
+    `SELECT id, currency_code, balance_cents, status, created_at
        FROM oxsteed_credit_accounts
       WHERE account_type = 'customer_wallet' AND customer_id = $1
       ORDER BY currency_code ASC`,
     [userId]);
-  const active = accounts.filter((account) => account.status === 'active');
-  const hasAccount = active.length > 0;
+  const documents = await latestCreditDocuments(userId, 'oxsteed');
+  const visible = accounts.filter((account) => account.status === 'active'
+    || documents.has(`${account.id}:${account.currency_code}`));
+  const hasAccount = visible.length > 0;
   const setupState = hasAccount ? 'ready' : (await creditRailEnabled() ? 'setup_needed' : 'unavailable');
 
-  const documents = await latestCreditDocuments(userId, 'oxsteed');
-  const preparing = hasAccount && documents.size === 0 ? await creditPreparing(userId, 'oxsteed') : false;
+  const preparing = visible.some(row => !documents.has(`${row.id}:${row.currency_code}`))
+    ? await creditPreparing(userId, 'oxsteed') : new Set();
 
-  const scopes = active.map((account) => {
-    const document = documents.get(account.currency_code);
-    const status = document ? 'ready' : (preparing ? 'preparing' : 'none');
+  const scopes = visible.map((account) => {
+    const key = `${account.id}:${account.currency_code}`;
+    const document = documents.get(key);
+    const status = document ? 'ready' : (preparing.has(key) ? 'preparing' : 'none');
     return {
       scopeKey: `oxsteed:${account.currency_code}`,
       accountId: String(account.id),
+      firstPeriod: periodMonth(account.created_at),
+      readOnly: account.status !== 'active',
       label: 'OxSteed Credit',
       currency: account.currency_code,
       latestPeriod: document ? periodMonth(document.period_to) : null,
+      months: document?.months || [],
       latestDocumentId: document ? String(document.id) : null,
       statementStatus: status,
       summary: {
@@ -172,7 +219,6 @@ async function buildOxsteedCredit(userId) {
     };
   });
 
-  const latestDoc = [...documents.values()][0] || null;
   return {
     hasAccount,
     setupState,
@@ -187,38 +233,37 @@ async function buildOxsteedCredit(userId) {
 
 async function buildRestaurantCredit(userId) {
   const { rows: wallets } = await pool.query(
-    `SELECT w.id, w.restaurant_id, w.currency_code, w.balance_cents, w.status,
+    `SELECT w.id, w.restaurant_id, w.currency_code, w.balance_cents, w.status, w.created_at,
             fr.display_name AS restaurant_name
        FROM food_customer_wallet_accounts w
        JOIN food_restaurants fr ON fr.id = w.restaurant_id
       WHERE w.customer_id = $1
       ORDER BY fr.display_name ASC, w.currency_code ASC`,
     [userId]);
-  const active = wallets.filter((wallet) => wallet.status === 'active');
-  const hasAccount = active.length > 0;
+  const documents = await latestCreditDocuments(userId, 'restaurant');
+  const visible = wallets.filter((wallet) => wallet.status === 'active'
+    || documents.has(`${wallet.id}:${wallet.currency_code}`));
+  const hasAccount = visible.length > 0;
   // Any signed-in customer can fund a restaurant wallet; no rail flag gates it.
   const setupState = hasAccount ? 'ready' : 'setup_needed';
 
-  const documents = await latestCreditDocuments(userId, 'restaurant');
-  const preparing = hasAccount && documents.size === 0 ? await creditPreparing(userId, 'restaurant') : false;
+  const preparing = visible.some(row => !documents.has(`${row.id}:${row.currency_code}`))
+    ? await creditPreparing(userId, 'restaurant') : new Set();
 
-  const scopes = active.map((wallet) => {
-    // Restaurant wallets are unique per (restaurant, customer); match the
-    // newest document by currency, preferring the wallet's restaurant when
-    // the document carries a restaurant scope.
-    const document = [...documents.values()].find((doc) =>
-      doc.currency_code === wallet.currency_code
-      && (docNumber(doc.document, 'restaurantId') == null
-        || String(doc.document.restaurantId) === String(wallet.restaurant_id)))
-      || documents.get(wallet.currency_code) || null;
-    const status = document ? 'ready' : (preparing ? 'preparing' : 'none');
+  const scopes = visible.map((wallet) => {
+    const key = `${wallet.id}:${wallet.currency_code}`;
+    const document = documents.get(key);
+    const status = document ? 'ready' : (preparing.has(key) ? 'preparing' : 'none');
     return {
       scopeKey: `restaurant:${wallet.restaurant_id}:${wallet.currency_code}`,
       accountId: String(wallet.id),
+      firstPeriod: periodMonth(wallet.created_at),
+      readOnly: wallet.status !== 'active',
       label: String(wallet.restaurant_name || 'Restaurant Credit'),
       currency: wallet.currency_code,
       restaurantId: String(wallet.restaurant_id),
       latestPeriod: document ? periodMonth(document.period_to) : null,
+      months: document?.months || [],
       latestDocumentId: document ? String(document.id) : null,
       statementStatus: status,
       summary: {
@@ -276,12 +321,12 @@ async function buildRestaurantSettlement(userId) {
   const hasAccount = restaurants.length > 0;
   const setupState = hasAccount ? 'ready' : 'unavailable';
 
-  const restaurantIds = restaurants.map((row) => Number(row.id));
+  const restaurantIds = restaurants.filter(row => row.standing !== 'location_reports').map((row) => Number(row.id));
   const liveBalanceIds = restaurants.filter(row => row.standing === 'finance').map(row => Number(row.id));
   const balances = new Map();
   if (liveBalanceIds.length) {
     const { rows } = await pool.query(
-      `SELECT restaurant_id, currency_code, balance_cents
+      `SELECT restaurant_id, currency_code, balance_cents, created_at
          FROM oxsteed_credit_accounts
         WHERE account_type = 'restaurant_sub_bank' AND restaurant_id = ANY($1::bigint[])`,
       [liveBalanceIds]);
@@ -291,18 +336,17 @@ async function buildRestaurantSettlement(userId) {
     }
   }
 
-  const documents = new Map();
+  let documents = new Map();
   if (restaurantIds.length) {
     const { rows } = await pool.query(
-      `SELECT scope_restaurant_id, currency_code, period_to, document, id
-         FROM settlement_statement_documents
+      `SELECT d.scope_restaurant_id, d.currency_code, d.period_to, d.document, d.id,
+              revision.id AS version_id, revision.revised, revision.state AS version_state
+         FROM settlement_statement_documents d
+         ${revisionJoin('settlement_original_document_id')}
         WHERE product = 'restaurant_settlement' AND scope_restaurant_id = ANY($1::bigint[])
         ORDER BY period_to DESC`,
       [restaurantIds]);
-    for (const row of rows) {
-      const key = `${row.scope_restaurant_id}:${row.currency_code}`;
-      if (!documents.has(key)) documents.set(key, row);
-    }
+    documents = indexDocuments(rows, 'scope_restaurant_id', 'restaurant_settlement');
   }
 
   const scopes = [];
@@ -362,11 +406,14 @@ async function buildRestaurantSettlement(userId) {
         }, 0);
       scopes.push({
         scopeKey: `restaurant_settlement:${restaurant.id}:${currency}`,
+        readOnly: restaurant.standing !== 'finance' || !balance,
+        firstPeriod: periodMonth(balance?.created_at),
         businessId: restaurant.business_id == null ? null : String(restaurant.business_id),
         label: String(restaurant.display_name || 'Restaurant'),
         currency,
         restaurantId: String(restaurant.id),
         latestPeriod: document ? periodMonth(document.period_to) : null,
+        months: document?.months || [],
         latestDocumentId: document ? String(document.id) : null,
         statementStatus: document ? 'ready' : 'none',
         summary: {
@@ -392,34 +439,39 @@ async function buildRestaurantSettlement(userId) {
 
 async function buildHelperEarnings(userId) {
   const { rows: [helper] } = await pool.query(
-    `SELECT 1 FROM users WHERE id = $1 AND role = 'helper'
-      UNION
-     SELECT 1 FROM helper_profiles WHERE user_id = $1
-     LIMIT 1`,
+    `SELECT u.created_at, u.is_active,
+            ARRAY(SELECT DISTINCT currency_code FROM jobs WHERE assigned_helper_id = u.id
+                  AND currency_code IS NOT NULL ORDER BY currency_code) AS currencies
+       FROM users u WHERE u.id = $1 AND (u.role = 'helper'
+         OR EXISTS (SELECT 1 FROM helper_profiles WHERE user_id = u.id)
+         OR EXISTS (SELECT 1 FROM settlement_statement_documents WHERE scope_helper_user_id = u.id)
+         OR EXISTS (SELECT 1 FROM jobs WHERE assigned_helper_id = u.id))`,
     [userId]);
   const hasAccount = Boolean(helper);
   const setupState = hasAccount ? 'ready' : 'unavailable';
 
-  const documents = new Map();
+  let documents = new Map();
   if (hasAccount) {
     const { rows } = await pool.query(
-      `SELECT currency_code, period_to, document, id
-         FROM settlement_statement_documents
+      `SELECT d.scope_helper_user_id, d.currency_code, d.period_to, d.document, d.id,
+              revision.id AS version_id, revision.revised, revision.state AS version_state
+         FROM settlement_statement_documents d
+         ${revisionJoin('settlement_original_document_id')}
         WHERE product = 'helper_earnings' AND scope_helper_user_id = $1
         ORDER BY period_to DESC`,
       [userId]);
-    for (const row of rows) {
-      if (!documents.has(row.currency_code)) documents.set(row.currency_code, row);
-    }
+    documents = indexDocuments(rows, 'scope_helper_user_id', 'helper_earnings');
   }
 
-  const scopes = [...documents.entries()].map(([currency, document]) => {
+  const scopes = [...documents.values()].map(document => {
+    const currency = document.currency_code;
     const doc = document.document || {};
     return {
       scopeKey: `helper_earnings:${currency}`,
       label: 'Helper earnings',
       currency,
       latestPeriod: periodMonth(document.period_to),
+      months: document?.months || [],
       latestDocumentId: String(document.id),
       statementStatus: 'ready',
       summary: {
@@ -429,9 +481,20 @@ async function buildHelperEarnings(userId) {
       },
     };
   });
+  for (const currency of helper?.currencies || []) {
+    if (!scopes.some(scope => scope.currency === currency)) scopes.push({
+      scopeKey: `helper_earnings:${currency}`, label: 'Helper earnings', currency,
+      latestPeriod: null, latestDocumentId: null, statementStatus: 'none',
+      summary: { payable: null, earned: null, settled: null },
+    });
+  }
+  for (const scope of scopes) {
+    scope.firstPeriod = periodMonth(helper.created_at);
+    scope.readOnly = !helper.is_active || !helper.currencies?.includes(scope.currency);
+  }
   if (hasAccount && !scopes.length) {
     scopes.push({
-      scopeKey: 'helper_earnings:pending',
+      scopeKey: 'helper_earnings:pending', readOnly: true,
       label: 'Helper earnings',
       currency: null,
       latestPeriod: null,
@@ -455,37 +518,35 @@ async function buildBusiness(userId) {
   // Mirror the archive: owners, managers with finance access, and explicit
   // statement readers may see their respective business scopes.
   const { rows: candidates } = await pool.query(
-    `SELECT DISTINCT b.id, b.business_name AS name
-            , (b.user_id = $1) AS is_owner
+    `SELECT DISTINCT b.id, b.business_name AS name, b.created_at, b.currency_code, b.is_active, b.deleted_at,
+            ARRAY(${businessCurrencies}) AS currencies, (b.user_id = $1) AS is_owner
        FROM businesses b
        LEFT JOIN business_members bm
          ON bm.business_id = b.id AND bm.member_id = $1 AND bm.status = 'active'
       WHERE b.user_id = $1 OR bm.member_id IS NOT NULL
       ORDER BY b.business_name ASC`,
     [userId]);
-  const { memberHasFinanceRead } = require('./access/financeStanding');
+  const { memberFinanceReadStanding } = require('./access/financeStanding');
   const businesses = [];
   for (const candidate of candidates) {
-    if (candidate.is_owner === true || await memberHasFinanceRead(pool, { businessId: candidate.id, userId, allowDelegated: true })) {
-      businesses.push(candidate);
-    }
+    const standing = candidate.is_owner ? 'finance' : await memberFinanceReadStanding(pool, {
+      businessId: candidate.id, userId, allowDelegated: true,
+    });
+    if (standing) businesses.push({ ...candidate, readOnly: standing === 'issued_statements' });
   }
-  const hasAccount = businesses.length > 0;
-  const setupState = hasAccount ? 'ready' : 'unavailable';
 
   const businessIds = businesses.map((row) => Number(row.id));
-  const documents = new Map();
+  let documents = new Map();
   if (businessIds.length) {
     const { rows } = await pool.query(
-      `SELECT scope_business_id, currency_code, period_to, document, id
-         FROM settlement_statement_documents
+      `SELECT d.scope_business_id, d.currency_code, d.period_to, d.document, d.id,
+              revision.id AS version_id, revision.revised, revision.state AS version_state
+         FROM settlement_statement_documents d
+         ${revisionJoin('settlement_original_document_id')}
         WHERE product = 'business' AND scope_business_id = ANY($1::bigint[])
         ORDER BY period_to DESC`,
       [businessIds]);
-    for (const row of rows) {
-      const key = `${row.scope_business_id}:${row.currency_code}`;
-      if (!documents.has(key)) documents.set(key, row);
-    }
+    documents = indexDocuments(rows, 'scope_business_id', 'business');
   }
 
   const scopes = [];
@@ -494,11 +555,19 @@ async function buildBusiness(userId) {
       .filter((key) => key.startsWith(`${business.id}:`))
       .map((key) => key.split(':')[1])
       .sort();
+    if (!business.readOnly) {
+      for (const currency of business.currencies || []) {
+        if (!currencies.includes(currency)) currencies.push(currency);
+      }
+    }
     if (!currencies.length) {
+      if (business.readOnly) continue;
       scopes.push({
         scopeKey: `business:${business.id}`,
         label: String(business.name || 'Business'),
-        currency: null,
+        currency: business.currency_code || null,
+        firstPeriod: periodMonth(business.created_at),
+        readOnly: business.readOnly || !business.is_active || Boolean(business.deleted_at),
         businessId: String(business.id),
         latestPeriod: null,
         latestDocumentId: null,
@@ -509,15 +578,18 @@ async function buildBusiness(userId) {
     }
     for (const currency of currencies) {
       const document = documents.get(`${business.id}:${currency}`);
-      const receivables = document.document?.receivables || {};
+      const receivables = document?.document?.receivables || {};
       scopes.push({
         scopeKey: `business:${business.id}:${currency}`,
+        firstPeriod: periodMonth(business.created_at),
+        readOnly: business.readOnly || !business.is_active || Boolean(business.deleted_at),
         label: String(business.name || 'Business'),
         currency,
         businessId: String(business.id),
-        latestPeriod: periodMonth(document.period_to),
-        latestDocumentId: String(document.id),
-        statementStatus: 'ready',
+        latestPeriod: periodMonth(document?.period_to),
+        months: document?.months || [],
+        latestDocumentId: document ? String(document.id) : null,
+        statementStatus: document ? 'ready' : 'none',
         summary: {
           outstanding: amount(currency, docNumber(receivables, 'closingOutstandingCents')),
           invoiced: amount(currency, docNumber(receivables, 'invoicedCents')),
@@ -530,6 +602,8 @@ async function buildBusiness(userId) {
     }
   }
 
+  const hasAccount = scopes.length > 0;
+  const setupState = hasAccount ? 'ready' : 'unavailable';
   return {
     hasAccount,
     setupState,
@@ -561,6 +635,9 @@ async function getStatementCenter(userId) {
     // D-746: freshness rides the same latestPeriod every builder already
     // computes, so a failed product (latestPeriod null) reports 'none'
     // instead of a stale warning for a load error.
+    for (const scope of products[key].scopes) {
+      scope.freshness = assessDatasetFreshness(scope.latestPeriod);
+    }
     products[key] = { ...products[key], freshness: assessDatasetFreshness(products[key].latestPeriod) };
   }
   return { generatedAt: new Date().toISOString(), products };

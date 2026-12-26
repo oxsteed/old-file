@@ -97,7 +97,7 @@ export default function MediaFeedPage() {
       {tab === 'mine' && <span className="media-mine-label">{t('media.landing.myPosts')}</span>}
       {!user && refresh}
     </div>
-    {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => load(null)} data-track="ui.d87d0e5b40.5">{t('common.retry', { defaultValue: 'Retry' })}</button></div>}
+    {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => load(null)} data-track="ui.d87d0e5b40.5">{t('common.retry')}</button></div>}
     {posts.map(post => <MediaPostCard key={post.id} post={post} />)}
     {loading && <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}><div className="skeleton-line" /><div className="skeleton-line" /></div>}
     {!loading && !error && hasMore && posts.length > 0 && <button type="button" onClick={() => load(before)} className="media-load-more" data-track="ui.d87d0e5b40.6">{t('media.feed.loadMore')}</button>}
@@ -105,8 +105,8 @@ export default function MediaFeedPage() {
       <MediaNeighborhoodArt className="media-welcome-homes" />
       {!user && <MediaNeighborhoodArt kind="people" className="media-welcome-people" />}
       <div className="media-welcome-copy">
-        <h2 className="media-desktop-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : 'media.landing.goodThings')}</h2>
-        <h2 className="media-mobile-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : user ? 'media.landing.sayHello' : 'media.landing.goodThings')}</h2>
+        <h2 className="media-desktop-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : 'media.feed.emptyHeading')}</h2>
+        <h2 className="media-mobile-welcome-title">{t(tab === 'following' ? 'media.feed.followingEmptyHeading' : tab === 'mine' ? 'media.landing.noPosts' : 'media.feed.emptyHeading')}</h2>
         <p>{tab === 'following' ? t('media.feed.followingEmptyDescription') : user
           ? <><span className="media-desktop-label">{t('media.landing.welcomeDesktopDescription')}</span><span className="media-mobile-label">{t('media.landing.shareNearby', { city: resolvedLocation.city?.replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase()) || t('media.landing.yourCommunity') })}</span></>
           : <><span className="media-desktop-label">{t('media.landing.discoverUpdates')}</span><span className="media-mobile-label">{t('media.landing.welcomeGuestPhoneDescription')}</span></>}</p>

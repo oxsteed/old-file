@@ -46,3 +46,12 @@ test('growth registries no longer carry the removed mobile search element key', 
     assert.ok(!registry.includes('ui.0b9e115b87.7'), `${file}: stale ui.0b9e115b87.7`);
   }
 });
+
+test('Navbar dispatch stays synchronous and the palette experience stays interaction-loaded', async () => {
+  const trigger = await readFile(new URL('../src/components/CommandPalette.jsx', import.meta.url), 'utf8');
+  const deferred = await readFile(new URL('../src/components/DeferredShellWidgets.jsx', import.meta.url), 'utf8');
+  assert.match(trigger, /export function openCommandPalette\(\)/);
+  assert.match(trigger, /dispatchEvent\(new CustomEvent\('oxsteed:open-command-palette'\)\)/);
+  assert.doesNotMatch(trigger, /(?:\bimport\s|\bexport\s+\{[^}]+\}\s+from|\bimport\s*\()/);
+  assert.match(deferred, /loadPalette = \(\) => import\('\.\/CommandPaletteExperience'\)/);
+});

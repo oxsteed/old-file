@@ -62,8 +62,11 @@ test('shell: no hero, summary pills, More drawer, bottom bar, or back FAB', () =
     assert.ok(!workspace.includes(dead), `workspace must not render ${dead}`);
   }
   assert.ok(!thread.includes('msg-back-fab'), 'floating back pill deleted');
-  assert.match(workspace, /<PageShell hideFooter>/);
-  assert.match(workspace, /MessagesListFooter/);
+  // Messages uses the shared site footer supplied by PageShell.
+  assert.match(workspace, /<PageShell>/);
+  assert.ok(!workspace.includes('hideFooter'), 'messages must not suppress the site footer');
+  assert.ok(!workspace.includes('MessagesListFooter'), 'messages must not render a custom footer');
+  assert.match(workspace, /<InboxNavigation\s/);
 });
 
 test('list head: expand arrow persisted, mark-all-read beside search, separate doors', () => {
@@ -96,25 +99,22 @@ test('visible doors: row overflow, thread More safety, details sheet', () => {
   assert.match(workspace, /msg-details-pane/);
 });
 
-test('footer and help: collapsed legal bar, legal links, simple support modal', () => {
-  const footer = read('MessagesListFooter.jsx');
-  // D-2472: legal links come from the single LEGAL_LINKS registry.
-  assert.match(footer, /legalLinksForSurface\('messages'/);
-  const registry = readFileSync(join(here, '../../shared/legalLinks.js'), 'utf8');
-  for (const path of ['/terms', '/legal/credit-terms', '/privacy', '/security', '/cookie-policy', '/do-not-sell', '/accessibility']) {
-    assert.ok(registry.includes(`path: '${path}'`), `legal link ${path}`);
-  }
-  assert.match(footer, /openSettings/);
-  assert.match(footer, /chat-escalation/);
-  assert.match(footer, /my-tickets/);
-  assert.match(footer, /support\/escalation/);
-  assert.ok(!/subject.*input|category/i.test(footer), 'no ticket subject or category field in the modal');
+test('site footer: messages uses the shared regular footer', () => {
+  const footer = read('../Footer.jsx');
+  assert.match(footer, /<footer className="site-footer">/);
+  assert.match(footer, /legalLinksForSurface\('footer'/);
+  assert.match(footer, /footer\.manageCookies/);
+  assert.match(footer, /footer\.chatWithSupport/);
 });
 
 test('composer: deal tools behind the plus door only', () => {
   const composer = read('ConversationComposer.jsx');
-  assert.match(composer, /plusOpen && jobActions\.length > 0/);
-  assert.match(composer, /plusOpen && quickReplies\.length > 0/);
+  // D-3205: one merged plus panel; deal tools and quick replies render
+  // only inside it, behind the plus door.
+  assert.match(composer, /plusOpen && !disabled/);
+  assert.match(composer, /msg-plus-panel/);
+  assert.match(composer, /jobActions\.length > 0/);
+  assert.match(composer, /quickReplies\.length > 0/);
 });
 
 
@@ -122,7 +122,6 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
   const thread = read('ConversationThread.jsx');
   const workspace = read('MessagingWorkspace.jsx');
-  const footer = read('MessagesListFooter.jsx');
   const attachments = read('MessageAttachments.jsx');
   const bubbleActions = read('MessageBubbleActions.jsx');
   const contextPanel = read('MessageContextPanel.jsx');
@@ -133,8 +132,8 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, \.\.\.fresh\]\)/);
   assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, incomingMessage\]\)/);
   assert.match(thread, /ChevronDown size=\{16\}[\s\S]*messages\.jumpToLatest/);
-  assert.equal((thread.match(/msgSearch\.inThreadSearch/g) || []).length, 2, 'thread search label plus aria only, no overflow duplicate');
-  assert.equal((thread.match(/onOpenDetails/g) || []).length, 3, 'details prop, guard, and one header button only');
+  assert.equal((thread.match(/msgSearch\.inThreadSearch/g) || []).length, 1, 'one shared thread search label');
+  assert.equal((thread.match(/onOpenDetails/g) || []).length, 3, 'details prop, guard, and one shared action only');
   assert.ok(!workspace.includes("oxs:msg-open-help"), 'settings support duplicate deleted; footer Help is the home');
   assert.match(workspace, /detailsOpen \? ' has-context-panel'/);
   assert.match(workspace, /selectedGuestId && detailsOpen/);
@@ -145,8 +144,6 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(contextPanel, /aiAvailable \? \([\s\S]*Calculator/);
   assert.ok(!support.includes('PROACTIVE_PATHS'), 'support proactive auto-open deleted');
   assert.ok(!support.includes('proactivePostJob'), 'support proactive message deleted');
-  assert.match(footer, /help-draft/);
-  assert.match(footer, /common\.close/);
   assert.match(thread, /clampDetailsPopover/);
   assert.match(bubbleActions, /clampDetailsPopover/);
   assert.match(css, /messages-jump-latest[\s\S]*inset-inline-end: 16px/);
@@ -200,7 +197,7 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   const thread = read('ConversationThread.jsx');
   const composer = read('ConversationComposer.jsx');
   const gif = read('GifPicker.jsx');
-  const footer = read('MessagesListFooter.jsx');
+  const footer = read('../Footer.jsx');
   const settings = read('MessageSettingsPanel.jsx');
   const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
   const outbox = read('OutboxQueue.js');
@@ -239,11 +236,215 @@ test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overl
   // on tokens with button semantics.
   assert.ok(!/setShow(QuoteSchedule|HeaderPay|CreditRefund|ThreadSearch)\(true\)/.test(thread), 'no overlay opener bypasses the manager');
   assert.match(thread, /openThreadOverlay\('search', !showThreadSearch\)/);
-  assert.match(app, /isMessagesPage/);
-  assert.match(workspace, /<MessagesListFooter key=\{userId \|\| 'anon'\}/);
-  assert.match(footer, /supportAttachFirstOnly/);
-  assert.ok(!footer.includes('Springfield'), 'no Springfield literal in the messages footer');
+  // D-3122: messages suppression lives in the one shared predicate.
+  assert.match(app, /isSupportWidgetSuppressedPath\(pathname\)/);
+  const gate = readFileSync(join(here, '../supportWidgetState.js'), 'utf8');
+  assert.match(gate, /messages\|helper\\\/messages/);
+  assert.match(footer, /className="site-footer"/);
   assert.match(settings, /setTranslate\(previous\)/);
   assert.match(reactions, /msg-reaction-chip/);
   assert.ok(!reactions.includes('bg-gray-'), 'reactions carry no hardcoded gray surface');
+});
+
+test('own-bubble colors: exactly one normal-path rule, in the shared shell stylesheet', () => {
+  // Live check 2026-12-24: five competing .messages-bubble.mine color
+  // rules across four stylesheets made the rendered bubble depend on
+  // import order and cache state (dark-on-dark in light mode). The one
+  // surviving rule lives in SharedMessengerShell.css; the high-contrast
+  // display variant in MsgA11y.css / the inbox a11y block is deliberate
+  // and stays.
+  const files = ['MessagesInbox.css', 'MsgShellV2.css', 'SharedMessengerShell.css', 'MsgThread.css'];
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8');
+  const rulePattern = /\.messages-bubble\.mine\s*\{[^}]*background:/g;
+  let total = 0;
+  for (const name of files) {
+    const css = read(name).replace(/\/\*[\s\S]*?\*\//g, '');
+    const matches = [...css.matchAll(rulePattern)]
+      .filter((m) => !css.slice(Math.max(0, m.index - 120), m.index).includes('msg-a11y-high-contrast'));
+    total += matches.length;
+    if (name !== 'SharedMessengerShell.css') {
+      assert.equal(matches.length, 0, `${name} must not define own-bubble colors`);
+    }
+  }
+  const pageMatches = [...pageCss.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(rulePattern)];
+  assert.equal(pageMatches.length, 0, 'MessagesPage.css must not define own-bubble colors');
+  assert.equal(total, 1, 'exactly one normal-path own-bubble rule survives');
+  const shell = read('SharedMessengerShell.css');
+  assert.match(shell, /\.messages-bubble\.mine\s*\{\s*background: #1c2638;\s*color: #fff;/);
+});
+
+test('guest panel obeys the thread-pane height contract so the composer stays visible', () => {
+  // Live check 2026-12-25: on the guest thread the composer sat below
+  // the fold while the regular thread showed it pinned. The guest
+  // panel lacked the min-height: 0 flex contract .messages-thread
+  // carries, so it could not shrink below its content height and the
+  // pane overflowed. The panel must carry the contract and the
+  // message list must be the flexible scroller, with no fixed
+  // max-height cap fighting the flex sizing.
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  const panel = pageCss.match(/\.messages-guest-panel\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(panel, /min-height:\s*0/, 'guest panel must set min-height: 0');
+  assert.match(panel, /flex:\s*1 1 auto/, 'guest panel must flex like .messages-thread');
+  // The message list is a child of the live CARD, not of the panel:
+  // the card is the flex column that fills the panel. The first
+  // version of this fix targeted panel children and the composer
+  // stayed below the fold (live check 2026-12-25, second pass).
+  const card = pageCss.match(/\.messages-guest-panel > \.messages-guest-card\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(card, /display:\s*flex/, 'guest card must be a flex column');
+  assert.match(card, /min-height:\s*0/, 'guest card must be allowed to shrink to the panel');
+  const threadRule = pageCss.match(/\.messages-guest-card \.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(threadRule, /flex:\s*1 1 auto/, 'guest message list must flex to the remaining card height');
+  assert.match(threadRule, /min-height:\s*0/, 'guest message list must be allowed to shrink and scroll');
+  const baseThread = pageCss.match(/\.messages-guest-thread\s*\{[^}]*\}/)?.[0] || '';
+  assert.ok(!/max-height:/.test(baseThread), 'guest message list must not carry a fixed max-height cap');
+});
+
+test('workspace sizing is flex-driven, never a fixed calc against an assumed navbar height', () => {
+  // Live check 2026-12-25 (third pass on the guest composer): the
+  // card contract was right but the workspace itself was sized with
+  // height: calc(100dvh - 3.75rem), assuming a 60px navbar. Where the
+  // real chrome above the workspace was taller, the workspace ran
+  // past the fold and the composer with it. The page is exactly the
+  // viewport and the flex column leaves the workspace whatever space
+  // the shell actually gives it.
+  const shell = read('MsgShellV2.css').replace(/\/\*[\s\S]*?\*\//g, '');
+  const page = shell.match(/\.ox-page:has\(\> \.ox-main > \.messages-page\.workspace\)\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(page, /height:\s*100dvh/, 'messages page must be exactly the viewport height');
+  const main = shell.match(/\.ox-main:has\(\> \.messages-page\.workspace\)\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(main, /flex:\s*1 1 auto/, 'ox-main must flex to the leftover page height');
+  const workspaceRule = shell.match(/\.ox-main > \.messages-page\.workspace\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(workspaceRule, /flex:\s*1 1 auto/, 'workspace must flex to the leftover main height');
+  assert.ok(!/^\s*height:/m.test(workspaceRule), 'workspace must not carry a fixed height calc');
+});
+
+test('guest thread matches the reference picture: avatar header, slim info bar, themed actions', () => {
+  // Emile's reference picture, 2026-12-25: avatar + name + Guest ·
+  // Live in-app, an Email action, pin/star in the overflow menu, and
+  // one slim bar (email · job · Show guest info & actions) that
+  // collapses every piece of reference material and remembers it.
+  const panel = read('GuestInquiryPanel.jsx');
+  assert.match(panel, /messages-guest-thread-head/);
+  assert.match(panel, /messages-guest-avatar/);
+  assert.match(panel, /messages\.guestLiveInApp/);
+  assert.match(panel, /messages-guest-infobar/);
+  assert.match(panel, /messages\.guestShowInfo/);
+  assert.match(panel, /messages\.guestHideInfo/);
+  assert.match(panel, /messages\.guestActiveJob/);
+  assert.match(panel, /messages\.guestMoreActions/);
+  assert.match(panel, /oxs:msg-guest-header-collapsed/);
+  assert.match(panel, /messages-guest-scroll/);
+  assert.match(panel, /month: 'long'/, 'guest date separators use the full month name, as in the picture');
+  const pageCss = readFileSync(join(here, '../../pages/MessagesPage.css'), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.match(pageCss, /\.messages-guest-card \.messages-guest-live-hint\s*\{[^}]*color:\s*rgb\(52 211 153\)/, 'the live hint keeps its green against the card paragraph color');
+  assert.match(pageCss, /\.messages-guest-card \.messages-bubble \.messages-guest-bubble-body\s*\{[^}]*color:\s*inherit/, 'bubble body must outrank the card paragraph colors and inherit the bubble color in both themes');
+  assert.doesNotMatch(pageCss, /\.messages-guest-card p[\s,{]/, 'no card-wide paragraph color: it kept overriding the hint, the send error, and the bubble body (three live catches)');
+  const actionBtn = pageCss.match(/\.messages-guest-action-btn\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(actionBtn, /color:\s*var\(--messenger-text\)/, 'guest header actions must use the theme text color, never the pale dark-first style');
+  const live = pageCss.match(/\.messages-guest-card--live\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(live, /background:\s*transparent/, 'live guest thread is the pane surface, not a card');
+  const scrollBase = pageCss.match(/\.messages-guest-card > \.messages-guest-scroll\s*\{[^}]*\}/)?.[0] || '';
+  assert.match(scrollBase, /display:\s*contents/, 'desktop scroll wrapper must be transparent to the card flex layout');
+  const mobile = pageCss.slice(pageCss.indexOf('@media (max-width: 1023px)', pageCss.indexOf('.messages-guest-send-error')));
+  assert.match(mobile, /\.messages-guest-card > \.messages-guest-scroll\s*\{[^}]*display:\s*flex/, 'mobile scroll wrapper must become the scroll region');
+  assert.match(mobile, /overflow-y:\s*auto/, 'mobile scroll region must scroll');
+});
+
+test('no-job hero collapses to a slim bar and remembers it', () => {
+  // Emile, 2026-12-25: "Users should be able to collapse this text."
+  const hero = read('ThreadHero.jsx');
+  assert.match(hero, /msg-thread-hero__toggle/);
+  assert.match(hero, /oxs:msg-nojob-hero-collapsed/);
+  assert.match(hero, /msgMoney\.hero\.collapse/);
+  assert.match(hero, /msgMoney\.hero\.expand/);
+  const money = read('MsgMoney.css');
+  assert.match(money, /\.msg-thread-hero--no-job\.is-collapsed/);
+});
+
+test('collapsed rail is an icon strip: every entry has an icon, count rides as a badge', () => {
+  // Emile, 2026-12-25: the collapsed rail showed just numbers. Two
+  // causes: scope and more-filter entries carried no icon (all fell
+  // back to one generic Filter funnel), and the count pill, laid out
+  // as a flex sibling in the narrow strip, crowded the icon out.
+  const nav = readFileSync(join(here, 'InboxNavigation.jsx'), 'utf8');
+  for (const icon of ['Layers', 'User', 'Wrench', 'UserPlus', 'CalendarCheck', 'Pin', 'Star', 'VolumeX', 'Building2', 'Reply']) {
+    assert.match(nav, new RegExp(`icon: ${icon}\\b`), `a rail entry must use the ${icon} icon`);
+  }
+  const inboxCss = read('MessagesInbox.css');
+  assert.match(
+    inboxCss,
+    /\.msg-filter-rail:not\(\.is-expanded\):not\(\.is-mobile-open\) \.msg-filter-rail-count \{[^}]*position: absolute/,
+    'collapsed count must ride as a corner badge, not a flex sibling',
+  );
+  assert.match(
+    inboxCss,
+    /\.msg-filter-rail-count\.is-zero \{ display: none; \}/,
+    'zero counts hide on the collapsed strip',
+  );
+});
+
+test('per-message actions live in one context menu, never a text row under the bubble', () => {
+  const thread = read('ConversationThread.jsx');
+  const menu = read('MessageContextMenu.jsx');
+  const readAloud = read('ReadAloudButton.jsx');
+
+  // The old always-visible row and the standalone read-aloud row are gone
+  // from the signed-in thread (MessageBubbleActions survives only as the
+  // helper-profile dock's chrome).
+  assert.ok(!thread.includes('<MessageBubbleActions'), 'thread must not render the text action row');
+  assert.ok(!thread.includes('<ReadAloudButton'), 'thread must not render a standalone read-aloud row');
+  assert.match(thread, /<MessageContextMenu/);
+
+  // Three doors into the same menu: overflow button, right-click, long-press.
+  assert.match(thread, /messages-bubble-menu-btn/);
+  assert.match(thread, /onContextMenu=/);
+  assert.match(thread, /startLongPress\(msg\.id/);
+  assert.match(thread, /onTouchMove=/);
+
+  // The menu offers only model-approved actions and renders through a
+  // portal so the scroll container cannot clip it.
+  assert.match(menu, /buildMessageActionItems/);
+  assert.match(menu, /createPortal/);
+  assert.match(menu, /role="menu"/);
+  assert.match(menu, /role="menuitem"/);
+
+  // Read aloud runs through the shared controller so speech survives the
+  // menu closing, and the thread stops it on unmount.
+  assert.match(readAloud, /readAloudController/);
+  assert.match(thread, /stopReadAloud\(\)/);
+
+  // Compact meta: sent and delivered are check icons, not text.
+  assert.match(thread, /<Check size=\{13\}/);
+  assert.match(thread, /<CheckCheck size=\{13\}/);
+});
+
+test('mobile thread: one-row sheet composer, no footer or persona bar under an open thread, focus settles at latest', () => {
+  const thread = read('ConversationThread.jsx');
+  const sheet = read('MobileComposerSheet.jsx');
+  const mobileCss = read('MsgMobile.css');
+  const persona = readFileSync(join(here, '../PersonaActions.jsx'), 'utf8');
+
+  // The sheet's tools live inside the input row's form, before the textarea.
+  const formStart = sheet.indexOf('msg-mobile-sheet-row');
+  const barInForm = sheet.indexOf('msg-mobile-action-bar', formStart);
+  const textareaInForm = sheet.indexOf('<textarea', formStart);
+  assert.ok(barInForm > formStart && barInForm < textareaInForm, 'action bar must sit inside the sheet form before the textarea');
+  assert.match(mobileCss, /\.msg-mobile-sheet \.msg-mobile-action-bar \{[^}]*border-top: none/);
+
+  // The persona mobile bar yields the messages routes entirely.
+  assert.match(persona, /'\/messages', '\/helper\/messages'/);
+
+  // Composer focus and keyboard opening settle the thread at the latest
+  // message.
+  assert.match(thread, /addEventListener\('focusin', onFocusIn\)/);
+  assert.match(thread, /keyboardOpen && !wasKeyboardOpen/);
+});
+
+test('context menu Escape closes only the menu, never the thread', () => {
+  const menu = read('MessageContextMenu.jsx');
+  // The workspace thread handler closes the thread on Escape; the menu
+  // must intercept in the capture phase and stop the event.
+  assert.match(menu, /window\.addEventListener\('keydown', onKey, true\)/);
+  assert.match(menu, /event\.stopPropagation\(\)/);
 });

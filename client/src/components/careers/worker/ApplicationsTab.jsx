@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getCareerEeo, getCareerTracker, listMyCareerApplications, saveCareerEeo, withdrawCareerApplication } from '../../../api/careers';
+import { getCareerEeo, saveCareerEeo, withdrawCareerApplication } from '../../../api/careers';
 import { ACTIVE_STAGES, eeoPayload, formatDate, formatWhen } from '../../../features/careers/careersModel';
 import { ActionButton, ErrorNotice, Loading, LoadError, Notice, StageChip, useLoad } from '../ui';
 import EeoForm from '../EeoForm';
@@ -17,6 +17,7 @@ function EeoSection({ application }) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState({});
   const [error, setError] = useState(null);
+  if (status.error) return <LoadError error={status.error} onRetry={status.reload} />;
   if (!status.data?.offered) return null;
   if (status.data.submitted && !open) {
     return <p className="ox-careers-subtle">{t('careers.eeo.submitted')}</p>;
@@ -45,7 +46,7 @@ function EeoSection({ application }) {
   );
 }
 
-function ApplicationCard({ app, onChanged, open, onToggle, trackerRow }) {
+function ApplicationCard({ app, onChanged, open, onToggle, trackerRow, tracker }) {
   const { t, i18n } = useTranslation();
   const [error, setError] = useState(null);
   const active = ACTIVE_STAGES.includes(app.stage);
@@ -90,7 +91,8 @@ function ApplicationCard({ app, onChanged, open, onToggle, trackerRow }) {
         </button>
       </div>
       {open === `${app.id}:messages` ? <MessageThread applicationId={app.id} side="candidate" /> : null}
-      {open === `${app.id}:interviews` && trackerRow ? <CandidateInterviews application={trackerRow} onChanged={onChanged} /> : null}
+      {open === `${app.id}:interviews` ? trackerRow ? <CandidateInterviews application={trackerRow} onChanged={onChanged} /> :
+        tracker.loading ? <Loading /> : tracker.error ? <LoadError error={tracker.error} onRetry={tracker.reload} /> : <Notice>{t('careers.mk.interviews.none')}</Notice> : null}
       {app.timeline?.length ? (
         <details className="ox-careers-section">
           <summary>{t('careers.timeline')}</summary>
@@ -121,10 +123,10 @@ function ApplicationCard({ app, onChanged, open, onToggle, trackerRow }) {
   );
 }
 
-export default function ApplicationsTab({ onCompleteProfile }) {
+export default function ApplicationsTab({ onCompleteProfile, apps, tracker }) {
   const { t } = useTranslation();
-  const { data, loading, error, reload } = useLoad(() => listMyCareerApplications(), []);
-  const tracker = useLoad(() => getCareerTracker().catch(() => null), []);
+  const { data, loading, error, reload } = apps;
+  const refresh = () => { reload(); tracker.reload(); };
   const [searchParams] = useSearchParams();
   // Slice E (D-1730): interview reminders and employer-message notifications
   // deep-link here with ?application=<id>; expand that application's
@@ -134,6 +136,8 @@ export default function ApplicationsTab({ onCompleteProfile }) {
     if (!appId) return null;
     return `${appId}:${searchParams.get('section') === 'messages' ? 'messages' : 'interviews'}`;
   });
+  const deepId=searchParams.get('application'),deepSection=searchParams.get('section');
+  useEffect(() => { if (deepId) setOpen(`${deepId}:${deepSection === 'messages' ? 'messages' : 'interviews'}`); }, [deepId,deepSection]);
   const toggle = (key) => setOpen((cur) => (cur === key ? null : key));
   const trackerById = new Map((tracker.data?.applied || []).map((a) => [String(a.id), a]));
   if (loading && !data) return <Loading />;
@@ -145,5 +149,5 @@ export default function ApplicationsTab({ onCompleteProfile }) {
       </DashboardEmptyState>
     );
   }
-  return <div className="ox-careers-grid">{data.map((app) => <ApplicationCard key={app.id} app={app} onChanged={reload} open={open} onToggle={toggle} trackerRow={trackerById.get(String(app.id))} />)}</div>;
+  return <div className="ox-careers-grid"><LoadError error={tracker.error} onRetry={tracker.reload} />{data.map((app) => <ApplicationCard key={app.id} app={app} onChanged={refresh} open={open} onToggle={toggle} tracker={tracker} trackerRow={trackerById.get(String(app.id))} />)}</div>;
 }

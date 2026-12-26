@@ -104,6 +104,14 @@
   opacity: 0.8;
 }
 
+.detail-value-wrap {
+  overflow-wrap: anywhere;
+}
+
+.detail-value .booking-link-action {
+  margin-left: 0.5rem;
+}
+
 .detail-value {
   color: var(--app-text);
   font-weight: 500;

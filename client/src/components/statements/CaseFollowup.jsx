@@ -21,7 +21,7 @@ import './CaseFollowup.css';
 // Mount point (coordinator): render inside InvestigationPanel's case list
 // (one CaseFollowup per case) or as a standalone section on the statement
 // pages. Props: { caseRef } where caseRef = { caseSupport:
-// 'credit_disputes' | 'support_tickets', caseId, status?, reasonCode?,
+// 'credit_disputes' | 'support_cases', caseId, status?, reasonCode?,
 // openedAt?, updatedAt?, slaDueAt?, resolution?, detailUrl? }.
 function newIdempotencyKey() {
   return typeof crypto !== 'undefined' && crypto.randomUUID
@@ -32,7 +32,7 @@ function newIdempotencyKey() {
 export default function CaseFollowup({ caseRef }) {
   const { t, i18n } = useTranslation('statements');
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split(/[-_]/)[0];
-  const isTicket = caseRef?.caseSupport === 'support_tickets';
+  const isTicket = caseRef?.caseSupport === 'support_cases';
   const [ticket, setTicket] = useState(null);
   const [messages, setMessages] = useState([]);
   const [dispute, setDispute] = useState(null);

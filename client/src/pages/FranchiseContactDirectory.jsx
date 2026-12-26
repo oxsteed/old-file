@@ -97,7 +97,7 @@ export default function FranchiseContactDirectory({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ContactDirectory">
       <div className="fr-detail-heading">
         <BookUser size={16} className="fr-detail-heading-icon" />
         <div>
@@ -105,9 +105,10 @@ export default function FranchiseContactDirectory({
           <p className="fr-detail-subtitle">{copy('directorySubtitle')}</p>
         </div>
       </div>
+      {!directory&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {entries.length === 0 ? (
-        <p className="fr-detail-empty">{copy('directoryEmpty')}</p>
+        (directory&&<p className="fr-detail-empty">{copy('directoryEmpty')}</p>)
       ) : (
         <ul className="fr-doc-files">
           {entries.map((entry) => (

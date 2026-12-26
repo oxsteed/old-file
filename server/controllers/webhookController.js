@@ -513,7 +513,7 @@ async function applyFoodOrderPaymentState(client, {
 async function applyMarketplaceOrderPaymentState(client, { orderId, paymentIntent }) {
   if (!orderId || !paymentIntent?.id) return null;
   const { rows } = await client.query(
-    `SELECT mo.id, mo.status, mo.customer_id, mo.cart_id,
+    `SELECT mo.id, mo.status, mo.customer_id, mo.cart_id, mo.credit_paid_minor,
             mt.id AS transaction_id, mt.payment_intent_id,
             mt.amount_cents, mt.currency AS transaction_currency
        FROM marketplace_orders mo
@@ -543,7 +543,7 @@ async function applyMarketplaceOrderPaymentState(client, { orderId, paymentInten
       || receivedAmountCents !== expectedAmountCents
       || !expectedCurrency
       || receivedCurrency !== expectedCurrency
-      || metadataOrderId !== String(order.id)
+      || (metadataOrderId && metadataOrderId !== String(order.id))
       || (metadataUserId && metadataUserId !== String(order.customer_id))) {
     logger.error('[Stripe] marketplace payment evidence mismatch; order NOT marked paid', {
       orderId: order.id,
@@ -593,6 +593,12 @@ async function applyMarketplaceOrderPaymentState(client, { orderId, paymentInten
     // MK-02: commit the stock reservation with the paid transition.
     const { commitStockForOrder } = require('../services/marketplaceStock');
     await commitStockForOrder(client, order.id);
+    // D-3167: capture the main Credit hold atomically with paid.
+    await require('../services/marketplaceCreditTender')
+      .captureCreditTenderInTransaction(client, {
+        orderId: order.id,
+        amountMinor: Math.max(0, Number(order.credit_paid_minor) || 0),
+      });
   }
   // D-2478: redeem the marketplace promo with the paid state (also
   // heals a reserved row when this event replays an already-paid
@@ -1795,10 +1801,19 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
             if (marketplaceSettlement.transitioned) {
               const cartId = marketplaceSettlement.order.cart_id;
               if (cartId) {
+                // Ordered lines only: items added while paying stay.
                 await db.query(
-                  'DELETE FROM shopping_cart_items WHERE cart_id = $1',
-                  [cartId],
-                ).catch((cleanupError) => logger.warn('[Stripe] failed to clear marketplace cart after payment', {
+                  `UPDATE shopping_cart_items sci SET quantity = sci.quantity - oi.quantity
+                     FROM marketplace_order_items oi
+                    WHERE oi.order_id = $2 AND sci.cart_id = $1
+                      AND sci.product_id = oi.product_id AND sci.quantity > oi.quantity`,
+                  [cartId, orderId],
+                ).then(() => db.query(
+                  `DELETE FROM shopping_cart_items sci USING marketplace_order_items oi
+                    WHERE oi.order_id = $2 AND sci.cart_id = $1
+                      AND sci.product_id = oi.product_id AND sci.quantity <= oi.quantity`,
+                  [cartId, orderId],
+                )).catch((cleanupError) => logger.warn('[Stripe] failed to clear marketplace cart after payment', {
                   orderId,
                   cartId,
                   error: cleanupError.message,
@@ -2102,6 +2117,16 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
         // throw here marks the webhook failed so Stripe retries (the
         // ingestion is idempotent on the Stripe dispute id).
         await ingestStripeChargeback({ eventType: event.type, dispute });
+        // D-2582: an opened dispute withdraws funds immediately, so
+        // the promo share is held in the shared ledger now (net
+        // funding drops) and reinstated if the dispute is won. Fail
+        // closed: a throw retries the webhook, and the adjustment is
+        // idempotent on the dispute id.
+        await withTransaction(db, (client) => promoRedemption.applyPromoDispute(client, {
+          dispute, phase: 'held',
+          foodOrderId: extractFoodOrderId(dispute?.metadata),
+          marketplaceOrderId: dispute?.metadata?.orderId || dispute?.metadata?.order_id || null,
+        }), 'stripe_dispute_promo_hold');
         // P3-814: track the evidence deadline and stage evidence at Stripe.
         // A throw marks the webhook failed so Stripe retries (idempotent on
         // the dispute id).
@@ -2167,6 +2192,15 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
               disputeAmountMinor: Number(dispute?.amount) || 0,
               currencyCode: dispute?.currency || null,
             });
+            // D-2582: finalize the promo hold as a lost-dispute
+            // reversal, composed with the refund counters the food
+            // and retail stamps just updated. Full loss releases the
+            // usage slot; partial loss keeps the net remainder.
+            await withTransaction(db, (client) => promoRedemption.applyPromoDispute(client, {
+              dispute, phase: 'lost',
+              foodOrderId: extractFoodOrderId(dispute?.metadata),
+              marketplaceOrderId: dispute?.metadata?.orderId || dispute?.metadata?.order_id || null,
+            }), 'stripe_dispute_promo_lost');
           } catch (err) {
             logger.error('[Stripe] Failed to record lost-dispute financials', {
               disputeId: dispute?.id,
@@ -2185,6 +2219,15 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
             });
             throw err;
           }
+        }
+        // D-2582: a won dispute reinstates the held promo share;
+        // the final floor from any real refund stays reversed.
+        if (dispute?.status === 'won') {
+          await withTransaction(db, (client) => promoRedemption.applyPromoDispute(client, {
+            dispute, phase: 'won',
+            foodOrderId: extractFoodOrderId(dispute?.metadata),
+            marketplaceOrderId: dispute?.metadata?.orderId || dispute?.metadata?.order_id || null,
+          }), 'stripe_dispute_promo_won');
         }
         // Phase 8: OxSteed Credit chargeback ingestion (see
         // charge.dispute.created above for the contract).
@@ -2606,6 +2649,25 @@ exports.diditWebhook = async (req, res, next) => {
 
     // Didit sends capitalized status: "Approved", "Declined"
     const normalizedStatus = (decision?.status || status || '').toLowerCase().replace(/[\s-]+/g, '_');
+
+    // OxSteed Verify tenant product sessions (D-2513) settle here,
+    // on the one signed provider webhook: only the status crosses
+    // into Verify, the decision payload is never stored there, and
+    // a tenant subject is never treated as an OxSteed user session.
+    const verifySettlement = await require('../services/oxsteedVerifyService')
+      .settleProviderWebhook({
+        providerSessionId: session_id,
+        rawStatus: normalizedStatus,
+        vendorData: body.vendor_data ?? decision?.vendor_data ?? null,
+      });
+    if (verifySettlement.matched) {
+      await markWebhookEventProcessed(receiptId);
+      // Best-effort immediate tenant webhook delivery; the outbox
+      // retry sweep owns anything that fails here.
+      require('../services/oxsteedVerifyService')
+        .retryDueWebhookDeliveries({ limit: 10 }).catch(() => {});
+      return res.json({ received: true, verify: verifySettlement.status || 'pending' });
+    }
     const idVerification = decision?.id_verifications?.[0] || {};
     const livenessCheck = decision?.liveness_checks?.[0] || {};
     const faceMatch = decision?.face_matches?.[0] || {};

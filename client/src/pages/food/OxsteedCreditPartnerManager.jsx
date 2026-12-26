@@ -9,6 +9,10 @@ import {
   listFoodRestaurantOxsteedCreditTransactions,
 } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
 import { localizeCreditStatus, localizeCreditTransactionType } from '../../lib/creditStatus';
 
 function displayDate(value, language, unavailableText) {
@@ -23,7 +27,7 @@ function statusClass(value) {
   return `fd-ox-credit-status fd-ox-credit-status--${String(value || 'unknown').replace(/[^a-z0-9_-]/gi, '')}`;
 }
 
-export default function OxsteedCreditPartnerManager({ restaurant }) {
+export default function OxsteedCreditPartnerManager({ restaurant, onFinanceSnapshot }) {
   const { t, i18n } = useTranslation('credit');
   const { t: financeT } = useTranslation('common');
   const [notEnrolled, setNotEnrolled] = useState(false);
@@ -41,6 +45,7 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
   const [downloading, setDownloading] = useState(false);
   const [settlementStatus, setSettlementStatus] = useState('');
   const requestIdRef = useRef(0);
+  const [loadedRestaurantId, setLoadedRestaurantId] = useState(null);
 
   const load = useCallback(async ({ quiet = false, appendTransactions = false, appendSettlements = false, transactionOffset = 0, settlementOffset = 0, settlementStatusOverride } = {}) => {
     const requestId = ++requestIdRef.current;
@@ -71,6 +76,7 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
         setSettlementPagination(settlementResult?.pagination || { limit: 50, offset: settlementOffset, hasMore: false, nextOffset: null });
       }
       setLedger(ledgerResult?.ledger || null);
+      setLoadedRestaurantId(restaurant.id);
       setFundingRecords(ledgerResult?.funding?.records || []);
       setPartnerStatus(transactionResult?.partnerStatus || settlementResult?.partnerStatus || ledgerResult?.partnerStatus || null);
     } catch (loadError) {
@@ -87,10 +93,21 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
 
   useEffect(() => { load({ quiet: Boolean(settlementStatus) }); return () => { requestIdRef.current++; }; }, [load, settlementStatus]);
 
-  const currency = restaurant.currency_code || 'USD';
-  const pendingSettlementCents = settlements
-    .filter((settlement) => ['pending', 'approved'].includes(settlement.status))
-    .reduce((total, settlement) => total + Number(settlement.netCents || 0), 0);
+  const scopeReady = loadedRestaurantId === restaurant.id && !loading && !refreshing && !error && !notEnrolled;
+  const payableAmount = scopeReady ? ledger?.payableAccount?.balanceCents ?? null : null;
+  const payableCurrency = scopeReady ? ledger?.currencyCode ?? null : null;
+  const snapshotStatus = notEnrolled ? 'not_applicable' : error ? 'unavailable' : !scopeReady ? 'loading' : (payableAmount != null && payableCurrency) ? 'ready' : 'not_applicable';
+  useEffect(() => {
+    onFinanceSnapshot?.({ amountCents: payableAmount, currencyCode: payableCurrency, status: snapshotStatus });
+  }, [onFinanceSnapshot, payableAmount, payableCurrency, snapshotStatus]);
+  const pendingByCurrency = new Map();
+  let unknownPending = false;
+  for (const settlement of settlements.filter((entry) => ['pending', 'approved'].includes(entry.status))) {
+    const code = settlement.currencyCode;
+    const amount = settlement.netCents;
+    if (!code || amount == null || !Number.isFinite(Number(amount))) { unknownPending = true; continue; }
+    pendingByCurrency.set(code, (pendingByCurrency.get(code) || 0) + Number(amount));
+  }
 
   const downloadReport = async () => {
     setDownloading(true);
@@ -114,7 +131,7 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
   };
 
   return (
-    <section className="fd-section fd-ox-credit-partner">
+    <section className="fd-section fd-ox-credit-partner food-experience food-experience--finance cc-experience cc-partner">
       <div className="fd-ox-credit-partner-head">
         <div>
           <p className="fd-credit-manager-kicker">{t('partnerOperations')}</p>
@@ -122,8 +139,8 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
           <p className="fd-card-meta">{t('partnerActivityDescription')}</p>
         </div>
         <div className="fd-ox-credit-partner-actions">
-          {partnerStatus && <span className={statusClass(partnerStatus)}>{localizeCreditStatus(partnerStatus, t)}</span>}
-          <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={downloadReport} disabled={loading || refreshing || downloading || !!error || notEnrolled} data-track-private>
+          {scopeReady && partnerStatus && <span className={statusClass(partnerStatus)}>{localizeCreditStatus(partnerStatus, t)}</span>}
+          <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={downloadReport} disabled={!scopeReady || downloading} data-track-private>
             <Download size={14} /> {downloading ? t('preparingReport') : t('downloadReport')}
           </button>
           <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => load({ quiet: true })} disabled={loading || refreshing} data-track-private>
@@ -135,23 +152,23 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
       {error && <div className="fd-ox-credit-error" role="alert">{error} <button type="button" onClick={() => load()} data-track-private>{t('retry')}</button></div>}
 
       {notEnrolled && <div className="fd-finance-notice" role="status"><strong>{financeT('merchantFinance.notEnrolled')}</strong><p>{financeT('merchantFinance.notEnrolledHint')}</p></div>}
-      {loading ? <div className="fd-empty">{t('loadingPartnerActivity')}</div> : error || notEnrolled ? null : (
+      {error || notEnrolled ? null : !scopeReady ? <div className="fd-empty" role="status">{t('loadingPartnerActivity')}</div> : (
         <>
           <div className="fd-ox-credit-summary" aria-label={t('partnerSummaryLabel')}>
             <div><WalletCards size={17} /><strong>{transactions.length}</strong><span>{t('creditEvents')}</span></div>
             <div><Store size={17} /><strong>{settlements.length}</strong><span>{t('settlementRecords')}</span></div>
-            <div><ShieldCheck size={17} /><strong>{formatFoodMoney(pendingSettlementCents, currency)}</strong><span>{t('pendingSettlementValue')}</span></div>
+            <div><ShieldCheck size={17} /><span>{t('pendingSettlementValue')}</span>{[...pendingByCurrency.entries()].map(([code, amount]) => <strong key={code}><bdi>{formatFoodMoney(amount, code)} {code}</bdi></strong>)}{(unknownPending || !pendingByCurrency.size) && <strong>{unknownPending ? t('notAvailable') : '—'}</strong>}<small>{t('loadedCount', { count: settlements.length })}{settlementPagination.hasMore ? '+' : ''}</small></div>
           </div>
 
           {ledger && <div className="fd-ox-credit-panel fd-ox-credit-ledger-panel">
             <div className="fd-ox-credit-panel-title"><div><h3>{t('partnerLedgerTitle')}</h3><span>{ledger.ledgerCode} · {localizeCreditStatus(ledger.status, t)}</span></div><span className={statusClass(ledger.status)}>{localizeCreditStatus(ledger.status, t)}</span></div>
             <div className="fd-ox-credit-summary">
-              <div><WalletCards size={17} /><strong>{formatFoodMoney(ledger.payableAccount?.balanceCents, ledger.currencyCode)}</strong><span>{t('payableBalance')}</span></div>
-              <div><ShieldCheck size={17} /><strong>{formatFoodMoney(ledger.reserveAccount?.balanceCents, ledger.currencyCode)}</strong><span>{t('reserveBalance')}</span></div>
-              <div><Store size={17} /><strong>{formatFoodMoney(ledger.totalFundedCents, ledger.currencyCode)}</strong><span>{t('totalFunded')}</span></div>
+              <div><WalletCards size={17} /><strong>{ledger.currencyCode && ledger.payableAccount?.balanceCents != null ? formatFoodMoney(ledger.payableAccount?.balanceCents, ledger.currencyCode) : t('notAvailable')} {ledger.currencyCode || ''}</strong><span>{t('payableBalance')}</span></div>
+              <div><ShieldCheck size={17} /><strong>{ledger.currencyCode && ledger.reserveAccount?.balanceCents != null ? formatFoodMoney(ledger.reserveAccount?.balanceCents, ledger.currencyCode) : t('notAvailable')} {ledger.currencyCode || ''}</strong><span>{t('reserveBalance')}</span></div>
+              <div><Store size={17} /><strong>{ledger.currencyCode && ledger.totalFundedCents != null ? formatFoodMoney(ledger.totalFundedCents, ledger.currencyCode) : t('notAvailable')} {ledger.currencyCode || ''}</strong><span>{t('totalFunded')}</span></div>
             </div>
             {fundingRecords.length > 0 && <div className="fd-ox-credit-list">
-              {fundingRecords.map((record) => <div key={record.id} className="fd-ox-credit-row"><div><strong>{record.direction === 'fund' ? t('reserveFunded') : t('reserveReleased')}</strong><span>{record.externalReference} · {record.reason}</span><small>{displayDate(record.createdAt, i18n.language, t('notAvailable'))}</small></div><div className="fd-ox-credit-row-amount"><strong>{formatFoodMoney(record.amountCents, record.currencyCode)}</strong><span className={statusClass(record.direction === 'fund' ? 'active' : 'approved')}>{record.direction === 'fund' ? t('fundDirection') : t('releaseDirection')}</span></div></div>)}
+              {fundingRecords.map((record) => <div key={record.id} className="fd-ox-credit-row"><div><strong>{record.direction === 'fund' ? t('reserveFunded') : t('reserveReleased')}</strong><span>{record.externalReference} · {record.reason}</span><small>{displayDate(record.createdAt, i18n.language, t('notAvailable'))}</small></div><div className="fd-ox-credit-row-amount"><strong>{record.currencyCode && record.amountCents != null ? formatFoodMoney(record.amountCents, record.currencyCode) : t('notAvailable')} {record.currencyCode || ''}</strong><span className={statusClass(record.direction === 'fund' ? 'active' : 'approved')}>{record.direction === 'fund' ? t('fundDirection') : t('releaseDirection')}</span></div></div>)}
             </div>}
           </div>}
 
@@ -163,7 +180,7 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
                   {transactions.map((transaction) => (
                     <div key={transaction.id} className="fd-ox-credit-row">
                       <div><strong>{localizeCreditTransactionType(transaction.transactionType, t)}</strong><span>{transaction.description || transaction.referenceType || t('ledgerEvent')}</span><small>{displayDate(transaction.postedAt || transaction.createdAt, i18n.language, t('notAvailable'))}</small></div>
-                      <div className="fd-ox-credit-row-amount"><strong>{formatFoodMoney(transaction.amountCents, transaction.currencyCode || currency)}</strong><span className={statusClass(transaction.status)}>{localizeCreditStatus(transaction.status, t)}</span></div>
+                      <div className="fd-ox-credit-row-amount"><strong>{transaction.currencyCode && transaction.amountCents != null ? formatFoodMoney(transaction.amountCents, transaction.currencyCode) : t('notAvailable')} {transaction.currencyCode || ''}</strong><span className={statusClass(transaction.status)}>{localizeCreditStatus(transaction.status, t)}</span></div>
                     </div>
                   ))}
                 </div>
@@ -194,8 +211,8 @@ export default function OxsteedCreditPartnerManager({ restaurant }) {
                 <div className="fd-ox-credit-list">
                   {settlements.map((settlement) => (
                     <div key={settlement.id} className="fd-ox-credit-row">
-                      <div><strong>{displayDate(settlement.periodStart, i18n.language, t('notAvailable'))} – {displayDate(settlement.periodEnd, i18n.language, t('notAvailable'))}</strong><span>{t('settlementAmounts', { gross: formatFoodMoney(settlement.grossCents, settlement.currencyCode || currency), fees: formatFoodMoney(settlement.feeCents, settlement.currencyCode || currency) })}</span><small>{settlement.paymentReference || t('noPaymentReference')}</small></div>
-                      <div className="fd-ox-credit-row-amount"><strong>{formatFoodMoney(settlement.netCents, settlement.currencyCode || currency)}</strong><span className={statusClass(settlement.status)}>{localizeCreditStatus(settlement.status, t)}</span></div>
+                      <div><strong>{displayDate(settlement.periodStart, i18n.language, t('notAvailable'))} – {displayDate(settlement.periodEnd, i18n.language, t('notAvailable'))}</strong><span>{t('settlementAmounts', { gross: settlement.currencyCode && settlement.grossCents != null ? formatFoodMoney(settlement.grossCents, settlement.currencyCode) : t('notAvailable'), fees: settlement.currencyCode && settlement.feeCents != null ? formatFoodMoney(settlement.feeCents, settlement.currencyCode) : t('notAvailable') })}</span><small>{settlement.paymentReference || t('noPaymentReference')}</small></div>
+                      <div className="fd-ox-credit-row-amount"><strong>{settlement.currencyCode && settlement.netCents != null ? formatFoodMoney(settlement.netCents, settlement.currencyCode) : t('notAvailable')} {settlement.currencyCode || ''}</strong><span className={statusClass(settlement.status)}>{localizeCreditStatus(settlement.status, t)}</span></div>
                     </div>
                   ))}
                 </div>

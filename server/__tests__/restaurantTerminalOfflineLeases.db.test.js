@@ -130,6 +130,26 @@ if(url){const u=new URL(url);if(!['localhost','127.0.0.1','[::1]'].includes(u.ho
       VALUES($1,$2,$3,$4,100,NOW(),'requires_reconciliation',NOW()-INTERVAL '2 days')`,[crypto.randomUUID(),l.id,restaurantId,locationId]);
     await expect(leases.issueLease({restaurantId,locationId,deviceId,shiftId,userId:owner})).rejects.toMatchObject({code:'terminal_offline_reconciliation_backlog'});
   });
+  test('open queue uses collection currency, not current restaurant currency',async()=>{
+    const leaseId=crypto.randomUUID(), paymentId=crypto.randomUUID(), permitId=crypto.randomUUID();
+    const orderId=await order(1234);
+    try {
+      await pool.query(`INSERT INTO restaurant_terminal_offline_leases(id,restaurant_id,location_id,device_id,shift_id,provider_account_id,currency_code,business_date,budget_cents,max_transaction_cents,allowed_card_brands,status,expires_at,created_by)
+        VALUES($1,$2,$3,$4,$5,'acct_synthetic','JPY',CURRENT_DATE,3000,2000,ARRAY['visa'],'closed',NOW()-INTERVAL '1 hour',$6)`,[leaseId,restaurantId,locationId,deviceId,shiftId,owner]);
+      await pool.query(`INSERT INTO restaurant_terminal_offline_payments(offline_id,lease_id,restaurant_id,location_id,amount_cents,collected_at,status)
+        VALUES($1,$2,$3,$4,1200,NOW(),'requires_reconciliation')`,[paymentId,leaseId,restaurantId,locationId]);
+      await pool.query(`INSERT INTO restaurant_terminal_offline_permits(id,restaurant_id,location_id,device_id,food_order_id,shift_id,amount_cents,currency_code,provider_account_id,business_date,expires_at,created_by,status)
+        VALUES($1,$2,$3,$4,$5,$6,1234,'KWD','acct_synthetic',CURRENT_DATE,NOW()-INTERVAL '1 hour',$7,'issued')`,[permitId,restaurantId,locationId,deviceId,orderId,shiftId,owner]);
+      const open=await leases.listOpen({restaurantId,locationIds:[locationId]});
+      expect(open.payments.find(p=>p.offline_id===paymentId)).toMatchObject({amount_cents:1200,currency_code:'JPY'});
+      expect(open.permits.find(p=>p.id===permitId)).toMatchObject({amount_cents:1234,currency_code:'KWD'});
+      expect(await leases.listOpen({restaurantId,locationIds:[]})).toEqual({payments:[],permits:[]});
+    } finally {
+      await pool.query('DELETE FROM restaurant_terminal_offline_payments WHERE offline_id=$1',[paymentId]);
+      await pool.query('DELETE FROM restaurant_terminal_offline_permits WHERE id=$1',[permitId]);
+      await pool.query('DELETE FROM restaurant_terminal_offline_leases WHERE id=$1',[leaseId]);
+    }
+  });
   test('manager queue and resolve endpoints are scoped and validated',async()=>{
     const express=require('express'),request=require('supertest');
     const c=require('../controllers/restaurantTerminalOfflineController');

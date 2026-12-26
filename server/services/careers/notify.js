@@ -9,6 +9,7 @@ const pool = require('../../db');
 const logger = require('../../utils/logger');
 const { tNotif } = require('../../utils/i18n');
 const { sendEmail } = require('../../utils/email');
+const { renderOxSteedEmail } = require('../../utils/emailTemplate');
 const { careerReasonText, careerCheckStatusText, careerFactText, careerInvitationReasonText } = require('../../utils/careerNotificationTemplates');
 const { normalizeLocale } = require('./validation');
 
@@ -45,11 +46,29 @@ function render(type, lang, params) {
   return { language, title: text.title || type, body: text.body || '' };
 }
 
-function emailHtml({ title, body, url, lang }) {
-  const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  const link = url ? `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>` : '';
-  return `<!doctype html><html lang="${escapeHtml(lang)}" dir="${dir}"><body style="font-family:system-ui,sans-serif;line-height:1.5">`
-    + `<h2>${escapeHtml(title)}</h2><p>${escapeHtml(body)}</p>${link}</body></html>`;
+const CAREER_EMAIL_CTA = {
+  en: 'Open in OxSteed',
+  es: 'Abrir en OxSteed',
+  fr: 'Ouvrir dans OxSteed',
+  ht: 'Louvri nan OxSteed',
+  ar: 'افتح في OxSteed',
+};
+
+// D-2722: careers mail renders through the shared branded layout
+// (title, intro, CTA) instead of its own document skin.
+function renderCareerEmail({ title, body, url, lang }) {
+  const language = normalizeLocale(lang);
+  return renderOxSteedEmail({
+    language,
+    eyebrow: 'OXSTEED CAREERS',
+    title,
+    intro: body,
+    cta: url ? { label: CAREER_EMAIL_CTA[language] || CAREER_EMAIL_CTA.en, url } : undefined,
+  });
+}
+
+function emailHtml(args) {
+  return renderCareerEmail(args).html;
 }
 
 async function sendCareerEmail({ to, lang, type, params, actionUrl, deliveryKey, attachments }) {
@@ -57,11 +76,13 @@ async function sendCareerEmail({ to, lang, type, params, actionUrl, deliveryKey,
   const { language, title, body } = render(type, lang, params);
   const url = actionUrl ? `${APP_URL()}${actionUrl.startsWith('/') ? '' : '/'}${actionUrl}` : null;
   try {
+    const rendered = renderCareerEmail({ title, body, url, lang: language });
     return await sendEmail({
       to,
       subject: title,
       text: url ? `${body}\n\n${url}` : body,
-      html: emailHtml({ title, body, url, lang: language }),
+      html: rendered.html,
+      language,
       idempotencyKey: deliveryKey ? `careers:${deliveryKey}` : undefined,
       attachments,
     });
@@ -231,6 +252,7 @@ function hiringWorkspaceUrl({ businessId, employerType = 'business', application
 module.exports = {
   escapeHtml,
   emailHtml,
+  renderCareerEmail,
   render,
   sendCareerEmail,
   careerEmailAllowed,

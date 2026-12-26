@@ -19,7 +19,7 @@
 
 const crypto = require('crypto');
 const AppError = require('../utils/appError');
-const { createLinkedSupportTicket } = require('./supportTicketLinkService');
+const { createSupportCase } = require('./supportCaseService');
 
 const DISPUTE_SUBJECTS = new Set(['payout_amount', 'assignment_facts', 'rating']);
 const DISPUTE_STATUSES = new Set(['open', 'under_review', 'resolved']);
@@ -50,17 +50,17 @@ async function createDispute(client, { job, driver, subject, description }) {
     'SELECT id FROM delivery_driver_payouts WHERE delivery_job_id = $1 ORDER BY id DESC LIMIT 1',
     [job.id],
   );
-  const ticket = await createLinkedSupportTicket(client, {
+  const ticket = await createSupportCase(client, {
     userId: driver.id,
     name: [driver.first_name, driver.last_name].filter(Boolean).join(' ') || driver.email,
     email: driver.email,
     subject: `Delivery dispute ${job.reference}: ${cleanSubject}`,
+    message: cleanDescription,
     category: 'delivery_dispute',
     priority: cleanSubject === 'payout_amount' ? 'high' : 'normal',
-    source: 'escalation',
     metadata: { deliveryJobId: String(job.id), deliveryReference: job.reference, disputeSubject: cleanSubject },
-    initialMessage: cleanDescription,
     clientRequestId: disputeTicketRequestId(job.id, driver.id, cleanSubject),
+    clientMessageId: disputeTicketRequestId(job.id, driver.id, cleanSubject),
   });
   try {
     const { rows: [dispute] } = await client.query(

@@ -56,7 +56,9 @@ export default function QuoteCard({
 
   const kind = kindProp || parsed?.kind || initialQuote?.kind;
   const quoteId = idProp || parsed?.id || initialQuote?.id;
-  const token = tokenProp || parsed?.token || initialQuote?.token || '';
+  // D-2822: new markers/cards carry no token (authenticated/guest
+  // access); a legacy marker token still dual-reads server-side.
+  const token = tokenProp || parsed?.token || '';
 
   const [quote, setQuote] = useState(initialQuote);
   const [loading, setLoading] = useState(!initialQuote && Boolean(kind && quoteId));
@@ -238,7 +240,7 @@ export default function QuoteCard({
         `/chat/quotes/${kind}/${quoteId}/respond`,
         {
           action,
-          token: token || quote?.token,
+          token: token || undefined,
           reason: action === 'request_changes' || action === 'decline' ? reason || undefined : undefined,
           clientRequestId,
           expectedVersion: quote?.version,

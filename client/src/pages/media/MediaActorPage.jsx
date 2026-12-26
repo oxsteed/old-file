@@ -84,7 +84,7 @@ export default function MediaActorPage() {
         <div>
           <h1>
             {actor.display_name}
-            {actor.verified_kind !== 'none' && <span className="media-verified">✓</span>}
+            {actor.verified_kind && actor.verified_kind !== 'none' && <span className="media-verified" title={t('media.post.verified')}>✓</span>}
           </h1>
           <p className="media-actor-handle">@{actor.handle}</p>
           <p className="media-actor-type">{t(`media.post.linkTypes.${actor.actor_type}`, { defaultValue: actor.actor_type })}</p>

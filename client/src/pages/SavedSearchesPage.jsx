@@ -91,7 +91,7 @@ export default function SavedSearchesPage() {
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
           {t('savedSearch.pageTitle')}
         </h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 mb-6">
+        <p className="text-sm text-fg-gray dark:text-gray-400 mt-1 mb-6">
           {t('savedSearch.pageSubtitle')}
         </p>
 
@@ -109,7 +109,7 @@ export default function SavedSearchesPage() {
             actions={(
               <Link
                 to="/jobs"
-                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold"
+                className="inline-flex items-center gap-2 min-h-[44px] px-5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-semibold"
               >
                 <Play className="w-4 h-4" aria-hidden="true" />
                 {t('savedSearch.emptyCta')}
@@ -128,16 +128,16 @@ export default function SavedSearchesPage() {
                     <span className="font-semibold text-gray-900 dark:text-white truncate">
                       {search.name}
                     </span>
-                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                    <span className="text-[11px] px-2 py-0.5 rounded-full bg-gray-100 dark:bg-gray-800 text-fg-gray dark:text-gray-300">
                       {typeLabel(search.search_type)}
                     </span>
                     {(search.query || search.keyword) && (
-                      <span className="text-xs text-gray-500 dark:text-gray-400 truncate">
+                      <span className="text-xs text-fg-gray-muted dark:text-gray-400 truncate">
                         &ldquo;{search.query || search.keyword}&rdquo;
                       </span>
                     )}
                   </div>
-                  <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                  <div className="text-xs text-fg-gray-muted dark:text-gray-400 mt-1">
                     {search.notify ? t('savedSearch.notifyOn') : t('savedSearch.notifyOff')}
                   </div>
                 </div>
@@ -153,7 +153,7 @@ export default function SavedSearchesPage() {
                   type="button"
                   onClick={() => toggleNotify(search)}
                   disabled={busyId === search.id}
-                  className="p-2.5 rounded-xl text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50"
+                  className="p-2.5 rounded-xl text-fg-gray-muted hover:text-gray-800 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"
                   aria-label={search.notify ? t('savedSearch.muteAlerts') : t('savedSearch.unmuteAlerts')}
                   title={search.notify ? t('savedSearch.muteAlerts') : t('savedSearch.unmuteAlerts')} data-track="ui.d61ad73530.1"
                 >
@@ -165,9 +165,9 @@ export default function SavedSearchesPage() {
                   type="button"
                   onClick={() => handleDelete(search.id)}
                   disabled={busyId === search.id}
-                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium disabled:opacity-50 ${
+                  className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 rounded-xl text-sm font-medium disabled:opacity-85 ${
                     confirmId === search.id
-                      ? 'bg-red-600 hover:bg-red-700 text-white'
+                      ? 'bg-solid-red hover:bg-solid-red-hover text-on-solid'
                       : 'text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-gray-800'
                   }`} data-track="ui.d61ad73530.2"
                 >

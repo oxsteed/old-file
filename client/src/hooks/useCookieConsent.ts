@@ -27,47 +27,66 @@ export function useCookieConsent() {
   const [showBanner, setShowBanner] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [growthPolicyEffective, setGrowthPolicyEffective] = useState(false);
+  const [policyReady, setPolicyReady] = useState(false);
   const consentVersion = growthPolicyEffective ? `${CONSENT_VERSION}:growth-v1` : CONSENT_VERSION;
+
   useEffect(() => {
     let active = true;
-    fetch('/api/activity/policy', {credentials:'same-origin',cache:'no-store'})
-      .then(response=>response.ok?response.json():null).then(policy=>{
-        if(active&&policy?.effective_at&&new Date(policy.effective_at).getTime()<=Date.now())setGrowthPolicyEffective(true);
-      }).catch(()=>{});
-    return ()=>{active=false;};
-  },[]);
-
-  // Load saved preferences on mount
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem(COOKIE_KEY);
-      if (stored) {
-        const parsed: CookiePreferences = JSON.parse(stored);
-        // Show banner again if version changed
-        if (parsed.version !== consentVersion) {
-          setShowBanner(true);
-          setPreferences(null);
-        } else {
-          const normalized = {
-            ...DEFAULT_PREFERENCES, ...parsed, essential: true,
-            analytics: parsed.analytics === true,
-            marketing: parsed.marketing === true && !hasGlobalPrivacyControl(),
-            functional: parsed.functional === true,
-          };
-          setPreferences(normalized);
-          setShowBanner(false);
-          // Re-initialize scripts that user previously consented to
-          bootConsentedScripts(normalized);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    const settle = (policy: { effective_at?: string } | null) => {
+      if (!active) return;
+      clearTimeout(timeout);
+      const effective = Boolean(policy?.effective_at && new Date(policy.effective_at).getTime() <= Date.now());
+      const version = effective ? `${CONSENT_VERSION}:growth-v1` : CONSENT_VERSION;
+      setGrowthPolicyEffective(effective);
+      // Never initialize optional scripts from a saved version until the
+      // existing policy lookup settles. A stale or invalid choice does
+      // not authorize optional scripts or tracking cookies.
+      let normalized: CookiePreferences | null = null;
+      try {
+        const stored = localStorage.getItem(COOKIE_KEY);
+        if (stored) {
+          const parsed: CookiePreferences = JSON.parse(stored);
+          if (parsed && parsed.version === version) {
+            normalized = {
+              ...DEFAULT_PREFERENCES, ...parsed, essential: true,
+              analytics: parsed.analytics === true,
+              marketing: parsed.marketing === true && !hasGlobalPrivacyControl(),
+              functional: parsed.functional === true,
+            };
+          }
         }
-      } else {
-        setShowBanner(true);
+      } catch { /* no verified choice */ }
+      setPreferences(normalized);
+      setShowBanner(!normalized);
+      try {
+        if (normalized) {
+          bootConsentedScripts(normalized);
+          if (!normalized.analytics) removeAnalyticsCookies();
+          if (!normalized.marketing) removeMarketingCookies();
+        } else {
+          disableAnalytics();
+          disableMarketing();
+          removeAnalyticsCookies();
+          removeMarketingCookies();
+        }
+      } catch {
+        // Optional SDK/storage cleanup failure is not a different policy.
+      } finally {
+        setPolicyReady(true);
       }
-    } catch {
-      setShowBanner(true);
-    }
-  }, [consentVersion]);
+    };
+    // Preserve the existing base-policy fallback if the lookup fails,
+    // but do not boot optional scripts optimistically during the read.
+    fetch('/api/activity/policy', { credentials:'same-origin', cache:'no-store', signal:controller.signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(settle, () => settle(null));
+    return () => { active = false; clearTimeout(timeout); controller.abort(); };
+  }, []);
 
   const savePreferences = useCallback((prefs: Partial<CookiePreferences>) => {
+    if (!policyReady) return;
     const full: CookiePreferences = {
       ...DEFAULT_PREFERENCES,
       ...prefs,
@@ -90,7 +109,7 @@ export function useCookieConsent() {
     if (full.marketing)  initMarketing();
     else                 { disableMarketing(); removeMarketingCookies(); }
     if (full.functional) initFunctional();
-  }, [consentVersion]);
+  }, [consentVersion, policyReady]);
 
   const acceptAll = useCallback(() => {
     savePreferences({
@@ -122,6 +141,7 @@ export function useCookieConsent() {
 
   return {
     growthPolicyEffective,
+    policyReady,
     preferences,
     showBanner,
     showSettings,

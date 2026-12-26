@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
+import SectionLoadError from '../SectionLoadError';
 
 /**
  * Slice C (msg 28): provider message templates (saved replies). Lists the
@@ -17,14 +18,16 @@ export default function MessageTemplates({ onUse, onClose }) {
   const [body, setBody] = useState('');
   const [category, setCategory] = useState('general');
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = async () => {
     setLoading(true);
     try {
       const { data } = await api.get('/messages/templates');
       setTemplates(Array.isArray(data) ? data : []);
+      setLoadError(false);
     } catch {
-      toast.error(t('msgComposer.templatesLoadFailed'));
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -91,7 +94,8 @@ export default function MessageTemplates({ onUse, onClose }) {
         </button>
       </div>
       {loading && <p className="msg-composer-popover-note">{t('common.loading')}</p>}
-      {!loading && templates.length === 0 && editingId !== 'new' && (
+      {loadError ? <SectionLoadError compact onRetry={load} /> : null}
+      {!loading && !loadError && templates.length === 0 && editingId !== 'new' && (
         <p className="msg-composer-popover-note">{t('msgComposer.templatesEmpty')}</p>
       )}
       <ul className="msg-templates-list">

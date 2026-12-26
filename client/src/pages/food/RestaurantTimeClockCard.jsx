@@ -29,6 +29,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import { Clock, CalendarDays } from 'lucide-react';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage } from './foodShared';
@@ -59,7 +60,7 @@ function toLocalInput(value) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function RestaurantTimeClockCard({ restaurant }) {
+export default function RestaurantTimeClockCard({ restaurant, afterSummary = null }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const businessId = restaurant?.business_id;
@@ -582,7 +583,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
     if (ok) setTimeOff((f) => ({ ...f, reason: '' }));
   };
 
-  if (!businessId) return null;
+  if (!businessId) return afterSummary;
 
   const storeToday = todayInTimeZone(timeZone);
   const storeNowTime = (() => {
@@ -617,8 +618,9 @@ export default function RestaurantTimeClockCard({ restaurant }) {
   ) : null);
 
   return (
-    <section className="fd-card fd-myshift-section" aria-label={t('food.timeClock.title')}>
-      <h3>{t('food.timeClock.title')}</h3>
+    <div className="tc-workspace">
+    <section className="fd-card fd-myshift-section tc-clock-card" aria-label={t('food.timeClock.title')}>
+      <h3 className="tc-card-heading"><Clock size={22} aria-hidden="true" />{t('food.timeClock.title')}</h3>
       {selectedLocation && (
         <p className="fd-card-meta">
           {t('food.timeClock.storeLabel', { store: selectedLocation.name })}
@@ -646,7 +648,8 @@ export default function RestaurantTimeClockCard({ restaurant }) {
       )}
       {clockState === 'ready' && (
         <>
-          <p className="fd-card-meta" role="status" aria-live="polite">
+          <p className={`tc-clock-status${open ? ' tc-status-active' : projection.clockedIn ? ' tc-status-pending' : ' tc-status-out'}`} role="status" aria-live="polite">
+            <span className="tc-status-dot" aria-hidden="true" />
             {open
               ? (onBreak
                 ? t('food.timeClock.onBreakSince', { time: fmtTime(openBreak.started_at) })
@@ -728,7 +731,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
           {!open && !projection.clockedIn && locationRequired && (
             <p className="fd-card-meta">{t('food.timeClock.locationWhy')}</p>
           )}
-          <div className="fd-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+          <div className="fd-row tc-clock-actions">
             {!open && !projection.clockedIn && (
               <button
                 type="button"
@@ -738,7 +741,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
                 onClick={clockIn}
                 data-track="restaurant_time_clock_in"
               >
-                {busy ? t('food.timeClock.working') : t('food.timeClock.clockIn')}
+                <Clock size={20} aria-hidden="true" />{busy ? t('food.timeClock.working') : t('food.timeClock.clockIn')}
               </button>
             )}
             {!open && projection.clockedIn && !projection.onBreak && (
@@ -922,21 +925,27 @@ export default function RestaurantTimeClockCard({ restaurant }) {
         </>
       )}
 
-      <h4>{t('food.timeClock.nextShift')}</h4>
+    </section>
+
+    <section className="fd-card fd-myshift-section tc-next-card" aria-label={t('food.timeClock.nextShift')}>
+      <h3 className="tc-card-heading"><CalendarDays size={22} aria-hidden="true" />{t('food.timeClock.nextShift')}</h3>
       {shiftsState === 'loading' && <p className="fd-card-meta" role="status">{t('food.common.loading')}</p>}
       {shiftsState === 'error' && sectionError(load)}
       {shiftsState === 'ready' && (nextShift ? (
-        <p className="fd-card-meta">
-          {fmtDay(nextShift.shift_date)} ·{' '}
-          <bdi dir="ltr">
-            {String(nextShift.start_time || '').slice(0, 5)}–{String(nextShift.end_time || '').slice(0, 5)}
-          </bdi>
-          {nextShift.role_label || nextShift.role ? ` · ${nextShift.role_label || nextShift.role}` : ''}
-          {storeNameOf(nextShift.location_id) ? ` · ${storeNameOf(nextShift.location_id)}` : ''}
-          {timeZone ? <> · <bdi>{timeZone}</bdi></> : null}
-        </p>
+        <div className="tc-next-shift">
+          <strong>{fmtDay(nextShift.shift_date)} · <bdi dir="ltr">{String(nextShift.start_time || '').slice(0, 5)}–{String(nextShift.end_time || '').slice(0, 5)}</bdi></strong>
+          <p className="fd-card-meta">
+            {[nextShift.role_label || nextShift.role, storeNameOf(nextShift.location_id)].filter(Boolean).join(' · ')}
+            {timeZone ? <> · <bdi>{timeZone}</bdi></> : null}
+          </p>
+        </div>
       ) : <p className="fd-card-meta">{t('food.timeClock.noShifts')}</p>)}
 
+    </section>
+
+    {afterSummary}
+
+    <section className="fd-card fd-myshift-section tc-records-card" aria-label={t('food.timeClock.myShifts')}>
       <h4>{t('food.timeClock.myShifts')}{shiftsState === 'ready' ? ` (${shifts.length})` : ''}</h4>
       {shiftsState === 'ready' && shifts.length > 0 && (
         <>
@@ -1054,6 +1063,9 @@ export default function RestaurantTimeClockCard({ restaurant }) {
           </>
         ))}
 
+    </section>
+
+    <section className="fd-card fd-myshift-section tc-timeoff-card" aria-label={t('food.timeClock.timeOff')}>
       <h4>{t('food.timeClock.timeOff')}</h4>
       <form onSubmit={submitTimeOff} className="fd-ops-form" data-track="ui.e15af3906a.7">
         <div className="fd-row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -1136,5 +1148,6 @@ export default function RestaurantTimeClockCard({ restaurant }) {
           </>
         ))}
     </section>
+    </div>
   );
 }

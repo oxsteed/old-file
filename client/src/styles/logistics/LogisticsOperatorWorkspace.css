@@ -1,0 +1,87 @@
+/* Internal operator pages: preserve LogisticsLayout navigation and site chrome. */
+.lx-operator-workspace .lx-operator-routes {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));
+  gap:.65rem;
+}
+.lx-operator-workspace .lx-operator-routes > a { justify-content:flex-start; text-align:start; min-width:0; }
+.lx-operator-workspace .lx-kpi-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)); }
+.lx-operator-workspace .lx-workspaces,.lx-operator-workspace .lx-ops { gap:1.25rem; }
+.lx-operator-workspace .lx-operator-link { display:inline-flex; min-block-size:44px; align-items:center; }
+.lx-operator-workspace .lx-driver-payout-card,
+.lx-operator-workspace .lx-operator-record {
+  border:1px solid var(--logistics-border);
+  background:var(--logistics-bg);
+  border-radius:var(--logistics-radius);
+  box-shadow:none;
+  padding:1rem;
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.lx-operator-workspace .lx-driver-payout-card { display:grid; gap:.8rem; }
+.lx-operator-workspace .lx-driver-payout-card > .lx-compact-stack { gap:.7rem; }
+.lx-operator-workspace .lx-driver-payout-field { color:var(--logistics-ink); font-weight:600; }
+.lx-operator-workspace .lx-driver-payout-input {
+  border:1px solid var(--logistics-border); padding:.7rem; box-sizing:border-box; width:100%;
+}
+.lx-operator-workspace .lx-driver-payout-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; }
+.lx-operator-workspace .lx-operator-status {
+  display:inline-flex; align-items:center; padding:.25rem .6rem; border-radius:999px;
+  border:1px solid var(--logistics-border); background:var(--logistics-bg); color:var(--logistics-ink);
+  font-size:.8rem; font-weight:650; line-height:1.4; max-width:100%; overflow-wrap:anywhere;
+}
+.lx-operator-workspace .lx-operator-status:is([data-status=accrued],[data-status=approved],[data-status=pending],[data-status=claimed],[data-status=open],[data-status=draft]) {
+  background:var(--logistics-accent-bg); color:var(--logistics-accent-fg);
+}
+.lx-operator-workspace .lx-operator-amount { color:var(--logistics-ink); font-size:1.15rem; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.lx-operator-workspace .lx-operator-notice { padding:1rem; border:1px solid var(--logistics-border); background:var(--logistics-surface); border-radius:var(--logistics-radius); }
+.lx-operator-workspace .lx-operator-fields { display:contents; }
+.lx-operator-workspace .lx-ops-form { margin-block-start:1rem; }
+.lx-operator-workspace .lx-ops-form label,.lx-operator-workspace .lx-ops-review label { font-weight:600; font-size:.9rem; }
+.lx-operator-workspace .lx-ops textarea { min-block-size:88px; resize:vertical; }
+.lx-operator-workspace .lx-operator-quote-history,.lx-operator-workspace .lx-operator-queue { margin-block-start:1.25rem; padding-block-start:1rem; border-block-start:1px solid var(--logistics-border); display:grid; gap:.75rem; min-width:0; }
+.lx-operator-workspace .lx-operator-queue h3,.lx-operator-workspace .lx-operator-quote-history h3 { font-size:1rem; font-weight:700; }
+.lx-operator-workspace .lx-operator-review { display:grid; gap:.65rem; }
+.lx-operator-workspace .lx-operator-review .lx-ops-review { border:0; padding:0; margin:0; display:grid; gap:.7rem; }
+.lx-operator-workspace :is(#quote-editor,#placement,#review-queues,#driver-payouts) { scroll-margin-block-start:6rem; }
+.lx-operator-workspace :is(.lx-section-header,.lx-btn-row,.lx-driver-payout-actions) { flex-wrap:wrap; }
+.lx-operator-workspace :is(.lx-driver-payout-error,.lx-driver-payout-notice) { overflow-wrap:anywhere; }
+@media (max-width:600px) {
+  .lx-operator-workspace .lx-operator-routes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lx-operator-workspace .lx-operator-record { display:grid; align-items:start; }
+  .lx-operator-workspace .lx-operator-record button { justify-self:stretch; }
+  .lx-operator-workspace .lx-ops-form { grid-template-columns:minmax(0,1fr); }
+  .lx-operator-workspace .lx-driver-payout-actions > button { flex:1 1 100px; }
+}
+.lx-operator-workspace .lx-workspaces { display:grid; }
+.lx-operator-workspace .lx-kpi-grid { margin-block-end:0; }
+.lx-operator-workspace .lx-kpi-card { text-align:start; justify-items:start; }
+.lx-operator-workspace .lx-driver-payout-card .lx-section-header { margin-block-end:0; }
+.lx-operator-workspace .lx-operator-payouts { display:grid; gap:1rem; }
+.lx-operator-workspace .lx-operator-payouts > .lx-compact-stack[role=group],
+.lx-operator-workspace .lx-driver-payout-actions { display:flex; flex-wrap:wrap; gap:.55rem; }
+.lx-operator-workspace .lx-operator-payouts > .lx-compact-stack[role=group] button { flex:1 1 auto; }
+.lx-operator-workspace .lx-driver-payout-card > .lx-compact-stack:not(.lx-driver-payout-actions) {
+  border-block-start:1px solid var(--logistics-border); padding-block-start:.8rem;
+}
+.lx-operator-workspace .lx-operator-status:is([data-status=paid],[data-status=resolved],[data-status=accepted],[data-status=active]) {
+  background:var(--logistics-ok-bg);color:var(--logistics-ok-fg);
+}
+.lx-operator-workspace .lx-operator-status:is([data-status=voided],[data-status=failed],[data-status=cancelled]) {
+  background:var(--logistics-error-bg);color:var(--logistics-error-fg);
+}
+@media(min-width:900px) {
+  .lx-operator-workspace .lx-driver-payout-card > .lx-compact-stack:not(.lx-driver-payout-actions) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .lx-operator-workspace .lx-driver-payout-card > .lx-compact-stack:not(.lx-driver-payout-actions) > :not(label) { grid-column:1/-1; }
+  .lx-operator-workspace .lx-driver-payout-card > .lx-compact-stack:not(.lx-driver-payout-actions) > button { justify-self:start; }
+}
+.lx-operator-workspace .lx-operator-routes svg { flex:none; color:var(--logistics-accent-fg); }
+.lx-operator-workspace .lx-kpi-icon {
+  display:grid; place-items:center; inline-size:40px; block-size:40px; border-radius:var(--logistics-radius);
+  background:var(--logistics-accent-bg); color:var(--logistics-accent-fg);
+}
+.lx-operator-workspace .lx-layout-content button:disabled {
+  cursor:not-allowed; opacity:1; color:var(--logistics-muted);
+  background:var(--logistics-bg); border-color:var(--logistics-border);
+}
+.lx-operator-workspace .lx-layout-content :is(input,select,textarea):disabled { opacity:.65; cursor:not-allowed; }

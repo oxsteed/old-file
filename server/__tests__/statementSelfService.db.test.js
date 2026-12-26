@@ -23,7 +23,7 @@ const { hashDocument } = require('../services/creditStatementService');
 const artifacts = require('../services/statementArtifactService');
 const amendments = require('../services/statementAmendmentService');
 const walletService = require('../services/foodWalletService');
-const supportController = require('../controllers/supportController');
+const supportCasesController = require('../controllers/supportCasesController');
 const { authenticate } = require('../middleware/auth');
 jest.setTimeout(120000);
 
@@ -113,7 +113,8 @@ describeDatabase('R09/R10/R12 real self-service API integration', () => {
     app.use('/api/statements', require('../routes/statementRenditions'));
     app.use('/api', require('../routes/statementCenter'));
     app.use('/api', require('../routes/statementInvestigation'));
-    app.get('/api/support/my-tickets/:ticketId', authenticate, supportController.getMyTicket);
+    app.get('/api/support/my-cases/:caseId', authenticate, supportCasesController.getMyCase);
+    app.get('/api/support/cases/:caseId', authenticate, supportCasesController.getMyCase);
     app.use((error,_req,res,_next) => res.status(error.statusCode || error.status || 500).json({ code: error.code, error: error.message }));
     documents = await Promise.all([original('business',businessId,owner,storage),original('restaurant_settlement',restaurantId,owner,storage),original('helper_earnings',helper.id,helper,storage)]);
     const v1 = await addVersion(documents[0],proposer,approver,1,null,storage);
@@ -201,7 +202,9 @@ describeDatabase('R09/R10/R12 real self-service API integration', () => {
     await pool.query(`INSERT INTO restaurant_location_memberships (restaurant_id, location_id, membership_id, status)
       SELECT restaurant_id, id, $2, 'active' FROM restaurant_locations WHERE restaurant_id = $1 AND is_primary`, [restaurantId, membership.id]);
     await request(app).get(`/api/statement-archive/archive/${documents[1].id}`).set(headers(accountant)).expect(404);
-    await request(app).get(`/api/statement-archive/archive/${documents[0].id}`).set(headers(accountant)).expect(200);
+    // A location-scoped member cannot read business-wide statements either:
+    // the business overview aggregates restaurant-wide figures.
+    await request(app).get(`/api/statement-archive/archive/${documents[0].id}`).set(headers(accountant)).expect(404);
 
     await pool.query("UPDATE membership_permission_overrides SET expires_at = NOW() - INTERVAL '1 minute' WHERE membership_id = $1", [membership.id]);
     await request(app).get(`/api/statement-archive/archive/${documents[0].id}/download`).set(headers(accountant)).expect(404);
@@ -238,13 +241,13 @@ describeDatabase('R09/R10/R12 real self-service API integration', () => {
     expect(replay.body.caseId).toBe(first.body.caseId); expect(replay.body.replayed).toBe(true);
     expect(first.body.statement).toMatchObject({documentId:document.id,revision:1,entryId:String(posted.entry.id),accountId:String(posted.account.id),restaurantId:String(restaurantId),contentHash:document.contentHash});
     await request(app).post(`${route}/cases`).set(headers(stranger)).send({reason:'unrecognized'}).expect(404);
-    await pool.query("UPDATE support_tickets SET status='in_progress' WHERE id=$1",[first.body.caseId]);
+    await pool.query("UPDATE support_conversations SET status='in_progress' WHERE id=$1",[first.body.caseId]);
     const cases = await request(app).get(`${route}/cases`).set(headers(customer)).expect(200);
     expect(cases.body.cases).toHaveLength(1); expect(cases.body.cases[0].status).toBe('in_progress');
     await request(app).get(first.body.detailUrl.replace('/support/','/api/support/')).set(headers(customer)).expect(200);
     await request(app).get(first.body.detailUrl.replace('/support/','/api/support/')).set(headers(stranger)).expect(404);
     const after = (await pool.query('SELECT balance_cents,ledger_version,last_entry_hash FROM food_customer_wallet_accounts WHERE id=$1',[posted.account.id])).rows[0];
     expect(after).toEqual(before);
-    expect((await pool.query('SELECT count(*)::int AS n FROM support_messages WHERE ticket_id=$1',[first.body.caseId])).rows[0].n).toBe(1);
+    expect((await pool.query('SELECT count(*)::int AS n FROM support_conversation_messages WHERE conversation_id=$1',[first.body.caseId])).rows[0].n).toBe(1);
   });
 });

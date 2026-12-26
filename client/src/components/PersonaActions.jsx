@@ -10,6 +10,7 @@ import {
   writeLastPersonaContext,
 } from '../utils/personaActions';
 import { hasPageStickyBar, subscribeStickyBars } from '../utils/stickyBarRegistry';
+import { MONEY_ROUTE_PREFIXES, useKeyboardOpen } from '../utils/keyboardOpen';
 
 // Navbar persona action buttons (item 8/24, D-2092): two buttons
 // maximum, projection-driven. Desktop renders the pair in the bar;
@@ -18,7 +19,7 @@ import { hasPageStickyBar, subscribeStickyBars } from '../utils/stickyBarRegistr
 // and bottom, never hides during a needs-attention takeover, and
 // yields entirely to a page sticky bar (Book bar, cart bar).
 
-const EXCLUDED_PREFIXES = ['/admin', '/login', '/join', '/register', '/media', '/display', '/kiosk'];
+const EXCLUDED_PREFIXES = ['/admin', '/login', '/join', '/register', '/media', '/display', '/kiosk', '/messages', '/helper/messages', ...MONEY_ROUTE_PREFIXES];
 
 export function usePersonaActions({ user, projection, needsAttention, unreadMessages }) {
   const location = useLocation();
@@ -62,6 +63,7 @@ export function PersonaMobileBar({ actions }) {
   const location = useLocation();
   const [pageBar, setPageBar] = useState(hasPageStickyBar());
   const [hidden, setHidden] = useState(false);
+  const keyboardOpen = useKeyboardOpen();
   useEffect(() => subscribeStickyBars(setPageBar), []);
   const takeover = Boolean(actions.takeover);
   useEffect(() => {
@@ -81,7 +83,7 @@ export function PersonaMobileBar({ actions }) {
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [takeover, location.pathname]);
-  if (pageBar) return null;
+  if (pageBar || keyboardOpen) return null;
   if (EXCLUDED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix))) return null;
   return (
     <div className={`ox-persona-mobile-bar${hidden ? ' ox-persona-mobile-bar--hidden' : ''}`} aria-hidden={hidden || undefined}>
@@ -94,7 +96,11 @@ export function PersonaMobileBar({ actions }) {
 // Lazy-loaded from Navbar so the persona derivation, sticky registry,
 // and notifications store stay out of the PWA startup bundle.
 export function PersonaButtons({ variant, user, projection, needsAttention, unreadMessages }) {
+  const location = useLocation();
   const actions = usePersonaActions({ user, projection, needsAttention, unreadMessages });
+  // Money and auth routes own the primary action on desktop too;
+  // persona shortcuts must not compete with checkout/payment.
+  if (EXCLUDED_PREFIXES.some((prefix) => location.pathname.startsWith(prefix))) return null;
   return variant === 'mobile'
     ? <PersonaMobileBar actions={actions} />
     : <PersonaActionPair actions={actions} />;

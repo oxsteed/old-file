@@ -1,7 +1,7 @@
 'use strict';
 
-const crypto = require('crypto');
-const { setSessionCookies, bodyTokens } = require('../utils/authCookies');
+const { bodyTokens } = require('../utils/authCookies');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 const jwt = require('jsonwebtoken');
 const {
   generateRegistrationOptions,
@@ -235,14 +235,13 @@ async function authenticationOptions(req, res, next) {
 
 async function issueAdminSession(admin, req, res) {
   const tokens = generateTokens(admin, { authMethod: 'passkey' });
-  const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-  const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-  await db.query(`INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)`, [admin.id, hashedRefresh, accessHash, tokens.sid]);
+  // D-2760: admin passkey sessions get the 12h admin window, not 7 days.
+  const issued = await insertSession(db, { user: admin, tokens });
   await db.query(`UPDATE users SET last_login_at = NOW(), last_login_ip = $1 WHERE id = $2`, [req.ip || null, admin.id]).catch(() => {});
   await db.query(`INSERT INTO user_login_history (user_id, ip_address, user_agent, success) VALUES ($1, $2, $3, TRUE)`, [admin.id, req.ip || null, req.headers['user-agent'] || null]).catch(() => {});
   // Web sessions authenticate via httpOnly cookies (the client no longer
   // stores the access token); JSON tokens are kept for native clients.
-  setSessionCookies(res, tokens);
+  setIssuedSessionCookies(res, tokens, issued);
   await issueSessionCsrf(res, admin.id, tokens.sid);
   return res.json({ success: true, user: admin, ...bodyTokens(req, tokens) });
 }

@@ -56,12 +56,14 @@ export async function queueLenderPayoutRelease(scheduledPayoutId) {
 }
 export async function fetchLenderDirectory() {
   const { data } = await api.get('/admin/lender/lenders');
-  return data.lenders || [];
+  if(!Array.isArray(data?.lenders))throw Error('Lender directory unavailable');
+  return data.lenders;
 }
 
 export async function fetchLenderAudit() {
   const { data } = await api.get('/admin/lender/audit');
-  return data.events || [];
+  if(!Array.isArray(data?.events))throw Error('Lender audit unavailable');
+  return data.events;
 }
 
 // #45 (D-1576): open payout sweep failures, so nothing due goes unseen.

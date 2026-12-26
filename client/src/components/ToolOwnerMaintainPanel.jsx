@@ -2,12 +2,13 @@
 // Maintenance calendar per tool, safety documents per listing,
 // the return-to-availability checklist, and repeat-renter follow-up.
 // All state lives on the server; the panel only renders and posts.
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toolRentalsApi } from '../api/toolRentals';
 import { formatDate } from '../lib/format';
+import SectionLoadError from './SectionLoadError';
 import './ToolOwnerMaintainPanel.css';
 
 const CHECKLIST_LABELS = {
@@ -31,27 +32,44 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
   const [repeatRenters, setRepeatRenters] = useState([]);
   const [followupDraft, setFollowupDraft] = useState({});
   const [loaded, setLoaded] = useState(false);
+  // D-3080: each read settles on its own. Failure is named with retry
+  // and keeps stale rows for the same tool; switching tools clears
+  // wrong-context rows first, so one tool never wears another's data.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
+  const loadedToolRef = useRef('');
 
-  const loadTool = async (toolId) => {
-    if (!toolId) { setEvents([]); setDocs([]); setChecklist(null); return; }
-    try {
-      const [m, s, c] = await Promise.all([
-        toolRentalsApi.getMaintenanceEvents(toolId).catch(() => ({ events: [] })),
-        toolRentalsApi.getSafetyDocuments(toolId).catch(() => ({ documents: [] })),
-        toolRentalsApi.getAvailabilityChecklist(toolId, false).catch(() => null),
-      ]);
-      setEvents(m.events || []);
-      setDocs(s.documents || []);
-      setChecklist(c);
-    } catch { /* keep the previous state */ }
-  };
-
-  useEffect(() => {
-    toolRentalsApi.getRepeatRenters().then((r) => setRepeatRenters(r.renters || [])).catch(() => {});
-    setLoaded(true);
+  const loadEvents = useCallback(async (toolId) => {
+    try { const m = await toolRentalsApi.getMaintenanceEvents(toolId); setEvents(m.events || []); clearSectionError('events'); }
+    catch { markSectionError('events'); }
+  }, []);
+  const loadDocs = useCallback(async (toolId) => {
+    try { const s = await toolRentalsApi.getSafetyDocuments(toolId); setDocs(s.documents || []); clearSectionError('docs'); }
+    catch { markSectionError('docs'); }
+  }, []);
+  const loadChecklist = useCallback(async (toolId, cleaning) => {
+    try { const c = await toolRentalsApi.getAvailabilityChecklist(toolId, cleaning); setChecklist(c); clearSectionError('checklist'); }
+    catch { markSectionError('checklist'); }
+  }, []);
+  const loadRepeatRenters = useCallback(async () => {
+    try { const r = await toolRentalsApi.getRepeatRenters(); setRepeatRenters(r.renters || []); clearSectionError('repeatRenters'); }
+    catch { markSectionError('repeatRenters'); }
   }, []);
 
-  useEffect(() => { if (selected) loadTool(selected); }, [selected]);
+  const loadTool = useCallback((toolId) => {
+    if (!toolId) { setEvents([]); setDocs([]); setChecklist(null); loadedToolRef.current = ''; return; }
+    if (loadedToolRef.current !== String(toolId)) {
+      loadedToolRef.current = String(toolId);
+      setEvents([]); setDocs([]); setChecklist(null);
+      setSectionErrors((prev) => ({ ...prev, events: false, docs: false, checklist: false }));
+    }
+    loadEvents(toolId); loadDocs(toolId); loadChecklist(toolId, false);
+  }, [loadEvents, loadDocs, loadChecklist]);
+
+  useEffect(() => { loadRepeatRenters(); setLoaded(true); }, [loadRepeatRenters]);
+
+  useEffect(() => { if (selected) loadTool(selected); }, [selected, loadTool]);
 
   const tool = tools.find((x) => String(x.id) === String(selected));
   const isAvailable = tool?.is_available === true;
@@ -73,7 +91,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       if (err?.response?.data?.code === 'maintenance_booking_conflict') {
         toast.error(t('toolRentals.maintenanceBookingConflict'));
       } else {
-        toast.error(err?.response?.data?.error || t('toolRentals.maintenanceFailed') || 'Could not schedule maintenance');
+        toast.error(t('toolRentals.maintenanceFailed'));
       }
     }
   };
@@ -87,7 +105,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       toast.success(t('toolRentals.maintenanceCompleted') || 'Maintenance completed');
       loadTool(selected);
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.maintenanceFailed') || 'Could not complete maintenance');
+      toast.error(t('toolRentals.maintenanceFailed'));
     }
   };
 
@@ -96,7 +114,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       await toolRentalsApi.cancelMaintenanceEvent(selected, event.id);
       loadTool(selected);
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.maintenanceFailed') || 'Could not cancel maintenance');
+      toast.error(t('toolRentals.maintenanceFailed'));
     }
   };
 
@@ -104,12 +122,9 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
   // checklist with that value. loadTool always fetches with
   // cleaning_confirmed=false, so the cleaning row showed "—" until the
   // flip was attempted; now the row reflects the checkbox live.
-  const handleCleaningToggle = async (checked) => {
+  const handleCleaningToggle = (checked) => {
     setCleaningConfirmed(checked);
-    try {
-      const c = await toolRentalsApi.getAvailabilityChecklist(selected, checked).catch(() => null);
-      if (c) setChecklist(c);
-    } catch { /* keep the previous checklist */ }
+    loadChecklist(selected, checked);
   };
 
   const handleUploadDoc = async () => {
@@ -124,7 +139,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       toast.success(t('toolRentals.safetyDocUploaded') || 'Safety document uploaded');
       loadTool(selected);
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.safetyDocFailed') || 'Could not upload the safety document');
+      toast.error(t('toolRentals.safetyDocFailed'));
     }
   };
 
@@ -136,7 +151,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       await toolRentalsApi.deleteSafetyDocument(selected, docId);
       loadTool(selected);
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.safetyDocDeleteFailed') || 'Could not delete the safety document');
+      toast.error(t('toolRentals.safetyDocDeleteFailed'));
     }
   };
 
@@ -151,7 +166,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
         setChecklist(err.response.data.checks ? { checks: err.response.data.checks, complete: false } : checklist);
         toast.error(t('toolRentals.checklistIncomplete') || 'The return-to-availability checklist is not complete yet.');
       } else {
-        toast.error(err?.response?.data?.error || t('toolRentals.availabilityFailed') || 'Could not change availability');
+        toast.error(t('toolRentals.availabilityFailed'));
       }
     }
   };
@@ -166,10 +181,9 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       await toolRentalsApi.recordRenterFollowup({ renter_id: renter.renter_id, note });
       setFollowupDraft((prev) => ({ ...prev, [renter.renter_id]: '' }));
       toast.success(t('toolRentals.followupRecorded') || 'Follow-up recorded');
-      const r = await toolRentalsApi.getRepeatRenters().catch(() => ({ renters: [] }));
-      setRepeatRenters(r.renters || []);
+      await loadRepeatRenters();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.followupFailed') || 'Could not record the follow-up');
+      toast.error(t('toolRentals.followupFailed'));
     }
   };
 
@@ -196,7 +210,8 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
           <>
             <div>
               <h4 className="text-sm font-semibold">{t('toolRentals.maintenanceTitle') || 'Maintenance calendar'}</h4>
-              {events.length === 0 ? (
+              {sectionErrors.events && <SectionLoadError compact onRetry={() => loadEvents(selected)} />}
+              {events.length === 0 && !sectionErrors.events ? (
                 <p className="text-[11px] tool-maintain-muted">{t('toolRentals.maintenanceEmpty') || 'No maintenance scheduled yet.'}</p>
               ) : (
                 <ul className="divide-y">
@@ -211,7 +226,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                       </div>
                       {event.status === 'scheduled' && (
                         <div className="flex gap-2">
-                          <button type="button" onClick={() => handleCompleteEvent(event, false)} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.1">
+                          <button type="button" onClick={() => handleCompleteEvent(event, false)} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.1">
                             {t('toolRentals.maintenanceComplete') || 'Mark done'}
                           </button>
                           <button type="button" onClick={() => handleCompleteEvent(event, true)} className="text-xs px-2.5 py-1.5 rounded-md border font-semibold" data-track="ui.e3cded4fbe.2">
@@ -230,7 +245,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                 <input type="text" maxLength={200} placeholder={t('toolRentals.maintenanceTitlePlaceholder') || 'What needs doing?'} value={eventDraft.title} onChange={(e) => setEventDraft((prev) => ({ ...prev, title: e.target.value }))} />
                 <input type="date" value={eventDraft.date} onChange={(e) => setEventDraft((prev) => ({ ...prev, date: e.target.value }))} />
                 <input type="text" maxLength={2000} placeholder={t('toolRentals.maintenanceNotesPlaceholder') || 'Notes (optional)'} value={eventDraft.notes} onChange={(e) => setEventDraft((prev) => ({ ...prev, notes: e.target.value }))} />
-                <button type="button" onClick={handleCreateEvent} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.4">
+                <button type="button" onClick={handleCreateEvent} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.4">
                   {t('toolRentals.maintenanceSchedule') || 'Schedule maintenance'}
                 </button>
               </div>
@@ -238,13 +253,14 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
 
             <div>
               <h4 className="text-sm font-semibold">{t('toolRentals.safetyDocsTitle') || 'Safety documentation'}</h4>
-              {docs.length === 0 ? (
+              {sectionErrors.docs && <SectionLoadError compact onRetry={() => loadDocs(selected)} />}
+              {docs.length === 0 && !sectionErrors.docs ? (
                 <p className="text-[11px] tool-maintain-muted">{t('toolRentals.safetyDocsEmpty') || 'No safety documents uploaded yet. Renters see these on the listing.'}</p>
               ) : (
                 <ul>
                   {docs.map((doc) => (
                     <li key={doc.id} className="py-1 flex items-center justify-between gap-3">
-                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="text-sm text-orange-400 hover:text-orange-300" data-track="ui.e3cded4fbe.5">{doc.title}</a>
+                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="text-sm text-fg-orange-muted hover:text-fg-orange" data-track="ui.e3cded4fbe.5">{doc.title}</a>
                       <button type="button" onClick={() => handleDeleteDoc(doc.id)} className="text-xs px-2 py-1 rounded-md border" data-track="ui.e3cded4fbe.6">
                         {t('common.delete') || 'Delete'}
                       </button>
@@ -255,19 +271,20 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
               <div className="flex gap-2 flex-wrap mt-2">
                 <input type="text" maxLength={200} placeholder={t('toolRentals.safetyDocTitlePlaceholder') || 'Document title'} value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
                 <input type="file" accept="application/pdf,image/*" onChange={(e) => setDocFile(e.target.files?.[0] || null)} />
-                <button type="button" disabled={!docFile || !docTitle.trim()} onClick={handleUploadDoc} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.7">
+                <button type="button" disabled={!docFile || !docTitle.trim()} onClick={handleUploadDoc} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.7">
                   {t('toolRentals.safetyDocUpload') || 'Upload safety document'}
                 </button>
               </div>
             </div>
 
-            {!isAvailable && checklist && (
+            {!isAvailable && (checklist || sectionErrors.checklist) && (
               <div>
                 <h4 className="text-sm font-semibold">{t('toolRentals.checklistTitle') || 'Return to availability'}</h4>
+                {sectionErrors.checklist && <SectionLoadError compact onRetry={() => loadChecklist(selected, cleaningConfirmed)} />}
                 <ul className="mt-1 space-y-0.5 text-[11px]">
                   {Object.keys(CHECKLIST_LABELS).map((key) => (
                     <li key={key} className="flex items-center gap-1.5">
-                      <span aria-hidden="true">{checklist.checks?.[key] ? '✓' : '—'}</span>
+                      <span aria-hidden="true">{checklist?.checks?.[key] ? '✓' : '—'}</span>
                       <span>{t(CHECKLIST_LABELS[key])}</span>
                     </li>
                   ))}
@@ -278,8 +295,9 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                 </label>
                 <button
                   type="button"
+                  disabled={Boolean(sectionErrors.checklist)}
                   onClick={handleFlipAvailability}
-                  className="mt-2 text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.9"
+                  className="mt-2 text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.9"
                 >
                   {t('toolRentals.checklistRestore') || 'Make available again'}
                 </button>
@@ -290,7 +308,8 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
 
         <div>
           <h4 className="text-sm font-semibold">{t('toolRentals.repeatRentersTitle') || 'Repeat renters'}</h4>
-          {repeatRenters.length === 0 ? (
+          {sectionErrors.repeatRenters && <SectionLoadError compact onRetry={loadRepeatRenters} />}
+          {repeatRenters.length === 0 && !sectionErrors.repeatRenters ? (
             <p className="text-[11px] tool-maintain-muted">{t('toolRentals.repeatRentersEmpty') || 'No renter has completed two rentals with you yet.'}</p>
           ) : (
             <ul className="divide-y">
@@ -311,7 +330,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                       value={followupDraft[renter.renter_id] || ''}
                       onChange={(e) => setFollowupDraft((prev) => ({ ...prev, [renter.renter_id]: e.target.value }))}
                     />
-                    <button type="button" onClick={() => handleFollowup(renter)} className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold" data-track="ui.e3cded4fbe.10">
+                    <button type="button" onClick={() => handleFollowup(renter)} className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold" data-track="ui.e3cded4fbe.10">
                       {t('toolRentals.followupRecord') || 'Record follow-up'}
                     </button>
                     <Link to={`/messages?helperId=${encodeURIComponent(renter.renter_id)}`} className="text-xs px-2.5 py-1.5 rounded-md border font-semibold">

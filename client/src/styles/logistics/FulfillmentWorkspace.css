@@ -1,0 +1,38 @@
+.logistics-experience.logistics-fulfillment .lx-fulfillment-tabs{display:flex;align-items:center;flex-wrap:wrap;gap:.4rem;border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);padding:.35rem;background:var(--logistics-surface);margin-block-end:1rem}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-tabs .lx-tab{min-height:44px;min-width:44px;border-radius:var(--logistics-radius);padding:.65rem .85rem;color:var(--logistics-muted);border:1px solid transparent}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-tabs .lx-tab[aria-selected="true"]{color:var(--logistics-accent-fg);background:var(--logistics-accent-bg);border-color:var(--logistics-border);font-weight:700}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr));gap:var(--logistics-gap);min-width:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-grid>*{min-width:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-record{display:flex;flex-direction:column;gap:1rem;background:var(--logistics-surface);color:var(--logistics-ink);border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);padding:var(--logistics-pad);box-shadow:var(--logistics-shadow);min-width:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-record header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:.7rem;min-width:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-icon{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:var(--logistics-radius);background:var(--logistics-accent-bg);color:var(--logistics-accent-fg)}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-title{flex:1;min-width:8rem;overflow-wrap:anywhere}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-title p{margin:0;font-size:.8rem;color:var(--logistics-muted)}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-title h2{font-size:1.1rem;color:var(--logistics-ink);font-weight:700;line-height:1.3;margin:.2rem 0 0;overflow-wrap:anywhere}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin:0;padding-block:1rem;border-block-start:1px solid var(--logistics-border)}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-fact{min-width:0;overflow-wrap:anywhere}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-fact dt{color:var(--logistics-muted);font-size:.8rem;line-height:1.35}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-fact dd{margin:.2rem 0 0;font-size:.95rem;font-weight:650;color:var(--logistics-ink);font-variant-numeric:tabular-nums}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-fact dd[data-tone=positive]{color:var(--logistics-ok-fg);background:var(--logistics-ok-bg);border-radius:var(--logistics-radius);padding:.25rem .4rem;width:fit-content}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-fact dd[data-tone=negative]{color:var(--logistics-error-fg);background:var(--logistics-error-bg);border-radius:var(--logistics-radius);padding:.25rem .4rem;width:fit-content}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-record footer,.logistics-experience.logistics-fulfillment .lx-fulfillment-pagination{display:flex;align-items:center;flex-wrap:wrap;gap:.6rem;margin-block-start:auto}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-pagination{justify-content:space-between;margin-block-start:1rem}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-tags{display:flex;align-items:center;flex-wrap:wrap;gap:.35rem}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-tags .lx-tag{overflow-wrap:anywhere;max-width:100%}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-listhead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem;margin-block:.5rem 1rem}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-listhead p{margin:0;font-size:.85rem}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-empty,.logistics-experience.logistics-fulfillment .lx-fulfillment-error{background:var(--logistics-surface);border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);padding:var(--logistics-pad);display:flex;align-items:center;flex-wrap:wrap;gap:1rem;min-width:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-empty{min-height:12rem;justify-content:center;text-align:center;flex-direction:column;color:var(--logistics-muted)}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-empty svg,.logistics-experience.logistics-fulfillment .lx-fulfillment-error svg{color:var(--logistics-accent-fg);flex-shrink:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-error>div{flex:1;min-width:10rem}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-error h2{font-size:1.1rem;margin:0}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-error p{margin:.3rem 0 0;color:var(--logistics-muted)}
+[dir=rtl] .logistics-fulfillment .lx-direction-icon{transform:scaleX(-1)}
+@media(max-width:480px){.logistics-experience.logistics-fulfillment .lx-fulfillment-tabs .lx-tab{flex:1 1 auto}.logistics-experience.logistics-fulfillment .lx-fulfillment-record footer>*{flex:1 1 auto}}
+
+/* Anchor and button share the same border-box height; compact identifiers
+   should never fill the entire heading row. */
+.logistics-experience.logistics-fulfillment :is(.lx-btn-primary,.lx-btn-secondary,.lx-action-ghost,.lx-tab) {box-sizing:border-box;min-height:44px;min-width:44px}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-title .lx-code{display:inline-block;max-width:100%;padding:.12rem .35rem;border-radius:.35rem;overflow-wrap:anywhere}
+.logistics-experience.logistics-fulfillment .lx-fulfillment-record .lx-status-pill{flex-shrink:0;max-width:100%;overflow-wrap:anywhere;white-space:normal}
+.logistics-experience.logistics-fulfillment button:disabled{opacity:.5;cursor:not-allowed}

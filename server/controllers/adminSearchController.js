@@ -245,20 +245,20 @@ exports.search = async (req, res) => {
       allowedTypes.includes('support_tickets')
         ? db.query(`
             SELECT
-              st.id, st.ticket_number, st.subject, st.category,
-              st.priority, st.status, st.name, st.email,
+              st.id, st.case_number AS ticket_number, st.subject, st.category,
+              st.priority, st.status, st.guest_name AS name, st.guest_email AS email,
               st.created_at, st.resolved_at,
               u.first_name || ' ' || u.last_name AS user_name,
               u.id AS user_id,
               COUNT(*) OVER() AS total_count
-            FROM support_tickets st
-            LEFT JOIN users u ON u.id = st.user_id
+            FROM support_conversations st
+            LEFT JOIN users u ON u.id = st.customer_id
             WHERE (
               st.subject    ILIKE $1
-              OR st.name    ILIKE $1
-              OR st.email   ILIKE $1
+              OR st.guest_name ILIKE $1
+              OR st.guest_email ILIKE $1
               OR st.category ILIKE $1
-              OR st.ticket_number::text ILIKE $1
+              OR st.case_number::text ILIKE $1
               OR st.id::text ILIKE $1
               OR (u.first_name || ' ' || u.last_name) ILIKE $1
             )

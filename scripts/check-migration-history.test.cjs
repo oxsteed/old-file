@@ -89,3 +89,28 @@ test('allows only both byte-identical PR #699 renames from the failed baseline',
   const backdated = 'server/migrations/20261109060000_other.sql';
   assert.match(violations(before, new Map(after).set(backdated, 'new'), failedBase).join(), /must sort after/);
 });
+
+test('allows only the byte-identical backup-only station consent rename', () => {
+  const credit = ['server/migrations/20261222160000_credit_wallet_capability_roles.sql', 'credit'];
+  const stationBlob = 'b6962e71b0610d06492d0498bff6f277ad3b5006';
+  const before = new Map([credit,
+    ['server/migrations/20261222160000_station_consent_workspace.sql', stationBlob]]);
+  const renamed = 'server/migrations/20261222160100_station_consent_workspace.sql';
+  const after = new Map([credit, [renamed, stationBlob]]);
+  // The backup base advances while the repair PR is open, so the exact
+  // rename is allowed from any base that still carries the old name.
+  assert.deepEqual(violations(before, after), []);
+  assert.deepEqual(violations(before, after, '001879adce19202a31c0639a2d2a42719895a09e'), []);
+  // Changed bytes, a missing rename target, renaming the credit file
+  // instead, or any other edit still fail.
+  assert.match(violations(before, new Map(after).set(renamed, 'changed')).join(), /changed or removed/);
+  assert.match(violations(before, new Map([credit])).join(), /changed or removed/);
+  const creditRenamed = new Map([[renamed, stationBlob],
+    ['server/migrations/20261222160000_station_consent_workspace.sql', stationBlob],
+    ['server/migrations/20261222160200_credit_wallet_capability_roles.sql', 'credit']]);
+  assert.match(violations(before, creditRenamed).join(), /changed or removed/);
+  assert.match(violations(before, new Map(after).set(credit[0], 'changed')).join(), /changed or removed/);
+  // Once merged the old name is gone from the base and the allowance is
+  // inert: removing the renamed file is a plain removal again.
+  assert.match(violations(after, new Map([credit])).join(), /changed or removed/);
+});

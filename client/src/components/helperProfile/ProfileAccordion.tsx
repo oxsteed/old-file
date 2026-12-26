@@ -40,12 +40,12 @@ const ProfileAccordion: React.FC<ProfileAccordionProps> = ({
         <span className="block text-base font-semibold text-gray-900 dark:text-white">
           {title}
         </span>
-        <span className="mt-0.5 block truncate text-sm text-gray-500 dark:text-gray-400">
+        <span className="mt-0.5 block truncate text-sm text-fg-gray-muted dark:text-gray-400">
           {summary}
         </span>
       </span>
       <ChevronDown
-        className={`h-5 w-5 flex-shrink-0 text-gray-400 transition-transform ${
+        className={`h-5 w-5 flex-shrink-0 text-fg-gray-muted transition-transform ${
           open ? 'rotate-180' : ''
         }`}
         aria-hidden

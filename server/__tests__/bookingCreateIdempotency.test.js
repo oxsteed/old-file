@@ -1,0 +1,173 @@
+'use strict';
+
+/**
+ * D-2563: POST /bookings honors clientRequestId / Idempotency-Key.
+ * The (customer_id, client_request_id) unique index existed since
+ * migration 806 but the main booking route ignored the key, so an
+ * offline retry created a second request and a second notification.
+ */
+
+const express = require('express');
+const request = require('supertest');
+const { mockQuery, resetMocks } = require('./setup');
+
+jest.mock('../services/chatAgreements', () => ({
+  checkScheduleAgreementGate: jest.fn().mockResolvedValue({ blocked: false, agreements: [] }),
+}));
+jest.mock('../services/bookingRequestLifecycle', () => ({
+  validateBookingSlot: jest.fn().mockResolvedValue({ ok: true }),
+  toCalendarBooking: jest.fn(() => null),
+  isProviderForBooking: jest.fn().mockResolvedValue(false),
+  pendingRescheduleProposalsForBookings: jest.fn().mockResolvedValue(new Map()),
+}));
+jest.mock('../services/notificationService', () => ({
+  sendNotification: jest.fn().mockResolvedValue(true),
+}));
+jest.mock('../growth/emit', () => ({
+  emitDomainEvent: jest.fn().mockResolvedValue(undefined),
+  serviceEventProps: jest.fn(() => ({})),
+}));
+jest.mock('../analytics/promotionAttribution', () => ({
+  attributePromotionConversion: jest.fn(),
+}));
+
+const { sendNotification } = require('../services/notificationService');
+const controller = require('../controllers/bookingController');
+
+const REQUEST_ID = '55555555-5555-4555-8555-555555555555';
+const HELPER_ID = '66666666-6666-4666-8666-666666666666';
+const CUSTOMER_ID = '77777777-7777-4777-8777-777777777777';
+
+function futureDate(days = 3) {
+  const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  return date.toISOString().slice(0, 10);
+}
+
+function buildApp() {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    req.user = { id: CUSTOMER_ID, first_name: 'Customer', last_name: 'One' };
+    next();
+  });
+  app.post('/api/bookings', controller.createBookingRequest);
+  return app;
+}
+
+let storedBooking;
+
+beforeEach(() => {
+  resetMocks();
+  jest.clearAllMocks();
+  storedBooking = null;
+  mockQuery.mockImplementation(async (sql, params = []) => {
+    const text = String(sql);
+    if (text.includes('FROM booking_requests WHERE customer_id = $1 AND client_request_id = $2')) {
+      return { rows: storedBooking ? [storedBooking] : [] };
+    }
+    if (text.includes('INSERT INTO booking_requests')) {
+      storedBooking = {
+        id: params[0],
+        customer_id: params[1],
+        helper_id: params[2],
+        business_id: params[3],
+        service_name: params[4],
+        requested_date: params[5],
+        requested_start_time: params[6],
+        requested_end_time: params[7],
+        service_location: params[8],
+        description: params[9],
+        status: 'pending',
+        availability_mode: params[12],
+        client_request_id: params[29],
+        recipient_token: null,
+      };
+      return { rows: [storedBooking] };
+    }
+    if (text.includes('FROM users u') && text.includes('helper_profiles')) {
+      return {
+        rows: [{
+          id: HELPER_ID,
+          role: 'helper',
+          is_active: true,
+          deleted_at: null,
+          helper_capability_granted: true,
+          is_hidden_by_admin: false,
+          allow_booking: true,
+        }],
+      };
+    }
+    return { rows: [] };
+  });
+});
+
+function body(overrides = {}) {
+  return {
+    helperId: HELPER_ID,
+    serviceName: 'Ceiling fan installation',
+    requestedDate: futureDate(),
+    requestedStartTime: '10:00',
+    requestedEndTime: '11:00',
+    clientRequestId: REQUEST_ID,
+    source: 'android',
+    ...overrides,
+  };
+}
+
+test('a retry with the same key replays the original booking, one insert, one notification', async () => {
+  const app = buildApp();
+  const first = await request(app).post('/api/bookings')
+    .set('Idempotency-Key', REQUEST_ID).send(body());
+  const retry = await request(app).post('/api/bookings')
+    .set('Idempotency-Key', REQUEST_ID).send(body());
+
+  expect(first.status).toBe(201);
+  expect(first.body.idempotent).toBe(false);
+  expect(retry.status).toBe(200);
+  expect(retry.body.idempotent).toBe(true);
+  expect(retry.body.data.id).toBe(first.body.data.id);
+  expect(retry.body.data.serviceName).toBe('Ceiling fan installation');
+  const inserts = mockQuery.mock.calls.filter(([sql]) => /INSERT INTO booking_requests/.test(sql));
+  expect(inserts).toHaveLength(1);
+  expect(inserts[0][1][29]).toBe(REQUEST_ID);
+  expect(sendNotification).toHaveBeenCalledTimes(1);
+});
+
+test('the same key with a different request is a 409, never a second booking', async () => {
+  const app = buildApp();
+  const first = await request(app).post('/api/bookings').send(body());
+  const conflict = await request(app).post('/api/bookings')
+    .send(body({ serviceName: 'Something else entirely' }));
+
+  expect(first.status).toBe(201);
+  expect(conflict.status).toBe(409);
+  expect(conflict.body.code).toBe('booking_idempotency_conflict');
+  const inserts = mockQuery.mock.calls.filter(([sql]) => /INSERT INTO booking_requests/.test(sql));
+  expect(inserts).toHaveLength(1);
+});
+
+test('a malformed key or header/body mismatch rejects before database access', async () => {
+  const app = buildApp();
+  const malformed = await request(app).post('/api/bookings')
+    .send(body({ clientRequestId: 'retry-1' }));
+  expect(malformed.status).toBe(400);
+  expect(malformed.body.code).toBe('validation_failed');
+
+  const mismatch = await request(app).post('/api/bookings')
+    .set('Idempotency-Key', '88888888-8888-4888-8888-888888888888')
+    .send(body());
+  expect(mismatch.status).toBe(400);
+  expect(mockQuery).not.toHaveBeenCalled();
+});
+
+test('without a key the legacy create path is unchanged', async () => {
+  const app = buildApp();
+  const payload = body();
+  delete payload.clientRequestId;
+  const response = await request(app).post('/api/bookings').send(payload);
+  expect(response.status).toBe(201);
+  expect(response.body.idempotent).toBe(false);
+  const inserts = mockQuery.mock.calls.filter(([sql]) => /INSERT INTO booking_requests/.test(sql));
+  expect(inserts).toHaveLength(1);
+  expect(inserts[0][1][29]).toBeNull();
+});

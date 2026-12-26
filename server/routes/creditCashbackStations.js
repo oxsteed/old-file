@@ -7,7 +7,7 @@ const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
+const { strictLimiter, authenticatedLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
 const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
 const cashback = require('../services/creditCashbackService');
@@ -28,11 +28,21 @@ router.get('/stations/finder', wrap(async (req, res) => {
     kind: req.query.kind || null,
   }) });
 }));
-// Webpage confirm without SMS: agent code + PIN/passkey. Auth optional
-// (signed-in session) or provisional phone+PIN.
+// Consent preview before PIN: exact amount, direction, fee, cash
+// and expiry for the QR session, plus the signed consent token
+// confirm requires. Burns no attempt, moves no money.
+router.post('/stations/sessions/preview', generalLimiter, authenticatedLimiter, wrap(async (req, res) => {
+  res.json(await stations.previewSession({
+    token: req.body.token, sessionId: req.body.sessionId || null,
+  }));
+}));
+// Webpage confirm without SMS: agent code + PIN/passkey, gated on
+// the signed consent from preview. Auth optional (signed-in
+// session) or provisional phone+PIN.
 router.post('/stations/sessions/confirm', rejectImpersonated, wrap(async (req, res) => {
   const result = await stations.confirmSession({
     token: req.body.token, agentCode: req.body.agentCode, pin: req.body.pin,
+    consentToken: req.body.consentToken || null,
     customerUserId: uid(req) || null, phone: req.body.phone || null,
     countryCode: req.body.countryCode || null, reservationId: req.body.reservationId || null,
   });
@@ -129,10 +139,13 @@ router.post('/stations/:id/sessions', rejectImpersonated, wrap(async (req, res) 
   amountMinor: req.body.amountMinor, currencyCode: req.body.currencyCode, spreadBps: req.body.spreadBps || 0,
 }))));
 router.get('/stations/:id/history', wrap(async (req, res) => res.json(await stations.stationHistory(req.params.id, uid(req)))));
-router.patch('/stations/:id/availability', rejectImpersonated, wrap(async (req, res) => res.json({
-  station: await stations.setAvailability({ stationId: req.params.id, ownerUserId: uid(req),
-    cashInAvailable: req.body.cashInAvailable, cashOutAvailable: req.body.cashOutAvailable }),
-})));
+router.get('/stations/:id/workspace', wrap(async (req, res) =>
+  res.json(await stations.stationWorkspace(req.params.id, uid(req)))));
+router.get('/stations/my-transactions', wrap(async (req, res) =>
+  res.json({ transactions: await stations.myStationTransactions(uid(req)) })));
+router.patch('/stations/:id/availability', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await stations.setAvailability({ stationId: req.params.id, ownerUserId: uid(req),
+    cashInAvailable: req.body.cashInAvailable, cashOutAvailable: req.body.cashOutAvailable }))));
 router.post('/stations/:id/reserve', rejectImpersonated, wrap(async (req, res) => res.status(201).json({
   reservation: await stations.reserve({ stationId: req.params.id, customerUserId: uid(req),
     kind: req.body.kind, amountMinor: req.body.amountMinor, currencyCode: req.body.currencyCode }),
@@ -140,7 +153,7 @@ router.post('/stations/:id/reserve', rejectImpersonated, wrap(async (req, res) =
 router.post('/stations/reservations/:id/cancel', rejectImpersonated, wrap(async (req, res) =>
   res.json({ reservation: await stations.cancelReservation({ reservationId: req.params.id, customerUserId: uid(req) }) })));
 router.post('/stations/:id/rate', rejectImpersonated, wrap(async (req, res) =>
-  res.json(await stations.rateStation({ stationId: req.params.id, customerUserId: uid(req), rating: req.body.rating }))));
+  res.json(await stations.rateStation({ stationId: req.params.id, customerUserId: uid(req), transactionId: req.body.transactionId, rating: req.body.rating }))));
 router.post('/stations/:id/complaints', rejectImpersonated, wrap(async (req, res) => res.status(201).json({
   complaint: await stations.complain({ stationId: req.params.id, customerUserId: uid(req),
     transactionId: req.body.transactionId, category: req.body.category, body: req.body.body }),

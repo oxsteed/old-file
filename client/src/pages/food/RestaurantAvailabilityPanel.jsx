@@ -12,6 +12,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { apiErrorMessage } from './foodShared';
+import { CalendarDays, Plus, Trash2 } from 'lucide-react';
+import './RestaurantScheduleExperience.css';
 
 const MAX_WINDOWS = 42;
 
@@ -103,7 +105,8 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
 
   const save = async (event) => {
     event.preventDefault();
-    if (loadFailed) return;
+    if (loadFailed || saving) return;
+    let wrote = false;
     setSaving(true);
     setNotice('');
     setError('');
@@ -114,6 +117,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
         end_time: w.end,
       })));
       const putRes = await api.put(`${base}/availability`, { windows });
+      wrote = true;
       // Round-trip read-back: show what the server stored.
       const res = await api.get(`${base}/availability`);
       const rows = Array.isArray(res.data?.windows) ? res.data.windows : [];
@@ -123,6 +127,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
       setSavedSnapshot(JSON.stringify(loaded));
       setNotice(t('food.employeePortal.availability.saved'));
     } catch (err) {
+      if (wrote) setLoadFailed(true);
       setError(apiErrorMessage(err, t('food.employeePortal.availability.saveError')));
     } finally {
       setSaving(false);
@@ -131,8 +136,8 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
 
   if (loading) {
     return (
-      <div className="ep-panel">
-        <p className="ep-empty">{t('food.common.loading')}</p>
+      <div className="ep-panel ep-scheduling" role="status">
+        <p className="sr-only">{t('food.common.loading')}</p><div className="ep-skeleton" aria-hidden="true"/><div className="ep-skeleton" aria-hidden="true"/>
       </div>
     );
   }
@@ -149,9 +154,10 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
     : t('food.employeePortal.availability.neverSaved');
 
   return (
-    <div className="ep-panel">
-      <p className="ep-note">{t('food.employeePortal.availability.intro')}</p>
-      <p className="ep-note" role="status">
+    <div className="ep-panel ep-scheduling ep-availability">
+      <header className="ep-schedule-heading"><h2 className="food-workforce-heading">{t('food.employeePortal.availability.title')}</h2>
+      <p className="ep-note">{t('food.employeePortal.availability.intro')}</p></header>
+      <p className="ep-availability-status" role="status">
         {loadFailed
           ? t('food.employeePortal.availability.loadBlocked')
           : (dirty ? t('food.employeePortal.availability.unsavedChanges') : savedLabel)}
@@ -165,10 +171,10 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
         </p>
       )}
       <form onSubmit={save} className="ep-form">
-        <fieldset disabled={loadFailed} className="ep-fieldset">
-        {days.map((list, day) => (
+        <fieldset disabled={loadFailed || saving} className="ep-fieldset ep-week-availability">
+        {!loadFailed && days.map((list, day) => (
           <section className="ep-section" key={day} aria-label={dayName(day, i18n.language)}>
-            <h2>{dayName(day, i18n.language)}</h2>
+            <h3><CalendarDays size={17} aria-hidden="true"/>{dayName(day, i18n.language)}</h3>
             {list.length === 0 ? (
               <p className="ep-empty">{t('food.employeePortal.availability.noWindows')}</p>
             ) : (
@@ -197,7 +203,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
                     className="fd-btn fd-btn-secondary"
                     onClick={() => removeWindow(day, w.id)}
                   >
-                    {t('food.employeePortal.availability.remove')}
+                    <Trash2 size={15} aria-hidden="true"/>{t('food.employeePortal.availability.remove')}
                   </button>
                 </div>
               ))
@@ -209,7 +215,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
                 onClick={() => addWindow(day)}
                 disabled={total >= MAX_WINDOWS}
               >
-                {t('food.employeePortal.availability.addWindow')}
+                <Plus size={16} aria-hidden="true"/>{t('food.employeePortal.availability.addWindow')}
               </button>
             </div>
           </section>
@@ -218,11 +224,11 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
           <p className="ep-note">{t('food.employeePortal.availability.maxReached')}</p>
         )}
         </fieldset>
-        <div>
+        {!loadFailed && <div className="ep-availability-actions">
           <button type="submit" className="fd-btn" disabled={saving || loadFailed}>
             {t('food.employeePortal.availability.save')}
           </button>
-        </div>
+        </div>}
       </form>
       {notice && <p className="ep-notice" role="status">{notice}</p>}
       <p className="ep-note">{t('food.employeePortal.availability.notCheckedNote')}</p>

@@ -1,0 +1,54 @@
+.credit-customer-experience.credit-records-page{width:100%;max-width:1180px;margin-inline:auto;padding:clamp(1rem,3vw,2.5rem) clamp(1rem,3vw,2rem) 3rem;display:grid;align-content:start;gap:var(--credit-gap);background:var(--credit-bg);color:var(--credit-ink);min-width:0;}
+.credit-records-page .credit-records-header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:1rem;min-width:0;}
+.credit-records-page .credit-records-header>div{min-width:0;max-width:100%;overflow-wrap:anywhere;}
+.credit-records-page .credit-records-header h1{margin:.3rem 0 .55rem;}
+.credit-records-page .credit-records-header p{margin:.4rem 0;}
+.credit-records-page .credit-records-stack,.credit-records-page .credit-records-list{display:grid;gap:var(--credit-gap);min-width:0;}
+.credit-records-page .credit-records-list{list-style:none;padding:0;margin:0;}
+.credit-records-page .credit-records-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:.75rem;min-width:0;}
+.credit-records-page .credit-records-metric{display:grid;gap:.65rem;align-content:start;}
+.credit-records-page .credit-records-metric strong{font-size:clamp(1.1rem,2.7vw,1.6rem);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--credit-ink);}
+.credit-records-page .credit-records-actions,.credit-records-page .credit-records-pager,.credit-records-page .credit-records-section-head{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem;justify-content:space-between;min-width:0;}
+.credit-records-page .credit-records-actions{justify-content:flex-start;}
+.credit-records-page .credit-records-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.8fr) auto;gap:1rem;align-items:center;min-width:0;overflow-wrap:anywhere;}
+.credit-records-page .credit-records-row h2,.credit-records-page .credit-records-row h3{font-size:1rem;font-weight:700;margin:0 0 .3rem;overflow-wrap:anywhere;}
+.credit-records-page .credit-records-row p{margin:.2rem 0;}
+.credit-records-page .credit-records-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr));gap:.75rem;margin:0;min-width:0;}
+.credit-records-page .credit-records-fields>div{min-width:0;}
+.credit-records-page .credit-records-fields dt{font-size:.8rem;color:var(--credit-muted);margin:0 0 .25rem;}
+.credit-records-page .credit-records-fields dd{font-size:.95rem;font-weight:650;color:var(--credit-ink);margin:0;overflow-wrap:anywhere;}
+.credit-records-page .credit-records-filter{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.8rem;align-items:end;min-width:0;}
+.credit-records-page .credit-records-filter button{min-height:44px;}
+.credit-records-page .credit-records-filter label{display:grid;gap:.4rem;min-width:0;}
+.credit-records-page .credit-records-filter :is(select,input){width:100%;background:var(--credit-surface);border:1px solid var(--credit-border);color:var(--credit-ink);padding:.65rem .75rem;border-radius:var(--credit-radius);}
+.credit-records-page .credit-records-currency-note{font-size:.8rem;color:var(--credit-muted);line-height:1.4;}
+.credit-records-page .credit-records-empty{padding:2rem 1rem;text-align:center;color:var(--credit-muted);border:1px dashed var(--credit-border);border-radius:var(--credit-card-radius);background:var(--credit-surface);}
+.credit-records-page .credit-records-refund{grid-column:1/-1;border-block-start:1px solid var(--credit-border);padding-block-start:1rem;display:grid;gap:.65rem;min-width:0;}
+.credit-records-page .credit-records-refund li{padding:.65rem;border:1px solid var(--credit-border);border-radius:var(--credit-radius);overflow-wrap:anywhere;}
+.credit-records-page .credit-records-status{display:inline-flex;padding:.25rem .55rem;border-radius:999px;border:1px solid var(--credit-border);background:var(--credit-bg);color:var(--credit-muted);font-size:.78rem;font-weight:700;max-width:100%;}
+.credit-records-page .credit-records-status[data-status=paid],.credit-records-page .credit-records-status[data-status=succeeded]{background:var(--credit-ok-bg);color:var(--credit-ok-fg);}
+.credit-records-page .credit-records-status[data-status=overdue],.credit-records-page .credit-records-status[data-status=failed]{background:var(--credit-error-bg);color:var(--credit-error-fg);}
+.credit-records-page .credit-records-status[data-status=partial],.credit-records-page .credit-records-status[data-status=pending]{background:var(--credit-accent-bg);color:var(--credit-accent-fg);}
+.credit-records-page .credit-records-dialog{max-width:min(44rem,calc(100vw - 2rem));max-height:calc(100dvh - 2rem);width:100%;margin:auto;padding:var(--credit-pad);background:var(--credit-surface);color:var(--credit-ink);border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);overflow:auto;overscroll-behavior:contain;}
+.credit-records-page .credit-records-dialog::backdrop{background:#0009;}
+.credit-records-page .credit-records-dialog h2{font-size:1.35rem;font-weight:750;margin:0;}
+.credit-records-page .credit-records-dialog .invoice-credit-pay,.credit-records-page .credit-records-dialog .invoice-stripe-card-pay{margin:0;padding:var(--credit-pad);border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);background:var(--credit-surface);color:var(--credit-ink);}
+.credit-records-page .credit-records-dialog button:not([type=radio]){min-height:44px;min-width:44px;}
+.credit-records-page [role=alert] button{min-height:44px;}
+@media(max-width:760px){
+ .credit-records-page .credit-records-row{grid-template-columns:minmax(0,1fr);gap:.8rem;}
+ .credit-records-page .credit-records-row .credit-records-fields{grid-template-columns:repeat(2,minmax(0,1fr));border-block-start:1px solid var(--credit-border);padding-block-start:.65rem;}
+ .credit-records-page .credit-records-row .credit-records-actions>*{flex:1 1 auto;}
+ .credit-records-page .credit-records-filter{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .credit-records-page .credit-records-filter>label:last-of-type{grid-column:1/-1;}
+ .credit-records-page .credit-records-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+
+.credit-records-page .credit-records-filter>h3{grid-column:1/-1;}
+.credit-records-page .credit-invoice-currency{display:grid;gap:.4rem;border-block-start:1px solid var(--credit-border);padding-block-start:.65rem;}
+.credit-records-page .credit-invoice-currency h3{font-size:.95rem;font-weight:750;margin:0;}
+.credit-records-page .credit-invoice-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem;}
+.credit-records-page .credit-invoice-metrics .credit-records-metric{padding:.45rem .35rem;border:0;background:transparent;gap:.3rem;}
+.credit-records-page .credit-invoice-metrics .credit-records-metric strong{font-size:clamp(.95rem,2vw,1.35rem);}
+.credit-records-page .credit-invoice-metrics .credit-records-metric span{font-size:.78rem;line-height:1.35;}
+.credit-records-page .credit-records-metric dd{margin:0;}

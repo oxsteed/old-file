@@ -42,7 +42,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
       toast.success(t('msgTrust.pause.paused'));
       onTrustChange?.();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.pause.failed'));
+      toast.error(t('msgTrust.pause.failed'));
     } finally {
       setPauseArmed(false);
     }
@@ -54,7 +54,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
       toast.success(t('msgTrust.pause.resumed'));
       onTrustChange?.();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.pause.failed'));
+      toast.error(t('msgTrust.pause.failed'));
     }
   };
 
@@ -66,7 +66,7 @@ export default function MsgTrustPanel({ open, onClose, conversationId, trust, on
       onTrustChange?.();
       onClose();
     } catch (error) {
-      toast.error(error.response?.data?.error || t('msgTrust.leave.failed'));
+      toast.error(t('msgTrust.leave.failed'));
     } finally {
       setLeaveArmed(false);
     }

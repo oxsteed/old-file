@@ -56,6 +56,11 @@ test('anonymizes users with OxSteed Credit records instead of deleting financial
   await hardDeleteExpiredAccounts();
 
   expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('DELETE FROM users'))).toBe(false);
+  const dueSelection = mockQuery.mock.calls.find(([sql]) => String(sql).includes('COUNT(*) OVER()'));
+  expect(dueSelection[0]).toContain('deletion_scheduled_at <= NOW()');
+  expect(dueSelection[0]).toContain('deleted_at IS NOT NULL');
+  const ledgerErase = mockQuery.mock.calls.find(([sql]) => String(sql).includes('DELETE FROM job_creation_requests'));
+  expect(ledgerErase).toEqual(['DELETE FROM job_creation_requests WHERE client_id=$1', [user.id]]);
   const anonymizeCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes("email = CONCAT('deleted_'"));
   expect(anonymizeCall).toBeTruthy();
   expect(anonymizeCall[1]).toEqual([user.id]);

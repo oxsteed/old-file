@@ -171,6 +171,9 @@ async function sendPush(userId, payload, deps = {}) {
     const result = await mobile.sendToUser(userId, {
       title: payload.title,
       body: payload.body,
+      type: payload.type,
+      action_url: payload.action_url,
+      notifId: payload.id,
       data: payload.data,
     });
     out.sent += Number(result?.sent || 0);

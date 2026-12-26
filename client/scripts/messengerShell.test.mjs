@@ -297,3 +297,111 @@ test('global navigation switches to the existing compact menu before links wrap'
   assert.match(navbar, /whiteSpace:\s*'nowrap'/);
   assert.match(navbarStyles, /max-width:\s*1600px/);
 });
+
+// D-3202 triage shell: rail order, scope counts, Details exceptions.
+import {
+  railConversations,
+  scopeCounts,
+  detailsExceptionCount,
+  resolveStageContext,
+} from '../src/components/messaging/messengerShellState.js';
+import fs from 'node:fs';
+
+test('avatar rail orders pinned, needs-reply, unread, recent; muted no badge rank', () => {
+  const items = [
+    { id: 'recent', last_message_at: '2026-12-23T10:00:00Z' },
+    { id: 'unread', unread_count: 2, last_message_at: '2026-12-23T09:00:00Z' },
+    { id: 'reply', needs_reply: true, last_message_at: '2026-12-23T08:00:00Z' },
+    { id: 'pinned', is_pinned: true, last_message_at: '2026-12-20T08:00:00Z' },
+    { id: 'muted', is_muted: true, unread_count: 5, last_message_at: '2026-12-23T11:00:00Z' },
+  ];
+  assert.deepEqual(
+    railConversations(items, { userId: 'me' }).map((c) => c.id),
+    ['pinned', 'reply', 'unread', 'muted', 'recent'],
+  );
+});
+
+test('scope counts agree with side classification', () => {
+  const items = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  assert.deepEqual(scopeCounts(items, (c) => (c.id === 3 ? 'customer' : 'helper')),
+    { all: 3, helper: 2, customer: 1 });
+});
+
+test('details exception count uses row facts only', () => {
+  assert.equal(detailsExceptionCount(null), 0);
+  assert.equal(detailsExceptionCount({ needs_reply: false }), 0);
+  assert.equal(detailsExceptionCount({ needs_reply: true }), 1);
+  assert.equal(detailsExceptionCount({ needs_reply: true, booking_status: 'quoted' }), 2);
+  assert.equal(detailsExceptionCount({ booking_status: 'accepted' }), 0);
+});
+
+test('triage shell: 64px rail, focus remembered, details remembered, five locales', () => {
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /grid-template-columns: 64px minmax\(300px, 360px\)/);
+  assert.match(css, /is-focus-mode \.messages-inbox-pane/);
+  assert.match(css, /msg-details-exception-badge/);
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /oxs:msg-focus-mode:/);
+  assert.match(ws, /oxs:msg-details-open:/);
+  assert.match(ws, /ConversationAvatarRail/);
+  assert.match(ws, /msgShell\.moreFilters/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    for (const key of ['avatarRail', 'railUnread', 'focusMode', 'exitFocusMode', 'moreFilters', 'detailsExceptions']) {
+      assert.ok(catalog.msgShell[key], `${lang} msgShell.${key}`);
+    }
+  }
+});
+
+// D-3205 composer: one row, one merged plus panel.
+test('composer is one row with merged plus panel, duplicates deleted', () => {
+  const src = fs.readFileSync(new URL('../src/components/messaging/ConversationComposer.jsx', import.meta.url), 'utf8');
+  assert.equal((src.match(/msg-plus-panel/g) || []).length, 1);
+  assert.equal((src.match(/<WritingAssistant/g) || []).length, 1);
+  assert.equal((src.match(/<MessageTemplates/g) || []).length, 1);
+  assert.doesNotMatch(src, /popover === 'templates'/);
+  const formAt = src.indexOf('messages-composer-row');
+  const toolsAt = src.indexOf('messages-composer-tools');
+  const areaAt = src.indexOf('<textarea', formAt);
+  assert.ok(formAt > -1 && toolsAt > formAt && areaAt > toolsAt, 'tools inside the one row');
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert.ok(catalog.msgShell.dealTools && catalog.msgShell.writingTools, lang);
+  }
+});
+
+// D-3206 stage context + keyboard-safe composer.
+test('stage context derives one primary from facts only', () => {
+  assert.deepEqual(resolveStageContext(null), { stage: 'unknown', primary: null });
+  assert.equal(resolveStageContext({}, { isProviderSide: true }).primary.id, 'schedule');
+  assert.equal(resolveStageContext({}).primary, null);
+  assert.equal(resolveStageContext({ job: {}, quotes: [{ status: 'sent' }] }).stage, 'quoted');
+  assert.equal(resolveStageContext({ job: {}, booking: {} }).stage, 'booked');
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /--msg-keyboard-inset/);
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /msg-stage-primary/);
+  assert.match(css, /var\(--msg-keyboard-inset/);
+  for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(fs.readFileSync(new URL(`../src/locales/${lang}.json`, import.meta.url), 'utf8'));
+    assert.equal(Object.keys(catalog.msgShell.stage).length, 5, lang);  }
+});
+
+// D-3213 live-acceptance fixes.
+test('live acceptance: sheet grid, escape, footer, filters, POP, stage primary', () => {
+  const css = fs.readFileSync(new URL('../src/components/messaging/MsgShellV2.css', import.meta.url), 'utf8');
+  assert.match(css, /has-avatar-rail\.has-context-panel,[\s\S]*grid-template-columns: 64px minmax\(300px, 360px\) minmax\(0, 1fr\)/);
+  assert.match(css, /msg-details-sheet-close \{[^}]*position: sticky/s);
+  assert.match(css, /msg-media-image-error \{[^}]*max-width: 280px/s);
+  const ws = fs.readFileSync(new URL('../src/components/messaging/MessagingWorkspace.jsx', import.meta.url), 'utf8');
+  assert.match(ws, /event\.key === 'Escape'\) setDetailsOpen\(false\)/);
+  assert.match(ws, /if \(detailsOpen\) setContextPanelCollapsed\(false\)/);
+  assert.match(ws, /aria-pressed=\{filter === 'needs-reply'\}/);
+  assert.doesNotMatch(ws, /needsReplyCount > 0 &&/);
+  const footer = fs.readFileSync(new URL('../src/components/Footer.jsx', import.meta.url), 'utf8');
+  assert.equal((footer.match(/copyrightSuffix/g) || []).length, 1);
+  const panel = fs.readFileSync(new URL('../src/components/messaging/MessageContextPanel.jsx', import.meta.url), 'utf8');
+  assert.match(panel, /popShare\.title/);
+  assert.doesNotMatch(panel, /popShare\.button/);
+  assert.equal(resolveStageContext({ job: {}, quotes: [{ status: 'sent' }] }).primary.id, 'quoteHistory');
+});

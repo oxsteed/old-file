@@ -1,84 +1,49 @@
-import React from 'react';
-import { useTranslation } from 'react-i18next';
+import React,{useCallback,useState} from 'react';
+import {useTranslation} from 'react-i18next';
 import axios from '../../../api/axios';
-import { useAbortableFetch } from '../../lib/useAbortableFetch';
-import AdminErrorState from '../../lib/AdminErrorState';
-import '../../../styles/logistics/LogisticsHomePage.css';
-import '../../../styles/logistics/LogisticsWorkspaces.css';
-
-export default function WarehouseOpsDashboard() {
-  const { t } = useTranslation();
-  const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
-    // Direct requests (not the api wrappers) so the abort signal reaches the network calls.
-    const [warehouses, receipts, allocations, deliveries, counts] = await Promise.all([
-      axios.get('/logistics/warehouses', { signal }).then(r => r.data),
-      axios.get('/logistics/inventory-receipts', { signal }).then(r => r.data),
-      axios.get('/logistics/allocations', { signal }).then(r => r.data),
-      axios.get('/logistics/deliveries', { signal }).then(r => r.data),
-      // Authoritative headline counts; the row lists are server-capped.
-      // Non-fatal: a counts failure falls back to list-derived numbers.
-      axios.get('/logistics/dashboard/warehouse-counts', { signal }).then(r => r.data).catch(() => null),
-    ]);
-    return {
-      warehouses: warehouses.data || [],
-      receipts: receipts.data || [],
-      allocations: allocations.data || [],
-      deliveries: deliveries.data || [],
-      counts: counts?.counts || null,
-    };
-  }, []);
-
-  const warehouses  = data?.warehouses  || [];
-  const receipts    = data?.receipts    || [];
-  const allocations = data?.allocations || [];
-  const deliveries  = data?.deliveries  || [];
-  const counts = data?.counts || null;
-  // Authoritative totals win when available; the capped `.length` values
-  // are only a fallback when the counts endpoint is unreachable.
-  const totalOrLength = (total, rows) => (Number.isFinite(total) ? total : rows.length);
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <h1 className="lx-page-title">{t('adminWarehouseOps.title')}</h1>
-        <p className="lx-page-sub">{t('adminWarehouseOps.subtitle')}</p>
-      </div>
-      {loading && <div className="lx-loading">{t('common.loading')}</div>}
-      {!loading && error && <AdminErrorState onRetry={reload} />}
-      {!loading && !error && (
-      <>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:'1rem', marginBottom:'1.5rem' }}>
-        {[
-          [t('adminWarehouseOps.stats.warehouses'), totalOrLength(counts?.totalWarehouses, warehouses), '🏗'],
-          [t('adminWarehouseOps.stats.openReceipts'), counts ? counts.openReceipts : receipts.filter((row) => row.status !== 'reconciled').length, '📥'],
-          [t('adminWarehouseOps.stats.allocations'), totalOrLength(counts?.totalAllocations, allocations), '📊'],
-          [t('adminWarehouseOps.stats.deliveries'), totalOrLength(counts?.totalDeliveries, deliveries), '🚚'],
-        ].map(([label, value, icon]) => (
-          <div key={label} className="lx-card" style={{ textAlign:'center' }}>
-            <div style={{ fontSize:'1.4rem' }}>{icon}</div>
-            <div style={{ fontSize:'1.4rem', fontWeight:800, color:'var(--color-primary)' }}>{value}</div>
-            <div style={{ color:'var(--color-text-muted)', fontSize:'.8rem', fontWeight:600 }}>{label}</div>
-          </div>
-        ))}
-      </div>
-      <div className="lx-table-wrap">
-        <table className="lx-table">
-          <thead><tr><th>{t('adminWarehouseOps.table.warehouse')}</th><th>{t('adminWarehouseOps.table.country')}</th><th>{t('adminWarehouseOps.table.openReceipts')}</th><th>{t('adminWarehouseOps.table.pendingAllocations')}</th></tr></thead>
-          <tbody>
-            {warehouses.map((warehouse) => (
-              <tr key={warehouse.id}>
-                <td>{warehouse.name}</td>
-                <td>{warehouse.country}</td>
-                <td>{receipts.filter((row) => row.warehouse_id === warehouse.id && row.status !== 'reconciled').length}</td>
-                <td>{allocations.filter((row) => row.warehouse_id === warehouse.id && row.status !== 'released').length}</td>
-              </tr>
-            ))}
-            {warehouses.length === 0 && <tr><td colSpan={4} className="lx-table-empty-cell">{t('adminWarehouseOps.noWarehouses')}</td></tr>}
-          </tbody>
-        </table>
-      </div>
-      </>
-      )}
-    </div>
-  );
+import {adminListWarehouses,adminListAllocations} from '../../../api/logistics';
+import {actualCount,actualRows,useFulfillmentRead} from '../../../components/logistics/fulfillmentReads';
+import SectionLoadError from '../../../components/SectionLoadError';
+import {ROOT,ScopedAdmin,Header,ReadState,Metrics,Table,PageControls,useRows,useWarehouseCapability,Notice,number} from './FulfillmentAdminShared';
+const SIZE=10;
+export default function WarehouseOpsDashboard(){return <ScopedAdmin component={WarehouseOps}/>;}
+function WarehouseOps({scope}){
+ const {t,i18n}=useTranslation();const tx=k=>t('adminWarehouseOps.'+k);
+ const [page,setPage]=useState(0);
+ const loadWarehouses=useCallback(()=>adminListWarehouses(),[]);
+ const warehouses=useRows(scope,loadWarehouses);
+ const loadCounts=useCallback(async()=>{
+   const r=await axios.get('/logistics/dashboard/warehouse-counts');
+   if(!r.data?.counts||typeof r.data.counts!=='object')throw Error('Unknown warehouse totals');
+   return r.data.counts;
+ },[]);
+ const counts=useFulfillmentRead(scope,loadCounts);
+ const caps=useWarehouseCapability(scope);
+ const rows=warehouses.data?.rows||[];
+ const visible=rows.slice(page*SIZE,(page+1)*SIZE);
+ return <div className={ROOT}>
+   <Header title={tx('title')} subtitle={tx('subtitle')}/>
+   <ReadState read={counts}><Metrics items={[
+     [tx('stats.warehouses'),actualCount(counts.data?.totalWarehouses)],
+     [tx('stats.openReceipts'),actualCount(counts.data?.openReceipts)],
+     [tx('stats.allocations'),actualCount(counts.data?.totalAllocations)],
+     [tx('stats.deliveries'),actualCount(counts.data?.totalDeliveries)],
+   ]}/></ReadState>
+   <ReadState read={caps}>{caps.data===false&&<Notice kind="info">{t('logisticsAdminFulfillment.readOnly')}</Notice>}</ReadState>
+   <section className="lx-card lx-admin-section"><h2>{tx('stats.warehouses')}</h2>
+    <ReadState read={warehouses} empty={tx('noWarehouses')}><Table label={tx('title')} headers={[tx('table.warehouse'),tx('table.country'),t('logisticsAdminFulfillment.receiptsNotClosed'),tx('table.pendingAllocations')]}>
+      {visible.map(w=><WarehouseLine key={w.id} warehouse={w} scope={scope} locale={i18n.language} canRead={caps.status==='ready'&&caps.data===true}/>)}
+    </Table></ReadState>
+    {warehouses.status==='ready'&&<PageControls total={rows.length} page={page} setPage={setPage} size={SIZE}/>}
+   </section>
+ </div>;
+}
+function WarehouseLine({warehouse:w,scope,locale,canRead}){
+ const {t}=useTranslation();
+ const loader=useCallback(async()=>{
+   const r=await adminListAllocations({warehouse_id:w.id,status:'pending'});
+   actualRows(r,'data');const total=actualCount(r.total);if(total===null)throw Error('Unknown allocation count');return total;
+ },[w.id]);
+ const read=useFulfillmentRead(JSON.stringify([scope,w.id]),loader,canRead);
+ return <tr role="row"><td role="cell" data-label={t('adminWarehouseOps.table.warehouse')}><strong>{w.name}</strong></td><td role="cell" data-label={t('adminWarehouseOps.table.country')}>{w.country||'—'}</td><td role="cell" data-label={t('logisticsAdminFulfillment.receiptsNotClosed')}>{number(w.active_receipts,locale)}</td><td role="cell" data-label={t('adminWarehouseOps.table.pendingAllocations')}>{!canRead?'—':read.status==='loading'?t('common.loading'):read.status==='ready'?number(read.data,locale):<SectionLoadError compact onRetry={read.refresh}/>}</td></tr>;
 }

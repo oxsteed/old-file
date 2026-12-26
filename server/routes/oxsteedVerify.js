@@ -73,11 +73,24 @@ for (const [path, method] of [
     return res.json(await verify[method]({
       tenant: req.verifyTenant, subjectRef: req.body.subjectRef,
       consentRef: req.body.consentRef, syntheticVerdict: req.body.syntheticVerdict,
+      stationId: req.body.stationId || null,
       currencyCode: req.body.currencyCode || 'USD',
       idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
     }));
   }));
 }
+// Tenant session polling and webhook delivery management. Own
+// sessions and deliveries only; verdicts and prices only.
+router.get('/tenant/sessions/:id', strictLimiter, tenantAuth, wrap(async (req, res) =>
+  res.json(await verify.tenantGetSession({
+    tenant: req.verifyTenant, sessionId: req.params.id,
+  }))));
+router.get('/tenant/webhook-deliveries', strictLimiter, tenantAuth, wrap(async (req, res) =>
+  res.json(await verify.tenantWebhookDeliveries({ tenant: req.verifyTenant }))));
+router.post('/tenant/webhook-deliveries/:id/retry', strictLimiter, tenantAuth,
+  wrap(async (req, res) => res.json(await verify.tenantRetryWebhookDelivery({
+    tenant: req.verifyTenant, deliveryId: req.params.id,
+  }))));
 
 router.use(authenticate);
 router.use(authenticatedLimiter);
@@ -150,6 +163,28 @@ router.post('/credentials', rejectImpersonated, wrap(async (req, res) =>
   }))));
 router.post('/credentials/:id/revoke', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.revokeCredential({ userId: uid(req), credentialId: req.params.id }))));
+// Printed-card fulfillment: holder jobs, station queue, operator
+// print settlement (payment attested in person), holder cancel.
+router.get('/print-jobs', wrap(async (req, res) =>
+  res.json(await verify.myPrintJobs(uid(req)))));
+router.get('/print-jobs/station-queue', wrap(async (req, res) =>
+  res.json(await verify.stationPrintQueue({ operatorUserId: uid(req) }))));
+router.post('/print-jobs/:id/printed', strictLimiter, rejectImpersonated,
+  requireSensitiveReauth, wrap(async (req, res) =>
+    res.json(await verify.markPrintJobPrinted({
+      operatorUserId: uid(req), jobId: req.params.id,
+      paymentCollected: req.body.paymentCollected === true,
+    }))));
+router.post('/print-jobs/:id/cancel', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await verify.cancelPrintJob({ userId: uid(req), jobId: req.params.id }))));
+// Assisted tenant referral settlement by the bound station operator.
+router.post('/assisted-sessions/:id/settle', strictLimiter, rejectImpersonated,
+  requireSensitiveReauth, wrap(async (req, res) =>
+    res.json(await verify.settleAssistedSession({
+      operatorUserId: uid(req), sessionId: req.params.id,
+      referralCode: req.body.referralCode, verdict: req.body.verdict,
+      oxsteedId: req.body.oxsteedId || null,
+    }))));
 
 // Trusted persons and recovery. Recovery never relies on an agent
 // code alone and never on SMS alone.
@@ -249,5 +284,14 @@ router.post('/admin/tenants/:id/keys', ...admin, rejectImpersonated, wrap(async 
   }))));
 router.post('/admin/tenant-keys/:id/revoke', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.revokeTenantKey({ keyId: req.params.id, actorUserId: uid(req) }))));
+// Tenant webhook endpoint and signing secret (shown once), and the
+// delivery retry sweep. No secret is ever read back.
+router.put('/admin/tenants/:id/webhook', ...admin, rejectImpersonated, wrap(async (req, res) =>
+  res.json(await verify.setTenantWebhook({
+    tenantId: req.params.id, webhookUrl: req.body.webhookUrl || null,
+    actorUserId: uid(req),
+  }))));
+router.post('/admin/webhook-deliveries/retry-due', ...admin, rejectImpersonated,
+  wrap(async (req, res) => res.json(await verify.retryDueWebhookDeliveries({}))));
 
 module.exports = router;

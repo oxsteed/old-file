@@ -3,7 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import SpeechToTextInput from './SpeechToTextInput';
+import SessionRecoveryPanel from './SessionRecoveryPanel';
+import WritingAssistant from './writing/WritingAssistant';
 import SupportLauncher from './SupportLauncher';
+import SupportTicketForm from './support/SupportTicketForm';
+import SectionLoadError from './SectionLoadError';
+import { buildSupportTicketPrefill } from './support/supportTicketState';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useAuth } from '../context/AuthContext';
@@ -93,7 +98,7 @@ function saveHistory(storageKey, msgs) {
 // the full address without the scheme ("oxsteed.com/post-job", or the staging
 // host) and route through the SPA navigator instead of a full reload. Link text
 // is bidi-isolated LTR so it reads correctly inside Arabic sentences.
-const LINK_CLASS = 'text-orange-400 underline underline-offset-2 hover:text-orange-300 break-all';
+const LINK_CLASS = 'text-fg-orange-muted underline underline-offset-2 hover:text-fg-orange break-all';
 
 function RouteText({ children }) {
   return <bdi dir="ltr">{children}</bdi>;
@@ -155,7 +160,7 @@ function renderInline(text, prefix = '', onInternalNav) {
     if (m[2] !== undefined) {
       const key = `${prefix}-b${k++}`;
       parts.push(
-        <strong key={key} className="font-semibold text-white">
+        <strong key={key} className="font-semibold text-fg-white">
           {renderInline(m[2], `${key}-inline`, onInternalNav)}
         </strong>
       );
@@ -163,7 +168,7 @@ function renderInline(text, prefix = '', onInternalNav) {
       const key = `${prefix}-i${k++}`;
       parts.push(<em key={key}>{renderInline(m[3], `${key}-inline`, onInternalNav)}</em>);
     } else if (m[4] !== undefined) {
-      parts.push(<code key={`${prefix}-c${k++}`} className="px-1 py-0.5 bg-gray-700/80 rounded text-orange-300 text-xs font-mono">{m[4]}</code>);
+      parts.push(<code key={`${prefix}-c${k++}`} className="px-1 py-0.5 bg-surf-gray-700/80 rounded text-fg-orange text-xs font-mono">{m[4]}</code>);
     }
     last = m.index + m[0].length;
   }
@@ -323,7 +328,7 @@ function AISupportWidget({ storageScope, signedIn, initialRequest, variant = 'pa
       setCallbackPhone('');
       setCallbackWindow('');
     } catch (err) {
-      setCallbackError(err.response?.data?.error || t('supportWidget.callbackFailed'));
+      setCallbackError(t('supportWidget.callbackFailed')); // D-3152 translated only
     } finally {
       setCallbackSubmitting(false);
     }
@@ -421,6 +426,9 @@ function markProactiveDismissed() {
   // Item 10: signed-in users see the conversation the assistant remembers
   // (server thread), e.g. after switching devices. Local history is kept
   // when it already contains every saved turn. Clear deletes both.
+  const [threadError, setThreadError] = useState(false);
+  const [clearError, setClearError] = useState(false);
+  const [threadNonce, setThreadNonce] = useState(0);
   useEffect(() => {
     if (!signedIn) return undefined;
     let cancelled = false;
@@ -428,6 +436,7 @@ function markProactiveDismissed() {
       .then(() => api.get('/chat/support-thread'))
       .then(({ data }) => {
         if (cancelled) return;
+        setThreadError(false);
         setMessages((prev) => {
           const merged = mergeServerThread(prev, data?.messages, {
             role: 'assistant', content: t('supportWidget.welcomeBack'), ts: new Date().toISOString(),
@@ -435,10 +444,12 @@ function markProactiveDismissed() {
           return merged || prev;
         });
       })
-      .catch(() => { /* memory is best-effort */ });
+      // D-3152: remembered-thread failure warns with exact retry and
+      // keeps local history; it never reads as no prior conversation.
+      .catch(() => { if (!cancelled) setThreadError(true); });
     return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signedIn, storageScope]);
+  }, [signedIn, storageScope, threadNonce]);
 
   // Item 9: proactive nudges from the user's own state (failed payment,
   // dispute waiting on them, stalled verification, job with no bids). At
@@ -572,15 +583,16 @@ function markProactiveDismissed() {
     }),
   }), [messages, t]);
 
-  // Navigate to escalation page
+  // Navigate to the one support door (the escalation page is gone;
+  // its route redirects here with the draft preserved).
   const handleEscalate = useCallback(() => {
-    // If already on the escalation page, just close the chat like the X does.
-    if (location.pathname === '/support/escalation') {
+    // If already on the support door, just close the chat like the X does.
+    if (location.pathname === '/support') {
       markProactiveDismissed();
       setOpen(false);
       return;
     }
-    navigate('/support/escalation', { state: escalationState() });
+    navigate('/support', { state: escalationState() });
   }, [navigate, location.pathname, escalationState]);
 
   // Item 12: expand the panel into the full page (and back) without losing
@@ -591,10 +603,18 @@ function markProactiveDismissed() {
     // reply or escalation on it.
     if (!canLeaveSupportSurface({ loading, escalating })) return;
     saveHistory(storageKey, messages);
+    // One Case: with a case open, expand lands on the case thread at
+    // /support with the case open; without one it lands on the door.
+    if (escalation?.caseId) {
+      navigate(`/support/cases/${escalation.caseId}`, {
+        state: { from: `${location.pathname}${location.search}` },
+      });
+      return;
+    }
     navigate(SUPPORT_CHAT_PATH, {
       state: { from: `${location.pathname}${location.search}`, supportDraft: input },
     });
-  }, [storageKey, messages, navigate, location.pathname, location.search, input, loading, escalating]);
+  }, [storageKey, messages, navigate, location.pathname, location.search, input, loading, escalating, escalation]);
 
   const handleBackFromFullPage = useCallback(() => {
     if (!canLeaveSupportSurface({ loading, escalating })) return;
@@ -611,14 +631,14 @@ function markProactiveDismissed() {
     const fromReplyId = latestReplyId(messages);
     if (!signedIn) {
       // Item 5: count the guest handoff for the reply it followed.
-      if (fromReplyId) api.post('/chat/feedback', { reply_id: fromReplyId, handoff_followed: true }).catch(() => {});
-      navigate('/support/escalation', { state: escalationState() });
+      if (fromReplyId) api.post('/chat/feedback', { reply_id: fromReplyId, handoff_followed: true }).catch(() => { /* analytics count only */ });
+      navigate('/support', { state: escalationState() });
       return true;
     }
-    const handedOffMessage = (ticketNumber) => ({
+    const handedOffMessage = (caseNumber) => ({
       role: 'assistant',
-      content: ticketNumber
-        ? t('supportWidget.escalatedWithTicket', { ticketNumber: formatTicketNumberForCopy(ticketNumber) })
+      content: caseNumber
+        ? t('supportWidget.escalatedWithCase', { caseNumber: formatTicketNumberForCopy(caseNumber) })
         : t('supportWidget.escalated'),
       ts: new Date().toISOString(),
     });
@@ -646,15 +666,15 @@ function markProactiveDismissed() {
         clientRequestId: record.requestId,
         sender_language: i18n.language || localStorage.getItem('oxs:language') || 'en',
       });
-      const ticketNumber = data?.ticket_number ?? null;
-      const next = { ...record, ticketNumber };
+      const caseNumber = data?.case_number ?? data?.ticket_number ?? null;
+      const next = { ...record, ticketNumber: caseNumber, caseId: data?.case_id ?? data?.ticket_id ?? null };
       writeEscalation(storageScope, next);
       setEscalation(next);
-      persistIncomingMessage(handedOffMessage(ticketNumber));
+      persistIncomingMessage(handedOffMessage(caseNumber));
       return true;
     } catch (err) {
       if (err?.response?.status === 401) {
-        navigate('/support/escalation', { state: escalationState() });
+        navigate('/support', { state: escalationState() });
         return true;
       }
       persistIncomingMessage({
@@ -704,7 +724,9 @@ function markProactiveDismissed() {
   const handleDismissAction = useCallback((action) => {
     if (!isRenderableAction(action)) return;
     setActionState(action.id, 'dismissed');
-    api.post(`/chat/actions/${encodeURIComponent(action.id)}/dismiss`).catch(() => {});
+    // D-3152: a failed dismiss reverts instead of claiming dismissed.
+    api.post(`/chat/actions/${encodeURIComponent(action.id)}/dismiss`)
+      .catch(() => setActionState(action.id, 'proposed'));
   }, [setActionState]);
 
   // Gap #3: attach a screenshot or photo to the next message.
@@ -849,21 +871,26 @@ function markProactiveDismissed() {
 
   // 2. Thumbs feedback (item 5): stored per reply; clicking the same thumb
   // again removes it; thumbs-down offers an optional reason.
-  const sendFeedback = (replyId, value, reason) => {
+  const sendFeedback = (replyId, value, reason, revert) => {
     if (!replyId) return;
     api.post('/chat/feedback', { reply_id: replyId, value, ...(reason ? { reason } : {}) })
-      .catch(() => { /* non-critical */ });
+      // D-3152: optimistic feedback reverts when it did not save.
+      .catch(() => { if (revert) revert(); });
   };
   const handleFeedback = (idx, value) => {
     const msg = messages[idx];
     const next = nextFeedback(msg?.feedback, value);
     setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedback: next, feedbackReason: null } : m));
-    sendFeedback(msg?.replyId, next);
+    sendFeedback(msg?.replyId, next, undefined, () => {
+      setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedback: msg?.feedback ?? null } : m));
+    });
   };
   const handleFeedbackReason = (idx, reason) => {
     const msg = messages[idx];
     setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedbackReason: reason } : m));
-    sendFeedback(msg?.replyId, 'down', reason);
+    sendFeedback(msg?.replyId, 'down', reason, () => {
+      setMessages(prev => prev.map((m, i) => i === idx ? { ...m, feedbackReason: msg?.feedbackReason ?? null } : m));
+    });
   };
 
   const handleClearChat = () => {
@@ -878,11 +905,14 @@ function markProactiveDismissed() {
     if (signedIn) {
       Promise.resolve()
         .then(() => api.delete('/chat/support-thread'))
-        .catch(() => { /* best-effort */ });
+        .then(() => setClearError(false))
+        // D-3152: a failed server delete after clearing is named, so
+        // the user knows the saved copy may still exist.
+        .catch(() => setClearError(true));
     }
   };
 
-  const showSuggestions = messages.length <= 1 && !loading;
+  const showSuggestions = messages.length <= 1 && !loading && !threadError;
 
   // 6. Mobile full-screen vs desktop popup layout
   const isFullScreen = !isPage && isMobile && open;
@@ -900,14 +930,14 @@ function markProactiveDismissed() {
           yieldToPage={!open}
           onClick={() => { setOpen(true); setMinimized(false); setUnread(0); }}
           aria-label={t('supportWidget.openAssistant')}
-          className={`${isMediaPage ? 'media-support-launcher ' : ''}fixed end-4 sm:end-6 z-40 flex items-center gap-2 px-3.5 py-3 min-h-[44px] ${isMobile ? 'bg-green-600 hover:bg-green-700 shadow-green-600/20' : 'bg-gray-900 hover:bg-gray-950 shadow-black/30'} text-white rounded-full shadow-md font-semibold text-xs transition-all hover:scale-105 active:scale-95 backdrop-blur-sm`}
+          className={`${isMediaPage ? 'media-support-launcher ' : ''}fixed end-4 sm:end-6 z-40 flex items-center gap-2 px-3.5 py-3 min-h-[44px] ${isMobile ? 'bg-solid-green hover:bg-solid-green-hover shadow-green-600/20 text-on-solid' : 'bg-surf-gray-900 hover:bg-surf-gray-950 shadow-black/30 text-fg-white'} rounded-full shadow-md font-semibold text-xs transition-all hover:scale-105 active:scale-95 backdrop-blur-sm`}
         >
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
           </svg>
           {t('supportWidget.askAi')}
           {unread > 0 && !open && (
-            <span className="absolute -top-1 -end-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+            <span className="absolute -top-1 -end-1 w-5 h-5 bg-solid-red text-on-solid text-[10px] font-bold rounded-full flex items-center justify-center">
               {unread}
             </span>
           )}
@@ -918,7 +948,7 @@ function markProactiveDismissed() {
       {(isPage || open) && (
         <div
           className={isPage
-            ? 'flex justify-center w-full h-dvh bg-gray-950'
+            ? 'flex justify-center w-full h-dvh bg-surf-gray-950'
             : (isMediaPage ? 'media-support-panel ' : '') + (isFullScreen
               ? 'fixed inset-0 z-[55]'
               : 'fixed inset-0 z-[45] flex items-end justify-end p-4 sm:p-6 pointer-events-none'
@@ -939,22 +969,22 @@ function markProactiveDismissed() {
               // Centered column on desktop, full width on mobile. The
               // gray-900/gray-950 surfaces remap in light mode (index.css),
               // so the page follows the site theme like the panel does.
-              ? 'w-full max-w-[760px] h-full bg-gray-900 sm:border-x border-gray-800 flex flex-col focus:outline-none'
+              ? 'w-full max-w-[760px] h-full bg-surf-gray-900 sm:border-x border-line-gray-800 flex flex-col focus:outline-none'
               : isFullScreen
-              ? 'w-full h-full bg-gray-900 flex flex-col focus:outline-none'
-              : 'pointer-events-auto bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-sm flex flex-col transition-all focus:outline-none'
+              ? 'w-full h-full bg-surf-gray-900 flex flex-col focus:outline-none'
+              : 'pointer-events-auto bg-surf-gray-900 border border-line-gray-700 rounded-2xl shadow-2xl w-full max-w-sm flex flex-col transition-all focus:outline-none'
             }
             style={isPage || isFullScreen ? {} : { maxHeight: minimized ? 'auto' : '82vh' }}
           >
             {/* Header */}
-            <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-800 flex-shrink-0 ${isPage || isFullScreen ? '' : 'rounded-t-2xl bg-gray-900'}`}>
+            <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b border-line-gray-800 flex-shrink-0 ${isPage || isFullScreen ? '' : 'rounded-t-2xl bg-surf-gray-900'}`}>
               <div className="flex items-center gap-2 min-w-0">
                 {isPage && (
                   <button
                     type="button"
                     onClick={handleBackFromFullPage}
                     disabled={!canLeaveSupportSurface({ loading, escalating })}
-                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-line-orange-500/85 bg-orange-500/10 text-fg-orange-muted text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95 disabled:opacity-85 disabled:pointer-events-none"
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden="true">
                       <polyline points="15 18 9 12 15 6"/>
@@ -964,29 +994,29 @@ function markProactiveDismissed() {
                 )}
                 <div className={`relative flex-shrink-0 ${isPage ? 'hidden sm:block' : ''}`}>
                   <div className="w-8 h-8 bg-orange-500/20 rounded-full flex items-center justify-center">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-400">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-fg-orange-muted">
                       <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
                     </svg>
                   </div>
-                  <span className="absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-green-400 border-2 border-gray-900"/>
+                  <span className="absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-green-400 border-2 border-line-gray-900"/>
                 </div>
                 <div>
-                  <p id="support-widget-title" className="font-semibold text-white text-sm leading-none truncate">{t('supportWidget.assistantTitle')}</p>
-                  <p className="text-[10px] text-green-400 mt-0.5 truncate">{t('supportWidget.assistantStatus')}</p>
+                  <p id="support-widget-title" className="font-semibold text-fg-white text-sm leading-none truncate">{t('supportWidget.assistantTitle')}</p>
+                  <p className="text-[10px] text-fg-green-muted mt-0.5 truncate">{t('supportWidget.assistantStatus')}</p>
                 </div>
               </div>
 
               <div className="flex items-center gap-1 flex-shrink-0">
                 {isPage && (
                   <>
-                    <span className="hidden md:inline-flex px-2.5 py-1 rounded-full bg-gray-800 text-[11px] text-gray-500 me-1">
+                    <span className="hidden md:inline-flex px-2.5 py-1 rounded-full bg-surf-gray-800 text-[11px] text-fg-gray-muted me-1">
                       <bdi dir="ltr">{displayRoute(SUPPORT_CHAT_PATH, siteHost())}</bdi>
                     </span>
                     <button
                       type="button"
                       onClick={() => handleChatEscalation()}
                       disabled={escalating}
-                      className="px-3 py-1.5 rounded-full border border-gray-700 text-xs font-semibold text-gray-300 transition hover:border-orange-500/50 hover:text-orange-400 active:scale-95 disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-full border border-line-gray-700 text-xs font-semibold text-fg-gray transition hover:border-line-orange-500/85 hover:text-fg-orange-muted active:scale-95 disabled:opacity-85"
                     >
                       {escalating ? t('supportWidget.escalating') : t('supportWidget.escalateSpecialist')}
                     </button>
@@ -998,7 +1028,7 @@ function markProactiveDismissed() {
                 <button
                   onClick={() => handleEscalate()}
                   title={t('supportWidget.contactHuman')}
-                  className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800"
+                  className="p-1.5 text-fg-gray-muted hover:text-fg-orange-muted transition rounded-lg hover:bg-surf-gray-800"
                   aria-label={t('supportWidget.contactHumanAria')}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1013,7 +1043,7 @@ function markProactiveDismissed() {
                   <button
                     onClick={() => exportTranscript(messages, i18n.language, transcriptLabels)}
                     title={t('supportWidget.exportTranscript')}
-                    className="p-1.5 text-gray-500 hover:text-gray-300 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-fg-gray-muted hover:text-fg-gray transition rounded-lg hover:bg-surf-gray-800"
                     aria-label={t('supportWidget.exportTranscript')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1029,7 +1059,7 @@ function markProactiveDismissed() {
                   <button
                     onClick={handleClearChat}
                     title={t('supportWidget.clearConversation')}
-                    className="p-1.5 text-gray-500 hover:text-gray-300 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-fg-gray-muted hover:text-fg-gray transition rounded-lg hover:bg-surf-gray-800"
                     aria-label={t('supportWidget.clearConversation')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1048,7 +1078,7 @@ function markProactiveDismissed() {
                     onClick={handleExpandToFullPage}
                     disabled={!canLeaveSupportSurface({ loading, escalating })}
                     title={t('supportWidget.openFullPage')}
-                    className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:pointer-events-none"
+                    className="p-1.5 text-fg-gray-muted hover:text-fg-orange-muted transition rounded-lg hover:bg-surf-gray-800 disabled:opacity-85 disabled:pointer-events-none"
                     aria-label={t('supportWidget.openFullPage')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1065,7 +1095,7 @@ function markProactiveDismissed() {
                   <button
                     onClick={() => setMinimized(m => !m)}
                     title={minimized ? t('supportWidget.expand') : t('supportWidget.minimize')}
-                    className="p-1.5 text-gray-500 hover:text-gray-300 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-fg-gray-muted hover:text-fg-gray transition rounded-lg hover:bg-surf-gray-800"
                     aria-label={minimized ? t('supportWidget.expandChat') : t('supportWidget.minimizeChat')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1081,7 +1111,7 @@ function markProactiveDismissed() {
                 {!isPage && (
                 <button
                   onClick={() => { markProactiveDismissed(); setOpen(false); }}
-                  className="p-1.5 text-gray-500 hover:text-white transition rounded-lg hover:bg-gray-800"
+                  className="p-1.5 text-fg-gray-muted hover:text-fg-white transition rounded-lg hover:bg-surf-gray-800"
                   aria-label={t('supportWidget.closeChat')}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1107,11 +1137,13 @@ function markProactiveDismissed() {
                   className="flex-1 overflow-y-auto px-4 py-3 space-y-4"
                   style={isPage || isFullScreen ? {} : { minHeight: '260px', maxHeight: '52vh' }}
                 >
+                  {threadError && <SectionLoadError compact onRetry={() => setThreadNonce((n) => n + 1)} />}
+                  {clearError && <p role="alert">{t('supportWidget.clearFailed')}</p>}
                   {messages.map((m, i) => (
                     <div key={i} className={`flex items-end gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       {m.role === 'assistant' && (
                         <div className="w-6 h-6 bg-orange-500/20 rounded-full flex-shrink-0 flex items-center justify-center mb-1">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-fg-orange-muted">
                             <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
                           </svg>
                         </div>
@@ -1120,18 +1152,18 @@ function markProactiveDismissed() {
                       <div className={`group relative max-w-[78%] flex flex-col gap-1 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                         {/* Handoff nudge: calm inline card, never auto-redirects. */}
                         {m.handoff ? (
-                          <div className="px-3.5 py-3 rounded-2xl rounded-bl-sm text-sm bg-orange-500/10 border border-orange-500/40">
-                            <p className="font-semibold text-orange-300 mb-1">{t('supportWidget.handoffTitle')}</p>
-                            <p className="text-gray-300 leading-relaxed mb-2.5">{m.content}</p>
+                          <div className="px-3.5 py-3 rounded-2xl rounded-bl-sm text-sm bg-orange-500/10 border border-line-orange-500/75">
+                            <p className="font-semibold text-fg-orange mb-1">{t('supportWidget.handoffTitle')}</p>
+                            <p className="text-fg-gray leading-relaxed mb-2.5">{m.content}</p>
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
                                 onClick={() => handleChatEscalation()}
                                 disabled={escalating}
-                                className="px-3 py-1.5 bg-action hover:bg-action-hover text-on-action rounded-full text-xs font-semibold transition active:scale-95 disabled:opacity-50"
+                                className="px-3 py-1.5 bg-action hover:bg-action-hover text-on-action rounded-full text-xs font-semibold transition active:scale-95 disabled:opacity-85"
                               >
                                 {escalating ? t('supportWidget.escalating') : t('supportWidget.handoffTitle')}
                               </button>
-                              <span className="text-[10px] text-gray-600">{formatTime(m.ts, i18n.language)}</span>
+                              <span className="text-[10px] text-fg-gray">{formatTime(m.ts, i18n.language)}</span>
                             </div>
                           </div>
                         ) : (
@@ -1142,8 +1174,8 @@ function markProactiveDismissed() {
                           m.role === 'user'
                             ? 'bg-action text-on-action rounded-br-sm whitespace-pre-wrap leading-relaxed'
                             : m.isError
-                            ? 'bg-red-900/40 text-red-200 border border-red-800/50 rounded-bl-sm leading-relaxed'
-                            : 'bg-gray-800 text-gray-100 rounded-bl-sm'
+                            ? 'bg-red-500/14 text-fg-red-strong border border-line-red-800/85 rounded-bl-sm leading-relaxed'
+                            : 'bg-surf-gray-800 text-fg-gray-strong rounded-bl-sm'
                         }`}>
                           {/* Gap #3: attached screenshot renders above the message text. */}
                           {m.role === 'user' && m.image && (
@@ -1174,7 +1206,7 @@ function markProactiveDismissed() {
                             <button
                               type="button"
                               onClick={() => handleDismissNudge(m.nudge.key)}
-                              className="px-3 py-1.5 rounded-full text-xs text-gray-300 border border-gray-600 hover:bg-gray-800 transition"
+                              className="px-3 py-1.5 rounded-full text-xs text-fg-gray border border-line-gray-600 hover:bg-surf-gray-800 transition"
                             >
                               {t('supportWidget.nudgeDismiss')}
                             </button>
@@ -1190,16 +1222,16 @@ function markProactiveDismissed() {
                             <div
                               role="group"
                               aria-label={t('supportWidget.actionCardLabel')}
-                              className="w-full px-3.5 py-3 rounded-2xl text-sm bg-gray-900 border border-orange-500/40"
+                              className="w-full px-3.5 py-3 rounded-2xl text-sm bg-surf-gray-900 border border-line-orange-500/75"
                             >
-                              <p className="font-semibold text-orange-300 mb-1">{t('supportWidget.actionCardLabel')}</p>
-                              <p className="text-gray-200 leading-relaxed">{t(label.key, label.params)}</p>
+                              <p className="font-semibold text-fg-orange mb-1">{t('supportWidget.actionCardLabel')}</p>
+                              <p className="text-fg-gray-strong leading-relaxed">{t(label.key, label.params)}</p>
                               {m.action.type === 'navigate' && typeof m.action.display?.path === 'string' && (
                                 // Text only: the navigation itself is the confirmed action.
-                                <p className="mt-1 text-xs text-gray-400 break-all"><RouteText>{displayRoute(m.action.display.path, siteHost())}</RouteText></p>
+                                <p className="mt-1 text-xs text-fg-gray-muted break-all"><RouteText>{displayRoute(m.action.display.path, siteHost())}</RouteText></p>
                               )}
                               {m.action.type === 'reply_ticket' && m.action.params?.message && (
-                                <blockquote dir="auto" className="mt-1.5 border-s-2 border-orange-500/50 ps-2 text-gray-400 whitespace-pre-wrap">
+                                <blockquote dir="auto" className="mt-1.5 border-s-2 border-line-orange-500/85 ps-2 text-fg-gray-muted whitespace-pre-wrap">
                                   {m.action.params.message}
                                 </blockquote>
                               )}
@@ -1215,13 +1247,13 @@ function markProactiveDismissed() {
                                   <button
                                     type="button"
                                     onClick={() => handleDismissAction(m.action)}
-                                    className="px-3 py-1.5 rounded-full text-xs text-gray-300 border border-gray-600 hover:bg-gray-800 transition"
+                                    className="px-3 py-1.5 rounded-full text-xs text-fg-gray border border-line-gray-600 hover:bg-surf-gray-800 transition"
                                   >
                                     {t('supportWidget.actionDismiss')}
                                   </button>
                                 </div>
                               ) : statusKey && (
-                                <p role="status" className="mt-2 text-xs text-gray-400">{t(statusKey)}</p>
+                                <p role="status" className="mt-2 text-xs text-fg-gray-muted">{t(statusKey)}</p>
                               )}
                             </div>
                           );
@@ -1229,13 +1261,13 @@ function markProactiveDismissed() {
 
                         {/* Meta row: timestamp + actions */}
                         <div className={`flex items-center gap-2 flex-wrap ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                          <span className="text-[10px] text-gray-600">{formatTime(m.ts, i18n.language)}</span>
+                          <span className="text-[10px] text-fg-gray">{formatTime(m.ts, i18n.language)}</span>
 
                           {/* 5. Retry button on error */}
                           {m.isError && m.retryable && i === messages.length - 1 && (
                             <button
                               onClick={() => send('', true)}
-                              className="text-[10px] text-orange-400 hover:text-orange-300 transition flex items-center gap-1"
+                              className="text-[10px] text-fg-orange-muted hover:text-fg-orange transition flex items-center gap-1"
                             >
                               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                                 <polyline points="1 4 1 10 7 10"/>
@@ -1250,7 +1282,7 @@ function markProactiveDismissed() {
                             <>
                               <button
                                 onClick={() => handleCopy(m.content, i)}
-                                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[10px] text-gray-500 hover:text-gray-300 transition flex items-center gap-1"
+                                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[10px] text-fg-gray-muted hover:text-fg-gray transition flex items-center gap-1"
                                 title={t('supportWidget.copyResponse')}
                               >
                                 {copied === i
@@ -1265,7 +1297,7 @@ function markProactiveDismissed() {
                                 title={t('supportWidget.helpful')}
                                 aria-label={t('supportWidget.helpful')}
                                 aria-pressed={m.feedback === 'up'}
-                                className={`transition flex items-center ${m.feedback === 'up' ? 'text-green-400' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-gray-600 hover:text-green-400'}`}
+                                className={`transition flex items-center ${m.feedback === 'up' ? 'text-fg-green-muted' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-fg-gray hover:text-fg-green-muted'}`}
                               >
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill={m.feedback === 'up' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                                   <path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14z"/>
@@ -1279,7 +1311,7 @@ function markProactiveDismissed() {
                                 title={t('supportWidget.notHelpful')}
                                 aria-label={t('supportWidget.notHelpful')}
                                 aria-pressed={m.feedback === 'down'}
-                                className={`transition flex items-center ${m.feedback === 'down' ? 'text-red-400' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-gray-600 hover:text-red-400'}`}
+                                className={`transition flex items-center ${m.feedback === 'down' ? 'text-fg-red-muted' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-fg-gray hover:text-fg-red-muted'}`}
                               >
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill={m.feedback === 'down' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                                   <path d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3H10z"/>
@@ -1293,14 +1325,14 @@ function markProactiveDismissed() {
                         {/* Item 5: optional reason after a thumbs-down. */}
                         {m.role === 'assistant' && m.feedback === 'down' && m.replyId && (
                           <div role="group" aria-label={t('supportWidget.feedbackReasonPrompt')} className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-[10px] text-gray-500">{t('supportWidget.feedbackReasonPrompt')}</span>
+                            <span className="text-[10px] text-fg-gray-muted">{t('supportWidget.feedbackReasonPrompt')}</span>
                             {FEEDBACK_REASONS.map((r) => (
                               <button
                                 key={r}
                                 type="button"
                                 onClick={() => handleFeedbackReason(i, r)}
                                 aria-pressed={m.feedbackReason === r}
-                                className={`text-[10px] px-2 py-0.5 rounded-full border transition ${m.feedbackReason === r ? 'border-red-400 text-red-300' : 'border-gray-700 text-gray-400 hover:border-gray-500'}`}
+                                className={`text-[10px] px-2 py-0.5 rounded-full border transition ${m.feedbackReason === r ? 'border-line-red-400 text-fg-red' : 'border-line-gray-700 text-fg-gray-muted hover:border-gray-500'}`}
                               >
                                 {t(`supportWidget.feedbackReason_${r}`)}
                               </button>
@@ -1317,11 +1349,11 @@ function markProactiveDismissed() {
                   {loading && (
                     <div className="flex items-end gap-2" role="status" aria-label={t('supportWidget.typing')}>
                       <div className="w-6 h-6 bg-orange-500/20 rounded-full flex-shrink-0 flex items-center justify-center">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-fg-orange-muted">
                           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
                         </svg>
                       </div>
-                      <div className="bg-gray-800 px-4 py-3 rounded-2xl rounded-bl-sm">
+                      <div className="bg-surf-gray-800 px-4 py-3 rounded-2xl rounded-bl-sm">
                         <div className="flex gap-1 items-center">
                           <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}/>
                           <span className="w-1.5 h-1.5 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}/>
@@ -1340,7 +1372,7 @@ function markProactiveDismissed() {
                       <button
                         key={s}
                         onClick={() => send(s)}
-                        className="text-xs px-2.5 py-1.5 bg-gray-800 hover:bg-orange-500/10 text-gray-400 hover:text-orange-300 rounded-full border border-gray-700 hover:border-orange-500/40 transition"
+                        className="text-xs px-2.5 py-1.5 bg-surf-gray-800 hover:bg-orange-500/10 text-fg-gray-muted hover:text-fg-orange rounded-full border border-line-gray-700 hover:border-line-orange-500/75 transition"
                       >
                         {s}
                       </button>
@@ -1352,12 +1384,12 @@ function markProactiveDismissed() {
                 {pendingImage && (
                   <div className="px-4 pt-2 flex-shrink-0">
                     <div className="relative inline-block">
-                      <img src={pendingImage} alt={t('supportWidget.pendingImageAlt')} className="h-16 rounded-lg object-contain bg-black/20 border border-gray-700" />
+                      <img src={pendingImage} alt={t('supportWidget.pendingImageAlt')} className="h-16 rounded-lg object-contain bg-black/20 border border-line-gray-700" />
                       <button
                         type="button"
                         onClick={() => setPendingImage(null)}
                         aria-label={t('supportWidget.removeImage')}
-                        className="absolute -top-2 -end-2 w-5 h-5 bg-gray-700 hover:bg-red-600 text-white rounded-full text-[10px] leading-none transition"
+                        className="absolute -top-2 -end-2 w-5 h-5 bg-surf-gray-700 hover:bg-surf-red-700 text-fg-white rounded-full text-[10px] leading-none transition"
                       >
                         ×
                       </button>
@@ -1366,7 +1398,7 @@ function markProactiveDismissed() {
                 )}
                 {imageError && (
                   <div className="px-4 pt-1 flex-shrink-0">
-                    <p className="text-[11px] text-red-400">{imageError}</p>
+                    <p className="text-[11px] text-fg-red-muted">{imageError}</p>
                   </div>
                 )}
 
@@ -1379,7 +1411,7 @@ function markProactiveDismissed() {
                       onError={(msg) => setVoiceError(msg)}
                     />
                     {voiceError && (
-                      <p role="status" className="mt-1 text-[11px] text-red-400">{voiceError}</p>
+                      <p role="status" className="mt-1 text-[11px] text-fg-red-muted">{voiceError}</p>
                     )}
                   </div>
                 )}
@@ -1387,11 +1419,11 @@ function markProactiveDismissed() {
                 {/* Slice C item 29: callback request panel. */}
                 {callbackOpen && (
                   <div className="px-4 pt-2 flex-shrink-0">
-                    <form onSubmit={handleSubmitCallback} className="bg-gray-800 border border-gray-700 rounded-xl p-3 space-y-2">
-                      <p className="text-xs font-semibold text-white">{t('supportWidget.callbackTitle')}</p>
-                      <p className="text-[11px] text-gray-400">{t('supportWidget.callbackBody')}</p>
+                    <form onSubmit={handleSubmitCallback} className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-3 space-y-2">
+                      <p className="text-xs font-semibold text-fg-white">{t('supportWidget.callbackTitle')}</p>
+                      <p className="text-[11px] text-fg-gray-muted">{t('supportWidget.callbackBody')}</p>
                       {callbackDone ? (
-                        <p className="text-xs font-semibold text-green-400">{t('supportWidget.callbackDone')}</p>
+                        <p className="text-xs font-semibold text-fg-green-muted">{t('supportWidget.callbackDone')}</p>
                       ) : (
                         <>
                           <input
@@ -1400,7 +1432,7 @@ function markProactiveDismissed() {
                             onChange={e => setCallbackPhone(e.target.value)}
                             placeholder={t('supportWidget.callbackPhonePh')}
                             maxLength={40}
-                            className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                            className="w-full px-3 py-2 bg-surf-gray-900 border border-line-gray-700 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
                           />
                           <input
                             type="text"
@@ -1408,9 +1440,9 @@ function markProactiveDismissed() {
                             onChange={e => setCallbackWindow(e.target.value)}
                             placeholder={t('supportWidget.callbackWindowPh')}
                             maxLength={120}
-                            className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
+                            className="w-full px-3 py-2 bg-surf-gray-900 border border-line-gray-700 rounded-lg text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
                           />
-                          <div className="flex gap-3 text-xs text-gray-300">
+                          <div className="flex gap-3 text-xs text-fg-gray">
                             <label className="flex items-center gap-1.5 cursor-pointer">
                               <input type="radio" name="callback-channel" value="in_app" checked={callbackChannel === 'in_app'} onChange={() => setCallbackChannel('in_app')} className="accent-orange-500" />
                               {t('supportWidget.callbackInApp')}
@@ -1421,12 +1453,12 @@ function markProactiveDismissed() {
                             </label>
                           </div>
                           {callbackError && (
-                            <p className="text-[11px] text-red-400">{callbackError}</p>
+                            <p className="text-[11px] text-fg-red-muted">{callbackError}</p>
                           )}
                           <button
                             type="submit"
                             disabled={callbackSubmitting}
-                            className="w-full py-2 bg-orange-500 text-white text-xs font-semibold rounded-lg hover:bg-orange-600 disabled:opacity-50 transition"
+                            className="w-full py-2 bg-solid-orange text-on-solid text-xs font-semibold rounded-lg hover:bg-solid-orange-hover disabled:opacity-85 transition"
                           >
                             {callbackSubmitting ? t('supportWidget.callbackSubmitting') : t('supportWidget.callbackSubmit')}
                           </button>
@@ -1440,13 +1472,13 @@ function markProactiveDismissed() {
                     the same conversation is carried into the handoff. */}
                 {messages.length > 1 && (
                   <div className="px-4 pt-2 flex-shrink-0">
-                    <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-orange-500/10 border border-orange-500/40">
-                      <p className="text-xs text-gray-300 leading-relaxed">{t('supportWidget.escalateSpecialistHint')}</p>
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-orange-500/10 border border-line-orange-500/75">
+                      <p className="text-xs text-fg-gray leading-relaxed">{t('supportWidget.escalateSpecialistHint')}</p>
                       <button
                         type="button"
                         onClick={() => handleChatEscalation()}
                         disabled={escalating}
-                        className="flex-shrink-0 px-3 py-1.5 bg-action hover:bg-action-hover text-on-action rounded-full text-xs font-semibold transition active:scale-95 disabled:opacity-50"
+                        className="flex-shrink-0 px-3 py-1.5 bg-action hover:bg-action-hover text-on-action rounded-full text-xs font-semibold transition active:scale-95 disabled:opacity-85"
                       >
                         {escalating ? t('supportWidget.escalating') : t('supportWidget.escalateSpecialist')}
                       </button>
@@ -1454,8 +1486,11 @@ function markProactiveDismissed() {
                   </div>
                 )}
 
+                <div className="px-4 flex-shrink-0">
+                  <WritingAssistant value={input} onChange={setInput} surface="support" disabled={loading} />
+                </div>
                 {/* Input composer */}
-                <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-gray-800 flex-shrink-0">
+                <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-line-gray-800 flex-shrink-0">
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -1471,7 +1506,7 @@ function markProactiveDismissed() {
                     disabled={loading}
                     aria-label={t('supportWidget.attachImage')}
                     title={t('supportWidget.attachImage')}
-                    className="flex-shrink-0 p-2.5 text-gray-500 hover:text-orange-400 rounded-xl transition disabled:opacity-40 active:scale-95"
+                    className="flex-shrink-0 p-2.5 text-fg-gray-muted hover:text-fg-orange-muted rounded-xl transition disabled:opacity-85 active:scale-95"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
@@ -1485,7 +1520,7 @@ function markProactiveDismissed() {
                       aria-label={t('supportWidget.voiceInput')}
                       aria-pressed={voiceOpen}
                       title={t('supportWidget.voiceInput')}
-                      className={`flex-shrink-0 p-2.5 rounded-xl transition disabled:opacity-40 active:scale-95 ${voiceOpen ? 'text-orange-400' : 'text-gray-500 hover:text-orange-400'}`}
+                      className={`flex-shrink-0 p-2.5 rounded-xl transition disabled:opacity-85 active:scale-95 ${voiceOpen ? 'text-fg-orange-muted' : 'text-fg-gray-muted hover:text-fg-orange-muted'}`}
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect x="9" y="2" width="6" height="12" rx="3"/>
@@ -1507,10 +1542,10 @@ function markProactiveDismissed() {
                       maxLength={1000}
                       rows={1}
                       style={{ resize: 'none', minHeight: '38px', maxHeight: '120px', overflowY: 'auto' }}
-                      className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500 disabled:opacity-50 placeholder-gray-500 transition"
+                      className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2.5 text-fg-white text-sm focus:outline-none focus:border-line-orange-500 disabled:opacity-85 placeholder:text-fg-gray-muted transition"
                     />
                     {input.length > 400 && (
-                      <span className={`absolute bottom-1 end-2 text-[10px] ${input.length > 900 ? 'text-red-400' : 'text-gray-500'}`}>
+                      <span className={`absolute bottom-1 end-2 text-[10px] ${input.length > 900 ? 'text-fg-red-muted' : 'text-fg-gray-muted'}`}>
                         {input.length}/1000
                       </span>
                     )}
@@ -1518,7 +1553,7 @@ function markProactiveDismissed() {
                   <button
                     type="submit"
                     disabled={loading || (!input.trim() && !pendingImage)}
-                    className="flex-shrink-0 p-2.5 bg-action hover:bg-action-hover text-on-action rounded-xl transition disabled:opacity-40 active:scale-95"
+                    className="flex-shrink-0 p-2.5 bg-action hover:bg-action-hover text-on-action rounded-xl transition disabled:opacity-85 active:scale-95"
                     aria-label={t('supportWidget.sendMessage')}
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1530,23 +1565,23 @@ function markProactiveDismissed() {
 
                 {/* Footer */}
                 <div className="px-4 pb-3 text-center flex-shrink-0">
-                  <p className="text-[10px] text-gray-600">
+                  <p className="text-[10px] text-fg-gray">
                     {t('supportWidget.footerNotice')}{' '}
                     <button
                       onClick={() => handleEscalate()}
-                      className="text-orange-500/70 hover:text-orange-400 underline transition"
+                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
                     >
                       {t('supportWidget.contactHuman')}
                     </button>
                     {' · '}
                     <button
                       onClick={() => { setCallbackOpen(v => !v); setCallbackDone(false); setCallbackError(null); }}
-                      className="text-orange-500/70 hover:text-orange-400 underline transition"
+                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
                     >
                       {t('supportWidget.requestCallback')}
                     </button>
                     {' '}{t('supportWidget.emailSupport')}{' '}
-                    <a href="mailto:support@oxsteed.com" className="text-orange-500/70 hover:text-orange-500 underline transition">
+                    <a href="mailto:support@oxsteed.com" className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition">
                       support@oxsteed.com
                     </a>
                   </p>
@@ -1564,48 +1599,109 @@ function markProactiveDismissed() {
 export default function SupportWidget({initialRequest, variant = 'panel'}) {
   const isPage = variant === 'page';
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
   const { t } = useTranslation();
   const { isAvailable, loading } = useCapabilities();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, verificationUnavailable } = useAuth();
   // Mobile/PWA M8: the no-AI fallback FAB shares the 1024px breakpoint, so
   // it is green below 1024px and dark above, like the main FAB.
   const isMobile = useIsMobile();
+  const scope = chatStorageScope(user);
+  const identityKnown = !authLoading && (Boolean(user) || !verificationUnavailable);
+  // D-2940: once the unavailable ticket form is on the page it stays
+  // until the person leaves, so a capability recovery mid-typing
+  // never swaps the surface and erases the ticket being written.
+  const unavailableLatchedRef = useRef(false);
+  if (isPage && identityKnown && !loading && !isAvailable('aiSupport')) unavailableLatchedRef.current = true;
 
-  useEffect(() => { if (initialRequest && !loading && !isAvailable('aiSupport')) navigate('/support'); }, [initialRequest, loading, isAvailable, navigate]);
+  useEffect(() => { if (!isPage && initialRequest && !loading && !isAvailable('aiSupport')) navigate('/support'); }, [isPage, initialRequest, loading, isAvailable, navigate]);
 
-  if (loading) return null;
-  if (!isAvailable('aiSupport')) {
-    // AI unavailable: no AI surface on either variant. The full page offers
-    // the human path in page form instead of a floating button.
-    if (isPage) {
-      return (
-        <div className="flex justify-center w-full h-dvh bg-gray-950">
-          <div className="w-full max-w-[760px] h-full bg-gray-900 sm:border-x border-gray-800 flex flex-col items-center justify-center gap-4 px-6 text-center">
-            <button
-              type="button"
-              onClick={() => navigate(supportChatBackTarget(location.state))}
-              className="px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
-            >
-              {t('supportWidget.backFromFullPage')}
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/support/escalation')}
-              className="px-5 py-3 min-h-[44px] rounded-full bg-action hover:bg-action-hover text-on-action text-sm font-semibold transition active:scale-95"
-            >
-              {t('supportWidget.talkToHuman')}
-            </button>
-          </div>
+  // D-2942: once identity is known, drop the unscoped legacy history
+  // and, when signed in, the guest bucket, on every variant. The
+  // unavailable page reads prefill only from this scope afterwards.
+  useEffect(() => { if (identityKnown) pruneSupportChatStorage(scope); }, [identityKnown, scope]);
+
+  // D-2940: the full page is never empty. Loading, session recovery,
+  // and chat-unavailable all render the same page shell with Back,
+  // the support title, and a body that says what is happening and
+  // what can be completed. The old dead end (Back and an unexplained
+  // OxSteed Support button, or a blank page while loading) is deleted.
+  const pageShell = (body) => (
+    <div className="flex justify-center w-full min-h-dvh bg-surf-gray-950">
+      <div className="w-full max-w-[760px] min-h-dvh bg-surf-gray-900 sm:border-x border-line-gray-800 flex flex-col">
+        <div className="flex items-center gap-3 px-4 py-3 border-b border-line-gray-800">
+          <button
+            type="button"
+            onClick={() => navigate(supportChatBackTarget(location.state), { state: { supportDraft: location.state?.supportDraft } })}
+            className="flex min-h-[44px] items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-line-orange-500/85 bg-orange-500/10 text-fg-orange-muted text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
+            data-track-private
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"/>
+            </svg>
+            {t('supportWidget.backFromFullPage')}
+          </button>
+          <h1 className="font-semibold text-fg-white text-sm truncate">{t('supportWidget.talkToHuman')}</h1>
         </div>
+        <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">{body}</div>
+      </div>
+    </div>
+  );
+
+  // D-2767/D-2942: verification unavailable is not guest, and it is
+  // decided before chat availability. The full page recovers in
+  // place; the floating panel stays hidden rather than opening a
+  // guest-scoped history or ticket for a possibly signed-in person.
+  if (!user && verificationUnavailable) {
+    return isPage ? pageShell(<SessionRecoveryPanel />) : null;
+  }
+
+  // Wait for capability and auth truth so history, prefill, and
+  // ticket identity are never read from or written to the wrong
+  // person's scope. The page shows an honest loading state; the
+  // panel simply has not appeared yet.
+  if (loading || authLoading) {
+    if (!isPage) return null;
+    return pageShell(
+      <div role="status" aria-busy="true">
+        <p className="text-sm text-fg-gray">{t('support.hub.loading')}</p>
+        <div className="mt-6 space-y-3" aria-hidden="true">
+          <div className="h-11 rounded-2xl bg-surf-gray-800" />
+          <div className="h-11 rounded-2xl bg-surf-gray-800" />
+          <div className="h-32 rounded-2xl bg-surf-gray-800" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAvailable('aiSupport') || unavailableLatchedRef.current) {
+    // Chat unavailable: no chat surface and no mention of it on
+    // either variant (AI visibility rule). The full page is the
+    // support hub ticket form in place, prefilled with this
+    // person's own scoped words and draft; the panel goes to the
+    // hub, the one support entry, instead of a second door.
+    if (isPage) {
+      const prefill = buildSupportTicketPrefill(
+        loadHistory(chatHistoryKey(scope)) || [],
+        location.state?.supportDraft,
+      );
+      return pageShell(
+        <>
+          <h2 className="text-xl font-bold text-fg-white">{t('support.hub.chatUnavailableTitle')}</h2>
+          <p className="mt-2 text-sm text-fg-gray">{t('support.hub.chatUnavailableBody')}</p>
+          <div className="mt-6">
+            <SupportTicketForm key={scope} user={user} initialMessage={prefill} idPrefix="support-chat" />
+          </div>
+        </>
       );
     }
     return (
       <SupportLauncher
         type="button"
-        onClick={() => navigate('/support/escalation')}
-        className={`${isMediaPage ? 'media-support-launcher ' : ''}support-contact-fab fixed bottom-[4.75rem] lg:bottom-5 end-5 z-40 rounded-full ${isMobile ? 'bg-green-600 hover:bg-green-700' : 'bg-gray-900 hover:bg-gray-950'} px-4 py-3 min-h-[44px] text-sm font-semibold text-white shadow-xl transition`}
+        onClick={() => navigate('/support')}
+        className={`${isMediaPage ? 'media-support-launcher ' : ''}support-contact-fab fixed bottom-[4.75rem] lg:bottom-5 end-5 z-40 rounded-full ${isMobile ? 'bg-solid-green hover:bg-solid-green-hover text-on-solid' : 'bg-surf-gray-900 hover:bg-surf-gray-950 text-fg-white'} px-4 py-3 min-h-[44px] text-sm font-semibold shadow-xl transition`}
         aria-label={t('supportWidget.talkToHuman')}
       >
         {t('supportWidget.talkToHuman')}
@@ -1613,9 +1709,6 @@ export default function SupportWidget({initialRequest, variant = 'panel'}) {
     );
   }
 
-  // Wait for auth so history is never read from or written to the wrong
-  // user's key. Keying by scope remounts the widget on login/logout.
-  if (authLoading) return null;
-  const scope = chatStorageScope(user);
+  // Keying by scope remounts the widget on login/logout.
   return <AISupportWidget key={scope} storageScope={scope} initialRequest={initialRequest} signedIn={Boolean(user)} variant={variant} />;
 }

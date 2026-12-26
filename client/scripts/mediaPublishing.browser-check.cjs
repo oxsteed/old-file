@@ -309,10 +309,10 @@ test('signed-in Media actions surface failures and suppress duplicate clicks', a
     browser = await chromium.launch({ headless: true, channel: 'chrome' });
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await page.goto(`${app.url}/media/card?actions`);
-    const like = page.getByRole('button', { name: /Like/ });
+    const like = page.getByRole('button', { name: /media\.post\.like/ });
     await like.click();
     await page.getByRole('status').filter({ hasText: 'Synthetic action outage' }).waitFor();
     assert.equal(await page.getByRole('status').filter({ hasText: 'Synthetic action outage' }).count(), 1);
-    assert.equal(await page.locator('button[aria-label="Like"]').count(), 1);
+    assert.equal(await page.locator('button[aria-label="media.post.like"]').count(), 1);
   } finally { if (browser) await browser.close(); await app.close(); }
 });

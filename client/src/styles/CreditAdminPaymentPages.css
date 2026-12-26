@@ -1,0 +1,72 @@
+/* Payment/recovery workspaces. Scope to admin page bodies only. */
+.ca-payment-workspace{display:grid;gap:1rem;padding:clamp(.5rem,2vw,1.5rem);min-width:0}
+.ca-payment-workspace .ca-page-header{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;flex-wrap:wrap}
+.ca-payment-workspace .ca-filter-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:.75rem;padding:.85rem;background:var(--ca-surface);border:1px solid var(--ca-border);border-radius:var(--ca-card-radius)}
+.ca-payment-workspace .ca-filter-bar>label{flex:1 1 10rem;min-width:0;display:grid;gap:.25rem;font-size:.8rem;color:var(--ca-muted)}
+.ca-payment-workspace .ca-filter-bar>button{flex:0 1 auto}
+.ca-payment-workspace .ca-tab-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.ca-payment-workspace .ca-list-card{display:grid;gap:.65rem;min-width:0;overflow-wrap:anywhere}
+.ca-payment-workspace .ca-record-head{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.75rem}
+.ca-payment-workspace .ca-record-head>div{min-width:0;flex:1 1 12rem}
+.ca-payment-workspace .ca-record-title{font-weight:700;color:var(--ca-ink);font-size:1rem;overflow-wrap:anywhere}
+.ca-payment-workspace .ca-badge{display:inline-flex;align-items:center;font-size:.75rem;font-weight:650;border-radius:8px;padding:.3rem .55rem;background:var(--ca-bg);color:var(--ca-muted);border:1px solid var(--ca-border);overflow-wrap:anywhere;max-width:100%}
+.ca-payment-workspace .ca-badge[data-tone=ok]{background:var(--ca-ok-bg);color:var(--ca-ok-fg);border-color:transparent}
+.ca-payment-workspace .ca-badge[data-tone=error]{background:var(--ca-error-bg);color:var(--ca-error-fg);border-color:transparent}
+.ca-payment-workspace .ca-badge[data-tone=pending]{background:var(--ca-accent-bg);color:var(--ca-accent-fg);border-color:transparent}
+.ca-payment-workspace .ca-empty{padding:1.75rem;text-align:center}
+.ca-payment-workspace .ca-table .ca-link{display:inline-flex;min-height:44px;align-items:center;color:var(--ca-accent-fg);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.ca-payment-workspace .ca-stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.75rem}
+.ca-payment-workspace .ca-dialog-panel{max-height:calc(100dvh - 2rem);overflow:auto;width:min(100%,36rem);margin:auto;background:var(--ca-surface);color:var(--ca-ink);padding:var(--ca-pad);border:1px solid var(--ca-border);border-radius:var(--ca-card-radius)}
+.ca-payment-workspace .ca-dialog-backdrop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:1rem;background:#0009;z-index:1000}
+.ca-payment-workspace .ca-detail-list{display:grid;gap:.6rem;margin-block:1rem}
+.ca-payment-workspace .ca-detail-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.65rem;border-block-end:1px solid var(--ca-border);padding-block-end:.5rem}
+.ca-payment-workspace .ca-detail-list dd{overflow-wrap:anywhere;text-align:end;font-weight:650}
+.ca-payment-workspace [role=dialog] button{min-height:44px}
+.ca-payment-workspace [role=dialog]>div{max-height:calc(100dvh - 2rem);overflow:auto}
+@media(max-width:680px){
+ .ca-payment-workspace .ca-tab-bar button{flex:1 1 8rem}
+ .ca-payment-workspace .ca-filter-bar>label{flex-basis:100%}
+ .ca-payment-workspace .ca-record-head>.ca-primary,.ca-payment-workspace .ca-record-head>.ca-secondary{width:100%}
+ .ca-payment-workspace .ca-table-mobile .ca-table td[colspan]{display:block;text-align:center}
+ .ca-payment-workspace .ca-table-mobile .ca-table td>p{min-width:0;overflow-wrap:anywhere}
+}
+.ca-payment-workspace dialog.ca-dialog-panel::backdrop{background:#0009}
+.ca-payment-workspace dialog.ca-dialog-panel:not([open]){display:none}
+.ca-consulting-workspace .ca-consulting-form{display:grid;gap:.85rem;margin-block-start:1rem}
+.ca-consulting-workspace .ca-consulting-form label{display:grid;gap:.35rem;color:var(--ca-muted);font-size:.85rem;font-weight:650}
+.ca-consulting-workspace .ca-consulting-packages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr));gap:1rem}
+.ca-consulting-workspace .ca-consulting-packages>div{min-width:0;overflow-wrap:anywhere}
+.ca-consulting-workspace :is(.consulting-mark-paid-form,.consulting-refund-form,.consulting-package-prices-row,.consulting-package-prices-actions){display:flex;flex-wrap:wrap;gap:.5rem}
+.ca-consulting-workspace :is(.consulting-mark-paid-form,.consulting-refund-form)>:is(input,label){flex:1 1 10rem;min-width:0}
+.ca-consulting-workspace :is(.consulting-mark-paid-input,.consulting-refund-input,.consulting-mark-paid-label select){background:var(--ca-surface);color:var(--ca-ink);padding:.6rem;border:1px solid var(--ca-border);border-radius:8px}
+.ca-consulting-workspace button{min-height:44px;min-width:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.ca-consulting-workspace :is(.consulting-approve-mark-paid,.consulting-mark-paid-button,.consulting-mark-paid-small,.consulting-refund-confirm,.consulting-refund-cancel,.consulting-price-button,.consulting-refund-button){border:1px solid var(--ca-border);background:var(--ca-surface);color:var(--ca-ink);font-size:.82rem;font-weight:650;padding:.65rem;border-radius:8px;margin-inline-start:0}
+.ca-consulting-workspace :is(.consulting-mark-paid-button,.consulting-mark-paid-form button[type=submit],.consulting-refund-confirm,.consulting-price-button.is-primary){background:var(--ca-action);color:var(--ca-on-action);border-color:var(--ca-action)}
+.ca-consulting-workspace :is(.consulting-refund-button){background:var(--ca-error-bg);color:var(--ca-error-fg);border-color:var(--ca-error-fg)}
+.ca-consulting-workspace .consulting-payments-note{color:var(--ca-muted)}
+.ca-consulting-workspace .consulting-payments-status{background:var(--ca-accent-bg);color:var(--ca-accent-fg);border-radius:8px}
+.ca-consulting-workspace .consulting-payments-status.is-completed{background:var(--ca-ok-bg);color:var(--ca-ok-fg)}
+.ca-consulting-workspace .consulting-payments-status.is-refunded{background:var(--ca-error-bg);color:var(--ca-error-fg)}
+.ca-consulting-workspace .consulting-mark-paid-approvals{color:var(--ca-muted)}
+.ca-consulting-workspace .consulting-mark-paid-approvals.is-complete{color:var(--ca-ok-fg)}
+.ca-consulting-workspace .consulting-payments-tab{border:1px solid var(--ca-border);border-radius:8px;padding:.65rem .85rem}
+.ca-consulting-workspace .consulting-payments-tab.is-active{background:var(--ca-accent-bg);color:var(--ca-accent-fg);border-color:var(--ca-accent-fg)}
+.ca-consulting-workspace .consulting-other-currencies{border:1px solid var(--ca-border);border-radius:12px;padding:1rem;background:var(--ca-surface);margin:0}
+.ca-consulting-workspace .ca-table th{text-align:start!important}
+.ca-consulting-workspace .ca-table td{white-space:normal!important}
+.ca-consulting-workspace .ca-table td[data-label]>*{min-width:0}
+.ca-consulting-workspace .ca-table td[data-label] button{margin-block:.25rem}
+@media(max-width:680px){
+ .ca-consulting-workspace .ca-table td{padding:.35rem 0!important;display:grid;min-width:0;border:0!important}
+ .ca-consulting-workspace .ca-table td>form,.ca-consulting-workspace .ca-table td>button{grid-column:1/-1}
+ .ca-consulting-workspace .ca-table td .consulting-payments-refund-note{grid-column:2/3}
+ .ca-consulting-workspace .ca-consulting-form{padding-block-end:.5rem}
+}
+.ca-payment-workspace button{min-height:44px;min-width:44px}
+.ca-payment-workspace .ca-page-header>div{min-width:0}
+.ca-payment-workspace .ca-stat-grid .ca-card{overflow-wrap:anywhere}
+.ca-payment-workspace .ca-badge{justify-self:start}
+.ca-consulting-workspace .ca-breadcrumb{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap}
+.ca-consulting-workspace .ca-breadcrumb .ca-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ca-accent-fg);text-decoration:underline}
+.ca-consulting-workspace .ca-empty{display:grid;gap:.65rem;justify-items:center}
+.ca-consulting-workspace .ca-consulting-packages .ca-card>div{display:grid;gap:.6rem}

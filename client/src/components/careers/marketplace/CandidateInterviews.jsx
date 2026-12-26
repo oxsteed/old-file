@@ -6,7 +6,7 @@ import api from '../../../api/axios';
 import {
   bookInterviewSlot, confirmMyInterview, declineInterviewProposal, getMyInterviewProposals, myInterviewIcsUrl, requestInterviewReschedule,
 } from '../../../api/careers';
-import { ActionButton, Empty, Field, Loading, Notice, useCareerErrors, useLoad } from '../ui';
+import { ActionButton, Empty, Field, Loading, LoadError, Notice, useCareerErrors, useLoad } from '../ui';
 import { formatWhen } from '../../../features/careers/careersModel';
 import { groupSlotsByDay } from '../../../features/careers/marketplaceModel';
 import { downloadVia } from './shared';
@@ -77,6 +77,7 @@ export default function CandidateInterviews({ application, onChanged }) {
     <section className="ox-careers-section">
       <h3>{t('careers.mk.interviews.title')}</h3>
       {proposals.loading && !proposals.data ? <Loading /> : null}
+      <LoadError error={proposals.error} onRetry={proposals.reload} />
       {(proposals.data || []).map((p) => <ProposalPicker key={p.id} applicationId={application.id} proposal={p} onBooked={refresh} />)}
       {next ? (
         <div className="ox-careers-panel">
@@ -104,7 +105,7 @@ export default function CandidateInterviews({ application, onChanged }) {
           ) : null}
         </div>
       ) : null}
-      {!next && !(proposals.data || []).length && !proposals.loading ? <Empty>{t('careers.mk.interviews.none')}</Empty> : null}
+      {!next && !(proposals.data || []).length && !proposals.loading && !proposals.error ? <Empty>{t('careers.mk.interviews.none')}</Empty> : null}
       <Notice>{t('careers.mk.interviews.tipsHint')} <Link to="/careers/interview-tips">{t('careers.mk.tips.link')}</Link></Notice>
     </section>
   );

@@ -9,7 +9,7 @@
 
 const crypto = require('crypto');
 const logger = require('../../../utils/logger');
-const { notifyUser, render, emailHtml } = require('../notify');
+const { notifyUser, render, renderCareerEmail } = require('../notify');
 const { smsConfig } = require('../providers/config');
 
 const APP_URL = () => String(process.env.CLIENT_URL || process.env.APP_URL || 'https://oxsteed.com').replace(/\/+$/, '');
@@ -201,7 +201,8 @@ async function drainCareerEmailOutbox(db, { limit = MAX_DRAIN_PER_CALL } = {}) {
         to: row.email,
         subject: title,
         text: url ? `${body}\n\n${url}` : body,
-        html: emailHtml({ title, body, url, lang: row.language }),
+        html: renderCareerEmail({ title, body, url, lang: row.language }).html,
+        language: row.language,
       };
     });
     const idempotencyKey = `career-outbox:${crypto.createHash('sha256').update(JSON.stringify(chunk.map((r) => r.delivery_key))).digest('hex')}`;

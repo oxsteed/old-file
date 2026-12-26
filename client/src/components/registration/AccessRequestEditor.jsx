@@ -214,10 +214,10 @@ export default function RequestEditor({ t, request, policy, defaultAnswers, onCh
         </div>
       ))}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <button type="button" disabled={busy} onClick={() => run('save')} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50" data-track="ui.access.applications.save">
+        <button type="button" disabled={busy} onClick={() => run('save')} className="rounded-xl border border-border px-4 py-2 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-85" data-track="ui.access.applications.save">
           {t('progressiveAccess.actions.save', { ns: NS })}
         </button>
-        <button type="button" disabled={busy} onClick={() => run(submitAction)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.submit">
+        <button type="button" disabled={busy} onClick={() => run(submitAction)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.submit">
           {t(`progressiveAccess.actions.${submitAction}`, { ns: NS })}
         </button>
         {onClose && <button type="button" disabled={busy} onClick={onClose} className="rounded-xl px-4 py-2 text-sm text-muted hover:text-content" data-track="ui.access.applications.close">

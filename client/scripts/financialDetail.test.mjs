@@ -26,10 +26,10 @@ test('749: formatMoney follows the currency fraction digits', async () => {
   assert.equal(formatMoney(null), '-');
 });
 
-test('749: ops payout amounts use deliveryMoney, not a hardcoded $', async () => {
+test('749: ops payout amounts use exact localized USD minor units, not a hardcoded $', async () => {
   const src = await read('src/pages/logistics/OperationsWorkspacePage.jsx');
   assert.doesNotMatch(src, /toFixed\(2\)/, 'no toFixed(2) money in the ops payouts section');
-  assert.match(src, /const payoutMoney = \(cents\) => deliveryMoney\(cents, i18n\.language, 'USD'\)/);
+  assert.match(src, /const payoutMoney = \(cents\) => formatUsdMinor\(cents, i18n\.language\)/);
   assert.match(src, /const amount = payoutMoney\(payout\.payout_cents\)/);
   assert.match(src, /amount: payoutMoney\(payout\.payout_cents\)/);
   for (const lang of locales) {

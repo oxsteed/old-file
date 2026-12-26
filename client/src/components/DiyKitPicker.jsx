@@ -106,24 +106,24 @@ export default function DiyKitPicker({ signedIn, category }) {
   const orderedKits = [...matchedKits, ...kits.filter((k) => !kitMatchesCategory(k))];
 
   return (
-    <section aria-label={t('marketplace.kits.title')} className="rounded-2xl border border-gray-800 bg-gray-900/60 p-4">
-      <h2 className="text-lg font-semibold text-white">{t('marketplace.kits.title')}</h2>
-      <p className="text-sm text-gray-400 mt-1">{t('marketplace.kits.hint')}</p>
+    <section aria-label={t('marketplace.kits.title')} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/60 p-4">
+      <h2 className="text-lg font-semibold text-fg-white">{t('marketplace.kits.title')}</h2>
+      <p className="text-sm text-fg-gray-muted mt-1">{t('marketplace.kits.hint')}</p>
       {matchedKits.length > 0 && (
-        <p className="text-sm text-orange-300 mt-1">{t('marketplace.kits.matchedHint', { category, count: matchedKits.length })}</p>
+        <p className="text-sm text-fg-orange mt-1">{t('marketplace.kits.matchedHint', { category, count: matchedKits.length })}</p>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
         {orderedKits.map((kit) => (
-          <div key={kit.jobType} className="rounded-xl border border-gray-700 bg-gray-900 p-3 flex flex-col gap-2">
-            <span className="font-medium text-white">{kit.jobType}</span>
+          <div key={kit.jobType} className="rounded-xl border border-line-gray-700 bg-surf-gray-900 p-3 flex flex-col gap-2">
+            <span className="font-medium text-fg-white">{kit.jobType}</span>
             {kitMatchesCategory(kit) && (
-              <span className="text-[11px] font-semibold text-orange-400">{t('marketplace.kits.matchedBadge')}</span>
+              <span className="text-[11px] font-semibold text-fg-orange-muted">{t('marketplace.kits.matchedBadge')}</span>
             )}
-            <span className="text-sm text-gray-400">
+            <span className="text-sm text-fg-gray-muted">
               {t('marketplace.kits.items', { available: kit.availableCount, total: kit.itemCount })}
               {kit.missingCount > 0 && ` · ${t('marketplace.kits.missing', { count: kit.missingCount })}`}
             </span>
-            <span className="text-sm font-semibold text-white">
+            <span className="text-sm font-semibold text-fg-white">
               {t('marketplace.kits.estimatedTotal', {
                 amount: formatMoney(kit.estimatedTotalCents / 100, { currency: kit.currency }),
               })}
@@ -132,7 +132,7 @@ export default function DiyKitPicker({ signedIn, category }) {
               type="button"
               onClick={() => buildKit(kit.jobType)}
               disabled={!kit.buildable || building === kit.jobType}
-              className="mt-auto px-3 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-semibold disabled:opacity-50" data-track="ui.cb95c3cc30.1"
+              className="mt-auto px-3 py-2 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-semibold disabled:opacity-85" data-track="ui.cb95c3cc30.1"
             >
               {building === kit.jobType ? t('marketplace.kits.building') : t('marketplace.kits.buildKit')}
             </button>
@@ -140,7 +140,7 @@ export default function DiyKitPicker({ signedIn, category }) {
               <button
                 type="button"
                 onClick={() => loadPreview(kit.jobType)}
-                className="px-3 py-2 rounded-xl border border-gray-700 text-gray-300 text-sm font-medium hover:bg-gray-800" data-track="ui.cb95c3cc30.2"
+                className="px-3 py-2 rounded-xl border border-line-gray-700 text-fg-gray text-sm font-medium hover:bg-surf-gray-800" data-track="ui.cb95c3cc30.2"
               >
                 {previewJobType === kit.jobType ? t('marketplace.kits.hidePreview') : t('marketplace.kits.previewSubstitutes')}
               </button>
@@ -149,33 +149,33 @@ export default function DiyKitPicker({ signedIn, category }) {
         ))}
       </div>
       {previewJobType && (
-        <div className="mt-4 rounded-xl border border-gray-700 bg-gray-900 p-3">
+        <div className="mt-4 rounded-xl border border-line-gray-700 bg-surf-gray-900 p-3">
           {previewLoading ? (
-            <p className="text-sm text-gray-400">{t('marketplace.kits.previewLoading')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('marketplace.kits.previewLoading')}</p>
           ) : preview ? (
             <>
-              <h3 className="font-medium text-white">{t('marketplace.kits.previewTitle', { jobType: preview.jobType })}</h3>
+              <h3 className="font-medium text-fg-white">{t('marketplace.kits.previewTitle', { jobType: preview.jobType })}</h3>
               {preview.omitted.length === 0 ? (
-                <p className="text-sm text-gray-400 mt-1">{t('marketplace.kits.previewAllAvailable')}</p>
+                <p className="text-sm text-fg-gray-muted mt-1">{t('marketplace.kits.previewAllAvailable')}</p>
               ) : (
                 <ul className="mt-2 space-y-3">
                   {preview.omitted.map((om) => (
                     <li key={om.sku} className="text-sm">
-                      <span className="text-gray-300">
+                      <span className="text-fg-gray">
                         {t('marketplace.kits.omittedItem', { name: om.productName || om.sku })}
                       </span>
                       {om.substitutes?.length ? (
                         <ul className="mt-1 space-y-1 ps-3">
                           {om.substitutes.map((sub) => (
                             <li key={sub.productId} className="flex items-center justify-between gap-2">
-                              <span className="text-gray-300">
+                              <span className="text-fg-gray">
                                 {sub.name} · {formatMoney(sub.unitPriceCents / 100, { currency: sub.currency })}
                               </span>
                               <button
                                 type="button"
                                 onClick={() => buildWithSubstitute(preview.jobType, om, sub)}
                                 disabled={building === preview.jobType}
-                                className="shrink-0 px-2 py-1 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold disabled:opacity-50" data-track="ui.cb95c3cc30.3"
+                                className="shrink-0 px-2 py-1 rounded-lg bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-xs font-semibold disabled:opacity-85" data-track="ui.cb95c3cc30.3"
                               >
                                 {t('marketplace.kits.useInstead')}
                               </button>
@@ -183,7 +183,7 @@ export default function DiyKitPicker({ signedIn, category }) {
                           ))}
                         </ul>
                       ) : (
-                        <p className="text-gray-500 ps-3">{t('marketplace.kits.noSubstitutes')}</p>
+                        <p className="text-fg-gray-muted ps-3">{t('marketplace.kits.noSubstitutes')}</p>
                       )}
                     </li>
                   ))}
@@ -191,12 +191,12 @@ export default function DiyKitPicker({ signedIn, category }) {
               )}
             </>
           ) : (
-            <p className="text-sm text-gray-400">{t('marketplace.kits.previewFailed')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('marketplace.kits.previewFailed')}</p>
           )}
         </div>
       )}
       {lastOmitted && (
-        <p role="status" className="text-sm text-amber-300 mt-3">
+        <p role="status" className="text-sm text-fg-amber mt-3">
           {t('marketplace.kits.omittedNotice', {
             jobType: lastOmitted.jobType,
             items: lastOmitted.items.map((o) => o.productName || o.sku).join(', '),

@@ -80,15 +80,15 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label={t('helperProfile.chat.selectChatDest')}
-        className="flex items-center gap-2 px-3 py-2 rounded-xl bg-gray-800 hover:bg-gray-700/80 border border-gray-700 transition-colors w-full text-start" data-track-private
+        className="flex items-center gap-2 px-3 py-2 rounded-xl bg-surf-gray-800 hover:bg-surf-gray-700/80 border border-line-gray-700 transition-colors w-full text-start" data-track-private
       >
         <div className="flex-1 min-w-0">
-          <p className="text-xs text-gray-500 leading-none mb-0.5">{t('helperProfile.chat.chattingWith')}</p>
-          <p className="text-sm font-semibold text-white truncate">{currentLabel}</p>
+          <p className="text-xs text-fg-gray-muted leading-none mb-0.5">{t('helperProfile.chat.chattingWith')}</p>
+          <p className="text-sm font-semibold text-fg-white truncate">{currentLabel}</p>
         </div>
         <StatusBadge status={currentStatus} className="flex-shrink-0" />
         <ChevronDown
-          className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-fg-gray-muted flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
@@ -97,7 +97,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
         <div
           role="listbox"
           aria-label={t('helperProfile.chat.chatDestOptions')}
-          className="absolute top-full start-0 end-0 mt-1.5 bg-gray-800 border border-gray-700 rounded-xl shadow-xl z-20 overflow-hidden"
+          className="absolute top-full start-0 end-0 mt-1.5 bg-surf-gray-800 border border-line-gray-700 rounded-xl shadow-xl z-20 overflow-hidden"
         >
           {DEST_KEYS.filter(({ key }) => aiAvailable || key !== 'oxsteed').map(({ key, icon: Icon }) => {
             const status = key === 'helper' ? helperStatus : oxsteedStatus;
@@ -122,16 +122,16 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
                 className={`w-full flex items-center gap-3 px-4 py-3 text-start transition-colors ${
                   selected
                     ? 'bg-brand-500/10 border-s-2 border-brand-500'
-                    : 'hover:bg-gray-700/60 border-s-2 border-transparent'
+                    : 'hover:bg-surf-gray-700/60 border-s-2 border-transparent'
                 }`} data-track-private
               >
                 <div
                   className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${
-                    selected ? 'bg-brand-500/20' : 'bg-gray-700'
+                    selected ? 'bg-brand-500/20' : 'bg-surf-gray-700'
                   }`}
                 >
                   <Icon
-                    className={`w-4 h-4 ${selected ? 'text-brand-400' : 'text-gray-400'}`}
+                    className={`w-4 h-4 ${selected ? 'text-fg-brand-muted' : 'text-fg-gray-muted'}`}
                     aria-hidden="true"
                   />
                 </div>
@@ -139,26 +139,26 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
                   <div className="flex items-center gap-2">
                     <p
                       className={`text-sm font-medium truncate ${
-                        selected ? 'text-white' : 'text-gray-300'
+                        selected ? 'text-fg-white' : 'text-fg-gray'
                       }`}
                     >
                       {title}
                     </p>
                     {key === 'helper' && helperStatus === 'live' && allowLiveChat && (
-                      <span className="inline-block px-2 py-0.5 bg-emerald-500/20 text-emerald-300 text-xs font-semibold rounded">
+                      <span className="inline-block px-2 py-0.5 bg-emerald-500/20 text-fg-emerald text-xs font-semibold rounded">
                         LIVE
                       </span>
                     )}
                     {key === 'oxsteed' && aiAvailable && (
-                      <span className="inline-block px-2 py-0.5 bg-sky-500/20 text-sky-300 text-xs font-semibold rounded">
+                      <span className="inline-block px-2 py-0.5 bg-sky-500/20 text-fg-sky text-xs font-semibold rounded">
                         AI
                       </span>
                     )}
                   </div>
-                  <p className="text-xs text-gray-500 truncate">
+                  <p className="text-xs text-fg-gray-muted truncate">
                     {statusHint}
                   </p>
-                  <p className="text-xs text-gray-600 truncate">{label}</p>
+                  <p className="text-xs text-fg-gray truncate">{label}</p>
                 </div>
                 <StatusBadge status={status} className="flex-shrink-0" />
               </button>

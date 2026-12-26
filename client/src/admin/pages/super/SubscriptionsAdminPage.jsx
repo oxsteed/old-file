@@ -14,30 +14,30 @@ function formatPreviewAmount(preview, unknown) {
 function SubscriptionPreview({ preview, t }) {
   if (!preview) return null;
   return (
-    <dl className="mt-4 space-y-1 rounded-xl border border-slate-700 bg-slate-900 p-4 text-sm text-gray-300">
+    <dl className="mt-4 space-y-1 rounded-xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-gray">
       <div>
-        <dt className="inline text-gray-500">{t('adminSubscriptions.resultId')} </dt>
+        <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultId')} </dt>
         <dd className="inline font-mono">{String(preview.id)}</dd>
       </div>
       <div>
-        <dt className="inline text-gray-500">{t('adminSubscriptions.resultUser')} </dt>
+        <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultUser')} </dt>
         <dd className="inline">{preview.userDisplayName || t('adminSubscriptions.previewUnknown')}{preview.userEmail ? ` (${preview.userEmail})` : ''}</dd>
       </div>
       <div>
-        <dt className="inline text-gray-500">{t('adminSubscriptions.previewPlan')} </dt>
+        <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.previewPlan')} </dt>
         <dd className="inline">{preview.planName || t('adminSubscriptions.previewUnknown')}</dd>
       </div>
       <div>
-        <dt className="inline text-gray-500">{t('adminSubscriptions.resultStatus')} </dt>
+        <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultStatus')} </dt>
         <dd className="inline">{String(preview.status || '')}</dd>
       </div>
       <div>
-        <dt className="inline text-gray-500">{t('adminSubscriptions.previewAmount')} </dt>
+        <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.previewAmount')} </dt>
         <dd className="inline">{formatPreviewAmount(preview, t('adminSubscriptions.previewUnknown'))}</dd>
       </div>
       {preview.stripeCustomerId && (
         <div>
-          <dt className="inline text-gray-500">{t('adminSubscriptions.previewStripeCustomer')} </dt>
+          <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.previewStripeCustomer')} </dt>
           <dd className="inline font-mono">{String(preview.stripeCustomerId)}</dd>
         </div>
       )}
@@ -166,30 +166,30 @@ export default function SubscriptionsAdminPage() {
 
   return (
     <div className="p-6">
-      <h1 className="text-white text-xl font-bold mb-1">
+      <h1 className="text-fg-white text-xl font-bold mb-1">
         {t('adminSubscriptions.title')}
       </h1>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="text-fg-gray-muted text-sm mb-4">
         {t('adminSubscriptions.subtitle')}
       </p>
-      <p className="text-amber-300 text-sm mb-4">
+      <p className="text-fg-amber text-sm mb-4">
         {t('adminSubscriptions.noListNote')}
       </p>
 
       {error && (
-        <div role="alert" className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div role="alert" className="mb-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {error}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">
+        <div className="mb-4 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">
           {notice}
         </div>
       )}
 
       <form onSubmit={openConfirm} className="max-w-xl space-y-4">
         <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-gray-400">
+          <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">
             {t('adminSubscriptions.idLabel')}
           </span>
           <input
@@ -198,18 +198,18 @@ export default function SubscriptionsAdminPage() {
             onChange={(event) => { setSubscriptionId(event.target.value); setPreview(null); setPreviewError(''); }}
             onBlur={() => { if (subscriptionId.trim() && !previewMatchesId) lookupSubscription(subscriptionId.trim()); }}
             placeholder={t('adminSubscriptions.idPlaceholder')}
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-3 py-3 text-sm text-white outline-none focus:border-orange-400"
+            className="w-full rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-3 text-sm text-fg-white outline-none focus:border-line-orange-400"
           />
         </label>
         {previewLoading && (
-          <p role="status" className="text-sm text-gray-400">{t('adminSubscriptions.previewLoading')}</p>
+          <p role="status" className="text-sm text-fg-gray-muted">{t('adminSubscriptions.previewLoading')}</p>
         )}
         {previewError && (
-          <p role="alert" className="text-sm text-red-300">{previewError}</p>
+          <p role="alert" className="text-sm text-fg-red">{previewError}</p>
         )}
         {preview && (
           <div>
-            <h2 className="text-white font-semibold">
+            <h2 className="text-fg-white font-semibold">
               {t('adminSubscriptions.previewTitle')}
             </h2>
             <SubscriptionPreview preview={preview} t={t} />
@@ -218,33 +218,33 @@ export default function SubscriptionsAdminPage() {
         <button
           type="submit"
           disabled={busy || previewLoading}
-          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50"
+          className="rounded-lg bg-solid-red px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-red-hover disabled:opacity-85"
         >
           {t('adminSubscriptions.reviewButton')}
         </button>
       </form>
 
       {result && (
-        <div className="mt-6 max-w-xl rounded-xl border border-slate-700 bg-slate-900 p-4">
-          <h2 className="text-white font-semibold mb-2">
+        <div className="mt-6 max-w-xl rounded-xl border border-line-slate-700 bg-surf-slate-900 p-4">
+          <h2 className="text-fg-white font-semibold mb-2">
             {t('adminSubscriptions.resultTitle')}
           </h2>
-          <dl className="space-y-1 text-sm text-gray-300">
+          <dl className="space-y-1 text-sm text-fg-gray">
             <div>
-              <dt className="inline text-gray-500">{t('adminSubscriptions.resultId')} </dt>
+              <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultId')} </dt>
               <dd className="inline font-mono">{String(result.id)}</dd>
             </div>
             <div>
-              <dt className="inline text-gray-500">{t('adminSubscriptions.resultUser')} </dt>
+              <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultUser')} </dt>
               <dd className="inline font-mono">{String(result.user_id || '')}</dd>
             </div>
             <div>
-              <dt className="inline text-gray-500">{t('adminSubscriptions.resultStatus')} </dt>
+              <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultStatus')} </dt>
               <dd className="inline">{String(result.status || '')}</dd>
             </div>
             {result.payment_method && (
               <div>
-                <dt className="inline text-gray-500">{t('adminSubscriptions.resultPaymentMethod')} </dt>
+                <dt className="inline text-fg-gray-muted">{t('adminSubscriptions.resultPaymentMethod')} </dt>
                 <dd className="inline">{String(result.payment_method)}</dd>
               </div>
             )}

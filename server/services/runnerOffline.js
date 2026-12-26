@@ -28,6 +28,7 @@ const { AppError } = require('../middleware/errorHandler');
 const runnerContract = require('./runnerJobContract');
 const runnerCashLedger = require('./runnerCashLedger');
 const runnerDispatch = require('./runnerDispatch');
+const runnerBond = require('./runnerBond');
 const { consumeInventoryForOrder } = require('./restaurantInventoryOrderService');
 
 const OFFLINE_ACTIONS = new Set(['status', 'proof', 'issue']);
@@ -379,6 +380,11 @@ async function applyRunnerAction(client, {
     );
   }
   if (toStatus === 'Cancelled' && fromStatus !== 'Cancelled') {
+    // D-2681: a cancelled job leaves the runner, so its bond cover
+    // releases in the same transaction.
+    await runnerBond.releaseBondForTask(client, {
+      taskId, actorUserId: userId, reason: 'cancelled',
+    });
     await client.query(
       `INSERT INTO restaurant_runner_dispatch_events
          (restaurant_id, location_id, task_id, actor_user_id, event_type, from_assigned_to, reason)

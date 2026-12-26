@@ -9,3 +9,17 @@ export function readSessionStorage(key) {
     return null;
   }
 }
+
+export function writeSessionStorage(key, value) {
+  try {
+    if (typeof globalThis === 'undefined' || !globalThis.sessionStorage) return;
+    globalThis.sessionStorage.setItem(key, value);
+  } catch { /* optional storage */ }
+}
+
+export function removeSessionStorage(key) {
+  try {
+    if (typeof globalThis === 'undefined' || !globalThis.sessionStorage) return;
+    globalThis.sessionStorage.removeItem(key);
+  } catch { /* optional storage */ }
+}

@@ -1,3 +1,6 @@
+import './MerchantToolPanels.css';
+import './MerchantHubAcceptance.css';
+import { currentAuthEpoch,isCurrentAuthEpoch } from '../../api/authSessionEpoch';
 // Local Food Directory — Operations panels (Phase 2): Checklists + SOP library.
 // Mounted inside FoodMerchantPage's Operations tab. Talks to /api/restaurants.
 //
@@ -5,7 +8,7 @@
 // only; the backend enforces this and returns 403, which we surface as a toast.
 // Running a checklist + checking off tasks is open to any active staff member.
 
-import { useOperationStore, OperationStorePicker, requestIdentity } from './restaurantOperationsContext';
+import { useOperationStore, OperationStorePicker, requestIdentity, localDate } from './restaurantOperationsContext';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -21,10 +24,11 @@ import {
   toggleRunItemOffline, completeChecklistRunOffline, adjustInventoryItemOffline,
 } from '../../api/restaurantsOffline';
 import { ConfirmDialog } from './foodShared';
+import SectionLoadError from '../../components/SectionLoadError';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
 const CHECKLIST_TYPES = ['opening', 'closing', 'cleaning', 'food_safety', 'custom'];
@@ -32,6 +36,7 @@ const SOP_CATEGORIES = ['general', 'kitchen', 'front_of_house', 'cleaning', 'foo
 const INVENTORY_CATEGORIES = ['general', 'produce', 'meat', 'dairy', 'dry_goods', 'frozen', 'beverage', 'packaging', 'cleaning'];
 
 function fmtQty(q) {
+  if(q==null || q==='' || !Number.isFinite(Number(q)))return '—';
   const n = Number(q);
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
 }
@@ -46,9 +51,28 @@ const SEED_TASKS = {
 };
 
 // ── Checklists ────────────────────────────────────────────────────────────────
-export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
-  const selection=useOperationStore(restaurant);
+function OpsScopedStore({Component,...props}) {
+  const selection=useOperationStore(props.restaurant);
   const startKeys=useRef({});
+  const [busy,setBusy]=useState(false);
+  return <div className="merchant-tool merchant-hub-acceptance merchant-hub-store-selection">
+    <OperationStorePicker t={props.t} selection={{...selection,loading:selection.loading || busy}}/>
+    {!selection.loading && !selection.error && selection.store && <Component key={selection.locationId} {...props} selection={selection} startKeys={startKeys} onScopeBusy={setBusy}/>}
+  </div>;
+}
+const scopeKey=(restaurant,staffMode)=>`${restaurant.id}:${restaurant.selected_location_id || ''}:${restaurant.effective_role || ''}:${staffMode || false}:${currentAuthEpoch()}`;
+function useOpsScope() {
+  const epoch=currentAuthEpoch(), alive=useRef(true), seq=useRef(0), lock=useRef(false);
+  const current=()=>alive.current && isCurrentAuthEpoch(epoch);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;seq.current++;};},[]);
+  return {current,seq,lock};
+}
+export function ChecklistsPanel(props) {
+  return <OpsScopedStore key={scopeKey(props.restaurant,props.staffMode)} Component={ChecklistWorkspace} {...props}/>;
+}
+function ChecklistWorkspace({ t, restaurant, bare, onStats, staffMode = false,selection,startKeys,onScopeBusy }) {
+  const {current,seq,lock}=useOpsScope();
+  const [starting,setStarting]=useState(false);
   const restaurantId = restaurant.id;
   const [checklists, setChecklists] = useState([]);
   const [runs, setRuns] = useState([]);
@@ -59,6 +83,8 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
   const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
+    if(!current())return;
+    const token=++seq.current;
     setLoading(true);
     setLoadError(false);
     Promise.all([
@@ -66,46 +92,51 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
       listChecklistRuns(restaurantId, { limit: 15,locationId:selection.locationId||undefined }),
     ])
       .then(([cl, rn]) => {
+        if(!current()||token!==seq.current)return;
+        if(!Array.isArray(cl)||!Array.isArray(rn))throw new Error('Invalid checklist response');
         setChecklists(cl);
         setRuns(rn);
         onStats?.({ checklists: cl.length, runs: rn.length });
       })
-      .catch((err) => { setLoadError(true); toast.error(apiErr(err, t('restaurants.ops.checklists.loadError', 'Could not load checklists'))); })
-      .finally(() => setLoading(false));
+      .catch((err) => { if(current()&&token===seq.current){setLoadError(true);setChecklists([]);setRuns([]);onStats?.({checklists:null,runs:null});} })
+      .finally(() => {if(current()&&token===seq.current)setLoading(false);});
   }, [restaurantId, t, onStats, selection.locationId]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {load();return()=>{seq.current++;};}, [load]);
 
   const start = async (checklistId) => {
+    if(!current()||lock.current||loading||loadError||!selection.store)return;
+    lock.current=true;setStarting(true);onScopeBusy(true);
     try {
       const run = await startChecklistRun(restaurantId, checklistId, {locationId:Number(selection.locationId),idempotencyKey:startKeys.current[`${selection.locationId}:${checklistId}`] || (startKeys.current[`${selection.locationId}:${checklistId}`]=requestIdentity())});
-      setActiveRun(run);
+      if(current())setActiveRun(run);
     } catch (err) {
-      toast.error(apiErr(err, t('restaurants.ops.checklists.startError', 'Could not start checklist')));
-    }
+      if(current()){toast.error(apiErr(err, t('restaurants.ops.checklists.startError', 'Could not start checklist')));onScopeBusy(false);}
+    } finally {lock.current=false;if(current())setStarting(false);}
   };
 
   const remove = async (checklistId) => {
+    if(!current()||lock.current||loading||loadError)return;lock.current=true;
     try {
       await deleteChecklist(restaurantId, checklistId);
       setConfirmDelete(null);
-      load();
+      if(current())load();
     } catch (err) {
       toast.error(apiErr(err, t('common.failedToDelete', 'Failed to delete')));
-    }
+    } finally {lock.current=false;}
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
+  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.52793f2559.34">{t('restaurants.ops.shared.retry')}</button></div>;
 
   return (
-    <div>
-      <OperationStorePicker t={t} selection={selection}/>
+    <div className="merchant-tool merchant-tool--checklists">
       {loadError && <p role="alert">{t('restaurants.ops.shared.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={load} data-track="ui.52793f2559.29">{t('restaurants.ops.shared.retry')}</button></p>}
       {activeRun && (
         <RunModal
           t={t}
           restaurantId={restaurantId}
           run={activeRun}
-          onClose={() => { delete startKeys.current[`${selection.locationId}:${activeRun.checklist_id}`];setActiveRun(null); load(); }}
+          onClose={() => { onScopeBusy(false);delete startKeys.current[`${selection.locationId}:${activeRun.checklist_id}`];setActiveRun(null); load(); }}
         />
       )}
 
@@ -136,7 +167,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
             try {
               await createChecklist(restaurantId, payload);
               setShowCreate(false);
-              load();
+              if(current())load();
             } catch (err) {
               toast.error(apiErr(err, t('restaurants.ops.checklists.createError', 'Could not create checklist')));
             }
@@ -144,7 +175,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
         />
       )}
 
-      {checklists.length === 0 && !showCreate && (
+      {!loadError && checklists.length === 0 && !showCreate && (
         <div className="fd-empty">{t('restaurants.ops.checklists.empty', 'No checklists yet. Create your first opening or closing checklist.')}</div>
       )}
 
@@ -159,7 +190,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
               {t('restaurants.ops.checklists.taskCount', '{{count}} tasks', { count: (c.tasks || []).length })}
             </p>
             <div className="fd-ops-checklist-actions">
-              <button type="button" className="fd-btn fd-btn-sm" disabled={!selection.locationId || !c.is_active || (c.tasks || []).filter(task=>task.is_active!==false).length===0} onClick={() => start(c.id)} data-track="ui.52793f2559.2">
+              <button type="button" className="fd-btn fd-btn-sm" disabled={starting || !selection.locationId || !c.is_active || (c.tasks || []).filter(task=>task.is_active!==false).length===0} onClick={() => start(c.id)} data-track="ui.52793f2559.2">
                 {t('restaurants.ops.checklists.start', 'Start')}
               </button>
               {!staffMode && (
@@ -174,7 +205,7 @@ export function ChecklistsPanel({ t, restaurant, bare, onStats, staffMode = fals
       </div>
 
       <h3 className="fd-ops-subhead">{t('restaurants.ops.checklists.history', 'Recent runs')}</h3>
-      {runs.length === 0 ? (
+      {runs.length === 0 && !loadError ? (
         <p className="fd-card-meta">{t('restaurants.ops.checklists.noRuns', 'No completed runs yet.')}</p>
       ) : (
         <div className="fd-ops-run-list">
@@ -287,7 +318,29 @@ function ManageTasks({ t, restaurantId, checklist, onChanged }) {
   );
 }
 
+// The existing dialogs stay in their current workflow; manage focus locally
+// so keyboard users can enter, exit, and return to the invoking action.
+function useOperationsDialog(initialSelector) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const opener = document.activeElement;
+    (ref.current?.querySelector(initialSelector) || ref.current)?.focus();
+    return () => { if (opener?.isConnected) opener.focus(); };
+  }, [initialSelector]);
+  return ref;
+}
+
+function trapOperationsDialog(event, onClose) {
+  if (event.key === 'Escape') { event.stopPropagation(); onClose(); return; }
+  if (event.key !== 'Tab') return;
+  const elements = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled),input:not(:disabled),select:not(:disabled),textarea:not(:disabled),a[href]')).filter((el) => el.getClientRects().length > 0);
+  const first = elements[0], last = elements.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
+}
+
 function RunModal({ t, restaurantId, run: initialRun, onClose }) {
+  const dialogRef = useOperationsDialog('button');
   const [run, setRun] = useState(initialRun);
   const [busy, setBusy] = useState(false);
 
@@ -337,10 +390,11 @@ function RunModal({ t, restaurantId, run: initialRun, onClose }) {
 
   return (
     <div
-      role="dialog" aria-modal="true"
-      className="fd-ops-modal-overlay"
+      ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
+      aria-label={t('restaurants.ops.checklists.runningTitle', 'Running checklist')}
+      className="fd-ops-modal-overlay merchant-tool-modal"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      onKeyDown={(e) => trapOperationsDialog(e, onClose)}
     >
       <div className="fd-ops-modal">
         <div className="fd-ops-modal-head">
@@ -370,7 +424,9 @@ function RunModal({ t, restaurantId, run: initialRun, onClose }) {
 }
 
 // ── SOP library ─────────────────────────────────────────────────────────────
-export function SopsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
+export function SopsPanel(props) {return <SopWorkspace key={scopeKey(props.restaurant,props.staffMode)} {...props}/>;}
+function SopWorkspace({ t, restaurant, bare, onStats, staffMode = false }) {
+  const {current,seq,lock}=useOpsScope();
   const restaurantId = restaurant.id;
   const [sops, setSops] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -379,43 +435,47 @@ export function SopsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
   const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(() => {
+    if(!current())return;const token=++seq.current;
     setLoading(true);
     setLoadError(false);
     listSops(restaurantId)
-      .then((sops) => { setSops(sops); onStats?.({ sops: sops.length }); })
-      .catch((err) => { setLoadError(true); toast.error(apiErr(err, t('restaurants.ops.sops.loadError', 'Could not load SOPs'))); })
-      .finally(() => setLoading(false));
+      .then((sops) => {if(!current()||token!==seq.current)return;if(!Array.isArray(sops))throw new Error('Invalid SOP response');setSops(sops); onStats?.({ sops: sops.length }); })
+      .catch(()=>{if(current()&&token===seq.current){setSops([]);setLoadError(true);onStats?.({sops:null});}})
+      .finally(()=>{if(current()&&token===seq.current)setLoading(false);});
   }, [restaurantId, t, onStats]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {load();return()=>{seq.current++;};}, [load]);
 
   const save = async (payload, sopId) => {
+    if(!current()||lock.current||loading||loadError)return;lock.current=true;
     try {
       if (sopId) await updateSop(restaurantId, sopId, payload);
       else await createSop(restaurantId, payload);
       setEditing(null);
-      load();
+      if(current())load();
     } catch (err) {
       toast.error(apiErr(err, t('restaurants.ops.sops.saveError', 'Could not save SOP')));
-    }
+    } finally {lock.current=false;}
   };
   const remove = async (sopId) => {
+    if(!current()||lock.current||loading||loadError)return;lock.current=true;
     try {
       await deleteSop(restaurantId, sopId);
       setConfirmDelete(null);
-      load();
+      if(current())load();
     } catch (err) {
       toast.error(apiErr(err, t('common.failedToDelete', 'Failed to delete')));
-    }
+    } finally {lock.current=false;}
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
+  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.52793f2559.35">{t('restaurants.ops.shared.retry')}</button></div>;
 
   if (editing) {
     return <SopForm t={t} sop={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSave={save} />;
   }
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--sops">
       <div className={`fd-ops-toolbar${bare ? ' fd-ops-toolbar--end' : ''}`}>
         {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.sops.title', 'SOP library')}</h3>}
         {!staffMode && (
@@ -434,7 +494,7 @@ export function SopsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
           onCancel={() => setConfirmDelete(null)}
         />
       )}
-      {sops.length === 0 ? (
+      {sops.length === 0 && !loadError ? (
         <div className="fd-empty">{t('restaurants.ops.sops.empty', 'No SOPs yet. Document how your team does things.')}</div>
       ) : (
         <div className="fd-ops-sop-list">
@@ -505,7 +565,9 @@ function SopForm({ t, sop, onSave, onCancel }) {
 }
 
 // ── Inventory ─────────────────────────────────────────────────────────────────
-export function InventoryPanel({ t, restaurant, bare, onStats }) {
+export function InventoryPanel(props) {return <InventoryWorkspace key={scopeKey(props.restaurant)} {...props}/>;}
+function InventoryWorkspace({ t, restaurant, bare, onStats }) {
+  const {current,seq,lock}=useOpsScope();
   const restaurantId = restaurant.id;
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -514,55 +576,60 @@ export function InventoryPanel({ t, restaurant, bare, onStats }) {
   const [adjusting, setAdjusting] = useState(null); // item being adjusted
 
   const load = useCallback(() => {
+    if(!current())return;const token=++seq.current;
     setLoading(true);
     setLoadError(false);
     listInventoryItems(restaurantId)
       .then((items) => {
+        if(!current()||token!==seq.current)return;if(!Array.isArray(items))throw new Error('Invalid inventory response');
         setItems(items);
         onStats?.({ items: items.length, lowStock: items.filter((i) => i.is_low).length });
       })
-      .catch((err) => { setLoadError(true); toast.error(apiErr(err, t('restaurants.ops.inventory.loadError', 'Could not load inventory'))); })
-      .finally(() => setLoading(false));
+      .catch(()=>{if(current()&&token===seq.current){setItems([]);setLoadError(true);onStats?.({items:null,lowStock:null});}})
+      .finally(()=>{if(current()&&token===seq.current)setLoading(false);});
   }, [restaurantId, t, onStats]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {load();return()=>{seq.current++;};}, [load]);
 
   const create = async (payload) => {
+    if(!current()||lock.current||loading||loadError)return;lock.current=true;
     try {
       await createInventoryItem(restaurantId, payload);
       setShowCreate(false);
-      load();
+      if(current())load();
     } catch (err) {
       toast.error(apiErr(err, t('restaurants.ops.inventory.saveError', 'Could not save item')));
-    }
+    } finally {lock.current=false;}
   };
   const remove = async (itemId) => {
-    if (!window.confirm(t('restaurants.ops.inventory.confirmDelete', 'Delete this item?'))) return;
-    try {
+    if (!current()||lock.current||loading||loadError||!window.confirm(t('restaurants.ops.inventory.confirmDelete', 'Delete this item?'))) return;
+    lock.current=true;try {
       await deleteInventoryItem(restaurantId, itemId);
-      load();
+      if(current())load();
     } catch (err) {
       toast.error(apiErr(err, t('common.failedToDelete', 'Failed to delete')));
-    }
+    } finally {lock.current=false;}
   };
   const applyAdjust = async (itemId, payload) => {
+    if(!current()||lock.current||loading||loadError)return;lock.current=true;
     try {
       const result = await adjustInventoryItemOffline(restaurantId, itemId, payload);
       setAdjusting(null);
       if (result && result.queued) {
         toast.success(t('restaurants.ops.offline.queued', 'Saved offline. Will sync when back online.'));
       }
-      load();
+      if(current())load();
     } catch (err) {
       toast.error(apiErr(err, t('common.failedToUpdate', 'Failed to update')));
-    }
+    } finally {lock.current=false;}
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
+  if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
+  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.52793f2559.36">{t('restaurants.ops.shared.retry')}</button></div>;
 
   const lowCount = items.filter((i) => i.is_low).length;
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--inventory">
       {adjusting && (
         <AdjustModal t={t} item={adjusting} onClose={() => setAdjusting(null)} onApply={applyAdjust} />
       )}
@@ -584,7 +651,7 @@ export function InventoryPanel({ t, restaurant, bare, onStats }) {
 
       {showCreate && <NewItemForm t={t} onCancel={() => setShowCreate(false)} onCreate={create} />}
 
-      {items.length === 0 && !showCreate ? (
+      {items.length === 0 && !showCreate && !loadError ? (
         <div className="fd-empty">{t('restaurants.ops.inventory.empty', 'No inventory items yet. Add your key ingredients and supplies.')}</div>
       ) : (
         <div className="fd-ops-inventory-list">
@@ -664,6 +731,7 @@ function NewItemForm({ t, onCreate, onCancel }) {
 }
 
 function AdjustModal({ t, item, onClose, onApply }) {
+  const dialogRef = useOperationsDialog('#adj-val');
   const [type, setType] = useState('receive');
   const [value, setValue] = useState('');
   const [note, setNote] = useState('');
@@ -681,10 +749,11 @@ function AdjustModal({ t, item, onClose, onApply }) {
 
   return (
     <div
-      role="dialog" aria-modal="true"
-      className="fd-ops-modal-overlay"
+      ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true"
+      aria-label={t('restaurants.ops.inventory.adjustTitle', 'Adjust stock')}
+      className="fd-ops-modal-overlay merchant-tool-modal"
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      onKeyDown={(e) => trapOperationsDialog(e, onClose)}
     >
       <form onSubmit={submit} className="fd-ops-modal fd-ops-modal--narrow" data-track="ui.52793f2559.26">
         <h3 className="fd-ops-form-title">{t('restaurants.ops.inventory.adjustTitle', 'Adjust stock')}: {item.name}</h3>
@@ -699,7 +768,7 @@ function AdjustModal({ t, item, onClose, onApply }) {
         </div>
         <div className="fd-field">
           <label htmlFor="adj-val">{type === 'count' ? t('restaurants.ops.inventory.countedLabel', 'Counted quantity') : t('restaurants.ops.inventory.amountLabel', 'Amount')}</label>
-          <input id="adj-val" type="number" step="any" value={value} onChange={(e) => setValue(e.target.value)} autoFocus />
+          <input id="adj-val" type="number" step="any" value={value} onChange={(e) => setValue(e.target.value)} />
         </div>
         <div className="fd-field">
           <label htmlFor="adj-note">{t('restaurants.ops.inventory.noteLabel', 'Note (optional)')}</label>
@@ -720,15 +789,13 @@ function AdjustModal({ t, item, onClose, onApply }) {
 // server-side; a manager links the breach to a corrective action from
 // the existing audits flow (the action stays the workflow, the log is
 // the evidence trail).
-function todayIso() {
-  const d = new Date();
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-}
-
 const CLOSED_ACTION_STATUSES = new Set(['done', 'completed', 'cancelled', 'closed']);
 
-export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode = false }) {
-  const selection = useOperationStore(restaurant);
+export function TemperatureLogsPanel(props) {
+  return <OpsScopedStore key={scopeKey(props.restaurant,props.staffMode)} Component={TemperatureWorkspace} {...props}/>;
+}
+function TemperatureWorkspace({ t, restaurant, bare, onStats, staffMode = false,selection,onScopeBusy }) {
+  const {current,seq,lock}=useOpsScope();
   const restaurantId = restaurant.id;
   const [areas, setAreas] = useState([]);
   const [logs, setLogs] = useState([]);
@@ -741,47 +808,52 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
   const [linkActionId, setLinkActionId] = useState('');
   const [busy, setBusy] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [actionsError, setActionsError] = useState(false);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setLoadError(false);
-    Promise.all([
+  const [loadedFilter,setLoadedFilter]=useState(null);
+  const load=useCallback(()=>{
+    if(!current())return;
+    const token=++seq.current;
+    setLoading(true);setLoadedFilter(null);setLoadError(false);setActionsError(false);setLinkFor(null);setLinkActionId('');
+    Promise.allSettled([
       listStorageAreas(restaurantId),
-      listTemperatureLogs(restaurantId, {
-        date: todayIso(),
-        locationId: selection.locationId || undefined,
-        breachOnly: breachOnly || undefined,
-      }),
-      listCorrectiveActions(restaurantId).catch(() => []),
-    ])
-      .then(([ar, lg, ac]) => {
-        setAreas(Array.isArray(ar) ? ar : []);
-        setLogs(Array.isArray(lg?.logs) ? lg.logs : []);
-        setSummary(lg?.summary || null);
-        setActions((Array.isArray(ac) ? ac : []).filter((a) => !CLOSED_ACTION_STATUSES.has(String(a.status || '').toLowerCase())));
-        onStats?.({ temperatureLogs: Array.isArray(lg?.logs) ? lg.logs.length : 0 });
-      })
-      .catch((err) => { setLoadError(true); toast.error(apiErr(err, t('restaurants.ops.temperature.loadError', 'Could not load temperature logs'))); })
-      .finally(() => setLoading(false));
-  }, [restaurantId, t, onStats, selection.locationId, breachOnly]);
-  useEffect(() => { load(); }, [load]);
+      listTemperatureLogs(restaurantId,{date:localDate(selection.store?.timezone || restaurant.timezone || 'UTC'),from:localDate(selection.store?.timezone || restaurant.timezone || 'UTC'),to:localDate(selection.store?.timezone || restaurant.timezone || 'UTC'),locationId:selection.locationId,breachOnly:breachOnly||undefined}),
+      staffMode?Promise.resolve([]):listCorrectiveActions(restaurantId),
+    ]).then(([ar,lg,ac])=>{
+      if(!current()||token!==seq.current)return;
+      if(ar.status!=='fulfilled'||!Array.isArray(ar.value)||lg.status!=='fulfilled'||!Array.isArray(lg.value?.logs)){
+        setLoadError(true);setAreas([]);setLogs([]);setSummary(null);onStats?.({temperatureLogs:null});
+      }else {
+        setAreas(ar.value);setLogs(lg.value.logs);setSummary(lg.value.summary||null);setLoadedFilter(breachOnly);
+        setForm(f=>ar.value.some(a=>String(a.id)===f.areaId)?f:{...f,areaId:''});
+        onStats?.({temperatureLogs:lg.value.logs.length});
+      }
+      if(ac.status==='fulfilled'&&Array.isArray(ac.value))setActions(ac.value.filter(a=>!CLOSED_ACTION_STATUSES.has(String(a.status||'').toLowerCase())));
+      else{setActions([]);setActionsError(true);}
+      setLoading(false);
+    });
+  },[restaurantId,t,onStats,selection.locationId,breachOnly,staffMode]);
+  useEffect(()=>{load();return()=>{seq.current++;};},[load]);
 
   const submit = async (e) => {
     e.preventDefault();
     const reading = Number(form.readingCelsius);
-    if (!form.areaId || !Number.isFinite(reading)) {
+    if(!current()||lock.current||loading||loadError||loadedFilter!==breachOnly)return;
+    if (!areas.some(area=>String(area.id)===form.areaId) || form.readingCelsius.trim()==='' || !Number.isFinite(reading) || reading < -60 || reading > 200) {
       toast.error(t('restaurants.ops.temperature.invalid', 'Choose an area and enter a reading.'));
       return;
     }
-    setBusy(true);
+    lock.current=true;setBusy(true);onScopeBusy(true);
     try {
       const res = await recordTemperatureLog(restaurantId, {
         areaId: Number(form.areaId),
         stationLabel: form.stationLabel.trim() || undefined,
         readingCelsius: reading,
+        businessDate:localDate(selection.store?.timezone || restaurant.timezone || 'UTC'),
         note: form.note.trim() || undefined,
         locationId: selection.locationId || undefined,
       });
+      if(!current())return;
       if (res?.breach) toast.error(t('restaurants.ops.temperature.breachRecorded', 'Breach recorded. Managers have been notified.'));
       else toast.success(t('restaurants.ops.temperature.recorded', 'Reading recorded.'));
       setForm({ areaId: form.areaId, stationLabel: '', readingCelsius: '', note: '' });
@@ -789,15 +861,16 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
     } catch (err) {
       toast.error(apiErr(err, t('restaurants.ops.temperature.recordError', 'Could not record the reading.')));
     } finally {
-      setBusy(false);
+      lock.current=false;if(current()){setBusy(false);onScopeBusy(false);}
     }
   };
 
   const link = async (logId) => {
-    if (!linkActionId) return;
-    setBusy(true);
+    if (!current()||lock.current||loading||loadError||actionsError||staffMode||loadedFilter!==breachOnly||!logs.some(log=>log.id===logId)||!actions.some(a=>String(a.id)===linkActionId)) return;
+    lock.current=true;setBusy(true);onScopeBusy(true);
     try {
       await linkTemperatureCorrectiveAction(restaurantId, logId, { correctiveActionId: Number(linkActionId) });
+      if(!current())return;
       toast.success(t('restaurants.ops.temperature.actionLinked', 'Corrective action linked.'));
       setLinkFor(null);
       setLinkActionId('');
@@ -805,7 +878,7 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
     } catch (err) {
       toast.error(apiErr(err, t('restaurants.ops.temperature.linkError', 'Could not link the action.')));
     } finally {
-      setBusy(false);
+      lock.current=false;if(current()){setBusy(false);onScopeBusy(false);}
     }
   };
 
@@ -817,18 +890,19 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
     return area.temperature_range || '';
   };
 
-  if (loading) return <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>;
-  if (loadError) return <div className="fd-empty">{t('restaurants.ops.temperature.loadError', 'Could not load temperature logs')}</div>;
+  if (loading || (loadedFilter!==breachOnly && !loadError)) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
+  if (loadError) return <div className="fd-empty"><SectionLoadError onRetry={load} /></div>;
 
   return (
-    <div className="fd-ops-panel">
+    <div className="fd-ops-panel merchant-tool merchant-tool--temperature">
       {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.temperature.title', 'Temperature logs')}</h3>}
+      {actionsError && <SectionLoadError compact onRetry={load} />}
       {summary && (
         <p className="fd-card-meta">
           {t('restaurants.ops.temperature.summary', {
-            readings: summary.readings || 0,
-            breaches: summary.breaches || 0,
-            areas: summary.areas_logged || 0,
+            readings: summary.readings ?? '—',
+            breaches: summary.breaches ?? '—',
+            areas: summary.areas_logged ?? '—',
           })}
         </p>
       )}
@@ -848,13 +922,13 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
         </div>
         <div className="fd-field">
           <label htmlFor="tl-reading">{t('restaurants.ops.temperature.readingLabel', 'Reading (°C)')}</label>
-          <input id="tl-reading" type="number" step="0.1" inputMode="decimal" value={form.readingCelsius} onChange={(e) => setForm((f) => ({ ...f, readingCelsius: e.target.value }))} required />
+          <input id="tl-reading" type="number" min="-60" max="200" step="0.1" inputMode="decimal" value={form.readingCelsius} onChange={(e) => setForm((f) => ({ ...f, readingCelsius: e.target.value }))} required />
         </div>
         <div className="fd-field">
           <label htmlFor="tl-note">{t('restaurants.ops.temperature.noteLabel', 'Note (optional)')}</label>
           <input id="tl-note" value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
         </div>
-        <button type="submit" className="fd-btn fd-btn-sm" disabled={busy} data-track="restaurant_temperature_log_record">
+        <button type="submit" className="fd-btn fd-btn-sm" disabled={busy || !form.areaId || form.readingCelsius.trim()===''} data-track="restaurant_temperature_log_record">
           {t('restaurants.ops.temperature.record', 'Record reading')}
         </button>
       </form>
@@ -863,7 +937,7 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
       )}
       <div className="fd-row" style={{ gap: 8, marginTop: 8 }}>
         <label className="fd-field fd-field-inline">
-          <input type="checkbox" checked={breachOnly} onChange={(e) => setBreachOnly(e.target.checked)} data-track="ui.52793f2559.33" />
+          <input type="checkbox" disabled={busy} checked={breachOnly} onChange={(e) => setBreachOnly(e.target.checked)} data-track="ui.52793f2559.33" />
           <span>{t('restaurants.ops.temperature.breachesOnly', 'Breaches only')}</span>
         </label>
         <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" onClick={load} data-track="restaurant_temperature_log_refresh">
@@ -901,7 +975,7 @@ export function TemperatureLogsPanel({ t, restaurant, bare, onStats, staffMode =
                         ))}
                       </select>
                       {' '}
-                      <button type="button" className="fd-btn fd-btn-sm" disabled={busy || !linkActionId} onClick={() => link(log.id)} data-track="restaurant_temperature_log_link_action">
+                      <button type="button" className="fd-btn fd-btn-sm" disabled={busy || !linkActionId || actionsError} onClick={() => link(log.id)} data-track="restaurant_temperature_log_link_action">
                         {t('restaurants.ops.temperature.linkAction', 'Link action')}
                       </button>
                     </>

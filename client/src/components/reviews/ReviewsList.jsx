@@ -47,11 +47,11 @@ export default function ReviewsList({ userId }) {
     if (loadFailed) {
       return (
         <div role="alert" className="text-center py-10">
-          <p className="text-sm text-gray-500 mb-4">{t('jobDetail.reviewsLoadFailed')}</p>
+          <p className="text-sm text-fg-gray-muted mb-4">{t('jobDetail.reviewsLoadFailed')}</p>
           <button
             type="button"
             onClick={() => fetchReviews(true)}
-            className="px-5 py-2.5 border border-gray-200 text-gray-600 text-sm font-medium rounded-xl hover:bg-gray-50 transition" data-track="ui.bb48ed4fdc.3"
+            className="px-5 py-2.5 border border-gray-200 text-fg-gray text-sm font-medium rounded-xl hover:bg-gray-50 transition" data-track="ui.bb48ed4fdc.3"
           >
             {t('common.retry')}
           </button>
@@ -81,13 +81,13 @@ export default function ReviewsList({ userId }) {
                   key={s}
                   size={14}
                   className={s <= Math.round(avgRating)
-                    ? 'fill-yellow-400 text-yellow-400'
-                    : 'text-gray-300'
+                    ? 'fill-yellow-400 text-fg-yellow-muted'
+                    : 'text-fg-gray'
                   }
                 />
               ))}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-fg-gray-muted mt-1">
               {t('jobDetail.reviewCount', { count: totalReviews })}
             </p>
           </div>
@@ -102,11 +102,11 @@ export default function ReviewsList({ userId }) {
               return (
                 <div key={star}
                      className="flex items-center gap-2 text-xs">
-                  <span className="text-gray-500 w-6 text-end shrink-0">
+                  <span className="text-fg-gray-muted w-6 text-end shrink-0">
                     {star}
                   </span>
                   <Star size={10}
-                        className="fill-yellow-400 text-yellow-400 shrink-0" />
+                        className="fill-yellow-400 text-fg-yellow-muted shrink-0" />
                   <div className="flex-1 bg-gray-200 rounded-full h-1.5">
                     <div
                       className="bg-yellow-400 h-1.5 rounded-full
@@ -114,7 +114,7 @@ export default function ReviewsList({ userId }) {
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <span className="text-gray-400 w-6 shrink-0">{count}</span>
+                  <span className="text-fg-gray-muted w-6 shrink-0">{count}</span>
                 </div>
               );
             })}
@@ -124,7 +124,7 @@ export default function ReviewsList({ userId }) {
 
       {/* Review cards */}
       {reviews.length === 0 && !loading ? (
-        <div className="text-center py-10 text-gray-400">
+        <div className="text-center py-10 text-fg-gray-muted">
           <Star size={32} className="mx-auto mb-3 opacity-30" />
           <p className="text-sm">{t('jobDetail.noReviews')}</p>
         </div>
@@ -140,7 +140,7 @@ export default function ReviewsList({ userId }) {
       {hasMore && !loading && (
         <button
           onClick={() => fetchReviews(false)}
-          className="w-full py-3 border border-gray-200 text-gray-500
+          className="w-full py-3 border border-gray-200 text-fg-gray-muted
                      text-sm font-medium rounded-xl hover:bg-gray-50
                      transition flex items-center justify-center gap-2" data-track="ui.bb48ed4fdc.1"
         >
@@ -150,7 +150,7 @@ export default function ReviewsList({ userId }) {
       )}
 
       {loading && (
-        <div className="text-center py-6 text-gray-400 text-sm">
+        <div className="text-center py-6 text-fg-gray-muted text-sm">
           {t('common.loading')}
         </div>
       )}
@@ -180,7 +180,7 @@ function ReviewCard({ review }) {
             <p className="font-medium text-gray-800 text-sm">
               {review.reviewer_name}
             </p>
-            <p className="text-xs text-gray-400">
+            <p className="text-xs text-fg-gray-muted">
               {formatDistanceToNow(
                 new Date(review.created_at), { addSuffix: true }
               )}
@@ -195,8 +195,8 @@ function ReviewCard({ review }) {
               key={s}
               size={14}
               className={s <= review.rating
-                ? 'fill-yellow-400 text-yellow-400'
-                : 'text-gray-200'
+                ? 'fill-yellow-400 text-fg-yellow-muted'
+                : 'text-fg-gray-strong'
               }
             />
           ))}
@@ -212,19 +212,19 @@ function ReviewCard({ review }) {
 
       {/* Body */}
       {review.body && (
-        <p className="text-sm text-gray-600 leading-relaxed">
+        <p className="text-sm text-fg-gray leading-relaxed">
           {review.body}
         </p>
       )}
 
       {/* Job reference */}
-      <p className="text-xs text-gray-400 mt-2">
+      <p className="text-xs text-fg-gray-muted mt-2">
         {t('jobDetail.jobLabel', { title: review.job_title })}
       </p>
 
       {/* Response from reviewee */}
       {review.response && (
-        <div className="mt-3 bg-orange-50 border border-orange-100
+        <div className="mt-3 bg-orange-50 border border-line-orange-100
                         rounded-lg p-3">
           <p className="text-xs font-semibold text-orange-700 mb-1">
             {t('jobDetail.responseFromOwner')}
@@ -232,7 +232,7 @@ function ReviewCard({ review }) {
           <p className="text-sm text-gray-700 leading-relaxed">
             {review.response}
           </p>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-fg-gray-muted mt-1">
             {formatDistanceToNow(
               new Date(review.responded_at), { addSuffix: true }
             )}
@@ -245,7 +245,7 @@ function ReviewCard({ review }) {
         <button
           type="button"
           onClick={() => setReportOpen(true)}
-          className="inline-flex items-center gap-1 text-xs text-gray-400 hover:text-red-500 transition-colors" data-track="ui.bb48ed4fdc.2"
+          className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-fg-red-muted transition-colors" data-track="ui.bb48ed4fdc.2"
         >
           <Flag size={12} />
           {t('reviewReport.report')}

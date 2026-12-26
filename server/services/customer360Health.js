@@ -81,9 +81,9 @@ async function rawInputs(customerId, runner = db) {
           WHERE p.payer_id = $1 AND ra.created_at >= NOW() - INTERVAL '90 days')
         + (SELECT COUNT(*) FROM food_credit_refunds fr WHERE fr.customer_id = $1 AND fr.created_at >= NOW() - INTERVAL '90 days'))::int AS refunds90,
        (SELECT COUNT(*) FROM oxsteed_credit_disputes d WHERE d.customer_id = $1 AND d.resolved_at IS NULL)::int AS open_disputes,
-       (SELECT COUNT(*) FROM support_tickets t WHERE t.user_id = $1 AND t.status IN ('open', 'assigned', 'in_progress', 'waiting_user'))::int AS open_tickets,
-       (SELECT COUNT(*) FROM support_tickets t WHERE t.user_id = $1 AND t.created_at >= NOW() - INTERVAL '90 days')::int AS tickets90,
-       (SELECT COUNT(*) FROM support_tickets t WHERE t.user_id = $1 AND t.created_at >= NOW() - INTERVAL '90 days'
+       (SELECT COUNT(*) FROM support_conversations t WHERE t.customer_id = $1 AND t.status IN ('open', 'in_progress', 'waiting_for_customer'))::int AS open_tickets,
+       (SELECT COUNT(*) FROM support_conversations t WHERE t.customer_id = $1 AND t.created_at >= NOW() - INTERVAL '90 days')::int AS tickets90,
+       (SELECT COUNT(*) FROM support_conversations t WHERE t.customer_id = $1 AND t.created_at >= NOW() - INTERVAL '90 days'
           AND t.sla_due_at IS NOT NULL AND t.sla_due_at < COALESCE(t.first_response_at, t.resolved_at, NOW()))::int AS sla_breaches90`,
     [customerId],
   );

@@ -1,0 +1,87 @@
+/* Only opted-in restaurant administration page bodies. Admin navigation,
+   authorization, and other Business360 tabs retain their existing design. */
+.afood-page {
+  width: min(100%, 1480px);
+  margin-inline: auto;
+  padding: clamp(12px,2vw,24px);
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--food-bg);
+}
+.afood-page :is(h1,h2,h3), .afood-business-restaurants :is(h2,h3) { overflow-wrap: anywhere; }
+.afood-page .afood-heading { justify-content: space-between; }
+.afood-page :is(button, input:not([type=checkbox]):not([type=radio]), select, textarea),
+.afood-business-restaurants :is(button, input, select, textarea), .afood-modal :is(button,input,select,textarea) { min-height: 44px; box-sizing: border-box; max-width: 100%; border-radius: 8px; }
+.afood-page :is(input:not([type=checkbox]):not([type=radio]), select, textarea),
+.afood-modal :is(input,select,textarea) {
+  color: var(--food-ink); background: var(--food-surface);
+  border: 1px solid var(--food-border); font-size: max(16px,.875rem); min-width: 0;
+  padding: 8px 12px;
+}
+.afood-page :is(button,a,input,select,textarea):focus-visible,
+.afood-modal :is(button,a,input,select,textarea):focus-visible,
+.afood-business-restaurants :is(button,a):focus-visible { outline: 2px solid var(--food-accent-text); outline-offset: 3px; }
+.afood-page .afood-filter { align-items: end; }
+.afood-filter label { display: grid; gap: 6px; font-size: .85rem; color: var(--food-muted); font-weight: 650; min-width: 0; }
+.afood-filter :is(input,select) { width: 100%; }
+.afood-page button:disabled { cursor: not-allowed; opacity: .55; }
+.afood-page .afood-secondary { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; gap: 7px; border: 1px solid var(--food-border); background: var(--food-surface); color: var(--food-ink); padding: 8px 13px; font-size: .875rem; font-weight: 650; border-radius: 8px; }
+.afood-page .afood-secondary:hover:not(:disabled) { border-color: var(--food-action); color: var(--food-accent-text); }
+.afood-page .afood-order-table { min-width: 810px; }
+.afood-page .afood-report-table { min-width: 680px; }
+.afood-page .admin-experience-table td small { display: block; color: var(--food-muted); margin-block-start: 4px; white-space: normal; font-size: .78rem; }
+.afood-page .admin-experience-table td { overflow-wrap: anywhere; }
+.afood-page .admin-experience-table tr:hover td { background: var(--food-accent-bg); }
+.afood-page .afood-record-link { color: var(--food-accent-text); font-weight: 750; min-height: 44px; display: inline-flex; align-items: center; }
+.afood-page .afood-pager { justify-content: flex-end; }
+.afood-page .afood-empty { color: var(--food-muted); padding: clamp(32px,6vw,64px) 16px; text-align: center; }
+.afood-page .afood-loading { color: var(--food-muted); display: grid; gap: 8px; }
+.afood-page .afood-skeleton { height: 48px; border-radius: 8px; background: var(--food-bg); border: 1px solid var(--food-border); }
+.afood-page .afood-error { border-color: var(--admin-error-fg); color: var(--admin-error-fg); background: var(--admin-error-bg); }
+.afood-page .afood-error button { margin-block-start: 12px; }
+.afood-page .afood-restaurant-record { display: grid; grid-template-columns: minmax(0,2fr) auto auto minmax(100px,.7fr) auto; gap: .8rem; align-items: center; min-height: 72px; text-decoration: none; }
+.afood-page .afood-restaurant-record:hover { border-color: var(--food-action); background: var(--food-accent-bg); }
+.afood-restaurant-identity { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.afood-restaurant-identity > div { min-width: 0; overflow-wrap: anywhere; }
+.afood-tenant-initial { width: 44px; height: 44px; border-radius: 10px; object-fit: contain; border: 1px solid var(--food-border); background: var(--food-accent-bg); color: var(--food-accent-text); font-weight: 800; font-size: 1.2rem; display: grid; place-items: center; flex-shrink: 0; }
+.afood-adminrestaurantdetail .afood-tenant-initial { width: 64px; height: 64px; }
+.afood-page .afood-summary-grid,.afood-business-restaurants .afood-summary-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 12px; margin-block-start: 12px; }
+.afood-summary-grid > div,.afood-summary-grid > .afood-metric { padding: 12px; border: 1px solid var(--food-border); border-radius: 9px; background: var(--food-bg); min-width: 0; color: var(--food-ink); }
+.afood-page .afood-detail-row { display: flex; align-items: start; gap: 10px; padding: 10px 12px; border: 1px solid var(--food-border); border-radius: 8px; background: var(--food-bg); min-width: 0; }
+.afood-page .afood-metric :is(p,strong), .afood-page .afood-detail-row :is(p,strong) { white-space: normal; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.afood-page .afood-financial-action { border: 1px solid var(--admin-pending-fg); background: var(--admin-pending-bg); }
+.afood-page .afood-financial-action button { min-height: 48px; background: var(--food-action); color: var(--food-on-action); }
+.afood-page .afood-featured-record { box-shadow: none; background: var(--food-bg); }
+.afood-featured :is([role=tablist]) button { border-radius: 8px 8px 0 0; border: none; border-block-end: 3px solid transparent; }
+.afood-featured :is([role=tablist]) button[aria-selected=true] { border-block-end-color: var(--food-action); background: var(--food-accent-bg); color: var(--food-accent-text); }
+.afood-modal { padding: 0; border: 0; border-radius: 12px; background: var(--food-surface); color: var(--food-ink); max-width: min(560px,calc(100% - 24px)); width: 100%; max-height: calc(var(--pwa-viewport-height,100dvh) - 24px); overflow-y: auto; margin: auto; }
+.afood-modal::backdrop { background: #081529a8; }
+.afood-modal .afood-modal-content { border: 0; padding: clamp(16px,3vw,24px); }
+.afood-modal [data-featured-close] { width: 44px; height: 44px; display: grid; place-items: center; }
+.afood-business-restaurants .afood-business-restaurant { margin-block-end: 12px; }
+.afood-business-restaurants .afood-summary-grid { font-size: .86rem; line-height: 1.45; }
+.afood-business-restaurants .afood-summary-grid a { display: inline-flex; min-height: 44px; align-items: center; }
+.afood-page :is(.afood-detail,.afood-restaurant-identity) a, .afood-adminrestaurantdetail a { min-height: 44px; display: inline-flex; align-items: center; }
+@media(max-width:750px) {
+  .afood-page .afood-restaurant-record { grid-template-columns: repeat(2,minmax(0,1fr)); justify-items: start; align-items: start; }
+  .afood-page .afood-restaurant-identity { grid-column: 1/-1; }
+  .afood-page .afood-pager { justify-content: center; }
+  .afood-page .afood-heading { align-items: start; }
+  .afood-featured .afood-summary-grid > div { flex-wrap: wrap; }
+  .afood-modal { max-width: 100%; max-height: var(--pwa-viewport-height,100dvh); margin-block: auto 0; border-radius: 12px 12px 0 0; }
+  html.pwa-keyboard-open .afood-modal { margin-block: 0 auto; border-radius: 0 0 12px 12px; }
+}
+@media(prefers-reduced-motion:reduce) { .afood-page * { scroll-behavior: auto; } }
+
+@media(max-width:600px) {
+  .afood-orders .admin-experience-table-wrap { overflow: visible; border: 0; }
+  .afood-orders .afood-order-table { display: block; min-width: 0; width: 100%; }
+  .afood-orders .afood-order-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .afood-orders .afood-order-table tbody { display: grid; gap: 10px; }
+  .afood-orders .afood-order-table tr { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); border: 1px solid var(--food-border); border-radius: 10px; overflow: hidden; }
+  .afood-orders .afood-order-table td { display: grid; gap: 5px; align-content: start; min-width: 0; border-block-end: 0; text-align: start; white-space: normal; padding: 10px; }
+  .afood-orders .afood-order-table td::before { content: attr(data-label); color: var(--food-muted); font-size: .73rem; font-weight: 650; }
+  .afood-orders .afood-order-table td:first-child { background: var(--food-accent-bg); }
+  .afood-orders .afood-order-table td:last-child { grid-column: 1/-1; border-block-start: 1px solid var(--food-border); }
+  .afood-orders .afood-order-table td .admin-experience-status { justify-self: start; }
+}

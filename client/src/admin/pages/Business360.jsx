@@ -1,3 +1,7 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/AdminRestaurantExperience.css';
+import './FoodAdminOperations.css';
+import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -22,11 +26,11 @@ function humanize(value) {
 
 function toneClass(tone) {
   switch (tone) {
-    case 'red':     return 'bg-red-500/15 text-red-400 ring-1 ring-red-500/30';
-    case 'amber':   return 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30';
-    case 'emerald': return 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30';
-    case 'sky':     return 'bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30';
-    default:        return 'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30';
+    case 'red':     return 'bg-red-500/15 text-fg-red-muted ring-1 ring-line-red-500/65';
+    case 'amber':   return 'bg-amber-500/15 text-fg-amber ring-1 ring-line-amber-500/65';
+    case 'emerald': return 'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-line-emerald-500/65';
+    case 'sky':     return 'bg-sky-500/15 text-fg-sky ring-1 ring-line-sky-500/65';
+    default:        return 'bg-gray-500/15 text-fg-gray dark:text-gray-400 ring-1 ring-gray-500/30';
   }
 }
 
@@ -40,7 +44,7 @@ function ToneBadge({ tone, children }) {
 
 function EmptyState({ message }) {
   return (
-    <p className="rounded-lg border border-dashed border-gray-200 dark:border-gray-800 px-3 py-6 text-center text-xs text-gray-600">
+    <p className="rounded-lg border border-dashed border-gray-200 dark:border-gray-800 px-3 py-6 text-center text-xs text-fg-gray">
       {message}
     </p>
   );
@@ -48,12 +52,12 @@ function EmptyState({ message }) {
 
 function SectionError({ message, retryLabel, onRetry }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-950/20 px-3 py-3 text-xs text-red-300">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line-red-500/65 bg-red-500/11 px-3 py-3 text-xs text-fg-red">
       <span>{message}</span>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg border border-red-400/30 px-3 py-1.5 text-red-200 hover:bg-red-500/10"
+        className="rounded-lg border border-line-red-400/65 px-3 py-1.5 text-fg-red-strong hover:bg-red-500/10"
       >
         {retryLabel}
       </button>
@@ -68,10 +72,10 @@ function Section({ title, subtitle, count, error, onRetry, children }) {
       <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-gray-900 dark:text-white">{title}</h2>
-          {subtitle && <p className="text-xs text-gray-500 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-xs text-fg-gray-muted mt-0.5">{subtitle}</p>}
         </div>
         {typeof count === 'number' && (
-          <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-[10px] font-semibold text-gray-500">
+          <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-1 text-[10px] font-semibold text-fg-gray-muted">
             {t(`${NS}.common.records`, { count })}
           </span>
         )}
@@ -92,14 +96,14 @@ function TabButton({ active, onClick, icon: Icon, label, count }) {
       onClick={onClick}
       className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
         active
-          ? 'border-orange-500/50 bg-orange-500/10 text-orange-200'
-          : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'
+          ? 'border-line-orange-500/85 bg-orange-500/10 text-fg-orange-strong'
+          : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] text-fg-gray dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'
       }`}
     >
       <Icon size={13} />
       {label}
       {typeof count === 'number' && (
-        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-orange-500/20 text-orange-200' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`}>
+        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-orange-500/20 text-fg-orange-strong' : 'bg-gray-100 dark:bg-gray-800 text-fg-gray-muted'}`}>
           {count}
         </span>
       )}
@@ -139,9 +143,9 @@ function FraudCaseCard({ fraudCase }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-semibold text-gray-900 dark:text-white">
-            {t(`${NS}.fraud.caseId`)} <span className="font-mono text-xs text-gray-600 dark:text-gray-400">#{shortId || fraudCase.id}</span>
+            {t(`${NS}.fraud.caseId`)} <span className="font-mono text-xs text-fg-gray dark:text-gray-400">#{shortId || fraudCase.id}</span>
           </p>
-          <p className="mt-1 text-xs text-gray-500">
+          <p className="mt-1 text-xs text-fg-gray-muted">
             {t(`${NS}.fraud.category`)}: <span className="text-gray-700 dark:text-gray-300">{humanize(fraudCase.category) || t(`${NS}.common.unknown`)}</span>
             {' · '}{t(`${NS}.fraud.source`)}: <span className="text-gray-700 dark:text-gray-300">{humanize(fraudCase.source) || t(`${NS}.common.unknown`)}</span>
           </p>
@@ -152,9 +156,9 @@ function FraudCaseCard({ fraudCase }) {
         </div>
       </div>
       {fraudCase.summary && (
-        <p className="mt-2 text-xs leading-5 text-gray-600 dark:text-gray-400">{fraudCase.summary}</p>
+        <p className="mt-2 text-xs leading-5 text-fg-gray dark:text-gray-400">{fraudCase.summary}</p>
       )}
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-600">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-gray">
         <span>{t(`${NS}.fraud.openedAt`)}: {adminDateTime(fraudCase.created_at)}</span>
         {fraudCase.resolved_at && <span>{t(`${NS}.fraud.resolvedAt`)}: {adminDateTime(fraudCase.resolved_at)}</span>}
         {fraudCase.owner_admin_id && (
@@ -163,10 +167,10 @@ function FraudCaseCard({ fraudCase }) {
       </div>
       {fraudCase.evidence && (
         <details className="mt-2 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 px-3 py-2">
-          <summary className="cursor-pointer text-[11px] font-semibold text-gray-600 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
+          <summary className="cursor-pointer text-[11px] font-semibold text-fg-gray dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200">
             {t(`${NS}.fraud.evidence`)}
           </summary>
-          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-4 text-gray-500">
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-[10px] leading-4 text-fg-gray-muted">
             {typeof fraudCase.evidence === 'string' ? fraudCase.evidence : JSON.stringify(fraudCase.evidence, null, 2)}
           </pre>
         </details>
@@ -273,18 +277,19 @@ export default function Business360() {
         (d) => d ?? {},
       ),
     ]);
+    sections.restaurantScope = { ok: true, value: String(business.id) };
     return sections;
   }, [profileKey, businessId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pay-runs are paged separately from the aux sections so the tab can
   // page through a long payroll history without refetching everything.
-  const { data: payRunPage, loading: payRunLoading, reload: reloadPayRuns } = useAbortableFetch(async (signal) => {
+  const { data: payRunPage, loading: payRunLoading, error: payRunError, reload: reloadPayRuns } = useAbortableFetch(async (signal) => {
     if (!business) return null;
     const { data } = await adminApi.get(`/admin/businesses/${businessId}/restaurant-pay-runs`, {
       signal,
       params: { limit: 20, offset: payRunOffset },
     });
-    return data ?? { payRuns: [], total: 0 };
+    return { ...(data ?? { payRuns: [], total: 0 }), restaurantScope: String(businessId) };
   }, [profileKey, businessId, payRunOffset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sectionValue = (key) => {
@@ -337,8 +342,8 @@ export default function Business360() {
   if (profileLoading) {
     return (
       <div className="p-8 flex items-center justify-center min-h-48">
-        <Loader2 size={20} className="animate-spin text-gray-500" />
-        <span className="ml-2 text-sm text-gray-500">{t(`${NS}.loading`)}</span>
+        <Loader2 size={20} className="animate-spin text-fg-gray-muted" />
+        <span className="ml-2 text-sm text-fg-gray-muted">{t(`${NS}.loading`)}</span>
       </div>
     );
   }
@@ -346,13 +351,13 @@ export default function Business360() {
   if (profileError || !business) {
     return (
       <div className="p-6 lg:p-8">
-        <Link to="/admin/businesses" className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition mb-4">
+        <Link to="/admin/businesses" className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition mb-4">
           <ChevronLeft size={14} />{t(`${NS}.backToBusiness`)}
         </Link>
         {profileError ? (
           <AdminErrorState onRetry={reload} />
         ) : (
-          <p className="text-sm text-gray-500">{t(`${NS}.profileLoadFailed`)}</p>
+          <p className="text-sm text-fg-gray-muted">{t(`${NS}.profileLoadFailed`)}</p>
         )}
       </div>
     );
@@ -376,30 +381,30 @@ export default function Business360() {
 
   return (
     <div className="p-4 sm:p-8 max-w-6xl space-y-6">
-      <Link to={`/admin/businesses/${businessId}`} className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 transition">
+      <Link to={`/admin/businesses/${businessId}`} className="inline-flex items-center gap-1 text-xs text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300 transition">
         <ChevronLeft size={14} />{t(`${NS}.backToBusiness`)}
       </Link>
 
       {/* Header */}
       <div className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-start gap-5">
-          <div className="w-16 h-16 rounded-xl bg-blue-500 flex items-center justify-center text-white text-lg font-bold shrink-0">
+          <div className="w-16 h-16 rounded-xl bg-solid-blue flex items-center justify-center text-on-solid text-lg font-bold shrink-0">
             {(business.business_name || 'B').slice(0, 2).toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">{t(`${NS}.title`)}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-sky">{t(`${NS}.title`)}</p>
             <h1 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white leading-tight">{business.business_name}</h1>
-            <p className="mt-1 max-w-3xl text-xs leading-5 text-gray-600 dark:text-gray-400">{t(`${NS}.subtitle`)}</p>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-gray-500">
+            <p className="mt-1 max-w-3xl text-xs leading-5 text-fg-gray dark:text-gray-400">{t(`${NS}.subtitle`)}</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-fg-gray-muted">
               {business.owner_name && (
-                <Link to={`/admin/users/${ownerId}`} className="flex items-center gap-1.5 text-sky-400 hover:text-sky-300">
+                <Link to={`/admin/users/${ownerId}`} className="flex items-center gap-1.5 text-fg-sky-muted hover:text-fg-sky">
                   <UserIcon size={12} />{business.owner_name}
                 </Link>
               )}
-              {business.owner_email && <span className="flex items-center gap-1.5"><Mail size={12} className="text-gray-600" />{business.owner_email}</span>}
-              {location && <span className="flex items-center gap-1.5"><MapPin size={12} className="text-gray-600" />{location}</span>}
+              {business.owner_email && <span className="flex items-center gap-1.5"><Mail size={12} className="text-fg-gray" />{business.owner_email}</span>}
+              {location && <span className="flex items-center gap-1.5"><MapPin size={12} className="text-fg-gray" />{location}</span>}
               {business.created_at && (
-                <span className="flex items-center gap-1.5"><Calendar size={12} className="text-gray-600" />{t(`${NS}.overview.memberSince`)} {adminDateTime(business.created_at)}</span>
+                <span className="flex items-center gap-1.5"><Calendar size={12} className="text-fg-gray" />{t(`${NS}.overview.memberSince`)} {adminDateTime(business.created_at)}</span>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-2 mt-4">
@@ -428,7 +433,7 @@ export default function Business360() {
       </div>
 
       {auxLoading && (
-        <div className="flex items-center gap-2 text-xs text-gray-500">
+        <div className="flex items-center gap-2 text-xs text-fg-gray-muted">
           <Loader2 size={13} className="animate-spin" />{t(`${NS}.loading`)}
         </div>
       )}
@@ -446,7 +451,7 @@ export default function Business360() {
               { label: t(`${NS}.overview.statFraudCases`), value: fraudCases.length },
             ].map(({ label, value }) => (
               <div key={label} className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-xl p-4">
-                <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{label}</p>
+                <p className="text-xs text-fg-gray-muted uppercase tracking-wider mb-2">{label}</p>
                 <p className="font-bold text-gray-900 dark:text-white text-xl sm:text-2xl">{value}</p>
               </div>
             ))}
@@ -462,8 +467,8 @@ export default function Business360() {
                 [t(`${NS}.overview.totalEarnings`), business.total_earnings_cents != null ? adminMoney(Number(business.total_earnings_cents) / 100) : null],
                 [t(`${NS}.overview.memberSince`), business.created_at ? adminDateTime(business.created_at) : null],
               ].map(([label, value]) => (
-                <div key={label} className="flex items-start justify-between gap-4 border-b border-gray-800/60 pb-2">
-                  <dt className="text-xs text-gray-500">{label}</dt>
+                <div key={label} className="flex items-start justify-between gap-4 border-b border-line-gray-800/80 pb-2">
+                  <dt className="text-xs text-fg-gray-muted">{label}</dt>
                   <dd className="text-xs text-gray-700 dark:text-gray-200 text-right break-all">{value || t(`${NS}.overview.notAvailable`)}</dd>
                 </div>
               ))}
@@ -474,33 +479,36 @@ export default function Business360() {
 
       {/* ── Restaurants ── */}
       {tab === 'restaurants' && (
-        <Section
+        <div className="food-experience food-experience--admin afood-business-restaurants"><Section
           title={t(`${NS}.restaurants.title`)}
           subtitle={t(`${NS}.restaurants.subtitle`)}
           count={restaurants.length}
           error={sectionError('restaurantSupport') || sectionError('restaurantWallets') || sectionError('restaurantOrders')}
           onRetry={reloadAux}
         >
-          {!restaurants.length ? <EmptyState message={t(`${NS}.restaurants.empty`)} /> : (
+          {profileLoading || String(business?.id) !== String(businessId) || auxLoading || sectionValue('restaurantScope') !== String(businessId) ? <p role="status">{t(`${NS}.loading`)}</p> : !restaurants.length ? <EmptyState message={t(`${NS}.restaurants.empty`)} /> : (
             <div className="space-y-4">
               {restaurants.map((restaurant) => {
                 const support = supportFor(restaurant.id);
                 const wallets = walletsFor(restaurant.id);
+                const walletSummary = restaurantWallets?.restaurants?.find((item) => String(item.id) === String(restaurant.id));
                 const orderSection = ordersFor(restaurant.id);
                 const walletBalanceByCurrency = {};
+                let unknownWalletAmount = false;
                 wallets.forEach((wallet) => {
-                  const code = wallet.currencyCode || 'USD';
-                  walletBalanceByCurrency[code] = (walletBalanceByCurrency[code] || 0) + Number(wallet.balanceCents || 0);
+                  const code = wallet.currencyCode;
+                  if (!code || wallet.balanceCents == null || !Number.isFinite(Number(wallet.balanceCents))) { unknownWalletAmount = true; return; }
+                  walletBalanceByCurrency[code] = (walletBalanceByCurrency[code] || 0) + Number(wallet.balanceCents);
                 });
                 const statusTone = restaurant.status === 'active' ? 'emerald'
                   : restaurant.status === 'suspended' ? 'red'
                   : restaurant.status === 'paused' ? 'amber' : 'gray';
                 return (
-                  <div key={restaurant.id} className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 p-4 space-y-3">
+                  <div key={restaurant.id} className="admin-experience-panel afood-business-restaurant">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{restaurant.display_name || t(`${NS}.restaurants.unnamed`)}</p>
-                        <p className="mt-1 text-[11px] text-gray-600">
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">{restaurant.display_name || t(`${NS}.restaurants.unnamed`)}</p>
+                        <p className="mt-1 text-[11px] text-fg-gray">
                           {restaurant.accepts_online_orders
                             ? t(`${NS}.restaurants.orderingOn`)
                             : t(`${NS}.restaurants.orderingOff`)}
@@ -518,19 +526,19 @@ export default function Business360() {
                       </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-3 gap-3 text-[11px] text-gray-600">
+                    <div className="afood-summary-grid">
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.ordersHeading`)}</p>
-                        {orderSection.error
-                          ? <p className="mt-1 text-red-300">{orderSection.error}</p>
+                        {auxLoading ? <p>{t(`${NS}.loading`)}</p> : orderSection.error
+                          ? <p className="mt-1 text-fg-red">{orderSection.error}</p>
                           : (
                             <>
                               <p className="mt-1">{t(`${NS}.restaurants.ordersTotal`, { count: orderSection.total })}</p>
                               {orderSection.orders.slice(0, 5).map((order) => (
                                 <p key={order.id} className="mt-1 truncate">
-                                  <Link to={`/admin/food-orders/${order.id}`} className="text-sky-400 hover:text-sky-300 hover:underline">#{order.id}</Link>
+                                  <Link to={`/admin/food-orders/${order.id}`} className="text-fg-sky-muted hover:text-fg-sky hover:underline">#{order.id}</Link>
                                   {' · '}{humanize(order.status)}
-                                  {' · '}{adminMoney(Number(order.total_cents || 0) / 100, order.currency_code || 'USD')}
+                                  {' · '}{order.currency_code && order.total_cents != null ? formatCreditMinorUnits(order.total_cents, order.currency_code) : '—'} {order.currency_code || ''}
                                 </p>
                               ))}
                             </>
@@ -538,28 +546,28 @@ export default function Business360() {
                       </div>
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.supportHeading`)}</p>
-                        {sectionError('restaurantSupport')
-                          ? <p className="mt-1 text-red-300">{sectionError('restaurantSupport')}</p>
+                        {auxLoading ? <p>{t(`${NS}.loading`)}</p> : sectionError('restaurantSupport')
+                          ? <p className="mt-1 text-fg-red">{sectionError('restaurantSupport')}</p>
                           : support
                             ? <p className="mt-1">{t(`${NS}.restaurants.supportCounts`, { cases: support.cases, open: support.open_cases, escalated: support.escalated_cases })}</p>
                             : <p className="mt-1">{t(`${NS}.restaurants.supportNone`)}</p>}
                         <p className="mt-1 font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.walletsHeading`)}</p>
-                        {sectionError('restaurantWallets')
-                          ? <p className="mt-1 text-red-300">{sectionError('restaurantWallets')}</p>
-                          : wallets.length === 0
-                            ? <p className="mt-1">{t(`${NS}.restaurants.walletsEmpty`)}</p>
-                            : (
+                        {auxLoading ? <p>{t(`${NS}.loading`)}</p> : sectionError('restaurantWallets')
+                          ? <p className="mt-1 text-fg-red">{sectionError('restaurantWallets')}</p>
+                          : (
                               <>
-                                <p className="mt-1">{t(`${NS}.restaurants.walletCount`, { count: wallets.length })}</p>
-                                {Object.entries(walletBalanceByCurrency).map(([code, cents]) => (
-                                  <p key={code} className="mt-1">{adminMoney(cents / 100, code)} {code}</p>
+                                <p className="mt-1">{walletSummary?.walletCount != null ? t(`${NS}.restaurants.walletCount`, { count: walletSummary.walletCount }) : '—'}</p>
+                                <p className="mt-1">{t('credit:loadedCount', { count: wallets.length })}</p>
+                                {unknownWalletAmount && <p>—</p>}
+                                {walletSummary?.walletCount === wallets.length && Object.entries(walletBalanceByCurrency).map(([code, cents]) => (
+                                  <p key={code} className="mt-1">{formatCreditMinorUnits(cents, code)} {code}</p>
                                 ))}
                               </>
                             )}
                       </div>
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.payRunsHeading`)}</p>
-                        <p className="mt-1 text-gray-500">{t(`${NS}.restaurants.payRunsNote`)}</p>
+                        <p className="mt-1 text-fg-gray-muted">{t(`${NS}.restaurants.payRunsNote`)}</p>
                       </div>
                     </div>
                   </div>
@@ -570,14 +578,15 @@ export default function Business360() {
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200 mb-2">
                   {t(`${NS}.restaurants.payRunsTitle`)} · {t(`${NS}.common.records`, { count: payRunsTotal })}
                 </p>
-                {payRunLoading && <p className="text-xs text-gray-500">{t(`${NS}.loading`)}</p>}
-                {!payRunLoading && payRuns.length === 0 && <EmptyState message={t(`${NS}.restaurants.payRunsEmpty`)} />}
+                {payRunLoading && <p className="text-xs text-fg-gray-muted">{t(`${NS}.loading`)}</p>}
+                {payRunError && !payRunLoading && <p role="alert" className="text-fg-red">{t(`${NS}.loadFailed`)} <button type="button" onClick={reloadPayRuns}>{t('common.retry')}</button></p>}
+                {!payRunError && !payRunLoading && payRunPage?.restaurantScope === String(businessId) && payRuns.length === 0 && <EmptyState message={t(`${NS}.restaurants.payRunsEmpty`)} />}
                 <div className="space-y-2">
-                  {payRuns.map((run) => (
+                  {!payRunError && !payRunLoading && payRunPage?.restaurantScope === String(businessId) && payRuns.map((run) => (
                     <div key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{run.restaurant_name || t(`${NS}.restaurants.unnamed`)}</p>
-                        <p className="mt-1 text-[11px] text-gray-600">
+                        <p className="mt-1 text-[11px] text-fg-gray">
                           {adminDateTime(run.period_from)} – {adminDateTime(run.period_to)}
                           {' · '}{t(`${NS}.restaurants.payRunLines`, { count: run.line_count || 0 })}
                         </p>
@@ -585,23 +594,23 @@ export default function Business360() {
                       <div className="flex items-center gap-2">
                         <ToneBadge tone={run.status === 'finalized' ? 'emerald' : run.status === 'void' ? 'red' : 'gray'}>{humanize(run.status)}</ToneBadge>
                         {run.totals?.total_pay_cents != null && (
-                          <strong className="text-sm text-gray-900 dark:text-white">{adminMoney(Number(run.totals.total_pay_cents || 0) / 100, run.totals.currency || 'USD')}</strong>
+                          <strong className="text-sm text-gray-900 dark:text-white">{run.totals.currency ? formatCreditMinorUnits(run.totals.total_pay_cents, run.totals.currency) : '—'} {run.totals.currency || ''}</strong>
                         )}
                       </div>
                     </div>
                   ))}
                 </div>
-                {payRunsTotal > 20 && (
+                {!payRunError && !payRunLoading && payRunPage?.restaurantScope === String(businessId) && payRunsTotal > 20 && (
                   <div className="flex flex-wrap items-center gap-2 mt-3">
-                    <span className="text-[11px] text-gray-500">{t(`${NS}.restaurants.payRunsShowing`, { from: payRunOffset + 1, to: Math.min(payRunsTotal, payRunOffset + 20), total: payRunsTotal })}</span>
-                    <button type="button" className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-semibold disabled:opacity-40" disabled={payRunOffset === 0} onClick={() => setPayRunOffset((v) => Math.max(0, v - 20))}>{t(`${NS}.common.previous`)}</button>
-                    <button type="button" className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-semibold disabled:opacity-40" disabled={payRunOffset + 20 >= payRunsTotal} onClick={() => setPayRunOffset((v) => v + 20)}>{t(`${NS}.common.next`)}</button>
+                    <span className="text-[11px] text-fg-gray-muted">{t(`${NS}.restaurants.payRunsShowing`, { from: payRunOffset + 1, to: Math.min(payRunsTotal, payRunOffset + 20), total: payRunsTotal })}</span>
+                    <button type="button" className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-semibold disabled:opacity-85" disabled={payRunOffset === 0} onClick={() => setPayRunOffset((v) => Math.max(0, v - 20))}>{t(`${NS}.common.previous`)}</button>
+                    <button type="button" className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-semibold disabled:opacity-85" disabled={payRunOffset + 20 >= payRunsTotal} onClick={() => setPayRunOffset((v) => v + 20)}>{t(`${NS}.common.next`)}</button>
                   </div>
                 )}
               </div>
             </div>
           )}
-        </Section>
+        </Section></div>
       )}
 
       {/* ── Jobs ── */}
@@ -617,11 +626,11 @@ export default function Business360() {
                 <div key={job.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{job.title || t(`${NS}.jobs.job`)}</p>
-                    <p className="mt-1 text-[11px] text-gray-600">{t(`${NS}.jobs.created`)}: {adminDateTime(job.created_at)}</p>
+                    <p className="mt-1 text-[11px] text-fg-gray">{t(`${NS}.jobs.created`)}: {adminDateTime(job.created_at)}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <ToneBadge tone="gray">{humanize(job.status)}</ToneBadge>
-                    <Link to={`/admin/jobs/${job.id}`} className="text-xs text-sky-400 hover:text-sky-300 hover:underline">
+                    <Link to={`/admin/jobs/${job.id}`} className="text-xs text-fg-sky-muted hover:text-fg-sky hover:underline">
                       {t(`${NS}.jobs.viewJob`)}
                     </Link>
                   </div>
@@ -647,9 +656,9 @@ export default function Business360() {
                 <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white">
-                      {t(`${NS}.orders.order`)} <span className="font-mono text-xs text-gray-600 dark:text-gray-400">#{order.id}</span>
+                      {t(`${NS}.orders.order`)} <span className="font-mono text-xs text-fg-gray dark:text-gray-400">#{order.id}</span>
                     </p>
-                    <p className="mt-1 text-[11px] text-gray-600">{t(`${NS}.orders.created`)}: {adminDateTime(order.createdAt)}</p>
+                    <p className="mt-1 text-[11px] text-fg-gray">{t(`${NS}.orders.created`)}: {adminDateTime(order.createdAt)}</p>
                   </div>
                   <div className="flex items-center gap-2">
                     <ToneBadge tone="gray">{humanize(order.status)}</ToneBadge>
@@ -677,13 +686,13 @@ export default function Business360() {
                 <div key={payout.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                   <div className="min-w-0">
                     <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{payout.job_title || t(`${NS}.payouts.job`)}</p>
-                    <p className="mt-1 text-[11px] text-gray-600">
+                    <p className="mt-1 text-[11px] text-fg-gray">
                       {t(`${NS}.payouts.releasedAt`)}: {adminDateTime(payout.released_at || payout.captured_at || payout.created_at)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
                     <ToneBadge tone="gray">{humanize(payout.status)}</ToneBadge>
-                    <strong className="text-sm text-emerald-300">{adminMoney(Number(payout.helper_payout || 0))}</strong>
+                    <strong className="text-sm text-fg-emerald">{adminMoney(Number(payout.helper_payout || 0))}</strong>
                   </div>
                 </div>
               ))}
@@ -708,10 +717,10 @@ export default function Business360() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-white truncate">
-                        <span className="font-mono text-xs text-gray-500">#{ticket.ticket_number || ticket.id}</span>{' '}
+                        <span className="font-mono text-xs text-fg-gray-muted">#{ticket.ticket_number || ticket.id}</span>{' '}
                         {ticket.title || t(`${NS}.tickets.subject`)}
                       </p>
-                      <p className="mt-1 text-[11px] text-gray-600">
+                      <p className="mt-1 text-[11px] text-fg-gray">
                         {t(`${NS}.tickets.created`)}: {adminDateTime(ticket.created_at)}
                         {ticket.resolved_at && <> · {t(`${NS}.tickets.resolved`)}: {adminDateTime(ticket.resolved_at)}</>}
                       </p>
@@ -744,16 +753,16 @@ export default function Business360() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-gray-900 dark:text-white">{humanize(dispute.reason) || t(`${NS}.disputes.reason`)}</p>
-                      <p className="mt-1 text-[11px] text-gray-600">
+                      <p className="mt-1 text-[11px] text-fg-gray">
                         {t(`${NS}.disputes.openedAt`)}: {adminDateTime(dispute.created_at)}
                         {dispute.resolved_at && <> · {t(`${NS}.disputes.resolvedAt`)}: {adminDateTime(dispute.resolved_at)}</>}
                         {dispute.job_id && <> · {t(`${NS}.disputes.job`)}: <span className="font-mono">{dispute.job_id}</span></>}
                       </p>
-                      {dispute.description && <p className="mt-1 text-[11px] leading-4 text-gray-500 line-clamp-2">{dispute.description}</p>}
+                      {dispute.description && <p className="mt-1 text-[11px] leading-4 text-fg-gray-muted line-clamp-2">{dispute.description}</p>}
                     </div>
                     <div className="flex items-center gap-2">
                       <ToneBadge tone="amber">{humanize(dispute.status)}</ToneBadge>
-                      <Link to={`/admin/disputes/${dispute.id}`} className="text-xs text-sky-400 hover:text-sky-300 hover:underline">
+                      <Link to={`/admin/disputes/${dispute.id}`} className="text-xs text-fg-sky-muted hover:text-fg-sky hover:underline">
                         {t(`${NS}.disputes.viewDispute`)}
                       </Link>
                     </div>
@@ -797,19 +806,19 @@ export default function Business360() {
               {adminAudit.map((entry) => (
                 <div key={entry.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="font-mono text-[11px] text-orange-300">{entry.action}</p>
-                    <p className="mt-0.5 text-[11px] text-gray-500">
+                    <p className="font-mono text-[11px] text-fg-orange">{entry.action}</p>
+                    <p className="mt-0.5 text-[11px] text-fg-gray-muted">
                       {t(`${NS}.audit.actor`)}: {entry.admin_name || entry.admin_email || t(`${NS}.audit.system`)}
                       {entry.notes || entry.description ? ` · ${entry.notes || entry.description}` : ''}
                     </p>
                   </div>
-                  <span className="text-[10px] text-gray-600">{adminDateTime(entry.created_at)}</span>
+                  <span className="text-[10px] text-fg-gray">{adminDateTime(entry.created_at)}</span>
                 </div>
               ))}
             </div>
           )}
           {adminAudit.length === 100 && (
-            <p className="mt-3 text-xs text-gray-500">{t(`${NS}.audit.firstHundred`)}</p>
+            <p className="mt-3 text-xs text-fg-gray-muted">{t(`${NS}.audit.firstHundred`)}</p>
           )}
         </Section>
       )}

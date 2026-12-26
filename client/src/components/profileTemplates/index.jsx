@@ -60,7 +60,7 @@ import {
   CarDealershipTemplate,
 } from './templates/Batch1Templates.jsx';
 
-export { getTemplateBehavior, getTemplateMode, TEMPLATE_BEHAVIORS } from './templateBehavior.js';
+export { getTemplateBehavior, getTemplateMode, TEMPLATE_BEHAVIORS, TEMPLATE_MODE_BY_SLUG, TEMPLATE_ROUTE_KINDS } from './templateBehavior.js';
 
 // Template registry
 // Maps slug -> { component, meta }

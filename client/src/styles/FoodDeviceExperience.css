@@ -1,0 +1,128 @@
+/*
+ * Restaurant service devices: use only within the restaurant's own scoped
+ * page, never the global website header/footer or public marketplace.
+ * Device role and authentication remain in the existing screen adapters.
+ */
+.food-experience--device {
+  --food-heading-size: clamp(1.65rem, 3vw, 2.75rem);
+  --food-section-size: clamp(1.2rem, 2vw, 1.65rem);
+  --food-control-height: 56px;
+  --food-control-radius: 8px;
+  --food-panel-radius: 12px;
+  --food-device-gap: clamp(.75rem, 1.6vw, 1.25rem);
+  --device-ok-bg: #e6f6ed;
+  --device-ok-fg: #166534;
+  --device-warn-bg: #fff2d4;
+  --device-warn-fg: #854d0e;
+  --device-danger-bg: #fde8e7;
+  --device-danger-fg: #991b1b;
+  --device-info-bg: #e9effb;
+  --device-info-fg: #1e40af;
+  font-variant-numeric: tabular-nums;
+}
+html.dark .food-experience--device,
+html[data-theme=dark] .food-experience--device,
+.food-experience--device.food-device-highcontrast {
+  --device-ok-bg: #164b37;
+  --device-ok-fg: #a7f3d0;
+  --device-warn-bg: #593a13;
+  --device-warn-fg: #fde68a;
+  --device-danger-bg: #591f25;
+  --device-danger-fg: #fecaca;
+  --device-info-bg: #1e3a65;
+  --device-info-fg: #bfdbfe;
+}
+/* A dedicated kitchen/queue display can opt into this constant high-contrast
+ * scheme even when the user's marketplace theme is light. */
+.food-experience.food-experience--device.food-device-highcontrast {
+  --food-bg: #0e1828;
+  --food-surface: #19263b;
+  --food-ink: #f8fafc;
+  --food-muted: #c5d0df;
+  --food-border: #546176;
+  --food-accent-bg: #492a1e;
+  --food-accent-text: #fed7aa;
+  --food-panel-shadow: none;
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+.food-experience--device .food-device-masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--food-device-gap);
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border-block-end: 1px solid var(--food-border);
+  padding: var(--food-device-gap);
+  min-width: 0;
+}
+.food-experience--device :is(.food-device-heading,.food-device-title) {
+  color: var(--food-ink);
+  font: 700 var(--food-heading-size)/1.15 var(--food-body);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.food-experience--device .food-device-panel {
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  box-shadow: var(--food-panel-shadow);
+  padding: var(--food-device-gap);
+  min-width: 0;
+}
+.food-experience--device .food-device-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem;
+  min-width: 0;
+}
+.food-experience--device :is(.food-device-action,.food-button,.fd-btn,.fd-btn-secondary,.fd-btn-ghost,.fd-btn-danger) {
+  min-block-size: var(--food-control-height);
+  min-inline-size: var(--food-control-height);
+  border-radius: var(--food-control-radius);
+  font-size: max(.95rem, 16px);
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+.food-experience--device :is(.food-device-action,.food-device-field):focus-visible {
+  outline: 3px solid var(--food-accent-text);
+  outline-offset: 3px;
+}
+.food-experience--device :is(.food-device-field,.food-field) {
+  min-block-size: var(--food-control-height);
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px;
+}
+.food-experience--device .food-device-state {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .35rem .75rem;
+  font-weight: 700;
+  font-size: .875rem;
+  border-radius: 999px;
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border: 1px solid var(--food-border);
+}
+.food-experience--device .food-device-state[data-tone=ok] { background: var(--device-ok-bg); color: var(--device-ok-fg); }
+.food-experience--device .food-device-state[data-tone=warn] { background: var(--device-warn-bg); color: var(--device-warn-fg); }
+.food-experience--device .food-device-state[data-tone=danger] { background: var(--device-danger-bg); color: var(--device-danger-fg); }
+.food-experience--device .food-device-state[data-tone=info] { background: var(--device-info-bg); color: var(--device-info-fg); }
+.food-experience--device .food-device-table-wrap { min-width: 0; max-width: 100%; overflow-x: auto; }
+.food-experience--device .food-device-table-wrap table { width: 100%; border-collapse: collapse; }
+.food-experience--device .food-device-table-wrap :is(th,td) { padding: .75rem; text-align: start; border-block-end: 1px solid var(--food-border); }
+@media (max-width: 600px) {
+  .food-experience--device .food-device-masthead { align-items: flex-start; }
+  .food-experience--device .food-device-toolbar > :is(button,a,select,input) { min-width: 56px; max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-experience--device :is(.food-device-action,.food-device-panel,.food-device-state) { transition: none; animation: none; }
+}

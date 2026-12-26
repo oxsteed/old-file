@@ -6,6 +6,8 @@ import { getCampaign, updateCampaign } from '../../api/logistics';
 import PageShell from '../../components/PageShell';
 import CampaignDraftForm from '../../components/logistics/CampaignDraftForm';
 import '../../styles/logistics/LogisticsHomePage.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/CampaignExperience.css';
 
 // Guard outcomes for the client-side edit checks. These are advisory: the
 // server re-checks ownership and approval state on PATCH.
@@ -13,12 +15,19 @@ const GUARD_REDIRECT_SECONDS = 5;
 const EDITABLE_STATES = ['draft', 'revisions_requested'];
 
 export default function EditCampaignPage() {
+  const {id}=useParams();
+  const {user}=useAuth();
+  return <EditCampaignRecord key={`${user?.id||'guest'}:${id}`}/>;
+}
+
+function EditCampaignRecord() {
   const { id } = useParams();
   const { t } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  const [retry,setRetry]=useState(0);
   const [campaign, setCampaign] = useState(null);
   const [loading, setLoading] = useState(true);
   const [guard, setGuard] = useState(null); // 'loadError' | 'notFound' | 'notOwner' | 'notEditable'
@@ -27,12 +36,13 @@ export default function EditCampaignPage() {
     if (!user) { navigate('/login', { replace: true }); return undefined; }
     let cancelled = false;
     setLoading(true);
+    setCampaign(null);
     setGuard(null);
     getCampaign(id)
       .then((r) => {
         if (cancelled) return;
         const loaded = r.data;
-        if (!loaded) {
+        if (!loaded || String(loaded.id)!==String(id)) {
           setGuard('notFound');
         } else if (String(loaded.organizer_user_id) !== String(user.id)) {
           setGuard('notOwner');
@@ -42,14 +52,14 @@ export default function EditCampaignPage() {
           setCampaign(loaded);
         }
       })
-      .catch(() => { if (!cancelled) setGuard('loadError'); })
+      .catch(err => { if (!cancelled) setGuard(err?.response?.status===404?'notFound':'loadError'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [id, user, navigate]);
+  }, [id, user?.id, navigate,retry]);
 
   // Show the guard message, then redirect so a blocked user is not stranded.
   useEffect(() => {
-    if (!guard) return undefined;
+    if (!guard || guard==='loadError') return undefined;
     const timer = setTimeout(
       () => navigate('/logistics/organizer', { replace: true }),
       GUARD_REDIRECT_SECONDS * 1000
@@ -68,13 +78,13 @@ export default function EditCampaignPage() {
   return (
     <PageShell>
       {loading && (
-        <div className="lx-page" style={{ maxWidth: 720 }}>
-          <p className="lx-t-muted">{tx('logistics.campaigns.edit.loading', 'Loading campaign draft…')}</p>
+        <div className="lx-page logistics-experience lx-campaign-draft">
+          <p role="status" className="lx-t-muted">{tx('logistics.campaigns.edit.loading', 'Loading campaign draft…')}</p>
         </div>
       )}
 
       {!loading && guard && (
-        <div className="lx-page" style={{ maxWidth: 720 }}>
+        <div className="lx-page logistics-experience lx-campaign-draft">
           <div className="lx-card" role="alert">
             <h1 className="lx-page-title" style={{ fontSize: '1.25rem' }}>
               {tx('logistics.campaigns.edit.title', 'Edit campaign draft')}
@@ -82,7 +92,8 @@ export default function EditCampaignPage() {
             <p className="lx-t-muted" style={{ margin: '0.75rem 0 1.25rem', lineHeight: 1.6 }}>
               {guardCopy[guard]}
             </p>
-            <Link to="/logistics/organizer" className="lx-btn-primary">
+            {guard==='loadError'&&<button type="button" className="lx-btn-primary" onClick={()=>setRetry(n=>n+1)} data-track="ui.80f62beaf7.1">{t('common.retry')}</button>}
+            <Link to="/logistics/organizer" className="lx-btn-secondary">
               {tx('logistics.campaigns.new.back', 'Back to organizer workspace')}
             </Link>
           </div>

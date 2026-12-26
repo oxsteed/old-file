@@ -27,7 +27,7 @@
 .signup-input::placeholder{color:var(--signup-muted);opacity:1}
 .signup-input:focus{outline:2px solid var(--signup-action);outline-offset:2px}
 .signup-input[aria-invalid="true"]{border-color:var(--signup-error)}
-.signup-page button:focus-visible,.signup-page a:focus-visible,.signup-consent input:focus-visible{outline:3px solid var(--signup-action);outline-offset:3px}
+.signup-layout button:focus-visible,.signup-layout a:focus-visible,.signup-consent input:focus-visible{outline:3px solid var(--signup-action);outline-offset:3px}
 .signup-address-input{padding-inline-start:40px}
 .signup-page .address-autocomplete__leading{left:auto;inset-inline-start:.75rem}
 .signup-page .address-autocomplete__option{text-align:start}
@@ -43,7 +43,7 @@
 .signup-card a{color:var(--signup-action);text-decoration:underline;text-underline-offset:3px}
 .dark .signup-card a,[data-theme="dark"] .signup-card a{color:#fdba74}
 .signup-page #err-password{font-size:14px;line-height:1.5;color:var(--signup-error)}
-.signup-page :disabled{cursor:not-allowed}
+.signup-layout :disabled{cursor:not-allowed}
 .signup-consent{display:flex;align-items:flex-start;gap:10px;min-height:44px;font-size:14px;line-height:1.6;margin-block-start:18px;cursor:pointer}
 .signup-consent input{width:20px;height:20px;flex-shrink:0;margin-top:2px;accent-color:var(--signup-action)}
 .signup-field-error{color:var(--signup-error);font-size:14px;line-height:1.5;margin:0}
@@ -69,4 +69,59 @@
 @container (max-width:460px){.signup-pair{grid-template-columns:1fr;gap:0}}
 @media(max-width:1000px){.signup-layout{grid-template-columns:1fr;max-width:760px;gap:24px;margin-block:28px}.signup-intro{position:static;padding:0}.signup-intro h1{font-size:32px;margin-bottom:10px}.signup-intro h1 span{display:inline}.signup-intro-copy,.signup-benefits{display:none}.signup-mobile-intro{display:block;margin:0;color:var(--signup-muted);font-size:17px}}
 @media(max-width:600px){.signup-layout{width:calc(100% - 32px);margin-block:24px}.signup-card{padding:22px 18px;border-radius:16px}.signup-card-header h2{font-size:25px}.signup-embedded .signup-layout{padding:16px 12px}.signup-intro h1{font-size:30px}.signup-section{margin-bottom:20px}}
-@media(prefers-reduced-motion:reduce){.signup-page *{scroll-behavior:auto!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){.signup-layout *{scroll-behavior:auto!important;transition:none!important}}
+
+/* Account UX follow-up. Local layout only: desktop keeps the existing
+   editorial story, mobile leads with the actual registration fields. */
+.signup-page {
+  --signup-bg:var(--color-bg);--signup-card:var(--color-surface);--signup-text:var(--color-text);
+  --signup-muted:var(--color-text-muted);--signup-border:var(--color-border-strong);
+  --signup-soft:var(--tone-primary-bg);--signup-error:var(--tone-error-fg);
+  --signup-error-bg:var(--tone-error-bg);--signup-action:var(--color-action);--signup-action-hover:var(--color-action-hover);
+}
+.dark .signup-page,[data-theme="dark"] .signup-page {
+  --signup-bg:var(--color-bg);--signup-card:var(--color-surface);--signup-text:var(--color-text);
+  --signup-muted:var(--color-text-muted);--signup-border:var(--color-border-strong);
+  --signup-soft:var(--tone-primary-bg);--signup-error:var(--tone-error-fg);
+  --signup-error-bg:var(--tone-error-bg);--signup-action:var(--color-action);
+}
+.signup-layout { overflow-wrap:anywhere;gap:32px;width:100%;max-width:1200px;padding-inline:clamp(14px,3vw,32px);margin-block:32px; }
+.signup-intro { padding-block:28px; }
+.signup-intro h2 { font-size:clamp(1.75rem,3vw,2.5rem);line-height:1.2;letter-spacing:-.025em;font-weight:750;margin:0 0 12px; }
+.signup-intro h2 span { display:block;color:var(--color-primary); }
+.signup-intro-copy { font-size:1rem; }
+.signup-benefits { gap:20px;margin-block-start:24px; }
+.signup-benefit { gap:12px; }
+.signup-benefit h2 { font-size:1rem;letter-spacing:normal;margin:0 0 4px; }
+.signup-card { border-radius:12px;padding:clamp(14px,2.5vw,24px); }
+.signup-card-header h1 { margin-block-end:6px; }
+.signup-card-header>p { margin-block:0 18px;font-size:.9rem;line-height:1.5; }
+.signup-section { padding-block-start:14px;margin-block-end:16px; }
+.signup-section legend { font-size:1rem; }
+.signup-field { gap:5px;margin-block-end:12px; }
+.signup-field label,.signup-label,.signup-help,.signup-consent,.signup-signin,.signup-field-error,.signup-referral-terms p,.signup-error-summary { font-size:.875rem; }
+.signup-help { margin-block:6px 12px; }
+.signup-input { font-size:max(16px,1rem);min-height:44px;border-radius:8px;padding-block:8px; }
+.signup-primary,.signup-secondary { min-height:44px;border-radius:8px;font-size:.9rem;padding:10px 14px; }
+.signup-primary,.signup-card a.signup-primary-link { background:var(--color-action);color:var(--color-on-action); }
+.signup-card a:not(.signup-primary-link) { color:var(--color-primary); }
+.signup-secondary { margin-block:8px; }
+.signup-consent { margin-block-start:10px;align-items:center; }
+.signup-consent a,.signup-signin a,.signup-error-summary a,.signup-help a { display:inline-flex;align-items:center;min-height:44px;max-width:100%; }
+.signup-consent>input { align-self:flex-start;margin-block-start:8px; }
+.signup-verification h3 { font-size:1.2rem; }
+.signup-otp-input { font-size:1.25rem;direction:ltr; }
+.signup-resume { margin-block-start:14px;padding-block-start:12px;border-block-start:1px solid var(--signup-border); }
+.signup-intent-confirmation { padding-block-start:14px; }
+.signup-error-summary { padding:10px 12px;margin-block-end:12px; }
+.signup-layout :is(input,button,select,textarea,a) { scroll-margin-block-end:96px; }
+.signup-embedded .signup-layout { margin:0 auto;padding:10px 12px; }
+@media(max-width:1000px) {
+  .signup-intro { display:none; } /* AuthNavbar already provides identity and card gives active task. */
+  .signup-layout { grid-template-columns:minmax(0,1fr);gap:12px;margin-block:16px;max-width:700px; }
+}
+@media(max-width:640px) {
+  .signup-layout { margin-block:14px; }
+  .signup-card { padding:14px; }
+  .signup-section { margin-block-end:14px; }
+}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { quoteSnippet } from './msgThreadHelpers';
 import './MsgThread.css';
+import SectionLoadError from '../SectionLoadError';
 
 function formatTime(ts) {
   if (!ts) return '';
@@ -23,6 +24,7 @@ export default function MessageStarView({ conversationId, onClose, onJumpToMessa
   const [starred, setStarred] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +41,7 @@ export default function MessageStarView({ conversationId, onClose, onJumpToMessa
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [conversationId]);
+  }, [conversationId, retry]);
 
   return (
     <div className="msg-side-panel" role="region" aria-label={t('msgThread.starredTitle')}>
@@ -50,11 +52,11 @@ export default function MessageStarView({ conversationId, onClose, onJumpToMessa
         </button>
       </div>
       {loading && <p className="msg-side-panel-empty">{t('msgThread.loading')}</p>}
-      {loadError && <p className="msg-inline-alert" role="alert">{t('msgThread.failedToLoadStars')}</p>}
+      {loadError ? <SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} /> : null}
       {!loading && !loadError && starred.length === 0 && (
         <p className="msg-side-panel-empty">{t('msgThread.starredEmpty')}</p>
       )}
-      {!loading && !loadError && starred.length > 0 && (
+      {!loading && starred.length > 0 && (
         <ul className="msg-starred-list">
           {starred.map((item) => (
             <li key={item.id}>

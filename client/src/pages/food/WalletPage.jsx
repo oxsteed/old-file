@@ -1,4 +1,5 @@
 import useAppResume from '../../hooks/useAppResume';
+import { useAuth } from '../../hooks/useAuth';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -25,11 +26,20 @@ import {
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import './OxsteedCreditPage.css';
-import { formatCreditMinorUnits } from '../../lib/creditCurrency';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
+import { formatStatementMoney } from '../../lib/creditStatementFormat';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
+import SectionLoadError from '../../components/SectionLoadError';
 
-const money = formatCreditMinorUnits;
+const recordedMinor = (value) => {
+  if (value == null || (typeof value !== 'number' && typeof value !== 'string') || String(value).trim() === '') return null;
+  const amount = Number(value);
+  return Number.isSafeInteger(amount) ? amount : null;
+};
 
 function creditStatusLabel(value, t) {
   return {
@@ -45,23 +55,37 @@ function creditStatusLabel(value, t) {
 // dedicated page; restaurant wallets render in full below. Ledgers are
 // never merged and balances are never combined.
 export default function WalletPage() {
-  const { t } = useTranslation('credit');
+  const { user } = useAuth();
+  return <WalletPageContent key={String(user?.id || 'guest')} />;
+}
+
+function WalletPageContent() {
+  const { t, i18n } = useTranslation('credit');
+  const language = i18n.resolvedLanguage || i18n.language || 'en';
+  const money = (value, code) => formatStatementMoney(recordedMinor(value), code, language);
   const [searchParams] = useSearchParams();
   // Group 13 Slice 4b (657): the Credit page's pending top-ups list links
   // here with ?topupId=<id>; the top-up panel loads that record.
   const initialTopupId = searchParams.get('topupId') || null;
-  const [account, setAccount] = useState(null);
+  const [accountRecord, setAccount] = useState(null);
   const [accounts, setAccounts] = useState([]);
   const [selectedCurrency, setSelectedCurrency] = useState(null);
-  const [accountDetails, setAccountDetails] = useState(null);
+  const [detailsRecord, setAccountDetails] = useState(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [railStatus, setRailStatus] = useState(null);
   const [restaurantWalletCount, setRestaurantWalletCount] = useState(null);
   const [bonusBalances, setBonusBalances] = useState([]);
+  const [bonusError, setBonusError] = useState(false);
+  const [bonusRetry, setBonusRetry] = useState(0);
+  // D-3140: secondary reads fail named per section; stale rows stay.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => (prev[section] ? { ...prev, [section]: false } : prev));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const loadRequestRef = useRef(0);
+  const currencyRef = useRef(null);
 
   const load = useCallback(async ({ quiet = false, currencyCode } = {}) => {
     const requestId = ++loadRequestRef.current;
@@ -70,27 +94,50 @@ export default function WalletPage() {
     else setLoading(true);
     if (isCurrentRequest()) setLoadError(null);
     try {
-      const existingAccounts = await listOxsteedCreditAccounts().catch(() => []);
+      const accountsSettled = await listOxsteedCreditAccounts()
+        .then((value) => ({ value, error: false }))
+        .catch(() => ({ value: null, error: true }));
+      if (!isCurrentRequest()) return;
+      if (accountsSettled.error) markSectionError('accounts'); else clearSectionError('accounts');
+      const existingAccounts = Array.isArray(accountsSettled.value) ? accountsSettled.value : [];
       let preferredCurrency = currencyCode
-        || existingAccounts.find((item) => item.currencyCode === selectedCurrency)?.currencyCode
+        || (accountsSettled.error ? currencyRef.current : null)
+        || existingAccounts.find((item) => item.currencyCode === currencyRef.current)?.currencyCode
         || existingAccounts[0]?.currencyCode
         || null;
       if (!preferredCurrency) {
-        const home = await getTopupCurrency().catch(() => null);
-        preferredCurrency = home?.currencyCode || null;
+        const homeSettled = await getTopupCurrency()
+          .then((value) => ({ value, error: false }))
+          .catch(() => ({ value: null, error: true }));
+        if (!isCurrentRequest()) return;
+        if (homeSettled.error) markSectionError('home'); else clearSectionError('home');
+        preferredCurrency = homeSettled.value?.currencyCode || null;
       }
-      const [accountResult, railResult] = await Promise.all([
-        preferredCurrency ? getOxsteedCreditAccount({ currencyCode: preferredCurrency }).catch(() => null) : Promise.resolve(null),
-        getOxsteedCreditStatus().catch(() => null),
+      const settle = (promise) => promise
+        .then((value) => ({ value, error: false }))
+        .catch(() => ({ value: null, error: true }));
+      const [accountSettled, railSettled] = await Promise.all([
+        preferredCurrency ? settle(getOxsteedCreditAccount({ currencyCode: preferredCurrency })) : Promise.resolve({ value: null, error: false }),
+        settle(getOxsteedCreditStatus()),
       ]);
       if (!isCurrentRequest()) return;
-      setAccounts(Array.isArray(existingAccounts) ? existingAccounts : []);
-      setSelectedCurrency(accountResult?.currencyCode || preferredCurrency);
-      setAccount(accountResult);
-      setRailStatus(railResult);
+      const accountMismatch = accountSettled.value && accountSettled.value.currencyCode !== preferredCurrency;
+      if (accountSettled.error || accountMismatch) markSectionError('account'); else clearSectionError('account');
+      if (railSettled.error) markSectionError('rail'); else clearSectionError('rail');
+      if (!accountsSettled.error) setAccounts(Array.isArray(existingAccounts) ? existingAccounts : []);
+      currencyRef.current = preferredCurrency;
+      setSelectedCurrency(preferredCurrency);
+      // Stale account and rail status stay visible under the warning;
+      // a failed read never renders as a zero balance, an active
+      // account, or an enabled rail.
+      if (!accountSettled.error && !accountMismatch) setAccount(accountSettled.value);
+      if (!railSettled.error) setRailStatus(railSettled.value);
       if (preferredCurrency) getOxsteedCreditAccountDetails({ currencyCode: preferredCurrency }).then((details) => {
-        if (isCurrentRequest()) setAccountDetails(details);
-      }).catch(() => { /* details are non-critical */ });
+        if (!isCurrentRequest()) return;
+        if (details && details.currencyCode !== preferredCurrency) { markSectionError('details'); return; }
+        setAccountDetails(details); clearSectionError('details');
+      }).catch(() => { if (isCurrentRequest()) markSectionError('details'); });
+      else setAccountDetails(null);
     } catch (error) {
       if (isCurrentRequest()) {
         const message = safeCreditErrorMessage(error, t('errorLoad'));
@@ -103,7 +150,7 @@ export default function WalletPage() {
         setRefreshing(false);
       }
     }
-  }, [t, selectedCurrency]);
+  }, [t]);
 
   useEffect(() => {
     load();
@@ -119,25 +166,34 @@ export default function WalletPage() {
           setBonusBalances((data?.balances || []).filter(
             (b) => Number(b.spendableMinor) > 0 || Number(b.pendingMinor) > 0,
           ));
+          setBonusError(false);
         }
       })
-      .catch(() => {});
+      .catch(() => { if (!cancelled) setBonusError(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [bonusRetry]);
 
   useAppResume(() => load({quiet:true}));
 
   const changeCurrency = (event) => {
     const currencyCode = event.target.value;
+    currencyRef.current = currencyCode;
     setSelectedCurrency(currencyCode);
+    setDetailsOpen(false);
     load({ quiet: true, currencyCode });
   };
 
-  const currency = account?.currencyCode || selectedCurrency || accounts[0]?.currencyCode || null;
-  const accountStatus = account?.status || 'active';
-  const balanceCents = Number(account?.balanceCents || 0);
-  const reservedCents = Number(account?.reservedCents || 0);
-  const availableCents = Number(account?.availableBalanceCents ?? Math.max(0, balanceCents - reservedCents));
+  const currency = selectedCurrency;
+  // A failed currency switch may preserve same-scope stale rows, but must
+  // never relabel an old balance or detail record as the requested currency.
+  const account = accountRecord?.currencyCode === currency ? accountRecord : null;
+  const accountDetails = detailsRecord?.currencyCode === currency
+    && (!account || !detailsRecord?.accountId || detailsRecord.accountId === account.accountId) ? detailsRecord : null;
+  const accountStatus = account?.status || null;
+  const balanceCents = recordedMinor(account?.balanceCents);
+  const reservedCents = recordedMinor(account?.reservedCents);
+  const availableCents = recordedMinor(account?.availableBalanceCents)
+    ?? (balanceCents != null && reservedCents != null ? Math.max(0, balanceCents - reservedCents) : null);
 
   return (
     <>
@@ -147,7 +203,7 @@ export default function WalletPage() {
         noIndex
       />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-wallet">
         <div className="ox-credit-shell">
           <header className="ox-credit-hero">
             <div>
@@ -166,6 +222,8 @@ export default function WalletPage() {
 
           <CreditWindDownBanner />
 
+          {(sectionErrors.accounts || sectionErrors.home) && <SectionLoadError compact onRetry={() => load({ quiet: true })} />}
+          {sectionErrors.rail && <SectionLoadError compact onRetry={() => load({ quiet: true })} />}
           {railStatus && !railStatus.enabled && <section className="ox-credit-rail-note" role="status"><AlertCircle size={19} /><div><strong>{t('pausedTitle')}</strong><span>{t('pausedBody')}</span></div></section>}
 
           <section aria-label={t('balancesTitle')}>
@@ -176,25 +234,33 @@ export default function WalletPage() {
               </div>
             </div>
             <div className="ox-credit-balance-strip">
-              <div className="ox-credit-balance-card">
-                {loading ? (
+              <div className="ox-credit-balance-card cc-platform-balance">
+                {loading || (refreshing && !account) ? (
                   <div className="ox-credit-loading" role="status" aria-live="polite">{t('loadingAccount')}</div>
-                ) : loadError && !account ? (
-                  <div className="ox-credit-error-panel" role="alert"><AlertCircle size={20} /><strong>{t('errorLoad')}</strong><span>{loadError}</span></div>
+                ) : (loadError || sectionErrors.account) && !account ? (
+                  <div className="ox-credit-error-panel" role="alert"><AlertCircle size={20} /><strong>{t('errorLoad')}</strong>{loadError ? <span>{loadError}</span> : null}<SectionLoadError compact onRetry={() => load({ quiet: true })} /></div>
+                ) : !account ? (
+                  <p role="status" className="ox-credit-panel-copy">{t('statements.noAccounts')}</p>
                 ) : (
                   <>
                     <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('balance')}</span><strong>{money(balanceCents, currency)}</strong></div><span className={`ox-credit-status ${accountStatus === 'active' ? 'active' : ''}`}>{creditStatusLabel(accountStatus, t)}</span></div>
                     <div className="ox-credit-balance-grid"><div><span>{t('availableToSpend')}</span><strong>{money(availableCents, currency)}</strong></div><div><span>{t('reserved')}</span><strong>{money(reservedCents, currency)}</strong></div><div><span>{t('currency')}</span><strong>{currency}</strong></div></div>
+                    {account && <Link to={`/statements?statementRecord=oxsteedCredit&currency=${encodeURIComponent(currency)}`} className="ox-credit-detail-link">{t('statements.link')} <ArrowUpRight size={14} /></Link>}
                     <Link to="/oxsteed-credit" className="ox-credit-detail-link">{t('manageOxsteedCredit')} <ArrowUpRight size={14} /></Link>
                   </>
                 )}
               </div>
-              {bonusBalances.length > 0 && (
+              {bonusError && (
                 <div className="ox-credit-balance-card">
+                  <SectionLoadError compact onRetry={() => setBonusRetry((n) => n + 1)} />
+                </div>
+              )}
+              {bonusBalances.length > 0 && (
+                <div className="ox-credit-balance-card cc-cashback-balance">
                   {bonusBalances.map((b) => (
                     <div key={b.currencyCode}>
-                      <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(Number(b.spendableMinor) || 0, b.currencyCode)}</strong></div></div>
-                      <p className="ox-credit-panel-copy">{t('cashback.walletSummaryLine', { pending: money(Number(b.pendingMinor) || 0, b.currencyCode) })}</p>
+                      <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(b.spendableMinor, b.currencyCode)} <small className="cc-currency-code">{b.currencyCode}</small></strong></div></div>
+                      <p className="ox-credit-panel-copy">{t('cashback.walletSummaryLine', { pending: money(b.pendingMinor, b.currencyCode) })}</p>
                       {Number(b.negativeOffsetMinor) > 0 ? <p className="ox-credit-panel-copy">{t('cashback.negativeOffset', { amount: money(Number(b.negativeOffsetMinor), b.currencyCode) })}</p> : null}
                     </div>
                   ))}
@@ -202,28 +268,31 @@ export default function WalletPage() {
                 </div>
               )}
               <div className="ox-credit-balance-card ox-credit-balance-card--restaurant">
-                <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><Store size={23} /></span><div><span>{t('restaurantWalletsTitle')}</span><strong>{restaurantWalletCount == null ? '—' : t('walletsCount', { count: restaurantWalletCount })}</strong></div></div>
+                <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><Store size={23} /></span><div><span>{t('restaurantWalletsTitle')}</span><strong>{restaurantWalletCount == null ? '—' : t(restaurantWalletCount === 1 ? 'walletsCount' : 'walletsCount_plural', { count: restaurantWalletCount })}</strong></div></div>
                 <p className="ox-credit-panel-copy">{t('restaurantCreditCardCopy')}</p>
                 <a href="#restaurant-credit" className="ox-credit-detail-link">{t('viewRestaurantCredits')} <ArrowUpRight size={14} /></a>
               </div>
             </div>
           </section>
 
-          {!loading && account && railStatus?.enabled !== false && accountStatus === 'active' && (
+          {sectionErrors.account && account ? <SectionLoadError compact onRetry={() => load({ quiet: true })} /> : null}
+          {!loading && !refreshing && account && !sectionErrors.account && !sectionErrors.rail && railStatus?.enabled === true && accountStatus === 'active' && (
             <OxsteedCreditTopupPanel currency={currency} initialTopupId={initialTopupId} onCredited={() => load({ quiet: true })} />
           )}
 
           {/* P3-10-F05: identity-verification path for users blocked at tier 0. */}
-          {!loading && account && railStatus?.enabled !== false && (
+          {!loading && !refreshing && account && !sectionErrors.account && !sectionErrors.rail && railStatus?.enabled === true && (
             <IdentityVerificationPanel currency={currency} />
           )}
 
+          {sectionErrors.details && !accountDetails ? <SectionLoadError compact onRetry={() => load({ quiet: true })} /> : null}
           {accountDetails && (
             <section className="ox-credit-panel ox-credit-details-panel" aria-labelledby="wallet-details-heading">
               <button type="button" className="ox-credit-details-toggle" onClick={() => setDetailsOpen((open) => !open)} aria-expanded={detailsOpen}>
                 <span id="wallet-details-heading">{t('accountDetails')}</span>
                 <ArrowUpRight size={16} className={detailsOpen ? 'ox-credit-details-open' : ''} />
               </button>
+              {sectionErrors.details ? <SectionLoadError compact onRetry={() => load({ quiet: true })} /> : null}
               {detailsOpen && (
                 <dl className="ox-credit-details-list">
                   <div><dt>{t('lastStatementBalance')}</dt><dd>{accountDetails.lastStatement ? money(accountDetails.lastStatement.balanceCents, currency) : '—'}</dd></div>
@@ -238,8 +307,8 @@ export default function WalletPage() {
           )}
 
           <WalletRestaurantWallets onWalletsLoaded={setRestaurantWalletCount} />
-          <CreditDisclosuresPanel currency={selectedCurrency} />
-          <CreditWageConsentPanel standalone currency={selectedCurrency} />
+          {currency && <CreditDisclosuresPanel key={currency} currency={currency} />}
+          {currency && <CreditWageConsentPanel standalone key={currency} currency={currency} />}
           <CreditCashoutPanel />
           <CreditWindDownDestinations />
           <CreditErasurePanel />

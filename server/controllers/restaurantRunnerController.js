@@ -14,6 +14,8 @@ const runnerOffline = require('../services/runnerOffline');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
 const runnerActor = require('../services/runnerActor');
+const runnerBond = require('../services/runnerBond');
+const tier = require('../services/runnerIndependentTier');
 const runnerTaskFactory = require('../services/runnerTaskFactory');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
@@ -347,6 +349,7 @@ exports.createTask = async (req, res, next) => {
         throw new AppError('A store is required when creating a runner task', 400, 'invalid_location_id');
       }
     }
+    let assigneeTier = null;
     if (assignedTo) {
       // D-2437: one assignee truth. A member with a runner-work
       // permission, or an independent eligible for this job; nobody is
@@ -356,7 +359,7 @@ exports.createTask = async (req, res, next) => {
         ? { cash_collection_required: true, total_cents: null, currency_code: restaurant.currency_code || null }
         : { cash_collection_required: false, currency_code: restaurant.currency_code || null });
       try {
-        await runnerActor.assertAssigneeCanWork(pool, restaurant, assignedTo, { offer });
+        assigneeTier = await runnerActor.assertAssigneeCanWork(pool, restaurant, assignedTo, { offer });
       } catch (err) {
         if (err && err.code === 'runner_not_eligible') {
           throw new AppError('Validation failed', 400, 'validation_failed', {
@@ -377,23 +380,36 @@ exports.createTask = async (req, res, next) => {
     // there. The transaction holds the factory advisory lock to commit.
     let task;
     try {
-      task = await withTransaction(pool, (client) => runnerTaskFactory.createRunnerTask(client, {
-        restaurantId,
-        locationId: taskLocationId,
-        foodOrderId,
-        orderReference,
-        stopName,
-        taskType,
-        status: req.body.status,
-        routeWindow: req.body.routeWindow,
-        customerContactRule: req.body.customerContactRule,
-        requiresProof: asBool(req.body.requiresProof),
-        cashCollectionRequired: asBool(req.body.cashCollectionRequired),
-        orderPaymentStatus,
-        notes: req.body.notes,
-        assignedTo,
-        createdBy: req.user.id,
-      }, { returning: runnerContract.TASK_SUMMARY_RETURNING }), 'runnerTaskCreate');
+      task = await withTransaction(pool, async (client) => {
+        const created = await runnerTaskFactory.createRunnerTask(client, {
+          restaurantId,
+          locationId: taskLocationId,
+          foodOrderId,
+          orderReference,
+          stopName,
+          taskType,
+          status: req.body.status,
+          routeWindow: req.body.routeWindow,
+          customerContactRule: req.body.customerContactRule,
+          requiresProof: asBool(req.body.requiresProof),
+          cashCollectionRequired: asBool(req.body.cashCollectionRequired),
+          orderPaymentStatus,
+          notes: req.body.notes,
+          assignedTo,
+          createdBy: req.user.id,
+        }, { returning: runnerContract.TASK_SUMMARY_RETURNING });
+        if (assignedTo && assigneeTier === 'independent'
+          && orderCash?.cash_collection_required) {
+          // D-2681: assignment at creation reserves cover in the same
+          // transaction; insufficient cover rolls the task back.
+          await runnerBond.reserveBondForTask(client, {
+            restaurantId, locationId: created.location_id, taskId: created.id,
+            runnerUserId: assignedTo, actorUserId: req.user.id,
+            amountCents: orderCash.total_cents, currency: orderCash.currency_code,
+          });
+        }
+        return created;
+      }, 'runnerTaskCreate');
     } catch (err) {
       if (err && err.code === 'runner_task_exists') {
         throw new AppError('A delivery runner task already exists for this order', 409, 'runner_task_exists');
@@ -820,6 +836,9 @@ async function applySettlementCorrection(client, {
     });
   }
   await runnerCashLedger.appendLedgerEvents(client, events);
+  await runnerBond.releaseBondForSettlement(client, {
+    settlement: updated, actorUserId,
+  });
   return updated;
 }
 
@@ -1311,7 +1330,7 @@ exports.getDispatchBoard = async (req, res, next) => {
       : '';
     const cashScopeParams = locationScope.mode === 'assigned' ? locationScope.location_ids : null;
 
-    const [{ rows: taskRows }, { rows: rosterRows }, { rows: exceptionRows }, { rows: laneRows }] = await Promise.all([
+    const [{ rows: taskRows }, { rows: rosterRows }, { rows: exceptionRows }, { rows: laneRows }, { rows: independentRows }] = await Promise.all([
       pool.query(
         `SELECT ${runnerContract.RUNNER_TASK_SELECT}
            FROM restaurant_runner_tasks t
@@ -1389,6 +1408,40 @@ exports.getDispatchBoard = async (req, res, next) => {
           GROUP BY t.status`,
         taskParams
       ),
+      // D-2685: independents belong on the board roster. Revoked
+      // standing stays unseen; suspended/paused stay visible with
+      // named blockers so custody and balances are never stranded.
+      pool.query(
+        `SELECT o.user_id, o.status AS store_status,
+                p.status AS profile_status, p.vehicle_type,
+                p.vehicle_verified_at, p.max_active_jobs, p.max_cash_cents,
+                p.bond_currency, p.bond_available_cents, p.bond_reserved_cents,
+                s.independent_offers_enabled,
+                s.max_cash_cents AS store_max_cash_cents,
+                u.identity_verified, u.id_verified, u.didit_status,
+                NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS display_name,
+                pr.is_online, pr.gps_status, pr.location_id AS presence_location_id,
+                pr.online_since, pr.last_seen_at,
+                (SELECT COUNT(*)::int FROM restaurant_runner_tasks t
+                  WHERE t.restaurant_id = $1 AND t.assigned_to = o.user_id
+                    AND t.status IN ('Assigned','Ready','Picked up','En route','Issue')) AS active_custody,
+                (SELECT COALESCE(SUM(GREATEST(st.cash_collected_cents - st.cash_remitted_cents,0)),0)::bigint
+                   FROM restaurant_runner_settlements st
+                  WHERE st.restaurant_id = $1 AND st.runner_user_id = o.user_id
+                    AND st.status IN ('pending','approved','disputed')) AS cash_outstanding_cents
+           FROM restaurant_runner_independent_store_optins o
+           JOIN restaurant_runner_independent_profiles p ON p.user_id = o.user_id
+           JOIN users u ON u.id = o.user_id
+           LEFT JOIN restaurant_runner_independent_store_settings s
+             ON s.restaurant_id = o.restaurant_id
+           LEFT JOIN restaurant_runner_presence pr
+             ON pr.restaurant_id = $1 AND pr.runner_user_id = o.user_id
+          WHERE o.restaurant_id = $1
+            AND o.status <> 'revoked' AND p.status <> 'revoked'
+          ORDER BY display_name ASC NULLS LAST
+          LIMIT 200`,
+        [restaurantId]
+      ),
     ]);
 
     // Only people who can actually work runner tasks are assignable;
@@ -1405,9 +1458,11 @@ exports.getDispatchBoard = async (req, res, next) => {
     }));
     // Phase 5 (D-2341..D-2344): advisory optimization only. Suggestions
     // never assign; the manager still uses the existing dispatch action.
+    const memberIds = new Set(rosterRows.map((row) => String(row.user_id)));
     const roster = rosterRows.map((row, index) => ({
       user_id: row.user_id,
       role: row.role,
+      tier: 'employee',
       can_take_runner_work: rosterEligibility[index],
       display_name: row.display_name || null,
       presence: runnerDispatch.projectPresence(
@@ -1416,6 +1471,43 @@ exports.getDispatchBoard = async (req, res, next) => {
       active_custody: Number(row.active_custody || 0),
       cash_outstanding_cents: Number(row.cash_outstanding_cents || 0),
     }));
+    for (const row of independentRows) {
+      if (memberIds.has(String(row.user_id))) continue;
+      const evaluation = tier.evaluateIndependentEligibility({
+        profile: {
+          status: row.profile_status,
+          vehicle_type: row.vehicle_type,
+          vehicle_verified_at: row.vehicle_verified_at,
+          max_active_jobs: row.max_active_jobs,
+          max_cash_cents: row.max_cash_cents,
+          bond_currency: row.bond_currency,
+          bond_available_cents: row.bond_available_cents,
+          bond_reserved_cents: row.bond_reserved_cents,
+        },
+        store: { status: row.store_status },
+        settings: {
+          independent_offers_enabled: row.independent_offers_enabled === true,
+          max_cash_cents: row.store_max_cash_cents,
+        },
+        user: row,
+      });
+      roster.push({
+        user_id: row.user_id,
+        role: 'independent_runner',
+        tier: 'independent',
+        can_take_runner_work: evaluation.eligible,
+        independent_blockers: evaluation.blockers,
+        bond_currency: row.bond_currency || null,
+        bond_free_cents: evaluation.limits.bond_free_cents,
+        bond_reserved_cents: evaluation.limits.bond_reserved_cents,
+        display_name: row.display_name || null,
+        presence: runnerDispatch.projectPresence(
+          row.last_seen_at ? { ...row, location_id: row.presence_location_id } : null
+        ),
+        active_custody: Number(row.active_custody || 0),
+        cash_outstanding_cents: Number(row.cash_outstanding_cents || 0),
+      });
+    }
     const tasks = taskRows.map((row) => ({
       ...runnerContract.projectRunnerTask(row, {
         canManage: true, userId: req.user.id,

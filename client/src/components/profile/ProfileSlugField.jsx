@@ -125,16 +125,16 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
     : null;
 
   const statusColor =
-    status === 'available' ? 'text-emerald-500'
-    : status === 'taken' || status === 'invalid' ? 'text-red-500'
-    : 'text-gray-400';
+    status === 'available' ? 'text-fg-emerald-muted'
+    : status === 'taken' || status === 'invalid' ? 'text-fg-red-muted'
+    : 'text-fg-gray-muted';
 
   return (
     <div className="profile-slug-field">
       <label className="block text-sm font-semibold mb-1">
-        {t('profileSlug.title', { defaultValue: 'Profile link' })}
+        {t('profileSlug.title')}
       </label>
-      <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+      <p className="text-xs text-fg-gray-muted dark:text-gray-400 mb-2">
         {t('profileSlug.description', {
           defaultValue: 'Pick a short, memorable link for your public profile. First come, first served.',
         })}
@@ -142,13 +142,13 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
 
       <div className="flex items-stretch gap-2">
         <div className="flex items-stretch flex-1 rounded-lg border border-gray-300 dark:border-gray-600 overflow-hidden focus-within:ring-2 focus-within:ring-teal-500">
-          <span className="px-3 flex items-center bg-gray-100 dark:bg-gray-700 text-gray-500 text-sm font-mono select-none">
+          <span className="px-3 flex items-center bg-gray-100 dark:bg-gray-700 text-fg-gray-muted text-sm font-mono select-none">
             {typeof window !== 'undefined' ? window.location.host : ''}{prefix}
           </span>
           <input
             value={value}
             onChange={handleChange}
-            placeholder={t('profileSlug.placeholder', { defaultValue: 'your-name' })}
+            placeholder={t('profileSlug.placeholder')}
             maxLength={64}
             autoComplete="off"
             spellCheck={false}
@@ -164,11 +164,11 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
           type="button"
           onClick={handleSave}
           disabled={!dirty || status !== 'available' || saving}
-          className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-sm font-semibold transition" data-track="ui.3e2df510b4.1"
+          className="px-4 py-2 rounded-lg bg-solid-teal hover:bg-solid-teal-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid text-sm font-semibold transition" data-track="ui.3e2df510b4.1"
         >
           {saving
-            ? t('profileSlug.saving', { defaultValue: 'Saving…' })
-            : t('profileSlug.save', { defaultValue: 'Save' })}
+            ? t('profileSlug.saving')
+            : t('profileSlug.save')}
         </button>
       </div>
 
@@ -176,12 +176,12 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
       {status === 'available' && (
         <p className="mt-1.5 text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
           <Link2 className="w-3.5 h-3.5" />
-          {t('profileSlug.available', { defaultValue: 'This link is available!' })}
+          {t('profileSlug.available')}
         </p>
       )}
       {status === 'taken' && (
         <p className="mt-1.5 text-xs text-red-600 dark:text-red-400">
-          {t('profileSlug.taken', { defaultValue: 'That link is taken. Try one of these:' })}
+          {t('profileSlug.taken')}
         </p>
       )}
       {status === 'invalid' && reasonLabel && (
@@ -204,7 +204,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
               key={s}
               type="button"
               onClick={() => applySuggestion(s)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-900/30 border border-teal-200 dark:border-teal-700 text-teal-700 dark:text-teal-300 text-xs font-mono hover:bg-teal-100 dark:hover:bg-teal-900/60 transition" data-track="ui.3e2df510b4.2"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-teal-50 dark:bg-teal-900/30 border border-line-teal-200 dark:border-teal-700 text-teal-700 dark:text-teal-300 text-xs font-mono hover:bg-teal-100 dark:hover:bg-teal-900/60 transition" data-track="ui.3e2df510b4.2"
             >
               <Sparkles className="w-3 h-3" />
               {s}
@@ -215,8 +215,8 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
 
       {/* Current link */}
       {initialSlug && !dirty && (
-        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-          {t('profileSlug.current', { defaultValue: 'Your current link:' })}{' '}
+        <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">
+          {t('profileSlug.current')}{' '}
           <a
             href={`${prefix}${initialSlug}`}
             target="_blank"
@@ -228,7 +228,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
         </p>
       )}
       {slugUpdatedAt && (
-        <p className="mt-1 text-[11px] text-gray-400">
+        <p className="mt-1 text-[11px] text-fg-gray-muted">
           {t('profileSlug.lastChanged', {
             defaultValue: 'Last changed {{date}}',
             date: new Date(slugUpdatedAt).toLocaleDateString(),

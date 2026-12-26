@@ -2,16 +2,17 @@ import api from './axios';
 import { setCsrfToken, clearCsrfToken } from './csrfToken';
 import { createAdminChallengeHandler } from './adminChallenge.mjs';
 import { withCrossTabRefreshLock } from './authRefreshCoordinator';
-import { isTransientRefreshFailure } from './authRefreshPolicy';
+import { isDefinitiveSessionFailure } from './authRefreshPolicy';
 import { clearSupportChatStorage } from '../lib/supportChatStorage';
 import { advanceAuthEpoch, currentAuthEpoch, isCurrentAuthEpoch, assertCurrentAuthEpoch, isCredentialRequest } from './authSessionEpoch';
 import { broadcastAuthSession } from './authSessionSync';
-import { readSessionStorage } from '../utils/sessionStorage';
+import { readSessionStorage, removeSessionStorage } from '../utils/sessionStorage';
 import { readLocalStorage, writeLocalStorage, removeLocalStorage } from '../utils/localStorage';
 
 const ACCESS_TOKEN_KEY = 'accessToken';
 const REFRESH_TOKEN_KEY = 'refreshToken';
 const USER_KEY = 'user';
+const SESSION_HINT_KEY = 'oxs:session-hint';
 
 function setStoredAccessToken(_token) {
   // The access token is set as an httpOnly cookie by the server on
@@ -37,15 +38,38 @@ function setStoredUser(user) {
   }
 }
 
+// One session truth (D-2481): a minimal, non-credential hint that this
+// browser established a session. It separates a pure guest (no hint: a
+// transient probe failure stays guest and public pages keep working) from
+// a signed-in browser whose verification is temporarily unavailable (hint:
+// show session recovery, never a false sign-out). The hint carries no
+// token and grants nothing; the httpOnly cookie stays authoritative.
+export function hasSessionHint() {
+  return Boolean(readLocalStorage(SESSION_HINT_KEY) || readLocalStorage(USER_KEY));
+}
+
+export function markSessionHint(userId) {
+  if (userId != null) writeLocalStorage(SESSION_HINT_KEY, String(userId));
+}
+
+export function clearSessionHint() {
+  removeLocalStorage(SESSION_HINT_KEY);
+}
+
 function clearStoredSession({ broadcast = true, reason = 'session-cleared' } = {}) {
   clearCsrfToken();
   advanceAuthEpoch();
   removeLocalStorage(ACCESS_TOKEN_KEY);
   removeLocalStorage(REFRESH_TOKEN_KEY);
   removeLocalStorage(USER_KEY);
+  clearSessionHint();
   // Support chat history can quote balances and payouts; never leave it for
-  // the next person on a shared device.
+  // the next person on a shared device. The guest support conversation in
+  // sessionStorage is the same class: a signed-in person's guest ticket
+  // must not resurface for the next person after sign-out (D-2765).
   clearSupportChatStorage();
+  removeSessionStorage('oxs:guest-support-id');
+  removeSessionStorage('oxs:guest-support-token');
   delete api.defaults.headers.common.Authorization;
   if (broadcast) broadcastAuthSession({ type: 'session-cleared', reason });
 }
@@ -63,6 +87,7 @@ function persistSessionPayload(data = {}, { sessionTransition = true } = {}) {
 
   if (data.user) {
     setStoredUser(data.user);
+    markSessionHint(data.user.id);
   }
 }
 
@@ -152,6 +177,26 @@ api.interceptors.response.use(
   async (error) => {
     handleAdminChallenge(error);
     const originalRequest = error.config;
+    // Capture CSRF from error responses too: attachCsrfToken runs before
+    // validation, so a 403 carries the session's current token.
+    const errorCsrf = error.response?.headers?.['x-csrf-token'];
+    if (errorCsrf) setCsrfToken(errorCsrf);
+    // D-2763: CSRF bootstrap race. After a reload the in-memory token is
+    // empty until the first authenticated response; a mutation (including
+    // the refresh POST itself) that fires first used to 403 and, on the
+    // refresh path, clear the session. The server rejected the request
+    // before any handler ran, so replaying it once with the captured
+    // token is safe and never duplicates a write.
+    const csrfCode = error.response?.data?.code;
+    if (
+      error.response?.status === 403
+      && (csrfCode === 'csrf_missing' || csrfCode === 'csrf_invalid'
+        || /^CSRF token (missing|invalid)$/.test(error.response?.data?.error || ''))
+      && originalRequest && !originalRequest._csrfRetry && errorCsrf
+    ) {
+      originalRequest._csrfRetry = true;
+      return api(originalRequest);
+    }
 
     if (!originalRequest) {
       return Promise.reject(error);
@@ -171,6 +216,18 @@ api.interceptors.response.use(
       const waitMs = Number.isFinite(retryAfter) ? Math.min(Math.max(retryAfter * 1000, 250), 2000) : 750;
       await new Promise((resolve) => setTimeout(resolve, waitMs));
       return api(originalRequest);
+    }
+
+    // D-2481: a pure guest has no session to refresh. A no_token 401 with
+    // no session hint is the honest guest answer; refreshing would burn
+    // the auth-session budget on every public page load and, once rate
+    // limited, take guest home and cart down with it.
+    if (
+      error.response?.status === 401
+      && error.response?.data?.code === 'no_token'
+      && !hasSessionHint()
+    ) {
+      return Promise.reject(error);
     }
 
     if (
@@ -200,12 +257,14 @@ api.interceptors.response.use(
       // httpOnly cookie carries the fresh access token.
       const { Authorization, ...restHeaders } = originalRequest.headers || {};
       originalRequest.headers = restHeaders;
+      // Rotation changed the CSRF session; allow one fresh bootstrap retry.
+      delete originalRequest._csrfRetry;
 
       return api(originalRequest);
     } catch (refreshError) {
       // Keep the refresh token for transient outages so a visible retry can
       // recover the current page once the API/database is healthy again.
-      if (isCurrentAuthEpoch(epoch) && !isTransientRefreshFailure(refreshError)) {
+      if (isCurrentAuthEpoch(epoch) && isDefinitiveSessionFailure(refreshError)) {
         // B6 (D-1013): an idle-timed-out admin sees why on the login page.
         if (refreshError?.response?.data?.code === 'idle_timeout' && typeof window !== 'undefined') {
           try { window.sessionStorage.setItem('oxsteed:idle-signout', '1'); } catch (_) { /* ignore */ }

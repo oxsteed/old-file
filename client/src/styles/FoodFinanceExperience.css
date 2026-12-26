@@ -1,0 +1,191 @@
+/* Restaurant / credit / statement experience. Opt in only on existing
+ * authorized finance body, keeping account identities and scopes distinct.
+ * This visual foundation does not define or calculate financial amounts. */
+.food-experience--finance {
+  --food-display: var(--food-body);
+  --food-heading-size: clamp(1.8rem, 3vw, 2.6rem);
+  --food-section-size: clamp(1.2rem, 2vw, 1.55rem);
+  --food-finance-gap: clamp(.75rem, 1.5vw, 1.1rem);
+  --food-finance-pad: clamp(.9rem, 1.8vw, 1.25rem);
+  --finance-ok-bg: #e4f5e9;
+  --finance-ok-fg: #166534;
+  --finance-pending-bg: #fff0d4;
+  --finance-pending-fg: #854d0e;
+  --finance-alert-bg: #fbe8e6;
+  --finance-alert-fg: #991b1b;
+  --finance-info-bg: #e7eefc;
+  --finance-info-fg: #1e40af;
+  --food-control-height: 44px;
+  --food-control-radius: 8px;
+  --food-panel-radius: 12px;
+  color: var(--food-ink);
+  min-width: 0;
+}
+html.dark .food-experience--finance,
+html[data-theme=dark] .food-experience--finance {
+  --finance-ok-bg: #17432d;
+  --finance-ok-fg: #bbf7d0;
+  --finance-pending-bg: #503714;
+  --finance-pending-fg: #fde68a;
+  --finance-alert-bg: #532229;
+  --finance-alert-fg: #fecaca;
+  --finance-info-bg: #1f395f;
+  --finance-info-fg: #bfdbfe;
+}
+.food-experience--finance .food-finance-heading {
+  color: var(--food-ink);
+  font: 700 var(--food-heading-size)/1.15 var(--food-body);
+  margin: 0 0 .5rem;
+  overflow-wrap: anywhere;
+}
+.food-experience--finance .food-finance-section {
+  color: var(--food-ink);
+  font-size: var(--food-section-size);
+  line-height: 1.3;
+  font-weight: 700;
+  margin-block: 0 .65rem;
+  overflow-wrap: anywhere;
+}
+.food-experience--finance .food-finance-muted {
+  color: var(--food-muted);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+.food-experience--finance .food-finance-panel {
+  min-width: 0;
+  color: var(--food-ink);
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  box-shadow: var(--food-panel-shadow);
+  padding: var(--food-finance-pad);
+}
+.food-experience--finance .food-finance-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px),1fr));
+  gap: var(--food-finance-gap);
+  min-width: 0;
+}
+.food-experience--finance .food-finance-metric {
+  min-width: 0;
+  padding: var(--food-finance-pad);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  background: var(--food-surface);
+  color: var(--food-ink);
+}
+.food-experience--finance .food-finance-metric :is(dt,.food-finance-metric-label) {
+  color: var(--food-muted);
+  font-weight: 600;
+  font-size: .9rem;
+}
+.food-experience--finance .food-finance-metric :is(dd,.food-finance-amount) {
+  margin: .45rem 0 0;
+  font-size: clamp(1.35rem, 2.4vw, 2rem);
+  font-weight: 750;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.food-experience--finance .food-finance-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.food-experience--finance .food-finance-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem;
+  min-width: 0;
+}
+.food-experience--finance .food-finance-stack {
+  display: grid;
+  gap: var(--food-finance-gap);
+  min-width: 0;
+}
+.food-experience--finance .food-finance-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .65rem;
+  border: 1px solid var(--food-border);
+  border-radius: 999px;
+  background: var(--food-bg);
+  color: var(--food-ink);
+  font-size: .8rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.food-experience--finance .food-finance-status[data-tone=ok] { background: var(--finance-ok-bg); color: var(--finance-ok-fg); }
+.food-experience--finance .food-finance-status[data-tone=pending] { background: var(--finance-pending-bg); color: var(--finance-pending-fg); }
+.food-experience--finance .food-finance-status[data-tone=alert] { background: var(--finance-alert-bg); color: var(--finance-alert-fg); }
+.food-experience--finance .food-finance-status[data-tone=info] { background: var(--finance-info-bg); color: var(--finance-info-fg); }
+.food-experience--finance .food-finance-table-wrap {
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  max-width: 100%;
+  min-width: 0;
+}
+.food-experience--finance .food-finance-table-wrap table,
+.food-experience--finance table.food-finance-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.food-experience--finance .food-finance-table-wrap :is(th,td),
+.food-experience--finance .food-finance-table :is(th,td) {
+  text-align: start;
+  padding: .7rem .65rem;
+  border-block-end: 1px solid var(--food-border);
+}
+.food-experience--finance .food-finance-table-wrap th,
+.food-experience--finance .food-finance-table th {
+  font-size: .82rem;
+  color: var(--food-muted);
+  background: var(--food-bg);
+  font-weight: 650;
+}
+.food-experience--finance :is(th,td).food-finance-amount {
+  text-align: end;
+  white-space: nowrap;
+}
+.food-experience--finance .food-finance-detail {
+  display: grid;
+  gap: .65rem;
+  min-width: 0;
+}
+.food-experience--finance .food-finance-detail > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .4rem;
+  border-block-end: 1px solid var(--food-border);
+  padding-block: .5rem;
+}
+.food-experience--finance .food-finance-detail dt { color: var(--food-muted); }
+.food-experience--finance .food-finance-detail dd { color: var(--food-ink); margin: 0; overflow-wrap: anywhere; }
+.food-experience--finance .food-finance-field {
+  min-block-size: 44px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: max(16px,.9rem);
+}
+.food-experience--finance .food-finance-control {
+  min-height: 44px;
+  min-width: 44px;
+  border-radius: var(--food-control-radius);
+}
+.food-experience--finance :is(.food-finance-control,.food-finance-field):focus-visible {
+  outline: 2px solid var(--food-accent-text);
+  outline-offset: 3px;
+}
+@media (max-width:600px) {
+  .food-experience--finance .food-finance-toolbar > * { max-width: 100%; }
+  .food-experience--finance .food-finance-summary { grid-template-columns: repeat(auto-fit,minmax(min(100%,150px),1fr)); }
+  .food-experience--finance .food-finance-detail > div { align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-experience--finance :is(.food-finance-panel,.food-finance-control,.food-finance-status) { transition: none; animation: none; }
+}

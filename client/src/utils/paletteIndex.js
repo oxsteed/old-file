@@ -9,6 +9,7 @@ import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } 
 import { CLIENT_PAGE_EXTRAS, CLIENT_ACTIONS } from './paletteRegistry.js';
 import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
 import { navLinkVisible } from './featureAccess.js';
+import { navItemDisplayLabel } from './tenantNavigation.js';
 
 /**
  * Build the client palette's pages and actions for a projection.
@@ -28,19 +29,25 @@ export function buildPaletteIndex(t, projection, { isAdmin = false, featureAcces
   const seen = new Set();
   for (const entry of derivePalettePages(projection, { isAdmin })) {
     if (getLaunchRedirect(entry.to)) continue;
-    const label = t(entry.labelKey);
+    // D-2780: findable by real tenant name plus translated context.
+    const label = navItemDisplayLabel(entry, t, true);
     seen.add(entry.to);
     pages.push({
       id: entry.id,
       path: entry.to,
       label,
-      keywords: `${label} ${entry.to}`,
+      keywords: `${label} ${entry.tenantName || ''} ${t(entry.labelKey, entry.labelParams || undefined)} ${entry.to}`,
       group: 'pages',
     });
   }
   for (const entry of CLIENT_PAGE_EXTRAS) {
     if (seen.has(entry.path) || getLaunchRedirect(entry.path)) continue;
     if (!isPalettePageVisible(entry, allowed)) continue;
+    // D-2901: a featureKey extra is invite-only/graduated surface. Only
+    // a projection that proves allowed=true shows it; while loading the
+    // routes list is empty, so navLinkVisible alone would flash it.
+    if (entry.featureKey
+      && featureAccess?.features?.[entry.featureKey]?.allowed !== true) continue;
     seen.add(entry.path);
     pages.push({
       id: entry.id,

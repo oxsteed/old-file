@@ -86,7 +86,7 @@ exports.list = async (req, res, next) => {
       contentType: photo.content_type,
       sizeBytes: photo.size_bytes,
       createdAt: photo.created_at,
-      url: await getSignedDownloadUrl(photo.object_key, 3600).catch(() => null),
+      url: await getSignedDownloadUrl(photo.object_key, 900).catch(() => null),
     })));
     res.set('Cache-Control', 'no-store');
     res.json({ success: true, photos });

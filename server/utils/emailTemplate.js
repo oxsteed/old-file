@@ -177,9 +177,107 @@ function renderOxSteedEmail(options = {}) {
   // than the preheader covers leaked body text into the snippet. The
   // padding entities fill the preview without showing in the message.
   const preheaderPadding = '&nbsp;&zwnj;'.repeat(40);
-  const html = `<!doctype html><html lang="${language}" dir="${direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><style>u + #body a{color:inherit;}@media (prefers-color-scheme:dark){.email-shell{background:#0f172a!important}.email-card{background:#111827!important}.email-title,.email-text{color:#f8fafc!important}.email-muted{color:#cbd5e1!important}.email-footer{border-color:#334155!important}.email-wordmark{color:#f8fafc!important}.email-detail-label{color:#cbd5e1!important}.email-detail-value{color:#f8fafc!important}.email-details{border-color:#334155!important}.email-code-orange{background:#451a03!important;border-color:#7c2d12!important}.email-code-orange .email-code-label,.email-code-orange .email-code-value{color:#fdba74!important}.email-code-blue{background:#172554!important;border-color:#1e40af!important}.email-code-blue .email-code-label,.email-code-blue .email-code-value{color:#93c5fd!important}.email-code-note{color:#cbd5e1!important}.email-callout-neutral{background:#1e293b!important;border-color:#334155!important}.email-callout-warning{background:#451a03!important;border-color:#7c2d12!important}.email-callout-success{background:#022c22!important;border-color:#065f46!important}.email-callout-danger{background:#450a0a!important;border-color:#7f1d1d!important}.email-callout-title{color:#f8fafc!important}.email-callout-body{color:#cbd5e1!important}}</style></head><body id="body" style="margin:0;padding:0;background:#f4f1ec;color:#0f172a;font-family:Arial,Helvetica,sans-serif;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}${preheaderPadding}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-shell" style="background:#f4f1ec;"><tr><td align="center" style="padding:28px 14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;"><tr><td style="padding:0 8px 14px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle;">${logoHtml}</td><td class="email-wordmark" style="padding-inline-start:10px;vertical-align:middle;color:#0f172a;font-size:20px;font-weight:800;">OxSteed</td></tr></table></td></tr><tr><td class="email-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 4px 16px rgba(15,23,42,.06);"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:32px 30px 10px;"><p style="margin:0 0 10px;color:#c2410c;font-size:12px;font-weight:800;letter-spacing:1.6px;">${escapeHtml(eyebrow)}</p><h1 class="email-title" style="margin:0;color:#0f172a;font-size:28px;line-height:1.2;font-weight:800;">${escapeHtml(title)}</h1></td></tr><tr><td class="email-text" style="padding:10px 30px 30px;color:#334155;">${bodyContent}</td></tr><tr><td class="email-footer" style="padding:20px 30px;border-top:1px solid #e2e8f0;"><p class="email-muted" style="margin:0 0 8px;color:#64748b;font-size:12px;line-height:1.55;">${escapeHtml(footerText)}</p>${postalAddressHtml}${footerLinksHtml}<p class="email-muted" style="margin:0;color:#64748b;font-size:12px;line-height:1.55;"><a href="${escapeHtml(supportUrl)}" style="color:#c2410c;text-decoration:none;">${escapeHtml(footerLabels.support)}</a> &nbsp;·&nbsp; <a href="${escapeHtml(privacyUrl)}" style="color:#c2410c;text-decoration:none;">${escapeHtml(footerLabels.privacy)}</a></p></td></tr></table></td></tr><tr><td class="email-muted" style="padding:14px 8px 0;color:#64748b;font-size:11px;text-align:center;">© ${new Date().getFullYear()} OxSteed</td></tr></table></td></tr></table></body></html>`;
+  // D-2720: marker so the transport boundary can prove a message is
+  // already branded and never double-wrap it (stored outbox payloads
+  // rendered before this marker existed are detected by the shell
+  // class in isBrandedEmailHtml).
+  const html = `<!doctype html><!-- oxsteed-branded-email:v1 --><html lang="${language}" dir="${direction}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><style>u + #body a{color:inherit;}@media (prefers-color-scheme:dark){.email-shell{background:#0f172a!important}.email-card{background:#111827!important}.email-title,.email-text{color:#f8fafc!important}.email-muted{color:#cbd5e1!important}.email-footer{border-color:#334155!important}.email-wordmark{color:#f8fafc!important}.email-detail-label{color:#cbd5e1!important}.email-detail-value{color:#f8fafc!important}.email-details{border-color:#334155!important}.email-code-orange{background:#451a03!important;border-color:#7c2d12!important}.email-code-orange .email-code-label,.email-code-orange .email-code-value{color:#fdba74!important}.email-code-blue{background:#172554!important;border-color:#1e40af!important}.email-code-blue .email-code-label,.email-code-blue .email-code-value{color:#93c5fd!important}.email-code-note{color:#cbd5e1!important}.email-callout-neutral{background:#1e293b!important;border-color:#334155!important}.email-callout-warning{background:#451a03!important;border-color:#7c2d12!important}.email-callout-success{background:#022c22!important;border-color:#065f46!important}.email-callout-danger{background:#450a0a!important;border-color:#7f1d1d!important}.email-callout-title{color:#f8fafc!important}.email-callout-body{color:#cbd5e1!important}}</style></head><body id="body" style="margin:0;padding:0;background:#f4f1ec;color:#0f172a;font-family:Arial,Helvetica,sans-serif;"><div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}${preheaderPadding}</div><table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-shell" style="background:#f4f1ec;"><tr><td align="center" style="padding:28px 14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;"><tr><td style="padding:0 8px 14px;"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="vertical-align:middle;">${logoHtml}</td><td class="email-wordmark" style="padding-inline-start:10px;vertical-align:middle;color:#0f172a;font-size:20px;font-weight:800;">OxSteed</td></tr></table></td></tr><tr><td class="email-card" style="background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;box-shadow:0 4px 16px rgba(15,23,42,.06);"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:32px 30px 10px;"><p style="margin:0 0 10px;color:#c2410c;font-size:12px;font-weight:800;letter-spacing:1.6px;">${escapeHtml(eyebrow)}</p><h1 class="email-title" style="margin:0;color:#0f172a;font-size:28px;line-height:1.2;font-weight:800;">${escapeHtml(title)}</h1></td></tr><tr><td class="email-text" style="padding:10px 30px 30px;color:#334155;">${bodyContent}</td></tr><tr><td class="email-footer" style="padding:20px 30px;border-top:1px solid #e2e8f0;"><p class="email-muted" style="margin:0 0 8px;color:#64748b;font-size:12px;line-height:1.55;">${escapeHtml(footerText)}</p>${postalAddressHtml}${footerLinksHtml}<p class="email-muted" style="margin:0;color:#64748b;font-size:12px;line-height:1.55;"><a href="${escapeHtml(supportUrl)}" style="color:#c2410c;text-decoration:none;">${escapeHtml(footerLabels.support)}</a> &nbsp;·&nbsp; <a href="${escapeHtml(privacyUrl)}" style="color:#c2410c;text-decoration:none;">${escapeHtml(footerLabels.privacy)}</a></p></td></tr></table></td></tr><tr><td class="email-muted" style="padding:14px 8px 0;color:#64748b;font-size:11px;text-align:center;">© ${new Date().getFullYear()} OxSteed</td></tr></table></td></tr></table></body></html>`;
 
   return { html, text: `${title}\n\n${textContent}\n\n${footerText}${businessPostalAddress ? `\n${businessPostalAddress}` : ''}${footerLinksText ? `\n${footerLinksText}` : ''}\n${footerLabels.support}: ${supportUrl}\n${footerLabels.privacy}: ${privacyUrl}`.trim(), language, direction };
+}
+
+// D-2720 (email one-off unification): branding is enforced at the
+// platform transport boundary, not by caller convention. Every message
+// leaving through utils/email sendEmail/sendEmailBatch passes through
+// ensureBrandedEmail, so a sender that builds a raw fragment, a full
+// HTML document, or text only still ships the branded layout with a
+// plain-text part. Subject, provided text, idempotency, headers and
+// attachments are the caller's and are preserved by the transport;
+// only the HTML body is unified here.
+const BRANDED_EMAIL_MARKER = '<!-- oxsteed-branded-email:v1 -->';
+
+function isBrandedEmailHtml(html) {
+  const value = textSafe(html);
+  if (value.includes(BRANDED_EMAIL_MARKER)) return true;
+  // Mail rendered before the marker existed (stored outbox payloads).
+  return value.includes('class="email-shell"') && value.includes('email-wordmark');
+}
+
+// Reduce a caller-built document or fragment to body content that can
+// live inside the branded card: drop the document shell, head, styles
+// and active content; keep inline styles and links. Event handlers and
+// javascript: URLs never survive, even if a caller interpolated user
+// content without escaping.
+function extractEmailBodyHtml(html) {
+  let body = textSafe(html);
+  const bodyMatch = body.match(/<body\b[^>]*>([\s\S]*?)<\/body\s*>/i);
+  if (bodyMatch) body = bodyMatch[1];
+  body = body
+    .replace(/<!doctype[^>]*>/gi, '')
+    .replace(/<head\b[^>]*>[\s\S]*?<\/head\s*>/gi, '')
+    .replace(/<\/?(?:html|body)\b[^>]*>/gi, '')
+    .replace(/<(script|style|iframe|object|embed|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '')
+    .replace(/<(?:link|meta|base)\b[^>]*>/gi, '')
+    .replace(/<\/?form\b[^>]*>/gi, '')
+    .replace(/\son\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(?:href|src)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, '');
+  return body.trim();
+}
+
+function emailTitleFromSubject(subject) {
+  const title = textSafe(subject).replace(/\s+/g, ' ').trim().slice(0, 140);
+  return title || 'A message from OxSteed';
+}
+
+// Drop a leading heading that only repeats the subject; the branded
+// layout already renders the subject as the title.
+function dropDuplicateLeadingHeading(bodyHtml, title) {
+  const match = bodyHtml.match(/^\s*<h[12]\b[^>]*>([\s\S]*?)<\/h[12]\s*>/i);
+  if (!match) return bodyHtml;
+  const headingText = textFromHtml(match[1]).replace(/\s+/g, ' ').trim().toLowerCase();
+  const titleText = title.toLowerCase();
+  if (headingText && (titleText.includes(headingText) || headingText.includes(titleText))) {
+    return bodyHtml.slice(match[0].length).trim();
+  }
+  return bodyHtml;
+}
+
+function ensureBrandedEmail({ subject, html, text, language, unsubscribeUrl, footerText } = {}) {
+  const providedText = textSafe(text);
+  const providedHtml = textSafe(html);
+  if (providedHtml && isBrandedEmailHtml(providedHtml)) {
+    return {
+      html: providedHtml,
+      text: providedText || textFromHtml(providedHtml),
+      wrapped: false,
+    };
+  }
+  const title = emailTitleFromSubject(subject);
+  let bodyHtml = providedHtml ? extractEmailBodyHtml(providedHtml) : '';
+  bodyHtml = dropDuplicateLeadingHeading(bodyHtml, title);
+  if (!bodyHtml && providedText) {
+    bodyHtml = providedText
+      .split(/\n{2,}/)
+      .map((paragraph) => htmlParagraph(paragraph))
+      .filter(Boolean)
+      .join('');
+  }
+  const rendered = renderOxSteedEmail({
+    language,
+    title,
+    preheader: title,
+    bodyHtml,
+    bodyText: providedText || undefined,
+    unsubscribeUrl,
+    footerText,
+  });
+  return {
+    html: rendered.html,
+    // D-2721: provided plain text is preserved byte for byte; the
+    // rendered text (title, footer, links) only fills a missing part.
+    text: providedText || rendered.text,
+    wrapped: true,
+  };
 }
 
 module.exports = {
@@ -188,4 +286,8 @@ module.exports = {
   renderCodeBlock,
   renderCallout,
   renderDetails,
+  ensureBrandedEmail,
+  isBrandedEmailHtml,
+  extractEmailBodyHtml,
+  BRANDED_EMAIL_MARKER,
 };

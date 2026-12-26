@@ -45,9 +45,40 @@ function localClock(value, locale) {
     .format(new Date(Date.UTC(2000, 0, 1, hour % 12 + (match[3] === 'PM' ? 12 : 0), minute)));
 }
 
+// D-3030: the server derives the immediate online accepting state from
+// the same gate checkout enforces. Prefer it over the raw legacy flags;
+// fall back to the flags only for payloads that predate the field.
+export function isRestaurantAcceptingOnline(restaurant) {
+  if (typeof restaurant?.is_accepting_online_orders_now === 'boolean') {
+    return restaurant.is_accepting_online_orders_now;
+  }
+  return restaurant?.accepts_online_orders !== false
+    && restaurant?.is_accepting_orders_now !== false
+    && restaurant?.is_open !== false;
+}
+
+// Sources that block even a scheduled online order, so menu items must
+// not offer add-to-cart. Timed blocks (closed hours, temporary closure,
+// channel pause) can still accept a scheduled order after they lift;
+// quote/create enforce the exact instant.
+const SCHEDULED_ORDER_BLOCKERS = new Set([
+  'channel_disabled', 'legacy_pause', 'restaurant_not_active', 'store_inactive',
+]);
+export function isRestaurantOnlineOrderingBlocked(restaurant) {
+  if (restaurant?.accepting_online_source) {
+    return SCHEDULED_ORDER_BLOCKERS.has(restaurant.accepting_online_source);
+  }
+  return restaurant?.accepts_online_orders === false
+    || restaurant?.is_accepting_orders_now === false;
+}
+
 export function restaurantHoursLabel(restaurant, t, locale = 'en') {
   const code = restaurant?.hours_message_code;
   if (code === 'temporarily_closed') return t('food.hours.temporarilyClosed');
+  const source = restaurant?.accepting_online_source;
+  if (source === 'channel_pause' || source === 'legacy_pause') return t('food.home.discovery.ordersPaused');
+  if (source === 'channel_disabled') return t('food.home.discovery.onlineUnavailable');
+  if (source === 'restaurant_not_active' || source === 'store_inactive') return t('food.home.discovery.notAcceptingOrders');
   if (restaurant?.is_accepting_orders_now === false) return t('food.home.discovery.ordersPaused');
   const params = restaurant?.hours_message_params || {};
   const opens = localClock(params.opensAt, locale), closes = localClock(params.closesAt, locale);

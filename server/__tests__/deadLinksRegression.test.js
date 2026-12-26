@@ -80,9 +80,12 @@ const CASES = [
     checks: [{ file: 'server/controllers/businessLaunchController.js', snippet: '/admin/consulting/business-launch/requests' }],
   },
   {
-    dead: '/admin/support/tickets/:id',
-    fixed: '/admin/support',
-    checks: [{ file: 'server/controllers/customer360Controller.js', snippet: '/admin/support/tickets/${refId}' }],
+    // D-2744 (2026-12-22): the ticket detail route exists now
+    // (manifest + admin SPA allowlist), so it is the fixed target
+    // again; the destination gate proves it resolves.
+    dead: '/admin/support (list instead of the ticket)',
+    fixed: '/admin/support/tickets/42',
+    checks: [],
   },
   {
     dead: '/admin/reviews/reports/:id',
@@ -157,9 +160,11 @@ const CASES = [
     checks: [{ file: 'server/controllers/businessStaffScheduleController.js', snippet: "action_url: '/business'," }],
   },
   {
-    dead: '/support/my-tickets',
-    fixed: '/support/escalation',
-    checks: [{ file: 'server/controllers/paymentDisputeAdminController.js', snippet: "action_url: '/support/my-tickets'," }],
+    // D-2947: /support/my-tickets is now the living ticket list
+    // route, so the literal is a correct destination again.
+    dead: '/support/my-tickets (pre-list-route)',
+    fixed: '/support/my-tickets',
+    checks: [],
   },
   {
     dead: '/settings/security',

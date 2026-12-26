@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../../../api/authSessionEpoch';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import {
@@ -21,18 +22,20 @@ function EntryForm({ kind, initial = {}, onSave, onCancel }) {
   const errorText = useCareerErrors();
   const [form, setForm] = useState(initial);
   const [errors, setErrors] = useState({});
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false), lock = useRef(false);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const prefix = kind === 'licenses' ? 'license' : kind;
   return (
     <form className="ox-careers-panel" onSubmit={async (e) => {
       e.preventDefault();
+      if (lock.current) return;
+      lock.current = true;
       setBusy(true); setErrors({});
       try { await onSave(form); } catch (err) {
         const fields = err?.response?.data?.fields || err?.response?.data?.details || {};
         setErrors(fields);
         toast.error(errorText(err));
-      } finally { setBusy(false); }
+      } finally { lock.current = false; setBusy(false); }
     }} data-track="ui.1e6a1cedf2.1"
     >
       <div className="ox-careers-form-grid">
@@ -76,6 +79,9 @@ export default function ResumeBuilderTab() {
   const [keep, setKeep] = useState({});
   const [pdfLang, setPdfLang] = useState(PDF_LANGS.includes(i18n.language?.slice(0, 2)) ? i18n.language.slice(0, 2) : 'en');
   const [withContact, setWithContact] = useState(false);
+  const epoch = useRef(currentAuthEpoch()).current, mounted = useRef(true);
+  const current = () => mounted.current && isCurrentAuthEpoch(epoch);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const runParse = async (text) => {
     try {
@@ -162,7 +168,7 @@ export default function ResumeBuilderTab() {
           </Field>
           <Check id="pdf-contact" label={t('careers.mk.resume.includeContact')} checked={withContact} onChange={setWithContact} />
         </div>
-        <ActionButton primary onClick={async () => saveBlob(await downloadResumePdf(pdfLang, withContact), 'resume.pdf')}>{t('careers.mk.resume.download')}</ActionButton>
+        <ActionButton primary onClick={async () => { const blob = await downloadResumePdf(pdfLang, withContact); if (current()) saveBlob(blob, 'resume.pdf'); }}>{t('careers.mk.resume.download')}</ActionButton>
       </section>
     </div>
   );

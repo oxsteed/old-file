@@ -9,6 +9,7 @@ export const marketplaceApi = {
       minPrice,
       maxPrice,
       category,
+      currency, minPriceMinor, maxPriceMinor,
       sortBy,
       page = 1,
       limit = 20,
@@ -19,8 +20,14 @@ export const marketplaceApi = {
     } else if (skillIds) {
       params.append('skillIds', skillIds);
     }
-    if (minPrice) params.append('minPrice', minPrice);
-    if (maxPrice) params.append('maxPrice', maxPrice);
+    if (currency) {
+      params.append('currency', currency);
+      if (minPriceMinor != null) params.append('minPriceMinor', String(minPriceMinor));
+      if (maxPriceMinor != null) params.append('maxPriceMinor', String(maxPriceMinor));
+    } else {
+      if (minPrice) params.append('minPrice', minPrice);
+      if (maxPrice) params.append('maxPrice', maxPrice);
+    }
     if (category) params.append('category', category);
     if (sortBy) params.append('sortBy', sortBy);
     params.append('page', String(page));
@@ -33,7 +40,7 @@ export const marketplaceApi = {
   getProductsBySkill: (skillId, limit = 50) =>
     api.get(`/marketplace/products/by-skill/${skillId}?limit=${limit}`),
 
-  searchProducts: (query, skillIds, minPrice, maxPrice, page = 1, limit = 20, sortBy = 'best_match', category) => {
+  searchProducts: (query, skillIds, minPrice, maxPrice, page = 1, limit = 20, sortBy = 'best_match', category, currencyScope = {}) => {
     const params = new URLSearchParams();
     if (query) params.append('q', query);
     if (Array.isArray(skillIds) && skillIds.length > 0) {
@@ -41,8 +48,14 @@ export const marketplaceApi = {
     } else if (skillIds) {
       params.append('skillIds', skillIds);
     }
-    if (minPrice) params.append('minPrice', minPrice);
-    if (maxPrice) params.append('maxPrice', maxPrice);
+    if (currencyScope.currency) {
+      params.append('currency', currencyScope.currency);
+      if (currencyScope.minPriceMinor != null) params.append('minPriceMinor', String(currencyScope.minPriceMinor));
+      if (currencyScope.maxPriceMinor != null) params.append('maxPriceMinor', String(currencyScope.maxPriceMinor));
+    } else {
+      if (minPrice) params.append('minPrice', minPrice);
+      if (maxPrice) params.append('maxPrice', maxPrice);
+    }
     if (category) params.append('category', category);
     params.append('page', String(page));
     params.append('limit', String(limit));
@@ -65,6 +78,9 @@ export const marketplaceApi = {
 
   // Match Learn kit tool names to in-house products (best match per name, or null)
   matchTools: (names) => api.post('/marketplace/products/match-tools', { names }),
+
+  getRelatedProducts: (productId, limit = 6) => api.get(`/marketplace/products/${encodeURIComponent(productId)}/related?limit=${limit}`),
+  getFrequentlyBoughtProducts: (productId, limit = 6) => api.get(`/marketplace/products/${encodeURIComponent(productId)}/frequently-bought?limit=${limit}`),
 
   // Product reviews
   getProductReviews: (productId, page = 1) =>
@@ -133,6 +149,12 @@ export const shareApi = {
   // Approve cart
   approveCart: (shareToken, notes) =>
     api.post(`/shared-carts/${shareToken}/approve`, { notes }),
+
+  // Authenticated by-id access (D-2821): conversation cards carry the
+  // share id only, never a usable token.
+  viewSharedCartById: (sharedCartId) => api.get(`/shared-carts/by-id/${sharedCartId}`),
+  approveCartById: (sharedCartId, notes) =>
+    api.post(`/shared-carts/by-id/${sharedCartId}/approve`, { notes }),
 
   // Analytics and management
   getShareAnalytics: (sharedCartId) =>

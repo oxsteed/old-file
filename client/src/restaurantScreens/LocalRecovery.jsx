@@ -102,9 +102,9 @@ export default function LocalRecovery({ restaurantId, onRecovered }) {
   };
   if (!rows.length && !error) return null;
   return (
-    <section className="rs-card">
-      <h3>{f("localRecovery")}</h3>
-      <p>{f("localRecoveryHint")}</p>
+    <section className="rs-card rs-local-recovery">
+      <header><h3>{f("localRecovery")}</h3></header>
+      <p className="rs-recovery-hint">{f("localRecoveryHint")}</p>
       {error && <p role="alert">{f("actionFailed")}</p>}
       {rows.map((row, index) => (
         <div
@@ -133,7 +133,7 @@ export default function LocalRecovery({ restaurantId, onRecovered }) {
         </div>
       ))}
       {review && (
-        <section className="rs-notice">
+        <section className="rs-notice rs-unpaid-review" role="region" aria-label={f("reviewTicket")}>
           <h4>{f("reviewTicket")}</h4>
           <ul>
             {review.quote.lineItems?.map((i, n) => (
@@ -143,7 +143,7 @@ export default function LocalRecovery({ restaurantId, onRecovered }) {
               </li>
             ))}
           </ul>
-          <p>
+          <p className="rs-money">
             {f("currentTotal")}:{" "}
             {formatFoodMoney(
               review.quote.totalCents,
@@ -151,7 +151,7 @@ export default function LocalRecovery({ restaurantId, onRecovered }) {
             )}
           </p>
           <p>{f("offlineRule")}</p>
-          <button disabled={busy} className="fd-btn" onClick={confirm} data-track="ui.a220321d27.2">
+          <div className="rs-toolbar"><button disabled={busy} className="fd-btn" onClick={confirm} data-track="ui.a220321d27.2">
             {f("recoverUnpaid")}
           </button>
           <button
@@ -159,7 +159,7 @@ export default function LocalRecovery({ restaurantId, onRecovered }) {
             onClick={() => setReview(null)} data-track="ui.a220321d27.3"
           >
             {f("close")}
-          </button>
+          </button></div>
         </section>
       )}
     </section>

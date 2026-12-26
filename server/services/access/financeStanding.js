@@ -54,6 +54,14 @@ async function memberFinanceReadStanding(queryable, { businessId, userId, restau
   // derived without fabricating numbers. Location-scoped members get their
   // finance view from memberLocationFinanceStanding below (the
   // location-scoped sales report), and settlement stays HQ-only.
+  // A business statement can also contain restaurant-wide figures. A
+  // location assignment limits that membership on both aggregate paths.
+  if (standing && restaurantId == null) {
+    const { rows } = await queryable.query(
+      `SELECT 1 FROM restaurant_location_memberships
+        WHERE membership_id = $1 AND status = 'active' LIMIT 1`, [member.id]);
+    if (rows.length) return null;
+  }
   if (standing && restaurantId != null) {
     const { rows } = await queryable.query(
       `SELECT 1 FROM restaurant_location_memberships

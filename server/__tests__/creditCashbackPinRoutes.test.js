@@ -21,6 +21,9 @@ jest.mock('../middleware/rejectImpersonated', () => ({
 jest.mock('../middleware/rateLimiter', () => ({
   strictLimiter: jest.fn((req, res, next) => { order.push('strict'); next(); }),
   authenticatedLimiter: jest.fn((req, res, next) => { order.push('authenticated'); next(); }),
+  // The consent-preview route mounts generalLimiter ahead of
+  // authenticatedLimiter; the router fails to load without it.
+  generalLimiter: jest.fn((req, res, next) => { order.push('general'); next(); }),
 }));
 jest.mock('../middleware/requireSensitiveReauth', () => ({
   requireSensitiveReauth: jest.fn((req, res, next) => {
@@ -44,7 +47,7 @@ jest.mock('../db', () => ({ query: jest.fn(async () => ({ rows: [] })) }));
 
 const stations = require('../services/creditStationsService');
 const { logSecurityEvent } = require('../services/auditLoggerService');
-const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
+const { strictLimiter, authenticatedLimiter, generalLimiter } = require('../middleware/rateLimiter');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
 const router = require('../routes/creditCashbackStations');
@@ -63,6 +66,7 @@ beforeEach(() => {
   order.length = 0;
   strictLimiter.mockImplementation((req, res, next) => { order.push('strict'); next(); });
   authenticatedLimiter.mockImplementation((req, res, next) => { order.push('authenticated'); next(); });
+  generalLimiter.mockImplementation((req, res, next) => { order.push('general'); next(); });
   rejectImpersonated.mockImplementation((req, res, next) => { order.push('impersonated'); next(); });
   requireSensitiveReauth.mockImplementation((req, res, next) => {
     order.push('reauth');

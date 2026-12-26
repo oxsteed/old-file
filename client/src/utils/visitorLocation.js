@@ -1,6 +1,7 @@
 import api from '../api/axios';
 import { getSharedBrowserLocation } from './browserLocation';
 import { expandRegionName } from './usStateNames';
+import { displayPlaceName } from './placeName.js';
 
 // Visitor location for the footer (D-1767): the visitor's own city/region,
 // Springfield, Ohio as the fallback when nothing is known. No new vendor.
@@ -29,14 +30,20 @@ function clean(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+
 function namedLocation(city, state, source) {
-  const cleanCity = clean(city);
+  const cleanCity = displayPlaceName(city);
   if (!cleanCity) return null;
   const cleanState = clean(state);
+  // A two-letter state code displays uppercase in the neighbors line
+  // ("Springfield, OH"); a spelled-out region gets place-name casing.
+  const displayState = /^[a-z]{2}$/i.test(cleanState)
+    ? cleanState.toUpperCase()
+    : displayPlaceName(cleanState);
   return {
     city: cleanCity,
-    state: cleanState,
-    region: expandRegionName(cleanState),
+    state: displayState,
+    region: expandRegionName(displayState),
     source,
   };
 }

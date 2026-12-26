@@ -1,0 +1,83 @@
+/* Page-scoped QR and Station surfaces; do not affect shared chrome or other tools. */
+.credit-qr-surface{--app-bg:var(--credit-bg);--card-bg:var(--credit-surface);--app-text:var(--credit-ink);--muted-text:var(--credit-muted);--border-color:var(--credit-border);min-width:0;max-inline-size:min(100%,76rem);box-sizing:border-box}
+.credit-qr-surface :is(.qrg-title,.qrp-header h1,.qr-landing-hero h1,.cashback-stations-page h1){font-size:clamp(1.85rem,3.6vw,3rem);font-weight:750;line-height:1.14;letter-spacing:-.025em;color:var(--credit-ink);overflow-wrap:anywhere}
+.credit-qr-surface :is(.qrg-hero,.qr-landing-hero){text-align:start;display:grid;gap:.7rem;padding:clamp(1rem,3vw,2rem);background:var(--credit-surface);border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);margin-block-end:var(--credit-gap)}
+.credit-qr-surface :is(.qrg-hero p,.qr-landing-hero__subtitle,.qrp-header p){color:var(--credit-muted);line-height:1.6;margin:0}
+.credit-qr-surface .qrg-journey{justify-self:start;flex-wrap:wrap;margin-block-start:.4rem;max-width:100%;white-space:normal;border-radius:8px}
+.credit-qr-surface .qrg-journey-step{white-space:normal}
+.credit-qr-surface :is(.qrg-section,.qrg-preview-panel,.qrg-operations-panel,.qrg-label-fields,.qrg-saved-section,.qrg-card,.qrg-modal-details,.qrp-panel,.qrp-card,.qrp-state,.qrp-connect,.qr-landing-step,.qr-landing-audience,.qr-landing-fees,.qr-landing-print,.qr-landing-faq,.qr-landing-final,.qr-landing-demo__card){background:var(--credit-surface);color:var(--credit-ink);border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);box-shadow:none;min-width:0;box-sizing:border-box}
+.credit-qr-surface :is(.qrg-section-title,.qrg-management-header h2,.qrg-operations-header h2,.qrp-section-title,.qrp-panel h2,.qr-landing-section h2){color:var(--credit-ink);font-weight:700;font-size:clamp(1.15rem,2.4vw,1.55rem);line-height:1.25}
+.credit-qr-surface :is(.qrg-section,.qrg-preview-panel,.qrg-operations-panel,.qrg-saved-section,.qrp-card,.qrp-panel){padding:var(--credit-pad)}
+.credit-qr-surface :is(.qrg-section-kicker,.qrg-eyebrow,.qr-landing-eyebrow){color:var(--credit-accent-fg);letter-spacing:.05em}
+[dir=rtl] .credit-qr-surface :is(.qrg-section-kicker,.qrg-eyebrow,.qr-landing-eyebrow){letter-spacing:normal}
+.credit-qr-surface :is(.qrg-input,.qrg-select,.qrg-search-box,.qrp-input,.qrp-amount-input){min-height:44px;max-width:100%;border-radius:var(--credit-radius);border-color:var(--credit-border);color:var(--credit-ink);background:var(--credit-surface)}
+.credit-qr-surface :is(.qrg-button,.qrg-action-btn,.qrg-filter-pills button,.qrp-btn,.qrp-toggle,.qr-landing-cta,.qr-landing-faq__question){min-width:44px;min-height:44px;box-sizing:border-box;border-radius:var(--credit-radius);text-decoration:none;white-space:normal;overflow-wrap:anywhere;font-weight:650}
+.credit-qr-surface :is(.qrg-button-primary,.qrg-button-accent,.qrg-button-promotional,.qrp-btn-primary,.qr-landing-cta--primary){background:var(--credit-action);color:var(--credit-on-action);border:1px solid var(--credit-action)}
+.credit-qr-surface :is(.qrg-button-primary,.qrg-button-accent,.qrg-button-promotional,.qrp-btn-primary,.qr-landing-cta--primary):hover:not(:disabled){background:var(--credit-action-hover);color:var(--credit-on-action)}
+.credit-qr-surface :is(.qrg-button-secondary,.qrg-action-btn,.qrp-btn-secondary,.qrp-btn-ghost){background:var(--credit-surface);color:var(--credit-ink);border:1px solid var(--credit-border)}
+.credit-qr-surface :is(.qrg-code-type-option,.qrg-template-card,.qrp-radio-card){background:var(--credit-surface);color:var(--credit-ink);border:1px solid var(--credit-border);border-radius:var(--credit-radius);min-height:44px;min-width:0}
+.credit-qr-surface :is(.qrg-code-type-option,.qrg-template-card,.qrp-radio-card).is-selected{background:var(--credit-accent-bg);color:var(--credit-accent-fg);border-color:var(--credit-accent-fg)}
+.credit-qr-surface .qrp-radio-card:focus-within{outline:2px solid var(--credit-accent-fg);outline-offset:3px}
+.credit-qr-surface .qrp-radio-card span,.credit-qr-surface .qrg-template-copy span{color:var(--credit-muted)}
+.credit-qr-surface :is(.qrg-preview-container,.qrp-qr){background:#fff;border:1px solid var(--credit-border);border-radius:8px;max-inline-size:100%;overflow:hidden;box-sizing:border-box}
+.credit-qr-surface :is(.qrg-preview-container,.qrp-qr) :is(canvas,svg,img){max-width:100%;height:auto;object-fit:contain}
+.credit-qr-surface .qrg-card-url,.credit-qr-surface .qrp-link-url,.cashback-stations-page a{overflow-wrap:anywhere}
+.credit-qr-surface .credit-qr-pagination{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-block-start:1rem;color:var(--credit-muted)}
+dialog.qrg-modal.credit-qr-surface{margin:auto;position:fixed;inset:0;border:1px solid var(--credit-border);max-inline-size:min(92vw,26rem);max-block-size:calc(100dvh - 2rem);overflow:auto;padding:var(--credit-pad);background:var(--credit-surface);color:var(--credit-ink);border-radius:12px}
+dialog.qrg-modal.credit-qr-surface::backdrop{background:rgb(10 20 35 / .55)}
+.credit-qr-surface .qr-landing-demo{justify-content:stretch;align-items:center;max-width:100%;margin:0;gap:1rem}
+.credit-qr-surface .qr-landing-demo__card{flex:1;min-width:0}
+.credit-qr-surface .qr-landing-demo__card svg{color:var(--credit-accent-fg)}
+.credit-qr-surface .qrp-card-top{align-items:start;min-width:0}
+.credit-qr-surface .qrp-card-meta{min-width:0}
+.credit-qr-surface .qrp-card-actions,.credit-qr-surface .qrp-card-footer{flex-wrap:wrap}
+.credit-qr-surface .qrp-connect{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;padding:var(--credit-pad)}
+.credit-qr-surface .qrp-connect>div{flex:1;min-width:min(100%,15rem)}
+.cashback-stations-page.credit-qr-surface{max-inline-size:min(100%,70rem);display:grid;gap:1rem;margin-inline:auto;padding:clamp(.75rem,3vw,1.75rem)}
+.cashback-stations-page.credit-qr-surface>h1{font-size:clamp(1.9rem,4vw,3.2rem);line-height:1.12;margin:0;color:var(--credit-ink)}
+.cashback-stations-page.credit-qr-surface>p{color:var(--credit-muted);margin:0;line-height:1.55}
+.cashback-stations-page.credit-qr-surface .cashback-quicknav{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;min-width:0}
+.cashback-stations-page.credit-qr-surface>section{display:grid;gap:.7rem;min-width:0;background:var(--credit-surface);border:1px solid var(--credit-border);border-radius:12px;padding:var(--credit-pad);scroll-margin-block-start:5rem}
+.cashback-stations-page.credit-qr-surface :is(h2,h3,h4){margin:.3rem 0;color:var(--credit-ink);font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.cashback-stations-page.credit-qr-surface h2{font-size:1.35rem}
+.cashback-stations-page.credit-qr-surface h3{font-size:1.15rem}
+.cashback-stations-page.credit-qr-surface h4{font-size:1rem}
+.cashback-stations-page.credit-qr-surface :is(.station-workspace,.station-consent,.pin-remedy,.circle-card){border:1px solid var(--credit-border);border-radius:12px;padding:var(--credit-pad);margin:.4rem 0;background:var(--credit-bg);color:var(--credit-ink);min-width:0}
+.cashback-stations-page.credit-qr-surface .station-consent [role=status]{padding:1rem;border-radius:8px;background:var(--credit-accent-bg);color:var(--credit-ink);display:grid;gap:.5rem}
+.cashback-stations-page.credit-qr-surface form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem;padding:1rem;background:var(--credit-surface);border:1px solid var(--credit-border);border-radius:10px;min-width:0}
+.cashback-stations-page.credit-qr-surface form>:is(button,p,h4,ul,ol){grid-column:1/-1;min-width:0}
+.cashback-stations-page.credit-qr-surface label{min-width:0;display:grid;gap:.35rem;color:var(--credit-ink);font-size:.9em;font-weight:600}
+.cashback-stations-page.credit-qr-surface label:has(input[type=checkbox]){display:flex;align-items:center;gap:.5rem;min-height:44px}
+.cashback-stations-page.credit-qr-surface input[type=checkbox]{width:20px;height:20px;accent-color:var(--credit-action)}
+.cashback-stations-page.credit-qr-surface :is(input:not([type=checkbox]),select){width:100%;border:1px solid var(--credit-border);background:var(--credit-surface);color:var(--credit-ink);border-radius:8px;padding:.65rem .75rem;min-height:44px}
+.cashback-stations-page.credit-qr-surface button{min-height:44px;min-width:44px;padding:.6rem .85rem;border-radius:8px;border:1px solid var(--credit-border);background:var(--credit-surface);color:var(--credit-ink);font-size:.9em;font-weight:650;white-space:normal;overflow-wrap:anywhere}
+.cashback-stations-page.credit-qr-surface button[type=submit],.cashback-stations-page.credit-qr-surface .station-consent>button{background:var(--credit-action);color:var(--credit-on-action);border-color:var(--credit-action)}
+.cashback-stations-page.credit-qr-surface ul:not(.circle-roster){list-style:none;padding:0;margin:0;display:grid;gap:.6rem}
+.cashback-stations-page.credit-qr-surface ul:not(.circle-roster)>li{padding:.75rem;border:1px solid var(--credit-border);border-radius:8px;background:var(--credit-surface);overflow-wrap:anywhere}
+.cashback-stations-page.credit-qr-surface :is(.cashback-owner-controls,.circle-section){display:grid;gap:.7rem;min-width:0;border:0;padding:0;margin:0}
+.cashback-stations-page.credit-qr-surface >section.circle-section{padding:var(--credit-pad);border:1px solid var(--credit-border)}
+.cashback-stations-page.credit-qr-surface [role=alert]{color:var(--credit-error-fg);background:var(--credit-error-bg);padding:.75rem;border-radius:8px}
+.cashback-stations-page.credit-qr-surface :is(canvas,img,svg){max-width:100%;height:auto}
+@media(max-width:720px){
+ .credit-qr-surface:is(.qrg-container,.qrpay-page,.qr-landing){padding:1rem;max-width:100%}
+ .credit-qr-surface .qrg-journey-line{display:none}
+ .credit-qr-surface :is(.qrg-main,.qrg-code-type-picker,.qrg-template-grid,.qrg-code-type-options,.qrg-label-fields-grid,.qrp-grid,.qrp-radio-cards,.qr-landing-steps,.qr-landing-audiences){grid-template-columns:minmax(0,1fr)}
+ .credit-qr-surface :is(.qrg-operations-header,.qrg-management-header,.qrg-management-toolbar,.qrp-card-top,.qr-landing-demo){flex-wrap:wrap}
+ .credit-qr-surface .qrg-operations-stat{min-width:0;width:100%}
+ .credit-qr-surface .qrp-card-top{display:grid;grid-template-columns:minmax(0,1fr)}
+ .credit-qr-surface .qrp-qr{justify-self:center;margin:auto}
+ .credit-qr-surface .qr-landing-demo__card{min-width:0;flex:1 1 25%;padding:.55rem}
+ .credit-qr-surface .qr-landing-demo__card svg{width:36px;height:36px}
+ .credit-qr-surface .qr-landing-demo__arrow{display:none}
+ .cashback-stations-page.credit-qr-surface form{grid-template-columns:minmax(0,1fr)}
+}
+
+.credit-qr-surface .qrg-mobile-template-toggle{display:none}
+.cashback-stations-page.credit-qr-surface .cashback-consent-panel .station-consent{padding:0;margin:0;border:0;background:transparent}
+.cashback-stations-page.credit-qr-surface :is(.station-consent [role=status] p,form p,section>p){margin:0;line-height:1.5}
+.cashback-stations-page.credit-qr-surface .station-consent [role=status]{gap:.65rem}
+.cashback-stations-page.credit-qr-surface fieldset.circle-actions{padding:0;border:0;min-width:0}
+@media(max-width:720px){
+ .credit-qr-surface .qrg-mobile-template-toggle{display:inline-flex;width:100%;margin-block:.6rem}
+ .credit-qr-surface .qrg-template-grid:not(.is-mobile-open){display:none}
+}

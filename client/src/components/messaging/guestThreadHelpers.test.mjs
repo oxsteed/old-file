@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  appendGuestMessage,
   deriveGuestAsk,
   deriveLatestQuote,
   formatGuestQuoteAmount,
@@ -159,4 +160,39 @@ test('groupGuestMessagesByDay puts leading undated messages in a dateless group'
   assert.equal(groups.length, 1);
   assert.equal(groups[0].dayKey, null);
   assert.equal(groups[0].messages.length, 1);
+});
+
+// Live check 2026-12-24: one Send click rendered the reply twice whenever
+// the socket echo of the sender's own message beat the POST response back.
+// Both arrivals now go through appendGuestMessage, which drops the second
+// copy by id in either order.
+test('appendGuestMessage appends a new message', () => {
+  const prev = [msg({ id: 'a' })];
+  const next = appendGuestMessage(prev, msg({ id: 'b' }));
+  assert.equal(next.length, 2);
+  assert.equal(next[1].id, 'b');
+});
+
+test('appendGuestMessage drops the POST response when the socket echo landed first', () => {
+  const echo = msg({ id: 42, sender_type: 'helper', message: 'hello' });
+  const response = msg({ id: '42', sender_type: 'helper', message: 'hello' });
+  const afterEcho = appendGuestMessage([], echo);
+  const afterResponse = appendGuestMessage(afterEcho, response);
+  assert.equal(afterResponse.length, 1);
+});
+
+test('appendGuestMessage drops the socket echo when the POST response landed first', () => {
+  const response = msg({ id: '42', sender_type: 'helper', message: 'hello' });
+  const echo = msg({ id: 42, sender_type: 'helper', message: 'hello' });
+  const afterResponse = appendGuestMessage([], response);
+  const afterEcho = appendGuestMessage(afterResponse, echo);
+  assert.equal(afterEcho.length, 1);
+});
+
+test('appendGuestMessage always appends id-less messages and tolerates junk input', () => {
+  const noId = msg({}); delete noId.id;
+  assert.equal(appendGuestMessage([], noId).length, 1);
+  assert.equal(appendGuestMessage([], noId).length, 1);
+  assert.deepEqual(appendGuestMessage(null, null), []);
+  assert.equal(appendGuestMessage(undefined, msg({ id: 'x' })).length, 1);
 });

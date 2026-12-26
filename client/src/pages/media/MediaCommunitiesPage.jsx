@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Plus, Users, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { createCommunitySuggestion, getCommunities, getMyCommunitySuggestions } from '../../api/media';
 import { useAuth } from '../../context/AuthContext';
 import { useMediaGuestGate } from './MediaGuestGate';
+import SectionLoadError from '../../components/SectionLoadError';
 
 export default function MediaCommunitiesPage() {
   const { t } = useTranslation();
@@ -19,12 +20,24 @@ export default function MediaCommunitiesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    Promise.all([
-      getCommunities().then(d => setCommunities(d.communities || [])),
-      user ? getMyCommunitySuggestions().then(d => setSuggestions(d.suggestions || [])).catch(() => {}) : Promise.resolve(),
-    ]).catch(() => {}).finally(() => setLoading(false));
+  // D-3083: communities and my suggestions settle independently.
+  // Failure is named with retry and keeps stale rows; it never
+  // renders as no Spaces or no suggestions.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
+  const loadCommunities = useCallback(async () => {
+    try { const d = await getCommunities(); setCommunities(d.communities || []); clearSectionError('communities'); }
+    catch { markSectionError('communities'); }
+  }, []);
+  const loadSuggestions = useCallback(async () => {
+    if (!user) return;
+    try { const d = await getMyCommunitySuggestions(); setSuggestions(d.suggestions || []); clearSectionError('suggestions'); }
+    catch { markSectionError('suggestions'); }
   }, [user]);
+  useEffect(() => {
+    Promise.allSettled([loadCommunities(), loadSuggestions()]).finally(() => setLoading(false));
+  }, [loadCommunities, loadSuggestions]);
 
   const updateSuggestion = (field) => (event) => setSuggestion(current => ({ ...current, [field]: event.target.value }));
   const openSuggestion = () => {
@@ -40,9 +53,9 @@ export default function MediaCommunitiesPage() {
       setSuggestions(current => [result.suggestion, ...current]);
       setSuggestion({ title: '', geo_scope: '', category: 'general', description: '' });
       setSuggestOpen(false);
-      setSuggestionMessage(t('media.spaces.suggestionSubmitted', { defaultValue: 'Space suggestion submitted for review.' }));
-    } catch (err) {
-      setSuggestionError(err.response?.data?.error || t('media.spaces.suggestionError', { defaultValue: 'We could not submit that suggestion.' }));
+      setSuggestionMessage(t('media.spaces.suggestionSubmitted'));
+    } catch {
+      setSuggestionError(t('media.spaces.suggestionError'));
     } finally { setSubmitting(false); }
   };
 
@@ -53,23 +66,24 @@ export default function MediaCommunitiesPage() {
       <h1>{t('media.shell.spaces')}</h1>
       <p className="media-subtitle">{t('media.spaces.description')}</p>
       <div className="media-space-actions">
-        <button type="button" className="media-primary-button" onClick={openSuggestion} data-track="ui.b92937b1c4.1"><Plus size={17} aria-hidden="true" /> {t('media.spaces.suggest', { defaultValue: 'Suggest a Space' })}</button>
+        <button type="button" className="media-primary-button" onClick={openSuggestion} data-track="ui.b92937b1c4.1"><Plus size={17} aria-hidden="true" /> {t('media.spaces.suggest')}</button>
         {suggestionMessage && <p role="status" className="media-inline-success">{suggestionMessage}</p>}
       </div>
       {suggestOpen && (
         <div className="media-card media-space-suggestion-card">
-          <div className="media-space-suggestion-heading"><h2>{t('media.spaces.suggestTitle', { defaultValue: 'Suggest a Space' })}</h2><button type="button" className="media-icon-button" onClick={() => setSuggestOpen(false)} aria-label={t('media.shell.close', { defaultValue: 'Close' })} data-track="ui.b92937b1c4.2"><X size={18} /></button></div>
-          <p>{t('media.spaces.suggestHint', { defaultValue: 'Tell us what local conversation is missing. An administrator reviews suggestions before they become public.' })}</p>
+          <div className="media-space-suggestion-heading"><h2>{t('media.spaces.suggestTitle')}</h2><button type="button" className="media-icon-button" onClick={() => setSuggestOpen(false)} aria-label={t('media.shell.close')} data-track="ui.b92937b1c4.2"><X size={18} /></button></div>
+          <p>{t('media.spaces.suggestHint')}</p>
           <form onSubmit={submitSuggestion} className="media-space-suggestion-form" data-track="ui.b92937b1c4.3">
-            <label>Space name<input required minLength={3} maxLength={120} value={suggestion.title} onChange={updateSuggestion('title')} placeholder="Springfield Small Businesses" /></label>
-            <label>City, region, or county<input required maxLength={160} value={suggestion.geo_scope} onChange={updateSuggestion('geo_scope')} placeholder="Springfield, OH" /></label>
-            <label>Category<select value={suggestion.category} onChange={updateSuggestion('category')}><option value="general">General</option><option value="food">Food & dining</option><option value="helpers">Local help</option><option value="jobs">Jobs & opportunities</option><option value="businesses">Businesses</option><option value="events">Events</option><option value="mutual_aid">Mutual aid</option></select></label>
-            <label>Description <span>(optional)</span><textarea maxLength={1000} rows={3} value={suggestion.description} onChange={updateSuggestion('description')} placeholder="What should neighbors share here?" /></label>
+            <label>{t('media.spaces.spaceName')}<input required minLength={3} maxLength={120} value={suggestion.title} onChange={updateSuggestion('title')} /></label>
+            <label>{t('media.spaces.spaceRegion')}<input required maxLength={160} value={suggestion.geo_scope} onChange={updateSuggestion('geo_scope')} /></label>
+            <label>{t('media.spaces.category')}<select value={suggestion.category} onChange={updateSuggestion('category')}><option value="general">{t('media.spaces.categoryGeneral')}</option><option value="food">{t('media.spaces.categoryFood')}</option><option value="helpers">{t('media.spaces.categoryHelpers')}</option><option value="jobs">{t('media.spaces.categoryJobs')}</option><option value="businesses">{t('media.spaces.categoryBusinesses')}</option><option value="events">{t('media.spaces.categoryEvents')}</option><option value="mutual_aid">{t('media.spaces.categoryMutualAid')}</option></select></label>
+            <label>{t('media.spaces.spaceDescription')}<textarea maxLength={1000} rows={3} value={suggestion.description} onChange={updateSuggestion('description')} /></label>
             {suggestionError && <p role="alert" className="media-inline-error">{suggestionError}</p>}
-            <div className="media-space-suggestion-actions"><button type="button" className="media-text-button" onClick={() => setSuggestOpen(false)} data-track="ui.b92937b1c4.4">Cancel</button><button type="submit" className="media-primary-button" disabled={submitting} data-track="ui.b92937b1c4.5">{submitting ? 'Submitting…' : 'Submit for review'}</button></div>
+            <div className="media-space-suggestion-actions"><button type="button" className="media-text-button" onClick={() => setSuggestOpen(false)} data-track="ui.b92937b1c4.4">{t('common.cancel')}</button><button type="submit" className="media-primary-button" disabled={submitting} data-track="ui.b92937b1c4.5">{t(submitting ? 'media.spaces.submitting' : 'media.spaces.submitReview')}</button></div>
           </form>
         </div>
       )}
+      {sectionErrors.communities && <SectionLoadError compact onRetry={loadCommunities} />}
       {communities.map(c => (
         <Link key={c.id} to={`/media/communities/${encodeURIComponent(c.slug)}`} className="media-community-card">
           <span className="media-community-card-icon"><Users size={19} aria-hidden="true" /></span>
@@ -80,10 +94,11 @@ export default function MediaCommunitiesPage() {
           </span>
         </Link>
       ))}
-      {!communities.length && (
-        <p className="media-empty">{t('media.spaces.emptyHeading')}</p>
+      {!communities.length && !sectionErrors.communities && (
+        <p className="media-empty">{t('media.spaces.listEmpty')}</p>
       )}
-      {user && suggestions.length > 0 && <section className="media-space-suggestions" aria-labelledby="media-my-space-suggestions"><h2 id="media-my-space-suggestions">Your suggestions</h2>{suggestions.map(item => <article key={item.id} className="media-community-card media-space-suggestion-row"><span className="media-community-card-body"><strong>{item.title}</strong><small>{item.geo_scope} · {item.category}</small>{item.review_note && <small>{item.review_note}</small>}</span><span className={`media-space-status media-space-status-${item.status}`}>{item.status}</span></article>)}</section>}
+      {user && sectionErrors.suggestions && <SectionLoadError compact onRetry={loadSuggestions} />}
+      {user && suggestions.length > 0 && <section className="media-space-suggestions" aria-labelledby="media-my-space-suggestions"><h2 id="media-my-space-suggestions">{t('media.spaces.yourSuggestions')}</h2>{suggestions.map(item => <article key={item.id} className="media-community-card media-space-suggestion-row"><span className="media-community-card-body"><strong>{item.title}</strong><small>{item.geo_scope} · {item.category}</small>{item.review_note && <small>{item.review_note}</small>}</span><span className={`media-space-status media-space-status-${item.status}`}>{t(`media.spaces.status${item.status?.charAt(0).toUpperCase()}${item.status?.slice(1)}`, { defaultValue: item.status })}</span></article>)}</section>}
     </div>
   );
 }

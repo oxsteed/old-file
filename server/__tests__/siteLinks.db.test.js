@@ -97,11 +97,15 @@ describeDatabase('site links (real DB)', () => {
     });
   });
 
-  test('public read returns { links: {} } when the store is empty', async () => {
+  test('public read serves the default App Store link when the store is empty', async () => {
     await pool.query('DELETE FROM site_links');
     const res = await request(app).get('/api/site-links');
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ links: {} });
+    // DEFAULT_SITE_LINKS in siteLinksController: the real App Store listing
+    // is served by default; no social or Google Play URL is ever invented.
+    expect(res.body).toEqual({
+      links: { appStore: 'https://apps.apple.com/us/app/oxsteed-marketplace/id6784977367' },
+    });
   });
 
   test('public read never returns a placeholder URL', async () => {

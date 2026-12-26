@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect,useRef,useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Star } from 'lucide-react';
 import { toolRentalsApi } from '../api/toolRentals';
 import ToolReviewForm from './ToolReviewForm';
 import './ToolReviewsList.css';
+import useAuth from '../hooks/useAuth';
+import {Link} from 'react-router-dom';
 
 interface Review {
   id: number;
@@ -25,23 +27,19 @@ interface ToolReviewsListProps {
 const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0, reviewCount = 0 }) => {
   const { t } = useTranslation();
   const [reviews, setReviews] = useState<Review[]>([]);
+  const {user}=useAuth();
   const [loading, setLoading] = useState(true);
+  const [error,setError]=useState(false);
+  const sequence=useRef(0);
   const [showForm, setShowForm] = useState(false);
 
-  useEffect(() => {
-    loadReviews();
-  }, [toolId]);
-
-  const loadReviews = async () => {
-    try {
-      const data = await toolRentalsApi.getToolReviews(toolId);
-      setReviews(data);
-    } catch (err) {
-      console.error('Failed to load reviews:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const loadReviews=useCallback(async()=>{
+    const token=++sequence.current;setReviews([]);setLoading(true);setError(false);
+    try{const data=await toolRentalsApi.getToolReviews(toolId);if(token!==sequence.current)return;if(!Array.isArray(data))throw Error('Invalid review response');setReviews(data);}
+    catch{if(token===sequence.current)setError(true);}
+    finally{if(token===sequence.current)setLoading(false);}
+  },[toolId]);
+  useEffect(()=>{setShowForm(false);void loadReviews();return()=>{sequence.current++;};},[loadReviews,user?.id]);
 
   const handleReviewSubmitted = () => {
     setShowForm(false);
@@ -55,7 +53,7 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
         {avgRating > 0 && (
           <div className="tool-reviews-summary">
             <div className="tool-reviews-rating">
-              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+              <Star className="w-4 h-4 fill-yellow-400 text-fg-yellow-muted" />
               <span>{avgRating.toFixed(1)}</span>
               <span className="text-muted">({reviewCount})</span>
             </div>
@@ -63,12 +61,12 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
         )}
       </div>
 
-      <button
+      {!user?.id?<Link to={'/login?next='+encodeURIComponent('/tool-rentals/'+toolId)} className="tool-reviews-button">{t('toolRentalsDir.signInReview')}</Link>:<button
         onClick={() => setShowForm(!showForm)}
         className="tool-reviews-button" data-track="ui.0947142a1e.1"
       >
         {t('toolRentals.leaveReview')}
-      </button>
+      </button>}
 
       {showForm && (
         <ToolReviewForm toolId={toolId} onSubmitted={handleReviewSubmitted} />
@@ -76,7 +74,7 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
 
       {loading ? (
         <p>{t('common.loading')}</p>
-      ) : reviews.length > 0 ? (
+      ) : error?<p role="alert">{t('toolRentalsDir.loadError')} <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={loadReviews} data-track="ui.0947142a1e.2">{t('common.retry')}</button></p> : reviews.length > 0 ? (
         <div className="tool-reviews-items">
           {reviews.map((review) => {
             const reviewerName = review.reviewer_name || review.first_name || 'Anonymous';
@@ -103,7 +101,7 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star
                       key={i}
-                      className={`w-4 h-4 ${i < review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+                      className={`w-4 h-4 ${i < review.rating ? 'fill-yellow-400 text-fg-yellow-muted' : 'text-fg-gray'}`}
                     />
                   ))}
                 </div>

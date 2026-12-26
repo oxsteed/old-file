@@ -18,7 +18,7 @@
 // once a step executes, the next sweep computes the following step
 // from the new last row, so a step can never fire twice.
 //
-// Follows the supportTicketSlaJob shape: fenced job lock, batched
+// Follows the supportCaseSlaJob shape: fenced job lock, batched
 // sweep, exported runner for tests.
 'use strict';
 
@@ -138,7 +138,7 @@ async function sweepEscalationPolicies(db) {
           policy_id: String(candidate.escalation_policy_id),
           step_number: nextStepNumber,
         },
-        action_url: '/admin/support',
+        action_url: '/admin/support/chat', // D-2744: escalations are conversations
         idempotencyKey: `escalation:${historyRows[0].id}:step-due:${target.userId}`,
       });
       executed += 1;

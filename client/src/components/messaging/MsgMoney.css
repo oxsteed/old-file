@@ -610,6 +610,53 @@
   color: var(--messages-text-muted, #5b6678);
 }
 
+/* No-job banner collapse (Emile, 2026-12-25): the kicker row carries a
+   chevron toggle; collapsed keeps the title and any primary action and
+   drops the explanatory line. */
+.msg-thread-hero__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.msg-thread-hero__head .msg-thread-hero__kicker {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-bottom: 0;
+}
+
+.msg-thread-hero--no-job .msg-thread-hero__line {
+  margin-top: 4px;
+}
+
+.msg-thread-hero__toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex: none;
+  margin-top: -4px;
+  border: 1px solid var(--messages-border, #d8dee9);
+  border-radius: 7px;
+  background: var(--messages-surface, #fff);
+  color: var(--messages-text-muted, #5b6678);
+  cursor: pointer;
+}
+
+.msg-thread-hero__toggle:hover {
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-thread-hero--no-job.is-collapsed {
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.msg-thread-hero--no-job.is-collapsed .msg-thread-hero__actions {
+  margin-top: 8px;
+}
+
 .msg-thread-hero__title {
   margin: 0 0 4px;
   font-size: 17px;

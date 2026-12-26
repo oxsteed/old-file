@@ -14,16 +14,25 @@ const express = require('express');
 const request = require('supertest');
 const db = require('../db');
 const countsCtrl = require('../controllers/logisticsDashboardCountsController');
+const warehouseCtrl = require('../controllers/logisticsWarehouseController');
+const { requireLogisticsCapability } = require('../middleware/requireLogisticsAccess');
+const stateMachine = require('../services/logisticsStateMachine');
+const sourcingCtrl = require('../controllers/logisticsSourcingController');
+const permissionsService = require('../services/permissionsService');
 
-function buildApp({ userId = 'u1', isAdmin = false } = {}) {
+function buildApp({ userId = 'u1', isAdmin = false, logisticsRole = 'individual_buyer' } = {}) {
   const app = express();
   app.use(express.json());
-  app.use((req, _res, next) => {
-    req.user = { id: userId };
+  app.use((req, res, next) => {
+    if (!userId) return res.status(401).json({ error: 'unauthenticated' });
+    req.user = { id: userId, role: isAdmin ? 'admin' : 'user', logistics_role: logisticsRole };
     req.isAdmin = isAdmin;
     next();
   });
   app.get('/dashboard/counts', countsCtrl.getDashboardCounts);
+  app.get('/requests', sourcingCtrl.listRequests);
+  app.get('/allocations', requireLogisticsCapability('warehouse.view'), warehouseCtrl.listAllocations);
+  app.get('/deliveries', requireLogisticsCapability('warehouse.view'), warehouseCtrl.listDeliveryOrders);
   app.get('/dashboard/warehouse-counts', countsCtrl.getWarehouseDashboardCounts);
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => {
@@ -36,6 +45,7 @@ function buildApp({ userId = 'u1', isAdmin = false } = {}) {
 // text, so the fixtures use strings like the real driver.
 function mockCounts() {
   db.query.mockImplementation(async (sql) => {
+    if (sql.includes('FROM businesses b')) return { rows: [] };
     if (sql.includes('FROM shipment_records')) return { rows: [{ count: '9' }] };
     if (sql.includes('FROM sourcing_requests')) return { rows: [{ total: '5', active: '3' }] };
     if (sql.includes('FROM purchase_orders')) return { rows: [{ total: '4', warehoused: '1' }] };
@@ -178,7 +188,7 @@ describe('GET /dashboard/counts', () => {
     const reqCalls = callsFor('sourcing_requests');
     expect(reqCalls.length).toBeGreaterThan(0);
     for (const [, params] of reqCalls) {
-      expect(params).toEqual(['buyer-9']);
+      expect(params).toEqual(['buyer-9', []]);
     }
   });
 });
@@ -198,5 +208,171 @@ describe('GET /dashboard/warehouse-counts', () => {
         totalDeliveries: 7,
       },
     });
+  });
+});
+
+describe('warehouse aggregate visibility matches the customer list gate and predicates', () => {
+  // Include unrelated records plus one delivery both received and assigned by
+  // the same user: OR must not count that row twice.
+  const allocations = [
+    { buyer_user_id: 'u1', status: 'released' },
+    { buyer_user_id: 'someone-else', status: 'allocated' },
+  ];
+  const deliveries = [
+    { recipient_user_id: 'u1', assigned_to: 'u1', status: 'assigned' },
+    { recipient_user_id: 'u1', assigned_to: 'other', status: 'failed' },
+    { recipient_user_id: 'someone-else', assigned_to: 'u1', status: 'in_transit' },
+    { recipient_user_id: 'someone-else', assigned_to: 'other', status: 'pending' },
+  ];
+
+  function mockWarehouseRows() {
+    const base = db.query.getMockImplementation();
+    db.query.mockImplementation(async (sql, params = []) => {
+      const allocation = sql.includes('FROM inventory_allocations');
+      const delivery = sql.includes('FROM delivery_orders');
+      if (!allocation && !delivery) return base(sql, params);
+      const ownership = allocation ? /buyer_user_id = \$1/ : /recipient_user_id = \$1/;
+      let rows = allocation ? allocations : deliveries;
+      if (ownership.test(sql)) {
+        rows = rows.filter(row => (allocation ? row.buyer_user_id : row.recipient_user_id) === params[0]
+          || (!allocation && /OR d\.assigned_to = \$2/.test(sql) && row.assigned_to === params[1]));
+      }
+      if (!sql.includes('COUNT(*)')) return { rows };
+      const count = (statuses) => String(rows.filter(row => statuses.includes(row.status)).length);
+      return { rows: [{
+        count: String(rows.length), total: String(rows.length),
+        released: count(['released']), pending: count(['allocated']),
+        scheduled: count(['assigned']), in_transit: count(['in_transit']), failed: count(['failed', 'cancelled']),
+      }] };
+    });
+  }
+
+  test.each([
+    ['individual_buyer', false, '', 1, 2, 0],
+    ['business_buyer', false, '&buyer_user_id=someone-else&recipient_user_id=someone-else', 1, 2, 0],
+    ['reseller', false, '&buyer_user_id=someone-else&recipient_user_id=someone-else', 1, 3, 1],
+    ['franchise_buyer', false, '', 1, 3, 1],
+    ['warehouse_operator', false, '', 2, 4, 1],
+    ['logistics_coordinator', false, '&buyer_user_id=someone-else&recipient_user_id=someone-else', 1, 2, 1],
+    ['sourcing_operator', false, '', 1, 2, 0],
+    ['individual_buyer', true, '', 2, 4, 1],
+    ['individual_buyer', true, '&buyer_user_id=someone-else&recipient_user_id=someone-else', 1, 2, 1],
+  ])('%s (admin=%s, filters=%s) matches list totals', async (logisticsRole, isAdmin, filters, alTotal, dlTotal, transit) => {
+    mockWarehouseRows();
+    const app = buildApp({ logisticsRole, isAdmin });
+    const allocationList = await request(app).get('/allocations?' + filters.slice(1));
+    const deliveryList = await request(app).get('/deliveries?' + filters.slice(1));
+    expect(allocationList.status).toBe(200);
+    expect(deliveryList.status).toBe(200);
+    const aggregate = await request(app)
+      .get('/dashboard/counts?scope=distributor' + filters + '&logistics_role=warehouse_operator')
+      .set('x-logistics-role', 'warehouse_operator');
+    expect(aggregate.status).toBe(200);
+    expect(allocationList.body.total).toBe(alTotal);
+    expect(deliveryList.body.total).toBe(dlTotal);
+    expect(aggregate.body.counts).toMatchObject({
+      totalAllocations: alTotal, totalDeliveries: dlTotal, inTransitDeliveries: transit,
+    });
+    const countCall = callsFor('delivery_orders').find(([sql]) => sql.includes('AS in_transit'));
+    const listCountCall = callsFor('delivery_orders').find(([sql]) => sql.includes('SELECT COUNT(*) FROM'));
+    expect(countCall[1]).toEqual(listCountCall[1]);
+    const purchaseCall = callsFor('purchase_orders')[0];
+    if (!isAdmin) {
+      // Warehouse privileges do not widen unrelated counts.
+      expect(purchaseCall[1]).toEqual(['u1']);
+    }
+  });
+
+  test('unauthenticated caller cannot reach aggregate SQL', async () => {
+    const response = await request(buildApp({ userId: null })).get('/dashboard/counts?scope=buyer');
+    expect(response.status).toBe(401);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  test('missing warehouse.view fails closed even with warehouse.manage', async () => {
+    const spy = jest.spyOn(stateMachine, 'resolveCapabilities').mockReturnValue({ warehouse: { view: false, manage: true } });
+    try {
+      const app = buildApp({ logisticsRole: 'warehouse_operator' });
+      for (const path of ['/allocations', '/deliveries', '/dashboard/counts?scope=buyer', '/dashboard/counts?scope=distributor']) {
+        const response = await request(app).get(path);
+        expect(response.status).toBe(403);
+        expect(response.body.error).toBe('logistics_capability_required');
+        expect(response.body.required).toEqual(['warehouse.view']);
+      }
+      expect(callsFor('inventory_allocations')).toHaveLength(0);
+      expect(callsFor('delivery_orders')).toHaveLength(0);
+    } finally { spy.mockRestore(); }
+  });
+
+  test('capability resolver failure returns no counts', async () => {
+    const spy = jest.spyOn(stateMachine, 'resolveCapabilities').mockImplementation(() => { throw new Error('synthetic unavailable'); });
+    try {
+      const response = await request(buildApp({ logisticsRole: 'reseller' })).get('/dashboard/counts?scope=distributor');
+      expect(response.status).toBe(500);
+      expect(response.body.error).toBe('logistics_capability_check_failed');
+      expect(response.body.counts).toBeUndefined();
+      expect(callsFor('delivery_orders')).toHaveLength(0);
+    } finally { spy.mockRestore(); }
+  });
+});
+
+describe('sourcing request aggregates mirror authorized business access', () => {
+  test.each(['buyer', 'distributor'])('%s includes own and accessible business rows only', async scope => {
+    const original = db.query.getMockImplementation();
+    const records = [
+      { user_id: 'u1', business_id: null, status: 'open' },
+      { user_id: 'owner', business_id: 10, status: 'open' },
+      { user_id: 'owner', business_id: 20, status: 'closed' },
+      { user_id: 'owner', business_id: 30, status: 'open' },
+      { user_id: 'foreign', business_id: 40, status: 'open' },
+    ];
+    const permissionSpy = jest.spyOn(permissionsService, 'getEffectivePermissions')
+      .mockImplementation(async ({ businessId }) => ({ permissions: businessId === 20 ? ['products.manage'] : [] }));
+    db.query.mockImplementation(async (sql, params = []) => {
+      if (sql.includes('FROM businesses b')) {
+        expect(params).toEqual(['u1', null]);
+        // Owner, active permitted member, active unpermitted member. Foreign
+        // business is excluded by the canonical access query itself.
+        expect(sql).toContain("bm.status = 'active'");
+        expect(sql).toContain('b.deleted_at IS NULL');
+        expect(sql).toContain('b.is_active = TRUE');
+        expect(sql).toContain('(b.user_id = $1 OR bm.member_id = $1)');
+        return { rows: [
+          { id: 10, user_id: 'u1' },
+          { id: 20, user_id: 'owner', role: 'staff', membership_id: 'm20' },
+          { id: 30, user_id: 'owner', role: 'staff', membership_id: 'm30' },
+        ] };
+      }
+      if (sql.includes('FROM sourcing_requests sr')) {
+        expect(sql).toMatch(/sr\.user_id = \$1[\s\S]*OR \(sr\.business_id IS NOT NULL AND sr\.business_id = ANY\(\$2::int\[\]\)\)/);
+        expect(params.slice(0, 2)).toEqual(['u1', [10, 20]]);
+        const rows = records.filter(r => r.user_id === params[0] || (r.business_id !== null && params[1].includes(r.business_id)));
+        if (!/^\s*SELECT COUNT\(\*\)/.test(sql)) return { rows };
+        return { rows: [{ count: String(rows.length), total: String(rows.length), active: String(rows.filter(r => !['closed', 'cancelled'].includes(r.status)).length) }] };
+      }
+      return original(sql, params);
+    });
+    try {
+      const app = buildApp();
+      const list = await request(app).get('/requests?user_id=foreign');
+      const counts = await request(app).get('/dashboard/counts?scope=' + scope + '&user_id=foreign&business_id=40');
+      expect(list.status).toBe(200);
+      expect(counts.status).toBe(200);
+      expect(list.body.total).toBe(3);
+      expect(counts.body.counts).toMatchObject({ totalRequests: 3, activeRequests: 2 });
+      expect(list.body.requests.map(r => r.business_id)).toEqual([null, 10, 20]);
+    } finally { permissionSpy.mockRestore(); }
+  });
+
+  test('procurement access lookup failure returns no counts', async () => {
+    const original = db.query.getMockImplementation();
+    db.query.mockImplementation(async (sql, params) => {
+      if (sql.includes('FROM businesses b')) throw new Error('synthetic access lookup failure');
+      return original(sql, params);
+    });
+    const response = await request(buildApp()).get('/dashboard/counts?scope=buyer');
+    expect(response.status).toBe(500);
+    expect(response.body.counts).toBeUndefined();
+    expect(callsFor('sourcing_requests')).toHaveLength(0);
   });
 });

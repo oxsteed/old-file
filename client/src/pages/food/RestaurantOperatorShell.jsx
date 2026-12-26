@@ -10,6 +10,8 @@ import { useTranslation } from 'react-i18next';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import LanguageSelector from '../../components/LanguageSelector';
 import ThemeToggle from '../../components/ThemeToggle';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodOperatorExperience.css';
 import './RestaurantOperatorShell.css';
 
 function useOnline() {
@@ -98,6 +100,8 @@ export default function RestaurantOperatorShell({
     return () => query.removeEventListener('change', onChange);
   }, []);
 
+  const [mobileUtilitiesOpen, setMobileUtilitiesOpen] = useState(false);
+
   const onTabKeyDown = (event, index) => {
     const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
     let nextIndex = null;
@@ -117,7 +121,7 @@ export default function RestaurantOperatorShell({
   };
 
   return (
-    <div className="ros-shell">
+    <div className="ros-shell food-experience food-experience--operator">
       <aside className="ros-side">
         <TenantIdentity
           name={restaurant?.display_name}
@@ -165,15 +169,26 @@ export default function RestaurantOperatorShell({
           })}
         </div>
 
-        <div className="ros-preferences">
-          <Link className="ros-exit" to="/">
-            {t('food.merchantHome.shell.exitHome')}
-          </Link>
-          <span className="ros-preference-controls">
-            <LanguageSelector />
-            <ThemeToggle />
-          </span>
-        </div>
+        <div className="ros-rail-bottom">
+          <details
+            className="ros-rail-utilities"
+            open={!horizontal || mobileUtilitiesOpen}
+            onToggle={(event) => { if (horizontal) setMobileUtilitiesOpen(event.currentTarget.open); }}
+          >
+            <summary>{t('common.moreActions')}</summary>
+            <div className="ros-utility-content">
+              {actions && <div className="ros-actions">{actions}</div>}
+              <div className="ros-preferences">
+                <Link className="ros-exit" to="/">
+                  {t('food.merchantHome.shell.exitHome')}
+                </Link>
+                <span className="ros-preference-controls">
+                  <LanguageSelector />
+                  <ThemeToggle />
+                </span>
+              </div>
+            </div>
+          </details>
 
         <div className="ros-meta">
           {role && (
@@ -190,9 +205,8 @@ export default function RestaurantOperatorShell({
           </span>
         </div>
 
-        {actions && <div className="ros-actions">{actions}</div>}
-
         <PoweredByOxSteed className="ros-powered-by" />
+        </div>
       </aside>
 
       <div className="ros-main">{children}</div>

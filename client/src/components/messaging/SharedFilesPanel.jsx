@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
 import './MsgMedia.css';
+import SectionLoadError from '../SectionLoadError';
 
 const TYPE_FILTERS = ['all', 'image', 'video', 'pdf', 'document', 'other'];
 
@@ -58,9 +59,8 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
       setItems(Array.isArray(data?.attachments) ? data.attachments : []);
       setTotal(Number(data?.total) || 0);
     } catch {
+      // D-3142: stale files stay under the named warning.
       setLoadError(true);
-      setItems([]);
-      setTotal(0);
     } finally {
       setLoading(false);
     }
@@ -151,18 +151,11 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
         ))}
       </div>
       {loading && <p className="msg-media-files-status">{t('msgMedia.sharedFiles.loading')}</p>}
-      {loadError && (
-        <div className="msg-media-files-status" role="alert">
-          <p>{t('msgMedia.sharedFiles.loadFailed')}</p>
-          <button type="button" onClick={() => fetchFiles({ q: query, type: typeFilter })} data-track="ui.6bbbc6218c.3">
-            {t('messages.retry')}
-          </button>
-        </div>
-      )}
+      {loadError ? <SectionLoadError compact onRetry={() => fetchFiles({ q: query, type: typeFilter })} /> : null}
       {!loading && !loadError && items.length === 0 && (
         <p className="msg-media-files-status">{t('msgMedia.sharedFiles.empty')}</p>
       )}
-      {!loading && !loadError && items.length > 0 && (
+      {items.length > 0 && (
         <ul className="msg-media-files-list">
           {items.map((item, position) => (
             <li key={`${item.messageId || 'msg'}-${item.index ?? position}-${item.filename || item.url}`} className="msg-media-files-row">
@@ -180,7 +173,7 @@ export default function SharedFilesPanel({ conversationId, businessId = null, op
         </ul>
       )}
       <div className="msg-media-files-foot">
-        <span>{t('msgMedia.sharedFiles.count', { count: total })}</span>
+        <span>{loadError && !items.length ? '—' : t('msgMedia.sharedFiles.count', { count: total })}</span>
         <button type="button" onClick={downloadAll} disabled={!items.length || downloadingAll} data-track="ui.6bbbc6218c.5">
           <Download size={14} aria-hidden />
           {downloadingAll ? t('msgMedia.sharedFiles.downloading') : t('msgMedia.sharedFiles.downloadAll')}

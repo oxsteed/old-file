@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import api, { clearStoredSession, persistSessionPayload } from '../../api/auth';
 import { startAuthentication } from '@simplewebauthn/browser';
+import SessionRecoveryPanel from '../../components/SessionRecoveryPanel';
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000;
 
 export default function AdminLogin() {
   const { t } = useTranslation();
-  const { login, setUser, user, loading: authLoading } = useAuth();
+  const { login, setUser, user, loading: authLoading, verificationUnavailable } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -30,6 +31,17 @@ export default function AdminLogin() {
   const [passkeyBusy, setPasskeyBusy] = useState(false);
 
   const isLocked = lockedUntil && Date.now() < lockedUntil;
+
+  // D-2766: an idle-timed-out admin lands here with the reason (the
+  // consumer login already showed it; the admin login silently did not).
+  useEffect(() => {
+    try {
+      if (window.sessionStorage.getItem('oxsteed:idle-signout') === '1') {
+        window.sessionStorage.removeItem('oxsteed:idle-signout');
+        setError(t('login.idleSignout'));
+      }
+    } catch { /* storage optional */ }
+  }, [t]);
 
   useEffect(() => {
     if (!authLoading && user && ['admin', 'super_admin'].includes(user.role)) {
@@ -311,7 +323,15 @@ export default function AdminLogin() {
   if (!gateReady || authLoading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
-        <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+        <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
+      </div>
+    );
+  }
+
+  if (!user && verificationUnavailable) {
+    return (
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
+        <SessionRecoveryPanel />
       </div>
     );
   }
@@ -320,36 +340,36 @@ export default function AdminLogin() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-orange-500">OxSteed</h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-2">{t('adminLogin.portalTitle')}</p>
+          <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed</h1>
+          <p className="text-fg-gray dark:text-gray-400 mt-2">{t('adminLogin.portalTitle')}</p>
         </div>
 
         <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-8">
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">
             {requires2FA ? t('adminLogin.twoFactor') : t('adminLogin.signIn')}
           </h2>
-          <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+          <p className="text-sm text-fg-gray dark:text-gray-400 mb-6">
             {gateEnforced ? t('adminLogin.gateEnforcedDesc') : t('adminLogin.gateOpenDesc')}
           </p>
 
           {error && (
-            <div className="bg-red-900/30 border border-red-700 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">
+            <div className="bg-red-500/12 border border-line-red-700 text-fg-red-muted px-4 py-3 rounded-lg mb-4 text-sm">
               {error}
             </div>
           )}
 
           {requires2FA ? (
             <form onSubmit={handle2FASubmit} className="space-y-4">
-              <p className="text-sm text-gray-600 dark:text-gray-400 mb-2">
+              <p className="text-sm text-fg-gray dark:text-gray-400 mb-2">
                 {t('adminLogin.twoFactorHelp')}
               </p>
               <div>
-                <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminLogin.twoFactorLabel')}</label>
+                <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminLogin.twoFactorLabel')}</label>
                 <input
                   type="text"
                   value={twoFACode}
                   onChange={(e) => setTwoFACode(e.target.value.replace(/[^a-zA-Z0-9]/g, ''))}
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition text-center tracking-widest text-lg"
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition text-center tracking-widest text-lg"
                   placeholder="000000"
                   maxLength={20}
                   autoComplete="one-time-code"
@@ -360,7 +380,7 @@ export default function AdminLogin() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition"
+                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition"
               >
                 {loading ? t('adminLogin.verifying') : t('adminLogin.verify')}
               </button>
@@ -369,7 +389,7 @@ export default function AdminLogin() {
                   type="button"
                   onClick={handlePasskeySubmit}
                   disabled={loading || passkeyBusy}
-                  className="w-full border border-orange-500/60 text-orange-400 hover:bg-orange-500/10 disabled:opacity-50 font-semibold py-3 rounded-lg transition"
+                  className="w-full border border-line-orange-500/85 text-fg-orange-muted hover:bg-orange-500/10 disabled:opacity-85 font-semibold py-3 rounded-lg transition"
                 >
                   {passkeyBusy ? t('adminLogin.checkingPasskey') : t('adminLogin.usePasskey')}
                 </button>
@@ -377,7 +397,7 @@ export default function AdminLogin() {
               <button
                 type="button"
                 onClick={() => { setRequires2FA(false); setTwoFACode(''); setMfaToken(null); setError(''); }}
-                className="w-full text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-sm py-2 transition"
+                className="w-full text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-sm py-2 transition"
               >
                 {t('adminLogin.backToLogin')}
               </button>
@@ -385,12 +405,12 @@ export default function AdminLogin() {
           ) : gateEnforced && !approvedIdentity ? (
             <form onSubmit={handleInternalAccessSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminLogin.internalNameLabel')}</label>
+                <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminLogin.internalNameLabel')}</label>
                 <input
                   type="text"
                   value={internalName}
                   onChange={(e) => setInternalName(e.target.value)}
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                   placeholder={t('adminLogin.internalNamePlaceholder')}
                   autoComplete="username"
                   disabled={loading || isLocked}
@@ -398,12 +418,12 @@ export default function AdminLogin() {
                 />
               </div>
               <div>
-                <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminLogin.securityKeyLabel')}</label>
+                <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminLogin.securityKeyLabel')}</label>
                 <input
                   type="password"
                   value={securityKey}
                   onChange={(e) => setSecurityKey(e.target.value)}
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                   placeholder={t('adminLogin.securityKeyPlaceholder')}
                   autoComplete="one-time-code"
                   disabled={loading || isLocked}
@@ -413,7 +433,7 @@ export default function AdminLogin() {
               <button
                 type="submit"
                 disabled={loading || isLocked}
-                className="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition mt-2"
+                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition mt-2"
               >
                 {loading ? t('adminLogin.checking') : isLocked ? t('adminLogin.accessLocked') : t('adminLogin.continue')}
               </button>
@@ -421,7 +441,7 @@ export default function AdminLogin() {
                 <button
                   type="button"
                   onClick={handleRequestRecovery}
-                  className="w-full mt-2 text-sm text-orange-400 hover:text-orange-300 underline"
+                  className="w-full mt-2 text-sm text-fg-orange-muted hover:text-fg-orange underline"
                 >
                   {t('adminLogin.requestRecovery')}
                 </button>
@@ -431,20 +451,20 @@ export default function AdminLogin() {
             <form onSubmit={handleSubmit} className="space-y-4">
               {gateEnforced ? (
                 <div className="bg-gray-100/60 dark:bg-gray-800/60 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3">
-                  <div className="text-xs uppercase tracking-wide text-gray-500 mb-1">{t('adminLogin.approvedAccount')}</div>
+                  <div className="text-xs uppercase tracking-wide text-fg-gray-muted mb-1">{t('adminLogin.approvedAccount')}</div>
                   <div className="text-gray-900 dark:text-white font-medium">{approvedIdentity?.email_masked || approvedIdentity?.email}</div>
-                  <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                  <div className="text-xs text-fg-gray dark:text-gray-400 mt-1">
                     {t('adminLogin.linkedAccountNote', { name: approvedIdentity?.internal_name })}
                   </div>
                 </div>
               ) : (
                 <div>
-                  <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminLogin.emailLabel')}</label>
+                  <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminLogin.emailLabel')}</label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                    className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                     placeholder="admin@oxsteed.com"
                     autoComplete="email"
                     disabled={loading || isLocked}
@@ -453,12 +473,12 @@ export default function AdminLogin() {
                 </div>
               )}
               <div>
-                <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">{t('adminLogin.passwordLabel')}</label>
+                <label className="block text-sm text-fg-gray dark:text-gray-400 mb-1">{t('adminLogin.passwordLabel')}</label>
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                  className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-3 text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                   placeholder={t('adminLogin.passwordPlaceholder')}
                   autoComplete="current-password"
                   disabled={loading || isLocked}
@@ -468,7 +488,7 @@ export default function AdminLogin() {
               <button
                 type="submit"
                 disabled={loading || isLocked}
-                className="w-full bg-orange-600 hover:bg-orange-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg transition mt-2"
+                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition mt-2"
               >
                 {loading ? t('adminLogin.signingIn') : isLocked ? t('adminLogin.accountLockedBtn') : t('adminLogin.signIn')}
               </button>
@@ -476,7 +496,7 @@ export default function AdminLogin() {
                 <button
                   type="button"
                   onClick={resetToFirstStep}
-                  className="w-full text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-sm py-2 transition"
+                  className="w-full text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white text-sm py-2 transition"
                 >
                   {t('adminLogin.useDifferentIdentity')}
                 </button>
@@ -485,7 +505,7 @@ export default function AdminLogin() {
           )}
         </div>
 
-        <p className="text-center text-gray-600 text-xs mt-6">
+        <p className="text-center text-fg-gray text-xs mt-6">
           {t('adminLogin.footerNote')}
         </p>
       </div>

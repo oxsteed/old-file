@@ -8,6 +8,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { formatInTimeZone } from './RestaurantEmployeePortalShared';
+import { Clock3, ClipboardList } from 'lucide-react';
+import './RestaurantScheduleExperience.css';
 
 const EVENT_TYPES = [
   'shift_published', 'clock_in', 'clock_out', 'break_start', 'break_end',
@@ -26,6 +28,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
   const [events, setEvents] = useState([]);
   const [nextBeforeId, setNextBeforeId] = useState(null);
   const [disputes, setDisputes] = useState([]);
+  const [disputesError, setDisputesError] = useState(false);
   const [state, setState] = useState('loading');
   const [showAll, setShowAll] = useState(false);
   const [disputeFor, setDisputeFor] = useState(null);
@@ -50,9 +53,8 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
     setEvents(Array.isArray(ledgerResult.value.data?.events)
       ? ledgerResult.value.data.events : []);
     setNextBeforeId(ledgerResult.value.data?.next_before_id ?? null);
-    setDisputes(disputeResult.status === 'fulfilled'
-      && Array.isArray(disputeResult.value.data?.disputes)
-      ? disputeResult.value.data.disputes : []);
+    setDisputesError(disputeResult.status !== 'fulfilled');
+    if (disputeResult.status === 'fulfilled') setDisputes(Array.isArray(disputeResult.value.data?.disputes) ? disputeResult.value.data.disputes : []);
     setState('ready');
   }, [businessId, locationId]);
 
@@ -77,7 +79,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
   };
 
   const submitDispute = async (eventId) => {
-    if (busy || !reason.trim()) {
+    if (busy || disputesError || !reason.trim()) {
       setFormError(true);
       return;
     }
@@ -108,8 +110,8 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
   );
 
   return (
-    <section className="ep-section ep-ledger" aria-label={t('food.employeePortal.ledger.title')}>
-      <h2>{t('food.employeePortal.ledger.title')}</h2>
+    <section className="ep-section ep-ledger ep-scheduling" aria-label={t('food.employeePortal.ledger.title')}>
+      <h2 className="ep-ledger-heading"><ClipboardList size={22} aria-hidden="true"/>{t('food.employeePortal.ledger.title')}</h2>
       <p className="ep-note">{t('food.employeePortal.ledger.note')}</p>
       {state === 'loading' && (
         <p className="ep-empty" role="status">{t('food.common.loading')}</p>
@@ -125,6 +127,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
       {state === 'ready' && events.length === 0 && (
         <p className="ep-empty">{t('food.employeePortal.ledger.empty')}</p>
       )}
+      {state === 'ready' && disputesError && <div className="ep-empty" role="alert">{t('food.employeePortal.scheduleRedesign.disputesLoadError')} <button type="button" className="fd-btn fd-btn-secondary" onClick={load}>{t('food.common.retry')}</button></div>}
       {submitted && (
         <p className="ep-note" role="status">{t('food.employeePortal.ledger.disputeSubmitted')}</p>
       )}
@@ -136,8 +139,8 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
           <ul className="ep-list">
             {visible.map((event) => (
               <li key={event.id} className="ep-list-row">
-                <span>
-                  <strong>
+                <span className="ep-ledger-detail">
+                  <strong><Clock3 size={16} aria-hidden="true"/>
                     {t(`food.employeePortal.ledger.events.${EVENT_TYPES.includes(event.event_type) ? event.event_type : 'generic'}`)}
                   </strong>
                   {' · '}
@@ -164,6 +167,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
                   <button
                     type="button"
                     className="fd-btn fd-btn-sm fd-btn-secondary"
+                    disabled={disputesError}
                     onClick={() => { setDisputeFor(event.id); setSubmitted(false); }}
                   >
                     {t('food.employeePortal.ledger.disputeButton')}
@@ -193,7 +197,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
                     <button
                       type="button"
                       className="fd-btn fd-btn-sm"
-                      disabled={busy}
+                      disabled={busy || disputesError || !reason.trim()}
                       onClick={() => submitDispute(event.id)}
                     >
                       {t('food.employeePortal.ledger.submitDispute')}
@@ -235,7 +239,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
           )}
         </>
       )}
-      {state === 'ready' && disputes.length > 0 && (
+      {state === 'ready' && !disputesError && disputes.length > 0 && (
         <>
           <h3>{t('food.employeePortal.ledger.myDisputes')}</h3>
           <ul className="ep-list">
@@ -244,8 +248,7 @@ export default function RestaurantShiftLedgerPanel({ restaurant }) {
                 <span>
                   <strong>{t(`food.employeePortal.ledger.categories.${CATEGORIES.includes(dispute.category) ? dispute.category : 'other'}`)}</strong>
                   {' · '}{dispute.reason}
-                  {' · '}
-                  {t(`food.employeePortal.ledger.disputeStatus.${['open', 'resolved', 'rejected'].includes(dispute.status) ? dispute.status : 'open'}`)}
+                  {' · '}<span className="food-workforce-status" data-tone={dispute.status==='resolved'?'ok':dispute.status==='rejected'?'error':'warn'}>{t(`food.employeePortal.ledger.disputeStatus.${['open', 'resolved', 'rejected'].includes(dispute.status) ? dispute.status : 'open'}`)}</span>
                   {dispute.resolution_note ? (
                     <span className="ep-note"> · {dispute.resolution_note}</span>
                   ) : null}

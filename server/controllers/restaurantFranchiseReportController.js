@@ -32,17 +32,22 @@ exports.getFranchiseReport = async (req, res, next) => {
     const fromDate = from || new Date(Date.parse(`${toDate}T00:00:00Z`) - 30 * 86400000).toISOString().slice(0, 10);
     if (fromDate >= toDate) throw new AppError('Invalid franchise report date range', 400, 'validation_failed');
     let report;
+    let accessible;
     try {
-      const accessible = await loadBrandRestaurants(req, brandId, { permission: 'reports.view' });
+      accessible = await loadBrandRestaurants(req, brandId, { permission: 'reports.view' });
+    } catch (error) {
+      if (error?.statusCode !== 404) throw error;
+    }
+    if (accessible) {
       report = await franchiseReport.getFranchiseReport(pool, {
         brandId,
         accessibleRestaurantIds: accessible.map((entry) => Number(entry.restaurant.id)),
+        restaurantScopes: new Map(accessible.map(({ restaurant, scope }) => [Number(restaurant.id), scope])),
         from: fromDate,
         to: toDate,
       });
       report.view = 'hq';
-    } catch (error) {
-      if (error?.statusCode !== 404) throw error;
+    } else {
       // Franchisee path: no restaurant access, but the caller may own
       // launched agreements whose territories match brand stores.
       const agreements = await franchiseReport.listFranchiseeAgreements(pool, req.user.id);
@@ -59,6 +64,6 @@ exports.getFranchiseReport = async (req, res, next) => {
       report.view = 'franchisee';
       if (!report.stores.length) throw new AppError('Brand not found', 404, 'brand_not_found');
     }
-    res.json(report);
+    res.json({ ...report, scope: { ...report.scope, totalsScoped: true } });
   } catch (error) { next(error); }
 };

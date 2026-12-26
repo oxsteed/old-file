@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { quoteSnippet } from './msgThreadHelpers';
 import './MsgThread.css';
+import SectionLoadError from '../SectionLoadError';
 
 function formatTime(ts) {
   if (!ts) return '';
@@ -29,6 +30,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
   const [gallery, setGallery] = useState({ media: [], links: [], files: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,7 +53,7 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
         if (!cancelled) setLoading(false);
       });
     return () => { cancelled = true; };
-  }, [conversationId]);
+  }, [conversationId, retry]);
 
   const tabs = useMemo(() => ([
     { id: 'media', label: t('msgThread.galleryMedia'), count: gallery.media.length },
@@ -85,14 +87,14 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
           >
             {item.label}
             {' '}
-            ({item.count})
+            ({loadError && !item.count ? '—' : item.count})
           </button>
         ))}
       </div>
       {loading && <p className="msg-side-panel-empty">{t('msgThread.loading')}</p>}
-      {loadError && <p className="msg-inline-alert" role="alert">{t('msgThread.failedToLoadGallery')}</p>}
-      {!loading && !loadError && tab === 'media' && (
-        gallery.media.length === 0 ? (
+      {loadError ? <SectionLoadError compact onRetry={() => setRetry((n) => n + 1)} /> : null}
+      {!loading && tab === 'media' && (
+        gallery.media.length === 0 && !loadError ? (
           <p className="msg-side-panel-empty">{emptyLabel}</p>
         ) : (
           <ul className="msg-gallery-grid">
@@ -111,8 +113,8 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
           </ul>
         )
       )}
-      {!loading && !loadError && tab === 'links' && (
-        gallery.links.length === 0 ? (
+      {!loading && tab === 'links' && (
+        gallery.links.length === 0 && !loadError ? (
           <p className="msg-side-panel-empty">{emptyLabel}</p>
         ) : (
           <ul className="msg-gallery-list">
@@ -127,8 +129,8 @@ export default function ThreadGallery({ conversationId, onClose, onJumpToMessage
           </ul>
         )
       )}
-      {!loading && !loadError && tab === 'files' && (
-        gallery.files.length === 0 ? (
+      {!loading && tab === 'files' && (
+        gallery.files.length === 0 && !loadError ? (
           <p className="msg-side-panel-empty">{emptyLabel}</p>
         ) : (
           <ul className="msg-gallery-list">

@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 // Local Food Directory — Reports panel (franchise reports).
 // Mounted inside FoodMerchantPage's Operations tab. Talks to /api/restaurants.
 //
@@ -5,12 +6,15 @@
 // returns 403 for staff, which we surface as a friendly empty state instead
 // of an error toast.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { moneyMinor } from '../../lib/moneyExact';
+import {moneyMinor as exactMinor} from '../../lib/moneyExact';
+import {isValidCurrencyCode} from './foodShared';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 import toast from 'react-hot-toast';
 import { Receipt, Activity, RefreshCw } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
+import SectionLoadError from '../../components/SectionLoadError';
 import {
   getSalesReport,
   downloadSalesReportCsv,
@@ -41,15 +45,18 @@ import {
   downloadLaborRollupCsv,
 } from '../../api/restaurants';
 import { PayrollPanel } from './RestaurantPayrollPanel';
-import { formatFoodMoney, listRestaurantBrands } from '../../api/food';
+import { listRestaurantBrands } from '../../api/food';
 
-function apiErr(err, fallback) {
-  const m = err?.response?.data?.error?.message || err?.response?.data?.message;
-  return typeof m === 'string' ? m : fallback;
+// D-3150: translated fallback only; raw server English never renders.
+function apiErr(_err, fallback) {
+  return fallback;
 }
 
+const moneyMinor=(value,currency,locale=typeof document!=="undefined"?document.documentElement.lang||"en":"en")=>isValidCurrencyCode(currency)?exactMinor(value,currency,locale):"—";
+
 function fmtQty(q) {
-  const n = Number(q);
+  if(q==null||q==="")return "—";
+  const n = Number(q);if(!Number.isFinite(n))return "—";
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 1000) / 1000);
 }
 
@@ -63,14 +70,15 @@ function toISODate(d) {
 function pct(part, whole) {
   const p = Number(part);
   const w = Number(whole);
-  if (!Number.isFinite(p) || !Number.isFinite(w) || w <= 0) return 0;
-  return Math.round((p / w) * 100);
+  if(part==null||whole==null||!Number.isFinite(p)||!Number.isFinite(w)||w<=0)return '—';
+  return Math.round((p/w)*100)+'%';
 }
 
 const PRESETS = [7, 30, 90];
 const ADJUSTMENT_TYPES = ['receive', 'waste', 'usage', 'count', 'correction'];
 
-export function ReportsPanel({ t, restaurant, bare, onStats }) {
+export function ReportsPanel(props){return <ReportsWorkspace key={JSON.stringify([props.restaurant?.id,currentAuthEpoch()])} {...props}/>;}
+function ReportsWorkspace({ t, restaurant, bare, onStats }) {
   const { i18n } = useTranslation();
   const restaurantId = restaurant.id;
   const [preset, setPreset] = useState(30);
@@ -85,6 +93,8 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
   const [operations, setOperations] = useState(null);
   const [loading, setLoading] = useState(true);
   const [managerBlocked, setManagerBlocked] = useState(false);
+  const [reportRead,setReportRead]=useState({scope:null,state:"loading"});
+  const scope=JSON.stringify([restaurantId,from,to]);const reportCurrent=useRef(scope);reportCurrent.current=scope;const reportSeq=useRef(0);const epoch=currentAuthEpoch();
   // Loyalty analytics (Phase 2, Item 10): fixed 90-day window, fetched
   // independently so its loading/error/empty states don't block the rest.
   const [loyalty, setLoyalty] = useState(null);
@@ -133,30 +143,20 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
     return () => { cancelled = true; };
   }, [restaurantId]);
 
-  const load = useCallback(() => {
-    setLoading(true);
-    setManagerBlocked(false);
-    Promise.all([
-      getSalesReport(restaurantId, { from, to }),
-      getInventoryReport(restaurantId, { from, to }),
-      getOperationsReport(restaurantId, { from, to }),
-    ])
-      .then(([s, inv, ops]) => {
-        setSales(s);
-        setInventory(inv);
-        setOperations(ops);
-        onStats?.({ reports: true });
-      })
-      .catch((err) => {
-        if (err?.response?.status === 403) {
-          setManagerBlocked(true);
-          return;
-        }
-        toast.error(apiErr(err, t('restaurants.ops.reports.loadError', 'Could not load reports')));
-      })
-      .finally(() => setLoading(false));
-  }, [restaurantId, from, to, t, onStats]);
-  useEffect(() => { load(); }, [load]);
+  const load=useCallback(()=>{
+    const seq=++reportSeq.current;
+    const current=()=>seq===reportSeq.current&&reportCurrent.current===scope&&isCurrentAuthEpoch(epoch);
+    setLoading(true);setManagerBlocked(false);setReportRead({scope,state:'loading'});setSales(null);setInventory(null);setOperations(null);onStats?.({reports:null});
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to){setLoading(false);setReportRead({scope,state:"error"});return;}
+    Promise.all([getSalesReport(restaurantId,{from,to}),getInventoryReport(restaurantId,{from,to}),getOperationsReport(restaurantId,{from,to})])
+      .then(([s,inv,ops])=>{
+        if(!current())return;
+        if(!s||!inv||!ops||typeof s!=='object'||typeof inv!=='object'||typeof ops!=='object')throw new Error('Invalid report response');
+        setSales(s);setInventory(inv);setOperations(ops);setReportRead({scope,state:'ready'});onStats?.({reports:true});
+      }).catch(err=>{if(!current())return;if(err?.response?.status===403)setManagerBlocked(true);setReportRead({scope,state:'error'});})
+      .finally(()=>{if(current())setLoading(false);});
+  },[restaurantId,from,to,scope,epoch,onStats]);
+  useEffect(()=>{load();return()=>{reportSeq.current++;};},[load]);
 
   const applyPreset = (days) => {
     setPreset(days);
@@ -304,7 +304,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
     }
   };
 
-  const toolbar = (withControls) => (
+  const toolbar = (withControls,withExports=withControls) => (
     <div className={`fd-ops-toolbar${bare ? ' fd-ops-toolbar--end' : ''}`}>
       {!bare && <h3 className="fd-ops-panel-title">{t('restaurants.ops.reports.title', 'Reports')}</h3>}
       {withControls && (
@@ -328,6 +328,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
             <label htmlFor="rpt-to">{t('restaurants.ops.reports.toLabel', 'To')}</label>
             <input id="rpt-to" type="date" value={to} min={from} onChange={(e) => onToChange(e.target.value)} />
           </div>
+          {withExports&&<>
           <button
             type="button"
             className="fd-btn fd-btn-sm fd-btn-secondary"
@@ -397,16 +398,17 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
           >
             {t('restaurants.ops.reports.downloadLocationComparisonXlsx', 'Compare stores XLSX')}
           </button>
+          </>}
         </div>
       )}
     </div>
   );
 
-  if (loading) {
+  if (loading||reportRead.scope!==scope) {
     return (
       <div>
-        {toolbar(false)}
-        <div className="fd-empty">{t('food.common.loading', 'Loading…')}</div>
+        {toolbar(true,false)}
+        <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>
       </div>
     );
   }
@@ -420,7 +422,9 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
     );
   }
 
-  const currency = sales?.currency || 'USD';
+  if(reportRead.state==="error")return <div>{toolbar(true,false)}<div role="alert" className="fd-empty">{t("restaurants.ops.reports.loadError")} <button type="button" className="fd-btn" onClick={load} data-track="ui.e7f53817fe.18">{t("food.common.retry")}</button></div></div>;
+
+  const currency=isValidCurrencyCode(sales?.currency)?sales.currency:null;
   // F-07: the sales report is per currency; figures are never summed
   // across currencies. Fall back to the legacy top-level shape if an
   // older API response has no currencies array.
@@ -434,7 +438,8 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
         by_source: Array.isArray(sales.by_source) ? sales.by_source : [],
         payment_methods: Array.isArray(sales.payment_methods) ? sales.payment_methods : [],
       }] : []);
-  const hasSalesOrders = currencySections.some((s) => (s.totals?.orders || 0) > 0);
+  const hasSalesOrders=currencySections.some(s=>Number(s.totals?.orders)>0);
+  const salesCountKnown=currencySections.length>0?currencySections.every(s=>s.totals?.orders!=null&&Number.isSafeInteger(Number(s.totals.orders))&&Number(s.totals.orders)>=0):Array.isArray(sales?.currencies);
   const adjustments = Array.isArray(inventory?.by_type) ? inventory.by_type : [];
   const waste = Array.isArray(inventory?.top_waste) ? inventory.top_waste : [];
   const ops = operations || {};
@@ -453,7 +458,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
   const KNOWN_PAYMENT_TYPES = ['cash', 'card', 'mobile', 'wallet_credit', 'oxsteed_credit'];
 
   const renderSalesSection = (section) => {
-    const ccy = section.currency || 'USD';
+    const ccy=isValidCurrencyCode(section.currency)?section.currency:null;
     const totals = section.totals || {};
     const daily = Array.isArray(section.daily) ? section.daily : [];
     const maxRevenue = daily.reduce((m, d) => Math.max(m, Number(d.revenue_cents) || 0), 0);
@@ -478,15 +483,15 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
         )}
         <div className="fd-ops-checklists-grid">
           <div className="fd-ops-checklist-card">
-            <strong>{formatFoodMoney(totals.revenue_cents || 0, ccy)}</strong>
+            <strong>{moneyMinor(totals.revenue_cents, ccy)}</strong>
             <p className="fd-card-meta">{t('restaurants.ops.reports.revenue', 'Revenue')}</p>
           </div>
           <div className="fd-ops-checklist-card">
-            <strong>{totals.orders || 0}</strong>
+            <strong>{totals.orders ?? '—'}</strong>
             <p className="fd-card-meta">{t('restaurants.ops.reports.orders', 'Orders')}</p>
           </div>
           <div className="fd-ops-checklist-card">
-            <strong>{formatFoodMoney(totals.avg_ticket_cents || 0, ccy)}</strong>
+            <strong>{moneyMinor(totals.avg_ticket_cents, ccy)}</strong>
             <p className="fd-card-meta">{t('restaurants.ops.reports.avgTicket', 'Avg ticket')}</p>
           </div>
           <div className="fd-ops-checklist-card">
@@ -500,7 +505,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
           {breakdownRows.map(([key, cents]) => (
             <div key={key} className="fd-ops-inventory-row">
               <span>{t(`restaurants.ops.reports.${key}`)}</span>
-              <span className="fd-card-meta">{formatFoodMoney(cents || 0, ccy)}</span>
+              <span className="fd-card-meta">{moneyMinor(cents, ccy)}</span>
             </div>
           ))}
         </div>
@@ -515,7 +520,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                     {t(`restaurants.ops.reports.paymentType.${KNOWN_PAYMENT_TYPES.includes(m.payment_type) ? m.payment_type : 'other'}`)}
                   </span>
                   <span className="fd-card-meta">
-                    {t('restaurants.ops.reports.paymentsCount', { count: m.payments || 0 })} · {formatFoodMoney(m.amount_cents || 0, ccy)}
+                    {t('restaurants.ops.reports.paymentsCount', { count: m.payments || 0 })} · {moneyMinor(m.amount_cents, ccy)}
                   </span>
                 </div>
               ))}
@@ -540,7 +545,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                     style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', height: '100%', flex: '1 0 auto', minWidth: '1.5rem' }}
                   >
                     <div
-                      title={`${d.day}: ${formatFoodMoney(rev, ccy)}`}
+                      title={`${d.day}: ${moneyMinor(rev, ccy)}`}
                       style={{ height: `${heightPct}%`, width: '100%', maxWidth: '2.25rem', borderRadius: '4px 4px 0 0', background: 'var(--color-primary, #f97316)' }}
                     />
                     <span className="fd-card-meta">{dayLabel(d.day, daily.length)}</span>
@@ -559,7 +564,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                 <div key={f.fulfillment_type} className="fd-ops-inventory-row">
                   <span>{t(`restaurants.ops.reports.fulfillment.${f.fulfillment_type}`, f.fulfillment_type)}</span>
                   <span className="fd-card-meta">
-                    {t('restaurants.ops.reports.ordersCount', '{{count}} orders', { count: f.orders || 0 })} · {formatFoodMoney(f.revenue_cents || 0, ccy)}
+                    {t('restaurants.ops.reports.ordersCount', '{{count}} orders', { count: f.orders || 0 })} · {moneyMinor(f.revenue_cents, ccy)}
                   </span>
                 </div>
               ))}
@@ -575,7 +580,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                 <div key={s.order_source} className="fd-ops-inventory-row">
                   <span>{t(`restaurants.ops.reports.source.${s.order_source}`, s.order_source)}</span>
                   <span className="fd-card-meta">
-                    {t('restaurants.ops.reports.ordersCount', '{{count}} orders', { count: s.orders || 0 })} · {formatFoodMoney(s.revenue_cents || 0, ccy)}
+                    {t('restaurants.ops.reports.ordersCount', '{{count}} orders', { count: s.orders || 0 })} · {moneyMinor(s.revenue_cents, ccy)}
                   </span>
                 </div>
               ))}
@@ -587,7 +592,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
   };
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--reports">
       {toolbar(true)}
 
       <section className="fd-card" aria-labelledby="accounting-outbox-title">
@@ -650,7 +655,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
 
       {/* ── Sales ── */}
       <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.salesTitle', 'Sales')}</h3>
-      {!hasSalesOrders ? (
+      {!salesCountKnown&&!hasSalesOrders?<div className="fd-empty" role="status">{t('food.merchantHome.unknown')}</div>:!hasSalesOrders ? (
         <EmptyState icon={Receipt} title={t('restaurants.ops.reports.noOrders', 'No orders in this period.')} />
       ) : (
         currencySections.map((section) => renderSalesSection(section))
@@ -717,7 +722,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                   <div key={item.menu_item_id != null ? `id-${item.menu_item_id}` : `name-${item.item_name}-${idx}`} className="fd-ops-inventory-row">
                     <span>{idx + 1}. {item.item_name}</span>
                     <span className="fd-card-meta">
-                      {t('restaurants.ops.reports.loyalty.unitsSold', { units: item.units_sold || 0 })} · {moneyMinor(item.revenue_cents || 0, item.currency_code || currency, i18n.language)}
+                      {t('restaurants.ops.reports.loyalty.unitsSold', { units: item.units_sold || 0 })} · {moneyMinor(item.revenue_cents, item.currency_code, i18n.language)}
                     </span>
                   </div>
                 ))}
@@ -773,7 +778,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                       <div key={ty} className="fd-ops-inventory-row">
                         <span>{t(`restaurants.ops.inventory.adjType.${ty}`, ty)}</span>
                         <span className="fd-card-meta">
-                          {t('restaurants.ops.reports.eventsCount', '{{count}} events', { count: row.events || 0 })} · {fmtQty(row.total_qty || 0)}
+                          {t('restaurants.ops.reports.eventsCount', '{{count}} events', { count: row.events || 0 })} · {fmtQty(row.total_qty)}
                         </span>
                       </div>
                     );
@@ -789,7 +794,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
                   <div key={`${w.item_name}-${i}`} className="fd-ops-inventory-row">
                     <span>{i + 1}. {w.item_name}</span>
                     <span className="fd-card-meta">
-                      {t('restaurants.ops.reports.wastedQty', '{{qty}} wasted', { qty: fmtQty(w.wasted_qty || 0) })}
+                      {t('restaurants.ops.reports.wastedQty', '{{qty}} wasted', { qty: fmtQty(w.wasted_qty) })}
                     </span>
                   </div>
                 ))}
@@ -803,21 +808,21 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
       <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.operationsTitle', 'Operations')}</h3>
       <div className="fd-ops-checklists-grid">
         <div className="fd-ops-checklist-card">
-          <strong>{pct(checklist.completed, checklist.runs)}%</strong>
+          <strong>{pct(checklist.completed, checklist.runs)}</strong>
           <p className="fd-card-meta">
             {t('restaurants.ops.reports.checklistCompletion', 'Checklist completion')} ·{' '}
             {t('restaurants.ops.reports.runsCompleted', '{{completed}} of {{runs}} runs', { completed: checklist.completed || 0, runs: checklist.runs || 0 })}
           </p>
         </div>
         <div className="fd-ops-checklist-card">
-          <strong>{pct(audits.avg_score_pct, 100)}%</strong>
+          <strong>{pct(audits.avg_score_pct, 100)}</strong>
           <p className="fd-card-meta">
             {t('restaurants.ops.reports.auditScore', 'Audit score')} ·{' '}
             {t('restaurants.ops.reports.openActions', '{{count}} open corrective actions', { count: audits.open_corrective_actions || 0 })}
           </p>
         </div>
         <div className="fd-ops-checklist-card">
-          <strong>{pct(training.completed, training.assigned)}%</strong>
+          <strong>{pct(training.completed, training.assigned)}</strong>
           <p className="fd-card-meta">
             {t('restaurants.ops.reports.trainingCompleted', 'Training completed')} ·{' '}
             {t('restaurants.ops.reports.passedCount', '{{count}} passed', { count: training.passed || 0 })}
@@ -861,32 +866,45 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
   const [policyDrafts, setPolicyDrafts] = useState({});
   const [busy, setBusy] = useState(false);
   const [exportingRollup, setExportingRollup] = useState(false);
+  // D-3150: each compliance read fails named; 403 stays the true
+  // hidden-by-policy state, every other failure warns with retry.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
 
   const loadPrime = useCallback(() => {
     getPrimeCost(restaurantId, { from, to })
-      .then(setPrime)
-      .catch((err) => { if (err?.response?.status === 403) setPrimeHidden(true); });
+      .then((rows) => { setPrime(rows); clearSectionError('prime'); })
+      .catch((err) => {
+        if (err?.response?.status === 403) setPrimeHidden(true);
+        else markSectionError('prime');
+      });
   }, [restaurantId, from, to]);
   useEffect(() => { loadPrime(); }, [loadPrime]);
 
   const loadSchedules = useCallback(() => {
-    Promise.all([
-      listScheduledReports(restaurantId).catch((err) => { if (err?.response?.status === 403) return null; throw err; }),
-      listScheduledReportDeliveries(restaurantId).catch(() => []),
-      getRetentionPolicies(restaurantId).catch((err) => { if (err?.response?.status === 403) return null; throw err; }),
-      listErasureRequests(restaurantId).catch(() => []),
+    // D-3150: schedules, deliveries, policies, erasure, and brands
+    // settle apart; stale rows stay under their section warning.
+    Promise.allSettled([
+      listScheduledReports(restaurantId),
+      listScheduledReportDeliveries(restaurantId),
+      getRetentionPolicies(restaurantId),
+      listErasureRequests(restaurantId),
       // Phase 8: HQ/franchise digests need a brand; a merchant with
       // no brands simply never sees the brand picker.
-      listRestaurantBrands().catch(() => []),
-    ])
-      .then(([sc, dl, pol, er, br]) => {
-        if (sc !== null) setSchedules(sc);
-        setDeliveries(Array.isArray(dl) ? dl : []);
-        if (pol !== null) setPolicies(pol);
-        setErasureRequests(Array.isArray(er) ? er : []);
-        setBrands(Array.isArray(br) ? br : []);
-      })
-      .catch(() => { /* sections stay hidden on load failure */ });
+      listRestaurantBrands(),
+    ]).then(([sc, dl, pol, er, br]) => {
+      const settle = (result, section, apply, hideOn403) => {
+        if (result.status === 'fulfilled') { apply(result.value); clearSectionError(section); }
+        else if (hideOn403 && result.reason?.response?.status === 403) clearSectionError(section);
+        else markSectionError(section);
+      };
+      settle(sc, 'schedules', (rows) => setSchedules(rows), true);
+      settle(dl, 'deliveries', (rows) => setDeliveries(Array.isArray(rows) ? rows : []), false);
+      settle(pol, 'policies', (rows) => setPolicies(rows), true);
+      settle(er, 'erasure', (rows) => setErasureRequests(Array.isArray(rows) ? rows : []), false);
+      settle(br, 'brands', (rows) => setBrands(Array.isArray(rows) ? rows : []), false);
+    });
   }, [restaurantId]);
   useEffect(() => { loadSchedules(); }, [loadSchedules]);
 
@@ -900,8 +918,11 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       ...(attestationFilters.waivedOnly ? { waivedOnly: true } : {}),
       ...(attestationFilters.disputedOnly ? { disputedOnly: true } : {}),
     })
-      .then(setAttestations)
-      .catch((err) => { if (err?.response?.status === 403) setAttestations(null); });
+      .then((rows) => { setAttestations(rows); clearSectionError('attestations'); })
+      .catch((err) => {
+        if (err?.response?.status === 403) { setAttestations(null); clearSectionError('attestations'); }
+        else markSectionError('attestations');
+      });
   }, [restaurantId, from, to, attestationFilters]);
   useEffect(() => { loadAttestations(); }, [loadAttestations]);
 
@@ -976,6 +997,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
   };
 
   const savePolicy = async (recordClass) => {
+    if(busy||sectionErrors.policies||!policyFor(recordClass))return;
     const years = Number(policyDrafts[recordClass]);
     if (!Number.isInteger(years) || years < 1 || years > 30) {
       toast.error(t('restaurants.ops.reports.retention.yearsInvalid', 'Retention must be 1 to 30 years.'));
@@ -1001,7 +1023,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
   const policyYears = (recordClass) => {
     const p = policyFor(recordClass);
     if (policyDrafts[recordClass] != null) return policyDrafts[recordClass];
-    return p ? (p.retention_years ?? p.retentionYears ?? 7) : 7;
+    return p?(p.retention_years??p.retentionYears??""):"";
   };
 
   const actOnErasure = async (requestId, action, payload) => {
@@ -1018,7 +1040,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
     }
   };
 
-  const primeCurrency = prime?.currency || currency;
+  const primeCurrency=prime?.currency||null;
   const servers = Array.isArray(prime?.servers?.servers) ? prime.servers.servers : [];
   const unattributed = prime?.servers?.unattributed || null;
   const daypartRows = Array.isArray(prime?.dayparts?.dayparts) ? prime.dayparts.dayparts : [];
@@ -1026,19 +1048,20 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
   return (
     <>
       {/* ── Prime cost ── */}
+      {!primeHidden && sectionErrors.prime && <SectionLoadError compact onRetry={loadPrime} />}
       {!primeHidden && prime && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.prime.title', 'Prime cost')}</h3>
           <div className="fd-ops-checklists-grid">
             <div className="fd-ops-checklist-card">
-              <strong>{moneyMinor(prime.prime_cost_cents || 0, primeCurrency, i18n.language)}</strong>
+              <strong>{moneyMinor(prime.prime_cost_cents, primeCurrency, i18n.language)}</strong>
               <p className="fd-card-meta">
                 {t('restaurants.ops.reports.prime.primeCost', 'Prime cost')}
                 {prime.prime_cost_pct != null ? ` · ${prime.prime_cost_pct}% ${t('restaurants.ops.reports.prime.ofRevenue', 'of revenue')}` : ''}
               </p>
             </div>
             <div className="fd-ops-checklist-card">
-              <strong>{moneyMinor(prime.labor?.labor_cost_cents || 0, primeCurrency, i18n.language)}</strong>
+              <strong>{moneyMinor(prime.labor?.labor_cost_cents, primeCurrency, i18n.language)}</strong>
               <p className="fd-card-meta">
                 {t('restaurants.ops.reports.prime.labor', 'Labor')}
                 {prime.labor?.labor_percent != null ? ` · ${prime.labor.labor_percent}%` : ''}
@@ -1046,7 +1069,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               </p>
             </div>
             <div className="fd-ops-checklist-card">
-              <strong>{moneyMinor(prime.food?.actual_cost_cents || 0, primeCurrency, i18n.language)}</strong>
+              <strong>{moneyMinor(prime.food?.actual_cost_cents, primeCurrency, i18n.language)}</strong>
               <p className="fd-card-meta">
                 {t('restaurants.ops.reports.prime.foodActual', 'Food cost (actual)')}
                 {prime.food?.actual_cost_pct != null ? ` · ${prime.food.actual_cost_pct}%` : ''}
@@ -1054,7 +1077,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               </p>
             </div>
             <div className="fd-ops-checklist-card">
-              <strong>{moneyMinor(prime.revenue_cents || 0, primeCurrency, i18n.language)}</strong>
+              <strong>{moneyMinor(prime.revenue_cents, primeCurrency, i18n.language)}</strong>
               <p className="fd-card-meta">{t('restaurants.ops.reports.prime.revenue', 'Revenue')}</p>
             </div>
           </div>
@@ -1069,7 +1092,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                   <div key={s.user_id} className="fd-ops-inventory-row">
                     <span>{t('restaurants.ops.reports.prime.server', { id: s.user_id })}</span>
                     <span className="fd-card-meta">
-                      {t('restaurants.ops.reports.prime.orders', { count: s.orders || 0 })} · {moneyMinor(s.net_sales_cents || 0, primeCurrency, i18n.language)} · {t('restaurants.ops.reports.prime.tips', { amount: moneyMinor(s.tips_cents || 0, primeCurrency, i18n.language) })}
+                      {t('restaurants.ops.reports.prime.orders', { count: s.orders || 0 })} · {moneyMinor(s.net_sales_cents, primeCurrency, i18n.language)} · {t('restaurants.ops.reports.prime.tips', { amount: moneyMinor(s.tips_cents, primeCurrency, i18n.language) })}
                     </span>
                   </div>
                 ))}
@@ -1077,7 +1100,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                   <div className="fd-ops-inventory-row">
                     <span>{t('restaurants.ops.reports.prime.unattributed', 'No server recorded')}</span>
                     <span className="fd-card-meta">
-                      {t('restaurants.ops.reports.prime.orders', { count: unattributed.orders || 0 })} · {moneyMinor(unattributed.net_sales_cents || 0, primeCurrency, i18n.language)}
+                      {t('restaurants.ops.reports.prime.orders', { count: unattributed.orders || 0 })} · {moneyMinor(unattributed.net_sales_cents, primeCurrency, i18n.language)}
                     </span>
                   </div>
                 )}
@@ -1092,7 +1115,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                   <div key={d.key} className="fd-ops-inventory-row">
                     <span>{d.label || d.key}</span>
                     <span className="fd-card-meta">
-                      {t('restaurants.ops.reports.prime.orders', { count: d.orders || 0 })} · {moneyMinor(d.net_sales_cents || 0, primeCurrency, i18n.language)}
+                      {t('restaurants.ops.reports.prime.orders', { count: d.orders || 0 })} · {moneyMinor(d.net_sales_cents, primeCurrency, i18n.language)}
                     </span>
                   </div>
                 ))}
@@ -1103,7 +1126,10 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       )}
 
       {/* ── Scheduled reports ── */}
-      {schedules !== null && (
+      {(sectionErrors.schedules || sectionErrors.deliveries || sectionErrors.brands) && (
+        <SectionLoadError compact onRetry={loadSchedules} />
+      )}
+      {(schedules !== null || sectionErrors.schedules) && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.scheduled.title', 'Scheduled reports')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.reports.scheduled.snapshotNote', 'Scheduled reports are snapshots stamped with the time they were built, not locked closes. The daily close is re-computed from live orders.')}</p>
@@ -1149,13 +1175,13 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               <label htmlFor="sr-emails">{t('restaurants.ops.reports.scheduled.emails', 'Recipient emails (comma-separated)')}</label>
               <input id="sr-emails" value={scheduleForm.emails} onChange={(e) => setScheduleForm((f) => ({ ...f, emails: e.target.value }))} placeholder="owner@example.com" />
             </div>
-            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy} data-track="restaurant_scheduled_report_create">
+            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy || sectionErrors.schedules || ((scheduleForm.reportType === 'hq_digest' || scheduleForm.reportType === 'franchise_digest') && sectionErrors.brands)} data-track="restaurant_scheduled_report_create">
               {t('restaurants.ops.reports.scheduled.create', 'Schedule report')}
             </button>
           </form>
-          {schedules.length === 0 ? (
+          {schedules !== null && schedules.length === 0 && !sectionErrors.schedules ? (
             <p className="fd-card-meta">{t('restaurants.ops.reports.scheduled.none', 'No scheduled reports yet.')}</p>
-          ) : (
+          ) : schedules !== null ? (
             <ul className="fd-list">
               {schedules.map((s) => (
                 <li key={s.id}>
@@ -1174,7 +1200,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
           {deliveries.length > 0 && (
             <>
               <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.scheduled.deliveries', 'Recent deliveries')}</h3>
@@ -1192,6 +1218,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       )}
 
       {/* ── Domain 8 #31: break attestations ── */}
+      {sectionErrors.attestations && <SectionLoadError compact onRetry={loadAttestations} />}
       {attestations !== null && (
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.breakAttestations.title')}</h3>
@@ -1214,7 +1241,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               <span>{t('restaurants.ops.reports.breakAttestations.disputedOnly')}</span>
             </label>
           </div>
-          {attestations.length === 0 ? (
+          {attestations.length === 0 && !sectionErrors.attestations ? (
             <p className="fd-card-meta">{t('restaurants.ops.reports.breakAttestations.empty')}</p>
           ) : (
             <div className="fd-ops-inventory-list">
@@ -1238,7 +1265,8 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
       )}
 
       {/* ── Retention + erasure ── */}
-      {policies !== null && (
+      {(sectionErrors.policies || sectionErrors.erasure) && <SectionLoadError compact onRetry={loadSchedules} />}
+      {policies!==null&&!sectionErrors.policies&&(
         <>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.reports.retention.title', 'Retention and erasure')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.reports.retention.note', 'Records are kept for the years below, then former staff are anonymized. History rows are never deleted.')}</p>
@@ -1252,7 +1280,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
                     <input type="number" min="1" max="30" step="1" style={{ width: 64 }} value={policyYears(rc)} onChange={(e) => setPolicyDrafts((d) => ({ ...d, [rc]: e.target.value }))} aria-label={t(`restaurants.ops.reports.retention.class.${rc}`, rc)} />
                   </label>
                   {' '}
-                  <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={busy} onClick={() => savePolicy(rc)} data-track="restaurant_retention_policy_save">
+                  <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={busy||sectionErrors.policies||!policyFor(rc)||policyDrafts[rc]==null} onClick={() => savePolicy(rc)} data-track="restaurant_retention_policy_save">
                     {t('restaurants.ops.reports.retention.save', 'Save')}
                   </button>
                   {policyFor(rc)?.source ? ` · ${policyFor(rc).source}` : ''}
@@ -1269,7 +1297,7 @@ function ComplianceReportsSections({ t, restaurant, from, to, currency }) {
               <label htmlFor="er-reason">{t('restaurants.ops.reports.retention.erasureReason', 'Reason (optional)')}</label>
               <input id="er-reason" value={erasureForm.reason} onChange={(e) => setErasureForm((f) => ({ ...f, reason: e.target.value }))} />
             </div>
-            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy} data-track="restaurant_erasure_request_create">
+            <button type="submit" className="fd-btn fd-btn-sm" disabled={busy || sectionErrors.erasure} data-track="restaurant_erasure_request_create">
               {t('restaurants.ops.reports.retention.requestErasure', 'Request erasure')}
             </button>
           </form>

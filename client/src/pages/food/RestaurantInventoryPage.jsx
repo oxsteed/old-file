@@ -1,3 +1,6 @@
+import './RestaurantCatalog.css';
+import '../../styles/FoodExperience.css';
+import { useCatalogDialog } from './RestaurantCatalogDialog';
 // RestaurantInventoryPage — operator inventory home for one restaurant.
 // Usable stock (untracked plus active, unexpired lots, minus reservations)
 // is the number every KPI, low-stock flag, and reorder draft uses; expired
@@ -8,6 +11,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import {useAuth} from '../../context/AuthContext';
+import {currentAuthEpoch} from '../../api/authSessionEpoch';
 import toast from 'react-hot-toast';
 import { Package, FileText, AlertTriangle } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
@@ -47,6 +52,7 @@ import {
 } from './foodShared';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import PageShell from '../../components/PageShell';
+import SectionLoadError from '../../components/SectionLoadError';
 import RestaurantInventoryDepth from './RestaurantInventoryDepth';
 import '../../styles/FoodPages.css';
 
@@ -115,9 +121,10 @@ function isLow(item) {
 }
 
 function Modal({ title, onClose, children }) {
+  const panelRef = useCatalogDialog(onClose);
   return (
     <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="fd-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
+      <div className="fd-modal" ref={panelRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <h3>{title}</h3>
         {children}
       </div>
@@ -924,6 +931,7 @@ function RestaurantInventoryPageInner() {
   const { t } = useTranslation();
 
   const [restaurant, setRestaurant] = useState(null);
+  const [identityError, setIdentityError] = useState(false);
   const [dashboard, setDashboard] = useState(null);
   const [items, setItems] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -1199,14 +1207,23 @@ function RestaurantInventoryPageInner() {
     }
   }, [restaurantId]);
 
-  useEffect(() => {
+  const loadIdentity = useCallback(() => {
     const forRestaurant = restaurantId;
     getFoodRestaurant(restaurantId).then((r) => {
-      if (restaurantIdRef.current === forRestaurant) setRestaurant(r?.restaurant || r);
-    }).catch(() => {});
+      if (restaurantIdRef.current === forRestaurant) {
+        setRestaurant(r?.restaurant || r);
+        setIdentityError(false);
+      }
+    }).catch(() => {
+      if (restaurantIdRef.current === forRestaurant) setIdentityError(true);
+    });
+  }, [restaurantId]);
+
+  useEffect(() => {
+    loadIdentity();
     loadSuppliers();
     loadAreas();
-  }, [restaurantId, loadSuppliers, loadAreas]);
+  }, [loadIdentity, loadSuppliers, loadAreas]);
 
   useEffect(() => { loadRequests(0, null); }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { loadIssues(0, null); }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1405,7 +1422,7 @@ function RestaurantInventoryPageInner() {
   if (loading) {
     return (
       <PageShell hideNav hideFooter>
-        <div className="fd-page fd-empty">{t('food.common.loading')}</div>
+        <div className="food-experience food-experience--operator fd-page fd-empty fd-inventory-workspace" role="status">{t('food.common.loading')}</div>
       </PageShell>
     );
   }
@@ -1445,7 +1462,8 @@ function RestaurantInventoryPageInner() {
 
   return (
     <PageShell hideNav hideFooter>
-      <div className="fd-page">
+      <div className="food-experience food-experience--operator fd-inventory-workspace">
+      <div className="fd-page ox-density-operator">
         <div className="fd-hero">
           <TenantIdentity
             name={restaurantName}
@@ -1454,8 +1472,11 @@ function RestaurantInventoryPageInner() {
             accentHex={restaurant?.brand_accent_hex}
           />
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
+            <Link className="fd-btn-secondary fd-btn-sm" to={restaurant?.business_id?"/restaurants/merchant?business="+encodeURIComponent(restaurant.business_id):"/restaurants/merchant"}>{t('food.common.back')}</Link>
           </div>
+          {identityError && !restaurantName && (
+            <SectionLoadError compact onRetry={loadIdentity} />
+          )}
           {dashboard && !dashboardError && (
             <p className="fd-card-meta">
               {t('food.inv.scopeLine', {
@@ -1549,7 +1570,7 @@ function RestaurantInventoryPageInner() {
 
         <div className="fd-inv-tabs">
           {TABS.map((tb) => (
-            <button key={tb} className={`fd-inv-tab${tab === tb ? ' fd-active' : ''}`} onClick={() => setTab(tb)} data-track="ui.a4070f708e.7">
+            <button key={tb} className={`fd-inv-tab${tab === tb ? ' fd-active' : ''}`} aria-pressed={tab === tb} onClick={() => setTab(tb)} data-track="ui.a4070f708e.7">
               {t(`food.inv.tab_${tb}`)}
             </button>
           ))}
@@ -2132,11 +2153,13 @@ function RestaurantInventoryPageInner() {
         />
       )}
       <PoweredByOxSteed />
+      </div>
     </PageShell>
   );
 }
 
 export default function RestaurantInventoryPage() {
   const { restaurantId } = useParams();
-  return <RestaurantInventoryPageInner key={restaurantId} />;
+  const {user}=useAuth();
+  return <RestaurantInventoryPageInner key={JSON.stringify([user?.id,currentAuthEpoch(),restaurantId])} />;
 }

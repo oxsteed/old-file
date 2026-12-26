@@ -2,10 +2,13 @@
 
 /**
  * In-chat agreement markers + helpers.
- * Marker: [agreement:id|token|status|version|title_enc]
+ * Marker: [agreement:id|none|status|version|title_enc]
+ *
+ * D-2861: markers and cards carry no token. The stored token is a v1
+ * bearer hash (security/bearerTokens) and is never read back; access
+ * is the named conversation participant, the verified guest session,
+ * or a legacy marker token dual-read against the stored hash.
  */
-
-const crypto = require('crypto');
 
 const AGREEMENT_STATUSES = new Set([
   'draft',
@@ -25,10 +28,6 @@ const ALLOWED_AGREEMENT_MIMES = new Set([
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ]);
 
-function newAgreementToken() {
-  return crypto.randomBytes(16).toString('hex');
-}
-
 function encodeTitle(title) {
   return encodeURIComponent(String(title || 'Agreement').trim().slice(0, 120));
 }
@@ -44,7 +43,7 @@ function decodeTitle(enc) {
 function buildAgreementMarker(opts = {}) {
   const id = opts.id != null ? String(opts.id).trim() : '';
   if (!id) return '';
-  const token = String(opts.token || '').trim() || 'none';
+  const token = 'none'; // D-2861: never embed a usable token in a marker
   const status = AGREEMENT_STATUSES.has(String(opts.status || '').toLowerCase())
     ? String(opts.status).toLowerCase()
     : 'shared';
@@ -132,7 +131,7 @@ function toPublicAgreementCard(row, { includeBody = true } = {}) {
     body_text: includeBody ? row.body_text : undefined,
     version: row.version || 1,
     status: row.status,
-    token: row.token,
+    tokenOnFile: Boolean(row.token), // D-2861: never read back
     required_before_schedule: Boolean(row.required_before_schedule),
     conversation_id: row.conversation_id,
     guest_session_id: row.guest_session_id,
@@ -219,7 +218,6 @@ module.exports = {
   AGREEMENT_STATUSES,
   RESPOND_ACTIONS,
   ALLOWED_AGREEMENT_MIMES,
-  newAgreementToken,
   buildAgreementMarker,
   parseAgreementMarker,
   stripAgreementMarkers,

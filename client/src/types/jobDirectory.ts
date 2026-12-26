@@ -150,6 +150,9 @@ export interface JobCardData {
   category: string;
   status: string;
   budgetType?: string | null;
+  currencyCode?: string | null;
+  budgetMinMinor?: number | string | null;
+  budgetMaxMinor?: number | string | null;
   budgetMin?: number | null;
   budgetMax?: number | null;
   isUrgent?: boolean;
@@ -173,6 +176,9 @@ export function toJobCardData(row: Record<string, any>): JobCardData {
     category:     row.category_name || row.category || '',
     status:       row.status || 'published',
     budgetType:   row.budget_type ?? null,
+    currencyCode: row.currency_code ?? null,
+    budgetMinMinor: row.budget_min_cents ?? null,
+    budgetMaxMinor: row.budget_max_cents ?? null,
     budgetMin:    row.budget_min ?? null,
     budgetMax:    row.budget_max ?? null,
     isUrgent:     !!row.is_urgent,

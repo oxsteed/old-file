@@ -1,3 +1,8 @@
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
+import PageLoadingState from '../components/PageLoadingState';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { actualTotal, formatMinorExact, formatMajorExact, formatDateExact } from '../lib/creditCustomerRead';
+import { appLocale,lifeCurrencyForUser } from '../lib/lifeMoney';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +35,7 @@ import ReviewsList from '../components/reviews/ReviewsList';
 import { formatDate, formatMoney, formatNumber } from '../lib/format';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
+import SectionLoadError from '../components/SectionLoadError';
 import HelperCapabilitiesCatalog from '../components/HelperCapabilitiesCatalog';
 import QuoteHistoryPanel from '../components/messaging/QuoteHistoryPanel';
 import { listAssignedMaintenanceRequests } from '../api/maintenanceRequests';
@@ -86,9 +92,11 @@ const notificationActivityKey = (notification) => {
   return null;
 };
 
-const unreadConversationCount = (conversations) => Array.isArray(conversations)
-  ? conversations.reduce((total, conversation) => total + (parseInt(conversation.unread_count, 10) || 0), 0)
-  : 0;
+const unreadConversationCount = (value,key) => {
+  const conversations=Array.isArray(value?.[key])?value[key]:Array.isArray(value)?value:null;
+  if(!conversations||conversations.some(row=>actualTotal(row.unread_count)==null))return null;
+  return conversations.reduce((total,row)=>total+Number(row.unread_count),0);
+};
 
 // Format a Date as YYYY-MM-DD in local time (avoids UTC-shift from toISOString())
 const localDateStr = (d = new Date()) =>
@@ -98,8 +106,12 @@ const signedMoney = (value, type) => `${type === 'income' ? '+' : '-'}${formatMo
 
 // ═══════════════════════════════════════════════════════════════════════════
 export default function HelperDashboard() {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
+  const epoch=currentAuthEpoch(),alive=useRef(false),primarySeq=useRef(0),messageSeq=useRef(0);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;primarySeq.current++;messageSeq.current++;};},[]);
+  const current=()=>alive.current&&isCurrentAuthEpoch(epoch);
   const { user, initialized, isOnboardingComplete, refreshUser } = useAuth();
+  const locale=appLocale(i18n.language),lifeAmount=value=>formatMajorExact(value,lifeCurrencyForUser(user),locale);
   const { capabilities } = useCapabilities();
   const backgroundChecksAvailable = SHOW_HELPER_BACKGROUND_CHECKS && capabilities.backgroundChecks?.available === true;
   // Item 13: AI knowledge tab exists only while AI is verified available.
@@ -120,15 +132,17 @@ export default function HelperDashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const initialDashboardLoadForUserRef = useRef(null);
-  const [verification, setVerification] = useState({backgroundCheck:null,identity:null,identityVerified:false,identityLoaded:false});
+  const [verification, setVerification] = useState({backgroundCheck:null,identity:null,identityVerified:false,identityLoaded:false,backgroundCheckLoaded:false});
   const [notifications, setNotifications] = useState([]);
   // Maintenance requests assigned to this helper (their discoverable work queue).
   const [assignedMaintenance, setAssignedMaintenance] = useState([]);
   const [assignedMaintenanceLoaded, setAssignedMaintenanceLoaded] = useState(false);
+  const [maintenanceError,setMaintenanceError]=useState(false),[maintenanceAttempt,setMaintenanceAttempt]=useState(0);
   // G6-8 (slice E): the assigned queue pages, 100 at a time.
   const [assignedMaintenancePage, setAssignedMaintenancePage] = useState(0);
   const [assignedMaintenanceTotal, setAssignedMaintenanceTotal] = useState(0);
   const [myBids, setMyBids] = useState([]);
+  const [bidsReady,setBidsReady]=useState(false),[bidsPartial,setBidsPartial]=useState(false),[notificationsReady,setNotificationsReady]=useState(false);
   const { jobs: nearbyJobs, status: nearbyStatus, locationSource: nearbyLocationSource, retry: retryNearbyJobs } = useNearbyJobs({
     enabled: initialized && !!user && isOnboardingComplete,
     city: user?.city,
@@ -137,6 +151,21 @@ export default function HelperDashboard() {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  // Shared async honest state (D-2480, extended D-2971): secondary
+  // section fetches record failure by name, render SectionLoadError
+  // with retry, and keep stale rows instead of reading as empty.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = useCallback((section) => {
+    setSectionErrors((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+  }, []);
+  const clearSectionError = useCallback((section) => {
+    setSectionErrors((prev) => {
+      if (!prev[section]) return prev;
+      const next = { ...prev };
+      delete next[section];
+      return next;
+    });
+  }, []);
   const [welcomeMsg] = useState(location.state?.message||null);
   const [searchParams, setSearchParams] = useSearchParams();
   const [tab, setTab] = useState(() => {
@@ -173,11 +202,15 @@ export default function HelperDashboard() {
   useEffect(() => {
     if (!initialized || !user) return;
     let cancelled = false;
+    setMaintenanceError(false);setAssignedMaintenanceLoaded(false);
     listAssignedMaintenanceRequests({ offset: assignedMaintenancePage * 100, limit: 100 })
-      .then((data) => { if (!cancelled) { setAssignedMaintenance(data?.requests || []); setAssignedMaintenanceTotal(data?.total || 0); setAssignedMaintenanceLoaded(true); } })
-      .catch(() => { if (!cancelled) setAssignedMaintenanceLoaded(true); });
+      .then((data) => { if (!cancelled && isCurrentAuthEpoch(epoch)) {
+        if(!Array.isArray(data?.requests)||actualTotal(data?.total)==null)throw new Error('Invalid maintenance queue');
+        setAssignedMaintenance(data.requests);setAssignedMaintenanceTotal(actualTotal(data.total));setAssignedMaintenanceLoaded(true);
+      } })
+      .catch(() => { if (!cancelled && isCurrentAuthEpoch(epoch)) setMaintenanceError(true); });
     return () => { cancelled = true; };
-  }, [initialized, user, assignedMaintenancePage]);
+  }, [initialized, user?.id, assignedMaintenancePage,maintenanceAttempt,epoch]);
 
   // Detect "selected Pro during registration but hasn't paid yet"
   const selectedProNoPay = !subscription?.status && user?.effective_tier==='pro' && !!user?.tier_selected;
@@ -196,7 +229,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/helper-products/me');
       setMyProducts(res.data?.products || []);
-    } catch { /* silent */ }
+      clearSectionError('products');
+    } catch { markSectionError('products'); }
     finally { setProductsLoading(false); }
   }, []);
 
@@ -260,7 +294,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/helpers/invoices');
       setMyInvoices(res.data?.invoices || []);
-    } catch { /* silent */ }
+      clearSectionError('invoices');
+    } catch { markSectionError('invoices'); }
     finally { setInvoicesLoading(false); }
   }, []);
 
@@ -394,7 +429,7 @@ export default function HelperDashboard() {
       if (res.data?.notification_sent) {
         toast.success(t('helperDashboard.invoices.sentToClient'));
       } else {
-        const token = res.data?.public_token;
+        const token = res.data?.publicToken; // shown once at send (D-2823)
         const url = `${window.location.origin}/invoice/p/${token}`;
         toast.success(t('helperDashboard.invoices.sentWithLink', { url }));
       }
@@ -441,7 +476,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/user-skills/me');
       setMySkills(res.data?.skills || []);
-    } catch { /* silent */ }
+      clearSectionError('skills');
+    } catch { markSectionError('skills'); }
     finally { setSkillsLoading(false); }
   }, []);
 
@@ -453,7 +489,8 @@ export default function HelperDashboard() {
       const res = await api.get('/tool-rentals/me', { params: { limit: 30 } });
       setMyTools(res.data?.tools || []);
       setToolsHasMore(res.data?.hasMore === true);
-    } catch { /* silent */ }
+      clearSectionError('tools');
+    } catch { markSectionError('tools'); }
     finally { setToolsLoading(false); }
   }, []);
 
@@ -462,7 +499,8 @@ export default function HelperDashboard() {
       const res = await api.get('/tool-rentals/me', { params: { limit: 30, offset: myTools.length } });
       setMyTools((prev) => [...prev, ...(res.data?.tools || [])]);
       setToolsHasMore(res.data?.hasMore === true);
-    } catch { /* silent */ }
+      clearSectionError('tools');
+    } catch { markSectionError('tools'); }
   }, [myTools.length]);
 
   const searchSkillLookup = useCallback(async (q) => {
@@ -561,38 +599,38 @@ export default function HelperDashboard() {
     const sizeWidth = toolForm.size_width_cm === '' ? null : Number(toolForm.size_width_cm);
     const sizeHeight = toolForm.size_height_cm === '' ? null : Number(toolForm.size_height_cm);
 
-    if (!toolForm.name.trim()) throw new Error(t('dashboard.skillsTools.toolNameRequired', { defaultValue: 'Tool name is required' }));
-    if (!toolForm.category.trim()) throw new Error(t('dashboard.skillsTools.toolCategoryRequired', { defaultValue: 'Tool category is required' }));
-    if (!toolForm.location_city.trim()) throw new Error(t('dashboard.skillsTools.toolCityRequired', { defaultValue: 'City is required so renters know where pickup happens' }));
-    if (!Number.isFinite(dailyRate) || dailyRate <= 0) throw new Error(t('dashboard.skillsTools.dailyRateRequired', { defaultValue: 'Daily rate must be greater than 0' }));
+    if (!toolForm.name.trim()) throw new Error(t('dashboard.skillsTools.toolNameRequired'));
+    if (!toolForm.category.trim()) throw new Error(t('dashboard.skillsTools.toolCategoryRequired'));
+    if (!toolForm.location_city.trim()) throw new Error(t('dashboard.skillsTools.toolCityRequired'));
+    if (!Number.isFinite(dailyRate) || dailyRate <= 0) throw new Error(t('dashboard.skillsTools.dailyRateRequired'));
     // G11R-A2/B4: blank stamps from the owner's preferred currency on
     // create; a supplied code must be ISO 4217 shaped.
     const currency = String(toolForm.currency || '').trim().toUpperCase();
     if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error(t('dashboard.skillsTools.currencyInvalid'));
-    if (toolForm.hourly_rate !== '' && (!Number.isFinite(hourlyRate) || hourlyRate <= 0)) throw new Error(t('dashboard.skillsTools.hourlyRateInvalid', { defaultValue: 'Hourly rate must be greater than 0' }));
-    if (toolForm.deposit_amount !== '' && (!Number.isFinite(depositAmount) || depositAmount < 0)) throw new Error(t('dashboard.skillsTools.depositInvalid', { defaultValue: 'Deposit cannot be negative' }));
-    if (toolForm.replacement_value !== '' && (!Number.isFinite(replacementValue) || replacementValue < 0)) throw new Error(t('dashboard.skillsTools.replacementInvalid', { defaultValue: 'Replacement value cannot be negative' }));
-    if (toolForm.requires_deposit && !(depositAmount > 0)) throw new Error(t('dashboard.skillsTools.depositRequired', { defaultValue: 'Enter a deposit amount or turn off required deposit' }));
-    if (toolForm.capacity_value !== '' && (!Number.isFinite(capacityValue) || capacityValue < 0)) throw new Error(t('dashboard.skillsTools.capacityInvalid', { defaultValue: 'Capacity must be 0 or more' }));
-    if ((toolForm.capacity_value !== '') !== (toolForm.capacity_unit !== '')) throw new Error(t('dashboard.skillsTools.capacityPairInvalid', { defaultValue: 'Enter both a capacity value and a unit, or leave both blank' }));
-    if (toolForm.capacity_unit !== '' && !TOOL_CAPACITY_UNITS.includes(toolForm.capacity_unit)) throw new Error(t('dashboard.skillsTools.capacityInvalid', { defaultValue: 'Capacity must be 0 or more' }));
-    if (toolForm.weight_kg !== '' && (!Number.isFinite(weightKg) || weightKg < 0)) throw new Error(t('dashboard.skillsTools.weightInvalid', { defaultValue: 'Weight must be 0 or more' }));
+    if (toolForm.hourly_rate !== '' && (!Number.isFinite(hourlyRate) || hourlyRate <= 0)) throw new Error(t('dashboard.skillsTools.hourlyRateInvalid'));
+    if (toolForm.deposit_amount !== '' && (!Number.isFinite(depositAmount) || depositAmount < 0)) throw new Error(t('dashboard.skillsTools.depositInvalid'));
+    if (toolForm.replacement_value !== '' && (!Number.isFinite(replacementValue) || replacementValue < 0)) throw new Error(t('dashboard.skillsTools.replacementInvalid'));
+    if (toolForm.requires_deposit && !(depositAmount > 0)) throw new Error(t('dashboard.skillsTools.depositRequired'));
+    if (toolForm.capacity_value !== '' && (!Number.isFinite(capacityValue) || capacityValue < 0)) throw new Error(t('dashboard.skillsTools.capacityInvalid'));
+    if ((toolForm.capacity_value !== '') !== (toolForm.capacity_unit !== '')) throw new Error(t('dashboard.skillsTools.capacityPairInvalid'));
+    if (toolForm.capacity_unit !== '' && !TOOL_CAPACITY_UNITS.includes(toolForm.capacity_unit)) throw new Error(t('dashboard.skillsTools.capacityInvalid'));
+    if (toolForm.weight_kg !== '' && (!Number.isFinite(weightKg) || weightKg < 0)) throw new Error(t('dashboard.skillsTools.weightInvalid'));
     if ((toolForm.size_length_cm !== '' && (!Number.isFinite(sizeLength) || sizeLength < 0))
       || (toolForm.size_width_cm !== '' && (!Number.isFinite(sizeWidth) || sizeWidth < 0))
-      || (toolForm.size_height_cm !== '' && (!Number.isFinite(sizeHeight) || sizeHeight < 0))) throw new Error(t('dashboard.skillsTools.sizeInvalid', { defaultValue: 'Dimensions must be 0 or more' }));
+      || (toolForm.size_height_cm !== '' && (!Number.isFinite(sizeHeight) || sizeHeight < 0))) throw new Error(t('dashboard.skillsTools.sizeInvalid'));
     // 564: pickup coordinates are a pair; blank means unset.
     const locationLat = toolForm.location_lat === '' ? null : Number(toolForm.location_lat);
     const locationLng = toolForm.location_lng === '' ? null : Number(toolForm.location_lng);
-    if ((toolForm.location_lat !== '') !== (toolForm.location_lng !== '')) throw new Error(t('dashboard.skillsTools.locationPairInvalid', { defaultValue: 'Enter both latitude and longitude, or leave both blank' }));
+    if ((toolForm.location_lat !== '') !== (toolForm.location_lng !== '')) throw new Error(t('dashboard.skillsTools.locationPairInvalid'));
     if ((toolForm.location_lat !== '' && (!Number.isFinite(locationLat) || locationLat < -90 || locationLat > 90))
-      || (toolForm.location_lng !== '' && (!Number.isFinite(locationLng) || locationLng < -180 || locationLng > 180))) throw new Error(t('dashboard.skillsTools.locationInvalid', { defaultValue: 'Latitude must be between -90 and 90; longitude between -180 and 180' }));
+      || (toolForm.location_lng !== '' && (!Number.isFinite(locationLng) || locationLng < -180 || locationLng > 180))) throw new Error(t('dashboard.skillsTools.locationInvalid'));
     // 574: pickup window is a pair; blank means no window. End after start.
-    if ((toolForm.pickup_window_start !== '') !== (toolForm.pickup_window_end !== '')) throw new Error(t('dashboard.skillsTools.pickupWindowPairInvalid', { defaultValue: 'Enter both a pickup window start and end, or leave both blank' }));
-    if (toolForm.pickup_window_start !== '' && toolForm.pickup_window_end <= toolForm.pickup_window_start) throw new Error(t('dashboard.skillsTools.pickupWindowOrderInvalid', { defaultValue: 'Pickup window end must be after the start' }));
+    if ((toolForm.pickup_window_start !== '') !== (toolForm.pickup_window_end !== '')) throw new Error(t('dashboard.skillsTools.pickupWindowPairInvalid'));
+    if (toolForm.pickup_window_start !== '' && toolForm.pickup_window_end <= toolForm.pickup_window_start) throw new Error(t('dashboard.skillsTools.pickupWindowOrderInvalid'));
     // 576: return window is a pair; blank means no window. End after start.
-    if ((toolForm.return_window_start !== '') !== (toolForm.return_window_end !== '')) throw new Error(t('dashboard.skillsTools.returnWindowPairInvalid', { defaultValue: 'Enter both a return window start and end, or leave both blank' }));
-    if (toolForm.return_window_start !== '' && toolForm.return_window_end <= toolForm.return_window_start) throw new Error(t('dashboard.skillsTools.returnWindowOrderInvalid', { defaultValue: 'Return window end must be after the start' }));
-    if (!toolForm.owner_attestation_accepted) throw new Error(t('dashboard.skillsTools.ownerAttestationRequired', { defaultValue: 'Confirm the peer rental acknowledgement before listing this tool' }));
+    if ((toolForm.return_window_start !== '') !== (toolForm.return_window_end !== '')) throw new Error(t('dashboard.skillsTools.returnWindowPairInvalid'));
+    if (toolForm.return_window_start !== '' && toolForm.return_window_end <= toolForm.return_window_start) throw new Error(t('dashboard.skillsTools.returnWindowOrderInvalid'));
+    if (!toolForm.owner_attestation_accepted) throw new Error(t('dashboard.skillsTools.ownerAttestationRequired'));
 
     return {
       ...toolForm,
@@ -653,11 +691,11 @@ export default function HelperDashboard() {
     const valid = [];
     for (const file of files) {
       if (!file.type.startsWith('image/')) {
-        toast.error(t('dashboard.skillsTools.toolImageInvalid', { defaultValue: 'Choose a JPG, PNG, GIF, or WebP image.' }));
+        toast.error(t('dashboard.skillsTools.toolImageInvalid'));
         continue;
       }
       if (file.size > 10 * 1024 * 1024) {
-        toast.error(t('dashboard.skillsTools.toolImageTooLarge', { defaultValue: 'Tool photo must be 10MB or smaller.' }));
+        toast.error(t('dashboard.skillsTools.toolImageTooLarge'));
         continue;
       }
       valid.push(file);
@@ -801,7 +839,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/life/home-tasks', { params: { section: 'personal_care', completed: 'false' } });
       setPersonalCareTasks(res.data?.home_tasks || []);
-    } catch { /* silent */ }
+      clearSectionError('personalCare');
+    } catch { markSectionError('personalCare'); }
     finally { setPcLoading(false); }
   }, []);
 
@@ -881,7 +920,8 @@ export default function HelperDashboard() {
       const res = await api.get('/vehicles/my');
       setGarage(res.data || []);
       setGarageFetched(true);
-    } catch { /* silent */ }
+      clearSectionError('garage');
+    } catch { markSectionError('garage'); }
     finally { setGarageLoading(false); }
   }, []);
 
@@ -891,7 +931,8 @@ export default function HelperDashboard() {
       const res = await api.get('/vehicles/makes');
       setAllMakes(res.data || []);
       setMakesFetched(true);
-    } catch { /* silent */ }
+      clearSectionError('lookup');
+    } catch { markSectionError('lookup'); }
   }, [makesFetched]);
 
   const loadModelsForGarage = useCallback(async (makeName) => {
@@ -979,7 +1020,8 @@ export default function HelperDashboard() {
     try {
       const res = await api.get('/life/home-tasks', { params: { section: 'car_care', completed: 'false' } });
       setCarCareTasks(res.data?.home_tasks || []);
-    } catch { /* silent */ }
+      clearSectionError('carCare');
+    } catch { markSectionError('carCare'); }
     finally { setCcLoading(false); }
   }, []);
 
@@ -1069,13 +1111,16 @@ export default function HelperDashboard() {
   const [moneyPlannedNeeds, setMoneyPlannedNeeds] = useState([]);
 
   // ── Unread messages / socket ───────────────────────────────────────────
-  const [unreadMessages, setUnreadMessages] = useState(0);
-  const [unreadGuestMessages, setUnreadGuestMessages] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(null);
+  const [unreadGuestMessages, setUnreadGuestMessages] = useState(null);
   const { socket } = useSocket();
 
   const retryLoad = useCallback(async()=>{
-    setLoading(true);
-    setError(false);
+    if(!current() || !user?.id)return;
+    const token=++primarySeq.current,valid=()=>current()&&token===primarySeq.current;
+    setLoading(true);setError(false);setBidsReady(false);setNotificationsReady(false);
+    setUnreadMessages(null);setUnreadGuestMessages(null);
+    setVerification({backgroundCheck:null,identity:null,identityVerified:false,identityLoaded:false,backgroundCheckLoaded:false});
     try{
       const p = [
         backgroundChecksAvailable ? api.get('/verification/background-check/status') : Promise.resolve({ data: {} }),
@@ -1083,52 +1128,59 @@ export default function HelperDashboard() {
         api.get('/notifications', { params: { unread_only: true, limit: 100 } }),
       ];
       if(isOnboardingComplete){
-        p.push(api.get('/bids/me'));
+        p.push(api.get('/bids/me',{params:{limit:100}}));
         p.push(api.get('/messages/conversations'));
         p.push(api.get('/messages/guest-inquiries'));
       }
       const r = await Promise.allSettled(p);
-      const anyFailed = r.some(res=>res.status==='rejected');
-      if(anyFailed) setError(true);
-      // Item 153: /verification/identity/status now derives `verified` from
-      // the same facts activation uses (Didit counts), so the card reflects
-      // the real gate instead of the Stripe-only row.
+      if(!valid())return;
+      let anyFailed=r.some(res=>res.status==='rejected');
       const identityData = r[1].status==='fulfilled' ? (r[1].value.data || {}) : {};
-      setVerification({backgroundCheck:r[0].status==='fulfilled'?r[0].value.data?.backgroundCheck||null:null,identity:identityData.identity ?? null,identityVerified:identityData.verified === true,identityLoaded:r[1].status==='fulfilled'});
-      if(r[2].status==='fulfilled'){const n=r[2].value.data?.notifications||r[2].value.data||[];setNotifications(Array.isArray(n)?n:[]);}
-      if(isOnboardingComplete){
-        if(r[3]?.status==='fulfilled'){const b=r[3].value.data?.bids||r[3].value.data||[];setMyBids(Array.isArray(b)?b:[]);}
-        if(r[4]?.status==='fulfilled') setUnreadMessages(unreadConversationCount(r[4].value.data));
-        if(r[5]?.status==='fulfilled') setUnreadGuestMessages(unreadConversationCount(r[5].value.data));
+      if(typeof identityData.verified!=='boolean'||backgroundChecksAvailable&&!Object.hasOwn(r[0].status==='fulfilled'?r[0].value.data||{}:{},'backgroundCheck'))anyFailed=true;
+      setVerification({backgroundCheck:r[0].status==='fulfilled'?r[0].value.data?.backgroundCheck||null:null,identity:identityData.identity ?? null,identityVerified:identityData.verified === true,identityLoaded:r[1].status==='fulfilled'&&typeof identityData.verified==='boolean',backgroundCheckLoaded:r[0].status==='fulfilled'&&(!backgroundChecksAvailable||Object.hasOwn(r[0].value.data||{},'backgroundCheck'))});
+      if(r[2].status==='fulfilled'){
+        const n=r[2].value.data?.notifications??r[2].value.data;
+        if(Array.isArray(n)){setNotifications(n);setNotificationsReady(true);}else anyFailed=true;
       }
-    }catch(e){console.error(e);setError(true);}finally{setLoading(false);}
-  },[isOnboardingComplete, backgroundChecksAvailable]);
+      if(isOnboardingComplete){
+        if(r[3]?.status==='fulfilled'){
+          const b=r[3].value.data?.bids??r[3].value.data;
+          if(Array.isArray(b)){setMyBids(b);setBidsReady(true);const total=actualTotal(r[3].value.headers?.['x-total-count']);setBidsPartial(total!=null?total>b.length:b.length>=100);}else anyFailed=true;
+        }
+        if(r[4]?.status==='fulfilled'){const count=unreadConversationCount(r[4].value.data,'conversations');setUnreadMessages(count);if(count==null)anyFailed=true;}
+        if(r[5]?.status==='fulfilled'){const count=unreadConversationCount(r[5].value.data,'inquiries');setUnreadGuestMessages(count);if(count==null)anyFailed=true;}
+      }
+      setError(anyFailed);
+    }catch{if(valid())setError(true);}finally{if(valid())setLoading(false);}
+  },[isOnboardingComplete, backgroundChecksAvailable,user?.id,epoch]);
 
   // Keep activity indicators current while the dashboard is open.
   useEffect(()=>{
-    if(!socket) return;
+    if(!socket||!isOnboardingComplete||!user?.id) return;
     let refreshTimer;
     const refreshMessages = () => {
       clearTimeout(refreshTimer);
       refreshTimer = setTimeout(() => {
+        // Background refresh only: failure keeps the last known counts
+        // (never a false zero) and the next socket event retries.
+        const token=++messageSeq.current,valid=()=>current()&&token===messageSeq.current;
         api.get('/messages/conversations')
-          .then(({ data }) => setUnreadMessages(unreadConversationCount(data))).catch(() => {});
+          .then(({ data }) => {if(valid())setUnreadMessages(unreadConversationCount(data,'conversations'));}).catch(() => {if(valid())setUnreadMessages(null);});
         api.get('/messages/guest-inquiries')
-          .then(({ data }) => setUnreadGuestMessages(unreadConversationCount(data))).catch(() => {});
+          .then(({ data }) => {if(valid())setUnreadGuestMessages(unreadConversationCount(data,'inquiries'));}).catch(() => {if(valid())setUnreadGuestMessages(null);});
       }, 150);
     };
-    const onNotification = (notification) => setNotifications((current) =>
-      current.some((item) => String(item.id) === String(notification.id)) ? current : [notification, ...current]);
+    const onNotification = (notification) => {if(current())setNotifications((previous) => previous.some((item) => String(item.id) === String(notification.id)) ? previous : [notification, ...previous]);};
     socket.on('profile_chat:new_message', refreshMessages);
     socket.on('message:new', refreshMessages);
     socket.on('notification:new', onNotification);
     return ()=>{
-      clearTimeout(refreshTimer);
+      clearTimeout(refreshTimer);messageSeq.current++;
       socket.off('profile_chat:new_message', refreshMessages);
       socket.off('message:new', refreshMessages);
       socket.off('notification:new', onNotification);
     };
-  },[socket]);
+  },[socket,isOnboardingComplete,user?.id,epoch]);
 
   const onActivityOpen = useCallback((activityKey) => {
     if (activityKey === 'messages') return;
@@ -1138,13 +1190,13 @@ export default function HelperDashboard() {
     api.post('/notifications/mark-read', { ids })
       .then(() => setNotifications((current) => current.map((notification) =>
         ids.includes(notification.id) ? { ...notification, is_read: true } : notification)))
-      .catch(() => {});
+      .catch(() => toast.error(t('common.sectionLoadFailed')));
   }, [notifications]);
 
   useEffect(() => {
     if (!initialized || !user) return;
     retryLoad();
-  }, [initialized, user, retryLoad]);
+  }, [initialized, user?.id, retryLoad]);
 
   useEffect(() => {
     if (!initialized || !user || !isOnboardingComplete) return;
@@ -1165,10 +1217,18 @@ export default function HelperDashboard() {
         // Cost audit 2026-11-13 item 3: /house/my goes through the shared
         // lifeSnapshot cache so a Dashboard mount and a /life-dashboard hop
         // within 5s pay for it once.
-        getLifeSnapshot(user?.id, '/house/my').then(r => { setHomes(r.data || []); setHomesLoaded(true); }).catch(() => {});
+        getLifeSnapshot(user?.id, '/house/my').then(r => { setHomes(r.data || []); setHomesLoaded(true); clearSectionError('homes'); }).catch(() => markSectionError('homes'));
       }
     }
   }, [initialized, user, isOnboardingComplete, fetchSummary, fetchFinancialPulse, fetchCommunity, fetchExpenses, fetchBudgets, fetchGoals, fetchChecklist, fetchSavedHelpers, fetchHomeTasks, homesLoaded]);
+
+  const fetchPlannedNeeds = useCallback(async () => {
+    try {
+      const r = await api.get('/planned-needs', { params: { status: 'planned,funding,activating_soon', limit: 5 } });
+      setMoneyPlannedNeeds(r.data?.planned_needs || []);
+      clearSectionError('plannedNeeds');
+    } catch { markSectionError('plannedNeeds'); }
+  }, [markSectionError, clearSectionError]);
 
   // Fetch tab-specific data on tab switch
   useEffect(() => {
@@ -1180,11 +1240,7 @@ export default function HelperDashboard() {
     if (tab === 'invoices') fetchMyInvoices();
     if (tab === 'personalcare') fetchPersonalCareTasks();
     if (tab === 'carcare') { fetchCarCareTasks(); if (!garageFetched) fetchGarage(); }
-    if (tab === 'money') {
-      api.get('/planned-needs', { params: { status: 'planned,funding,activating_soon', limit: 5 } })
-        .then(r => setMoneyPlannedNeeds(r.data?.planned_needs || []))
-        .catch(() => {});
-    }
+    if (tab === 'money') fetchPlannedNeeds();
   }, [tab]);
 
   const startBackgroundCheck = async () => {
@@ -1354,7 +1410,7 @@ export default function HelperDashboard() {
         toast.error((toastObj) => (
           <span>
             {t('helperDashboard.listingRequiresIdentity')}{' '}
-            <Link to="/verify-identity" onClick={() => toast.dismiss(toastObj.id)} className="font-semibold text-orange-400 underline hover:text-[var(--color-primary)]">
+            <Link to="/verify-identity" onClick={() => toast.dismiss(toastObj.id)} className="font-semibold text-fg-orange-muted underline hover:text-[var(--color-primary)]">
               {t('helperDashboard.verifyId')}
             </Link>
           </span>
@@ -1407,19 +1463,20 @@ export default function HelperDashboard() {
   const trialDaysLeft = user?.trial_days_left ?? 0;
   const hasProAccess = isTrialActive || user?.effective_tier === 'pro' || subscription?.status === 'active' || subscription?.status === 'trialing';
   const isProActive = subscription?.status === 'active';
-  const activityCounts = notifications.reduce((counts, notification) => {
+  const activityCounts = (notificationsReady?notifications:[]).reduce((counts, notification) => {
     if (notification.is_read || notification.read_at) return counts;
     const key = notificationActivityKey(notification);
     if (key) counts[key] += 1;
     return counts;
-  }, { bids: 0, calendar: 0, messages: unreadMessages + unreadGuestMessages, disputes: 0 });
+  }, { bids: 0, calendar: 0, messages: unreadMessages==null||unreadGuestMessages==null?null:unreadMessages+unreadGuestMessages, disputes: 0 });
   const activeBids = myBids.filter(b => b.status === 'pending' || b.status === 'accepted');
   const wonBids = myBids.filter(b => b.status === 'accepted');
-  const s = life.summary;
+  const s = life.sectionErrors?.summary ? null : life.summary;
+  const bidCount=count=>!bidsReady?'—':bidsPartial?(count>0?`≥${count}`:'—'):count;
   const fp = life.financialPulse;
 
   const tabs = [
-    { id: 'pulse',        label: t('helperDashboard.tabs.overview', { defaultValue: 'Overview' }) },
+    { id: 'pulse',        label: t('helperDashboard.tabs.overview') },
     { id: 'editprofile',  label: t('helperDashboard.tabs.editProfile') },
     { id: 'work', label: t('helperWork.boardTitle') },
     { id: 'availability', label: t('helperDashboard.tabs.availability') },
@@ -1433,7 +1490,7 @@ export default function HelperDashboard() {
       { id: 'personalcare', label: t('dashboard.tabs.personalCare') },
       { id: 'carcare',      label: t('dashboard.tabs.carCare') },
     ] : []),
-    { id: 'skills',       label: SHOW_HELPER_TOOL_RENTALS ? t('dashboard.tabs.skillsTools') : t('helperDashboard.tabs.skills', { defaultValue: 'Skills' }) },
+    { id: 'skills',       label: SHOW_HELPER_TOOL_RENTALS ? t('dashboard.tabs.skillsTools') : t('helperDashboard.tabs.skills') },
     ...(SHOW_LEGACY_HELPER_PRODUCTS_TAB ? [
       { id: 'products',     label: t('dashboard.tabs.products') },
     ] : []),
@@ -1446,7 +1503,7 @@ export default function HelperDashboard() {
     <PageShell>
       <div className="helper-dashboard-shell min-h-screen text-[var(--color-text)]">
         <div className="flex flex-col items-center justify-center py-24 text-[var(--color-text-faint)]">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin mb-4" />
+          <PageLoadingState />
           <span className="text-sm">{t('helperDashboard.loadingDashboard')}</span>
         </div>
       </div>
@@ -1457,7 +1514,7 @@ export default function HelperDashboard() {
     <PageShell>
       <div className="helper-dashboard-shell min-h-screen text-[var(--color-text)]">
         <PageMeta title={t('helperDashboard.title')} description={t('helperDashboard.metaDesc')} noIndex={true} />
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <main className="ox-account-container ox-dashboard-body ox-helper-dashboard py-6">
           <section className="helper-dashboard-hero" aria-labelledby="helper-workspace-heading">
             <div className="helper-dashboard-hero__main">
               <div className="helper-dashboard-hero__eyebrow">
@@ -1483,27 +1540,27 @@ export default function HelperDashboard() {
 
             <aside className="helper-dashboard-customer-card" aria-labelledby="helper-customer-heading">
               <div className="helper-dashboard-customer-card__eyebrow">
-                <IcoHome size={15} cls="text-sky-400" />
-                {t('helperDashboard.customerLaneEyebrow', { defaultValue: 'The other side of OxSteed' })}
+                <IcoHome size={15} cls="text-fg-sky-muted" />
+                {t('helperDashboard.customerLaneEyebrow')}
               </div>
               <h2 id="helper-customer-heading">
-                {t('helperDashboard.customerLaneTitle', { defaultValue: 'Need a hand yourself?' })}
+                {t('helperDashboard.customerLaneTitle')}
               </h2>
               <p>
-                {t('helperDashboard.customerLaneCopy', { defaultValue: 'Your helper account is also your customer account. Get work done, book local help, or order food without creating another profile.' })}
+                {t('helperDashboard.customerLaneCopy')}
               </p>
               <div className="helper-dashboard-customer-card__actions">
                 <Link to="/helpers" className="helper-dashboard-customer-card__action helper-dashboard-customer-card__action--primary">
                   <IcoSearch size={15} cls="helper-dashboard-customer-card__icon" />
-                  {t('helperDashboard.findAHelper', { defaultValue: 'Find a helper' })}
+                  {t('helperDashboard.findAHelper')}
                 </Link>
                 <Link to="/post-job" className="helper-dashboard-customer-card__action">
-                  <IcoFileText size={15} cls="text-orange-400" />
-                  {t('helperDashboard.postYourJob', { defaultValue: 'Post a job' })}
+                  <IcoFileText size={15} cls="text-fg-orange-muted" />
+                  {t('helperDashboard.postYourJob')}
                 </Link>
                 <Link to="/restaurants" className="helper-dashboard-customer-card__action">
-                  <IcoHeart size={15} cls="text-rose-400" />
-                  {t('helperDashboard.orderFood', { defaultValue: 'Order food' })}
+                  <IcoHeart size={15} cls="text-fg-rose-muted" />
+                  {t('helperDashboard.orderFood')}
                 </Link>
               </div>
             </aside>
@@ -1512,21 +1569,22 @@ export default function HelperDashboard() {
           {/* Dashboard tabs sit directly below the welcome and customer panels. */}
           {tabs.length>1&&(
             <div className="helper-dashboard-overview-area__tabs grid grid-cols-2 sm:flex gap-1.5 my-6 bg-[var(--color-surface)] rounded-xl p-1.5 overflow-x-auto scrollbar-thin scrollbar-thumb-[var(--color-border-strong)] scrollbar-track-[var(--color-surface)]">
-              {tabs.map(tb=>(<button key={tb.id} onClick={()=>{setTab(tb.id); if(tb.id==='bids') onActivityOpen('bids');}} className={`w-full sm:flex-1 sm:min-w-0 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all sm:whitespace-nowrap text-center flex-shrink-0 ${tab===tb.id?'bg-orange-500 text-white':'text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]'}`} data-track="ui.2144c8cfa1.2">{tb.label}</button>))}
+              {tabs.map(tb=>(<button key={tb.id} type="button" aria-current={tab===tb.id?'page':undefined} onClick={()=>{setTab(tb.id); if(tb.id==='bids') onActivityOpen('bids');}} className={`w-full sm:flex-1 sm:min-w-0 px-3 sm:px-4 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all sm:whitespace-nowrap text-center flex-shrink-0 ${tab===tb.id?'bg-solid-orange text-on-solid':'text-[var(--color-text-faint)] hover:text-[var(--color-text-muted)]'}`} data-track="ui.2144c8cfa1.2">{tb.label}</button>))}
             </div>
           )}
 
           {tab === 'work' && <><HelperWorkPanel /><HelperReputationPanel /><HelperRepeatCustomers /><HelperBusinessTransition /></>}
           <HelperOffersCard />
 
+          <AccountDashboardIntro />
           {SHOW_LEGACY_HELPER_RECOMMENDATIONS && <RecommendationFeed title={t('helperDashboard.nextAction')} />}
 
-          {welcomeMsg&&<div className="mb-5 flex items-center gap-3 p-4 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-emerald-400 text-sm font-medium"><span>🎉</span><span>{welcomeMsg}</span></div>}
+          {welcomeMsg&&<div className="mb-5 flex items-center gap-3 p-4 bg-emerald-500/10 border border-line-emerald-500/65 rounded-xl text-fg-emerald-muted text-sm font-medium"><span>🎉</span><span>{welcomeMsg}</span></div>}
 
           {SHOW_LEGACY_HELPER_GROWTH_CENTER && (
-          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-8 bg-orange-500/10 border border-orange-500/25 rounded-2xl p-5">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 mb-8 bg-orange-500/10 border border-line-orange-500/60 rounded-2xl p-5">
             <div>
-              <p className="text-[10px] uppercase tracking-widest text-orange-400 font-semibold mb-1">{t('helperDashboard.growthCenterLabel')}</p>
+              <p className="text-[10px] uppercase tracking-widest text-fg-orange-muted font-semibold mb-1">{t('helperDashboard.growthCenterLabel')}</p>
               <h2 className="text-base font-bold text-[var(--color-text)] mb-1">{t('helperDashboard.growthCenterTitle')}</h2>
               <p className="text-sm text-[var(--color-text-faint)] max-w-2xl">
                 {t('helperDashboard.growthCenterDescription')}
@@ -1539,13 +1597,14 @@ export default function HelperDashboard() {
           {/* ═══════ PULSE ═══════ */}
           {tab==='pulse'&&(<div className="helper-dashboard-overview-area__summary">
             {error && (
-              <div className="mb-4 p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-sm text-red-400 flex items-center gap-2">
+              <div className="mb-4 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl text-sm text-fg-red-muted flex items-center gap-2">
                 <span>⚠</span>
-                <span>{t('helperDashboard.someDataFailed')} <button onClick={retryLoad} className="underline hover:text-red-300" data-track="ui.2144c8cfa1.3">{t('common.retry')}</button></span>
+                <span>{t('helperDashboard.someDataFailed')} <button onClick={retryLoad} className="underline hover:text-fg-red" data-track="ui.2144c8cfa1.3">{t('common.retry')}</button></span>
               </div>
             )}
 
           {/* Assigned maintenance queue (review P2-9-F06) */}
+          {maintenanceError && <SectionLoadError compact onRetry={()=>setMaintenanceAttempt(n=>n+1)} />}
           {assignedMaintenanceLoaded && (
             <Card className="mb-6">
               <CardHeader
@@ -1585,9 +1644,9 @@ export default function HelperDashboard() {
               )}
               {assignedMaintenanceTotal > 100 && (
                 <div className="mt-3 flex items-center gap-2 text-sm">
-                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-50" disabled={assignedMaintenancePage === 0} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage - 1)} data-track="ui.2144c8cfa1.72">{t('common.previous')}</button>
+                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-85" disabled={assignedMaintenancePage === 0} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage - 1)} data-track="ui.2144c8cfa1.72">{t('common.previous')}</button>
                   <span className="text-[var(--color-text-faint)]">{t('common.pageStatus', { from: assignedMaintenancePage * 100 + 1, to: Math.min(assignedMaintenanceTotal, assignedMaintenancePage * 100 + assignedMaintenance.length), total: assignedMaintenanceTotal })}</span>
-                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-50" disabled={assignedMaintenancePage * 100 + assignedMaintenance.length >= assignedMaintenanceTotal} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage + 1)} data-track="ui.2144c8cfa1.73">{t('common.next')}</button>
+                  <button type="button" className="underline hover:text-[var(--color-primary)] disabled:opacity-85" disabled={assignedMaintenancePage * 100 + assignedMaintenance.length >= assignedMaintenanceTotal} onClick={() => setAssignedMaintenancePage(assignedMaintenancePage + 1)} data-track="ui.2144c8cfa1.73">{t('common.next')}</button>
                 </div>
               )}
             </Card>
@@ -1614,7 +1673,7 @@ export default function HelperDashboard() {
                       </div>
                     </div>
                     <div>
-                      <p className="text-[10px] uppercase tracking-widest text-orange-400 font-semibold mb-0.5">{t('dashboard.financialHealth')}</p>
+                      <p className="text-[10px] uppercase tracking-widest text-fg-orange-muted font-semibold mb-0.5">{t('dashboard.financialHealth')}</p>
                       <p className="text-[10px] text-[var(--color-text-faint)] mb-1">{t('helperDashboard.next30Days')}</p>
                       <p className="text-sm text-[var(--color-text-faint)] max-w-xs">
                         {score >= 80 ? t('dashboard.pulse.strong') :
@@ -1626,10 +1685,10 @@ export default function HelperDashboard() {
                   </div>
                   <div className="grid grid-cols-4 gap-3 shrink-0">
                     {[
-                      { l:t('dashboard.pulse.coverage'),    v:breakdown.coverage,    c:'text-emerald-400' },
-                      { l:t('dashboard.pulse.buffer'),      v:breakdown.buffer,      c:'text-blue-400'    },
-                      { l:t('dashboard.pulse.reliability'), v:breakdown.reliability, c:'text-purple-400'  },
-                      { l:t('dashboard.pulse.obligations'), v:breakdown.obligations, c:'text-orange-400'  },
+                      { l:t('dashboard.pulse.coverage'),    v:breakdown.coverage,    c:'text-fg-emerald-muted' },
+                      { l:t('dashboard.pulse.buffer'),      v:breakdown.buffer,      c:'text-fg-blue-muted'    },
+                      { l:t('dashboard.pulse.reliability'), v:breakdown.reliability, c:'text-fg-purple-muted'  },
+                      { l:t('dashboard.pulse.obligations'), v:breakdown.obligations, c:'text-fg-orange-muted'  },
                     ].map((d,i) => (
                       <div key={i} className="text-center">
                         <p className={`text-lg font-bold ${d.c}`}>{d.v ?? '-'}</p>
@@ -1641,7 +1700,7 @@ export default function HelperDashboard() {
                 {fp.alerts?.length > 0 && (
                   <div className="mt-4 space-y-1.5 border-t border-[var(--color-border)] pt-4">
                     {fp.alerts.map((alert, i) => (
-                      <div key={i} className="flex items-start gap-2 text-xs text-yellow-400">
+                      <div key={i} className="flex items-start gap-2 text-xs text-fg-yellow-muted">
                         <span className="shrink-0 mt-0.5">⚠</span>
                         <span>{alert}</span>
                       </div>
@@ -1653,11 +1712,11 @@ export default function HelperDashboard() {
           })()}
 
           {/* Summary stat cards */}
-          <div className={`helper-overview-summary-stats grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 ${showOnboarding?'opacity-50 pointer-events-none':''}`}>
-            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.jobsCompleted')}</p><p className="text-2xl font-bold text-orange-400">{user?.completed_jobs||0}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{user?.avg_rating?`${user.avg_rating}★ avg`:t('helperDashboard.noReviewsYet')}</p></Card>
-            {SHOW_HELPER_EARNINGS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('dashboard.summary.netThisMonth')}</p><p className={`text-2xl font-bold ${(s?.finances?.net||0)>=0?'text-emerald-400':'text-red-400'}`}>{formatMoney(s?.finances?.net || 0)}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('dashboard.money.inOutSummary', { income: formatMoney(s?.finances?.total_income || 0, { maximumFractionDigits: 0 }), expenses: formatMoney(s?.finances?.total_expenses || 0, { maximumFractionDigits: 0 }) })}</p></Card>}
-            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.activeBids')}</p><p className="text-2xl font-bold text-blue-400">{activeBids.length}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{wonBids.length} {t('helperDashboard.accepted')}</p></Card>
-            {SHOW_LEGACY_HELPER_LIFE_TABS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.goalsLabel')}</p><p className="text-2xl font-bold text-purple-400">{s?.goals?.avg_progress||0}%</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{s?.goals?.active||0} {t('helperDashboard.inProgress')}</p></Card>}
+          <div className={`helper-overview-summary-stats grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 ${showOnboarding?'opacity-50':''}`} inert={showOnboarding||undefined}>
+            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.jobsCompleted')}</p><p className="text-2xl font-bold text-fg-orange-muted">{user?.completed_jobs ?? '—'}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{user?.avg_rating!=null?(Number(user.avg_rating)>0?`${user.avg_rating}★`:t('helperDashboard.noReviewsYet')):'—'}</p></Card>
+            {SHOW_HELPER_EARNINGS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('dashboard.summary.netThisMonth')}</p><p className={`text-2xl font-bold ${(s?.finances?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{lifeAmount(s?.finances?.net)}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('dashboard.money.inOutSummary', { income: lifeAmount(s?.finances?.total_income), expenses: lifeAmount(s?.finances?.total_expenses) })}</p></Card>}
+            <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.activeBids')}</p><p className="text-2xl font-bold text-fg-blue-muted">{bidCount(activeBids.length)}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{bidCount(wonBids.length)} {t('helperDashboard.accepted')}</p></Card>
+            {SHOW_LEGACY_HELPER_LIFE_TABS && <Card><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-2">{t('helperDashboard.goalsLabel')}</p><p className="text-2xl font-bold text-fg-purple-muted">{s?.goals?.avg_progress!=null?`${s.goals.avg_progress}%`:'—'}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{s?.goals?.active??'—'} {t('helperDashboard.inProgress')}</p></Card>}
           </div>
 
           {!showOnboarding&&(<>
@@ -1665,28 +1724,28 @@ export default function HelperDashboard() {
             <div className="helper-overview-verification-grid grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6">
               {SHOW_HELPER_SUBSCRIPTIONS && <Card>
                 <div className="flex items-center gap-2 mb-3">
-                  <IcoDollar size={16} cls="text-orange-400" />
+                  <IcoDollar size={16} cls="text-fg-orange-muted" />
                   <span className="text-sm font-semibold">{t('helperDashboard.subscription')}</span>
                 </div>
                 {isProActive ? (
                   <>
-                    <p className="text-lg font-bold text-orange-400 mb-1">{t('common.pro')}</p>
+                    <p className="text-lg font-bold text-fg-orange-muted mb-1">{t('common.pro')}</p>
                     <Tag text={t('helperDashboard.active')} color="green" />
                   </>
                 ) : isTrialActive ? (
                   <>
-                    <p className="text-lg font-bold text-orange-400 mb-1">{t('common.pro')}</p>
+                    <p className="text-lg font-bold text-fg-orange-muted mb-1">{t('common.pro')}</p>
                     <Tag
-                      text={`${t('trial.active', { defaultValue: 'Trial Active' })} · ${trialDaysLeft} ${trialDaysLeft === 1 ? t('trial.dayLeft', { defaultValue: 'day left' }) : t('trial.daysLeft', { defaultValue: 'days left' })}`}
+                      text={`${t('trial.active')} · ${trialDaysLeft} ${trialDaysLeft === 1 ? t('trial.dayLeft') : t('trial.daysLeft')}`}
                       color="purple"
                     />
                     <p className="text-xs text-[var(--color-text-faint)] my-2">
-                      All new accounts start with free Pro access, including account verification tools.
+                      {t('helperDashboard.trialAccessNote')}
                     </p>
                   </>
                 ) : selectedProNoPay ? (
                   <>
-                    <p className="text-lg font-bold text-orange-400 mb-1">{t('common.pro')}</p>
+                    <p className="text-lg font-bold text-fg-orange-muted mb-1">{t('common.pro')}</p>
                     <Tag text={t('helperDashboard.paymentPending')} color="orange" />
                     <p className="text-xs text-[var(--color-text-faint)] my-2">
                       {t('helperDashboard.selectedProNoPay')}
@@ -1696,7 +1755,7 @@ export default function HelperDashboard() {
                   <>
                     <p className="text-lg font-bold text-[var(--color-text-faint)] mb-1">{t('helperDashboard.free')}</p>
                     <p className="text-xs text-[var(--color-text-faint)]">
-                      Your helper status, verification, and settlement records stay visible in the app without requiring a payment-account setup flow.
+                      {t('helperDashboard.accountRecordsNote')}
                     </p>
                   </>
                 )}
@@ -1710,17 +1769,17 @@ export default function HelperDashboard() {
                 </div>
               </Card>}
               {backgroundChecksAvailable && <Card>
-                <div className="flex items-center gap-2 mb-3"><IcoShield size={16} cls="text-orange-400"/><span className="text-sm font-semibold">{t('helperDashboard.backgroundCheck')}</span></div>
-                {verification.backgroundCheck?<Tag text={verification.backgroundCheck.status} color={verification.backgroundCheck.status==='passed'?'green':'orange'}/>
-                :(<><p className="text-xs text-[var(--color-text-faint)] mb-3">{t('helperDashboard.bgCheckHint')} Available on every account, with or without Pro.</p><button onClick={startBackgroundCheck} className="bg-action hover:bg-action-hover text-on-action text-xs font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.4">{t('helperDashboard.startCheck')}</button></>)}
+                <div className="flex items-center gap-2 mb-3"><IcoShield size={16} cls="text-fg-orange-muted"/><span className="text-sm font-semibold">{t('helperDashboard.backgroundCheck')}</span></div>
+                {!verification.backgroundCheckLoaded?<SectionLoadError compact onRetry={retryLoad}/>:verification.backgroundCheck?<Tag text={verification.backgroundCheck.status} color={verification.backgroundCheck.status==='passed'?'green':'orange'}/>
+                :(<><p className="text-xs text-[var(--color-text-faint)] mb-3">{t('helperDashboard.bgCheckHint')} {t('helperDashboard.backgroundCheckAccessNote')}</p><button onClick={startBackgroundCheck} className="bg-action hover:bg-action-hover text-on-action text-xs font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.4">{t('helperDashboard.startCheck')}</button></>)}
               </Card>}
               {/* Item 153: identity status, from the same derived source the
                   activation gate uses. Previously the dashboard fetched this
                   and never rendered it. */}
               <Card>
-                <div className="flex items-center gap-2 mb-3"><IcoShield size={16} cls="text-orange-400"/><span className="text-sm font-semibold">{t('helperDashboard.identity')}</span></div>
+                <div className="flex items-center gap-2 mb-3"><IcoShield size={16} cls="text-fg-orange-muted"/><span className="text-sm font-semibold">{t('helperDashboard.identity')}</span></div>
                 {!verification.identityLoaded ? (
-                  <p className="text-xs text-[var(--color-text-faint)]">{t('helperDashboard.identityLoading')}</p>
+                  <SectionLoadError compact onRetry={retryLoad}/>
                 ) : verification.identityVerified ? (
                   <Tag text={t('helperDashboard.identityVerified')} color="green" />
                 ) : (
@@ -1737,22 +1796,22 @@ export default function HelperDashboard() {
 
           {/* Nearby jobs stay with the availability controls on desktop. */}
           {tab==='pulse'&&<Card className="helper-dashboard-overview-area__jobs mb-6">
-            <CardHeader icon={IcoZap} title={t('helperDashboard.jobsNearYou')} right={<Link to="/jobs" className="text-xs text-orange-400 font-medium">{t('common.viewAll')} →</Link>}/>
+            <CardHeader icon={IcoZap} title={t('helperDashboard.jobsNearYou')} right={<Link to="/jobs" className="text-xs text-fg-orange-muted font-medium">{t('common.viewAll')} →</Link>}/>
             <HelperDiscoverySettings />
             {nearbyStatus==='loading'
               ? <p className="text-[var(--color-text-faint)] text-sm text-center py-6" role="status">{t('helperDashboard.nearbyLoading')}</p>
               : nearbyStatus==='location-unavailable'
-              ? <div className="text-center py-6"><p className="text-[var(--color-text-faint)] text-sm">{t('helperDashboard.nearbyLocationUnavailable')}</p><button type="button" onClick={retryNearbyJobs} className="text-orange-400 text-sm font-semibold mt-3" data-track="ui.2144c8cfa1.5">{t('helperDashboard.nearbyRetryLocation')}</button></div>
+              ? <div className="text-center py-6"><p className="text-[var(--color-text-faint)] text-sm">{t('helperDashboard.nearbyLocationUnavailable')}</p><button type="button" onClick={retryNearbyJobs} className="text-fg-orange-muted text-sm font-semibold mt-3" data-track="ui.2144c8cfa1.5">{t('helperDashboard.nearbyRetryLocation')}</button></div>
               : nearbyStatus==='error'
-              ? <div className="text-center py-6" role="alert"><p className="text-[var(--color-text-faint)] text-sm">{t('helperDashboard.nearbyLoadFailed')}</p><button type="button" onClick={retryNearbyJobs} className="text-orange-400 text-sm font-semibold mt-3" data-track="ui.2144c8cfa1.6">{t('helperDashboard.nearbyRetry')}</button></div>
+              ? <div className="text-center py-6" role="alert"><p className="text-[var(--color-text-faint)] text-sm">{t('helperDashboard.nearbyLoadFailed')}</p><button type="button" onClick={retryNearbyJobs} className="text-fg-orange-muted text-sm font-semibold mt-3" data-track="ui.2144c8cfa1.6">{t('helperDashboard.nearbyRetry')}</button></div>
               : nearbyStatus==='setup'
               ? <p className="text-[var(--color-text-faint)] text-sm text-center py-6">{t('helperDashboard.nearbySetup')}</p>
               : nearbyJobs.length===0
-              ? <p className="text-[var(--color-text-faint)] text-sm text-center py-6">{t('helperDashboard.noNearbyJobs')} <Link to="/jobs" className="text-orange-400 hover:text-[var(--color-primary)]">{t('helperDashboard.browseAllJobs')}</Link>.</p>
+              ? <p className="text-[var(--color-text-faint)] text-sm text-center py-6">{t('helperDashboard.noNearbyJobs')} <Link to="/jobs" className="text-fg-orange-muted hover:text-[var(--color-primary)]">{t('helperDashboard.browseAllJobs')}</Link>.</p>
               : <div className="helper-dashboard-nearby-jobs__list space-y-2">{nearbyJobs.map(job=>(
                   <Link key={job.id} to={`/jobs/${job.id}`} className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl hover:bg-[var(--color-surface-2)] transition group">
-                    <div className="min-w-0 flex-1"><p className="text-[var(--color-text)] text-sm font-medium group-hover:text-orange-400 transition truncate">{job.title}</p><p className="text-xs text-[var(--color-text-faint)] mt-0.5 truncate">{job.category_name||job.category}{job.location_city?` · ${job.location_city}`:''}{job.distance_miles?` · ${job.distance_miles} mi`:''}</p></div>
-                    {(job.budget_min||job.budget_max)&&<span className="text-sm font-bold text-emerald-400">${job.budget_min||'?'}–${job.budget_max||'?'}</span>}
+                    <div className="min-w-0 flex-1"><p className="text-[var(--color-text)] text-sm font-medium group-hover:text-fg-orange-muted transition truncate">{job.title}</p><p className="text-xs text-[var(--color-text-faint)] mt-0.5 truncate">{job.category_name||job.category}{job.location_city?` · ${job.location_city}`:''}{job.distance_miles?` · ${job.distance_miles} mi`:''}</p></div>
+                    {(job.budget_min||job.budget_max)&&<span className="text-sm font-bold text-fg-emerald-muted">${job.budget_min||'?'}–${job.budget_max||'?'}</span>}
                   </Link>
                 ))}</div>
             }
@@ -1765,12 +1824,12 @@ export default function HelperDashboard() {
             {/* Community stats */}
             {SHOW_HELPER_COMMUNITY_PULSE && life.community && (
               <Card className="mb-6">
-                <CardHeader icon={IcoUsers} title={t('dashboard.community.title')} right={<Link to="/jobs" className="text-xs text-orange-400 font-medium">{t('dashboard.community.browseJobs')}</Link>}/>
+                <CardHeader icon={IcoUsers} title={t('dashboard.community.title')} right={<Link to="/jobs" className="text-xs text-fg-orange-muted font-medium">{t('dashboard.community.browseJobs')}</Link>}/>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-orange-400">{life.community.jobs_this_week}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.jobsThisWeek')}</p></div>
-                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-emerald-400">{life.community.open_jobs}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.openNow')}</p></div>
-                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-blue-400">{life.community.active_helpers}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.activeHelpers')}</p></div>
-                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-purple-400">{life.community.active_seekers}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.seekersThisWeek')}</p></div>
+                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-fg-orange-muted">{life.community.jobs_this_week}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.jobsThisWeek')}</p></div>
+                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-fg-emerald-muted">{life.community.open_jobs}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.openNow')}</p></div>
+                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-fg-blue-muted">{life.community.active_helpers}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.activeHelpers')}</p></div>
+                  <div className="text-center p-3 bg-[var(--color-surface-2)] rounded-xl"><p className="text-xl font-bold text-fg-purple-muted">{life.community.active_seekers}</p><p className="text-[10px] text-[var(--color-text-faint)] uppercase tracking-wider mt-1">{t('dashboard.community.seekersThisWeek')}</p></div>
                 </div>
                 {life.community.top_categories?.length > 0 && (
                   <div className="mt-4 flex items-center gap-2 flex-wrap">
@@ -1783,8 +1842,8 @@ export default function HelperDashboard() {
 
             {/* Pro upgrade CTA */}
             {SHOW_HELPER_SUBSCRIPTIONS && !hasProAccess && (
-              <div className="bg-gradient-to-r from-orange-500/10 via-orange-600/5 to-transparent border border-orange-500/20 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div><div className="flex items-center gap-2 mb-1"><IcoZap size={18} cls="text-orange-400"/><h3 className="text-lg font-bold text-[var(--color-text)]">{t('helperDashboard.upgradeToPro')}</h3></div><p className="text-sm text-[var(--color-text-faint)]">{t('helperDashboard.upgradeProDesc')}</p></div>
+              <div className="bg-gradient-to-r from-orange-500/10 via-orange-600/5 to-transparent border border-line-orange-500/55 rounded-2xl p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div><div className="flex items-center gap-2 mb-1"><IcoZap size={18} cls="text-fg-orange-muted"/><h3 className="text-lg font-bold text-[var(--color-text)]">{t('helperDashboard.upgradeToPro')}</h3></div><p className="text-sm text-[var(--color-text-faint)]">{t('helperDashboard.upgradeProDesc')}</p></div>
               </div>
             )}
           </>)}
@@ -1872,12 +1931,12 @@ export default function HelperDashboard() {
           <Card className="mb-6">
             <CardHeader icon={IcoDollar} title={monthYearLabel()} right={<Btn onClick={()=>setShowExpenseModal(true)}>{t('dashboard.money.logTransaction')}</Btn>}/>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.income')}</p><p className="text-xl font-bold text-emerald-400">{formatMoney(life.expenseSummary?.total_income || 0)}</p></div>
-              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.expenses')}</p><p className="text-xl font-bold text-red-400">{formatMoney(life.expenseSummary?.total_expenses || 0)}</p></div>
-              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.net')}</p><p className={`text-xl font-bold ${(life.expenseSummary?.net||0)>=0?'text-emerald-400':'text-red-400'}`}>{formatMoney(life.expenseSummary?.net || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.income')}</p><p className="text-xl font-bold text-fg-emerald-muted">{formatMoney(life.expenseSummary?.total_income || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.expenses')}</p><p className="text-xl font-bold text-fg-red-muted">{formatMoney(life.expenseSummary?.total_expenses || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.net')}</p><p className={`text-xl font-bold ${(life.expenseSummary?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{formatMoney(life.expenseSummary?.net || 0)}</p></div>
               <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.savingsRate')}</p>
                 {(life.expenseSummary?.total_income||0) > 0
-                  ? <p className={`text-xl font-bold ${((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=20?'text-emerald-400':((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=0?'text-yellow-400':'text-red-400'}`}>{Math.round((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)}%</p>
+                  ? <p className={`text-xl font-bold ${((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=20?'text-fg-emerald-muted':((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=0?'text-fg-yellow-muted':'text-fg-red-muted'}`}>{Math.round((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)}%</p>
                   : <p className="text-xl font-bold text-[var(--color-text-faint)]">-</p>
                 }
               </div>
@@ -1894,13 +1953,13 @@ export default function HelperDashboard() {
                     <p className="text-xs text-[var(--color-text-faint)] mt-0.5">
                       {e.category} · {new Date(e.occurred_at).toLocaleDateString()}
                       {e.is_recurring && e.frequency && e.frequency !== 'one_time' && (
-                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-orange-500/15 text-orange-400">{e.frequency.replace('_','-')}</span>
+                        <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-orange-500/15 text-fg-orange-muted">{e.frequency.replace('_','-')}</span>
                       )}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`text-sm font-bold ${e.type==='income'?'text-emerald-400':'text-red-400'}`}>{signedMoney(e.amount, e.type)}</span>
-                    <button onClick={async()=>{await life.deleteExpense(e.id);life.fetchSummary();life.fetchExpenses();toast.success(t('helperDashboard.deleted'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.8"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-red-400"/></button>
+                    <span className={`text-sm font-bold ${e.type==='income'?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{signedMoney(e.amount, e.type)}</span>
+                    <button onClick={async()=>{await life.deleteExpense(e.id);life.fetchSummary();life.fetchExpenses();toast.success(t('helperDashboard.deleted'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.8"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button>
                   </div>
                 </div>
               ))}</div>)}
@@ -1926,29 +1985,32 @@ export default function HelperDashboard() {
 
         {/* ═══════ AFFILIATE CTA (earnings tab) ═══════ */}
         {tab==='earnings'&&LAUNCH_VISIBILITY.affiliateRewards&&(
-          <Link to="/affiliate" className="block mb-4 bg-orange-500/10 border border-orange-500/20 rounded-2xl p-4 hover:bg-orange-500/15 transition group">
+          <Link to="/affiliate" className="block mb-4 bg-orange-500/10 border border-line-orange-500/55 rounded-2xl p-4 hover:bg-orange-500/15 transition group">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-orange-400 font-semibold text-sm mb-0.5">{t('helperDashboard.affiliateTitle')}</p>
+                <p className="text-fg-orange-muted font-semibold text-sm mb-0.5">{t('helperDashboard.affiliateTitle')}</p>
                 <p className="text-[var(--color-text-faint)] text-xs">{t('helperDashboard.affiliateDescription')}</p>
               </div>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-orange-400 group-hover:translate-x-0.5 transition-transform"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-4 h-4 text-fg-orange-muted group-hover:translate-x-0.5 transition-transform"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </div>
           </Link>
         )}
 
         {/* ═══════ MONEY ═══════ */}
         {tab==='money'&&(<>
+          {(life.sectionErrors.expenses || life.sectionErrors.budgets || life.sectionErrors.goals) && (
+            <div className="mb-4"><SectionLoadError onRetry={() => { life.fetchExpenses(); life.fetchBudgets(); life.fetchGoals(); }} /></div>
+          )}
           {/* Monthly summary */}
           <Card className="mb-6">
             <CardHeader icon={IcoDollar} title={monthYearLabel()} right={<Btn onClick={()=>setShowExpenseModal(true)}>{t('dashboard.money.logTransaction')}</Btn>}/>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.income')}</p><p className="text-xl font-bold text-emerald-400">{formatMoney(life.expenseSummary?.total_income || 0)}</p></div>
-              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.expenses')}</p><p className="text-xl font-bold text-red-400">{formatMoney(life.expenseSummary?.total_expenses || 0)}</p></div>
-              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.net')}</p><p className={`text-xl font-bold ${(life.expenseSummary?.net||0)>=0?'text-emerald-400':'text-red-400'}`}>{formatMoney(life.expenseSummary?.net || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.income')}</p><p className="text-xl font-bold text-fg-emerald-muted">{formatMoney(life.expenseSummary?.total_income || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.expenses')}</p><p className="text-xl font-bold text-fg-red-muted">{formatMoney(life.expenseSummary?.total_expenses || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.net')}</p><p className={`text-xl font-bold ${(life.expenseSummary?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{formatMoney(life.expenseSummary?.net || 0)}</p></div>
               <div><p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] font-semibold mb-1">{t('dashboard.money.savingsRate')}</p>
                 {(life.expenseSummary?.total_income||0)>0
-                  ?<p className={`text-xl font-bold ${((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=20?'text-emerald-400':((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=0?'text-yellow-400':'text-red-400'}`}>{Math.round((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)}%</p>
+                  ?<p className={`text-xl font-bold ${((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=20?'text-fg-emerald-muted':((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)>=0?'text-fg-yellow-muted':'text-fg-red-muted'}`}>{Math.round((life.expenseSummary?.net||0)/(life.expenseSummary?.total_income||1)*100)}%</p>
                   :<p className="text-xl font-bold text-[var(--color-text-faint)]">-</p>
                 }
               </div>
@@ -1970,13 +2032,13 @@ export default function HelperDashboard() {
                         <p className="text-xs text-[var(--color-text-faint)] mt-0.5">
                           {e.category} · {new Date(e.occurred_at).toLocaleDateString()}
                           {e.is_recurring&&e.frequency&&e.frequency!=='one_time'&&(
-                            <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-orange-500/15 text-orange-400">{e.frequency.replace('_','-')}</span>
+                            <span className="ml-1.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-orange-500/15 text-fg-orange-muted">{e.frequency.replace('_','-')}</span>
                           )}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className={`text-sm font-bold ${e.type==='income'?'text-emerald-400':'text-red-400'}`}>{signedMoney(e.amount, e.type)}</span>
-                        <button onClick={async()=>{await life.deleteExpense(e.id);life.fetchSummary();life.fetchExpenses();toast.success(t('helperDashboard.deleted'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.9"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-red-400"/></button>
+                        <span className={`text-sm font-bold ${e.type==='income'?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{signedMoney(e.amount, e.type)}</span>
+                        <button onClick={async()=>{await life.deleteExpense(e.id);life.fetchSummary();life.fetchExpenses();toast.success(t('helperDashboard.deleted'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.9"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button>
                       </div>
                     </div>
                   ))}
@@ -2014,7 +2076,10 @@ export default function HelperDashboard() {
           {/* Sinking funds */}
           <Card className="mb-6">
             <CardHeader icon={IcoClock} title={t('dashboard.money.sinkingFunds')} />
-            {moneyPlannedNeeds.length===0?(
+            {sectionErrors.plannedNeeds && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchPlannedNeeds} /></div>
+            )}
+            {moneyPlannedNeeds.length===0 && !sectionErrors.plannedNeeds?(
               <div className="flex items-center justify-between p-3 bg-[var(--color-surface-2)] rounded-xl">
                 <p className="text-sm text-[var(--color-text-faint)]">{t('dashboard.plannedNeeds.noPlannedNeeds')}</p>
               </div>
@@ -2030,7 +2095,7 @@ export default function HelperDashboard() {
                       <div className="flex justify-between items-center text-sm mb-1">
                         <span className="font-medium text-[var(--color-text)]">{pn.title||pn.category}</span>
                         <div className="flex items-center gap-3">
-                          {perMonth>0&&<span className="text-[10px] text-purple-400">{formatMoney(perMonth, { maximumFractionDigits: 0 })}/mo needed</span>}
+                          {perMonth>0&&<span className="text-[10px] text-fg-purple-muted">{formatMoney(perMonth, { maximumFractionDigits: 0 })}/mo needed</span>}
                           <span className="text-[var(--color-text-faint)] text-xs">{formatMoney(saved, { maximumFractionDigits: 0 })} / {formatMoney(cost, { maximumFractionDigits: 0 })}</span>
                         </div>
                       </div>
@@ -2057,22 +2122,22 @@ export default function HelperDashboard() {
                 value={homeAddrInput}
                 onChange={e=>{setHomeAddrInput(e.target.value);setHomeLookup(null);setHomeLookupError('');}}
                 onKeyDown={e=>e.key==='Enter'&&!homeLookupLoading&&homeAddrInput.length>5&&lookupHomeAddress()}
-                className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+                className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               />
               <button onClick={lookupHomeAddress}
                 disabled={homeLookupLoading||homeAddrInput.trim().length<5}
-                className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.10">
+                className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.10">
                 {homeLookupLoading?t('dashboard.home.lookingUp'):t('dashboard.home.lookUp')}
               </button>
             </div>
 
-            {homeLookupError&&<p className="text-xs text-red-400 mb-2">{homeLookupError}</p>}
+            {homeLookupError&&<p className="text-xs text-fg-red-muted mb-2">{homeLookupError}</p>}
 
             {homeLookup&&(
-              <div className="bg-[var(--color-surface-2)] border border-orange-500/30 rounded-xl p-3 mb-3 space-y-2">
+              <div className="bg-[var(--color-surface-2)] border border-line-orange-500/65 rounded-xl p-3 mb-3 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <p className="text-sm font-semibold text-[var(--color-text)] leading-tight">{homeLookup.matchedAddress}</p>
-                  <span className="text-[10px] text-orange-400 bg-orange-500/10 px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0">{t('dashboard.home.censusVerified')}</span>
+                  <span className="text-[10px] text-fg-orange-muted bg-orange-500/10 px-2 py-0.5 rounded-full whitespace-nowrap flex-shrink-0">{t('dashboard.home.censusVerified')}</span>
                 </div>
                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-[var(--color-text-faint)]">
                   {homeLookup.building?.yearBuilt  &&<span>🏠 Built {homeLookup.building.yearBuilt}</span>}
@@ -2080,7 +2145,7 @@ export default function HelperDashboard() {
                   {homeLookup.building?.roofShape   &&<span>🔺 {homeLookup.building.roofShape} roof</span>}
                   {homeLookup.building?.buildingType&&<span>🏗️ {homeLookup.building.buildingType}</span>}
                   {homeLookup.flood&&(
-                    <span className={homeLookup.flood.zone&&['A','AE','V','VE','AH','AO'].includes(homeLookup.flood.zone)?'text-red-400 font-semibold':'text-emerald-400'}>
+                    <span className={homeLookup.flood.zone&&['A','AE','V','VE','AH','AO'].includes(homeLookup.flood.zone)?'text-fg-red-muted font-semibold':'text-fg-emerald-muted'}>
                       💧 {homeLookup.flood.label || t('dashboard.home.floodZone', { zone: homeLookup.flood.zone })}
                     </span>
                   )}
@@ -2092,43 +2157,46 @@ export default function HelperDashboard() {
                   <input type="text" placeholder={t('dashboard.home.nicknamePlaceholder')}
                     value={homeNickname} maxLength={80}
                     onChange={e=>setHomeNickname(e.target.value)}
-                    className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
+                    className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
                   <button onClick={addHome} disabled={homeAdding}
-                    className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.11">
+                    className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.11">
                     {homeAdding?t('dashboard.carCare.saving'):t('dashboard.home.saveProperty')}
                   </button>
                 </div>
               </div>
             )}
 
-            {homes.length===0?(
+            {sectionErrors.homes && (
+              <div className="mb-3"><SectionLoadError onRetry={() => getLifeSnapshot(user?.id, '/house/my').then(r => { setHomes(r.data || []); setHomesLoaded(true); clearSectionError('homes'); }).catch(() => markSectionError('homes'))} /></div>
+            )}
+            {homes.length===0 && !sectionErrors.homes?(
               <p className="text-xs text-[var(--color-text-faint)] text-center py-2">{t('dashboard.home.noProperties')}</p>
             ):(
               <div className="flex flex-wrap gap-2">
                 {homes.map(h=>(
                   <div key={h.id} className="flex items-center gap-2 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-xl px-3 py-2 max-w-full">
-                    <IcoHome size={13} cls="text-orange-400 flex-shrink-0"/>
+                    <IcoHome size={13} cls="text-fg-orange-muted flex-shrink-0"/>
                     <div className="leading-tight min-w-0">
                       <span className="text-sm text-[var(--color-text)] font-medium truncate block">{h.nickname||h.address}</span>
                       {h.nickname&&<span className="text-[10px] text-[var(--color-text-faint)] truncate block">{h.address}</span>}
                       <div className="flex gap-2 flex-wrap">
-                        {h.year_built&&<span className="text-[10px] text-orange-400">{h.year_built}</span>}
-                        {h.flood_zone&&<span className={`text-[10px] ${['A','AE','V','VE'].includes(h.flood_zone)?'text-red-400':'text-emerald-400'}`}>Zone {h.flood_zone}</span>}
+                        {h.year_built&&<span className="text-[10px] text-fg-orange-muted">{h.year_built}</span>}
+                        {h.flood_zone&&<span className={`text-[10px] ${['A','AE','V','VE'].includes(h.flood_zone)?'text-fg-red-muted':'text-fg-emerald-muted'}`}>Zone {h.flood_zone}</span>}
                         {h.osm_building_levels&&<span className="text-[10px] text-[var(--color-text-faint)]">{h.osm_building_levels}fl</span>}
                       </div>
                     </div>
-                    <button onClick={()=>setHomeDeleteTarget(h)} className="text-[var(--color-text-faint)] hover:text-red-400 transition ml-1 flex-shrink-0" data-track="ui.2144c8cfa1.12"><IcoX size={12}/></button>
+                    <button onClick={()=>setHomeDeleteTarget(h)} className="text-[var(--color-text-faint)] hover:text-fg-red-muted transition ml-1 flex-shrink-0" data-track="ui.2144c8cfa1.12"><IcoX size={12}/></button>
                   </div>
                 ))}
               </div>
             )}
 
             {homeDeleteTarget&&(
-              <div className="mt-3 p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center justify-between gap-3">
-                <p className="text-sm text-red-300">{t('dashboard.home.removeConfirm', { name: homeDeleteTarget.nickname||homeDeleteTarget.address })}</p>
+              <div className="mt-3 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl flex items-center justify-between gap-3">
+                <p className="text-sm text-fg-red">{t('dashboard.home.removeConfirm', { name: homeDeleteTarget.nickname||homeDeleteTarget.address })}</p>
                 <div className="flex gap-2">
                   <button onClick={()=>setHomeDeleteTarget(null)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition px-2 py-1 rounded-lg" data-track="ui.2144c8cfa1.13">{t('common.cancel')}</button>
-                  <button onClick={()=>deleteHome(homeDeleteTarget.id)} className="text-xs bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.14">{t('common.remove')}</button>
+                  <button onClick={()=>deleteHome(homeDeleteTarget.id)} className="text-xs bg-solid-red hover:bg-solid-red-hover text-on-solid px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.14">{t('common.remove')}</button>
                 </div>
               </div>
             )}
@@ -2137,11 +2205,11 @@ export default function HelperDashboard() {
           {/* Stats bar */}
           <div className="grid grid-cols-3 gap-3 mb-5">
             <Card className="!p-3 text-center">
-              <p className={`text-2xl font-bold ${(s?.home?.overdue||0)>0?'text-red-400':'text-emerald-400'}`}>{s?.home?.overdue||0}</p>
+              <p className={`text-2xl font-bold ${(s?.home?.overdue||0)>0?'text-fg-red-muted':'text-fg-emerald-muted'}`}>{s?.home?.overdue||0}</p>
               <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] mt-0.5">{t('common.overdue')}</p>
             </Card>
             <Card className="!p-3 text-center">
-              <p className="text-2xl font-bold text-orange-400">{s?.home?.due_this_week||0}</p>
+              <p className="text-2xl font-bold text-fg-orange-muted">{s?.home?.due_this_week||0}</p>
               <p className="text-[10px] uppercase tracking-widest text-[var(--color-text-faint)] mt-0.5">{t('dashboard.summary.dueThisWeek_one', { count: '' }).trim()}</p>
             </Card>
             <Card className="!p-3 text-center">
@@ -2161,13 +2229,13 @@ export default function HelperDashboard() {
                   {(life.homeTasks || []).map(task=>{
                     const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;
                     return(
-                      <div key={task.id} className={`flex items-center gap-3 p-3 rounded-xl border transition ${task.is_completed?'opacity-40 border-[var(--color-border)]':overdue?'border-red-500/30 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
-                        <button onClick={()=>toggleHomeTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.15">
+                      <div key={task.id} className={`flex items-center gap-3 p-3 rounded-xl border transition ${task.is_completed?'opacity-40 border-[var(--color-border)]':overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
+                        <button onClick={()=>toggleHomeTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.15">
                           {task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}
                         </button>
                         <div className="flex-1 min-w-0">
                           <p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p>
-                          <p className={`text-xs mt-0.5 ${overdue?'text-red-400':'text-[var(--color-text-faint)]'}`}>
+                          <p className={`text-xs mt-0.5 ${overdue?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>
                             {task.due_date?(overdue?'Overdue · ':'')+new Date(task.due_date).toLocaleDateString():'No due date'}
                             {task.recurrence_days?` · Every ${task.recurrence_days}d`:''}
                             {task.home_name?` · ${task.home_name}`:''}
@@ -2185,7 +2253,7 @@ export default function HelperDashboard() {
 
             {/* Saved helpers */}
             <Card>
-              <CardHeader icon={IcoUsers} title={t('dashboard.home.savedHelpers')} right={<Link to="/helpers" className="text-xs text-orange-400 font-medium">{t('helperDashboard.browseCTA')}</Link>}/>
+              <CardHeader icon={IcoUsers} title={t('dashboard.home.savedHelpers')} right={<Link to="/helpers" className="text-xs text-fg-orange-muted font-medium">{t('helperDashboard.browseCTA')}</Link>}/>
               {(life.savedHelpers || []).length===0?(
                 <p className="text-[var(--color-text-faint)] text-sm text-center py-8">{t('dashboard.home.noSavedHelpers')}</p>
               ):(
@@ -2198,8 +2266,8 @@ export default function HelperDashboard() {
                         <p className="text-xs text-[var(--color-text-faint)] truncate">{h.categories || t('dashboard.home.savedHelperFallback')} · {h.avg_rating?`${h.avg_rating}★`:t('dashboard.home.newHelper')} · {h.completed_jobs||0} {t('dashboard.home.jobsLabel')}</p>
                       </div>
                       <div className="flex items-center gap-2 flex-shrink-0">
-                        <Link to={`/helpers/${h.helper_id}`} className="text-xs text-orange-400 font-medium">View</Link>
-                        <button onClick={async()=>{await life.removeSavedHelper(h.id);toast.success(t('helperDashboard.removed'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.16"><IcoTrash size={13} cls="text-[var(--color-text-faint)] hover:text-red-400"/></button>
+                        <Link to={`/helpers/${h.helper_id}`} className="text-xs text-fg-orange-muted font-medium">View</Link>
+                        <button onClick={async()=>{await life.removeSavedHelper(h.id);toast.success(t('helperDashboard.removed'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.16"><IcoTrash size={13} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button>
                       </div>
                     </div>
                   ))}
@@ -2216,11 +2284,11 @@ export default function HelperDashboard() {
               <CardHeader icon={IcoTarget} title={t('dashboard.goals.title')} right={<Btn onClick={()=>setShowGoalModal(true)}>{t('dashboard.goals.newGoal')}</Btn>}/>
               {(life.goals || []).length===0?<p className="text-[var(--color-text-faint)] text-sm text-center py-8">{t('dashboard.goals.noGoals')}</p>
               :(<div className="space-y-4 max-h-96 overflow-y-auto">{(life.goals || []).map(g=>{const pct=g.target_value>0?Math.min((parseFloat(g.current_value)/parseFloat(g.target_value))*100,100):0;return(
-                <div key={g.id} className={`p-4 border rounded-xl ${g.is_completed?'border-emerald-500/30 bg-emerald-500/5 opacity-60':'border-[var(--color-border)]'}`}>
-                  <div className="flex items-center gap-2 mb-2"><span className="text-lg">{g.icon||'🎯'}</span><span className="font-semibold text-sm text-[var(--color-text)] flex-1">{g.title}</span>{g.is_completed?<Tag text="Done" color="green"/>:<span className="text-sm font-bold text-orange-400">{Math.round(pct)}%</span>}</div>
+                <div key={g.id} className={`p-4 border rounded-xl ${g.is_completed?'border-line-emerald-500/65 bg-emerald-500/5 opacity-60':'border-[var(--color-border)]'}`}>
+                  <div className="flex items-center gap-2 mb-2"><span className="text-lg">{g.icon||'🎯'}</span><span className="font-semibold text-sm text-[var(--color-text)] flex-1">{g.title}</span>{g.is_completed?<Tag text="Done" color="green"/>:<span className="text-sm font-bold text-fg-orange-muted">{Math.round(pct)}%</span>}</div>
                   {g.target_value>0&&!g.is_completed&&(<><ProgressBar pct={pct} color="bg-orange-500"/><div className="flex justify-between items-center mt-2"><span className="text-xs text-[var(--color-text-faint)]">${formatNumber(parseFloat(g.current_value), { maximumFractionDigits: 0 })} of ${formatNumber(parseFloat(g.target_value), { maximumFractionDigits: 0 })}</span>
                     {/* Uses proper modal instead of window.prompt */}
-                    <button onClick={()=>{setUpdatingGoal(g);setGoalUpdateValue(g.current_value||'');setShowGoalUpdateModal(true);}} className="text-[10px] text-orange-400 font-semibold" data-track="ui.2144c8cfa1.17">{t('dashboard.goals.updateProgress')}</button>
+                    <button onClick={()=>{setUpdatingGoal(g);setGoalUpdateValue(g.current_value||'');setShowGoalUpdateModal(true);}} className="text-[10px] text-fg-orange-muted font-semibold" data-track="ui.2144c8cfa1.17">{t('dashboard.goals.updateProgress')}</button>
                   </div></>)}
                 </div>
               );})}</div>)}
@@ -2231,9 +2299,9 @@ export default function HelperDashboard() {
               {(life.checklist || []).length===0?<p className="text-[var(--color-text-faint)] text-sm text-center py-8">{t('dashboard.goals.noChecklist')}</p>
               :(<div className="space-y-1.5 max-h-96 overflow-y-auto">{(life.checklist || []).map(item=>(
                 <div key={item.id} className="flex items-center gap-3 p-3 rounded-lg hover:bg-[var(--color-surface-2)] transition group">
-                  <button onClick={()=>toggleChecklist(item)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${item.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.18">{item.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
-                  <div className="flex-1 min-w-0"><p className={`text-sm ${item.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{item.title}</p>{item.due_date&&<p className={`text-xs mt-0.5 ${new Date(item.due_date)<new Date()&&!item.is_completed?'text-red-400':'text-[var(--color-text-faint)]'}`}>{new Date(item.due_date).toLocaleDateString()}</p>}</div>
-                  <button onClick={async()=>{await life.deleteChecklistItem(item.id);life.fetchSummary();toast.success(t('helperDashboard.removed'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.19"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-red-400"/></button>
+                  <button onClick={()=>toggleChecklist(item)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${item.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.18">{item.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
+                  <div className="flex-1 min-w-0"><p className={`text-sm ${item.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{item.title}</p>{item.due_date&&<p className={`text-xs mt-0.5 ${new Date(item.due_date)<new Date()&&!item.is_completed?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>{new Date(item.due_date).toLocaleDateString()}</p>}</div>
+                  <button onClick={async()=>{await life.deleteChecklistItem(item.id);life.fetchSummary();toast.success(t('helperDashboard.removed'));}} className="opacity-0 group-hover:opacity-100 transition" data-track="ui.2144c8cfa1.19"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button>
                 </div>
               ))}</div>)}
             </Card>
@@ -2258,17 +2326,20 @@ export default function HelperDashboard() {
                   {title:'Haircut',             category:'Grooming',      urgency:'low',    recurrence_days:30},
                   {title:'Prescription Refill', category:'Pharmacy',      urgency:'high',   recurrence_days:30},
                 ].map((t,i)=>(
-                  <button key={i} onClick={()=>quickAddPcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-orange-500/40" data-track="ui.2144c8cfa1.20">+ {t.title}</button>
+                  <button key={i} onClick={()=>quickAddPcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-line-orange-500/75" data-track="ui.2144c8cfa1.20">+ {t.title}</button>
                 ))}
               </div>
             </div>
-            {pcLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
-            :personalCareTasks.length===0?<Card className="p-12 text-center"><IcoHeart size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.personalCare.noAppointments')}</p></Card>
+            {sectionErrors.personalCare && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchPersonalCareTasks} /></div>
+            )}
+            {pcLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
+            :personalCareTasks.length===0 && !sectionErrors.personalCare?<Card className="p-12 text-center"><IcoHeart size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.personalCare.noAppointments')}</p></Card>
             :<div className="space-y-2">{personalCareTasks.map(task=>{const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;return(
-              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-red-500/30 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
-                <button onClick={()=>togglePcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.21">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
-                <div className="flex-1 min-w-0"><p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p><p className={`text-xs mt-0.5 ${overdue?'text-red-400':'text-[var(--color-text-faint)]'}`}>{task.description}{task.due_date?` · ${overdue?'Overdue · ':''}${new Date(task.due_date).toLocaleDateString()}`:''}{task.recurrence_days?` · Every ${task.recurrence_days}d`:''}{task.estimated_cost?` · ${formatMoney(parseFloat(task.estimated_cost), { maximumFractionDigits: 0 })} est.`:''}{task.home_name?` · ${task.home_name}`:''}</p></div>
-                <div className="flex items-center gap-2"><Tag text={task.urgency} color={task.urgency==='high'?'red':task.urgency==='medium'?'orange':'gray'}/><button onClick={()=>deletePcTask(task.id)} className="opacity-0 hover:opacity-100 transition" data-track="ui.2144c8cfa1.22"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-red-400"/></button></div>
+              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
+                <button onClick={()=>togglePcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.21">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
+                <div className="flex-1 min-w-0"><p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p><p className={`text-xs mt-0.5 ${overdue?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>{task.description}{task.due_date?` · ${overdue?'Overdue · ':''}${new Date(task.due_date).toLocaleDateString()}`:''}{task.recurrence_days?` · Every ${task.recurrence_days}d`:''}{task.estimated_cost?` · ${formatMoney(parseFloat(task.estimated_cost), { maximumFractionDigits: 0 })} est.`:''}{task.home_name?` · ${task.home_name}`:''}</p></div>
+                <div className="flex items-center gap-2"><Tag text={task.urgency} color={task.urgency==='high'?'red':task.urgency==='medium'?'orange':'gray'}/><button onClick={()=>deletePcTask(task.id)} className="opacity-0 hover:opacity-100 transition" data-track="ui.2144c8cfa1.22"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button></div>
               </div>
             );})}</div>}
           </div>
@@ -2277,6 +2348,9 @@ export default function HelperDashboard() {
         {/* ═══════ CAR CARE ═══════ */}
         {tab==='carcare'&&(
           <div className="space-y-6">
+            {(sectionErrors.carCare || sectionErrors.garage || sectionErrors.lookup) && (
+              <SectionLoadError onRetry={() => { fetchCarCareTasks(); fetchGarage(); loadMakesForGarage(); }} />
+            )}
             {/* My Garage */}
             <Card>
               <CardHeader icon={IcoCar} title={t('dashboard.carCare.myGarage')} right={<span className="text-[10px] text-[var(--color-text-faint)]">{t('dashboard.carCare.nhtsaData')}</span>}/>
@@ -2290,7 +2364,7 @@ export default function HelperDashboard() {
                       <input placeholder={t('dashboard.carCare.makePlaceholder')} value={garageForm.makeSearch}
                         onFocus={()=>loadMakesForGarage()}
                         onChange={e=>{setGarageForm(p=>({...p,makeSearch:e.target.value,selectedMake:null}));setShowMakeDD(true);}}
-                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
+                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
                       {showMakeDD && garageForm.makeSearch && allMakes.filter(m=>m.name.toLowerCase().includes(garageForm.makeSearch.toLowerCase())).length>0&&(
                         <div className="absolute z-10 mt-1 w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg overflow-hidden max-h-40 overflow-y-auto">
                           {allMakes.filter(m=>m.name.toLowerCase().includes(garageForm.makeSearch.toLowerCase())).slice(0,8).map(m=>(
@@ -2302,7 +2376,7 @@ export default function HelperDashboard() {
                     <div className="relative">
                       <input placeholder={t('dashboard.carCare.modelPlaceholder')} value={garageForm.modelSearch} disabled={!garageForm.selectedMake}
                         onChange={e=>{setGarageForm(p=>({...p,modelSearch:e.target.value,selectedModel:null}));setShowModelDD(true);}}
-                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition disabled:opacity-40"/>
+                        className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition disabled:opacity-85"/>
                       {showModelDD && garageForm.modelSearch && garageModels.filter(m=>m.modelName.toLowerCase().includes(garageForm.modelSearch.toLowerCase())).length>0&&(
                         <div className="absolute z-10 mt-1 w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg overflow-hidden max-h-40 overflow-y-auto">
                           {garageModels.filter(m=>m.modelName.toLowerCase().includes(garageForm.modelSearch.toLowerCase())).slice(0,8).map(m=>(
@@ -2313,24 +2387,24 @@ export default function HelperDashboard() {
                     </div>
                   </div>
                   <div className="grid grid-cols-3 gap-3">
-                    <input type="number" placeholder={t('dashboard.carCare.yearOptional')} min="1900" max={new Date().getFullYear()+1} value={garageForm.year} onChange={e=>setGarageForm(p=>({...p,year:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                    <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                    <button onClick={addToGarage} disabled={!garageForm.selectedMake||!garageForm.selectedModel||garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.26">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addToGarageShort')}</button>
+                    <input type="number" placeholder={t('dashboard.carCare.yearOptional')} min="1900" max={new Date().getFullYear()+1} value={garageForm.year} onChange={e=>setGarageForm(p=>({...p,year:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                    <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                    <button onClick={addToGarage} disabled={!garageForm.selectedMake||!garageForm.selectedModel||garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition" data-track="ui.2144c8cfa1.26">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addToGarageShort')}</button>
                   </div>
                 </div>
               ):(
                 <div className="space-y-3">
                   <div className="flex gap-2">
-                    <input placeholder={t('dashboard.carCare.vinPlaceholder')} value={vinInput} onChange={e=>setVinInput(e.target.value)} maxLength={17} className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                    <button onClick={decodeVin} disabled={vinDecoding||vinInput.trim().length!==17} className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.27">{vinDecoding?t('dashboard.carCare.decoding'):t('dashboard.carCare.decode')}</button>
+                    <input placeholder={t('dashboard.carCare.vinPlaceholder')} value={vinInput} onChange={e=>setVinInput(e.target.value)} maxLength={17} className="flex-1 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                    <button onClick={decodeVin} disabled={vinDecoding||vinInput.trim().length!==17} className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-2 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.27">{vinDecoding?t('dashboard.carCare.decoding'):t('dashboard.carCare.decode')}</button>
                   </div>
-                  {vinError&&<p className="text-xs text-red-400">{vinError}</p>}
+                  {vinError&&<p className="text-xs text-fg-red-muted">{vinError}</p>}
                   {vinResult&&(
-                    <div className="bg-[var(--color-surface-2)] border border-orange-500/30 rounded-xl p-3 space-y-2">
+                    <div className="bg-[var(--color-surface-2)] border border-line-orange-500/65 rounded-xl p-3 space-y-2">
                       <p className="text-sm font-semibold text-[var(--color-text)]">{vinResult.year} {vinResult.make} {vinResult.model}</p>
                       <div className="flex gap-2">
-                        <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"/>
-                        <button onClick={addVinVehicle} disabled={garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-50 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.28">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addVinSave')}</button>
+                        <input placeholder={t('dashboard.carCare.nickname')} value={garageForm.nickname} onChange={e=>setGarageForm(p=>({...p,nickname:e.target.value}))} className="flex-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-lg px-3 py-1.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"/>
+                        <button onClick={addVinVehicle} disabled={garageAdding} className="bg-action hover:bg-action-hover disabled:opacity-85 text-on-action text-sm font-semibold px-4 py-1.5 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.28">{garageAdding?t('dashboard.carCare.adding'):t('dashboard.carCare.addVinSave')}</button>
                       </div>
                     </div>
                   )}
@@ -2340,22 +2414,22 @@ export default function HelperDashboard() {
                 <div className="mt-4 flex flex-wrap gap-2">
                   {garage.map(v=>(
                     <div key={v.id} className="flex items-center gap-2 bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-xl px-3 py-2">
-                      <IcoCar size={13} cls="text-orange-400 flex-shrink-0"/>
+                      <IcoCar size={13} cls="text-fg-orange-muted flex-shrink-0"/>
                       <div className="leading-tight min-w-0">
                         <span className="text-sm text-[var(--color-text)] font-medium truncate block">{v.nickname||`${v.make_name} ${v.model_name}`}</span>
                         {v.nickname&&<span className="text-[10px] text-[var(--color-text-faint)]">{v.make_name} {v.model_name}{v.year?` · ${v.year}`:''}</span>}
                       </div>
-                      <button onClick={()=>setGarageDeleteTarget(v)} className="text-[var(--color-text-faint)] hover:text-red-400 transition ml-1" data-track="ui.2144c8cfa1.29"><IcoX size={12}/></button>
+                      <button onClick={()=>setGarageDeleteTarget(v)} className="text-[var(--color-text-faint)] hover:text-fg-red-muted transition ml-1" data-track="ui.2144c8cfa1.29"><IcoX size={12}/></button>
                     </div>
                   ))}
                 </div>
               )}
               {garageDeleteTarget&&(
-                <div className="mt-3 p-3 bg-red-500/10 border border-red-500/20 rounded-xl flex items-center justify-between gap-3">
-                  <p className="text-sm text-red-300">{t('dashboard.carCare.removeConfirm',{name:garageDeleteTarget.nickname||`${garageDeleteTarget.make_name} ${garageDeleteTarget.model_name}`})}</p>
+                <div className="mt-3 p-3 bg-red-500/10 border border-line-red-500/55 rounded-xl flex items-center justify-between gap-3">
+                  <p className="text-sm text-fg-red">{t('dashboard.carCare.removeConfirm',{name:garageDeleteTarget.nickname||`${garageDeleteTarget.make_name} ${garageDeleteTarget.model_name}`})}</p>
                   <div className="flex gap-2">
                     <button onClick={()=>setGarageDeleteTarget(null)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] px-2 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.30">{t('dashboard.carCare.keepIt')}</button>
-                    <button onClick={()=>deleteFromGarage(garageDeleteTarget.id)} className="text-xs bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.31">{t('dashboard.carCare.removeBtn')}</button>
+                    <button onClick={()=>deleteFromGarage(garageDeleteTarget.id)} className="text-xs bg-solid-red hover:bg-solid-red-hover text-on-solid px-3 py-1 rounded-lg transition" data-track="ui.2144c8cfa1.31">{t('dashboard.carCare.removeBtn')}</button>
                   </div>
                 </div>
               )}
@@ -2375,24 +2449,27 @@ export default function HelperDashboard() {
                   {title:'State Inspection', category:'Inspection',  urgency:'medium', recurrence_days:365},
                   {title:'Car Wash',         category:'Detailing',   urgency:'low',    recurrence_days:14},
                 ].map((t,i)=>(
-                  <button key={i} onClick={()=>quickAddCcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-orange-500/40" data-track="ui.2144c8cfa1.32">+ {t.title}</button>
+                  <button key={i} onClick={()=>quickAddCcTask(t)} className="text-xs bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text-muted)] px-3 py-1.5 rounded-lg transition border border-[var(--color-border)] hover:border-line-orange-500/75" data-track="ui.2144c8cfa1.32">+ {t.title}</button>
                 ))}
               </div>
             </div>
-            {ccLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
-            :carCareTasks.length===0?<Card className="p-12 text-center"><IcoCar size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.carCare.noTasksYet')}</p></Card>
+            {ccLoading?<div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
+            :carCareTasks.length===0 && !sectionErrors.carCare?<Card className="p-12 text-center"><IcoCar size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)]">{t('dashboard.carCare.noTasksYet')}</p></Card>
             :<div className="space-y-2">{carCareTasks.map(task=>{const overdue=task.due_date&&new Date(task.due_date)<new Date()&&!task.is_completed;return(
-              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-red-500/30 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
-                <button onClick={()=>toggleCcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-emerald-500':'border-[var(--color-border)] hover:border-orange-500'}`} data-track="ui.2144c8cfa1.33">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
-                <div className="flex-1 min-w-0"><p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p><p className={`text-xs mt-0.5 ${overdue?'text-red-400':'text-[var(--color-text-faint)]'}`}>{task.description}{task.due_date?` · ${overdue?'Overdue · ':''}${new Date(task.due_date).toLocaleDateString()}`:''}{task.recurrence_days?` · Every ${task.recurrence_days}d`:''}{task.estimated_cost?` · ${formatMoney(parseFloat(task.estimated_cost), { maximumFractionDigits: 0 })} est.`:''}{task.vehicle_name?` · ${task.vehicle_name}`:''}{task.home_name?` · ${task.home_name}`:''}</p></div>
-                <div className="flex items-center gap-2"><Tag text={task.urgency} color={task.urgency==='high'?'red':task.urgency==='medium'?'orange':'gray'}/><button onClick={()=>deleteCcTask(task.id)} className="opacity-0 hover:opacity-100 transition" data-track="ui.2144c8cfa1.34"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-red-400"/></button></div>
+              <div key={task.id} className={`flex items-center gap-3 p-4 border rounded-2xl transition ${overdue?'border-line-red-500/65 bg-red-500/5':'border-[var(--color-border)] hover:border-[var(--color-border)]'}`}>
+                <button onClick={()=>toggleCcTask(task)} className={`w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0 border transition ${task.is_completed?'bg-emerald-500 border-line-emerald-500':'border-[var(--color-border)] hover:border-line-orange-500'}`} data-track="ui.2144c8cfa1.33">{task.is_completed&&<IcoCheck size={12} cls="text-gray-950"/>}</button>
+                <div className="flex-1 min-w-0"><p className={`text-sm font-medium ${task.is_completed?'line-through text-[var(--color-text-faint)]':'text-[var(--color-text)]'}`}>{task.title}</p><p className={`text-xs mt-0.5 ${overdue?'text-fg-red-muted':'text-[var(--color-text-faint)]'}`}>{task.description}{task.due_date?` · ${overdue?'Overdue · ':''}${new Date(task.due_date).toLocaleDateString()}`:''}{task.recurrence_days?` · Every ${task.recurrence_days}d`:''}{task.estimated_cost?` · ${formatMoney(parseFloat(task.estimated_cost), { maximumFractionDigits: 0 })} est.`:''}{task.vehicle_name?` · ${task.vehicle_name}`:''}{task.home_name?` · ${task.home_name}`:''}</p></div>
+                <div className="flex items-center gap-2"><Tag text={task.urgency} color={task.urgency==='high'?'red':task.urgency==='medium'?'orange':'gray'}/><button onClick={()=>deleteCcTask(task.id)} className="opacity-0 hover:opacity-100 transition" data-track="ui.2144c8cfa1.34"><IcoTrash size={14} cls="text-[var(--color-text-faint)] hover:text-fg-red-muted"/></button></div>
               </div>
             );})}</div>}
           </div>
         )}
 
         {/* ═══════ SKILLS & TOOLS ═══════ */}
-        {tab==='skills' && (
+        {tab==='skills' && (<>
+          {(sectionErrors.skills || sectionErrors.tools) && (
+            <div className="mb-4"><SectionLoadError onRetry={() => { fetchMySkills(); fetchMyTools(); }} /></div>
+          )}
           <HelperCapabilitiesCatalog
             skills={mySkills}
             tools={myTools}
@@ -2400,6 +2477,8 @@ export default function HelperDashboard() {
             onLoadMoreTools={loadMoreTools}
             skillsLoading={skillsLoading}
             toolsLoading={toolsLoading}
+            skillsError={Boolean(sectionErrors.skills)}
+            toolsError={Boolean(sectionErrors.tools)}
             showTools={SHOW_HELPER_TOOL_RENTALS}
             onAddSkill={openAddSkill}
             onEditSkill={openEditSkill}
@@ -2410,7 +2489,7 @@ export default function HelperDashboard() {
             onViewTool={(tool) => navigate(`/tool-rentals/${tool.id}`)}
             onViewProfile={() => navigate(`/helpers/${user?.id}`)}
           />
-        )}
+        </>)}
         {/* ═══════ MY PRODUCTS ═══════ */}
         {tab==='products'&&(
           <div>
@@ -2421,9 +2500,12 @@ export default function HelperDashboard() {
               </div>
               <Btn onClick={openAddProduct}>{t('dashboard.products.listProductBtn')}</Btn>
             </div>
+            {sectionErrors.products && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchMyProducts} /></div>
+            )}
             {productsLoading
-              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
-              : myProducts.length === 0
+              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
+              : myProducts.length === 0 && !sectionErrors.products
                 ? <Card className="p-16 text-center"><p className="text-[var(--color-text-faint)] mb-4">{t('dashboard.products.noProducts')}</p><Btn onClick={openAddProduct}>{t('dashboard.products.listProductTitle')}</Btn></Card>
                 : <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {myProducts.map(p => (
@@ -2432,17 +2514,17 @@ export default function HelperDashboard() {
                           <div className="min-w-0 flex-1">
                             <p className="font-semibold text-sm text-[var(--color-text)] truncate">{p.name}</p>
                             <p className="text-xs text-[var(--color-text-faint)] mt-0.5 capitalize">{p.category}</p>
-                            <p className="text-xs text-orange-400 mt-1 font-semibold">{formatMoney(p.price_cents / 100)}</p>
+                            <p className="text-xs text-fg-orange-muted mt-1 font-semibold">{formatMoney(p.price_cents / 100)}</p>
                             {p.description && <p className="text-xs text-[var(--color-text-faint)] mt-1 line-clamp-2">{p.description}</p>}
                           </div>
                           <div className="flex flex-col gap-1 flex-shrink-0">
                             <button
                               onClick={() => handleToggleProductAvailability(p)}
-                              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold transition ${p.is_available ? 'bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/30' : 'bg-[var(--color-surface-3)] text-[var(--color-text-faint)] hover:bg-[var(--color-surface-3)]'}`} data-track="ui.2144c8cfa1.35"
+                              className={`text-[10px] px-2 py-0.5 rounded-full font-semibold transition ${p.is_available ? 'bg-emerald-500/15 text-fg-emerald-muted hover:bg-emerald-500/30' : 'bg-[var(--color-surface-3)] text-[var(--color-text-faint)] hover:bg-[var(--color-surface-3)]'}`} data-track="ui.2144c8cfa1.35"
                             >{p.is_available ? t('dashboard.skillsTools.available') : t('dashboard.skillsTools.unavailable')}</button>
                             <div className="flex gap-1 justify-end mt-1">
                               <button onClick={() => openEditProduct(p)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition px-2 py-1 rounded hover:bg-[var(--color-surface-2)]" data-track="ui.2144c8cfa1.36">{t('common.edit')}</button>
-                              <button onClick={() => handleDeleteProduct(p.id)} className="text-xs text-red-500 hover:text-red-400 transition px-2 py-1 rounded hover:bg-red-500/10" data-track="ui.2144c8cfa1.37">{t('helperDashboard.delete')}</button>
+                              <button onClick={() => handleDeleteProduct(p.id)} className="text-xs text-fg-red-muted hover:text-fg-red-muted transition px-2 py-1 rounded hover:bg-red-500/10" data-track="ui.2144c8cfa1.37">{t('helperDashboard.delete')}</button>
                             </div>
                           </div>
                         </div>
@@ -2463,9 +2545,12 @@ export default function HelperDashboard() {
               </div>
               <Btn onClick={openAddInvoice}>{t('helperDashboard.invoices.createNew')}</Btn>
             </div>
+            {sectionErrors.invoices && (
+              <div className="mb-3"><SectionLoadError onRetry={fetchMyInvoices} /></div>
+            )}
             {invoicesLoading
-              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin"/></div>
-              : myInvoices.length === 0
+              ? <div className="flex justify-center py-8"><div className="w-6 h-6 border-2 border-line-orange-500/55 border-t-orange-500 rounded-full animate-spin"/></div>
+              : myInvoices.length === 0 && !sectionErrors.invoices
                 ? <Card className="p-16 text-center"><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.invoices.none')}</p><Btn onClick={openAddInvoice}>{t('helperDashboard.invoices.createNew')}</Btn></Card>
                 : <div className="space-y-3">
                     {myInvoices.map(inv => (
@@ -2476,13 +2561,13 @@ export default function HelperDashboard() {
                               <p className="font-semibold text-[var(--color-text)]">#{inv.invoice_number}</p>
                               <span className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                                 inv.status === 'draft' ? 'bg-[var(--color-surface-3)] text-[var(--color-text-faint)]' :
-                                inv.status === 'sent' ? 'bg-blue-500/15 text-blue-400' :
-                                inv.status === 'paid' ? 'bg-emerald-500/15 text-emerald-400' :
-                                'bg-orange-500/15 text-orange-400'
+                                inv.status === 'sent' ? 'bg-blue-500/15 text-fg-blue-muted' :
+                                inv.status === 'paid' ? 'bg-emerald-500/15 text-fg-emerald-muted' :
+                                'bg-orange-500/15 text-fg-orange-muted'
                               }`}>{inv.status}</span>
                             </div>
                             <p className="text-sm text-[var(--color-text-faint)] mb-2">{inv.client_name} • {inv.client_email}</p>
-                            <p className="text-xs text-[var(--color-text-faint)]">{inv.line_items?.length || 0} items • Total: <span className="text-orange-400 font-semibold">{formatMoney(inv.total_cents / 100)}</span></p>
+                            <p className="text-xs text-[var(--color-text-faint)]">{inv.line_items?.length || 0} items • Total: <span className="text-fg-orange-muted font-semibold">{formatMoney(inv.total_cents / 100)}</span></p>
                             {inv.due_date && <p className="text-xs text-[var(--color-text-faint)] mt-1">Due: {new Date(inv.due_date).toLocaleDateString()}</p>}
                           </div>
                           <div className="flex flex-col gap-1 flex-shrink-0">
@@ -2490,7 +2575,7 @@ export default function HelperDashboard() {
                               <button
                                 onClick={() => handleSendInvoice(inv.id)}
                                 disabled={sendingInvoiceId === inv.id}
-                                className="text-xs bg-action hover:bg-action-hover disabled:opacity-50 text-on-action font-semibold px-3 py-1 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.38"
+                                className="text-xs bg-action hover:bg-action-hover disabled:opacity-85 text-on-action font-semibold px-3 py-1 rounded-lg transition whitespace-nowrap" data-track="ui.2144c8cfa1.38"
                               >
                                 {sendingInvoiceId === inv.id ? 'Sending...' : t('helperDashboard.invoices.send')}
                               </button>
@@ -2499,8 +2584,8 @@ export default function HelperDashboard() {
                               {inv.status === 'draft' && (
                                 <button onClick={() => openEditInvoice(inv)} className="text-xs text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition px-2 py-1 rounded hover:bg-[var(--color-surface-2)]" data-track="ui.2144c8cfa1.39">{t('common.edit')}</button>
                               )}
-                              <button onClick={() => window.open(`/invoice/p/${inv.public_token}`, '_blank', 'noopener,noreferrer')} className="text-xs text-blue-500 hover:text-blue-400 transition px-2 py-1 rounded hover:bg-blue-500/10" data-track="ui.2144c8cfa1.40">{t('common.view')}</button>
-                              <button onClick={() => handleDeleteInvoice(inv.id)} className="text-xs text-red-500 hover:text-red-400 transition px-2 py-1 rounded hover:bg-red-500/10" data-track="ui.2144c8cfa1.41">{t('helperDashboard.delete')}</button>
+                              <button onClick={() => window.open(`/invoices?invoiceId=${inv.id}`, '_blank', 'noopener,noreferrer')} className="text-xs text-fg-blue-muted hover:text-fg-blue-muted transition px-2 py-1 rounded hover:bg-blue-500/10" data-track="ui.2144c8cfa1.40">{t('common.view')}</button>
+                              <button onClick={() => handleDeleteInvoice(inv.id)} className="text-xs text-fg-red-muted hover:text-fg-red-muted transition px-2 py-1 rounded hover:bg-red-500/10" data-track="ui.2144c8cfa1.41">{t('helperDashboard.delete')}</button>
                             </div>
                           </div>
                         </div>
@@ -2522,11 +2607,11 @@ export default function HelperDashboard() {
         {/* ═══════ MY BIDS ═══════ */}
         {tab==='bids'&&(
           <div>
-            <div className="flex items-center justify-between mb-5"><h3 className="font-semibold text-[var(--color-text)] text-lg">{t('helperDashboard.myBids')}</h3><div className="flex gap-2"><Tag text={t('helperDashboard.activeBidsCount',{count:activeBids.length})} color="orange"/><Tag text={t('helperDashboard.wonBidsCount',{count:wonBids.length})} color="green"/></div></div>
-            {myBids.length===0?<Card className="p-16 text-center"><IcoTarget size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.noBidsYet')}</p><Link to="/jobs" className="bg-action hover:bg-action-hover text-on-action font-semibold px-5 py-2.5 rounded-xl transition text-sm inline-block">{t('helperDashboard.browseJobs')}</Link></Card>
+            <div className="flex items-center justify-between mb-5"><h3 className="font-semibold text-[var(--color-text)] text-lg">{t('helperDashboard.myBids')}</h3><div className="flex gap-2"><Tag text={bidsReady&&!bidsPartial?t('helperDashboard.activeBidsCount',{count:activeBids.length}):`${t('helperDashboard.activeBids')}: ${bidCount(activeBids.length)}`} color="orange"/><Tag text={bidsReady&&!bidsPartial?t('helperDashboard.wonBidsCount',{count:wonBids.length}):`${t('helperDashboard.accepted')}: ${bidCount(wonBids.length)}`} color="green"/></div></div>
+            {!bidsReady?<SectionLoadError onRetry={retryLoad}/>:myBids.length===0?<Card className="p-16 text-center"><IcoTarget size={36} cls="text-[var(--color-text-faint)] mx-auto mb-4"/><p className="text-[var(--color-text-faint)] mb-4">{t('helperDashboard.noBidsYet')}</p><Link to="/jobs" className="bg-action hover:bg-action-hover text-on-action font-semibold px-5 py-2.5 rounded-xl transition text-sm inline-block">{t('helperDashboard.browseJobs')}</Link></Card>
             :<div className="space-y-2">{myBids.map(bid=>(
               <Link key={bid.id} to={`/jobs/${bid.job_id}`} className="flex items-center justify-between p-5 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl hover:border-[var(--color-border)] transition group">
-        <div className="min-w-0 flex-1 mr-4"><p className="text-[var(--color-text)] font-medium group-hover:text-orange-400 transition truncate">{bid.job_title || t('helperDashboard.jobNumber', { id: bid.job_id })}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('helperDashboard.bidLabel')} <span className="text-[var(--color-text)] font-semibold">${bid.amount}</span>{bid.created_at?` · ${new Date(bid.created_at).toLocaleDateString()}`:''}</p></div>
+        <div className="min-w-0 flex-1 mr-4"><p className="text-[var(--color-text)] font-medium group-hover:text-fg-orange-muted transition truncate">{bid.job_title || t('helperDashboard.jobNumber', { id: bid.job_id })}</p><p className="text-xs text-[var(--color-text-faint)] mt-1">{t('helperDashboard.bidLabel')} <span className="text-[var(--color-text)] font-semibold">{bid.amount_cents!=null?formatMinorExact(bid.amount_cents,bid.currency_code,locale):formatMajorExact(bid.amount,bid.currency_code,locale)}</span>{bid.created_at?` · ${formatDateExact(bid.created_at,locale)}`:''}</p></div>
                 <Tag text={bid.status.replace(/_/g,' ')} color={bid.status==='accepted'?'green':bid.status==='pending'?'orange':bid.status==='rejected'?'red':'gray'}/>
               </Link>
             ))}</div>}
@@ -2622,7 +2707,7 @@ export default function HelperDashboard() {
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.money.categoryLabel')}</label>
             <select value={productForm.category} onChange={e=>setProductForm(p=>({...p,category:e.target.value}))}
-              className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none focus:border-orange-500">
+              className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:outline-none focus:border-line-orange-500">
               {PRODUCT_CATEGORIES.map(c=><option key={c} value={c} className="capitalize">{c.charAt(0).toUpperCase()+c.slice(1)}</option>)}
             </select>
           </div>
@@ -2749,7 +2834,7 @@ export default function HelperDashboard() {
             <div>
               <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.carCare.vehicleOptLabel')}</label>
               <select value={ccForm.vehicle_id} onChange={e=>setCcForm(p=>({...p,vehicle_id:e.target.value}))}
-                className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:border-orange-500 focus:outline-none transition">
+                className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] focus:border-line-orange-500 focus:outline-none transition">
                 <option value="">{t('dashboard.carCare.allVehicles')}</option>
                 {garage.map(v=><option key={v.id} value={v.id}>{v.nickname||`${v.make_name} ${v.model_name}`}{v.year?` (${v.year})`:''}</option>)}
               </select>
@@ -2787,7 +2872,7 @@ export default function HelperDashboard() {
           <Input label={t('dashboard.carCare.estimatedCostLabel')} type="number" step="0.01" min="0" placeholder={t('dashboard.carCare.estimatedCostPlaceholder')} value={ccForm.estimated_cost} onChange={e=>setCcForm(p=>({...p,estimated_cost:e.target.value}))}/>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.carCare.notesOptLabel')}</label>
-            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.carCare.notesPlaceholder')} value={ccForm.description} onChange={e=>setCcForm(p=>({...p,description:e.target.value}))}/>
+            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.carCare.notesPlaceholder')} value={ccForm.description} onChange={e=>setCcForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <Btn className="w-full py-3" type="submit">{t('dashboard.carCare.addServiceBtn')}</Btn>
         </form>
@@ -2798,7 +2883,7 @@ export default function HelperDashboard() {
         <form onSubmit={handleSaveSkill} className="space-y-4" data-track="ui.2144c8cfa1.55">
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.skillNameLabel')}</label>
-            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               placeholder={t('dashboard.skillsTools.skillNamePlaceholderLong')} required value={skillForm.skill_name}
               onChange={e=>{setSkillForm(p=>({...p,skill_name:e.target.value}));setSkillSearch(e.target.value);if(e.target.value.length>=2)searchSkillLookup(e.target.value);else setSkillLookup([]);}}/>
             {skillLookup.length>0&&(
@@ -2815,7 +2900,7 @@ export default function HelperDashboard() {
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.categoryLabel')}</label>
-            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               placeholder={t('dashboard.skillsTools.catSearchPlaceholder')} value={skillForm.category}
               onChange={e=>{setSkillForm(p=>({...p,category:e.target.value}));searchCatLookup(e.target.value);}}
               onBlur={()=>setTimeout(()=>setCatLookup([]),150)}/>
@@ -2829,7 +2914,7 @@ export default function HelperDashboard() {
           <Input label={t('dashboard.skillsTools.yearsExpLabel')} type="number" min="0" max="50" placeholder="0" value={skillForm.years_exp} onChange={e=>setSkillForm(p=>({...p,years_exp:e.target.value}))}/>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.shortDescLabel')}</label>
-            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.descSearchPlaceholder')} value={skillForm.description} onChange={e=>setSkillForm(p=>({...p,description:e.target.value}))}/>
+            <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.descSearchPlaceholder')} value={skillForm.description} onChange={e=>setSkillForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <div className="flex items-center gap-3">
             <label className="text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)]">{t('dashboard.skillsTools.availableForHireToggle')}</label>
@@ -2876,9 +2961,9 @@ export default function HelperDashboard() {
                       </button>
                     </div>
                     <div className="flex items-center justify-between px-1 py-1">
-                      <button type="button" disabled={index === 0} onClick={() => handleGalleryMove(index, -1)} className="text-[var(--color-text-muted)] disabled:opacity-30 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveLeft')} data-track="ui.2144c8cfa1.69">‹</button>
+                      <button type="button" disabled={index === 0} onClick={() => handleGalleryMove(index, -1)} className="text-[var(--color-text-muted)] disabled:opacity-85 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveLeft')} data-track="ui.2144c8cfa1.69">‹</button>
                       <button type="button" disabled={index === 0} onClick={() => handleGallerySetCover(index)} className="text-[10px] text-[var(--color-text-faint)] hover:text-[var(--color-text)] disabled:opacity-0 text-center leading-tight px-1" data-track="ui.2144c8cfa1.70">{t('dashboard.skillsTools.toolGallerySetCover')}</button>
-                      <button type="button" disabled={index === toolGalleryItems.length - 1} onClick={() => handleGalleryMove(index, 1)} className="text-[var(--color-text-muted)] disabled:opacity-30 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveRight')} data-track="ui.2144c8cfa1.71">›</button>
+                      <button type="button" disabled={index === toolGalleryItems.length - 1} onClick={() => handleGalleryMove(index, 1)} className="text-[var(--color-text-muted)] disabled:opacity-85 px-1" aria-label={t('dashboard.skillsTools.toolGalleryMoveRight')} data-track="ui.2144c8cfa1.71">›</button>
                     </div>
                   </div>
                 ))}
@@ -2889,13 +2974,13 @@ export default function HelperDashboard() {
               accept="image/jpeg,image/png,image/gif,image/webp"
               multiple
               onChange={handleGalleryFilesChange}
-              className="block w-full text-xs text-[var(--color-text-faint)] mt-2 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-orange-600"
+              className="block w-full text-xs text-[var(--color-text-faint)] mt-2 file:mr-3 file:rounded-lg file:border-0 file:bg-orange-500 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-fg-white hover:file:bg-orange-600"
               aria-label={t('dashboard.skillsTools.toolGalleryAdd')}
             />
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.categoryLabel')}</label>
-            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition"
+            <input className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition"
               required maxLength={100}
               placeholder={t('dashboard.skillsTools.toolCatPlaceholder')} value={toolForm.category}
               onChange={e=>{setToolForm(p=>({...p,category:e.target.value}));searchToolCatLookup(e.target.value);}}
@@ -2935,7 +3020,7 @@ export default function HelperDashboard() {
           </Select>
           <div className="grid grid-cols-2 gap-3">
             <Input label={t('dashboard.skillsTools.depositAmtOptLabel')} type="number" step="0.01" min="0" required={toolForm.requires_deposit} placeholder="0.00" value={toolForm.deposit_amount} onChange={e=>setToolForm(p=>({...p,deposit_amount:e.target.value}))}/>
-            <Input label={t('dashboard.skillsTools.replacementValueLabel', { defaultValue: 'Replacement value' })} type="number" step="0.01" min="0" placeholder="0.00" value={toolForm.replacement_value} onChange={e=>setToolForm(p=>({...p,replacement_value:e.target.value}))}/>
+            <Input label={t('dashboard.skillsTools.replacementValueLabel')} type="number" step="0.01" min="0" placeholder="0.00" value={toolForm.replacement_value} onChange={e=>setToolForm(p=>({...p,replacement_value:e.target.value}))}/>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input label={t('dashboard.skillsTools.cityOptLabel')} required maxLength={100} placeholder={t('dashboard.skillsTools.cityPlaceholder')} value={toolForm.location_city} onChange={e=>setToolForm(p=>({...p,location_city:e.target.value}))}/>
@@ -2961,21 +3046,21 @@ export default function HelperDashboard() {
           </div>
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.descriptionOptLabel')}</label>
-            <textarea rows={2} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.toolDescPlaceholderShort')} value={toolForm.description} onChange={e=>setToolForm(p=>({...p,description:e.target.value}))}/>
+            <textarea rows={2} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.toolDescPlaceholderShort')} value={toolForm.description} onChange={e=>setToolForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <div className="qc-adv">
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerRulesLabel', { defaultValue: 'Owner rules / handling notes' })}</label>
-            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder', { defaultValue: 'Example: return clean, use only with wood, do not use in rain, include batteries/charger.' })} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
+            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerRulesLabel')}</label>
+            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder')} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
           </div>
           {/* 580: cleaning instructions the renter sees at booking and return. */}
           <div className="qc-adv">
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.cleaningInstructionsLabel', { defaultValue: 'Cleaning instructions' })}</label>
-            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder', { defaultValue: 'Example: wipe down with a damp cloth, empty the dust bag, coil the cord.' })} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
+            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.cleaningInstructionsLabel')}</label>
+            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder')} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
           </div>
           <div className="qc-adv">
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerCustomTermsLabel', { defaultValue: 'Owner-provided rental terms' })}</label>
-            <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder', { defaultValue: 'Optional. Add the agreement terms you want renters to accept, such as late return expectations, cleaning rules, missing accessory responsibility, or replacement expectations.' })} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
-            <p className="mt-1 text-[11px] text-[var(--color-text-faint)]">{t('dashboard.skillsTools.ownerCustomTermsHint', { defaultValue: 'Renters will see these as owner-provided terms. OxSteed does not draft, review, validate, or guarantee them.' })}</p>
+            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerCustomTermsLabel')}</label>
+            <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder')} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
+            <p className="mt-1 text-[11px] text-[var(--color-text-faint)]">{t('dashboard.skillsTools.ownerCustomTermsHint')}</p>
           </div>
           <div className="space-y-3">
             {[
@@ -2993,7 +3078,7 @@ export default function HelperDashboard() {
               </div>
             ))}
           </div>
-          <label className="flex items-start gap-3 p-3 rounded-xl border border-orange-500/30 bg-orange-500/10 text-sm text-[var(--color-text)]">
+          <label className="flex items-start gap-3 p-3 rounded-xl border border-line-orange-500/65 bg-orange-500/10 text-sm text-[var(--color-text)]">
             <input
               type="checkbox"
               className="mt-1 accent-orange-500"
@@ -3026,7 +3111,7 @@ export default function HelperDashboard() {
                       <p className="text-[var(--color-text)] truncate">{item.description}</p>
                       <p className="text-[var(--color-text-faint)]">{item.quantity} × {formatMoney(item.unit_price)} = {formatMoney(item.total)}</p>
                     </div>
-                    <button type="button" onClick={() => removeLineItem(idx)} className="text-red-500 hover:text-red-400 ml-2 flex-shrink-0" data-track="ui.2144c8cfa1.65">✕</button>
+                    <button type="button" onClick={() => removeLineItem(idx)} className="text-fg-red-muted hover:text-fg-red-muted ml-2 flex-shrink-0" data-track="ui.2144c8cfa1.65">✕</button>
                   </div>
                 ))}
               </div>
@@ -3056,13 +3141,13 @@ export default function HelperDashboard() {
             </div>
             <div className="flex justify-between text-lg border-t border-[var(--color-border)] pt-3">
               <span className="text-[var(--color-text)] font-bold">{t('helperDashboard.invoices.total')}</span>
-              <span className="text-orange-400 font-bold">{formatMoney(invoiceForm.total_cents / 100)}</span>
+              <span className="text-fg-orange-muted font-bold">{formatMoney(invoiceForm.total_cents / 100)}</span>
             </div>
           </div>
 
           <Input label={t('helperDashboard.invoices.dueDate')} type="date" value={invoiceForm.due_date} onChange={e => setInvoiceForm(p => ({...p, due_date: e.target.value}))} />
 
-          <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-orange-500 focus:outline-none transition resize-none" placeholder={t('helperDashboard.invoices.memo')} value={invoiceForm.memo} onChange={e => setInvoiceForm(p => ({...p, memo: e.target.value}))} />
+          <textarea rows={2} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('helperDashboard.invoices.memo')} value={invoiceForm.memo} onChange={e => setInvoiceForm(p => ({...p, memo: e.target.value}))} />
 
           <div className="flex gap-2">
             <button type="button" onClick={() => setShowInvoiceModal(false)} className="flex-1 bg-[var(--color-surface-2)] hover:bg-[var(--color-surface-3)] text-[var(--color-text)] font-semibold py-2 rounded-lg transition" data-track="ui.2144c8cfa1.67">{t('common.cancel')}</button>

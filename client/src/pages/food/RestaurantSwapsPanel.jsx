@@ -12,6 +12,8 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage } from './foodShared';
+import { ArrowLeftRight, CalendarDays } from 'lucide-react';
+import './RestaurantScheduleExperience.css';
 import { formatPortalDay, todayInTimeZone } from './RestaurantEmployeePortalShared';
 
 function memberName(member) {
@@ -94,12 +96,12 @@ export default function RestaurantSwapsPanel({ restaurant }) {
   const shiftLabel = (request) => {
     const date = formatPortalDay(request.shift_date, i18n.language);
     const times = `${formatWallTime(request.start_time, i18n.language)} - ${formatWallTime(request.end_time, i18n.language)}`;
-    return request.role_label ? `${date}, ${times} (${request.role_label})` : `${date}, ${times}`;
+    return [`${date}, ${times}`,request.role_label,request.location_name,request.timezone].filter(Boolean).join(' · ');
   };
 
   const submitRequest = async (event) => {
     event.preventDefault();
-    if (!form.shiftId || !form.targetUserId) return;
+    if (submitting || legs.shifts !== 'ready' || legs.members !== 'ready' || !form.shiftId || !form.targetUserId) return;
     setSubmitting(true);
     setNotice('');
     setError('');
@@ -119,6 +121,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
   };
 
   const respond = async (requestId, action) => {
+    if (busyId || legs.requests !== 'ready') return;
     setBusyId(requestId);
     setNotice('');
     setError('');
@@ -137,14 +140,15 @@ export default function RestaurantSwapsPanel({ restaurant }) {
 
   if (loading) {
     return (
-      <div className="ep-panel">
-        <p className="ep-empty">{t('food.common.loading')}</p>
+      <div className="ep-panel ep-scheduling" role="status">
+        <p className="sr-only">{t('food.common.loading')}</p><div className="ep-skeleton" aria-hidden="true"/><div className="ep-skeleton" aria-hidden="true"/>
       </div>
     );
   }
 
   return (
-    <div className="ep-panel">
+    <div className="ep-panel ep-scheduling ep-swaps">
+      <h2 className="food-workforce-heading">{t('food.employeePortal.swaps.title')}</h2>
       {error && (
         <p className="ep-empty" role="alert">
           {error}{' '}
@@ -155,11 +159,13 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       )}
 
       <section className="ep-section">
-        <h2>{t('food.employeePortal.swaps.requestTitle')}</h2>
+        <h3 className="ep-swap-title"><ArrowLeftRight size={19} aria-hidden="true"/>{t('food.employeePortal.swaps.requestTitle')}</h3>
         {legs.shifts !== 'ready' || legs.members !== 'ready' ? (
           <p className="ep-empty" role="alert">{t('food.employeePortal.shared.loadError')}</p>
         ) : shifts.length === 0 ? (
           <p className="ep-empty">{t('food.employeePortal.swaps.noShifts')}</p>
+        ) : members.length === 0 ? (
+          <p className="ep-empty">{t('food.employeePortal.scheduleRedesign.noSwapTargets')}</p>
         ) : (
           <form onSubmit={submitRequest} className="ep-form">
             <label className="ep-field">
@@ -202,7 +208,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
               />
             </label>
             <div>
-              <button type="submit" className="fd-btn" disabled={submitting}>
+              <button type="submit" className="fd-btn" disabled={submitting || !form.shiftId || !form.targetUserId}>
                 {t('food.employeePortal.swaps.submit')}
               </button>
             </div>
@@ -221,7 +227,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
           <ul className="ep-list">
             {inbox.map((request) => (
               <li key={request.id} className="ep-list-row">
-                <span>{shiftLabel(request)} ({t('food.employeePortal.swaps.requestedBy', { name: nameOf(request.requester_user_id) })})</span>
+                <div className="ep-swap-detail"><strong><CalendarDays size={16} aria-hidden="true"/>{shiftLabel(request)}</strong><span className="ep-note">{t('food.employeePortal.swaps.requestedBy', { name: nameOf(request.requester_user_id) })}</span></div>
                 <button
                   type="button"
                   className="fd-btn"
@@ -254,8 +260,8 @@ export default function RestaurantSwapsPanel({ restaurant }) {
           <ul className="ep-list">
             {(showAllMine ? mine : mine.slice(0, 10)).map((request) => (
               <li key={request.id} className="ep-list-row">
-                <span>{shiftLabel(request)} ({t('food.employeePortal.swaps.offeredTo', { name: nameOf(request.target_user_id) })})</span>
-                <span className={`ep-status ep-status-${request.status}`}>
+                <div className="ep-swap-detail"><strong><CalendarDays size={16} aria-hidden="true"/>{shiftLabel(request)}</strong><span className="ep-note">{t('food.employeePortal.swaps.offeredTo', { name: nameOf(request.target_user_id) })}</span></div>
+                <span className={`ep-status ep-status-${request.status} food-workforce-status`} data-tone={request.status==='approved'?'ok':['declined','rejected','cancelled'].includes(request.status)?'error':'warn'}>
                   {t(`food.employeePortal.swaps.status.${request.status}`, { name: nameOf(request.target_user_id) })}
                 </span>
               </li>

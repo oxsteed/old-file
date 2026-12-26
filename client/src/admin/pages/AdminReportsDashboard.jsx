@@ -206,12 +206,12 @@ const AdminReportsDashboard = () => {
             <div className="admin-report-detail-content">
               {detailLoading && (
                 <p className="admin-report-detail-loading">
-                  {t('adminReports.detailLoading', { defaultValue: 'Loading report details…' })}
+                  {t('adminReports.detailLoading')}
                 </p>
               )}
               {detailError && (
                 <div className="admin-reports-error" role="alert">
-                  {t('adminReports.detailLoadFailed', { defaultValue: 'Could not load the full report. Showing list data.' })}
+                  {t('adminReports.detailLoadFailed')}
                   {' '}{detailError}
                 </div>
               )}

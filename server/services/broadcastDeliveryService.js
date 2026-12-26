@@ -319,7 +319,8 @@ async function deliverOne(db, delivery, deps = {}) {
       if (ctx.push_notifications === false || ctx.unsubscribe_all === true) {
         return complete(db, delivery, { status: 'skipped', skip_reason: 'push_opted_out' });
       }
-      const payload = { title: ctx.subject, body: String(ctx.message).slice(0, 240), type: 'business_broadcast',
+      const payload = { id: `broadcast-${delivery.id}`, title: ctx.subject, body: String(ctx.message).slice(0, 240), type: 'business_broadcast',
+        action_url: '/notifications',
         data: { broadcast_id: String(ctx.broadcast_id), track_url: trackingUrl(`p/${encodeURIComponent(ctx.tracking_token)}`) } };
       const {sent,failed}=await require('./delivery/core').sendPush(ctx.user_id,payload,{webPush,mobilePush,webPushEnabled:ctx.web_push_enabled});
       if (sent > 0) return complete(db, delivery, { status: 'sent', devices_sent: sent, sent_at: true, last_error: null });

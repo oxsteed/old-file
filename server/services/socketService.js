@@ -212,6 +212,7 @@ function broadcastGuestChatMessage(sessionId, messageData) {
     message: {
       id: messageData?.messageId,
       content: messageData?.message,
+      attachments: messageData?.attachments || [],
       sender_type: messageData?.senderType,
       sender_name: messageData?.senderName,
       created_at: messageData?.createdAt,

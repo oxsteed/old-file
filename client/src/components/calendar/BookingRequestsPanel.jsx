@@ -55,7 +55,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       setAcceptedBookings(Array.isArray(accepted.data?.data) ? accepted.data.data : []);
     } catch (err) {
       console.error('Error loading booking requests:', err);
-      toast.error(t('calendar.errorLoadingBookings', { defaultValue: 'Failed to load booking requests' }));
+      toast.error(t('calendar.errorLoadingBookings'));
     } finally {
       setLoading(false);
     }
@@ -89,7 +89,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
     setActing({ id: bookingId, kind: 'confirm' });
     try {
       await api.post(`/bookings/${bookingId}/accept`, overrideTimeOff ? { override_time_off: true } : {});
-      toast.success(t('calendar.bookingConfirmed', { defaultValue: 'Booking confirmed!' }));
+      toast.success(t('calendar.bookingConfirmed'));
       loadBookingRequests();
       onBookingConfirmed?.();
     } catch (err) {
@@ -134,7 +134,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
       onBookingConfirmed?.();
     } catch (err) {
       console.error('Error declining booking:', err);
-      toast.error(t('calendar.errorDecliningBooking', { defaultValue: 'Failed to decline booking' }));
+      toast.error(t('calendar.errorDecliningBooking'));
     } finally {
       actingRef.current = null;
       setActing(null);
@@ -334,7 +334,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
     return (
       <div className="booking-requests-empty">
         <div className="empty-icon">📅</div>
-        <h3>{t('calendar.noBookingRequests', { defaultValue: 'No booking requests' })}</h3>
+        <h3>{t('calendar.noBookingRequests')}</h3>
         <p>
           {t('calendar.noBookingRequestsSub', {
             defaultValue: 'Direct booking requests from customers will appear here.',
@@ -351,7 +351,7 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
     <div className={`booking-requests-section${compact ? ' compact' : ''}`}>
       <div className="booking-requests-header">
         <div>
-          <h2>{t('calendar.pendingBookingRequests', { defaultValue: 'Pending Booking Requests' })}</h2>
+          <h2>{t('calendar.pendingBookingRequests')}</h2>
           <p className="booking-requests-subtitle">
             {t('calendar.requestsWaiting', {
               count: bookingRequests.length,
@@ -447,12 +447,12 @@ export default function BookingRequestsPanel({ compact = true, onBookingConfirme
 function statusLabel(status, t) {
   const s = String(status || 'pending').toLowerCase();
   if (s === 'counter_proposed') {
-    return t('calendar.statusCounterProposed', { defaultValue: 'Counter proposed' });
+    return t('calendar.statusCounterProposed');
   }
   if (s === 'expired') {
-    return t('calendar.statusExpired', { defaultValue: 'Expired' });
+    return t('calendar.statusExpired');
   }
-  return t('calendar.statusPending', { defaultValue: 'Pending' });
+  return t('calendar.statusPending');
 }
 
 function statusClass(status) {
@@ -475,8 +475,8 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
     booking.customerName ||
     booking.customer_name ||
     (booking.guestSessionId || booking.guest_session_id
-      ? t('calendar.guestCustomer', { defaultValue: 'Guest' })
-      : t('calendar.unknownCustomer', { defaultValue: 'Unknown Customer' }));
+      ? t('calendar.guestCustomer')
+      : t('calendar.unknownCustomer'));
   const createdAt = booking.createdAt || booking.created_at;
   const serviceName = booking.serviceName || booking.service_name || booking.serviceType;
   const description = booking.description || booking.notes;
@@ -567,7 +567,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
           <div className="customer-details">
             <h4>{customerDisplayName}</h4>
             <p className="request-time">
-              {t('calendar.requestedOn', { defaultValue: 'Requested' })}{' '}
+              {t('calendar.requestedOn')}{' '}
               {createdAt ? new Date(createdAt).toLocaleDateString(locale) : '—'}
               {source && source !== 'direct' && source !== 'calendar' ? (
                 <span className="booking-source"> · {source}</span>
@@ -640,7 +640,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
             <span className="detail-label">✉️</span>
             <div className="detail-value">
               <Link to={`/messages/${conversationId}`}>
-                {t('calendar.openConversation', { defaultValue: 'Open conversation' })}
+                {t('calendar.openConversation')}
               </Link>
             </div>
           </div>
@@ -765,24 +765,24 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
             className="btn-confirm"
             onClick={onConfirm}
             disabled={!!acting}
-            title={t('calendar.confirmBooking', { defaultValue: 'Confirm and add to calendar' })} data-track="ui.79e8a0a062.1"
+            title={t('calendar.confirmBooking')} data-track="ui.79e8a0a062.1"
           >
             ✓{' '}
             {acting === 'confirm'
-              ? t('calendar.confirmingBooking', { defaultValue: 'Confirming...' })
-              : t('calendar.confirm', { defaultValue: 'Confirm' })}
+              ? t('calendar.confirmingBooking')
+              : t('calendar.confirm')}
           </button>
           <button
             type="button"
             className="btn-decline"
             onClick={onDecline}
             disabled={!!acting}
-            title={t('calendar.declineBooking', { defaultValue: 'Decline booking request' })} data-track="ui.79e8a0a062.2"
+            title={t('calendar.declineBooking')} data-track="ui.79e8a0a062.2"
           >
             ✕{' '}
             {acting === 'decline'
-              ? t('calendar.decliningBooking', { defaultValue: 'Declining...' })
-              : t('calendar.decline', { defaultValue: 'Decline' })}
+              ? t('calendar.decliningBooking')
+              : t('calendar.decline')}
           </button>
           {/* G5-R3 (D-1837): dispatched to the viewer — send it back to
               the queue instead of declining the customer's request. */}
@@ -809,7 +809,7 @@ function CalendarBookingRequestCard({ booking, acting, onConfirm, onDecline, onR
                 defaultValue: 'Propose a different time',
               })} data-track="ui.79e8a0a062.3"
             >
-              ↻ {t('calendar.proposeTime', { defaultValue: 'Propose different time' })}
+              ↻ {t('calendar.proposeTime')}
             </button>
           ) : null}
           {onDispatch && candidates !== null && (

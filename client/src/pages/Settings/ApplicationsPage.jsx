@@ -11,6 +11,7 @@ import Navbar from '../../components/Navbar';
 import RequestEditor from '../../components/registration/AccessRequestEditor';
 import Footer from '../../components/Footer';
 import ApplicationsInbox from '../../components/applications/ApplicationsInbox';
+import SectionLoadError from '../../components/SectionLoadError';
 import { accessAPI } from '../../api/access';
 import api from '../../api/axios';
 import { listMyProvisioningRequests, getMyProvisioningReceipt, createPartnerApplicationRequest, acknowledgeProvisioningOwner, verifyProvisioningActivation } from '../../api/signupProvisioning';
@@ -93,20 +94,27 @@ function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
   const [receipt, setReceipt] = useState(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
-  const toggle = async () => {
-    const next = !open;
-    setOpen(next);
-    if (!next || receipt || loading) return;
+  // D-3060: a failed receipt read warns with retry instead of a dead
+  // end; retry reruns the exact fetch.
+  const load = async () => {
+    if (loading) return;
     setLoading(true);
     setFailed(false);
     try {
       const d = await loadReceipt(requestId);
       setReceipt(d.receipt || null);
+      if (!d.receipt) setFailed(true);
     } catch {
       setFailed(true);
     } finally {
       setLoading(false);
     }
+  };
+  const toggle = async () => {
+    const next = !open;
+    setOpen(next);
+    if (!next || receipt || loading) return;
+    await load();
   };
   return (
     <div className="mt-2">
@@ -124,7 +132,7 @@ function RequestReceipt({ t, language, kind, requestId, loadReceipt }) {
           {loading ? (
             <p className="mt-2 text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : failed || !receipt ? (
-            <p className="mt-2 text-sm text-muted" role="alert">{t('progressiveAccess.receipt.loadFailed', { ns: NS })}</p>
+            <div className="mt-2"><SectionLoadError compact onRetry={load} /></div>
           ) : (
             <dl className="mt-2 space-y-1 text-sm">
               <div className="flex flex-wrap gap-x-2">
@@ -316,13 +324,14 @@ function RequestAttachments({ t, language, request, onChanged }) {
     <div className="mt-3 rounded-xl border border-border bg-surface p-4">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('progressiveAccess.attachments.title', { ns: NS })}</p>
       <p className="mt-1 text-xs text-muted">{t('progressiveAccess.attachments.help', { ns: NS })}</p>
-      {loading ? (
+      {failed && (
+        <div className="mt-2"><SectionLoadError compact onRetry={loadAttachments} /></div>
+      )}
+      {loading && attachments.length === 0 ? (
         <p className="mt-2 text-sm text-muted" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
-      ) : failed ? (
-        <p className="mt-2 text-sm text-muted" role="alert">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
-      ) : attachments.length === 0 ? (
+      ) : attachments.length === 0 && !failed ? (
         <p className="mt-2 text-sm text-muted">{t('progressiveAccess.attachments.empty', { ns: NS })}</p>
-      ) : (
+      ) : attachments.length === 0 ? null : (
         <ul className="mt-2 space-y-2">
           {attachments.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -333,7 +342,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
                   {a.createdAt ? ` · ${formatDate(a.createdAt, language)}` : ''}
                 </span>
               </span>
-              <button type="button" disabled={removing === a.id} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-50" data-track="ui.access.applications.attachment_remove">
+              <button type="button" disabled={removing === a.id || failed} onClick={() => remove(a.id)} className="ox-text-error text-sm hover:underline disabled:opacity-85" data-track="ui.access.applications.attachment_remove">
                 {t('progressiveAccess.attachments.remove', { ns: NS })}
               </button>
             </li>
@@ -345,7 +354,7 @@ function RequestAttachments({ t, language, request, onChanged }) {
           {t('progressiveAccess.attachments.choose', { ns: NS })}
           <input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx" onChange={(e) => setFile(e.target.files?.[0] || null)} className="mt-1 block text-sm text-content" />
         </label>
-        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.attachment_upload">
+        <button type="button" disabled={!file || busy || failed} onClick={upload} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.attachment_upload">
           {t('progressiveAccess.attachments.upload', { ns: NS })}
         </button>
       </div>
@@ -397,6 +406,12 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
   const [loadError, setLoadError] = useState(false);
   const [openId, setOpenId] = useState(params.get('request'));
   const [detail, setDetail] = useState(null);
+  // D-3060: secondary reads fail named. A failed invitations,
+  // provisioning, credit-participant, or history read keeps its stale
+  // rows, warns with retry, and never renders as an empty section.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const [detailError, setDetailError] = useState(false);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [withdrawTarget, setWithdrawTarget] = useState(null);
   const [busy, setBusy] = useState(false);
   // Inbox refresh key: bumping it reloads ApplicationsInbox after an
@@ -417,14 +432,17 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
     if (!silent) setLoading(true);
     setLoadError(false);
     try {
+      const secondary = (promise) => promise
+        .then((value) => ({ ok: true, value }))
+        .catch(() => ({ ok: false, value: null }));
       const [a, r, p, inv, prov, parts, h] = await Promise.all([
         accessAPI.getAccess(accountId),
         accessAPI.listRequests({ limit: 50 }),
         accessAPI.listPolicies(),
-        listMyInvitations().catch(() => []),
-        listMyProvisioningRequests().then((d) => d.requests || []).catch(() => []),
-        api.get('/oxsteed-credit/participants/me').then((res) => res.data?.participants || []).catch(() => []),
-        accessAPI.getAccessHistory().catch(() => []),
+        secondary(listMyInvitations()),
+        secondary(listMyProvisioningRequests().then((d) => d.requests || [])),
+        secondary(api.get('/oxsteed-credit/participants/me').then((res) => res.data?.participants || [])),
+        secondary(accessAPI.getAccessHistory()),
       ]);
       if (!isCurrentAuthEpoch(epoch)) return;
       const heldNow = a.access?.personal || [];
@@ -443,17 +461,27 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
       setAccess(a.access);
       setRequests(r.requests || []);
       setPolicies(p.policies || []);
-      setInvitations(inv || []);
-      setProvisioningRequests(prov || []);
-      setCreditParticipants(parts || []);
-      setHistory(Array.isArray(h) ? h : []);
+      if (inv.ok) setInvitations(inv.value || []);
+      if (prov.ok) setProvisioningRequests(prov.value || []);
+      if (parts.ok) setCreditParticipants(parts.value || []);
+      if (h.ok) setHistory(Array.isArray(h.value) ? h.value : []);
+      setSectionErrors({
+        invitations: !inv.ok,
+        provisioning: !prov.ok,
+        credit: !parts.ok,
+        history: !h.ok,
+      });
       setUnavailable(false);
       // AC-021: refresh the open request during silent reloads so a reviewer
       // change reaches the editor without remounting it (unsaved answers
       // survive; the editor flags the version change instead of failing).
       if (silent && openIdRef.current) {
-        const d = await accessAPI.getRequest(openIdRef.current).catch(() => null);
-        if (d && isCurrentAuthEpoch(epoch)) setDetail(d);
+        try {
+          const d = await accessAPI.getRequest(openIdRef.current);
+          if (isCurrentAuthEpoch(epoch)) { setDetail(d); setDetailError(false); }
+        } catch {
+          if (isCurrentAuthEpoch(epoch)) setDetailError(true);
+        }
       }
     } catch (err) {
       if (!isCurrentAuthEpoch(epoch)) return;
@@ -476,13 +504,16 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
   }, [load]);
 
   useEffect(() => {
-    if (!openId) { setDetail(null); return; }
+    if (!openId) { setDetail(null); setDetailError(false); return; }
     let cancelled = false;
     accessAPI.getRequest(openId)
-      .then((d) => { if (!cancelled && isCurrentAuthEpoch(epoch)) setDetail(d); })
-      .catch(() => { if (!cancelled && isCurrentAuthEpoch(epoch)) { setDetail(null); setOpenId(null); } });
+      .then((d) => { if (!cancelled && isCurrentAuthEpoch(epoch)) { setDetail(d); setDetailError(false); } })
+      // D-3060: a failed detail read keeps the request open and any
+      // stale detail, and warns with retry; it never silently closes
+      // the editor as if the request did not exist.
+      .catch(() => { if (!cancelled && isCurrentAuthEpoch(epoch)) setDetailError(true); });
     return () => { cancelled = true; };
-  }, [openId, epoch]);
+  }, [openId, epoch, detailRetry]);
 
   const openRequest = (id) => {
     if (!isCurrentAuthEpoch(epoch)) return;
@@ -674,7 +705,16 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
   // An upload or editor save can move the request (needs_information ->
   // in_review, draft -> submitted), so reload the inbox too: its rows come
   // from /me/applications, not from this page's own request list.
-  const onChanged = async () => { setInboxRefresh((n) => n + 1); await load(true); notifyAccessChanged(); if (openId) setDetail(await accessAPI.getRequest(openId).catch(() => null)); };
+  const onChanged = async () => { setInboxRefresh((n) => n + 1); await load(true); notifyAccessChanged();
+    if (openId) {
+      try {
+        setDetail(await accessAPI.getRequest(openId));
+        setDetailError(false);
+      } catch {
+        setDetailError(true);
+      }
+    }
+  };
 
   return (
     <div className={embedded ? 'text-content' : 'flex min-h-screen flex-col bg-[var(--color-bg)] text-content'}>
@@ -723,7 +763,17 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                   onDecline={(item) => decideInvitation({ id: item.sourceId, business_name: item.title }, 'decline').then(() => setInboxRefresh((n) => n + 1))}
                   onApplyAgain={(item) => { if (item.capability) startApplication(item.capability); }}
                 />
-                {openId && detail?.request && (
+                {(sectionErrors.invitations || sectionErrors.provisioning || sectionErrors.credit) && (
+                  <div className="space-y-3">
+                    {sectionErrors.invitations && <SectionLoadError compact onRetry={() => load(true)} />}
+                    {sectionErrors.provisioning && <SectionLoadError compact onRetry={() => load(true)} />}
+                    {sectionErrors.credit && <SectionLoadError compact onRetry={() => load(true)} />}
+                  </div>
+                )}
+                {openId && detailError && (
+                  <SectionLoadError compact onRetry={() => setDetailRetry((n) => n + 1)} />
+                )}
+                {openId && detail?.request && String(detail.request.id) === String(openId) && (
                   <div className="rounded-xl border border-border p-4">
                     <RequestHistory t={t} language={language} history={detail.history} />
                     {EDITABLE.includes(detail.request.status) && (
@@ -756,7 +806,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                             {pendingPartnerRequest ? (
                               <p className="mt-3 text-sm font-medium text-content">{t('progressiveAccess.resumes.partnerPending', { ns: NS })}</p>
                             ) : (
-                              <button type="button" disabled={partnerRequestBusy} onClick={requestPartnerAccess} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.partner_request">
+                              <button type="button" disabled={partnerRequestBusy || sectionErrors.provisioning} onClick={requestPartnerAccess} className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.partner_request">
                                 {t('progressiveAccess.resumes.partnerRequest', { ns: NS })}
                               </button>
                             )}
@@ -783,7 +833,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                 )}
                 <section aria-labelledby="access-invitations-title">
                   <h2 id="access-invitations-title" className="mb-2 text-lg font-semibold text-content">{t('progressiveAccess.invitations.title', { ns: NS })}</h2>
-                  {invitations.length === 0 ? (
+                  {invitations.length === 0 && !sectionErrors.invitations ? (
                     <p className="text-sm text-muted">{t('progressiveAccess.invitations.empty', { ns: NS })}</p>
                   ) : (
                     <ul className="space-y-3">
@@ -792,10 +842,10 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                           <p className="text-sm font-medium text-content">{inv.business_name}</p>
                           <p className="text-xs text-muted">{t('progressiveAccess.invitations.role', { ns: NS, role: inv.role })}</p>
                           <div className="mt-2 flex flex-wrap gap-3">
-                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'accept')} className="text-sm font-medium text-primary hover:underline disabled:opacity-50" data-track="ui.access.applications.invitation_accept">
+                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'accept')} className="text-sm font-medium text-primary hover:underline disabled:opacity-85" data-track="ui.access.applications.invitation_accept">
                               {t('progressiveAccess.invitations.accept', { ns: NS })}
                             </button>
-                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'decline')} className="text-sm hover:underline disabled:opacity-50" style={{ color: 'var(--color-error)' }} data-track="ui.access.applications.invitation_decline">
+                            <button type="button" disabled={invitationBusy === inv.id} onClick={() => decideInvitation(inv, 'decline')} className="text-sm hover:underline disabled:opacity-85" style={{ color: 'var(--color-error)' }} data-track="ui.access.applications.invitation_decline">
                               {t('progressiveAccess.invitations.decline', { ns: NS })}
                             </button>
                           </div>
@@ -810,7 +860,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                     </Link>
                   </p>
                 </section>
-                {provisioningRequests.length > 0 && (
+                {(provisioningRequests.length > 0 || sectionErrors.provisioning) && (
                   <section aria-labelledby="access-provisioning-title">
                     <h2 id="access-provisioning-title" className="mb-2 text-lg font-semibold text-content">{t('progressiveAccess.provisioning.title', { ns: NS })}</h2>
                     <ul className="space-y-3">
@@ -837,7 +887,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                                   type="button"
                                   disabled={provisioningStepBusy === `${req.id}:owner`}
                                   onClick={() => acknowledgeProvisioningReceipt(req)}
-                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-50"
+                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-85"
                                   data-track="ui.access.applications.provisioning_acknowledge_receipt"
                                 >
                                   {t('progressiveAccess.provisioning.ownerAck.acknowledge', { ns: NS })}
@@ -851,7 +901,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                                   type="button"
                                   disabled={provisioningStepBusy === `${req.id}:activation`}
                                   onClick={() => verifyProvisioningActivationStep(req)}
-                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-50"
+                                  className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-content disabled:opacity-85"
                                   data-track="ui.access.applications.provisioning_verify_activation"
                                 >
                                   {t('progressiveAccess.provisioning.activation.verify', { ns: NS })}
@@ -991,7 +1041,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                                 className="text-sm font-medium text-primary hover:underline"
                                 data-track="ui.access.applications.support"
                               >
-                                {t('supportWidget.contactHuman', { defaultValue: 'Contact human support' })}
+                                {t('supportWidget.contactHuman')}
                               </Link>
                             )}
                             {r.availableActions?.includes('withdraw') && (
@@ -1051,9 +1101,12 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                     and when without opening each request. */}
                 <section aria-labelledby="access-history-title">
                   <h2 id="access-history-title" className="mb-2 text-lg font-semibold text-content">{t('progressiveAccess.accessHistoryTitle', { ns: NS })}</h2>
-                  {history.length === 0 ? (
+                  {sectionErrors.history && (
+                    <div className="mb-3"><SectionLoadError compact onRetry={() => load(true)} /></div>
+                  )}
+                  {history.length === 0 && !sectionErrors.history ? (
                     <p className="text-sm text-muted">{t('progressiveAccess.accessHistoryEmpty', { ns: NS })}</p>
-                  ) : (
+                  ) : history.length === 0 ? null : (
                     <ol className="space-y-1.5">
                       {history.map((event, index) => (
                         <li key={`${event.kind}-${event.requestId || event.grantId}-${event.at}-${index}`} className="flex flex-wrap items-baseline gap-x-2 text-xs">
@@ -1093,7 +1146,7 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
                             <p className="text-sm font-medium text-content">{capabilityLabel(t, p.capability)}</p>
                             <p className="text-xs text-muted">{t(`progressiveAccess.capabilityHelp.${p.capability}`, { ns: NS, defaultValue: '' })}</p>
                           </div>
-                          <button type="button" disabled={busy} onClick={() => startApplication(p.capability)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" data-track="ui.access.applications.apply">
+                          <button type="button" disabled={busy} onClick={() => startApplication(p.capability)} className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" data-track="ui.access.applications.apply">
                             {t(p.capability === resumeCapability ? 'progressiveAccess.actions.continue' : 'progressiveAccess.actions.apply', { ns: NS })}
                           </button>
                         </li>
@@ -1115,10 +1168,10 @@ function AccountApplications({ accountId, epoch, embedded = false }) {
             <h2 id="access-withdraw-title" className="text-lg font-semibold text-content">{t('progressiveAccess.withdrawTitle', { ns: NS })}</h2>
             <p className="mt-2 text-sm text-muted">{t('progressiveAccess.withdrawConfirm', { ns: NS, capability: capabilityLabel(t, withdrawTarget.capability) })}</p>
             <div className="mt-5 flex gap-3">
-              <button type="button" disabled={busy} onClick={() => setWithdrawTarget(null)} className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-50" data-track="ui.access.applications.withdraw_cancel">
+              <button type="button" disabled={busy} onClick={() => setWithdrawTarget(null)} className="flex-1 rounded-xl border border-border px-4 py-2.5 text-sm font-medium text-content hover:bg-surface-2 disabled:opacity-85" data-track="ui.access.applications.withdraw_cancel">
                 {t('progressiveAccess.actions.cancel', { ns: NS })}
               </button>
-              <button type="button" disabled={busy} onClick={confirmWithdraw} className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-50" style={{ background: 'var(--color-error)' }} data-track="ui.access.applications.withdraw_confirm">
+              <button type="button" disabled={busy} onClick={confirmWithdraw} className="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-on-solid hover:opacity-90 disabled:opacity-85" style={{ background: 'var(--color-error)' }} data-track="ui.access.applications.withdraw_confirm">
                 {t('progressiveAccess.actions.confirmWithdraw', { ns: NS })}
               </button>
             </div>

@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { InboxContact, InboxJobDetails } from './InboxJobDetails';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
-import { dispatchThreadPanelAction } from './messengerShellState';
+import { dispatchThreadPanelAction, resolveStageContext } from './messengerShellState';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
 import { formatReplyDuration } from '../../utils/msgNotify';
@@ -13,6 +15,8 @@ import { useCapabilities } from '../../hooks/useCapabilities';
 import './MsgMoney.css';
 import './MsgTrust.css';
 import './MsgNotify.css';
+import SectionLoadError from '../SectionLoadError';
+import JobChecklistCard from './JobChecklistCard';
 
 const TIP_PRESETS_CENTS = [500, 1000, 2000];
 const PANEL_FILES_LIMIT = 5;
@@ -59,10 +63,11 @@ function quoteStatusLabel(t, status) {
  * and the provider payout line. Replaces the provider-only contact
  * drawer for signed-in threads.
  */
-export default function MessageContextPanel({ conversationId, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false }) {
+export default function MessageContextPanel({ conversationId, sharedMoney = null, role = 'customer', onOpenQuoteHistory = null, collapsed = false, onToggleCollapsed = null, providerMode = false, isBusinessConversation = false, isArchived = false, exceptionCount = 0, showInboxSummary = false, checklistJobId = null, onJobAction }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
-  const { data, loading, error, refresh } = useMoneyContext(conversationId);
+  const localMoney = useMoneyContext(sharedMoney ? null : conversationId);
+  const { data, loading, error, refresh } = sharedMoney ?? localMoney;
   const { isAvailable: capabilityAvailable } = useCapabilities();
   const aiAvailable = capabilityAvailable('aiSupport');
   const [tipAmount, setTipAmount] = useState('');
@@ -75,14 +80,23 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   const [filesTotal, setFilesTotal] = useState(0);
   const [filesLoading, setFilesLoading] = useState(false);
   const [filesError, setFilesError] = useState(false);
+  const [filesRetry, setFilesRetry] = useState(0);
+  const [replyStatsError, setReplyStatsError] = useState(false);
+  const [replyRetry, setReplyRetry] = useState(0);
   // Mobile refactor v2: details sections are collapsed, single-open.
-  const [openDetailSection, setOpenDetailSection] = useState('contact');
+  const [openDetailSection, setOpenDetailSection] = useState(showInboxSummary ? null : 'contact');
+  const panelBody = useRef(null);
+  const openSection = (section) => {
+    setOpenDetailSection(section);
+    requestAnimationFrame(() => panelBody.current?.querySelector(`[data-section="${section}"]`)?.focus());
+  };
   const sectionClass = (id) => `msg-money-section${openDetailSection === id ? '' : ' is-closed'}`;
   const sectionHead = (id, label) => (
     <h3>
       <button
         type="button"
         className="msg-money-section-toggle"
+        data-section={id}
         aria-expanded={openDetailSection === id}
         onClick={() => setOpenDetailSection(openDetailSection === id ? null : id)}
         data-track-private
@@ -106,13 +120,12 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
       })
       .catch(() => {
         if (cancelled) return;
+        // D-3142: stale files stay under the named warning.
         setFilesError(true);
-        setFiles([]);
-        setFilesTotal(0);
       })
       .finally(() => { if (!cancelled) setFilesLoading(false); });
     return () => { cancelled = true; };
-  }, [conversationId]);
+  }, [conversationId, filesRetry]);
 
   // D-1636: reply-time line, reusing the same reply-stats endpoint and
   // applicability as the thread header (customer side only; the endpoint
@@ -126,10 +139,10 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
     }
     let cancelled = false;
     api.get(`/messages/notify/conversations/${conversationId}/reply-stats`)
-      .then(({ data }) => { if (!cancelled) setReplyStats(data || null); })
-      .catch(() => { if (!cancelled) setReplyStats(null); });
+      .then(({ data }) => { if (!cancelled) { setReplyStats(data || null); setReplyStatsError(false); } })
+      .catch(() => { if (!cancelled) setReplyStatsError(true); });
     return () => { cancelled = true; };
-  }, [conversationId, role]);
+  }, [conversationId, role, replyRetry]);
   const replyDuration = replyStats?.medianMinutes != null
     ? formatReplyDuration(replyStats.medianMinutes)
     : null;
@@ -146,10 +159,15 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           type="button"
           className="msg-money-panel-expand"
           onClick={onToggleCollapsed}
-          aria-label={t('cancellationStats.expandDetails')}
+          aria-label={exceptionCount > 0
+            ? t('msgShell.detailsExceptions', { count: exceptionCount })
+            : t('cancellationStats.expandDetails')}
           title={t('cancellationStats.expandDetails')} data-track-private
         >
           <ChevronLeft size={16} aria-hidden />
+          {exceptionCount > 0 ? (
+            <span className="msg-details-exception-badge" aria-hidden>{exceptionCount}</span>
+          ) : null}
         </button>
       </aside>
     );
@@ -185,7 +203,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
         refresh();
       }
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('msgMoney.tip.failed'));
+      toast.error(t('msgMoney.tip.failed'));
     } finally {
       setTipBusy(false);
     }
@@ -194,7 +212,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   return (
     <aside className="msg-money-panel" aria-label={t('msgMoney.panel.title')}>
       <header className="msg-money-panel-head">
-        <h2>{t('msgMoney.panel.title')}</h2>
+        <h2>{t(showInboxSummary && data?.isCustomer && data.job ? 'msgShell.inbox.details' : 'msgMoney.panel.title')}</h2>
         {/* v2 slice 3 (D-1667): collapse chevron by the title, as in the
             picture. It points right, toward the edge the panel collapses
             to; the collapsed rail points back left. */}
@@ -216,7 +234,29 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
         </p>
       ) : null}
       {data ? (
-        <div className="msg-money-panel-body">
+        <div className="msg-money-panel-body" ref={panelBody}>
+          {showInboxSummary && <>
+            <InboxContact key={data.contact?.userId} contact={data.contact} isCustomer={data.isCustomer} />
+            {data.job && <InboxJobDetails data={data} archived={isArchived} openSection={openSection} onJobAction={onJobAction} />}
+            {(checklistJobId || data.job?.id) && (
+              <JobChecklistCard conversationId={conversationId} jobId={checklistJobId || data.job.id} compact />
+            )}
+          </>}
+          {(() => {
+            const stageContext = resolveStageContext(data, { isProviderSide });
+            if (showInboxSummary && data.job && !stageContext.primary) return null;
+            return (
+              <section className="msg-stage-context" aria-label={t('msgShell.stageContext')}>
+                <span className="msg-stage-label">{t(`msgShell.stage.${stageContext.stage}`)}</span>
+                {stageContext.primary ? (
+                  <button type="button" className="msg-stage-primary"
+                    onClick={() => (stageContext.primary.id === 'quoteHistory' ? onOpenQuoteHistory?.() : dispatchThreadPanelAction(stageContext.primary.id))} data-track-private>
+                    {t(stageContext.primary.labelKey)}
+                  </button>
+                ) : null}
+              </section>
+            );
+          })()}
           <section className={sectionClass('contact')} aria-label={t('msgMoney.panel.contact')}>
             {sectionHead('contact', t('msgMoney.panel.contact'))}
             <p className="msg-money-contact-name">
@@ -231,6 +271,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             {data.contact?.businessName ? (
               <p className="msg-money-note">{data.contact.businessName}</p>
             ) : null}
+            {replyStatsError ? <SectionLoadError compact onRetry={() => setReplyRetry((n) => n + 1)} /> : null}
             {replyDuration ? (
               <p className="msg-notify-reply-time">
                 {replyDuration.unit === 'minutes' && t('msgNotify.typicallyRepliesMinutes', { count: replyDuration.value })}
@@ -297,15 +338,9 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
             </div>
           </section>
 
-          {/* v2 slice 4 (D-1676): slim panel. The hero now shows the job
-              title, timeline, arrival time, and status, so the panel keeps
-              only what the hero does not: the address, and only for the
-              helper/business viewers whose heroes do not show it (the
-              customer hero's arrival line already carries it). Access,
-              warranty, and about-the-helper have no source in the
-              money-context payload, so none of them is rendered. The
-              no-job state keeps "No job linked" and the provider's
-              Create booking (D-1669, same provider-only gate). */}
+
+
+          {/* Additional booking details are shown for the helper or business. */}
           {!data.job || (data.booking?.serviceLocation && (role === 'helper' || isBusinessConversation)) ? (
             <section className={sectionClass('booking')} aria-label={t('msgMoney.panel.booking')}>
               {sectionHead('booking', t('msgMoney.panel.booking'))}
@@ -347,7 +382,7 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
                 onClick={() => dispatchThreadPanelAction('pop')} data-track-private
               >
                 <FileText size={14} aria-hidden />
-                {t('messages.popShare.button')}
+                {t('messages.popShare.title')}
               </button>
             ) : null}
             {isProviderSide ? (
@@ -440,11 +475,10 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
               SharedFilesPanel. */}
           <section className={sectionClass('files')} aria-label={t('msgMedia.sharedFiles.title')}>
             {sectionHead('files', t('msgMedia.sharedFiles.title'))}
-            {filesLoading ? (
+            {filesError ? <SectionLoadError compact onRetry={() => setFilesRetry((n) => n + 1)} /> : null}
+            {filesLoading && !files.length ? (
               <p className="msg-money-note">{t('msgMedia.sharedFiles.loading')}</p>
-            ) : filesError ? (
-              <p className="msg-money-note">{t('msgMedia.sharedFiles.loadFailed')}</p>
-            ) : files.length === 0 ? (
+            ) : files.length === 0 && !filesError ? (
               <p className="msg-money-note">{t('msgMedia.sharedFiles.empty')}</p>
             ) : (
               <>
@@ -530,6 +564,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           </section>
         </div>
       ) : null}
+
+      {!data && checklistJobId && <JobChecklistCard conversationId={conversationId} jobId={checklistJobId} compact />}
 
       <PayWithCreditModal
         open={showTipPay && Boolean(tipRequest)}

@@ -3,6 +3,7 @@
 const pool = require('../db');
 const socketService = require('../services/socketService');
 const { broadcastGuestChatMessage } = socketService;
+const { assertGuestInquiryAccess } = require('../services/chatThreadAccess');
 
 const INTAKE_MARKER = '[[OXS_CLIENT_INTAKE]]';
 const RESPONSE_MARKER = '[[OXS_CLIENT_INTAKE_RESPONSE]]';
@@ -29,23 +30,15 @@ function normalizeFields(raw, startIndex = 0) {
   });
 }
 
+// D-2486: canonical guest-inquiry access (live membership + message
+// scope). Creating an intake posts into the thread, so reply scope.
 async function assertProviderAccess(userId, sessionId) {
+  const session = await assertGuestInquiryAccess(userId, sessionId, 'reply');
+  if (session) return session;
   const { rows } = await pool.query(
-    `SELECT g.id, g.helper_id, g.business_id, g.guest_name, g.guest_email
-       FROM guest_profile_chat_inbound g
-      WHERE g.id = $1`,
-    [sessionId],
-  );
-  const session = rows[0];
-  if (!session) return null;
-  if (String(session.helper_id) === String(userId)) return session;
-  if (session.business_id != null) {
-    const rep = await pool.query(
-      `SELECT 1 FROM business_members WHERE business_id = $1 AND member_id = $2 AND status = 'active'`,
-      [session.business_id, userId],
-    );
-    if (rep.rows.length) return session;
-  }
+    'SELECT id FROM guest_profile_chat_inbound WHERE id = $1', [sessionId],
+  ).catch(() => ({ rows: [] }));
+  if (!rows[0]) return null;
   const error = new Error('Forbidden');
   error.status = 403;
   throw error;

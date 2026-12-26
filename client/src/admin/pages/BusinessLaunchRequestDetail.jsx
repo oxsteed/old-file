@@ -451,11 +451,11 @@ export default function BusinessLaunchRequestDetail({ request, onClose, onStatus
           </div>
 
           <div className="blr-proposal-section">
-            <div className="blr-proposal-section-title">{t('consultantProposal.title', { defaultValue: 'Engagement proposal' })}</div>
+            <div className="blr-proposal-section-title">{t('consultantProposal.title')}</div>
             {proposalsLoading ? (
-              <p className="blr-proposal-note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+              <p className="blr-proposal-note">{t('common.loading')}</p>
             ) : proposals.length === 0 ? (
-              <p className="blr-proposal-note">{t('consultantProposal.adminEmpty', { defaultValue: 'No proposal yet for this request.' })}</p>
+              <p className="blr-proposal-note">{t('consultantProposal.adminEmpty')}</p>
             ) : (
               proposals.map((proposal) => (
                 <div key={proposal.id} className="blr-proposal-card">
@@ -478,7 +478,7 @@ export default function BusinessLaunchRequestDetail({ request, onClose, onStatus
                   )}
                   {(proposal.exclusions || []).length > 0 && (
                     <p className="blr-proposal-card-muted">
-                      {t('consultantProposal.exclusionsTitle', { defaultValue: 'Scope exclusions' })}: {proposal.exclusions.map((item) => item.exclusion_text).join('; ')}
+                      {t('consultantProposal.exclusionsTitle')}: {proposal.exclusions.map((item) => item.exclusion_text).join('; ')}
                     </p>
                   )}
                   {proposal.decision_reason && (

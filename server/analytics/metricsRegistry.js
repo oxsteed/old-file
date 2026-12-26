@@ -223,7 +223,7 @@ const METRICS = Object.freeze({
   }),
   promo_discount_cents: Object.freeze({
     name: 'promo_discount_cents',
-    definition: `SUM(discount_cents) FROM promo_redemptions WHERE status = 'redeemed' AND redeemed_at in the period, grouped by currency`,
+    definition: `SUM(discount_cents - reversed_cents) FROM promo_redemptions WHERE status = 'redeemed' AND redeemed_at in the period, grouped by currency (net of pro-rated partial-refund and dispute reversals, D-2580)`,
     dimensions: ['period'],
     owner: 'platform/growth',
     notes: 'Checkout promo codes (decision 2). Reserved and reversed (refunded/cancelled) redemptions are excluded; platform_funded_cents splits jobs/bookings/marketplace from restaurant-funded food.',
@@ -268,7 +268,7 @@ const METRICS = Object.freeze({
   }),
   growth_promo_redeemed_cents: Object.freeze({
     name: 'growth_promo_redeemed_cents',
-    definition: `SUM(discount_cents) FROM promo_redemptions joined to discount_codes with offer_campaign_id set, status redeemed, redeemed_at in the period, grouped by currency`,
+    definition: `SUM(discount_cents - reversed_cents) FROM promo_redemptions joined to discount_codes with offer_campaign_id set, status redeemed, redeemed_at in the period, grouped by currency (net, D-2580)`,
     dimensions: [],
     owner: 'platform/growth',
     notes: 'Permission view_financials (money metric). Campaign codes only; the all-codes total is promo_discount_cents. Region anchor: existing promo anchors.',

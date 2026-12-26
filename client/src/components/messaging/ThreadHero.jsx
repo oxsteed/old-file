@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, ChevronDown, ChevronUp, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import BookingTimeline from './BookingTimeline';
 import {
@@ -7,6 +10,7 @@ import {
   deriveHelperHero,
   deriveNoJobHero,
   hasJobContext,
+  latestQuote,
   formatOrderTotal,
   isBookingToday,
   relativeDayKey,
@@ -18,6 +22,16 @@ import {
 } from './msgThreadHero';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import './MsgMoney.css';
+
+const NO_JOB_HERO_COLLAPSED_KEY = 'oxs:msg-nojob-hero-collapsed';
+
+function readNoJobHeroCollapsed() {
+  try {
+    return window.localStorage.getItem(NO_JOB_HERO_COLLAPSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 /** '09:00:00' -> '09:00'; anything else passes through unchanged. */
 function formatTimeOfDay(value) {
@@ -43,6 +57,7 @@ function formatHeroDate(value, locale) {
  * conversation; nothing is invented.
  */
 export default function ThreadHero({
+  inbox = false,
   persona,
   money,
   headerPay,
@@ -56,6 +71,22 @@ export default function ThreadHero({
 }) {
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
+  // The no-job banner is informational chrome over the thread: once a
+  // user knows what it says it should fold away and stay folded
+  // (Emile, 2026-12-25). The preference is per device, like the list
+  // legal footer's expanded state.
+  const [noJobCollapsed, setNoJobCollapsed] = useState(readNoJobHeroCollapsed);
+  const toggleNoJobCollapsed = () => {
+    setNoJobCollapsed((value) => {
+      const next = !value;
+      try {
+        window.localStorage.setItem(NO_JOB_HERO_COLLAPSED_KEY, next ? '1' : '0');
+      } catch {
+        // Storage unavailable: the toggle still works for the session.
+      }
+      return next;
+    });
+  };
 
   if (persona === 'business') {
     const hero = deriveBusinessHero({ businessMeta, otherName, jobTitle });
@@ -182,9 +213,24 @@ export default function ThreadHero({
   if (!hasJobContext(money)) {
     const noJob = deriveNoJobHero({ persona, canQuote: Boolean(onSendQuote) });
     return (
-      <section className="msg-thread-hero msg-thread-hero--no-job" aria-label={t('msgMoney.hero.noJobTitle')}>
-        <p className="msg-thread-hero__kicker">{t('msgMoney.hero.noJobTitle')}</p>
-        <p className="msg-thread-hero__line">{t('msgMoney.hero.noJobBody')}</p>
+      <section className={`msg-thread-hero msg-thread-hero--no-job${noJobCollapsed ? ' is-collapsed' : ''}`} aria-label={t('msgMoney.hero.noJobTitle')}>
+        <div className="msg-thread-hero__head">
+          <p className="msg-thread-hero__kicker">{t('msgMoney.hero.noJobTitle')}</p>
+          <button
+            type="button"
+            className="msg-thread-hero__toggle"
+            aria-expanded={!noJobCollapsed}
+            aria-label={noJobCollapsed ? t('msgMoney.hero.expand') : t('msgMoney.hero.collapse')}
+            title={noJobCollapsed ? t('msgMoney.hero.expand') : t('msgMoney.hero.collapse')}
+            onClick={toggleNoJobCollapsed}
+            data-track-private
+          >
+            {noJobCollapsed ? <ChevronDown size={15} aria-hidden /> : <ChevronUp size={15} aria-hidden />}
+          </button>
+        </div>
+        {!noJobCollapsed ? (
+          <p className="msg-thread-hero__line">{t('msgMoney.hero.noJobBody')}</p>
+        ) : null}
         {noJob.canSendQuote ? (
           <div className="msg-thread-hero__actions">
             <button
@@ -283,6 +329,38 @@ export default function ThreadHero({
   const timePart = booking?.start
     ? `${formatTimeOfDay(booking.start)}${booking.end ? `–${formatTimeOfDay(booking.end)}` : ''}`
     : '';
+  if (inbox) {
+    const start = booking?.start && new Date(`2000-01-01T${booking.start}`);
+    const localTime = start && !Number.isNaN(+start) ? start.toLocaleTimeString(locale, { timeStyle: 'short' }) : timePart;
+    const quote = latestQuote(money);
+    const summary = [
+      [datePart, localTime].filter(Boolean).join(', '),
+      quote && t('msgShell.inbox.estimate', { amount: formatOrderTotal(quote.totalCents, quote.currency, locale) }),
+      hero.stage && t('msgShell.inbox.status', { status: t(`msgMoney.timeline.${hero.stage}`) }),
+    ].filter(Boolean);
+    return (
+      <details className="inbox-booking">
+        <summary>
+          <Wrench size={17} aria-hidden />
+          <span><strong>{money.job && (hero.title || jobTitle)
+            ? t('msgShell.inbox.job', { title: hero.title || jobTitle })
+            : hero.title || jobTitle || t('msgMoney.panel.booking')}</strong>
+            {summary.length > 0 && <small>{summary.join(' · ')}</small>}
+          </span>
+          <span>{t('msgShell.inbox.viewBooking')} <ArrowRight size={14} aria-hidden /></span>
+        </summary>
+        <div>
+          {booking?.serviceLocation && <p>{booking.serviceLocation}</p>}
+          {hero.stage && <BookingTimeline stage={hero.stage} />}
+          <div className="inbox-booking-actions">
+            {money.job?.id && <Link to={`/jobs/${money.job.id}`}>{t('jobsDir.viewJob')}</Link>}
+            {hero.canReschedule && <button type="button" onClick={() => onReschedule?.(hero.rescheduleBooking)} data-track-private>{t('msgShell.inbox.modify')}</button>}
+            {hero.canPay && <button type="button" className="inbox-pay" onClick={onPay} data-track-private>{t('msgShell.inbox.pay')}</button>}
+          </div>
+        </div>
+      </details>
+    );
+  }
   const arrivalParts = [datePart, timePart, booking?.serviceLocation || ''].filter(Boolean);
   return (
     <section className="msg-thread-hero" aria-label={t('msgMoney.hero.customerKicker')}>

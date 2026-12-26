@@ -105,7 +105,11 @@ test('clearStoredSession wipes support chat storage and the widget is scoped by 
   assert.ok(!widget.includes("'oxsteed_chat_history'"), 'no unscoped history key');
   assert.match(widget, /chatHistoryKey\(storageScope\)/);
   assert.match(widget, /<AISupportWidget key=\{scope\} storageScope=\{scope\}/);
-  assert.match(widget, /if \(authLoading\) return null;/);
+  // D-2940: auth/capability loading waits before any scoped read;
+  // the panel stays hidden and the page shows a loading shell
+  // instead of the old blank page.
+  assert.match(widget, /if \(loading \|\| authLoading\) \{/);
+  assert.match(widget, /support\.hub\.loading/);
   assert.match(widget, /api\.delete\('\/chat\/support-thread'\)/);
 });
 
@@ -158,15 +162,17 @@ test('ticket numbers are bidi-isolated for RTL copy', () => {
   assert.equal(formatTicketNumberForCopy(null), '');
 });
 
-test('widget sends the idempotency key and language and shows the ticket number', async () => {
+test('widget sends the idempotency key and language and shows the case number', async () => {
   const widget = await src('src/components/SupportWidget.jsx');
   assert.match(widget, /clientRequestId: record\.requestId/);
   assert.match(widget, /sender_language: i18n\.language/);
-  assert.match(widget, /supportWidget\.escalatedWithTicket/);
+  // One Case (Phase 2): the handoff opens a Case and names its number.
+  assert.match(widget, /supportWidget\.escalatedWithCase/);
+  assert.match(widget, /data\?\.case_number \?\? data\?\.ticket_number/);
   assert.ok(!widget.includes('escalatedRef'), 'handoff state is persisted, not a per-mount ref');
   for (const code of LOCALES) {
-    const copy = (await locale(code)).supportWidget.escalatedWithTicket;
-    assert.ok(copy.includes('{{ticketNumber}}'), `${code} escalatedWithTicket has the placeholder`);
+    const copy = (await locale(code)).supportWidget.escalatedWithCase;
+    assert.ok(copy.includes('{{caseNumber}}'), `${code} escalatedWithCase has the placeholder`);
   }
 });
 

@@ -28,7 +28,7 @@ test(
                 namespace: 'fixture',
               }));
               plugin.onResolve(
-                { filter: /^\.\/(SupportWidget|CommandPalette)$/ },
+                { filter: /^\.\/(SupportWidget|CommandPaletteExperience)$/ },
                 (args) => ({ path: args.path, namespace: 'fixture' }),
               );
               plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, (args) => ({

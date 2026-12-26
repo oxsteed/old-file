@@ -1,9 +1,10 @@
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
+import { SkeletonList } from '../components/ui/Skeleton';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowRight,
-  BarChart3,
   Building2,
   CalendarRange,
   ClipboardList,
@@ -14,7 +15,10 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useBusinessOperations } from '../hooks/useBusinessOperations';
-import { getMyBusinesses, getMyMembership } from '../api/vortex';
+import { getMyMembership } from '../api/vortex';
+import api from '../api/axios';
+import { currentAuthEpoch,isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { actualTotal } from '../lib/creditCustomerRead';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 
@@ -87,23 +91,24 @@ const MEMBERSHIP_ROLE_BADGE_KEYS = {
 function MetricCard({ icon: Icon, label, value, accent }) {
   return (
     <div
-      className="rounded-2xl border p-4"
+      className="ox-account-panel ox-dashboard-stat"
       style={{
         borderColor: 'var(--color-border)',
         background: 'var(--color-card-bg)',
       }}
     >
-      <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em]" style={{ color: 'var(--color-text-muted)' }}>
+      <div className="ox-dashboard-meta flex items-center gap-2" style={{ color: 'var(--color-text-muted)' }}>
         <Icon size={13} style={{ color: accent }} />
         {label}
       </div>
-      <div className="text-2xl font-bold mt-2">{value}</div>
+      <div className="ox-dashboard-stat-value mt-2">{value}</div>
     </div>
   );
 }
 
-function WorkspaceCard({ business, config, tx, t, viewerId }) {
+function WorkspaceCard({ business, config, tx, t, viewerId, onRefresh }) {
   const workspaceId = business.business_id || business.id;
+  const epoch=currentAuthEpoch();
   const workspaceBase = `/business/${workspaceId}/workspace`;
   const { data, loading, error, retry } = useBusinessOperations(workspaceId, viewerId, business.role);
   const { isDark } = useTheme();
@@ -111,32 +116,37 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
   // the badge, pill and CTA text use the light accent when the theme is light.
   const accent = isDark ? config.accent : config.accentLight;
   // G5-40 (252): the member's actual role + effective permissions, from
-  // getMyMembership. A failed lookup leaves the static role context in
-  // place instead of hiding the card.
+  // getMyMembership. A failed lookup leaves the identity visible but
+  // withholds workspace actions until the membership is confirmed.
   const [membership, setMembership] = useState(null);
+  const [membershipState,setMembershipState]=useState('loading');
   useEffect(() => {
     let cancelled = false;
-    getMyMembership(workspaceId)
-      .then((res) => { if (!cancelled) setMembership(res || null); })
-      .catch(() => { if (!cancelled) setMembership(null); });
-    return () => { cancelled = true; };
-  }, [workspaceId]);
-  const restaurant = data?.businessKind === 'restaurant';
-  const primaryTab = restaurant ? (data?.sections.messages.available ? 'messages' : 'team')
-    : config.primaryTab === 'calendar' && data?.sections.bookings.available ? 'calendar'
-    : config.primaryTab === 'messages' && data?.sections.messages.available ? 'messages' : 'overview';
-  const primaryHref = `${workspaceBase}/${primaryTab}`;
+    setMembership(null);setMembershipState('loading');
+    getMyMembership(workspaceId).then(res=>{
+      if(cancelled||!isCurrentAuthEpoch(epoch))return;
+      if(String(res?.business_id)!==String(workspaceId)||res.role!==business.role||!Array.isArray(res.permissions)){setMembershipState('error');return;}
+      setMembership(res);setMembershipState('ready');
+    }).catch(()=>{if(!cancelled&&isCurrentAuthEpoch(epoch))setMembershipState('error');});
+    return()=>{cancelled=true;};
+  },[workspaceId,viewerId,business.role,epoch]);
+  const ready=membershipState==='ready';
+  const restaurant = data?.businessKind === 'restaurant' || business.business_kind==='restaurant';
+  const primaryTab = restaurant ? (data?.sections?.messages?.available ? 'messages' : 'team')
+    : config.primaryTab === 'calendar' && data?.sections?.bookings?.available ? 'calendar'
+    : config.primaryTab === 'messages' && data?.sections?.messages?.available ? 'messages' : 'overview';
+  const primaryHref = data ? `${workspaceBase}/${primaryTab}` : workspaceBase;
   const metrics = [
-    ['bookings', 'today', data?.sections.bookings.scope === 'self' ? 'yourTodayBookings' : 'todayBookings'],
+    ['bookings', 'today', data?.sections?.bookings?.scope === 'self' ? 'yourTodayBookings' : 'todayBookings'],
     ['messages', 'unanswered', 'unansweredMessages'], ['invoices', 'overdue', 'overdueInvoices'],
   ];
 
   return (
     <article
-      className="rounded-[24px] border overflow-hidden flex flex-col"
+      className="ox-account-panel ox-business-role-card flex flex-col"
         style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}
     >
-      <header className="px-5 pt-4 pb-3" style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
+      <header className="pb-3" style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
         <TenantIdentity
           name={business.business_name}
           logoUrl={business.logo_url}
@@ -147,15 +157,18 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
         />
       </header>
 
-      <div className="px-5 py-4" aria-busy={loading}>
+      <div className="pt-3 pb-4" aria-busy={loading||membershipState==='loading'}>
+        {membershipState==='loading'&&<p role="status">{tx('businessOperations.loading')}</p>}
+        {membershipState==='error'&&<div role="alert" className="ox-dashboard-error"><p>{tx('businessOperations.loadError')}</p><button type="button" className="ox-account-action ox-account-action--secondary" onClick={onRefresh} data-track="ui.6a7c89ab0d.1">{tx('businessOperations.refresh')}</button></div>}
+        {ready&&<>
         {loading && <p role="status">{tx('businessOperations.loading')}</p>}
         {error && <p role="alert">{tx('businessOperations.loadError')}</p>}
         {data?.partial && <p role="status" className="text-sm mb-3">{tx('businessOperations.partial')}</p>}
         <dl className="grid grid-cols-2 gap-3">
-          {metrics.filter(([section]) => data?.sections[section]?.available).map(([section, field, label]) => (
+          {metrics.filter(([section]) => data?.sections?.[section]?.available).map(([section, field, label]) => (
             <div key={section}>
               <dt className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{tx(`businessOperations.${label}`)}</dt>
-              <dd className="text-lg font-semibold mt-1">{data.sections[section].status === 'ready'
+              <dd className="text-lg font-semibold mt-1">{data.sections[section].status === 'ready' && actualTotal(data.sections[section][field])!=null
                 ? data.sections[section][field] : tx('businessOperations.unavailable')}</dd>
             </div>
           ))}
@@ -178,37 +191,38 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
             </p>
           </div>
         )}
-        <button type="button" onClick={retry} disabled={loading} className="mt-3 min-h-11 text-sm font-semibold" style={{ color: 'var(--color-primary)' }} data-track="business.role.activity.refresh">
+        <button type="button" onClick={retry} disabled={loading} className="mt-3 ox-account-action ox-account-action--secondary" style={{ color: 'var(--color-primary)' }} data-track="business.role.activity.refresh">
           {tx('businessOperations.refresh')}
         </button>
+        </>}
       </div>
 
-      <footer
-        className="px-5 py-3 flex items-center justify-between gap-3 flex-wrap"
+      {ready&&<footer
+        className="pt-3 flex items-center justify-between gap-3 flex-wrap"
         style={{ borderTop: '1px solid var(--color-border)', background: 'var(--color-surface-translucent)' }}
       >
-        <Link to={primaryHref} className="inline-flex items-center gap-1.5 text-sm font-semibold hover:opacity-90" style={{ color: accent }}>
+        <Link to={primaryHref} className="ox-account-action ox-account-action--primary">
           {tx(`${config.translationKey}.primaryCta`, config.primaryCta)} <ArrowRight size={14} />
         </Link>
         <div className="flex items-center gap-3 flex-wrap">
           {!restaurant && <Link to={`${workspaceBase}/overview`} className="text-xs py-3" style={{ color: 'var(--color-primary)' }}>
             {tx('businessRoleDashboard.tabs.overview')}
           </Link>}
-          {data?.sections.messages.available && <Link to={`${workspaceBase}/messages`} className="text-xs py-3" style={{ color: 'var(--color-primary)' }}>
+          {data?.sections?.messages?.available && <Link to={`${workspaceBase}/messages`} className="text-xs py-3" style={{ color: 'var(--color-primary)' }}>
             {tx('businessRoleDashboard.tabs.messages')}
           </Link>}
-          {data?.sections.bookings.available && <Link to={`${workspaceBase}/calendar`} className="text-xs py-3" style={{ color: 'var(--color-primary)' }}>
+          {data?.sections?.bookings?.available && <Link to={`${workspaceBase}/calendar`} className="text-xs py-3" style={{ color: 'var(--color-primary)' }}>
             {tx('businessRoleDashboard.tabs.calendar')}
           </Link>}
         </div>
-      </footer>
+      </footer>}
     </article>
   );
 }
 
 export default function BusinessRoleDashboardBase({ mode }) {
   const { user } = useAuth();
-  return <BusinessRoleDashboardContent key={`${user?.id || ''}:${mode}`} mode={mode} viewerId={user?.id} />;
+  return <BusinessRoleDashboardContent key={`${user?.id || ''}:${mode}:${currentAuthEpoch()}`} mode={mode} viewerId={user?.id} />;
 }
 
 function BusinessRoleDashboardContent({ mode, viewerId }) {
@@ -218,36 +232,41 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
   // Slice D (LB-9): see WorkspaceCard above.
   const accent = isDark ? config.accent : config.accentLight;
   const tx = (key, fallback, options = {}) => t(key, { defaultValue: fallback, ...options });
-  const [businesses, setBusinesses] = useState([]);
+  const [businesses, setBusinesses] = useState([]),[pendingMemberships,setPendingMemberships]=useState([]);
+  const epoch=currentAuthEpoch();
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    setLoadError(false);
-    getMyBusinesses()
-      .then((data) => {
-        if (cancelled) return;
-        const items = Array.isArray(data?.items) ? data.items : [];
-        setBusinesses(items.filter((item) => item.status === 'active' && item.role === config.membershipRole));
+    if(!viewerId)return;
+    setLoadError(false);setLoaded(false);
+    api.get('/me/businesses')
+      .then(({data:response}) => {
+        const data=response?.data;
+        if (cancelled || !isCurrentAuthEpoch(epoch)) return;
+        if(!Array.isArray(data?.items))throw new Error('Invalid workspace response');
+        const items=data.items.filter(item=>item.role===config.membershipRole);
+        setBusinesses(items.filter(item=>item.status==='active'));
+        setPendingMemberships(items.filter(item=>item.status==='pending'));
         setLoaded(true);
       })
       .catch(() => {
-        if (cancelled) return;
-        setLoadError(true);
+        if (cancelled || !isCurrentAuthEpoch(epoch)) return;
+        setBusinesses([]);setPendingMemberships([]);setLoadError(true);
         setLoaded(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [config.membershipRole, viewerId, attempt]);
+  }, [config.membershipRole, viewerId, attempt,epoch]);
 
   if (!loaded) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
-        <main className="flex-1 flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+        <main className="ox-account-container ox-dashboard-body flex-1 py-6">
+          <SkeletonList count={6} />
         </main>
         <PoweredByOxSteed />
       </div>
@@ -256,8 +275,8 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'radial-gradient(circle at top left, var(--color-primary-bg), transparent 30%), var(--color-bg)', color: 'var(--color-text)' }}>
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
-        <section className="rounded-[30px] border p-6 lg:p-8" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
+      <main className="ox-account-container ox-dashboard-body ox-business-role-dashboard flex-1 flex flex-col gap-5 py-6">
+        <section className="ox-account-panel ox-dashboard-masthead" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
           <div className="flex items-start justify-between gap-5 flex-wrap">
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold uppercase tracking-[0.18em]" style={{ background: `${accent}22`, color: accent }}>
@@ -272,7 +291,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
             </div>
             <Link
                   to="/vortex"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-white/5"
+              className="ox-account-action ox-account-action--secondary"
               style={{ borderColor: 'var(--color-border)' }}
             >
               <Building2 size={15} />
@@ -280,6 +299,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
               </Link>
             </div>
         </section>
+        <AccountDashboardIntro />
 
         <MetricCard icon={Building2} label={tx('businessRoleDashboard.metricAssignedWorkspaces')}
           value={loadError ? tx('businessOperations.unavailable') : businesses.length} accent={accent} />
@@ -304,22 +324,27 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
                   )}
                 </p>
                 <div className="flex gap-3 flex-wrap mt-6">
-                  <Link to="/vortex" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
+                  <Link to="/vortex" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
                     {tx('businessRoleDashboard.joinWithCode')} <ArrowRight size={15} />
                   </Link>
-                  <Link to="/settings" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-white/5" style={{ borderColor: 'rgba(148,163,184,0.16)' }}>
+                  <Link to="/settings" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border text-sm font-semibold transition hover:bg-veil/5" style={{ borderColor: 'rgba(148,163,184,0.16)' }}>
                     {tx('businessRoleDashboard.reviewAccountSettings')}
                   </Link>
                 </div>
               </div>
             ) : (
               businesses.map((business) => (
-                <WorkspaceCard key={business.business_id || business.id} business={business} config={config} tx={tx} t={t} viewerId={viewerId} />
+                <WorkspaceCard key={business.business_id || business.id} business={business} config={config} tx={tx} t={t} viewerId={viewerId} onRefresh={()=>setAttempt(n=>n+1)} />
               ))
             )}
+            {!loadError&&pendingMemberships.length>0&&<section className="ox-account-panel">
+              <h2 className="ox-account-section-title">{t('businessRoleDashboard.pendingWorkspaces')}</h2>
+              <p className="ox-account-lead">{t('businessRoleDashboard.pendingWorkspacesHint')}</p>
+              <ul className="ox-dashboard-list">{pendingMemberships.map(item=><li key={item.business_id}>{item.business_name}</li>)}</ul>
+            </section>}
           </div>
 
-          <aside className="rounded-[28px] border p-6" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
+          <aside className="ox-account-panel" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
             <div className="text-sm font-semibold flex items-center gap-2">
               <CalendarRange size={16} style={{ color: accent }} />
               {tx(`${config.translationKey}.checklistTitle`)}
@@ -357,26 +382,6 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
               </Link>
             </div>
 
-            {businesses.length > 0 && (
-              <div className="rounded-2xl border p-4 mt-5" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface-translucent)' }}>
-                <div className="text-sm font-semibold flex items-center gap-2">
-                  <BarChart3 size={15} style={{ color: accent }} />
-                  {tx('businessRoleDashboard.quickJump')}
-                </div>
-                <div className="grid gap-2 mt-3">
-                  {businesses.slice(0, 3).map((business) => (
-                    <Link
-                      key={business.business_id || business.id}
-                      to={`/business/${business.business_id || business.id}/workspace`}
-                      className="text-sm hover:opacity-90"
-                      style={{ color: accent }}
-                    >
-                      {business.business_name} →
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
           </aside>
         </section>
 

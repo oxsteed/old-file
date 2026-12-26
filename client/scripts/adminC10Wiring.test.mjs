@@ -19,8 +19,11 @@ test('every sidebar entry carries a group, and the sidebar renders group headers
   // Page Visibility: pageVisibility (D-1756..D-1764), plus 1 from item 28:
   // countryAccess (D-2104), plus 1 from G5 BO-B3/BO-A6:
   // businessReviews (D-2166), plus 2 from the 2026-12-16 cons/driver
-  // batch: oxsteedVerify + oxsteedLogistics (D-2290).
-  assert.equal(entries.length, 126);
+  // batch: oxsteedVerify + oxsteedLogistics (D-2290), plus 1 from Local
+  // Economy P1: localEconomy (D-2496), plus 1 from the 2026-12-22
+  // Writing Assistant batch: writingAssistant, plus 1 from the promo
+  // lifecycle remainder: promoLifecycle (D-2583).
+  assert.equal(entries.length, 129);
   const groups = new Set(entries.map((e) => e.match(/group: '([^']+)'/)[1]));
   assert.deepEqual([...groups].sort(), ['growth', 'learn', 'money', 'operations', 'overview', 'people', 'platform', 'support', 'trust', 'work']);
   assert.match(layout, /groupNavItems\(visibleRegularNav\)/);
@@ -41,17 +44,14 @@ test('ticket and report detail routes exist in the manifest, AdminApp, and the S
   const app = read('src/admin/AdminApp.jsx');
   assert.match(app, /adminRoute\('supportTicketDetail'\)\.relative/);
   assert.match(app, /adminRoute\('reportDetail'\)\.relative/);
-  assert.match(app, /<SupportTicketDetailPage \/>/);
+  // One Case: the ticket detail route redirects into the workspace.
+  assert.match(app, /path=\{adminRoute\('supportTicketDetail'\)\.relative\}\s+element=\{<Navigate to=\{adminRoute\('supportChat'\)\.path\} replace \/>\}/);
   assert.match(app, /<ReportDetailPage \/>/);
   assert.match(app, /<Route path="\*" element=\{<AdminNotFound \/>} \/>/);
   assert.doesNotMatch(app, /<Route path="\*" element=\{<Navigate to="\/admin\/dashboard"/);
   const allowlist = read('../server/utils/adminSpaRoutes.js');
   assert.match(allowlist, /'\/admin\/support\/tickets\/:id'/);
   assert.match(allowlist, /'\/admin\/reviews\/reports\/:id'/);
-  const tickets = read('src/admin/pages/SupportTickets.jsx');
-  assert.match(tickets, /export function TicketDetail/);
-  const detail = read('src/admin/pages/SupportTicketDetailPage.jsx');
-  assert.match(detail, /TicketDetail/);
   const report = read('src/admin/pages/ReportDetailPage.jsx');
   assert.match(report, /\/admin\/reports\/\$\{id\}/);
   const notFound = read('src/admin/pages/AdminNotFound.jsx');

@@ -1,0 +1,47 @@
+/* Consulting admin page bodies and localized scheduler/calendar. */
+.consulting-experience .co-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+.consulting-experience .co-schedule-form label{display:grid;gap:.35rem;font-size:.88rem;font-weight:650}
+.consulting-experience .co-schedule-form fieldset{border:0;padding:0;margin:0}
+.consulting-experience .co-schedule-form legend{font-size:.88rem;font-weight:650;margin-bottom:.4rem}
+.consulting-experience .co-slot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,68px),1fr));gap:.4rem}
+.consulting-experience .co-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.4rem;min-width:0}
+.consulting-experience .co-calendar-day{border:1px solid var(--co-border);background:var(--co-surface);border-radius:8px;padding:.55rem;min-width:0;display:grid;gap:.45rem;align-content:start;min-height:120px}
+.consulting-experience .co-calendar-day[data-today=true]{border-color:var(--co-action);background:var(--co-accent-bg)}
+.consulting-experience .co-calendar-day h3{font-size:.8rem;font-weight:700;color:var(--co-ink);margin:0}
+.consulting-experience .co-calendar-event{display:grid;gap:.18rem;justify-items:start;background:var(--co-surface);border:1px solid var(--co-border);border-radius:8px;padding:.45rem;color:var(--co-ink);min-height:44px;width:100%;font-size:.78rem;text-align:start;min-width:0;overflow-wrap:anywhere}
+.consulting-experience .co-calendar-event:hover{border-color:var(--co-accent-fg)}
+.consulting-experience .co-calendar-event .co-badge{font-size:.7rem}
+@media(max-width:900px){.consulting-experience .co-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}.consulting-experience .co-calendar-day{min-height:90px}}
+@media(max-width:480px){.consulting-experience .co-calendar,.consulting-experience .co-form-grid{grid-template-columns:minmax(0,1fr)}.consulting-experience .co-calendar-day{min-height:auto}}
+/* Legacy admin forms keep their exact controls while adopting shared
+   consistent touch targets, typography, and mobile card tables. */
+.consulting-experience:is(.co-admin-sessions,.co-admin-dashboard,.co-session-detail) :is(button,input,select,textarea){min-height:44px;border-radius:8px!important;max-inline-size:100%;box-sizing:border-box}
+.consulting-experience:is(.co-admin-sessions,.co-admin-dashboard,.co-session-detail) button{min-inline-size:44px;white-space:normal!important;overflow-wrap:anywhere;line-height:1.35}
+.consulting-experience:is(.co-admin-sessions,.co-admin-dashboard,.co-session-detail) :is(input:not([type=checkbox]),textarea,select){font-size:1rem!important}
+.consulting-experience :is(.co-admin-sessions,.co-admin-dashboard) [role=dialog]{min-width:0}
+.consulting-experience .co-filter-search{min-width:0;flex:1 1 230px;max-width:100%}
+.consulting-experience.co-admin-sessions .co-shell>div:has(>.co-filter-search),.consulting-experience.co-admin-dashboard .co-shell>div:has(>.co-filter-search){display:flex;flex-wrap:wrap;gap:.6rem;min-width:0}
+.consulting-experience .co-filter-search .sd-admin-adaptive{max-width:100%}
+.consulting-experience.co-admin-sessions .co-shell>div:has(>.co-filter-search)>select,.consulting-experience.co-admin-dashboard .co-shell>div:has(>.co-filter-search)>select{flex:1 1 175px;width:auto;min-width:0}
+.consulting-experience .co-header :is(button,a){max-width:100%;min-height:44px}
+.consulting-experience .co-header>div:last-child{flex-wrap:wrap;min-width:0}
+.consulting-experience.co-admin-sessions .co-table td,.consulting-experience.co-admin-dashboard .co-table td,.consulting-experience.co-admin-sessions .co-table th,.consulting-experience.co-admin-dashboard .co-table th{padding:.7rem .6rem!important;text-align:start!important;white-space:normal!important;overflow-wrap:anywhere}
+.consulting-experience.co-admin-sessions .co-table td[data-label]>div,.consulting-experience.co-admin-dashboard .co-table td[data-label]>div{min-width:0;max-width:100%}
+@media(max-width:680px){
+ .consulting-experience.co-admin-sessions .co-table-mobile .co-table td[data-label],.consulting-experience.co-admin-dashboard .co-table-mobile .co-table td[data-label]{padding:.4rem!important;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+ .consulting-experience.co-admin-sessions .co-table-mobile .co-table td[data-label] button,.consulting-experience.co-admin-dashboard .co-table-mobile .co-table td[data-label] button{min-height:44px;min-width:44px}
+ .consulting-experience .co-modal form>div[style*="grid"]{grid-template-columns:minmax(0,1fr)!important}
+ .consulting-experience.co-admin-sessions .co-header>div:last-child,.consulting-experience.co-admin-dashboard .co-header>div:last-child{width:100%;gap:.5rem}
+}
+.consulting-experience .co-dashboard-kpis{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+.consulting-experience .co-stat-card{min-width:0;overflow-wrap:anywhere}
+.consulting-experience .co-stat-card .co-amount{font-size:clamp(1.3rem,2.3vw,2rem);line-height:1.18;display:block;font-variant-numeric:tabular-nums}
+.consulting-experience.co-admin-dashboard :is(.cpa-section,.cpa-card,.cpa-header,.cpa-decide,.cpa-info,.cpa-meta){min-width:0;overflow-wrap:anywhere}
+.consulting-experience.co-admin-dashboard .cpa-decide{flex-wrap:wrap}
+.consulting-experience.co-admin-dashboard .cpa-note-input{min-width:0;max-width:100%;flex:1 1 160px}
+.consulting-experience.co-admin-dashboard .cpa-section{border:1px solid var(--co-border);border-radius:12px;background:var(--co-surface)}
+@media(max-width:480px){.consulting-experience .co-dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.consulting-experience.co-admin-dashboard .cpa-header{flex-wrap:wrap}.consulting-experience.co-admin-dashboard .cpa-decide>*{flex:1 1 auto}}
+.consulting-experience.co-admin-dashboard .cpa-section{padding:clamp(.8rem,2vw,1.4rem);margin-block:0}
+.consulting-experience .co-dashboard-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1050px){.consulting-experience .co-dashboard-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.consulting-experience .co-stat-card{padding:.7rem}}

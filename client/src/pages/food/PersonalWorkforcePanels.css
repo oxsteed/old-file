@@ -1,0 +1,88 @@
+/* Personal restaurant pay, tips and training. Amounts, statuses and permissions
+   come from the existing employee APIs; these selectors only organize them. */
+.personal-workforce {
+  gap:var(--food-workforce-gap);color:var(--food-ink);min-width:0;overflow-wrap:anywhere;
+}
+.personal-workforce > .food-workforce-heading { margin:0; }
+.personal-workforce .ep-period-card { display:grid;gap:8px; }
+.personal-workforce .ep-period-card .ep-field { margin:0; }
+.personal-workforce .ep-period-card .ep-period-label { color:var(--food-ink);opacity:1;font-weight:650; }
+.personal-workforce .ep-note { color:var(--food-muted);opacity:1;line-height:1.5;font-size:.85rem; }
+.personal-workforce .ep-section { gap:10px;background:var(--food-surface);border-color:var(--food-border);border-radius:12px;min-width:0; }
+.personal-workforce :is(.ep-section h2,.ep-section h3) { margin:0;font-weight:700;color:var(--food-ink); }
+.personal-workforce .ep-finance-hero {
+  display:flex;justify-content:space-between;align-items:flex-start;gap:12px;
+  background:var(--food-bg);border:1px solid var(--food-border);border-radius:8px;padding:14px;
+}
+.personal-workforce .ep-finance-hero > div { display:grid;gap:7px;min-width:0; }
+.personal-workforce .ep-finance-hero h2,.personal-workforce .ep-finance-hero h3 { font-size:.92rem;line-height:1.4; }
+.personal-workforce .ep-finance-hero strong {
+  font-variant-numeric:tabular-nums;font-size:clamp(1.3rem,4.5vw,2rem);font-weight:750;line-height:1.25;
+  overflow-wrap:anywhere;color:var(--food-ink);
+}
+.personal-workforce .ep-currency-tag { flex:0 0 auto;color:var(--food-muted);font-size:.78rem;font-weight:700;border:1px solid var(--food-border);border-radius:6px;padding:4px 7px; }
+.personal-workforce .ep-finance-groups { display:grid;gap:12px;grid-template-columns:minmax(0,1fr); }
+.personal-workforce .ep-finance-group { border:1px solid var(--food-border);border-radius:8px;padding:0 12px;min-width:0; }
+.personal-workforce .ep-row {
+  padding-block:9px;gap:10px;align-items:start;border-block-end:1px solid var(--food-border);min-width:0;
+  font-size:.88rem;line-height:1.5;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+.personal-workforce .ep-row > span:first-child { color:var(--food-muted); }
+.personal-workforce .ep-row > span:last-child { text-align:end;font-variant-numeric:tabular-nums;color:var(--food-ink);font-weight:600;overflow-wrap:anywhere; }
+.personal-workforce .ep-row:last-child { border-bottom:0; }
+.personal-workforce .ep-row-strong { border-block-start:1px solid var(--food-border); }
+.personal-workforce .ep-list { gap:0; }
+.personal-workforce .ep-list-row { min-width:0;gap:10px;padding-block:10px;border-block-end:1px solid var(--food-border); }
+.personal-workforce .ep-list-row:last-child { border-block-end:0; }
+.personal-workforce .ep-record-main { display:grid;min-width:0;gap:6px;align-items:start;flex:1 1 160px; }
+.personal-workforce .ep-record-main .food-workforce-status { justify-self:start; }
+.personal-workforce .ep-stub-amount { font-variant-numeric:tabular-nums;font-weight:650;font-size:.88rem;overflow-wrap:anywhere; }
+.personal-workforce .ep-pay-stub-row button { flex:0 1 auto;min-height:44px; }
+.personal-workforce .ep-tip-declaration > .food-workforce-status { flex-shrink:0; }
+.personal-workforce :is(input,select,textarea) { min-height:44px;min-width:0;width:100%;font-size:16px;border:1px solid var(--food-border);border-radius:8px;background:var(--food-surface);color:var(--food-ink); }
+.personal-workforce :is(button,select,input):focus-visible { outline:2px solid var(--food-accent-text);outline-offset:3px; }
+.personal-workforce .ep-tip-form { display:grid;gap:12px; }
+.personal-workforce .ep-tip-form > button { min-height:44px; }
+.personal-workforce .ep-notice { background:var(--workforce-ok-bg);color:var(--workforce-ok-ink);padding:10px;border-radius:8px; }
+.personal-workforce .ep-empty[role=alert] { background:var(--workforce-error-bg);color:var(--workforce-error-ink);padding:12px;border-radius:8px; }
+@media(min-width:1000px) {
+  .personal-workforce .ep-finance-groups { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+/* Training is personal by default; manager forms retain their existing
+   different authorized content and use the same component primitives. */
+.personal-training { display:grid;gap:14px;min-width:0;color:var(--food-ink);overflow-wrap:anywhere; }
+.personal-training .training-assignment-list { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px; }
+.personal-training .training-assignment { display:flex;flex-direction:column;gap:12px; }
+.personal-training .training-assignment header { display:flex;align-items:flex-start;gap:10px; }
+.personal-training .training-assignment header > svg { color:var(--food-accent-text);flex-shrink:0;margin-top:2px; }
+.personal-training .training-assignment-main { display:grid;justify-items:start;min-width:0;gap:6px; }
+.personal-training .training-assignment-main h3 { font-size:1rem;line-height:1.4;font-weight:750;margin:0; }
+.personal-training .training-assignment > button { margin-block-start:auto;min-height:44px; }
+.personal-training .training-metadata { display:grid;margin:0;padding:0;list-style:none;gap:8px;font-size:.85rem;color:var(--food-muted); }
+.personal-training .training-progress { display:grid;gap:6px;padding:12px;border:1px solid var(--food-border);border-radius:8px;margin-block:12px; }
+.personal-training .training-progress progress { width:100%;height:9px;accent-color:var(--food-action); }
+.personal-training :is(.training-quiz,.training-lesson,.training-result) { padding:clamp(14px,2.8vw,22px);min-width:0; }
+.personal-training .training-lesson > p { line-height:1.65;color:var(--food-muted); }
+.personal-training .training-quiz .fd-ops-form { background:var(--food-bg);border:1px solid var(--food-border);border-radius:8px;min-width:0;margin-block:12px;padding:12px; }
+.personal-training .training-quiz .fd-ops-check { display:flex;gap:9px;align-items:center;padding:8px 10px;min-height:44px;margin-block-start:7px;border:1px solid var(--food-border);border-radius:8px;background:var(--food-surface);line-height:1.5; }
+.personal-training .training-quiz .fd-ops-check:has(:checked) { background:var(--food-accent-bg);border-color:var(--food-action);color:var(--food-accent-text); }
+.personal-training .training-quiz input[type=radio] { accent-color:var(--food-action);flex:0 0 auto; }
+.personal-training :is(button,a.fd-btn,summary) { min-height:44px;min-width:44px; }
+.personal-training .fd-ops-toolbar,.personal-training .fd-settings-actions,.personal-training .fd-row { flex-wrap:wrap;gap:8px; }
+.personal-training .fd-ops-checklists-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+.personal-training :is(.fd-ops-checklist-card,.fd-ops-form,.fd-ops-run-row) { border-color:var(--food-border);background:var(--food-surface);color:var(--food-ink);border-radius:8px;min-width:0; }
+.personal-training .fd-ops-checklist-actions { flex-wrap:wrap;gap:8px; }
+.personal-training :is(.fd-ops-run-row,.training-compliance details) { min-width:0;gap:8px;overflow-wrap:anywhere; }
+.personal-training .training-compliance { display:grid;gap:12px; }
+.personal-training .training-compliance details { border:1px solid var(--food-border);padding:10px;border-radius:8px; }
+.personal-training .training-compliance summary { align-content:center;cursor:pointer; }
+.personal-training .training-compliance .fd-settings-field-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); }
+.personal-training .training-compliance input:not([type=radio]):not([type=checkbox]),.personal-training .fd-field select { min-height:44px;max-width:100%;font-size:16px; }
+.personal-training .training-compliance input[type=file] { width:100%;overflow:hidden; }
+.personal-training .fd-modal { max-height:calc(100dvh - 32px);overflow:auto; }
+@media(max-width:520px) {
+ .personal-workforce .ep-pay-stub-row button { flex:1 1 100%; }
+ .personal-training .fd-ops-run-row { flex-wrap:wrap; }
+ .personal-training .training-quiz .fd-settings-actions button { flex:1 1 auto; }
+}

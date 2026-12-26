@@ -45,8 +45,14 @@ into `build:ci`): icon set completeness/sizes, no text-tile substitute,
 real logo on email/offline/trouble/prerender/About, every PDF on the shared
 asset, animated-logo unknown waits, budget wiring.
 
-## Remaining (queued, not in this checkpoint)
+## Remainder checkpoint (2026-12-22, D-2725..D-2727)
 
-Streaming SSR for prerender shells, skeleton coverage for the remaining
-known-layout spinners, full-variant animated logo placement (brand moment),
-Android splash from the same asset set.
+Prerender documents stream head, SEO shell, then script tail
+(`server/utils/prerenderStream.js`, byte-identical output). Shared
+skeleton primitives (`client/src/components/ui/Skeleton.jsx`) cover
+known-layout waits on Activity, business dashboards and admin guards;
+unknown-layout route/auth guards show the animated logo. The
+full-variant animated logo has its one brand moment on the About hero.
+Remaining: Android splash from the same asset set, and the long tail
+of button-level busy spinners (kept by design) plus page spinners
+outside the migrated surfaces, ratcheted by the brand gate.

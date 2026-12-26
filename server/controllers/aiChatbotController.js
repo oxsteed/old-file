@@ -187,7 +187,7 @@ async function applyDraft(req, res) {
           supportConversationId: String(result.draft.conversation_id),
           messageId: String(result.message.id),
         },
-        action_url: '/support/escalation',
+        action_url: '/support',
         idempotencyKey: `support-ai-message:${result.draft.conversation_id}:${result.message.id}:${result.draft.customer_id}`,
       }).catch((error) => {
         logger.warn('AI support reply notification failed', {

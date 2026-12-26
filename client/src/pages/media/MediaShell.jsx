@@ -17,6 +17,7 @@ import { getCommunities, getMediaBadges, joinCommunity, markMediaCommunitiesSeen
 import { MediaNeighborhoodProvider, useMediaNeighborhood } from './MediaNeighborhoodContext';
 import './MediaStyles.css';
 import './MediaLanding.css';
+import './MediaExperience.css';
 
 const TABS = [
   { path: '/media', key: 'home', Icon: Home },
@@ -46,6 +47,43 @@ function MediaShellContent({ children }) {
   // A successful login may navigate to this same URL with a new history key.
   useEffect(closeLinkModal, [locationKey, closeLinkModal]);
   const navigate = useNavigate();
+  // A keyboard can shrink the visual viewport independently of layout.
+  // Let inputs and the stabilized messaging workspace own that visible area.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const shell = shellRef.current;
+    if (!viewport || !shell) return undefined;
+    const sync = () => {
+      shell.style.setProperty('--media-visible-height', `${viewport.height}px`);
+      shell.style.setProperty('--media-visible-top', `${viewport.offsetTop}px`);
+      const editing = document.activeElement?.matches('input:not([type=button]),textarea,[contenteditable=true]');
+      shell.classList.toggle('media-keyboard-open', Boolean(editing && window.innerHeight - viewport.height > 120 && viewport.scale === 1));
+    };
+    const nav = shell.querySelector('.media-bottom-nav');
+    const header = shell.querySelector('.media-app-header');
+    const measureNav = () => {
+      const height = nav?.getBoundingClientRect().height;
+      if (height > 0) shell.style.setProperty('--media-nav-height', `${Math.ceil(height)}px`);
+      const headerHeight = header?.getBoundingClientRect().height;
+      if (headerHeight > 0) shell.style.setProperty('--media-header-height', `${Math.ceil(headerHeight)}px`);
+    };
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(measureNav) : null;
+    if (nav) observer?.observe(nav);
+    if (header) observer?.observe(header);
+    measureNav();
+    sync();
+    viewport.addEventListener('resize', sync);
+    viewport.addEventListener('scroll', sync);
+    document.addEventListener('focusin', sync);
+    document.addEventListener('focusout', sync);
+    return () => {
+      observer?.disconnect();
+      viewport.removeEventListener('resize', sync);
+      viewport.removeEventListener('scroll', sync);
+      document.removeEventListener('focusin', sync);
+      document.removeEventListener('focusout', sync);
+    };
+  }, []);
   const currentPath = pathname.replace(/\/+$/, '') || '/';
   const isFeedPage = currentPath === '/media';
   const isComposePage = currentPath === '/media/compose';
@@ -199,7 +237,7 @@ function MediaShellContent({ children }) {
           <Link className="media-saved-link" to="/media/creator"><Briefcase size={23} />{t('media.creator.title')}</Link>
           {!user && <section className="media-rail-join media-reference-card"><h2>{t('media.landing.joinCommunity')}</h2><p>{t('media.landing.joinDescription')}</p><Link className="media-primary-button" to="/join">{t('media.landing.createAccount')}</Link></section>}
         </div></aside>
-        <div className="media-content">{children}</div>
+        <div className="media-content" key={currentPath}>{children}</div>
         <aside className="media-discovery" aria-label={t('media.shell.discover')}><div className="media-rail-sticky">
           {user ? <>
             <section className="media-reference-card media-neighborhood-card"><h2>{t('media.landing.yourNeighborhood')}</h2><p>{label}</p><button type="button" className="media-discovery-card-link" onClick={openLocation} data-track="ui.c4f38e2448.5">{t('media.landing.changeLocation')}</button></section>
@@ -227,5 +265,5 @@ function MediaShellContent({ children }) {
 
 export default function MediaShell({ children }) {
   const { user } = useAuth();
-  return <MediaNeighborhoodProvider user={user}><MediaShellContent>{children}</MediaShellContent></MediaNeighborhoodProvider>;
+  return <MediaNeighborhoodProvider key={user?.id || "guest"} user={user}><MediaShellContent>{children}</MediaShellContent></MediaNeighborhoodProvider>;
 }

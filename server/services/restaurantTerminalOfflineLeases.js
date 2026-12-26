@@ -276,12 +276,19 @@ async function queueDepth({restaurantId,locationIds=null}){
 }
 
 async function listOpen({restaurantId,locationIds=null}){
-  const scope=locationIds?' AND location_id=ANY($2::bigint[])':'';
+  const paymentScope=locationIds?' AND p.location_id=ANY($2::bigint[])':'';
+  const permitScope=locationIds?' AND location_id=ANY($2::bigint[])':'';
   const args=locationIds?[restaurantId,locationIds]:[restaurantId];
-  const {rows:payments}=await pool.query(`SELECT offline_id,location_id,screen_ticket_id,food_order_id,provider_payment_intent_id,amount_cents,collected_at,status,review_reasons,created_at
-    FROM restaurant_terminal_offline_payments WHERE restaurant_id=$1 AND status IN ('recorded','requires_reconciliation')${scope} ORDER BY created_at LIMIT 200`,args);
-  const {rows:permits}=await pool.query(`SELECT id,location_id,food_order_id,provider_payment_intent_id,amount_cents,status,expires_at,lease_id
-    FROM restaurant_terminal_offline_permits WHERE restaurant_id=$1 AND status IN ('issued','forwarded','requires_reconciliation') AND expires_at<NOW()${scope} ORDER BY expires_at LIMIT 200`,args);
+  // The lease records the collection currency, which can differ from the
+  // restaurant's current currency. Keep inconsistent/missing lease joins in
+  // the review queue, but never borrow currency from another store or tenant.
+  const {rows:payments}=await pool.query(`SELECT p.offline_id,p.location_id,p.screen_ticket_id,p.food_order_id,p.provider_payment_intent_id,
+    p.amount_cents,l.currency_code,p.collected_at,p.status,p.review_reasons,p.created_at
+    FROM restaurant_terminal_offline_payments p
+    LEFT JOIN restaurant_terminal_offline_leases l ON l.id=p.lease_id AND l.restaurant_id=p.restaurant_id AND l.location_id=p.location_id
+    WHERE p.restaurant_id=$1 AND p.status IN ('recorded','requires_reconciliation')${paymentScope} ORDER BY p.created_at LIMIT 200`,args);
+  const {rows:permits}=await pool.query(`SELECT id,location_id,food_order_id,provider_payment_intent_id,amount_cents,currency_code,status,expires_at,lease_id
+    FROM restaurant_terminal_offline_permits WHERE restaurant_id=$1 AND status IN ('issued','forwarded','requires_reconciliation') AND expires_at<NOW()${permitScope} ORDER BY expires_at LIMIT 200`,args);
   return {payments,permits};
 }
 

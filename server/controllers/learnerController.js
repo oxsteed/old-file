@@ -56,7 +56,7 @@ async function getLearnerState(req, res, next) {
     return res.json(state);
   } catch (err) {
     logger.error('Error loading learner state', { error: err });
-    return next(new AppError('Failed to load learning state', 500, 'learner_state_failed'));
+    return next(new AppError('Failed to load learning state', 500, 'learner_state_failed', { cause: err }));
   }
 }
 
@@ -71,7 +71,7 @@ async function getLearnerProgress(req, res, next) {
     return res.json(progress);
   } catch (err) {
     logger.error('Error loading learner progress', { error: err });
-    return next(new AppError('Failed to load learning progress', 500, 'learner_progress_failed'));
+    return next(new AppError('Failed to load learning progress', 500, 'learner_progress_failed', { cause: err }));
   }
 }
 
@@ -81,7 +81,7 @@ async function listLearnerGoals(req, res, next) {
     return res.json({ goals: rows.map(learner.serializeGoal) });
   } catch (err) {
     logger.error('Error listing learner goals', { error: err });
-    return next(new AppError('Failed to list learning goals', 500, 'learner_goals_failed'));
+    return next(new AppError('Failed to list learning goals', 500, 'learner_goals_failed', { cause: err }));
   }
 }
 
@@ -184,7 +184,7 @@ async function createLearnerGoal(req, res, next) {
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Error creating learner goal', { error: err });
-    return next(new AppError('Failed to create learning goal', 500, 'learner_goal_failed'));
+    return next(new AppError('Failed to create learning goal', 500, 'learner_goal_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -241,7 +241,7 @@ async function selectLearnerGoal(req, res, next) {
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Error selecting learner goal', { error: err });
-    return next(new AppError('Failed to select learning goal', 500, 'learner_goal_failed'));
+    return next(new AppError('Failed to select learning goal', 500, 'learner_goal_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -262,7 +262,7 @@ async function archiveLearnerGoal(req, res, next) {
     return res.json({ goal: learner.serializeGoal({ ...rows[0], program_slug: goal.program_slug, program_category: goal.program_category }) });
   } catch (err) {
     logger.error('Error archiving learner goal', { error: err });
-    return next(new AppError('Failed to archive learning goal', 500, 'learner_goal_failed'));
+    return next(new AppError('Failed to archive learning goal', 500, 'learner_goal_failed', { cause: err }));
   }
 }
 
@@ -282,7 +282,7 @@ async function getBaseline(req, res, next) {
     });
   } catch (err) {
     logger.error('Error loading skill baseline', { error: err });
-    return next(new AppError('Failed to load skill baseline', 500, 'learner_baseline_failed'));
+    return next(new AppError('Failed to load skill baseline', 500, 'learner_baseline_failed', { cause: err }));
   }
 }
 
@@ -307,7 +307,7 @@ async function upsertBaseline(req, res, next) {
     return res.json({ baseline: { skillName: rows[0].skill_name, level: rows[0].level } });
   } catch (err) {
     logger.error('Error saving skill baseline', { error: err });
-    return next(new AppError('Failed to save skill baseline', 500, 'learner_baseline_failed'));
+    return next(new AppError('Failed to save skill baseline', 500, 'learner_baseline_failed', { cause: err }));
   }
 }
 
@@ -326,7 +326,7 @@ async function deleteBaseline(req, res, next) {
     return res.json({ deleted: { skillName: rows[0].skill_name } });
   } catch (err) {
     logger.error('Error deleting skill baseline', { error: err });
-    return next(new AppError('Failed to delete skill baseline', 500, 'learner_baseline_failed'));
+    return next(new AppError('Failed to delete skill baseline', 500, 'learner_baseline_failed', { cause: err }));
   }
 }
 
@@ -345,7 +345,7 @@ async function getSkillVocabulary(req, res, next) {
     });
   } catch (err) {
     logger.error('Error loading skill vocabulary', { error: err });
-    return next(new AppError('Failed to load skill vocabulary', 500, 'learner_skills_failed'));
+    return next(new AppError('Failed to load skill vocabulary', 500, 'learner_skills_failed', { cause: err }));
   }
 }
 
@@ -406,7 +406,7 @@ async function getLearnerGuide(req, res, next) {
     });
   } catch (err) {
     logger.error('Error loading learner guide', { error: err });
-    return next(new AppError('Failed to load guide', 500, 'learner_guide_failed'));
+    return next(new AppError('Failed to load guide', 500, 'learner_guide_failed', { cause: err }));
   }
 }
 
@@ -447,7 +447,7 @@ async function listGuidePrerequisites(req, res, next) {
     });
   } catch (err) {
     logger.error('Error listing guide prerequisites', { error: err });
-    return next(new AppError('Failed to list prerequisites', 500, 'prerequisites_failed'));
+    return next(new AppError('Failed to list prerequisites', 500, 'prerequisites_failed', { cause: err }));
   }
 }
 
@@ -537,7 +537,7 @@ async function addGuidePrerequisite(req, res, next) {
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Error adding guide prerequisite', { error: err });
-    return next(new AppError('Failed to add prerequisite', 500, 'prerequisites_failed'));
+    return next(new AppError('Failed to add prerequisite', 500, 'prerequisites_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -561,7 +561,7 @@ async function deleteGuidePrerequisite(req, res, next) {
     });
   } catch (err) {
     logger.error('Error deleting guide prerequisite', { error: err });
-    return next(new AppError('Failed to delete prerequisite', 500, 'prerequisites_failed'));
+    return next(new AppError('Failed to delete prerequisite', 500, 'prerequisites_failed', { cause: err }));
   }
 }
 
@@ -577,7 +577,7 @@ async function getLearnerLanguages(req, res, next) {
     return res.json({ languages });
   } catch (err) {
     logger.error('Error loading learner languages', { error: err });
-    return next(new AppError('Failed to load languages', 500, 'learner_languages_failed'));
+    return next(new AppError('Failed to load languages', 500, 'learner_languages_failed', { cause: err }));
   }
 }
 
@@ -624,7 +624,7 @@ async function putLearnerLanguages(req, res, next) {
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     logger.error('Error saving learner languages', { error: err });
-    return next(new AppError('Failed to save languages', 500, 'learner_languages_failed'));
+    return next(new AppError('Failed to save languages', 500, 'learner_languages_failed', { cause: err }));
   } finally {
     client.release();
   }
@@ -643,7 +643,7 @@ async function adminListSkillGoalMappings(req, res, next) {
     return res.json({ mappings });
   } catch (err) {
     logger.error('Error listing skill goal mappings', { error: err });
-    return next(new AppError('Failed to list skill goal mappings', 500, 'skill_goal_mappings_failed'));
+    return next(new AppError('Failed to list skill goal mappings', 500, 'skill_goal_mappings_failed', { cause: err }));
   }
 }
 
@@ -696,7 +696,7 @@ async function adminUpsertSkillGoalMapping(req, res, next) {
     });
   } catch (err) {
     logger.error('Error saving skill goal mapping', { error: err });
-    return next(new AppError('Failed to save skill goal mapping', 500, 'skill_goal_mappings_failed'));
+    return next(new AppError('Failed to save skill goal mapping', 500, 'skill_goal_mappings_failed', { cause: err }));
   }
 }
 
@@ -716,7 +716,7 @@ async function adminDeleteSkillGoalMapping(req, res, next) {
     return res.json({ deleted: true });
   } catch (err) {
     logger.error('Error deleting skill goal mapping', { error: err });
-    return next(new AppError('Failed to delete skill goal mapping', 500, 'skill_goal_mappings_failed'));
+    return next(new AppError('Failed to delete skill goal mapping', 500, 'skill_goal_mappings_failed', { cause: err }));
   }
 }
 

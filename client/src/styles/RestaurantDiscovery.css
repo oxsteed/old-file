@@ -165,3 +165,125 @@
 @media (prefers-reduced-motion: reduce) {
   .rd-page *, .rd-page *::before, .rd-page *::after { animation: none !important; transition: none !important; }
 }
+
+/* Customer discovery system: compact editorial header, shared actual
+   restaurant cards, and a truck-specific directory using the same surfaces. */
+.food-experience.rd-page {
+  --rd-paper: var(--food-bg, var(--color-bg));
+  --rd-surface: var(--food-surface, var(--color-surface));
+  --rd-ink: var(--food-ink, var(--color-text));
+  --rd-muted: var(--food-muted, var(--color-text-muted));
+  --rd-line: var(--food-border, var(--color-border));
+  --rd-accent: var(--food-action, var(--color-action));
+  --rd-soft: var(--food-accent-bg, var(--color-surface-2));
+  --rd-width: 1328px;
+  --rd-gutter: 32px;
+}
+.food-experience.rd-page.fd-home-page .fd-home-hero { background: transparent; padding: 32px 0 20px; }
+.food-experience.rd-page .fd-home-hero-inner { grid-template-columns: 1fr 1fr; gap: 16px 32px; align-items: center; }
+.food-experience.rd-page .fd-home-hero-title { font-family: var(--food-display, var(--font-display)); font-size: clamp(32px, 3.55vw, 50px); font-weight: 700; line-height: 1.12; margin: 15px 0 12px; }
+.food-experience.rd-page .fd-home-hero-title em { color: inherit; font: inherit; display: inline; }
+.food-experience.rd-page .rd-hero-copy .fd-home-hero-sub { font-size: clamp(15px, 1.4vw, 19px); margin: 0; }
+.food-experience.rd-page .rd-eyebrow { color: var(--food-accent-text, var(--rd-accent)); letter-spacing: .05em; font-size: 13px; }
+.rd-hero-photo { display:block; width:100%; height: 204px; object-fit: cover; border-radius:12px; }
+.rd-search-row { grid-column: 1 / -1; display: flex; align-items: flex-start; gap: 18px; min-width: 0; flex-wrap: wrap; }
+.rd-search-row .fd-home-searchbar { flex: 1 1 380px; }
+.rd-search-row .rd-search-tools { flex: 0 1 auto; margin:0; align-items:center; gap:10px; }
+.rd-search-row .rd-location-row { display:flex; align-items:center; gap:8px; }
+.food-experience.rd-page .rd-location-row .fd-home-near-btn,
+.food-experience.rd-page .rd-search-tools > button { background:var(--rd-surface); color:var(--rd-ink); border:1px solid var(--rd-line); border-radius:8px; padding-inline:14px; min-height:48px; font-size:14px; font-weight:600; }
+.rd-search-row .rd-location-row > span { max-width: 130px; font-size:11px; }
+.rd-search-row .rd-clear-location { min-height:44px; padding: 4px 6px; }
+.food-experience.rd-page .fd-home-searchbar { min-height:50px; border-radius:8px; padding:4px; box-shadow:none; }
+.food-experience.rd-page .fd-home-searchbar .sd-input { min-height:44px; font-size:16px; }
+.food-experience.rd-page .fd-home-search-btn { border-radius:8px; min-width:100px; min-height:44px; }
+.rd-controls { width:calc(100% - 2 * var(--rd-gutter)); max-width: var(--rd-width); margin:0 auto; border-top:1px solid var(--rd-line); padding:16px 0 22px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.rd-select { display:flex; align-items:center; gap:6px; color:var(--rd-muted); font-size:13px; font-weight:600; }
+.rd-select select, .rd-filter-button { min-height:44px; border:1px solid var(--rd-line); background:var(--rd-surface); color:var(--rd-ink); border-radius:8px; padding:8px 12px; font:inherit; font-size:14px; cursor:pointer; }
+.rd-filter-modes { display:flex; flex-wrap:wrap; gap:8px; }
+.rd-filter-button { display:inline-flex; align-items:center; justify-content:center; gap:7px; font-weight:600; }
+.rd-filter-button[aria-pressed="true"], .rd-filter-button[aria-expanded="true"] { background:var(--food-ink, var(--rd-ink)); color:var(--food-bg, var(--rd-paper)); border-color:transparent; }
+.rd-sort { margin-inline-start:auto; }
+.food-experience.rd-page .rd-browse-heading { padding: 12px 0 18px; border:0; align-items:center; }
+.food-experience.rd-page .rd-browse-heading h2 { margin:0; color:var(--rd-ink); font-family:var(--food-display, var(--font-display)); font-size:clamp(27px, 3vw, 38px); font-weight:700; line-height:1.2; }
+.rd-result-count { font:inherit; color:var(--rd-muted); font-size:14px; }
+.food-experience.rd-page .fd-home-content { padding-top:0; }
+.food-experience.rd-page .fd-grid { grid-template-columns:repeat(auto-fill, minmax(min(100%, 255px), 1fr)); gap:16px; }
+.food-experience.rd-page .fd-card { padding:0; overflow:hidden; border-radius:12px; box-shadow:0 3px 10px #00000008; gap:0; }
+.food-experience.rd-page .fd-card:hover { transform:translateY(-2px); }
+.food-experience.rd-page .fd-card-cover, .food-experience.rd-page .fd-skeleton-cover { width:100%; margin:0; height:auto; aspect-ratio: 1.93; border-radius:0; }
+.food-experience.rd-page .fd-card-cover-placeholder { display:grid; place-items:center; color:var(--rd-accent); }
+.food-experience.rd-page .fd-card-body { display:flex; flex-direction:column; gap:5px; padding:14px; }
+.food-experience.rd-page .fd-card h3 { font-family:var(--food-display, var(--font-display)); line-height:1.2; font-size:23px; font-weight:700; overflow-wrap:anywhere; }
+.food-experience.rd-page .fd-card-cuisines { font-size:14px; color:var(--rd-muted); line-height:1.4; margin:0; }
+.food-experience.rd-page .fd-card-hours { display:flex; align-items:center; gap:7px; margin:2px 0; font-size:13px; }
+.rd-status-dot { width:9px; height:9px; flex-shrink:0; border-radius:50%; background:#16803b; }
+.rd-status-dot--muted { background:var(--rd-muted); }
+.rd-fulfillment-tags { display:flex; gap:6px; flex-wrap:wrap; margin:3px 0; }
+.rd-fulfillment-tags span { font-size:12px; border:1px solid var(--rd-line); color:var(--rd-ink); border-radius:6px; padding:5px 8px; }
+.food-experience.rd-page .fd-card-not-orderable { opacity:1; }
+.food-experience.rd-page .fd-card-not-orderable .rd-card-cta { background:var(--rd-surface); color:var(--rd-ink); border:1px solid var(--rd-line); }
+.rd-card-bottom { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; padding-top:9px; margin-top:auto; }
+.rd-card-bottom .fd-card-meta-row { margin:0; }
+.rd-card-cta { margin-inline-start:auto; display:inline-flex; align-items:center; justify-content:center; gap:3px; border-radius:8px; background:var(--food-action, var(--rd-accent)); color:var(--food-on-action, #fff); min-height:44px; padding:8px 10px; font-size:13px; font-weight:650; }
+.food-experience.rd-page .fd-card-meta { line-height:1.4; }
+.rd-directory-links { max-width:var(--rd-width); width:calc(100% - 2 * var(--rd-gutter)); margin:20px auto; display:grid; grid-template-columns:1fr 1fr; border-block:1px solid var(--rd-line); }
+.rd-directory-links a { display:flex; align-items:center; padding:18px; gap:15px; min-height:64px; text-decoration:none; }
+.rd-directory-links a + a { border-inline-start:1px solid var(--rd-line); }
+.rd-directory-links a > svg:first-child { color:var(--rd-accent); flex:none; }
+.rd-directory-links a > svg:last-child { flex:none; margin-inline-start:auto; }
+.rd-directory-links strong, .rd-directory-links small { display:block; }
+.rd-directory-links small { color:var(--rd-muted); font-size:13px; line-height:1.4; margin-top:3px; }
+.rd-page > .rd-platform-note { max-width:var(--rd-width); width:calc(100% - 2 * var(--rd-gutter)); margin:16px auto 0; }
+.rd-truck-hero,.rd-truck-content { max-width:var(--rd-width); width:calc(100% - 2 * var(--rd-gutter)); margin: 0 auto 24px; }
+.rd-truck-hero { padding:32px 0 8px; display:grid; grid-template-columns: 1fr minmax(180px, 35%); gap:28px; align-items:center; }
+.rd-truck-hero h1 { font-family:var(--food-display, var(--font-display)); font-size:clamp(32px, 4vw, 50px); font-weight:700; line-height:1.12; margin:12px 0; }
+.rd-truck-hero p:not(.rd-eyebrow) { font-size:16px; color:var(--rd-muted); max-width:650px; line-height:1.6; }
+.rd-truck-art { min-height:164px; border:1px solid var(--rd-line); border-radius:12px; background:var(--rd-soft); display:grid; place-items:center; color:var(--rd-accent); }
+.rd-truck-search { width:100%; margin:0 0 20px!important; }
+.rd-truck-search > svg { margin-inline:10px 3px; flex:none; color:var(--rd-muted); }
+.rd-truck-search input { flex:1; min-width:0; min-height:44px; border:0; background:transparent; color:var(--rd-ink); padding:5px; font:inherit; font-size:16px; }
+.rd-truck-content .fd-home-empty { width:100%; margin:0; }
+@media (max-width: 1000px) {
+  .rd-search-row .rd-search-tools { flex:1 1 100%; }
+  .rd-sort { margin-inline-start:0; }
+}
+@media (max-width: 640px) {
+  .food-experience.rd-page { --rd-gutter:16px; }
+  .food-experience.rd-page.fd-home-page .fd-home-hero { padding:20px 0 12px; }
+  .food-experience.rd-page .fd-home-hero-inner { grid-template-columns:1fr; gap:12px; }
+  .rd-hero-photo { height:112px; }
+  .rd-search-row { gap:8px; }
+  .rd-search-row .rd-search-tools { justify-content:space-between; }
+  .rd-search-row .rd-location-row { display:contents; }
+  .rd-search-row .rd-location-row > span { max-width:none; order:3; flex-basis:100%; }
+  .food-experience.rd-page .rd-location-row .fd-home-near-btn,
+  .food-experience.rd-page .rd-search-tools > button { min-height:44px; padding-inline:10px; margin:0; }
+  .rd-controls { padding:12px 0; gap:8px; }
+  .rd-filter-modes { flex-basis:100%; }
+  .rd-select select, .rd-filter-button { font-size:13px; padding:8px 9px; }
+  .rd-sort { flex-wrap:wrap; }
+  .food-experience.rd-page .rd-browse-heading { gap:5px; padding:14px 0; }
+  .rd-directory-links { grid-template-columns:1fr; }
+  .rd-directory-links a + a { border-inline-start:0; border-top:1px solid var(--rd-line); }
+  .rd-truck-hero { grid-template-columns:1fr; gap:12px; padding-top:20px; }
+  .rd-truck-art { display:none; }
+}
+.food-experience.rd-page .rd-controls .fd-discovery-toolbar { padding:0; display:flex; gap:10px; align-items:center; justify-content:flex-start; width:100%; margin:0; background:transparent; border:0; }
+.food-experience.rd-page .rd-browse-heading .fd-discovery-summary { color:var(--rd-muted); font-size:14px; }
+.food-experience.rd-page .rd-location-error { grid-column:1 / -1; }
+.food-experience.rd-page .rd-search-row .fd-home-searchbar { min-width:0; }
+.food-experience.rd-page .rd-select { min-width:0; max-width:100%; }
+.food-experience.rd-page .rd-select select { min-width:0; max-width:100%; }
+.food-experience.rd-page .rd-filter-button { max-width:100%; overflow-wrap:anywhere; }
+.food-experience.rd-page .rd-truck-search input,
+.food-experience.rd-page .rd-truck-search input:focus { background:transparent; color:var(--rd-ink); border:0; backdrop-filter:none; }
+.food-experience.rd-page .rd-truck-search input::placeholder { color:var(--rd-muted); }
+.food-experience.rd-page .rd-card-cta svg,
+.food-experience.rd-page .rd-directory-links svg:last-child,
+.food-experience.rd-page .rd-truck-hero .fd-btn svg { flex-shrink:0; }
+[dir="rtl"] .food-experience.rd-page :is(.rd-card-cta,.rd-directory-links a) svg:last-child { transform:scaleX(-1); }
+@media(max-width:360px) {
+  .food-experience.rd-page .fd-home-search-btn { min-width:74px; padding-inline:9px; }
+  .food-experience.rd-page .rd-select select { max-width:100%; }
+}

@@ -334,13 +334,20 @@ describe('franchise reports backend', () => {
       .mockResolvedValueOnce({ rows: [{ code: 'analytics.view_financial' }] })
       .mockResolvedValueOnce({ rows: [{ adjustment_type: 'waste', events: '4', total_qty: '9.5' }] })
       .mockResolvedValueOnce({ rows: [{ item_name: 'Milk', events: '3', wasted_qty: '6' }] })
-      .mockResolvedValueOnce({ rows: [{ low_count: '2', out_count: '1' }] });
+      .mockResolvedValueOnce({ rows: [{ low_count: '2', out_count: '1' }] })
+      .mockResolvedValueOnce({ rows: [{ in_transit_count: 3, in_transit_quantity: '12.5', overdue_count: 1, discrepancy_quantity: '2' }] })
+      .mockResolvedValueOnce({ rows: [{ restock_events: 2, restocked_dish_units: 5 }] });
     const res = await request(app()).get(`/api/restaurants/${RESTAURANT_ID}/reports/inventory`);
     expect(res.status).toBe(200);
     expect(res.body.by_type[0].adjustment_type).toBe('waste');
     expect(res.body.top_waste[0].item_name).toBe('Milk');
     expect(res.body.low_stock_count).toBe(2);
     expect(res.body.out_of_stock_count).toBe(1);
+    expect(res.body.in_transit_count).toBe(3);
+    expect(res.body.in_transit_quantity).toBe(12.5);
+    expect(res.body.in_transit_overdue_count).toBe(1);
+    expect(res.body.transfer_discrepancy_quantity).toBe(2);
+    expect(res.body.refund_restocked_dish_units).toBe(5);
   });
 
   test('operationsSummary aggregates checklists, audits, and training', async () => {

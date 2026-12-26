@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { subscribeNewsletter } from '../api/newsletter';
 import './NewsletterSignup.css';
 
@@ -76,7 +77,10 @@ export default function NewsletterSignup() {
       {status === 'error' && errorMessage && (
         <p className="newsletter-signup__error" role="alert">{errorMessage}</p>
       )}
-      <p className="newsletter-signup__fineprint">{t('newsletter.noSpam')}</p>
+      <p className="newsletter-signup__fineprint">
+        {t('newsletter.noSpam')}{' '}
+        <Link to="/privacy" className="newsletter-signup__privacy-link">{t('newsletter.privacyLink')}</Link>
+      </p>
     </div>
   );
 }

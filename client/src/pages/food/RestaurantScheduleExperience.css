@@ -1,0 +1,101 @@
+/* Employee schedule, availability, swaps and append-only ledger. Only
+   these opted-in personal panels, and the restaurant shift console, use it. */
+.ep-scheduling { min-width:0; color:var(--food-ink,var(--color-text)); }
+.ep-scheduling :is(.ep-section,.ep-upcoming-shift) {
+  border:1px solid var(--food-border,var(--color-border));
+  border-radius:12px; background:var(--food-surface,var(--color-surface)); min-width:0;
+  padding:14px;
+}
+.ep-scheduling .ep-schedule-heading h2,.ep-scheduling > .food-workforce-heading { margin:0 0 6px; font-size:clamp(1.65rem,3.1vw,2.3rem); line-height:1.15; }
+.ep-scheduling :is(.ep-note,.ep-empty) { opacity:1; color:var(--food-muted,var(--color-text-muted)); line-height:1.5; overflow-wrap:anywhere; }
+.ep-scheduling .ep-upcoming-shift { display:flex; align-items:flex-start; gap:12px; background:var(--food-accent-bg,var(--color-primary-bg)); border-color:color-mix(in srgb,var(--food-brand,var(--color-primary)) 32%,var(--food-border,var(--color-border))); }
+.ep-upcoming-shift > svg { flex:none; color:var(--food-accent-text,var(--color-primary)); margin-top:2px; }
+.ep-upcoming-shift > div { min-width:0; }
+.ep-upcoming-shift p { font-weight:700; color:var(--food-accent-text,var(--color-primary)); margin:0 0 4px; font-size:14px; }
+.ep-upcoming-shift strong { display:block; font-size:17px; line-height:1.4; }
+.ep-upcoming-shift span { display:flex; flex-wrap:wrap; gap:5px 8px; align-items:center; margin-top:4px; font-size:13px; color:var(--food-muted,var(--color-text-muted)); }
+.ep-scheduling .ep-week-card { gap:10px; }
+.ep-week-heading { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.ep-week-heading h3 { margin:0; font-size:19px; }
+.ep-week-heading p { margin:3px 0 0; color:var(--food-muted,var(--color-text-muted)); font-size:14px; }
+.ep-week-nav { display:flex; gap:6px; }
+.ep-week-nav .fd-btn { width:44px; height:44px; padding:0; }
+[dir=rtl] .ep-week-nav svg { transform:scaleX(-1); }
+.ep-week-rows { display:grid; border:1px solid var(--food-border,var(--color-border)); border-radius:10px; overflow:clip; }
+.ep-week-day { display:grid; grid-template-columns:minmax(100px, 30%) minmax(0,1fr); gap:12px; padding:12px; border-block-end:1px solid var(--food-border,var(--color-border)); min-width:0; }
+.ep-week-day:last-child { border:0; }
+.ep-week-day--today { background:var(--food-accent-bg,var(--color-primary-bg)); }
+.ep-week-date { display:flex; flex-direction:column; align-items:flex-start; gap:4px; font-size:14px; min-width:0; overflow-wrap:anywhere; }
+.ep-week-date small { color:var(--food-accent-text,var(--color-primary)); font-weight:650; }
+.ep-week-day > .ep-note { margin:0; }
+.ep-week-day .ep-list { gap:8px; min-width:0; border-inline-start:1px solid var(--food-border,var(--color-border)); padding-inline-start:12px; }
+.ep-week-day .ep-shift-row { display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-width:0; }
+.ep-week-day .ep-shift-row + .ep-shift-row { border-block-start:1px solid var(--food-border,var(--color-border)); padding-block-start:8px; }
+.ep-shift-detail { display:grid; gap:4px; min-width:0; }
+.ep-shift-detail strong { font-size:16px; line-height:1.4; }
+.ep-shift-detail > span { color:var(--food-muted,var(--color-text-muted)); font-size:13px; line-height:1.4; overflow-wrap:anywhere; margin:0; }
+.ep-timezone { font-variant-numeric:tabular-nums; }
+.ep-shift-evidence { display:flex; flex-wrap:wrap; align-items:center; gap:5px; min-width:0; }
+.ep-shift-evidence .ep-status { white-space:normal; border-radius:6px; overflow-wrap:anywhere; max-width:100%; }
+.ep-shift-evidence .fd-btn { min-height:44px; }
+.ep-week-all { align-self:flex-start; }
+.ep-schedule-links { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.ep-schedule-links .fd-btn { min-height:44px; text-align:center; display:flex; align-items:center; justify-content:center; gap:8px; white-space:normal; }
+.ep-schedule-empty { display:flex; align-items:center; justify-content:center; gap:10px; }
+.ep-availability .ep-week-availability { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.ep-availability-status { font-size:14px; color:var(--food-muted,var(--color-text-muted)); padding:12px; border:1px solid var(--food-border,var(--color-border)); border-radius:8px; background:var(--food-surface,var(--color-surface)); margin:0; }
+.ep-availability .ep-week-availability h3,.ep-swap-title,.ep-ledger-heading { display:flex; align-items:center; gap:8px; font-size:16px; margin:0 0 6px; }
+.ep-availability .ep-week-availability h3 svg,.ep-ledger-heading svg,.ep-swap-title svg { flex:none; color:var(--food-accent-text,var(--color-primary)); }
+.ep-availability .ep-window-row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; border-block-end:1px solid var(--food-border,var(--color-border)); padding-block:8px; }
+.ep-availability .ep-window-row .fd-btn { grid-column:1/-1; justify-self:end; }
+.ep-scheduling .ep-field { min-width:0; gap:5px; }
+.ep-scheduling .ep-field :is(input,select) { width:100%; min-height:44px; min-width:0; max-width:100%; background:var(--food-surface,var(--color-surface)); border:1px solid var(--food-border,var(--color-border)); color:var(--food-ink,var(--color-text)); font-size:16px; }
+.ep-scheduling .fd-btn { min-height:44px; max-width:100%; }
+.ep-availability .ep-availability-actions { display:flex; justify-content:flex-end; }
+.ep-availability-actions .fd-btn { min-height:48px; }
+.ep-swaps .ep-form { padding:2px 0; }
+.ep-swaps .ep-list { gap:0; }
+.ep-swaps .ep-list-row,.ep-ledger .ep-list-row { border-block-end:1px solid var(--food-border,var(--color-border)); padding-block:12px; }
+.ep-swaps .ep-list-row:last-child,.ep-ledger .ep-list-row:last-child { border:0; }
+.ep-swap-detail,.ep-ledger-detail { display:grid; gap:4px; flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
+.ep-swap-detail strong,.ep-ledger-detail strong { display:flex; gap:7px; align-items:center; line-height:1.4; }
+.ep-swap-detail strong svg,.ep-ledger-detail strong svg { flex:none; color:var(--food-muted,var(--color-text-muted)); }
+.ep-ledger .ep-ledger-dispute-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; background:var(--food-bg,var(--color-bg)); padding:12px; border:1px solid var(--food-border,var(--color-border)); border-radius:8px; flex-basis:100%; width:100%; min-width:0; }
+.ep-ledger .ep-ledger-dispute-form .ep-field { grid-column:1/-1; }
+
+/* G56 is reused by other business modules. Scope these overrides to the
+   restaurant shift console itself, not shared .g56-panel globally. */
+.restaurant-shift-console.food-experience { background:var(--food-bg); border:1px solid var(--food-border); color:var(--food-ink); padding:14px; }
+.restaurant-shift-console > div { background:var(--food-surface); border:1px solid var(--food-border); border-radius:12px; padding:14px; margin:12px 0; min-width:0; }
+.restaurant-shift-console :is(h3,h4) { color:var(--food-ink); font-weight:700; margin-block:8px; }
+.restaurant-shift-console h3 { font-size:1.35rem; }
+.restaurant-shift-console h4 { display:flex; flex-wrap:wrap; gap:7px; align-items:center; font-size:1.05rem; }
+.restaurant-shift-console h4 svg { flex:none; color:var(--food-accent-text); }
+.restaurant-shift-console :is(.g56-muted,.g56-note) { color:var(--food-muted); font-size:.9rem; line-height:1.5; }
+.restaurant-shift-console .g56-error { color:var(--workforce-error-ink); background:var(--workforce-error-bg); border-radius:8px; padding:8px; overflow-wrap:anywhere; }
+.restaurant-shift-console .g56-ok { color:var(--workforce-ok-ink); background:var(--workforce-ok-bg); border-radius:8px; padding:8px; }
+.restaurant-shift-console .g56-list { padding:0; }
+.restaurant-shift-console .g56-list li { padding:10px 0; border-color:var(--food-border); overflow-wrap:anywhere; }
+.restaurant-shift-console .g56-row { display:flex; align-items:flex-end; gap:10px; min-width:0; margin-block:8px; }
+.restaurant-shift-console .g56-row label { min-width:0; flex:1 1 140px; font-size:14px; font-weight:600; }
+.restaurant-shift-console :is(input:not([type=checkbox]),select,textarea) { min-height:44px; max-width:100%; min-width:0; border:1px solid var(--food-border); background:var(--food-surface); color:var(--food-ink); border-radius:8px; padding:8px; font-size:16px; }
+.restaurant-shift-console button { min-height:44px; min-width:44px; max-width:100%; background:var(--food-surface); color:var(--food-ink); border:1px solid var(--food-border); border-radius:8px; padding:8px 12px; font:inherit; font-weight:600; overflow-wrap:anywhere; }
+.restaurant-shift-console button[type=submit] { background:var(--food-action); color:var(--food-on-action); border-color:transparent; }
+.restaurant-shift-console button:disabled { opacity:.55; cursor:not-allowed; }
+.restaurant-shift-console label:has(input[type=checkbox]) { min-height:44px; display:flex; flex-direction:row; align-items:center; gap:8px; }
+.restaurant-shift-console input[type=checkbox] { width:20px; height:20px; flex:none; }
+.restaurant-shift-console .restaurant-shift-current { display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding:12px; border-radius:8px; color:var(--workforce-ok-ink); background:var(--workforce-ok-bg); }
+.restaurant-shift-current p { margin:2px 0 0; }
+.restaurant-shift-console :is(button,input,select):focus-visible,.ep-scheduling :is(a,button,input,select):focus-visible { outline:3px solid var(--food-accent-text,var(--color-primary)); outline-offset:2px; }
+@media(max-width:560px){
+  .ep-scheduling :is(.ep-section,.ep-upcoming-shift) { padding:12px; }
+  .ep-availability .ep-week-availability { grid-template-columns:1fr; }
+  .ep-week-day { grid-template-columns:minmax(75px,30%) minmax(0,1fr); padding:9px; gap:8px; }
+  .ep-week-day .ep-list { padding-inline-start:8px; }
+  .ep-shift-detail strong { font-size:15px; }
+  .ep-shift-evidence .fd-btn { flex:1 1 100%; }
+  .ep-availability .ep-availability-actions .fd-btn { width:100%; }
+  .ep-schedule-links { gap:8px; }
+  .ep-schedule-links .fd-btn { font-size:14px; }
+  .restaurant-shift-console .g56-row > button[type=submit] { flex:1 1 100%; }
+}

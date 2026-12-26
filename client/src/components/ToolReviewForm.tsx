@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState,useRef,useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Star } from 'lucide-react';
 import { toolRentalsApi } from '../api/toolRentals';
 import toast from 'react-hot-toast';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
 
 interface ToolReviewFormProps {
   toolId: number;
@@ -14,20 +15,23 @@ const ToolReviewForm: React.FC<ToolReviewFormProps> = ({ toolId, onSubmitted }) 
   const [rating, setRating] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [loading, setLoading] = useState(false);
+  const lock=useRef(false),active=useRef(true);
+  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+    e.preventDefault();if(lock.current)return;lock.current=true;const epoch=currentAuthEpoch();
     setLoading(true);
     try {
       await toolRentalsApi.submitReview(toolId, rating, reviewText);
+      if(!active.current||!isCurrentAuthEpoch(epoch))return;
       toast.success(t('toolRentals.reviewSubmitted'));
       setRating(5);
       setReviewText('');
       onSubmitted();
     } catch (err) {
-      toast.error('Failed to submit review');
+      if(active.current&&isCurrentAuthEpoch(epoch))toast.error(t('errors.generic'));
     } finally {
-      setLoading(false);
+      lock.current=false;if(active.current&&isCurrentAuthEpoch(epoch))setLoading(false);
     }
   };
 
@@ -40,10 +44,10 @@ const ToolReviewForm: React.FC<ToolReviewFormProps> = ({ toolId, onSubmitted }) 
             <button
               key={i}
               type="button"
-              onClick={() => setRating(i + 1)}
+              aria-label={t('toolRentalsDir.reviewStars',{count:i+1})} aria-pressed={rating===i+1} onClick={() => setRating(i + 1)}
               className="tool-review-star-btn" data-track="ui.2f0fd9fb63.2"
             >
-              <Star className={`w-6 h-6 ${i < rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+              <Star className={`w-6 h-6 ${i < rating ? 'fill-yellow-400 text-fg-yellow-muted' : 'text-fg-gray'}`} />
             </button>
           ))}
         </div>
@@ -55,7 +59,7 @@ const ToolReviewForm: React.FC<ToolReviewFormProps> = ({ toolId, onSubmitted }) 
           id="review-text"
           value={reviewText}
           onChange={(e) => setReviewText(e.target.value)}
-          placeholder="Share your experience..."
+          placeholder={t('toolRentals.yourReview')}
           maxLength={500}
           rows={4}
         />

@@ -1,4 +1,204 @@
 {
+  "pricingPage": {
+    "title": "Pri",
+    "heading": "Pri senp. Pa gen frè kache.",
+    "subtitle": "Enskri gratis. Gade frè ki pibliye yo, estime repatisyon peman an epi verifye total egzak la anvan konfimasyon.",
+    "loading": "Pri yo ap chaje.",
+    "loadError": "Pri yo pa t ka chaje. Eseye ankò.",
+    "free": "Gratis",
+    "noCommission": "Pa gen komisyon",
+    "inviteOnly": "Sou envitasyon sèlman",
+    "pricedInDashboard": "Pokò gen pri",
+    "processingNote": "Frè tretman kat founisè peman an apa, yo pa ladan l anwo a.",
+    "cashbackEstimate": "Estimasyon cashback",
+    "defaultRateNote": "Sa se to pa defo a. To egzak yo ba ou a parèt anvan ou konfime.",
+    "defaultRate": "{{rate}}% pa defo",
+    "minimumFee": "minimòm {{amount}}",
+    "upToRate": "Jiska {{rate}}%",
+    "paidByCustomer": "Kliyan an peye",
+    "paidBySeller": "Vandè a peye",
+    "calculator": "Kalkilatè frè",
+    "amount": "Montan",
+    "channel": "Kanal",
+    "currency": "Lajan",
+    "country": "Peyi",
+    "payment": "Peman",
+    "payCard": "Kat",
+    "payCredit": "Kredi OxSteed",
+    "payCash": "Lajan kach",
+    "customerPays": "Kliyan an peye",
+    "oxsteedFee": "Frè OxSteed",
+    "sellerReceives": "Vandè a resevwa",
+    "cashback": "Remiz ou touche",
+    "payoutTiming": "Peman an lage apre travay la oswa kòmann lan fini.",
+    "quoteUnavailable": "Nou pa t ka chaje estimasyon an. Eseye ankò.",
+    "quoteLoading": "N ap kalkile separasyon an…",
+    "quoteInvalidAmount": "Antre yon montan pozitif ki respekte presizyon ak maksimòm ki endike yo.",
+    "countryUS": "Etazini",
+    "countryHT": "Ayiti",
+    "quoteRate": "To",
+    "quoteMinimum": "Frè minimòm nan aplike sou montan sa a.",
+    "quoteCapped": "Frè a gen yon limit pou montan sa a.",
+    "trustHeading": "Kijan pri yo rete onèt",
+    "trustNoHidden": "Frè OxSteed la se pwòp liy li anvan ou konfime. Frè minimòm yo parèt bò kote to a.",
+    "trustTemplatesFree": "Tout modèl pwofil biznis yo gratis.",
+    "trustFirstVerifyFree": "Premye verifikasyon obligatwa ou a gratis.",
+    "trustCashback": "Cashback Bonus Credit se yon estimasyon jiskaske li vin definitif apre peryòd dispit la, epi yo retire l si yo rembouse yon peman.",
+    "trustRefunds": "Si yo rembouse yon peman, frè OxSteed ki gen rapò a trete ak rembousman an.",
+    "personas": {
+      "customers": "Kliyan",
+      "helpers": "Èd",
+      "businesses": "Biznis",
+      "restaurants": "Restoran",
+      "retail": "Komès",
+      "stations": "Estasyon",
+      "verify": "Verifikasyon"
+    },
+    "channels": {
+      "job": "Travay èd",
+      "food": "Kòmann restoran",
+      "retail": "Pwodwi detay",
+      "qr": "Peman QR",
+      "invoice": "Fakti biznis",
+      "delivery": "Livrezon lokal",
+      "consulting": "Konsiltasyon",
+      "logistics": "Lojistik",
+      "consulting_starter": "Konsiltasyon, plan Starter",
+      "consulting_pro": "Konsiltasyon, plan Pro",
+      "consulting_elite": "Konsiltasyon, plan Elite",
+      "consulting_broker": "Konsiltasyon, plan Broker",
+      "featured_placement": "Plasman an vedèt",
+      "templates": "Modèl biznis",
+      "pro_subscription": "Abònman Pro",
+      "station_cashout": "Retrè nan estasyon",
+      "verify_optional": "Verifikasyon opsyonèl",
+      "verify_optional_credit": "Verifikasyon opsyonèl ak Kredi",
+      "verify_first_required": "Premye verifikasyon obligatwa"
+    },
+    "channelNotes": {
+      "job": "Frè platfòm pou travay pwoteje ki peye atravè OxSteed. Verifye frè a anvan konfimasyon.",
+      "food": "Komisyon platfòm sou kòmann restoran. Frè tretman kat yo separe.",
+      "retail": "Komisyon platfòm sou kòmann an detay.",
+      "qr": "Komisyon platfòm sou peman QR. Frè tretman kat yo separe.",
+      "invoice": "Komisyon platfòm sou fakti biznis ki peye ak kat.",
+      "delivery": "Frè platfòm pou livrezon. Pri livrezon an depann de distans ak pakè a epi li endike anvan konfimasyon.",
+      "consulting": "Pati OxSteed pa defo sou travay konsiltasyon ki fini. Chak konsiltan ka mete yon pati ki pi wo, epi pati egzak la parèt anvan travay la kòmanse.",
+      "logistics": "Maj OxSteed pa defo sou kòmand lojistik. Maj egzak la ak pri total la parèt anvan ou konfime.",
+      "consulting_starter": "Komisyon sou konsiltasyon ki fini nan plan Starter.",
+      "consulting_pro": "Komisyon sou konsiltasyon ki fini nan plan Pro.",
+      "consulting_elite": "Komisyon sou konsiltasyon ki fini nan plan Elite.",
+      "consulting_broker": "Komisyon lè yon koutye medye travay la.",
+      "featured_placement": "Pokò disponib pou achte.",
+      "templates": "Tout modèl pwofil biznis gratis. Pa gen acha, pa gen esè, pa gen mi peman.",
+      "pro_subscription": "Pro se sou envitasyon sèlman jiskaske li gradye. Pa gen pri piblik anvan sa.",
+      "station_cashout": "Estasyon yo afiche yon maj anndan band sa a. Maj egzak la ak montan kach la parèt anvan ou konfime.",
+      "verify_optional": "Badj idantite opsyonèl. Gade lajan ki pibliye a.",
+      "verify_optional_credit": "Pri verifikasyon opsyonèl ki pibliye lè w sèvi ak OxSteed Credit.",
+      "verify_first_required": "Pri ki pibliye pou premye verifikasyon obligatwa a."
+    },
+    "publishedHeading": "Frè platfòm ki pibliye",
+    "publishedNote": "Chwazi yon peyi ak yon lajan pou wè kondisyon ki pibliye nan rejis la. Kalkilatris la estime repatisyon an selon mwayen peman ou chwazi a.",
+    "audience": "Pri selon kalite itilizatè",
+    "noPublishedRates": "Pa gen pri piblik ki afiche pou kalite itilizatè sa a ak chwa sa a.",
+    "ceilingLabel": "Maj maksimòm",
+    "defaultLabel": "To pa defo",
+    "minimumLabel": "Frè minimòm",
+    "maximumLabel": "Frè maksimòm",
+    "capLabel": "Plafon to a",
+    "pricedCurrencyOnly": "Pri fiks sa a pibliye an {{currency}} sèlman.",
+    "scopedJobNote": "Frè travay yo ka depann de peyi a ak mwayen peman an. Sèvi ak kalkilatris la pou chwa aktyèl la.",
+    "estimateForChannel": "Estime frè",
+    "calculatorNote": "Chwazi yon sèvis ak yon mwayen peman. Sa se yon estimasyon, se pa yon peman ni yon devi final.",
+    "precisionHint": "Sèvi ak jiska {{digits}} chif desimal, san separatè milye. Maksimòm kalkilatris la: {{max}}.",
+    "estimateScope": "Estimasyon pou {{country}} · {{currency}}.",
+    "estimateHeading": "Repatisyon estime",
+    "feePayer": "Moun ki peye frè a",
+    "cashReceived": "Lajan kach ou resevwa (ak maj maksimòm)",
+    "creditSubmitted": "Kredi ou remèt",
+    "bandEstimateNote": "Retrè lajan kach la sèvi ak maj maksimòm ki pibliye a isit la. Estasyon an bay maj reyèl li anvan konfimasyon.",
+    "taxNote": "Taks yo pa enkli nan estimasyon sa a."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Montan ({{currency}})",
+    "minimumMinor": "Sou-total minimòm (inite monetè ki pi piti yo, an antye, {{currency}})",
+    "invalid": "Antre montan ki valab dapre presizyon lajan restoran an.",
+    "unavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman."
+  },
+  "trust": {
+    "title": "Konfyans ak verifikasyon",
+    "yourStatusTitle": "Estati verifikasyon ou",
+    "backgroundNotPassed": "Pa gen verifikasyon pase nan dosye a",
+    "safetySummary": "Jwenn konsèy pratik pou anboche, travay ak lòt moun, epi rete an sekirite sou OxSteed.",
+    "safetyPrompt": "Ou bezwen konsèy sou sekirite?",
+    "workLabel": "Revi ak travay ki fini",
+    "identityLabel": "Verifikasyon idantite",
+    "knowWhatTitle": "Konnen sa pou w chèche",
+    "guestStatus": "Konekte pou w wè estati ou",
+    "redesignLead": "Konprann sa verifikasyon vle di, sa ou ka tcheke, ak ki kote pou jwenn èd.",
+    "headline": "Konfyans se yon bagay ou merite, ou pa jis deklare li.",
+    "metaTitle": "Konfyans ak verifikasyon | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "Yo itilize l pou lyen pòs ki ouvri yo, pa pou kalkil salè.",
+        "findInsightsBody": "Chèche yon tit travay epi chwazi yon lajan oswa yon peyi pou wè done salè ki disponib yo.",
+        "findInsights": "Jwenn enfòmasyon sou salè",
+        "aggregation": "Kijan yo itilize rapò yo",
+        "workerReports": "Rapò salè anonim",
+        "postedRangesBody": "Ranje salè nan òf travay OxSteed ki bay detay sou peman.",
+        "postedRanges": "Ranje salè ki pibliye",
+        "howInsightsWork": "Kijan enfòmasyon sou salè yo fonksyone",
+        "insightTitle": "Konprann konbyen travay peye."
+      },
+      "resourcesKicker": "Resous karyè"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "Konfyans ak verifikasyon",
+    "community": "Kominote"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "Dekouvri gid itilizasyon yo.",
+        "lead": "Chwazi kijan ou itilize OxSteed epi swiv etap yo depi nan kòmansman rive nan fen.",
+        "kicker": "Yon gid pratik"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "Dekouvri moun k ap bay sèvis lokal, travay, konpetans, istwa katye ak konsèy kominote sou OxSteed.",
+    "metaTitle": "Kominote | OxSteed",
+    "resources": {
+      "aboutBody": "Resous sa yo konekte w ak fonksyon ki deja disponib sou OxSteed. Pa gen yon fil oswa yon tablo kominotè apa pou w antre ladan l.",
+      "aboutTitle": "Patisipe nan kominote w",
+      "reportBody": "Fè nou konnen si yon bagay bezwen atansyon.",
+      "reportTitle": "Rapòte yon pwoblèm",
+      "respectBody": "Règ kominote nou an.",
+      "respectTitle": "Respè",
+      "privacyBody": "Kijan nou jere enfòmasyon w.",
+      "privacyTitle": "Konfidansyalite",
+      "welcomeTitle": "Ann kenbe kominote nou a akeyan.",
+      "storiesCta": "Li blog la",
+      "storiesBody": "Egzanp reyèl ak bon konsèy nan men moun k ap travay nan kominote yo.",
+      "storiesTitle": "Istwa lokal",
+      "learnCta": "Dekouvri gid pou fè bagay ou menm",
+      "learnBody": "Devlope konpetans pratik ak gid klè, etap pa etap, pou travay reyèl.",
+      "learnTitle": "Aprann yon konpetans",
+      "careersCta": "Gade pòs travay yo",
+      "careersBody": "Dekouvri pòs travay ak fason ou ka patisipe nan biznis nan zòn ou.",
+      "careersTitle": "Jwenn opòtinite lokal",
+      "offerBody": "Pibliye sa ou bezwen, soti nan pwojè kout tèm rive nan sipò regilye.",
+      "offerTitle": "Ofri oswa mande èd",
+      "helpersCta": "Gade moun k ap bay sèvis",
+      "helpersBody": "Konekte ak moun k ap bay sèvis nan zòn ou pou travay chak jou lakay ou, sou pwopriyete w oswa nan biznis ou.",
+      "helpersTitle": "Jwenn èd lokal",
+      "lead": "Jwenn moun, opòtinite ak istwa ki fè katye w fonksyone.",
+      "headline": "Konekte ak kominote w.",
+      "kicker": "Resous lokal"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Planifye vizit ou",
     "steps": "Etap pou mande yon rezèvasyon",
@@ -1707,10 +1907,15 @@
     "services": "Sèvis",
     "help": "Èd",
     "compactTagline": "Èd lokal, manje ak sèvis pou biznis.",
-    "teamAccess": "Aksè ekip (Vortex)",
+    "teamAccess": "Aksè ekip",
     "creditTerms": "Kondisyon OxSteed Credit",
     "yourAccess": "OxSteed ou",
-    "systemStatus": "Eta sistèm nan"
+    "verification": "Verifikasyon",
+    "needHand": "Ou bezwen èd?",
+    "needHandBody": "Pale ak sipò, oswa kontakte nou nan imèl ak telefòn anwo a.",
+    "chatWithSupport": "Pale ak sipò",
+    "systemStatus": "Eta sistèm nan",
+    "vortexRoleUnavailable": "Pa disponib"
   },
   "nav": {
     "findHelp": "Jwenn èd",
@@ -1719,6 +1924,7 @@
     "myWork": "Aktivite mwen",
     "workspace": "Espas travay",
     "businessWorkspace": "Espas biznis",
+    "businessWorkspaceNamed": "{{name}} · Espas biznis",
     "foodOrders": "Kòmann manje",
     "myApplications": "Aplikasyon mwen yo",
     "account": "Kont",
@@ -1832,9 +2038,12 @@
     "resumeCode": "Kòd 6 chif",
     "resumeFailed": "Imèl sa a ak kòd sa a pa koresponn. Tcheke yo epi eseye ankò.",
     "resumeHelp": "Ou te kòmanse sou yon lòt aparèy? Mete imèl la ak kòd 6 chif enskripsyon sa a pou ou kontinye kote ou te rete a.",
-    "resumeRestored": "Enfòmasyon enskripsyon ou yo te retabli. Mete modpas ou pou kontinye.",
+    "resumeRestored": "Nou retabli enfòmasyon enskripsyon ou yo. Antre menm kòd verifikasyon imèl la pou fini.",
     "resumeSubmit": "Kontinye enskripsyon",
-    "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse"
+    "resumeTitle": "Kontinye yon enskripsyon ou te kòmanse",
+    "inviteLoadFailed": "Nou pa t kapab verifye envitasyon ou a. Eseye ankò.",
+    "inviteActionFailed": "Nou pa t kapab konfime aksyon sou envitasyon an. Verifye envitasyon ki annatant lan ankò.",
+    "referralPreviewFailed": "Nou pa t kapab chaje enfòmasyon referans lan. Ou ka eseye ankò oswa kontinye san li."
   },
   "actions": {
     "cancel": "Anile",
@@ -1970,6 +2179,7 @@
     "success": "Rezèvasyon konfime!"
   },
   "publicInvoice": {
+    "loadUnavailable": "Nou pa t kapab chaje fakti sa a kounye a. Eseye ankò.",
     "loadingTitle": "Chaje fakti a",
     "unavailableTitle": "Fakti a pa disponib",
     "notFound": "Fakti a pa jwenn oswa li ekspire",
@@ -2012,6 +2222,7 @@
     "clarityBody": "Kontakte {{business}} anvan ou peye si yon liy pa parèt abitye.",
     "poweredBy": "Fonksyone ak fakti sekirize OxSteed.",
     "statusLabels": {
+      "partial": "Peye an pati",
       "draft": "Bouyon",
       "sent": "Voye",
       "issued": "Emèt",
@@ -2288,6 +2499,24 @@
       "cursorChanged": "Kontèks fil ou a chanje. Rafrechi pou rekòmanse."
     },
     "spaces": {
+      "spaceName": "Non espas la",
+      "spaceRegion": "Vil, rejyon oswa konte",
+      "spaceDescription": "Deskripsyon (si ou vle)",
+      "category": "Kategori",
+      "submitReview": "Soumèt pou revizyon",
+      "submitting": "Ap soumèt…",
+      "yourSuggestions": "Sijesyon ou yo",
+      "listEmpty": "Poko gen espas.",
+      "categoryGeneral": "Jeneral",
+      "categoryFood": "Manje ak restoran",
+      "categoryHelpers": "Èd lokal",
+      "categoryJobs": "Travay ak opòtinite",
+      "categoryBusinesses": "Biznis",
+      "categoryEvents": "Evènman",
+      "categoryMutualAid": "Èd youn ak lòt",
+      "statusPending": "Annatant",
+      "statusApproved": "Apwouve",
+      "statusRejected": "Rejte",
       "suggestionSubmitted": "Nou voye sijesyon espas la pou revizyon.",
       "suggestionError": "Nou pa t kapab voye sijesyon sa a.",
       "suggest": "Sijere yon espas",
@@ -3159,7 +3388,9 @@
     "successTitle": "Demann resevwa",
     "successMessage": "Demann ou anrejistre pou egzamen. Maketing dezaktive nan navigatè sa a. Kontakte privacy@oxsteed.com pou swivi.",
     "errorRequired": "Tanpri antre adrès imèl ou.",
-    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita."
+    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita.",
+    "localOptOutApplied": "Maketing dezaktive nan navigatè sa a.",
+    "accountOptOutApplied": "Yo anrejistre tou refi vant oswa pataj done pou kont ou."
   },
   "accessibilityPage": {
     "title": "Deklarasyon sou aksesibilite",
@@ -3202,6 +3433,15 @@
     "cookiePolicy": "Politik Cookie",
     "gpc": "Global Privacy Control aktive. Maketing rete dezaktive."
   },
+  "legalPage": {
+    "home": "Akèy",
+    "effectiveDate": "Dat efektif: {{date}}",
+    "goBack": "← Retounen",
+    "backToTop": "↑ Tounen anlè",
+    "goBackAria": "Retounen nan paj anvan an",
+    "backToTopAria": "Ale nan tèt paj la",
+    "sectionsAria": "Seksyon {{title}}"
+  },
   "termsPage": {
     "title": "Kondisyon Sèvis",
     "loading": "Ap chaje kondisyon sèvis…",
@@ -3240,6 +3480,19 @@
       "20": "20. Modifye Kondisyon Sa Yo"
     }
   },
+  "privacyDataDownload": {
+    "downloadFailed": "Telechajman an pa t kapab fini. Yo ka deja itilize lyen an. Mande sipò pou yon nouvo ekspò.",
+    "downloadStartedBody": "Nou mande navigatè ou a pou l anrejistre fichye done konfidansyalite a. Kenbe l yon kote ki an sekirite.",
+    "downloadingTitle": "Ap telechaje done ou yo…",
+    "downloadingBody": "Ekspò ou a ap telechaje kounye a.",
+    "downloadedTitle": "Telechajman an kòmanse",
+    "downloadedBody": "Fichye done konfidansyalite ou a telechaje. Kenbe l yon kote ki an sekirite: lyen an mache yon sèl fwa epi li ekspire 24 èdtan apre yo te voye l.",
+    "successToast": "Done konfidansyalite ou yo ap telechaje.",
+    "errorTitle": "Lyen an pa valid oswa li ekspire",
+    "errorInvalidLink": "Lyen telechajman sa a pa valid. Mande sipò pou yon nouvo ekspò.",
+    "errorExpired": "Lyen telechajman sa a ekspire oswa yo deja itilize l (lyen yo mache yon sèl fwa epi yo dire 24 èdtan). Mande sipò pou yon nouvo ekspò.",
+    "backToPrivacy": "Retounen nan paramèt konfidansyalite"
+  },
   "privacyPage": {
     "title": "Politik Konfidansyalite",
     "lastUpdated": "Dènye mizajou: 13 oktòb 2026",
@@ -3266,6 +3519,46 @@
     }
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Apwobasyon revandè",
+      "reviewScope": "Règ ak wout yo se enfòmasyon, se pa apwobasyon. Kantite nan lis la reflete chajman ou gen otorizasyon pou wè kounye a.",
+      "visibleQueue": "Chajman vizib ki nan eta revizyon",
+      "unknownRisk": "Wout ak risk enkoni",
+      "adminScope": "Aksè lekti administratif sou tout platfòm nan",
+      "hidden": "Pa vizib",
+      "purchasable": "Disponib pou achte",
+      "notPurchasable": "Pa disponib pou achte",
+      "previewCount": "Nou montre {{shown}} sou {{total}} dosye",
+      "viewAll": "Gade tout"
+    },
+    "fulfillment": {
+      "viewAllocation": "Gade alokasyon",
+      "activeReceipts": "Resi aktif",
+      "location": "Kote",
+      "tracking": "Nimewo swivi",
+      "carrier": "Transpòtè",
+      "deliveryMethod": "Metòd livrezon",
+      "destination": "Destinasyon",
+      "products": "Pwodwi",
+      "quality": "Nòt kalite",
+      "previous": "Anvan",
+      "pagination": "Paj rezilta yo",
+      "limitedRecords": "Se sèlman dosye paj sa a retounen ki parèt.",
+      "loadedRecords": "{{count}} dosye chaje.",
+      "listRange": "Nou montre {{from}}–{{to}} sou {{total}} dosye.",
+      "receiptAccess": "Anplwaye operasyon depo sèlman ka wè resi envantè yo.",
+      "accessUnavailable": "Seksyon sa a pa disponib ak aksè ou genyen kounye a."
+    },
+    "marketplace": {
+      "inactiveRules": "Règ ki inaktif oswa ki poko konfime",
+      "publishedRulesHint": "Règ pibliye yo ka aplike ansanm ak verifikasyon ki gen rapò ak pwodwi, kategori ak kont. Lis sa a pa yon apwobasyon.",
+      "scopeUnavailable": "Done espas travay aktyèl la pa disponib.",
+      "businessSelectionRequired": "Chwazi yon biznis ki elijib anvan ou kreye yon pwogram.",
+      "casesEmptyNote": "Pa gen reklamasyon oswa dosye ranbousman ki anrejistre.",
+      "casesRecordedNote": "Tout reklamasyon ak dosye ranbousman ki anrejistre, kèlkeswa estati yo.",
+      "claimsRecorded": "{{count}} reklamasyon anrejistre",
+      "loadedRecords": "Dosye ki chaje"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "Voye chanjman ou pa sove yo jete?",
@@ -3949,10 +4242,16 @@
       "manualApprovalRequired": "Apwobasyon manyèl obligatwa",
       "noLanes": "Pa gen done risk koridò pibliye ankò.",
       "riskTiers": {
+        "prohibited": "Pa otorize sou wout sa a",
+        "restricted": "Revizyon konfòmite manyèl",
+        "managed": "Verifikasyon ranfòse",
+        "low": "Pwosesis estanda",
         "title": "Nivo risk"
       }
     },
     "finance": {
+      "loadedScopeUnknown": "{{loaded}} kòmann afiche. Total la pa disponib; chif yo se pou kòmann sa yo sèlman.",
+      "loadedScope": "{{loaded}} sou {{total}} kòmann afiche. Chif yo se pou kòmann sa yo sèlman.",
       "title": "Finans lojistik",
       "subtitle": "Rezime valè angaje, frè ak ekonomi kòmand.",
       "totalCommitted": "Total angaje",
@@ -3960,6 +4259,9 @@
       "orderCount": "Kantite kòmand",
       "inTransit": "Valè an transit",
       "simulator": {
+        "splitFulfillment": "Preparasyon ak livrezon separe",
+        "estimateNote": "Estimasyon sèlman; se pa yon devis ni yon demann peman.",
+        "unavailable": "Yon estimasyon konplè sou pri nan destinasyon pa disponib. Eseye ankò.",
         "calculate": "Kalkile pri rive",
         "calculating": "Ap kalkile…",
         "freight": "Fret est. / inite (USD)",
@@ -3995,6 +4297,7 @@
         "totalLanded": "Total rive"
       },
       "kpis": {
+        "landedValue": "Valè kòmann afiche lè yo rive nan destinasyon",
         "depositsPaid": "Depo peye",
         "inTransit": "An transit",
         "orders": "Kòmand",
@@ -4008,6 +4311,7 @@
         "title": "Demann ranbousman"
       },
       "refundForm": {
+        "invalid": "Chwazi yon kòmann ki disponib, bay yon rezon, epi mete yon montan pozitif an USD ki gen de desimal maksimòm.",
         "amount": "Montan mande (USD)",
         "notes": "Nòt",
         "poFallback": "PO",
@@ -4020,6 +4324,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Antre yon montan USD ki pa negatif ak jiska de chif desimal.",
       "title": "Operasyon lojistik",
       "subtitle": "Kontwòl total sou vwa, founisè, kòmand, ekspedisyon, depo, pri ak konfòmite.",
       "loading": "Ap chaje estatistik…",
@@ -4053,6 +4358,7 @@
         "claims": "Reklamasyon"
       },
       "warehouseTable": {
+        "totalReceipts": "Total resepsyon",
         "title": "Depo",
         "warehouse": "Depo",
         "activeReceipts": "Resepsyon aktif",
@@ -4180,6 +4486,21 @@
       }
     },
     "status": {
+      "active": "Aktif",
+      "private_label": "Mak prive",
+      "procurement": "Apwovizyònman",
+      "pooled": "Gwoupe",
+      "direct_order": "Kòmand dirèk",
+      "converting": "An konvèsyon",
+      "quoting": "Devis an kou",
+      "distributing": "Distribisyon",
+      "receiving": "Resepsyon",
+      "refunding": "Ranbousman an kou",
+      "allocated": "Atribye",
+      "ready_for_pickup": "Pare pou ranmase",
+      "production_complete": "Pwodiksyon fini",
+      "deposit_collected": "Depo resevwa",
+      "awaiting_deposit": "Ap tann depo",
       "pending_review": "Anba revizyon",
       "revisions_requested": "Yo mande revizyon",
       "draft": "Bwouyon",
@@ -5188,6 +5509,7 @@
       }
     },
     "checkout": {
+      "invalidSubject": "Chwazi yon sèl kòmann oswa patisipasyon nan kanpay anvan ou kontinye.",
       "backToDashboard": "Tounen nan tablodbò achtè a",
       "backToOrder": "Tounen nan kòmand lan",
       "confirm": {
@@ -5203,6 +5525,7 @@
         "submitting": "N ap voye peman an…"
       },
       "errors": {
+        "cardConfirmation": "Konfimasyon kat la pa t fini. Tcheke estati tantativ sa a anvan ou eseye ankò.",
         "duplicate": "Peman sa a te deja voye. Tcheke estati peman an olye ou peye ankò.",
         "generic": "Yon pwoblèm pase. Tanpri eseye ankò.",
         "quoteChanged": "Devis la chanje pandan ou t ap peye a. Revize nouvo vèsyon an anvan ou peye.",
@@ -5232,6 +5555,7 @@
       },
       "missingSubject": "Pa gen kòmand oswa kanpay ki chwazi pou peman an.",
       "payments": {
+        "pageCount": "{{from}}–{{to}} sou {{total}} tantativ peman afiche.",
         "awaitingBadge": "Ap tann règleman",
         "empty": "Pa gen tantativ peman pou kounye a.",
         "headers": {
@@ -5268,6 +5592,7 @@
       },
       "returnTo": "Tounen nan {{label}}",
       "schedule": {
+        "chooseInstallment": "Chwazi klèman yon vèsman ki poko peye.",
         "alreadySettled": "Tranch sa a regle. Pa gen anyen pou peye ankò.",
         "deposit": "Depo",
         "dueNow": "Pou peye kounye a",
@@ -5473,6 +5798,14 @@
       "raised_note": "Dat limit finansman rate; voye bay estaf pou rezolisyon. Kanpay la pa avanse."
     },
     "staff": {
+      "poStepup": "Antre yon nouvo kòd otantifikasyon pou otorize chanjman etap kòmand acha sa a.",
+      "selfReviewBlocked": "Òganizatè a pa ka revize pwòp kanpay li.",
+      "totalRecords": "{{count}} dosye an total",
+      "actionRecorded": "Aksyon an anrejistre.",
+      "loadedRecords": "{{count}} dosye chaje",
+      "exceptions": "Eksepsyon pou revize",
+      "reconciliation": "Rekonsilyasyon peman",
+      "quoteHistory": "Vèsyon devis pou dosye sa a",
       "title": "Operasyon lojistik",
       "quoteEditor": "Prepare yon devis",
       "subject": "Kòmand oswa patisipasyon",
@@ -5626,7 +5959,10 @@
       "statusPending": "An atant",
       "statusProcessing": "Ap trete",
       "statusPaid": "Peye"
-    }
+    },
+    "trialAccessNote": "Tout nouvo kont kòmanse ak aksè Pro gratis, ansanm ak zouti verifikasyon kont yo.",
+    "accountRecordsNote": "Estati kont èd ou, verifikasyon ak dosye règleman yo rete vizib nan aplikasyon an san ou pa bezwen konfigire yon kont peman.",
+    "backgroundCheckAccessNote": "Disponib pou tout kont, avèk oswa san Pro."
   },
   "adminUsers": {
     "list": {
@@ -5809,6 +6145,11 @@
           "replayed": "Anrejistre",
           "voided": "Anile"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "Pri ranplasman (inite minè)",
+        "priceOverrideMinorHint": "Yon nonb antye opsyonèl nan lajan ki anrejistre pou chak atik sous (pa egzanp, 1999 santim egal 19,99 USD). Pa gen konvèsyon lajan.",
+        "priceOverrideInvalid": "Antre yon nonb antye ki pa negatif an inite minè."
       }
     }
   },
@@ -6003,6 +6344,57 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "Yon deklarasyon konte nan peman ou sèlman apre yon manadjè konfime li."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Pa gen kòlèg ki kalifye ki disponib pou yon echanj.",
+        "disputesLoadError": "Nou pa t ka chaje kontestasyon ou yo. Eseye ankò anvan ou louvri yon nouvo.",
+        "weekView": "Vizyalizasyon chak semèn",
+        "noPublishedShift": "Pa gen sèvis ki pibliye",
+        "today": "Jodi a",
+        "nextWeek": "Semèn pwochèn",
+        "previousWeek": "Semèn anvan",
+        "week": "Semèn",
+        "thisWeek": "Semèn sa a",
+        "allPublished": "Tout sèvis ki pibliye",
+        "upcoming": "Pwochen sèvis"
+      }
+    },
+    "posDevice": {
+      "customTable": "Non tab pèsonalize",
+      "moreQty": "Ogmante kantite {{name}}",
+      "lessQty": "Diminye kantite {{name}}",
+      "shiftSince": "Depi {{time}}",
+      "updated": "Meni mete ajou a {{time}}",
+      "degraded": "Bezwen atansyon",
+      "offline": "Dekonekte",
+      "connected": "Rezo disponib",
+      "activeTicket": "Kòmann aktif"
+    },
+    "kiosk": {
+      "orderHere": "Kòmande isit la"
+    },
+    "queue": {
+      "readyHint": "Kòmand sa yo pare nan kontwa a.",
+      "preparingHint": "N ap prepare kòmand sa yo.",
+      "title": "Estati kòmand"
+    },
+    "merchantHome": {
+      "todayAt": "Jodi a nan {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "Poko gen règ taks ki konfigire.",
+      "emptyPromotions": "Poko gen pwomosyon.",
+      "emptyStore": "Poko gen atik meni ki disponib pou lokal sa a.",
+      "draft": "Bouyon",
+      "published": "Pibliye",
+      "categories": "Kategori",
+      "brandScopeBody": "W ap modifye meni tout restoran an. Pou chanje yon pri oswa disponiblite nan yon lokal, sèvi ak reglaj meni lokal sa a.",
+      "brandScopeTitle": "Katalòg restoran an (pataje)",
+      "title": "Jesyon meni"
+    },
     "storeMenu": {
       "title": "Meni lokal la",
       "hint": "Pri ak disponiblite sa yo aplike sèlman nan lokal sa a. Restriksyon mak la ak stok la toujou aplike.",
@@ -6131,7 +6523,10 @@
       "suspendedNotice": "Restoran sa a sispann. Kòmann yo dezaktive jiskaske li reaktive.",
       "posShiftCloseError": "Pa t ka fèmen chif kes la.",
       "csvFailedSummary": "{{count}} ranje echwe: {{rows}}",
-      "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "{{count}} atik enpòte epi pibliye.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "Pa gen manm ekip oswa magazen pou bay aksè.",
+      "locationAccessMixedRoles": "Gen plizyè wòl magazen; chwazi yon wòl pou ranplase yo.",
+      "locationWorkspaceEmpty": "Poko gen lokal. Ajoute yon magazen pou kòmanse."
     },
     "creditCenter": {
       "recentFallback": "Dènyèman",
@@ -6307,6 +6702,7 @@
       "multipleOpenShifts": "{{count}} chif ouvè. Kòmann yo ap itilize premye chif ki parèt la. Fèmen chif anplis yo anvan w pran nouvo kòmann."
     },
     "restaurant": {
+      "customizeItem": "Pèsonalize",
       "promoErrors": {
         "generic": "Ou pa ka itilize kòd pwomo sa a sou kòmand sa a.",
         "promo_sign_in_required": "Konekte pou itilize yon kòd pwomo.",
@@ -7455,7 +7851,9 @@
       "workspaceUnavailable": "Espas travay sa a pa disponib ankò, kidonk w ap wè paj akèy pèsonèl ou.",
       "workspaceReady": "Espas travay ou ki apwouve a pare.",
       "openWorkspace": "Louvri espas travay ou",
-      "workspaceLinksUnavailable": "Lyen espas travay yo pa disponib, n ap reeseye."
+      "workspaceLinksUnavailable": "Lyen espas travay yo pa disponib, n ap reeseye.",
+      "workspaceLinksLoading": "Ap chaje lyen espas travay yo...",
+      "workspaceLinksUnavailableNoRetry": "Lyen espas travay yo pa disponib kounye a."
     },
     "accessUpdated": "Aksè ou mete ajou.",
     "viewStatus": "Gere estatou a",
@@ -7984,5 +8382,972 @@
     },
     "backToOxsteed": "Retounen sou OxSteed",
     "actionFailed": "Nou pa t ka fini aksyon sa a. Eseye ankò."
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Nou pa t ka chaje dosye kontablite yo. Rafrechi anvan ou fè chanjman.",
+    "accountingEmpty": "Poko gen dosye ki retounen.",
+    "approvalUnavailable": "Nou pa t ka verifye apwobasyon kredi oswa règleman finansman. Rafrechi pou tcheke eta aktyèl la.",
+    "reconciliation": "Rekonsilyasyon pa lokal",
+    "related": "Operasyon ki gen rapò",
+    "notes": "Nòt finansye",
+    "unknown": "Pa disponib",
+    "loading": "Ap chaje",
+    "notApplicable": "Poko disponib",
+    "payable": "Balans pou peye patnè a",
+    "exposure": "Kredi kliyan ki poko regle",
+    "reserve": "Rezèv kredi prepeye",
+    "wallet": "Revni bous ki disponib",
+    "summary": "Balans finansye separe",
+    "title": "Finans restoran an"
+  },
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Antre yon montan antye ant 1 ak {{max}} inite minè.",
+    "refundFullPlaceholder": "Kite vid pou yon ranbousman konplè",
+    "refundMinorUnits": "(inite minè, opsyonèl)",
+    "refundAmount": "Montan ranbousman pasyèl"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Vizib",
+      "hidden": "Kache",
+      "dismissed": "Rejte",
+      "resolved": "Rezoud",
+      "open": "Ouvè"
+    },
+    "statusLabel": "Estati"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Pataje",
+      "runner": "Livrezon",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restoran"
+    },
+    "statusLabels": {
+      "escalated": "Eskalade",
+      "reopened": "Relouvri",
+      "closed": "Fèmen",
+      "resolved": "Rezoud",
+      "resolution_offered": "Rezolisyon ofri",
+      "investigating": "Ankèt ap fèt",
+      "awaiting_oxsteed": "Ap tann OxSteed",
+      "awaiting_customer": "Ap tann kliyan an",
+      "awaiting_restaurant": "Ap tann restoran an",
+      "new": "Nouvo"
+    },
+    "ownerLabel": "Responsab",
+    "statusLabel": "Estati"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Antre yon montan pozitif antye an inite minè.",
+    "amountPlaceholder": "Montan an inite minè",
+    "offeredResolution": "Rezolisyon yo ofri: {{resolution}} ({{amount}} inite minè)",
+    "resolutionQueued": "Rezolisyon an ap tann yon dezyèm administratè. Pa gen lajan ki deplase."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} inite minè; lajan an pa anrejistre",
+    "customerRequired": "Antre idantifyan oswa imèl kliyan an pou verifikasyon an.",
+    "reconciliationScope": "Rekonsilyasyon an kouvri tout restoran an. Filtè kliyan yo aplike sèlman pou verifikasyon entegrite ak relve kliyan.",
+    "integrityConfirm": "Verifikasyon sa a ka bloke bous kliyan ou chwazi a si verifikasyon entegrite a echwe. Kontinye?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "Pa gen ajisteman peman sou paj sa a.",
+      "adjustmentsPageOnly": "Ajisteman sou paj sa a"
+    }
+  },
+  "oxsteedParcels": {
+    "adminDisable": "Dezaktive",
+    "adminEnable": "Aktive",
+    "adminSwitches": "Kontwòl sèvis",
+    "adminBondEvidence": "Prèv gad: {{custodian}}; garanti rezève {{reserved}}; rediksyon prevwa {{slash}}",
+    "adminPoolLine": "Prim {{premiums}}, peman {{payouts}}, garanti konfiske {{forfeitures}}, balans {{balance}}, plafon {{cap}}, ranbousman dwe patnè {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Sèvis pou komèsan",
+      "diaspora_enabled": "Chajman dyaspora",
+      "last_mile_enabled": "Livrezon dènye kilomèt",
+      "station_parcels_enabled": "Pakè nan estasyon",
+      "enabled": "Lojistik aktive"
+    },
+    "updateDriverBond": "Mete garanti chofè a ajou",
+    "offersEmpty": "Pa gen wout pakè ki disponib kounye a.",
+    "driverNotRegistered": "Enskri kòm chofè pou wè wout ki disponib yo.",
+    "quoteRequired": "Jwenn yon pri ki ajou anvan ou voye pakè a. Chwazi toude estasyon yo epi konfime deklarasyon sa ki nan pakè a.",
+    "quoteEstimate": "Total estimasyon: {{total}}. Sèvè a rekalkile pri a lè ou voye pakè a."
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Nou pa t kapab chaje nòt revizyon an.",
+    "invalidFilter": "Yon filtè kanpay pa valab. Efase oswa modifye filtè yo.",
+    "joinFailed": "Nou pa t kapab konfime angajman w. Tanpri eseye ankò.",
+    "joinInvalid": "Antre yon kantite antye pozitif ak yon kòd peyi de lèt si sa nesesè.",
+    "depositRate": "Depo pou chak inite ({{rate}})",
+    "amountInvalid": "Antre yon montan USD ki valab, ki pa negatif, ak maksimòm de chif desimal.",
+    "depositInvalid": "Antre yon fraksyon depo ant 0 ak 1.",
+    "depositFraction": "Antre yon fraksyon ant 0 ak 1 (pa egzanp, 0.30 vle di 30%).",
+    "pricingUnknown": "Nou pa resevwa kèk pri aktyèl. Pa chanje chan sa yo pou kenbe montan ki te deja anrejistre yo.",
+    "searchPartial": "N ap chèche nan premye {{searched}} kanpay sou {{total}}. Redui chwa w selon wout komès oswa estati pou yon rechèch pi presi."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Eksprès",
+      "courier": "Koulye",
+      "multimodal": "Transpò miltimodal",
+      "rail": "Transpò pa tren",
+      "road": "Transpò sou wout",
+      "sea_lcl": "Transpò maritim (LCL)",
+      "sea_fcl": "Transpò maritim (FCL)",
+      "air": "Transpò ayeryen"
+    },
+    "noMatchingListings": "Pa gen lis apwouve ki koresponn ak rechèch sa a.",
+    "volume": "Volim (m³)",
+    "status": {
+      "refund_pending": "Ranbousman annatant",
+      "restocked": "Remete nan stock",
+      "inspected": "Enspekte",
+      "in_custody": "Sou gad",
+      "dropped_off": "Depoze",
+      "requested": "Mande",
+      "archived": "Achive",
+      "paused": "Sou poz",
+      "active": "Aktif",
+      "distributed": "Distribye",
+      "allocation_ready": "Pare pou alokasyon",
+      "receiving": "Ap resevwa",
+      "delivered_to_warehouse": "Livre nan depo",
+      "transshipment": "Transbòdman",
+      "consolidating": "Ap rasanble",
+      "origin_received": "Resevwa nan orijin"
+    },
+    "cadenceValue": {
+      "monthly": "Chak mwa",
+      "biweekly": "Chak de semèn",
+      "weekly": "Chak semèn",
+      "daily": "Chak jou"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Retounen bay vandè",
+      "dispose": "Jete",
+      "resale": "Revann",
+      "restock": "Remete nan stock"
+    },
+    "reason": {
+      "other": "Lòt",
+      "changed_mind": "Chanje lide",
+      "quality": "Pwoblèm kalite",
+      "wrong_item": "Move atik",
+      "damaged": "Domaje"
+    },
+    "documentError": "Nou pa t kapab ouvri dokiman sa a. Eseye ankò.",
+    "downloadDocument": "Telechaje",
+    "documents": "Dokiman",
+    "weekday": "Jou nan semèn nan",
+    "cadence": "Frekans",
+    "disposition": "Desizyon sou atik la",
+    "conditionNotes": "Nòt sou kondisyon an (si ou vle)",
+    "productId": "ID pwodwi founisè (si ou vle)",
+    "orderId": "ID kòmann acha (si ou vle)",
+    "optionalReferences": "Referans kòmann ak pwodwi yo pa obligatwa.",
+    "quantity": "Kantite",
+    "latest100": "Jiska 100 dosye ki pi resan yo parèt.",
+    "invalidValues": "Tcheke chan obligatwa yo epi antre valè ki valab.",
+    "saved": "Anrejistre avèk siksè.",
+    "category": "Kategori",
+    "searchTitle": "Chèche tit pwodwi yo",
+    "listingCount": "{{count}} lis apwouve",
+    "shipmentCount": "{{count}} chajman"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Sèvi ak yon kòd otantifikatè",
+    "useBackup": "Sèvi ak yon kòd sekou",
+    "passwordPrompt": "Konekte ak modpas kont OxSteed ki lye a.",
+    "identityPrompt": "Sèvi ak non entèn ak kle sekirite yo te ba ou.",
+    "additionalVerification": "2FA si sa nesesè",
+    "enterPassword": "Antre modpas",
+    "verifyIdentity": "Verifye idantite aksè",
+    "steps": "Etap koneksyon"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Apre",
+    "previousPage": "Anvan",
+    "noEligibleAllocation": "Pa gen alokasyon ki pare oswa lage nan lis ki chaje a.",
+    "currentStatus": "Estati aktyèl:",
+    "releaseMessage": "Anrejistre alokasyon sa a kòm lage pou moun li fèt pou li a? Sèvè a verifye balans final ak kondisyon livrezon yo anvan li lage li.",
+    "scheduledDate": "Dat pwograme",
+    "receiptRef": "Referans resepsyon",
+    "receiptsNotClosed": "Resepsyon ki poko fèmen",
+    "areaSqft": "Sifas atè (ft²)",
+    "warehouseCode": "Kòd depo *",
+    "actionUnavailable": "Aksyon sa a pa disponib pou dosye oswa pèmisyon aktyèl yo.",
+    "actionFailed": "Aksyon an pa t kapab fini. Tcheke dosye aktyèl la epi eseye ankò.",
+    "actionSaved": "Mizajou an anrejistre.",
+    "noApprovalRule": "Règ sa a pa mande apwobasyon",
+    "purchaseBlocked": "Règ la pa pèmèt acha",
+    "rulesNotice": "Règ peyi yo se endikasyon politik, se pa konfimasyon ke chajman an pase ladwàn.",
+    "readOnly": "Wòl ou genyen an pa pèmèt aksyon sa yo. Dosye yo ka limite ak sa ou otorize wè.",
+    "showing": "Ap montre {{shown}} sou {{total}}",
+    "loaded": "{{count}} dosye chaje"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "Apwouve epi aktive {{name}} pou apwovizyònman?",
+    "viewSupplier": "Gade founisè a"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "Montan fiks (santim USD)",
+    "maxUsd": "Maksimòm (USD)",
+    "fixedUsd": "Fiks (USD)",
+    "invalidAmounts": "Antre yon pousantaj desimal ki pa negatif (jiska kat chif apre vigil) oswa yon kantite santim USD antye ki nan limit la."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "Antre yon maj desimal ki pa negatif ak yon nivo konpleksite ladwàn ant 1 ak 5.",
+    "noActiveLanes": "Pa gen wout aktif ki retounen.",
+    "activeOnly": "Vi sa a montre sèlman wout aktif yo. Wout inaktif yo pa nan lis sa a."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "Pa gen règ aksè peyi ki retounen.",
+    "allBuyerTypes": "Si ou pa chwazi okenn kalite, tout kalite achtè otorize.",
+    "buyerTypes": "Kalite achtè ki otorize",
+    "approvalRequired": "Apwobasyon obligatwa",
+    "purchasable": "Ka achte",
+    "visible": "Vizib",
+    "categoryRequired": "Antre yon kategori.",
+    "category": "Kategori",
+    "editExisting": "Modifye règ aksè peyi a",
+    "policyExplanation": "Règ sa yo aplike pou yon peyi ak yon kategori espesifik. Vizibilite, acha ak apwobasyon se twa paramèt diferan; lòt verifikasyon sou wout, pwodwi ak achtè ka aplike.",
+    "policySubtitle": "Jere règ vizibilite, acha ak apwobasyon pou chak kategori ak peyi."
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Pa gen balans disponib",
+      "in_transit": "An transpò",
+      "cancelled": "Anile",
+      "canceled": "Anile",
+      "failed": "Echwe",
+      "paid": "Peye",
+      "created": "Kreye",
+      "requested": "Mande",
+      "inactive": "Inaktif",
+      "active": "Aktif",
+      "verified": "Verifye",
+      "pending": "Annatant"
+    },
+    "instantAmountNote": "Montan final la depann de balans enstantane ki disponib lè yo trete vèsman an.",
+    "payoutResult": "Rezilta vèsman an",
+    "payoutAccessPending": "Chanjman destinasyon vèsman mande aksè èd aktif ak enskripsyon konplè.",
+    "instantPayoutTitle": "Vèsman enstantane",
+    "statusUnavailable": "Estati pa disponib",
+    "recentPayoutRequests": "Dènye demann vèsman yo",
+    "minimumPayout": "Minimòm {{amount}}",
+    "noCurrencyBalances": "Pa gen balans ki gen lajan anrejistre ki disponib.",
+    "payoutPrimaryCurrency": "Balans prensipal · {{currency}}",
+    "reportedFormFlag": "Endikatè 1099 nan rapò a",
+    "reportNotice": "Avi sou rapò a",
+    "expenseBreakdown": "Detay depans ki nan rapò a",
+    "taxCurrencyUnknown": "Rapò a pa gen lajan ki anrejistre oswa baz konvèsyon. Valè ki anba yo se chif ki nan rapò a sèlman, se pa montan konvèti.",
+    "openBooking": "Ouvri rezèvasyon an",
+    "invoiceNotFound": "Fakti sa a pa disponib pou kont ou.",
+    "showingRecords": "Ap montre {{shown}} sou {{total}}",
+    "overdueOnPage": "{{count}} fakti anreta sou paj sa a",
+    "currencyUnavailable": "Lajan an pa anrejistre",
+    "unknownInvoiceCurrency": "{{count}} fakti pa gen lajan ki anrejistre epi yo pa ladan total sa yo.",
+    "pageAmountsNote": "Montan yo gwoupe selon lajan ki anrejistre pou fakti ki chaje yo sèlman.",
+    "loadedInvoiceTotals": "Total sou paj sa a"
+  },
+  "qrLanding": {
+    "receivingFinalDesc": "Verifye aksè apwouve ak paramèt peman ou. Apre sa kreye yon kòd pou pataje.",
+    "receivingFinalTitle": "Pare pou konfigire yon kòd peman?",
+    "receivingFees": "Frè platfòm ak frè tretman ki aplikab yo aplike pou peman ak kat. Tcheke pri ak detay peman anvan ou resevwa peman.",
+    "receivingAudienceDesc": "Kreye lyen peman pou pwodwi oswa sèvis ou lè aksè ak paramèt ou yo pare.",
+    "receivingAudienceTitle": "Pwopriyetè biznis ki elijib",
+    "receivingFaq": "Peman ak kat pase nan kont peman konekte ou. Fini paramèt yo epi verifye estati peman anvan ou resevwa peman.",
+    "receivingStep3": "Kliyan eskane epi peye nan navigatè yo. Pwosesis ak delè peman depann de founisè peman an.",
+    "receivingStep1": "Avèk aksè apwouve kòm founisè sèvis oswa biznis epi resepsyon peman aktive, fikse yon montan oswa kite kliyan an antre li.",
+    "receivingCta": "Konfigire QR peman",
+    "studioCta": "Louvri QR Studio",
+    "receivingSubtitle": "Kreye yon lyen peman lè aksè pwofesyonèl ou ak paramèt resepsyon peman yo pare. Oswa kreye yon kòd QR pou lyen oswa etikèt nan QR Studio."
+  },
+  "qrGenerator": {
+    "templateOptions": "Modèl etikèt",
+    "pageRange": "Ap montre {{from}}–{{to}} sou {{total}} kòd ki anrejistre",
+    "loadedCodes": "Kòd ki chaje",
+    "noSavedCodes": "Pa gen kòd ki anrejistre nan vi sa a. Kreye epi anrejistre yon kòd pou itilize li ankò."
+  },
+  "invoices": {
+    "stripeConfirmRetry": "Stripe konfime peman kat ou a. Konfimasyon fakti a pa fini. Eseye konfime ankò; pa peye ankò."
+  },
+  "escrowPolicy": {
+    "timeline": {
+      "fiveSevenBusinessDays": "5–7 jou ouvrab",
+      "threeBusinessDays": "3 jou ouvrab",
+      "dayZero": "Jou 0"
+    },
+    "acceptance": {
+      "readOnlyNotice": "Paj sa a bay enfòmasyon sèlman. Li pa anrejistre siyati ni akseptasyon."
+    }
+  },
+  "qrPay": {
+    "accessApplications": "Louvri Demann yo",
+    "accessUnknown": "Nou poko ka konfime aksè pou resevwa peman. Eseye ankò anvan ou kreye yon kòd.",
+    "accessChecking": "Ap verifye aksè pou resevwa peman",
+    "accessRequired": "Pou kreye oswa reyaktive kòd peman, ou bezwen aksè apwouve kòm founisè sèvis oswa biznis. Ou ka toujou dezaktive kòd ki egziste deja.",
+    "accessTitle": "Aksè pwofesyonèl obligatwa",
+    "amountCurrency": "Montan ({{currency}})",
+    "creditPaidConfirmed": "Nou resevwa peman ou ak OxSteed Credit.",
+    "receiptUnavailable": "Nou pa t kapab verifye resi sa a. Tcheke lyen an oswa eseye ankò.",
+    "amountRange": "Antre yon montan ant {{min}} ak {{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Dènye {{count}} dosye yo parèt.",
+    "currencyBreakdown": "Total lòt lajan",
+    "statCompletedPurchases": "Acha ki fini"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Antre yon ID restoran pozitif ki valab."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Demann peman an soumèt; tcheke dènye estati a."
+  },
+  "superPayouts": {
+    "chargeStatus": "Estati peman an"
+  },
+  "superMoney": {
+    "currencyNotReported": "Lajan pa disponib; montan nan pi piti inite ki rapòte",
+    "reportingCurrency": "Lajan pou total prensipal yo: USD. Dosye ki gen lòt lajan pa melanje.",
+    "reportedMinorUnits": "montan nan pi piti inite ki rapòte",
+    "perCurrency": "Done pa lajan",
+    "metricUnknown": "Estati pa disponib"
+  },
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "Demann franchiz"
+      },
+      "recordsUnverified": "Pa gen dosye ki retounen. Nou poko konfime done yo konplè."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "{{count}} dosye chaje",
+    "ownCommission": "Yon lòt administratè dwe pran desizyon sou pwòp komisyon ou."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "Peryòd UTC: {{from}} rive {{to}} (fen an pa ladan, oswa lè aktyèl pou mwa sa a).",
+      "grossCommission": "Komisyon brit",
+      "recentPayouts": "Peman resan · tout pwogram",
+      "invalidPeriod": "Chwazi yon mwa pase oswa mwa aktyèl ki valab.",
+      "pendingNotGuaranteed": "Sijè a kondisyon pou reklame",
+      "allPrograms": "Apèsi sou kont lan · tout pwogram",
+      "selectProgram": "Chwazi yon pwogram",
+      "settings": "Fèmen pwogram nan",
+      "catalog": "Twous ak katalòg",
+      "fulfillment": "Kòmann ak retou",
+      "earnings": "Revni ak relve",
+      "referrals": "Lyen ak rezilta referans",
+      "overview": "Apèsi",
+      "sections": "Espas patnè"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "Obligatwa",
+          "pending": "Annatant",
+          "verified": "Verifye"
+        },
+        "noLoadedSweepFailures": "Pa gen echèk pwosesis ouvè ki retounen.",
+        "directoryScope": "{{count}} pwofil pretè chaje; jiska 500 pwofil resan.",
+        "queueScope": "{{count}} dosye chaje; jiska 100 pa lis datant.",
+        "loadedDue": "Peman ki dwe ki chaje epi poko nan lis datant",
+        "loadedPending": "Eleman lis datant ki chaje, pa yon total global",
+        "permissionRequired": "Ou pa gen pèmisyon ki nesesè pou aksyon oswa lekti sa a.",
+        "closeCheck": "Mande fèmti bonè levant {{id}}? Sèvè a verifye estati aktyèl li anvan li pèmèt fèmti.",
+        "invalidRaise": "Antre yon tit, objektif pozitif egzak an USD, to ak dire valid.",
+        "confirmRaise": "Kreye bouyon {{title}} ak objektif {{goal}}, to anyèl {{rate}} pwen baz ak dire {{term}} mwa?",
+        "confirmInvite": "Pwopoze yon envitasyon pou {{email}}? Yon lòt administratè dwe apwouve voye l la.",
+        "confirmAction": "{{action}} pou {{record}}. Montan: {{amount}}.",
+        "confirmTitle": "Konfime aksyon administrasyon an"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Anile",
+        "rejected": "Rejte",
+        "released": "Lage",
+        "pending_second_approval": "Ap tann dezyèm apwobasyon",
+        "pending_first_approval": "Ap tann premye apwobasyon",
+        "notice_period": "Peryòd avi"
+      },
+      "retryWithdrawal": "Eseye menm retrè a ankò",
+      "withdrawalUnknown": "Yo pa t kapab konfime rezilta demann retrè a. Eseye menm demann lan ankò olye ou kreye yon lòt.",
+      "withdrawalConfirm": "Konfime demann retrè a",
+      "withdrawalReviewDetails": "Mande {{amount}} nan {{position}} ({{kind}}).",
+      "withdrawalReview": "Revize demann retrè a",
+      "withdrawalInvalid": "Antre yon montan valid an USD nan limit pozisyon ou chwazi a.",
+      "noActivePosition": "Pa gen pozisyon aktif ki disponib pou retrè.",
+      "bankLinked": "Kont labank lye · fini ak {{lastFour}}",
+      "reviewAgreement": "Revize akò a",
+      "agreementVersion": "Vèsyon aktyèl akò a {{version}}",
+      "agreementSigned": "Vèsyon {{version}} siyen"
+    },
+    "invite": {
+      "restart": "Rekòmanse verifikasyon envitasyon an",
+      "steps": {
+        "done": "Fini",
+        "email": "Verifye epi kreye",
+        "invite": "Envitasyon"
+      }
+    },
+    "dashboard": {
+      "noTax": "Pa gen deklarasyon taks anrejistre ankò.",
+      "noWithdrawals": "Pa gen demann retrè anrejistre.",
+      "noPayout": "Pa gen pwochen peman anrejistre.",
+      "noPositions": "Pa gen pozisyon anrejistre ankò."
+    },
+    "calculator": {
+      "invalidTerms": "Kondisyon yo oswa kapasite ki rete a pa ka kalkile egzakteman.",
+      "illustrationNotice": "Se yon ilistrasyon sèlman. Retou ak dat yo sipoze kondisyon yo deklare ak ranbousman konplè; yo pa garanti."
+    },
+    "raise": {
+      "fundingResumeUnavailable": "Pa gen lòt aksyon peman oswa prèv ki disponib isit la. Tcheke tablodbò ou pou pozisyon aktyèl la.",
+      "commitmentStatus": "Angajman {{id}} · estati anrejistre: {{status}}",
+      "status": {
+        "pending_open_approval": "Ap tann apwobasyon",
+        "draft": "Bouyon",
+        "closed": "Fèmen",
+        "fully_funded": "Finanse nèt",
+        "open": "Ouvè"
+      },
+      "paymentSubmitted": "Peman soumèt. Tcheke pozisyon ou pou konfimasyon; enterè yo kòmanse sèlman apre yo konfime lajan an.",
+      "retryReservation": "Eseye menm rezèvasyon an ankò",
+      "fundingUnknown": "Nou pa t kapab konfime rezilta rezèvasyon an. Eseye menm demann lan ankò oswa tcheke tablodbò ou anvan ou kreye yon lòt.",
+      "confirmReservation": "Konfime rezèvasyon an",
+      "reviewDetails": "Rezève {{amount}} ak yon entèval peman {{interval}} mwa atravè {{method}}.",
+      "reviewTitle": "Revize rezèvasyon an",
+      "reserved": "Rezève",
+      "funded": "Deja finanse",
+      "remaining": "Kapasite ki rete"
+    },
+    "raises": {
+      "empty": "Pa gen levant ki ouvè kounye a.",
+      "intro": "Revize levant disponib yo ak kondisyon yo anvan ou estime retou yo."
+    },
+    "common": {
+      "actionFailed": "Yo pa t kapab konfime aksyon an.",
+      "loadFailed": "Enfòmasyon sa yo pa t kapab chaje.",
+      "cancel": "Anile",
+      "retry": "Eseye ankò"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "Kòmanse yon nouvo aplikasyon"
+    },
+    "common": {
+      "draftOutcomeUnknown": "Nou pa t ka konfime si bouyon an te kreye. Tcheke kanpay finansman ou yo anvan ou eseye kreye li ankò.",
+      "agreementReapply": "Yon aplikasyon ki deja apwouve pa ka aksepte yon nouvo akò isit la. Si ou pa gen yon angajman aktif, ou ka retire li epi kòmanse yon nouvo aplikasyon.",
+      "agreementRead": "Mwen li akò ki aplikab ki parèt pi wo a.",
+      "agreementUnavailable": "Ou pa ka revize ni verifye akò aktyèl la isit la. Akseptasyon ak aksyon envestisman ki mande li pa disponib jiskaske ou ka jwenn akò ki aplikab la.",
+      "sectionLoadFailed": "Enfòmasyon sa yo pa t ka chaje. Eseye ankò anvan ou kontinye."
+    }
+  },
+  "consultingWorkspace": {
+    "unavailable": "Pa disponib",
+    "availabilityUnavailable": "Nou pa t kapab chaje disponiblite a. Eseye ankò pita.",
+    "endAfterStart": "Lè fen an dwe apre lè kòmansman an.",
+    "workspaceNavigation": "Seksyon espas travay konsiltan an",
+    "paidReturned": "Peye nan dosye ki disponib yo",
+    "noPayoutRecords": "Pa gen dosye peman ki retounen",
+    "invalidProposalPrice": "Antre yon montan valid pou lajan ou chwazi a.",
+    "followUpTimezone": "Swivi ({{zone}})",
+    "invalidFollowUp": "Chwazi yon lè lokal valid pou swivi a."
+  },
+  "consultingFeedbackPage": {
+    "meta": "Kòmantè sou sesyon an - OxSteed Consulting",
+    "submittedMeta": "Kòmantè voye - OxSteed Consulting",
+    "thankYou": "Mèsi!",
+    "thanksBody": "Kòmantè ou yo voye. Yo ede nou amelyore sèvis konsiltasyon nou yo.",
+    "invalid": "Lyen kòmantè sa a pa valid, li ekspire oswa li deja itilize.",
+    "error": "Nou pa t kapab voye kòmantè ou yo. Tanpri eseye ankò.",
+    "eyebrow": "Sesyon konsiltasyon",
+    "heading": "Kijan sesyon konsiltasyon ou an te ye?",
+    "intro": "Kòmantè ou yo ede nou amelyore sèvis nou yo.",
+    "ratingLabel": "Bay sesyon ou an yon nòt",
+    "ratingChoice": "Nòt: {{count}} sou 5",
+    "selectRating": "Chwazi yon nòt",
+    "rating": {
+      "1": "Pa bon",
+      "2": "Akseptab",
+      "3": "Bon",
+      "4": "Trè bon",
+      "5": "Ekselan"
+    },
+    "comments": "Lòt kòmantè (opsyonèl)",
+    "placeholder": "Pale nou de sesyon ou an…",
+    "name": "Non ou (opsyonèl)",
+    "email": "Imèl ou (opsyonèl)",
+    "privacy": "Non ak imèl opsyonèl. Kòmantè ou yo lye ak sesyon konsiltasyon ou an.",
+    "submitting": "Ap voye…",
+    "submit": "Voye kòmantè"
+  },
+  "consulting": {
+    "intake": {
+      "redesign": {
+        "stepOf": "Etap {{step}} sou {{total}}",
+        "loadingConsultant": "N ap verifye disponibilite konsiltan an…",
+        "retry": "Eseye ankò",
+        "loadingConsultants": "N ap chaje konsiltan yo…",
+        "noConsultants": "Pa gen konsiltan apwouve nan lis la pou kounye a. Ou kapab toujou soumèt demann ou."
+      }
+    }
+  },
+  "consultingPortal": {
+    "redesign": {
+      "loadingPortal": "N ap chaje espas konsiltasyon ou…",
+      "loadingEngagements": "N ap chaje misyon pataje yo…",
+      "loadingSchedule": "N ap chaje detay randevou a…",
+      "loadingItems": "N ap chaje travay yo…",
+      "noPackages": "Pa gen pake sesyon ki disponib pou kounye a.",
+      "phaseTitle": "Pwogrè faz aktif la",
+      "phaseBody": "Gade ki kote biznis ou rive nan plan konsiltasyon an.",
+      "itemsTitle": "Travay ak dat limit yo",
+      "itemsBody": "Swiv pwochen etap yo ant sesyon yo.",
+      "filesTitle": "Livrabl ak kontak konsiltan an",
+      "filesBody": "Telechaje fichye pataje yo epi revize pwochen etap yo.",
+      "intakeLabel": "1. Demann",
+      "intakeTitle": "Di nou sa w ap konstwi",
+      "intakeBody": "Pataje konpetans ou, mache ou, bezwen w, ijans ak pake ou chwazi a.",
+      "strategyLabel": "2. Estrateji",
+      "strategyTitle": "Resevwa yon plan",
+      "strategyBody": "Konsiltan ou òganize travay la an faz, livrabl ak travay pou fè.",
+      "executionLabel": "3. Egzekisyon",
+      "executionTitle": "Swiv travay ou isit la",
+      "executionBody": "Revize sesyon, fichye pataje, responsablite ak pwochen etap yo nan yon sèl espas."
+    }
+  },
+  "consultingUx": {
+    "initialTier": "Inisyal",
+    "actionUnavailable": "Aksyon sa a pa disponib pou dosye aktyèl la.",
+    "activePackages": "Pakè aktif",
+    "analyticsIntro": "Revize demann, randevou, fidbak ak pèfòmans ki anrejistre.",
+    "changeRequestOnly": "Dat yon randevou ki deja egziste ka chanje sèlman ak yon demann chanjman apwouve.",
+    "confirmCutDecision": "{{action}} demann pousantaj pou {{name}}?",
+    "confirmFollowUp": "Voye yon swivi bay {{name}}?",
+    "confirmProfileDecision": "{{action}} pwofil {{name}}?",
+    "confirmReminder": "Voye yon rapèl sesyon bay {{name}}?",
+    "confirmed": "Konfime",
+    "conversionPeriod": "30 dènye jou yo",
+    "createRequestDetail": "Sa kreye yon demann annatant. Konfime randevou a apa nan planifikatè a.",
+    "createSessionOptionalSchedule": "Chwazi dat ak lè pou planifye yon randevou, oswa kite toude vid pou kreye yon demann annatant.",
+    "createSessionRequest": "Kreye demann sesyon",
+    "currency": "Lajan",
+    "currentAssignment": "Afektasyon aktyèl",
+    "detail": {
+      "actionItems": "Aksyon pou fè",
+      "actions": "Aksyon sesyon",
+      "areas": "Domèn priyorite",
+      "assign": "Bay yon konsiltan",
+      "bookingConfirmed": "Rezèvasyon konfime",
+      "business": "Non biznis",
+      "chooseConsultant": "Chwazi yon konsiltan",
+      "consultation": "Detay konsiltasyon",
+      "contact": "Enfòmasyon kontak",
+      "currentAssignee": "Aktyèlman bay {{name}}",
+      "description": "Deskripsyon",
+      "email": "Imèl",
+      "loadingConsultants": "Ap chaje konsiltan yo…",
+      "noAreas": "Pa gen domèn chwazi",
+      "noDescription": "Pa gen deskripsyon",
+      "noShow": "Make absans",
+      "notes": "Nòt entèn",
+      "phase": "Faz aktyèl",
+      "phone": "Telefòn",
+      "preference": "Preferans randevou",
+      "preferredDate": "Dat prefere",
+      "preferredTime": "Lè prefere",
+      "saveNotes": "Sove nòt yo",
+      "tier": "Nivo sèvis",
+      "updateStatus": "Mete estati ajou"
+    },
+    "feedbackPeriod": "12 dènye semèn yo",
+    "initialScheduleOnly": "Konfime premye randevou a nan planifikatè a.",
+    "invalidSessionDetails": "Antre yon dat ak lè valid, lyen reyinyon ak konsiltan chwazi.",
+    "loadedRecords": "{{count}} sou {{total}} dosye chaje.",
+    "localTime": "Lè yo nan zòn lè lokal ou.",
+    "noPendingLoaded": "Pa gen demann annatant nan dosye ki chaje yo.",
+    "noRecords": "Pa gen dosye ki retounen.",
+    "noScheduledLoaded": "Pa gen sesyon planifye nan dosye ki chaje yo.",
+    "pendingLoaded": "Demann annatant (chaje)",
+    "permissionRequired": "Ou pa gen pèmisyon ki nesesè a.",
+    "preferredTime": "Lè prefere",
+    "retry": "Eseye ankò",
+    "revenueLegacyScope": "Rapò sa a pa idantifye tout lajan peman yo. Total lajan yo pa disponib.",
+    "revenueNoCurrency": "Pa gen montan pa lajan ki retounen.",
+    "revenueUnknownCurrency": "Peman sa yo pa gen lajan anrejistre. Nou pa montre montan yo.",
+    "saveSessionDetails": "Sove detay sesyon an",
+    "scheduledLoaded": "Sesyon planifye (chaje)",
+    "schedulerIntro": "Revize demann, konfime premye randevou epi gade sesyon planifye nan dosye ki chaje yo.",
+    "timeChoices": "Sa yo se chwa lè, pa yon verifikasyon disponibilite an dirèk.",
+    "usdGrossRevenue": "Revni brit anrejistre (USD)",
+    "weekOf": "Semèn {{date}}"
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "Ap chaje…",
+      "sharedLoadFailed": "Nou pa t ka chaje enfòmasyon sa yo.",
+      "sharedRetry": "Eseye ankò",
+      "territoryInvitePageUnavailable": "Envitasyon sa a pa disponib ankò."
+    },
+    "toolOwner": {
+      "partialHistory": "Gen kèk dosye ki poko chaje. Kantite yo limite ak dosye ki parèt yo; total konplè yo pa disponib.",
+      "currencyUnavailable": "Total la pa disponib paske omwen yon rezèvasyon pa gen pri oswa lajan ki anrejistre."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "Antre montan ki pa negatif ak jiska de chif desimal, yon kòd lajan twa lèt si ou bay li, ak yon kantite magazen antye ki pozitif."
+    },
+    "messages": {
+      "loading": "Ap chaje kont ou…",
+      "unknownOutcome": "Nou pa t ka konfime si aplikasyon an te kreye. Verifye estati ou anvan ou soumèt ankò."
+    },
+    "labels": {
+      "capitalCurrency": "Lajan kapital",
+      "capitalCurrencyHint": "Itilize lajan kapital ou a. Kite l vid pou itilize lajan nòmal pwogram nan.",
+      "availableCapital": "Kapital disponib",
+      "liquidCapital": "Kapital likid"
+    }
+  },
+  "adminFranchiseInvalidMoney": "Antre yon montan ki pa negatif ak omwen zewo, ak jiska de chif desimal.",
+  "adminFranchiseInitialFeeCurrency": "Frè inisyal ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Seksyon espas travay",
+  "adminFranchiseSectionUnavailable": "Nou pa t ka chaje seksyon sa a. Rafrechi anvan ou kontinye.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "Montan anrejistre (inite minè)",
+    "currencyUnavailable": "Lajan an pa anrejistre",
+    "thStatus": "Estati"
+  },
+  "adminFranchiseMetricScope": "Kantite pa estati yo se pou dosye ki nan paj sa a. Kantite total la gen ladan tout rezilta ki koresponn ak filtè yo aplike yo.",
+  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "Antre yon montan valab selon presizyon lajan atik la."
+    }
+  },
+  "restaurantSupport": {
+    "createIntro": "Chwazi kòmann nan oswa restoran an, eksplike sa ki pase, epi suiv dosye w la isit la.",
+    "subject": "Ki sa ou bezwen èd pou li?",
+    "subject_order": "Yon kòmann manje",
+    "subject_restaurant": "Yon restoran (san kòmann)",
+    "recentOrders": "Kòmann manje resan",
+    "recentRestaurants": "Restoran nan kòmann resan ou yo",
+    "chooseOrder": "Chwazi yon kòmann",
+    "chooseRestaurant": "Chwazi yon restoran",
+    "ordersLoading": "N ap chaje kòmann resan ou yo…",
+    "ordersFailed": "Nou pa t kapab chaje kòmann resan yo.",
+    "orderChecking": "N ap verifye kòmann ki lye a…",
+    "linkUnavailable": "Nou pa t kapab verifye kòmann ki lye a pou restoran sa a. Chwazi li nan kòmann ou yo oswa antre referans li apa.",
+    "noRecentOrders": "Pa gen kòmann resan ki disponib. Ou ka antre yon referans.",
+    "orderOption": "{{restaurant}} · Kòmann #{{order}} · {{date}}",
+    "restaurantReference": "Restoran #{{id}}",
+    "enterReference": "Antre yon referans pito",
+    "backToRecent": "Chwazi nan kòmann resan yo",
+    "manualOrderHelp": "Antre nimewo kòmann ki sou resi w la. N ap verifye kòmann nan epi jwenn restoran an lè ou voye li.",
+    "manualRestaurantHelp": "Antre referans restoran an si ou genyen li. Ou pa bezwen nimewo kòmann.",
+    "selectRequired": "Chwazi yon kòmann oswa restoran ki valab epi dekri pwoblèm nan.",
+    "emptyHelp": "Dosye asistans restoran ou yo, sa ki ouvè ak sa ki pase, ap parèt isit la.",
+    "viewCase": "Gade dosye a",
+    "unknown": "Pa disponib",
+    "offeredResolution": "Solisyon yo ofri: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Atik ki manke",
+        "wrong_item": "Move atik",
+        "food_quality": "Kalite manje",
+        "late_order": "Kòmann anreta",
+        "payment_problem": "Pwoblèm peman",
+        "restaurant_closed": "Restoran fèmen",
+        "delivery_issue": "Pwoblèm livrezon",
+        "other": "Lòt"
+      },
+      "resolution": {
+        "refund": "Ranbousman",
+        "partial_refund": "Ranbousman pasyèl",
+        "store_credit": "Kredi nan restoran",
+        "replacement_item": "Atik ranplasman",
+        "remake_order": "Refè kòmann nan",
+        "discount_code": "Kòd rabè",
+        "apology_only": "Eskiz",
+        "no_action": "Pa gen aksyon",
+        "escalate_to_oxsteed": "Transmèt bay OxSteed"
+      },
+      "status": {
+        "new": "Nouvo",
+        "awaiting_restaurant": "Ap tann restoran an",
+        "awaiting_customer": "Ap tann ou",
+        "awaiting_oxsteed": "Ap tann OxSteed",
+        "awaiting_runner": "Ap tann livrezonè a",
+        "investigating": "Anba ankèt",
+        "resolution_offered": "Solisyon ofri",
+        "resolved": "Rezoud",
+        "closed": "Fèmen",
+        "reopened": "Louvri ankò",
+        "escalated": "Transmèt",
+        "canceled": "Anile"
+      },
+      "priority": {
+        "low": "Ba",
+        "normal": "Nòmal",
+        "high": "Wo",
+        "urgent": "Ijan"
+      },
+      "sender": {
+        "customer": "Kliyan",
+        "restaurant": "Restoran",
+        "oxsteed": "OxSteed",
+        "runner": "Livrezonè",
+        "system": "Sistèm",
+        "admin": "Administratè"
+      },
+      "attachment": {
+        "proof": "Prèv",
+        "receipt": "Resi",
+        "photo": "Foto",
+        "other": "Lòt"
+      },
+      "event": {
+        "case_created": "Dosye louvri",
+        "message_added": "Mesaj ajoute",
+        "internal_note_added": "Nòt ajoute",
+        "attachment_added": "Fichye ajoute",
+        "case_reopened": "Dosye louvri ankò",
+        "resolution_accepted": "Solisyon aksepte",
+        "restaurant_responded": "Restoran an reponn",
+        "case_assigned": "Dosye asiyen",
+        "resolution_offered": "Solisyon ofri",
+        "case_resolved": "Dosye rezoud",
+        "escalated": "Transmèt",
+        "oxsteed_replied": "OxSteed reponn",
+        "deescalated": "Transmisyon anile",
+        "refund_approved": "Ranbousman apwouve"
+      }
+    },
+    "previousPage": "Anvan",
+    "nextPage": "Pwochen",
+    "caseSummary": "Rezime dosye a",
+    "chooseFile": "Chwazi fichye",
+    "amountPlaceholder": "Montan an inite minè (opsyonèl)",
+    "amountMinorInvalid": "Antre yon kantite antye ki pa negatif an inite minè nan lajan ki anrejistre a.",
+    "noRestaurants": "Pa gen restoran aksesib."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Nou pa t kapab verifye total ou. Modifye kòmann nan oswa eseye ankò.",
+    "modifierRange": "Chwazi {{min}}–{{max}}",
+    "modifierExact": "Chwazi {{count}}",
+    "cancelPreviewUnavailable": "Nou pa t kapab verifye detay anilasyon an. Fèmen epi eseye ankò.",
+    "cancelConsentRequired": "Restoran an dwe dakò pou anile apre li fin aksepte kòmann nan. Kontakte sipò pou jwenn èd.",
+    "cancelBonusPreview": "Bonis ki pral retounen: {{amount}}",
+    "cancelFeePreview": "Frè anilasyon pou preparasyon: {{amount}}",
+    "cancelChanged": "Kòmann nan chanje. Fèmen epi revize nouvo estimasyon anilasyon an.",
+    "paidDraftChanged": "Peman pou premye kòmann nan te reyisi. Retabli kòmann sa a oswa kontakte sipò; pa peye ankò."
+  },
+  "discover": {
+    "kicker": "Eksplore mache ou a",
+    "searchLabel": "Kisa w ap chèche?",
+    "searchPlaceholder": "Chèche travay, asistan, biznis, zouti oswa pwodwi",
+    "locationLabel": "Vil oswa zòn",
+    "locationPlaceholder": "Vil, eta oswa zòn",
+    "selectedLocation": "Kote ou chwazi a",
+    "searchButton": "Chèche",
+    "locating": "N ap chèche kote a…",
+    "useLocation": "Itilize kote mwen ye a",
+    "clearLocation": "Efase kote a",
+    "searchRadius": "Reyon rechèch",
+    "miles": "{{miles}} mil",
+    "locationFailed": "Nou pa t kapab jwenn kote ou ye a. Antre yon vil oswa zòn pito.",
+    "radiusNote": "Reyon an aplike lè kowòdone yo disponib. Kèk anons ka pa gen distans ki mezire.",
+    "listingTypes": "Kalite anons",
+    "allListings": "Tout anons",
+    "mapScope": "{{mapped}} sou {{shown}} anons gen kote sou kat la.",
+    "alertHeading": "Alèt rechèch",
+    "alertDescription": "Resevwa omaksimòm yon rezime pa imèl chak jou lè anons piblik ki koresponn yo chanje.",
+    "anyLocation": "Tout kote",
+    "alertScopeNote": "Alèt yo anrejistre mo kle w ak reyon opsyonèl ki baze sou kowòdone yo, pou tout kalite anons. Filtè vil, zòn ak kalite yo pa anrejistre.",
+    "savedAlerts": "Alèt anrejistre",
+    "alertsLoadFailed": "Nou pa t kapab chaje alèt anrejistre yo.",
+    "noAlerts": "Ou poko gen alèt anrejistre.",
+    "invalidSavedLocation": "Kote anrejistre a pa disponib; alèt sa a pa ka relouvri.",
+    "clearRecent": "Efase istorik la",
+    "resultsHeading": "Rezilta pou “{{query}}”",
+    "popularListings": "Anons popilè",
+    "areaRadius": "Anviwon kote chwazi a · {{miles}} mil",
+    "invalidLocation": "Lyen rechèch sa a gen yon kote ki pa valab oswa ki pa konplè.",
+    "editLocationHint": "Antre oswa efase kote a anvan ou chèche.",
+    "productPopularEmpty": "Pwodwi popilè yo poko parèt isit la.",
+    "emptyHint": "Eseye yon lòt mo kle oswa ajiste filtè ou yo.",
+    "productSearchHint": "Antre yon mo kle pwodwi pou jwenn pwodwi piblik ki koresponn.",
+    "browseHint": "Antre yon mo kle oswa chwazi yon lòt zòn oswa kalite anons.",
+    "moreFailed": "Nou pa t kapab chaje plis anons. Rezilta ou genyen yo toujou disponib.",
+    "searchResults": "Rezilta rechèch",
+    "productLocalityNote": "Anons pwodwi yo poko sipòte filtè vil oswa zòn ou antre a.",
+    "title": "Dekouvri",
+    "typeBusiness": "Biznis",
+    "actionView": "Gade",
+    "actionBid": "Gade epi fè yon òf",
+    "actionRent": "Gade epi lwe",
+    "alertRadius": "Reyon alèt la",
+    "popularInArea": "Anons popilè nan zòn sa a"
+  },
+  "productExplore": {
+    "addToShoppingCart": "Ajoute nan panye",
+    "allCurrencies": "Tout lajan",
+    "availabilityUnknown": "Disponibilite enkoni",
+    "available": "Disponib pou ajoute",
+    "cartAddFailed": "Nou pa t kapab ajoute atik la. Verifye panye a epi eseye ankò.",
+    "cartAddUncertain": "Nou pa t kapab konfime atik la te ajoute. Verifye panye a anvan ou eseye ankò.",
+    "cartCreateUncertain": "Nou pa t kapab konfime kreyasyon panye a. Verifye panye ou deja genyen yo anvan ou kreye yon lòt.",
+    "cartCurrencyMismatch": "Chwazi yon panye bouyon nan menm lajan ak pwodui sa a.",
+    "cartReadFailed": "Panye ou yo pa t ka chaje",
+    "cartUnavailable": "Panye sa a pa disponib ankò. Chwazi yon panye bouyon aktyèl.",
+    "categoryLoadFailed": "Kategori yo pa t ka chaje.",
+    "chooseCart": "Chwazi yon panye bouyon",
+    "chooseCurrency": "Chwazi yon lajan pou konpare pri yo.",
+    "createAndAdd": "Kreye panye epi ajoute atik la",
+    "currencyFilter": "Lajan",
+    "invalidPriceRange": "Antre yon montan ak yon entèval ki valab pou lajan ou chwazi a.",
+    "invalidQuantity": "Antre yon kantite antye ant 1 ak 999.",
+    "itemAddedUpdatedPrice": "Atik la ajoute pou {{price}}, dènye pri a. Verifye panye ou.",
+    "loadMore": "Chaje plis pwodui",
+    "newCartUsdOnly": "Nouvo panye yo itilize USD. Chwazi yon panye bouyon nan lajan pwodui a si ou genyen youn.",
+    "nonUsdDraftOnly": "Peman sou entènèt nan mache a sipòte USD sèlman pou kounye a. Ou ka sere atik sa yo nan yon panye bouyon ki gen menm lajan an, men ou pa ka finalize acha panye sa a sou entènèt.",
+    "noCategories": "Pa gen kategori disponib.",
+    "noRelatedProducts": "Pa gen pwodui ki koresponn pou kounye a.",
+    "noSelectedCart": "Pa gen panye bouyon ou chwazi",
+    "priceChanged": "Pri a chanje. Verifye nouvo pri a anvan ou ajoute.",
+    "priceInCurrency": "Pri nan {{currency}} sèlman",
+    "priceUnavailable": "Pri pa disponib",
+    "productUnavailable": "Pwodui a oswa pri li pa disponib. Verifye detay aktyèl yo.",
+    "recommendedCount": "{{count}} pwodui rekòmande chaje",
+    "refreshFailed": "Nou pa t kapab rafrechi pwodui yo. Men dènye rezilta ki te chaje yo.",
+    "resultCount": "{{count}} pwodui jwenn",
+    "resultsUnavailable": "Rezilta poko disponib",
+    "reviewCount": "{{count}} revizyon",
+    "reviewLoadFailed": "Revizyon yo pa t ka chaje.",
+    "reviewer": "Moun ki bay revizyon an",
+    "searchTooShort": "Antre omwen de karaktè pou chèche.",
+    "signInToAdd": "Konekte pou ajoute",
+    "skillsLoadFailed": "Konpetans ou yo pa t ka chaje.",
+    "verifiedPurchase": "Acha verifye",
+    "viewProduct": "Gade {{name}}",
+    "changeCart": "Chanje panye",
+    "subtitle": "Jwenn zouti, materyèl ak founiti. Konpare pri nan yon sèl lajan epi prepare yon panye bouyon.",
+    "defaultBrowseOrder": "Pa defo (popilè)"
+  },
+  "login": {
+    "agreementHeading": "Akò ak siyati",
+    "rememberPasswordOnly": "Sa aplike lè ou konekte ak modpas. Kle aksè yo itilize sesyon estanda a.",
+    "authenticatorCode": "Kòd otantifikasyon",
+    "backupCode": "Kòd sekou",
+    "authenticatorPlaceholder": "Kòd 6 chif",
+    "backupCodePlaceholder": "Kòd sekou 8 karaktè",
+    "passkeyCancelled": "Koneksyon ak kle aksè a anile. Ou ka eseye ankò oswa itilize modpas ou.",
+    "tryLater": "Twòp tantativ oswa demann. Tanpri eseye pita.",
+    "accountLocked": "Kont sa a bloke pou yon ti tan. Eseye pita.",
+    "accountUnavailable": "Koneksyon pa disponib pou kont sa a. Kontakte sipò si ou bezwen èd."
+  },
+  "checkout": {
+    "currencyUnsupported": "Peman nan mache a sipòte USD sèlman pou kounye a. Retounen nan panye ou epi sèvi ak yon panye an USD ki gen sèlman atik ak pri an USD anvan ou kòmanse peman. Panye sa a pa ka kòmanse yon nouvo peman."
+  },
+  "statusPage": {
+    "metaTitle": "Eta OxSteed",
+    "metaDescription": "Eta piblik an dirèk pou sèvis prensipal, API, ak enfrastrikti OxSteed yo.",
+    "brand": "Eta OxSteed",
+    "refresh": "Rafrechi",
+    "lastUpdated": "Dènye mizajou",
+    "autoRefresh": "Oto-rafrèchi chak 60 segonn",
+    "publicOnly": "Sèlman tès sante piblik",
+    "endpoint": "Pwen aksè",
+    "latency": "Latansi",
+    "detail": "Detay",
+    "needHelp": "Bezwen èd?",
+    "checksCount": "{{count}} verifikasyon piblik sèlman",
+    "stateOperational": "Ap mache",
+    "stateDegraded": "Degrade",
+    "stateOutage": "Pàn",
+    "stateUnknown": "Pa konnen",
+    "stateChecking": "N ap verifye",
+    "detailOk": "ok",
+    "detailAttention": "bezwen atansyon",
+    "detailHttp": "HTTP {{code}}",
+    "headlineOperationalTitle": "Sistèm prensipal yo ap mache",
+    "headlineOperationalMessage": "Tout verifikasyon piblik anba yo ap reponn nòmalman. Se sèlman siyal ki nan lis la nou konfime.",
+    "headlineDegradedTitle": "OxSteed degrade an pati",
+    "headlineDegradedMessage": "Youn oswa plizyè verifikasyon piblik rapòte yon eta degrade.",
+    "headlineOutageTitle": "OxSteed gen yon pàn",
+    "headlineOutageMessage": "Yon sèvis kritik rapòte klèman yon pann.",
+    "headlineUnknownTitle": "Eta pa konnen",
+    "headlineUnknownMessage": "Gen verifikasyon ki vye, ki pa konfigire, oswa ki pa t ka fini. Sa nou pa konnen pa janm parèt kòm ap mache.",
+    "headlineCheckingTitle": "N ap verifye sistèm OxSteed yo",
+    "headlineCheckingMessage": "Verifikasyon an dirèk ap fèt kounye a.",
+    "notCheckedYet": "Poko verifye",
+    "waitingFirstCheck": "N ap tann premye verifikasyon an.",
+    "couldNotReach": "Nou pa t ka rive jwenn sèvis la.",
+    "checkWebLabel": "Pwosesis entènèt",
+    "checkWebDesc": "Siyal aktivite sèvè aplikasyon an",
+    "checkApiLabel": "API prensipal",
+    "checkApiDesc": "Rezime siyal sante API prensipal la",
+    "checkDatabaseLabel": "Baz done ak kach",
+    "checkDatabaseDesc": "Siyal koneksyon baz done, rezime",
+    "checkPaymentsLabel": "Peman",
+    "checkPaymentsDesc": "Konfigirasyon peman kat ak kes",
+    "checkCreditLabel": "OxSteed Credit",
+    "checkCreditDesc": "Siyal rejis ak kont Credit yo",
+    "checkVerifyLabel": "OxSteed Verify",
+    "checkVerifyDesc": "Konfigirasyon verifikasyon idantite",
+    "checkSearchLabel": "Rechèch ak kat",
+    "checkSearchDesc": "Done rechèch ak konfigirasyon kat",
+    "checkDiskLabel": "Kapasite disk",
+    "checkDiskDesc": "Itilizasyon disk sèvè a, avètisman a 70 pousan ak kritik a 85 pousan",
+    "poweredBy": "Mete sou pye pa OxSteed Network",
+    "localCheckNote": "Sa yo se siyal piblik an lekti sèlman nan navigatè ou, se pa tès konplè. Yo pa pwouve chak peman, verifikasyon oswa kòmann ap reyisi.",
+    "independentPage": "Paj estati endepandan",
+    "refreshing": "Ap rafrechi verifikasyon yo…",
+    "staleCheck": "Verifikasyon sa a demode."
+  },
+  "supportInfo": {
+    "safetyGuidance": "Konsèy sekirite",
+    "expandGuidance": "Louvri chak seksyon pou jwenn konsèy pratik ak sa pou w fè si gen yon pwoblèm.",
+    "trustSummary": "Aprann kijan verifikasyon, evalyasyon ak lòt fonksyon konfyans yo mache.",
+    "searchQuestions": "Chèche kesyon",
+    "searchPlaceholder": "Chèche pa kesyon oswa sijè",
+    "clearSearch": "Efase rechèch",
+    "stillNeedHelp": "Ou toujou bezwen èd?",
+    "helpSummary": "Kontakte sipò ak kesyon ou oswa nimewo kòmann oubyen travay la si ou genyen li.",
+    "browseQuestions": "Navige nan kesyon yo",
+    "questionTopics": "Sijè kesyon yo",
+    "allTopics": "Tout sijè",
+    "questionCount": "Kesyon ki afiche: {{count}}",
+    "noQuestions": "Pa gen kesyon ki koresponn ak rechèch ak sijè ou. Eseye yon lòt rechèch.",
+    "clearFilters": "Efase filtè yo",
+    "identityOverview": "Apèsi sou idantite",
+    "noIdentity": "Poko gen idantite OxSteed Verify ki enskri.",
+    "working": "Ap trete…",
+    "enrollmentUnavailable": "Enskripsyon pa disponib pou kounye a.",
+    "credentialUnavailable": "Emisyon sètifika pa disponib pou kounye a.",
+    "priceUnknown": "Pri pa disponib",
+    "statusUnknown": "Estati enkoni",
+    "credentialRevoked": "Revoke",
+    "noPrintJobs": "Pa gen kat k ap tann pou estasyon ou yo.",
+    "assistedSessionId": "ID sesyon asiste",
+    "stationPrintedCard": "Kat pou kliyan estasyon an",
+    "credentialInvalid": "Nou pa t kapab valide sètifika sa a.",
+    "verifySections": "Seksyon verifikasyon",
+    "emergencyFirst": "Si ou pa santi w an sekirite, kontakte sèvis ijans lokal yo anvan, epi fè nou konnen.",
+    "paidPrintPrice": "Nouvo kat ki gen frè: {{amount}}, pou peye an pèsòn nan yon estasyon. Antre ID estasyon an pou kòmande.",
+    "stationLookupSubject": "ID OxSteed kliyan an",
+    "tier3ReviewPending": "Revizyon Nivo 3 mande. Nivo ou chanje sèlman apre apwobasyon."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "Espas travay annatant",
+    "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
   }
 }

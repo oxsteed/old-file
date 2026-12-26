@@ -6,6 +6,7 @@
  */
 
 const { AppError } = require('../middleware/errorHandler');
+const { hasCreditWalletCapability } = require('../services/creditWalletCapability');
 const withdrawalService = require('../services/oxsteedCreditWithdrawalService');
 const conversionService = require('../services/oxsteedCreditRestaurantConversionService');
 const { quoteFee } = require('../services/oxsteedCreditFeeScheduleService');
@@ -49,8 +50,8 @@ async function requestWithdrawal(req, res, next) {
 
 async function listMyWithdrawals(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can withdraw OxSteed Credit', 403, 'credit_withdrawal_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can withdraw OxSteed Credit', 403, 'credit_withdrawal_customer_only');
     }
     const withdrawals = await withdrawalService.listWithdrawals({
       customerId: req.user.id,
@@ -65,8 +66,8 @@ async function listMyWithdrawals(req, res, next) {
 
 async function cancelMyWithdrawal(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can withdraw OxSteed Credit', 403, 'credit_withdrawal_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can withdraw OxSteed Credit', 403, 'credit_withdrawal_customer_only');
     }
     const withdrawal = await withdrawalService.cancelWithdrawal({
       withdrawalId: req.params.id,
@@ -82,8 +83,8 @@ async function cancelMyWithdrawal(req, res, next) {
 
 async function createRestaurantConversion(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can convert restaurant credit', 403, 'credit_conversion_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can convert restaurant credit', 403, 'credit_conversion_customer_only');
     }
     const direction = String(req.body?.direction || '').trim();
     if (direction !== 'to_restaurant' && direction !== 'from_restaurant') {
@@ -120,8 +121,8 @@ async function createRestaurantConversion(req, res, next) {
 
 async function listMyRestaurantConversions(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can convert restaurant credit', 403, 'credit_conversion_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can convert restaurant credit', 403, 'credit_conversion_customer_only');
     }
     const conversions = await conversionService.listRestaurantConversions({
       customerId: req.user.id,
@@ -141,8 +142,8 @@ async function listMyRestaurantConversions(req, res, next) {
  */
 async function getRestaurantConversionEligibility(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can convert restaurant credit', 403, 'credit_conversion_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can convert restaurant credit', 403, 'credit_conversion_customer_only');
     }
     const enabledRestaurantIds = await listConversionEnabledRestaurantIds();
     res.json({ enabledRestaurantIds, count: enabledRestaurantIds.length });
@@ -186,8 +187,8 @@ module.exports = {
  */
 async function issueMoneyOutStepupChallenge(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can use money-out step-up', 403, 'credit_stepup_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can use money-out step-up', 403, 'credit_stepup_customer_only');
     }
     const actionType = String(req.body?.actionType || req.body?.action_type || '').trim();
     if (!['withdrawal', 'customer_transfer', 'restaurant_conversion', 'account_letter'].includes(actionType)) {

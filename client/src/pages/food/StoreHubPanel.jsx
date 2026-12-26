@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import './MerchantToolPanels.css';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Ban, Play, RefreshCw, RotateCcw, Router, WifiOff } from 'lucide-react';
 import {
@@ -9,20 +10,16 @@ import {
   replayHubSales,
   resolveHubOfflineSale,
 } from '../../api/food';
-import { apiErrorMessage } from './foodShared';
+import { apiErrorMessage,isValidCurrencyCode } from './foodShared';
+import {moneyMinor} from '../../lib/moneyExact';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
 
-function money(cents, currency = 'USD') {
-  if (cents == null) return '—';
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(cents / 100);
-  } catch {
-    return `${(cents / 100).toFixed(2)} ${currency}`;
-  }
-}
+const money=(minor,currency)=>isValidCurrencyCode(currency)?moneyMinor(minor,currency,typeof document==='undefined'?'en':document.documentElement.lang||'en'):'—';
 
 function timeAgo(value, t) {
   if (!value) return t('restaurants.ops.storeHub.never');
-  const seconds = Math.max(0, Math.round((Date.now() - new Date(value).getTime()) / 1000));
+  const stamp=new Date(value).getTime();if(!Number.isFinite(stamp))return '—';
+  const seconds = Math.max(0, Math.round((Date.now() - stamp) / 1000));
   if (seconds < 60) return t('restaurants.ops.storeHub.justNow');
   if (seconds < 3600) return t('restaurants.ops.storeHub.minutesAgo', { count: Math.floor(seconds / 60) });
   if (seconds < 86400) return t('restaurants.ops.storeHub.hoursAgo', { count: Math.floor(seconds / 3600) });
@@ -31,7 +28,10 @@ function timeAgo(value, t) {
 
 const SALE_STATUSES = ['queued', 'held', 'failed', 'replayed', 'voided'];
 
-export default function StoreHubPanel({ t, restaurant }) {
+export default function StoreHubPanel({t,restaurant}){
+  return <StoreHubWorkspace key={JSON.stringify([restaurant?.id,currentAuthEpoch()])} t={t} restaurant={restaurant}/>;
+}
+function StoreHubWorkspace({ t, restaurant }) {
   const restaurantId = restaurant?.id;
   const [hubs, setHubs] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -48,92 +48,73 @@ export default function StoreHubPanel({ t, restaurant }) {
   const [hubLocationId, setHubLocationId] = useState('');
   const [voidNote, setVoidNote] = useState('');
   const [voidingId, setVoidingId] = useState(null);
+  const [salesState,setSalesState]=useState({scope:null,state:'loading'});
+  const epoch=currentAuthEpoch();const listSeq=useRef(0),salesSeq=useRef(0),actionLock=useRef(false),mounted=useRef(true);
+  const salesScope=JSON.stringify([restaurantId,selectedHubId,statusFilter]);
+  const currentSales=useRef(salesScope);currentSales.current=salesScope;
+  const active=()=>mounted.current&&isCurrentAuthEpoch(epoch);
+  const salesReady=salesState.scope===salesScope&&salesState.state==='ready';
+  const actionBusy=registering||replaying||resolvingId!==null;
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;listSeq.current++;salesSeq.current++;};},[]);
 
   const load = useCallback(async () => {
     if (!restaurantId) return;
-    setLoading(true);
-    setError('');
+    const request=++listSeq.current;
+    setLoading(true);setError('');
     try {
-      const [hubRows, locationRows] = await Promise.all([
-        listStoreHubs(restaurantId),
-        listFoodLocations(restaurantId),
-      ]);
-      setHubs(hubRows);
-      setLocations(locationRows);
-      setSelectedHubId((current) => current || (hubRows[0] ? String(hubRows[0].id) : ''));
-      setHubLocationId((current) => current || (locationRows[0] ? String(locationRows[0].id) : ''));
-    } catch (err) {
-      setError(apiErrorMessage(err, t('restaurants.ops.storeHub.loadError')));
-    } finally {
-      setLoading(false);
-    }
-  }, [restaurantId, t]);
+      const [hubRows,locationRows]=await Promise.all([listStoreHubs(restaurantId),listFoodLocations(restaurantId)]);
+      if(!mounted.current||!isCurrentAuthEpoch(epoch)||request!==listSeq.current)return;
+      if(!Array.isArray(hubRows)||!Array.isArray(locationRows))throw new Error('Invalid store hub response');
+      setHubs(hubRows);setLocations(locationRows);
+      setSelectedHubId(current=>hubRows.some(row=>String(row.id)===current)?current:hubRows[0]?String(hubRows[0].id):'');
+      setHubLocationId(current=>locationRows.some(row=>String(row.id)===current)?current:locationRows[0]?String(locationRows[0].id):'');
+    } catch (err) {if(mounted.current&&isCurrentAuthEpoch(epoch)&&request===listSeq.current){setHubs([]);setLocations([]);setSelectedHubId('');setHubLocationId('');setError(apiErrorMessage(err,t('restaurants.ops.storeHub.loadError')));}}
+    finally {if(mounted.current&&isCurrentAuthEpoch(epoch)&&request===listSeq.current)setLoading(false);}
+  }, [restaurantId,t,epoch]);
+  useEffect(()=>{load();},[load]);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      if (!restaurantId) return;
-      setLoading(true);
-      try {
-        const [hubRows, locationRows] = await Promise.all([
-          listStoreHubs(restaurantId),
-          listFoodLocations(restaurantId),
-        ]);
-        if (cancelled) return;
-        setHubs(hubRows);
-        setLocations(locationRows);
-        setSelectedHubId((current) => current || (hubRows[0] ? String(hubRows[0].id) : ''));
-        setHubLocationId((current) => current || (locationRows[0] ? String(locationRows[0].id) : ''));
-      } catch (err) {
-        if (!cancelled) setError(apiErrorMessage(err, t('restaurants.ops.storeHub.loadError')));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [restaurantId, t]);
-
-  const loadSales = useCallback(async (hubId, status) => {
-    if (!restaurantId || !hubId) {
-      setSales([]);
-      return;
-    }
-    setSalesLoading(true);
+  const loadSales = useCallback(async (hubId,status) => {
+    const filter=status||'all',scope=JSON.stringify([restaurantId,hubId,filter]),request=++salesSeq.current;
+    setSales([]);setSalesLoading(true);setSalesState({scope,state:'loading'});
+    if(!restaurantId||!hubId){setSalesLoading(false);return;}
     try {
-      const rows = await listHubOfflineSales(restaurantId, hubId, status ? { status } : {});
-      setSales(rows);
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('restaurants.ops.storeHub.salesLoadError')));
-    } finally {
-      setSalesLoading(false);
-    }
-  }, [restaurantId, t]);
-
-  useEffect(() => {
-    loadSales(selectedHubId, statusFilter === 'all' ? null : statusFilter);
-  }, [selectedHubId, statusFilter, loadSales]);
+      const rows=await listHubOfflineSales(restaurantId,hubId,status?{status}:{});
+      if(!mounted.current||!isCurrentAuthEpoch(epoch)||request!==salesSeq.current||currentSales.current!==scope)return;
+      if(!Array.isArray(rows))throw new Error('Invalid offline sales list');
+      setSales(rows);setSalesState({scope,state:'ready'});
+    }catch{
+      if(mounted.current&&isCurrentAuthEpoch(epoch)&&request===salesSeq.current&&currentSales.current===scope)setSalesState({scope,state:'error'});
+    }finally{if(mounted.current&&isCurrentAuthEpoch(epoch)&&request===salesSeq.current)setSalesLoading(false);}
+  },[restaurantId,epoch]);
+  useEffect(()=>{setVoidingId(null);setVoidNote('');loadSales(selectedHubId,statusFilter==='all'?null:statusFilter);},[selectedHubId,statusFilter,loadSales]);
+  const beginAction=()=>{if(actionLock.current||!active()||loading||error)return false;actionLock.current=true;return true;};
+  const endAction=()=>{actionLock.current=false;};
+  const refreshCurrentSales=()=>{const [,hub,filter]=JSON.parse(currentSales.current);return loadSales(hub,filter==='all'?null:filter);};
 
   const register = async (event) => {
     event.preventDefault();
-    if (!hubName.trim() || !hubLocationId) return;
+    if(!hubName.trim()||!locations.some(row=>String(row.id)===String(hubLocationId))||!beginAction())return;
     setRegistering(true);
     try {
-      await registerStoreHub(restaurantId, { name: hubName.trim(), locationId: Number(hubLocationId) });
+      const registered=await registerStoreHub(restaurantId,{name:hubName.trim(),locationId:Number(hubLocationId)});if(!registered?.id)throw new Error("Store hub registration not confirmed");
+      if(!active())return;
       toast.success(t('restaurants.ops.storeHub.registerSuccess'));
       setHubName('');
       await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.storeHub.registerError')));
     } finally {
-      setRegistering(false);
+      endAction();if(active())setRegistering(false);
     }
   };
 
   const replay = async (hubId) => {
-    if (!hubId) return;
+    if(!hubs.some(row=>String(row.id)===String(hubId))||!beginAction())return;
     setReplaying(true);
     try {
       const result = await replayHubSales(restaurantId, hubId);
+      if(!active())return;
+      if(String(result?.hubId)!==String(hubId)||!Number.isSafeInteger(result?.processed)||!Array.isArray(result?.results))throw new Error('Unknown replay outcome');
       const held = (result.results || []).filter((r) => r.status === 'held').length;
       const failed = (result.results || []).filter((r) => r.status === 'failed').length;
       const shortfalls = (result.results || []).filter((r) => r.inventoryShortfall).length;
@@ -142,50 +123,54 @@ export default function StoreHubPanel({ t, restaurant }) {
       if (failed > 0) toast.error(t('restaurants.ops.storeHub.replayFailed', { count: failed }));
       if (shortfalls > 0) toast.error(t('restaurants.ops.storeHub.replayShortfall', { count: shortfalls }));
       await load();
-      await loadSales(hubId, statusFilter === 'all' ? null : statusFilter);
+      await refreshCurrentSales();
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.storeHub.replayError')));
     } finally {
-      setReplaying(false);
+      endAction();if(active())setReplaying(false);
     }
   };
 
   const requeue = async (sale) => {
+    if(!salesReady||!sales.some(row=>String(row.id)===String(sale.id))||!beginAction())return;
     setResolvingId(sale.id);
     try {
-      await resolveHubOfflineSale(restaurantId, selectedHubId, sale.id, { action: 'requeue' });
+      const result=await resolveHubOfflineSale(restaurantId, selectedHubId, sale.id, { action: 'requeue' });if(String(result?.id)!==String(sale.id)||result.status!=="queued")throw new Error("Sale resolution not confirmed");
+      if(!active())return;
       toast.success(t('restaurants.ops.storeHub.requeueSuccess'));
-      await loadSales(selectedHubId, statusFilter === 'all' ? null : statusFilter);
+      await refreshCurrentSales();
       await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.storeHub.resolveError')));
     } finally {
-      setResolvingId(null);
+      endAction();if(active())setResolvingId(null);
     }
   };
 
   const voidSale = async (sale) => {
+    if(!salesReady||!sales.some(row=>String(row.id)===String(sale.id))||!beginAction())return;
     setResolvingId(sale.id);
     try {
-      await resolveHubOfflineSale(restaurantId, selectedHubId, sale.id, { action: 'void', note: voidNote.trim() || null });
+      const result=await resolveHubOfflineSale(restaurantId, selectedHubId, sale.id, { action: 'void', note: voidNote.trim() || null });if(String(result?.id)!==String(sale.id)||result.status!=="voided")throw new Error("Sale resolution not confirmed");
+      if(!active())return;
       toast.success(t('restaurants.ops.storeHub.voidSuccess'));
       setVoidNote('');
       setVoidingId(null);
-      await loadSales(selectedHubId, statusFilter === 'all' ? null : statusFilter);
+      await refreshCurrentSales();
       await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t('restaurants.ops.storeHub.resolveError')));
     } finally {
-      setResolvingId(null);
+      endAction();if(active())setResolvingId(null);
     }
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('restaurants.ops.storeHub.loading')}</div>;
-  if (error) return <div className="fd-empty" role="alert">{error}</div>;
+  if(error)return <div className="fd-empty" role="alert">{error}<button type="button" className="fd-btn" onClick={load} data-track="ui.a36306f4d3.10">{t("restaurants.ops.storeHub.refresh")}</button></div>;
 
   return (
-    <div>
-      <div className="fd-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="merchant-tool merchant-tool--store-hub">
+      <div className="fd-row merchant-tool__header" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.storeHub.title')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.storeHub.subtitle')}</p>
@@ -201,16 +186,16 @@ export default function StoreHubPanel({ t, restaurant }) {
           <p>{t('restaurants.ops.storeHub.noHubs')}</p>
         </div>
       ) : (
-        <div className="fd-table-wrap" style={{ marginTop: '1rem' }}>
+        <div className="fd-table-wrap merchant-tool__table" style={{ marginTop: '1rem' }}>
           <table className="fd-table">
             <thead>
               <tr>
-                <th>{t('restaurants.ops.storeHub.hub')}</th>
-                <th>{t('restaurants.ops.storeHub.store')}</th>
-                <th>{t('restaurants.ops.storeHub.lastHeartbeat')}</th>
-                <th>{t('restaurants.ops.storeHub.queued')}</th>
-                <th>{t('restaurants.ops.storeHub.held')}</th>
-                <th>{t('restaurants.ops.storeHub.actions')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.hub')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.store')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.lastHeartbeat')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.queued')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.held')}</th>
+                <th scope="col">{t('restaurants.ops.storeHub.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -226,17 +211,17 @@ export default function StoreHubPanel({ t, restaurant }) {
                       <button
                         type="button"
                         className="fd-btn fd-btn-sm"
-                        onClick={() => setSelectedHubId(String(hub.id))} data-track="ui.a36306f4d3.2"
-                       
+                        aria-pressed={String(hub.id) === selectedHubId} disabled={actionBusy} onClick={() => setSelectedHubId(String(hub.id))} data-track="ui.a36306f4d3.2"
+
                       >
                         {t('restaurants.ops.storeHub.viewSales')}
                       </button>
                       <button
                         type="button"
                         className="fd-btn fd-btn-sm fd-btn-primary"
-                        disabled={replaying || hub.queued_sales === 0}
+                        disabled={actionBusy || !Number.isFinite(Number(hub.queued_sales)) || Number(hub.queued_sales)<=0}
                         onClick={() => { setSelectedHubId(String(hub.id)); replay(String(hub.id)); }}
-                       
+
                         title={t('restaurants.ops.storeHub.replayHint')} data-track="ui.a36306f4d3.3"
                       >
                         <Play size={14} /> {t('restaurants.ops.storeHub.replay')}
@@ -269,7 +254,7 @@ export default function StoreHubPanel({ t, restaurant }) {
             ))}
           </select>
         </div>
-        <button type="submit" className="fd-btn fd-btn-sm" disabled={registering || !hubName.trim()} data-track="ui.a36306f4d3.5">
+        <button type="submit" className="fd-btn fd-btn-sm" disabled={actionBusy || !hubName.trim() || !hubLocationId} data-track="ui.a36306f4d3.5">
           {t('restaurants.ops.storeHub.register')}
         </button>
       </form>
@@ -284,8 +269,9 @@ export default function StoreHubPanel({ t, restaurant }) {
               <select
                 aria-label={t('restaurants.ops.storeHub.statusFilter')}
                 value={statusFilter}
+                disabled={actionBusy}
                 onChange={(event) => setStatusFilter(event.target.value)}
-               
+
               >
                 <option value="all">{t('restaurants.ops.storeHub.allStatuses')}</option>
                 {SALE_STATUSES.map((status) => (
@@ -295,20 +281,20 @@ export default function StoreHubPanel({ t, restaurant }) {
             </div>
           </div>
 
-          {salesLoading ? (
+          {salesLoading||salesState.scope!==salesScope||salesState.state==="loading" ? (
             <div className="fd-empty" role="status">{t('restaurants.ops.storeHub.loading')}</div>
-          ) : sales.length === 0 ? (
+          ) : salesState.state==="error" ? <div className="fd-empty" role="alert">{t("restaurants.ops.storeHub.salesLoadError")} <button type="button" className="fd-btn" onClick={refreshCurrentSales} data-track="ui.a36306f4d3.11">{t("restaurants.ops.storeHub.refresh")}</button></div> : sales.length === 0 ? (
             <div className="fd-empty"><p>{t('restaurants.ops.storeHub.noSales')}</p></div>
           ) : (
-            <div className="fd-table-wrap" style={{ marginTop: '0.75rem' }}>
+            <div className="fd-table-wrap merchant-tool__table" style={{ marginTop: '0.75rem' }}>
               <table className="fd-table">
                 <thead>
                   <tr>
-                    <th>{t('restaurants.ops.storeHub.total')}</th>
-                    <th>{t('restaurants.ops.storeHub.tendered')}</th>
-                    <th>{t('restaurants.ops.storeHub.statusLabel')}</th>
-                    <th>{t('restaurants.ops.storeHub.note')}</th>
-                    <th>{t('restaurants.ops.storeHub.actions')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.total')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.tendered')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.statusLabel')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.note')}</th>
+                    <th scope="col">{t('restaurants.ops.storeHub.actions')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -326,9 +312,9 @@ export default function StoreHubPanel({ t, restaurant }) {
                             <button
                               type="button"
                               className="fd-btn fd-btn-sm"
-                              disabled={resolvingId === sale.id}
+                              disabled={actionBusy||!salesReady}
                               onClick={() => requeue(sale)}
-                             
+
                               title={t('restaurants.ops.storeHub.requeueHint')} data-track="ui.a36306f4d3.6"
                             >
                               <RotateCcw size={14} /> {t('restaurants.ops.storeHub.requeue')}
@@ -345,9 +331,9 @@ export default function StoreHubPanel({ t, restaurant }) {
                                 <button
                                   type="button"
                                   className="fd-btn fd-btn-sm fd-btn-danger"
-                                  disabled={resolvingId === sale.id}
+                                  disabled={actionBusy||!salesReady}
                                   onClick={() => voidSale(sale)} data-track="ui.a36306f4d3.7"
-                                 
+
                                 >
                                   <Ban size={14} /> {t('restaurants.ops.storeHub.confirmVoid')}
                                 </button>
@@ -363,8 +349,9 @@ export default function StoreHubPanel({ t, restaurant }) {
                               <button
                                 type="button"
                                 className="fd-btn fd-btn-sm fd-btn-danger"
+                                disabled={actionBusy||!salesReady}
                                 onClick={() => setVoidingId(sale.id)}
-                               
+
                                 title={t('restaurants.ops.storeHub.voidHint')} data-track="ui.a36306f4d3.9"
                               >
                                 <Ban size={14} /> {t('restaurants.ops.storeHub.void')}

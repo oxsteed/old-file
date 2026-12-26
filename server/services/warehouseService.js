@@ -4,6 +4,7 @@ const crypto = require('crypto');
 const { logLogisticsAction } = require('./logisticsAuditService');
 const { applyTransition } = require('./logisticsStateMachine');
 const { registerLogisticsGuards } = require('./logisticsTransitionGuards');
+const { normalizeReceiptQuantities } = require('../utils/logisticsReceiptQuantities');
 
 // Load the funding/fulfillment gates (allocation release requires the
 // buyer's final balance to be collected). Idempotent.
@@ -71,16 +72,17 @@ async function receiveInventory(id, { receivedQty, shortageQty, damagedQty, stor
   // the current status is re-read with FOR UPDATE and the move to
   // receiving/discrepancy is validated atomically (previously the status was
   // written raw, so e.g. a closed receipt could be "received" again).
-  const target = ((shortageQty || 0) > 0 || (damagedQty || 0) > 0) ? 'discrepancy' : 'receiving';
+  const quantities = normalizeReceiptQuantities({ receivedQty, shortageQty, damagedQty });
+  const target = (quantities.shortageQty > 0 || quantities.damagedQty > 0) ? 'discrepancy' : 'receiving';
   const result = await applyTransition(pool, {
     entityType: 'inventory_receipt',
     id,
     to: target,
     actorUserId,
     set: {
-      received_qty: receivedQty,
-      shortage_qty: shortageQty || 0,
-      damaged_qty: damagedQty || 0,
+      received_qty: quantities.receivedQty,
+      shortage_qty: quantities.shortageQty,
+      damaged_qty: quantities.damagedQty,
       storage_location: storageLocation ?? null,
       received_by: actorUserId,
       discrepancy_notes: notes ?? null,

@@ -206,7 +206,7 @@ const createAgreementVersion = wrap(async (req, res) => {
 
 const listAgreementVersions = wrap(async (req, res) => {
   const versions = await api.listAgreementVersions(req.user, req.params.id);
-  return res.json({ agreementVersions: versions });
+  return res.json({ agreementVersions: versions, acceptanceVersionBound: true });
 });
 
 // ── Participation applications ───────────────────────────────────────────
@@ -254,7 +254,7 @@ const withdrawApplication = wrap(async (req, res) => {
 });
 
 const acceptAgreement = wrap(async (req, res) => {
-  const application = await api.acceptApplicationAgreement(req.user.id, req.params.id);
+  const application = await api.acceptApplicationAgreement(req.user.id, req.params.id, body(req).agreementVersionId);
   return res.json({ application });
 });
 

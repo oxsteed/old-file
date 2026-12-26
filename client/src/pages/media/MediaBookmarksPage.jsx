@@ -14,24 +14,28 @@ export default function MediaBookmarksPage() {
     setPosts((current) => current.filter((post) => String(post.id) !== String(postId)));
   };
 
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true); setError(null); setPosts([]);
     getBookmarks()
-      .then((data) => setPosts(data.posts || []))
-      .catch(() => setError(t('media.bookmarks.loadError', { defaultValue: 'Could not load saved posts.' })))
-      .finally(() => setLoading(false));
-  }, [t]);
+      .then((data) => { if (!cancelled) setPosts(data.posts || []); })
+      .catch(() => { if (!cancelled) setError(t('media.bookmarks.loadError')); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [t, revision]);
 
   return (
     <section className="media-feed media-bookmarks-page">
       <header className="media-timeline-header">
-        <h1>{t('media.bookmarks.title', { defaultValue: 'Saved posts' })}</h1>
+        <h1>{t('media.bookmarks.title')}</h1>
       </header>
-      {loading && <div className="media-skeleton"><div className="skeleton-line" /><div className="skeleton-line" /></div>}
-      {error && <p className="media-error" role="alert">{error}</p>}
+      {loading && <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}><div className="skeleton-line" /><div className="skeleton-line" /></div>}
+      {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRevision(v => v + 1)} data-track="ui.c134f8d117.1">{t('common.retry')}</button></div>}
       {!loading && !error && posts.map((post) => (
         <MediaPostCard key={post.id} post={post} onBookmarkChange={handleBookmarkChange} />
       ))}
-      {!loading && !error && !posts.length && <p className="media-empty">{t('media.bookmarks.empty', { defaultValue: 'Posts you save will appear here.' })}</p>}
+      {!loading && !error && !posts.length && <p className="media-empty">{t('media.bookmarks.empty')}</p>}
     </section>
   );
 }

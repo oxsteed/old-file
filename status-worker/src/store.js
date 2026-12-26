@@ -8,7 +8,7 @@ export class MemoryStore {
     this.components = seedComponents();
     this.samples = []; this.rollups = []; this.incidents = []; this.maintenance = [];
     this.subscribers = []; this.webhooks = []; this.auditLog = []; this.notifications = [];
-    this.heartbeats = {}; this.snapshot = null; this.thresholds = {};
+    this.heartbeats = {}; this.snapshot = null; this.thresholds = {}; this.vantageReports = [];
   }
   async getComponents() { return this.components; }
   async saveComponents(c) { this.components = c; }
@@ -61,6 +61,28 @@ export class MemoryStore {
   async getSnapshot() { return this.snapshot; }
   async getThresholds() { return this.thresholds; }
   async setThreshold(id, value) { this.thresholds[id] = value; }
+  // Latest report per (vantage, component), bounded by the registry.
+  async getVantageReports() { return this.vantageReports; }
+  async saveVantageReport(report) {
+    const i = this.vantageReports.findIndex(
+      (r) => r.vantageId === report.vantageId && r.componentId === report.componentId);
+    if (i >= 0) this.vantageReports[i] = report; else this.vantageReports.push(report);
+    return report;
+  }
+  async listAudit(limit = 50) { return this.auditLog.slice(-limit).reverse(); }
+  async listNotifications(limit = 50) { return this.notifications.slice(-limit).reverse(); }
+  async allRollups() { return this.rollups; }
+  // Retention (D-2806): raw samples expire after 35 days, daily rollups
+  // after 400 days (13 months of honest history). Audit and notification
+  // logs are kept; they answer "who did what" and "were subscribers told".
+  async prune(now = new Date()) {
+    const sampleCutoff = new Date(now.getTime() - 35 * 86400e3).toISOString();
+    const rollupCutoff = new Date(now.getTime() - 400 * 86400e3).toISOString().slice(0, 10);
+    const before = this.samples.length;
+    this.samples = this.samples.filter((x) => x.checkedAt >= sampleCutoff);
+    this.rollups = this.rollups.filter((r) => r.day >= rollupCutoff);
+    return { samplesPruned: before - this.samples.length };
+  }
 }
 
 // D1-backed store. JSON columns keep the schema small; subscriber PII
@@ -163,6 +185,46 @@ export class D1Store extends MemoryStore {
     await this.db.prepare("INSERT INTO status_kv(key,value) VALUES('thresholds',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
       .bind(JSON.stringify(all)).run();
   }
+  async getVantageReports() {
+    const row = await this.db.prepare("SELECT value FROM status_kv WHERE key='vantage-reports'").first();
+    return row ? JSON.parse(row.value) : [];
+  }
+  async saveVantageReport(report) {
+    const all = await this.getVantageReports();
+    const i = all.findIndex(
+      (r) => r.vantageId === report.vantageId && r.componentId === report.componentId);
+    if (i >= 0) all[i] = report; else all.push(report);
+    await this.db.prepare("INSERT INTO status_kv(key,value) VALUES('vantage-reports',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .bind(JSON.stringify(all.slice(-200))).run();
+    return report;
+  }
+  async listAudit(limit = 50) {
+    const { results } = await this.db.prepare(
+      'SELECT actor, action, detail, at FROM admin_audit ORDER BY id DESC LIMIT ?').bind(limit).all();
+    return results.map((r) => ({ ...r, detail: safeJson(r.detail) }));
+  }
+  async listNotifications(limit = 50) {
+    const { results } = await this.db.prepare(
+      'SELECT kind, ref, detail, at FROM notification_log ORDER BY id DESC LIMIT ?').bind(limit).all();
+    return results.map((r) => ({ ...r, detail: safeJson(r.detail) }));
+  }
+  async allRollups() {
+    const { results } = await this.db.prepare(
+      'SELECT component_id AS componentId, day, checks, failures FROM daily_rollups ORDER BY day').all();
+    return results;
+  }
+  async prune(now = new Date()) {
+    const sampleCutoff = new Date(now.getTime() - 35 * 86400e3).toISOString();
+    const rollupCutoff = new Date(now.getTime() - 400 * 86400e3).toISOString().slice(0, 10);
+    const r = await this.db.prepare('DELETE FROM probe_samples WHERE checked_at < ?')
+      .bind(sampleCutoff).run();
+    await this.db.prepare('DELETE FROM daily_rollups WHERE day < ?').bind(rollupCutoff).run();
+    return { samplesPruned: r.meta?.changes ?? 0 };
+  }
+}
+
+function safeJson(value) {
+  try { return JSON.parse(value); } catch { return {}; }
 }
 
 export function makeStore(env) {

@@ -20,6 +20,7 @@ import UserReputationCard from '../components/UserReputationCard';
 import ReportModal from '../components/ReportModal';
 
 import Navbar from '../components/Navbar';
+import SectionLoadError from '../components/SectionLoadError';
 import { registerStickyBar } from '../utils/stickyBarRegistry';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
@@ -240,10 +241,10 @@ function TeamSection({ team }) {
   return (
     <section
       aria-labelledby="team-heading"
-      className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5"
+      className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5"
       id="team"
     >
-      <h2 id="team-heading" className="text-base font-semibold text-white mb-4">
+      <h2 id="team-heading" className="text-base font-semibold text-fg-white mb-4">
         {t('businessProfile.ourTeam')}
       </h2>
       <ul className="space-y-3" role="list">
@@ -262,7 +263,7 @@ function TeamSection({ team }) {
                 loading="lazy"
               />
             ) : (
-              <div className="w-10 h-10 rounded-full bg-gray-700 border border-gray-600 flex items-center justify-center flex-shrink-0">
+              <div className="w-10 h-10 rounded-full bg-surf-gray-700 border border-line-gray-600 flex items-center justify-center flex-shrink-0">
                 <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 select-none">
                   {getInitials(member.first_name, member.last_name, roleText)}
                 </span>
@@ -271,11 +272,11 @@ function TeamSection({ team }) {
             <div>
               {hasName ? (
                 <>
-                  <p className="text-sm font-medium text-white">{displayName}</p>
-                  <p className="text-xs text-gray-600 dark:text-gray-400">{roleText}</p>
+                  <p className="text-sm font-medium text-fg-white">{displayName}</p>
+                  <p className="text-xs text-fg-gray dark:text-gray-400">{roleText}</p>
                 </>
               ) : (
-                <p className="text-sm font-medium text-white">{roleText}</p>
+                <p className="text-sm font-medium text-fg-white">{roleText}</p>
               )}
             </div>
           </li>
@@ -294,16 +295,16 @@ function ContactLinksSection({ phone, website }) {
   return (
     <section
       aria-labelledby="contact-heading"
-      className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5"
+      className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5"
     >
-      <h2 id="contact-heading" className="text-base font-semibold text-white mb-3">
+      <h2 id="contact-heading" className="text-base font-semibold text-fg-white mb-3">
         {t('businessProfile.contact')}
       </h2>
       <div className="flex flex-wrap gap-3">
         {phone && (
           <a
             href={`tel:${phone}`}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-800 dark:text-gray-200 hover:bg-gray-700 transition-colors" data-track="ui.333d88ed82.1"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-gray-800 dark:text-gray-200 hover:bg-surf-gray-700 transition-colors" data-track="ui.333d88ed82.1"
           >
             📞 {phone}
           </a>
@@ -313,7 +314,7 @@ function ContactLinksSection({ phone, website }) {
             href={website}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-800 dark:text-gray-200 hover:bg-gray-700 transition-colors" data-track="ui.333d88ed82.2"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-surf-gray-800 border border-line-gray-700 text-sm text-gray-800 dark:text-gray-200 hover:bg-surf-gray-700 transition-colors" data-track="ui.333d88ed82.2"
           >
             🌐 {website.replace(/^https?:\/\//, '')}
           </a>
@@ -330,33 +331,33 @@ function PropertyOperationsPublicSection({ data, t }) {
   const metrics = data.metrics || {};
 
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
+    <section className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-800 dark:text-amber-200">{t('businessProfile.operations.property.title')}</p>
-          <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.property.heading')}</h2>
+          <h2 className="mt-2 text-lg font-semibold text-fg-white">{t('businessProfile.operations.property.heading')}</h2>
           <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.tenant_portal_intro || t('businessProfile.operations.property.intro')}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.common.responsePromise')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.response_promise_hours || 24}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.common.responsePromise')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.response_promise_hours || 24}h</p>
           </div>
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.property.unitsTracked')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{metrics.total_units || 0}</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.property.unitsTracked')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{metrics.total_units || 0}</p>
           </div>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.property.trustSignals')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.property.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
+              <span key={item} className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
@@ -369,18 +370,18 @@ function PropertyOperationsPublicSection({ data, t }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.property.packages')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.property.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.property.emptyPackages')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-400">{t('businessProfile.operations.property.emptyPackages')}</p>
             ) : packages.map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">{item.name}</p>
+                  <p className="text-sm font-semibold text-fg-white">{item.name}</p>
                   <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200">{item.pricing_model}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
           </div>
@@ -398,33 +399,33 @@ function TradesOperationsPublicSection({ data, t }) {
   const metrics = data.metrics || {};
 
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
+    <section className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-800 dark:text-blue-200">{t('businessProfile.operations.trades.title')}</p>
-          <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.trades.heading')}</h2>
+          <h2 className="mt-2 text-lg font-semibold text-fg-white">{t('businessProfile.operations.trades.heading')}</h2>
           <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.intake_instructions || t('businessProfile.operations.trades.intro')}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.common.responsePromise')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.response_promise_hours || 12}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.common.responsePromise')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.response_promise_hours || 12}h</p>
           </div>
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.trades.estimateTurnaround')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.estimate_turnaround_hours || 24}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.trades.estimateTurnaround')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.estimate_turnaround_hours || 24}h</p>
           </div>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.trades.trustSignals')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.trades.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
+              <span key={item} className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
@@ -438,21 +439,21 @@ function TradesOperationsPublicSection({ data, t }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.trades.recommendations')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.trades.recommendations')}</p>
           <div className="mt-3 space-y-3">
             {recommendations.length === 0 ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.trades.emptyRecommendations')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-400">{t('businessProfile.operations.trades.emptyRecommendations')}</p>
             ) : recommendations.slice(0, 3).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">{item.title}</p>
+                  <p className="text-sm font-semibold text-fg-white">{item.title}</p>
                   <span className="rounded-full bg-blue-400/10 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:text-blue-200">{item.priority}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('businessProfile.operations.trades.criticalTracked', { count: metrics.critical_recommendations || 0 })}
             </p>
           </div>
@@ -470,33 +471,33 @@ function BeautyOperationsPublicSection({ data, t }) {
   const metrics = data.metrics || {};
 
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
+    <section className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-pink-800 dark:text-pink-200">{t('businessProfile.operations.beauty.title')}</p>
-          <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.beauty.heading')}</h2>
+          <h2 className="mt-2 text-lg font-semibold text-fg-white">{t('businessProfile.operations.beauty.heading')}</h2>
           <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.prep_instructions || t('businessProfile.operations.beauty.intro')}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.common.responsePromise')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.response_promise_hours || 6}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.common.responsePromise')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.response_promise_hours || 6}h</p>
           </div>
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.beauty.rebookWindow')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.rebook_window_days || 42}d</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.beauty.rebookWindow')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.rebook_window_days || 42}d</p>
           </div>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.beauty.trustSignals')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.beauty.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
+              <span key={item} className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
@@ -510,21 +511,21 @@ function BeautyOperationsPublicSection({ data, t }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.beauty.packages')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.beauty.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.beauty.emptyPackages')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-400">{t('businessProfile.operations.beauty.emptyPackages')}</p>
             ) : packages.slice(0, 3).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">{item.package_name}</p>
+                  <p className="text-sm font-semibold text-fg-white">{item.package_name}</p>
                   <span className="rounded-full bg-pink-400/10 px-2 py-0.5 text-[11px] font-semibold text-pink-800 dark:text-pink-200">{item.package_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('businessProfile.operations.beauty.rebookedTracked', { count: metrics.rebooked_requests || 0 })}
             </p>
           </div>
@@ -542,33 +543,33 @@ function CreativeOperationsPublicSection({ data, t }) {
   const metrics = data.metrics || {};
 
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
+    <section className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-800 dark:text-orange-200">{t('businessProfile.operations.creative.title')}</p>
-          <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.creative.heading')}</h2>
+          <h2 className="mt-2 text-lg font-semibold text-fg-white">{t('businessProfile.operations.creative.heading')}</h2>
           <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.approval_policy || t('businessProfile.operations.creative.intro')}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.common.responsePromise')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.response_promise_hours || 12}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.common.responsePromise')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.response_promise_hours || 12}h</p>
           </div>
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.creative.deliveryWindow')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.delivery_window_days || 14}d</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.creative.deliveryWindow')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.delivery_window_days || 14}d</p>
           </div>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.creative.trustSignals')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.creative.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
+              <span key={item} className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
@@ -582,21 +583,21 @@ function CreativeOperationsPublicSection({ data, t }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.creative.packages')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.creative.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.creative.emptyPackages')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-400">{t('businessProfile.operations.creative.emptyPackages')}</p>
             ) : packages.slice(0, 3).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">{item.package_name}</p>
+                  <p className="text-sm font-semibold text-fg-white">{item.package_name}</p>
                   <span className="rounded-full bg-orange-400/10 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-200">{item.package_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('businessProfile.operations.creative.proposalsTracked', { count: metrics.proposals_waiting || 0 })}
             </p>
           </div>
@@ -614,33 +615,33 @@ function ProfessionalOperationsPublicSection({ data, t }) {
   const metrics = data.metrics || {};
 
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
+    <section className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-800 dark:text-sky-200">{t('businessProfile.operations.professional.title')}</p>
-          <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.professional.heading')}</h2>
+          <h2 className="mt-2 text-lg font-semibold text-fg-white">{t('businessProfile.operations.professional.heading')}</h2>
           <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.engagement_policy || t('businessProfile.operations.professional.intro')}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.common.responsePromise')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.response_promise_hours || 24}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.common.responsePromise')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.response_promise_hours || 24}h</p>
           </div>
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.professional.reminderCadence')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.recurring_reminder_days || 30}d</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.professional.reminderCadence')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.recurring_reminder_days || 30}d</p>
           </div>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.professional.trustSignals')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.professional.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
+              <span key={item} className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
@@ -654,21 +655,21 @@ function ProfessionalOperationsPublicSection({ data, t }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.professional.packages')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.professional.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.professional.emptyPackages')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-400">{t('businessProfile.operations.professional.emptyPackages')}</p>
             ) : packages.slice(0, 3).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">{item.package_name}</p>
+                  <p className="text-sm font-semibold text-fg-white">{item.package_name}</p>
                   <span className="rounded-full bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-200">{item.package_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('businessProfile.operations.professional.obligationsTracked', { count: metrics.obligations_due || 0 })}
             </p>
           </div>
@@ -686,33 +687,33 @@ function ContinuityOperationsPublicSection({ data, t }) {
   const metrics = data.metrics || {};
 
   return (
-    <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
+    <section className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800 dark:text-emerald-200">{t('businessProfile.operations.continuity.title')}</p>
-          <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.continuity.heading')}</h2>
+          <h2 className="mt-2 text-lg font-semibold text-fg-white">{t('businessProfile.operations.continuity.heading')}</h2>
           <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.continuity_pitch || t('businessProfile.operations.continuity.intro')}
           </p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.common.responsePromise')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.response_promise_hours || 12}h</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.common.responsePromise')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.response_promise_hours || 12}h</p>
           </div>
-          <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.continuity.nextSession')}</p>
-            <p className="mt-2 text-2xl font-semibold text-white">{settings.next_session_window_days || 14}d</p>
+          <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-3">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.continuity.nextSession')}</p>
+            <p className="mt-2 text-2xl font-semibold text-fg-white">{settings.next_session_window_days || 14}d</p>
           </div>
         </div>
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_1fr]">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.continuity.trustSignals')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.continuity.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
+              <span key={item} className="rounded-full border border-line-gray-700 bg-surf-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
@@ -726,21 +727,21 @@ function ContinuityOperationsPublicSection({ data, t }) {
           ) : null}
         </div>
 
-        <div className="rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.continuity.packages')}</p>
+        <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-950/70 px-4 py-4">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('businessProfile.operations.continuity.packages')}</p>
           <div className="mt-3 space-y-3">
             {plans.length === 0 ? (
-              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.continuity.emptyPackages')}</p>
+              <p className="text-sm text-fg-gray dark:text-gray-400">{t('businessProfile.operations.continuity.emptyPackages')}</p>
             ) : plans.slice(0, 3).map((item) => (
-              <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
+              <div key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <p className="text-sm font-semibold text-white">{item.plan_name}</p>
+                  <p className="text-sm font-semibold text-fg-white">{item.plan_name}</p>
                   <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{item.plan_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-fg-gray-muted">
               {t('businessProfile.operations.continuity.clientsTracked', { count: metrics.continuity_clients || 0 })}
             </p>
           </div>
@@ -771,6 +772,8 @@ export default function BusinessProfilePage() {
   const [profileData,     setProfileData]     = useState(null);
   usePromotionVisitBeacon('business', profileData?.bizId);
   const [propertyOpsData, setPropertyOpsData] = useState(null);
+  // D-3001: specialized ops section failure is named, never absent.
+  const [opsSectionError, setOpsSectionError] = useState(false);
   const [tradesOpsData, setTradesOpsData] = useState(null);
   const [beautyOpsData, setBeautyOpsData] = useState(null);
   const [creativeOpsData, setCreativeOpsData] = useState(null);
@@ -821,19 +824,20 @@ export default function BusinessProfilePage() {
       } else {
         const template = raw.business?.active_template || 'default';
         const setIfFresh = (setter) => (data) => { if (!signal?.aborted) setter(data); };
-        if (template === 'property_manager') getPublicPropertyOperations(id, signal).then(setIfFresh(setPropertyOpsData)).catch(() => {});
+        if (template === 'property_manager') getPublicPropertyOperations(id, signal).then(setIfFresh(setPropertyOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setPropertyOpsData(null);
-        if (['trades_pro', 'electrician', 'auto_mechanic'].includes(template)) getPublicTradesOperations(id, signal).then(setIfFresh(setTradesOpsData)).catch(() => {});
+        if (['trades_pro', 'electrician', 'auto_mechanic'].includes(template)) getPublicTradesOperations(id, signal).then(setIfFresh(setTradesOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setTradesOpsData(null);
-        if (['beauty_style', 'barbershop', 'hair_stylist', 'spa_skincare'].includes(template)) getPublicBeautyOperations(id, signal).then(setIfFresh(setBeautyOpsData)).catch(() => {});
+        if (['beauty_style', 'barbershop', 'hair_stylist', 'spa_skincare'].includes(template)) getPublicBeautyOperations(id, signal).then(setIfFresh(setBeautyOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setBeautyOpsData(null);
-        if (['photographer', 'creative_studio', 'graphic_design'].includes(template)) getPublicCreativeOperations(id, signal).then(setIfFresh(setCreativeOpsData)).catch(() => {});
+        if (['photographer', 'creative_studio', 'graphic_design'].includes(template)) getPublicCreativeOperations(id, signal).then(setIfFresh(setCreativeOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setCreativeOpsData(null);
-        if (['accountant', 'consulting_coaching', 'legal_admin'].includes(template)) getPublicProfessionalOperations(id, signal).then(setIfFresh(setProfessionalOpsData)).catch(() => {});
+        if (['accountant', 'consulting_coaching', 'legal_admin'].includes(template)) getPublicProfessionalOperations(id, signal).then(setIfFresh(setProfessionalOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setProfessionalOpsData(null);
-        if (['fitness_pro', 'wellness_therapy', 'nutrition_diet', 'mental_health', 'massage_therapist', 'care_trust', 'pet_services', 'tutoring_education', 'child_development', 'dog_walker', 'math_tutor'].includes(template)) getPublicContinuityOperations(id, signal).then(setIfFresh(setContinuityOpsData)).catch(() => {});
+        if (['fitness_pro', 'wellness_therapy', 'nutrition_diet', 'mental_health', 'massage_therapist', 'care_trust', 'pet_services', 'tutoring_education', 'child_development', 'dog_walker', 'math_tutor'].includes(template)) getPublicContinuityOperations(id, signal).then(setIfFresh(setContinuityOpsData)).catch(() => { if (!signal?.aborted) setOpsSectionError(true); });
         else setContinuityOpsData(null);
       }
+      setOpsSectionError(false);
       setLoadState('success');
     } catch (e) {
       if (signal?.aborted || e?.code === 'ERR_CANCELED') return;
@@ -883,33 +887,30 @@ export default function BusinessProfilePage() {
       handleBookNow();
       return;
     }
+    // D-2723: the mode declares its route kind; every kind is a
+    // completable flow today (intake routes, post-job inquiry with
+    // the business attached, tool rentals, or direct booking).
     const behavior = getTemplateBehavior(activeTemplate);
-    if (behavior.primaryIntent === 'maintenance_request') {
-      navigate(`/business/${profileData.bizId || id}/maintenance-request`);
+    const bizId = profileData.bizId || id;
+    const intakeRoutes = {
+      maintenance: `/business/${bizId}/maintenance-request`,
+      trades: `/business/${bizId}/trades-request`,
+      beauty: `/business/${bizId}/beauty-intake`,
+      creative: `/business/${bizId}/creative-intake`,
+      professional: `/business/${bizId}/professional-intake`,
+      continuity: `/business/${bizId}/continuity-intake`,
+      toolRentals: '/tool-rentals',
+    };
+    if (intakeRoutes[behavior.routeKind]) {
+      navigate(intakeRoutes[behavior.routeKind]);
       return;
     }
-    if (behavior.primaryIntent === 'trades_diagnostic') {
-      navigate(`/business/${profileData.bizId || id}/trades-request`);
-      return;
-    }
-    if (behavior.primaryIntent === 'beauty_intake') {
-      navigate(`/business/${profileData.bizId || id}/beauty-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'creative_intake') {
-      navigate(`/business/${profileData.bizId || id}/creative-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'professional_intake') {
-      navigate(`/business/${profileData.bizId || id}/professional-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'continuity_intake') {
-      navigate(`/business/${profileData.bizId || id}/continuity-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'tool_rental') {
-      navigate('/tool-rentals');
+    if (behavior.routeKind === 'postJob') {
+      const params = new URLSearchParams({
+        businessId: bizId,
+        businessName: profileData.helper.businessName,
+      });
+      navigate(`/post-job?${params.toString()}`);
       return;
     }
     handleBookNow();
@@ -956,7 +957,7 @@ export default function BusinessProfilePage() {
   // ── Loading / error shells ─────────────────────────────────────────────────
   if (loadState === 'loading' || loadState === 'idle') {
     return (
-      <div className="min-h-screen bg-gray-950 text-white">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-white">
         <Navbar />
         <ProfileSkeleton />
       </div>
@@ -965,12 +966,12 @@ export default function BusinessProfilePage() {
 
   if (loadState === 'error' || !profileData) {
     return (
-      <div className="min-h-screen bg-gray-950 text-white">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-white">
         <Navbar />
         <main className="py-16">
           <ProfileError
             headline={t('businessProfile.unableToLoad')}
-            message={error ?? 'Unknown error'}
+            message={error ?? t('businessProfile.loadFailed')}
             onRetry={() => loadProfile()}
           />
         </main>
@@ -1023,7 +1024,7 @@ export default function BusinessProfilePage() {
       {/* ── Mobile sticky CTA bar ────────────────────────────────────── */}
       {isMobile && (
       <div
-        className="fixed bottom-0 inset-x-0 z-30 px-4 pt-3 bg-gray-900/95 backdrop-blur border-t border-gray-800 flex items-center gap-3"
+        className="fixed bottom-0 inset-x-0 z-30 px-4 pt-3 bg-surf-gray-900/95 backdrop-blur border-t border-line-gray-800 flex items-center gap-3"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
         aria-label={t('businessProfile.quickActionsAria')}
       >
@@ -1031,16 +1032,16 @@ export default function BusinessProfilePage() {
           <>
             <button
               onClick={handleTemplatePrimaryAction}
-              className="flex-1 py-3 min-h-[44px] rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition-colors shadow-lg shadow-green-600/20 active:bg-green-800"
+              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-green hover:bg-solid-green-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-green-600/20 active:bg-solid-green-hover"
               aria-label={t('businessProfile.bookBusinessAria')} data-track="ui.333d88ed82.3"
             >
-              {activeTemplate !== 'default' && templateBehavior.primaryCta
-                ? templateBehavior.primaryCta
+              {activeTemplate !== 'default'
+                ? t(templateBehavior.primaryCtaKey)
                 : t('businessProfile.bookNow')}
             </button>
             <button
               onClick={handleOpenChat}
-              className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+              className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
               aria-label={t('businessProfile.messageBusinessAria')} data-track="ui.333d88ed82.4"
             >
               {t('helperProfile.cta.contactForPricing')}
@@ -1049,7 +1050,7 @@ export default function BusinessProfilePage() {
         ) : (
           <button
             onClick={handleOpenChat}
-            className="flex-1 py-3 min-h-[44px] rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-brand-700"
+            className="flex-1 py-3 min-h-[44px] rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors shadow-lg shadow-brand-500/20 active:bg-solid-brand-hover"
             aria-label={t('businessProfile.messageBusinessAria')} data-track="ui.333d88ed82.5"
           >
             {t('helperProfile.cta.contactForPricing')}
@@ -1081,23 +1082,23 @@ export default function BusinessProfilePage() {
           aria-modal="true"
           aria-labelledby="biz-guest-signin-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-xl">
-            <h2 id="biz-guest-signin-title" className="text-lg font-semibold text-white mb-2">
+          <div className="w-full max-w-md rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-6 shadow-xl">
+            <h2 id="biz-guest-signin-title" className="text-lg font-semibold text-fg-white mb-2">
               {t('helperProfile.guestSignInTitle', { name: helper.businessName })}
             </h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
+            <p className="text-sm text-fg-gray dark:text-gray-400 mb-6">
               {t('helperProfile.guestSignInBody')}
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
               <Link
                 to="/login"
-                className="flex-1 text-center py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white font-semibold text-sm transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl bg-solid-brand hover:bg-solid-brand-hover text-on-solid font-semibold text-sm transition-colors"
               >
                 {t('auth.signIn')}
               </Link>
               <Link
                 to="/join"
-                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-gray-800 dark:text-gray-200 font-semibold text-sm hover:bg-gray-800 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl border border-line-gray-600 text-gray-800 dark:text-gray-200 font-semibold text-sm hover:bg-surf-gray-800 transition-colors"
               >
                 {t('nav.register')}
               </Link>
@@ -1105,7 +1106,7 @@ export default function BusinessProfilePage() {
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300" data-track="ui.333d88ed82.6"
+              className="mt-4 w-full text-sm text-fg-gray-muted hover:text-gray-700 dark:hover:text-gray-300" data-track="ui.333d88ed82.6"
             >
               {t('common.cancel')}
             </button>
@@ -1128,7 +1129,7 @@ export default function BusinessProfilePage() {
   // ── Template override: non-default templates replace the page interior ─────
   if (LAUNCH_VISIBILITY.specializedProfileTemplates && activeTemplate && activeTemplate !== 'default') {
     return (
-      <div className="min-h-screen bg-gray-950 text-white">
+      <div className="min-h-screen bg-surf-gray-950 text-fg-white">
         <PageMeta
           title={helper.businessName}
           description={buildPublicProfileDescription({
@@ -1161,6 +1162,7 @@ export default function BusinessProfilePage() {
             qrImageUrl={businessQrUrl}
           />
         </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">{opsSectionError && <SectionLoadError compact onRetry={() => loadProfile()} />}</div>
         <ProfileTemplateRenderer slug={activeTemplate} profileData={profileData} />
         <div className="px-4 sm:px-6 lg:px-8">
           {activeTemplate === 'property_manager' ? (
@@ -1201,7 +1203,7 @@ export default function BusinessProfilePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-white">
       <PageMeta
         title={helper.businessName}
         description={buildPublicProfileDescription({
@@ -1260,14 +1262,15 @@ export default function BusinessProfilePage() {
 
           {/* ── Left column ────────────────────────────────────────── */}
           <div className="lg:col-span-7 space-y-6">
+            {opsSectionError && <SectionLoadError compact onRetry={() => loadProfile()} />}
 
             {/* Bio */}
             {helper.bio && (
               <section
                 aria-labelledby="bio-heading"
-                className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5"
+                className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl px-6 py-5"
               >
-                <h2 id="bio-heading" className="text-base font-semibold text-white mb-2">
+                <h2 id="bio-heading" className="text-base font-semibold text-fg-white mb-2">
                   {t('businessProfile.about', { name: helper.businessName })}
                 </h2>
                 <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">{helper.bio}</p>
@@ -1353,13 +1356,13 @@ export default function BusinessProfilePage() {
                 onBookNow={handleTemplatePrimaryAction}
                 onMessageHelper={handleOpenChat}
                 hasServices={services.length > 0}
-                primaryLabel={templateBehavior.primaryCta}
+                primaryLabel={t(templateBehavior.primaryCtaKey)}
                 allowPrimaryWithoutServices={templateBehavior.allowPrimaryWithoutServices}
               />
               {user && (
                 <button
                   onClick={() => setReportModalOpen(true)}
-                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border border-red-600/30 text-red-800 dark:text-red-400 font-medium text-sm hover:bg-red-950/20 transition-colors"
+                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border border-red-600/30 text-red-800 dark:text-red-400 font-medium text-sm hover:bg-red-500/11 transition-colors"
                   aria-label={t('reportModal.reportUser', { name: helper.businessName })} data-track="ui.333d88ed82.7"
                 >
                   <Flag size={16} />

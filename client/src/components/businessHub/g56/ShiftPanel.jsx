@@ -6,6 +6,10 @@
 import { useState } from 'react';
 import { useBizG56 } from './useBizG56';
 import './g56.css';
+import '../../../styles/FoodExperience.css';
+import '../../../styles/FoodWorkforceExperience.css';
+import '../../../pages/food/RestaurantScheduleExperience.css';
+import { CalendarDays, MapPin, ClipboardCheck } from 'lucide-react';
 
 const READINESS = ['uniform_ready', 'hands_washed', 'station_stocked', 'handoff_read'];
 const PACK = ['items_verified', 'sauces_utensils', 'drinks', 'sealed', 'label_applied'];
@@ -14,6 +18,7 @@ const ISSUE_KINDS = ['missing_item', 'substitution', 'wrong_order', 'late'];
 const INCIDENT_CATEGORIES = ['food_service', 'equipment', 'safety', 'guest', 'other'];
 const HANDOFF_KINDS = ['owner', 'station', 'prep'];
 
+const wallTime = value => String(value || '').slice(0,5);
 const orderLabel = (o) => `#${o.queue_number || o.id} · ${o.status}${o.customer ? ` · ${o.customer}` : ''}`;
 
 function Notice({ p }) {
@@ -33,9 +38,9 @@ export default function ShiftPanel({ restaurantId }) {
   // it instead of showing only the error.
   if (!b.data) {
     return (
-      <section className="g56-panel" aria-label="my shift">
+      <section className="g56-panel restaurant-shift-console food-experience food-experience--workforce" aria-label={b.tr('title')}>
         <AccessRecoverySection />
-        {b.errorText ? <p className="g56-error">{b.errorText}</p> : null}
+        {b.errorText ? <div className="g56-error" role="alert">{b.errorText} <button type="button" className="fd-btn fd-btn-secondary" onClick={b.refresh} data-track="ui.33e821f241.35">{b.t('food.common.retry')}</button></div> : <p role="status" className="g56-muted">{b.t('food.common.loading')}</p>}
       </section>
     );
   }
@@ -48,20 +53,20 @@ export default function ShiftPanel({ restaurantId }) {
     });
   };
   return (
-    <section className="g56-panel" aria-label="my shift">
+    <section className="g56-panel restaurant-shift-console food-experience food-experience--workforce" aria-label={b.tr('title')}>
       <AccessRecoverySection />
       <h3>{b.tr('title')}</h3>
       <p className="g56-muted">{b.tr('subtitle')}</p>
       <Notice p={b} />
       {!b.data.started ? (
-        <div>
-          <h4>{b.tr('startShift')}</h4>
+        <div className="restaurant-shift-start">
+          <h4><CalendarDays size={19} aria-hidden="true"/>{b.tr('startShift')}</h4>
           {b.data.todays_shifts?.length > 0 && (
-            <ul className="g56-list">{b.data.todays_shifts.map((s) => <li key={s.id}>{s.role_label || ''} · {b.time(s.start_time)} – {b.time(s.end_time)}</li>)}</ul>
+            <ul className="g56-list">{b.data.todays_shifts.map((s) => <li key={s.id}>{s.role_label || ''} · <bdi dir="ltr">{wallTime(s.start_time)} – {wallTime(s.end_time)}</bdi>{(b.data.locations || []).find(loc=>loc.id===s.location_id)?.name ? ` · ${(b.data.locations || []).find(loc=>loc.id===s.location_id).name}` : ''}</li>)}</ul>
           )}
           <form onSubmit={start} className="g56-row" data-track="ui.33e821f241.1">
             <label>{b.common('location')}
-              <select value={startForm.location_id} onChange={(e) => setStartForm({ ...startForm, location_id: e.target.value })}>
+              <select value={startForm.location_id} onChange={(e) => setStartForm({ ...startForm, location_id: e.target.value, shift_id: '' })}>
                 <option value="">—</option>
                 {(b.data.locations || []).map((l) => <option key={l.id} value={String(l.id)}>{l.name}</option>)}
               </select>
@@ -69,7 +74,7 @@ export default function ShiftPanel({ restaurantId }) {
             <label>{b.tr('todaysShifts')}
               <select value={startForm.shift_id} onChange={(e) => setStartForm({ ...startForm, shift_id: e.target.value })}>
                 <option value="">—</option>
-                {(b.data.todays_shifts || []).map((sh) => <option key={sh.id} value={String(sh.id)}>{sh.role_label || ''} · {b.time(sh.start_time)} – {b.time(sh.end_time)}</option>)}
+                {(b.data.todays_shifts || []).filter(sh=>!startForm.location_id||String(sh.location_id)===startForm.location_id).map((sh) => <option key={sh.id} value={String(sh.id)}>{sh.role_label || ''} · {wallTime(sh.start_time)} – {wallTime(sh.end_time)}</option>)}
               </select>
             </label>
             <button type="submit" disabled={b.busy || !startForm.location_id} data-track="ui.33e821f241.2">{b.tr('startShift')}</button>
@@ -110,8 +115,8 @@ function ShiftBrief({ b, restaurantId }) {
     if (saved) setReadiness(items);
   };
   return (
-    <div>
-      <p className="g56-muted">{b.tr('started')} · {d.location?.name} {d.station ? `· ${d.station.name}` : ''}</p>
+    <div className="restaurant-shift-brief">
+      <div className="restaurant-shift-current"><MapPin size={22} aria-hidden="true"/><div><strong>{b.tr('started')}</strong><p>{d.location?.name} {d.station ? `· ${d.station.name}` : ''}</p></div>{d.ready && <span className="food-workforce-status" data-tone="ok">{b.tr('ready')}</span>}</div>
       <h4>{b.tr('station')}</h4>
       <form onSubmit={assign} className="g56-row" data-track="ui.33e821f241.3">
         <label>{b.tr('stationName')}
@@ -136,7 +141,7 @@ function ShiftBrief({ b, restaurantId }) {
       {d.handoff.announcements.length > 0 && <ul className="g56-list">{d.handoff.announcements.map((a) => <li key={a.id}>{a.title}{a.body ? ` · ${a.body}` : ''}</li>)}</ul>}
       {d.handoff.stock_notices.length > 0 && <ul className="g56-list">{d.handoff.stock_notices.map((n) => <li key={n.id}>{n.kind} · {n.item_name || ''} · {n.note || ''}</li>)}</ul>}
       {d.handoff.equipment_down.length > 0 && <ul className="g56-list">{d.handoff.equipment_down.map((row) => <li key={row.id}>{row.equipment} · {b.time(row.started_at)}</li>)}</ul>}
-      <h4>{b.tr('readinessItems')}</h4>
+      <h4><ClipboardCheck size={19} aria-hidden="true"/>{b.tr('readinessItems')}</h4>
       <ul className="g56-list">
         {(d.readiness_items || READINESS).map((key) => (
           <li key={key}>

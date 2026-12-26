@@ -5,6 +5,7 @@ const AppError = require('../utils/appError');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 
 const COMPLETION_COPY = {
   en: ['Your privacy request has been completed', 'Your privacy request #{{id}} has been completed. Financial and audit records subject to retention requirements are retained. Contact support@oxsteed.com with questions.'],
@@ -24,8 +25,10 @@ async function preferredLanguage(request) {
 async function notifyCompleted(request, send = sendEmail) {
   const language = await preferredLanguage(request);
   const copy = COMPLETION_COPY[language] || COMPLETION_COPY.en;
+  const text = copy[1].replace('{{id}}', String(request.id));
+  const rendered = renderOxSteedEmail({ language, eyebrow: 'OXSTEED PRIVACY', title: copy[0], intro: text });
   const result = await send({ to: request.email, subject: copy[0],
-    text: copy[1].replace('{{id}}', String(request.id)),
+    text, html: rendered.html, language,
     idempotencyKey: `ccpa-completed:${request.id}` });
   if (!result?.success) throw new Error('CCPA completion email was not accepted');
 }
@@ -39,8 +42,10 @@ async function notifyDenied(request, reason, send = sendEmail) {
     ar: ['تعذر إكمال طلب الخصوصية الخاص بك', 'الطلب رقم {{id}}. تواصل مع support@oxsteed.com لمزيد من التفاصيل.'],
   };
   const text = copy[language] || copy.en;
+  const bodyText = text[1].replace('{{id}}', String(request.id)) + (reason ? `\n\n${reason}` : '');
+  const rendered = renderOxSteedEmail({ language, eyebrow: 'OXSTEED PRIVACY', title: text[0], intro: bodyText });
   const result = await send({ to: request.email, subject: text[0],
-    text: text[1].replace('{{id}}', String(request.id)) + (reason ? `\n\n${reason}` : ''),
+    text: bodyText, html: rendered.html, language,
     idempotencyKey: `ccpa-denied:${request.id}` });
   if (!result?.success) throw new Error('CCPA decision email was not accepted');
 }

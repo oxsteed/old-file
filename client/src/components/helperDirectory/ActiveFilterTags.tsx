@@ -23,11 +23,11 @@ interface ActiveFilterTagsProps {
 const Tag: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex min-h-[40px] items-center gap-1.5 ps-3 pe-0.5 py-0.5 bg-brand-900/40 text-brand-300 border border-brand-800/60 rounded-full text-xs font-medium">
+    <span className="inline-flex min-h-[40px] items-center gap-1.5 ps-3 pe-0.5 py-0.5 bg-brand-500/28 text-fg-brand border border-brand-800/60 rounded-full text-xs font-medium">
       {label}
       <button
         onClick={onRemove}
-        className="w-9 h-9 rounded-full bg-brand-800/60 hover:bg-brand-700 flex items-center justify-center transition-colors flex-shrink-0"
+        className="w-9 h-9 rounded-full bg-brand-500/28 hover:bg-surf-brand-700 flex items-center justify-center transition-colors flex-shrink-0"
         aria-label={t('helpersDir.removeFilter', { label })} data-track="ui.56c39d4d32.1"
       >
         <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -52,9 +52,10 @@ const ActiveFilterTags: React.FC<ActiveFilterTagsProps> = ({ filters, onChange }
   if (filters.minRating > 0)
     tags.push({ key: 'rating', label: t('helpersDir.starsMin', { count: filters.minRating }), onRemove: () => onChange({ minRating: 0 }) });
 
-  if (filters.maxDistance > 0)
-    tags.push({ key: 'distance', label: t('helpersDir.withinMiles', { miles: filters.maxDistance }), onRemove: () => onChange({ maxDistance: 0 }) });
+  if (filters.lat != null && filters.lng != null && filters.maxDistance > 0)
+    tags.push({ key: 'distance', label: t('helpersDir.withinMiles', { miles: filters.maxDistance }), onRemove: () => onChange({ lat: null, lng: null, maxDistance: 60 }) });
 
+  if (filters.locationText) tags.push({ key: 'location', label: filters.locationText, onRemove: () => onChange({ locationText: '' }) });
   if (filters.priceRange) {
     const [min, max] = filters.priceRange;
     const label = max >= 9999

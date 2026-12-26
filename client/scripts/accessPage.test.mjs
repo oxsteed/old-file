@@ -54,7 +54,8 @@ test('wiring: routes, footer Explore link, API, sign-up hand-off', () => {
   const app = read('src/App.jsx');
   assert.match(app, /path="\/access" element=/);
   assert.match(app, /path="\/access\/welcome\/:sectorKey" element=\{<Guarded><ProtectedRoute>/);
-  assert.match(read('src/utils/footerNavigation.js'), /link\('\/access', 'footer\.access'\)/);
+  // Approved footer mockup (2026-12-22): the /access hub has no footer entry.
+  assert.doesNotMatch(read('src/utils/footerNavigation.js'), /link\('\/access'/);
   assert.match(read('src/api/accessControl.js'), /fetchAccessAreas = \(\) => data\(api\.get\('\/feature-access\/areas'\)\)/);
   assert.match(read('src/pages/Settings/ApplicationsPage.jsx'), /params\.get\('apply'\)/);
   const join = read('src/pages/JoinPage.jsx');

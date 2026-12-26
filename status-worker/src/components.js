@@ -13,6 +13,7 @@ export const COMPONENTS = [
   { id: 'logistics', name: 'OxSteed Logistics', description: 'Dispatch and deliveries', probe: 'heartbeat', heartbeatIntervalSec: 300, degradedP95Ms: 2000, dependencies: ['database'] },
   { id: 'database', name: 'Database and cache', description: 'Database connectivity and cache signal, summarized', probe: 'http', envUrl: 'PROBE_DATABASE_URL', defaultUrl: 'https://oxsteed.com/api/health/probes/database', degradedP95Ms: 1000, dependencies: [] },
   { id: 'search-maps', name: 'Search and maps', description: 'Search results and geocoding', probe: 'http', envUrl: 'PROBE_SEARCH_URL', defaultUrl: 'https://oxsteed.com/api/health/probes/search-maps', degradedP95Ms: 2000, dependencies: [] },
+  { id: 'disk', name: 'Disk capacity', description: 'Server disk usage, warning at 70 percent and critical at 85 percent', probe: 'http', envUrl: 'PROBE_DISK_URL', defaultUrl: 'https://oxsteed.com/api/health/probes/disk', degradedP95Ms: 1000, dependencies: [] },
   { id: 'support', name: 'Support', description: 'Help center and support escalation', probe: 'http', envUrl: 'PROBE_SUPPORT_URL', defaultUrl: 'https://oxsteed.com/support', expect: 'OxSteed', degradedP95Ms: 2000, dependencies: [] },
 ];
 

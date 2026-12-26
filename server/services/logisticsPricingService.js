@@ -48,7 +48,8 @@ function invalidateCache() {
  */
 function resolveMarkup(markups, { laneId, category, supplierId, campaignId, scope } = {}) {
   // Start with global default
-  let effective = 0.15;
+  // Disclosed default markup from the pricing registry (logistics).
+  let effective = (require('../pricing/pricingRegistry').currentRule('logistics', { currency: 'USD' }).rateBps || 0) / 10000;
   const SCOPE_PRIORITY = { global: 0, lane: 1, category: 2, supplier: 3, campaign: 4, admin_override: 5, super_override: 6 };
 
   // Apply in priority order (lowest first, each override replaces previous for matching scope)

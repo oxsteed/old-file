@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const http = require('node:http');
 const { build } = require('esbuild');
 const { chromium } = require('playwright-core');
 
@@ -52,14 +53,34 @@ test('franchise admin controls preserve grants across activation, reassignment, 
     notes: [], activity: [],
   });
 
-  const browser = await chromium.launch({ channel: 'chrome', headless: true });
+  // The full locale catalog makes this fixture too large for Chromium's
+  // DevTools pipe when Playwright base64-encodes a route.fulfill body.
+  // Serve the same real bundle on loopback; keep every API request mocked.
+  const server = http.createServer((request, response) => {
+    if (request.url === '/fixture.js') {
+      response.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+      return response.end(bundle.outputFiles[0].contents);
+    }
+    if (request.url === '/admin/super/franchises') {
+      response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return response.end('<div id="root"></div><script defer src="/fixture.js"></script>');
+    }
+    response.writeHead(404);
+    response.end();
+  });
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', resolve);
+  });
+  const origin = 'http://127.0.0.1:' + server.address().port;
+  let browser;
   try {
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
     const page = await browser.newPage();
     page.setDefaultTimeout(15_000);
-    await page.route('http://franchise-admin.test/**', async (route) => {
+    await page.route(origin + '/api/**', async (route) => {
       const request = route.request();
       const { pathname } = new URL(request.url());
-      if (pathname === '/fixture.js') return route.fulfill({ contentType: 'text/javascript', body: bundle.outputFiles[0].text });
       if (pathname === '/api/franchise/applications' && request.method() === 'GET') {
         return route.fulfill({ json: { data: [listRow()] } });
       }
@@ -92,10 +113,10 @@ test('franchise admin controls preserve grants across activation, reassignment, 
         state.grantOwner = state.application.owner_user_id;
         return route.fulfill({ status: 201, json: { ...bundleData(), business: { id: state.application.linked_business_id, business_name: state.application.linked_business_name } } });
       }
-      return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script defer src="/fixture.js"></script>' });
+      return route.fulfill({ status: 404, json: { error: 'Unexpected fixture API request' } });
     });
 
-    await page.goto('http://franchise-admin.test/admin/super/franchises');
+    await page.goto(origin + '/admin/super/franchises');
     await page.getByText(/OxSteed Columbus/).first().waitFor();
 
     const activate = page.getByRole('button', { name: /activate/i });
@@ -133,6 +154,11 @@ test('franchise admin controls preserve grants across activation, reassignment, 
     assert.equal(state.grantOwner, null);
     assert.ok(state.revokedOwners.includes('owner-b'));
   } finally {
-    await browser.close();
+    try {
+      if (browser) await browser.close();
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise(resolve => server.close(resolve));
+    }
   }
 });

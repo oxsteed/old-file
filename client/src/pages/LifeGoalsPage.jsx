@@ -104,14 +104,14 @@ export default function LifeGoalsPage() {
       <Navbar />
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
         <div>
-          <Link to="/dashboard" className="text-sm text-orange-400 underline">{t('lifePages.backToDashboard')}</Link>
+          <Link to="/dashboard" className="text-sm text-fg-orange-muted underline">{t('lifePages.backToDashboard')}</Link>
           <h1 className="text-3xl font-bold tracking-tight mt-2">{t('lifePages.goals.title')}</h1>
           <p className="text-sm mt-1 life-goals-muted">{t('lifePages.goals.subtitle')}</p>
         </div>
 
         <div>
           {!showForm && (
-            <button type="button" onClick={startCreate} className="text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 rounded-xl px-4 py-2" data-track="ui.life.goals.create">{t('lifePages.goals.createGoal')}</button>
+            <button type="button" onClick={startCreate} className="text-sm font-semibold text-on-solid bg-solid-orange hover:bg-solid-orange-hover rounded-xl px-4 py-2" data-track="ui.life.goals.create">{t('lifePages.goals.createGoal')}</button>
           )}
           {showForm && (
             <form onSubmit={submitForm} className="rounded-xl border p-5 flex flex-col gap-4 life-goals-bordered">
@@ -178,7 +178,7 @@ export default function LifeGoalsPage() {
               </div>
               {formError && <p role="alert" className="text-sm life-goals-error-text">{formError}</p>}
               <div className="flex gap-3">
-                <button type="submit" disabled={saving} className="text-sm font-semibold text-white bg-orange-500 hover:bg-orange-600 disabled:opacity-50 rounded-xl px-4 py-2" data-track="ui.life.goals.save">{saving ? t('common.saving') : t('common.save')}</button>
+                <button type="submit" disabled={saving} className="text-sm font-semibold text-on-solid bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 rounded-xl px-4 py-2" data-track="ui.life.goals.save">{saving ? t('common.saving') : t('common.save')}</button>
                 <button type="button" onClick={() => { setShowForm(false); setEditingId(null); setForm(EMPTY_FORM); setFormError(''); }} className="text-sm font-medium rounded-xl px-4 py-2 border life-goals-bordered" data-track="ui.life.goals.cancel">{t('common.cancel')}</button>
               </div>
             </form>
@@ -190,7 +190,7 @@ export default function LifeGoalsPage() {
         ) : failed ? (
           <div role="alert" className="rounded-xl p-4 flex items-center justify-between gap-3 life-goals-error-box">
             <span className="text-sm life-goals-error-text">{t('lifePages.loadFailed')}</span>
-            <button type="button" onClick={() => setAttempt((a) => a + 1)} className="shrink-0 text-sm font-semibold text-red-300 underline">{t('common.retry')}</button>
+            <button type="button" onClick={() => setAttempt((a) => a + 1)} className="shrink-0 text-sm font-semibold text-fg-red underline">{t('common.retry')}</button>
           </div>
         ) : goals.length === 0 ? (
           <p className="text-sm life-goals-muted">{t('lifePages.goals.empty')}</p>
@@ -217,11 +217,11 @@ export default function LifeGoalsPage() {
                     {g.goal_type ? ` · ${g.goal_type}` : ''}
                   </div>
                   <div className="mt-3 flex gap-4">
-                    <button type="button" onClick={() => startEdit(g)} className="text-sm font-medium text-orange-400 hover:underline" data-track="ui.life.goals.edit">{t('common.edit')}</button>
+                    <button type="button" onClick={() => startEdit(g)} className="text-sm font-medium text-fg-orange-muted hover:underline" data-track="ui.life.goals.edit">{t('common.edit')}</button>
                     {confirmingDeleteId === g.id ? (
-                      <button type="button" onClick={() => deleteGoal(g.id)} className="text-sm font-semibold text-red-400 hover:underline" data-track="ui.life.goals.delete_confirm">{t('lifePages.goals.confirmDelete')}</button>
+                      <button type="button" onClick={() => deleteGoal(g.id)} className="text-sm font-semibold text-fg-red-muted hover:underline" data-track="ui.life.goals.delete_confirm">{t('lifePages.goals.confirmDelete')}</button>
                     ) : (
-                      <button type="button" onClick={() => setConfirmingDeleteId(g.id)} className="text-sm font-medium text-red-400 hover:underline" data-track="ui.life.goals.delete">{t('common.delete')}</button>
+                      <button type="button" onClick={() => setConfirmingDeleteId(g.id)} className="text-sm font-medium text-fg-red-muted hover:underline" data-track="ui.life.goals.delete">{t('common.delete')}</button>
                     )}
                   </div>
                 </li>

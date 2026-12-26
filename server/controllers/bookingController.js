@@ -16,6 +16,10 @@ const { buildIcsEvent } = require('../utils/ics');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent, serviceEventProps } = require('../growth/emit');
 const { publicHelperStandingPredicate } = require('./helpersController');
+const {
+  issueBearerToken, bearerTokenCandidates, matchesBearerToken,
+} = require('../security/bearerTokens');
+const { userEmailBlindIndex } = require('../security/contactFields');
 
 const DEFAULT_CONFIRMATION_HOURS = 24;
 const MIN_CONFIRMATION_HOURS = 1;
@@ -48,8 +52,12 @@ async function resolveUserIdByEmail(email) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return null;
   try {
     const { rows } = await pool.query(
-      `SELECT id FROM users WHERE lower(email) = $1 AND deleted_at IS NULL AND is_active = TRUE LIMIT 1`,
-      [clean]
+      // D-2862: blind-index lookup with plaintext dual-read until the
+      // users contact cutover; either form resolves the same account.
+      `SELECT id FROM users
+        WHERE (email_blind_index = $2 OR lower(email) = $1)
+          AND deleted_at IS NULL AND is_active = TRUE LIMIT 1`,
+      [clean, userEmailBlindIndex(clean)]
     );
     return rows[0] ? String(rows[0].id) : null;
   } catch (err) {
@@ -70,7 +78,11 @@ async function deliverBookingStatusLinks(booking) {
   const deliveries = [];
   // Group 3 (item 146): a party who ended notifications for this booking
   // gets no further link delivery.
-  if (booking.recipient_user_id && booking.recipient_token
+  // D-2860: account parties open the booking authenticated; the
+  // notification never carries a usable token (it would be stored
+  // plaintext in the notifications table). Named-only parties get the
+  // shown-once link from the booker.
+  if (booking.recipient_user_id
     && !(await recipientSvc.isMuted(booking.id, { userId: String(booking.recipient_user_id) }))) {
     deliveries.push((async () => {
       try {
@@ -83,7 +95,7 @@ async function deliverBookingStatusLinks(booking) {
           type: 'booking_recipient_invite',
           body: `${booking.service_name}, ${booking.requested_date}`,
           data: { bookingId: booking.id },
-          action_url: `/bookings/status/${booking.recipient_token}`,
+          action_url: '/my-bookings',
           idempotencyKey: `booking-recipient-invite:${booking.id}:${booking.recipient_user_id}`,
         });
       } catch (err) {
@@ -91,7 +103,7 @@ async function deliverBookingStatusLinks(booking) {
       }
     })());
   }
-  if (booking.site_contact_user_id && booking.status_token
+  if (booking.site_contact_user_id
     && !(await recipientSvc.isMuted(booking.id, { userId: String(booking.site_contact_user_id) }))) {
     deliveries.push((async () => {
       try {
@@ -104,7 +116,7 @@ async function deliverBookingStatusLinks(booking) {
           type: 'booking_site_contact_link',
           body: `${booking.service_name}, ${booking.requested_date}`,
           data: { bookingId: booking.id },
-          action_url: `/bookings/status/${booking.status_token}`,
+          action_url: '/my-bookings',
           idempotencyKey: `booking-site-contact-link:${booking.id}:${booking.site_contact_user_id}`,
         });
       } catch (err) {
@@ -140,7 +152,9 @@ function bookingViewForUser(booking, userId) {
   const full = transformBooking(booking);
   const isBooker = userId && String(userId) === String(booking.customer_id);
   if (isBooker) {
-    return { ...full, recipientToken: booking.recipient_token || null };
+    // D-2860: reads carry on-file flags only (in the transform); the
+    // plaintext links are shown once at create/replace/renew.
+    return full;
   }
   const isSiteContact =
     userId && booking.site_contact_user_id && String(userId) === String(booking.site_contact_user_id);
@@ -164,7 +178,7 @@ function bookingViewForUser(booking, userId) {
       bookedByDelegate: full.bookedByDelegate,
     };
   }
-  const { statusToken, ...rest } = full;
+  const { statusTokenOnFile, recipientTokenOnFile, ...rest } = full;
   // Group 3 (D-43): the recipient sees masked phones, never raw numbers.
   if (rest.recipientPhone) rest.recipientPhone = recipientSvc.maskPhone(rest.recipientPhone);
   if (rest.siteContactPhone) rest.siteContactPhone = recipientSvc.maskPhone(rest.siteContactPhone);
@@ -228,7 +242,6 @@ function buildJobPrefillPayload(booking) {
     siteContactName: booking.site_contact_name || null,
     siteContactPhone: booking.site_contact_phone || null,
     siteContactUserId: booking.site_contact_user_id || null,
-    statusToken: booking.status_token || null,
   };
 }
 
@@ -245,12 +258,62 @@ function nextDateForPreferredDay(day) {
   return next.toISOString().slice(0, 10);
 }
 
+
+/**
+ * D-2563: POST /bookings honors a client idempotency key, wiring the
+ * (customer_id, client_request_id) unique index from migration 806
+ * that the chat booking path already uses. The main booking route
+ * previously ignored the key, so an offline retry or a lost response
+ * created a second booking request and a second provider
+ * notification. A replay returns the original booking (200,
+ * idempotent:true) with no new audit, notification, or attribution;
+ * the same key with a different request is a 409, never a silent
+ * second booking.
+ */
+function getBookingClientRequestId(req) {
+  const header = req.get ? req.get('Idempotency-Key') : null;
+  const body = req.body?.clientRequestId || req.body?.client_request_id || null;
+  if (header && body && String(header).trim() !== String(body).trim()) return false;
+  const value = header || body;
+  if (!value) return null;
+  const id = String(value).trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    ? id
+    : false;
+}
+
+function bookingReplayConflicts(existing, expected) {
+  const dateOf = (value) => (value ? String(value).slice(0, 10) : null);
+  const timeOf = (value) => (value ? String(value).slice(0, 5) : null);
+  return String(existing.helper_id || '') !== String(expected.helperId || '')
+    || String(existing.business_id || '') !== String(expected.businessId || '')
+    || String(existing.service_name || '').trim() !== String(expected.serviceName || '').trim()
+    || dateOf(existing.requested_date) !== dateOf(expected.requestedDate)
+    || timeOf(existing.requested_start_time) !== timeOf(expected.requestedStartTime)
+    || timeOf(existing.requested_end_time) !== timeOf(expected.requestedEndTime)
+    || String(existing.availability_mode || 'scheduled') !== String(expected.availabilityMode || 'scheduled');
+}
+
+async function findBookingReplay(customerId, clientRequestId) {
+  const { rows } = await pool.query(
+    'SELECT * FROM booking_requests WHERE customer_id = $1 AND client_request_id = $2',
+    [customerId, clientRequestId]
+  );
+  return rows[0] || null;
+}
+
 /**
  * Create a new booking request
  * POST /api/bookings
  */
 exports.createBookingRequest = async (req, res) => {
   try {
+    const clientRequestId = getBookingClientRequestId(req);
+    if (clientRequestId === false) {
+      return sendValidationError(res, {
+        clientRequestId: 'clientRequestId must be a valid UUID and match the Idempotency-Key header',
+      });
+    }
     // Group 2, item 51 (delegate leg): a delegate with 'book' scope books
     // on the owner's behalf. The booking's customer stays the owner (the
     // deposit payer); booked_by records the delegate, so the ownership
@@ -326,8 +389,32 @@ exports.createBookingRequest = async (req, res) => {
       if (!helperId) helperId = business.user_id;
     }
 
+    const normalizedAvailabilityModeEarly = String(availabilityMode || 'scheduled').trim().toLowerCase();
+    if (clientRequestId) {
+      const existing = await findBookingReplay(customerId, clientRequestId);
+      if (existing) {
+        const expected = {
+          helperId,
+          businessId: businessId || null,
+          serviceName,
+          requestedDate,
+          requestedStartTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedStartTime,
+          requestedEndTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedEndTime,
+          availabilityMode: normalizedAvailabilityModeEarly,
+        };
+        if (bookingReplayConflicts(existing, expected)) {
+          return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
+        }
+        return res.status(200).json({
+          success: true,
+          idempotent: true,
+          data: transformBooking(existing),
+        });
+      }
+    }
+
     const errors = {};
-    const normalizedAvailabilityMode = String(availabilityMode || 'scheduled').trim().toLowerCase();
+    const normalizedAvailabilityMode = normalizedAvailabilityModeEarly;
     const requestOnly = normalizedAvailabilityMode === 'request_only';
     if (!['scheduled', 'request_only'].includes(normalizedAvailabilityMode)) {
       errors.availabilityMode = 'Invalid availability mode';
@@ -398,8 +485,14 @@ exports.createBookingRequest = async (req, res) => {
     // decline on the recipient's behalf. Both links expire in 7 days.
     const hasRecipient = Boolean(cleanRecipientUserId || cleanRecipientName || cleanRecipientPhone);
     const hasSiteContact = Boolean(cleanSiteContactName || cleanSiteContactPhone || cleanSiteContactUserId);
-    const statusToken = (hasRecipient || hasSiteContact) ? crypto.randomBytes(32).toString('hex') : null;
-    const recipientToken = hasRecipient ? crypto.randomBytes(32).toString('hex') : null;
+    // D-2860: only the v1 hash is stored; the plaintext links are
+    // shown once in the create response for the booker to share with
+    // named-only parties. A lost link is replaced by renewal, which
+    // rotates both links and revokes alternate deliveries.
+    const statusIssue = (hasRecipient || hasSiteContact) ? issueBearerToken() : null;
+    const recipientIssue = hasRecipient ? issueBearerToken() : null;
+    const statusToken = statusIssue?.token || null;
+    const recipientToken = recipientIssue?.token || null;
     const statusTokenExpiresAt = statusToken ? new Date(Date.now() + STATUS_LINK_TTL_MS) : null;
 
     if (!requestOnly && requestedStartTime >= requestedEndTime) {
@@ -546,9 +639,12 @@ const bookingId = uuidv4();
           conversation_id, guest_session_id, source, service_id, timezone,
           booked_by_user_id, recipient_user_id, recipient_name, recipient_phone,
           site_contact_name, site_contact_phone, site_contact_user_id, status_token,
-          recipient_token, status_token_expires_at
+          recipient_token, status_token_expires_at, client_request_id
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
+         ON CONFLICT (customer_id, client_request_id)
+           WHERE customer_id IS NOT NULL AND client_request_id IS NOT NULL
+           DO NOTHING
          RETURNING *`,
         [
           bookingId,
@@ -577,11 +673,21 @@ const bookingId = uuidv4();
           cleanSiteContactName,
           cleanSiteContactPhone,
           cleanSiteContactUserId,
-          statusToken,
-          recipientToken,
+          statusIssue?.stored || null,
+          recipientIssue?.stored || null,
           statusTokenExpiresAt,
+          clientRequestId,
         ]
       );
+      if (!inserted.rows.length) {
+        // A concurrent retry won the insert. Replay its row; do not
+        // consume a spending approval or emit a second domain event.
+        const { rows } = await client.query(
+          'SELECT * FROM booking_requests WHERE customer_id = $1 AND client_request_id = $2',
+          [customerId, clientRequestId]
+        );
+        return { rows, replayed: true };
+      }
       if (spendingApprovalToConsume) {
         // One approval, one booking: consumption inside this
         // transaction, so a replay rolls the booking back.
@@ -589,10 +695,31 @@ const bookingId = uuidv4();
           .consumeSpendingApproval(client, spendingApprovalToConsume, bookingId);
       }
       await emitDomainEvent(client, 'booking.requested', serviceEventProps({ service_id: serviceId }), { userId: customerId, req });
-      return inserted;
+      return { rows: inserted.rows, replayed: false };
     }, 'booking_requested_growth');
 
     const booking = result.rows[0];
+    if (result.replayed) {
+      const expected = {
+        helperId,
+        businessId: businessId || null,
+        serviceName,
+        requestedDate,
+        requestedStartTime: requestOnly ? null : requestedStartTime,
+        requestedEndTime: requestOnly ? null : requestedEndTime,
+        availabilityMode: normalizedAvailabilityMode,
+      };
+      if (!booking || bookingReplayConflicts(booking, expected)) {
+        return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
+      }
+      return res.status(200).json({
+        success: true,
+        idempotent: true,
+        // D-2860: a replay cannot read the links back (hash at rest);
+        // the booker renews to mint fresh shown-once links.
+        data: transformBooking(booking),
+      });
+    }
 
     await logBookingAudit(bookingId, 'created', bookedByUserId,
       bookedByUserId === customerId ? 'customer' : 'delegate', 'pending', 'pending');
@@ -611,9 +738,10 @@ const bookingId = uuidv4();
 
     res.status(201).json({
       success: true,
-      // The booker alone sees the recipient invite token (to share with a
-      // named recipient); reads never carry it.
-      data: { ...transformBooking(booking), recipientToken: booking.recipient_token || null },
+      idempotent: false,
+      // D-2860: shown once to the booker alone, to share with named
+      // parties; reads carry on-file flags only.
+      data: { ...transformBooking(booking), statusToken, recipientToken },
     });
     // Growth Center attribution (visit -> booking); after the response.
     attributePromotionConversion(req, { businessId: booking.business_id, helperUserId: booking.helper_id,
@@ -769,8 +897,10 @@ exports.getPublicBookingStatus = async (req, res) => {
     if (!/^[a-f0-9]{64}$/.test(token)) {
       return sendError(res, 404, 'Booking status link not found');
     }
-    const { rows } = await pool.query(
-      `SELECT b.id, b.service_name, b.status, b.requested_date,
+    // D-2860: candidate lookup dual-reads the v1 hash and legacy
+    // plaintext; a presented stored hash yields no candidates.
+    const candidates = bearerTokenCandidates(token);
+    const statusSelect = `SELECT b.id, b.service_name, b.status, b.requested_date,
               b.requested_start_time, b.requested_end_time,
               b.site_contact_name, b.site_contact_user_id, b.status_token, b.recipient_token,
               b.recipient_consent_status, b.recipient_consented_at,
@@ -778,14 +908,26 @@ exports.getPublicBookingStatus = async (req, res) => {
               b.recipient_user_id, b.recipient_name, b.helper_id,
               b.care_instructions,
               prep.arrival_instructions,
-              COALESCE(a.arrived_at, ba.arrived_at) AS arrived_at
-         FROM booking_requests b
+              COALESCE(a.arrived_at, ba.arrived_at) AS arrived_at`;
+    const statusJoins = `FROM booking_requests b
          LEFT JOIN appointments a ON a.id = b.appointment_id
          LEFT JOIN business_appointments ba ON ba.id = b.business_appointment_id
-         LEFT JOIN household_visit_preps prep ON prep.booking_id = b.id
-        WHERE b.status_token = $1 OR b.recipient_token = $1`,
-      [token]
+         LEFT JOIN household_visit_preps prep ON prep.booking_id = b.id`;
+    let { rows } = await pool.query(
+      `${statusSelect}, NULL::text AS delivery_kind ${statusJoins}
+        WHERE b.status_token = ANY($1::text[]) OR b.recipient_token = ANY($1::text[])`,
+      [candidates]
     );
+    if (!rows.length) {
+      // D-2860: an alternate-delivery credential opens the same page
+      // in its link kind, until revoked with the role link.
+      ({ rows } = await pool.query(
+        `${statusSelect}, d.link_kind AS delivery_kind ${statusJoins}
+           JOIN booking_link_deliveries d ON d.booking_id = b.id
+          WHERE d.token = ANY($1::text[]) AND d.revoked_at IS NULL`,
+        [candidates]
+      ));
+    }
     if (!rows.length) {
       // Group 3 (D-40): a sponsorship invite token opens the sponsor
       // preview, not the visit status: amount, deadline, service, date.
@@ -793,8 +935,8 @@ exports.getPublicBookingStatus = async (req, res) => {
         `SELECT s.*, b.service_name, b.status AS booking_status, b.requested_date,
                 b.requested_start_time, b.requested_end_time
            FROM booking_sponsorships s JOIN booking_requests b ON b.id = s.booking_id
-          WHERE s.invite_token = $1 LIMIT 1`,
-        [token]
+          WHERE s.invite_token = ANY($1::text[]) LIMIT 1`,
+        [candidates]
       );
       if (!sponsorRows.length) return sendError(res, 404, 'Booking status link not found');
       // G3-25: refresh the sponsorship's expiry on every preview, so
@@ -829,7 +971,8 @@ exports.getPublicBookingStatus = async (req, res) => {
       if (row.status_token_revoked_at) return sendError(res, 404, 'This status link was revoked', 'link_revoked');
       return sendError(res, 404, 'This status link has expired', 'link_expired');
     }
-    const isRecipientToken = row.recipient_token && String(row.recipient_token) === token;
+    const isRecipientToken = matchesBearerToken(token, row.recipient_token)
+      || row.delivery_kind === 'recipient';
     // Group 3 (D-42): first name plus last initial once accepted, so the
     // person at the door can confirm the provider. D-48: care instructions
     // appear on the token page once the visit is done.
@@ -902,9 +1045,16 @@ exports.respondToRecipientInvite = async (req, res) => {
     if (decision !== 'accepted' && decision !== 'declined') {
       return sendValidationError(res, { decision: 'Decision must be accepted or declined' });
     }
+    const candidates = bearerTokenCandidates(token);
     const { rows } = await pool.query(
-      'SELECT * FROM booking_requests WHERE recipient_token = $1',
-      [token]
+      `SELECT * FROM booking_requests
+        WHERE recipient_token = ANY($1::text[])
+           OR EXISTS (SELECT 1 FROM booking_link_deliveries d
+                       WHERE d.booking_id = booking_requests.id
+                         AND d.link_kind = 'recipient'
+                         AND d.token = ANY($1::text[])
+                         AND d.revoked_at IS NULL)`,
+      [candidates]
     );
     const booking = rows[0];
     if (!booking || !inviteLinkUsable(booking)) {
@@ -1062,6 +1212,9 @@ exports.revokeStatusLink = async (req, res) => {
         RETURNING *`,
       [booking.id]
     );
+    // D-2860: alternate deliveries die with the revoked role links.
+    await recipientSvc.revokeLinkDeliveries(booking.id).catch((err) =>
+      logger.warn('Failed to revoke booking link deliveries', { bookingId: booking.id, error: err.message }));
     await logBookingAudit(bookingId, 'status_link_revoked', req.user.id, 'customer', booking.status, booking.status);
     // Group 3 (item 120): the removed account parties get a confirmation
     // that their access ended. R50 (D-588): a removed named-only party
@@ -2997,7 +3150,7 @@ async function notifyCustomerOfBookingResponse(customerId, booking, response) {
           type,
           body,
           data: { bookingId: booking.id },
-          action_url: booking.status_token ? `/bookings/status/${booking.status_token}` : action_url,
+          action_url, // D-2860: authenticated access, never a stored token in a notification
         });
       } catch (siteContactErr) {
         logger.warn('Failed to notify site contact of booking response', { error: siteContactErr.message });
@@ -3191,8 +3344,7 @@ exports.releaseStaleAcceptedBookings = async () => {
              updated_at = CURRENT_TIMESTAMP
          WHERE ${staleCondition} AND ${deliveredCondition}
          RETURNING id, customer_id, helper_id, business_id, service_name, requested_date,
-                   appointment_id, business_appointment_id, recipient_user_id, site_contact_user_id,
-                   recipient_token, status_token`
+                   appointment_id, business_appointment_id, recipient_user_id, site_contact_user_id`
       );
       if (completed.rowCount > 0) {
         logger.info('Auto-completed delivered bookings past scheduled end', { count: completed.rowCount });

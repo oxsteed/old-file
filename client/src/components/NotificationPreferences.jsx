@@ -426,7 +426,7 @@ export function BrowserPushPanel() {
               disabled={wp.loading}
               className="notification-settings__secondary-button" data-track="ui.58eace89d8.3"
             >
-              {t('notifications.webPush.checkAgain', { defaultValue: 'Check again' })}
+              {t('notifications.webPush.checkAgain')}
             </button>
           </div>
         )}

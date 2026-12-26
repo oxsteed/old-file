@@ -377,6 +377,24 @@ ddescribe('settlement issuance discovery', () => {
     expect(mine.customerId).toBe(owner);
   });
 
+  test('expense-only businesses use the recorded currency for discovery and the month picker', async () => {
+    const owner = await createUser();
+    const businessId = await createBusiness(owner, 'Expenses Only');
+    await pool.query("UPDATE businesses SET currency_code = 'EUR' WHERE id = $1", [businessId]);
+    await pool.query(
+      `INSERT INTO business_expenses (business_id, category, description, amount_cents, expense_date)
+       VALUES ($1, 'materials', 'Synthetic expense', 2500, '2026-08-10')`, [businessId]);
+    await pool.query("UPDATE businesses SET currency_code = 'USD' WHERE id = $1", [businessId]);
+    const { eligible } = await issuance.discoverEligibleAccounts({
+      product: 'business', periodFrom: P_AUG.from, periodTo: P_AUG.to,
+    });
+    expect(eligible.filter(row => row.accountId === String(businessId)).map(row => row.currencyCode)).toEqual(['EUR']);
+    const center = await require('../services/statementCenterService').getStatementCenter(owner);
+    expect(center.products.business.scopes).toMatchObject([{
+      businessId: String(businessId), currency: 'EUR', latestPeriod: null, months: [],
+    }]);
+  });
+
   test('business: deleted business is skipped as closed', async () => {
     const owner = await createUser('customer');
     const businessId = await createBusiness(owner, 'Closed Co');

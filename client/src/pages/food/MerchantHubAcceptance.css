@@ -1,0 +1,46 @@
+/* Acceptance refinements for the merchant operating panels only. The
+   restaurant shell, navigation and other merchant tools remain unchanged. */
+.food-experience :is(.merchant-hub-acceptance,.merchant-tool--hq,.merchant-tool--brand-hq,.fd-location-workspace,.merchant-tool--location-access,.merchant-tool--checklists,.merchant-tool--sops,.merchant-tool--inventory,.merchant-tool--temperature) {
+  min-width:0;max-width:100%;overflow-wrap:anywhere;color:var(--food-ink);
+}
+.food-experience :is(.merchant-hub-acceptance,.fd-location-workspace,.merchant-tool--location-access,.merchant-tool--checklists,.merchant-tool--sops,.merchant-tool--inventory,.merchant-tool--temperature) :is(input,select,textarea,fieldset,.fd-field,.fd-row,.fd-settings-note,.fd-form-stack,.fd-form-row-end,.fd-settings-field-grid) {box-sizing:border-box;min-width:0;max-width:100%;}
+.food-experience :is(.merchant-hub-acceptance,.fd-location-workspace,.merchant-tool--location-access,.merchant-tool--checklists,.merchant-tool--sops,.merchant-tool--inventory,.merchant-tool--temperature) :is(button:not([role=tab]),input:not([type=checkbox]):not([type=radio]),select,textarea){min-height:44px;max-width:100%;border-radius:8px;}
+.food-experience :is(.merchant-hub-acceptance,.fd-location-workspace,.merchant-tool--location-access,.merchant-tool--checklists,.merchant-tool--sops,.merchant-tool--inventory,.merchant-tool--temperature) button{min-width:44px;white-space:normal;overflow-wrap:anywhere;}
+.food-experience :is(.merchant-hub-acceptance,.fd-location-workspace,.merchant-tool--location-access,.merchant-tool--checklists,.merchant-tool--sops,.merchant-tool--inventory,.merchant-tool--temperature) :is(button,input,select,textarea):focus-visible{outline:2px solid var(--food-action);outline-offset:2px;}
+.food-experience .merchant-hub-acceptance h3,.food-experience .merchant-hub-acceptance h4{line-height:1.35;overflow-wrap:anywhere}
+.food-experience .merchant-hub-acceptance h4{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.food-experience .merchant-hub-acceptance .fd-settings-note{margin-block:12px;padding:clamp(12px,2vw,18px);border:1px solid var(--food-border);border-radius:12px;background:var(--food-surface);}
+.food-experience .merchant-hub-acceptance :is(.fd-form-row-end,.fd-row){flex-wrap:wrap;gap:12px}
+.food-experience .merchant-hub-acceptance .fd-form-row-end>label{flex:1 1 190px;min-width:0;display:grid;gap:6px;}
+.food-experience .merchant-hub-acceptance .fd-form-row-end>label>:is(input,select){width:100%;}
+.food-experience .merchant-hub-acceptance .fd-checkbox-row,.food-experience .merchant-hub-acceptance .fd-field-inline{min-height:44px;align-items:center;gap:8px;}
+.food-experience .merchant-hub-scope{max-width:28rem;margin-block:12px}
+.food-experience .merchant-hub-brand-body{display:grid;gap:4px;min-width:0}
+.food-experience .merchant-hub-brand-body>.fd-btn{justify-self:start;display:inline-flex;align-items:center;gap:8px}
+.food-experience .merchant-hub-error{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px;border:1px solid var(--color-danger,var(--food-border));border-radius:8px;background:var(--food-surface);color:var(--food-ink);margin-block:8px;}
+.food-experience .merchant-hub-lane-errors:empty{display:none}
+.food-experience .merchant-hub-store-selection>.fd-field{max-width:28rem;margin-block-end:12px}
+.food-experience .merchant-hub-acceptance :is(.fd-table,.merchant-tool__table){max-width:100%}
+.food-experience .merchant-hub-acceptance .fd-table :is(td,th){white-space:normal;overflow-wrap:anywhere;vertical-align:top}
+.food-experience .fd-location-workspace .fd-location-form{border:1px solid var(--food-border);background:var(--food-surface);padding:clamp(12px,2vw,20px);border-radius:12px;}
+.food-experience .fd-location-workspace .fd-location-card{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;min-width:0}
+.food-experience .fd-location-workspace .fd-location-identity{min-width:0;overflow-wrap:anywhere}
+.food-experience .fd-location-workspace .fd-location-form label:has(input[type=checkbox]){min-height:44px;display:inline-flex;align-items:center;gap:8px;}
+.food-experience .merchant-tool--temperature .fd-list li{padding:12px 0;border-block-end:1px solid var(--food-border);line-height:1.6;}
+@media(max-width:560px){
+  .food-experience .merchant-hub-acceptance .fd-form-row-end>label,.food-experience :is(.merchant-hub-acceptance,.fd-location-workspace,.merchant-tool--temperature) .fd-row>.fd-field{flex:1 1 100%!important;max-width:100%;}
+  .food-experience :is(.merchant-hub-acceptance,.fd-location-workspace,.merchant-tool--temperature) :is(input:not([type=checkbox]),select,textarea){font-size:max(16px,1rem);}
+  .food-experience .merchant-tool--location-access .fd-row{flex-wrap:wrap;}
+  .food-experience .merchant-hub-acceptance .fd-ops-checklists-grid{grid-template-columns:minmax(0,1fr);}
+  .food-experience .merchant-hub-acceptance .fd-settings-note{padding:12px;}
+}
+
+.food-experience .merchant-hub-acceptance .merchant-hub-scope{max-width:min(100%,28rem)}
+.food-experience .merchant-hub-acceptance .fd-list-disc-sm{margin:0.25rem 0 0;margin-inline-start:1.2em;padding:0}
+.food-experience .merchant-hub-acceptance .merchant-tool__table:focus-visible{outline:2px solid var(--food-action);outline-offset:2px}
+.food-experience .merchant-hub-acceptance .merchant-tool__table{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
+.food-experience .merchant-hub-acceptance .fd-form-row-end input[type=date],.food-experience .merchant-hub-acceptance .merchant-tool__datebar input[type=date]{background:var(--food-surface);color:var(--food-ink);border:1px solid var(--food-border);padding:8px 10px}
+@media(max-width:720px){
+  .food-experience .merchant-hub-acceptance .merchant-tool__table .fd-table{min-width:660px;max-width:none}
+  .food-experience .merchant-hub-acceptance .merchant-tool__table .fd-table :is(th,td){min-width:90px;overflow-wrap:normal}
+}

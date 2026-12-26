@@ -221,8 +221,12 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
 
     // ── Presence pill follows the real signal, not a static label ────────
     await page.evaluate(() => window.setOnline(false));
+    // React's state setter schedules a render; the evaluate promise alone
+    // does not guarantee the updated DOM has committed under CI load.
+    await page.getByText('Online now', { exact: true }).waitFor({ state: 'detached' });
     assert.equal(await page.getByText('Online now', { exact: true }).count(), 0, 'pill disappears when the helper is offline');
     await page.evaluate(() => window.setOnline(true));
+    await page.getByText('Online now', { exact: true }).waitFor();
 
     // ── Filled-in profile: real numbers everywhere ────────────────────────
     await page.evaluate(() => window.switchProfile('filled'));
@@ -255,16 +259,16 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
     const mobileMessage = bar.getByRole('button', { name: 'Send a message to this helper', exact: true });
     assert.equal(await mobileMessage.count(), 1, 'Message only when booking is not allowed');
     const messageClass = await mobileMessage.evaluate(el => el.className);
-    assert.match(messageClass, /bg-brand-500/, 'mobile primary is brand orange');
-    assert.doesNotMatch(messageClass, /bg-green-600/, 'mobile primary is never green');
+    assert.match(messageClass, /bg-solid-brand/, 'mobile primary is brand orange');
+    assert.doesNotMatch(messageClass, /bg-(?:solid-)?green/, 'mobile primary is never green');
     await mobile.evaluate(() => window.switchProfile('filled'));
     await bar.getByText('From $65/hr', { exact: true }).waitFor();
     await bar.getByText('4.9 · 42 reviews', { exact: true }).waitFor();
     const mobileBook = bar.getByRole('button', { name: 'Book this business', exact: true });
     await mobileBook.waitFor();
     const bookClass = await mobileBook.evaluate(el => el.className);
-    assert.match(bookClass, /bg-brand-500/, 'mobile Book is brand orange');
-    assert.doesNotMatch(bookClass, /bg-green-600/, 'mobile Book is never green');
+    assert.match(bookClass, /bg-solid-brand/, 'mobile Book is brand orange');
+    assert.doesNotMatch(bookClass, /bg-(?:solid-)?green/, 'mobile Book is never green');
     await mobileBook.click();
     assert.equal(await mobile.evaluate(() => window.clicks.book), 1);
     await bar.getByRole('button', { name: 'Send a message to this helper', exact: true }).click();

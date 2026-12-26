@@ -122,8 +122,8 @@ describe('item 4: action proposals', () => {
 
   test('execution plans call existing endpoints only', () => {
     const plan = (action_type, params) => actions.executionPlan({ id: ACTION_ID, action_type, params });
-    expect(plan('reopen_ticket', { ticket_id: 't1' })).toEqual({ kind: 'api', method: 'post', url: '/support/my-tickets/t1/reopen', body: {} });
-    expect(plan('reply_ticket', { ticket_id: 't1', message: 'hi' })).toEqual({ kind: 'api', method: 'post', url: '/support/my-tickets/t1/reply', body: { content: 'hi', clientMessageId: ACTION_ID } });
+    expect(plan('reopen_ticket', { ticket_id: 't1' })).toEqual({ kind: 'api', method: 'post', url: '/support/my-cases/t1/reopen', body: {} });
+    expect(plan('reply_ticket', { ticket_id: 't1', message: 'hi' })).toEqual({ kind: 'api', method: 'post', url: '/support/my-cases/t1/reply', body: { content: 'hi', clientMessageId: ACTION_ID } });
     expect(plan('resend_verification_email', {}).url).toBe('/auth/resend-verification');
     expect(plan('cancel_booking_request', { booking_id: 'b1' }).url).toBe('/bookings/b1/cancel');
     expect(plan('open_cookie_preferences', {})).toEqual({ kind: 'client', name: 'open_cookie_preferences' });
@@ -144,9 +144,9 @@ describe('item 4: action proposals', () => {
 describe('item 4: chat turn returns a stored proposal', () => {
   function snapshotAndActionRows(sql) {
     if (/SELECT first_name, email_verified FROM users/.test(sql)) return { rows: [{ first_name: 'Ana', email_verified: true }] };
-    if (/FROM support_tickets WHERE id = \$1 AND user_id = \$2/.test(sql)) return { rows: [{ id: 'tk-9', ticket_number: 1042, status: 'closed' }] };
+    if (/FROM support_conversations WHERE id = \$1 AND customer_id = \$2/.test(sql)) return { rows: [{ id: 'tk-9', ticket_number: 1042, status: 'closed' }] };
     if (/INSERT INTO support_chat_actions/.test(sql)) return { rows: [{ id: ACTION_ID, action_type: 'reopen_ticket', params: { ticket_id: 'tk-9' }, status: 'proposed' }] };
-    if (/FROM support_tickets/.test(sql)) return { rows: [{ id: 'tk-9', status: 'closed', n: 1 }] };
+    if (/FROM support_conversations/.test(sql)) return { rows: [{ id: 'tk-9', status: 'closed', n: 1 }] };
     return { rows: [] };
   }
 
@@ -279,8 +279,9 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
   function handoffRows() {
     mockQuery.mockImplementation(async (sql, params) => {
       if (/SELECT first_name, last_name, email FROM users/.test(sql)) return { rows: [{ first_name: 'Ana', last_name: 'Ruiz', email: 'ana@example.com' }] };
-      if (/INSERT INTO support_tickets/.test(sql)) return { rows: [{ id: 't-1', ticket_number: 'OX-7', subject: params[3], priority: 'high', name: params[1], created_at: 'now' }] };
-      if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
+      // One Case (Phase 2): the handoff writes a case, not a ticket.
+      if (/INSERT INTO support_conversations/.test(sql)) return { rows: [{ id: 't-1', case_number: 7, status: 'open', priority: 'high', created_at: 'now' }] };
+      if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
       if (/main_app_payout_requests/.test(sql)) return { rows: [{ amount_cents: 4000, currency_code: 'USD', payout_method: 'bank', status: 'failed', requested_at: '2026-10-18', processed_at: null }] };
       return { rows: [] };
     });
@@ -292,11 +293,13 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
     handoffRows();
     const res = await request(app()).post('/chat-escalation').send({ ...base, image: PNG });
     expect(res.status).toBe(201);
-    const ticketInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
-    const meta = JSON.parse(ticketInsert[1][5]);
+    const caseInsert = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
+    const meta = JSON.parse(caseInsert[1][11]);
     expect(meta.page).toBe('/wallet');
     expect(meta.snapshot_summary).toMatch(/payout/i);
-    const note = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_messages/.test(sql) && /true, false\)/.test(sql));
+    // The staff-only context rides as a system message on the case
+    // thread; customer loaders never render system messages.
+    const note = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversation_messages/.test(sql) && /'system'/.test(sql));
     expect(note[1][1]).toMatch(/Page: \/wallet/);
     expect(note[1][1]).toMatch(/screenshot/);
     expect(storage.uploadFile).toHaveBeenCalledWith(expect.any(Buffer), 'support-tickets', 'chat-screenshot.png', 'image/png');
@@ -317,10 +320,10 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
 
   test('removes a screenshot when the post-commit metadata link fails', async () => {
     mockQuery.mockImplementation(async (sql, params) => {
-      if (/jsonb_build_object\('image_key'/.test(sql)) throw new Error('ticket metadata unavailable');
+      if (/jsonb_build_object\('image_key'/.test(sql)) throw new Error('case metadata unavailable');
       if (/SELECT first_name, last_name, email FROM users/.test(sql)) return { rows: [{ first_name: 'Ana', last_name: 'Ruiz', email: 'ana@example.com' }] };
-      if (/INSERT INTO support_tickets/.test(sql)) return { rows: [{ id: 't-1', ticket_number: 'OX-7', subject: params[3], priority: 'high', name: params[1], created_at: 'now' }] };
-      if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
+      if (/INSERT INTO support_conversations/.test(sql)) return { rows: [{ id: 't-1', case_number: 7, status: 'open', priority: 'high', created_at: 'now' }] };
+      if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'm-1' }] };
       return { rows: [] };
     });
 
@@ -328,20 +331,6 @@ describe('item 3: handoff carries page, account summary and screenshot', () => {
 
     expect(res.status).toBe(201);
     expect(storage.deleteFile).toHaveBeenCalledWith('support-tickets/shot.png');
-  });
-
-  test('admin ticket view gets a signed screenshot link', async () => {
-    mockQuery.mockImplementation(async (sql) => {
-      if (/FROM support_tickets t/.test(sql)) return { rows: [{ id: 't-1', user_id: USER, metadata: { image_key: 'support-tickets/shot.png', page: '/wallet' } }] };
-      return { rows: [] };
-    });
-    const adminApp = express();
-    adminApp.use((req, _res, next) => { req.user = { id: 'adm', role: 'super_admin' }; req.isSuper = true; next(); });
-    adminApp.get('/t/:ticketId', supportController.getTicketAdmin);
-    const res = await request(adminApp).get('/t/t-1');
-    expect(res.status).toBe(200);
-    expect(res.body.handoff_image_url).toBe('https://files.example/signed');
-    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('support-tickets/shot.png', 3600);
   });
 
   test('the handoff route accepts the 2 MB image body (route-scoped parser)', () => {

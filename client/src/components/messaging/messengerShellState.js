@@ -438,8 +438,26 @@ export function matchesListFilter(conv, filter, { userId, newInbound } = {}) {
   if (filter === 'unread') return rowHasUnread(conv, newInbound);
   if (filter === 'needs-reply') return isNeedsReply(conv, userId, newInbound);
   if (filter === 'bookings') return isBookingConversation(conv);
+  if (filter === 'active-jobs') {
+    return isBookingConversation(conv)
+      && !['completed', 'cancelled', 'canceled', 'closed'].includes(conv.booking_status)
+      && !['completed', 'cancelled', 'canceled', 'closed'].includes(conv.job_status);
+  }
   if (filter === 'guests') return isGuestLead(conv);
+  if (filter === 'pinned') return Boolean(conv?.is_pinned);
+  if (filter === 'starred') return Boolean(conv?.is_starred);
+  if (filter === 'muted') return Boolean(conv?.is_muted);
   return true;
+}
+
+/** Apply a conversation flag update to every matching list row. */
+export function applyConversationFlagUpdate(conversations, conversationId, patch = {}) {
+  if (!Array.isArray(conversations)) return [];
+  return conversations.map((conversation) => (
+    String(conversation?.id) === String(conversationId)
+      ? { ...conversation, ...patch }
+      : conversation
+  ));
 }
 
 // ── Message page v2 slice 3 (D-1673): right-panel to thread wiring ────────
@@ -467,4 +485,78 @@ export function dispatchThreadPanelAction(action) {
   const type = MSG_THREAD_PANEL_EVENTS[action];
   if (!type || typeof window === 'undefined') return;
   window.dispatchEvent(new CustomEvent(type));
+}
+
+// ── Triage shell (D-3202): avatar rail, scope counts, Details exceptions ──
+
+/**
+ * Rail order: pinned first, then needs-reply, then unread, then most
+ * recent. The rail is a triage shortcut into the same inbox, never a
+ * second list with its own truth: same rows, same unread rule.
+ */
+export function railConversations(items = [], { userId = null, newInbound = null, limit = 14 } = {}) {
+  const rank = (conv) => {
+    if (isPinnedConversation(conv)) return 0;
+    if (isNeedsReply(conv, userId, newInbound)) return 1;
+    if (!isMutedConversation(conv) && rowHasUnread(conv, newInbound)) return 2;
+    return 3;
+  };
+  return [...items]
+    .sort((a, b) => rank(a) - rank(b)
+      || new Date(b.last_message_at || b.created_at || 0) - new Date(a.last_message_at || a.created_at || 0))
+    .slice(0, limit);
+}
+
+/** Segmented scope counts; must agree with the rows each scope shows. */
+export function scopeCounts(items = [], sideOf) {
+  const counts = { all: items.length, helper: 0, customer: 0 };
+  for (const conv of items) {
+    const side = sideOf(conv);
+    if (side === 'helper' || side === 'customer') counts[side] += 1;
+  }
+  return counts;
+}
+
+/**
+ * Exceptions waiting inside Details for the open thread, from row facts
+ * only: a reply owed, and a quoted booking awaiting a decision. Zero
+ * renders no badge; unknown facts never invent one.
+ */
+export function detailsExceptionCount(conv, { userId = null, newInbound = null } = {}) {
+  if (!conv) return 0;
+  let count = 0;
+  if (isNeedsReply(conv, userId, newInbound)) count += 1;
+  if (resolveBookingStatus(conv) === 'quoted') count += 1;
+  return count;
+}
+
+/**
+ * Stage context (D-3206): one stage, one primary action, derived only
+ * from money-context facts. Unknown or healthy states render the stage
+ * with no primary rather than inventing a next step.
+ */
+export function resolveStageContext(data, { isProviderSide = false } = {}) {
+  if (!data) return { stage: 'unknown', primary: null };
+  const quotes = Array.isArray(data.quotes) ? data.quotes : [];
+  const quoted = quotes.some((q) => ['sent', 'draft'].includes(String(q.status || '').toLowerCase()));
+  if (!data.job) {
+    return {
+      stage: 'noJob',
+      primary: isProviderSide ? { id: 'schedule', labelKey: 'msgMoney.panel.createBooking' } : null,
+    };
+  }
+  if (quoted) {
+    return {
+      stage: 'quoted',
+      primary: isProviderSide
+        ? { id: 'quote', labelKey: 'businessQuotes.form.createQuote' }
+        : { id: 'quoteHistory', labelKey: 'msgMoney.panel.viewQuoteHistory' },
+    };
+  }
+  if (data.booking) return { stage: 'booked', primary: null };
+  if (quotes.length > 0) return { stage: 'quoted', primary: null };
+  return {
+    stage: 'inProgress',
+    primary: isProviderSide ? { id: 'quote', labelKey: 'businessQuotes.form.createQuote' } : null,
+  };
 }

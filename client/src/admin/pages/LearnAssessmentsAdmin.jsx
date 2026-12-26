@@ -168,7 +168,7 @@ export default function LearnAssessmentsAdmin() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="text-xl font-800 text-gray-900 dark:text-white">{t('adminLearnAssessments.title')}</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">{t('adminLearnAssessments.subtitle')}</p>
+          <p className="text-sm text-fg-gray-muted dark:text-gray-400 mt-1">{t('adminLearnAssessments.subtitle')}</p>
         </div>
         <button
           type="button"
@@ -189,16 +189,16 @@ export default function LearnAssessmentsAdmin() {
           <h2 className="text-base font-800 text-gray-900 dark:text-white">{t('adminLearnAssessments.rubricsTitle')}</h2>
         </div>
         <div className="px-5 py-4 space-y-4">
-          {rubricsLoading && <p className="text-sm text-gray-500 dark:text-gray-400">…</p>}
+          {rubricsLoading && <p className="text-sm text-fg-gray-muted dark:text-gray-400">…</p>}
           {rubrics.length === 0 && !rubricsLoading && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t('adminLearnAssessments.rubricsEmpty')}</p>
+            <p className="text-sm text-fg-gray-muted dark:text-gray-400">{t('adminLearnAssessments.rubricsEmpty')}</p>
           )}
           <ul className="space-y-2">
             {rubrics.map((rubric) => (
               <li key={rubric.id} className="flex items-center justify-between gap-3 px-3 py-2 rounded-lg bg-gray-50 dark:bg-gray-900/40">
                 <div>
                   <p className="text-sm font-700 text-gray-800 dark:text-gray-200">{rubric.skillName}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="text-xs text-fg-gray-muted dark:text-gray-400">
                     {(rubric.criteria || []).map((c) => c.name).join(' · ')}
                   </p>
                 </div>
@@ -214,7 +214,7 @@ export default function LearnAssessmentsAdmin() {
                     type="button"
                     disabled={deletingId === rubric.id}
                     onClick={() => handleDelete(rubric)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-700 text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-700 text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 disabled:opacity-85"
                   >
                     <Trash2 size={12} />
                     {t('adminLearnAssessments.deleteRubric')}
@@ -232,7 +232,7 @@ export default function LearnAssessmentsAdmin() {
                 : t('adminLearnAssessments.newRubric')}
             </p>
             <div>
-              <label htmlFor="ala-skill" className="block text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
+              <label htmlFor="ala-skill" className="block text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">
                 {t('adminLearnAssessments.skillLabel')}
               </label>
               <input
@@ -244,13 +244,13 @@ export default function LearnAssessmentsAdmin() {
                 placeholder={t('adminLearnAssessments.skillPlaceholder')}
               />
             </div>
-            <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <p className="text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">
               {t('adminLearnAssessments.criteriaTitle')}
             </p>
             {criteria.map((c, i) => (
               <div key={i} className="space-y-2 rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-3">
                 <div>
-                  <label htmlFor={`ala-criterion-${i}`} className="block text-xs font-600 text-gray-500 dark:text-gray-400 mb-1">
+                  <label htmlFor={`ala-criterion-${i}`} className="block text-xs font-600 text-fg-gray-muted dark:text-gray-400 mb-1">
                     {t('adminLearnAssessments.criterionName')}
                   </label>
                   <input
@@ -262,7 +262,7 @@ export default function LearnAssessmentsAdmin() {
                   />
                 </div>
                 <div>
-                  <label htmlFor={`ala-criterion-desc-${i}`} className="block text-xs font-600 text-gray-500 dark:text-gray-400 mb-1">
+                  <label htmlFor={`ala-criterion-desc-${i}`} className="block text-xs font-600 text-fg-gray-muted dark:text-gray-400 mb-1">
                     {t('adminLearnAssessments.criterionDescription')}
                   </label>
                   <input
@@ -274,7 +274,7 @@ export default function LearnAssessmentsAdmin() {
                   />
                 </div>
                 <div>
-                  <label htmlFor={`ala-levels-${i}`} className="block text-xs font-600 text-gray-500 dark:text-gray-400 mb-1">
+                  <label htmlFor={`ala-levels-${i}`} className="block text-xs font-600 text-fg-gray-muted dark:text-gray-400 mb-1">
                     {t('adminLearnAssessments.levelsLabel')}
                   </label>
                   <input
@@ -309,7 +309,7 @@ export default function LearnAssessmentsAdmin() {
                 type="button"
                 disabled={!formValid || saving}
                 onClick={handleSave}
-                className="px-3 py-2 rounded-lg text-sm font-700 text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50"
+                className="px-3 py-2 rounded-lg text-sm font-700 text-on-solid bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85"
               >
                 {editingId ? t('adminLearnAssessments.updateRubric') : t('adminLearnAssessments.createRubric')}
               </button>
@@ -335,9 +335,9 @@ export default function LearnAssessmentsAdmin() {
           <h2 className="text-base font-800 text-gray-900 dark:text-white">{t('adminLearnAssessments.appealsTitle')}</h2>
         </div>
         <div className="px-5 py-4 space-y-4">
-          {appealsLoading && <p className="text-sm text-gray-500 dark:text-gray-400">…</p>}
+          {appealsLoading && <p className="text-sm text-fg-gray-muted dark:text-gray-400">…</p>}
           {appeals.length === 0 && !appealsLoading && (
-            <p className="text-sm text-gray-500 dark:text-gray-400">{t('adminLearnAssessments.appealsEmpty')}</p>
+            <p className="text-sm text-fg-gray-muted dark:text-gray-400">{t('adminLearnAssessments.appealsEmpty')}</p>
           )}
           <ul className="space-y-3">
             {appeals.map((appeal) => (
@@ -346,11 +346,11 @@ export default function LearnAssessmentsAdmin() {
                   <p className="text-sm font-700 text-gray-800 dark:text-gray-200">
                     {appeal.learnerDisplayName} — {appeal.skillName}
                   </p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">
+                  <p className="text-xs text-fg-gray-muted dark:text-gray-400">
                     {t('adminLearnAssessments.appealReason')}: {appeal.reason}
                   </p>
                   {appeal.assessorDisplayName && (
-                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                    <p className="text-xs text-fg-gray-muted dark:text-gray-400">
                       {t('adminLearnAssessments.appealAssessor', { name: appeal.assessorDisplayName })}
                     </p>
                   )}
@@ -366,7 +366,7 @@ export default function LearnAssessmentsAdmin() {
                 ) : (
                 <>
                 <div>
-                  <label htmlFor={`ala-appeal-${appeal.id}`} className="block text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400 mb-1">
+                  <label htmlFor={`ala-appeal-${appeal.id}`} className="block text-xs font-700 uppercase tracking-wide text-fg-gray-muted dark:text-gray-400 mb-1">
                     {t('adminLearnAssessments.decisionNote')}
                   </label>
                   <textarea
@@ -384,7 +384,7 @@ export default function LearnAssessmentsAdmin() {
                     type="button"
                     disabled={appealBusy === appeal.id || !(appealNotes[appeal.id] || '').trim()}
                     onClick={() => handleDecide(appeal.id, 'upheld')}
-                    className="px-3 py-2 rounded-lg text-sm font-700 text-white bg-green-600 hover:bg-green-700 disabled:opacity-50"
+                    className="px-3 py-2 rounded-lg text-sm font-700 text-on-solid bg-solid-green hover:bg-solid-green-hover disabled:opacity-85"
                   >
                     {t('adminLearnAssessments.decideUpheld')}
                   </button>
@@ -392,7 +392,7 @@ export default function LearnAssessmentsAdmin() {
                     type="button"
                     disabled={appealBusy === appeal.id || !(appealNotes[appeal.id] || '').trim()}
                     onClick={() => handleDecide(appeal.id, 'overturned')}
-                    className="px-3 py-2 rounded-lg text-sm font-700 text-white bg-orange-600 hover:bg-orange-700 disabled:opacity-50"
+                    className="px-3 py-2 rounded-lg text-sm font-700 text-on-solid bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85"
                   >
                     {t('adminLearnAssessments.decideOverturned')}
                   </button>

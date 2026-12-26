@@ -132,7 +132,7 @@ export default function PayWithCreditModal({
           type="button"
           className="messenger-share-close"
           onClick={onClose}
-          aria-label={t('common.close', { defaultValue: 'Close' })} data-track-private
+          aria-label={t('common.close')} data-track-private
         >
           <X size={16} />
         </button>
@@ -196,7 +196,7 @@ export default function PayWithCreditModal({
             </button>
           )}
           <button type="button" className="artifact-btn" onClick={onClose} disabled={busy} data-track-private>
-            {t('common.cancel', { defaultValue: 'Cancel' })}
+            {t('common.cancel')}
           </button>
         </div>
       </div>

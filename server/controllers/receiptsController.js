@@ -14,9 +14,9 @@
  *
  *   - tool_rental: a tool_rentals_bookings row in payment_confirmed,
  *     returned or completed, amount = total_price, paid at
- *     payment_confirmed_at. Tool rentals carry no currency column; the
- *     platform prices them in USD (the existing receipt panel renders
- *     `$`), so the row reports 'usd'.
+ *     payment_confirmed_at. Currency is frozen on the booking; legacy
+ *     rows with no currency on record retain NULL rather than being
+ *     labeled with a guessed currency.
  *   - helper_job: a payments row in captured or released whose payer is
  *     the requester, joined to its job for the title. A helper booking
  *     has no payment row of its own: the payment lives on the job the
@@ -92,7 +92,7 @@ function rentalReceipt(row) {
     bookingId: String(row.id),
     title: row.tool_name,
     amount: Number(row.total_price || 0),
-    currency: 'usd',
+    currency: row.currency ?? null,
     status: row.status,
     paidAt: row.payment_confirmed_at || row.created_at,
     startDate: row.start_date,
@@ -152,7 +152,7 @@ exports.listReceipts = async (req, res) => {
     const jobKind = !archive.kind || archive.kind === 'helper_job';
     const [rentals, jobPayments] = await Promise.all([
       rentalKind ? pool.query(
-        `SELECT b.id, b.total_price, b.status, b.start_date, b.end_date,
+        `SELECT b.id, b.total_price, b.currency, b.status, b.start_date, b.end_date,
                 b.payment_confirmed_at, b.created_at,
                 tr.name AS tool_name,
                 inv.invoice_number, inv.status AS invoice_status

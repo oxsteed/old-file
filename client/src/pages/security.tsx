@@ -10,9 +10,10 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
       description={t('securityPolicyPage.section1Text')}
       effectiveDate="2026-10-13"
       embedded={embedded}
+      sections={[{ id: 'security-1', label: t('securityPolicyPage.section1Title') }, { id: 'security-2', label: t('securityPolicyPage.section2Title') }, { id: 'security-3', label: t('securityPolicyPage.section3Title') }, { id: 'security-4', label: t('securityPolicyPage.section4Title') }, { id: 'security-5', label: t('securityPolicyPage.section5Title') }, { id: 'security-6', label: t('securityPolicyPage.section6Title') }, { id: 'security-7', label: t('securityPolicyPage.section7Title') }]}
     >
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-1" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section1Title')}
         </h2>
         <p className="mb-3">
@@ -20,8 +21,8 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-2" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section2Title')}
         </h2>
         <ul className="list-disc ms-5 space-y-2 mb-3">
@@ -36,8 +37,8 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
         </ul>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-3" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section3Title')}
         </h2>
         <ul className="list-disc ms-5 space-y-2 mb-3">
@@ -48,15 +49,15 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
         </ul>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-4" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section4Title')}
         </h2>
         <p className="mb-3">
           {t('securityPolicyPage.section4Text')}
         </p>
         <p className="mb-3">
-          <a href="mailto:security@oxsteed.com" className="text-orange-400 underline" data-track="ui.006bbf9fdf.1">
+          <a href="mailto:security@oxsteed.com" className="text-fg-orange-muted underline" data-track="ui.006bbf9fdf.1">
             security@oxsteed.com
           </a>
         </p>
@@ -75,8 +76,8 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
         </p>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-5" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section5Title')}
         </h2>
         <ul className="list-disc ms-5 space-y-2 mb-3">
@@ -89,8 +90,8 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
         </ul>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-6" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section6Title')}
         </h2>
         <p className="mb-3">
@@ -105,8 +106,8 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
         </ul>
       </section>
 
-      <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+      <section id="security-7" tabIndex={-1} className="mb-8">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('securityPolicyPage.section7Title')}
         </h2>
         <p className="mb-3">
@@ -116,7 +117,7 @@ export default function SecurityPolicy({ embedded = false }: { embedded?: boolea
           OxSteed LLC<br />
           {t('securityPolicyPage.section7Attention')}<br />
           Springfield, Ohio<br />
-          <a href="mailto:legal@oxsteed.com" className="text-orange-400 underline" data-track="ui.006bbf9fdf.2">legal@oxsteed.com</a>
+          <a href="mailto:legal@oxsteed.com" className="text-fg-orange-muted underline" data-track="ui.006bbf9fdf.2">legal@oxsteed.com</a>
         </p>
       </section>
     </LegalPageLayout>

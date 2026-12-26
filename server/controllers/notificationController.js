@@ -1,6 +1,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
+const { presentNotification } = require('../utils/notificationPresentation');
 
 const MEDIA_NOTIFICATION_TYPES = [
   'media_reply', 'media_like', 'media_repost', 'media_quote',
@@ -43,18 +44,24 @@ exports.getNotifications = async (req, res, next) => {
     const countParams = [userId];
     const countScope = notificationScopeClause(scope, countParams);
     const { rows: countRows } = await db.query(`
-      SELECT COUNT(*) FROM notifications n
-      WHERE n.user_id = $1 AND n.is_read = false${countScope}
+      SELECT COUNT(*) FILTER (WHERE n.is_read = false) AS unread_count,
+             COUNT(*) AS total_count
+      FROM notifications n
+      WHERE n.user_id = $1${countScope}
     `, countParams);
+    // Honest pagination (D-2743): has_more compares against the total
+    // row count, not the unread count it used to reuse.
+    const totalCount = Number(countRows[0].total_count);
 
     res.json({
-      notifications: rows,
-      unread_count: parseInt(countRows[0].count),
+      notifications: rows.map((row) => presentNotification(row, req.user)),
+      unread_count: parseInt(countRows[0].unread_count, 10),
+      total_count: totalCount,
       page: safePage,
       limit: safeLimit,
       scope: scope || null,
-      has_more: offset + rows.length < Number(countRows[0].count),
-      next_page: offset + rows.length < Number(countRows[0].count) ? safePage + 1 : null,
+      has_more: offset + rows.length < totalCount,
+      next_page: offset + rows.length < totalCount ? safePage + 1 : null,
     });
   } catch (err) {
     next(err);
@@ -80,7 +87,7 @@ exports.getNotification = async (req, res, next) => {
       return res.status(404).json({ error: 'Notification not found' });
     }
 
-    res.json({ notification: rows[0] });
+    res.json({ notification: presentNotification(rows[0], req.user) });
   } catch (err) {
     next(err);
   }
@@ -95,29 +102,42 @@ exports.markRead = async (req, res, next) => {
     const scopeParams = [userId];
     const scopeClause = notificationScopeClause(scope, scopeParams);
 
+    // D-2743: mark-read is ownership-scoped and idempotent, and the
+    // response is the honest result: how many rows this call marked
+    // plus the authoritative unread count. A wrong-person or stale
+    // id marks 0 and changes nothing; a malformed id is a 400, not a
+    // bigint cast 500.
+    let marked = 0;
     if (ids === 'all') {
-      await db.query(`
+      const result = await db.query(`
         UPDATE notifications
         SET is_read = true, read_at = now()
         WHERE user_id = $1 AND is_read = false${scopeClause}
       `, scopeParams);
+      marked = result.rowCount || 0;
     } else if (Array.isArray(ids) && ids.length) {
-      await db.query(`
+      const validIds = [...new Set(ids.map((id) => String(id)))];
+      if (validIds.length > 500 || validIds.some((id) => !/^[1-9]\d*$/.test(id))) {
+        throw new AppError('Invalid notification id', 400, 'validation_failed');
+      }
+      const result = await db.query(`
         UPDATE notifications
         SET is_read = true, read_at = now()
         WHERE user_id = $1
           AND id = ANY($2::bigint[])
           AND is_read = false
-      `, [userId, ids]);
+      `, [userId, validIds]);
+      marked = result.rowCount || 0;
+    } else if (ids !== undefined) {
+      throw new AppError('Invalid notification ids', 400, 'validation_failed');
     }
 
-    // Return new unread count
     const { rows } = await db.query(`
       SELECT COUNT(*) FROM notifications n
-      WHERE n.user_id = $1 AND n.is_read = false${scopeClause.replace(/\$\d+/g, (match) => match)}
+      WHERE n.user_id = $1 AND n.is_read = false${scopeClause}
     `, scopeParams);
 
-    res.json({ unread_count: parseInt(rows[0].count) });
+    res.json({ marked, unread_count: parseInt(rows[0].count, 10) });
   } catch (err) {
     next(err);
   }
@@ -129,7 +149,10 @@ exports.deleteNotification = async (req, res, next) => {
     const userId = req.user.id;
     const { id } = req.params;
 
-    await db.query(`
+    if (!/^[1-9]\d*$/.test(String(id))) {
+      throw new AppError('Invalid notification id', 400, 'validation_failed');
+    }
+    const result = await db.query(`
       DELETE FROM notifications
       WHERE user_id = $1 AND id = $2
     `, [userId, id]);
@@ -139,7 +162,7 @@ exports.deleteNotification = async (req, res, next) => {
       WHERE user_id = $1 AND is_read = false
     `, [userId]);
 
-    res.json({ success: true, unread_count: parseInt(rows[0].count, 10) });
+    res.json({ success: true, deleted: result.rowCount || 0, unread_count: parseInt(rows[0].count, 10) });
   } catch (err) {
     next(err);
   }

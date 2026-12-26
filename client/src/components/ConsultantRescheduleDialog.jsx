@@ -224,7 +224,7 @@ export default function ConsultantRescheduleDialog({ consultantId, scheduledSess
             type="button"
             onClick={handleSubmit}
             disabled={!selectedDate || !selectedSlot || saving}
-            className="flex-1 px-4 py-2 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold text-sm disabled:opacity-60" data-track="ui.52dcdb6362.4"
+            className="flex-1 px-4 py-2 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold text-sm disabled:opacity-85" data-track="ui.52dcdb6362.4"
           >
             {saving ? t('common.loading') : t('scheduling.proposeNewTime')}
           </button>

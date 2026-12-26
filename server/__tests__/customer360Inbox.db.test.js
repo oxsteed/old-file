@@ -56,11 +56,11 @@ describeDatabase('customer360 unified inbox', () => {
     customer = await user();
     admin = await user('admin');
     const { rows: [t] } = await pool.query(
-      `INSERT INTO support_tickets (user_id, name, email, subject, status) VALUES ($1, 'Mika', 'mika@example.invalid', 'Card help', 'open') RETURNING id`, [customer]);
+      `INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, status) VALUES ($1, 'Mika', 'mika@example.invalid', 'Card help', 'open') RETURNING id`, [customer]);
     await pool.query(
-      `INSERT INTO support_messages (ticket_id, sender_id, sender_name, content, is_internal, is_from_admin, created_at) VALUES
-       ($1, $2, 'Mika', 'My card failed', false, false, NOW() - interval '3 hours'),
-       ($1, $3, 'Agent', 'internal: check processor', true, true, NOW() - interval '2 hours')`, [t.id, customer, admin]);
+      `INSERT INTO support_conversation_messages (conversation_id, sender_id, content, message_type, is_agent, created_at) VALUES
+       ($1, $2, 'My card failed', 'text', false, NOW() - interval '3 hours'),
+       ($1, $3, 'internal: check processor', 'internal_note', true, NOW() - interval '2 hours')`, [t.id, customer, admin]);
     const { rows: [c] } = await pool.query(`INSERT INTO conversations (customer_id, helper_id, job_id, status) VALUES ($1, $2, NULL, 'active') RETURNING id`, [admin, customer]);
     await pool.query(`INSERT INTO messages (conversation_id, sender_id, content, created_at) VALUES ($1, $2, 'Hello from OxSteed', NOW() - interval '1 hour')`, [c.id, admin]);
   });

@@ -10,7 +10,7 @@ const crypto = require('crypto');
 const EXEMPT_PATHS = new Set(['/health', '/healthz', '/ready', '/api/ready', '/readyz', '/api/health', '/api/health/deep',
   // Exact status probe paths (status-only) for the independent status Worker.
   '/api/health/probes/payments', '/api/health/probes/credit', '/api/health/probes/verify',
-  '/api/health/probes/search-maps', '/api/health/probes/database']);
+  '/api/health/probes/search-maps', '/api/health/probes/database', '/api/health/probes/disk']);
 
 function safeEqual(a, b) {
   const x = Buffer.from(String(a));

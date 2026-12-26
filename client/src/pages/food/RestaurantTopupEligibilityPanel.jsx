@@ -26,7 +26,7 @@ const STATUS_TONE = {
 
 function Pill({ tone, children }) {
   return (
-    <span className={`fd-status-pill${tone ? ` fd-payout-${tone}` : ''}`} style={{ textTransform: 'none' }}>
+    <span className="food-finance-status" data-tone={{ready:'ok',attention:'alert',pending:'pending'}[tone]}>
       {children}
     </span>
   );
@@ -101,7 +101,7 @@ export default function RestaurantTopupEligibilityPanel({ t: tProp, restaurant, 
       </p>
 
       {loading && (
-        <p className="fd-card-meta" aria-busy="true">{t('food.common.loading', 'Loading')}</p>
+        <p className="fd-card-meta" aria-busy="true" role="status">{t('food.common.loading', 'Loading')}</p>
       )}
 
       {!loading && error && (

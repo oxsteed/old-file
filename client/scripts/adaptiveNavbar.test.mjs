@@ -94,7 +94,7 @@ test('restaurant team members link to the employee portal, not the business work
     assert.ok(!paths.some((path) => /^\/business\//.test(path)), `${role} must not see the business workspace`);
     assert.ok(!paths.includes('/business-hub'), role);
     assert.equal(nav.showBusinessSwitcher, false, role);
-    assert.equal(nav.account.find((item) => item.id === 'restaurant-portal-3').labelKey, 'food.employeePortal.title');
+    assert.equal(nav.account.find((item) => item.id === 'restaurant-portal-3').labelKey, 'food.employeePortal.pageTitle');
   }
 });
 

@@ -150,7 +150,8 @@ test('verify-i18n.mjs fails the build on still-English values (V2-P1-03 gate)', 
   assert.match(source, /STILL_ENGLISH_ALLOWLIST/);
   // The allowlist stays minimal and documented; it must not become a parking
   // lot for untranslated copy.
-  const allowlistBody = source.slice(source.indexOf('STILL_ENGLISH_ALLOWLIST = new Set(['));
+  const allowlistStart = source.indexOf('STILL_ENGLISH_ALLOWLIST = new Set([');
+  const allowlistBody = source.slice(allowlistStart, source.indexOf(']);', allowlistStart));
   const entries = [...allowlistBody.matchAll(/^\s*'([^']+)',?\s*$/gm)].map((match) => match[1]);
   assert.ok(entries.length > 0 && entries.length <= 12, `allowlist has ${entries.length} entries, expected 1-12`);
 });
@@ -165,5 +166,62 @@ test('call sites use catalog keys with proper interpolation', () => {
   assert.match(pricingManager, /t\('common\.confirmDeleteRule'/);
   for (const source of [productManagement, pricingManager]) {
     assert.doesNotMatch(source, /t\('common\.confirmDelete',/);
+  }
+});
+
+test('sole-option defaultValue never masks a catalog-resolvable key (D-3198)', () => {
+  const catalogs = ['en', 'es', 'fr', 'ht', 'ar'].map((lang) => readJson(`src/locales/${lang}.json`));
+  const pattern = /t\('([A-Za-z0-9_.\-]+)',\s*\{\s*defaultValue:\s*'(?:[^'\\]|\\.)*'\s*\}\)/g;
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsx|js)$/.test(entry.name)) {
+        const source = fs.readFileSync(full, 'utf8');
+        for (const match of source.matchAll(pattern)) {
+          if (catalogs.every((catalog) => typeof resolveCatalogKey(catalog, match[1]) === 'string')) {
+            offenders.push(`${path.relative(root, full)} ${match[1]}`);
+          }
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'src'));
+  assert.deepEqual(offenders, []);
+});
+
+// D-3204 locale remainder: every static t() key carrying a string
+// defaultValue resolves in the legacy catalog, so no English fallback
+// masks a missing translation. Dynamic keys (server enums) keep their
+// honest raw-value fallback and are out of scope here.
+test('no static defaultValue key is missing from the catalog (D-3204)', () => {
+  const en = legacy('en');
+  const pattern = /\bt\(\s*'([A-Za-z0-9_.]+)'\s*,\s*\{[^}]*?defaultValue:\s*'(?:[^'\\]|\\.)*'/g;
+  const offenders = [];
+  const walk = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.(jsx|js)$/.test(entry.name)) {
+        const source = fs.readFileSync(full, 'utf8');
+        for (const match of source.matchAll(pattern)) {
+          if (typeof resolveCatalogKey(en, match[1]) !== 'string') {
+            offenders.push(`${path.relative(root, full)} ${match[1]}`);
+          }
+        }
+      }
+    }
+  };
+  walk(path.join(root, 'src'));
+  assert.deepEqual([...new Set(offenders)], []);
+});
+
+test('moneyOut admin copy complete in all five locales (D-3204)', () => {
+  const enKeys = Object.keys(legacy('en').moneyOut).sort();
+  assert.ok(enKeys.length >= 55);
+  for (const language of LANGUAGES) {
+    assert.deepEqual(Object.keys(legacy(language).moneyOut).sort(), enKeys, language);
+    assert.equal(Object.keys(legacy(language).moneyOut.statusLabel).length, 8, language);
   }
 });

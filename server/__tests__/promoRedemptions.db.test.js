@@ -22,7 +22,7 @@ const db = require('../db');
 const promo = require('../services/promoRedemptionService');
 const { financialMetricSql } = require('../analytics/financialMetrics');
 
-const TABLES = ['users', 'discount_codes', 'promo_redemptions'];
+const TABLES = ['users', 'discount_codes', 'promo_redemptions', 'promo_redemption_adjustments'];
 
 (url ? describe : describe.skip)('platform promo redemptions', () => {
   const alice = crypto.randomUUID();
@@ -47,6 +47,11 @@ const TABLES = ['users', 'discount_codes', 'promo_redemptions'];
   beforeAll(async () => {
     await db.query(`CREATE SCHEMA ${schema}`);
     for (const t of TABLES) await db.query(`CREATE TABLE ${schema}.${t} (LIKE public.${t} INCLUDING ALL)`);
+    // LIKE does not copy triggers; mirror the migration's append-only
+    // trigger so the schema table enforces the same rule as public.
+    await db.query(`CREATE TRIGGER promo_redemption_adjustments_no_update
+      BEFORE UPDATE OR DELETE ON ${schema}.promo_redemption_adjustments
+      FOR EACH ROW EXECUTE FUNCTION public.promo_redemption_adjustments_append_only()`);
     await user(alice); await user(bob); await user(carol);
   });
   afterAll(async () => { await db.query(`DROP SCHEMA ${schema} CASCADE`); await db.end(); });
@@ -156,6 +161,100 @@ const TABLES = ['users', 'discount_codes', 'promo_redemptions'];
     expect(await promo.markRedeemed(db, { surface: 'marketplace', referenceId: '777' })).toBe(1);
     expect(await promo.reversePromo(db, { surface: 'marketplace', referenceId: '777', reason: 'order_refunded' })).toBe(1);
     const { rows: [c] } = await db.query(`SELECT usage_count FROM discount_codes WHERE code='MKTDB'`);
+    expect(c.usage_count).toBe(0);
+  });
+
+  // D-2580..D-2582: partial pro-rating, dispute hold/lost/won, and
+  // append-only adjustments against the real schema.
+  test('partial refunds pro-rate, slot releases only at full, replays are no-ops', async () => {
+    await code('PARTIAL', { type: 'fixed_cents', amount: 1000, usageLimit: 1 });
+    const r = await tx((c) => promo.reservePromo(c, { code: 'PARTIAL', userId: alice,
+      surface: 'marketplace', referenceId: '888', currency: 'USD', grossCents: 10000,
+      fundableCents: 10000, idempotencyKey: 'marketplace:888:promo' }));
+    expect(r.discountCents).toBe(1000);
+    await promo.markRedeemed(db, { surface: 'marketplace', referenceId: '888' });
+    const partial = await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'marketplace', referenceId: '888', kind: 'refund',
+      cumulativeValueCents: 3000, originalValueCents: 10000, currencyCode: 'USD',
+      reason: 'order_partially_refunded', sourceReference: 're_1',
+      idempotencyKey: 'marketplace-refund:1:promo' }));
+    expect(partial).toMatchObject({ applied: true, reversedCents: 300, netDiscountCents: 700, fullyReversed: false });
+    const replay = await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'marketplace', referenceId: '888', kind: 'refund',
+      cumulativeValueCents: 3000, originalValueCents: 10000, currencyCode: 'USD',
+      reason: 'order_partially_refunded', sourceReference: 're_1',
+      idempotencyKey: 'marketplace-refund:1:promo' }));
+    expect(replay).toMatchObject({ applied: false, replayed: true });
+    // Slot still held: the buyer kept part of the order.
+    const { rows: [held] } = await db.query(
+      `SELECT status, reversed_cents, final_reversed_cents FROM promo_redemptions WHERE code='PARTIAL'`);
+    expect(held).toMatchObject({ status: 'redeemed', reversed_cents: '300', final_reversed_cents: '300' });
+    await expect(reserve({ code: 'PARTIAL', userId: bob, referenceId: 'job-p2', idempotencyKey: 'k-p2' }))
+      .rejects.toMatchObject({ code: 'promo_usage_limit_reached' });
+    const full = await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'marketplace', referenceId: '888', kind: 'refund',
+      cumulativeValueCents: 10000, originalValueCents: 10000, currencyCode: 'USD',
+      reason: 'order_refunded', sourceReference: 're_2',
+      idempotencyKey: 'marketplace-refund:2:promo' }));
+    expect(full).toMatchObject({ applied: true, reversedCents: 1000, netDiscountCents: 0, fullyReversed: true });
+    const { rows: [done] } = await db.query(
+      `SELECT status, reversed_cents FROM promo_redemptions WHERE code='PARTIAL'`);
+    expect(done).toMatchObject({ status: 'reversed', reversed_cents: '1000' });
+    const { rows: [c] } = await db.query(`SELECT usage_count FROM discount_codes WHERE code='PARTIAL'`);
+    expect(c.usage_count).toBe(0);
+    const { rows: adjustments } = await db.query(
+      `SELECT kind, amount_cents, cumulative_reversed_cents
+         FROM promo_redemption_adjustments a
+         JOIN promo_redemptions pr ON pr.id = a.redemption_id
+        WHERE pr.code = 'PARTIAL' ORDER BY a.id`);
+    expect(adjustments).toEqual([
+      { kind: 'refund', amount_cents: '300', cumulative_reversed_cents: '300' },
+      { kind: 'refund', amount_cents: '700', cumulative_reversed_cents: '1000' },
+    ]);
+    // Append-only: history cannot be rewritten.
+    await expect(db.query(
+      `UPDATE promo_redemption_adjustments SET amount_cents = 0
+        WHERE redemption_id IN (SELECT id FROM promo_redemptions WHERE code='PARTIAL')`))
+      .rejects.toMatchObject({ code: 'P0001' });
+  });
+
+  test('dispute hold drops net funding, won reinstates, lost finalizes', async () => {
+    await code('DISPUTE', { type: 'fixed_cents', amount: 1000 });
+    await tx((c) => promo.reservePromo(c, { code: 'DISPUTE', userId: alice,
+      surface: 'job', referenceId: 'job-d1', currency: 'USD', grossCents: 10000,
+      fundableCents: 10000, idempotencyKey: 'k-d1', providerReference: 'pi_dispute' }));
+    await promo.markRedeemed(db, { surface: 'job', providerReference: 'pi_dispute' });
+    const hold = await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'job', providerReference: 'pi_dispute', kind: 'dispute_hold',
+      cumulativeValueCents: 4000, originalValueCents: 10000, currencyCode: 'USD',
+      reason: 'dispute_opened', sourceReference: 'dp_1',
+      idempotencyKey: 'stripe-dispute:dp_1:held:promo' }));
+    expect(hold).toMatchObject({ applied: true, reversedCents: 400, netDiscountCents: 600, fullyReversed: false });
+    const won = await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'job', providerReference: 'pi_dispute', kind: 'dispute_reinstate',
+      currencyCode: 'USD', reason: 'dispute_won', sourceReference: 'dp_1',
+      idempotencyKey: 'stripe-dispute:dp_1:won:promo' }));
+    expect(won).toMatchObject({ applied: true, reversedCents: 0, netDiscountCents: 1000 });
+    const { rows: [row] } = await db.query(
+      `SELECT status, reversed_cents, held_reversed_cents, dispute_state
+         FROM promo_redemptions WHERE code='DISPUTE'`);
+    expect(row).toMatchObject({ status: 'redeemed', reversed_cents: '0', held_reversed_cents: '0', dispute_state: 'won' });
+    // A second dispute lost in full reverses and releases the slot.
+    await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'job', providerReference: 'pi_dispute', kind: 'dispute_hold',
+      cumulativeValueCents: 10000, originalValueCents: 10000, currencyCode: 'USD',
+      reason: 'dispute_opened', sourceReference: 'dp_2',
+      idempotencyKey: 'stripe-dispute:dp_2:held:promo' }));
+    const lost = await tx((c) => promo.applyPromoValueReturn(c, {
+      surface: 'job', providerReference: 'pi_dispute', kind: 'dispute_lost',
+      cumulativeValueCents: 10000, originalValueCents: 10000, currencyCode: 'USD',
+      reason: 'dispute_lost', sourceReference: 'dp_2',
+      idempotencyKey: 'stripe-dispute:dp_2:lost:promo' }));
+    expect(lost).toMatchObject({ applied: true, reversedCents: 1000, fullyReversed: true });
+    const { rows: [after] } = await db.query(
+      `SELECT status, dispute_state FROM promo_redemptions WHERE code='DISPUTE'`);
+    expect(after).toMatchObject({ status: 'reversed', dispute_state: 'lost' });
+    const { rows: [c] } = await db.query(`SELECT usage_count FROM discount_codes WHERE code='DISPUTE'`);
     expect(c.usage_count).toBe(0);
   });
 });

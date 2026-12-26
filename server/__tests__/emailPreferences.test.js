@@ -117,7 +117,11 @@ describe('RFC 8058 one-click unsubscribe (Item 22)', () => {
     expect(updateCall[1]).toEqual(['user-123', false]);
     // token marked used
     const markUsed = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE email_unsubscribe_tokens'));
-    expect(markUsed[1]).toEqual([validToken]);
+    // D-2640: lookup presents dual-read candidates (v1 hash, legacy
+    // bare hash, legacy plaintext), never only the plaintext.
+    expect(markUsed[0]).toContain('token = ANY($1::text[])');
+    expect(markUsed[1][0]).toContain(validToken);
+    expect(markUsed[1][0][0]).toMatch(/^v1\.[a-f0-9]{64}$/);
   });
 
   test('POST /unsubscribe-one-click accepts the token in the JSON body', async () => {

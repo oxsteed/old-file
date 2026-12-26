@@ -87,7 +87,7 @@ export default function ConsultantCancelSessionDialog({ scheduledSession, canReq
             type="button"
             onClick={handleSubmit}
             disabled={saving}
-            className="flex-1 px-4 py-2 rounded-md bg-red-600 hover:bg-red-700 text-white font-semibold text-sm disabled:opacity-60" data-track="ui.dd92451f6d.3"
+            className="flex-1 px-4 py-2 rounded-md bg-solid-red hover:bg-solid-red-hover text-on-solid font-semibold text-sm disabled:opacity-85" data-track="ui.dd92451f6d.3"
           >
             {saving ? t('common.loading') : t('scheduling.cancelSession')}
           </button>

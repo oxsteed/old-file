@@ -29,10 +29,13 @@ beforeEach(() => {
 });
 
 describe('settings app report endpoint', () => {
-  test('creates a support ticket with mobile trace metadata', async () => {
+  test('creates a support case with mobile trace metadata', async () => {
+    // One Case: BEGIN, case insert, first-message insert, count
+    // update, COMMIT (createSupportCase inside the transaction).
     mockQuery
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 'SUP-100' }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 100, status: 'open', priority: 'normal', created_at: new Date() }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ id: 'message-1' }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
@@ -44,20 +47,20 @@ describe('settings app report endpoint', () => {
       .send({ details: 'The Settings export button failed.', platform: 'ios' });
 
     expect(res.status).toBe(201);
-    expect(res.body.ticket_id).toBe('ticket-1');
-    expect(res.body.ticket_number).toBe('SUP-100');
+    expect(res.body.ticket_id).toBe('case-1');
+    expect(res.body.ticket_number).toBe('100');
 
-    const ticketInsert = mockQuery.mock.calls[1];
-    expect(ticketInsert[0]).toMatch(/INSERT INTO support_tickets/);
-    expect(ticketInsert[1]).toEqual([
-      'user-123',
-      'Emile Philippe',
-      'emile@example.com',
-      'iOS Settings Report - build 122',
-    ]);
+    const caseInsert = mockQuery.mock.calls[1];
+    expect(caseInsert[0]).toMatch(/INSERT INTO support_conversations/);
+    expect(caseInsert[1][1]).toBe('user-123');
+    expect(caseInsert[1][4]).toBe('iOS Settings Report - build 122');
+    expect(caseInsert[1][5]).toBe('technical');
+    const metadata = JSON.parse(caseInsert[1][11]);
+    expect(metadata.source).toBe('ios_settings');
+    expect(metadata.reporter_email).toBe('emile@example.com');
 
     const messageInsert = mockQuery.mock.calls[2];
-    expect(messageInsert[0]).toMatch(/INSERT INTO support_messages/);
+    expect(messageInsert[0]).toMatch(/INSERT INTO support_conversation_messages/);
     expect(messageInsert[1][4]).toContain('The Settings export button failed.');
     expect(messageInsert[1][4]).toContain('app_version: 1.0.0');
     expect(messageInsert[1][4]).toContain('build_number: 122');
@@ -73,12 +76,12 @@ describe('settings app report endpoint', () => {
     expect(res.body.fields.details).toBe('Required');
   });
 
-  test('replays a report without creating a second ticket or message', async () => {
+  test('replays a report without creating a second case or message', async () => {
     const clientRequestId = '11111111-1111-4111-8111-111111111111';
     mockQuery
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
-      .mockResolvedValueOnce({ rows: [{ id: 'ticket-1', ticket_number: 'SUP-100' }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ id: 'case-1', case_number: 100, status: 'open', priority: 'normal', created_at: new Date() }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
     const res = await request(buildApp())
@@ -88,8 +91,9 @@ describe('settings app report endpoint', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.idempotent).toBe(true);
-    expect(res.body.ticket_id).toBe('ticket-1');
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_messages/.test(sql))).toHaveLength(0);
+    expect(res.body.ticket_id).toBe('case-1');
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toHaveLength(0);
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversations/.test(sql))).toHaveLength(1);
   });
 
   test('rejects an invalid report idempotency key', async () => {

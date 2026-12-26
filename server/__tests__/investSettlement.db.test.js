@@ -34,6 +34,7 @@ const {
   submitParticipationApplication,
   reviewParticipationApplication,
 } = require('../services/invest/participation');
+const { acceptApplicationAgreement } = require('../services/invest/investApi');
 const {
   createCommitment,
   cancelCommitment,
@@ -142,6 +143,7 @@ describeDatabase('invest settlement', () => {
       agreementVersionId,
       idempotencyKey: `invest-app-${crypto.randomUUID()}`,
     });
+    await acceptApplicationAgreement(userId, application.id, agreementVersionId);
     await submitParticipationApplication({ applicationId: application.id, userId });
     const approved = await reviewParticipationApplication({
       applicationId: application.id,

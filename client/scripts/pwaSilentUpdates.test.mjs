@@ -459,3 +459,28 @@ test('P2: a select the user changed still blocks the quiet apply', async () => {
   assert.equal(app.posted.length, 0, 'changed select keeps the worker waiting');
   assert.equal(app.getWaitingWorker(), app.worker);
 });
+
+test('HIGH1: credit paths are update-sensitive and a filled PIN/password blocks quiet apply', async () => {
+  for (const pathname of ['/oxsteed-credit', '/oxsteed-credit/station-confirm', '/restaurant-credit', '/credit/apply']) {
+    const app = subject({ pathname });
+    app.registerServiceWorker();
+    await app.settle(); await app.settle();
+    assert.equal(app.posted.length, 0, `${pathname} must not quiet-apply`);
+    assert.equal(app.getWaitingWorker(), app.worker);
+  }
+  const pin = { tagName: 'INPUT', type: 'password', value: '1234', defaultValue: '' };
+  const app = subject({ pathname: '/discover', inputs: [pin] });
+  app.registerServiceWorker();
+  await app.settle(); await app.settle();
+  assert.equal(app.posted.length, 0, 'filled PIN/password is unsaved input');
+});
+
+test('HIGH1: sw.js sensitive-path list stays in parity with appUpdateSafety', () => {
+  const extract = (file) => {
+    const src = fs.readFileSync(path.join(root, file), 'utf8');
+    const m = src.match(/function isUpdateSensitivePath[\s\S]*?\n\}/);
+    assert.ok(m, `${file} defines isUpdateSensitivePath`);
+    return m[0].replace(/\s+/g, ' ');
+  };
+  assert.equal(extract('public/sw.js'), extract('src/utils/appUpdateSafety.js'));
+});

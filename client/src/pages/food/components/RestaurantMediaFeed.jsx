@@ -11,6 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
+import '../../../styles/FoodExperience.css';
 import './RestaurantMediaFeed.css';
 import {
   toAutoplayEmbedUrl,
@@ -586,7 +587,7 @@ export default function RestaurantMediaFeed({
   }
 
   return (
-    <div>
+    <div className="food-experience rmf-feed">
       {/* Header row: post CTA or login prompt */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
         <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text, #0f172a)' }}>
@@ -595,14 +596,14 @@ export default function RestaurantMediaFeed({
         {signedIn ? (
           <button
             onClick={() => setPostOpen(true)}
-            style={{ padding: '9px 16px', borderRadius: 9999, border: 'none', background: '#f97316', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }} data-track="ui.e39bedc6a2.8"
+            className="rmf-action rmf-action--primary" data-track="ui.e39bedc6a2.8"
           >
             ＋ {t('food.restaurant.media.postVideo')}
           </button>
         ) : (
           <button
             onClick={onRequireLogin}
-            style={{ padding: '9px 16px', borderRadius: 9999, border: '1.5px solid var(--color-border, #e2e8f0)', background: 'none', fontSize: 13, fontWeight: 700, cursor: 'pointer', color: 'var(--color-text, #0f172a)' }} data-track="ui.e39bedc6a2.9"
+            className="rmf-action rmf-action--secondary" data-track="ui.e39bedc6a2.9"
           >
             {t('food.restaurant.media.loginToPost')}
           </button>
@@ -633,7 +634,7 @@ export default function RestaurantMediaFeed({
                 </p>
                 <button
                   onClick={refreshFeed}
-                  style={{ marginTop: 8, padding: '7px 14px', borderRadius: 9999, border: 'none', background: '#f97316', color: '#fff', fontSize: 13, fontWeight: 700, cursor: 'pointer' }} data-track="ui.e39bedc6a2.10"
+                  className="rmf-action rmf-action--primary" data-track="ui.e39bedc6a2.10"
                 >
                   {t('food.restaurant.media.upload.processingNotice.refresh')}
                 </button>
@@ -662,14 +663,14 @@ export default function RestaurantMediaFeed({
           {signedIn ? (
             <button
               onClick={() => setPostOpen(true)}
-              style={{ padding: '12px 26px', borderRadius: 9999, border: 'none', background: '#f97316', color: '#fff', fontSize: 14, fontWeight: 700, cursor: 'pointer' }} data-track="ui.e39bedc6a2.12"
+              className="rmf-action rmf-action--primary" data-track="ui.e39bedc6a2.12"
             >
               {t('food.restaurant.media.postVideo')}
             </button>
           ) : (
             <button
               onClick={onRequireLogin}
-              style={{ padding: '12px 26px', borderRadius: 9999, border: '1.5px solid var(--color-border, #e2e8f0)', background: 'var(--color-surface, #fff)', fontSize: 14, fontWeight: 700, cursor: 'pointer', color: 'var(--color-text, #0f172a)' }} data-track="ui.e39bedc6a2.13"
+              className="rmf-action rmf-action--secondary" data-track="ui.e39bedc6a2.13"
             >
               {t('food.restaurant.media.loginButton')}
             </button>
@@ -712,7 +713,7 @@ export default function RestaurantMediaFeed({
               <button
                 onClick={loadMore}
                 disabled={loadingMore}
-                style={{ padding: '10px 24px', borderRadius: 9999, border: '1.5px solid var(--color-border, #e2e8f0)', background: 'var(--color-surface, #fff)', fontSize: 14, fontWeight: 600, cursor: loadingMore ? 'wait' : 'pointer', color: 'var(--color-text, #0f172a)' }} data-track="ui.e39bedc6a2.14"
+                className="rmf-action rmf-action--secondary" data-track="ui.e39bedc6a2.14"
               >
                 {loadingMore ? t('food.restaurant.media.loadingMore') : t('food.restaurant.media.loadMore')}
               </button>

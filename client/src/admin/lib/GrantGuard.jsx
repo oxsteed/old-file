@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
 import adminApi from './adminApi';
 import AdminErrorState from './AdminErrorState';
+import { SkeletonTable } from '../../components/ui/Skeleton';
+import SessionRecoveryPanel from '../../components/SessionRecoveryPanel';
 
 /**
  * GrantGuard — grant-based gate for admin pages (replaces blanket superOnly).
@@ -25,8 +27,8 @@ import AdminErrorState from './AdminErrorState';
  */
 function LoadingSpinner() {
   return (
-    <div className="h-screen flex items-center justify-center">
-      <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+    <div className="min-h-screen p-6">
+      <SkeletonTable rows={8} />
     </div>
   );
 }
@@ -129,12 +131,15 @@ export function useMyScopes() {
 
 export default function GrantGuard({ grant, grants, children }) {
   const { t } = useTranslation();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, verificationUnavailable } = useAuth();
   const required = grants && grants.length ? grants : (grant ? [grant] : []);
   const { loading: grantLoading, allowed } = useHasGrant(required);
 
   if (authLoading || grantLoading) return <LoadingSpinner />;
 
+  if (!user && verificationUnavailable) return (
+    <div className="min-h-screen p-6"><SessionRecoveryPanel /></div>
+  );
   if (!user) return <Navigate to="/admin/login" replace />;
   if (!['admin', 'super_admin'].includes(user.role)) {
     return <Navigate to="/" replace />;

@@ -229,7 +229,13 @@ describe('findings 5/10/11: ops panel wiring contract', () => {
   });
   test('panel formats money with currency and labels late deliveries honestly', () => {
     expect(panel).not.toContain('$${(');
-    expect(panel).toContain('moneyFmt');
+    // The exact minor-unit formatter replaces the legacy two-decimal moneyFmt.
+    // Both stored item denomination and authoritative preview denomination
+    // must be passed to it; unknown currency must remain unknown, not USD.
+    expect(panel).toContain("import {moneyMinor} from '../../../lib/moneyExact'");
+    expect(panel).toContain('isValidCurrencyCode(currency)?moneyMinor(value,currency,');
+    expect(panel).toContain('exactPrice(c.price_cents,menuItems.allItems.find(item=>String(item.id)===String(c.menu_item_id))?.currency_code)');
+    expect(panel).toContain('exactPrice(row.price_cents, preview.currency_code)');
     expect(panel).toContain("tr('lateDeliveries')");
     expect(panel).toContain('times_unavailable');
     expect(panel).toContain('location_name ||');

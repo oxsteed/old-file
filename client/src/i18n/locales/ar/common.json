@@ -1,4 +1,204 @@
 {
+  "pricingPage": {
+    "title": "الأسعار",
+    "heading": "أسعار بسيطة. بدون رسوم خفية.",
+    "subtitle": "الانضمام مجاني. راجع رسوم المنصة المنشورة وقدّر توزيع الدفع وتحقق من المجموع الدقيق قبل التأكيد.",
+    "loading": "جار تحميل الأسعار.",
+    "loadError": "تعذر تحميل الأسعار. حاول مرة أخرى.",
+    "free": "مجاني",
+    "noCommission": "بدون عمولة",
+    "inviteOnly": "بدعوة فقط",
+    "pricedInDashboard": "لم يُسعَّر بعد",
+    "processingNote": "رسوم معالجة البطاقة من مزود الدفع منفصلة وغير مشمولة أعلاه.",
+    "cashbackEstimate": "تقدير الاسترداد",
+    "defaultRateNote": "هذا هو المعدل الافتراضي. يظهر المعدل الدقيق المخصص قبل التأكيد.",
+    "defaultRate": "{{rate}}% افتراضي",
+    "minimumFee": "الحد الأدنى {{amount}}",
+    "upToRate": "حتى {{rate}}%",
+    "paidByCustomer": "يدفعه العميل",
+    "paidBySeller": "يدفعه البائع",
+    "calculator": "حاسبة الرسوم",
+    "amount": "المبلغ",
+    "channel": "القناة",
+    "currency": "العملة",
+    "country": "الدولة",
+    "payment": "الدفع",
+    "payCard": "بطاقة",
+    "payCredit": "رصيد OxSteed",
+    "payCash": "نقدًا",
+    "customerPays": "يدفع العميل",
+    "oxsteedFee": "رسوم OxSteed",
+    "sellerReceives": "يستلم البائع",
+    "cashback": "الاسترداد المكتسب",
+    "payoutTiming": "يتم الإفراج عن الدفع بعد اكتمال العمل أو الطلب.",
+    "quoteUnavailable": "تعذّر تحميل عرض السعر. حاول مرة أخرى.",
+    "quoteLoading": "جارٍ حساب التقسيم…",
+    "quoteInvalidAmount": "أدخل مبلغًا موجبًا ضمن الدقة والحد الأقصى الموضحين.",
+    "countryUS": "الولايات المتحدة",
+    "countryHT": "هايتي",
+    "quoteRate": "المعدل",
+    "quoteMinimum": "ينطبق الحد الأدنى للرسوم على هذا المبلغ.",
+    "quoteCapped": "الرسوم محدودة بسقف لهذا المبلغ.",
+    "trustHeading": "كيف تبقى الأسعار صادقة",
+    "trustNoHidden": "رسم OxSteed سطر مستقل قبل التأكيد. تظهر الرسوم الدنيا بجانب المعدل.",
+    "trustTemplatesFree": "كل قوالب ملفات الأعمال مجانية.",
+    "trustFirstVerifyFree": "أول تحقق مطلوب مجاني.",
+    "trustCashback": "استرداد Bonus Credit تقدير حتى يستحق بعد فترة النزاع، ويُزال إذا تم رد دفعة.",
+    "trustRefunds": "إذا تم رد دفعة، يُعالج رسم OxSteed المرتبط مع الرد.",
+    "personas": {
+      "customers": "العملاء",
+      "helpers": "المساعدون",
+      "businesses": "الأعمال",
+      "restaurants": "المطاعم",
+      "retail": "التجزئة",
+      "stations": "المحطات",
+      "verify": "التحقق"
+    },
+    "channels": {
+      "job": "عمل مساعد",
+      "food": "طلب مطعم",
+      "retail": "منتجات التجزئة",
+      "qr": "دفع QR",
+      "invoice": "فاتورة الأعمال",
+      "delivery": "التوصيل المحلي",
+      "consulting": "الاستشارات",
+      "logistics": "الخدمات اللوجستية",
+      "consulting_starter": "استشارات، خطة Starter",
+      "consulting_pro": "استشارات، خطة Pro",
+      "consulting_elite": "استشارات، خطة Elite",
+      "consulting_broker": "استشارات، خطة Broker",
+      "featured_placement": "موضع مميز",
+      "templates": "قوالب الأعمال",
+      "pro_subscription": "اشتراك Pro",
+      "station_cashout": "سحب المحطة",
+      "verify_optional": "تحقق اختياري",
+      "verify_optional_credit": "تحقق اختياري بالرصيد",
+      "verify_first_required": "أول تحقق مطلوب"
+    },
+    "channelNotes": {
+      "job": "رسوم المنصة على الوظائف المحمية المدفوعة عبر OxSteed. راجع الرسوم قبل التأكيد.",
+      "food": "عمولة المنصة على طلبات المطاعم. رسوم معالجة البطاقات منفصلة.",
+      "retail": "عمولة المنصة على طلبات البيع بالتجزئة.",
+      "qr": "عمولة المنصة على مدفوعات QR. رسوم معالجة البطاقات منفصلة.",
+      "invoice": "عمولة المنصة على فواتير الأعمال المدفوعة بالبطاقة.",
+      "delivery": "رسوم المنصة على التوصيل. يعتمد سعر التوصيل على المسافة والطرد ويُعرض قبل التأكيد.",
+      "consulting": "حصة OxSteed الافتراضية على أعمال الاستشارات المكتملة. يمكن لكل مستشار تعيين حصة أعلى، وتظهر الحصة الدقيقة قبل بدء العمل.",
+      "logistics": "هامش OxSteed الافتراضي على طلبات اللوجستيات. يظهر الهامش الدقيق والتكلفة الإجمالية قبل التأكيد.",
+      "consulting_starter": "عمولة على الاستشارات المكتملة في خطة Starter.",
+      "consulting_pro": "عمولة على الاستشارات المكتملة في خطة Pro.",
+      "consulting_elite": "عمولة على الاستشارات المكتملة في خطة Elite.",
+      "consulting_broker": "عمولة عندما يتوسط وسيط في العمل.",
+      "featured_placement": "غير متاح للشراء بعد.",
+      "templates": "كل قوالب ملفات الأعمال مجانية. بدون شراء وبدون تجربة وبدون جدار دفع.",
+      "pro_subscription": "Pro بدعوة فقط حتى التخرج. لا سعر عام قبل ذلك.",
+      "station_cashout": "تنشر المحطات هامش سحب داخل هذا النطاق. يظهر الهامش الدقيق ومبلغ النقد قبل التأكيد.",
+      "verify_optional": "شارة هوية اختيارية. اطّلع على العملة المنشورة.",
+      "verify_optional_credit": "سعر التحقق الاختياري المنشور عند استخدام OxSteed Credit.",
+      "verify_first_required": "السعر المنشور للتحقق الإلزامي الأول."
+    },
+    "publishedHeading": "رسوم المنصة المنشورة",
+    "publishedNote": "اختر البلد والعملة للاطلاع على الشروط المنشورة في السجل. تحسب الأداة تقديرًا للتوزيع حسب طريقة الدفع المختارة.",
+    "audience": "الأسعار حسب الفئة",
+    "noPublishedRates": "لا توجد أسعار عامة منشورة لهذه الفئة وهذا الاختيار.",
+    "ceilingLabel": "الحد الأقصى للهامش",
+    "defaultLabel": "النسبة الافتراضية",
+    "minimumLabel": "الحد الأدنى للرسوم",
+    "maximumLabel": "الحد الأقصى للرسوم",
+    "capLabel": "سقف النسبة",
+    "pricedCurrencyOnly": "هذا السعر الثابت منشور بعملة {{currency}} فقط.",
+    "scopedJobNote": "قد تختلف رسوم الوظائف بحسب البلد وطريقة الدفع. استخدم الحاسبة للاختيار الحالي.",
+    "estimateForChannel": "تقدير الرسوم",
+    "calculatorNote": "اختر خدمة وطريقة دفع. هذا تقدير وليس عملية دفع أو عرض سعر نهائيًا.",
+    "precisionHint": "استخدم ما يصل إلى {{digits}} منازل عشرية دون فواصل الآلاف. الحد الأقصى للحاسبة: {{max}}.",
+    "estimateScope": "تقدير لـ {{country}} · {{currency}}.",
+    "estimateHeading": "التوزيع التقديري",
+    "feePayer": "يتحمل الرسوم",
+    "cashReceived": "النقد المستلم (عند الحد الأقصى للهامش)",
+    "creditSubmitted": "الرصيد المقدّم",
+    "bandEstimateNote": "يُحتسب السحب النقدي هنا بالحد الأقصى للهامش المنشور. تعرض المحطة هامشها الفعلي قبل التأكيد.",
+    "taxNote": "الضرائب غير مشمولة في هذا التقدير."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "المبلغ ({{currency}})",
+    "minimumMinor": "الحد الأدنى للمجموع الفرعي (بوحدات العملة الصغرى الصحيحة، {{currency}})",
+    "invalid": "أدخل مبالغ صالحة وفق دقة عملة المطعم.",
+    "unavailable": "تعذر التحقق من العملة أو المبلغ. حدّث الصفحة قبل إجراء التغييرات."
+  },
+  "trust": {
+    "title": "الثقة والتحقق",
+    "yourStatusTitle": "حالة التحقق الخاصة بك",
+    "backgroundNotPassed": "لا يوجد فحص خلفية ناجح في السجل",
+    "safetySummary": "احصل على نصائح عملية للتوظيف والعمل مع الآخرين والحفاظ على سلامتك على OxSteed.",
+    "safetyPrompt": "هل تحتاج إلى نصائح السلامة؟",
+    "workLabel": "التقييمات والأعمال المكتملة",
+    "identityLabel": "التحقق من الهوية",
+    "knowWhatTitle": "اعرف ما الذي يجب التحقق منه",
+    "guestStatus": "سجّل الدخول لعرض حالتك",
+    "redesignLead": "تعرّف على معنى التحقق وما يمكنك فحصه وأين تحصل على المساعدة.",
+    "headline": "الثقة تُكتسب ولا تُدّعى.",
+    "metaTitle": "الثقة والتحقق | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "يُستخدم لرابط الوظائف المتاحة، لا لحساب الأجور.",
+        "findInsightsBody": "ابحث عن مسمى وظيفي واختر عملة أو بلداً للاطلاع على بيانات الأجور المتاحة.",
+        "findInsights": "ابحث عن بيانات الأجور",
+        "aggregation": "كيفية استخدام التقارير",
+        "workerReports": "تقارير الأجور مجهولة الهوية",
+        "postedRangesBody": "نطاقات الأجور من إعلانات الوظائف التي تتضمن تفاصيل التعويض على OxSteed.",
+        "postedRanges": "نطاقات الأجور المنشورة",
+        "howInsightsWork": "كيف تعمل بيانات الأجور",
+        "insightTitle": "تعرّف على أجور العمل."
+      },
+      "resourcesKicker": "موارد مهنية"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "الثقة والتحقق",
+    "community": "المجتمع"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "استكشف أدلة الاستخدام.",
+        "lead": "اختر طريقة استخدامك لـ OxSteed واتّبع الخطوات من البداية إلى النهاية.",
+        "kicker": "دليل عملي"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "استكشف مقدمي الخدمات المحليين والوظائف والمهارات وقصص الأحياء وإرشادات المجتمع على OxSteed.",
+    "metaTitle": "المجتمع | OxSteed",
+    "resources": {
+      "aboutBody": "توصلك هذه الموارد بالميزات المتاحة بالفعل على OxSteed. لا توجد لوحة أو خلاصة مجتمعية منفصلة للانضمام إليها.",
+      "aboutTitle": "شارك في مجتمعك",
+      "reportBody": "أخبرنا إذا كان هناك أمر يستدعي الانتباه.",
+      "reportTitle": "أبلِغ عن مشكلة",
+      "respectBody": "قواعد مجتمعنا.",
+      "respectTitle": "الاحترام",
+      "privacyBody": "كيف نتعامل مع معلوماتك.",
+      "privacyTitle": "الخصوصية",
+      "welcomeTitle": "لنجعل مجتمعنا مكاناً يرحّب بالجميع.",
+      "storiesCta": "اقرأ المدونة",
+      "storiesBody": "أمثلة واقعية ونصائح مفيدة من أشخاص يعملون في مجتمعاتهم.",
+      "storiesTitle": "قصص محلية",
+      "learnCta": "استكشف أدلة العمل بنفسك",
+      "learnBody": "طوّر مهارات عملية باستخدام أدلة واضحة خطوة بخطوة لأعمال واقعية.",
+      "learnTitle": "تعلّم مهارة",
+      "careersCta": "تصفّح الوظائف",
+      "careersBody": "استكشف الوظائف الشاغرة وطرق المشاركة مع الشركات في منطقتك.",
+      "careersTitle": "ابحث عن فرص محلية",
+      "offerBody": "انشر ما تحتاج إليه، من المشاريع القصيرة إلى الدعم المستمر.",
+      "offerTitle": "قدّم المساعدة أو اطلبها",
+      "helpersCta": "تصفّح مقدمي الخدمات",
+      "helpersBody": "تواصل مع مقدمي الخدمات المحليين لإنجاز الأعمال اليومية في منزلك أو عقارك أو نشاطك التجاري.",
+      "helpersTitle": "ابحث عن مساعدة محلية",
+      "lead": "اكتشف الأشخاص والفرص والقصص التي تجعل حيّك ينبض بالحياة.",
+      "headline": "تواصل مع مجتمعك.",
+      "kicker": "موارد محلية"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "خطط لزيارتك",
     "steps": "خطوات طلب الحجز",
@@ -1707,10 +1907,15 @@
     "services": "الخدمات",
     "help": "المساعدة",
     "compactTagline": "مساعدة محلية وطعام وخدمات للأعمال.",
-    "teamAccess": "دخول الفريق (Vortex)",
+    "teamAccess": "دخول الفريق",
     "creditTerms": "شروط OxSteed Credit",
     "yourAccess": "OxSteed الخاص بك",
-    "systemStatus": "حالة النظام"
+    "verification": "التحقق",
+    "needHand": "تحتاج إلى مساعدة؟",
+    "needHandBody": "تحدث مع الدعم، أو تواصل معنا عبر البريد والهاتف أعلاه.",
+    "chatWithSupport": "التحدث مع الدعم",
+    "systemStatus": "حالة النظام",
+    "vortexRoleUnavailable": "غير متاح"
   },
   "nav": {
     "findHelp": "العثور على مساعدة",
@@ -1719,6 +1924,7 @@
     "myWork": "أعمالي",
     "workspace": "مساحة العمل",
     "businessWorkspace": "مساحة عمل النشاط التجاري",
+    "businessWorkspaceNamed": "{{name}} · مساحة عمل النشاط التجاري",
     "foodOrders": "طلبات الطعام",
     "myApplications": "طلباتي",
     "account": "الحساب",
@@ -1832,9 +2038,12 @@
     "resumeCode": "رمز من 6 أرقام",
     "resumeFailed": "هذا البريد الإلكتروني والرمز غير متطابقين. تحقق منهما وحاول مرة أخرى.",
     "resumeHelp": "بدأت على جهاز آخر؟ أدخل البريد الإلكتروني ورمز الأرقام الستة من ذلك التسجيل لمتابعة ما تركته.",
-    "resumeRestored": "تمت استعادة بيانات تسجيلك. أدخل كلمة المرور للمتابعة.",
+    "resumeRestored": "تمت استعادة بيانات التسجيل. أدخل رمز التحقق نفسه المرسل بالبريد الإلكتروني لإكمال التسجيل.",
     "resumeSubmit": "متابعة التسجيل",
-    "resumeTitle": "متابعة تسجيل بدأته"
+    "resumeTitle": "متابعة تسجيل بدأته",
+    "inviteLoadFailed": "تعذر التحقق من دعوتك. حاول مرة أخرى.",
+    "inviteActionFailed": "تعذر تأكيد الإجراء المتعلق بالدعوة. تحقق مجددًا من دعوتك المعلقة.",
+    "referralPreviewFailed": "تعذر تحميل بيانات الإحالة. يمكنك إعادة المحاولة أو المتابعة بدونها."
   },
   "actions": {
     "cancel": "إلغاء",
@@ -1970,6 +2179,7 @@
     "success": "تم تأكيد الحجز!"
   },
   "publicInvoice": {
+    "loadUnavailable": "تعذر تحميل هذه الفاتورة الآن. يرجى المحاولة مرة أخرى.",
     "loadingTitle": "جار تحميل الفاتورة",
     "unavailableTitle": "الفاتورة غير متاحة",
     "notFound": "لم يتم العثور على الفاتورة أو انتهت صلاحيتها",
@@ -2012,6 +2222,7 @@
     "clarityBody": "تواصل مع {{business}} قبل الدفع إذا بدا أحد البنود غير مألوف.",
     "poweredBy": "مدعوم بفواتير OxSteed الآمنة.",
     "statusLabels": {
+      "partial": "مدفوعة جزئياً",
       "draft": "مسودة",
       "sent": "مرسلة",
       "issued": "صادرة",
@@ -2288,6 +2499,24 @@
       "cursorChanged": "تغيّر سياق الخلاصة. حدّث الصفحة للبدء مجدداً."
     },
     "spaces": {
+      "spaceName": "اسم المساحة",
+      "spaceRegion": "المدينة أو المنطقة أو المقاطعة",
+      "spaceDescription": "الوصف (اختياري)",
+      "category": "الفئة",
+      "submitReview": "إرسال للمراجعة",
+      "submitting": "جارٍ الإرسال…",
+      "yourSuggestions": "اقتراحاتك",
+      "listEmpty": "لم يتم العثور على مساحات بعد.",
+      "categoryGeneral": "عام",
+      "categoryFood": "الطعام والمطاعم",
+      "categoryHelpers": "مساعدة محلية",
+      "categoryJobs": "الوظائف والفرص",
+      "categoryBusinesses": "الأعمال",
+      "categoryEvents": "الفعاليات",
+      "categoryMutualAid": "المساعدة المتبادلة",
+      "statusPending": "قيد الانتظار",
+      "statusApproved": "مقبول",
+      "statusRejected": "مرفوض",
       "suggestionSubmitted": "تم إرسال اقتراح المساحة للمراجعة.",
       "suggestionError": "تعذر إرسال هذا الاقتراح.",
       "suggest": "اقتراح مساحة",
@@ -3159,7 +3388,9 @@
     "successTitle": "تم استلام الطلب",
     "successMessage": "سُجل طلبك للمراجعة وعُطل التسويق في هذا المتصفح. تواصل مع privacy@oxsteed.com للمتابعة.",
     "errorRequired": "يرجى إدخال عنوان بريدك الإلكتروني.",
-    "errorFailed": "تعذر إرسال طلبك. يرجى المحاولة مرة أخرى لاحقًا."
+    "errorFailed": "تعذر إرسال طلبك. يرجى المحاولة مرة أخرى لاحقًا.",
+    "localOptOutApplied": "تم تعطيل التسويق في هذا المتصفح.",
+    "accountOptOutApplied": "تم أيضًا تسجيل طلب إلغاء بيع البيانات أو مشاركتها لحسابك."
   },
   "accessibilityPage": {
     "title": "بيان الوصول",
@@ -3202,6 +3433,15 @@
     "cookiePolicy": "سياسة ملفات تعريف الارتباط",
     "gpc": "إشارة Global Privacy Control مفعلة. يبقى التسويق معطلاً."
   },
+  "legalPage": {
+    "home": "الرئيسية",
+    "effectiveDate": "تاريخ السريان: {{date}}",
+    "goBack": "رجوع",
+    "backToTop": "العودة إلى الأعلى",
+    "goBackAria": "العودة إلى الصفحة السابقة",
+    "backToTopAria": "الانتقال إلى أعلى الصفحة",
+    "sectionsAria": "أقسام {{title}}"
+  },
   "termsPage": {
     "title": "شروط الخدمة",
     "loading": "جارٍ تحميل شروط الخدمة...",
@@ -3240,6 +3480,19 @@
       "20": "20. التعديلات على هذه الشروط"
     }
   },
+  "privacyDataDownload": {
+    "downloadFailed": "تعذر إكمال التنزيل. ربما تم استخدام الرابط بالفعل. اطلب من الدعم تصديرًا جديدًا.",
+    "downloadStartedBody": "تم طلب حفظ ملف بيانات الخصوصية من متصفحك. احتفظ به في مكان آمن.",
+    "downloadingTitle": "جارٍ تنزيل بياناتك…",
+    "downloadingBody": "يتم تنزيل ملف التصدير الآن.",
+    "downloadedTitle": "بدأ التنزيل",
+    "downloadedBody": "تم تنزيل ملف بيانات الخصوصية الخاص بك. احتفظ به في مكان آمن: يعمل الرابط مرة واحدة وتنتهي صلاحيته بعد 24 ساعة من إرساله.",
+    "successToast": "يتم تنزيل بيانات الخصوصية الخاصة بك.",
+    "errorTitle": "الرابط غير صالح أو منتهي الصلاحية",
+    "errorInvalidLink": "رابط التنزيل هذا غير صالح. اطلب من الدعم تصديرًا جديدًا.",
+    "errorExpired": "انتهت صلاحية رابط التنزيل هذا أو تم استخدامه بالفعل (تعمل الروابط مرة واحدة وتدوم 24 ساعة). اطلب من الدعم تصديرًا جديدًا.",
+    "backToPrivacy": "العودة إلى إعدادات الخصوصية"
+  },
   "privacyPage": {
     "title": "سياسة الخصوصية",
     "lastUpdated": "آخر تحديث: 13 أكتوبر 2026",
@@ -3266,6 +3519,46 @@
     }
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "موافقة الموزع",
+      "reviewScope": "القواعد والمسارات لأغراض المعلومات وليست موافقات. تعكس أعداد قائمة الانتظار نطاق الشحنات المصرح به حالياً.",
+      "visibleQueue": "شحنات مرئية في حالات المراجعة",
+      "unknownRisk": "مسارات ذات مخاطر غير معروفة",
+      "adminScope": "صلاحية قراءة إدارية على مستوى المنصة",
+      "hidden": "غير مرئي",
+      "purchasable": "متاح للشراء",
+      "notPurchasable": "غير متاح للشراء",
+      "previewCount": "عرض {{shown}} من أصل {{total}} سجل",
+      "viewAll": "عرض الكل"
+    },
+    "fulfillment": {
+      "viewAllocation": "عرض التخصيص",
+      "activeReceipts": "الإيصالات النشطة",
+      "location": "الموقع",
+      "tracking": "رقم التتبع",
+      "carrier": "الناقل",
+      "deliveryMethod": "طريقة التسليم",
+      "destination": "الوجهة",
+      "products": "المنتجات",
+      "quality": "درجة الجودة",
+      "previous": "السابق",
+      "pagination": "صفحات النتائج",
+      "limitedRecords": "يتم عرض السجلات التي أعادها هذا العرض فقط.",
+      "loadedRecords": "تم تحميل {{count}} سجل.",
+      "listRange": "عرض {{from}}–{{to}} من أصل {{total}} سجل.",
+      "receiptAccess": "إيصالات المخزون متاحة لموظفي عمليات المستودعات.",
+      "accessUnavailable": "هذا القسم غير متاح ضمن صلاحياتك الحالية."
+    },
+    "marketplace": {
+      "inactiveRules": "القواعد غير النشطة أو غير المؤكدة",
+      "publishedRulesHint": "قد تُطبّق القواعد المنشورة إلى جانب عمليات التحقق الخاصة بالمنتج والفئة والحساب. لا تُعد هذه القائمة موافقة.",
+      "scopeUnavailable": "بيانات مساحة العمل الحالية غير متاحة.",
+      "businessSelectionRequired": "اختر نشاطًا تجاريًا مؤهلاً قبل إنشاء برنامج.",
+      "casesEmptyNote": "لا توجد مطالبات أو حالات استرداد مسجلة.",
+      "casesRecordedNote": "جميع المطالبات وحالات الاسترداد المسجلة بغض النظر عن حالتها.",
+      "claimsRecorded": "{{count}} مطالبة مسجلة",
+      "loadedRecords": "السجلات المحمّلة"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "تجاهل التغييرات غير المحفوظة؟",
@@ -3949,10 +4242,16 @@
       "manualApprovalRequired": "الاعتماد اليدوي مطلوب",
       "noLanes": "لم تُنشر بيانات مخاطر الممرات بعد.",
       "riskTiers": {
+        "prohibited": "غير مسموح به في هذا المسار",
+        "restricted": "مراجعة الامتثال يدوياً",
+        "managed": "العناية الواجبة المعززة",
+        "low": "المعالجة القياسية",
         "title": "مستويات المخاطر"
       }
     },
     "finance": {
+      "loadedScopeUnknown": "عرض {{loaded}} طلبًا. الإجمالي غير متاح، والأرقام تخص الطلبات المعروضة فقط.",
+      "loadedScope": "عرض {{loaded}} من أصل {{total}} طلبًا. الأرقام تخص هذه الطلبات المعروضة فقط.",
       "title": "التمويل اللوجستي",
       "subtitle": "نظرة عامة على القيمة الملتزم بها والرسوم واقتصاديات الطلب.",
       "totalCommitted": "إجمالي الالتزام",
@@ -3960,6 +4259,9 @@
       "orderCount": "عدد الطلبات",
       "inTransit": "في قيمة العبور",
       "simulator": {
+        "splitFulfillment": "تنفيذ الطلب على دفعات",
+        "estimateNote": "تقدير فقط، وليس عرض سعر أو طلب دفع.",
+        "unavailable": "تقدير التكلفة الكامل عند الوصول غير متاح. حاول مرة أخرى.",
         "calculate": "حساب التكلفة الواصلة",
         "calculating": "جارٍ الحساب…",
         "freight": "الشحن التقديري / الوحدة (دولار)",
@@ -3995,6 +4297,7 @@
         "totalLanded": "الإجمالي الواصل"
       },
       "kpis": {
+        "landedValue": "القيمة الإجمالية عند الوصول للطلبات المعروضة",
         "depositsPaid": "الودائع المدفوعة",
         "inTransit": "عابر",
         "orders": "الطلبات",
@@ -4008,6 +4311,7 @@
         "title": "طلبات الاسترداد"
       },
       "refundForm": {
+        "invalid": "اختر طلبًا متاحًا وأدخل السبب ومبلغًا موجبًا بالدولار الأمريكي بحد أقصى منزلتين عشريتين.",
         "amount": "المبلغ المطلوب (دولار)",
         "notes": "ملاحظات",
         "poFallback": "أمر شراء",
@@ -4020,6 +4324,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "أدخل مبلغاً غير سالب بالدولار الأمريكي بحد أقصى منزلتين عشريتين.",
       "title": "العمليات اللوجستية",
       "subtitle": "السيطرة الكاملة على الممرات والموردين والأوامر والشحنات والمستودعات والتسعير والامتثال.",
       "loading": "جارٍ تحميل الإحصاءات…",
@@ -4053,6 +4358,7 @@
         "claims": "المطالبات"
       },
       "warehouseTable": {
+        "totalReceipts": "إجمالي عمليات الاستلام",
         "title": "المستودعات",
         "warehouse": "المستودع",
         "activeReceipts": "إيصالات نشطة",
@@ -4180,6 +4486,21 @@
       }
     },
     "status": {
+      "active": "نشط",
+      "private_label": "علامة خاصة",
+      "procurement": "المشتريات",
+      "pooled": "مجمّع",
+      "direct_order": "طلب مباشر",
+      "converting": "جارٍ التحويل",
+      "quoting": "إعداد عرض السعر",
+      "distributing": "جارٍ التوزيع",
+      "receiving": "جارٍ الاستلام",
+      "refunding": "جارٍ رد المبلغ",
+      "allocated": "تم التخصيص",
+      "ready_for_pickup": "جاهز للاستلام",
+      "production_complete": "اكتمل الإنتاج",
+      "deposit_collected": "تم تحصيل الدفعة المقدمة",
+      "awaiting_deposit": "بانتظار الدفعة المقدمة",
       "pending_review": "قيد المراجعة",
       "revisions_requested": "التعديلات مطلوبة",
       "draft": "مسودة",
@@ -5188,6 +5509,7 @@
       "preview": "معاينة"
     },
     "checkout": {
+      "invalidSubject": "اختر طلبًا واحدًا أو مشاركة واحدة في حملة قبل المتابعة.",
       "backToDashboard": "العودة إلى لوحة المشتري",
       "backToOrder": "العودة إلى الطلب",
       "confirm": {
@@ -5203,6 +5525,7 @@
         "submitting": "جارٍ إرسال الدفع…"
       },
       "errors": {
+        "cardConfirmation": "تعذر إكمال تأكيد البطاقة. تحقق من حالة هذه المحاولة قبل إعادة المحاولة.",
         "duplicate": "تم إرسال هذا الدفع مسبقًا. تحقق من حالة الدفع بدلًا من الدفع مرة أخرى.",
         "generic": "حدث خطأ ما. يرجى المحاولة مرة أخرى.",
         "quoteChanged": "تغيّر عرض السعر أثناء الدفع. راجع النسخة الجديدة قبل الدفع.",
@@ -5232,6 +5555,7 @@
       },
       "missingSubject": "لم يتم اختيار طلب أو حملة للدفع.",
       "payments": {
+        "pageCount": "عرض محاولات الدفع {{from}}–{{to}} من أصل {{total}}.",
         "awaitingBadge": "بانتظار التسوية",
         "empty": "لا توجد محاولات دفع بعد.",
         "headers": {
@@ -5268,6 +5592,7 @@
       },
       "returnTo": "العودة إلى {{label}}",
       "schedule": {
+        "chooseInstallment": "اختر دفعة غير مسددة بشكل صريح.",
         "alreadySettled": "تمت تسوية هذه الدفعة. لا يوجد مبلغ آخر للدفع.",
         "deposit": "الدفعة المقدمة",
         "dueNow": "مستحق الآن",
@@ -5473,6 +5798,14 @@
       "raised_note": "تم تفويت موعد التمويل النهائي؛ أُحيل للموظفين للمعالجة. لم تتقدم الحملة."
     },
     "staff": {
+      "poStepup": "أدخل رمز مصادقة جديداً لتفويض انتقال حالة أمر الشراء هذا.",
+      "selfReviewBlocked": "لا يمكن للمنظم مراجعة حملته الخاصة.",
+      "totalRecords": "{{count}} سجل إجمالاً",
+      "actionRecorded": "تم تسجيل الإجراء.",
+      "loadedRecords": "تم تحميل {{count}} سجل",
+      "exceptions": "الاستثناءات للمراجعة",
+      "reconciliation": "مطابقة المدفوعات",
+      "quoteHistory": "إصدارات عرض السعر لهذا السجل",
       "title": "عمليات الخدمات اللوجستية",
       "quoteEditor": "إعداد عرض سعر للمشتري",
       "subject": "طلب أو مشاركة",
@@ -5626,7 +5959,10 @@
       "statusPending": "قيد الانتظار",
       "statusProcessing": "قيد المعالجة",
       "statusPaid": "مدفوع"
-    }
+    },
+    "trialAccessNote": "تبدأ جميع الحسابات الجديدة بوصول مجاني إلى Pro، بما في ذلك أدوات التحقق من الحساب.",
+    "accountRecordsNote": "تظل حالة حساب المساعد وسجلات التحقق والتسوية ظاهرة في التطبيق دون الحاجة إلى إعداد حساب للدفع.",
+    "backgroundCheckAccessNote": "متاح لجميع الحسابات، مع Pro أو بدونه."
   },
   "adminUsers": {
     "list": {
@@ -5809,6 +6145,11 @@
           "replayed": "مسجّلة",
           "voided": "ملغاة"
         }
+      },
+      "brandHq": {
+        "priceOverrideMinorUnits": "السعر البديل (الوحدات الصغرى)",
+        "priceOverrideMinorHint": "عدد صحيح اختياري بعملة كل صنف مصدر المسجلة (مثلًا 1999 سنتًا تعادل 19.99 دولارًا أمريكيًا). لا يتم تحويل العملة.",
+        "priceOverrideInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى."
       }
     }
   },
@@ -6003,6 +6344,57 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "لا يُحتسب التصريح ضمن أجرك إلا بعد أن يؤكده المدير."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "لا يتوفر زملاء مؤهلون لتبادل المناوبة.",
+        "disputesLoadError": "تعذر تحميل اعتراضاتك. حاول مرة أخرى قبل فتح اعتراض جديد.",
+        "weekView": "عرض أسبوعي",
+        "noPublishedShift": "لا توجد مناوبة منشورة",
+        "today": "اليوم",
+        "nextWeek": "الأسبوع التالي",
+        "previousWeek": "الأسبوع السابق",
+        "week": "الأسبوع",
+        "thisWeek": "هذا الأسبوع",
+        "allPublished": "كل المناوبات المنشورة",
+        "upcoming": "المناوبة القادمة"
+      }
+    },
+    "posDevice": {
+      "customTable": "اسم طاولة مخصص",
+      "moreQty": "زيادة كمية {{name}}",
+      "lessQty": "تقليل كمية {{name}}",
+      "shiftSince": "منذ {{time}}",
+      "updated": "تم تحديث القائمة في {{time}}",
+      "degraded": "يتطلب الانتباه",
+      "offline": "غير متصل",
+      "connected": "الشبكة متاحة",
+      "activeTicket": "الطلب النشط"
+    },
+    "kiosk": {
+      "orderHere": "اطلب هنا"
+    },
+    "queue": {
+      "readyHint": "هذه الطلبات جاهزة عند المنضدة.",
+      "preparingHint": "نجهّز هذه الطلبات.",
+      "title": "حالة الطلب"
+    },
+    "merchantHome": {
+      "todayAt": "اليوم في {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "لم يتم إعداد قواعد ضريبية حتى الآن.",
+      "emptyPromotions": "لا توجد عروض ترويجية حتى الآن.",
+      "emptyStore": "لا توجد أصناف متاحة في قائمة هذا الفرع حتى الآن.",
+      "draft": "مسودة",
+      "published": "منشور",
+      "categories": "الفئات",
+      "brandScopeBody": "أنت تعدّل قائمة الطعام الخاصة بالمطعم كله. لتغيير السعر أو التوافر في فرع واحد، استخدم إعدادات قائمة ذلك الفرع.",
+      "brandScopeTitle": "كتالوج المطعم (مشترك)",
+      "title": "إدارة قائمة الطعام"
+    },
     "storeMenu": {
       "title": "قائمة الفرع",
       "hint": "تُطبّق الأسعار والتوفر على هذا الفرع فقط. تظل قيود العلامة التجارية والمخزون سارية.",
@@ -6131,7 +6523,10 @@
       "suspendedNotice": "هذا المطعم موقوف. الطلبات معطّلة حتى إعادة تفعيله.",
       "posShiftCloseError": "تعذّر إغلاق وردية نقاط البيع.",
       "csvFailedSummary": "{{count}} صف فشل: {{rows}}",
-      "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}"
+      "csvImportedPartial": "تم استيراد {{count}} عنصر ونشره.{{failed}}{{skipped}}{{truncated}}",
+      "locationAccessEmpty": "لا يتوفر أعضاء فريق أو متاجر لتعيينها.",
+      "locationAccessMixedRoles": "توجد أدوار مختلفة للمتاجر؛ اختر دورًا لاستبدالها.",
+      "locationWorkspaceEmpty": "لا توجد مواقع بعد. أضف متجرًا للبدء."
     },
     "creditCenter": {
       "recentFallback": "مؤخرًا",
@@ -6307,6 +6702,7 @@
       "multipleOpenShifts": "هناك {{count}} ورديات مفتوحة. تستخدم الطلبات أول وردية معروضة. أغلق الورديات الإضافية قبل استقبال طلبات جديدة."
     },
     "restaurant": {
+      "customizeItem": "تخصيص",
       "promoErrors": {
         "generic": "لا يمكن استخدام رمز الترويج هذا في هذا الطلب.",
         "promo_sign_in_required": "سجّل الدخول لاستخدام رمز ترويجي.",
@@ -7455,7 +7851,9 @@
       "workspaceUnavailable": "لم تعد مساحة العمل هذه متاحة، لذا تعرض لك الصفحة الرئيسية الشخصية.",
       "workspaceReady": "مساحة العمل المعتمدة الخاصة بك جاهزة.",
       "openWorkspace": "افتح مساحة العمل الخاصة بك",
-      "workspaceLinksUnavailable": "روابط مساحة العمل غير متاحة، جارٍ إعادة المحاولة."
+      "workspaceLinksUnavailable": "روابط مساحة العمل غير متاحة، جارٍ إعادة المحاولة.",
+      "workspaceLinksLoading": "جار تحميل روابط مساحة العمل...",
+      "workspaceLinksUnavailableNoRetry": "روابط مساحة العمل غير متاحة الآن."
     },
     "accessUpdated": "تم تحديث وصولك.",
     "viewStatus": "عرض الحالة",
@@ -7984,5 +8382,972 @@
     },
     "backToOxsteed": "العودة إلى OxSteed",
     "actionFailed": "تعذر إكمال هذا الإجراء. يرجى المحاولة مرة أخرى."
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "تعذر تحميل سجلات المحاسبة. حدّث الصفحة قبل إجراء أي تغييرات.",
+    "accountingEmpty": "لم يتم إرجاع أي سجلات حتى الآن.",
+    "approvalUnavailable": "تعذر التحقق من الموافقة على الائتمان أو سياسة التمويل. حدّث الصفحة للتحقق من الحالة الحالية.",
+    "reconciliation": "مطابقة حسابات الفروع",
+    "related": "عمليات ذات صلة",
+    "notes": "ملاحظات مالية",
+    "unknown": "غير متاح",
+    "loading": "جارٍ التحميل",
+    "notApplicable": "غير متاح بعد",
+    "payable": "الرصيد المستحق للشريك",
+    "exposure": "ائتمان العملاء المستحق",
+    "reserve": "احتياطي الائتمان المدفوع مقدمًا",
+    "wallet": "أرباح المحفظة المتاحة",
+    "summary": "أرصدة مالية منفصلة",
+    "title": "مالية المطعم"
+  },
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "أدخل مبلغًا صحيحًا بين 1 و{{max}} وحدة صغرى.",
+    "refundFullPlaceholder": "اتركه فارغًا للاسترداد الكامل",
+    "refundMinorUnits": "(وحدات صغرى، اختياري)",
+    "refundAmount": "مبلغ الاسترداد الجزئي"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "ظاهر",
+      "hidden": "مخفي",
+      "dismissed": "مرفوض",
+      "resolved": "تم الحل",
+      "open": "مفتوح"
+    },
+    "statusLabel": "الحالة"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "مشترك",
+      "runner": "عامل التوصيل",
+      "oxsteed": "OxSteed",
+      "restaurant": "المطعم"
+    },
+    "statusLabels": {
+      "escalated": "تم التصعيد",
+      "reopened": "أعيد فتحه",
+      "closed": "مغلق",
+      "resolved": "تم الحل",
+      "resolution_offered": "تم اقتراح حل",
+      "investigating": "قيد التحقيق",
+      "awaiting_oxsteed": "بانتظار OxSteed",
+      "awaiting_customer": "بانتظار العميل",
+      "awaiting_restaurant": "بانتظار المطعم",
+      "new": "جديد"
+    },
+    "ownerLabel": "المسؤول",
+    "statusLabel": "الحالة"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "أدخل مبلغًا صحيحًا موجبًا بالوحدات الصغرى.",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى",
+    "offeredResolution": "الحل المقترح: {{resolution}} ({{amount}} وحدة صغرى)",
+    "resolutionQueued": "الحل بانتظار موافقة مسؤول ثانٍ. لم يتم تحويل أي أموال."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} وحدة صغرى؛ العملة غير مسجلة",
+    "customerRequired": "أدخل معرّف العميل أو بريده الإلكتروني لإجراء الفحص.",
+    "reconciliationScope": "تشمل التسوية المطعم بأكمله. تنطبق عوامل تصفية العميل على فحوصات سلامة محفظته وكشوفاته فقط.",
+    "integrityConfirm": "قد يؤدي هذا الفحص إلى قفل محفظة العميل المحدد إذا فشل التحقق من سلامتها. هل تريد المتابعة؟"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "لا توجد تسويات للمدفوعات في هذه الصفحة.",
+      "adjustmentsPageOnly": "التسويات في هذه الصفحة"
+    }
+  },
+  "oxsteedParcels": {
+    "adminDisable": "تعطيل",
+    "adminEnable": "تفعيل",
+    "adminSwitches": "مفاتيح الخدمات",
+    "adminBondEvidence": "دليل الحيازة: {{custodian}}؛ الضمان المحجوز {{reserved}}؛ الخصم المتوقع {{slash}}",
+    "adminPoolLine": "الأقساط {{premiums}}، المدفوعات {{payouts}}، مصادرة الضمانات {{forfeitures}}، الرصيد {{balance}}، الحد الأقصى {{cap}}، المبالغ المستحقة للشركاء {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "خدمات التجار",
+      "diaspora_enabled": "شحنات المغتربين",
+      "last_mile_enabled": "التسليم في الميل الأخير",
+      "station_parcels_enabled": "طرود المحطات",
+      "enabled": "تفعيل الخدمات اللوجستية"
+    },
+    "updateDriverBond": "تحديث ضمان السائق",
+    "offersEmpty": "لا توجد رحلات طرود متاحة الآن.",
+    "driverNotRegistered": "سجّل كسائق للاطلاع على الرحلات المتاحة.",
+    "quoteRequired": "احصل على سعر محدّث قبل الإرسال. اختر المحطتين وأكّد إقرار المحتويات.",
+    "quoteEstimate": "الإجمالي التقديري: {{total}}. يعيد الخادم حساب السعر عند إرسال الطرد."
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "تعذر تحميل ملاحظة المراجعة.",
+    "invalidFilter": "أحد مرشحات الحملات غير صالح. امسح المرشحات أو عدّلها.",
+    "joinFailed": "تعذر تأكيد التزامك. يرجى المحاولة مجدداً.",
+    "joinInvalid": "أدخل كمية صحيحة موجبة ورمز بلد من حرفين إن أُدخل.",
+    "depositRate": "الدفعة المقدمة لكل وحدة ({{rate}})",
+    "amountInvalid": "أدخل مبلغاً صالحاً غير سالب بالدولار الأمريكي بما لا يزيد عن منزلتين عشريتين.",
+    "depositInvalid": "أدخل نسبة دفعة مقدمة بين 0 و1.",
+    "depositFraction": "أدخل قيمة عشرية من 0 إلى 1 (مثلاً، 0.30 تعني 30%).",
+    "pricingUnknown": "لم تُرسل بعض الأسعار الحالية. اترك هذه الحقول دون تغيير للاحتفاظ بالمبالغ المحفوظة.",
+    "searchPartial": "البحث في أول {{searched}} حملة من أصل {{total}}. حدّد المسار أو الحالة لزيادة دقة البحث."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "شحن سريع",
+      "courier": "بريد سريع",
+      "multimodal": "شحن متعدد الوسائط",
+      "rail": "شحن بالسكك الحديدية",
+      "road": "شحن بري",
+      "sea_lcl": "شحن بحري (LCL)",
+      "sea_fcl": "شحن بحري (FCL)",
+      "air": "شحن جوي"
+    },
+    "noMatchingListings": "لا توجد عروض معتمدة تطابق هذا البحث.",
+    "volume": "الحجم (م³)",
+    "status": {
+      "refund_pending": "استرداد معلق",
+      "restocked": "أعيد إلى المخزون",
+      "inspected": "تم الفحص",
+      "in_custody": "في العهدة",
+      "dropped_off": "تم الإيداع",
+      "requested": "مطلوب",
+      "archived": "مؤرشف",
+      "paused": "متوقف مؤقتًا",
+      "active": "نشط",
+      "distributed": "تم التوزيع",
+      "allocation_ready": "جاهز للتخصيص",
+      "receiving": "قيد الاستلام",
+      "delivered_to_warehouse": "تم التسليم إلى المستودع",
+      "transshipment": "إعادة الشحن",
+      "consolidating": "قيد التجميع",
+      "origin_received": "تم الاستلام في المنشأ"
+    },
+    "cadenceValue": {
+      "monthly": "شهريًا",
+      "biweekly": "كل أسبوعين",
+      "weekly": "أسبوعيًا",
+      "daily": "يوميًا"
+    },
+    "dispositionValue": {
+      "return_to_seller": "إرجاع إلى البائع",
+      "dispose": "التخلص",
+      "resale": "إعادة البيع",
+      "restock": "إعادة إلى المخزون"
+    },
+    "reason": {
+      "other": "أخرى",
+      "changed_mind": "تغيير الرأي",
+      "quality": "مشكلة في الجودة",
+      "wrong_item": "عنصر خاطئ",
+      "damaged": "تالف"
+    },
+    "documentError": "تعذر فتح هذا المستند. حاول مجددًا.",
+    "downloadDocument": "تنزيل",
+    "documents": "المستندات",
+    "weekday": "يوم الأسبوع",
+    "cadence": "التكرار",
+    "disposition": "الإجراء بشأن المرتجع",
+    "conditionNotes": "ملاحظات الحالة (اختياري)",
+    "productId": "معرّف منتج المورد (اختياري)",
+    "orderId": "معرّف أمر الشراء (اختياري)",
+    "optionalReferences": "مراجع الطلب والمنتج اختيارية.",
+    "quantity": "الكمية",
+    "latest100": "يتم عرض أحدث 100 سجل كحد أقصى.",
+    "invalidValues": "تحقق من الحقول المطلوبة وأدخل قيمًا صالحة.",
+    "saved": "تم الحفظ بنجاح.",
+    "category": "الفئة",
+    "searchTitle": "ابحث في عناوين المنتجات",
+    "listingCount": "{{count}} عرضًا معتمدًا",
+    "shipmentCount": "{{count}} شحنة"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "استخدام رمز تطبيق المصادقة",
+    "useBackup": "استخدام رمز احتياطي",
+    "passwordPrompt": "سجّل الدخول بكلمة مرور حساب OxSteed المرتبط بك.",
+    "identityPrompt": "استخدم الاسم الداخلي ومفتاح الأمان المخصصين لك.",
+    "additionalVerification": "التحقق بخطوتين عند الحاجة",
+    "enterPassword": "إدخال كلمة المرور",
+    "verifyIdentity": "التحقق من هوية الوصول",
+    "steps": "خطوات تسجيل الدخول"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "التالي",
+    "previousPage": "السابق",
+    "noEligibleAllocation": "لا يوجد تخصيص جاهز أو مفرج عنه في القائمة المحمّلة.",
+    "currentStatus": "الحالة الحالية:",
+    "releaseMessage": "هل تريد تسجيل هذا التخصيص على أنه تم الإفراج عنه للمستلم المحدد؟ يتحقق الخادم من الرصيد النهائي ومتطلبات التنفيذ قبل الإفراج.",
+    "scheduledDate": "التاريخ المقرر",
+    "receiptRef": "مرجع الاستلام",
+    "receiptsNotClosed": "إيصالات غير مغلقة",
+    "areaSqft": "مساحة الأرضية (قدم²)",
+    "warehouseCode": "رمز المستودع *",
+    "actionUnavailable": "هذا الإجراء غير متاح للسجل أو الصلاحيات الحالية.",
+    "actionFailed": "تعذر إكمال الإجراء. تحقق من السجل الحالي وحاول مجددًا.",
+    "actionSaved": "تم حفظ التحديث.",
+    "noApprovalRule": "هذه القاعدة لا تتطلب الموافقة",
+    "purchaseBlocked": "الشراء غير مسموح به بموجب القاعدة",
+    "rulesNotice": "تشير قواعد الدول إلى السياسات ولا تؤكد التخليص الجمركي للشحنة.",
+    "readOnly": "لا يسمح دورك الحالي بتنفيذ هذه الإجراءات. قد تقتصر السجلات على نطاقك المصرح به.",
+    "showing": "عرض {{shown}} من {{total}}",
+    "loaded": "تم تحميل {{count}} سجلًا"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "هل تريد اعتماد وتفعيل {{name}} للتوريد؟",
+    "viewSupplier": "عرض المورد"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "المبلغ الثابت (سنتات USD)",
+    "maxUsd": "الحد الأقصى (USD)",
+    "fixedUsd": "ثابت (USD)",
+    "invalidAmounts": "أدخل معدلًا عشريًا غير سالب (حتى أربع خانات عشرية) أو عددًا صحيحًا من السنتات بالدولار الأمريكي ضمن النطاق."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "أدخل هامشًا عشريًا غير سالب ودرجة تعقيد جمركي من 1 إلى 5.",
+    "noActiveLanes": "لم يتم إرجاع أي مسارات نشطة.",
+    "activeOnly": "يعرض هذا القسم المسارات النشطة فقط. لا تظهر المسارات غير النشطة هنا."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "لم يتم إرجاع أي قواعد وصول حسب البلد.",
+    "allBuyerTypes": "عدم تحديد أي نوع يعني السماح بجميع أنواع المشترين.",
+    "buyerTypes": "أنواع المشترين المسموح بها",
+    "approvalRequired": "الموافقة مطلوبة",
+    "purchasable": "متاح للشراء",
+    "visible": "مرئي",
+    "categoryRequired": "أدخل فئة.",
+    "category": "الفئة",
+    "editExisting": "تعديل قاعدة الوصول حسب البلد",
+    "policyExplanation": "تطبق هذه القواعد على بلد وفئة محددين. الظهور والشراء والموافقة إعدادات منفصلة، وقد تنطبق فحوص أخرى للمسار والمنتج والمشتري.",
+    "policySubtitle": "إدارة قواعد الظهور والشراء والموافقة لكل فئة حسب البلد."
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "لا يوجد رصيد متاح",
+      "in_transit": "قيد التحويل",
+      "cancelled": "ملغى",
+      "canceled": "ملغى",
+      "failed": "فشل",
+      "paid": "مدفوع",
+      "created": "تم الإنشاء",
+      "requested": "تم الطلب",
+      "inactive": "غير نشط",
+      "active": "نشط",
+      "verified": "تم التحقق",
+      "pending": "قيد الانتظار"
+    },
+    "instantAmountNote": "يُحدد المبلغ النهائي بناءً على الرصيد الفوري المتاح عند معالجة الصرف.",
+    "payoutResult": "نتيجة الصرف",
+    "payoutAccessPending": "تتطلب تغييرات وجهة الصرف وصولًا نشطًا كمساعد وإكمال الإعداد.",
+    "instantPayoutTitle": "الصرف الفوري",
+    "statusUnavailable": "الحالة غير متاحة",
+    "recentPayoutRequests": "طلبات صرف حديثة",
+    "minimumPayout": "الحد الأدنى {{amount}}",
+    "noCurrencyBalances": "لا توجد أرصدة متاحة بعملة مسجلة.",
+    "payoutPrimaryCurrency": "الرصيد الرئيسي · {{currency}}",
+    "reportedFormFlag": "مؤشر متطلبات 1099 في التقرير",
+    "reportNotice": "تنبيه التقرير",
+    "expenseBreakdown": "تفصيل المصروفات الواردة في التقرير",
+    "taxCurrencyUnknown": "لا يتضمن التقرير عملة مسجلة أو أساس تحويل. القيم أدناه هي الأرقام الواردة في التقرير فقط، وليست مبالغ موحدة العملة.",
+    "openBooking": "فتح الحجز",
+    "invoiceNotFound": "هذه الفاتورة غير متاحة لحسابك.",
+    "showingRecords": "عرض {{shown}} من {{total}}",
+    "overdueOnPage": "{{count}} فاتورة متأخرة في هذه الصفحة",
+    "currencyUnavailable": "العملة غير مسجلة",
+    "unknownInvoiceCurrency": "{{count}} فاتورة بلا عملة مسجلة، وهي مستثناة من هذه الإجماليات.",
+    "pageAmountsNote": "تُجمع المبالغ حسب العملة المسجلة للفواتير المحمّلة فقط.",
+    "loadedInvoiceTotals": "الإجماليات في هذه الصفحة"
+  },
+  "qrLanding": {
+    "receivingFinalDesc": "تحقق من الوصول المعتمد وإعداد الدفع. ثم أنشئ رمزًا للمشاركة.",
+    "receivingFinalTitle": "هل أنت جاهز لإعداد رمز دفع؟",
+    "receivingFees": "تطبق رسوم المنصة ومعالجة المدفوعات المناسبة عند الدفع بالبطاقة. راجع الأسعار وتفاصيل الدفع قبل التحصيل.",
+    "receivingAudienceDesc": "أنشئ روابط دفع لمنتجاتك أو خدماتك بعد جاهزية الوصول والإعداد.",
+    "receivingAudienceTitle": "أصحاب الأنشطة التجارية المؤهلون",
+    "receivingFaq": "تُعالج مدفوعات البطاقات عبر حساب الدفع المرتبط. أكمل الإعداد وتحقق من حالة التحويل قبل استلام المدفوعات.",
+    "receivingStep3": "يمسح العملاء الرمز ويدفعون في المتصفح. تعتمد المعالجة ومواعيد التحويل على مزود الدفع.",
+    "receivingStep1": "بعد اعتماد وصول مقدم الخدمات أو النشاط التجاري وتفعيل التحصيل، حدد مبلغًا ثابتًا أو اسمح للعميل بإدخاله.",
+    "receivingCta": "إعداد رمز QR للدفع",
+    "studioCta": "فتح QR Studio",
+    "receivingSubtitle": "أنشئ رابط دفع بعد جاهزية وصولك المهني وإعداد استلام المدفوعات. أو أنشئ رمز QR لرابط أو ملصق في QR Studio."
+  },
+  "qrGenerator": {
+    "templateOptions": "قوالب الملصقات",
+    "pageRange": "عرض {{from}}–{{to}} من أصل {{total}} رمز محفوظ",
+    "loadedCodes": "الرموز المحملة",
+    "noSavedCodes": "لا توجد رموز محفوظة في هذا العرض بعد. أنشئ رمزًا واحفظه لإعادة استخدامه."
+  },
+  "invoices": {
+    "stripeConfirmRetry": "أكد Stripe دفعتك بالبطاقة. لم يكتمل تأكيد الفاتورة. أعد محاولة التأكيد دون الدفع مجدداً."
+  },
+  "escrowPolicy": {
+    "timeline": {
+      "fiveSevenBusinessDays": "5–7 أيام عمل",
+      "threeBusinessDays": "3 أيام عمل",
+      "dayZero": "اليوم 0"
+    },
+    "acceptance": {
+      "readOnlyNotice": "هذه الصفحة لأغراض المعلومات فقط. لا تسجل أي توقيع أو قبول."
+    }
+  },
+  "qrPay": {
+    "accessApplications": "فتح الطلبات",
+    "accessUnknown": "لم نتمكن بعد من تأكيد الوصول لاستلام المدفوعات. حاول مرة أخرى قبل إنشاء رمز دفع.",
+    "accessChecking": "جارٍ التحقق من الوصول لاستلام المدفوعات",
+    "accessRequired": "يتطلب إنشاء رموز الدفع وإعادة تفعيلها وصولًا معتمدًا كمقدم خدمات أو نشاط تجاري. لا يزال بإمكانك تعطيل الرموز الموجودة.",
+    "accessTitle": "يلزم الوصول المهني",
+    "amountCurrency": "المبلغ ({{currency}})",
+    "creditPaidConfirmed": "تم استلام دفعتك باستخدام OxSteed Credit.",
+    "receiptUnavailable": "تعذر التحقق من هذا الإيصال. تحقق من الرابط أو حاول مجدداً.",
+    "amountRange": "أدخل مبلغاً بين {{min}} و{{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "يتم عرض أحدث {{count}} سجلات.",
+    "currencyBreakdown": "إجماليات العملات الإضافية",
+    "statCompletedPurchases": "عمليات الشراء المكتملة"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "أدخل معرّف مطعم رقميًا موجبًا وصالحًا."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "تم إرسال طلب الصرف؛ تحقق من أحدث حالة."
+  },
+  "superPayouts": {
+    "chargeStatus": "حالة تحصيل الدفعة"
+  },
+  "superMoney": {
+    "currencyNotReported": "العملة غير متاحة؛ المبلغ بالوحدة الصغرى المبلّغ عنه",
+    "reportingCurrency": "عملة الإجماليات الرئيسية: الدولار الأمريكي. لا يتم دمج السجلات بعملات مختلفة.",
+    "reportedMinorUnits": "المبلغ بالوحدة الصغرى المبلّغ عنه",
+    "perCurrency": "البيانات بحسب العملة",
+    "metricUnknown": "الحالة غير متاحة"
+  },
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "طلبات الامتياز التجاري"
+      },
+      "recordsUnverified": "لم تُرجع أي سجلات. لم يتم التأكد من اكتمال البيانات."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "تم تحميل {{count}} سجلاً",
+    "ownCommission": "يجب أن يتخذ مسؤول آخر القرار بشأن عمولتك الخاصة."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "الفترة بالتوقيت العالمي: من {{from}} إلى {{to}} (النهاية غير مشمولة، أو الوقت الحالي لهذا الشهر).",
+      "grossCommission": "إجمالي العمولة",
+      "recentPayouts": "الدفعات الأخيرة · جميع البرامج",
+      "invalidPeriod": "اختر شهرًا ماضيًا أو حاليًا صالحًا.",
+      "pendingNotGuaranteed": "خاضع لأهلية المطالبة",
+      "allPrograms": "نظرة عامة على الحساب · جميع البرامج",
+      "selectProgram": "اختر برنامجًا",
+      "settings": "إغلاق البرنامج",
+      "catalog": "المجموعات والكتالوج",
+      "fulfillment": "الطلبات والمرتجعات",
+      "earnings": "الأرباح والكشوف",
+      "referrals": "روابط الإحالة ونتائجها",
+      "overview": "نظرة عامة",
+      "sections": "مساحة عمل الشريك"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "مطلوب",
+          "pending": "قيد الانتظار",
+          "verified": "تم التحقق"
+        },
+        "noLoadedSweepFailures": "لم تُرجع أي حالات فشل معالجة مفتوحة.",
+        "directoryScope": "تم تحميل {{count}} ملفًا للمقرضين؛ حتى 500 ملف حديث.",
+        "queueScope": "تم تحميل {{count}} سجلًا؛ حتى 100 لكل قائمة انتظار.",
+        "loadedDue": "المدفوعات المستحقة المحمّلة التي لم تُدرج بعد",
+        "loadedPending": "عناصر قائمة الانتظار المحمّلة وليست الإجمالي العام",
+        "permissionRequired": "ليس لديك الإذن المطلوب لهذا الإجراء أو الاطلاع.",
+        "closeCheck": "طلب الإغلاق المبكر لجولة {{id}}؟ يتحقق الخادم من حالتها الحالية قبل السماح بالإغلاق.",
+        "invalidRaise": "أدخل عنوانًا وهدفًا إيجابيًا دقيقًا بالدولار ومعدلًا ومدة صالحين.",
+        "confirmRaise": "إنشاء مسودة {{title}} بهدف {{goal}} ومعدل سنوي {{rate}} نقطة أساس ومدة {{term}} شهرًا؟",
+        "confirmInvite": "اقتراح دعوة لـ {{email}}؟ يجب أن يوافق مسؤول آخر على إرسالها.",
+        "confirmAction": "{{action}} لـ {{record}}. المبلغ: {{amount}}.",
+        "confirmTitle": "تأكيد الإجراء الإداري"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "ملغى",
+        "rejected": "مرفوض",
+        "released": "تم الإفراج",
+        "pending_second_approval": "بانتظار الموافقة الثانية",
+        "pending_first_approval": "بانتظار الموافقة الأولى",
+        "notice_period": "فترة الإشعار"
+      },
+      "retryWithdrawal": "إعادة محاولة السحب نفسه",
+      "withdrawalUnknown": "تعذر تأكيد نتيجة طلب السحب. أعد محاولة الطلب نفسه بدلًا من إنشاء طلب آخر.",
+      "withdrawalConfirm": "تأكيد طلب السحب",
+      "withdrawalReviewDetails": "اطلب {{amount}} من {{position}} ({{kind}}).",
+      "withdrawalReview": "مراجعة طلب السحب",
+      "withdrawalInvalid": "أدخل مبلغًا صالحًا بالدولار ضمن حدود المركز المحدد.",
+      "noActivePosition": "لا يوجد مركز نشط متاح للسحب.",
+      "bankLinked": "الحساب البنكي مرتبط · ينتهي بـ {{lastFour}}",
+      "reviewAgreement": "مراجعة الاتفاقية",
+      "agreementVersion": "إصدار الاتفاقية الحالي {{version}}",
+      "agreementSigned": "تم توقيع الإصدار {{version}}"
+    },
+    "invite": {
+      "restart": "إعادة التحقق من الدعوة",
+      "steps": {
+        "done": "اكتمال",
+        "email": "التحقق والإنشاء",
+        "invite": "الدعوة"
+      }
+    },
+    "dashboard": {
+      "noTax": "لا توجد كشوف ضريبية مسجلة بعد.",
+      "noWithdrawals": "لا توجد طلبات سحب مسجلة.",
+      "noPayout": "لا توجد دفعة قادمة مسجلة.",
+      "noPositions": "لا توجد مراكز مسجلة بعد."
+    },
+    "calculator": {
+      "invalidTerms": "لا يمكن حساب الشروط أو السعة المتبقية بدقة.",
+      "illustrationNotice": "للتوضيح فقط. تفترض العوائد والتواريخ الشروط المذكورة والسداد الكامل، وهي غير مضمونة."
+    },
+    "raise": {
+      "fundingResumeUnavailable": "لا توجد إجراءات دفع أو إثبات إضافية متاحة هنا. تحقق من لوحة التحكم للاطلاع على المركز الحالي.",
+      "commitmentStatus": "الالتزام {{id}} · الحالة المسجلة: {{status}}",
+      "status": {
+        "pending_open_approval": "بانتظار الموافقة",
+        "draft": "مسودة",
+        "closed": "مغلقة",
+        "fully_funded": "مموّلة بالكامل",
+        "open": "مفتوحة"
+      },
+      "paymentSubmitted": "تم إرسال الدفع. تحقق من مركزك للتأكيد؛ تبدأ الفائدة فقط بعد تأكيد الأموال.",
+      "retryReservation": "إعادة محاولة الحجز نفسه",
+      "fundingUnknown": "تعذر تأكيد نتيجة الحجز. أعد محاولة الطلب نفسه أو تحقق من لوحة التحكم قبل إنشاء طلب آخر.",
+      "confirmReservation": "تأكيد الحجز",
+      "reviewDetails": "احجز {{amount}} بفاصل دفع مدته {{interval}} شهر باستخدام {{method}}.",
+      "reviewTitle": "مراجعة الحجز",
+      "reserved": "محجوز",
+      "funded": "تم تمويله بالفعل",
+      "remaining": "السعة المتبقية"
+    },
+    "raises": {
+      "empty": "لا توجد جولات تمويل مفتوحة حاليًا.",
+      "intro": "راجع جولات التمويل المتاحة وشروطها قبل تقدير العوائد."
+    },
+    "common": {
+      "actionFailed": "تعذر تأكيد الإجراء.",
+      "loadFailed": "تعذر تحميل هذه المعلومات.",
+      "cancel": "إلغاء",
+      "retry": "إعادة المحاولة"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "بدء طلب جديد"
+    },
+    "common": {
+      "draftOutcomeUnknown": "تعذر تأكيد نتيجة إنشاء المسودة. تحقق من حملات جمع التمويل الخاصة بك قبل محاولة إنشائها مرة أخرى.",
+      "agreementReapply": "لا يمكن لطلب معتمد قبول اتفاقية جديدة هنا. إذا لم يكن لديك التزام قائم، يمكنك سحب الطلب وبدء طلب جديد.",
+      "agreementRead": "قرأت الاتفاقية المعمول بها والمبينة أعلاه.",
+      "agreementUnavailable": "لا يمكن الاطلاع على الاتفاقية الحالية أو التحقق منها هنا. لا يتاح قبولها أو تنفيذ إجراءات الاستثمار التي تتطلبها حتى تصبح الاتفاقية المعمول بها متاحة.",
+      "sectionLoadFailed": "تعذر تحميل هذه المعلومات. حاول مرة أخرى قبل المتابعة."
+    }
+  },
+  "consultingWorkspace": {
+    "unavailable": "غير متاح",
+    "availabilityUnavailable": "تعذر تحميل المواعيد المتاحة. حاول مجددًا لاحقًا.",
+    "endAfterStart": "يجب أن يكون وقت الانتهاء بعد وقت البدء.",
+    "workspaceNavigation": "أقسام مساحة عمل المستشار",
+    "paidReturned": "المدفوع في السجلات المستلمة",
+    "noPayoutRecords": "لم يتم استلام سجلات مدفوعات",
+    "invalidProposalPrice": "أدخل مبلغًا صالحًا للعملة المحددة.",
+    "followUpTimezone": "المتابعة ({{zone}})",
+    "invalidFollowUp": "اختر وقت متابعة محليًا صالحًا."
+  },
+  "consultingFeedbackPage": {
+    "meta": "ملاحظات الجلسة - OxSteed Consulting",
+    "submittedMeta": "تم إرسال الملاحظات - OxSteed Consulting",
+    "thankYou": "شكرًا لك!",
+    "thanksBody": "تم إرسال ملاحظاتك. فهي تساعدنا على تحسين خدماتنا الاستشارية.",
+    "invalid": "رابط الملاحظات غير صالح أو منتهي الصلاحية أو تم استخدامه بالفعل.",
+    "error": "تعذر إرسال ملاحظاتك. يرجى المحاولة مجددًا.",
+    "eyebrow": "جلسة استشارية",
+    "heading": "كيف كانت جلستك الاستشارية؟",
+    "intro": "تساعدنا ملاحظاتك على تحسين خدماتنا.",
+    "ratingLabel": "قيّم جلستك",
+    "ratingChoice": "التقييم: {{count}} من 5",
+    "selectRating": "اختر تقييمًا",
+    "rating": {
+      "1": "ضعيف",
+      "2": "مقبول",
+      "3": "جيد",
+      "4": "جيد جدًا",
+      "5": "ممتاز"
+    },
+    "comments": "ملاحظات إضافية (اختياري)",
+    "placeholder": "أخبرنا عن جلستك…",
+    "name": "اسمك (اختياري)",
+    "email": "بريدك الإلكتروني (اختياري)",
+    "privacy": "الاسم والبريد الإلكتروني اختياريان. ترتبط ملاحظاتك بجلستك الاستشارية.",
+    "submitting": "جارٍ الإرسال…",
+    "submit": "إرسال الملاحظات"
+  },
+  "consulting": {
+    "intake": {
+      "redesign": {
+        "stepOf": "الخطوة {{step}} من {{total}}",
+        "loadingConsultant": "جارٍ التحقق من إتاحة المستشار…",
+        "retry": "إعادة المحاولة",
+        "loadingConsultants": "جارٍ تحميل المستشارين…",
+        "noConsultants": "لا يوجد مستشارون معتمدون في القائمة حاليًا. لا يزال بإمكانك إرسال طلبك."
+      }
+    }
+  },
+  "consultingPortal": {
+    "redesign": {
+      "loadingPortal": "جارٍ تحميل مساحة الاستشارات الخاصة بك…",
+      "loadingEngagements": "جارٍ تحميل المشاريع المشتركة…",
+      "loadingSchedule": "جارٍ تحميل تفاصيل الموعد…",
+      "loadingItems": "جارٍ تحميل المهام…",
+      "noPackages": "لا توجد باقات جلسات متاحة حاليًا.",
+      "phaseTitle": "تقدّم المرحلة النشطة",
+      "phaseBody": "اطّلع على موقع عملك في خريطة طريق الاستشارات.",
+      "itemsTitle": "المهام ومواعيد الاستحقاق",
+      "itemsBody": "تابع الخطوات التالية بين الجلسات.",
+      "filesTitle": "المخرجات والتواصل مع المستشار",
+      "filesBody": "نزّل الملفات المشتركة وراجع الخطوات التالية.",
+      "intakeLabel": "1. الطلب",
+      "intakeTitle": "أخبرنا بما تعمل على بنائه",
+      "intakeBody": "شارك مهارتك وسوقك واحتياجات التأسيس ودرجة الاستعجال واختيار الباقة.",
+      "strategyLabel": "2. الاستراتيجية",
+      "strategyTitle": "احصل على خريطة طريق",
+      "strategyBody": "ينظّم مستشارك العمل إلى مراحل ومخرجات ومهام.",
+      "executionLabel": "3. التنفيذ",
+      "executionTitle": "تابع عملك هنا",
+      "executionBody": "راجع الجلسات والملفات المشتركة والمسؤوليات والخطوات التالية في مساحة واحدة."
+    }
+  },
+  "consultingUx": {
+    "initialTier": "الأولي",
+    "actionUnavailable": "هذا الإجراء غير متاح للسجل الحالي.",
+    "activePackages": "الباقات النشطة",
+    "analyticsIntro": "راجع الطلبات والمواعيد والتقييمات وأداء المستشارين المسجّل.",
+    "changeRequestOnly": "لا يمكن تغيير تاريخ موعد موجود إلا عبر طلب تغيير معتمد.",
+    "confirmCutDecision": "{{action}} طلب النسبة الخاص بـ {{name}}؟",
+    "confirmFollowUp": "إرسال متابعة إلى {{name}}؟",
+    "confirmProfileDecision": "{{action}} ملف {{name}}؟",
+    "confirmReminder": "إرسال تذكير بالجلسة إلى {{name}}؟",
+    "confirmed": "مؤكد",
+    "conversionPeriod": "آخر 30 يومًا",
+    "createRequestDetail": "ينشئ هذا طلبًا معلقًا. أكّد الموعد بشكل منفصل في المجدول.",
+    "createSessionOptionalSchedule": "اختر التاريخ والوقت لجدولة موعد، أو اتركهما فارغين لإنشاء طلب معلق.",
+    "createSessionRequest": "إنشاء طلب جلسة",
+    "currency": "العملة",
+    "currentAssignment": "التعيين الحالي",
+    "detail": {
+      "actionItems": "بنود العمل",
+      "actions": "إجراءات الجلسة",
+      "areas": "مجالات التركيز",
+      "assign": "تعيين مستشار",
+      "bookingConfirmed": "الحجز مؤكد",
+      "business": "اسم النشاط التجاري",
+      "chooseConsultant": "اختر مستشارًا",
+      "consultation": "تفاصيل الاستشارة",
+      "contact": "معلومات الاتصال",
+      "currentAssignee": "مُعيّن حاليًا إلى {{name}}",
+      "description": "الوصف",
+      "email": "البريد الإلكتروني",
+      "loadingConsultants": "جارٍ تحميل المستشارين…",
+      "noAreas": "لم يتم اختيار مجالات",
+      "noDescription": "لم يتم تقديم وصف",
+      "noShow": "تسجيل عدم الحضور",
+      "notes": "الملاحظات الداخلية",
+      "phase": "المرحلة الحالية",
+      "phone": "الهاتف",
+      "preference": "تفضيلات الجدولة",
+      "preferredDate": "التاريخ المفضل",
+      "preferredTime": "الوقت المفضل",
+      "saveNotes": "حفظ الملاحظات",
+      "tier": "مستوى الخدمة",
+      "updateStatus": "تحديث الحالة"
+    },
+    "feedbackPeriod": "آخر 12 أسبوعًا",
+    "initialScheduleOnly": "أكّد الموعد الأول في المجدول.",
+    "invalidSessionDetails": "أدخل تاريخًا ووقتًا ورابط اجتماع واختيار مستشار صالحًا.",
+    "loadedRecords": "تم تحميل {{count}} من {{total}} سجلًا.",
+    "localTime": "الأوقات معروضة حسب منطقتك الزمنية المحلية.",
+    "noPendingLoaded": "لا توجد طلبات معلقة في السجلات المحمّلة.",
+    "noRecords": "لم يتم إرجاع سجلات.",
+    "noScheduledLoaded": "لا توجد جلسات مجدولة في السجلات المحمّلة.",
+    "pendingLoaded": "الطلبات المعلقة (المحمّلة)",
+    "permissionRequired": "ليس لديك الإذن المطلوب.",
+    "preferredTime": "الوقت المفضل",
+    "retry": "إعادة المحاولة",
+    "revenueLegacyScope": "لا يحدد هذا التقرير جميع عملات الدفع. الإجماليات النقدية غير متاحة.",
+    "revenueNoCurrency": "لم تُرجع مبالغ خاصة بكل عملة.",
+    "revenueUnknownCurrency": "لا توجد عملة مسجلة لهذه المدفوعات. لا تُعرض المبالغ النقدية.",
+    "saveSessionDetails": "حفظ تفاصيل الجلسة",
+    "scheduledLoaded": "الجلسات المجدولة (المحمّلة)",
+    "schedulerIntro": "راجع الطلبات وأكّد المواعيد الأولية واعرض الجلسات المجدولة في السجلات المحمّلة.",
+    "timeChoices": "هذه خيارات وقت وليست تحققًا مباشرًا من التوفر.",
+    "usdGrossRevenue": "الإيرادات الإجمالية المسجلة (USD)",
+    "weekOf": "أسبوع {{date}}"
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "جارٍ التحميل…",
+      "sharedLoadFailed": "تعذر تحميل هذه المعلومات.",
+      "sharedRetry": "حاول مرة أخرى",
+      "territoryInvitePageUnavailable": "لم تعد هذه الدعوة متاحة."
+    },
+    "toolOwner": {
+      "partialHistory": "لم تُحمَّل بعض السجلات بعد. تقتصر الأعداد على السجلات المعروضة، والإجماليات الكاملة غير متاحة.",
+      "currencyUnavailable": "الإجمالي غير متاح لأن حجزًا واحدًا على الأقل ليس له سعر أو عملة مسجلة."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "أدخل مبالغ غير سالبة بحد أقصى منزلتين عشريتين ورمز عملة من ثلاثة أحرف إن وجد وعدد متاجر صحيحًا موجبًا."
+    },
+    "messages": {
+      "loading": "جارٍ تحميل حسابك…",
+      "unknownOutcome": "تعذر تأكيد إنشاء الطلب. تحقق من حالته قبل إعادة الإرسال."
+    },
+    "labels": {
+      "capitalCurrency": "عملة رأس المال",
+      "capitalCurrencyHint": "استخدم عملة رأس مالك. اترك الحقل فارغًا لاستخدام العملة الافتراضية للبرنامج.",
+      "availableCapital": "رأس المال المتاح",
+      "liquidCapital": "رأس المال السائل"
+    }
+  },
+  "adminFranchiseInvalidMoney": "أدخل مبلغًا غير سالب يحتوي على منزلتين عشريتين كحد أقصى.",
+  "adminFranchiseInitialFeeCurrency": "الرسوم الأولية ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "أقسام مساحة العمل",
+  "adminFranchiseSectionUnavailable": "تعذر تحميل هذا القسم. حدّث الصفحة قبل المتابعة.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "المبلغ المسجل (بالوحدات الصغرى)",
+    "currencyUnavailable": "العملة غير مسجلة",
+    "thStatus": "الحالة"
+  },
+  "adminFranchiseMetricScope": "تعكس أعداد الحالات السجلات في هذه الصفحة. ويشمل الإجمالي جميع النتائج المطابقة للفلاتر المطبقة.",
+  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة.",
+  "bizG56": {
+    "ops": {
+      "priceCurrencyInvalid": "أدخل مبلغًا صالحًا وفق دقة عملة الصنف."
+    }
+  },
+  "restaurantSupport": {
+    "createIntro": "اختر الطلب أو المطعم، وأخبرنا بما حدث، وتابع حالتك هنا.",
+    "subject": "بماذا تحتاج إلى مساعدة؟",
+    "subject_order": "طلب طعام",
+    "subject_restaurant": "مطعم (بدون طلب)",
+    "recentOrders": "طلبات الطعام الأخيرة",
+    "recentRestaurants": "المطاعم من طلباتك الأخيرة",
+    "chooseOrder": "اختر طلبًا",
+    "chooseRestaurant": "اختر مطعمًا",
+    "ordersLoading": "جارٍ تحميل طلباتك الأخيرة…",
+    "ordersFailed": "تعذر تحميل الطلبات الأخيرة.",
+    "orderChecking": "جارٍ التحقق من الطلب المرتبط…",
+    "linkUnavailable": "تعذر التحقق من الطلب المرتبط بهذا المطعم. اختره من طلباتك أو أدخل رقمه بشكل منفصل.",
+    "noRecentOrders": "لا تتوفر طلبات حديثة. يمكنك إدخال رقم مرجعي بدلًا من ذلك.",
+    "orderOption": "{{restaurant}} · الطلب رقم {{order}} · {{date}}",
+    "restaurantReference": "المطعم رقم {{id}}",
+    "enterReference": "إدخال رقم مرجعي بدلًا من ذلك",
+    "backToRecent": "الاختيار من الطلبات الأخيرة",
+    "manualOrderHelp": "أدخل رقم الطلب من إيصالك. سنتحقق من طلبك ونحدد المطعم عند الإرسال.",
+    "manualRestaurantHelp": "أدخل الرقم المرجعي للمطعم إن كان لديك. لا يلزم رقم طلب.",
+    "selectRequired": "اختر طلبًا أو مطعمًا صالحًا وصِف المشكلة.",
+    "emptyHelp": "ستظهر هنا طلبات الدعم الحالية والسابقة الخاصة بالمطاعم.",
+    "viewCase": "عرض الحالة",
+    "unknown": "غير متاح",
+    "offeredResolution": "الحل المقترح: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "صنف مفقود",
+        "wrong_item": "صنف غير صحيح",
+        "food_quality": "جودة الطعام",
+        "late_order": "تأخر الطلب",
+        "payment_problem": "مشكلة في الدفع",
+        "restaurant_closed": "المطعم مغلق",
+        "delivery_issue": "مشكلة في التوصيل",
+        "other": "أخرى"
+      },
+      "resolution": {
+        "refund": "استرداد المبلغ",
+        "partial_refund": "استرداد جزئي",
+        "store_credit": "رصيد لدى المطعم",
+        "replacement_item": "صنف بديل",
+        "remake_order": "إعادة إعداد الطلب",
+        "discount_code": "رمز خصم",
+        "apology_only": "اعتذار",
+        "no_action": "لا إجراء",
+        "escalate_to_oxsteed": "تصعيد إلى OxSteed"
+      },
+      "status": {
+        "new": "جديدة",
+        "awaiting_restaurant": "بانتظار المطعم",
+        "awaiting_customer": "بانتظار ردك",
+        "awaiting_oxsteed": "بانتظار OxSteed",
+        "awaiting_runner": "بانتظار شريك التوصيل",
+        "investigating": "قيد التحقيق",
+        "resolution_offered": "تم اقتراح حل",
+        "resolved": "تم الحل",
+        "closed": "مغلقة",
+        "reopened": "أُعيد فتحها",
+        "escalated": "تم التصعيد",
+        "canceled": "ملغاة"
+      },
+      "priority": {
+        "low": "منخفضة",
+        "normal": "عادية",
+        "high": "عالية",
+        "urgent": "عاجلة"
+      },
+      "sender": {
+        "customer": "العميل",
+        "restaurant": "المطعم",
+        "oxsteed": "OxSteed",
+        "runner": "شريك التوصيل",
+        "system": "النظام",
+        "admin": "المسؤول"
+      },
+      "attachment": {
+        "proof": "دليل",
+        "receipt": "إيصال",
+        "photo": "صورة",
+        "other": "أخرى"
+      },
+      "event": {
+        "case_created": "فُتحت الحالة",
+        "message_added": "أُضيفت رسالة",
+        "internal_note_added": "أُضيفت ملاحظة",
+        "attachment_added": "أُضيف مرفق",
+        "case_reopened": "أُعيد فتح الحالة",
+        "resolution_accepted": "تم قبول الحل",
+        "restaurant_responded": "رد المطعم",
+        "case_assigned": "تم تعيين الحالة",
+        "resolution_offered": "تم اقتراح حل",
+        "case_resolved": "تم حل الحالة",
+        "escalated": "تم التصعيد",
+        "oxsteed_replied": "رد OxSteed",
+        "deescalated": "أُلغي التصعيد",
+        "refund_approved": "تمت الموافقة على الاسترداد"
+      }
+    },
+    "previousPage": "السابق",
+    "nextPage": "التالي",
+    "caseSummary": "ملخص الحالة",
+    "chooseFile": "اختر ملفًا",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى (اختياري)",
+    "amountMinorInvalid": "أدخل عددًا صحيحًا غير سالب من الوحدات الصغرى بالعملة المسجلة.",
+    "noRestaurants": "لا توجد مطاعم متاحة لك."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "تعذر التحقق من المجموع. عدّل طلبك أو حاول مجددًا.",
+    "modifierRange": "اختر من {{min}} إلى {{max}}",
+    "modifierExact": "اختر {{count}}",
+    "cancelPreviewUnavailable": "تعذر التحقق من تفاصيل الإلغاء. أغلق النافذة وحاول مجددًا.",
+    "cancelConsentRequired": "يجب أن يوافق المطعم على الإلغاء بعد قبول الطلب. تواصل مع الدعم للمساعدة.",
+    "cancelBonusPreview": "المكافأة التي ستُعاد: {{amount}}",
+    "cancelFeePreview": "رسوم إلغاء التحضير: {{amount}}",
+    "cancelChanged": "تغير الطلب. أغلق النافذة وراجع تقدير الإلغاء الجديد.",
+    "paidDraftChanged": "نجح الدفع للطلب السابق. استعد ذلك الطلب أو تواصل مع الدعم؛ لا تدفع مرة أخرى."
+  },
+  "discover": {
+    "kicker": "استكشف سوقك",
+    "searchLabel": "عمّ تبحث؟",
+    "searchPlaceholder": "ابحث عن وظائف أو مساعدين أو شركات أو أدوات أو منتجات",
+    "locationLabel": "المدينة أو المنطقة",
+    "locationPlaceholder": "المدينة أو الولاية أو المنطقة",
+    "selectedLocation": "الموقع المحدد",
+    "searchButton": "بحث",
+    "locating": "جارٍ تحديد الموقع…",
+    "useLocation": "استخدم موقعي",
+    "clearLocation": "مسح الموقع",
+    "searchRadius": "نطاق البحث",
+    "miles": "{{miles}} ميل",
+    "locationFailed": "تعذر تحديد موقعك. أدخل مدينة أو منطقة بدلًا من ذلك.",
+    "radiusNote": "يُطبق النطاق عند توفر الإحداثيات. قد لا تتوفر مسافة مقاسة لبعض الإعلانات.",
+    "listingTypes": "نوع الإعلان",
+    "allListings": "كل الإعلانات",
+    "mapScope": "تتوفر مواقع على الخريطة لـ {{mapped}} من أصل {{shown}} إعلانًا.",
+    "alertHeading": "تنبيهات البحث",
+    "alertDescription": "احصل على ملخص واحد بالبريد الإلكتروني يوميًا كحد أقصى عند تغير الإعلانات العامة المطابقة.",
+    "anyLocation": "كل المواقع",
+    "alertScopeNote": "تحفظ التنبيهات كلمتك المفتاحية ونطاقًا اختياريًا قائمًا على الإحداثيات، لجميع أنواع الإعلانات. لا تُحفظ فلاتر المدينة أو المنطقة أو النوع.",
+    "savedAlerts": "التنبيهات المحفوظة",
+    "alertsLoadFailed": "تعذر تحميل التنبيهات المحفوظة.",
+    "noAlerts": "ليس لديك تنبيهات محفوظة حتى الآن.",
+    "invalidSavedLocation": "الموقع المحفوظ غير متاح؛ لا يمكن إعادة فتح هذا التنبيه.",
+    "clearRecent": "مسح السجل",
+    "resultsHeading": "نتائج البحث عن «{{query}}»",
+    "popularListings": "الإعلانات الرائجة",
+    "areaRadius": "حول الموقع المحدد · {{miles}} ميل",
+    "invalidLocation": "يحتوي رابط البحث هذا على موقع غير صالح أو غير مكتمل.",
+    "editLocationHint": "أدخل موقعًا أو امسحه قبل البحث.",
+    "productPopularEmpty": "لا تُعرض المنتجات الرائجة هنا بعد.",
+    "emptyHint": "جرّب كلمة مفتاحية مختلفة أو عدّل فلاتر البحث.",
+    "productSearchHint": "أدخل كلمة مفتاحية للمنتج للعثور على المنتجات العامة المطابقة.",
+    "browseHint": "أدخل كلمة مفتاحية أو اختر منطقة أو نوع إعلان مختلفًا.",
+    "moreFailed": "تعذر تحميل المزيد من الإعلانات. لا تزال نتائجك الحالية متاحة.",
+    "searchResults": "نتائج البحث",
+    "productLocalityNote": "لا تدعم إعلانات المنتجات بعد تصفية المدينة أو المنطقة المكتوبة.",
+    "title": "استكشف",
+    "typeBusiness": "شركة",
+    "actionView": "عرض التفاصيل",
+    "actionBid": "عرض وتقديم عرض سعر",
+    "actionRent": "عرض واستئجار",
+    "alertRadius": "نطاق التنبيه",
+    "popularInArea": "الإعلانات الرائجة في منطقة البحث"
+  },
+  "productExplore": {
+    "addToShoppingCart": "أضف إلى السلة",
+    "allCurrencies": "جميع العملات",
+    "availabilityUnknown": "التوفر غير معروف",
+    "available": "متاح للإضافة",
+    "cartAddFailed": "تعذرت إضافة المنتج. راجع السلة وحاول مجددًا.",
+    "cartAddUncertain": "تعذر تأكيد إضافة المنتج. تحقق من سلتك قبل المحاولة مجددًا.",
+    "cartCreateUncertain": "تعذر تأكيد إنشاء السلة. تحقق من سلالك الحالية قبل إنشاء أخرى.",
+    "cartCurrencyMismatch": "اختر سلة مسودة بنفس عملة هذا المنتج.",
+    "cartReadFailed": "تعذر تحميل سلالك",
+    "cartUnavailable": "هذه السلة لم تعد متاحة. اختر سلة مسودة حالية.",
+    "categoryLoadFailed": "تعذر تحميل الفئات.",
+    "chooseCart": "اختر سلة مسودة",
+    "chooseCurrency": "اختر عملة لمقارنة الأسعار.",
+    "createAndAdd": "أنشئ السلة وأضف المنتج",
+    "currencyFilter": "العملة",
+    "invalidPriceRange": "أدخل مبلغًا ونطاقًا صالحين للعملة المختارة.",
+    "invalidQuantity": "أدخل كمية صحيحة من 1 إلى 999.",
+    "itemAddedUpdatedPrice": "تمت إضافة المنتج بسعر {{price}}، وهو السعر الحالي. راجع سلتك.",
+    "loadMore": "تحميل المزيد من المنتجات",
+    "newCartUsdOnly": "تستخدم السلال الجديدة الدولار الأمريكي. اختر سلة مسودة بعملة المنتج إذا كانت لديك واحدة.",
+    "nonUsdDraftOnly": "يدعم الدفع عبر السوق الإلكتروني الدولار الأمريكي (USD) فقط حاليًا. يمكنك حفظ هذه المنتجات في سلة مسودة بالعملة نفسها، لكن لا يمكنك إتمام شرائها عبر الإنترنت.",
+    "noCategories": "لا توجد فئات متاحة.",
+    "noRelatedProducts": "لا توجد منتجات مطابقة حاليًا.",
+    "noSelectedCart": "لم يتم اختيار سلة مسودة",
+    "priceChanged": "تغير السعر. راجع السعر المحدّث قبل الإضافة.",
+    "priceInCurrency": "الأسعار بعملة {{currency}} فقط",
+    "priceUnavailable": "السعر غير متاح",
+    "productUnavailable": "المنتج أو سعره غير متاح. راجع التفاصيل الحالية.",
+    "recommendedCount": "تم تحميل {{count}} منتجًا موصى به",
+    "refreshFailed": "تعذر تحديث المنتجات. يتم عرض آخر النتائج المحملة.",
+    "resultCount": "تم العثور على {{count}} منتجًا",
+    "resultsUnavailable": "النتائج غير متاحة بعد",
+    "reviewCount": "{{count}} مراجعات",
+    "reviewLoadFailed": "تعذر تحميل المراجعات.",
+    "reviewer": "صاحب المراجعة",
+    "searchTooShort": "أدخل حرفين على الأقل للبحث.",
+    "signInToAdd": "سجّل الدخول للإضافة",
+    "skillsLoadFailed": "تعذر تحميل مهاراتك.",
+    "verifiedPurchase": "شراء موثّق",
+    "viewProduct": "عرض {{name}}",
+    "changeCart": "تغيير السلة",
+    "subtitle": "اعثر على الأدوات والمواد والمستلزمات. قارن الأسعار بعملة واحدة وأنشئ سلة مسودة.",
+    "defaultBrowseOrder": "الافتراضي (الأكثر شيوعًا)"
+  },
+  "login": {
+    "agreementHeading": "الموافقة والتوقيع",
+    "rememberPasswordOnly": "ينطبق على تسجيل الدخول بكلمة المرور. تستخدم مفاتيح المرور الجلسة القياسية.",
+    "authenticatorCode": "رمز المصادقة",
+    "backupCode": "الرمز الاحتياطي",
+    "authenticatorPlaceholder": "رمز من 6 أرقام",
+    "backupCodePlaceholder": "رمز احتياطي من 8 أحرف",
+    "passkeyCancelled": "تم إلغاء تسجيل الدخول بمفتاح المرور. يمكنك المحاولة مرة أخرى أو استخدام كلمة المرور.",
+    "tryLater": "عدد كبير من المحاولات أو الطلبات. يُرجى المحاولة لاحقًا.",
+    "accountLocked": "هذا الحساب مقفل مؤقتًا. حاول مرة أخرى لاحقًا.",
+    "accountUnavailable": "لا يتوفر تسجيل الدخول لهذا الحساب. تواصل مع الدعم إذا كنت بحاجة إلى المساعدة."
+  },
+  "checkout": {
+    "currencyUnsupported": "يدعم الدفع في السوق الدولار الأمريكي (USD) فقط حاليًا. ارجع إلى سلتك واستخدم سلة بالدولار الأمريكي لا تحتوي إلا على منتجات مسعّرة بالدولار الأمريكي قبل بدء الدفع. لا يمكن بدء دفعة جديدة بهذه السلة."
+  },
+  "statusPage": {
+    "metaTitle": "حالة OxSteed",
+    "metaDescription": "حالة عامة مباشرة لخدمات OxSteed الأساسية وواجهات API والبنية التحتية.",
+    "brand": "حالة OxSteed",
+    "refresh": "تحديث",
+    "lastUpdated": "آخر تحديث",
+    "autoRefresh": "يتم التحديث تلقائياً كل 60 ثانية",
+    "publicOnly": "فحوصات صحة عامة فقط",
+    "endpoint": "نقطة النهاية",
+    "latency": "زمن الاستجابة",
+    "detail": "التفاصيل",
+    "needHelp": "هل تحتاج مساعدة؟",
+    "checksCount": "{{count}} فحوصات صحية عامة فقط",
+    "stateOperational": "يعمل",
+    "stateDegraded": "متدهور",
+    "stateOutage": "انقطاع",
+    "stateUnknown": "غير معروف",
+    "stateChecking": "جارٍ الفحص",
+    "detailOk": "سليم",
+    "detailAttention": "يحتاج إلى انتباه",
+    "detailHttp": "HTTP {{code}}",
+    "headlineOperationalTitle": "الأنظمة الأساسية تعمل",
+    "headlineOperationalMessage": "تستجيب جميع الفحوصات العامة أدناه بصورة طبيعية. نؤكد الإشارات المدرجة فقط.",
+    "headlineDegradedTitle": "OxSteed متدهور جزئيًا",
+    "headlineDegradedMessage": "يبلغ فحص عام واحد أو أكثر عن تراجع في الحالة.",
+    "headlineOutageTitle": "OxSteed يواجه انقطاعًا",
+    "headlineOutageMessage": "تبلغ خدمة أساسية صراحة عن انقطاع.",
+    "headlineUnknownTitle": "الحالة غير معروفة",
+    "headlineUnknownMessage": "بعض الفحوصات قديمة أو غير مهيأة أو لم تكتمل. غير المعروف لا يظهر أبدًا كأنه يعمل.",
+    "headlineCheckingTitle": "فحص أنظمة OxSteed",
+    "headlineCheckingMessage": "جارٍ تشغيل فحوصات حية الآن.",
+    "notCheckedYet": "لم يُفحص بعد",
+    "waitingFirstCheck": "في انتظار الفحص الأول.",
+    "couldNotReach": "تعذر الوصول إلى الخدمة.",
+    "checkWebLabel": "عملية الويب",
+    "checkWebDesc": "إشارة عمل خادم التطبيق",
+    "checkApiLabel": "واجهة البرمجة الأساسية",
+    "checkApiDesc": "إشارة مختصرة لصحة واجهة البرمجة الأساسية",
+    "checkDatabaseLabel": "قاعدة البيانات والذاكرة المؤقتة",
+    "checkDatabaseDesc": "إشارة اتصال قاعدة البيانات، ملخصة",
+    "checkPaymentsLabel": "المدفوعات",
+    "checkPaymentsDesc": "تهيئة مدفوعات البطاقات والدفع",
+    "checkCreditLabel": "OxSteed Credit",
+    "checkCreditDesc": "إشارة دفتر Credit والحسابات",
+    "checkVerifyLabel": "OxSteed Verify",
+    "checkVerifyDesc": "تهيئة التحقق من الهوية",
+    "checkSearchLabel": "البحث والخرائط",
+    "checkSearchDesc": "بيانات البحث وتهيئة الخرائط",
+    "checkDiskLabel": "سعة القرص",
+    "checkDiskDesc": "استخدام قرص الخادم، تحذير عند 70 بالمئة وحرج عند 85 بالمئة",
+    "poweredBy": "بدعم من OxSteed Network",
+    "localCheckNote": "هذه إشارات عامة للقراءة فقط من متصفحك وليست اختبارات شاملة. ولا تثبت نجاح كل عملية دفع أو تحقق أو طلب.",
+    "independentPage": "صفحة الحالة المستقلة",
+    "refreshing": "جارٍ تحديث الفحوصات…",
+    "staleCheck": "هذا الفحص قديم."
+  },
+  "supportInfo": {
+    "safetyGuidance": "إرشادات السلامة",
+    "expandGuidance": "افتح كل قسم للاطلاع على خطوات عملية وما يجب فعله عند حدوث مشكلة.",
+    "trustSummary": "تعرّف على كيفية عمل التحقق والتقييمات وغيرها من ميزات الثقة.",
+    "searchQuestions": "ابحث عن الأسئلة",
+    "searchPlaceholder": "ابحث بالسؤال أو الموضوع",
+    "clearSearch": "مسح البحث",
+    "stillNeedHelp": "هل ما زلت بحاجة إلى المساعدة؟",
+    "helpSummary": "تواصل مع الدعم وأرسل سؤالك أو رقم الطلب أو الوظيفة إن توفر.",
+    "browseQuestions": "تصفح الأسئلة",
+    "questionTopics": "موضوعات الأسئلة",
+    "allTopics": "جميع الموضوعات",
+    "questionCount": "الأسئلة المعروضة: {{count}}",
+    "noQuestions": "لا توجد أسئلة تطابق البحث والموضوع. جرّب البحث بعبارة أخرى.",
+    "clearFilters": "مسح عوامل التصفية",
+    "identityOverview": "نظرة عامة على الهوية",
+    "noIdentity": "لم تُسجّل هوية في OxSteed Verify بعد.",
+    "working": "جارٍ التنفيذ…",
+    "enrollmentUnavailable": "التسجيل غير متاح حاليًا.",
+    "credentialUnavailable": "إصدار بيانات الاعتماد غير متاح حاليًا.",
+    "priceUnknown": "السعر غير متاح",
+    "statusUnknown": "الحالة غير معروفة",
+    "credentialRevoked": "ملغاة",
+    "noPrintJobs": "لا توجد بطاقات قيد الانتظار لمحطاتك.",
+    "assistedSessionId": "معرّف الجلسة المدعومة",
+    "stationPrintedCard": "بطاقة عميل المحطة",
+    "credentialInvalid": "تعذّر التحقق من بيانات الاعتماد هذه.",
+    "verifySections": "أقسام التحقق",
+    "emergencyFirst": "إذا شعرت بعدم الأمان، فاتصل أولاً بخدمات الطوارئ المحلية ثم أبلغنا.",
+    "paidPrintPrice": "إعادة إصدار مدفوعة: {{amount}}، تُدفع شخصيًا في المحطة. أدخل معرّف المحطة للطلب.",
+    "stationLookupSubject": "معرّف OxSteed الخاص بالعميل",
+    "tier3ReviewPending": "تم طلب مراجعة المستوى 3. لا يتغير مستواك إلا بعد الموافقة."
+  },
+  "businessRoleDashboard": {
+    "pendingWorkspaces": "مساحات العمل المعلّقة",
+    "pendingWorkspacesHint": "هذه العضويات قيد الانتظار. افتح مركز الأعمال للتحقق من حالتها؛ لا تمنحك الوصول إلى مساحات العمل بعد."
   }
 }

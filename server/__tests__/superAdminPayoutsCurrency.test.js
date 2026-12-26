@@ -79,3 +79,36 @@ describe('getPayouts per-currency stats', () => {
     expect(statsSql).not.toMatch(/'disputed'/);
   });
 });
+
+describe('getPayouts additive stored row fields', () => {
+  const rows = [
+    { id: 'p1', amount: '1200.00', helper_payout: '1000.00', platform_fee: '200.00', currency: 'jpy', status: 'captured', payment_hold_status: 'released' },
+    { id: 'p2', amount: '9.12', helper_payout: '8.00', platform_fee: '1.12', currency: 'KWD', status: 'captured', payment_hold_status: 'held' },
+    { id: 'p3', amount: '5.00', helper_payout: '4.00', platform_fee: '1.00', currency: null, status: 'captured', payment_hold_status: null },
+  ];
+  test('preserves independent charge, hold state, actual amounts and null currency for scoped processing rows', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ total: 53 }] });
+    const res = mockRes();
+    await ctrl.getPayouts({ query: { status: 'processing', payee_id: 'payee-1', page: '2', limit: '25' } }, res);
+    expect(res.json).toHaveBeenCalledWith({ payouts: rows, stats: [], total: 53, page: 2, limit: 25 });
+    const [[listSql, listParams], [statsSql], [countSql, countParams]] = mockQuery.mock.calls;
+    expect(listSql).toMatch(/SELECT p\.id, p\.amount, p\.platform_fee, p\.helper_payout, p\.status,\s+p\.currency, p\.payment_hold_status,/);
+    expect(listSql).toMatch(/WHERE p\.helper_payout > 0 AND \(p\.status = 'captured'\) AND p\.payee_id = \$3/);
+    expect(listSql).toMatch(/ORDER BY p\.created_at DESC, p\.id DESC\s+LIMIT \$1 OFFSET \$2/);
+    expect(countSql).toMatch(/WHERE p\.helper_payout > 0 AND \(p\.status = 'captured'\) AND p\.payee_id = \$1/);
+    expect(listParams).toEqual([25, 25, 'payee-1']);
+    expect(countParams).toEqual(['payee-1']);
+    expect(statsSql).toMatch(/GROUP BY UPPER\(COALESCE\(currency, 'USD'\)\)/);
+  });
+  test('completed tab still requires the actual released hold status rather than charge status', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [rows[0]] }).mockResolvedValueOnce({ rows: [] }).mockResolvedValueOnce({ rows: [{ total: 1 }] });
+    const res = mockRes();
+    await ctrl.getPayouts({ query: { status: 'completed' } }, res);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ payouts: [rows[0]] }));
+    expect(mockQuery.mock.calls[0][0]).toMatch(/WHERE p\.helper_payout > 0 AND \(p\.payment_hold_status = 'released'\)/);
+    expect(mockQuery.mock.calls[2][0]).toMatch(/WHERE p\.helper_payout > 0 AND \(p\.payment_hold_status = 'released'\)/);
+  });
+});

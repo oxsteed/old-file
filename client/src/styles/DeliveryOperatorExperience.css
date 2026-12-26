@@ -1,0 +1,70 @@
+/* Existing guarded delivery operations body. No global PageShell/DeliveryPage edits. */
+.logistics-experience.delivery-operator-workspace {
+  display:grid; gap:var(--logistics-gap); align-content:start; min-width:0;
+  padding:clamp(18px,3vw,38px) clamp(12px,3vw,32px) 56px; overflow-wrap:anywhere;
+  color:var(--logistics-ink); background:var(--logistics-bg);
+}
+.logistics-experience.delivery-operator-workspace > * { width:min(1440px,100%); margin-inline:auto; min-width:0; }
+.delivery-operator-workspace .delivery-hero { margin-block:0; align-items:start; gap:14px; padding-block-end:var(--logistics-pad); border-block-end:1px solid var(--logistics-border); }
+.delivery-operator-workspace .delivery-hero h1 { font-weight:750; margin:5px 0 8px; font-size:clamp(1.8rem,3vw,2.5rem); }
+.delivery-operator-workspace :is(h2,h3,h4) { color:var(--logistics-ink); font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+.delivery-operator-workspace h2 { font-size:var(--logistics-section-size); }
+.delivery-operator-workspace h3 { font-size:1.06rem; margin-block:18px 8px; }
+.delivery-operator-workspace h4 { font-size:.98rem; }
+.delivery-operator-workspace p { margin:0; line-height:1.5; color:var(--logistics-muted); }
+.delivery-operator-workspace .delivery-alert--error p { color:var(--logistics-error-fg); }
+.delivery-operator-workspace .delivery-back-link { display:inline-flex; align-items:center; min-height:44px; color:var(--logistics-accent-fg); }
+.delivery-operator-workspace .delivery-panel { display:grid; min-width:0; gap:10px; border-radius:12px; padding:var(--logistics-pad); }
+.delivery-operator-workspace .delivery-operator-filter { padding:12px; }
+.delivery-operator-workspace .delivery-operator-filter .delivery-stop-grid { align-items:end; grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); }
+.delivery-operator-workspace .delivery-operator-filter .delivery-form { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.delivery-operator-workspace .delivery-operator-filter .delivery-form label { flex:1; min-width:min(100%,170px); }
+.delivery-operator-workspace .delivery-operator-nav { display:flex; flex-wrap:nowrap; gap:4px; align-items:center; justify-content:start; padding:5px; overflow-x:auto; scrollbar-width:thin; border:1px solid var(--logistics-border); border-radius:12px; background:var(--logistics-surface); }
+.delivery-operator-workspace .delivery-operator-nav :is(a,button) { flex-shrink:0; display:inline-flex; justify-content:center; align-items:center; min-height:44px; color:var(--logistics-muted); background:transparent; padding:8px 12px; border:1px solid transparent; border-radius:8px; font-weight:650; font-size:.86rem; text-decoration:none; }
+.delivery-operator-workspace .delivery-operator-nav :is(a,button):hover { color:var(--logistics-ink); background:var(--logistics-bg); }
+.delivery-operator-workspace .delivery-operator-nav button[aria-pressed=true] { color:var(--logistics-accent-fg); background:var(--logistics-accent-bg); border-color:var(--logistics-border); box-shadow:inset 0 -2px 0 var(--logistics-action); }
+.delivery-operator-workspace .delivery-operator-board { display:grid; grid-template-columns:minmax(0,1fr); gap:var(--logistics-gap); align-items:start; }
+.delivery-operator-workspace .delivery-operator-board > * { min-width:0; }
+.delivery-operator-workspace .delivery-operator-board .delivery-dispatch-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr)); gap:12px; }
+.delivery-operator-workspace .delivery-operator-board--detail { grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); }
+.delivery-operator-workspace .delivery-operator-board--detail .delivery-dispatch-grid { grid-template-columns:minmax(0,1fr); }
+.delivery-operator-workspace .delivery-job-card__topline { display:flex; flex-wrap:wrap; align-items:center; gap:10px; min-width:0; }
+.delivery-operator-workspace .delivery-job-card__topline h2 { margin:0; font-size:1.16rem; }
+.delivery-operator-workspace .delivery-review-item { min-width:0; display:grid; gap:7px; border:1px solid var(--logistics-border); border-radius:10px; background:var(--logistics-surface); padding:12px; }
+.delivery-operator-workspace .delivery-review-item :is(h4,p) { margin:0; }
+.delivery-operator-workspace .delivery-operator-detail { min-width:0; border:1px solid var(--logistics-border); border-radius:12px; background:var(--logistics-surface); padding:10px; }
+.delivery-operator-workspace .delivery-operator-detail-toolbar { display:flex; justify-content:flex-end; margin-block-end:8px; }
+.delivery-operator-workspace .delivery-operator-detail > .delivery-panel { box-shadow:none; border:0; padding:8px; }
+.delivery-operator-workspace .delivery-form-fields { display:grid; gap:10px; min-width:0; }
+.delivery-operator-workspace :is(.delivery-form-fields,article.delivery-panel) > form { display:grid; gap:10px; min-width:0; border-top:1px solid var(--logistics-border); padding-block-start:12px; }
+.delivery-operator-workspace .delivery-dispatch-actions { display:flex; justify-content:start; align-items:center; flex-wrap:wrap; gap:8px; }
+.delivery-operator-workspace .delivery-operator-nav { flex-wrap:nowrap; }
+.delivery-operator-workspace .delivery-button--danger { background:var(--logistics-error-bg); color:var(--logistics-error-fg); border-color:var(--logistics-error-fg); }
+.delivery-operator-workspace .delivery-status { white-space:normal; overflow-wrap:anywhere; border-radius:999px; max-width:100%; }
+.delivery-operator-workspace .delivery-operator-state { text-align:center; padding:22px 10px; border:1px solid var(--logistics-border); border-radius:12px; background:var(--logistics-surface); }
+.delivery-operator-workspace .delivery-table-wrap { border:1px solid var(--logistics-border); background:var(--logistics-surface); border-radius:10px; min-width:0; max-width:100%; overflow-x:auto; }
+.delivery-operator-workspace .delivery-table { min-width:600px; font-size:.85rem; }
+.delivery-operator-workspace .delivery-table :is(th,td) { padding:10px; text-align:start; vertical-align:top; font-variant-numeric:tabular-nums; color:var(--logistics-ink); }
+.delivery-operator-workspace .delivery-table th { font-weight:700; white-space:nowrap; color:var(--logistics-muted); background:var(--logistics-bg); }
+.delivery-operator-workspace .delivery-table td { overflow-wrap:anywhere; }
+.delivery-operator-workspace .delivery-field { min-width:0; }
+.delivery-operator-workspace :is(input,select,textarea,fieldset,form) { min-width:0; max-width:100%; }
+.delivery-operator-workspace label:has(input[type=checkbox]) { min-height:44px; display:flex; align-items:center; gap:8px; }
+.delivery-operator-workspace :is(button,a,input,select,summary,[tabindex]):focus-visible { outline:2px solid var(--logistics-accent-fg); outline-offset:2px; }
+.delivery-operator-workspace .delivery-timeline li::before { background:var(--logistics-action); }
+.delivery-operator-workspace .delivery-timeline time { color:var(--logistics-muted); }
+.delivery-operator-workspace .delivery-extra-list > div { display:flex; flex-wrap:wrap; gap:8px; }
+.delivery-operator-workspace [id^=dispatch-] { scroll-margin-block-start:96px; }
+.delivery-tracking-workspace .delivery-panel > .delivery-stop-grid { padding:10px; background:var(--logistics-bg); border:1px solid var(--logistics-border); border-radius:8px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.delivery-tracking-workspace .delivery-panel > .delivery-stop-grid > p { min-width:0; overflow-wrap:anywhere; margin:0; }
+.delivery-tracking-workspace .delivery-panel > .delivery-stop-grid strong { color:var(--logistics-ink); }
+@media(max-width:1000px) {
+ .delivery-operator-workspace .delivery-operator-board--detail { grid-template-columns:minmax(0,1fr); }
+ .delivery-operator-workspace .delivery-operator-board--detail .delivery-dispatch-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media(max-width:640px) {
+ .delivery-operator-workspace .delivery-operator-board .delivery-dispatch-grid,.delivery-operator-workspace .delivery-operator-filter .delivery-stop-grid,.delivery-tracking-workspace .delivery-panel > .delivery-stop-grid { grid-template-columns:minmax(0,1fr); }
+ .delivery-operator-workspace .delivery-hero .delivery-dispatch-actions { width:100%; }
+ .delivery-operator-workspace .delivery-operator-detail { padding:8px; }
+ .delivery-operator-workspace .delivery-operator-filter .delivery-form .delivery-button { flex:1 1 100%; }
+}

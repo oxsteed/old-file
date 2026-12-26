@@ -31,7 +31,7 @@ function displayDate(value, fallback) {
   return formatCreditDateTime(value, fallback);
 }
 
-export default function RestaurantCreditManager({ restaurant }) {
+export default function RestaurantCreditManager({ restaurant, onReserveSnapshot, onExposureSnapshot }) {
   const { t } = useTranslation();
   const { t: financeT } = useTranslation('common');
   const [loadError, setLoadError] = useState(false);
@@ -57,6 +57,9 @@ export default function RestaurantCreditManager({ restaurant }) {
   const [refundConfirming, setRefundConfirming] = useState(false);
   const [refundWorking, setRefundWorking] = useState(false);
   const [approval, setApproval] = useState(null);
+  const [approvalError, setApprovalError] = useState(false);
+  const [policyError, setPolicyError] = useState(false);
+  const [readRevision, setReadRevision] = useState(0);
   // D-1571: which ways customers can add money here. Loaded from the
   // top-up eligibility response; hidden until it arrives so the control
   // never shows a policy the server does not have.
@@ -91,10 +94,11 @@ export default function RestaurantCreditManager({ restaurant }) {
         if (!active) return;
         const match = (Array.isArray(rows) ? rows : []).find((row) => String(row.restaurantId) === String(restaurant.id));
         setApproval(match || null);
+        setApprovalError(false);
       })
-      .catch(() => { if (active) setApproval(null); });
+      .catch(() => { if (active) { setApproval(null); setApprovalError(true); } });
     return () => { active = false; };
-  }, [restaurant.id]);
+  }, [restaurant.id, readRevision]);
 
   // D-1571: read the current load policy and whether card checkout is
   // approved. Card and both stay disabled until approval; the server
@@ -106,10 +110,11 @@ export default function RestaurantCreditManager({ restaurant }) {
         if (!active) return;
         setLoadPolicy(data?.loadOptions?.policy || null);
         setLoadPolicyApproved(data?.eligibility?.status === 'approved');
+        setPolicyError(false);
       })
-      .catch(() => { if (active) { setLoadPolicy(null); setLoadPolicyApproved(false); } });
+      .catch(() => { if (active) { setLoadPolicy(null); setLoadPolicyApproved(false); setPolicyError(true); } });
     return () => { active = false; };
-  }, [restaurant.id]);
+  }, [restaurant.id, readRevision]);
 
   const changeLoadPolicy = async (next) => {
     if (!next || next === loadPolicy || savingPolicy) return;
@@ -289,6 +294,8 @@ export default function RestaurantCreditManager({ restaurant }) {
         </div>
       </div>
 
+      {(approvalError || policyError) && <div className="fd-finance-notice" role="alert">{financeT('merchantFinanceRedesign.approvalUnavailable')} <button type="button" className="fd-btn fd-btn-secondary" onClick={()=>setReadRevision(value=>value+1)} data-track-private>{financeT('merchantFinance.retry')}</button></div>}
+
       {approval && (approval.status === 'suspended' || approval.status === 'revoked') && (
         <div className="fd-credit-approval-banner" role="alert" data-status={approval.status}>
           <strong>
@@ -348,7 +355,7 @@ export default function RestaurantCreditManager({ restaurant }) {
             <input type="url" value={grantProofUrl} onChange={(event) => setGrantProofUrl(event.target.value)} maxLength={2000} placeholder="https://…" />
           </label>
           {grantConfirming ? (
-            <div className="fd-credit-confirm-row">
+            <div className="fd-credit-confirm-row food-finance-panel">
               <strong>{t('food.creditCenter.manager.grantConfirm', { amount: grantAmount.trim(), currency: restaurant.currency_code || 'USD', email: grantEmail.trim() })}</strong>
               <button type="button" className="fd-btn fd-btn-sm" disabled={grantWorking} onClick={submitGrant} data-track-private>{grantWorking ? t('food.creditCenter.manager.granting') : t('food.creditCenter.manager.grantYes')}</button>
               <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setGrantConfirming(false)} data-track-private>{t('food.common.cancel')}</button>
@@ -382,7 +389,7 @@ export default function RestaurantCreditManager({ restaurant }) {
             <input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} maxLength={500} placeholder={t('food.creditCenter.manager.refundReasonPlaceholder')} />
           </label>
           {refundConfirming ? (
-            <div className="fd-credit-confirm-row">
+            <div className="fd-credit-confirm-row food-finance-panel">
               <strong>{t('food.creditCenter.manager.refundConfirm', { amount: refundAmount.trim(), currency: restaurant.currency_code || 'USD', email: refundEmail.trim() || t('food.creditCenter.customerFallback') })}</strong>
               <button type="button" className="fd-btn fd-btn-sm" disabled={refundWorking} onClick={submitRefund} data-track-private>{refundWorking ? t('food.creditCenter.manager.refunding') : t('food.creditCenter.manager.refundYes')}</button>
               <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setRefundConfirming(false)} data-track-private>{t('food.common.cancel')}</button>
@@ -447,7 +454,7 @@ export default function RestaurantCreditManager({ restaurant }) {
                     <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => { setDecliningId(null); setDeclineReason(''); }} data-track-private>{t('food.common.cancel')}</button>
                   </div>
                 ) : confirmingId === request.id ? (
-                  <div className="fd-credit-confirm-row">
+                  <div className="fd-credit-confirm-row food-finance-panel">
                     <strong>{t('food.creditCenter.manager.paymentMatched')}</strong>
                     <button type="button" className="fd-btn fd-btn-sm" disabled={isWorking} onClick={() => approve(request)} data-track-private>{isWorking ? t('food.creditCenter.manager.addingCredit') : t('food.creditCenter.manager.addCreditYes')}</button>
                     <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setConfirmingId(null)} data-track-private>{t('food.common.cancel')}</button>
@@ -467,11 +474,11 @@ export default function RestaurantCreditManager({ restaurant }) {
     </section>
     {/* Phase 4: pre-purchase credit reserve. Opt-in per restaurant; issuance
         is capped at the reserve balance once the restaurant is enrolled. */}
-    <details className="fd-finance-disclosure"><summary>{financeT('merchantFinance.reserveControls')}</summary><p>{financeT('merchantFinance.reserveHint')}</p><RestaurantCreditReservePanel restaurant={restaurant} />
+    <details className="fd-finance-disclosure"><summary>{financeT('merchantFinance.reserveControls')}</summary><p>{financeT('merchantFinance.reserveHint')}</p><RestaurantCreditReservePanel restaurant={restaurant} onFinanceSnapshot={onReserveSnapshot} />
     {/* Phase 5: trial-tier credit cap + FIFO derisking. Applies to
         restaurants without a reserve row; enrolled restaurants see the
         reserve-enrolled state instead of the cap meter. */}
-    <RestaurantCreditExposurePanel restaurant={restaurant} /></details>
+    <RestaurantCreditExposurePanel restaurant={restaurant} onFinanceSnapshot={onExposureSnapshot} /></details>
     </>
   );
 }

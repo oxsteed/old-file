@@ -190,7 +190,7 @@ const REDIRECT_PATTERNS = [
   /^\/templates(?:\/.*)?$/,
   /^\/promote(?:\/.*)?$/,
   /^\/consulting$/,
-  /^\/support$/, // Same page as /support/escalation; App.jsx redirects there.
+  /^\/support$/, // Support hub (D-2948); escalation is its own route.
   /^\/business-launch-status(?:\/.*)?$/,
   /^\/franchise$/,
   /^\/investor(?:\/.*)?$/,

@@ -5,87 +5,117 @@ const registry = require('../pricing/pricingRegistry');
 const service = require('../pricing/pricingService');
 const { authenticate } = require('../middleware/auth');
 const { requireSuperAdmin } = require('../middleware/adminAuth');
+const { generalLimiter, strictLimiter } = require('../middleware/rateLimiter');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { issueAdminActionStepup, requireAdminActionStepup } = require('../middleware/adminActionStepup');
 
 function fail(res, err) {
   const status = err.code === 'pricing_two_admin_required' ? 403
+    : err.code === 'pricing_registry_unavailable' ? 503
     : /missing|not_draft|no_rollback/.test(err.code || '') ? 404 : 400;
   return res.status(status).json({ error: err.message, code: err.code || 'pricing_error' });
 }
 
-// Public registry: exact published rates (D-P1), invite-only price hidden.
-router.get('/', async (req, res) => {
-  const rules = await service.loadRules(db);
-  res.json(registry.publicRegistry(rules));
+// Public registry: exact published rates, invite-only and unpriced
+// channels omitted, only rules effective right now.
+router.get('/', generalLimiter, async (req, res) => {
+  try {
+    const rules = await service.loadRules(db);
+    res.json(registry.publicRegistry(rules));
+  } catch (err) { fail(res, err); }
 });
 
 // Public calculator quote. No snapshot: a preview is not a transaction.
-router.post('/quote', async (req, res) => {
+router.post('/quote', generalLimiter, async (req, res) => {
   try {
     const { channel, amountMinor, currency, country, paymentMethod } = req.body || {};
     res.json(await service.quoteWithDb(db, { channel, amountMinor, currency, country, paymentMethod }));
   } catch (err) { fail(res, err); }
 });
 
-// Checkout preview is the same quote engine, named for checkout callers so
-// preview, receipt and payout preview cannot drift.
-router.post('/checkout-preview', async (req, res) => {
+// Checkout preview is the same quote engine, named for checkout callers.
+router.post('/checkout-preview', generalLimiter, async (req, res) => {
   try {
     const { channel, amountMinor, currency, country, paymentMethod } = req.body || {};
     res.json(await service.quoteWithDb(db, { channel, amountMinor, currency, country, paymentMethod }));
   } catch (err) { fail(res, err); }
 });
 
-// Immutable snapshot for a real subject (booking, order, verification,
-// station transaction). Authenticated; snapshots are never updated.
-router.post('/quotes', authenticate, async (req, res) => {
+const SNAPSHOT_SUBJECT_TYPES = new Set([
+  'booking', 'order', 'food_order', 'retail_order', 'verification',
+  'station_transaction', 'consulting_session', 'delivery', 'qr_payment',
+]);
+
+// Immutable snapshot for a real subject. Authenticated, rate-limited,
+// subject type allowlisted, quote always recomputed server-side so a
+// client cannot snapshot a price OxSteed never quoted.
+router.post('/quotes', authenticate, strictLimiter, rejectImpersonated, async (req, res) => {
   try {
     const { channel, amountMinor, currency, country, paymentMethod, subjectType, subjectId } = req.body || {};
+    if (!SNAPSHOT_SUBJECT_TYPES.has(subjectType) || !subjectId || String(subjectId).length > 128) {
+      return res.status(400).json({ error: 'A valid subjectType and subjectId are required', code: 'pricing_invalid_subject' });
+    }
     const quote = await service.quoteWithDb(db, { channel, amountMinor, currency, country, paymentMethod });
     const row = await service.snapshotQuote(db, {
-      quote, subjectType, subjectId, createdBy: req.user && req.user.id,
+      quote, subjectType, subjectId: String(subjectId), createdBy: req.user && req.user.id,
     });
-    res.status(201).json({ id: row.id, quote });
-  } catch (err) { fail(res, err); }
+    return res.status(201).json({ id: row.id, quote });
+  } catch (err) { return fail(res, err); }
 });
 
-// Admin registry: draft, two-admin approval, rollback draft, audit, impact.
+// Admin registry: draft, two-admin approval, rollback draft, audit,
+// impact. Mutations carry the same bar as fee_config changes: super
+// admin, no impersonation, fresh fee_config_update step-up, plus a
+// second admin approver for activation.
 router.get('/admin/rules', requireSuperAdmin, async (req, res) => {
-  const status = ['active', 'draft', 'superseded'].includes(req.query.status)
-    ? req.query.status : 'active';
-  res.json({ rules: await service.loadRules(db, { status }) });
-});
-router.post('/admin/drafts', requireSuperAdmin, async (req, res) => {
   try {
-    const { channel, changes, effectiveFrom } = req.body || {};
-    const draft = await service.createDraft(db, {
-      channel, changes, effectiveFrom, createdBy: req.user && req.user.id,
-    });
-    const impact = service.impactPreview({
-      currentRules: await service.loadRules(db), draftRule: draft,
-    });
-    res.status(201).json({ draft, impact });
+    const status = ['active', 'draft', 'superseded'].includes(req.query.status)
+      ? req.query.status : null;
+    res.json({ rules: await service.loadRules(db, { status }) });
   } catch (err) { fail(res, err); }
 });
-router.post('/admin/drafts/:id/approve', requireSuperAdmin, async (req, res) => {
-  try {
-    res.json({ rule: await service.approveDraft(db, {
-      ruleId: req.params.id, approvedBy: req.user && req.user.id,
-    }) });
-  } catch (err) { fail(res, err); }
-});
-router.post('/admin/rollback', requireSuperAdmin, async (req, res) => {
-  try {
-    res.status(201).json({ draft: await service.rollback(db, {
-      channel: (req.body || {}).channel, actorId: req.user && req.user.id,
-    }) });
-  } catch (err) { fail(res, err); }
-});
+router.post('/admin/stepup-challenges', requireSuperAdmin, strictLimiter, rejectImpersonated,
+  issueAdminActionStepup('fee_config_update'));
+router.post('/admin/drafts', requireSuperAdmin, strictLimiter, rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'), async (req, res) => {
+    try {
+      const { channel, changes, effectiveFrom } = req.body || {};
+      const draft = await service.createDraft(db, {
+        channel, changes, effectiveFrom, createdBy: req.user && req.user.id,
+      });
+      const impact = service.impactPreview({
+        currentRules: await service.loadRules(db), draftRule: draft,
+      });
+      res.status(201).json({ draft, impact });
+    } catch (err) { fail(res, err); }
+  });
+router.post('/admin/drafts/:id/approve', requireSuperAdmin, strictLimiter, rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'), async (req, res) => {
+    try {
+      res.json({ rule: await service.approveDraft(db, {
+        ruleId: req.params.id, approvedBy: req.user && req.user.id,
+      }) });
+    } catch (err) { fail(res, err); }
+  });
+router.post('/admin/rollback', requireSuperAdmin, strictLimiter, rejectImpersonated,
+  requireAdminActionStepup('fee_config_update'), async (req, res) => {
+    try {
+      const { channel, country, currency } = req.body || {};
+      res.status(201).json({ draft: await service.rollback(db, {
+        channel, country: country || null, currency: currency || null,
+        actorId: req.user && req.user.id,
+      }) });
+    } catch (err) { fail(res, err); }
+  });
 router.get('/admin/audit', requireSuperAdmin, async (req, res) => {
   try {
     const { rows } = await db.query(
       'SELECT * FROM pricing_rule_audit ORDER BY created_at DESC LIMIT 100');
     res.json({ audit: rows });
-  } catch { res.json({ audit: [] }); }
+  } catch {
+    // Never render a false-empty audit log for a money registry.
+    res.status(503).json({ error: 'Pricing audit log is unavailable', code: 'pricing_audit_unavailable' });
+  }
 });
 
 module.exports = router;

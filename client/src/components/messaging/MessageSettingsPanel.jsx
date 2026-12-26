@@ -3,7 +3,9 @@ import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { TRANSLATE_LANGUAGES } from './messageKeyboardNav';
+import NotificationSettingsPanel from './NotificationSettingsPanel';
 import './MsgA11y.css';
+import SectionLoadError from '../SectionLoadError';
 
 /**
  * Slice I (items 83, 84, 85): message settings panel.
@@ -16,8 +18,11 @@ export default function MessageSettingsPanel({
   open = false,
   onClose,
   conversationId = null,
+  showInboxNotifications = false,
   displayPrefs,
   onDisplayPrefsChange,
+  displayPrefsError = false,
+  onRetryDisplayPrefs = null,
   translatePrefs = null,
   onTranslatePrefsChange,
 }) {
@@ -25,6 +30,8 @@ export default function MessageSettingsPanel({
   const [translate, setTranslate] = useState(translatePrefs || { targetLanguage: 'auto', translateAll: false });
   const [translateSaving, setTranslateSaving] = useState(false);
   const [translateError, setTranslateError] = useState('');
+  const [translateLoadError, setTranslateLoadError] = useState(false);
+  const [translateRetry, setTranslateRetry] = useState(0);
 
   useEffect(() => {
     if (!open || !conversationId) return undefined;
@@ -32,15 +39,25 @@ export default function MessageSettingsPanel({
     setTranslateError('');
     api.get(`/messages/conversations/${conversationId}/translate-prefs`)
       .then(({ data }) => {
-        if (!cancelled && data?.prefs) setTranslate(data.prefs);
+        if (!cancelled && data?.prefs) { setTranslate(data.prefs); setTranslateLoadError(false); }
       })
-      .catch(() => { if (!cancelled) setTranslateError(t('msgA11y.translatePrefsFailed')); });
+      .catch(() => { if (!cancelled) setTranslateLoadError(true); });
     return () => { cancelled = true; };
-  }, [open, conversationId, t]);
+  }, [open, conversationId, t, translateRetry]);
 
   useEffect(() => {
     if (translatePrefs) setTranslate(translatePrefs);
   }, [translatePrefs]);
+
+  // The panel is a dialog: Escape closes it, like the backdrop click.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') onClose?.();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -74,7 +91,13 @@ export default function MessageSettingsPanel({
   };
 
   return (
-    <section className="msg-a11y-settings" role="dialog" aria-label={t('msgA11y.settingsTitle')}>
+    <div
+      className="msg-a11y-settings-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
+    <section className="msg-a11y-settings" role="dialog" aria-modal="true" aria-label={t('msgA11y.settingsTitle')}>
       <div className="msg-a11y-settings-head">
         <h2>{t('msgA11y.settingsTitle')}</h2>
         <button
@@ -88,12 +111,20 @@ export default function MessageSettingsPanel({
         </button>
       </div>
 
+      {showInboxNotifications && (
+        <fieldset className="msg-a11y-settings-group">
+          <legend>{t('msgNotify.notifications')}</legend>
+          <NotificationSettingsPanel mode="inbox" embedded />
+        </fieldset>
+      )}
+
       <fieldset className="msg-a11y-settings-group">
         <legend>{t('msgA11y.displayTitle')}</legend>
         <label className="msg-a11y-toggle">
           <input
             type="checkbox"
             checked={Boolean(prefs.largerText)}
+            disabled={displayPrefsError}
             onChange={() => toggleDisplay('largerText')} data-track-private
           />
           <span>{t('msgA11y.largerText')}</span>
@@ -102,6 +133,7 @@ export default function MessageSettingsPanel({
           <input
             type="checkbox"
             checked={Boolean(prefs.highContrastBubbles)}
+            disabled={displayPrefsError}
             onChange={() => toggleDisplay('highContrastBubbles')} data-track-private
           />
           <span>{t('msgA11y.highContrast')}</span>
@@ -110,11 +142,13 @@ export default function MessageSettingsPanel({
           <input
             type="checkbox"
             checked={Boolean(prefs.reducedMotion)}
+            disabled={displayPrefsError}
             onChange={() => toggleDisplay('reducedMotion')} data-track-private
           />
           <span>{t('msgA11y.reducedMotion')}</span>
         </label>
         <p className="msg-a11y-settings-hint">{t('msgA11y.displayHint')}</p>
+        {displayPrefsError ? <SectionLoadError compact onRetry={onRetryDisplayPrefs} /> : null}
       </fieldset>
 
       {conversationId && (
@@ -127,7 +161,7 @@ export default function MessageSettingsPanel({
             id="msg-a11y-translate-lang"
             className="msg-a11y-select"
             value={translate.targetLanguage || 'auto'}
-            disabled={translateSaving}
+            disabled={translateSaving || translateLoadError}
             onChange={(event) => saveTranslate({ ...translate, targetLanguage: event.target.value })}
           >
             {TRANSLATE_LANGUAGES.map((entry) => (
@@ -138,15 +172,17 @@ export default function MessageSettingsPanel({
             <input
               type="checkbox"
               checked={Boolean(translate.translateAll)}
-              disabled={translateSaving}
+              disabled={translateSaving || translateLoadError}
               onChange={(event) => saveTranslate({ ...translate, translateAll: event.target.checked })} data-track-private
             />
             <span>{t('msgA11y.translateAll')}</span>
           </label>
           <p className="msg-a11y-settings-hint">{t('msgA11y.translateAllHint')}</p>
+          {translateLoadError ? <SectionLoadError compact onRetry={() => setTranslateRetry((n) => n + 1)} /> : null}
           {translateError && <p className="msg-a11y-settings-error" role="alert">{translateError}</p>}
         </fieldset>
       )}
     </section>
+    </div>
   );
 }

@@ -244,10 +244,12 @@ function toCalendarBooking(row) {
     siteContactName: row.site_contact_name || null,
     siteContactPhone: row.site_contact_phone || null,
     siteContactUserId: row.site_contact_user_id || null,
-    statusToken: row.status_token || null,
+    // D-2860: stored links are hashes and are never read back. Reads
+    // carry on-file flags only; the plaintext is shown once at create,
+    // replacement, renewal, or alternate delivery.
+    statusTokenOnFile: Boolean(row.status_token),
+    recipientTokenOnFile: Boolean(row.recipient_token),
     // G-6/G-7: recipient consent state and the shared 7-day link expiry.
-    // The recipient invite token itself is never in the read shape: only
-    // the booker sees it (create response / booker read in the controller).
     recipientConsentStatus: row.recipient_consent_status || 'pending',
     recipientConsentedAt: row.recipient_consented_at || null,
     statusTokenExpiresAt: row.status_token_expires_at || null,
@@ -471,12 +473,11 @@ async function listIncomingForProvider(providerUserId, { status, statuses } = {}
       continue;
     }
     const mapped = toCalendarBooking({ ...row, ...maybeExpired });
-    // G6R-N1: the public status token is the site-contact credential;
-    // no provider inbox row carries it. Phones ride only on full-scope
+    // D-2860/G6R-N1: no provider inbox row carries a usable status
+    // link (the read shape is on-file flags only). Phones ride only on full-scope
     // business rows (or the helper's own non-business bookings); an
     // assigned member without bookings.manage/jobs.view_all gets the
     // visit without customer, recipient, or site-contact phones.
-    mapped.statusToken = null;
     const fullScopeBusiness = mapped.businessId != null
       && businessIds.map(String).includes(String(mapped.businessId));
     if (mapped.businessId != null && !fullScopeBusiness) {

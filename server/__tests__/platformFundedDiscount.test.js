@@ -18,22 +18,22 @@ test('helper net is identical with or without the discount', () => {
   });
   expect(discount.appliedCreditCents).toBe(500);
   expect(discount.chargeCents).toBe(9500);
-  // Platform fee was max(500, 7.1% of 10000 = 710) = 710; platform nets 210.
+  // Platform fee is 7.1% of 10000 = 710; platform nets 210.
   expect(discount.applicationFeeCents).toBe(210);
   // Helper nets: 9500 - 210 = 9290 = 10000 - 710 (same as no discount).
   expect(discount.chargeCents - discount.applicationFeeCents).toBe(raw - platformFeeCents);
 });
 
 test('discount is capped at the platform fee so the platform never goes negative', () => {
-  const raw = 2000; // $20 job: fee = max(500, 142) = 500
+  const raw = 2000; // $20 job: fee = 7.1% = 142 (above the $1 minimum)
   const { platformFeeCents, applicationFeeCents } = grossFees(raw);
   const discount = applyPlatformFundedDiscount({
     rawJobValueCents: raw, availableCreditCents: 900,
     platformFeeCents, applicationFeeCents,
   });
-  expect(discount.appliedCreditCents).toBe(500);
+  expect(discount.appliedCreditCents).toBe(142);
   expect(discount.applicationFeeCents).toBe(0);
-  expect(discount.chargeCents).toBe(1500);
+  expect(discount.chargeCents).toBe(1858);
 });
 
 test('charge never drops below the $0.50 Stripe minimum', () => {

@@ -56,9 +56,9 @@ describeDatabase('customer360 unified event log', () => {
       `INSERT INTO user_login_history (user_id, ip_address, user_agent, country_code, success) VALUES ($1, '203.0.113.9', 'jest', 'HT', true)`,
       [customer]);
     const { rows: [ticket] } = await pool.query(
-      `INSERT INTO support_tickets (user_id, name, email, status) VALUES ($1, 'Ana', 'ana@example.invalid', 'open') RETURNING id`, [customer]);
-    await pool.query(`UPDATE support_tickets SET status = 'waiting_user', updated_at = clock_timestamp() WHERE id = $1`, [ticket.id]);
-    await pool.query(`UPDATE support_tickets SET status = 'open', updated_at = clock_timestamp() WHERE id = $1`, [ticket.id]);
+      `INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, status) VALUES ($1, 'Ana', 'ana@example.invalid', 'Help', 'open') RETURNING id`, [customer]);
+    await pool.query(`UPDATE support_conversations SET status = 'waiting_for_customer', updated_at = clock_timestamp() WHERE id = $1`, [ticket.id]);
+    await pool.query(`UPDATE support_conversations SET status = 'open', updated_at = clock_timestamp() WHERE id = $1`, [ticket.id]);
     await audit.logAdminAction({
       adminId: admin, action: 'user_role_changed', targetType: 'user', targetId: customer,
       before: { role: 'customer', email: 'old@example.invalid' }, after: { role: 'helper', email: 'new@example.invalid' },
@@ -69,7 +69,7 @@ describeDatabase('customer360 unified event log', () => {
     const { rows } = await pool.query(
       `SELECT source, event_type, actor_type, entity_type, entity_id, changes FROM customer_events WHERE customer_id = $1 ORDER BY id`, [customer]);
     const types = rows.map((r) => r.event_type);
-    expect(types).toEqual(expect.arrayContaining(['login.succeeded', 'support_ticket.open', 'support_ticket.waiting_user', 'admin.user_role_changed']));
+    expect(types).toEqual(expect.arrayContaining(['login.succeeded', 'support_ticket.open', 'support_ticket.waiting_for_customer', 'admin.user_role_changed']));
     // Re-entering "open" is a second, separate event.
     expect(types.filter((t) => t === 'support_ticket.open')).toHaveLength(2);
     const roleChange = rows.find((r) => r.event_type === 'admin.user_role_changed');
@@ -103,13 +103,13 @@ describeDatabase('customer360 unified event log', () => {
 
   test('backfill records untracked entities once and skips ones with history', async () => {
     const quiet = await createUser('customer');
-    await pool.query('ALTER TABLE support_tickets DISABLE TRIGGER support_tickets_customer_event');
+    await pool.query('ALTER TABLE support_conversations DISABLE TRIGGER support_conversations_customer_event');
     let legacy;
     try {
       ({ rows: [legacy] } = await pool.query(
-        `INSERT INTO support_tickets (user_id, name, email, status) VALUES ($1, 'Q', 'q@example.invalid', 'resolved') RETURNING id`, [quiet]));
+        `INSERT INTO support_conversations (customer_id, guest_name, guest_email, subject, status) VALUES ($1, 'Q', 'q@example.invalid', 'Help', 'resolved') RETURNING id`, [quiet]));
     } finally {
-      await pool.query('ALTER TABLE support_tickets ENABLE TRIGGER support_tickets_customer_event');
+      await pool.query('ALTER TABLE support_conversations ENABLE TRIGGER support_conversations_customer_event');
     }
     const before = await pool.query('SELECT COUNT(*)::int AS n FROM customer_events WHERE customer_id = $1', [customer]);
     await pool.query(`DELETE FROM customer_event_ingest_cursors WHERE source = 'support'`);
@@ -162,7 +162,7 @@ describeDatabase('customer360 unified event log', () => {
     expect(now.state.status).toBe('open');
     expect(now.steps).toHaveLength(3);
     const early = await events.replay(customer, { entityType: 'support_ticket', entityId: t.entity_id, at: now.steps[1].occurredAt }, ['support']);
-    expect(early.state.status).toBe('waiting_user');
+    expect(early.state.status).toBe('waiting_for_customer');
     const denied = await events.replay(customer, { entityType: 'support_ticket', entityId: t.entity_id }, ['login']);
     expect(denied.steps).toHaveLength(0);
 

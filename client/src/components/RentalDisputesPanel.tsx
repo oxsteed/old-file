@@ -9,6 +9,7 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { toolRentalsApi } from '../api/toolRentals';
 import { formatRentalMoney } from '../utils/toolRentalMoney';
+import SectionLoadError from './SectionLoadError';
 
 export default function RentalDisputesPanel({ booking, isOwner, currentUserId, onChanged }) {
   const { t } = useTranslation();
@@ -24,13 +25,15 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
   const [reports, setReports] = useState([]);
   const [reportPhotoCounts, setReportPhotoCounts] = useState({});
 
+  const [loadError, setLoadError] = useState(false);
   const load = async () => {
     try {
       const [c, e, ops] = await Promise.all([
-        toolRentalsApi.getDamageClaims(booking.id).catch(() => ({ claims: [] })),
-        toolRentalsApi.getEscalations(booking.id).catch(() => ({ escalations: [] })),
-        toolRentalsApi.getEquipmentBooking(booking.id).catch(() => null),
+        toolRentalsApi.getDamageClaims(booking.id),
+        toolRentalsApi.getEscalations(booking.id),
+        toolRentalsApi.getEquipmentBooking(booking.id),
       ]);
+      setLoadError(false);
       setClaims(c.claims || []);
       setEscalations(e.escalations || []);
       if (ops) {
@@ -41,7 +44,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
         }
         setReportPhotoCounts(counts);
       }
-    } catch { /* disputes unavailable; the panel stays empty */ }
+    } catch { setLoadError(true); }
     setLoaded(true);
   };
 
@@ -239,6 +242,13 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
   );
 
   if (!loaded) return null;
+  if (loadError && !claims.length && !escalations.length) {
+    return (
+      <div className="booking-card-note" data-testid={`booking-disputes-${booking.id}`}>
+        <SectionLoadError compact onRetry={load} />
+      </div>
+    );
+  }
   const showPanel = claims.length > 0 || escalations.length > 0 || claimable || depositAckPending;
   if (!showPanel) {
     return (
@@ -251,6 +261,7 @@ export default function RentalDisputesPanel({ booking, isOwner, currentUserId, o
   return (
     <div className="booking-card-note" data-testid={`booking-disputes-${booking.id}`}>
       <h4>{t('toolRentals.damageClaimTitle') || 'Damage claims & support'}</h4>
+      {loadError ? <SectionLoadError compact onRetry={load} /> : null}
       {claims.map((claim) => {
         const isFiler = String(claim.filed_by) === String(currentUserId);
         const draft = resolveDraft[claim.id] || { decision: 'agreed', amount: '', reason: '' };

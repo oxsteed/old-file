@@ -13,7 +13,7 @@ import './StatementSearch.css';
 // the scope note, e.g. `<StatementSearch />`. The component takes no props:
 // it queries GET /api/statements/search, which only returns statements the
 // signed-in user is authorized to see.
-export default function StatementSearch() {
+export default function StatementSearch({ compact = false }) {
   const { t, i18n } = useTranslation('credit');
   const text = (key, options = {}) => t(`statements.${key}`, options);
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split(/[-_]/)[0];
@@ -68,9 +68,9 @@ export default function StatementSearch() {
   const total = result?.total || 0;
 
   return (
-    <section className="stmt-search" aria-labelledby="stmt-search-heading">
+    <section className={`stmt-search${compact ? ' stmt-search--compact' : ''}`} aria-labelledby="stmt-search-heading">
       <h2 id="stmt-search-heading">{text('search.title')}</h2>
-      <p>{text('search.description')}</p>
+      {!compact && <p>{text('search.description')}</p>}
       <form className="stmt-search-form" onSubmit={onSubmit} role="search">
         <label className="stmt-sr-only" htmlFor="stmt-search-input">{text('search.title')}</label>
         <input
@@ -86,7 +86,7 @@ export default function StatementSearch() {
           <Search size={16} aria-hidden="true" />{text('search.submit')}
         </button>
       </form>
-      <p id="stmt-search-help" className="stmt-search-help">{text('search.description')}</p>
+      <p id="stmt-search-help" className={compact ? 'stmt-sr-only' : 'stmt-search-help'}>{text('search.description')}</p>
 
       {status === 'searching' && <p role="status">{text('search.searching')}</p>}
       {status === 'error' && <p role="alert" className="stmt-search-error">{text('search.error')}</p>}

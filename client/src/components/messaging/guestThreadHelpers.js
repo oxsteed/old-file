@@ -145,6 +145,21 @@ function dayKeyOf(value) {
 // D-1649: date separators for the guest thread, same grouping the signed-in
 // thread renders. Messages with no usable timestamp join the open group
 // instead of starting a separator with no date.
+/**
+ * The one append path for a message arriving in the guest thread. A sent
+ * reply reaches the panel twice: the socket echo of the user's own message
+ * and the POST response. Both must land through here so the second arrival
+ * is dropped by id instead of rendering a duplicate bubble (live check
+ * 2026-12-24: one Send click showed the message twice whenever the echo
+ * won the race). Messages without an id always append.
+ */
+export function appendGuestMessage(prev, msg) {
+  const list = Array.isArray(prev) ? prev : [];
+  if (!msg) return list;
+  if (msg.id != null && list.some((m) => String(m?.id) === String(msg.id))) return list;
+  return [...list, msg];
+}
+
 export function groupGuestMessagesByDay(messages) {
   const groups = [];
   for (const m of Array.isArray(messages) ? messages : []) {

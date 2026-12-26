@@ -6,6 +6,8 @@ const logger = require('../utils/logger');
 // (generateOTP only has a function-scoped one).
 const crypto = require('crypto');
 const { isPracticeMode } = require('../practice/runtime');
+const { hashLowEntropyCode, lowEntropyCodeCandidates } = require('../security/bearerTokens');
+const { userContactColumns } = require('../security/contactFields');
 
 const client = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
@@ -335,8 +337,9 @@ async function requestPhoneVerification(userId, phoneNumber) {
     }
 
     const otp = generateOTP();
-    // Audit fix: hash the OTP before storing. Never store plaintext OTPs.
-    const otpHash = crypto.createHash('sha256').update(otp).digest('hex');
+    // D-2641: HMAC under a server secret; a bare hash of a 6-digit code
+    // is enumerable offline after any database read. Fail closed.
+    const otpHash = hashLowEntropyCode(otp);
 
     // Upsert verification token
     await pool.query(
@@ -362,15 +365,13 @@ async function requestPhoneVerification(userId, phoneNumber) {
 // Verify phone with OTP
 async function verifyPhoneWithOTP(userId, otp) {
   try {
-    // Audit fix: hash the input OTP to compare against the stored hash.
-    const otpHash = crypto.createHash('sha256').update(String(otp)).digest('hex');
     const result = await pool.query(
       `SELECT id, phone_number FROM sms_opt_in_tokens
        WHERE user_id = $1
-         AND token = $2
+         AND token = ANY($2::text[])
          AND verified = FALSE
          AND expires_at > CURRENT_TIMESTAMP`,
-      [userId, otpHash]
+      [userId, lowEntropyCodeCandidates(otp)]
     );
 
     if (!result.rows.length) {
@@ -387,11 +388,16 @@ async function verifyPhoneWithOTP(userId, otp) {
       [userId, phone_number]
     );
 
+    // D-3101: the verified number becomes canonical phone +
+    // phone_number together, dual-written through the helper.
+    const contact = userContactColumns(userId, { phone: phone_number });
     await pool.query(
       `UPDATE users
-       SET phone_number = $1, phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
+       SET phone = $1, phone_number = $1,
+           phone_encrypted = $3, phone_blind_index = $4,
+           phone_verified = TRUE, phone_verified_at = CURRENT_TIMESTAMP
        WHERE id = $2`,
-      [phone_number, userId]
+      [contact.phone, userId, contact.phone_encrypted, contact.phone_blind_index]
     );
 
     logger.info('Phone number verified', { userId, maskedPhone: maskPhoneNumber(phone_number) });

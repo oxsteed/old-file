@@ -1,264 +1,104 @@
-import React, { useEffect, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import {
-  adminListWarehouses, adminCreateWarehouse,
-  adminListReceipts, adminReceiveInventory, adminReconcileReceipt,
-} from '../../../api/logistics';
+import React,{useCallback,useState} from 'react';
+import {useTranslation} from 'react-i18next';
+import {adminListWarehouses,adminCreateWarehouse,adminListReceipts,adminReceiveInventory,adminReconcileReceipt} from '../../../api/logistics';
 import toast from 'react-hot-toast';
-import '../../../styles/logistics/LogisticsHomePage.css';
-import '../../../styles/logistics/LogisticsWorkspaces.css';
-import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import LogisticsModal from '../../../components/logistics/LogisticsModal';
-import LogisticsStatusPill from '../../../components/logistics/LogisticsStatusPill';
-
-export default function WarehousesAdmin() {
-  const { t } = useTranslation();
-  const [tab, setTab]             = useState('warehouses');
-  const [warehouses, setWarehouses] = useState([]);
-  const [receipts, setReceipts]   = useState([]);
-  const [loading, setLoading]     = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [showForm, setShowForm]   = useState(false);
-  const [form, setForm]           = useState({ name:'', country:'', city:'', address:'', contact_name:'', contact_email:'', capacity_cbm:'', notes:'' });
-  const [receiptModal, setReceiptModal] = useState(null);
-  const [receiveForm, setReceiveForm] = useState({ received_qty:'', shortage_qty:'', damaged_qty:'', notes:'' });
-  const [saving, setSaving]       = useState(false);
-
-  const load = () => {
-    setLoading(true);
-    setLoadError(null);
-    Promise.all([adminListWarehouses(), adminListReceipts({})])
-      .then(([wRes, rRes]) => {
-        setWarehouses(wRes.data||[]);
-        setReceipts(rRes.data||[]);
-      }).catch((err) => setLoadError(err)).finally(() => setLoading(false));
-  };
-  useEffect(() => { load(); }, []);
-
-  const createWarehouse = async () => {
-    if (!form.name || !form.country) { toast.error(t('adminWarehouses.nameCountryRequired')); return; }
-    setSaving(true);
-    try {
-      await adminCreateWarehouse(form);
-      toast.success(t('adminWarehouses.warehouseCreated'));
-      setShowForm(false);
-      load();
-    } catch (err) { toast.error(err.message); }
-    finally { setSaving(false); }
-  };
-
-  const doReceive = async () => {
-    if (!receiveForm.received_qty) { toast.error(t('adminWarehouses.enterReceivedQty')); return; }
-    setSaving(true);
-    try {
-      await adminReceiveInventory(receiptModal.id, receiveForm);
-      toast.success(t('adminWarehouses.inventoryReceived'));
-      setReceiptModal(null);
-      load();
-    } catch (err) { toast.error(err.response?.data?.message || err.message); }
-    finally { setSaving(false); }
-  };
-
-  const [reconcileTarget, setReconcileTarget] = useState(null);
-
-  const doReconcile = async (notes) => {
-    try {
-      await adminReconcileReceipt(reconcileTarget, { notes });
-      toast.success(t('adminWarehouses.receiptReconciled'));
-      setReconcileTarget(null);
-      load();
-    } catch (err) { throw new Error(err.response?.data?.message || err.message || t('adminWarehouses.reconcileFailed')); }
-  };
-
-  const set = (k, v) => setForm(f=>({...f,[k]:v}));
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <div style={{ display:'flex', justifyContent:'space-between', flexWrap:'wrap', gap:'1rem' }}>
-          <div>
-            <h1 className="lx-page-title">{t('adminWarehouses.title')}</h1>
-            <p className="lx-page-sub">{t('adminWarehouses.subtitle')}</p>
-          </div>
-          {tab === 'warehouses' && (
-            <button className="lx-btn-primary" onClick={() => setShowForm(s=>!s)}>{t('adminWarehouses.addWarehouse')}</button>
-          )}
-        </div>
-      </div>
-
-      {/* Tabs */}
-      <div style={{ display:'flex', gap:'.25rem', borderBottom:'2px solid var(--color-border)', marginBottom:'1.5rem' }}>
-        {['warehouses','receipts'].map(tabKey => (
-          <button key={tabKey} onClick={() => setTab(tabKey)} style={{
-            padding:'.6rem 1.25rem', border:'none', background:'none',
-            fontWeight: tab===tabKey ? 700 : 500, color: tab===tabKey ? 'var(--color-primary)' : 'var(--color-text-muted)',
-            borderBottom: tab===tabKey ? '2px solid var(--color-primary)' : '2px solid transparent',
-            marginBottom:'-2px', cursor:'pointer', textTransform:'capitalize',
-          }}>{tabKey === 'warehouses' ? t('adminWarehouses.tabs.warehouses') : t('adminWarehouses.tabs.receipts')}</button>
-        ))}
-      </div>
-
-      {loading && <div className="lx-loading">{t('common.loading')}</div>}
-      {!loading && loadError && <AdminErrorState onRetry={load} />}
-
-      {/* Create warehouse form */}
-      {showForm && tab === 'warehouses' && (
-        <div className="lx-card" style={{ marginBottom:'1.5rem', border:'2px solid var(--color-primary)' }}>
-          <h3 style={{ fontWeight:700, marginBottom:'1rem' }}>{t('adminWarehouses.newWarehouse')}</h3>
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))', gap:'1rem' }}>
-            {[
-              ['name', t('adminWarehouses.form.name')],['country', t('adminWarehouses.form.country')],['city', t('adminWarehouses.form.city')],
-              ['address', t('adminWarehouses.form.address')],['contact_name', t('adminWarehouses.form.contactName')],['contact_email', t('adminWarehouses.form.contactEmail')],
-              ['capacity_cbm', t('adminWarehouses.form.capacity')],
-            ].map(([k,label]) => (
-              <div key={k} className="lx-form-group">
-                <label className="lx-label">{label}</label>
-                <input className="lx-input" value={form[k]} onChange={e => set(k, e.target.value)} />
-              </div>
-            ))}
-          </div>
-          <div className="lx-form-group">
-            <label className="lx-label">{t('adminWarehouses.form.notes')}</label>
-            <textarea className="lx-textarea" value={form.notes} onChange={e => set('notes', e.target.value)} />
-          </div>
-          <div style={{ display:'flex', gap:'.75rem' }}>
-            <button className="lx-btn-primary" onClick={createWarehouse} disabled={saving}>
-              {saving ? t('common.saving') : t('adminWarehouses.createWarehouse')}
-            </button>
-            <button className="lx-btn-secondary" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
-          </div>
-        </div>
-      )}
-
-      {tab === 'warehouses' && (
-        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))', gap:'1.25rem' }}>
-          {warehouses.map(w => (
-            <div key={w.id} className="lx-card">
-              <div style={{ fontWeight:700, fontSize:'1rem', marginBottom:'.25rem' }}>{w.name}</div>
-              <div style={{ fontSize:'.82rem', color:'var(--color-text-muted)', marginBottom:'.75rem' }}>
-                {w.city ? `${w.city}, ` : ''}{w.country}
-              </div>
-              {[
-                [t('adminWarehouses.card.contact'), w.contact_name],
-                [t('adminWarehouses.card.email'), w.contact_email],
-                [t('adminWarehouses.card.capacity'), w.capacity_cbm ? t('adminWarehouses.card.capacityValue', { value: w.capacity_cbm }) : null],
-              ].filter(([,v])=>v).map(([k,v]) => (
-                <div key={k} style={{ display:'flex', justifyContent:'space-between', fontSize:'.8rem', padding:'.2rem 0', borderBottom:'1px solid var(--color-surface-2)' }}>
-                  <span style={{ color:'var(--color-text-faint)' }}>{k}</span>
-                  <span style={{ fontWeight:600 }}>{v}</span>
-                </div>
-              ))}
-              <div style={{ marginTop:'.75rem', display:'flex', gap:'.4rem', flexWrap:'wrap' }}>
-                <span style={{ fontSize:'.72rem', background:'var(--color-surface-2)', borderRadius:999, padding:'.1rem .5rem', fontWeight:600 }}>
-                  {w.is_active ? t('adminWarehouses.card.active') : t('adminWarehouses.card.inactive')}
-                </span>
-              </div>
-            </div>
-          ))}
-          {warehouses.length === 0 && !loading && !loadError && (
-            <div className="lx-table-empty-cell">{t('adminWarehouses.noWarehousesYet')}</div>
-          )}
-        </div>
-      )}
-
-      {tab === 'receipts' && (
-        <div className="lx-table-wrap">
-          <table className="lx-table">
-            <thead>
-              <tr>
-                <th>{t('adminWarehouses.receiptsTable.reference')}</th><th>{t('adminWarehouses.receiptsTable.warehouse')}</th><th>{t('adminWarehouses.receiptsTable.expectedQty')}</th>
-                <th>{t('adminWarehouses.receiptsTable.receivedQty')}</th><th>{t('adminWarehouses.receiptsTable.shortage')}</th><th>{t('adminWarehouses.receiptsTable.damaged')}</th><th>{t('adminWarehouses.receiptsTable.status')}</th><th>{t('adminWarehouses.receiptsTable.actions')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {receipts.map(r => (
-                <tr key={r.id}>
-                  <td><code style={{ fontSize:'.78rem' }}>{r.reference}</code></td>
-                  <td style={{ fontSize:'.82rem' }}>{r.warehouse_name || r.warehouse_id}</td>
-                  <td>{r.expected_qty?.toLocaleString()}</td>
-                  <td style={{ fontWeight: r.received_qty ? 700 : 400 }}>
-                    {r.received_qty?.toLocaleString() || '—'}
-                  </td>
-                  <td style={{ color: r.shortage_qty > 0 ? 'var(--color-error)' : 'inherit', fontWeight: r.shortage_qty > 0 ? 700 : 400 }}>
-                    {r.shortage_qty > 0 ? r.shortage_qty : '—'}
-                  </td>
-                  <td style={{ color: r.damaged_qty > 0 ? 'var(--color-warning)' : 'inherit', fontWeight: r.damaged_qty > 0 ? 700 : 400 }}>
-                    {r.damaged_qty > 0 ? r.damaged_qty : '—'}
-                  </td>
-                  <td>
-                    <LogisticsStatusPill
-                      status={r.status}
-                      label={t(`logistics.status.${r.status}`, { defaultValue: r.status?.replace(/_/g,' ') || t('logistics.admin.unknownStatus') })}
-                    />
-                  </td>
-                  <td style={{ display:'flex', gap:'.4rem', flexWrap:'wrap' }}>
-                    {r.status === 'pending' && (
-                      <button className="lx-btn-primary" style={{ fontSize:'.72rem', padding:'.25rem .5rem' }}
-                        onClick={() => { setReceiptModal(r); setReceiveForm({ received_qty:'', shortage_qty:'', damaged_qty:'', notes:'' }); }}>
-                        {t('adminWarehouses.receive')}
-                      </button>
-                    )}
-                    {r.status === 'discrepancy' && (
-                      <button className="lx-btn-secondary" style={{ fontSize:'.72rem', padding:'.25rem .5rem' }}
-                        onClick={() => setReconcileTarget(r.id)}>
-                        {t('adminWarehouses.reconcile')}
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {receipts.length === 0 && !loading && !loadError && (
-                <tr><td colSpan={8} className="lx-table-empty-cell">{t('adminWarehouses.noReceipts')}</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <LogisticsModal
-        open={!!receiptModal}
-        title={receiptModal && t('adminWarehouses.receiveModal.title', { reference: receiptModal.reference })}
-        onClose={() => setReceiptModal(null)}
-      >
-        {receiptModal && (
-          <>
-            <div style={{ fontSize:'.82rem', color:'var(--color-text-muted)', marginBottom:'1rem' }}>
-              {t('adminWarehouses.receiveModal.expectedText', { qty: receiptModal.expected_qty?.toLocaleString() })}
-            </div>
-            {['received_qty','shortage_qty','damaged_qty'].map(k => (
-              <div key={k} className="lx-form-group">
-                <label className="lx-label">{t(`adminWarehouses.receiveModal.fields.${k}`)}</label>
-                <input type="number" className="lx-input" value={receiveForm[k]}
-                  onChange={e => setReceiveForm(f=>({...f,[k]:e.target.value}))} />
-              </div>
-            ))}
-            <div className="lx-form-group">
-              <label className="lx-label">{t('adminWarehouses.receiveModal.notes')}</label>
-              <textarea className="lx-textarea" rows={2} value={receiveForm.notes}
-                onChange={e => setReceiveForm(f=>({...f,notes:e.target.value}))} />
-            </div>
-            <div style={{ display:'flex', gap:'.75rem' }}>
-              <button className="lx-btn-primary" onClick={doReceive} disabled={saving}>
-                {saving ? t('common.saving') : t('adminWarehouses.receiveModal.confirmReceipt')}
-              </button>
-              <button className="lx-btn-secondary" onClick={() => setReceiptModal(null)}>{t('common.cancel')}</button>
-            </div>
-          </>
-        )}
-      </LogisticsModal>
-
-      <ConfirmDialog
-        open={reconcileTarget != null}
-        title={t('adminWarehouses.reconcileDialog.title')}
-        message={t('adminWarehouses.reconcileDialog.message')}
-        requireReason
-        reasonLabel={t('adminWarehouses.reconcileDialog.reasonLabel')}
-        reasonPlaceholder={t('adminWarehouses.reconcileDialog.reasonPlaceholder')}
-        confirmLabel={t('adminWarehouses.reconcile')}
-        onConfirm={doReconcile}
-        onClose={() => setReconcileTarget(null)}
-      />
-    </div>
-  );
+import {ROOT,ScopedAdmin,Header,ReadState,Table,Status,ScopeCount,PageControls,Notice,operationsWrite,useRows,useWarehouseCapability,useWrite,number,intQty,PAGE} from './FulfillmentAdminShared';
+const defaultWarehouse=()=>({code:'',name:'',country:'',city:'',address:'',contact_name:'',contact_email:'',total_sqft:'',notes:''});
+const defaultReceipt=()=>({received_qty:'',shortage_qty:'',damaged_qty:'',notes:''});
+export default function WarehousesAdmin(){return <ScopedAdmin component={Warehouses}/>;}
+function Warehouses({scope,user}){
+ const {t,i18n}=useTranslation();const tx=k=>t('adminWarehouses.'+k);
+ const [tab,setTab]=useState('warehouses'),[page,setPage]=useState(0),[showForm,setShowForm]=useState(false),[form,setForm]=useState(defaultWarehouse),[receiptModal,setReceiptModal]=useState(null),[receiveForm,setReceiveForm]=useState(defaultReceipt),[reconcileTarget,setReconcileTarget]=useState(null),[success,setSuccess]=useState('');
+ const warehousesLoader=useCallback(()=>adminListWarehouses(),[]);
+ const receiptsLoader=useCallback(()=>adminListReceipts({limit:PAGE,offset:page*PAGE}),[page]);
+ const warehouses=useRows(scope,warehousesLoader),receipts=useRows(JSON.stringify([scope,page]),receiptsLoader);
+ const caps=useWarehouseCapability(scope),write=useWrite();
+ const canCreate=operationsWrite(user);
+ const canReceive=caps.status==='ready'&&caps.data===true;
+ const currentReceipt=id=>receipts.status==='ready'?receipts.data.rows.find(r=>String(r.id)===String(id)):null;
+ const createValid=Boolean(form.code.trim()&&form.name.trim()&&/^[a-z]{2}$/i.test(form.country.trim())&&(!form.total_sqft||(/^\d+(\.\d{1,2})?$/.test(form.total_sqft)&&Number(form.total_sqft)<=99999999.99)));
+ const receiptValid=Boolean(intQty(receiveForm.received_qty)&&(receiveForm.shortage_qty===''||intQty(receiveForm.shortage_qty))&&(receiveForm.damaged_qty===''||intQty(receiveForm.damaged_qty)));
+ const field=(key,label,type='text',options={})=><div className="lx-admin-field" key={key}><label htmlFor={'wh-'+key}>{label}</label><input id={'wh-'+key} type={type} value={form[key]} disabled={write.busy} onChange={e=>setForm(f=>({...f,[key]:e.target.value}))} {...options}/></div>;
+ const createWarehouse=async e=>{
+   e.preventDefault();if(!canCreate||!createValid||warehouses.status!=='ready'||write.busy)return;
+   setSuccess('');
+   const payload={...form,code:form.code.trim(),name:form.name.trim(),country:form.country.trim().toUpperCase()};
+   if(form.total_sqft==='')delete payload.total_sqft;else payload.total_sqft=Number(form.total_sqft);
+   try{
+     const done=await write.run(async()=>{const r=await adminCreateWarehouse(payload);if(!r?.data?.id)throw Error('Missing warehouse record');});if(!done)return;
+     setSuccess('warehouseCreated');toast.success(tx('warehouseCreated'));setShowForm(false);setForm(defaultWarehouse());warehouses.refresh();
+   }catch{warehouses.refresh();}
+ };
+ const receive=async e=>{
+   e.preventDefault();const current=currentReceipt(receiptModal?.id);
+   if(!canReceive||!current||current.status!=='expected'||!receiptValid||write.busy)return;
+   const payload={received_qty:Number(receiveForm.received_qty),shortage_qty:receiveForm.shortage_qty===''?0:Number(receiveForm.shortage_qty),damaged_qty:receiveForm.damaged_qty===''?0:Number(receiveForm.damaged_qty),notes:receiveForm.notes};
+   setSuccess('');
+   try{
+     const done=await write.run(async()=>{const r=await adminReceiveInventory(current.id,payload);if(String(r?.data?.id)!==String(current.id)||!['receiving','discrepancy'].includes(r.data.status))throw Error('Unexpected receipt scope');});if(!done)return;
+     setSuccess('inventoryReceived');toast.success(tx('inventoryReceived'));setReceiptModal(null);receipts.refresh();warehouses.refresh();
+   }catch{receipts.refresh();}
+ };
+ const reconcile=async notes=>{
+   const current=currentReceipt(reconcileTarget?.id);
+   if(!canReceive||!current||!['receiving','discrepancy'].includes(current.status))throw Error(t('logisticsAdminFulfillment.actionUnavailable'));
+   setSuccess('');
+   try{const done=await write.run(async()=>{const r=await adminReconcileReceipt(current.id,{notes});if(String(r?.data?.id)!==String(current.id)||r.data.status!=='reconciled')throw Error('Unexpected receipt scope');});if(!done)throw Error(t('logisticsAdminFulfillment.actionUnavailable'));setSuccess('receiptReconciled');toast.success(tx('receiptReconciled'));setReconcileTarget(null);receipts.refresh();warehouses.refresh();}
+   catch(err){receipts.refresh();throw err;}
+ };
+ const closeModal=()=>{if(!write.busy){setReceiptModal(null);write.setError(false);}};
+ const changeTab=key=>{setTab(key);setSuccess('');setShowForm(false);closeModal();setReconcileTarget(null);};
+ return <div className={ROOT}>
+  <Header title={tx('title')} subtitle={tx('subtitle')} actions={tab==='warehouses'&&canCreate&&<button type="button" className="lx-btn-primary" disabled={warehouses.status!=='ready'||write.busy} onClick={()=>{setShowForm(v=>!v);write.setError(false);}}>{tx('addWarehouse')}</button>}/>
+  <div className="lx-admin-tabs" role="group" aria-label={tx('title')}>{['warehouses','receipts'].map(k=><button className="lx-btn-secondary" key={k} type="button" aria-pressed={tab===k} disabled={write.busy} onClick={()=>changeTab(k)}>{tx('tabs.'+k)}</button>)}</div>
+  {success&&<Notice kind="success">{tx(success)}</Notice>}
+  {tab==='warehouses'?<>
+   {showForm&&<section className="lx-card lx-admin-section"><h2>{tx('newWarehouse')}</h2>
+    {write.error&&<Notice>{t('logisticsAdminFulfillment.actionFailed')}</Notice>}
+    <form className="lx-admin-form" onSubmit={createWarehouse}>
+     <div className="lx-admin-form-grid">
+      {field('code',t('logisticsAdminFulfillment.warehouseCode'),'text',{required:true,maxLength:40})}
+      {field('name',tx('form.name'),'text',{required:true,maxLength:200})}
+      {field('country',tx('form.country'),'text',{required:true,maxLength:2,pattern:'[A-Za-z]{2}',autoCapitalize:'characters'})}
+      {field('city',tx('form.city'),'text',{maxLength:100})}
+      {field('address',tx('form.address'))}{field('contact_name',tx('form.contactName'),'text',{maxLength:120})}{field('contact_email',tx('form.contactEmail'),'email',{maxLength:200})}
+      {field('total_sqft',t('logisticsAdminFulfillment.areaSqft'),'number',{min:0,max:99999999.99,step:.01,inputMode:'decimal'})}
+     </div>
+     <div className="lx-admin-field"><label htmlFor="wh-notes">{tx('form.notes')}</label><textarea id="wh-notes" rows={2} value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} disabled={write.busy}/></div>
+     <div className="lx-admin-actions"><button className="lx-btn-primary" type="submit" disabled={!createValid||write.busy||warehouses.status!=='ready'}>{write.busy?t('common.saving'):tx('createWarehouse')}</button><button type="button" className="lx-btn-secondary" disabled={write.busy} onClick={()=>setShowForm(false)}>{t('common.cancel')}</button></div>
+    </form>
+   </section>}
+   <ReadState read={warehouses} empty={tx('noWarehousesYet')}><div className="lx-admin-cards">
+    {(warehouses.data?.rows||[]).map(w=><article className="lx-card lx-admin-section" key={w.id}><div className="lx-admin-section-head"><div><p className="lx-admin-kicker">{w.code}</p><h2>{w.name}</h2><p className="lx-t-muted">{[w.city,w.country].filter(Boolean).join(', ')}</p></div>{typeof w.is_active==='boolean'&&<Status value={w.is_active?'active':'inactive'}/>}</div>
+      <dl className="lx-admin-dl">{[[tx('card.contact'),w.contact_name],[tx('card.email'),w.contact_email],[t('logisticsAdminFulfillment.areaSqft'),w.total_sqft==null?null:number(w.total_sqft,i18n.language)]].map(([k,v])=><div key={k}><dt>{k}</dt><dd dir="auto">{v??'—'}</dd></div>)}</dl>
+    </article>)}
+   </div></ReadState>
+  </>:<section className="lx-card lx-admin-section">
+   <div className="lx-admin-section-head"><h2>{tx('tabs.receipts')}</h2><ScopeCount read={receipts}/></div>
+   <ReadState read={caps}>{!canReceive&&<Notice kind="info">{t('logisticsAdminFulfillment.readOnly')}</Notice>}</ReadState>
+   <ReadState read={receipts} empty={tx('noReceipts')}><Table label={tx('tabs.receipts')} headers={['reference','warehouse','expectedQty','receivedQty','shortage','damaged','status','actions'].map(k=>tx('receiptsTable.'+k))}>
+    {(receipts.data?.rows||[]).map(r=><tr key={r.id}><td><strong>{r.reference}</strong></td><td>{r.warehouse_name||r.warehouse_id||'—'}</td><td>{number(r.expected_qty,i18n.language)}</td><td>{number(r.received_qty,i18n.language)}</td><td>{number(r.shortage_qty,i18n.language)}</td><td>{number(r.damaged_qty,i18n.language)}</td><td><Status value={r.status}/></td><td><div className="lx-admin-actions">
+     {canReceive&&r.status==='expected'&&<button type="button" className="lx-btn-primary" onClick={()=>{setReceiptModal(r);setReceiveForm(defaultReceipt());write.setError(false);}}>{tx('receive')}</button>}
+     {canReceive&&['receiving','discrepancy'].includes(r.status)&&<button type="button" className="lx-btn-secondary" onClick={()=>setReconcileTarget(r)}>{tx('reconcile')}</button>}
+    </div></td></tr>)}
+   </Table></ReadState>
+   {receipts.status==='ready'&&<PageControls page={page} total={receipts.data.total} setPage={p=>{closeModal();setReconcileTarget(null);setPage(p);}}/>}
+  </section>}
+  <LogisticsModal open={!!receiptModal} title={receiptModal&&t('adminWarehouses.receiveModal.title',{reference:receiptModal.reference})} onClose={closeModal} dismissable={!write.busy}>
+   {receiptModal&&<div className={ROOT+' lx-admin-modal-body'}>
+    <p>{t('adminWarehouses.receiveModal.expectedText',{qty:number(currentReceipt(receiptModal.id)?.expected_qty,i18n.language)})}</p>
+    {write.error&&<Notice>{t('logisticsAdminFulfillment.actionFailed')}</Notice>}
+    {currentReceipt(receiptModal.id)?.status!=='expected'&&<Notice kind="info">{t('logisticsAdminFulfillment.actionUnavailable')}</Notice>}
+    <form className="lx-admin-form" onSubmit={receive}>
+     {['received_qty','shortage_qty','damaged_qty'].map(k=><div className="lx-admin-field" key={k}><label htmlFor={'receive-'+k}>{tx('receiveModal.fields.'+k)}</label><input id={'receive-'+k} type="number" min="0" max="2147483647" step="1" inputMode="numeric" required={k==='received_qty'} value={receiveForm[k]} disabled={write.busy} onChange={e=>setReceiveForm(f=>({...f,[k]:e.target.value}))}/></div>)}
+     <div className="lx-admin-field"><label htmlFor="receive-notes">{tx('receiveModal.notes')}</label><textarea id="receive-notes" value={receiveForm.notes} rows={2} disabled={write.busy} onChange={e=>setReceiveForm(f=>({...f,notes:e.target.value}))}/></div>
+     <button type="submit" className="lx-btn-primary" disabled={!canReceive||!receiptValid||currentReceipt(receiptModal.id)?.status!=='expected'||write.busy}>{write.busy?t('common.saving'):tx('receiveModal.confirmReceipt')}</button>
+     <button type="button" className="lx-btn-secondary" disabled={write.busy} onClick={closeModal}>{t('common.cancel')}</button>
+    </form>
+   </div>}
+  </LogisticsModal>
+  <ConfirmDialog open={reconcileTarget!=null} title={tx('reconcileDialog.title')} message={<>{tx('reconcileDialog.message')} <strong>{reconcileTarget?.reference}</strong></>} requireReason reasonLabel={tx('reconcileDialog.reasonLabel')} reasonPlaceholder={tx('reconcileDialog.reasonPlaceholder')} confirmLabel={tx('reconcile')} confirmDisabled={!canReceive||!['receiving','discrepancy'].includes(currentReceipt(reconcileTarget?.id)?.status)} onConfirm={reconcile} onClose={()=>setReconcileTarget(null)}/>
+ </div>;
 }

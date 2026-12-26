@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Eye, EyeOff, Lock } from 'lucide-react';
 import Footer from '../components/Footer';
+import AuthBrandPanel from '../components/AuthBrandPanel';
 
 export default function ResetPasswordPage() {
   const { token } = useParams();
@@ -41,14 +42,16 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-text)] flex flex-col">
-      <main className="flex-1 flex items-center justify-center px-4">
-      <div className="w-full max-w-md space-y-6">
+      <div className="flex flex-1">
+      <AuthBrandPanel />
+      <main className="auth-form-panel flex-1 flex items-center justify-center px-6 py-10">
+      <div className="w-full max-w-[520px] space-y-6">
         <div className="text-center">
-          <Link to="/" className="text-3xl font-bold text-orange-500">OxSteed</Link>
+          <Link to="/" className="lg:hidden text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
           <h2 className="mt-6 text-2xl font-bold text-[var(--color-text)]">
             {success ? t('resetPassword.successTitle') : t('resetPassword.title')}
           </h2>
-          <p className="mt-2 text-[var(--color-text-muted)] text-sm">
+          <p className="mt-2 text-[var(--color-text-muted)] text-[15px] leading-relaxed">
             {success
               ? t('resetPassword.successSubtitle')
               : t('resetPassword.subtitle')}
@@ -68,7 +71,7 @@ export default function ResetPasswordPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition pr-12"
+                  className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition pr-12"
                   placeholder={t('resetPassword.passwordPlaceholder')}
                 />
                 <button
@@ -90,14 +93,14 @@ export default function ResetPasswordPage() {
                 required
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition"
+                className="w-full px-4 py-3 bg-[var(--color-surface)] border border-[var(--color-border-strong)] rounded-xl text-[var(--color-text)] placeholder-[var(--color-text-faint)] focus:outline-none focus:ring-2 focus:ring-line-orange-500 focus:border-transparent transition"
                 placeholder={t('resetPassword.confirmPlaceholder')}
               />
             </div>
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 disabled:opacity-50 transition"
+              className="w-full flex items-center justify-center gap-2 py-3 px-4 bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold rounded-xl shadow-lg shadow-orange-500/25 disabled:opacity-85 transition"
             >
               {loading ? t('resetPassword.resetting') : (<><Lock size={18} /> {t('resetPassword.resetButton')}</>)}
             </button>
@@ -107,15 +110,16 @@ export default function ResetPasswordPage() {
         {success && (
           <div className="text-center">
             <div className="w-16 h-16 mx-auto bg-green-500/10 rounded-full flex items-center justify-center mb-4">
-              <Lock className="w-8 h-8 text-green-500" />
+              <Lock className="w-8 h-8 text-fg-green-muted" />
             </div>
-            <Link to="/login" className="text-orange-500 hover:text-orange-400 text-sm font-medium transition">
+            <Link to="/login" className="text-fg-orange-muted hover:text-fg-orange-muted text-sm font-medium transition">
               {t('resetPassword.goToSignIn')}
             </Link>
           </div>
         )}
       </div>
       </main>
+      </div>
       <Footer />
     </div>
   );

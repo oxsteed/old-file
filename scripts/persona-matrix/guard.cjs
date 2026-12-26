@@ -14,12 +14,17 @@
 const DISPOSABLE_DB_NAME = /(test|persona|matrix|disposable|ci)/i;
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
+// D-2532: exact local hosts only. The earlier substring rule treated
+// any public host containing "test" (test.example.com, contest.example)
+// and any mDNS ".local" name as local, which would have let seed,
+// cleanup, and mutation scenarios target a real remote host. Reserved
+// ".test" (RFC 2606) and ".localhost" names can never resolve publicly.
 function isLocalHost(hostname) {
-  const host = String(hostname || '').toLowerCase();
+  const host = String(hostname || '').toLowerCase().replace(/\.$/, '');
   return LOCAL_HOSTS.has(host)
     || host.endsWith('.test')
-    || host.endsWith('.local')
-    || host.includes('test');
+    || host === 'localhost'
+    || host.endsWith('.localhost');
 }
 
 function parseUrl(raw, label) {
@@ -45,6 +50,9 @@ function assertDisposableDatabase(rawUrl, env = process.env) {
     throw new Error('persona-matrix seed/cleanup requires PERSONA_MATRIX_ALLOW_SEED=1');
   }
   const url = parseUrl(rawUrl, 'DATABASE_URL');
+  if (!['postgres:', 'postgresql:'].includes(url.protocol)) {
+    throw new Error(`persona-matrix DATABASE_URL must be postgres, got: ${url.protocol}`);
+  }
   const host = url.hostname.toLowerCase();
   if (host.includes('oxsteed.com')) {
     throw new Error(`persona-matrix refuses production host: ${host}`);
@@ -70,6 +78,9 @@ function assertSafeBaseUrl(rawUrl, { env = process.env, allowMutations = false }
   const url = parseUrl(rawUrl, 'base URL');
   if (!['http:', 'https:'].includes(url.protocol)) {
     throw new Error(`persona-matrix base URL must be http(s), got: ${url.protocol}`);
+  }
+  if (url.username || url.password) {
+    throw new Error('persona-matrix base URL must not embed credentials');
   }
   const host = url.hostname.toLowerCase();
   if (isLocalHost(host)) return { host, live: false };

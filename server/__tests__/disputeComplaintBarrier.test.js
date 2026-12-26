@@ -12,12 +12,12 @@ const { errorHandler } = require('../middleware/errorHandler');
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('../services/supportTicketLinkService', () => ({
-  createLinkedSupportTicket: jest.fn(),
+jest.mock('../services/supportCaseService', () => ({
+  createSupportCase: jest.fn(),
 }));
 
 const disputeController = require('../controllers/disputeController');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 
 const USER_ID = '00000000-0000-4000-8000-000000000123';
 const JOB_ID = '00000000-0000-4000-8000-000000000456';
@@ -52,7 +52,7 @@ function mockPreamble() {
 beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
-  createLinkedSupportTicket.mockResolvedValue({ id: 'tick-1', ticket_number: 'SUP-100' });
+  createSupportCase.mockResolvedValue({ id: 'tick-1', ticket_number: 'SUP-100' });
 });
 
 test('dispute is refused when a signed agreement has no warranty claim', async () => {
@@ -89,7 +89,7 @@ test('safety and fraud skip the barrier', async () => {
   for (const reason of ['safety_concern', 'fraud']) {
     resetMocks();
     jest.clearAllMocks();
-    createLinkedSupportTicket.mockResolvedValue({ id: 'tick-1', ticket_number: 'SUP-100' });
+    createSupportCase.mockResolvedValue({ id: 'tick-1', ticket_number: 'SUP-100' });
     const dispute = { id: 8, job_id: JOB_ID, status: 'open' };
     mockPreamble();
     mockQuery

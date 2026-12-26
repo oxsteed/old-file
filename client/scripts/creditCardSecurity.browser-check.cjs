@@ -50,7 +50,8 @@ async function fixture() {
     const language = params.get('lang') || 'en';
     const theme = params.get('theme') || 'light';
     const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/i18n/locales',language,'credit.json'),'utf8'));
-    const styles=fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditCardsPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/components/credit/CardSecurity.css'),'utf8');
+    const legacyStyles=fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/pages/food/OxsteedCreditCardsPage.css'),'utf8')+'\n'+fs.readFileSync(path.join(root,'src/components/credit/CardSecurity.css'),'utf8');
+    const styles=fs.readFileSync(path.join(root,'src/index.css'),'utf8')+'\n'+legacyStyles+'\n'+['src/styles/FoodExperience.css','src/styles/FoodFinanceExperience.css','src/pages/food/ConsumerCreditExperience.css'].map(file => fs.readFileSync(path.join(root,file),'utf8')).join('\n');
     response.setHeader('Content-Type','text/html; charset=utf-8');
     response.end(`<html data-theme="${theme}" dir="${language==='ar'?'rtl':'ltr'}"><head><style>${styles}</style></head><body><div id="root"></div>
       <script>window.language=${JSON.stringify(language)};window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.writes=[];

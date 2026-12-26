@@ -20,7 +20,7 @@ async function fixture() {
     '../../components/PageMeta': 'export default () => null;',
     '../../api/oxsteedCredit': `export const listOxsteedCreditAccounts = async () => {
       if (window.fixtureAccountMode === 'error') throw Error('Fixture failure');
-      return window.fixtureAccountMode === 'empty' ? [] : [{ currencyCode: 'USD' }, { currencyCode: 'JPY' }];
+      return window.fixtureAccountMode === 'empty' ? [] : [{ currencyCode: 'USD' }, { currencyCode: 'JPY' }, { currencyCode: 'KWD' }];
     };`,
     '../../api/food': `export const listMyFoodRestaurantWallets = async () => [{ restaurantId: 42, restaurantName: 'Fixture Restaurant', currencyCode: 'USD' }];`,
     './axios': `export default { get: async (url, options) => {
@@ -67,14 +67,18 @@ async function fixture() {
       plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
     } }],
   });
-  const css = fs.readFileSync(path.join(root, 'src/pages/food/CreditStatementsPage.css'), 'utf8');
+  const index = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const themes = [index.match(/:root\s*\{[^}]*\}/)?.[0], index.match(/html:not\(\.dark\),\s*\[data-theme="light"\]\s*\{[^}]*\}/)?.[0]].join('\n');
+  assert.ok(themes.includes('--font-body:'));
+  const css = ['pages/food/CreditStatementsPage.css','styles/FoodExperience.css','styles/FoodFinanceExperience.css','pages/food/StatementFinanceExperience.css']
+    .map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(bundled.outputFiles[0].contents); return; }
     const params = new URL(req.url, 'http://localhost').searchParams;
     const language = ['en', 'es', 'fr', 'ht', 'ar'].includes(params.get('lang')) ? params.get('lang') : 'en';
     const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales', language, 'credit.json'), 'utf8'));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(`<html lang="${language}" data-theme="${params.get('theme') === 'dark' ? 'dark' : 'light'}"><head><style>body{margin:0;font-family:Arial}*{box-sizing:border-box}${css}</style></head><body><div id="root"></div><script>window.fixtureCatalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};window.fixtureRequests=[];window.fixtureAccountMode=${JSON.stringify(params.get('accounts') || 'ready')};window.fixtureFailures=[];window.addEventListener('error',e=>window.fixtureFailures.push(e.message));</script><script type="module" src="/app.js"></script></body></html>`);
+    res.end(`<html lang="${language}" class="${params.get('theme') === 'dark' ? 'dark' : ''}" data-theme="${params.get('theme') === 'dark' ? 'dark' : 'light'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${themes}body{margin:0;font-family:var(--font-body)}*{box-sizing:border-box}${css}</style></head><body><div id="root"></div><script>window.fixtureCatalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};window.fixtureRequests=[];window.fixtureAccountMode=${JSON.stringify(params.get('accounts') || 'ready')};window.fixtureFailures=[];window.addEventListener('error',e=>window.fixtureFailures.push(e.message));</script><script type="module" src="/app.js"></script></body></html>`);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   let browser;
@@ -205,5 +209,38 @@ test('all five locales, both themes, desktop/mobile, RTL, keyboard and reduced m
       if (language === 'ar' && theme === 'dark' && mobile) await page.screenshot({ path: '/tmp/oxsteed-statement-center-rtl.png' });
     }
     assert.deepEqual(errors, []);
+  } finally { await env.close(); }
+});
+
+test('read-only amount filters respect JPY, KWD and USD precision; unavailable explicit scopes do not fall back', async () => {
+  const env = await fixture();
+  try {
+    const page = await env.browser.newPage();
+    await page.goto(`${env.base}/oxsteed-credit/statements?currencyCode=CAD`);
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.getByLabel('Account', { exact: true }).inputValue(), '');
+    assert.equal(await page.getByRole('button', { name: 'Apply', exact: true }).isDisabled(), true);
+    assert.equal(await page.evaluate(() => window.fixtureRequests.length), 0);
+    for (const [currency, valid, invalid, tooHigh] of [['JPY', '1', '1.1', '2'], ['KWD', '0.001', '0.0001', '0.002'], ['USD', '0.01', '0.001', '0.02']]) {
+      await page.getByLabel('Account', { exact: true }).selectOption(currency);
+      await page.getByRole('button', { name: 'Apply', exact: true }).click();
+      await page.locator('tbody tr').first().waitFor();
+      await page.locator('#statement-filter-min').fill(valid);
+      await page.getByRole('button', { name: 'Apply filters' }).click();
+      assert.equal(await page.locator('tbody tr').count(), 50);
+      await page.locator('#statement-filter-min').fill(invalid);
+      await page.getByRole('button', { name: 'Apply filters' }).click();
+      await page.locator('.cs-filter-error').waitFor();
+      assert.equal(await page.locator('tbody tr').count(), 50);
+      await page.locator('#statement-filter-min').fill(tooHigh);
+      await page.getByRole('button', { name: 'Apply filters' }).click();
+      assert.equal(await page.locator('tbody tr').count(), 0);
+      await page.getByRole('button', { name: 'Clear filters' }).click();
+      assert.equal(await page.locator('tbody tr').count(), 50);
+    }
+    await page.goto(`${env.base}/restaurant-credit/statements?restaurantId=99&currencyCode=USD`);
+    await page.getByRole('alert').waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Apply', exact: true }).isDisabled(), true);
+    assert.equal(await page.evaluate(() => window.fixtureRequests.length), 0);
   } finally { await env.close(); }
 });

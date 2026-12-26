@@ -63,6 +63,13 @@ function load(record, { force = false, invalidate = false } = {}) {
       record.at = Date.now();
       record.value = value;
       record.listeners.forEach((publish) => publish(value));
+      // D-2949: the workspace-links banner says retrying only
+      // because a retry is actually scheduled. Rollback and
+      // restricted states never retry on a timer.
+      if (value.status === ACCESS_PROJECTION_STATES.temporaryFailure) {
+        clearTimeout(record.retryTimer);
+        record.retryTimer = setTimeout(() => load(record, { force: true }), 15_000);
+      }
     })
     .finally(() => {
       record.inflight = null;

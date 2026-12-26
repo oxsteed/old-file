@@ -326,108 +326,16 @@ const replyReq = (body = {}, over = {}) => ({
 });
 const ticketUpdateCall = () => mockQuery.mock.calls.find(([sql]) => /UPDATE support_tickets SET/.test(sql));
 
-describe('G18-A15 waiting_user is explicit and reversible', () => {
-  test('plain public reply does not flip in_progress to waiting_user', async () => {
-    mockTicketDb(ticketRow());
-    const res = resDouble();
-    await supportController.adminReply(replyReq(), res);
-    expect(res.status).toHaveBeenCalledWith(201);
-    expect(res.json.mock.calls[0][0]).toMatchObject({
-      ticket_status: 'in_progress', information_requested: false,
-    });
-    expect(JSON.stringify(ticketUpdateCall())).not.toContain('waiting_user');
-  });
-
-  test('explicit request_information flips and stamps structured state', async () => {
-    mockTicketDb(ticketRow());
-    const res = resDouble();
-    await supportController.adminReply(replyReq({ request_information: true }), res);
-    expect(res.json.mock.calls[0][0]).toMatchObject({
-      ticket_status: 'waiting_user', information_requested: true,
-    });
-    const [, params] = ticketUpdateCall();
-    expect(params).toContain('waiting_user');
-    const stamped = params.map((p) => { try { return JSON.parse(p); } catch { return null; } })
-      .find((p) => p && p.requested_at);
-    expect(stamped).toMatchObject({ requested_by: ADMIN_ID, message_id: 'msg-1', cleared_at: null });
-  });
-
-  test('replying from waiting_user without the flag withdraws the request', async () => {
-    mockTicketDb(ticketRow({
-      status: 'waiting_user',
-      metadata: { information_request: { requested_at: daysAgo(1), requested_by: ADMIN_ID, message_id: 'msg-0', cleared_at: null } },
-    }));
-    const res = resDouble();
-    await supportController.adminReply(replyReq(), res);
-    expect(res.json.mock.calls[0][0]).toMatchObject({
-      ticket_status: 'in_progress', information_requested: false,
-    });
-    const [, params] = ticketUpdateCall();
-    const stamped = params.map((p) => { try { return JSON.parse(p); } catch { return null; } })
-      .find((p) => p && p.cleared_at);
-    expect(stamped.cleared_via).toBe('admin_reply_without_request');
-  });
-
-  test('internal note never requests information', async () => {
-    mockTicketDb(ticketRow());
-    const res = resDouble();
-    await supportController.adminReply(
-      replyReq({ is_internal: true, request_information: true }), res);
-    expect(res.json.mock.calls[0][0]).toMatchObject({
-      ticket_status: 'in_progress', information_requested: false,
-    });
-  });
-
-  test('customer reply clears the information request', async () => {
-    const ticket = ticketRow({
-      status: 'waiting_user',
-      metadata: { information_request: { requested_at: daysAgo(1), requested_by: ADMIN_ID, cleared_at: null } },
-    });
-    mockQuery.mockImplementation(async (sql) => {
-      if (/FROM support_tickets\s+WHERE id = \$1 AND user_id/.test(sql)) return { rows: [ticket] };
-      if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'msg-2' }] };
-      return { rows: [] };
-    });
-    const res = resDouble();
-    await supportController.replyToMyTicket({
-      user: { id: CLIENT_ID }, params: { ticketId: 'ticket-1' },
-      body: { content: 'Here is the information.' }, get: () => undefined,
-    }, res, jest.fn());
-    expect(res.status).toHaveBeenCalledWith(201);
-    const update = mockQuery.mock.calls.find(([sql]) => /UPDATE support_tickets/.test(sql));
-    expect(update[0]).toContain("THEN 'in_progress'");
-    expect(JSON.parse(update[1][1])).toMatchObject({ cleared_via: 'customer_reply', cleared_by: CLIENT_ID });
-  });
-});
-
-describe('G18-A16 closed tickets take no reply, super admin included', () => {
-  test.each(['resolved', 'closed'])('super-admin reply into %s ticket is 409 ticket_closed', async (status) => {
-    mockTicketDb(ticketRow({ status }));
-    const res = resDouble();
-    await supportController.adminReply(replyReq(), res);
-    expect(res.status).toHaveBeenCalledWith(409);
-    expect(res.json.mock.calls[0][0].code).toBe('ticket_closed');
-    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_messages/.test(sql))).toBe(false);
-  });
-
-  test('admin UI hides the reply form on closed tickets and offers reopen', () => {
-    const src = fs.readFileSync(
-      path.resolve(__dirname, '../../client/src/admin/pages/SupportTickets.jsx'), 'utf8');
-    expect(src).toContain('adminSupportTickets.detail.closedNotice');
-    expect(src).toContain('request_information: !isInternal && requestInformation');
-    expect(src).not.toContain('(!isClosed || isSuper)');
-  });
-});
-
 // ── submitSupportRequest harness ──────────────────────────────────────────
 function mockIntakeDb({ partyRows = [], emailUserRows = [] } = {}) {
   mockQuery.mockImplementation(async (sql) => {
     if (/SELECT id FROM users WHERE LOWER\(email\)/.test(sql)) return { rows: emailUserRows };
     if (/SELECT id FROM jobs WHERE id = \$1 AND \(client_id/.test(sql)) return { rows: partyRows };
-    if (/INSERT INTO support_tickets/.test(sql)) {
-      return { rows: [{ id: 'ticket-1', ticket_number: 1001, subject: 'Help', name: 'User', priority: 'normal', metadata: {} }] };
+    // One Case (Phase 2): intake writes a case through createSupportCase.
+    if (/INSERT INTO support_conversations/.test(sql)) {
+      return { rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'normal', created_at: 'now' }] };
     }
-    if (/INSERT INTO support_messages/.test(sql)) return { rows: [{ id: 'msg-1' }] };
+    if (/INSERT INTO support_conversation_messages/.test(sql)) return { rows: [{ id: 'msg-1' }] };
     return { rows: [] };
   });
 }
@@ -439,7 +347,7 @@ const intakeReq = ({ user = null, category = 'billing' } = {}) => ({
   },
   get: () => undefined,
 });
-const intakeInsert = () => mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
+const intakeInsert = () => mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
 
 describe('G18-A17 intake job link is party-checked for all categories', () => {
   test('authenticated party keeps the link in a non-dispute category', async () => {
@@ -449,7 +357,9 @@ describe('G18-A17 intake job link is party-checked for all categories', () => {
       intakeReq({ user: { id: CLIENT_ID, role: 'customer' } }), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json.mock.calls[0][0].job_linked).toBe(true);
-    expect(JSON.parse(intakeInsert()[1][7]).job_id).toBe(JOB_ID);
+    expect(intakeInsert()[1][9]).toBe('job');
+    expect(intakeInsert()[1][10]).toBe(JOB_ID);
+    expect(JSON.parse(intakeInsert()[1][11]).job_id).toBe(JOB_ID);
   });
 
   test('authenticated non-party ticket is created without the job link', async () => {
@@ -459,7 +369,8 @@ describe('G18-A17 intake job link is party-checked for all categories', () => {
       intakeReq({ user: { id: CLIENT_ID, role: 'customer' } }), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json.mock.calls[0][0].job_linked).toBe(false);
-    expect(JSON.parse(intakeInsert()[1][7])).toEqual({});
+    expect(intakeInsert()[1][9]).toBeNull();
+    expect(JSON.parse(intakeInsert()[1][11]).job_id).toBeUndefined();
   });
 
   test('guest ticket is created without the job link even when the email matches a party', async () => {
@@ -468,7 +379,8 @@ describe('G18-A17 intake job link is party-checked for all categories', () => {
     await supportController.submitSupportRequest(intakeReq(), res, jest.fn());
     expect(res.status).toHaveBeenCalledWith(201);
     expect(res.json.mock.calls[0][0].job_linked).toBe(false);
-    expect(JSON.parse(intakeInsert()[1][7])).toEqual({});
+    expect(intakeInsert()[1][9]).toBeNull();
+    expect(JSON.parse(intakeInsert()[1][11]).job_id).toBeUndefined();
   });
 
   test('guest ticket without a job is unaffected', async () => {

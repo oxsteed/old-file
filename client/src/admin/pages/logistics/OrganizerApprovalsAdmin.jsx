@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { adminListPendingOrganizerApprovals, reviewCampaign, getCampaignApprovalHistory } from '../../../api/logistics';
 import '../../../styles/logistics/LogisticsHomePage.css';
 import '../../../styles/logistics/LogisticsWorkspaces.css';
-import AdminErrorState from '../../lib/AdminErrorState';
+import {useAuth} from '../../../context/AuthContext';
+import {recordRoot,count,dateText,requireRows,useRecordRead,useMutationLock,ReadPanel,LoadedCount} from './LogisticsAdminRecordTools';
+import '../../../styles/logistics/LogisticsAdminExperience.css';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 
 /**
@@ -17,36 +19,21 @@ import ConfirmDialog from '../../lib/ConfirmDialog';
  * campaign's approval history with reviewer, timestamp, and reason.
  */
 export default function OrganizerApprovalsAdmin() {
-  const { t } = useTranslation();
-  const [campaigns, setCampaigns] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [reviewTarget, setReviewTarget] = useState(null); // { campaign, decision }
-  const [expanded, setExpanded] = useState(null); // campaign id with visible history
-  const [histories, setHistories] = useState({});
-
-  const load = () => {
-    setLoading(true);
-    setLoadError(null);
-    adminListPendingOrganizerApprovals()
-      .then((res) => setCampaigns(res.data || []))
-      .catch((err) => setLoadError(err))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => { load(); }, []);
-
-  const toggleHistory = (campaign) => {
-    if (expanded === campaign.id) { setExpanded(null); return; }
-    setExpanded(campaign.id);
-    if (!histories[campaign.id]) {
-      getCampaignApprovalHistory(campaign.id)
-        .then((res) => setHistories((h) => ({ ...h, [campaign.id]: res.data || [] })))
-        .catch(() => setHistories((h) => ({ ...h, [campaign.id]: [] })));
-    }
-  };
-
-  const doReview = async (dialogReason) => {
+  const {user}=useAuth();
+  return <ApprovalWorkspace key={`${user?.id||'guest'}:${user?.role||''}:${user?.logistics_role||''}:${user?.internal_access_route||''}`} user={user}/>;
+}
+function ApprovalWorkspace({user}){
+  const {t,i18n}=useTranslation();
+  const [reviewTarget,setReviewTarget]=useState(null);
+  const [expanded,setExpanded]=useState(null);
+  const {saving,run}=useMutationLock();
+  const read=useRecordRead('approvals',async()=>requireRows((await adminListPendingOrganizerApprovals()).data));
+  const campaigns=read.data||[];
+  const history=useRecordRead(expanded,async()=>expanded==null?[]:requireRows((await getCampaignApprovalHistory(expanded)).data));
+  const toggleHistory=campaign=>setExpanded(expanded===campaign.id?null:campaign.id);
+  const canReview=campaign=>campaign?.approval_state==='pending_review'&&user?.id!=null&&campaign?.organizer_user_id!=null&&String(campaign.organizer_user_id)!==String(user.id);
+  const doReview = async (dialogReason) => run(async()=>{
+    if(read.phase!=='ready'||!reviewTarget||!campaigns.includes(reviewTarget.campaign)||!canReview(reviewTarget.campaign))throw new Error(t('adminOrganizerApprovals.reviewFailed'));
     const { campaign, decision } = reviewTarget;
     const reason = String(dialogReason || '').trim();
     if (decision === 'request_changes' && !reason) {
@@ -63,82 +50,88 @@ export default function OrganizerApprovalsAdmin() {
           ? t('logistics.campaigns.approval.rejectToast', 'Campaign rejected. The organizer has been notified.')
           : t('logistics.campaigns.approval.revisionsToast', 'Revision request sent to the organizer.'));
       setReviewTarget(null);
-      load();
+      setExpanded(null);await read.reload();
     } catch (err) {
       throw new Error(err.response?.data?.error || err.message || t('adminOrganizerApprovals.reviewFailed'));
     }
-  };
+  });
 
   return (
-    <div className="lx-page">
+    <div className={recordRoot}>
       <div className="lx-page-header">
         <h1 className="lx-page-title">{t('adminOrganizerApprovals.title')}</h1>
         <p className="lx-page-sub">{t('adminOrganizerApprovals.subtitle')}</p>
       </div>
-      {!loading && loadError && <AdminErrorState onRetry={load} />}
-      {loading && <div className="lx-loading">{t('common.loading')}</div>}
+      <ReadPanel read={read}><LoadedCount rows={campaigns.length}/>
       <div className="lx-table-wrap">
-        <table className="lx-table">
-          <thead><tr><th>{t('adminOrganizerApprovals.table.reference')}</th><th>{t('adminOrganizerApprovals.table.campaign')}</th><th>{t('adminOrganizerApprovals.table.organizer')}</th><th>{t('adminOrganizerApprovals.table.lane')}</th><th>{t('adminOrganizerApprovals.table.moq')}</th><th>{t('adminOrganizerApprovals.table.submitted', 'Submitted')}</th><th>{t('adminOrganizerApprovals.table.actions')}</th></tr></thead>
-          <tbody>
+        <table className="lx-table" role="table">
+          <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.reference')}</th><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.campaign')}</th><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.organizer')}</th><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.lane')}</th><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.moq')}</th><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.submitted', 'Submitted')}</th><th role="columnheader" scope="col">{t('adminOrganizerApprovals.table.actions')}</th></tr></thead>
+          <tbody role="rowgroup">
             {campaigns.map((campaign) => (
               <React.Fragment key={campaign.id}>
-                <tr>
-                  <td>{campaign.reference}</td>
-                  <td>
+                <tr role="row">
+                  <td role="cell" data-label={t('adminOrganizerApprovals.table.reference')}>{campaign.reference}</td>
+                  <td role="cell" data-label={t('adminOrganizerApprovals.table.campaign')}>
                     <button type="button" className="lx-link" style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer' }}
-                      onClick={() => toggleHistory(campaign)} data-track-private>
+                      aria-expanded={expanded===campaign.id} onClick={() => toggleHistory(campaign)} data-track-private>
                       {campaign.title}
                     </button>
                   </td>
-                  <td>{campaign.organizer_name}<div style={{ fontSize: '.75rem', color: 'var(--color-text-muted)' }}>{campaign.organizer_email}</div></td>
-                  <td>{campaign.lane_id || '—'}</td>
-                  <td>{campaign.target_moq || '—'}</td>
-                  <td>{campaign.submitted_at ? new Date(campaign.submitted_at).toLocaleDateString() : '—'}</td>
-                  <td style={{ display: 'flex', gap: '.5rem' }}>
-                    <button className="lx-btn-primary" style={{ fontSize: '.72rem', padding: '.25rem .65rem' }}
-                      onClick={() => setReviewTarget({ campaign, decision: 'approve' })} data-track-private>
+                  <td role="cell" data-label={t('adminOrganizerApprovals.table.organizer')}><div>{campaign.organizer_name||'—'}<div style={{ fontSize: '.75rem', color: 'var(--color-text-muted)' }}>{campaign.organizer_email}</div></div></td>
+                  <td role="cell" data-label={t('adminOrganizerApprovals.table.lane')}>{campaign.lane_name || campaign.lane_id || '—'}</td>
+                  <td role="cell" data-label={t('adminOrganizerApprovals.table.moq')}>{count(campaign.target_moq,i18n.language)}</td>
+                  <td role="cell" data-label={t('adminOrganizerApprovals.table.submitted')}>{dateText(campaign.submitted_at,i18n.language)}</td>
+                  <td role="cell"><div className="lx-record-actions">
+                  {canReview(campaign)? <>
+                    <button className="lx-btn-primary"
+                      disabled={saving} onClick={() => setReviewTarget({ campaign, decision: 'approve' })} data-track-private>
                       {t('common.approve')}
                     </button>
-                    <button className="lx-btn-secondary" style={{ fontSize: '.72rem', padding: '.25rem .65rem' }}
-                      onClick={() => setReviewTarget({ campaign, decision: 'request_changes' })} data-track-private>
+                    <button className="lx-btn-secondary"
+                      disabled={saving} onClick={() => setReviewTarget({ campaign, decision: 'request_changes' })} data-track-private>
                       {t('logistics.campaigns.approval.requestRevisions', 'Request revisions')}
                     </button>
-                    <button className="lx-btn-secondary" style={{ fontSize: '.72rem', padding: '.25rem .65rem', color: 'var(--color-error)', borderColor: 'var(--color-error)' }}
-                      onClick={() => setReviewTarget({ campaign, decision: 'reject' })} data-track-private>
+                    <button className="lx-btn-secondary"
+                      disabled={saving} onClick={() => setReviewTarget({ campaign, decision: 'reject' })} data-track-private>
                       {t('logistics.campaigns.approval.reject', 'Reject')}
                     </button>
-                  </td>
+                  </> : <span>{String(campaign.organizer_user_id)===String(user?.id)?t('logistics.staff.selfReviewBlocked'):t('logistics.admin.unknownStatus')}</span>}
+                  </div></td>
                 </tr>
                 {expanded === campaign.id && (
-                  <tr>
-                    <td colSpan={7} style={{ background: 'var(--color-surface)' }}>
+                  <tr role="row">
+                    <td role="cell" colSpan={7} style={{ background: 'var(--color-surface)' }}>
                       <strong style={{ fontSize: '.8rem' }}>{t('logistics.campaigns.approval.historyTitle', 'Approval history')}</strong>
-                      {(histories[campaign.id] || []).length === 0 && (
+                      <ReadPanel read={history}>
+                      {(history.data || []).length === 0 && (
                         <div style={{ fontSize: '.8rem', color: 'var(--color-text-muted)' }}>{t('logistics.campaigns.approval.noHistory', 'No review decisions yet.')}</div>
                       )}
                       <ul style={{ listStyle: 'none', margin: '.4rem 0 0', padding: 0, display: 'grid', gap: '.35rem', fontSize: '.8rem' }}>
-                        {(histories[campaign.id] || []).map((d) => (
+                        {(history.data || []).map((d) => (
                           <li key={d.id}>
-                            <strong>{String(d.decision || '').replace(/_/g, ' ')}</strong>
+                            <strong>{t(`logistics.campaigns.approval.decision_${d.decision}`,{defaultValue:String(d.decision||'').replace(/_/g,' ')||'—'})}</strong>
                             <span style={{ color: 'var(--color-text-muted)' }}>
                               {' · '}{(d.reviewer_name || '').trim() || '—'}
-                              {' · '}{d.created_at ? new Date(d.created_at).toLocaleString() : ''}
+                              {' · '}{d.created_at ? new Date(d.created_at).toLocaleString(i18n.language) : ''}
                             </span>
                             {d.reason && <div>{d.reason}</div>}
                           </li>
                         ))}
                       </ul>
+                      </ReadPanel>
                     </td>
                   </tr>
                 )}
               </React.Fragment>
             ))}
-            {!loading && !loadError && campaigns.length === 0 && <tr><td colSpan={7} className="lx-table-empty-cell">{t('adminOrganizerApprovals.noApprovals')}</td></tr>}
+            {campaigns.length === 0 && <tr role="row"><td role="cell" colSpan={7} className="lx-table-empty-cell">{t('adminOrganizerApprovals.noApprovals')}</td></tr>}
           </tbody>
         </table>
       </div>
+      </ReadPanel>
       <ConfirmDialog
+        key={reviewTarget?reviewTarget.campaign.id+':'+reviewTarget.decision:'closed'}
+        confirmDisabled={saving||read.phase!=='ready'}
         open={reviewTarget != null}
         title={reviewTarget?.decision === 'request_changes'
           ? t('logistics.campaigns.approval.requestRevisions', 'Request revisions')

@@ -60,18 +60,18 @@ describe('item 16: admin consultant revenue SUMs payments', () => {
   function routeRevenue() {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
-      if (text.includes('ARRAY_AGG(DISTINCT cp.currency)')) {
+      if (text.includes('WITH scoped_payments AS')) {
         return { rows: [{
           completed_payments: 2, total_revenue_cents: '50000',
           pending_payments: 1, pending_revenue_cents: '10000',
           refunded_payments: 1, refunded_revenue_cents: '5000',
-          currencies: ['USD'],
+          currency: 'USD',
         }] };
       }
       // G10-1 (D-1449): the monthly query groups on css.updated_at, the
       // completion timestamp; completed_at does not exist on the row.
       if (text.includes("DATE_TRUNC('month', css.updated_at)")) {
-        return { rows: [{ month: '2026-11-01', sessions_count: 2, service_tier: 'initial', gross_cents: '50000' }] };
+        return { rows: [{ month: '2026-11-01', sessions_count: 2, service_tier: 'initial', by_currency: [{ currency: 'USD', completed_payments: 2, gross_cents: '50000' }] }] };
       }
       return { rows: [{ service_tier: 'initial', count: '2' }] };
     });
@@ -94,20 +94,24 @@ describe('item 16: admin consultant revenue SUMs payments', () => {
     expect(body.currency).toBe('USD');
     expect(body.currencies).toEqual(['USD']);
     expect(body.monthly_revenue[0]).toMatchObject({ gross_cents: 50000 });
-    const totalsSql = mockQuery.mock.calls.find(([sql]) => sqlOf([sql]).includes('ARRAY_AGG(DISTINCT cp.currency)'));
-    expect(totalsSql[0]).toContain('SUM(cp.amount_cents)');
+    const totalsSql = mockQuery.mock.calls.find(([sql]) => sqlOf([sql]).includes('WITH scoped_payments AS'));
+    expect(totalsSql[0]).toContain('SUM(amount_cents::numeric)');
+    expect(totalsSql[0]).toContain('GROUP BY currency');
     expect(totalsSql[0]).toContain('consulting_payments');
   });
 
   test('mixed currencies report currency null plus the list, never an assumed USD', async () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
-      if (text.includes('ARRAY_AGG(DISTINCT cp.currency)')) {
+      if (text.includes('WITH scoped_payments AS')) {
         return { rows: [{
-          completed_payments: 2, total_revenue_cents: '50000',
+          currency: 'EUR', completed_payments: 1, total_revenue_cents: '10000',
           pending_payments: 0, pending_revenue_cents: '0',
           refunded_payments: 0, refunded_revenue_cents: '0',
-          currencies: ['EUR', 'USD'],
+        }, {
+          currency: 'USD', completed_payments: 1, total_revenue_cents: '40000',
+          pending_payments: 0, pending_revenue_cents: '0',
+          refunded_payments: 0, refunded_revenue_cents: '0',
         }] };
       }
       if (text.includes("DATE_TRUNC('month', css.completed_at)")) return { rows: [] };
@@ -118,6 +122,8 @@ describe('item 16: admin consultant revenue SUMs payments', () => {
     const body = r.json.mock.calls[0][0];
     expect(body.currency).toBeNull();
     expect(body.currencies).toEqual(['EUR', 'USD']);
+    expect(body.totals).toMatchObject({ completed_payments: 2, total_revenue_cents: null, pending_revenue_cents: null, refunded_revenue_cents: null });
+    expect(body.by_currency).toMatchObject([{ currency: 'EUR', total_revenue_cents: 10000 }, { currency: 'USD', total_revenue_cents: 40000 }]);
   });
 });
 

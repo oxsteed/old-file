@@ -16,7 +16,6 @@ const {
 const {
   RESPOND_ACTIONS,
   ALLOWED_AGREEMENT_MIMES,
-  newAgreementToken,
   buildAgreementMarker,
   buildAgreementShareContent,
   canRespondToAgreement,
@@ -28,6 +27,7 @@ const {
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
+const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 
 function bad(res, status, error, code) {
   return res.status(status).json({ error, code: code || 'error' });
@@ -273,7 +273,7 @@ async function assertCanViewAgreement(req, row) {
   const userId = req.user?.id;
   const guest = await resolveGuestFromRequest(req);
   const token = String(req.query?.token || req.headers['x-agreement-token'] || req.body?.token || '').trim();
-  if (token && row.token && token === row.token) return { ok: true, via: 'token' };
+  if (matchesBearerToken(token, row.token)) return { ok: true, via: 'token' }; // legacy marker dual-read (D-2861)
   if (userId && row.conversation_id) {
     const conv = await assertConversationParticipant(userId, row.conversation_id);
     if (conv) return { ok: true, via: 'conversation', conv };
@@ -398,7 +398,7 @@ exports.shareAgreement = async (req, res, next) => {
 
     const senderName = `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Provider';
     if (!agreement) {
-      const token = newAgreementToken();
+      const { stored: storedToken } = issueBearerToken(); // D-2861: hash at rest, never shown
       const { rows } = await pool.query(
         `INSERT INTO chat_agreements (
            conversation_id, guest_session_id, business_id, helper_id,
@@ -416,7 +416,7 @@ exports.shareAgreement = async (req, res, next) => {
           access.helperId || userId,
           normalized.title,
           normalized.bodyText,
-          token,
+          storedToken,
           normalized.requiredBeforeSchedule,
           attachmentKey,
           attachmentName,
@@ -450,7 +450,6 @@ exports.shareAgreement = async (req, res, next) => {
     if (!agreement) throw new Error('Failed to create agreement');
     const marker = buildAgreementMarker({
       id: agreement.id,
-      token: agreement.token,
       status: agreement.status,
       version: agreement.version,
       title: agreement.title,
@@ -554,7 +553,7 @@ exports.respondAgreement = async (req, res, next) => {
     const token = String(req.body?.token || req.query?.token || '').trim();
 
     let allowed = false;
-    if (token && row.token && token === row.token) allowed = true;
+    if (matchesBearerToken(token, row.token)) allowed = true; // legacy marker dual-read (D-2861)
     if (userId && row.conversation_id) {
       const conv = await assertConversationParticipant(userId, row.conversation_id, { writable: true });
       if (conv && isCustomerOnConversation(userId, conv)) allowed = true;
@@ -613,7 +612,6 @@ exports.respondAgreement = async (req, res, next) => {
 
     const marker = buildAgreementMarker({
       id: updated.id,
-      token: updated.token,
       status: updated.status,
       version: updated.version,
       title: updated.title,
@@ -756,7 +754,7 @@ exports.reviseAgreement = async (req, res, next) => {
       [parent.id],
     );
 
-    const token = newAgreementToken();
+    const { stored: storedToken } = issueBearerToken(); // D-2861
     const version = (parseInt(parent.version, 10) || 1) + 1;
     const { rows } = await pool.query(
       `INSERT INTO chat_agreements (
@@ -775,7 +773,7 @@ exports.reviseAgreement = async (req, res, next) => {
         normalized.bodyText,
         version,
         parent.id,
-        token,
+        storedToken,
         normalized.requiredBeforeSchedule,
         attachmentKey,
         attachmentName,
@@ -792,8 +790,7 @@ exports.reviseAgreement = async (req, res, next) => {
     if (reShare) {
       const marker = buildAgreementMarker({
         id: agreement.id,
-        token: agreement.token,
-        status: agreement.status,
+          status: agreement.status,
         version: agreement.version,
         title: agreement.title,
       });

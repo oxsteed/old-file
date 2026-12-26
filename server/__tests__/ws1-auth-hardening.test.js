@@ -16,6 +16,7 @@ jest.mock('bcrypt', () => ({
 }));
 
 const crypto = require('crypto');
+const { bearerTokenCandidates } = require('../security/bearerTokens');
 const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
@@ -456,9 +457,11 @@ describe('M1 authController.resetPassword', () => {
       res
     );
     const selectCall = mockQuery.mock.calls.find(([sql]) => /SELECT id FROM users/i.test(sql));
-    expect(selectCall[1]).toEqual([sha256(rawToken)]);
+    expect(selectCall[1]).toEqual([bearerTokenCandidates(rawToken, { legacyPlaintext: false })]);
+    expect(selectCall[1][0]).toContain(sha256(rawToken)); // legacy bare hash still dual-read
     const updateCall = mockQuery.mock.calls.find(([sql]) => /^UPDATE users/i.test(sql));
-    expect(updateCall[1][1]).toBe(sha256(rawToken));
+    expect(updateCall[1][1]).toEqual(bearerTokenCandidates(rawToken, { legacyPlaintext: false }));
+    expect(updateCall[1][1]).toContain(sha256(rawToken));
     // the plaintext token never reaches the database
     for (const [, params] of mockQuery.mock.calls) {
       for (const p of params || []) {
@@ -565,9 +568,12 @@ describe('H8d refresh token via httpOnly cookie', () => {
   test('concurrent rotation conflict returns token reuse without a second session', async () => {
     mockQuery.mockImplementation((sql) => {
       if (/FROM sessions s WHERE/i.test(sql)) {
-        return Promise.resolve({ rows: [{ user_id: 'u1', is_valid: true, is_revoked: false }] });
+        return Promise.resolve({ rows: [{ id: 7, user_id: 'u1', is_valid: true, is_revoked: false }] });
       }
-      if (/UPDATE sessions SET is_valid/i.test(sql)) return Promise.resolve({ rows: [] });
+      if (/FROM users WHERE id/i.test(sql)) return Promise.resolve({ rows: [userRow] });
+      // D-2761: the atomic consume+insert finds no live row (a racing
+      // rotation already consumed it) and inserts nothing.
+      if (/WITH consumed AS/i.test(sql)) return Promise.resolve({ rows: [] });
       return Promise.resolve({ rows: [] });
     });
 
@@ -578,7 +584,7 @@ describe('H8d refresh token via httpOnly cookie', () => {
     );
 
     expect(next).toHaveBeenCalledWith(expect.objectContaining({ code: 'token_reuse', status: 401 }));
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO sessions/i.test(sql))).toHaveLength(0);
+    expect(mockQuery.mock.calls.filter(([sql]) => /WITH consumed AS/i.test(sql))).toHaveLength(1);
   });
 });
 

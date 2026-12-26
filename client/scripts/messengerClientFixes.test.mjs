@@ -15,6 +15,11 @@ import {
   matchesListFilter,
   resolveSendErrorState,
   resolveShellChrome,
+  scopeCounts,
+  detailsExceptionCount,
+  rowHasUnread,
+  loadConversationDraftPreview,
+  applySentConversationUpdate,
 } from '../src/components/messaging/messengerShellState.js';
 import {
   displayPrefClasses,
@@ -76,6 +81,7 @@ test('customer, helper, and business workspaces render without state initializat
         }),
         useMessageShortcuts: () => {},
         usePresence: () => ({}),
+        useMoneyContext: () => ({ data: null, loading: false, error: null, refresh: () => {} }),
         displayPrefClasses,
         isRtlLanguage,
         ...inboxRole,
@@ -84,8 +90,16 @@ test('customer, helper, and business workspaces render without state initializat
         countVisibleUnread,
         matchesListFilter,
         resolveShellChrome,
+        scopeCounts,
+        detailsExceptionCount,
+        rowHasUnread,
+        loadConversationDraftPreview,
+        applySentConversationUpdate,
+        ConversationAvatarRail: placeholder,
         Link: ({ to, children }) => React.createElement('a', { href: to }, children),
         PageShell: placeholder,
+        InboxNavigation: placeholder,
+        MessageCallProvider: placeholder,
         PageMeta: () => null,
         SuggestDropdown: () => React.createElement('input', { 'aria-label': 'conversation search' }),
         ConversationThread: () => React.createElement('div', { 'data-thread': 'conversation' }),
@@ -98,7 +112,6 @@ test('customer, helper, and business workspaces render without state initializat
         MobilePullToRefresh: placeholder,
         SkeletonRows: placeholder,
         MessageToast: placeholder,
-        MessagesListFooter: placeholder,
         MessagesStarredList: placeholder,
         PresenceDot: () => null,
         ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'ChevronDown', 'FileText', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'Star', 'UserCheck', 'UserRoundCheck', 'X'].map(name => [name, () => null])),
@@ -110,8 +123,11 @@ test('customer, helper, and business workspaces render without state initializat
         embedded: scenario.embedded,
       }));
       assert.match(html, /messages-workspace/, `${scenario.pathname}, connected=${connected}`);
-      // v2 shell: search is a closed door by default, opened from the title row.
-      assert.match(html, /msg-list-search-btn/);
+      if (scenario.embedded) assert.match(html, /msg-list-search-btn/);
+      else {
+        assert.doesNotMatch(html, /msg-list-search-btn/);
+        assert.match(html, /msg-inbox-search-row/);
+      }
       if (scenario.conversationId) assert.match(html, /data-thread="conversation"/);
       if (scenario.inquiryId) assert.match(html, /data-thread="guest"/);
     }
@@ -265,7 +281,7 @@ test('widget renders a handoff nudge card without auto-redirect', async () => {
   assert.ok(code.includes('handoff_suggested'), 'reads the server handoff flag');
   assert.ok(code.includes('m.handoff'), 'marks the nudge message');
   assert.ok(code.includes('supportWidget.handoffTitle'), 'localizes the nudge card');
-  assert.ok(code.includes('/support/escalation'), 'links to the escalation flow');
+  assert.ok(code.includes("navigate('/support', { state: escalationState() })"), 'links to the one support door (the escalation page is deleted; its route redirects here)');
 });
 
 test('widget caps history per turn and composer length', async () => {

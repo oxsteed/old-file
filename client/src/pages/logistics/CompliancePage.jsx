@@ -1,228 +1,68 @@
-import React, { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ShieldCheck, FileText, AlertTriangle, Building2, MapPin } from 'lucide-react';
 import { listLanes, listTradeRules } from '../../api/logistics';
 import PageShell from '../../components/PageShell';
 import PageMeta from '../../components/PageMeta';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
+import { useMarketplaceReads, readRows, confirmedRows, confirmedSection } from './marketplaceWorkspaceReads';
+import { MarketplacePanel, MarketplaceReadState } from './MarketplaceDashboardPanels';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/MarketplaceDashboard.css';
 
 const RISK_TIERS = ['low', 'managed', 'restricted', 'prohibited'];
-
-const RISK_TIER_DESCRIPTIONS = {
-  low: 'Standard processing',
-  managed: 'Enhanced due diligence',
-  restricted: 'Manual compliance review',
-  prohibited: 'Not permitted on this lane',
-};
-
-/**
- * CompliancePage - public trade rules & lane risk overview (Phase 2).
- *
- * Shared LogisticsLayout for navigation; risk pills and accent cards use
- * theme-token tones (low/managed/restricted/prohibited) instead of
- * hardcoded colors; severity labels resolve through logistics.status.*.
- */
+const READERS = { lanes: () => listLanes().then(readRows), rules: () => listTradeRules().then(readRows) };
 export default function CompliancePage() {
   const { t } = useTranslation();
-  const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
-  const [lanes, setLanes]         = useState([]);
-  const [rules, setRules]         = useState([]);
-  const [selectedLane, setSelectedLane] = useState('');
-  const [country, setCountry]     = useState('');
-  const [loading, setLoading]     = useState(true);
-  const [error, setError]         = useState(false);
-
-  const load = () => {
-    setLoading(true);
-    setError(false);
-    Promise.all([listLanes(), listTradeRules()])
-      .then(([lRes, rRes]) => {
-        setLanes(lRes.data || []);
-        setRules(rRes.data || []);
-      })
-      .catch(() => setError(true))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => { load(); }, []);
-
-  const filtered = rules.filter((r) => {
-    if (selectedLane && r.lane_id !== parseInt(selectedLane, 10)) return false;
-    if (country && r.country_code !== country.toUpperCase()) return false;
-    return true;
-  });
-
-  return (
-    <PageShell>
-      <PageMeta
-        title={tx('logistics.compliance.title', 'Compliance & Trade Rules')}
-        description={tx('logistics.compliance.subtitle', 'Import restrictions, category bans, country rules, document requirements, and risk tiers by lane.')}
-        url="https://oxsteed.com/logistics/compliance"
-        noIndex
-      />
-      <LogisticsLayout
-        title={tx('logistics.compliance.title', 'Compliance & Trade Rules')}
-        subtitle={tx('logistics.compliance.subtitle', 'Import restrictions, category bans, country rules, document requirements, and risk tiers by lane.')}
-      >
-        <div className="lx-workspaces">
-          <p className="lx-t-small lx-t-muted lx-mb-6" style={{ maxWidth: '44rem', lineHeight: 1.7 }}>
-            {tx('logistics.compliance.explainer', 'Compliance rules keep every lane predictable. Check risk tiers and document requirements before you commit demand or book freight.')}
-          </p>
-
-          {loading && (
-            <div className="lx-loading" role="status" aria-live="polite">
-              <span className="lx-spinner" aria-hidden="true" />
-              {tx('logistics.modal.loading', 'Loading…')}
-            </div>
-          )}
-
-          {!loading && error && (
-            <div className="lx-data-error-banner" role="alert">
-              <div>
-                <h2>{tx('logistics.workspace.dataError.title', 'Data unavailable')}</h2>
-                <p>{tx('logistics.compliance.error', "We couldn't load compliance data right now. Please try again.")}</p>
-              </div>
-              <button type="button" className="lx-btn-secondary" onClick={load} data-track="ui.0262853349.1">
-                {tx('logistics.workspace.dataError.retry', 'Try again')}
-              </button>
-            </div>
-          )}
-
-          {!loading && !error && (
-            <>
-              {/* Lane risk grid */}
-              <section className="lx-section" aria-label={tx('logistics.compliance.lanesRisk', 'Lane Risk Overview')}>
-                <div className="lx-section-header">
-                  <h2 className="lx-section-title">{tx('logistics.compliance.lanesRisk', 'Lane Risk Overview')}</h2>
-                </div>
-                <div className="lx-campaign-grid lx-mb-6">
-                  {lanes.map((l) => (
-                    <div key={l.id} className={`lx-card lx-risk-card lx-risk-card--${l.risk_tier || 'low'}`}>
-                      <div className="lx-t-xs lx-t-faint lx-mb-4">
-                        {l.origin_country} → {l.destination_country}
-                      </div>
-                      <div className="lx-t-bold lx-t-small lx-mb-4">{l.name}</div>
-                      <div className="lx-item-card-head">
-                        <LogisticsStatusPill status={l.risk_tier} />
-                        <span className="lx-t-xs lx-t-faint">
-                          {tx('logistics.compliance.customsComplexity', 'Customs')}: {l.customs_complexity}/5
-                        </span>
-                      </div>
-                      {l.requires_business_verification && (
-                        <div className="lx-t-xs lx-t-bold lx-mt-6" style={{ color: 'var(--color-primary)' }}>
-                          ⚠ {tx('logistics.compliance.businessVerificationRequired', 'Business verification required')}
-                        </div>
-                      )}
-                      {l.requires_manual_approval && (
-                        <div className="lx-t-xs lx-t-bold" style={{ color: 'var(--color-error)', marginTop: '.1rem' }}>
-                          ⛔ {tx('logistics.compliance.manualApprovalRequired', 'Manual approval required')}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                {lanes.length === 0 && (
-                  <div className="lx-empty">
-                    <div className="lx-empty-icon" aria-hidden="true">🛡️</div>
-                    <p>{tx('logistics.compliance.noLanes', 'No lane risk data published yet.')}</p>
-                  </div>
-                )}
-              </section>
-
-              {/* Trade rules */}
-              <section className="lx-section" aria-label={tx('logistics.compliance.tradeRules', 'Trade Rules')}>
-                <div className="lx-section-header">
-                  <h2 className="lx-section-title">{tx('logistics.compliance.tradeRules', 'Trade Rules')}</h2>
-                </div>
-                <div className="lx-filter-bar" role="search">
-                  <label className="lx-visually-hidden" htmlFor="lx-compliance-lane">
-                    {tx('logistics.compliance.laneFilter', 'Filter by lane')}
-                  </label>
-                  <select id="lx-compliance-lane" className="lx-select" value={selectedLane} onChange={(e) => setSelectedLane(e.target.value)}>
-                    <option value="">{tx('logistics.compliance.allLanes', 'All Lanes')}</option>
-                    {lanes.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                  </select>
-                  <label className="lx-visually-hidden" htmlFor="lx-compliance-country">
-                    {tx('logistics.compliance.countryFilter', 'Filter by country code')}
-                  </label>
-                  <input
-                    id="lx-compliance-country"
-                    className="lx-input"
-                    placeholder={tx('logistics.compliance.countryPlaceholder', 'Country code (e.g. HT)')}
-                    value={country}
-                    onChange={(e) => setCountry(e.target.value)}
-                    style={{ maxWidth: '10rem' }}
-                  />
-                </div>
-
-                {filtered.length === 0 && (
-                  <div className="lx-empty">
-                    <div className="lx-empty-icon" aria-hidden="true">📋</div>
-                    <p>{tx('logistics.compliance.noRules', 'No trade rules found for these filters.')}</p>
-                  </div>
-                )}
-
-                {filtered.length > 0 && (
-                  <div className="lx-table-wrap">
-                    <table className="lx-table">
-                      <thead>
-                        <tr>
-                          <th>{tx('logistics.compliance.headers.lane', 'Lane')}</th>
-                          <th>{tx('logistics.compliance.headers.type', 'Type')}</th>
-                          <th>{tx('logistics.compliance.headers.country', 'Country')}</th>
-                          <th>{tx('logistics.compliance.headers.category', 'Category')}</th>
-                          <th>{tx('logistics.compliance.headers.severity', 'Severity')}</th>
-                          <th>{tx('logistics.compliance.headers.docRequired', 'Doc Required')}</th>
-                          <th>{tx('logistics.compliance.headers.notes', 'Notes')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filtered.map((r) => (
-                          <tr key={r.id}>
-                            <td className="lx-t-xs">{r.lane_name || '—'}</td>
-                            <td><span className="lx-tag">{r.rule_type?.replace(/_/g, ' ')}</span></td>
-                            <td>{r.country_code || tx('logistics.compliance.global', 'Global')}</td>
-                            <td>{r.category || '—'}</td>
-                            <td><LogisticsStatusPill status={r.severity} /></td>
-                            <td className="lx-t-xs">{r.doc_required || '—'}</td>
-                            <td className="lx-t-xs lx-t-faint" style={{ maxWidth: '12.5rem' }}>{r.notes || '—'}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-
-              {/* Info blocks */}
-              <div className="lx-two-col lx-mt-6">
-                <div className="lx-card lx-risk-card lx-risk-card--low">
-                  <h3 className="lx-card-title lx-mb-4">📋 {tx('logistics.compliance.docRequirements.title', 'Document Requirements')}</h3>
-                  <p className="lx-t-small lx-t-faint" style={{ lineHeight: 1.7 }}>
-                    {tx('logistics.compliance.docRequirements.body', 'Each lane may require: Commercial Invoice, Packing List, Certificate of Origin, Phytosanitary Certificate, FDA clearance, CE markings, customs entry forms, or inspection reports. Requirements are lane- and category-specific.')}
-                  </p>
-                </div>
-                <div className="lx-card lx-risk-card lx-risk-card--restricted">
-                  <h3 className="lx-card-title lx-mb-4">⚠ {tx('logistics.compliance.riskTiers.title', 'Risk Tiers')}</h3>
-                  <div className="lx-t-small lx-kv-list">
-                    {RISK_TIERS.map((tier) => (
-                      <div key={tier} className="lx-kv-row" style={{ justifyContent: 'flex-start', gap: 'var(--space-2)' }}>
-                        <span className={`lx-risk-dot lx-risk-dot--${tier}`} aria-hidden="true" />
-                        <strong style={{ textTransform: 'capitalize' }}>{tx(`logistics.status.${tier}`, tier)}</strong>
-                        <span className="lx-t-faint">
-                          : {tx(`logistics.compliance.riskTiers.${tier}`, RISK_TIER_DESCRIPTIONS[tier])}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
+  const [selectedLane,setSelectedLane] = useState('');
+  const [country,setCountry] = useState('');
+  const { sections,reload,reloadSection } = useMarketplaceReads(READERS);
+  const lanes = confirmedRows(sections.lanes);
+  const countryCode = country.trim().toUpperCase();
+  // This lists published records; it is not the access decision. Global
+  // lane/country-null rows remain visible under a specific filter because
+  // the existing evaluateAccess policy includes them with lane-scoped rules.
+  const matchingRules = confirmedRows(sections.rules).filter(row =>
+    (!selectedLane || !row.lane_id || String(row.lane_id)===String(selectedLane)) &&
+    (!countryCode || !row.country_code || String(row.country_code).trim().toUpperCase()===countryCode)
+  );
+  const activeRules = matchingRules.filter(row=>row.is_active===true);
+  const inactiveRules = matchingRules.filter(row=>row.is_active!==true);
+  const renderRule = row => <article key={row.id} className="lxm-rule-record">
+    <div className="lxm-rule-head"><div><strong>{row.rule_type?.replace(/_/g,' ') || '—'}</strong><small><MapPin size={14} aria-hidden="true"/>{row.lane_name || (row.lane_id==null ? t('logistics.compliance.global') : `#${row.lane_id}`)} · {row.country_code || t('logistics.compliance.global')}</small></div><LogisticsStatusPill status={row.severity}/></div>
+    <dl className="lxm-summary-grid"><div><dt>{t('logistics.compliance.headers.category')}</dt><dd>{row.category || '—'}</dd></div><div><dt>{t('logistics.compliance.headers.docRequired')}</dt><dd>{row.doc_required || '—'}</dd></div></dl>
+    {row.notes&&<p className="logistics-muted">{row.notes}</p>}
+  </article>;
+  return <PageShell>
+    <PageMeta title={t('logistics.compliance.title')} description={t('logistics.compliance.subtitle')} url="https://oxsteed.com/logistics/compliance" noIndex/>
+    <LogisticsLayout className="logistics-experience lxm-dashboard lxm-compliance" title={t('logistics.compliance.title')} subtitle={t('logistics.compliance.subtitle')} actions={<button type="button" className="lx-btn-secondary" onClick={reload} data-track="ui.0262853349.1">{t('common.refresh')}</button>}>
+      <div className="lx-workspaces lxm-content">
+        <div className="logistics-panel lxm-guidance"><ShieldCheck size={24} aria-hidden="true"/><div><p>{t('logistics.compliance.explainer')}</p><p className="logistics-muted">{t('logistics.marketplace.publishedRulesHint')}</p></div></div>
+        <MarketplacePanel title={t('logistics.compliance.lanesRisk')} section={sections.lanes} onRetry={()=>reloadSection('lanes')} rows={lanes} emptyLabel={t('logistics.compliance.noLanes')}>
+          <div className="lxm-lane-grid">{lanes.map(lane=><article key={lane.id} className="lxm-lane-card" data-risk={RISK_TIERS.includes(lane.risk_tier)?lane.risk_tier:'unknown'}>
+            <small>{lane.origin_country || '—'} → {lane.destination_country || '—'}</small><h3>{lane.name}</h3><div className="logistics-toolbar"><LogisticsStatusPill status={lane.risk_tier} label={RISK_TIERS.includes(lane.risk_tier)?t(`logistics.complianceWorkspace.risk.${lane.risk_tier}`):undefined}/><small>{t('logistics.compliance.customsComplexity')}: {lane.customs_complexity != null ? `${lane.customs_complexity}/5` : '—'}</small></div>
+            {lane.requires_business_verification&&<p className="lxm-lane-warning"><Building2 size={16} aria-hidden="true"/>{t('logistics.compliance.businessVerificationRequired')}</p>}
+            {lane.requires_manual_approval&&<p className="lxm-lane-warning"><AlertTriangle size={16} aria-hidden="true"/>{t('logistics.compliance.manualApprovalRequired')}</p>}
+          </article>)}</div>
+        </MarketplacePanel>
+        <MarketplacePanel title={t('logistics.compliance.tradeRules')}>
+          <div className="lx-filter-bar lxm-filter" role="search"><div className="lx-form-group"><label htmlFor="lx-compliance-lane" className="lx-label">{t('logistics.compliance.laneFilter')}</label><select id="lx-compliance-lane" className="lx-select" value={selectedLane} onChange={event=>setSelectedLane(event.target.value)} disabled={!confirmedSection(sections.lanes)}><option value="">{t('logistics.compliance.allLanes')}</option>{lanes.map(lane=><option key={lane.id} value={lane.id}>{lane.name}</option>)}</select></div>
+            <div className="lx-form-group"><label htmlFor="lx-compliance-country" className="lx-label">{t('logistics.compliance.countryFilter')}</label><input id="lx-compliance-country" className="lx-input" placeholder={t('logistics.compliance.countryPlaceholder')} value={country} onChange={event=>setCountry(event.target.value)} maxLength={2}/></div></div>
+          <MarketplaceReadState section={sections.rules} onRetry={()=>reloadSection('rules')}/>
+          {confirmedSection(sections.rules)&&(
+            <>{activeRules.length ? <div className="lxm-rule-grid">{activeRules.map(renderRule)}</div>:<p className="lxm-empty">{t('logistics.compliance.noRules')}</p>}
+              {inactiveRules.length>0&&<details className="lxm-inactive-rules"><summary>{t('logistics.marketplace.inactiveRules')} ({inactiveRules.length})</summary><div className="lxm-rule-grid">{inactiveRules.map(renderRule)}</div></details>}
             </>
           )}
+        </MarketplacePanel>
+        <div className="lxm-two-col">
+          <MarketplacePanel title={t('logistics.compliance.docRequirements.title')}><div className="lxm-guidance"><FileText size={22} aria-hidden="true"/><p>{t('logistics.compliance.docRequirements.body')}</p></div></MarketplacePanel>
+          <MarketplacePanel title={t('logistics.compliance.riskTiers.title')}><div className="lxm-detail-list">{RISK_TIERS.map(tier=><div key={tier} className="logistics-toolbar"><LogisticsStatusPill status={tier} label={t(`logistics.complianceWorkspace.risk.${tier}`)}/><span>{t(`logistics.compliance.riskTiers.${tier}`)}</span></div>)}</div></MarketplacePanel>
         </div>
-      </LogisticsLayout>
-    </PageShell>
-  );
+      </div>
+    </LogisticsLayout>
+  </PageShell>;
 }

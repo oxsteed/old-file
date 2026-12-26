@@ -93,65 +93,130 @@ async function listBrandRestaurants(client, brandId) {
   return rows;
 }
 
-async function getBrandOverview(client, { brandId }) {
-  const brand = await getBrand(client, brandId);
-  const restaurants = await listBrandRestaurants(client, brandId);
-  const { rows: stores } = await client.query(
-    `SELECT l.id, l.restaurant_id, l.name, l.status, l.is_primary,
-            l.region_id, r.name AS region_name,
-            l.address_city, l.address_state, l.timezone
-       FROM restaurant_locations l
-       LEFT JOIN restaurant_regions r
-         ON r.restaurant_id = l.restaurant_id AND r.id = l.region_id
-      WHERE l.restaurant_id = ANY($1::bigint[])
-      ORDER BY l.restaurant_id, l.is_primary DESC, l.name ASC, l.id ASC`,
-    [restaurants.map((row) => row.id)]
+// User-facing callers pass the trusted map built from the canonical
+// restaurant/permission/location gates. Only an omitted scope (the trusted
+// scheduled HQ digest) keeps the historical full-brand service contract.
+// An explicit empty map or missing/invalid scope never widens access.
+function visibleRestaurants(restaurants, restaurantScopes) {
+  if (restaurantScopes === undefined) return restaurants;
+  if (!(restaurantScopes instanceof Map)) throw new AppError('Invalid brand store scope', 500, 'invalid_brand_scope');
+  return restaurants.filter(({ id }) => ['all', 'assigned'].includes(restaurantScopes.get(Number(id))?.mode));
+}
+
+function assignedStoreIds(restaurantScopes, restaurantId) {
+  if (restaurantScopes === undefined) return null;
+  const scope = restaurantScopes.get(Number(restaurantId));
+  if (scope?.mode === 'all') return null;
+  return [...new Set((Array.isArray(scope?.location_ids) ? scope.location_ids : [])
+    .map(Number).filter(id => Number.isSafeInteger(id) && id > 0))];
+}
+
+// The region tree for assigned-store users contains only their stores'
+// regions and ancestor chain. Count direct stores exactly as listRegions
+// does, but only after applying the store assignment predicate.
+async function listVisibleRegions(client, restaurantId, locationIds) {
+  if (locationIds === null) return hq.listRegions(client, restaurantId);
+  if (!locationIds.length) return [];
+  const { rows } = await client.query(
+    `WITH RECURSIVE visible_regions AS (
+       SELECT rr.id, rr.parent_region_id
+         FROM restaurant_regions rr
+         JOIN restaurant_locations l
+           ON l.restaurant_id = rr.restaurant_id AND l.region_id = rr.id
+        WHERE rr.restaurant_id = $1 AND l.id = ANY($2::bigint[])
+       UNION
+       SELECT parent.id, parent.parent_region_id
+         FROM restaurant_regions parent
+         JOIN visible_regions child ON child.parent_region_id = parent.id
+        WHERE parent.restaurant_id = $1
+     ), tree AS (
+       SELECT rr.id, rr.restaurant_id, rr.parent_region_id, rr.code, rr.name,
+              rr.status, 0 AS depth, ARRAY[rr.id] AS path
+         FROM restaurant_regions rr
+        WHERE rr.restaurant_id = $1 AND rr.parent_region_id IS NULL
+          AND rr.id IN (SELECT id FROM visible_regions)
+       UNION ALL
+       SELECT child.id, child.restaurant_id, child.parent_region_id,
+              child.code, child.name, child.status, tree.depth + 1, tree.path || child.id
+         FROM restaurant_regions child
+         JOIN tree ON child.restaurant_id = tree.restaurant_id AND child.parent_region_id = tree.id
+        WHERE child.id IN (SELECT id FROM visible_regions)
+     )
+     SELECT tree.*, COUNT(l.id)::int AS store_count
+       FROM tree
+       LEFT JOIN restaurant_locations l
+         ON l.restaurant_id = tree.restaurant_id AND l.region_id = tree.id
+        AND l.id = ANY($2::bigint[])
+      GROUP BY tree.id, tree.restaurant_id, tree.parent_region_id, tree.code,
+               tree.name, tree.status, tree.depth, tree.path
+      ORDER BY tree.path`,
+    [restaurantId, locationIds]
   );
-  const regionsByRestaurant = new Map();
+  return rows;
+}
+
+async function getBrandOverview(client, { brandId, restaurantScopes }) {
+  const brand = await getBrand(client, brandId);
+  const restaurants = visibleRestaurants(await listBrandRestaurants(client, brandId), restaurantScopes);
+  const visible = [];
   for (const restaurant of restaurants) {
-    regionsByRestaurant.set(restaurant.id, await hq.listRegions(client, restaurant.id));
-  }
-  const storesByRestaurant = new Map(restaurants.map((row) => [row.id, []]));
-  for (const store of stores) {
-    storesByRestaurant.get(store.restaurant_id)?.push({
-      id: Number(store.id),
-      name: store.name,
-      status: store.status,
-      isPrimary: Boolean(store.is_primary),
-      regionId: store.region_id == null ? null : Number(store.region_id),
-      regionName: store.region_name || null,
-      city: store.address_city || null,
-      state: store.address_state || null,
-      timezone: store.timezone,
+    const locationIds = assignedStoreIds(restaurantScopes, restaurant.id);
+    if (locationIds && !locationIds.length) continue;
+    const { rows: stores } = await client.query(
+      `SELECT l.id, l.restaurant_id, l.name, l.status, l.is_primary,
+              l.region_id, r.name AS region_name,
+              l.address_city, l.address_state, l.timezone
+         FROM restaurant_locations l
+         LEFT JOIN restaurant_regions r
+           ON r.restaurant_id = l.restaurant_id AND r.id = l.region_id
+        WHERE l.restaurant_id = $1${locationIds === null ? '' : ' AND l.id = ANY($2::bigint[])'}
+        ORDER BY l.is_primary DESC, l.name ASC, l.id ASC`,
+      locationIds === null ? [restaurant.id] : [restaurant.id, locationIds]
+    );
+    if (restaurantScopes !== undefined && !stores.length) continue;
+    visible.push({
+      id: Number(restaurant.id),
+      displayName: restaurant.display_name,
+      status: restaurant.status,
+      currencyCode: restaurant.currency_code,
+      timezone: restaurant.timezone,
+      regions: await listVisibleRegions(client, restaurant.id, locationIds === null ? null : stores.map(row => Number(row.id))),
+      stores: stores.map(store => ({
+        id: Number(store.id),
+        name: store.name,
+        status: store.status,
+        isPrimary: Boolean(store.is_primary),
+        regionId: store.region_id == null ? null : Number(store.region_id),
+        regionName: store.region_name || null,
+        city: store.address_city || null,
+        state: store.address_state || null,
+        timezone: store.timezone,
+      })),
     });
   }
   return {
     brand: { id: Number(brand.id), name: brand.name, slug: brand.slug, status: brand.status, logoUrl: brand.logo_url || null },
-    restaurants: restaurants.map((row) => ({
-      id: Number(row.id),
-      displayName: row.display_name,
-      status: row.status,
-      currencyCode: row.currency_code,
-      timezone: row.timezone,
-      regions: regionsByRestaurant.get(row.id) || [],
-      stores: storesByRestaurant.get(row.id) || [],
-    })),
+    restaurants: visible,
   };
 }
 
 function sumSales(sales) {
   const totals = new Map();
   for (const entry of sales || []) {
-    const code = entry.currencyCode || 'USD';
+    // Do not silently label a missing native currency as USD. Conversion
+    // validates real currency codes and degrades to native-only on error.
+    const code = entry.currencyCode ?? null;
     totals.set(code, (totals.get(code) || 0) + Number(entry.netCollectedCents || 0));
   }
   return [...totals.entries()].map(([currencyCode, netCollectedCents]) => ({ currencyCode, netCollectedCents }));
 }
 
-async function getStoreComparison(client, { brandId, from, to }) {
-  const restaurants = await listBrandRestaurants(client, brandId);
+async function getStoreComparison(client, { brandId, from, to, restaurantScopes }) {
+  const restaurants = visibleRestaurants(await listBrandRestaurants(client, brandId), restaurantScopes);
   const perRestaurant = [];
   for (const restaurant of restaurants) {
+    const assignedIds = assignedStoreIds(restaurantScopes, restaurant.id);
+    if (assignedIds && !assignedIds.length) continue;
     const { rows: stores } = await client.query(
       `SELECT id, restaurant_id, name AS display_name, region_id, region_name,
               address_city, address_state, timezone, status
@@ -162,10 +227,11 @@ async function getStoreComparison(client, { brandId, from, to }) {
              FROM restaurant_locations l
              LEFT JOIN restaurant_regions rr
                ON rr.restaurant_id = l.restaurant_id AND rr.id = l.region_id
-            WHERE l.restaurant_id = $1
+            WHERE l.restaurant_id = $1${assignedIds === null ? '' : ' AND l.id = ANY($2::bigint[])'}
          ) s`,
-      [restaurant.id]
+      assignedIds === null ? [restaurant.id] : [restaurant.id, assignedIds]
     );
+    if (restaurantScopes !== undefined && !stores.length) continue;
     const locationIds = stores.map((row) => Number(row.id));
     const { salesRows, healthRows, complianceRows } = locationIds.length
       ? await hq.rollupLocations(client, { restaurantId: restaurant.id, locationIds, from, to })
@@ -211,8 +277,8 @@ async function getStoreComparison(client, { brandId, from, to }) {
   };
 }
 
-async function getComplianceRollup(client, { brandId, from, to }) {
-  const comparison = await getStoreComparison(client, { brandId, from, to });
+async function getComplianceRollup(client, { brandId, from, to, restaurantScopes }) {
+  const comparison = await getStoreComparison(client, { brandId, from, to, restaurantScopes });
   const stores = comparison.restaurants.flatMap((entry) => entry.stores);
   const checklistRuns = stores.reduce((sum, s) => sum + (s.compliance?.checklistRuns || 0), 0);
   const trainingAssignments = stores.reduce((sum, s) => sum + (s.compliance?.trainingAssignments || 0), 0);
@@ -517,6 +583,8 @@ module.exports = {
   getBrand,
   listBrandRestaurants,
   getBrandOverview,
+  visibleRestaurants,
+  assignedStoreIds,
   getStoreComparison,
   getComplianceRollup,
   publishBrandMenu,

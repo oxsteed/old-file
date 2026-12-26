@@ -11,7 +11,10 @@ test('admin support deep links use the registered inbox route', () => {
   const dashboard = read('src/admin/pages/super/Dashboard.jsx');
   const userDetail = read('src/admin/pages/super/UserDetail.jsx');
 
-  assert.match(app, /path=\{adminRoute\('support'\)\.relative\}\s+element=\{(?:<GrantGuard grant=\{adminRoute\('support'\)\.grant\}>\s*)?<SupportTickets \/>(?:<\/GrantGuard>)?\}/);
+  // One Case: /admin/support redirects into the agent workspace,
+  // carrying the ?ticket= deep-link query through.
+  assert.match(app, /path=\{adminRoute\('support'\)\.relative\}\s+element=\{<SupportHomeRedirect \/>\}/);
+  assert.match(app, /function SupportHomeRedirect\(\) \{[\s\S]*?Navigate to=\{\{ pathname: adminRoute\('supportChat'\)\.path, search: location\.search \}\}/);
   assert.doesNotMatch(app, /path="support\/tickets"/);
   assert.match(dashboard, /to: '\/admin\/support'/);
   assert.doesNotMatch(dashboard, /to: '\/admin\/support\/tickets'/);

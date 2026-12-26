@@ -25,19 +25,19 @@ function formatMinor(minor, currency) {
 function Field({ label, children }) {
   return (
     <label className="block text-sm">
-      <span className="text-gray-400">{label}</span>
+      <span className="text-fg-gray-muted">{label}</span>
       <div className="mt-1">{children}</div>
     </label>
   );
 }
 
 const inputCls =
-  'w-full rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-sm text-white placeholder-gray-500 focus:border-blue-500 focus:outline-none';
+  'w-full rounded-lg border border-line-neutral-700 bg-surf-neutral-900 px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:border-line-blue-500 focus:outline-none';
 const btnCls =
-  'inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-50';
+  'inline-flex items-center gap-2 rounded-lg bg-solid-blue px-4 py-2 text-sm font-medium text-on-solid hover:bg-solid-blue-hover disabled:opacity-85';
 const tabCls = (active) =>
   `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
-    active ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-gray-300 hover:bg-neutral-700'
+    active ? 'bg-solid-blue text-on-solid' : 'bg-surf-neutral-800 text-fg-gray hover:bg-surf-neutral-700'
   }`;
 
 // ── Entities / Accounts tab ───────────────────────────────────────────────
@@ -70,8 +70,8 @@ function EntitiesTab() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('newEntity'), 'New entity')}</h2>
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('newEntity'), 'New entity')}</h2>
         <form onSubmit={submit} className="mt-4 space-y-3">
           <Field label={t(tKey('code'), 'Code (uppercase)')}>
             <input className={inputCls} value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="OXS-US" required />
@@ -87,27 +87,27 @@ function EntitiesTab() {
               <input className={inputCls} value={form.base_currency} onChange={(e) => setForm({ ...form, base_currency: e.target.value.toUpperCase() })} placeholder="USD" required />
             </Field>
           </div>
-          {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+          {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
           <button type="submit" className={btnCls} disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
             {t(tKey('createEntity'), 'Create entity')}
           </button>
         </form>
       </div>
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('entities'), 'Entities')}</h2>
-        {loading && <p className="mt-3 text-sm text-gray-400"><Loader2 size={16} className="animate-spin" /></p>}
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('entities'), 'Entities')}</h2>
+        {loading && <p className="mt-3 text-sm text-fg-gray-muted"><Loader2 size={16} className="animate-spin" /></p>}
         {error && <AdminErrorState onRetry={reload} />}
         {!loading && !error && (
           <ul className="mt-3 space-y-2">
-            {entities.length === 0 && <li className="text-sm text-gray-500">{t(tKey('noEntities'), 'No entities yet.')}</li>}
+            {entities.length === 0 && <li className="text-sm text-fg-gray-muted">{t(tKey('noEntities'), 'No entities yet.')}</li>}
             {entities.map((e) => (
-              <li key={e.id} className="flex items-center justify-between rounded-lg border border-neutral-800 px-3 py-2">
+              <li key={e.id} className="flex items-center justify-between rounded-lg border border-line-neutral-800 px-3 py-2">
                 <div>
-                  <p className="text-sm font-medium text-white">{e.name} <span className="text-gray-500">({e.code})</span></p>
-                  <p className="text-xs text-gray-500">{e.base_currency}{e.country_code ? ` - ${e.country_code}` : ''}</p>
+                  <p className="text-sm font-medium text-fg-white">{e.name} <span className="text-fg-gray-muted">({e.code})</span></p>
+                  <p className="text-xs text-fg-gray-muted">{e.base_currency}{e.country_code ? ` - ${e.country_code}` : ''}</p>
                 </div>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${e.is_active ? 'bg-green-900 text-green-300' : 'bg-neutral-700 text-gray-400'}`}>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${e.is_active ? 'bg-surf-green-900 text-fg-green' : 'bg-surf-neutral-700 text-fg-gray-muted'}`}>
                   {e.is_active ? t(tKey('active'), 'Active') : t(tKey('inactive'), 'Inactive')}
                 </span>
               </li>
@@ -148,9 +148,9 @@ function AccountsPanel({ entities, t }) {
   };
 
   return (
-    <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 lg:col-span-2">
+    <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5 lg:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold text-white">{t(tKey('accounts'), 'Chart of accounts')}</h2>
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('accounts'), 'Chart of accounts')}</h2>
         <select className={`${inputCls} w-auto`} value={entityId} onChange={(e) => setEntityId(e.target.value)}>
           <option value="">{t(tKey('selectEntity'), 'Select an entity')}</option>
           {entities.map((e) => <option key={e.id} value={e.id}>{e.name} ({e.code})</option>)}
@@ -175,23 +175,23 @@ function AccountsPanel({ entities, t }) {
             <Field label={t(tKey('currency'), 'Currency (3 letters)')}>
               <input className={inputCls} value={form.currency} onChange={(e) => setForm({ ...form, currency: e.target.value.toUpperCase() })} placeholder="USD" required />
             </Field>
-            {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+            {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
             <button type="submit" className={btnCls} disabled={saving}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
               {t(tKey('createAccount'), 'Create account')}
             </button>
           </form>
           <div>
-            {loading && <p className="text-sm text-gray-400"><Loader2 size={16} className="animate-spin" /></p>}
+            {loading && <p className="text-sm text-fg-gray-muted"><Loader2 size={16} className="animate-spin" /></p>}
             {error && <AdminErrorState onRetry={reload} />}
             {!loading && !error && (
               <ul className="space-y-2">
-                {accounts.length === 0 && <li className="text-sm text-gray-500">{t(tKey('noAccounts'), 'No accounts for this entity.')}</li>}
+                {accounts.length === 0 && <li className="text-sm text-fg-gray-muted">{t(tKey('noAccounts'), 'No accounts for this entity.')}</li>}
                 {accounts.map((a) => (
-                  <li key={a.id} className="flex items-center justify-between rounded-lg border border-neutral-800 px-3 py-2">
+                  <li key={a.id} className="flex items-center justify-between rounded-lg border border-line-neutral-800 px-3 py-2">
                     <div>
-                      <p className="text-sm font-medium text-white">{a.code} - {a.name}</p>
-                      <p className="text-xs text-gray-500">{a.account_type} - {a.currency}</p>
+                      <p className="text-sm font-medium text-fg-white">{a.code} - {a.name}</p>
+                      <p className="text-xs text-fg-gray-muted">{a.account_type} - {a.currency}</p>
                     </div>
                   </li>
                 ))}
@@ -289,8 +289,8 @@ function JournalTab() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('postEntry'), 'Post journal entry')}</h2>
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('postEntry'), 'Post journal entry')}</h2>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label={t(tKey('entity'), 'Entity')}>
             <select className={inputCls} value={entityId} onChange={(e) => { setEntityId(e.target.value); setPeriodId(''); }}>
@@ -335,7 +335,7 @@ function JournalTab() {
             <Field label={t(tKey('reference'), 'Reference (optional)')}>
               <input className={inputCls} value={form.reference} onChange={(e) => setForm({ ...form, reference: e.target.value })} />
             </Field>
-            {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+            {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
             <button type="submit" className={btnCls} disabled={saving}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Check size={16} />}
               {t(tKey('post'), 'Post entry')}
@@ -343,21 +343,21 @@ function JournalTab() {
           </form>
         )}
       </div>
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('journal'), 'Journal')}</h2>
-        {journalFetch.loading && <p className="mt-3 text-sm text-gray-400"><Loader2 size={16} className="animate-spin" /></p>}
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('journal'), 'Journal')}</h2>
+        {journalFetch.loading && <p className="mt-3 text-sm text-fg-gray-muted"><Loader2 size={16} className="animate-spin" /></p>}
         {journalFetch.error && <AdminErrorState onRetry={journalFetch.reload} />}
         {!journalFetch.loading && !journalFetch.error && (
           <ul className="mt-3 max-h-96 space-y-2 overflow-y-auto">
-            {entries.length === 0 && <li className="text-sm text-gray-500">{t(tKey('noEntries'), 'No entries found.')}</li>}
+            {entries.length === 0 && <li className="text-sm text-fg-gray-muted">{t(tKey('noEntries'), 'No entries found.')}</li>}
             {entries.map((e) => (
-              <li key={e.id} className="rounded-lg border border-neutral-800 px-3 py-2">
+              <li key={e.id} className="rounded-lg border border-line-neutral-800 px-3 py-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-white">{formatMinor(e.amount_minor, e.currency)}</p>
-                  <p className="text-xs text-gray-500">{adminDate(e.created_at, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                  <p className="text-sm font-medium text-fg-white">{formatMinor(e.amount_minor, e.currency)}</p>
+                  <p className="text-xs text-fg-gray-muted">{adminDate(e.created_at, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
                 </div>
-                <p className="mt-1 text-xs text-gray-400">{e.debit_code} - {e.debit_name} / {e.credit_code} - {e.credit_name}</p>
-                <p className="text-xs text-gray-500">{e.description}{e.reference ? ` (${e.reference})` : ''}</p>
+                <p className="mt-1 text-xs text-fg-gray-muted">{e.debit_code} - {e.debit_name} / {e.credit_code} - {e.credit_name}</p>
+                <p className="text-xs text-fg-gray-muted">{e.description}{e.reference ? ` (${e.reference})` : ''}</p>
               </li>
             ))}
           </ul>
@@ -443,8 +443,8 @@ function PeriodCloseTab() {
     <div className="grid gap-6 lg:grid-cols-2">
       {dialog}
       <div className="space-y-6">
-        <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-          <h2 className="text-base font-semibold text-white">{t(tKey('periods'), 'Periods')}</h2>
+        <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+          <h2 className="text-base font-semibold text-fg-white">{t(tKey('periods'), 'Periods')}</h2>
           <Field label={t(tKey('entity'), 'Entity')}>
             <select className={`${inputCls} mt-1`} value={entityId} onChange={(e) => { setEntityId(e.target.value); setSelected(null); setSummary(null); }}>
               <option value="">{t(tKey('selectEntity'), 'Select an entity')}</option>
@@ -461,7 +461,7 @@ function PeriodCloseTab() {
                   <input type="date" className={inputCls} value={periodForm.period_end} onChange={(e) => setPeriodForm({ ...periodForm, period_end: e.target.value })} required />
                 </Field>
               </div>
-              {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+              {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
               <button type="submit" className={btnCls} disabled={saving}>
                 {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
                 {t(tKey('createPeriod'), 'Create period')}
@@ -470,24 +470,24 @@ function PeriodCloseTab() {
           )}
         </div>
         {entityId && (
-          <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-            {periodsFetch.loading && <p className="text-sm text-gray-400"><Loader2 size={16} className="animate-spin" /></p>}
+          <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+            {periodsFetch.loading && <p className="text-sm text-fg-gray-muted"><Loader2 size={16} className="animate-spin" /></p>}
             {periodsFetch.error && <AdminErrorState onRetry={periodsFetch.reload} />}
             {!periodsFetch.loading && !periodsFetch.error && (
               <ul className="space-y-2">
-                {periods.length === 0 && <li className="text-sm text-gray-500">{t(tKey('noPeriods'), 'No periods yet.')}</li>}
+                {periods.length === 0 && <li className="text-sm text-fg-gray-muted">{t(tKey('noPeriods'), 'No periods yet.')}</li>}
                 {periods.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between rounded-lg border border-neutral-800 px-3 py-2">
+                  <li key={p.id} className="flex items-center justify-between rounded-lg border border-line-neutral-800 px-3 py-2">
                     <button type="button" className="text-left" onClick={() => loadSummary(p)}>
-                      <p className="text-sm font-medium text-white hover:underline">{p.period_start} to {p.period_end}</p>
-                      <p className="text-xs text-gray-500">{p.status === 'closed' ? t(tKey('closed'), 'Closed') : t(tKey('open'), 'Open')}</p>
+                      <p className="text-sm font-medium text-fg-white hover:underline">{p.period_start} to {p.period_end}</p>
+                      <p className="text-xs text-fg-gray-muted">{p.status === 'closed' ? t(tKey('closed'), 'Closed') : t(tKey('open'), 'Open')}</p>
                     </button>
                     {p.status === 'open' ? (
-                      <button type="button" onClick={() => closePeriod(p)} className="inline-flex items-center gap-1 rounded-lg bg-red-900/60 px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-900">
+                      <button type="button" onClick={() => closePeriod(p)} className="inline-flex items-center gap-1 rounded-lg bg-red-500/16 px-3 py-1.5 text-xs font-medium text-fg-red hover:bg-surf-red-900">
                         <Lock size={14} />{t(tKey('closePeriod'), 'Close period')}
                       </button>
                     ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-gray-500"><Lock size={14} />{adminDate(p.closed_at, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                      <span className="inline-flex items-center gap-1 text-xs text-fg-gray-muted"><Lock size={14} />{adminDate(p.closed_at, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                     )}
                   </li>
                 ))}
@@ -496,36 +496,36 @@ function PeriodCloseTab() {
           </div>
         )}
       </div>
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('periodSummary'), 'Period summary')}</h2>
-        {summaryLoading && <p className="mt-3 text-sm text-gray-400"><Loader2 size={16} className="animate-spin" /></p>}
-        {summary?.error && <p className="mt-3 text-sm text-red-400">{summary.error}</p>}
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('periodSummary'), 'Period summary')}</h2>
+        {summaryLoading && <p className="mt-3 text-sm text-fg-gray-muted"><Loader2 size={16} className="animate-spin" /></p>}
+        {summary?.error && <p className="mt-3 text-sm text-fg-red-muted">{summary.error}</p>}
         {summary && !summary.error && (
           <div className="mt-3">
-            <p className="text-xs text-gray-500">{t(tKey('computedNote'), 'Balances are computed from journal entries. No adjusting entries are posted.')}</p>
+            <p className="text-xs text-fg-gray-muted">{t(tKey('computedNote'), 'Balances are computed from journal entries. No adjusting entries are posted.')}</p>
             <ul className="mt-3 space-y-2">
               {summary.accounts.map((a) => (
-                <li key={a.account_id} className="rounded-lg border border-neutral-800 px-3 py-2">
+                <li key={a.account_id} className="rounded-lg border border-line-neutral-800 px-3 py-2">
                   <div className="flex items-center justify-between">
-                    <p className="text-sm font-medium text-white">{a.code} - {a.name}</p>
-                    <p className="text-sm text-gray-300">{formatMinor(a.balance_minor, a.currency)}</p>
+                    <p className="text-sm font-medium text-fg-white">{a.code} - {a.name}</p>
+                    <p className="text-sm text-fg-gray">{formatMinor(a.balance_minor, a.currency)}</p>
                   </div>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-fg-gray-muted">
                     {t(tKey('debits'), 'Debits')}: {formatMinor(a.debit_total_minor, a.currency)} - {t(tKey('credits'), 'Credits')}: {formatMinor(a.credit_total_minor, a.currency)}
                   </p>
                 </li>
               ))}
             </ul>
-            <div className="mt-4 border-t border-neutral-800 pt-3">
+            <div className="mt-4 border-t border-line-neutral-800 pt-3">
               {Object.entries(summary.totals || {}).map(([cur, tot]) => (
-                <p key={cur} className="text-sm text-gray-300">
+                <p key={cur} className="text-sm text-fg-gray">
                   {cur}: {t(tKey('debits'), 'Debits')} {formatMinor(tot.debits_minor, cur)} - {t(tKey('credits'), 'Credits')} {formatMinor(tot.credits_minor, cur)}
                 </p>
               ))}
             </div>
           </div>
         )}
-        {!summary && !summaryLoading && <p className="mt-3 text-sm text-gray-500">{t(tKey('selectPeriodHint'), 'Select a period to see its summary.')}</p>}
+        {!summary && !summaryLoading && <p className="mt-3 text-sm text-fg-gray-muted">{t(tKey('selectPeriodHint'), 'Select a period to see its summary.')}</p>}
       </div>
     </div>
   );
@@ -591,9 +591,9 @@ function TaxExportTab() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('taxExport'), 'Tax export')}</h2>
-        <p className="mt-1 text-xs text-gray-500">{t(tKey('taxExportNote'), 'Export scaffolding only. Actual tax filing stays an operational task.')}</p>
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('taxExport'), 'Tax export')}</h2>
+        <p className="mt-1 text-xs text-fg-gray-muted">{t(tKey('taxExportNote'), 'Export scaffolding only. Actual tax filing stays an operational task.')}</p>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <Field label={t(tKey('entity'), 'Entity')}>
             <select className={inputCls} value={entityId} onChange={(e) => { setEntityId(e.target.value); setPeriodId(''); setExportData(null); }}>
@@ -618,13 +618,13 @@ function TaxExportTab() {
             {t(tKey('downloadCsv'), 'Download CSV')}
           </button>
         </div>
-        {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+        {error && <p className="mt-3 text-sm text-fg-red-muted">{error}</p>}
         {exportData && (
           <div className="mt-4">
-            <p className="text-sm font-medium text-white">{t(tKey('totals'), 'Totals')}</p>
+            <p className="text-sm font-medium text-fg-white">{t(tKey('totals'), 'Totals')}</p>
             <ul className="mt-2 space-y-1">
               {Object.entries(exportData.totals || {}).map(([cur, tot]) => (
-                <li key={cur} className="text-sm text-gray-300">
+                <li key={cur} className="text-sm text-fg-gray">
                   {cur}: {formatMinor(tot.total_minor, cur)} ({tot.entries} {t(tKey('entries'), 'entries')})
                 </li>
               ))}
@@ -632,18 +632,18 @@ function TaxExportTab() {
           </div>
         )}
       </div>
-      <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
-        <h2 className="text-base font-semibold text-white">{t(tKey('preview'), 'Preview')}</h2>
-        {!exportData && <p className="mt-3 text-sm text-gray-500">{t(tKey('runExportHint'), 'Run a preview to see the first entries.')}</p>}
+      <div className="rounded-xl border border-line-neutral-800 bg-surf-neutral-900/60 p-5">
+        <h2 className="text-base font-semibold text-fg-white">{t(tKey('preview'), 'Preview')}</h2>
+        {!exportData && <p className="mt-3 text-sm text-fg-gray-muted">{t(tKey('runExportHint'), 'Run a preview to see the first entries.')}</p>}
         {previewEntries.length > 0 && (
           <ul className="mt-3 max-h-96 space-y-2 overflow-y-auto">
             {previewEntries.map((e) => (
-              <li key={e.id} className="rounded-lg border border-neutral-800 px-3 py-2">
+              <li key={e.id} className="rounded-lg border border-line-neutral-800 px-3 py-2">
                 <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-white">{formatMinor(e.amount_minor, e.currency)}</p>
-                  <p className="text-xs text-gray-500">{adminDate(e.created_at, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
+                  <p className="text-sm font-medium text-fg-white">{formatMinor(e.amount_minor, e.currency)}</p>
+                  <p className="text-xs text-fg-gray-muted">{adminDate(e.created_at, { month: 'short', day: 'numeric', year: 'numeric' })}</p>
                 </div>
-                <p className="text-xs text-gray-400">{e.debit_code} to {e.credit_code}: {e.description}</p>
+                <p className="text-xs text-fg-gray-muted">{e.debit_code} to {e.credit_code}: {e.description}</p>
               </li>
             ))}
           </ul>
@@ -669,8 +669,8 @@ export default function TreasuryPage() {
   return (
     <div className="p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white">{t(tKey('title'), 'Treasury')}</h1>
-        <p className="mt-1 text-sm text-gray-400">{t(tKey('subtitle'), 'Entity accounting, journal entries, period close, and tax export scaffolding.')}</p>
+        <h1 className="text-2xl font-bold text-fg-white">{t(tKey('title'), 'Treasury')}</h1>
+        <p className="mt-1 text-sm text-fg-gray-muted">{t(tKey('subtitle'), 'Entity accounting, journal entries, period close, and tax export scaffolding.')}</p>
       </div>
       <div className="mb-6 flex flex-wrap gap-2">
         {tabs.map(({ id, label, icon: Icon }) => (

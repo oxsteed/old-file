@@ -15,12 +15,15 @@ export function useOperationStore(restaurant) {
   const [stores, setStores] = useState([]);
   const [locationId, setLocationId] = useState("");
   const [error, setError] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [reloadCount, setReloadCount] = useState(0);
   const [brandAccess, setBrandAccess] = useState(false);
   useEffect(() => {
     let active = true;
     setStores([]);
     setLocationId("");
     setError(null);
+    setLoading(true);
     api
       .get(`/restaurants/${restaurant.id}/operations/stores`)
       .then(({ data }) => {
@@ -43,36 +46,60 @@ export function useOperationStore(restaurant) {
       })
       .catch((e) => {
         if (active) setError(e);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [restaurant.id, restaurant.selected_location_id]);
+  }, [restaurant.id, restaurant.selected_location_id, reloadCount]);
   const store = stores.find((s) => String(s.id) === locationId);
-  return { stores, locationId, setLocationId, store, error, brandAccess };
+  return {
+    stores, locationId, setLocationId, store, error, loading, brandAccess,
+    reload: () => setReloadCount((count) => count + 1),
+  };
 }
 export function OperationStorePicker({ t, selection }) {
+  // Honest store state: loading, failed, and no-store are three
+  // different facts. The old picker read "Loading" forever on error
+  // or an empty store list, leaving every ops form unusable with no
+  // explanation and no retry.
+  const noStores = !selection.loading && !selection.error && !selection.stores.length;
   return (
-    <label className="fd-field">
-      {t("restaurants.ops.shared.store")}
-      <select
-        value={selection.locationId}
-        onChange={(e) => selection.setLocationId(e.target.value)}
-        disabled={!selection.stores.length}
-      >
-        {!selection.stores.length && (
-          <option value="">{t("food.common.loading")}</option>
-        )}
-        {selection.stores.map((s) => (
-          <option key={s.id} value={s.id}>
-            {s.name}
-          </option>
-        ))}
-      </select>
+    <div className="fd-field">
+      <label>
+        {t("restaurants.ops.shared.store")}
+        <select
+          value={selection.locationId}
+          onChange={(e) => selection.setLocationId(e.target.value)}
+          disabled={selection.loading || !selection.stores.length}
+          aria-busy={selection.loading || undefined}
+        >
+          {!selection.stores.length && (
+            <option value="">
+              {selection.loading
+                ? t("food.common.loading")
+                : t("restaurants.ops.shared.noStores")}
+            </option>
+          )}
+          {selection.stores.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+            </option>
+          ))}
+        </select>
+      </label>
       {selection.error && (
-        <span role="alert">{t("restaurants.ops.shared.loadError")}</span>
+        <span role="alert">
+          {t("restaurants.ops.shared.loadError")}{" "}
+          <button type="button" className="fd-btn fd-btn-sm" onClick={selection.reload} data-track="ui.710ae65a9d.1">
+            {t("restaurants.ops.shared.retry")}
+          </button>
+        </span>
       )}
-    </label>
+      {noStores && <span role="status">{t("restaurants.ops.shared.noStoresHint")}</span>}
+    </div>
   );
 }
 export function localDate(timeZone = "UTC", now = new Date()) {

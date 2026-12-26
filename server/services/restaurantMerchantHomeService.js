@@ -574,38 +574,176 @@ function pauseFor(pauses, channel, locationId) {
   return matching.find((pause) => pause.locationId === locationId) || matching[0] || null;
 }
 
-function channelStateAtStore(restaurant, pauses, channel, location, now = new Date()) {
+function channelStateAtStore(restaurant, pauses, channel, location, now = new Date(), readiness = null) {
   const legacy = legacyChannelState(restaurant, channel, now, location);
   const pause = pauseFor(pauses, channel, location ? location.id : null);
+  // Server truth, not switch truth: a channel only reads accepting
+  // when an order can actually complete on it. Marketplace with no
+  // enabled integration at this store can never ingest, and online /
+  // marketplace with no published menu item can never quote. Card
+  // payments missing does not block pay-at-restaurant online orders,
+  // so it rides as a named blocker (fullyReady false) instead of
+  // silently presenting a clean accepting state. The enforcement
+  // gate calls this without readiness: ingest already requires an
+  // enabled integration, and quote/create re-price the real cart.
+  const blockers = [];
+  if (readiness) {
+    if (!(Number(readiness.publishedMenuItems) > 0)) blockers.push('menu_not_published');
+    if (channel === 'online' && !readiness.paymentsConnected) blockers.push('payments_not_connected');
+    if (channel === 'marketplace' && !readiness.marketplaceEnabled) blockers.push('marketplace_not_connected');
+  }
+  const hardBlocker = blockers.includes('marketplace_not_connected')
+    ? 'marketplace_not_connected'
+    : (channel !== 'in_store' && blockers.includes('menu_not_published')
+      ? 'menu_not_published' : null);
   const base = {
     locationId: location ? location.id : null,
     hoursOpen: legacy.hoursOpen,
     hoursOpensAt: legacy.hoursOpensAt,
     hoursClosesAt: legacy.hoursClosesAt,
+    blockers,
   };
   const storeInactive = location && location.status !== 'active';
   if (storeInactive) {
     return {
-      ...base, accepting: false, paused: false,
+      ...base, accepting: false, fullyReady: false, paused: false,
       source: 'store_inactive', reason: null, pausedUntil: null, pause,
       storeStatus: location.status,
     };
   }
   if (pause) {
     return {
-      ...base, accepting: false, paused: true,
+      ...base, accepting: false, fullyReady: false, paused: true,
       source: 'channel_pause', reason: pause.reason, pausedUntil: pause.pausedUntil, pause,
+    };
+  }
+  if (legacy.accepting && hardBlocker) {
+    return {
+      ...base, accepting: false, fullyReady: false, paused: false,
+      source: hardBlocker, reason: null, pausedUntil: null, pause: null,
     };
   }
   return {
     ...base,
     accepting: legacy.accepting,
+    fullyReady: readiness ? legacy.accepting && blockers.length === 0 : null,
     paused: !legacy.accepting
-      && !['channel_disabled', 'hours_closed', 'restaurant_not_active'].includes(legacy.source),
+      && !['channel_disabled', 'hours_closed', 'restaurant_not_active', 'menu_not_published', 'marketplace_not_connected'].includes(legacy.source),
     source: legacy.source,
     reason: legacy.reason,
     pausedUntil: legacy.pausedUntil,
     pause: null,
+  };
+}
+
+/**
+ * D-3030: consumer-facing channel truth. Discovery, profile, directory,
+ * and home-shelf reads must derive "accepting now" from the same state
+ * machine assertChannelAccepting enforces at quote/create, never from
+ * the raw legacy flags alone: a per-channel pause, a disabled online
+ * channel, a paused restaurant/store, a temporary closure, or closed
+ * hours each make an immediate online order impossible, so none of
+ * them may render as open. Pause rows may arrive shaped (listActivePauses)
+ * or as raw lateral-JSON rows ({ channel, location_id, paused_until })
+ * from consumer list queries; both normalize here. The merchant's
+ * free-text pause reason and the pausing staff id never leave through
+ * this shape.
+ */
+function normalizePublicPauses(pauses, now = new Date()) {
+  return (Array.isArray(pauses) ? pauses : [])
+    .map((pause) => {
+      const pausedUntil = pause?.pausedUntil ?? pause?.paused_until;
+      const until = pausedUntil ? new Date(pausedUntil) : null;
+      return {
+        channel: pause?.channel,
+        locationId: pause?.locationId ?? pause?.location_id ?? null,
+        pausedUntil: until && !Number.isNaN(until.getTime()) ? until.toISOString() : null,
+        reason: null,
+      };
+    })
+    .filter((pause) => CHANNELS.includes(pause.channel)
+      && pause.pausedUntil
+      && new Date(pause.pausedUntil) > now)
+    .map((pause) => ({
+      ...pause,
+      locationId: pause.locationId == null ? null : Number(pause.locationId),
+    }));
+}
+
+function publicChannelState(restaurant, pauses = [], {
+  channel = 'online', location = null, now = new Date(),
+} = {}) {
+  const state = channelStateAtStore(
+    restaurant, normalizePublicPauses(pauses, now), channel, location, now
+  );
+  return {
+    accepting: state.accepting,
+    source: state.source,
+    paused: state.paused,
+    pausedUntil: state.pausedUntil,
+    hoursOpen: state.hoursOpen,
+    hoursOpensAt: state.hoursOpensAt,
+    hoursClosesAt: state.hoursClosesAt,
+    locationId: state.locationId,
+  };
+}
+
+/**
+ * Lateral-JSON fragment consumer queries embed so the pause rows ride
+ * the restaurant row in one query (no per-card query, no extra round
+ * trip that mock-sequenced callers must absorb). Alias is code-owned.
+ */
+function onlineChannelPausesSql(alias = 'fr') {
+  if (!/^[a-z_][a-z0-9_]*$/i.test(alias)) throw new Error('invalid_restaurant_alias');
+  return `COALESCE((SELECT jsonb_agg(jsonb_build_object(
+              'channel', p.channel, 'location_id', p.location_id,
+              'paused_until', p.paused_until) ORDER BY p.paused_until)
+            FROM restaurant_channel_pauses p
+           WHERE p.restaurant_id = ${alias}.id AND p.channel = 'online'
+             AND p.cleared_at IS NULL AND p.paused_until > NOW()),
+          '[]'::jsonb) AS online_channel_pauses`;
+}
+
+async function loadChannelReadiness(db, restaurantId) {
+  const [{ rows: [menu] }, { rows: [connect] }, { rows: integrations }] = await Promise.all([
+    db.query(
+      `SELECT COUNT(*) FILTER (
+                WHERE publication_status = 'published' AND archived_at IS NULL
+              )::int AS published_items
+         FROM food_menu_items WHERE restaurant_id = $1`,
+      [restaurantId]
+    ),
+    db.query(
+      `SELECT charges_enabled FROM restaurant_connect_accounts WHERE restaurant_id = $1`,
+      [restaurantId]
+    ),
+    db.query(
+      `SELECT location_id FROM restaurant_delivery_marketplace_integrations
+        WHERE restaurant_id = $1 AND status = 'enabled'`,
+      [restaurantId]
+    ),
+  ]);
+  return {
+    publishedMenuItems: Number(menu?.published_items) || 0,
+    paymentsConnected: Boolean(connect && connect.charges_enabled),
+    marketplaceLocationIds: new Set(
+      integrations.map((row) => (row.location_id == null ? null : Number(row.location_id)))
+    ),
+  };
+}
+
+function readinessForStore(readiness, location) {
+  if (!readiness) return null;
+  return {
+    publishedMenuItems: readiness.publishedMenuItems,
+    paymentsConnected: readiness.paymentsConnected,
+    // A null-location integration is the legacy restaurant-wide row;
+    // a store-scoped row enables only its store. With no store row
+    // at all (single unlocated restaurant) any enabled row counts.
+    marketplaceEnabled: location
+      ? readiness.marketplaceLocationIds.has(Number(location.id))
+        || readiness.marketplaceLocationIds.has(null)
+      : readiness.marketplaceLocationIds.size > 0,
   };
 }
 
@@ -1101,13 +1239,18 @@ function effectiveCurrency(restaurant, scope) {
 }
 
 async function truthSection(db, { restaurant, scope, now }) {
-  const pauses = await listActivePauses(db, restaurant.id);
+  const [pauses, readiness] = await Promise.all([
+    listActivePauses(db, restaurant.id),
+    loadChannelReadiness(db, restaurant.id),
+  ]);
   const stores = scope.scopedLocations.length
     ? scope.scopedLocations
     : [null];
   const channels = {};
   for (const channel of CHANNELS) {
-    const perStore = stores.map((location) => channelStateAtStore(restaurant, pauses, channel, location, now));
+    const perStore = stores.map((location) => channelStateAtStore(
+      restaurant, pauses, channel, location, now, readinessForStore(readiness, location)
+    ));
     const acceptingStores = perStore.filter((state) => state.accepting).length;
     const blocking = perStore.find((state) => !state.accepting) || null;
     channels[channel] = {
@@ -1126,9 +1269,17 @@ async function truthSection(db, { restaurant, scope, now }) {
       partialSource: acceptingStores > 0 && blocking ? blocking.source : null,
       hoursOpenStoreCount: perStore.filter((state) => state.hoursOpen).length,
       anyHoursOpen: perStore.some((state) => state.hoursOpen),
+      // Setup blockers union across scoped stores; fullyReady only
+      // when an accepting store has no blocker at all. The hero must
+      // not read a clean accepting while payments/menu/marketplace
+      // setup is missing.
+      blockers: [...new Set(perStore.flatMap((state) => state.blockers || []))],
+      fullyReady: perStore.some((state) => state.fullyReady === true),
       stores: perStore.map((state) => ({
         locationId: state.locationId,
         accepting: state.accepting,
+        fullyReady: state.fullyReady,
+        blockers: state.blockers || [],
         paused: state.paused,
         source: state.source,
         reason: state.reason,
@@ -1150,6 +1301,10 @@ async function truthSection(db, { restaurant, scope, now }) {
     return {
       locationId: location ? location.id : null,
       timezone,
+      // A stored UTC is a real timezone for some restaurants, but the
+      // schema default is also UTC: name it in the UI instead of
+      // silently computing the business day on it.
+      timezoneIsUtcDefault: timezone === 'UTC',
       isOpen: evaluated.isOpen,
       opensAt: evaluated.opensAt,
       closesAt: evaluated.closesAt,
@@ -2338,6 +2493,11 @@ module.exports = {
   authorizeExceptionSnooze,
   assertChannelAccepting,
   channelStateAtStore,
+  publicChannelState,
+  normalizePublicPauses,
+  onlineChannelPausesSql,
+  loadChannelReadiness,
+  readinessForStore,
   effectiveCurrency,
   listActivePauses,
   setChannelPause,

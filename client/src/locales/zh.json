@@ -15104,7 +15104,7 @@
     "heroSubtitle": "一个帐户。选择您想要的显示方式。",
     "heroNote": "您可以随时通过应用程序内切换器更改模式。",
     "modeLabel": "我加入为",
-    "termsLabel": "我同意 <a href='/terms' target='_blank' class='text-orange-400 underline'> 服务条款</a> 和 <a href='/privacy' target='_blank' class='text-orange-400 underline'> 隐私政策</a>。",
+    "termsLabel": "我同意 <a href='/terms' target='_blank' class='text-fg-orange-muted underline'> 服务条款</a> 和 <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'> 隐私政策</a>。",
     "submit": "继续",
     "submitting": "正在发送验证码...",
     "otpTitle": "检查您的电子邮件",

@@ -20,7 +20,8 @@ and tap around" passes whose results nobody could reproduce.
 | `seed.cjs` | Seed plan, schema-tolerant apply, marked-only cleanup, CLI. |
 | `scenarios.cjs` | Scenario groups (identity, permissions, money, notifications, tenant) and the six-hour rotation. |
 | `runner.cjs` | Isolated `PersonaSession` per persona, assertion engine, JSON receipt, CLI. |
-| `persona-matrix.test.cjs` | CI regression gate (17 tests, fake server, no database needed). |
+| `evidence.cjs` | Redacted JSON + Markdown evidence report (D-2533). |
+| `persona-matrix.test.cjs` | CI regression gate (22 tests, fake server, no database needed). |
 
 Adding a persona is one registry entry; seed, session, identity,
 inbox, and cleanup legs derive from it.
@@ -41,8 +42,8 @@ inbox, and cleanup legs derive from it.
 beside the isolated Credit fixture tests. It pins: registry
 completeness, deterministic marked identities, guard refusals
 (production host, production NODE_ENV, missing opt-in, non-disposable
-database name), harmless seed shape (draft restaurant, zero-bond
-pending-training station), marked-only cleanup in FK-safe order,
+database name), harmless seed shape (internal-only, not-accepting restaurant;
+zero-bond pending-training station), marked-only cleanup in FK-safe order,
 read-only scenario inventory, session isolation, and that identity
 swaps, wrong-person notification leaks, and money movement across
 read-only requests are each caught.
@@ -68,11 +69,13 @@ read-only requests are each caught.
 - The admin persona seeds without TOTP on purpose: the TOTP hard-block
   is a permission assertion. Enrolling TOTP in the test tenant is an
   operator step that flips `admin-totp-gate` from gated-403 to 200.
-- Manager/employee/runner tenant linkage is not guessed by the seed;
-  those legs report `skipped` with the reason, and their scenarios
-  assert identity, inbox isolation, and denial of owner/admin money
-  surfaces. Grant linkage through the domain invite flow in the test
-  tenant to deepen those legs.
+- Manager/employee/runner tenant linkage seeds through
+  `business_members` (D-2531), the table runner workspaces and
+  `listMyRestaurants` authorize from: manager as `manager`, employee
+  and runner as `representative`, all `active` against the seeded
+  restaurant business. Tenant scenarios assert linked personas
+  resolve to the seeded workspace and portal, outsiders never see
+  its marker, and public discovery never lists it.
 
 ## Runbook
 
@@ -84,7 +87,8 @@ export PERSONA_MATRIX_ALLOW_SEED=1
 node scripts/persona-matrix/seed.cjs seed --run-id 2026-12-22-a
 node scripts/persona-matrix/runner.cjs \
   --manifest /tmp/persona-matrix-2026-12-22-a.json \
-  --base-url http://127.0.0.1:3000            # full matrix
+  --base-url http://127.0.0.1:3000 \
+  --evidence-dir /tmp/persona-matrix-evidence # full matrix + evidence
 node scripts/persona-matrix/runner.cjs \
   --manifest /tmp/persona-matrix-2026-12-22-a.json \
   --base-url http://127.0.0.1:3000 --group money   # one group
@@ -98,12 +102,48 @@ group deterministically), full matrix weekly, targeted group after a
 deploy that touches that surface. Scheduling itself is an operator
 decision; this system only makes each run reproducible and harmless.
 
+## Decisions (2026-12-22 completion pass)
+
+- D-2530: seeded restaurant is `active` + `discovery_status=
+  internal_only` + `is_accepting_orders_now=false`, no menu. Tenant
+  workspaces resolve for linked personas; public discovery and
+  ordering never see it. Supersedes the earlier `draft` shape, which
+  hid the restaurant from its own tenant and made tenant scenarios
+  vacuous.
+- D-2531: manager/employee/runner linkage seeds via
+  `business_members`, not a guessed table.
+- D-2532: local-host guard is exact-match plus reserved `.test` /
+  `.localhost` only. A public host containing "test" and mDNS
+  `.local` names are not local; base URLs must not embed credentials;
+  seed/cleanup database URLs must be postgres.
+- D-2533: every run can write a redacted evidence report (JSON for
+  the findings registry, Markdown for the receipt) with per-group
+  and per-persona summaries and a findings list. No passwords,
+  tokens, cookies, or account emails.
+- D-2534: personas rotate the five locales (en/es/fr/ht/ar); each
+  session sends its locale and identity scenarios assert the seeded
+  `preferred_language` when the server reports one.
+- D-2535: re-seeding rotates `password_hash` so the manifest always
+  matches; the manifest must live outside the repository, must not
+  be a symlink, and is forced to mode 0600 on every write.
+- D-2536: wrong-person assertions include direct-object access
+  (notification by id, tenant portal by restaurant id) resolved from
+  seed-manifest ids; a missing id fails the scenario with the seed
+  leg named, never a silent skip.
+
+- D-2537: migration `20261222203100_append_only_actor_fk_drop.sql`
+  drops the `actor_user_id` FK on the two append-only tables whose
+  no-update rule swallowed the ON DELETE SET NULL update and blocked
+  deleting any user (found by the first real cleanup run; same class
+  as 088b). Cleanup also reports per-table failures instead of
+  aborting, and the CLI exits nonzero when a leg failed.
+
 ## Open legs
 
-- Tenant linkage seeding for manager/employee/runner once a stable
-  invite/linkage API exists to call instead of raw table inserts.
 - Browser-level pass (viewport, theme, locale) consuming the same
   registry and manifest; the API matrix here is the identity,
   permission, money, and notification spine it builds on.
 - Mutation scenarios (test order, test message) each need their own
   named approval before they ship, per the live-audit boundary.
+- Scheduling the six-hour rotation is an operator decision; the
+  runner only names the due group deterministically.

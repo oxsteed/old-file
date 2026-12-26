@@ -102,12 +102,12 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
   const topCategories = [...summary.by_category].slice(0, 3);
 
   return (
-    <div className="p-4 text-white">
+    <div className="p-4 text-fg-white">
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-xl font-bold text-white">{t('businessHub.expenseTracking.title')}</h2>
+        <h2 className="text-xl font-bold text-fg-white">{t('businessHub.expenseTracking.title')}</h2>
         <button
           onClick={openNew}
-          className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+          className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded-lg font-medium transition-colors"
         >
           + {t('businessHub.expenseTracking.addExpense')}
         </button>
@@ -115,14 +115,14 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
 
       {/* Summary strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
-          <div className="text-xs text-gray-400 mb-1">{t('businessHub.expenseTracking.totalPeriod')}</div>
-          <div className="text-lg font-bold text-orange-400">{fmtCents(summary.total_cents, currency)}</div>
+        <div className="bg-surf-gray-800 border border-line-gray-700 rounded-lg p-3">
+          <div className="text-xs text-fg-gray-muted mb-1">{t('businessHub.expenseTracking.totalPeriod')}</div>
+          <div className="text-lg font-bold text-fg-orange-muted">{fmtCents(summary.total_cents, currency)}</div>
         </div>
         {topCategories.map(cat => (
-          <div key={cat.category} className="bg-gray-800 border border-gray-700 rounded-lg p-3">
-            <div className="text-xs text-gray-400 mb-1 capitalize">{t(`businessHub.expenseTracking.categories.${cat.category}`, cat.category)}</div>
-            <div className="text-lg font-bold text-white">{fmtCents(cat.total_cents, currency)}</div>
+          <div key={cat.category} className="bg-surf-gray-800 border border-line-gray-700 rounded-lg p-3">
+            <div className="text-xs text-fg-gray-muted mb-1 capitalize">{t(`businessHub.expenseTracking.categories.${cat.category}`, cat.category)}</div>
+            <div className="text-lg font-bold text-fg-white">{fmtCents(cat.total_cents, currency)}</div>
           </div>
         ))}
       </div>
@@ -132,7 +132,7 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
         <select
           value={filters.category}
           onChange={e => setFilters(f => ({ ...f, category: e.target.value }))}
-          className="bg-gray-800 border border-gray-700 text-white rounded px-3 py-2 text-sm"
+          className="bg-surf-gray-800 border border-line-gray-700 text-fg-white rounded px-3 py-2 text-sm"
         >
           <option value="">{t('businessHub.expenseTracking.allCategories')}</option>
           {CATEGORIES.map(c => <option key={c} value={c}>{t(`businessHub.expenseTracking.categories.${c}`, c)}</option>)}
@@ -141,81 +141,81 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
           type="date"
           value={filters.from_date}
           onChange={e => setFilters(f => ({ ...f, from_date: e.target.value }))}
-          className="bg-gray-800 border border-gray-700 text-white rounded px-3 py-2 text-sm"
+          className="bg-surf-gray-800 border border-line-gray-700 text-fg-white rounded px-3 py-2 text-sm"
           aria-label={t('businessHub.expenseTracking.fromDate')}
         />
         <input
           type="date"
           value={filters.to_date}
           onChange={e => setFilters(f => ({ ...f, to_date: e.target.value }))}
-          className="bg-gray-800 border border-gray-700 text-white rounded px-3 py-2 text-sm"
+          className="bg-surf-gray-800 border border-line-gray-700 text-fg-white rounded px-3 py-2 text-sm"
           aria-label={t('businessHub.expenseTracking.toDate')}
         />
       </div>
 
       {/* Inline add/edit form */}
       {showForm && (
-        <div className="bg-gray-800 border border-orange-500/30 rounded-xl p-4 mb-4">
-          <h3 className="text-base font-semibold mb-3 text-orange-400">{editId ? t('businessHub.expenseTracking.editExpense') : t('businessHub.expenseTracking.newExpense')}</h3>
+        <div className="bg-surf-gray-800 border border-line-orange-500/65 rounded-xl p-4 mb-4">
+          <h3 className="text-base font-semibold mb-3 text-fg-orange-muted">{editId ? t('businessHub.expenseTracking.editExpense') : t('businessHub.expenseTracking.newExpense')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.expenseTracking.category')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.expenseTracking.category')}</label>
               <select
                 value={form.category}
                 onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
               >
                 {CATEGORIES.map(c => <option key={c} value={c}>{t(`businessHub.expenseTracking.categories.${c}`, c)}</option>)}
               </select>
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.expenseTracking.amount', { currency })}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.expenseTracking.amount', { currency })}</label>
               <input
                 type="number"
                 value={form.amount}
                 onChange={e => setForm(f => ({ ...f, amount: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
                 placeholder="0.00"
                 min="0"
                 step="0.01"
               />
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.expenseTracking.descriptionRequiredLabel')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.expenseTracking.descriptionRequiredLabel')}</label>
               <input
                 type="text"
                 value={form.description}
                 onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
                 placeholder={t('businessHub.expenseTracking.description')}
               />
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.expenseTracking.date')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.expenseTracking.date')}</label>
               <input
                 type="date"
                 value={form.expense_date}
                 onChange={e => setForm(f => ({ ...f, expense_date: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
               />
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.expenseTracking.receiptUrl')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.expenseTracking.receiptUrl')}</label>
               <input
                 type="url"
                 value={form.receipt_url}
                 onChange={e => setForm(f => ({ ...f, receipt_url: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
                 placeholder="https://..."
               />
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.expenseTracking.notes')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.expenseTracking.notes')}</label>
               <input
                 type="text"
                 value={form.notes}
                 onChange={e => setForm(f => ({ ...f, notes: e.target.value }))}
-                className="w-full bg-gray-700 border border-gray-600 text-white rounded px-3 py-2 text-sm"
+                className="w-full bg-surf-gray-700 border border-line-gray-600 text-fg-white rounded px-3 py-2 text-sm"
                 placeholder={t('businessHub.expenseTracking.notesOptional')}
               />
             </div>
@@ -224,13 +224,13 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
             <button
               onClick={handleSave}
               disabled={saving}
-              className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50"
+              className="bg-solid-orange hover:bg-solid-orange-hover text-on-solid px-4 py-2 rounded text-sm font-medium disabled:opacity-85"
             >
               {saving ? t('businessHub.expenseTracking.saving') : editId ? t('businessHub.expenseTracking.saveChanges') : t('businessHub.expenseTracking.addExpense')}
             </button>
             <button
               onClick={() => { setShowForm(false); setEditId(null); }}
-              className="bg-gray-700 hover:bg-gray-600 text-white px-4 py-2 rounded text-sm"
+              className="bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white px-4 py-2 rounded text-sm"
             >
               {t('common.cancel')}
             </button>
@@ -240,9 +240,9 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
 
       {/* Table */}
       {loading ? (
-        <div className="text-gray-400 text-center py-8">{t('businessHub.expenseTracking.loading')}</div>
+        <div className="text-fg-gray-muted text-center py-8">{t('businessHub.expenseTracking.loading')}</div>
       ) : expenses.length === 0 ? (
-        <div className="text-center py-12 text-gray-400">
+        <div className="text-center py-12 text-fg-gray-muted">
           <div className="text-4xl mb-3">💰</div>
           <p className="font-medium">{t('businessHub.expenseTracking.emptyTitle')}</p>
           <p className="text-sm mt-1">{t('businessHub.expenseTracking.emptyHint')}</p>
@@ -251,7 +251,7 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-700 text-gray-400 text-start">
+              <tr className="border-b border-line-gray-700 text-fg-gray-muted text-start">
                 <th className="pb-2 pe-4">{t('businessHub.expenseTracking.date')}</th>
                 <th className="pb-2 pe-4">{t('businessHub.expenseTracking.category')}</th>
                 <th className="pb-2 pe-4">{t('businessHub.expenseTracking.descriptionHeader')}</th>
@@ -261,26 +261,26 @@ export function ExpenseTrackingTab({ businessId, currency = 'USD' }) {
             </thead>
             <tbody>
               {expenses.map(exp => (
-                <tr key={exp.id} className="border-b border-gray-800 hover:bg-gray-800/40">
-                  <td className="py-3 pe-4 text-gray-300 whitespace-nowrap">
+                <tr key={exp.id} className="border-b border-line-gray-800 hover:bg-surf-gray-800/40">
+                  <td className="py-3 pe-4 text-fg-gray whitespace-nowrap">
                     {exp.expense_date ? formatDate(`${exp.expense_date}T00:00:00`, { month: 'short', day: 'numeric', year: undefined }) : '-'}
                   </td>
                   <td className="py-3 pe-4">
-                    <span className="capitalize bg-gray-700 text-orange-300 text-xs px-2 py-0.5 rounded-full">
+                    <span className="capitalize bg-surf-gray-700 text-fg-orange text-xs px-2 py-0.5 rounded-full">
                       {t(`businessHub.expenseTracking.categories.${exp.category}`, exp.category)}
                     </span>
                   </td>
-                  <td className="py-3 pe-4 text-gray-200">{exp.description}</td>
-                  <td className="py-3 pe-4 text-end font-medium text-white">{fmtCents(exp.amount_cents, currency)}</td>
+                  <td className="py-3 pe-4 text-fg-gray-strong">{exp.description}</td>
+                  <td className="py-3 pe-4 text-end font-medium text-fg-white">{fmtCents(exp.amount_cents, currency)}</td>
                   <td className="py-3 text-end">
-                    <button onClick={() => openEdit(exp)} className="text-blue-400 hover:text-blue-300 me-3 text-xs">{t('common.edit')}</button>
-                    <button onClick={() => handleDelete(exp.id)} className="text-red-400 hover:text-red-300 text-xs">{t('common.delete')}</button>
+                    <button onClick={() => openEdit(exp)} className="text-fg-blue-muted hover:text-fg-blue me-3 text-xs">{t('common.edit')}</button>
+                    <button onClick={() => handleDelete(exp.id)} className="text-fg-red-muted hover:text-fg-red text-xs">{t('common.delete')}</button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-gray-500 mt-2">{t('businessHub.expenseTracking.totalCount', { count: total })}</p>
+          <p className="text-xs text-fg-gray-muted mt-2">{t('businessHub.expenseTracking.totalCount', { count: total })}</p>
         </div>
       )}
     </div>

@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, Users
 import { requestRestaurantReservation } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
 import { AuthContext } from '../../context/AuthContext';
+import '../../styles/FoodExperience.css';
 import './PublicReservationRequest.css';
 
 function localInputDate(offsetMinutes) {
@@ -34,6 +35,9 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
   const [confirmation, setConfirmation] = useState(null);
   const [error, setError] = useState('');
   const active = useRef(false);
+  // Keep the exact same request key on a retry after an ambiguous response.
+  // A changed reservation is a separate intent.
+  const intent = useRef(null);
   const heading = useRef(null);
   const previousStep = useRef(step);
   const msg = (key) => t(`food.restaurant.reservation.${key}`);
@@ -55,13 +59,16 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
     if (!form.guestPhone.trim() && !form.guestEmail.trim()) { setError(copy('contactRequired')); return; }
     active.current = true; setBusy(true); setError('');
     try {
-      const result = await requestRestaurantReservation(restaurantId, {
+      const payload = {
         ...form,
         locationId: form.locationId || locationId || undefined,
         partySize: Number(form.partySize),
         startsAt: new Date(form.startsAt).toISOString(),
         endsAt: new Date(form.endsAt).toISOString(),
-      }, newKey());
+      };
+      const fingerprint = JSON.stringify([restaurantId,user?.id||null,payload]);
+      if(intent.current?.fingerprint!==fingerprint)intent.current={fingerprint,key:newKey()};
+      const result=await requestRestaurantReservation(restaurantId,payload,intent.current.key);
       if (!result?.reservation) { setError(msg('error')); return; }
       setConfirmation(result.reservation);
     } catch (failure) {
@@ -78,7 +85,7 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
     { dateStyle: 'medium', timeStyle: 'short' },
   ).format(new Date(value));
 
-  return <section className="reservation-request" style={{ '--reservation-accent': accent }} aria-labelledby={`${id}-title`}>
+  return <section className="reservation-request food-experience" style={{ '--reservation-accent': accent }} aria-labelledby={`${id}-title`}>
     <header className="reservation-request__header">
       <span className="reservation-request__icon" aria-hidden="true">{confirmation ? <CheckCircle2 size={23} /> : <CalendarDays size={23} />}</span>
       <div><p className="reservation-request__eyebrow">{copy('eyebrow')}</p>
@@ -88,7 +95,7 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
     {confirmation ? <div className="reservation-request__success" role="status">
       <p>{msg('pendingHint')}</p>
       <button type="button" className="reservation-request__button reservation-request__button--secondary" onClick={() => {
-        setConfirmation(null); setForm({ ...initial, startsAt: localInputDate(60), endsAt: localInputDate(120) }); editVisit();
+        intent.current=null; setConfirmation(null); setForm({ ...initial, startsAt: localInputDate(60), endsAt: localInputDate(120) }); editVisit();
       }} data-track="ui.a612ceb6f0.55">{msg('requestAnother')}</button>
     </div> : <>
       {!knownContact && <ol className="reservation-request__steps" aria-label={copy('steps')}>

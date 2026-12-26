@@ -8,6 +8,7 @@ const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('../services/auditService');
 const {
   getCutFloorBps,
+  defaultCutBps,
   effectiveCutBps,
   logCutChange,
   getPendingCutRequest,
@@ -230,7 +231,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
       timezone,
     } = req.body;
 
-    const oxsteedCut = Math.max(0, Math.min(10000, parseInt(default_oxsteed_cut_bps ?? 2000, 10) || 0));
+    const oxsteedCut = Math.max(0, Math.min(10000, parseInt(default_oxsteed_cut_bps ?? defaultCutBps(), 10) || 0));
     // G10-8 residual (item 13, D-1417): the price floor and referral
     // limit are floored/capped the same way the cut was floored. The
     // floor only raises a too-low minimum price and the cap only lowers
@@ -297,7 +298,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
     const previousProfile = previousForCurrency;
     const floorBps = await getCutFloorBps();
     const belowFloor = oxsteedCut < floorBps;
-    const previousCut = previousProfile?.default_oxsteed_cut_bps ?? 2000;
+    const previousCut = previousProfile?.default_oxsteed_cut_bps ?? defaultCutBps();
     const cutToStore = belowFloor ? previousCut : oxsteedCut;
     const approvedToStore = belowFloor
       ? (previousProfile?.cut_below_floor_approved_bps ?? null)
@@ -616,7 +617,7 @@ exports.getMyConsultantDashboard = async (req, res) => {
 // amount was backfilled as USD because that is what the gate enforced,
 // and if they meant the old home-currency label they must re-set it.
 function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null, floors = null) {
-  const stored = profile.default_oxsteed_cut_bps ?? 2000;
+  const stored = profile.default_oxsteed_cut_bps ?? defaultCutBps();
   const minimumCurrency = normalizePlatformCurrency(profile.minimum_package_price_currency) || 'USD';
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
@@ -1219,7 +1220,7 @@ exports.decideCutRequest = async (req, res) => {
         [request.consultant_id]
       );
       if (!profile) return { notFound: true };
-      const previousCut = profile.default_oxsteed_cut_bps ?? 2000;
+      const previousCut = profile.default_oxsteed_cut_bps ?? defaultCutBps();
 
       const { rows: [decided] } = await client.query(
         `UPDATE consultant_cut_requests

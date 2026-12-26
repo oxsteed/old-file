@@ -42,7 +42,7 @@ export default function SupportAgentManagement() {
       setAgents(res.data.agents || []);
     } catch (err) {
       console.error('Failed to load agents:', err);
-      toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.loadFailed', { defaultValue: 'Failed to load agents' }));
+      toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.loadFailed'));
       setAgents([]);
     } finally {
       setLoading(false);
@@ -56,11 +56,11 @@ export default function SupportAgentManagement() {
   const handleToggleStatus = async (agentId) => {
     try {
       await adminApi.patch(`/support/agents/${agentId}/toggle-status`);
-      toast.success(t('supportAdmin.agentManagement.statusUpdated', { defaultValue: 'Agent status updated' }));
+      toast.success(t('supportAdmin.agentManagement.statusUpdated'));
       loadAgents();
     } catch (err) {
       console.error('Failed to toggle status:', err);
-      toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.statusFailed', { defaultValue: 'Failed to update agent status' }));
+      toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.statusFailed'));
     }
   };
 
@@ -70,11 +70,11 @@ export default function SupportAgentManagement() {
     if (!ok) return;
     try {
       await adminApi.delete(`/support/agents/${agentId}`);
-      toast.success(t('supportAdmin.agentManagement.agentDeleted', { defaultValue: 'Agent deleted' }));
+      toast.success(t('supportAdmin.agentManagement.agentDeleted'));
       loadAgents();
     } catch (err) {
       console.error('Failed to delete agent:', err);
-      toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.deleteFailed', { defaultValue: 'Failed to delete agent' }));
+      toast.error(err?.response?.data?.error || t('supportAdmin.agentManagement.deleteFailed'));
     }
   };
 
@@ -109,21 +109,21 @@ export default function SupportAgentManagement() {
             label: t('adminSupportAgents.active'),
             value: activeCount,
             detail: t('adminSupportAgents.activeDetail'),
-            tone: 'text-green-300',
+            tone: 'text-fg-green',
           },
           {
             icon: Star,
             label: t('adminSupportAgents.skillAreas'),
             value: skillCount,
             detail: t('adminSupportAgents.skillAreasDetail'),
-            tone: 'text-blue-300',
+            tone: 'text-fg-blue',
           },
           {
             icon: Search,
             label: t('adminSupportAgents.searchMode'),
             value: search ? t('adminSupportAgents.filtered') : t('adminSupportAgents.all'),
             detail: search ? t('adminSupportAgents.currentQuery', { query: search }) : t('adminSupportAgents.browsingAll'),
-            tone: 'text-orange-300',
+            tone: 'text-fg-orange',
           },
         ]}
       />
@@ -134,21 +134,21 @@ export default function SupportAgentManagement() {
       >
         <div className="mb-5">
           <div className="relative">
-            <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" />
+            <Search size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-gray-muted" />
             <input
               type="text"
               placeholder={t('adminSupportAgents.searchPlaceholder')}
               aria-label={t('adminSupportAgents.searchPlaceholder')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 py-3 pl-11 pr-4 text-gray-900 dark:text-white focus:border-orange-500 focus:outline-none"
+              className="w-full rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 py-3 pl-11 pr-4 text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
             />
           </div>
         </div>
 
         {loading ? (
           <div className="flex items-center justify-center py-16">
-            <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+            <div className="animate-spin w-8 h-8 border-4 border-line-orange-500 border-t-transparent rounded-full" />
           </div>
         ) : agents.length === 0 ? (
           <SupportEmptyState
@@ -163,7 +163,7 @@ export default function SupportAgentManagement() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-lg font-semibold text-gray-900 dark:text-white">{agent.name}</div>
-                    <div className="mt-1 text-sm text-gray-500">{agent.email}</div>
+                    <div className="mt-1 text-sm text-fg-gray-muted">{agent.email}</div>
                   </div>
                   <SupportTag tone={agent.is_active ? 'green' : 'default'}>
                     {agent.is_active ? t('adminSupportAgents.activeStatus') : t('adminSupportAgents.inactiveStatus')}
@@ -181,7 +181,7 @@ export default function SupportAgentManagement() {
                 </div>
 
                 <div className="mt-5 flex items-center justify-between border-t border-gray-200 dark:border-gray-800 pt-4">
-                  <div className="text-xs text-gray-500">
+                  <div className="text-xs text-fg-gray-muted">
                     {t('adminSupportAgents.chatsToday')}: <span className="text-gray-700 dark:text-gray-300">{agent.chats_today || 0}</span>
                   </div>
                   <div className="flex items-center gap-2">
@@ -189,7 +189,7 @@ export default function SupportAgentManagement() {
                       onClick={() => setSelectedAgent(agent)}
                       aria-label={t('adminSupportAgents.viewAgent', { name: agent.name })}
                       title={t('adminSupportAgents.viewAgent', { name: agent.name })}
-                      className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
+                      className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
                     >
                       <Eye size={15} />
                     </button>
@@ -197,19 +197,19 @@ export default function SupportAgentManagement() {
                       onClick={() => handleToggleStatus(agent.id)}
                       aria-label={t('adminSupportAgents.toggleStatus', { name: agent.name })}
                       title={t('adminSupportAgents.toggleStatus', { name: agent.name })}
-                      className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
+                      className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
                     >
                       {agent.is_active ? (
-                        <ToggleRight size={16} className="text-green-400" />
+                        <ToggleRight size={16} className="text-fg-green-muted" />
                       ) : (
-                        <ToggleLeft size={16} className="text-gray-500" />
+                        <ToggleLeft size={16} className="text-fg-gray-muted" />
                       )}
                     </button>
                     <button
                       onClick={() => handleDelete(agent.id)}
                       aria-label={t('adminSupportAgents.deleteAgent', { name: agent.name })}
                       title={t('adminSupportAgents.deleteAgent', { name: agent.name })}
-                      className="rounded-xl border border-red-900/40 bg-red-950/30 p-2 text-red-400 transition hover:bg-red-900/30"
+                      className="rounded-xl border border-red-900/40 bg-red-500/12 p-2 text-fg-red-muted transition hover:bg-red-500/12"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -227,23 +227,23 @@ export default function SupportAgentManagement() {
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-800 px-6 py-5">
               <div>
                 <div className="text-xl font-semibold text-gray-900 dark:text-white">{t('adminSupportAgents.profileTitle')}</div>
-                <div className="mt-1 text-sm text-gray-500">{t('adminSupportAgents.profileDescription')}</div>
+                <div className="mt-1 text-sm text-fg-gray-muted">{t('adminSupportAgents.profileDescription')}</div>
               </div>
-              <button onClick={() => setSelectedAgent(null)} aria-label={t('adminSupportAgents.close')} className="text-2xl text-gray-500 hover:text-gray-900 dark:hover:text-white">x</button>
+              <button onClick={() => setSelectedAgent(null)} aria-label={t('adminSupportAgents.close')} className="text-2xl text-fg-gray-muted hover:text-gray-900 dark:hover:text-white" aria-hidden="true">×</button>
             </div>
             <div className="space-y-5 px-6 py-6">
               <div>
                 <div className="text-sm font-medium text-gray-900 dark:text-white">{selectedAgent.name}</div>
-                <div className="mt-1 text-sm text-gray-500">{selectedAgent.email}</div>
+                <div className="mt-1 text-sm text-fg-gray-muted">{selectedAgent.email}</div>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('adminSupportAgents.chatsToday')}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminSupportAgents.chatsToday')}</div>
                   <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{selectedAgent.chats_today || 0}</div>
                 </div>
                 <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-gray-500">{t('adminSupportAgents.avgRating')}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t('adminSupportAgents.avgRating')}</div>
                   <div className="mt-2 text-2xl font-semibold text-gray-900 dark:text-white">{selectedAgent.avg_rating || '-'}</div>
                 </div>
               </div>

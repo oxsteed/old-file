@@ -5,6 +5,7 @@
  */
 const router = require('express').Router();
 const crypto = require('crypto');
+const { positiveExactRefundUSD } = require('../utils/logisticsMoneyInput');
 const { requireAuth } = require('../middleware/auth');
 const upload = require('../middleware/logisticsUpload');
 const validateFileUpload = require('../middleware/validateFileUpload');
@@ -23,6 +24,7 @@ const paymentsCtrl  = require('../controllers/logisticsPaymentController');
 const dashboardCountsCtrl = require('../controllers/logisticsDashboardCountsController');
 const marketplaceCtrl = require('../controllers/logisticsMarketplaceReturnsRoutesController');
 const requireLogisticsPayments = require('../middleware/requireLogisticsPayments');
+const { requirePoMoneyReleasePolicy } = require('../middleware/logisticsProcurementGates');
 const { requireLogisticsCapability, requireLaneAccess, requireCountryOnFile, requireDeliveryActor } = require('../middleware/requireLogisticsAccess');
 // Capability gates. Each resolves the caller's server-derived capabilities
 // (the same model served to the UI via GET /api/logistics/capabilities) and
@@ -123,7 +125,7 @@ router.patch('/recurring-programs/:id/status',  requireAuth, recurringCtrl.updat
 router.get('/orders',                  requireAuth, poCtrl.listPurchaseOrders);
 router.get('/orders/:id',              requireAuth, poCtrl.getPurchaseOrder);
 router.post('/orders',                 requireAuth, requireOrdersCreate, poCtrl.createPurchaseOrder);
-router.patch('/orders/:id/status',     requireAuth, requireOrdersTransition, poCtrl.transitionStatus);
+router.patch('/orders/:id/status',     requireAuth, requireOrdersTransition, requirePoMoneyReleasePolicy, poCtrl.transitionStatus);
 router.post('/pricing/preview',        requireAuth, poCtrl.previewLandedCost);
 
 // ─── Shipments ────────────────────────────────────────────────
@@ -244,8 +246,8 @@ router.post('/refund-cases', requireAuth, async (req, res, next) => {
     const referenceIds = [claim_id, purchase_order_id, pooled_order_id, participant_id].filter(
       value => value !== undefined && value !== null && String(value).trim() !== ''
     );
-    const amount = Number(requested_amount_usd);
-    if (!refund_reason || !referenceIds.length || !Number.isFinite(amount) || amount <= 0) {
+    const amount = positiveExactRefundUSD(requested_amount_usd);
+    if (!refund_reason || !referenceIds.length) {
       return next(new (require('../utils/appError'))('refund_reason and requested_amount_usd required', 400, 'validation_failed'));
     }
 

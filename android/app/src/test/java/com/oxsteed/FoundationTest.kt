@@ -1,6 +1,8 @@
 package com.oxsteed
 
 import com.oxsteed.auth.Persona
+import com.oxsteed.core.compareVersions
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -15,5 +17,12 @@ class FoundationTest {
         assertEquals(Persona.Restaurant, Persona.fromMode("restaurant_manager"))
         assertEquals(Persona.Customer, Persona.fromMode(null))
         assertEquals(Persona.Customer, Persona.fromMode("life_only"))
+    }
+
+    @Test fun versionCompareDrivesForceUpgrade() {
+        assertTrue(compareVersions("0.1.0", "1.0.0") < 0)
+        assertEquals(0, compareVersions("1.0.0", "1.0.0"))
+        assertTrue(compareVersions("1.2", "1.10.0") < 0)
+        assertTrue(compareVersions("2.0.0", "1.9.9") > 0)
     }
 }

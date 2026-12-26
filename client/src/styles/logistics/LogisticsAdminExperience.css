@@ -1,0 +1,66 @@
+/* Opt-in admin and internal logistics bodies only. No global chrome or
+ * grant/role-specific navigation changes. */
+@import "../LogisticsExperience.css";
+.logistics-admin-experience{min-width:0;color:var(--logistics-ink);box-sizing:border-box}
+.logistics-admin-experience :is(.lx-page-header,.lx-detail-head){display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:1rem;margin-block-end:1.25rem;min-width:0}
+.logistics-admin-experience :is(.lx-page-title,h1){font-family:var(--font-body,system-ui,sans-serif);font-size:clamp(1.75rem,3vw,2.55rem);line-height:1.18;letter-spacing:-.02em;color:var(--logistics-ink);font-weight:750;overflow-wrap:anywhere;margin:0 0 .35rem}
+.logistics-admin-experience :is(.lx-page-sub,.lx-card-sub,.lx-t-muted,.lx-t-faint){color:var(--logistics-muted);line-height:1.5}
+.logistics-admin-experience :is(.lx-card,.lx-kpi-card,.lx-item-card,.verify-card){background:var(--logistics-surface);color:var(--logistics-ink);border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);box-shadow:var(--logistics-shadow);padding:var(--logistics-pad);min-width:0;max-width:100%;box-sizing:border-box}
+.logistics-admin-experience :is(.lx-card h2,.lx-card-title,.lx-section-title,.verify-card h2){color:var(--logistics-ink);font-size:var(--logistics-section-size);font-weight:700;line-height:1.25;overflow-wrap:anywhere}
+.logistics-admin-experience :is(.lx-card h3,.verify-card h3){font-size:1rem;color:var(--logistics-ink);font-weight:650}
+.logistics-admin-experience :is(.lx-btn-primary,.lx-action-primary,.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost,.lx-btn,.lx-btn-danger,.lx-btn-ghost,.lx-btn-block){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:44px;min-width:44px;border-radius:var(--logistics-radius);padding:.6rem .85rem;font-size:.875rem;font-weight:650;line-height:1.25;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
+.logistics-admin-experience :is(.lx-btn-primary,.lx-action-primary){background:var(--logistics-action);color:var(--logistics-on-action);border:1px solid var(--logistics-action)}
+.logistics-admin-experience :is(.lx-btn-primary,.lx-action-primary):hover:not(:disabled){background:var(--logistics-action-hover);color:var(--logistics-on-action)}
+.logistics-admin-experience :is(.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost,.lx-btn,.lx-btn-ghost){background:var(--logistics-surface);color:var(--logistics-ink);border:1px solid var(--logistics-border)}
+.logistics-admin-experience :is(.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost,.lx-btn,.lx-btn-ghost):hover:not(:disabled){background:var(--logistics-accent-bg);color:var(--logistics-accent-fg)}
+.logistics-admin-experience :is(.lx-btn-danger){background:var(--logistics-error-bg);color:var(--logistics-error-fg);border:1px solid var(--logistics-border)}
+.logistics-admin-experience :is(button,input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+.logistics-admin-experience :focus-visible{outline:2px solid var(--logistics-accent-fg);outline-offset:3px}
+.logistics-admin-experience :is(input:not([type=checkbox]):not([type=radio]),select,textarea,.lx-input){box-sizing:border-box;min-block-size:44px;min-width:0;max-width:100%;border-radius:var(--logistics-radius);border-color:var(--logistics-border);color:var(--logistics-ink);background:var(--logistics-surface);font-size:max(16px,.875rem)}
+.logistics-admin-experience :is(.lx-tabs,.lx-filter-bar,.lx-btn-row,.lx-form-grid,.lx-form-grid-2,.lx-modal-actions,.lx-nav-grid){min-width:0;max-width:100%;gap:.6rem}
+.logistics-admin-experience :is(.lx-tabs,.lx-filter-bar,.lx-btn-row,.lx-modal-actions){display:flex;flex-wrap:wrap}
+.logistics-admin-experience .lx-tab{min-height:44px;min-width:44px;border-radius:var(--logistics-radius)}
+.logistics-admin-experience .lx-table-wrap{position:relative;min-width:0;max-width:100%;overflow:auto;border:1px solid var(--logistics-border);border-radius:var(--logistics-radius);-webkit-overflow-scrolling:touch}
+.logistics-admin-experience .lx-table{width:100%;border-collapse:collapse;color:var(--logistics-ink)}
+.logistics-admin-experience .lx-table th{color:var(--logistics-muted);background:var(--logistics-bg);font-size:.8rem;font-weight:700;text-align:start}
+.logistics-admin-experience .lx-table :is(th,td){padding:.75rem;vertical-align:middle;border-block-end:1px solid var(--logistics-border);overflow-wrap:anywhere}
+.logistics-admin-experience .lx-table tr:last-child td{border-block-end:0}
+.logistics-admin-experience .lx-table .lx-table-empty-cell{padding:2rem 1rem;text-align:center;color:var(--logistics-muted)}
+.logistics-admin-experience :is(.lx-loading,.lx-empty,.lx-data-error-banner){padding:var(--logistics-pad);color:var(--logistics-muted);border-radius:var(--logistics-panel-radius);min-width:0;background:var(--logistics-surface)}
+.logistics-admin-experience .lx-kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.75rem}
+.logistics-admin-experience .lx-kpi-value{font-size:clamp(1.4rem,2.3vw,2rem);font-variant-numeric:tabular-nums;font-weight:750;color:var(--logistics-ink)}
+.logistics-admin-experience .lx-kpi-label{font-size:.85rem;color:var(--logistics-muted)}
+.logistics-admin-experience .lx-status-pill{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.logistics-admin-experience :is(.lx-modal,.lx-modal-card,.lx-preview-card){max-width:calc(100vw - 1.5rem);border-radius:var(--logistics-panel-radius);background:var(--logistics-surface);color:var(--logistics-ink)}
+@media(max-width:640px){
+ .logistics-admin-experience :is(.lx-form-grid,.lx-form-grid-2,.lx-two-col,.lx-nav-grid){grid-template-columns:minmax(0,1fr)}
+ .logistics-admin-experience :is(.lx-filter-bar,.lx-modal-actions)>*{min-width:0;flex:1 1 auto}
+ .logistics-admin-experience .lx-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+ .logistics-admin-experience .lx-card{padding:.85rem}
+}
+.logistics-admin-experience.logistics-internal-access button{box-sizing:border-box;min-height:44px;min-width:44px}
+.logistics-admin-experience.logistics-internal-access input[type=checkbox]{accent-color:var(--logistics-action)}
+.logistics-admin-experience.parcel-admin-experience{max-width:100%;margin:0 auto;padding:var(--logistics-pad)}
+.logistics-admin-experience.parcel-admin-experience .verify-list{list-style:none;margin:0;padding:0;display:grid;gap:.55rem}
+.logistics-admin-experience.parcel-admin-experience .verify-list li{display:flex;align-items:flex-start;flex-wrap:wrap;gap:.75rem;border:1px solid var(--logistics-border);border-radius:var(--logistics-radius);padding:.75rem;color:var(--logistics-ink);min-width:0}
+.logistics-admin-experience.parcel-admin-experience .verify-list li>span:first-child{flex:1;min-width:min(100%,11rem);overflow-wrap:anywhere}
+.logistics-admin-experience.parcel-admin-experience .verify-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.logistics-admin-experience.parcel-admin-experience .verify-list label{display:grid;gap:.35rem;font-size:.85rem;color:var(--logistics-muted)}
+.logistics-admin-experience.parcel-admin-experience .verify-list label select{padding:.4rem;border:1px solid var(--logistics-border)}
+.logistics-admin-experience.parcel-admin-experience .verify-card{margin-block:1rem}
+@media(min-width:1000px){
+ .logistics-admin-experience.parcel-admin-experience{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+ .logistics-admin-experience.parcel-admin-experience>h1,.logistics-admin-experience.parcel-admin-experience>p,.logistics-admin-experience.parcel-admin-experience>.lx-data-error-banner,.logistics-admin-experience.parcel-admin-experience>.verify-card:last-of-type{grid-column:1/-1}
+ .logistics-admin-experience.parcel-admin-experience>.verify-card{margin:0}
+ .logistics-admin-experience.parcel-admin-experience>h1,.logistics-admin-experience.parcel-admin-experience>p{margin:0}
+}
+@media(max-width:650px){
+ .logistics-admin-experience.lx-risk-admin .lx-table-wrap{border:0;overflow:visible}
+ .logistics-admin-experience.lx-risk-admin .lx-table,.logistics-admin-experience.lx-risk-admin .lx-table tbody{display:block;min-width:0;width:100%}
+ .logistics-admin-experience.lx-risk-admin .lx-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .logistics-admin-experience.lx-risk-admin .lx-table tbody tr{display:grid;gap:.5rem;border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);background:var(--logistics-surface);padding:.8rem;margin-block-end:.75rem}
+ .logistics-admin-experience.lx-risk-admin .lx-table tbody td{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);align-items:start;border:0;padding:.2rem 0;min-width:0;max-width:none!important;overflow:visible!important;overflow-wrap:anywhere;gap:.6rem;font-size:.88rem!important}
+ .logistics-admin-experience.lx-risk-admin .lx-table tbody td[data-label]::before{content:attr(data-label);font-size:.76rem;color:var(--logistics-muted);font-weight:650;overflow-wrap:anywhere}
+ .logistics-admin-experience.lx-risk-admin .lx-table tbody td.lx-risk-row-action,.logistics-admin-experience.lx-risk-admin .lx-table tbody td.lx-table-empty-cell{display:block}
+ .logistics-admin-experience.lx-risk-admin .lx-risk-row-action button{width:100%;padding:.65rem!important}
+}

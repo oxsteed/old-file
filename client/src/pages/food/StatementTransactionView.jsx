@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +11,7 @@ import PageMeta from '../../components/PageMeta';
 import { getStatementEntry, createStatementCase } from '../../api/statementInvestigation';
 import { formatStatementMoney } from '../../lib/creditStatementFormat';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
-import { localizeCreditTransactionType } from '../../lib/creditStatus';
+import { localizeCreditTransactionType, creditStatusTranslationKey } from '../../lib/creditStatus';
 import { supportsStatementCase } from '../../lib/statementProducts';
 import EntryNotes from '../../components/statements/EntryNotes';
 import EntryAnnotations from '../../components/statements/EntryAnnotations';
@@ -108,6 +111,11 @@ function signedAmount(entry) {
 
 export default function StatementTransactionView() {
   const { documentId, entryId } = useParams();
+  return <StatementTransactionContent key={JSON.stringify([documentId, entryId])} />;
+}
+
+function StatementTransactionContent() {
+  const { documentId, entryId } = useParams();
   const { t, i18n } = useTranslation('credit');
   const language = (i18n.resolvedLanguage || i18n.language || 'en').split(/[-_]/)[0];
   const text = (key, options = {}) => t(`statementInvestigation.${key}`, { defaultValue: INVESTIGATION_STRINGS[key], ...options });
@@ -129,8 +137,11 @@ export default function StatementTransactionView() {
     requestRef.current = controller;
     setLoading(true);
     setError(null);
+    setData(null);
     getStatementEntry(documentId, entryId, { signal: controller.signal })
       .then((result) => {
+        if (controller.signal.aborted) return;
+        if (!result?.statement) { setError('entryNotFound'); setLoading(false); return; }
         setData(result);
         setLoading(false);
       })
@@ -155,11 +166,13 @@ export default function StatementTransactionView() {
     setReportNotice(null);
     try {
       const result = await createStatementCase(documentId, entryId, { reason: reportReason, description: reportDetails });
+      if (requestRef.current?.signal.aborted) return;
       setReportNotice(result?.replayed ? 'reportDuplicate' : 'reportSuccess');
       setReportOpen(false);
       setReportDetails('');
       load();
     } catch (err) {
+      if (requestRef.current?.signal.aborted) return;
       const code = err?.response?.data?.code;
       setReportError(code === 'credit_dispute_idempotency_conflict' ? 'reportDuplicate' : 'reportError');
     } finally {
@@ -173,6 +186,13 @@ export default function StatementTransactionView() {
   const cases = Array.isArray(data?.cases) ? data.cases : [];
   const canReport = supportsStatementCase(statement?.caseSupport);
   const statementsPath = '/statements';
+  const productLabels = { restaurant: 'restaurantCredit', oxsteed: 'oxsteedCredit', restaurant_settlement: 'restaurantSettlement', helper_earnings: 'helperEarnings', business: 'business' };
+  const productLabel = productLabels[data?.product];
+  const statusLabel = (status) => {
+    if (!status) return text('none');
+    const key = creditStatusTranslationKey(status);
+    return key === 'statusUnknown' ? status : t(key);
+  };
 
   function relatedKindLabel(kind) {
     if (kind === 'order') return text('relatedOrder');
@@ -190,7 +210,7 @@ export default function StatementTransactionView() {
             {related.restaurantName && (
               <div><dt>{relatedKindLabel(related.kind)}</dt><dd>{related.restaurantName}</dd></div>
             )}
-            <div><dt>{text('status')}</dt><dd>{related.statusLive} <span className="stv-live-tag">{text('liveStatus')}</span></dd></div>
+            <div><dt>{text('status')}</dt><dd>{statusLabel(related.statusLive)} <span className="stv-live-tag">{text('liveStatus')}</span></dd></div>
             {related.totalCents != null && (
               <div><dt>{text('amount')}</dt><dd>{formatStatementMoney(related.totalCents, related.currencyCode, language)}</dd></div>
             )}
@@ -198,7 +218,7 @@ export default function StatementTransactionView() {
               <div><dt>{text('amount')}</dt><dd>{formatStatementMoney(related.amountCents, related.currencyCode, language)}</dd></div>
             )}
             {related.paymentStatus && (
-              <div><dt>{text('status')}</dt><dd>{related.paymentStatus}</dd></div>
+              <div><dt>{text('status')}</dt><dd>{statusLabel(related.paymentStatus)}</dd></div>
             )}
           </dl>
           {related.detailUrl && (
@@ -227,7 +247,7 @@ export default function StatementTransactionView() {
     <div className="statement-transaction-shell">
       <PageMeta title={text('title')} />
       <Navbar />
-      <main className="stv-page">
+      <main className="stv-page food-experience food-experience--finance statement-finance-page">
         <Link className="stv-back" to={statementsPath}>
           <ArrowLeft size={18} aria-hidden="true" /> {text('backToStatements')}
         </Link>
@@ -245,7 +265,7 @@ export default function StatementTransactionView() {
 
         {!loading && !error && statement && (
           <>
-            <header className="stv-header">
+            <header className="stv-header statement-finance-header">
               <ShieldAlert size={28} aria-hidden="true" />
               <div>
                 <h1>{text('title')}</h1>
@@ -253,15 +273,15 @@ export default function StatementTransactionView() {
               </div>
             </header>
 
-            <section className="stv-card" aria-label={text('statement')}>
+            <section className="stv-card food-finance-panel" aria-label={text('statement')}>
               <dl className="stv-facts">
                 <div><dt>{text('document')}</dt><dd className="stv-mono">{data.documentId}</dd></div>
-                <div><dt>{text('period')}</dt><dd>{data.period?.from} – {data.period?.to}</dd></div>
-                <div><dt>{text('statement')}</dt><dd>{data.product === 'restaurant' ? 'Restaurant Credit' : 'OxSteed Credit'} · {data.currencyCode}</dd></div>
+                <div><dt>{text('period')}</dt><dd><bdi dir="ltr">{data.period?.from} – {data.period?.to}</bdi></dd></div>
+                <div><dt>{text('statement')}</dt><dd>{productLabel ? t(`statementCenter.${productLabel}`) : text('none')} · <bdi dir="ltr">{data.currencyCode}</bdi></dd></div>
               </dl>
             </section>
 
-            <section className="stv-card" aria-label={text('entryDetails')}>
+            <section className="stv-card food-finance-panel" aria-label={text('entryDetails')}>
               <h2>{text('entryDetails')}</h2>
               <dl className="stv-facts">
                 <div><dt>{text('postedAt')}</dt><dd>{timestamp(statement.postedAt)}</dd></div>
@@ -269,7 +289,7 @@ export default function StatementTransactionView() {
                 {statement.description && (
                   <div><dt>{text('description')}</dt><dd>{statement.description}</dd></div>
                 )}
-                <div><dt>{text('amount')}</dt><dd className="stv-amount">{formatStatementMoney(signedAmount(statement), statement.currencyCode, language)}</dd></div>
+                <div><dt>{text('amount')}</dt><dd className="stv-amount food-finance-amount">{formatStatementMoney(signedAmount(statement), statement.currencyCode, language)}</dd></div>
                 <div><dt>{text('balanceAfter')}</dt><dd>{formatStatementMoney(statement.balanceAfterCents, statement.currencyCode, language)}</dd></div>
                 <div><dt>{text('reference')}</dt><dd className="stv-mono">{statement.maskedReference || text('none')}</dd></div>
                 {statement.feeReference && (
@@ -280,7 +300,7 @@ export default function StatementTransactionView() {
                 )}
                 <div>
                   <dt>{text('liveStatus')}</dt>
-                  <dd>{data.live?.status || text('none')} <span className="stv-live-tag">{text('liveStatus')}</span></dd>
+                  <dd>{statusLabel(data.live?.status)} <span className="stv-live-tag">{text('liveStatus')}</span></dd>
                 </div>
                 <div><dt>{text('journalId')}</dt><dd className="stv-mono">{statement.journalId}</dd></div>
                 <div><dt>{text('journalEntryId')}</dt><dd className="stv-mono">{statement.journalEntryId || text('none')}</dd></div>
@@ -292,12 +312,12 @@ export default function StatementTransactionView() {
 
             <EntryAnnotations documentId={documentId} entryId={entryId} />
 
-            <section className="stv-card" aria-label={text('related')}>
+            <section className="stv-card food-finance-panel" aria-label={text('related')}>
               <h2>{text('related')}</h2>
               {renderRelated()}
             </section>
 
-            <section className="stv-card" aria-label={text('reportIssue')}>
+            <section className="stv-card food-finance-panel" aria-label={text('reportIssue')}>
               <h2>{text('reportIssue')}</h2>
               {canReport ? (
                 <>
@@ -347,7 +367,7 @@ export default function StatementTransactionView() {
               )}
             </section>
 
-            <section className="stv-card" aria-label={text('cases')}>
+            <section className="stv-card food-finance-panel" aria-label={text('cases')}>
               <h2>{text('cases')}</h2>
               {cases.length === 0 ? (
                 <p className="stv-muted">{text('noCases')}</p>
@@ -356,7 +376,7 @@ export default function StatementTransactionView() {
                   {cases.map((c) => (
                     <li key={c.caseId} className="stv-case">
                       <span className={`stv-case-status stv-case-status-${String(c.status).replace(/[^a-z_]/g, '')}`}>
-                        {text(CASE_STATUS_LABELS[c.status] || 'statusOpen')}
+                        {CASE_STATUS_LABELS[c.status] ? text(CASE_STATUS_LABELS[c.status]) : c.status || text('none')}
                       </span>
                       <dl className="stv-facts">
                         <div><dt>{text('caseOpened')}</dt><dd>{timestamp(c.openedAt)}</dd></div>

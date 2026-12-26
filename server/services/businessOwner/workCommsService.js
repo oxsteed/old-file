@@ -8,6 +8,7 @@ const { fail, invalid, text, uuid, int, notify } = require('./common');
 const { tz, isStaff, workedAppointment, canManage, routeTarget, storeBoundary, reassignShiftWork, STAFF_SQL } = require('./teamCommon');
 const { isJobLinkedBusinessMember } = require('../jobCrewMessaging');
 const permissionsService = require('../permissionsService');
+const { assertShiftVersionCurrent } = require('../restaurantPortalSchedulePay');
 
 const myWorkUrl = id => `/business/${id}/workspace/my-work`;
 const readable = (db, b, a, u, ctx) => workedAppointment(db, b, a, u, { allowManager: canManage(ctx.role, ctx.permissions, 'jobs.view_all') });
@@ -266,6 +267,10 @@ async function decideCoverage(businessId, actorId, requestId, body) {
       if (!(await isStaff(db, businessId, r.claimed_by))) fail(409, 'claimer_inactive');
       const { rows: [shift] } = await db.query('SELECT * FROM business_staff_shifts WHERE id=$1 AND business_id=$2 FOR UPDATE', [r.shift_id, businessId]);
       if (!shift) fail(409, 'shift_changed');
+      // D-2602: pickup/coverage approval validates against the
+      // current immutable published version, same as swap approval.
+      const versionCheck = await assertShiftVersionCurrent(db, r.shift_id);
+      if (!versionCheck.ok) fail(409, versionCheck.code);
       // G5-R10 (D-1835): approving the cover moves the day's work with the
       // shift, in this transaction. A covering member who already holds an
       // overlapping appointment blocks approval with the clash list rather

@@ -299,7 +299,7 @@ async function resolveCardAccount(client, { customerId, currencyCode, isAdmin })
   const { rows: funded } = await client.query(
     `SELECT a.* FROM oxsteed_credit_accounts a
        JOIN users owner ON owner.id = a.customer_id
-        AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+        AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
       WHERE a.account_type = 'customer_wallet' AND a.customer_id = $1
         AND a.status = 'active' AND a.balance_cents > 0
       ORDER BY a.balance_cents DESC, a.currency_code ASC`,

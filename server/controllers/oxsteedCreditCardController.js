@@ -47,7 +47,7 @@ function getRequestContext(req) {
 
 // ---------------------------------------------------------------------------
 // Customer-facing: /api/oxsteed-credit/cards/*
-// (mounted under the existing authenticate + requireRole('customer') pipeline)
+// (mounted under the existing authenticate + wallet-capability requireRole pipeline)
 // ---------------------------------------------------------------------------
 
 function securityArgs(req, cardId) {

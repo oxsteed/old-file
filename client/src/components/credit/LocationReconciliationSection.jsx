@@ -12,6 +12,7 @@
 // approves a settlement (the two-admin approval stays exactly as it is).
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import "./LocationReconciliation.css";
+import SectionLoadError from "../SectionLoadError";
 
 // 709 (D-426): the derived checklist step keys, in server order, mapped to
 // their labels. The checklist is computed live server-side — no stored
@@ -129,6 +130,7 @@ export default function LocationReconciliationSection({
   // kiosk door (CashierPanel) does not, and the section renders without
   // them. The checklist never approves a settlement.
   const [checklist, setChecklist] = useState(null);
+  const [checklistError, setChecklistError] = useState(false);
   const [downloadingPackage, setDownloadingPackage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -154,8 +156,10 @@ export default function LocationReconciliationSection({
     try {
       const params = periodParams();
       const checklistPromise = fetchers.getChecklist
-        ? fetchers.getChecklist(params).catch(() => null)
-        : Promise.resolve(null);
+        ? fetchers.getChecklist(params)
+            .then((value) => ({ value, error: false }))
+            .catch(() => ({ value: null, error: true }))
+        : Promise.resolve({ value: null, error: false });
       const [summaryData, exceptionData, periodCloseData, checklistData] = await Promise.all([
         fetchers.getSummary(params),
         fetchers.listExceptions(showResolved ? { ...params, status: "resolved" } : params),
@@ -166,11 +170,12 @@ export default function LocationReconciliationSection({
       setSummary(summaryData);
       setExceptions(exceptionData.exceptions || []);
       setPeriodClose(periodCloseData);
-      setChecklist(checklistData);
+      if (checklistData.error) setChecklistError(true);
+      else { setChecklist(checklistData.value); setChecklistError(false); }
     } catch {
       if (mountedRef.current) {
+        // D-3140: stale summary stays under the warning.
         setError("error");
-        setSummary(null);
       }
     } finally {
       if (mountedRef.current) setLoading(false);
@@ -390,6 +395,7 @@ export default function LocationReconciliationSection({
             </>
           )}
 
+          {fetchers.getChecklist && checklistError ? <SectionLoadError compact onRetry={load} /> : null}
           {fetchers.getChecklist && checklist && (
             <>
               <h4>{t("reconciliation.checklistTitle")}</h4>

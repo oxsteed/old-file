@@ -195,7 +195,7 @@ async function addBusiness(req, res, next) {
     const {
       business_name, business_type, ein, description, website, phone,
       address_street, address_city, address_state, address_zip,
-      address_country, tax_rate, industry_category, business_mode,
+      address_country, tax_rate, tca_registered, industry_category, business_mode,
       business_kind, timezone, currency_code,
       creation_idempotency_key,
     } = req.body;
@@ -204,6 +204,10 @@ async function addBusiness(req, res, next) {
     if (!business_name?.trim()) fields.business_name = 'Business name is required';
     const einError = einValidationError(ein);
     if (einError) fields.ein = einError;
+    if (tca_registered !== undefined && tca_registered !== null
+      && typeof tca_registered !== 'boolean') {
+      fields.tca_registered = 'Haiti TCA status must be true, false, or null';
+    }
     if (Object.keys(fields).length) {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
@@ -267,8 +271,8 @@ async function addBusiness(req, res, next) {
             address_street, address_city, address_state, address_zip, address_country,
             is_primary, tax_rate, industry_category, business_mode,
             business_kind, setup_status, timezone, currency_code,
-            creation_idempotency_key, is_active, is_listed)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'in_progress',$17,$18,$19,TRUE,FALSE)
+            creation_idempotency_key, is_active, is_listed, tca_registered)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'in_progress',$17,$18,$19,TRUE,FALSE,$20)
          RETURNING *`,
         [
           req.user.id, business_name.trim(), category.businessType,
@@ -282,6 +286,7 @@ async function addBusiness(req, res, next) {
           normalizedTimezone,
           normalizedCurrency,
           idempotencyKey,
+          typeof tca_registered === 'boolean' ? tca_registered : null,
         ]
       );
       // D-2447: tax id stored only encrypted + blind-indexed + last-4.
@@ -426,7 +431,7 @@ async function updateBusiness(req, res, next) {
       address_country,
       industry_category, business_mode, business_kind,
       timezone, currency_code,
-      is_active, is_listed, tax_rate,
+      is_active, is_listed, tax_rate, tca_registered,
       // Public-profile fields
       logo_url, cover_photo_url,
       clear_logo_url, clear_cover_photo_url,
@@ -499,6 +504,15 @@ async function updateBusiness(req, res, next) {
     const sensitiveEin = isOwner ? normalizeEinInput(ein) : null;
     const einCols = sensitiveEin ? encryptEin(id, sensitiveEin) : null;
     const sensitiveTax = isOwner ? tax_rate : undefined;
+    // Owner-only Haiti TCA declaration (true charges 10%, false is
+    // franchise, null unknown). Managers never touch tax identity.
+    if (isOwner && tca_registered !== undefined && tca_registered !== null
+      && typeof tca_registered !== 'boolean') {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        tca_registered: 'Haiti TCA status must be true, false, or null',
+      });
+    }
+    const tcaUpdate = isOwner && tca_registered !== undefined;
     const sensitiveActive = isOwner && is_active != null ? is_active : null;
     const listingVisibility = isOwner && typeof is_listed === 'boolean' ? is_listed : null;
     const requestsPublication = sensitiveActive === true || listingVisibility === true;
@@ -551,6 +565,7 @@ async function updateBusiness(req, res, next) {
                                    THEN COALESCE(published_at, NOW())
                                  ELSE published_at
                                END,
+           tca_registered    = CASE WHEN $29::boolean THEN $30 ELSE tca_registered END,
            profile_version   = profile_version + 1,
            updated_at      = NOW()
        WHERE id = $14
@@ -581,6 +596,8 @@ async function updateBusiness(req, res, next) {
         einCols ? einCols.ein_encrypted : null,
         einCols ? einCols.ein_blind_index : null,
         einCols ? einCols.ein_last4 : null,
+        tcaUpdate,
+        typeof tca_registered === 'boolean' ? tca_registered : null,
       ]
     );
 

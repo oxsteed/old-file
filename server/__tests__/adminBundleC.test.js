@@ -206,6 +206,7 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
   test('updateRequestStatusById creates the scheduler row when admin schedules a session', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ status: 'pending', consultant_assigned_id: null }] })
+      .mockResolvedValueOnce({ rows: [] }) // no canonical scheduled child
       .mockResolvedValueOnce({ rows: [{ id: 42, user_id: 'consultant-user-1' }] })
       .mockResolvedValueOnce({ rows: [{ user_id: 'consultant-user-1', approval_status: 'approved', is_active: true }] }) // eligible profile
       .mockResolvedValueOnce({ rows: [{ id: 5, status: 'scheduled' }] })
@@ -226,12 +227,13 @@ describe('ADM-011: consultant BIGINT id goes into consultant_id, not UUID consul
       res
     );
 
-    const mirrorSql = mockQuery.mock.calls[4][0];
+    const mirrorSql = mockQuery.mock.calls[5][0];
     expect(mirrorSql).toContain('INSERT INTO consulting_sessions_scheduled');
-    expect(mirrorSql).toContain('ON CONFLICT (session_id) DO UPDATE');
-    expect(mockQuery.mock.calls[4][1]).toEqual([
+    expect(mirrorSql).toContain('ON CONFLICT (session_id) DO NOTHING');
+    expect(mirrorSql).toContain("'confirmed', 'UTC'");
+    expect(mockQuery.mock.calls[5][1]).toEqual([
       '5', '2026-11-20', '15:30:00', 'consultant-user-1',
-      'https://meet.example/session-5', 'confirmed',
+      'https://meet.example/session-5',
     ]);
   });
 
@@ -335,73 +337,5 @@ describe('ADM-012/ADM-013: complete/no-show update consulting_sessions.status', 
     const mirrorSql = mockQuery.mock.calls[2][0];
     expect(mirrorSql).toContain('consulting_sessions_scheduled');
     expect(mirrorSql).toContain("'no_show'");
-  });
-});
-
-describe('ADM-122: ticket inbox count query joins users for regional admins', () => {
-  const regionalReq = () => ({
-    user: { role: 'admin', id: 'admin-9' },
-    query: {},
-    assigned_regions: [
-      {
-        id: 1,
-        boundary_definition: { type: 'zip_range', ranges: [{ start: 10000, end: 20000 }] },
-      },
-    ],
-  });
-
-  test('count query includes the users join so u.* references resolve', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [] }) // list
-      .mockResolvedValueOnce({ rows: [{ total: '3' }] }); // count
-
-    const res = makeRes();
-    await supportController.listTickets(regionalReq(), res);
-
-    expect(mockQuery).toHaveBeenCalledTimes(2);
-    const countSql = mockQuery.mock.calls[1][0];
-    expect(countSql).toContain('LEFT JOIN users u ON t.user_id = u.id');
-    expect(res.json).toHaveBeenCalledWith(
-      expect.objectContaining({ total: 3 })
-    );
-  });
-
-  test('list query and count query share the same WHERE fragment', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ total: '0' }] });
-
-    const res = makeRes();
-    await supportController.listTickets(regionalReq(), res);
-
-    const listSql = mockQuery.mock.calls[0][0];
-    const countSql = mockQuery.mock.calls[1][0];
-    // Both reference the regional scope on the u alias...
-    expect(listSql).toContain('u.zip_code');
-    expect(countSql).toContain('u.zip_code');
-    // ...and both resolve the alias through the same join.
-    expect(countSql).toContain('LEFT JOIN users u ON t.user_id = u.id');
-  });
-
-  test('converts the admin inbox page contract into the SQL offset', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ total: '121' }] });
-
-    const res = makeRes();
-    await supportController.listTickets({
-      user: { role: 'admin', id: 'admin-9' },
-      query: { page: '3', limit: '50' },
-      assigned_regions: [],
-    }, res);
-
-    const listParams = mockQuery.mock.calls[0][1];
-    expect(listParams.slice(-2)).toEqual([50, 100]);
-    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
-      total: 121,
-      limit: 50,
-      offset: 100,
-      page: 3,
-    }));
   });
 });

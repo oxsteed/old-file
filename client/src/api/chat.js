@@ -82,3 +82,22 @@ export async function uploadMessageAttachment(conversationId, file, options = {}
   );
   return response.data;
 }
+
+/**
+ * Upload an attachment for a helper reply in a guest inquiry thread.
+ * The server scopes the returned storage key to that inquiry.
+ */
+export async function uploadGuestInquiryAttachment(inquiryId, file, options = {}) {
+  const form = new FormData();
+  form.append('file', file);
+  const response = await api.post(
+    `/messages/guest-inquiries/${inquiryId}/attachments`,
+    form,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      ...(options.onUploadProgress ? { onUploadProgress: options.onUploadProgress } : {}),
+      ...(options.signal ? { signal: options.signal } : {}),
+    }
+  );
+  return response.data;
+}

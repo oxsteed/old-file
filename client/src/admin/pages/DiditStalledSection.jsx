@@ -43,11 +43,11 @@ export default function DiditStalledSection() {
       <h2 className="text-base font-semibold text-gray-900 dark:text-white">
         {t('adminDiditStalled.title')}
       </h2>
-      <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
+      <p className="mt-0.5 text-sm text-fg-gray dark:text-gray-400">
         {t('adminDiditStalled.subtitle', { hours: threshold })}
       </p>
       {state.loading && (
-        <p className="mt-3 text-sm text-gray-600 dark:text-gray-400" role="status">
+        <p className="mt-3 text-sm text-fg-gray dark:text-gray-400" role="status">
           {t('adminDiditStalled.loading')}
         </p>
       )}
@@ -57,7 +57,7 @@ export default function DiditStalledSection() {
         </p>
       )}
       {!state.loading && !state.error && verifications.length === 0 && (
-        <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+        <p className="mt-3 text-sm text-fg-gray dark:text-gray-400">
           {t('adminDiditStalled.empty')}
         </p>
       )}
@@ -73,7 +73,7 @@ export default function DiditStalledSection() {
                 >
                   {name}
                 </Link>
-                <span className="text-gray-500 dark:text-gray-400">{row.email}</span>
+                <span className="text-fg-gray-muted dark:text-gray-400">{row.email}</span>
                 <span className="rounded-full bg-yellow-500/15 px-2 py-0.5 text-xs font-medium text-yellow-700 dark:text-yellow-300">
                   {t(row.didit_status === 'in_review'
                     ? 'adminDiditStalled.statusInReview'
@@ -81,7 +81,7 @@ export default function DiditStalledSection() {
                 </span>
                 <span className="text-gray-700 dark:text-gray-300">{ageLabel(row.age_hours)}</span>
                 {row.started_at && (
-                  <span className="text-xs text-gray-500 dark:text-gray-400">
+                  <span className="text-xs text-fg-gray-muted dark:text-gray-400">
                     {t('adminDiditStalled.startedAt', { date: adminDateTime(row.started_at) })}
                   </span>
                 )}
@@ -96,7 +96,7 @@ export default function DiditStalledSection() {
         </ul>
       )}
       {state.data && state.data.total > verifications.length && (
-        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">
           {t('adminDiditStalled.showing', { shown: verifications.length, total: state.data.total })}
         </p>
       )}

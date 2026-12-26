@@ -107,7 +107,9 @@ describe('marketplace promo lifecycle wiring (D-2478)', () => {
   });
   test('redeem on paid paths, reverse on retire/cancel/expiry/full refund', () => {
     expect(cart).toMatch(/markRedeemed\(client, \{ surface: 'marketplace'/);
-    expect((cart.match(/reversePromo\(client/g) || []).length).toBeGreaterThanOrEqual(3);
+    // D-3170: retire paths consolidated into retirePendingOrder.
+    expect(cart).toMatch(/async function retirePendingOrder/);
+    expect((cart.match(/reversePromo\(client/g) || []).length).toBeGreaterThanOrEqual(2);
     expect(read('server/controllers/webhookController.js'))
       .toMatch(/markRedeemed\(client, \{ surface: 'marketplace', referenceId: order\.id \}\)/);
     expect(read('server/services/marketplaceStock.js')).toMatch(/markRedeemed\(/);

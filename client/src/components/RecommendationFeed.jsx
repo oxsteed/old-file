@@ -100,33 +100,33 @@ const icons = {
 // ── Colour accent per type ────────────────────────────────────────────────
 
 const ACCENT = {
-  guide:             'text-blue-400   bg-blue-500/10   border-blue-500/20',
-  post_job:          'text-orange-400 bg-orange-500/10 border-orange-500/20',
-  find_helper:       'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-  rent_tool:         'text-purple-400 bg-purple-500/10 border-purple-500/20',
-  list_tool:         'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
-  earn_income:       'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
-  start_business:    'text-orange-400 bg-orange-500/10 border-orange-500/20',
-  get_consultant:    'text-blue-400   bg-blue-500/10   border-blue-500/20',
-  explore_franchise: 'text-purple-400 bg-purple-500/10 border-purple-500/20',
-  activate_referral: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-  complete_profile:  'text-red-400    bg-red-500/10    border-red-500/20',
-  upskill_badge:     'text-yellow-400 bg-yellow-500/10 border-yellow-500/20',
+  guide:             'text-fg-blue-muted   bg-blue-500/10   border-line-blue-500/55',
+  post_job:          'text-fg-orange-muted bg-orange-500/10 border-line-orange-500/55',
+  find_helper:       'text-fg-emerald-muted bg-emerald-500/10 border-line-emerald-500/55',
+  rent_tool:         'text-fg-purple-muted bg-purple-500/10 border-line-purple-500/55',
+  list_tool:         'text-fg-yellow-muted bg-yellow-500/10 border-line-yellow-500/55',
+  earn_income:       'text-fg-yellow-muted bg-yellow-500/10 border-line-yellow-500/55',
+  start_business:    'text-fg-orange-muted bg-orange-500/10 border-line-orange-500/55',
+  get_consultant:    'text-fg-blue-muted   bg-blue-500/10   border-line-blue-500/55',
+  explore_franchise: 'text-fg-purple-muted bg-purple-500/10 border-line-purple-500/55',
+  activate_referral: 'text-fg-emerald-muted bg-emerald-500/10 border-line-emerald-500/55',
+  complete_profile:  'text-fg-red-muted    bg-red-500/10    border-line-red-500/55',
+  upskill_badge:     'text-fg-yellow-muted bg-yellow-500/10 border-line-yellow-500/55',
 };
 
 const BTN_ACCENT = {
-  guide:             'bg-blue-500/20   hover:bg-blue-500/30   text-blue-300',
-  post_job:          'bg-orange-500/20 hover:bg-orange-500/30 text-orange-300',
-  find_helper:       'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300',
-  rent_tool:         'bg-purple-500/20 hover:bg-purple-500/30 text-purple-300',
-  list_tool:         'bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300',
-  earn_income:       'bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300',
-  start_business:    'bg-orange-500/20 hover:bg-orange-500/30 text-orange-300',
-  get_consultant:    'bg-blue-500/20   hover:bg-blue-500/30   text-blue-300',
-  explore_franchise: 'bg-purple-500/20 hover:bg-purple-500/30 text-purple-300',
-  activate_referral: 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300',
-  complete_profile:  'bg-red-500/20    hover:bg-red-500/30    text-red-300',
-  upskill_badge:     'bg-yellow-500/20 hover:bg-yellow-500/30 text-yellow-300',
+  guide:             'bg-blue-500/20   hover:bg-blue-500/30   text-fg-blue',
+  post_job:          'bg-orange-500/20 hover:bg-orange-500/30 text-fg-orange',
+  find_helper:       'bg-emerald-500/20 hover:bg-emerald-500/30 text-fg-emerald',
+  rent_tool:         'bg-purple-500/20 hover:bg-purple-500/30 text-fg-purple',
+  list_tool:         'bg-yellow-500/20 hover:bg-yellow-500/30 text-fg-yellow',
+  earn_income:       'bg-yellow-500/20 hover:bg-yellow-500/30 text-fg-yellow',
+  start_business:    'bg-orange-500/20 hover:bg-orange-500/30 text-fg-orange',
+  get_consultant:    'bg-blue-500/20   hover:bg-blue-500/30   text-fg-blue',
+  explore_franchise: 'bg-purple-500/20 hover:bg-purple-500/30 text-fg-purple',
+  activate_referral: 'bg-emerald-500/20 hover:bg-emerald-500/30 text-fg-emerald',
+  complete_profile:  'bg-red-500/20    hover:bg-red-500/30    text-fg-red',
+  upskill_badge:     'bg-yellow-500/20 hover:bg-yellow-500/30 text-fg-yellow',
 };
 
 // ── Card ─────────────────────────────────────────────────────────────────
@@ -143,7 +143,7 @@ function RecCard({ rec, onDismiss, dismissAria }) {
   return (
     <div className={`
       ${fullWidth ? 'w-full basis-full flex-shrink-0' : 'flex-shrink-0 w-64'} flex flex-col justify-between
-      bg-gray-900/80 border rounded-2xl p-4 gap-3
+      bg-surf-gray-900/80 border rounded-2xl p-4 gap-3
       transition-transform duration-200 hover:-translate-y-0.5
       ${accent.split(' ').slice(2).join(' ')}
     `}>
@@ -155,7 +155,7 @@ function RecCard({ rec, onDismiss, dismissAria }) {
         <button
           onClick={() => onDismiss(rec.id)}
           aria-label={`${dismissAria}: ${rec.title}`}
-          className="p-1 text-gray-600 hover:text-gray-400 transition rounded-lg hover:bg-gray-800" data-track="ui.2c5d41c23f.1"
+          className="p-1 text-fg-gray hover:text-fg-gray-muted transition rounded-lg hover:bg-surf-gray-800" data-track="ui.2c5d41c23f.1"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
@@ -166,12 +166,12 @@ function RecCard({ rec, onDismiss, dismissAria }) {
 
       {/* body */}
       <div className="flex-1">
-        <p className="text-white text-sm font-semibold leading-snug mb-1">{rec.title}</p>
-        <p className={`text-gray-400 text-xs leading-relaxed${fullWidth ? ' break-words' : ' line-clamp-2'}`}>{rec.subtitle}</p>
+        <p className="text-fg-white text-sm font-semibold leading-snug mb-1">{rec.title}</p>
+        <p className={`text-fg-gray-muted text-xs leading-relaxed${fullWidth ? ' break-words' : ' line-clamp-2'}`}>{rec.subtitle}</p>
       </div>
 
       {/* reason pill */}
-      <p className={`text-[10px] text-gray-600 leading-tight${fullWidth ? ' break-words' : ' truncate'}`} title={rec.reason}>
+      <p className={`text-[10px] text-fg-gray leading-tight${fullWidth ? ' break-words' : ' truncate'}`} title={rec.reason}>
         {rec.reason}
       </p>
 
@@ -214,10 +214,10 @@ export default function RecommendationFeed({ title, onAction }) {
   if (loading) {
     return (
       <div className="mb-6">
-        <p className="text-xs uppercase tracking-widest font-semibold text-gray-500 mb-3">{heading}</p>
+        <p className="text-xs uppercase tracking-widest font-semibold text-fg-gray-muted mb-3">{heading}</p>
         <div className="flex gap-3 overflow-hidden">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="flex-shrink-0 w-64 h-40 bg-gray-800/60 rounded-2xl animate-pulse"/>
+            <div key={i} className="flex-shrink-0 w-64 h-40 bg-surf-gray-800/60 rounded-2xl animate-pulse"/>
           ))}
         </div>
       </div>
@@ -233,13 +233,13 @@ export default function RecommendationFeed({ title, onAction }) {
     <section className="mb-6">
       {/* header */}
       <div className="flex items-center justify-between mb-3">
-        <p className="text-xs uppercase tracking-widest font-semibold text-gray-500">{heading}</p>
+        <p className="text-xs uppercase tracking-widest font-semibold text-fg-gray-muted">{heading}</p>
         {recommendations.length > 3 && (
           <div className="flex gap-1">
             <button
               onClick={scrollLeft}
               aria-label={scrollLeftAria}
-              className="p-1.5 text-gray-500 hover:text-white rounded-lg hover:bg-gray-800 transition" data-track="ui.2c5d41c23f.2"
+              className="p-1.5 text-fg-gray-muted hover:text-fg-white rounded-lg hover:bg-surf-gray-800 transition" data-track="ui.2c5d41c23f.2"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                 strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">
@@ -249,7 +249,7 @@ export default function RecommendationFeed({ title, onAction }) {
             <button
               onClick={scrollRight}
               aria-label={scrollRightAria}
-              className="p-1.5 text-gray-500 hover:text-white rounded-lg hover:bg-gray-800 transition" data-track="ui.2c5d41c23f.3"
+              className="p-1.5 text-fg-gray-muted hover:text-fg-white rounded-lg hover:bg-surf-gray-800 transition" data-track="ui.2c5d41c23f.3"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
                 strokeLinecap="round" strokeLinejoin="round" className="w-3.5 h-3.5">

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { CheckCircle2, X } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import {
   getFoodWalletCreditCapacity,
   requestFoodWalletCredit,
@@ -12,31 +12,21 @@ import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import './RestaurantCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+import CreditExperienceModal from './CreditExperienceModal';
 
 // D-1572: same limits the server enforces on receipt uploads.
 const PROOF_MAX_BYTES = 10 * 1024 * 1024;
 const PROOF_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
-function Modal({ title, subtitle, onClose, children }) {
-  const { t } = useTranslation('credit');
-  return (
-    <div className="credit-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="credit-modal" role="dialog" aria-modal="true" aria-label={title}>
-        <button type="button" className="credit-modal-close" onClick={onClose} aria-label={t('restaurantWallet.close')} data-track-private>
-          <X size={20} />
-        </button>
-        <p className="credit-eyebrow">{t('restaurantWallet.restaurantCredit')}</p>
-        <h2>{title}</h2>
-        {subtitle && <p className="credit-modal-subtitle">{subtitle}</p>}
-        {children}
-      </section>
-    </div>
-  );
-}
+const Modal = CreditExperienceModal;
 
 function parseAmountCents(amount, currency) {
-  const parsed = parseCreditMajorAmount(amount, currency);
-  return parsed > 0 ? Math.round(parsed * 100) : 0;
+  // The shared parser already returns exact currency minor units.
+  // The load-request API's historical amountCents field expects that integer.
+  return parseCreditMajorAmount(amount, currency) ?? 0;
 }
 
 export default function RequestCreditModal({ restaurantId, restaurantName, currency, paymentInstructions, paymentQrUrl, referenceHint, onClose, onChanged }) {
@@ -124,7 +114,7 @@ export default function RequestCreditModal({ restaurantId, restaurantName, curre
   };
 
   return (
-    <Modal title={atCapacity ? t('restaurantWallet.atCapacityTitle') : t('restaurantWallet.requestTitle')} subtitle={atCapacity ? undefined : t('restaurantWallet.requestSubtitle', { restaurant: restaurantName })} onClose={onClose}>
+    <Modal restaurantName={restaurantName} title={atCapacity ? t('restaurantWallet.atCapacityTitle') : t('restaurantWallet.requestTitle')} subtitle={atCapacity ? undefined : t('restaurantWallet.requestSubtitle', { restaurant: restaurantName })} onClose={onClose}>
       {atCapacity === null ? (
         <p className="credit-modal-subtitle" role="status">{t('restaurantWallet.loading')}</p>
       ) : atCapacity ? (

@@ -23,6 +23,8 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
   const { t } = useTranslation('credit');
   const [fundingPath, setFundingPath] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const { t: commonT } = useTranslation('common');
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
   const [note, setNote] = useState('');
@@ -32,11 +34,13 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
+    setFundingPath(null);
     try {
       const data = await getCreditFundingPath(restaurant.id);
       setFundingPath(data);
     } catch (error) {
-      toast.error(apiErrorMessage(error, t('creditFunding.loadFailed', 'Unable to load funding options.')));
+      setLoadError(apiErrorMessage(error, t('creditFunding.loadFailed', 'Unable to load funding options.')));
     } finally {
       setLoading(false);
     }
@@ -101,12 +105,15 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
   };
 
   if (loading) {
-    return <div className="fd-credit-funding-panel"><p>{t('creditFunding.loading', 'Loading funding options…')}</p></div>;
+    return <div className="fd-credit-funding-panel"><p role="status">{t('creditFunding.loading', 'Loading funding options…')}</p></div>;
   }
 
   const method = fundingPath?.fundingPath?.method;
   const instructions = fundingPath?.fundingPath?.instructions;
 
+  if (loadError || !['stripe','manual'].includes(method)) {
+    return <div className="fd-credit-funding-panel" role="alert">{loadError || t('creditFunding.loadFailed', 'Unable to load funding options.')} <button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track-private>{commonT('merchantFinance.retry','Retry')}</button></div>;
+  }
   return (
     <div className="fd-credit-funding-panel" role="region" aria-label={t('creditFunding.title', 'Fund your credit reserve')}>
       <h3>{t('creditFunding.title', 'Fund your credit reserve')}</h3>
@@ -144,7 +151,7 @@ export default function RestaurantCreditFundingPanel({ restaurant, approval, onF
           {instructions && (
             <form onSubmit={handleSubmitProof} className="fd-credit-funding-form" data-track-private>
               <label>
-                <span>{t('creditFunding.amount', 'Amount you sent')}</span>
+                <span>{t('creditFunding.amount', 'Amount you sent')} {fundingPath?.fundingPath?.currencyCode && <bdi>({fundingPath.fundingPath.currencyCode})</bdi>}</span>
                 <input
                   type="number" min="1" step="0.01" required
                   value={amount} onChange={(e) => setAmount(e.target.value)}

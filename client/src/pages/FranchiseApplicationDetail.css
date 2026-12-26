@@ -1,3 +1,4 @@
+@import './FranchiseExperience.css';
 /* Group 12 Slice 3a (604/603/605): applicant interview, document, and
    follow-up sections on the franchise dashboard. Class-based only — the
    no-new-inline-styles gate counts style={} occurrences. */
@@ -11,21 +12,21 @@
   border-radius: 16px;
   border: 1px solid rgba(248, 113, 113, 0.4);
   background: rgba(248, 113, 113, 0.1);
-  color: #fca5a5;
+  color: var(--fr-error, #a52a30);
   padding: 12px 16px;
   font-size: 0.9rem;
 }
 
 /* G12-C2: the verify-identity link inside an acceptance error notice. */
 .fr-detail-link {
-  color: #93c5fd;
+  color: var(--fr-accent, #9a3412);
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .fr-detail-link:hover {
-  color: #bfdbfe;
+  color: var(--fr-accent, #9a3412);
 }
 
 /* G12-C3 (D-1923): the recovered accept link on a pending invite row —
@@ -42,11 +43,12 @@
   overflow-wrap: anywhere;
 }
 
-.fr-detail-card {
-  border-radius: 28px;
+ .fr-detail-card {
+  min-width: 0;
+  border-radius: 14px;
   border: 1px solid var(--color-border);
-  background: var(--color-card-bg);
-  padding: 24px;
+  background: var(--fr-card, var(--color-card-bg));
+  padding: clamp(1rem, 2.25vw, 1.5rem);
   display: grid;
   gap: 16px;
 }
@@ -58,7 +60,7 @@
 }
 
 .fr-detail-heading-icon {
-  color: #fb923c;
+  color: var(--fr-accent, #9a3412);
   margin-top: 3px;
   flex-shrink: 0;
 }
@@ -103,7 +105,7 @@
 .fr-interview-booked-label {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #86efac;
+  color: var(--fr-ok, #17623d);
 }
 
 .fr-interview-when {
@@ -169,8 +171,8 @@
 
 .fr-btn-primary {
   border: none;
-  border-radius: 999px;
-  background: #f97316;
+  border-radius: 8px;
+  background: var(--fr-action, #b83d00);
   color: #fff;
   padding: 10px 18px;
   font-size: 0.88rem;
@@ -185,7 +187,7 @@
 
 .fr-btn-ghost {
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 8px;
   background: transparent;
   color: var(--color-text);
   padding: 9px 16px;
@@ -212,17 +214,17 @@
 
 .fr-status-pending {
   background: rgba(250, 204, 21, 0.14);
-  color: #fde68a;
+  color: var(--fr-warn, #8b3d08);
 }
 
 .fr-status-accepted {
   background: rgba(34, 197, 94, 0.14);
-  color: #86efac;
+  color: var(--fr-ok, #17623d);
 }
 
 .fr-status-rejected {
   background: rgba(248, 113, 113, 0.14);
-  color: #fca5a5;
+  color: var(--fr-error, #a52a30);
 }
 
 .fr-doc-list {
@@ -254,13 +256,13 @@
 }
 
 .fr-doc-upload-label {
-  border-radius: 999px;
+  border-radius: 8px;
   border: 1px solid var(--color-border);
   padding: 9px 16px;
   font-size: 0.86rem;
   font-weight: 600;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
 }
 
 .fr-doc-file-input {
@@ -303,7 +305,7 @@
 
 .fr-doc-file-reason {
   font-size: 0.84rem;
-  color: #fca5a5;
+  color: var(--fr-error, #a52a30);
   margin-top: 4px;
 }
 
@@ -313,9 +315,9 @@
   gap: 6px;
   font-size: 0.86rem;
   font-weight: 600;
-  color: #93c5fd;
+  color: var(--fr-accent, #9a3412);
   text-decoration: none;
-  white-space: nowrap;
+  white-space: normal;
   background: none;
   border: none;
   cursor: pointer;
@@ -361,12 +363,12 @@
 .fr-followup-input {
   width: 100%;
   box-sizing: border-box;
-  border-radius: 14px;
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-translucent);
-  color: var(--color-text);
+  border-radius: 8px;
+  border: 1px solid var(--fr-border, var(--color-border));
+  background: var(--fr-card, var(--color-surface-translucent));
+  color: var(--fr-text, var(--color-text));
   padding: 11px 13px;
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-family: inherit;
   resize: vertical;
 }

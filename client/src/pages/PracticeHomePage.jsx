@@ -57,21 +57,21 @@ export default function PracticeHomePage() {
       <header className="mb-7">
         <p className="text-sm font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">{t('practiceAccount.banner')}</p>
         <h1 className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{t('practiceAccount.choosePersona')}</h1>
-        {practice?.world?.displayName && <p className="mt-2 text-slate-600 dark:text-slate-300">{practice.world.displayName}</p>}
+        {practice?.world?.displayName && <p className="mt-2 text-fg-slate">{practice.world.displayName}</p>}
       </header>
       <div className="grid gap-4 sm:grid-cols-2">
         {(practice?.personas || []).map((persona) => (
-          <button key={persona.persona} type="button" disabled={!!busyPersona} onClick={() => choose(persona.persona)} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-md disabled:opacity-60">
+          <button key={persona.persona} type="button" disabled={!!busyPersona} onClick={() => choose(persona.persona)} className="group rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-left shadow-sm transition hover:border-indigo-400 hover:shadow-md disabled:opacity-85">
             <Users className="mb-4 text-indigo-600 dark:text-indigo-300" size={24} aria-hidden="true" />
             <span className="block text-lg font-semibold text-slate-900 dark:text-white">{t(`practiceAccount.personas.${persona.persona}`, { defaultValue: persona.persona })}</span>
-            <span className="mt-2 block text-sm text-slate-600 dark:text-slate-300">{t('practiceAccount.sampleIdentity')}</span>
+            <span className="mt-2 block text-sm text-fg-slate">{t('practiceAccount.sampleIdentity')}</span>
             {busyPersona === persona.persona && <span className="mt-3 block text-sm text-indigo-700 dark:text-indigo-300">{t('practiceAccount.working')}</span>}
           </button>
         ))}
       </div>
       <div className="mt-7 flex flex-wrap gap-3">
         <Link to="/practice/inbox" className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 font-semibold text-slate-800 dark:text-slate-100"><Inbox size={17} aria-hidden="true" />{t('practiceAccount.inbox')}</Link>
-        <button type="button" onClick={reset} disabled={resetting} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-60"><RotateCcw size={16} aria-hidden="true" />{resetting ? t('practiceAccount.working') : t('practiceAccount.reset')}</button>
+        <button type="button" onClick={reset} disabled={resetting} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-slate-600 px-4 py-2.5 font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-85"><RotateCcw size={16} aria-hidden="true" />{resetting ? t('practiceAccount.working') : t('practiceAccount.reset')}</button>
       </div>
       {error && <p className="mt-4 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
     </main>

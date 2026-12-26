@@ -9,12 +9,12 @@ const { errorHandler } = require('../middleware/errorHandler');
 jest.mock('../services/notificationService', () => ({
   sendNotification: jest.fn().mockResolvedValue(undefined),
 }));
-jest.mock('../services/supportTicketLinkService', () => ({
-  createLinkedSupportTicket: jest.fn(),
+jest.mock('../services/supportCaseService', () => ({
+  createSupportCase: jest.fn(),
 }));
 
 const disputeController = require('../controllers/disputeController');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 
 const USER_ID = '00000000-0000-4000-8000-000000000123';
 const JOB_ID = '00000000-0000-4000-8000-000000000456';
@@ -56,7 +56,7 @@ function openBody() {
 beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
-  createLinkedSupportTicket.mockResolvedValue({
+  createSupportCase.mockResolvedValue({
     id: '00000000-0000-4000-8000-000000000999',
     ticket_number: 'SUP-100',
   });

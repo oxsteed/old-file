@@ -5,6 +5,7 @@ import api from '../../api/axios';
 import { splitHighlight, stepMatchIndex } from './msgSearchUtils';
 import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 import './MsgSearch.css';
+import SectionLoadError from '../SectionLoadError';
 
 // In-thread search (item 61): find text across the whole conversation
 // history via the server search endpoint, jump between matches, highlight
@@ -32,6 +33,7 @@ export default function ConversationSearch({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [searchRetry, setSearchRetry] = useState(0);
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -60,16 +62,14 @@ export default function ConversationSearch({
         setFailed(false);
       } catch {
         if (requestIdRef.current !== requestId) return;
+        // D-3142: stale matches stay under the named warning.
         setFailed(true);
-        setResults([]);
-        setTotal(0);
-        setActiveIndex(-1);
       } finally {
         if (requestIdRef.current === requestId) setLoading(false);
       }
     }, 250);
     return () => clearTimeout(timer);
-  }, [query, conversationId]);
+  }, [query, conversationId, searchRetry]);
 
   const jumpToIndex = (index) => {
     if (!results.length || index < 0 || index >= results.length) return;
@@ -119,7 +119,7 @@ export default function ConversationSearch({
               ? t('msgSearch.searching')
               : total > 0
                 ? t('msgSearch.matchOf', { current: activeIndex + 1, total })
-                : t('msgSearch.noMatches')}
+                : failed ? t('msgSearch.searchFailed') : t('msgSearch.noMatches')}
           </span>
         )}
         <div className="msg-search-nav">
@@ -154,9 +154,7 @@ export default function ConversationSearch({
           </button>
         </div>
       </div>
-      {failed && (
-        <p className="msg-search-empty" role="alert">{t('msgSearch.searchFailed')}</p>
-      )}
+      {failed ? <SectionLoadError compact onRetry={() => setSearchRetry((n) => n + 1)} /> : null}
       {query.trim() && !loading && total === 0 && !failed && (
         <p className="msg-search-empty">
           {t('msgSearch.noMatchesHint')}

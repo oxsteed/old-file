@@ -12,39 +12,49 @@
 // gross earnings, and average rating are all derived client-side from the
 // bookings list to avoid needing new server endpoints.
 
-import { useEffect, useMemo, useState } from 'react';
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import api from '../api/axios';
-import { currentAuthEpoch } from '../api/authSessionEpoch';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { LAUNCH_VISIBILITY } from '../utils/launchScope';
+import { currencyCode, formatMajorExact, formatDateExact, majorHundredths, hundredthsToMajor } from '../lib/creditCustomerRead';
+import { appLocale } from '../lib/lifeMoney';
 import { EquipmentOwnerWorkspace } from '../components/EquipmentOperations';
 import ToolOwnerMaintainPanel from '../components/ToolOwnerMaintainPanel';
 import Navbar from '../components/Navbar';
+import SectionLoadError from '../components/SectionLoadError';
 import Footer from '../components/Footer';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { deriveToolOwnerStats, upcomingToolOwnerHandoffs } from '../utils/toolOwnerDashboard';
-import { formatRentalMoney } from '../utils/toolRentalMoney';
 import { activationStatus, activationStatusLabelKey, activationStatusTone, activationReasonLabelKey } from '../utils/toolListingStatus';
 import {
   Wrench, Package, Clock, DollarSign, Star, TrendingUp,
   CheckCircle2, AlertCircle, Plus, ArrowRight,
 } from 'lucide-react';
 
-// G11R-A2/B4: amounts wear their stamped currency, never the owner's
-// preferred currency. No stamp (or a mixed aggregate) renders plain.
-function fmtCurrency(cents, currency) {
-  if (cents == null || isNaN(cents)) return '—';
-  return formatRentalMoney(cents / 100, currency, { fractionDigits: 0 });
+// Keep the legacy booking eligibility rules; present each stamped
+// currency on its own, never a raw sum of unlike currencies. Decimal
+// total_price is major units (the reservation schema stores hundredths).
+function bookingAmountGroups(rows, locale) {
+  if(!rows.length)return [];
+  const groups = new Map();
+  for(const row of rows){
+    const code=currencyCode(row.currency),amount=majorHundredths(row.total_price);
+    if(!code || amount===null)return null;
+    groups.set(code,(groups.get(code)||0n)+amount);
+  }
+  return [...groups].map(([code,total])=>formatMajorExact(hundredthsToMajor(total),code,locale));
 }
-
 // Group 11 item 574: pickup appointment time (TIME "HH:MM:SS" from the
 // booking row) rendered in the owner's locale.
-function fmtPickupTime(value) {
+function fmtPickupTime(value, locale) {
   if (!value) return '';
   const [h, m] = String(value).split(':').map(Number);
   if (!Number.isFinite(h)) return String(value);
-  return new Date(2000, 0, 1, h, m || 0).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return new Date(2000, 0, 1, h, m || 0).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
 // 552: readiness checklist labels, in display order. Kept distinct from
@@ -60,17 +70,17 @@ const READINESS_CHECK_LABELS = Object.freeze({
 function StatTile({ icon, label, value, hint, accent = false }) {
   return (
     <div
-      className="rounded-xl border p-4"
+      className="ox-account-panel ox-dashboard-stat"
       style={{
         borderColor: accent ? 'rgba(249,115,22,0.4)' : 'var(--color-border, #1f2937)',
         background: accent ? 'rgba(249,115,22,0.08)' : 'var(--color-surface, rgba(17,24,39,0.6))',
       }}
     >
-      <div className="flex items-center gap-2 text-xs uppercase tracking-wide" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
+      <div className="ox-dashboard-meta flex items-center gap-2" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
         {icon}
         {label}
       </div>
-      <div className="mt-2 text-2xl font-bold" style={{ color: 'var(--color-text, #f3f4f6)' }}>{value}</div>
+      <div className="ox-dashboard-stat-value mt-2" style={{ color: 'var(--color-text, #f3f4f6)' }}>{value}</div>
       {hint && <div className="text-[11px] mt-0.5" style={{ color: 'var(--color-text-muted)' }}>{hint}</div>}
     </div>
   );
@@ -81,43 +91,77 @@ export default function ToolOwnerDashboard() {
   return user?.id ? <ToolOwnerDashboardContent key={`${user.id}:${currentAuthEpoch()}`}/> : null;
 }
 function ToolOwnerDashboardContent() {
-  const { t } = useTranslation();
-  const { user } = useAuth();
+  const { t,i18n } = useTranslation();
+  const epoch=currentAuthEpoch(),mounted=useRef(false),listingRead=useRef(0),bookingRead=useRef(0),moreLock=useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;listingRead.current++;bookingRead.current++;};},[]);
+  const current=()=>mounted.current&&isCurrentAuthEpoch(epoch);
+  const locale=appLocale(i18n.language);
+  const editorAvailable=LAUNCH_VISIBILITY.personalLifeDashboard===true;
+  const editHref=editorAvailable?'/dashboard?tab=skills':'/tool-rentals/analytics';
+  const editLabel=editorAvailable?t('dashboards.toolOwner.listTool'):t('toolRentals.analytics');
 
   const [listings, setListings] = useState([]);
   const [listingsHasMore, setListingsHasMore] = useState(false);
   const [bookings, setBookings] = useState([]);
-  const [loaded, setLoaded] = useState(false);
+  const [listingsState,setListingsState]=useState('loading'),[bookingsState,setBookingsState]=useState('loading');
+  const [visibleListings,setVisibleListings]=useState(6),[loadingMore,setLoadingMore]=useState(false);
+  // D-3080: listings and bookings settle independently. A failed read
+  // is named with retry and keeps stale rows; it never renders as no
+  // listings, no pending requests, or zero earnings.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
+  const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
 
-  useEffect(() => {
-    let cancelled = false;
-    const safe = (url) => api.get(url).then(r => r.data).catch(() => null);
-    Promise.all([
-      // G11-A12 (D-624): the owner list is paged (30/page); the
-      // bookings list is fetched at the 100 cap because the stats
-      // (pending, handoffs, 30-day earnings) are derived from it.
-      safe('/tool-rentals/me?limit=30'),
-      safe('/tool-rentals/bookings/owner?limit=100'),
-    ]).then(([l, b]) => {
-      if (cancelled) return;
-      setListings(Array.isArray(l?.tools) ? l.tools : (Array.isArray(l) ? l : []));
-      setListingsHasMore(l?.hasMore === true);
-      setBookings(Array.isArray(b?.bookings) ? b.bookings : (Array.isArray(b) ? b : []));
-      setLoaded(true);
-    });
-    return () => { cancelled = true; };
-  }, []);
+  const loadListings = useCallback(async () => {
+    if(!current())return;
+    const token=++listingRead.current;setListingsState('loading');setVisibleListings(6);clearSectionError('listings');
+    try {
+      const {data:l}=await api.get('/tool-rentals/me?limit=30');
+      if(!current()||token!==listingRead.current)return;
+      const rows=Array.isArray(l?.tools)?l.tools:Array.isArray(l)?l:null;
+      if(!rows)throw new Error('Invalid listing response');
+      setListings(rows);
+      setListingsHasMore(l?.hasMore===true || (l?.hasMore==null&&rows.length>=30));
+      setListingsState('ready');
+    }catch{if(current()&&token===listingRead.current){markSectionError('listings');setListingsState('error');}}
+  },[epoch]);
+  const loadBookings = useCallback(async () => {
+    if(!current())return;
+    const token=++bookingRead.current;setBookingsState('loading');clearSectionError('bookings');
+    try {
+      const {data:b}=await api.get('/tool-rentals/bookings/owner?limit=100');
+      if(!current()||token!==bookingRead.current)return;
+      const rows=Array.isArray(b?.bookings)?b.bookings:Array.isArray(b)?b:null;
+      if(!rows)throw new Error('Invalid bookings response');
+      setBookings(rows);setBookingsState('ready');
+    }catch{if(current()&&token===bookingRead.current){markSectionError('bookings');setBookingsState('error');}}
+  },[epoch]);
+  useEffect(()=>{loadListings();loadBookings();},[loadListings,loadBookings]);
 
-  // G11-A12 (D-624): load the next page of listings (the maintain
-  // panel and workspace selects see every loaded listing).
+  // Reveal every fetched listing before advancing the API offset. The
+  // former fixed slice(0,6) never revealed the additional fetched pages.
   const loadMoreListings = async () => {
-    const page = await api.get(`/tool-rentals/me?limit=30&offset=${listings.length}`).then(r => r.data).catch(() => null);
-    if (!page) return;
-    setListings((prev) => [...prev, ...(Array.isArray(page.tools) ? page.tools : [])]);
-    setListingsHasMore(page.hasMore === true);
+    if(!current()||listingsState!=='ready'||moreLock.current)return;
+    if(visibleListings<listings.length){setVisibleListings(n=>n+6);return;}
+    if(!listingsHasMore)return;
+    moreLock.current=true;setLoadingMore(true);const token=listingRead.current;
+    try{
+      const {data:page}=await api.get(`/tool-rentals/me?limit=30&offset=${listings.length}`);
+      if(!current()||token!==listingRead.current)return;
+      if(!Array.isArray(page?.tools))throw new Error('Invalid listings page');
+      setListings(prev=>[...prev,...page.tools]);setListingsHasMore(page.hasMore===true);
+      setVisibleListings(n=>n+6);clearSectionError('loadMore');
+    }catch{if(current()&&token===listingRead.current)markSectionError('loadMore');}
+    finally{moreLock.current=false;if(current())setLoadingMore(false);}
   };
 
   const stats = useMemo(() => deriveToolOwnerStats(listings, bookings), [listings, bookings]);
+  const listingsReady=listingsState==='ready', bookingsReady=bookingsState==='ready', bookingsPartial=bookings.length>=100;
+  const thirtyDaysAgo=Date.now()-30*86400000;
+  const earnings=bookingsReady&&!bookingsPartial?bookingAmountGroups(bookings.filter(b=>['completed','paid'].includes(b.status)&&new Date(b.completed_at||b.end_date||b.created_at).getTime()>=thirtyDaysAgo),locale):null;
+  const invoiced=bookingsReady&&!bookingsPartial?bookingAmountGroups(bookings.filter(b=>b.status==='invoice_sent'),locale):null;
+  const count=(value,ready,partial)=>ready?(partial?(value>0?`≥${value}`:'—'):value):'—';
+  const bookingLink='/my-bookings?tab=my-tools';
 
   const pendingRequests = useMemo(
     () => bookings.filter(b => b.status === 'pending' || b.status === 'requested').slice(0, 5),
@@ -128,64 +172,61 @@ function ToolOwnerDashboardContent() {
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
       <Navbar />
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
-        <EquipmentOwnerWorkspace tools={listings}/>
-        {/* Group 11 Slice 2e: maintenance calendar (591), safety docs
-            (594), return-to-availability checklist (595), repeat renters
-            (600). */}
-        <ToolOwnerMaintainPanel tools={listings} />
+      <main className="ox-account-container ox-dashboard-body ox-tool-dashboard flex-1 flex flex-col gap-5 py-6">
         <section className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">
-              {t('dashboards.toolOwner.title', { defaultValue: 'Tool rentals' })}
+            <h1 className="ox-account-heading">
+              {t('dashboards.toolOwner.title')}
             </h1>
-            <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
-              {t('dashboards.toolOwner.subtitle', { defaultValue: 'Manage your listings, approve bookings, track pickups & returns.' })}
+            <p className="ox-account-lead" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
+              {t('dashboards.toolOwner.subtitle')}
             </p>
           </div>
           <Link
-            to="/dashboard?tab=skills"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
+            to={editHref}
+            className="ox-account-action ox-account-action--primary"
           >
-            <Plus size={16} /> {t('dashboards.toolOwner.listTool', { defaultValue: 'List a new tool' })}
+            <Plus size={16} /> {editLabel}
           </Link>
         </section>
-
+        <AccountDashboardIntro />
+        {(listingsState==='loading'||bookingsState==='loading')&&<p role="status" className="ox-account-state">{t('common.loading')}</p>}
+        {(listingsReady&&listingsHasMore||bookingsReady&&bookingsPartial)&&<p role="status" className="ox-account-state">{t('dashboards.toolOwner.partialHistory')}</p>}
+        {sectionErrors.bookings && <SectionLoadError compact onRetry={loadBookings} />}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile icon={<Package size={14} />} label={t('dashboards.toolOwner.activeListings', { defaultValue: 'Active listings' })} value={stats.activeListings} />
+          <StatTile icon={<Package size={14} />} label={t('dashboards.toolOwner.activeListings')} value={count(stats.activeListings,listingsReady,listingsHasMore)} />
           <StatTile
             icon={<AlertCircle size={14} />}
-            label={t('dashboards.toolOwner.pending', { defaultValue: 'Pending requests' })}
-            value={stats.pending}
-            accent={stats.pending > 0}
-            hint={stats.pending > 0 ? t('dashboards.toolOwner.pendingHint', { defaultValue: 'Approve or decline' }) : null}
+            label={t('dashboards.toolOwner.pending')}
+            value={count(stats.pending,bookingsReady,bookingsPartial)}
+            accent={bookingsReady&&stats.pending > 0}
+            hint={bookingsReady&&stats.pending > 0 ? t('dashboards.toolOwner.pendingHint') : null}
           />
           <StatTile
             icon={<Clock size={14} />}
-            label={t('dashboards.toolOwner.thisWeek', { defaultValue: 'This week' })}
-            value={stats.upcomingPickups + stats.upcomingReturns}
-            hint={`${stats.upcomingPickups} pickups · ${stats.upcomingReturns} returns`}
+            label={t('dashboards.toolOwner.thisWeek')}
+            value={count(stats.upcomingPickups+stats.upcomingReturns,bookingsReady,bookingsPartial)}
+            hint={bookingsReady&&!bookingsPartial ? `${t('dashboards.toolOwner.pickup')}: ${stats.upcomingPickups} · ${t('dashboards.toolOwner.return')}: ${stats.upcomingReturns}`:null}
           />
           <StatTile
             icon={<DollarSign size={14} />}
             label={t('dashboards.toolOwner.earnings30')}
-            value={fmtCurrency(stats.earnings30, stats.earningsCurrency)}
+            value={earnings==null?'—':earnings.length?<span className="ox-dashboard-money-lines">{earnings.map(line=><span key={line}>{line}</span>)}</span>:0}
             // G11-B14 (D-633): invoices sent but not paid are invoiced,
             // not earnings. The hint names the invoiced total so the
             // owner never mistakes it for money in hand.
-            hint={stats.invoiced > 0
-              ? t('dashboards.toolOwner.invoicedHint', { amount: fmtCurrency(stats.invoiced, stats.invoicedCurrency) })
-              : t('dashboards.toolOwner.earningsHint')}
+            hint={!bookingsReady||bookingsPartial?null:earnings==null||invoiced==null?t('dashboards.toolOwner.currencyUnavailable')
+              :invoiced.length?t('dashboards.toolOwner.invoicedHint',{amount:invoiced.join(' · ')}):t('dashboards.toolOwner.earningsHint')}
           />
         </div>
 
-        {stats.avgRating != null && (
+        {listingsReady && !listingsHasMore && stats.avgRating != null && (
           <div className="rounded-xl border p-4 flex items-center gap-3" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
-            <Star size={20} className="text-orange-500" />
+            <Star size={20} className="text-fg-orange-muted" />
             <div className="flex-1">
               <div className="text-sm font-semibold">{stats.avgRating.toFixed(1)} / 5</div>
               <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                {t('dashboards.toolOwner.avgRating', { defaultValue: 'Average rating across your listings' })}
+                {t('dashboards.toolOwner.avgRating')}
               </div>
             </div>
           </div>
@@ -195,39 +236,37 @@ function ToolOwnerDashboardContent() {
           <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <header className="px-5 pt-4 pb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertCircle size={16} className="text-orange-500" />
-                <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.pendingRequests', { defaultValue: 'Pending requests' })}</h3>
+                <AlertCircle size={16} className="text-fg-orange-muted" />
+                <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.pendingRequests')}</h3>
               </div>
-              {bookings.filter(b => b.status === 'pending').length > 0 && (
-                <Link to="/dashboard?tab=skills" className="text-xs text-orange-400 hover:text-orange-300">
-                  {t('common.viewAll', { defaultValue: 'View all' })}
+              {bookingsReady && bookings.filter(b => b.status === 'pending').length > 0 && (
+                <Link to={bookingLink} className="ox-account-action ox-account-action--tertiary">
+                  {t('common.viewAll')}
                 </Link>
               )}
             </header>
             <div className="px-5 pb-5">
-              {pendingRequests.length === 0 ? (
+              {!bookingsReady ? <p className="ox-dashboard-meta">{t(bookingsState==='loading'?'common.loading':'common.sectionLoadFailed')}</p> : pendingRequests.length === 0 ? (
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                  {loaded
-                    ? t('dashboards.toolOwner.noPending', { defaultValue: 'No pending requests right now.' })
-                    : t('common.loading', { defaultValue: 'Loading...' })}
+                  {bookingsPartial?t('dashboards.toolOwner.partialHistory'):t('dashboards.toolOwner.noPending')}
                 </div>
               ) : (
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
                   {pendingRequests.map((b) => (
                     <li key={b.id} className="py-3 flex items-center justify-between gap-3">
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium truncate">{b.tool_name || b.tool_title || `Booking #${b.id}`}</div>
+                        <div className="text-sm font-medium truncate">{b.name || b.tool_name || b.tool_title || String(b.id)}</div>
                         <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                          {b.start_date ? new Date(b.start_date).toLocaleDateString() : ''}
-                          {b.end_date ? ` → ${new Date(b.end_date).toLocaleDateString()}` : ''}
-                          {b.renter_name ? ` · ${b.renter_name}` : ''}
+                          {b.start_date ? formatDateExact(b.start_date,locale) : ''}
+                          {b.end_date ? ` → ${formatDateExact(b.end_date,locale)}` : ''}
+                          {(b.renter_name || [b.first_name,b.last_name].filter(Boolean).join(' ')) ? ` · ${b.renter_name || [b.first_name,b.last_name].filter(Boolean).join(' ')}` : ''}
                         </div>
                       </div>
                       <Link
-                        to={"/dashboard?tab=skills"}
-                        className="text-xs px-2.5 py-1.5 rounded-md bg-orange-500 hover:bg-orange-600 text-white font-semibold flex-shrink-0"
+                        to={bookingLink}
+                        className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold flex-shrink-0"
                       >
-                        {t('common.review', { defaultValue: 'Review' })}
+                        {t('common.review')}
                       </Link>
                     </li>
                   ))}
@@ -238,15 +277,13 @@ function ToolOwnerDashboardContent() {
 
           <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <header className="px-5 pt-4 pb-2 flex items-center gap-2">
-              <Clock size={16} className="text-orange-500" />
-              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.upcomingHandoffs', { defaultValue: 'Upcoming pickups & returns' })}</h3>
+              <Clock size={16} className="text-fg-orange-muted" />
+              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.upcomingHandoffs')}</h3>
             </header>
             <div className="px-5 pb-5">
-              {upcomingHandoffs.length === 0 ? (
+              {!bookingsReady ? <p className="ox-dashboard-meta">{t(bookingsState==='loading'?'common.loading':'common.sectionLoadFailed')}</p> : upcomingHandoffs.length===0 ? (
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                  {loaded
-                    ? t('dashboards.toolOwner.noHandoffs', { defaultValue: 'Nothing scheduled in the next 7 days.' })
-                    : t('common.loading', { defaultValue: 'Loading...' })}
+                  {bookingsPartial?t('dashboards.toolOwner.partialHistory'):t('dashboards.toolOwner.noHandoffs')}
                 </div>
               ) : (
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -262,8 +299,8 @@ function ToolOwnerDashboardContent() {
                       <li key={b.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium truncate">
-                            <span className={`text-[10px] uppercase tracking-wider mr-2 ${isReturn ? 'text-blue-400' : 'text-green-400'}`}>
-                              {isReturn ? t('dashboards.toolOwner.return', { defaultValue: 'Return' }) : t('dashboards.toolOwner.pickup', { defaultValue: 'Pickup' })}
+                            <span className={`text-[10px] uppercase tracking-wider mr-2 ${isReturn ? 'text-fg-blue-muted' : 'text-fg-green-muted'}`}>
+                              {isReturn ? t('dashboards.toolOwner.return') : t('dashboards.toolOwner.pickup')}
                             </span>
                             {b.tool_name || b.tool_title || `#${b.id}`}
                           </div>
@@ -276,8 +313,8 @@ function ToolOwnerDashboardContent() {
                               // Group 11 item 576: same for a return with
                               // a return time.
                               (!isReturn && b.pickup_time) || (isReturn && b.return_time)
-                                ? `${new Date(when).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })} · ${fmtPickupTime(isReturn ? b.return_time : b.pickup_time)}`
-                                : new Date(when).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                                ? `${formatDateExact(when,locale)} · ${fmtPickupTime(isReturn ? b.return_time : b.pickup_time,locale)}`
+                                : formatDateExact(when,locale)
                             ) : ''}
                             {isReturn && b.return_reschedule_status === 'proposed' ? ` · ${t('dashboards.toolOwner.returnRescheduleProposed')}` : ''}
                             {b.renter_name ? ` · ${b.renter_name}` : ''}
@@ -295,24 +332,26 @@ function ToolOwnerDashboardContent() {
         <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
           <header className="px-5 pt-4 pb-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wrench size={16} className="text-orange-500" />
-              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.yourListings', { defaultValue: 'Your listings' })}</h3>
+              <Wrench size={16} className="text-fg-orange-muted" />
+              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.yourListings')}</h3>
             </div>
-            <Link to="/profile/tool-rentals" className="text-xs text-orange-400 hover:text-orange-300">
-              {t('common.manage', { defaultValue: 'Manage' })}
+            <Link to="/profile/tool-rentals" className="text-xs text-fg-orange-muted hover:text-fg-orange">
+              {t('common.manage')}
             </Link>
           </header>
           <div className="px-5 pb-5">
-            {listings.length === 0 ? (
+            {sectionErrors.listings && <div className="mb-3"><SectionLoadError compact onRetry={loadListings} /></div>}
+            {sectionErrors.loadMore && <div className="mb-3"><SectionLoadError compact onRetry={loadMoreListings} /></div>}
+            {!listingsReady ? <p className="ox-dashboard-meta">{t(listingsState==='loading'?'common.loading':'common.sectionLoadFailed')}</p> : listings.length === 0 ? (
               <div className="text-xs flex items-center gap-3 py-4" style={{ color: 'var(--color-text-muted)' }}>
-                <span>{loaded ? t('dashboards.toolOwner.noListings', { defaultValue: "You haven't listed any tools yet." }) : t('common.loading', { defaultValue: 'Loading...' })}</span>
-                <Link to="/dashboard?tab=skills" className="text-orange-400 hover:text-orange-300 inline-flex items-center gap-1">
-                  {t('dashboards.toolOwner.listFirst', { defaultValue: 'List your first tool' })} <ArrowRight size={12} />
+                <span>{t('dashboards.toolOwner.noListings')}</span>
+                <Link to={editHref} className="ox-account-action ox-account-action--tertiary">
+                  {editorAvailable?t('dashboards.toolOwner.listFirst'):t('toolRentals.analytics')} <ArrowRight size={12} />
                 </Link>
               </div>
             ) : (
               <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {listings.slice(0, 6).map((l) => (
+                {listings.slice(0, visibleListings).map((l) => (
                   <li key={l.id} className="rounded-lg border p-3 hover:bg-orange-500/5 transition" style={{ borderColor: 'var(--color-border)' }}>
                     <div className="text-sm font-semibold truncate">{l.title || l.name}</div>
                     {/* 555: activation status — published, or why unpublished. */}
@@ -326,7 +365,7 @@ function ToolOwnerDashboardContent() {
                     </div>
                     {/* G11R-A7: the exact reason browse hides it. */}
                     {activationReasonLabelKey(l.activation_reason) && (
-                      <p className="mt-0.5 text-[11px] text-gray-500">
+                      <p className="mt-0.5 text-[11px] text-fg-gray-muted">
                         {t(activationReasonLabelKey(l.activation_reason))}
                       </p>
                     )}
@@ -334,7 +373,7 @@ function ToolOwnerDashboardContent() {
                     {l.owner_payment_configured === false && (
                       <p className="mt-1 text-[11px]">
                         {t('toolRentals.paymentMethodSetupPrompt')}{' '}
-                        <Link to="/settings?tab=toolRentals" className="text-orange-400 hover:text-orange-300">
+                        <Link to="/settings?tab=toolRentals" className="text-fg-orange-muted hover:text-fg-orange">
                           {t('toolRentals.paymentMethodSetupLink')}
                         </Link>
                       </p>
@@ -345,16 +384,16 @@ function ToolOwnerDashboardContent() {
                         <p className="text-[11px] font-semibold">{t('toolRentals.readinessTitle')}</p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-[11px]">
                           {l.readiness.ready
-                            ? <><CheckCircle2 size={12} className="text-green-500" aria-hidden="true" /> {t('toolRentals.readinessReady')}</>
-                            : <><AlertCircle size={12} className="text-amber-500" aria-hidden="true" /> {t('toolRentals.readinessNotReady')}</>}
+                            ? <><CheckCircle2 size={12} className="text-fg-green-muted" aria-hidden="true" /> {t('toolRentals.readinessReady')}</>
+                            : <><AlertCircle size={12} className="text-fg-amber-muted" aria-hidden="true" /> {t('toolRentals.readinessNotReady')}</>}
                         </p>
                         {!l.readiness.ready && (
                           <ul className="mt-1 space-y-0.5 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                             {Object.keys(READINESS_CHECK_LABELS).map((key) => (
                               <li key={key} className="flex items-center gap-1.5">
                                 {l.readiness.checks?.[key]
-                                  ? <CheckCircle2 size={11} className="shrink-0 text-green-500" aria-hidden="true" />
-                                  : <AlertCircle size={11} className="shrink-0 text-amber-500" aria-hidden="true" />}
+                                  ? <CheckCircle2 size={11} className="shrink-0 text-fg-green-muted" aria-hidden="true" />
+                                  : <AlertCircle size={11} className="shrink-0 text-fg-amber-muted" aria-hidden="true" />}
                                 <span>{t(READINESS_CHECK_LABELS[key])}</span>
                               </li>
                             ))}
@@ -363,37 +402,36 @@ function ToolOwnerDashboardContent() {
                       </div>
                     )}
                     <div className="text-[11px] mt-1 flex items-center gap-2" style={{ color: 'var(--color-text-muted)' }}>
-                      {/* G11-A10/B1 (D-622): GET /tool-rentals/me returns
-                          daily_rate in dollars; fmtCurrency takes cents,
-                          so the old cents-field read was always
-                          undefined and the card showed no rate. */}
-                      {l.daily_rate != null && <span>{fmtCurrency(Math.round(Number(l.daily_rate) * 100), l.currency)} / day</span>}
+                      {/* The listing's persisted daily_rate is in major units. */}
+                      {l.daily_rate != null && <span>{formatMajorExact(l.daily_rate,l.currency,locale)} {t('toolRentals.perDay')}</span>}
                       {l.avg_rating != null && l.review_count > 0 && (
                         <span className="flex items-center gap-0.5">
-                          <Star size={11} className="text-orange-400" />
+                          <Star size={11} className="text-fg-orange-muted" />
                           {Number(l.avg_rating).toFixed(1)}
                         </span>
                       )}
                     </div>
-                    <Link to={"/dashboard?tab=skills"} className="text-[11px] text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 mt-2">
-                      {t('common.edit', { defaultValue: 'Edit' })} <ArrowRight size={11} />
+                    <Link to={editHref} className="ox-account-action ox-account-action--tertiary">
+                      {editorAvailable?t('common.edit'):t('toolRentals.analytics')} <ArrowRight size={11} />
                     </Link>
                   </li>
                 ))}
               </ul>
             )}
-            {listingsHasMore && (
+            {sectionErrors.loadMore && <SectionLoadError compact onRetry={loadMoreListings} />}
+            {listingsReady&&(listingsHasMore||visibleListings<listings.length) && (
               <button
                 type="button"
-                onClick={loadMoreListings}
-                className="mt-3 text-xs px-3 py-1.5 rounded-md border font-semibold"
+                onClick={loadMoreListings} disabled={loadingMore}
+                className="mt-3 ox-account-action ox-account-action--secondary"
                 style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)' }} data-track="ui.a977a2bee6.1"
               >
-                {t('toolRentals.loadMore')}
+                {t(loadingMore?'common.loading':'toolRentals.loadMore')}
               </button>
             )}
           </div>
         </section>
+        {listingsReady && <><EquipmentOwnerWorkspace tools={listings}/><ToolOwnerMaintainPanel tools={listings}/></>}
       </main>
 
       <div className="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-8">

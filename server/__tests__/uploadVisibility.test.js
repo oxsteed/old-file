@@ -88,7 +88,7 @@ describe('upload route visibility (default-deny public)', () => {
     expect(res.body.visibility).toBe('private');
     expect(res.body.key).toBe('user-uploads/user-123/images/general/abc123.jpg');
     expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith(
-      'user-uploads/user-123/images/general/abc123.jpg', 3600);
+      'user-uploads/user-123/images/general/abc123.jpg', 900);
     expect(res.body.url).toContain('/api/storage/files/');
   });
 
@@ -130,7 +130,7 @@ describe('upload route visibility (default-deny public)', () => {
     expect(res.body.visibility).toBe('private');
     expect(res.body.key).toBe('user-uploads/user-123/images/profile-photo/abc123.jpg');
     expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith(
-      'user-uploads/user-123/images/profile-photo/abc123.jpg', 3600);
+      'user-uploads/user-123/images/profile-photo/abc123.jpg', 900);
     expect(res.body.url).toContain('/api/storage/files/');
   });
 

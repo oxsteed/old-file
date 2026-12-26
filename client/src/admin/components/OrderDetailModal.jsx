@@ -154,7 +154,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
         <div className="flex items-start justify-between">
           <div>
             <h2 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminOrderDetail.orderTitle', { id: d.id })}</h2>
-            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+            <p className="text-sm text-fg-gray dark:text-gray-400 mt-1">
               {t('adminOrderDetail.createdAt', { date: formatDate(d.dates?.createdAt || d.createdAt) })}
             </p>
           </div>
@@ -165,7 +165,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
             <button
               onClick={onClose}
               aria-label={t('common.aria.closeButton')}
-              className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+              className="text-fg-gray-muted hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
             >
               ✕
             </button>
@@ -182,7 +182,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
             className={`pb-2 px-1 font-medium text-sm ${
               activeTab === tab
                 ? 'border-b-2 border-blue-600 text-blue-600'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
+                : 'text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200'
             }`}
           >
             {t(`adminOrderDetail.tabs.${tab}`)}
@@ -221,7 +221,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                     <InfoRow label={t('adminOrderDetail.shippedAt')} value={formatDate(d.shipping.shippedAt)} />
                   </>
                 ) : (
-                  <p className="text-sm text-gray-600 dark:text-gray-400">{t('adminOrderDetail.notYetShipped')}</p>
+                  <p className="text-sm text-fg-gray dark:text-gray-400">{t('adminOrderDetail.notYetShipped')}</p>
                 )}
               </Section>
             )}
@@ -242,7 +242,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="font-medium text-gray-900 dark:text-white truncate">{item.productName}</p>
-                    <p className="text-sm text-gray-600 dark:text-gray-400">
+                    <p className="text-sm text-fg-gray dark:text-gray-400">
                       {item.quantity} × {formatPrice(item.unitPriceCents)}
                     </p>
                   </div>
@@ -300,7 +300,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                 {!showMarkShipped ? (
                   <button
                     onClick={() => setShowMarkShipped(true)}
-                    className="w-full rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 font-medium"
+                    className="w-full rounded bg-solid-blue px-4 py-2 text-on-solid hover:bg-solid-blue-hover font-medium"
                   >
                     {t('adminOrderDetail.markAsShipped')}
                   </button>
@@ -317,7 +317,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                       <button
                         onClick={() => markShippedMutation.mutate()}
                         disabled={markShippedMutation.isPending}
-                        className="flex-1 rounded bg-blue-600 px-4 py-2 text-white hover:bg-blue-700 disabled:opacity-50 font-medium"
+                        className="flex-1 rounded bg-solid-blue px-4 py-2 text-on-solid hover:bg-solid-blue-hover disabled:opacity-85 font-medium"
                       >
                         {markShippedMutation.isPending ? t('adminOrderDetail.saving') : t('common.confirm')}
                       </button>
@@ -341,7 +341,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                 {!showRefund ? (
                   <button
                     onClick={() => setShowRefund(true)}
-                    className="w-full rounded bg-orange-600 px-4 py-2 text-white hover:bg-orange-700 font-medium"
+                    className="w-full rounded bg-solid-orange px-4 py-2 text-on-solid hover:bg-solid-orange-hover font-medium"
                   >
                     {t('adminOrderDetail.processRefund')}
                   </button>
@@ -375,7 +375,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                       <button
                         onClick={submitRefund}
                         disabled={!refundReason || refundMutation.isPending}
-                        className="flex-1 rounded bg-orange-600 px-4 py-2 text-white hover:bg-orange-700 disabled:opacity-50 font-medium"
+                        className="flex-1 rounded bg-solid-orange px-4 py-2 text-on-solid hover:bg-solid-orange-hover disabled:opacity-85 font-medium"
                       >
                         {refundMutation.isPending ? t('adminOrderDetail.processing') : t('adminOrderDetail.processRefund')}
                       </button>
@@ -403,7 +403,7 @@ export default function OrderDetailModal({ order, onClose, onRefresh }) {
                     }
                   }}
                   disabled={cancelMutation.isPending}
-                  className="w-full rounded bg-red-600 px-4 py-2 text-white hover:bg-red-700 disabled:opacity-50 font-medium"
+                  className="w-full rounded bg-solid-red px-4 py-2 text-on-solid hover:bg-solid-red-hover disabled:opacity-85 font-medium"
                 >
                   {cancelMutation.isPending ? t('adminOrderDetail.cancelling') : t('adminOrderDetail.cancelOrder')}
                 </button>
@@ -443,7 +443,7 @@ function Section({ title, children }) {
 function InfoRow({ label, value, monospace = false, className = '' }) {
   return (
     <div className="flex justify-between py-1 text-sm">
-      <span className="text-gray-600 dark:text-gray-400">{label}</span>
+      <span className="text-fg-gray dark:text-gray-400">{label}</span>
       <span className={`text-gray-900 dark:text-white font-medium ${monospace ? 'font-mono text-xs' : ''} ${className}`}>
         {value}
       </span>

@@ -64,7 +64,7 @@ const root=createRoot(document.getElementById('root'));window.render=()=>root.re
     await page.evaluate(()=>{window.mode='empty';window.render();});
     await page.getByText(en.empty,{exact:true}).waitFor();
     await page.evaluate(()=>{window.mode='error';window.retried=false;window.render();});
-    await page.getByRole('button',{name:en.retry}).click();
+    await page.getByRole('button',{name:catalogs.en.common.retry}).click();
     await page.getByText('1,234,567',{exact:true}).waitFor();
     await page.evaluate(()=>{window.mode='ok';window.target={businessId:null};window.render();});
     const shots=path.join(os.tmpdir(),'oxsteed-promotion-performance');fs.mkdirSync(shots,{recursive:true});

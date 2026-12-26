@@ -86,7 +86,7 @@ test('preview never probes, notifies, or sends email', async () => {
 
   assert.deepEqual(
     await notifySubscribers(previewEnv, store, { subject: 'x', text: 'y' }, fetchFn),
-    { subscribers: 0, sent: 0, webhooks: 0 },
+    { subscribers: 0, sent: 0, smsSent: 0, webhooks: 0 },
   );
   assert.deepEqual(
     await sendEmail(previewEnv, { to: 'a@example.com', subject: 'x', text: 'y' }, fetchFn),

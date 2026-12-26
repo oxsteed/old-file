@@ -73,7 +73,34 @@ describeDb('message composer (slice C)', () => {
     await db.query(`CREATE SCHEMA ${schema}`);
     await db.query(`CREATE TABLE users (id UUID PRIMARY KEY, first_name TEXT, last_name TEXT, deleted_at TIMESTAMPTZ)`);
     await db.query(`CREATE TABLE businesses (id UUID PRIMARY KEY, user_id UUID, business_name TEXT, is_active BOOLEAN DEFAULT TRUE)`);
-    await db.query(`CREATE TABLE business_members (business_id UUID, member_id UUID, status TEXT)`);
+    // D-2486: composer access goes through the canonical conversation
+    // fragment (businessMemberScope), so the stub mirrors the migrated
+    // membership/permission schema (062, 245, 296, 20261121004800):
+    // membership expiry columns plus role defaults and overrides.
+    await db.query(`CREATE TABLE business_members (
+      id BIGSERIAL PRIMARY KEY, business_id UUID, member_id UUID,
+      role TEXT NOT NULL DEFAULT 'representative', status TEXT,
+      access_valid_until TIMESTAMPTZ, expires_at TIMESTAMPTZ
+    )`);
+    await db.query(`CREATE TABLE team_roles (id SERIAL PRIMARY KEY, code TEXT NOT NULL UNIQUE)`);
+    await db.query(`CREATE TABLE team_permissions (id SERIAL PRIMARY KEY, code TEXT NOT NULL UNIQUE)`);
+    await db.query(`CREATE TABLE team_role_permissions (
+      role_id INTEGER NOT NULL, permission_id INTEGER NOT NULL,
+      allow BOOLEAN NOT NULL DEFAULT TRUE, PRIMARY KEY (role_id, permission_id)
+    )`);
+    await db.query(`CREATE TABLE membership_permission_overrides (
+      id BIGSERIAL PRIMARY KEY, membership_id BIGINT NOT NULL,
+      permission_id INTEGER NOT NULL, effect TEXT NOT NULL, expires_at TIMESTAMPTZ
+    )`);
+    // Representative defaults from migration 245 that the canonical
+    // message scope reads: assigned threads only, with reply.
+    await db.query(`INSERT INTO team_roles (code) VALUES ('representative')`);
+    await db.query(`INSERT INTO team_permissions (code) VALUES
+      ('business.view'), ('messages.view_all'), ('messages.view_assigned'), ('messages.reply')`);
+    await db.query(`INSERT INTO team_role_permissions (role_id, permission_id, allow)
+      SELECT r.id, p.id, TRUE FROM team_roles r CROSS JOIN team_permissions p
+       WHERE r.code = 'representative'
+         AND p.code IN ('business.view', 'messages.view_assigned', 'messages.reply')`);
     await db.query(`CREATE TABLE jobs (id UUID PRIMARY KEY, status TEXT, assigned_helper_id UUID, client_id UUID)`);
     await db.query(`CREATE TABLE conversations (
       id UUID PRIMARY KEY, customer_id UUID, helper_id UUID, business_id UUID, job_id UUID,
@@ -318,6 +345,35 @@ describeDb('message composer (slice C)', () => {
     });
     expect(err).not.toBeNull();
     expect(err.status).toBe(403);
+  });
+
+  test('canonical access: unassigned rep is refused and expired rep leaves the members list (D-2486)', async () => {
+    // REP holds representative defaults (messages.view_assigned) but the
+    // thread is assigned to HELPER, so membership alone opens nothing.
+    const repCall = await call(controller.createScheduled, {
+      user: { id: REP },
+      params: { conversationId: CONV },
+      body: { content: 'Rep reminder', scheduled_for: new Date(Date.now() + 60000).toISOString() },
+    });
+    expect(repCall.err).not.toBeNull();
+    expect(repCall.err.status).toBe(403);
+
+    await db.query(
+      `UPDATE business_members SET access_valid_until = NOW() - INTERVAL '1 hour' WHERE member_id = $1`,
+      [REP],
+    );
+    try {
+      const { res, err } = await call(controller.listMembers, {
+        user: { id: HELPER }, params: { conversationId: CONV },
+      });
+      expect(err).toBeNull();
+      expect(res.body.map((member) => member.id)).not.toContain(REP);
+    } finally {
+      await db.query(
+        `UPDATE business_members SET access_valid_until = NULL WHERE member_id = $1`,
+        [REP],
+      );
+    }
   });
 
   // ── Live location (msg 25) ────────────────────────────────────────

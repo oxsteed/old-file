@@ -1,17 +1,9 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Megaphone } from 'lucide-react';
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
 
 // Group 12 Slice 3d (620, D-320): the territory announcement feed —
 // HQ broadcast announcements to a territory. The operator reads the
@@ -54,7 +46,7 @@ export default function FranchiseAnnouncements({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="Announcements">
       <div className="fr-detail-heading">
         <Megaphone size={16} className="fr-detail-heading-icon" />
         <div>
@@ -102,7 +94,7 @@ export default function FranchiseAnnouncements({
               onChange={(event) => setExpiresAt(event.target.value)}
             />
           </div>
-          {formError && <p className="fr-detail-empty">{formError}</p>}
+          {formError && <p role="alert" className="fr-detail-error">{formError}</p>}
           <div>
             <button type="submit" className="fr-btn-primary" disabled={disabled || !title.trim() || !body.trim()} data-track="ui.ce2dcd8808.2">
               {copy('announcementsPost')}
@@ -131,7 +123,7 @@ export default function FranchiseAnnouncements({
                   {canManage && (
                     <>
                       {' · '}
-                      {copy('announcementsReadCount', { count: announcement.read_count ?? 0 })}
+                      {copy('announcementsReadCount', { count: announcement.read_count ?? '—' })}
                     </>
                   )}
                 </div>

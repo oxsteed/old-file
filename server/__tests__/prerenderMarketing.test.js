@@ -23,6 +23,16 @@ describe('localized marketing SEO shell', () => {
     process.env.NODE_ENV = originalNodeEnv;
   });
 
+  test('the support hub is served at /support, never redirected to the retired escalation door', async () => {
+    // This harness mounts only the prerender middleware, so a passed-
+    // through request ends as a 404 here; in the full app the SPA
+    // shell serves the hub. What must never happen is the old 301.
+    const res = await request(buildApp()).get('/support');
+
+    expect(res.status).not.toBe(301);
+    expect(res.headers.location || '').not.toContain('/support/escalation');
+  });
+
   test('localizes crawlable navigation links and labels', async () => {
     const res = await request(buildApp()).get('/direct/services?lang=es');
 

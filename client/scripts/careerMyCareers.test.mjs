@@ -134,14 +134,13 @@ test('My Careers header has Browse Open Roles and Upload Résumé, and the stat 
     assert.ok(html.includes(`careers.my.${key}`), `missing stat card ${key}`);
   }
   assert.match(html, /class="ox-careers-stats"/);
-  assert.match(html, /ox-careers-stepper/);
+  assert.doesNotMatch(html, /ox-careers-stepper/, "no stage progression while application read is pending");
 });
 
-test('My Careers dashboard shows the strength ring, recommended roles, and the rail', async () => {
+test('My Careers pending dashboard does not invent profile strength; shows recommendations and rail', async () => {
   const html = page.render();
-  assert.match(html, /careers\.my\.strength\.title/);
-  assert.match(html, /ox-careers-ring-progress/);
-  assert.match(html, /aria-label="0%"/);
+  assert.doesNotMatch(html, /ox-careers-ring-progress|aria-label="0%"/);
+  assert.match(html, /careers\.common\.loading/);
   assert.match(html, /careers\.my\.recommended\.title/);
   assert.match(html, /careers\.my\.resources\.title/);
   assert.match(html, /class="ox-careers-dashboard"/);

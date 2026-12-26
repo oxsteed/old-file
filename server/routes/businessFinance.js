@@ -72,6 +72,9 @@ router.put   ('/:businessId/quotes/:quoteId',        requireAuth, rejectImperson
 // which representatives never hold. The approval threshold still runs
 // inside sendQuote.
 router.post  ('/:businessId/quotes/:quoteId/send',   requireAuth, rejectImpersonated, financeMember, requireFinanceWrite('quotes.send'), quotes.sendQuote);
+// D-2822: a lost public link cannot be read back (hash at rest); this
+// rotation mints a shown-once replacement and invalidates the old one.
+router.post  ('/:businessId/quotes/:quoteId/link',   requireAuth, rejectImpersonated, financeMember, requireFinanceWrite('quotes.send'), quotes.rotateQuoteLink);
 router.post  ('/:businessId/quotes/:quoteId/convert', requireAuth, rejectImpersonated, financeMember, financeWrite, (req, res, next) => {
   req.params.id = req.params.quoteId;
   return quotes.convertToInvoice(req, res, next);

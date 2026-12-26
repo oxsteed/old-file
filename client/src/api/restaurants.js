@@ -177,6 +177,10 @@ export const createInventoryTransfer = (restaurantId, payload) =>
   api.post(`/restaurants/${restaurantId}/inventory/transfers`, payload).then((r) => r.data);
 export const getInventoryStoreRollup = (restaurantId) =>
   api.get(`/restaurants/${restaurantId}/inventory/store-rollup`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const receiveInventoryTransfer = (restaurantId, transferId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/transfers/${transferId}/receive`, payload).then((r) => r.data);
+export const getInventoryFoodCost = (restaurantId, params = {}) =>
+  api.get(`/restaurants/${restaurantId}/inventory/reports/food-cost`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 export const listInventorySupplierIssuePage = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/inventory/supplier-issues`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
@@ -465,6 +469,9 @@ export const getMySchedule = (restaurantId) =>
 
 export const acknowledgeMyShift = (restaurantId, shiftId) =>
   api.post(`/restaurants/${restaurantId}/schedule/mine/${shiftId}/acknowledge`).then((r) => r.data);
+// D-2601: manager acknowledgement queue (payroll.manage, store-scoped).
+export const getScheduleAcknowledgementQueue = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/schedule/acknowledgements`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
 export const listMyPayStubs = (restaurantId) =>
   api.get(`/restaurants/${restaurantId}/pay/mine/stubs`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.stubs || []);

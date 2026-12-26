@@ -279,13 +279,13 @@ exports.notifyWatchers = async ({ targetUserIds, eventType = 'dispute', refId, t
         type: 'watchlist_dispute',
         title: 'Watched user in a new dispute',
         body: title ? `Dispute opened on "${title}".` : 'A dispute was opened.',
-        action_url: `/disputes/${refId}`,
+        action_url: `/admin/disputes/${refId}`, // D-2744: watchers are admins; land in the admin document
       },
       ticket: {
         type: 'watchlist_ticket',
         title: 'Watched user opened a ticket',
         body: title ? `New support ticket: "${title}".` : 'A support ticket was opened.',
-        action_url: '/admin/support',
+        action_url: `/admin/support/tickets/${refId}`,
       },
       booking: {
         type: 'watchlist_booking',
@@ -432,15 +432,15 @@ exports.relatedSearch = async (req, res) => {
       );
       rows.forEach((r) => results.push({ kind: 'dispute', ...r }));
     }
-    if (await tableExists('support_tickets')) {
+    if (await tableExists('support_conversations')) {
       const { rows } = await db.query(
         `SELECT t.id, t.subject, t.status, t.created_at,
-                t.user_id AS target_user_id,
+                t.customer_id AS target_user_id,
                 u.first_name || ' ' || u.last_name AS subject_name, u.email AS subject_email
-         FROM support_tickets t
-         LEFT JOIN users u ON u.id = t.user_id
+         FROM support_conversations t
+         LEFT JOIN users u ON u.id = t.customer_id
          WHERE t.subject ILIKE $1
-           AND t.user_id <> $2::UUID
+           AND t.customer_id <> $2::UUID
          ORDER BY t.created_at DESC LIMIT 20`,
         [like, userId]
       );

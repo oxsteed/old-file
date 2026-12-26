@@ -13,15 +13,16 @@ interface Props {
   className?: string;
   describedBy?: string;
   invalid?: boolean;
+  normalizeDigits?: (value: string) => string;
 }
 
-export default function OTPInput({ value, onChange, onComplete, disabled, className, describedBy, invalid }: Props) {
+export default function OTPInput({ value, onChange, onComplete, disabled, className, describedBy, invalid, normalizeDigits }: Props) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
   const displayValue = value.join('');
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.value.replace(/\D/g, '').slice(0, 6);
+    const raw = normalizeDigits ? normalizeDigits(e.target.value) : e.target.value.replace(/\D/g, '').slice(0, 6);
     const digits = raw.split('');
     const next = Array(6).fill('');
     digits.forEach((d, i) => { next[i] = d; });
@@ -34,7 +35,8 @@ export default function OTPInput({ value, onChange, onComplete, disabled, classN
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    const text=e.clipboardData.getData('text');
+    const pasted = normalizeDigits ? normalizeDigits(text) : text.replace(/\D/g, '').slice(0, 6);
     if (!pasted.length) return;
     const next = Array(6).fill('');
     pasted.split('').forEach((d, i) => { next[i] = d; });
@@ -48,6 +50,7 @@ export default function OTPInput({ value, onChange, onComplete, disabled, classN
       type="text"
       inputMode="numeric"
       autoComplete="one-time-code"
+      dir="ltr"
       maxLength={6}
       value={displayValue}
       disabled={disabled}
@@ -55,7 +58,7 @@ export default function OTPInput({ value, onChange, onComplete, disabled, classN
       onPaste={handlePaste}
       placeholder="000000"
       autoFocus
-      className={className || 'w-full h-11 text-center text-xl font-semibold tracking-[0.4em] border border-gray-700 rounded-lg bg-gray-800/50 text-white placeholder-gray-600 caret-orange-500 transition-all focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 disabled:opacity-50'}
+      className={className || 'w-full h-11 text-center text-xl font-semibold tracking-[0.4em] border border-line-gray-700 rounded-lg bg-surf-gray-800/50 text-fg-white placeholder:text-fg-gray-muted caret-orange-500 transition-all focus:outline-none focus:border-line-orange-500 focus:ring-2 focus:ring-line-orange-500/55 disabled:opacity-85'}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
       aria-label={t('register.otpInputAria')}

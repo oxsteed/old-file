@@ -85,7 +85,7 @@ describe('G1R2-B3 dead hidden past-grants section', () => {
 });
 
 describe('SWEEP2-1 support close evidence stamp', () => {
-  const { transitionTicket } = require('../services/supportTicketLifecycleService');
+  const { transitionTicket } = require('../services/supportCaseLifecycleService');
   const actor = { id: 'admin-1', role: 'admin' };
   const evidence = { resolutionSummary: 'Fixed the thing properly', moneyReference: 'ref-1', rootCause: 'stale cache' };
 
@@ -95,12 +95,12 @@ describe('SWEEP2-1 support close evidence stamp', () => {
       calls.push(sql);
       if (/^(BEGIN|COMMIT|ROLLBACK)/.test(sql)) return { rows: [] };
       if (/SELECT t\.\*/.test(sql)) return { rows: [{ id: 't-1', user_id: 'u-1', status, preferred_language: 'en' }] };
-      if (/UPDATE support_tickets SET status/.test(sql)) return { rows: [{ id: 't-1', status: params[1], metadata: {} }] };
+      if (/UPDATE support_conversations SET status/.test(sql)) return { rows: [{ id: 't-1', status: params[1], metadata: {} }] };
       if (/SET metadata = COALESCE/.test(sql)) {
         if (stampFails) throw new Error('stamp boom');
         return { rows: [{ id: 't-1', status, metadata: { root_cause: params[3] } }] };
       }
-      if (/INSERT INTO support_ticket_events/.test(sql)) return { rows: [{ id: 'evt-1' }] };
+      if (/INSERT INTO support_conversation_lifecycle_events/.test(sql)) return { rows: [{ id: 'evt-1' }] };
       return { rows: [] };
     });
     return calls;
@@ -114,9 +114,9 @@ describe('SWEEP2-1 support close evidence stamp', () => {
     // BEGIN/COMMIT are not observable here; the ordering that matters
     // is status update, then stamp, then the event insert, all inside
     // the one transitionTicket call.
-    const statusUpdate = calls.findIndex((s) => /UPDATE support_tickets SET status/.test(s));
+    const statusUpdate = calls.findIndex((s) => /UPDATE support_conversations SET status/.test(s));
     const stamp = calls.findIndex((s) => /SET metadata = COALESCE/.test(s));
-    const eventInsert = calls.findIndex((s) => /INSERT INTO support_ticket_events/.test(s));
+    const eventInsert = calls.findIndex((s) => /INSERT INTO support_conversation_lifecycle_events/.test(s));
     expect(statusUpdate).toBeGreaterThanOrEqual(0);
     expect(stamp).toBeGreaterThan(statusUpdate);
     expect(eventInsert).toBeGreaterThan(stamp);
@@ -126,7 +126,7 @@ describe('SWEEP2-1 support close evidence stamp', () => {
     const calls = mockTicket({ stampFails: true });
     await expect(transitionTicket({ ticketId: 't-1', actor, status: 'resolved', closureEvidence: evidence }))
       .rejects.toThrow('stamp boom');
-    expect(calls.some((s) => /INSERT INTO support_ticket_events/.test(s))).toBe(false);
+    expect(calls.some((s) => /INSERT INTO support_conversation_lifecycle_events/.test(s))).toBe(false);
   });
 
   test('replay at the target status still stamps, so a retry repairs the gap', async () => {

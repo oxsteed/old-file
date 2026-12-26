@@ -24,6 +24,7 @@ const crypto = require('crypto');
 const PURPOSES = Object.freeze([
   'contact-email', 'contact-phone', 'identity-name', 'identity-tax',
   'address', 'payroll-payout', 'background', 'messaging', 'uploads',
+  'vehicle-plate',
 ]);
 
 const NORMALIZERS = Object.freeze({

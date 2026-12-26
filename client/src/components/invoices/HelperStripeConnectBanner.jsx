@@ -64,7 +64,7 @@ export default function HelperStripeConnectBanner({ className = '' }) {
       }
       const refreshedStatus = await load();
       if (isStripeConnectReady(refreshedStatus)) {
-        toast.success(t('invoices.helperStripeConnectReady', { defaultValue: 'Card payments are enabled for your invoices.' }));
+        toast.success(t('invoices.helperStripeConnectReady'));
       } else {
         toast.error(t('businessHub.integrations.stripeChargesDisabled', {
           defaultValue: 'Stripe is connected but card charges are not enabled yet. Finish requirements in Stripe to accept invoice card payments.',

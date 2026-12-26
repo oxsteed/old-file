@@ -13,12 +13,16 @@ import PageShell from '../../components/PageShell';
 import EmptyState from '../../components/EmptyState';
 import { SearchX } from 'lucide-react';
 import { listOpportunities } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, fundingProgress, opportunityStatusLabel } from '../../utils/invest';
-import { InvestError, InvestLoading, InvestNotice, formatInvestDate, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, fundingProgress, InvestError, InvestLoading, InvestNotice, formatInvestDate, investSecondaryButtonClassName } from './InvestShared';
 
 const SORTS = ['publication_date', 'closing_date'];
 
 export default function InvestDirectoryPage() {
+  return <InvestPageScope Content={InvestDirectoryPageContent} />;
+}
+function InvestDirectoryPageContent() {
+  const life = useInvestLifecycle();
   const { user } = useAuth();
   const { t } = useTranslation();
   const projection = useAccessProjection(user);
@@ -29,32 +33,34 @@ export default function InvestDirectoryPage() {
   const [error, setError] = useState(null);
 
   const load = useCallback(async (nextSort) => {
-    setLoading(true);
+    const token = life.readStart();
+    setLoading(true); setOpportunities(null);
     setError(null);
     try {
       const data = await listOpportunities(nextSort);
-      setOpportunities(Array.isArray(data?.opportunities) ? data.opportunities : []);
+      if (life.readCurrent(token)) setOpportunities(investList(data?.opportunities));
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.directory.error.loadFailed'));
+      if (life.readCurrent(token)) setError(e?.response?.data?.error || e.message || t('invest.directory.error.loadFailed'));
     } finally {
-      setLoading(false);
+      if (life.readCurrent(token)) setLoading(false);
     }
-  }, [t]);
+  }, [t, life]);
 
   useEffect(() => {
     if (access.investEnabled) load(sort);
-    else if (projection) setLoading(false);
-  }, [access.investEnabled, projection, sort, load]);
+    else if (!projectionPending(projection)) setLoading(false);
+    return () => life.invalidate();
+  }, [access.investEnabled, projection, sort, load, life]);
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-white">{t('invest.directory.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.directory.intro')}</p>
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
+        <h1 className="text-2xl font-bold text-fg-white">{t('invest.directory.title')}</h1>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.directory.intro')}</p>
 
-        {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {projectionPending(projection) ? <InvestLoading label={t('invest.common.loading')} /> : null}
 
-        {projection && !access.investEnabled ? (
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6">
             <InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice>
           </div>
@@ -63,9 +69,9 @@ export default function InvestDirectoryPage() {
         {access.investEnabled ? (
           <div className="mt-6 flex flex-col gap-6">
             {/* Slice 5g, 732: planned participation explanation. */}
-            <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
-              <h2 className="text-base font-semibold text-white">{t('invest.directory.participation.title')}</h2>
-              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-gray-300">
+            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
+              <h2 className="text-base font-semibold text-fg-white">{t('invest.directory.participation.title')}</h2>
+              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-fg-gray">
                 <li>{t('invest.directory.participation.creditOnly')}</li>
                 <li>{t('invest.directory.participation.structure')}</li>
                 <li>{t('invest.directory.participation.pending')}</li>
@@ -73,14 +79,14 @@ export default function InvestDirectoryPage() {
               </ul>
             </section>
             <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="invest-sort" className="text-sm font-medium text-gray-200">
+              <label htmlFor="invest-sort" className="text-sm font-medium text-fg-gray-strong">
                 {t('invest.directory.sort.label')}
               </label>
               <select
                 id="invest-sort"
                 value={sort}
-                onChange={(event) => setSort(SORTS.includes(event.target.value) ? event.target.value : 'publication_date')}
-                className="rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-sm text-white focus:border-orange-500 focus:outline-none"
+                onChange={(event) => { life.invalidate(); setLoading(true); setOpportunities(null); setSort(SORTS.includes(event.target.value) ? event.target.value : 'publication_date'); }}
+                className="rounded-lg border border-line-gray-600 bg-surf-gray-800 px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none"
               >
                 <option value="publication_date">{t('invest.directory.sort.publicationDate')}</option>
                 <option value="closing_date">{t('invest.directory.sort.closingDate')}</option>
@@ -105,58 +111,58 @@ export default function InvestDirectoryPage() {
                 {opportunities.map((opportunity) => {
                   const progress = fundingProgress(opportunity.targetCents, opportunity.reservedCents, opportunity.completedCents);
                   return (
-                    <li key={opportunity.id} className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
+                    <li key={opportunity.id} className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                          <h2 className="text-lg font-semibold text-white">{opportunity.title}</h2>
-                          <p className="mt-1 text-sm text-gray-300">
+                          <h2 className="text-lg font-semibold text-fg-white">{opportunity.title}</h2>
+                          <p className="mt-1 text-sm text-fg-gray">
                             {opportunity.entityName || t('invest.directory.entityUnknown')}
                             {opportunity.entityActivity ? ` (${opportunity.entityActivity})` : ''}
                             {opportunity.entityLocation ? ` - ${opportunity.entityLocation}` : ''}
                           </p>
-                          <p className="mt-2 text-sm text-gray-400 leading-relaxed">{opportunity.purpose}</p>
+                          <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.purpose}</p>
                         </div>
-                        <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-gray-200">
+                        <span className="rounded-full bg-surf-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
                           {opportunityStatusLabel(opportunity.status, t)}
                         </span>
                       </div>
                       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.target')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.target')}</dt>
+                          <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
                         </div>
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.minimum')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.minimum')}</dt>
+                          <dd className="mt-1 font-semibold text-fg-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
                         </div>
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.deadline')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.deadline')}</dt>
+                          <dd className="mt-1 font-semibold text-fg-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
                         </div>
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.structure')}</dt>
-                          <dd className="mt-1 font-semibold text-white">{t('invest.common.structure.revenueShare')}</dd>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.structure')}</dt>
+                          <dd className="mt-1 font-semibold text-fg-white">{t('invest.common.structure.revenueShare')}</dd>
                         </div>
                       </dl>
                       <div className="mt-4">
-                        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-800" aria-hidden="true">
-                          <div className="h-2 rounded-full bg-orange-500" style={{ width: `${progress.percent}%` }} />
+                        <div className="h-2 w-full overflow-hidden rounded-full bg-surf-gray-800" aria-hidden="true">
+                          <div className="h-2 rounded-full bg-orange-500" style={{ width: progress.percent === null ? '0%' : `${progress.percent}%` }} />
                         </div>
-                        <p className="mt-2 text-xs text-gray-400">
-                          {t('invest.directory.card.progress', { percent: progress.percent })}
+                        <p className="mt-2 text-xs text-fg-gray-muted">
+                          {t('invest.directory.card.progress', { percent: progress.percent ?? '—' })}
                         </p>
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-fg-gray-muted">
                           {t('invest.directory.card.committed', {
                             reserved: formatInvestCents(progress.reservedCents, 'USD'),
                             completed: formatInvestCents(progress.completedCents, 'USD'),
                           })}
                         </p>
                       </div>
-                      <p className="mt-3 text-xs text-amber-200/90 leading-relaxed">{t('invest.common.riskNotice')}</p>
+                      <p className="mt-3 text-xs text-fg-amber-strong/90 leading-relaxed">{t('invest.common.riskNotice')}</p>
                       <div className="mt-4">
                         <Link
                           to={`/invest/opportunities/${opportunity.id}`}
-                          className="rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600"
+                          className="invest-primary"
                         >
                           {t('invest.directory.card.view')}
                         </Link>

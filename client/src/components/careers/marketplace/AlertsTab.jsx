@@ -1,20 +1,22 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { createCareerAlert, deleteCareerAlert, listCareerAlerts, listCareerFollows, unfollowCareerEmployer, updateCareerAlert } from '../../../api/careers';
+import { createCareerAlert, deleteCareerAlert, listCareerFollows, unfollowCareerEmployer, updateCareerAlert } from '../../../api/careers';
 import { ActionButton, Empty, Field, Loading, LoadError, useCareerErrors, useLoad } from '../ui';
 import { ALERT_CHANNELS, ALERT_FREQUENCIES } from '../../../features/careers/marketplaceModel';
 
 /** Job alerts (saved searches) and the employers the worker follows. */
-export default function AlertsTab() {
+export default function AlertsTab({ alerts }) {
   const { t } = useTranslation();
   const errorText = useCareerErrors();
-  const alerts = useLoad(() => listCareerAlerts(), []);
   const follows = useLoad(() => listCareerFollows(), []);
   const [form, setForm] = useState({ name: '', q: '', near: '', frequency: 'daily', channels: ['in_app', 'email'] });
+  const lock = useRef(false), [saving,setSaving] = useState(false);
   const submit = async (e) => {
     e.preventDefault();
+    if (lock.current || alerts.loading || alerts.error) return;
+    lock.current=true; setSaving(true);
     try {
       const criteria = {};
       if (form.q.trim()) criteria.q = form.q.trim();
@@ -23,7 +25,7 @@ export default function AlertsTab() {
       setForm((f) => ({ ...f, name: '', q: '', near: '' }));
       toast.success(t('careers.mk.alerts.created'));
       alerts.reload();
-    } catch (err) { toast.error(errorText(err)); }
+    } catch (err) { toast.error(errorText(err)); } finally { lock.current=false; setSaving(false); }
   };
   return (
     <div className="ox-careers-grid">
@@ -70,12 +72,14 @@ export default function AlertsTab() {
               </label>
             ))}
           </fieldset>
-          <button type="submit" className="ox-careers-btn primary" disabled={!form.q.trim() && !form.near.trim()} data-track="ui.4cfaf93be4.3">{t('careers.mk.alerts.create')}</button>
+          <button type="submit" className="ox-careers-btn primary" disabled={saving || alerts.loading || Boolean(alerts.error) || (!form.q.trim() && !form.near.trim())} data-track="ui.4cfaf93be4.3">{t('careers.mk.alerts.create')}</button>
         </form>
       </section>
       <section className="ox-careers-section">
         <h2>{t('careers.mk.follows.title')}</h2>
-        {follows.data && !follows.data.length ? <Empty>{t('careers.mk.follows.none')}</Empty> : null}
+        {follows.loading && <Loading />}
+        <LoadError error={follows.error} onRetry={follows.reload} />
+        {follows.data && !follows.data.length && !follows.error ? <Empty>{t('careers.mk.follows.none')}</Empty> : null}
         {(follows.data || []).map((f) => (
           <div key={f.business_id || 'platform'} className="ox-careers-row ox-careers-app">
             <Link to={`/careers/employers/${encodeURIComponent(f.employer_slug)}`}>{f.employer_name}</Link>

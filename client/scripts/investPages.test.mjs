@@ -264,14 +264,14 @@ test('Track 4: review queue covers all four queues with stale-version and self-a
   }
   // Live-commitment gate: close, proceeds, and distribution actions are
   // disabled while the gate is off, never rendered as working buttons.
-  assert.match(src, /disabled=\{busy \|\| !gateOn\}/);
+  assert.match(src, /disabled=\{!canAct \|\| busy \|\| !gateOn(?:\s*\|\|[^}]+)?\}/);
   assert.match(src, /!access\.investCommitmentsEnabled/);
   // Every queue tab comes from the server's capability-scoped response.
   assert.match(src, /queue\?\.queues/);
   assert.match(src, /invest_review_not_permitted/);
   // Proceeds rows carry the proceeds id; the detail key is the
   // opportunity id, so the detail fetch must use row.opportunityId.
-  assert.match(src, /type === 'proceeds' \? row\.opportunityId : row\.id/);
+  assert.match(src, /type\s*===\s*'proceeds'\s*\?\s*row\.opportunityId\s*:\s*row\.id/);
 });
 
 test('Track 4: admin invest review route is in the manifest, AdminApp, nav, and server allowlist', async () => {
@@ -638,8 +638,9 @@ test('Slice 5g (735): disabled commitment state shows the gate-off notice and di
   assert.match(src, /\{!access\.investCommitmentsEnabled \? \(/);
   // Review button disabled while the gate is off; confirm button disabled
   // while the gate is off (as well as while confirming or incomplete).
-  assert.match(src, /disabled=\{!access\.investCommitmentsEnabled\}/);
-  assert.match(src, /disabled=\{confirming \|\| !access\.investCommitmentsEnabled \|\| missingReviewRows\.length > 0\}/);
+  assert.match(src, /const canReview = Boolean\([^;]*access\.investCommitmentsEnabled[^;]*access\.canParticipate[^;]*acceptedVersion[^;]*\);/);
+  assert.match(src, /disabled=\{!canReview\}/);
+  assert.match(src, /disabled=\{confirming \|\| !canReview \|\| missingReviewRows\.length > 0\}/);
   // The server gate is already pinned (investRoutes.db.test.js returns 503
   // invest_commitments_disabled with the flag off); the page only renders
   // the disabled state, it never substitutes its own gate for the server's.

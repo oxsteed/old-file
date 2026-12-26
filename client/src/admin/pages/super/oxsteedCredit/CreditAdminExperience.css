@@ -1,0 +1,90 @@
+/* OxSteed Credit / Statement Operations: scoped admin application body.
+ * Keep all existing route, grant and financial action enforcement in JS/server. */
+.credit-admin-workspace.food-experience--admin {
+  min-width:0; max-width:100%; overflow-wrap:anywhere;
+  color:var(--food-ink); font-family:var(--food-body);
+}
+.credit-admin-workspace .credit-admin-header {
+  background:none; border:0; padding:0 0 var(--food-admin-pad);
+  border-radius:0; border-block-end:1px solid var(--food-border);
+}
+.credit-admin-workspace :is(.credit-admin-header h1,h1.admin-experience-heading) {
+  font-size:var(--food-heading-size); line-height:1.17; font-weight:750;
+  color:var(--food-ink); letter-spacing:-.025em;
+}
+.credit-admin-workspace h2:not(.admin-experience-heading) {
+  font-size:var(--food-section-size); color:var(--food-ink); line-height:1.3;
+  font-weight:700; overflow-wrap:anywhere;
+}
+.credit-admin-workspace h3 { font-size:1rem; font-weight:700; overflow-wrap:anywhere; }
+.credit-admin-workspace .credit-admin-header p { color:var(--food-muted); }
+.credit-admin-workspace .credit-admin-header p:first-child { color:var(--food-accent-text); }
+.credit-admin-workspace :is(.credit-admin-panel,.credit-admin-metric,.credit-admin-detail) {
+  color:var(--food-ink); background:var(--food-surface); border:1px solid var(--food-border);
+  border-radius:var(--food-panel-radius); box-shadow:var(--food-panel-shadow); min-width:0;
+  padding:var(--food-admin-pad);
+}
+.credit-admin-workspace.credit-admin-detail { background:var(--food-surface); border:1px solid var(--food-border); border-radius:12px; box-shadow:var(--food-panel-shadow); }
+.credit-admin-workspace .credit-admin-metric { display:flex; flex-direction:column; gap:6px; }
+.credit-admin-workspace .credit-admin-metric > strong { font-variant-numeric:tabular-nums; font-size:clamp(1.25rem,2.2vw,1.9rem); line-height:1.2; }
+.credit-admin-workspace .credit-admin-subnav {
+  max-width:100%; min-width:0; gap:4px; padding:5px; margin-block:0;
+  border:1px solid var(--food-border); border-radius:12px; background:var(--food-surface);
+  scrollbar-width:thin; overscroll-behavior-inline:contain;
+}
+.credit-admin-workspace .credit-admin-subnav a {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+  border:1px solid transparent; border-radius:8px; padding:8px 13px;
+  background:transparent; color:var(--food-muted); font-size:.84rem; font-weight:650;
+}
+.credit-admin-workspace .credit-admin-subnav a:hover { background:var(--food-bg); color:var(--food-ink); }
+.credit-admin-workspace .credit-admin-subnav a[aria-current=page] {
+  color:var(--food-accent-text); background:var(--food-accent-bg); border-color:var(--food-border);
+  box-shadow:inset 0 -2px 0 var(--food-action);
+}
+.credit-admin-workspace .credit-admin-badge {
+  font-size:.76rem; line-height:1.35; font-weight:650; text-transform:none; letter-spacing:0;
+  white-space:normal; overflow-wrap:anywhere; max-width:100%; border-radius:999px;
+}
+.credit-admin-workspace .admin-experience-table-wrap { min-width:0; background:var(--food-surface); }
+.credit-admin-workspace .admin-experience-table { border-collapse:separate; border-spacing:0; }
+.credit-admin-workspace .admin-experience-table :is(th,td) { text-align:start; vertical-align:top; font-variant-numeric:tabular-nums; }
+.credit-admin-workspace .admin-experience-table th { font-size:.79rem; background:var(--food-bg); color:var(--food-muted); }
+.credit-admin-workspace .admin-experience-table tbody tr:hover { background:var(--food-bg); }
+.credit-admin-workspace :is(button,summary) { min-block-size:44px; min-inline-size:44px; border-radius:8px; }
+.credit-admin-workspace button { white-space:normal; text-align:center; }
+.credit-admin-workspace :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  min-height:44px; min-width:0; max-width:100%; border-radius:8px;
+  background:var(--food-surface); color:var(--food-ink); border-color:var(--food-border); font-size:16px;
+}
+.credit-admin-workspace :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible { outline:2px solid var(--food-accent-text); outline-offset:2px; }
+.credit-admin-workspace :is(button,select,input):disabled { cursor:not-allowed; }
+.credit-admin-workspace :is(button[type=submit]) { font-weight:700; }
+.credit-admin-workspace .credit-admin-state { text-align:center; padding:28px 12px; color:var(--food-muted); }
+.credit-admin-workspace.credit-admin-dialog { overflow-y:auto; overscroll-behavior:contain; }
+.credit-admin-workspace.credit-admin-dialog > form { margin:auto; max-height:min(90dvh,760px); overflow-y:auto; border-radius:12px; }
+.credit-admin-workspace .stmtops-tabs {
+  display:flex; flex-wrap:nowrap; overflow-x:auto; min-width:0; max-width:100%;
+  border:1px solid var(--food-border); background:var(--food-surface); border-radius:12px;
+  padding:4px; gap:4px; scrollbar-width:thin;
+}
+.credit-admin-workspace .stmtops-tab { flex-shrink:0; background:transparent; color:var(--food-muted); border:1px solid transparent; font-weight:650; }
+.credit-admin-workspace .stmtops-tab:hover { background:var(--food-bg); color:var(--food-ink); }
+.credit-admin-workspace .stmtops-tab-active { background:var(--food-accent-bg); color:var(--food-accent-text); border-color:var(--food-border); box-shadow:inset 0 -2px 0 var(--food-action); }
+.credit-admin-workspace .stmtops-pill { font-size:.76rem; white-space:normal; line-height:1.35; border:1px solid transparent; }
+.credit-admin-workspace .stmtops-pill-gray { background:var(--food-bg); color:var(--food-muted); border-color:var(--food-border); }
+.credit-admin-workspace .stmtops-pill-blue { background:var(--admin-info-bg); color:var(--admin-info-fg); }
+.credit-admin-workspace .stmtops-pill-green { background:var(--admin-ok-bg); color:var(--admin-ok-fg); }
+.credit-admin-workspace .stmtops-pill-amber { background:var(--admin-pending-bg); color:var(--admin-pending-fg); }
+.credit-admin-workspace .stmtops-pill-red { background:var(--admin-error-bg); color:var(--admin-error-fg); }
+.credit-admin-workspace .stmtops-active-panel { min-width:0; }
+.credit-admin-workspace .stmtops-active-panel .admin-experience-table { min-width:760px; }
+@media(max-width:640px) {
+ .credit-admin-workspace .credit-admin-header { padding-block-end:12px; }
+ .credit-admin-workspace .credit-admin-header > div { min-width:0; }
+ .credit-admin-workspace :is(label,form > div,.credit-admin-metric) { min-width:0; max-width:100%; }
+ .credit-admin-workspace .credit-admin-panel { padding:12px; }
+ .credit-admin-workspace .credit-admin-state { padding:18px 8px; }
+ .credit-admin-workspace.stmtops-workspace { padding-inline:0; }
+}
+@media(prefers-reduced-motion:reduce) { .credit-admin-workspace *, .credit-admin-workspace *::before { scroll-behavior:auto!important; transition-duration:0s!important; } }

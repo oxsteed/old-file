@@ -154,12 +154,11 @@ export function apiErrorMessage(err, fallback) {
     const key = `restaurantPermissionDenied.${area}`;
     if (i18next.exists(key)) return i18next.t(key);
   }
-  const message = err?.response?.data?.error?.message
-    || err?.response?.data?.message
-    || err?.response?.data?.error;
-  // Portal Phase 0 blank-state errors: an empty server string is not
-  // an error message; fall back so the section never renders blank.
-  return typeof message === 'string' && message.trim() ? message : fallback;
+  // D-3150: raw server English never reaches the user. The caller's
+  // translated fallback is the message; a missing fallback uses the
+  // shared translated section copy so the section never renders blank.
+  if (typeof fallback === 'string' && fallback.trim()) return fallback;
+  return i18next.isInitialized ? i18next.t('common.sectionLoadFailed') : '';
 }
 
 // Connection-state pill for operational screens (KDS, queue board, merchant

@@ -11,7 +11,7 @@ import JsonLd, { buildItemList } from '../../components/JsonLd';
 import RecentlyViewedStrip from '../../components/RecentlyViewedStrip';
 import SaveSearchButton from '../../components/SaveSearchButton';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
-import { ArrowDown, ArrowRight, ArrowUpRight, Search, MapPin, Map, Store, Utensils, SlidersHorizontal, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Search, MapPin, Map, Store, Utensils, SlidersHorizontal, X, Truck, ShoppingBag, Car, Clock3, ChevronRight } from 'lucide-react';
 import {
   DISCOVERY_PAGE_SIZE,
   buildRestaurantDiscoveryParams,
@@ -19,8 +19,11 @@ import {
   isFeaturedRestaurant,
   restaurantHoursLabel,
   restaurantFulfillmentLabels,
+  isRestaurantAcceptingOnline,
 } from './restaurantDiscovery';
+import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
 import '../../styles/RestaurantDiscovery.css';
 
 // Keep the MapLibre engine off the restaurant discovery path until a user
@@ -57,7 +60,7 @@ function iconForCuisine(tag) {
 }
 
 /** Skeleton card — shows while loading. */
-function SkeletonCard() {
+export function SkeletonCard() {
   return (
     <div className="fd-card fd-skeleton-card" aria-hidden="true">
       <div className="fd-skeleton-cover" />
@@ -71,7 +74,7 @@ function SkeletonCard() {
 }
 
 /** One restaurant card in the discovery results. */
-function RestaurantCard({ r, t, locale }) {
+export function RestaurantCard({ r, t, locale, truck = false }) {
   const cover = r.cover_photo_url || r.image_url;
   const cityLine = [r.address_city, r.address_state, r.address_country].filter(Boolean).join(', ');
   // Campaign analytics (Phase 2, Item 10): clicking an effectively-featured
@@ -80,7 +83,7 @@ function RestaurantCard({ r, t, locale }) {
   const fulfillment = restaurantFulfillmentLabels(r, t);
   // Grey out cards that cannot take an online order right now instead of
   // presenting them identically to orderable restaurants.
-  const notOrderable = r.accepts_online_orders === false || r.is_accepting_orders_now === false;
+  const notOrderable = !isRestaurantAcceptingOnline(r);
   const handleClick = () => {
     if (isEffectivelyFeatured) trackFeaturedPlacementClick(r.id);
   };
@@ -91,26 +94,34 @@ function RestaurantCard({ r, t, locale }) {
         <img src={cover} alt="" className="fd-card-cover" loading="lazy" />
       ) : (
         <div className="fd-card-cover fd-card-cover-placeholder">
-          <span>🍽️</span>
+          <span aria-hidden="true">{truck ? <Truck size={44} strokeWidth={1.5} /> : <Utensils size={44} strokeWidth={1.5} />}</span>
         </div>
       )}
       <div className="fd-card-body">
         <h3>
           {r.display_name}
           {r.is_verified && (
-            <span className="fd-tag fd-tag-verified" style={{ marginLeft: '0.4rem' }}>
+            <span className="fd-tag fd-tag-verified" style={{ marginInlineStart: '0.4rem' }}>
               {t('food.home.verified')}
             </span>
           )}
         </h3>
         {isEffectivelyFeatured && <span className="fd-tag fd-tag-featured">{t('food.home.featuredTitle')}</span>}
         {(r.cuisine_tags || []).length > 0 && (
-          <div className="fd-card-chips">
-            {(r.cuisine_tags || []).slice(0, 3).map((tag) => (
-              <span key={tag} className="fd-tag">{tag}</span>
-            ))}
-          </div>
+          <p className="fd-card-cuisines">{(r.cuisine_tags || []).slice(0, 3).join(' · ')}</p>
         )}
+        <span className="fd-card-hours"><i className={notOrderable ? 'rd-status-dot rd-status-dot--muted' : 'rd-status-dot'} aria-hidden="true" />{restaurantHoursLabel(r, t, locale)}</span>
+        {fulfillment.length > 0 && <div className="rd-fulfillment-tags">{fulfillment.map((label) => <span key={label}>{label}</span>)}</div>}
+        {(r.accepting_online_source === 'channel_disabled' || (!r.accepting_online_source && r.accepts_online_orders === false)) && <span className="fd-card-meta">{t('food.home.discovery.onlineUnavailable')}</span>}
+        {(r.accepting_online_source === 'channel_pause' || r.accepting_online_source === 'legacy_pause' || (!r.accepting_online_source && r.is_accepting_orders_now === false)) && <span className="fd-card-meta">{t('food.home.discovery.ordersPaused')}</span>}
+        {notOrderable && <span className="fd-tag">{t('food.home.discovery.notAcceptingOrders')}</span>}
+        {cityLine && <span className="fd-card-meta">{cityLine}</span>}
+        {r.distance_km != null && Number.isFinite(Number(r.distance_km)) && Number(r.distance_km) >= 0.1 && (
+          <span className="fd-card-meta">
+            {t('food.home.kmAway', { km: Number(r.distance_km).toFixed(1) })}
+          </span>
+        )}
+        <div className="rd-card-bottom">
         <div className="fd-card-meta-row">
           {Number(r.review_count) > 0 && (
             <span className="fd-card-rating">
@@ -119,17 +130,8 @@ function RestaurantCard({ r, t, locale }) {
             </span>
           )}
         </div>
-        <span className="fd-card-hours">{restaurantHoursLabel(r, t, locale)}</span>
-        {fulfillment.length > 0 && <span className="fd-card-meta">{fulfillment.join(' · ')}</span>}
-        {r.accepts_online_orders === false && <span className="fd-card-meta">{t('food.home.discovery.onlineUnavailable')}</span>}
-        {r.is_accepting_orders_now === false && <span className="fd-card-meta">{t('food.home.discovery.ordersPaused')}</span>}
-        {notOrderable && <span className="fd-tag">{t('food.home.discovery.notAcceptingOrders')}</span>}
-        {cityLine && <span className="fd-card-meta">{cityLine}</span>}
-        {r.distance_km != null && Number.isFinite(Number(r.distance_km)) && Number(r.distance_km) >= 0 && (
-          <span className="fd-card-meta">
-            {t('food.home.kmAway', { km: Number(r.distance_km).toFixed(1) })}
-          </span>
-        )}
+          <span className="rd-card-cta">{t('food.home.viewMenu')}<ChevronRight size={14} aria-hidden="true" /></span>
+        </div>
       </div>
     </Link>
   );
@@ -174,6 +176,8 @@ export default function FoodHomePage() {
   const [activeCuisine, setActiveCuisine] = useState(null);
   const [showMap, setShowMap] = useState(false);
   const [recentOrders, setRecentOrders] = useState([]);
+  const [recentOrdersError, setRecentOrdersError] = useState(false);
+  const [recentOrdersRetry, setRecentOrdersRetry] = useState(0);
   const [externalPlaces, setExternalPlaces] = useState([]);
   const [sort, setSort] = useState('recommended');
   const [openNow, setOpenNow] = useState(false);
@@ -246,11 +250,11 @@ export default function FoodHomePage() {
             return true;
           })
           .slice(0, 5);
-        if (active) setRecentOrders(deduped);
+        if (active) { setRecentOrders(deduped); setRecentOrdersError(false); }
       })
-      .catch(() => {});
+      .catch(() => { if (active) setRecentOrdersError(true); });
     return () => { active = false; };
-  }, [user]);
+  }, [user, recentOrdersRetry]);
 
   useEffect(() => {
     if (!geo) {
@@ -484,7 +488,7 @@ export default function FoodHomePage() {
   // Cuisine strip is driven by live restaurant data only — no hardcoded
   // market assumptions. When the current market has no restaurants (or only
   // one cuisine), the strip is hidden instead of advertising empty categories.
-  const cuisineStrip = cuisinesFromData.map((tag) => ({ key: tag, icon: iconForCuisine(tag) }));
+  const cuisineStrip = [...new Set([...cuisinesFromData, ...(activeCuisine ? [activeCuisine] : [])])].map((tag) => ({ key: tag, icon: iconForCuisine(tag) }));
 
   return (
     <PageShell>
@@ -499,7 +503,12 @@ export default function FoodHomePage() {
       name: r.display_name,
       url: `https://oxsteed.com/restaurants/r/${r.id}`,
     })))} />
-    <div className="fd-home-page rd-page">
+    <div className="food-experience fd-home-page rd-page">
+      {user && recentOrdersError && (
+        <div style={{ margin: '0.75rem 1rem 0' }}>
+          <SectionLoadError compact onRetry={() => setRecentOrdersRetry((n) => n + 1)} />
+        </div>
+      )}
       {/* ── Hero banner ── */}
       <div className="fd-home-hero">
         <div className="fd-home-hero-inner">
@@ -508,6 +517,9 @@ export default function FoodHomePage() {
           <h1 className="fd-home-hero-title">{t('food.home.redesign.headline')} <em>{t('food.home.redesign.headlineAccent')}</em></h1>
           <p className="fd-home-hero-sub">{t('food.home.redesign.subtitle')}</p>
 
+          </div>
+          <img className="rd-hero-photo" src="/food-media/restaurant-table.webp" alt="" width="622" height="200" fetchPriority="high" />
+          <div className="rd-search-row">
           {/* Search bar lives inside the hero */}
           <form className="fd-home-searchbar" onSubmit={search} data-track="ui.703b3d5218.1">
             <div className="fd-home-search-input-wrap">
@@ -546,59 +558,48 @@ export default function FoodHomePage() {
               filters={{ cuisine: activeCuisine, sort }}
             />
           </div>
+          </div>
           {locationError && <p className="rd-location-error" role="alert">{t('food.home.redesign.locationError')}</p>}
-          <p className="rd-platform-note"><Store size={16} aria-hidden="true" />{t('food.home.redesign.independent')}</p>
-          </div>
-          <div className="rd-table-art" aria-hidden="true">
-            <div className="rd-table-orbit" />
-            <div className="rd-napkin" />
-            <div className="rd-plate"><div className="rd-plate-well"><i /><i /><i /><i /><i /><b /><b /><b /></div></div>
-            <Utensils className="rd-cutlery" strokeWidth={1} />
-          </div>
         </div>
       </div>
 
-      <div className="rd-browse-heading">
-        <div><span className="rd-eyebrow">{t('food.home.redesign.explore')}</span><h2>{t('food.home.redesign.browseTitle')}</h2></div>
-        <div className="rd-browse-actions">
-          <a href="#restaurant-owners" className="rd-owner-shortcut" data-track="ui.703b3d5218.4"><Store size={17} aria-hidden="true" />{t('food.home.redesign.forOwners')}<ArrowDown size={15} aria-hidden="true" /></a>
-          {hasMapData && <button
-            type="button"
-            className="fd-btn fd-btn-secondary fd-btn-sm"
-            onClick={() => setShowMap((v) => !v)}
-            aria-expanded={showMap}
-            aria-controls="restaurant-discovery-map" data-track="ui.703b3d5218.7"
-          >
-            <Map size={16} aria-hidden="true" />{t(showMap ? 'food.home.hideMap' : 'food.home.showMap')}
-          </button>}
+      <div className="rd-controls"><div role="group" className="fd-discovery-toolbar" aria-label={t('food.home.discoveryControls')}>
+        <label className="rd-select"><span className="sr-only">{t('food.home.filterByCuisine')}</span>
+          <select value={activeCuisine || ''} onChange={(e) => selectCuisine(e.target.value || null)} data-track="ui.703b3d5218.6">
+            <option value="">{t('food.home.filterByCuisine')}: {t('common.all')}</option>
+            {cuisineStrip.map(({key}) => <option key={key} value={key}>{key}</option>)}
+          </select>
+        </label>
+        <div className="rd-filter-modes">
+          {[['pickup', ShoppingBag], ['delivery', Car], ['dine_in', Utensils]].map(([mode, Icon]) => {
+            const isActive = fulfillment === mode;
+            return <button key={mode} type="button" className="rd-filter-button" aria-pressed={isActive} onClick={() => selectFulfillment(isActive ? null : mode)} data-track="ui.703b3d5218.16">
+              <Icon size={17} aria-hidden="true" />{t(`food.home.discovery.fulfillment_${mode}`)}
+            </button>;
+          })}
+          <button type="button" className="rd-filter-button" aria-pressed={openNow} onClick={toggleOpenNow} data-track="ui.703b3d5218.15">
+            <Clock3 size={17} aria-hidden="true" />{t('food.home.discovery.openNow')}
+          </button>
         </div>
+        <label className="rd-select rd-sort"><span>{t('food.home.sortBy')}</span>
+          <select value={sort} onChange={(e) => selectSort(e.target.value)}>
+            <option value="recommended">{t('food.home.sortRecommended')}</option>
+            <option value="rating">{t('food.home.sortRating')}</option>
+            <option value="fastest">{t('food.home.sortFastest')}</option>
+            {geo && <option value="distance">{t('food.home.sortDistance')}</option>}
+          </select>
+        </label>
+        {hasMapData && <button type="button" className="rd-filter-button" onClick={() => setShowMap(v => !v)} aria-expanded={showMap} aria-controls="restaurant-discovery-map" data-track="ui.703b3d5218.7"><Map size={17} aria-hidden="true" />{t(showMap ? 'food.home.hideMap' : 'food.home.showMap')}</button>}
+      </div></div>
+      <div className="rd-browse-heading">
+        <h2>{t('food.home.redesign.browseTitle')}</h2>
+        {!loading && !error && <span className="fd-discovery-summary" aria-live="polite">{t('food.home.showingCount', {shown: restaurants.length, total: pagination.total})}</span>}
       </div>
       {hasDiscoveryFilter && <div className="rd-active-filters" aria-live="polite">
         <SlidersHorizontal size={16} aria-hidden="true" />
         {submittedQuery && <span>{submittedQuery}</span>}{activeCuisine && <span>{activeCuisine}</span>}{geo && <span>{t('food.home.nearMe')}</span>}{openNow && <span>{t('food.home.discovery.openNow')}</span>}{fulfillment && <span>{t(`food.home.discovery.fulfillment_${fulfillment}`)}</span>}
         <button type="button" onClick={clearFilters} data-track="ui.703b3d5218.5">{t('food.home.clearFilter')}<X size={14} aria-hidden="true" /></button>
       </div>}
-
-      {/* ── Cuisine category strip — built from live restaurant data ── */}
-      {cuisineStrip.length > 1 && (
-        <div className="fd-home-categories">
-          {cuisineStrip.map(({ key, icon }) => {
-            const isActive = activeCuisine === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                className={`fd-home-cat-btn${isActive ? ' fd-home-cat-btn--active' : ''}`}
-                aria-pressed={isActive}
-                onClick={() => selectCuisine(key)} data-track="ui.703b3d5218.6"
-              >
-                <span className="fd-home-cat-icon">{icon}</span>
-                <span className="fd-home-cat-label">{key}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
 
       {showMap && hasMapData && (
         <div className="fd-map-wrap" id="restaurant-discovery-map">
@@ -662,35 +663,6 @@ export default function FoodHomePage() {
         </div>
       ) : (
         <div className="fd-home-content">
-          <div className="fd-discovery-toolbar" aria-label={t('food.home.discoveryControls')}>
-            <div className="fd-discovery-summary" aria-live="polite">
-              <span className="fd-discovery-live-dot" aria-hidden="true" />
-              <strong>{t('food.home.showingCount', { shown: restaurants.length, total: pagination.total })}</strong>
-            </div>
-            <label className="fd-discovery-sort">
-              <span>{t('food.home.sortBy')}</span>
-              <select value={sort} onChange={(e) => selectSort(e.target.value)}>
-                <option value="recommended">{t('food.home.sortRecommended')}</option>
-                <option value="rating">{t('food.home.sortRating')}</option>
-                <option value="fastest">{t('food.home.sortFastest')}</option>
-                {geo && <option value="distance">{t('food.home.sortDistance')}</option>}
-              </select>
-            </label>
-            <label className="fd-discovery-sort">
-              <span>{t('food.home.discovery.openNow')}</span>
-              <input type="checkbox" checked={openNow} onChange={toggleOpenNow} aria-label={t('food.home.discovery.openNow')} data-track="ui.703b3d5218.15" />
-            </label>
-            <label className="fd-discovery-sort">
-              <span>{t('food.home.discovery.fulfillment')}</span>
-              <select value={fulfillment || ''} onChange={(e) => selectFulfillment(e.target.value || null)} aria-label={t('food.home.discovery.fulfillment')}>
-                <option value="">{t('food.home.discovery.fulfillmentAll')}</option>
-                <option value="delivery">{t('food.fulfillment.delivery')}</option>
-                <option value="pickup">{t('food.restaurant.takeout')}</option>
-                <option value="dine_in">{t('food.order.dineIn')}</option>
-              </select>
-            </label>
-          </div>
-
           {/* Order again */}
           {hasReorder && (
             <div className="fd-section">
@@ -735,23 +707,23 @@ export default function FoodHomePage() {
             </h2>
             {displayedRestaurants.length > 0 && <p className="fd-card-meta fd-hours-note">{t('food.home.discovery.hoursLocalTime')}</p>}
             {displayedRestaurants.length > 0 ? (
-              <div className={`fd-grid${displayedRestaurants.length <= 2 ? ' fd-grid--compact' : ''}`}>
+              <div className="fd-grid">
                 {displayedRestaurants.map((r) => <RestaurantCard key={r.id} r={r} t={t} locale={i18n.resolvedLanguage || i18n.language} />)}
               </div>
             ) : (
               <div className="fd-empty-filter fd-empty-search">
                 <Search size={28} aria-hidden="true" className="fd-empty-search-icon" />
                 <h3 className="fd-empty-search-title">
-                  {t('food.home.noResultsSearchTitle', { query: submittedQuery || query })}
+                  {submittedQuery || query ? t('food.home.noResultsSearchTitle', { query: submittedQuery || query }) : t('food.home.noResultsForFilter')}
                 </h3>
                 <p>{t('food.home.noResultsSearchHint')}</p>
                 <div className="fd-empty-search-actions">
                   <button
                     type="button"
                     className="fd-btn fd-btn-secondary fd-btn-sm"
-                    onClick={clearSearch} data-track="ui.703b3d5218.10"
+                    onClick={submittedQuery || query ? clearSearch : clearFilters} data-track="ui.703b3d5218.10"
                   >
-                    {t('food.home.clearSearch')}
+                    {t(submittedQuery || query ? 'food.home.clearSearch' : 'food.home.clearFilter')}
                   </button>
                 </div>
                 {cuisineStrip.length > 0 && (
@@ -792,6 +764,11 @@ export default function FoodHomePage() {
 
         </div>
       )}
+      <nav className="rd-directory-links" aria-label={t('food.home.redesign.navigation')}>
+        <Link to="/food-trucks"><Truck size={30} aria-hidden="true" /><span><strong>{t('foodTrucks.title')}</strong><small>{t('foodTrucks.metaDesc')}</small></span><ChevronRight size={20} aria-hidden="true" /></Link>
+        <a href="#restaurant-owners" data-track="ui.703b3d5218.4"><Store size={30} aria-hidden="true" /><span><strong>{t('food.home.redesign.forOwners')}</strong><small>{t('food.home.redesign.ownerBody')}</small></span><ChevronRight size={20} aria-hidden="true" /></a>
+      </nav>
+      <p className="rd-platform-note"><Store size={16} aria-hidden="true" />{t('food.home.redesign.independent')}</p>
       <section className="rd-how" aria-labelledby="restaurant-how-title">
         <h2 id="restaurant-how-title">{t('food.home.redesign.howTitle')}</h2>
         <div className="rd-how-grid">{['discover', 'choose', 'order'].map((step, index) => <div className="rd-step" key={step}>
@@ -804,11 +781,11 @@ export default function FoodHomePage() {
         <Link to="/restaurants/merchant" className="fd-btn">{t('food.home.redesign.ownerAction')}<ArrowUpRight size={18} aria-hidden="true" /></Link>
       </section>
       <section className="rd-experience-links" aria-labelledby="rd-experience-links-title">
-        <div><span className="rd-eyebrow">{t('experienceGuides.availableKicker', { defaultValue: 'Available now' })}</span><h2 id="rd-experience-links-title">{t('experienceGuides.directoryTitle', { defaultValue: 'See how each part connects' })}</h2><p>{t('experienceGuides.directoryDescription', { defaultValue: 'Choose a product journey to see the current roles, actions, and next steps.' })}</p></div>
+        <div><span className="rd-eyebrow">{t('experienceGuides.availableKicker')}</span><h2 id="rd-experience-links-title">{t('experienceGuides.directoryTitle')}</h2><p>{t('experienceGuides.directoryDescription')}</p></div>
         <div className="rd-experience-links__actions">
-          <Link to="/how-it-works/food" className="fd-btn fd-btn-secondary">{t('experienceGuides.areas.food.title', { defaultValue: 'Local Food Directory' })}<ArrowUpRight size={16} aria-hidden="true" /></Link>
-          <Link to="/how-it-works/credit" className="fd-btn fd-btn-secondary">{t('experienceGuides.areas.credit.title', { defaultValue: 'OxSteed Credit' })}<ArrowUpRight size={16} aria-hidden="true" /></Link>
-          <Link to="/how-it-works/restaurant-credit" className="fd-btn fd-btn-secondary">{t('experienceGuides.areas.restaurantCredit.title', { defaultValue: 'Restaurant Credit' })}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link to="/how-it-works/food" className="fd-btn fd-btn-secondary">{t('experienceGuides.areas.food.title')}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link to="/how-it-works/credit" className="fd-btn fd-btn-secondary">{t('experienceGuides.areas.credit.title')}<ArrowUpRight size={16} aria-hidden="true" /></Link>
+          <Link to="/how-it-works/restaurant-credit" className="fd-btn fd-btn-secondary">{t('experienceGuides.areas.restaurantCredit.title')}<ArrowUpRight size={16} aria-hidden="true" /></Link>
         </div>
       </section>
     </div>

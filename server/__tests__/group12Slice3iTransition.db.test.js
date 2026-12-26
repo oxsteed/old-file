@@ -260,11 +260,11 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
     subject = 'Help needed',
   } = {}) {
     const { rows } = await db.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source,
+      `INSERT INTO support_conversations
+         (customer_id, guest_name, guest_email, subject, category, priority, status,
           franchise_application_id, franchise_location_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'widget', $8, $9)
-       RETURNING id, ticket_number, status, priority, category`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, case_number AS ticket_number, status, priority, category`,
       [user.id, 'Franchise Fixture', user.email, subject, category, priority, status, applicationId, locationId],
     );
     return rows[0];
@@ -550,7 +550,7 @@ describeDb('Group 12 Slice 3i: Transition (641-645)', () => {
 
       // The ticket itself was never reassigned: its requester is still the outgoing operator.
       const { rows: [ticketRow] } = await db.query(
-        'SELECT user_id FROM support_tickets WHERE id = $1', [ticket.id],
+        'SELECT customer_id AS user_id FROM support_conversations WHERE id = $1', [ticket.id],
       );
       expect(ticketRow.user_id).toBe(operator.id);
 

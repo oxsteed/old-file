@@ -194,49 +194,35 @@ describe('super-admin messaging idempotency', () => {
 });
 
 describe('support reply and report idempotency', () => {
-  test('replays an admin ticket reply without changing ticket state or notifying twice', async () => {
-    const body = { content: 'We are looking into this.', clientMessageId: REQUEST_ID };
-    const ticket = {
-      id: 'ticket-1', ticket_number: 1001, status: 'open', user_id: USER_ID,
-      name: 'User One', email: 'user@example.com', subject: 'Help',
-      assigned_to: null, first_response_at: null,
-    };
-    const message = { id: 'support-message-1', content: body.content };
 
-    mockQuery
-      .mockResolvedValueOnce({ rows: [ticket] })
-      .mockResolvedValueOnce({ rows: [message] })
-      .mockResolvedValueOnce({ rows: [] }) // ticket update
-      .mockResolvedValueOnce({ rows: [ticket] })
-      .mockResolvedValueOnce({ rows: [] }) // duplicate message insert
-      .mockResolvedValueOnce({ rows: [message] }); // existing message lookup
-
-    const firstRes = responseDouble();
-    await supportController.adminReply(supportRequestDouble(body), firstRes);
-    const retryRes = responseDouble();
-    await supportController.adminReply(supportRequestDouble(body), retryRes);
-
-    expect(firstRes.status).toHaveBeenCalledWith(201);
-    expect(retryRes.status).toHaveBeenCalledWith(200);
-    expect(retryRes.json).toHaveBeenCalledWith({ message, idempotent: true });
-    expect(mockQuery.mock.calls.filter(([sql]) => /UPDATE support_tickets SET/.test(sql))).toHaveLength(1);
-  });
-
-  test('replays a main-app support report without creating a second ticket or message', async () => {
+  test('replays a main-app support report without creating a second case or message', async () => {
     const body = { details: 'The dashboard is not loading.', clientRequestId: REQUEST_ID };
-    const ticket = {
-      id: 'ticket-2', ticket_number: 1002, status: 'open', priority: 'normal',
+    const supportCase = {
+      id: 'case-2', case_number: 1002, status: 'open', priority: 'normal',
       created_at: '2026-09-22T12:00:00.000Z',
     };
-
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ first_name: 'User', last_name: 'One', email: 'user@example.com' }] })
-      .mockResolvedValueOnce({ rows: [ticket] })
-      .mockResolvedValueOnce({ rows: [] }) // initial message
-      .mockResolvedValueOnce({ rows: [] }) // watchlist: no watchers
-      .mockResolvedValueOnce({ rows: [{ first_name: 'User', last_name: 'One', email: 'user@example.com' }] })
-      .mockResolvedValueOnce({ rows: [] }) // duplicate ticket insert
-      .mockResolvedValueOnce({ rows: [ticket] }); // existing ticket lookup
+    // Route by SQL shape (One Case flow): the first case insert
+    // creates, the retry insert conflicts and the replay lookup
+    // returns the same case. Positional mocks are brittle here
+    // because the notification fan-out queries interleave.
+    let caseInsertAttempts = 0;
+    mockQuery.mockImplementation(async (sql) => {
+      const text = String(sql);
+      if (/FROM users/.test(text)) {
+        return { rows: [{ first_name: 'User', last_name: 'One', email: 'user@example.com' }] };
+      }
+      if (/INSERT INTO support_conversations/.test(text)) {
+        caseInsertAttempts += 1;
+        return caseInsertAttempts === 1 ? { rows: [supportCase] } : { rows: [] };
+      }
+      if (/FROM support_conversations\s+WHERE client_request_id/.test(text)) {
+        return { rows: [supportCase] };
+      }
+      if (/INSERT INTO support_conversation_messages/.test(text)) {
+        return { rows: [{ id: 'case-message-1' }] };
+      }
+      return { rows: [] };
+    });
 
     const firstRes = responseDouble();
     await mainAppController.createSupportReport(mainAppRequestDouble(body), firstRes, jest.fn());
@@ -246,7 +232,7 @@ describe('support reply and report idempotency', () => {
     expect(firstRes.status).toHaveBeenCalledWith(201);
     expect(retryRes.status).toHaveBeenCalledWith(200);
     expect(retryRes.json).toHaveBeenCalledWith(expect.objectContaining({ idempotent: true }));
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_tickets/.test(sql))).toHaveLength(2);
-    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_messages/.test(sql))).toHaveLength(1);
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversations/.test(sql))).toHaveLength(2);
+    expect(mockQuery.mock.calls.filter(([sql]) => /INSERT INTO support_conversation_messages/.test(sql))).toHaveLength(1);
   });
 });

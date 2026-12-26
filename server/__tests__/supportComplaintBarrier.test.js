@@ -44,14 +44,16 @@ const baseBody = (overrides = {}) => ({
 });
 
 // Authenticated user: no email-link lookup, so the first query is the gate.
+// One Case (Phase 2): the door writes a case through createSupportCase.
 function mockTicketInsert() {
   mockQuery
     .mockResolvedValueOnce({ rows: [] }) // BEGIN
     .mockResolvedValueOnce({
-      rows: [{ id: 'ticket-1', ticket_number: 1001, subject: 'Work complaint', name: 'Test Customer', priority: 'normal', created_at: new Date().toISOString() }],
+      rows: [{ id: 'case-1', case_number: 1001, status: 'open', priority: 'high', created_at: new Date().toISOString() }],
     })
-    .mockResolvedValueOnce({ rows: [{ id: 'message-1' }] })
-    .mockResolvedValueOnce({ rows: [] }); // admin email lookup (emailAdminsNewTicket)
+    .mockResolvedValueOnce({ rows: [{ id: 'message-1' }] }) // first message on the case thread
+    .mockResolvedValueOnce({ rows: [] }) // message-count update
+    .mockResolvedValueOnce({ rows: [] }); // COMMIT
 }
 
 beforeEach(() => {
@@ -92,7 +94,7 @@ test('dispute ticket is refused when a signed agreement has no warranty claim', 
   expect(res.status).toBe(409);
   expect(res.body.code).toBe('warranty_claim_required');
   expect(res.body.fields.agreement_id).toBe(AGREEMENT_ID);
-  expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_tickets/.test(sql))).toBe(false);
+  expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO support_conversations/.test(sql))).toBe(false);
 });
 
 test('dispute ticket is accepted once a warranty claim exists', async () => {
@@ -106,10 +108,14 @@ test('dispute ticket is accepted once a warranty claim exists', async () => {
   const res = await request(buildApp()).post('/api/support/request').send(baseBody());
 
   expect(res.status).toBe(201);
-  expect(res.body.ticket_id).toBe('ticket-1');
-  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
+  expect(res.body.ticket_id).toBe('case-1');
+  expect(res.body.case_id).toBe('case-1');
+  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
   expect(insertCall).toBeTruthy();
-  expect(JSON.parse(insertCall[1][7]).job_id).toBe(JOB_ID);
+  // The job link is a first-class case link now, mirrored in metadata.
+  expect(insertCall[1][9]).toBe('job');
+  expect(insertCall[1][10]).toBe(JOB_ID);
+  expect(JSON.parse(insertCall[1][11]).job_id).toBe(JOB_ID);
 });
 
 test('non-dispute categories pass through and still record the job link', async () => {
@@ -126,8 +132,8 @@ test('non-dispute categories pass through and still record the job link', async 
 
   expect(res.status).toBe(201);
   expect(res.body.job_linked).toBe(true);
-  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
-  expect(JSON.parse(insertCall[1][7]).job_id).toBe(JOB_ID);
+  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
+  expect(JSON.parse(insertCall[1][11]).job_id).toBe(JOB_ID);
 });
 
 test('tickets from non-parties are not gated and carry no job link', async () => {
@@ -141,8 +147,9 @@ test('tickets from non-parties are not gated and carry no job link', async () =>
   expect(res.status).toBe(201);
   expect(res.body.job_linked).toBe(false);
   expect(mockQuery.mock.calls.some(([sql]) => /FROM work_agreements/.test(sql))).toBe(false);
-  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_tickets/.test(sql));
-  expect(JSON.parse(insertCall[1][7])).toEqual({});
+  const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO support_conversations/.test(sql));
+  expect(insertCall[1][9]).toBeNull();
+  expect(JSON.parse(insertCall[1][11]).job_id).toBeUndefined();
 });
 
 test('tickets without a job link are unaffected', async () => {

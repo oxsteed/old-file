@@ -53,7 +53,7 @@ test('marks each newly breached SLA once and alerts the assigned agent', async (
   );
   expect(notificationService.sendNotification).toHaveBeenCalledWith(expect.objectContaining({
     userId: 'user-agent-1',
-    type: 'support_sla_breach',
+    type: 'support_conversation_sla_breach',
     action_url: '/admin/support/chat',
     idempotencyKey: 'support-sla-breach:conversation-1:fr1:res0',
   }));

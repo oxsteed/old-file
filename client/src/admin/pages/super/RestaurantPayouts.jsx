@@ -1,61 +1,42 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import AuditQueuePager from '../../lib/AuditQueuePager';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { adminMoney as formatMoney, adminStatusTone } from './restaurantAdminMoney';
+import '../../../styles/FoodExperience.css';
+import '../../../styles/AdminRestaurantExperience.css';
+import './RestaurantAdminQueues.css';
 import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 
 const TABS = ['requested', 'approved', 'processing', 'completed', 'failed', 'rejected'];
 const PAGE_SIZE = 50;
 
-function formatMoney(cents, currency) {
-  const n = Number(cents || 0) / 100;
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format(n);
-  } catch {
-    return `${n.toFixed(2)} ${currency || ''}`;
-  }
-}
-
 export default function RestaurantPayouts() {
   const { t } = useTranslation();
   const [tab, setTab] = useState('requested');
-  const [payouts, setPayouts] = useState([]);
-  const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [actionError, setError] = useState('');
   const [confirm, setConfirm] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [notice, setNotice] = useState('');
-  const abortableFetch = useAbortableFetch();
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await abortableFetch(adminApi.get('/admin/restaurant-payouts', { params: { status: tab, limit: PAGE_SIZE, offset } }));
-      setPayouts(data?.payouts || []);
-      const nextTotal = Number(data?.total ?? 0);
-      setTotal(nextTotal);
-      // An action on the last page can empty it; step back to the last
-      // non-empty page instead of showing a false-empty list.
-      if (nextTotal > 0 && offset >= nextTotal) {
-        setOffset(Math.floor((nextTotal - 1) / PAGE_SIZE) * PAGE_SIZE);
-      }
-    } catch (err) {
-      if (err?.name !== 'AbortError') setError(err?.message || 'Failed to load payouts.');
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, offset, abortableFetch]);
-
-  useEffect(() => { load(); }, [load]);
-
+  const { data, loading, error: readError, reload: load } = useAbortableFetch(async (signal) => {
+    const response = await adminApi.get('/admin/restaurant-payouts', { signal, params: { status: tab, limit: PAGE_SIZE, offset } });
+    if (!Array.isArray(response.data?.payouts) || !Number.isSafeInteger(Number(response.data?.total))) throw new Error(t('common.sectionLoadFailed'));
+    return { scope: tab, offset, payouts: response.data.payouts, total: Number(response.data.total) };
+  }, [tab, offset, t]);
+  const scopeMatches = data?.scope === tab && data?.offset === offset;
+  const payouts = scopeMatches ? data.payouts : [];
+  const total = scopeMatches ? data.total : 0;
+  const error = readError ? (readError.message || t('common.sectionLoadFailed')) : actionError;
+  useEffect(() => {
+    if (!loading && scopeMatches && total > 0 && offset >= total) setOffset(Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE);
+  }, [loading, scopeMatches, total, offset]);
   const act = async (payout, action) => {
     setBusyId(payout.id);
+    setError('');
     try {
       let body = {};
       if (action === 'approve') {
@@ -93,49 +74,51 @@ export default function RestaurantPayouts() {
   };
 
   return (
-    <div className="p-6">
-      <h1 className="text-white text-xl font-bold mb-1">
+    <div className="food-experience food-experience--admin admin-restaurant-queues admin-experience-stack">
+      <h1 className="admin-experience-heading">
         {t('restaurantPayouts.title', 'Restaurant wallet payouts')}
       </h1>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="admin-experience-muted">
         {t('restaurantPayouts.subtitleQueued')}
       </p>
 
-      <div className="flex gap-2 mb-4">
+      <div className="admin-experience-toolbar admin-queue-filters">
         {TABS.map((key) => (
           <button
             key={key}
-            onClick={() => { setTab(key); setOffset(0); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+            type="button" aria-pressed={tab === key}
+            onClick={() => { setTab(key); setOffset(0); setError(''); }}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
           >
             {t(`restaurantPayouts.tab.${key}`, key)}
           </button>
         ))}
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading', 'Loading…')}</p>}
+      {(loading || !scopeMatches && !error) && <p role="status" className="text-fg-gray-muted">{t('common.loading', 'Loading…')}</p>}
       {error && <AdminErrorState message={error} onRetry={load} />}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-4 rounded border border-line-amber-500/65 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
-      {!loading && !error && payouts.length === 0 && (
-        <p className="text-gray-500">{t('restaurantPayouts.empty', 'No payouts in this state.')}</p>
+      {!loading && scopeMatches && !error && payouts.length === 0 && (
+        <p className="text-fg-gray-muted">{t('restaurantPayouts.empty', 'No payouts in this state.')}</p>
       )}
 
-      {!loading && !error && payouts.length > 0 && (
-        <div className="space-y-2">
+      {!loading && scopeMatches && !error && payouts.length > 0 && (
+        <div className="admin-experience-stack admin-experience-queue">
           {payouts.map((p) => (
-            <div key={p.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
+            <div key={p.id} className="admin-experience-panel admin-queue-row">
               <div>
-                <p className="text-white font-semibold">{p.restaurant_name || `#${p.restaurant_id}`}</p>
-                <p className="text-gray-400 text-sm">
-                  {formatMoney(p.amount_cents, p.currency_code)}
+                <p className="admin-queue-identity">{p.restaurant_name || `#${p.restaurant_id}`} <span className="admin-experience-muted"><bdi>#{p.id}</bdi></span></p>
+                <span className="admin-experience-status" data-tone={adminStatusTone(p.status || tab)}>{t(`restaurantPayouts.tab.${p.status || tab}`, p.status || tab)}</span>
+                <p className="text-fg-gray-muted text-sm">
+                  <strong className="admin-experience-amount"><bdi>{formatMoney(p.amount_cents, p.currency_code)}</bdi></strong>
                   {' · '}
                   {p.created_at ? new Date(p.created_at).toLocaleString() : ''}
-                  {p.failure_reason && <span className="text-red-400"> · {p.failure_reason}</span>}
-                  {p.transfer_attempts != null && Number(p.transfer_attempts) > 0 && <span className="text-gray-400"> · {t('restaurantPayouts.transferAttempts', { count: p.transfer_attempts })}</span>}
+                  {p.failure_reason && <span className="text-fg-red-muted"> · {p.failure_reason}</span>}
+                  {p.transfer_attempts != null && Number(p.transfer_attempts) > 0 && <span className="text-fg-gray-muted"> · {t('restaurantPayouts.transferAttempts', { count: p.transfer_attempts })}</span>}
                 </p>
               </div>
               {tab === 'processing' && (
@@ -143,14 +126,14 @@ export default function RestaurantPayouts() {
                   <button
                     onClick={() => act(p, 'retry')}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-solid-sky text-on-solid text-sm font-semibold hover:bg-solid-sky-hover disabled:opacity-85"
                   >
                     {t('restaurantPayouts.retry')}
                   </button>
                   <button
                     onClick={() => setConfirm({ payout: p, action: 'fail' })}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-solid-red text-on-solid text-sm font-semibold hover:bg-solid-red-hover disabled:opacity-85"
                   >
                     {t('restaurantPayouts.fail')}
                   </button>
@@ -160,15 +143,15 @@ export default function RestaurantPayouts() {
                 <div className="flex gap-2">
                   <button
                     onClick={() => setConfirm({ payout: p, action: 'approve' })}
-                    disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50"
+                    disabled={busyId === p.id || formatMoney(p.amount_cents,p.currency_code) === '—'}
+                    className="px-3 py-1.5 rounded-lg bg-solid-green text-on-solid text-sm font-semibold hover:bg-solid-green-hover disabled:opacity-85"
                   >
                     {t('restaurantPayouts.approve', 'Approve & pay')}
                   </button>
                   <button
                     onClick={() => setConfirm({ payout: p, action: 'reject' })}
                     disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg bg-slate-700 text-white text-sm font-semibold hover:bg-slate-600 disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-lg bg-surf-slate-700 text-fg-white text-sm font-semibold hover:bg-surf-slate-600 disabled:opacity-85"
                   >
                     {t('restaurantPayouts.reject', 'Reject')}
                   </button>
@@ -179,29 +162,31 @@ export default function RestaurantPayouts() {
         </div>
       )}
 
-      {!loading && !error && total > 0 && (
+      {!loading && scopeMatches && !error && total > 0 && (
         <AuditQueuePager offset={offset} limit={PAGE_SIZE} total={total} busy={loading || !!busyId} onChange={setOffset} />
       )}
 
       {confirm && (
         <ConfirmDialog
+          open
           title={confirm.action === 'approve'
             ? t('restaurantPayouts.confirmApproveTitle')
             : confirm.action === 'fail'
               ? t('restaurantPayouts.confirmFailTitle')
               : t('restaurantPayouts.confirmRejectTitle')}
-          message={confirm.action === 'approve'
+          message={<><strong>{confirm.payout.restaurant_name || `#${confirm.payout.restaurant_id}`} · <bdi>#{confirm.payout.id}</bdi></strong><p>{confirm.action === 'approve'
             ? t('restaurantPayouts.confirmApproveBodyQueued', { amount: formatMoney(confirm.payout.amount_cents, confirm.payout.currency_code) })
             : confirm.action === 'fail'
               ? t('restaurantPayouts.confirmFailBody')
-              : t('restaurantPayouts.confirmRejectBody')}
+              : t('restaurantPayouts.confirmRejectBody')}</p></>}
           confirmLabel={confirm.action === 'approve'
             ? t('restaurantPayouts.approve')
             : confirm.action === 'fail'
               ? t('restaurantPayouts.fail')
               : t('restaurantPayouts.reject')}
+          confirmDisabled={confirm.action === 'approve' && formatMoney(confirm.payout.amount_cents,confirm.payout.currency_code) === '—'}
           onConfirm={() => act(confirm.payout, confirm.action)}
-          onCancel={() => setConfirm(null)}
+          onClose={() => setConfirm(null)}
         />
       )}
     </div>

@@ -14,18 +14,26 @@ const {
   buildQuoteMarker,
   buildShareMessageContent,
   buildRequestChangesMessage,
-  newQuoteToken,
   normalizeLineItems,
   calculateTotals,
   toPublicQuoteCard,
   toChatStatus,
 } = require('../services/chatQuotes');
 const { checkScheduleAgreementGate } = require('../services/chatAgreements');
+const { issueBearerToken, matchesBearerToken } = require('../security/bearerTokens');
 const bookingLifecycle = require('../services/bookingRequestLifecycle');
 const { mirrorLegacyMessage } = require('../services/businessConversationSync');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent, serviceEventProps } = require('../growth/emit');
+// D-2486: canonical conversation/guest/business access. The local shadow
+// copies that admitted any active business member (no expiry, no message
+// permission scope) are deleted; these are the only implementations.
+const {
+  assertConversationParticipant,
+  assertGuestInquiryAccess,
+  assertBusinessAccess,
+} = require('../services/chatThreadAccess');
 
 
 function bad(res, status, error, code, extra = {}) {
@@ -56,21 +64,9 @@ async function loadQuote(kind, id) {
 async function assertProviderAccess(userId, { kind, businessId, helperId, conversationId, guestSessionId }) {
   if (kind === 'business') {
     if (!businessId) return { ok: false, status: 400, error: 'businessId is required' };
-    const { rows } = await pool.query(
-      `SELECT b.id, b.user_id, b.business_name
-         FROM businesses b
-        WHERE b.id = $1 AND b.is_active = TRUE
-          AND (
-            b.user_id = $2
-            OR EXISTS (
-              SELECT 1 FROM business_members bm
-               WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
-            )
-          )`,
-      [businessId, userId],
-    ).catch(() => ({ rows: [] }));
-    if (!rows[0]) return { ok: false, status: 403, error: 'Not allowed for this business' };
-    return { ok: true, business: rows[0], helperId: rows[0].user_id };
+    const business = await assertBusinessAccess(userId, businessId);
+    if (!business) return { ok: false, status: 403, error: 'Not allowed for this business' };
+    return { ok: true, business, helperId: business.user_id };
   }
 
   // helper kind
@@ -79,50 +75,6 @@ async function assertProviderAccess(userId, { kind, businessId, helperId, conver
     return { ok: false, status: 403, error: 'Not allowed to share helper quotes for another user' };
   }
   return { ok: true, helperId: hid };
-}
-
-async function assertConversationParticipant(userId, conversationId, { writable = false } = {}) {
-  const { rows } = await pool.query(
-    `SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id,
-            c.status, c.archived_at
-       FROM conversations c
-      WHERE c.id = $1 AND (
-        c.customer_id = $2 OR c.helper_id = $2
-        OR (c.business_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM business_members bm
-           WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-        ))
-      )`,
-    [conversationId, userId],
-  );
-  const conversation = rows[0] || null;
-  if (writable && conversation && (conversation.status === 'archived' || conversation.archived_at)) {
-    const error = new Error('Conversation is archived');
-    error.status = 409;
-    error.statusCode = 409;
-    error.code = 'conversation_archived';
-    throw error;
-  }
-  return conversation;
-}
-
-async function assertGuestInquiryAccess(userId, guestSessionId) {
-  const { rows } = await pool.query(
-    `SELECT g.* FROM guest_profile_chat_inbound g
-      WHERE g.id = $1
-        AND (
-          g.helper_id = $2
-          OR (g.business_id IS NOT NULL AND EXISTS (
-            SELECT 1 FROM businesses b WHERE b.id = g.business_id AND b.user_id = $2
-          ))
-          OR (g.business_id IS NOT NULL AND EXISTS (
-            SELECT 1 FROM business_members bm
-             WHERE bm.business_id = g.business_id AND bm.member_id = $2 AND bm.status = 'active'
-          ))
-        )`,
-    [guestSessionId, userId],
-  ).catch(() => ({ rows: [] }));
-  return rows[0] || null;
 }
 
 async function postConversationMessage({
@@ -349,7 +301,7 @@ exports.shareQuote = async (req, res, next) => {
       }
     }
     if (guestSessionId) {
-      const guest = await assertGuestInquiryAccess(userId, guestSessionId);
+      const guest = await assertGuestInquiryAccess(userId, guestSessionId, 'reply');
       if (!guest) return bad(res, 403, 'Not allowed for this guest inquiry', 'forbidden');
       helperId = helperId || guest.helper_id;
       if (kind === 'business' && !businessId && guest.business_id) {
@@ -381,7 +333,6 @@ exports.shareQuote = async (req, res, next) => {
           const existingMarker = buildQuoteMarker({
             kind,
             id: existingQuote.id,
-            token: existingQuote.token,
             status: existingQuote.status,
             totalCents: existingQuote.total_cents,
             title: existingQuote.title || existingCard.title,
@@ -424,7 +375,7 @@ exports.shareQuote = async (req, res, next) => {
       const validUntil = body.valid_until || body.validUntil || null;
       const clientName = String(body.client_name || body.clientName || 'Customer').trim().slice(0, 200);
       const clientEmail = String(body.client_email || body.clientEmail || '').trim().slice(0, 255) || null;
-      const token = newQuoteToken();
+      const { stored: storedToken } = issueBearerToken();
 
       if (kind === 'business') {
         const bid = body.businessId ?? businessId;
@@ -447,7 +398,7 @@ exports.shareQuote = async (req, res, next) => {
              RETURNING *`,
             [
               bid, clientName, clientEmail, title, JSON.stringify(normalized.items),
-              subtotal, taxRate, total, validUntil, token,
+              subtotal, taxRate, total, validUntil, storedToken,
               conversationId, guestSessionId, userId, clientRequestId,
             ],
           );
@@ -491,7 +442,7 @@ exports.shareQuote = async (req, res, next) => {
               validUntil,
               conversationId, guestSessionId,
               body.client_user_id || body.clientUserId || null,
-              clientName, clientEmail, title, token, clientRequestId,
+              clientName, clientEmail, title, storedToken, clientRequestId,
             ],
           );
           quote = rows[0] || null;
@@ -521,9 +472,9 @@ exports.shareQuote = async (req, res, next) => {
       quote = rows[0] || quote;
     } else {
       if (!quote.token) {
-        const token = newQuoteToken();
-        await pool.query('UPDATE helper_quotes SET token = $2 WHERE id = $1', [quote.id, token]);
-        quote.token = token;
+        const { stored: storedToken } = issueBearerToken();
+        await pool.query('UPDATE helper_quotes SET token = $2 WHERE id = $1', [quote.id, storedToken]);
+        quote.token = storedToken;
       }
       const { rows } = await pool.query(
         `UPDATE helper_quotes
@@ -541,7 +492,6 @@ exports.shareQuote = async (req, res, next) => {
     const marker = buildQuoteMarker({
       kind,
       id: quote.id,
-      token: quote.token,
       status: quote.status,
       totalCents: quote.total_cents,
       title: quote.title || card.title,
@@ -635,7 +585,7 @@ exports.getQuote = async (req, res, next) => {
     const userId = req.user?.id;
     let allowed = false;
 
-    if (token && quote.token && token === quote.token) allowed = true;
+    if (matchesBearerToken(token, quote.token)) allowed = true; // legacy marker dual-read (D-2822)
     if (userId) {
       if (kind === 'helper' && String(quote.helper_id) === String(userId)) allowed = true;
       if (kind === 'helper' && quote.client_user_id && String(quote.client_user_id) === String(userId)) allowed = true;
@@ -702,7 +652,7 @@ exports.respondQuote = async (req, res, next) => {
 
     let allowed = false;
     let participantConversation = null;
-    if (token && quote.token && token === quote.token) allowed = true;
+    if (matchesBearerToken(token, quote.token)) allowed = true; // legacy marker dual-read (D-2822)
     if (userId && quote.conversation_id) {
       const conv = await assertConversationParticipant(userId, quote.conversation_id, { writable: true });
       participantConversation = conv;
@@ -913,7 +863,7 @@ exports.reviseQuote = async (req, res, next) => {
     const { subtotal, tax, total } = calculateTotals(normalized.items, taxRate);
     const title = String(req.body?.title || parent.title || 'Service quote').trim().slice(0, 300);
     const validUntil = req.body?.valid_until || req.body?.validUntil || parent.valid_until || null;
-    const token = newQuoteToken();
+    const { stored: storedToken } = issueBearerToken();
     const nextVersion = (Number(parent.version) || 1) + 1;
 
     // Mark parent superseded
@@ -942,7 +892,7 @@ exports.reviseQuote = async (req, res, next) => {
           taxRate,
           total,
           validUntil,
-          token,
+          storedToken,
           parent.conversation_id,
           parent.guest_session_id,
           userId,
@@ -978,7 +928,7 @@ exports.reviseQuote = async (req, res, next) => {
           parent.client_name,
           parent.client_email,
           title,
-          token,
+          storedToken,
           parent.id,
           nextVersion,
           // P2-10-F05: carry the link so accept->schedule on a revised quote
@@ -1006,7 +956,6 @@ exports.reviseQuote = async (req, res, next) => {
       const marker = buildQuoteMarker({
         kind,
         id: created.id,
-        token: created.token,
         status: created.status,
         totalCents: created.total_cents,
         title,
@@ -1094,7 +1043,7 @@ exports.scheduleFromQuote = async (req, res, next) => {
 
     let allowed = false;
     let participantConversation = null;
-    if (token && quote.token && token === quote.token) allowed = true;
+    if (matchesBearerToken(token, quote.token)) allowed = true; // legacy marker dual-read (D-2822)
     if (userId && quote.conversation_id) {
       const conv = await assertConversationParticipant(userId, quote.conversation_id, { writable: true });
       participantConversation = conv;
@@ -1539,6 +1488,8 @@ exports.listHistory = async (req, res, next) => {
             AND (b.user_id = $1 OR EXISTS (
               SELECT 1 FROM business_members bm
                WHERE bm.business_id = b.id AND bm.member_id = $1 AND bm.status = 'active'
+                 AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+                 AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
             ))
             AND ($2::INTEGER IS NULL OR b.id = $2::INTEGER)`,
         [userId, businessId ? parseInt(businessId, 10) || null : null],

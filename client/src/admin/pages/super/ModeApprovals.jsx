@@ -116,7 +116,7 @@ export default function ModeApprovals() {
   return (
     <div className="p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('superModeApprovals.title')}</h1>
-      <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">{t('superModeApprovals.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-gray dark:text-gray-300">{t('superModeApprovals.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-4">
         <label className="text-sm text-gray-700 dark:text-gray-200">
@@ -136,7 +136,7 @@ export default function ModeApprovals() {
               <button type="button" onClick={() => load()} className="rounded-lg border border-gray-300 px-3 py-1.5" data-track="ui.admin.mode_approvals.retry">{t('superModeApprovals.retry')}</button>
             </div>
           ) : approvals.length === 0 && !loading ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('superModeApprovals.empty')}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('superModeApprovals.empty')}</p>
           ) : (
             <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" aria-busy={loading}>
               {approvals.map((row) => (
@@ -149,7 +149,7 @@ export default function ModeApprovals() {
                     data-track="ui.admin.mode_approvals.open"
                   >
                     <span className="block font-medium text-gray-900 dark:text-white">{applicantName(row)}</span>
-                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                    <span className="block text-xs text-fg-gray dark:text-gray-300">
                       {row.mode}
                       {row.requested_at ? ` · ${new Date(row.requested_at).toLocaleDateString()}` : ''}
                     </span>
@@ -162,16 +162,16 @@ export default function ModeApprovals() {
 
         <div className="lg:col-span-3">
           {!selected ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('superModeApprovals.select')}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('superModeApprovals.select')}</p>
           ) : (
             <div className="space-y-5">
               <header>
                 <h2 className="text-lg font-semibold text-gray-900 dark:text-white">{applicantName(selected)}</h2>
-                <p className="text-sm text-gray-600 dark:text-gray-300">
+                <p className="text-sm text-fg-gray dark:text-gray-300">
                   {selected.mode} · {t(`superModeApprovals.status.${selected.status}`)}
                 </p>
                 {selected.requested_at && (
-                  <p className="text-xs text-gray-500">{t('superModeApprovals.requestedOn', { date: new Date(selected.requested_at).toLocaleString() })}</p>
+                  <p className="text-xs text-fg-gray-muted">{t('superModeApprovals.requestedOn', { date: new Date(selected.requested_at).toLocaleString() })}</p>
                 )}
               </header>
               {selected.application_data && (
@@ -199,7 +199,7 @@ export default function ModeApprovals() {
                         type="button"
                         disabled={busy}
                         onClick={() => decide('approve')}
-                        className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        className="rounded-lg bg-solid-emerald px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
                         data-track="ui.admin.mode_approvals.approve"
                       >
                         {t('superModeApprovals.approve')}
@@ -208,7 +208,7 @@ export default function ModeApprovals() {
                         type="button"
                         disabled={busy || !rejectionReason.trim()}
                         onClick={() => decide('reject')}
-                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                        className="rounded-lg bg-solid-red px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
                         data-track="ui.admin.mode_approvals.reject"
                       >
                         {t('superModeApprovals.reject')}
@@ -220,7 +220,7 @@ export default function ModeApprovals() {
                       type="button"
                       disabled={busy}
                       onClick={() => decide('revoke')}
-                      className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                      className="rounded-lg bg-solid-red px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
                       data-track="ui.admin.mode_approvals.revoke"
                     >
                       {t('superModeApprovals.revoke')}
@@ -235,7 +235,7 @@ export default function ModeApprovals() {
 
       <section aria-labelledby="ma-lookup-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
         <h2 id="ma-lookup-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('superModeApprovals.lookupTitle')}</h2>
-        <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('superModeApprovals.lookupHelp')}</p>
+        <p className="mb-3 text-sm text-fg-gray dark:text-gray-300">{t('superModeApprovals.lookupHelp')}</p>
         <div className="flex flex-wrap items-end gap-2">
           <label className="text-sm text-gray-700 dark:text-gray-200">
             {t('superModeApprovals.lookupLabel')}
@@ -251,15 +251,15 @@ export default function ModeApprovals() {
             type="button"
             disabled={lookupBusy || !lookupId.trim()}
             onClick={lookup}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
             data-track="ui.admin.mode_approvals.lookup"
           >
             {t('superModeApprovals.lookupButton')}
           </button>
         </div>
-        {lookupFailed && <p role="alert" className="mt-2 text-sm text-gray-600 dark:text-gray-300">{t('superModeApprovals.lookupNotFound')}</p>}
+        {lookupFailed && <p role="alert" className="mt-2 text-sm text-fg-gray dark:text-gray-300">{t('superModeApprovals.lookupNotFound')}</p>}
         {lookupRow && (
-          <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+          <p className="mt-2 text-sm text-fg-gray dark:text-gray-300">
             {applicantName(lookupRow)} · {lookupRow.mode} · {t(`superModeApprovals.status.${lookupRow.status}`)}
           </p>
         )}

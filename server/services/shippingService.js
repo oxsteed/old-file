@@ -161,8 +161,24 @@ function isValidShippingAddress(address) {
   return true;
 }
 
+// D-3169: checkout shipping fails closed outside the priced US
+// zones. The legacy calculateShipping invents an "other" zone price
+// for any country on earth; marketplace checkout is orderable only
+// where shipping is actually priced (country allowlist: US today).
+function calculateCheckoutShipping(address = {}, itemCount = 1, weightOunces = 0) {
+  const { AppError } = require('../middleware/errorHandler');
+  const country = String(address.country || '').trim().toUpperCase();
+  if (country !== 'US') {
+    throw new AppError(
+      'Shipping is not available to this country yet',
+      409, 'checkout_shipping_unavailable');
+  }
+  return calculateShipping(address, itemCount, weightOunces);
+}
+
 module.exports = {
   calculateShipping,
+  calculateCheckoutShipping,
   getShippingRate,
   formatShippingCost,
   isValidShippingAddress,

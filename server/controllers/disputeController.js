@@ -6,7 +6,7 @@ const { broadcastToUser }   = require('../services/socketService');
 const logger                = require('../utils/logger');
 const { withTransaction }   = require('../utils/transaction');
 const { AppError }          = require('../middleware/errorHandler');
-const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { createSupportCase } = require('../services/supportCaseService');
 const { getClientRequestId } = require('../utils/idempotency');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
@@ -148,9 +148,9 @@ exports.openDispute = async (req, res, next) => {
       // conflict rule. This is the response-loss path for a client retry.
       if (clientRequestId) {
         const { rows: replayRows } = await client.query(
-          `SELECT d.*, st.ticket_number AS support_ticket_number
+          `SELECT d.*, st.case_number AS support_ticket_number
              FROM disputes d
-             LEFT JOIN support_tickets st ON st.id = d.support_ticket_id
+             LEFT JOIN support_conversations st ON st.id = d.support_ticket_id
             WHERE d.job_id = $1 AND d.client_request_id = $2
             LIMIT 1`,
           [jobId, clientRequestId]
@@ -254,9 +254,9 @@ exports.openDispute = async (req, res, next) => {
 
       if (!disputeRows.length && clientRequestId) {
         const { rows: replayRows } = await client.query(
-          `SELECT d.*, st.ticket_number AS support_ticket_number
+          `SELECT d.*, st.case_number AS support_ticket_number
              FROM disputes d
-             LEFT JOIN support_tickets st ON st.id = d.support_ticket_id
+             LEFT JOIN support_conversations st ON st.id = d.support_ticket_id
             WHERE d.job_id = $1 AND d.client_request_id = $2
             LIMIT 1`,
           [jobId, clientRequestId]
@@ -277,14 +277,14 @@ exports.openDispute = async (req, res, next) => {
         DISPUTE_REASONS.SAFETY_CONCERN,
         DISPUTE_REASONS.FRAUD,
       ]);
-      const supportTicket = await createLinkedSupportTicket(client, {
+      const supportTicket = await createSupportCase(client, {
         userId,
         name: userName,
         email: userEmail,
         subject: `Job dispute: ${jobLockRows[0].title || jobId}`,
+        message: `Job dispute: ${jobLockRows[0].title || jobId}`,
         category: 'job_dispute',
         priority: highPriorityReasons.has(reason) ? 'high' : 'normal',
-        source: 'direct',
         metadata: {
           source: 'job_dispute',
           disputeId: dispute.id,

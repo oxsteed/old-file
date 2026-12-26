@@ -50,22 +50,8 @@ async function loadBrandRestaurants(req, brandId, { permission = 'settings.view'
   return accessible;
 }
 
-function filterStoresByScope(payload, accessible) {
-  const scopeByRestaurant = new Map(accessible.map((entry) => [Number(entry.restaurant.id), entry.scope]));
-  const filterStores = (stores, restaurantId) => {
-    const scope = scopeByRestaurant.get(Number(restaurantId));
-    if (!scope || scope.mode !== 'assigned') return stores;
-    return (stores || []).filter((store) => scope.location_ids.includes(Number(store.id)));
-  };
-  if (payload.restaurants) {
-    return {
-      ...payload,
-      restaurants: payload.restaurants
-        .map((entry) => ({ ...entry, stores: filterStores(entry.stores, entry.restaurant?.id ?? entry.id) }))
-        .filter((entry) => entry.stores.length > 0),
-    };
-  }
-  return payload;
+function restaurantScopes(accessible) {
+  return new Map(accessible.map(({ restaurant, scope }) => [Number(restaurant.id), scope]));
 }
 
 exports.loadBrandRestaurants = loadBrandRestaurants;
@@ -100,10 +86,8 @@ exports.getOverview = async (req, res, next) => {
   try {
     const brandId = brandIdParam(req);
     const accessible = await loadBrandRestaurants(req, brandId);
-    const overview = await brand.getBrandOverview(pool, { brandId });
-    const allowed = new Set(accessible.map((entry) => Number(entry.restaurant.id)));
-    overview.restaurants = overview.restaurants.filter((entry) => allowed.has(Number(entry.id)));
-    res.json(filterStoresByScope(overview, accessible));
+    const overview = await brand.getBrandOverview(pool, { brandId, restaurantScopes: restaurantScopes(accessible) });
+    res.json(overview);
   } catch (error) { next(error); }
 };
 
@@ -112,11 +96,8 @@ exports.getStoreComparison = async (req, res, next) => {
     const brandId = brandIdParam(req);
     const accessible = await loadBrandRestaurants(req, brandId);
     const range = dateRange(req);
-    const comparison = await brand.getStoreComparison(pool, { brandId, ...range });
-    const allowed = new Set(accessible.map((entry) => Number(entry.restaurant.id)));
-    comparison.restaurants = comparison.restaurants.filter((entry) => allowed.has(Number(entry.restaurant.id)));
-    const filtered = filterStoresByScope(comparison, accessible);
-    filtered.ranked = (filtered.ranked || []).filter((store) => allowed.has(Number(store.restaurantId)));
+    const filtered = await brand.getStoreComparison(pool, { brandId, ...range, restaurantScopes: restaurantScopes(accessible) });
+    filtered.scope = { ...filtered.scope, totalsScoped: true };
     // Phase 8 Track A: converted brand totals alongside the native
     // per-currency totals. The brand policy wins; with no stored
     // policy the default reporting currency is the first accessible
@@ -124,6 +105,9 @@ exports.getStoreComparison = async (req, res, next) => {
     // enrichment on a read: when the FX lookup itself fails, the
     // native comparison is still returned with converted null.
     const anchorRestaurantId = accessible[0]?.restaurant?.id ?? null;
+    // No visible stores means no report to convert, not a borrowed
+    // default currency or a fabricated converted zero.
+    if (filtered.storeCount === 0) return res.json({ ...filtered, converted: null });
     let converted = null;
     try {
       const policy = await fx.getFxPolicy(pool, { brandId });
@@ -242,14 +226,8 @@ exports.getCompliance = async (req, res, next) => {
     const brandId = brandIdParam(req);
     const accessible = await loadBrandRestaurants(req, brandId);
     const range = dateRange(req);
-    const rollup = await brand.getComplianceRollup(pool, { brandId, ...range });
-    const scopeByRestaurant = new Map(accessible.map((entry) => [Number(entry.restaurant.id), entry.scope]));
-    rollup.stores = (rollup.stores || []).filter((store) => {
-      const scope = scopeByRestaurant.get(Number(store.restaurantId));
-      if (!scope) return false;
-      return scope.mode !== 'assigned' || scope.location_ids.includes(Number(store.id));
-    });
-    res.json(rollup);
+    const rollup = await brand.getComplianceRollup(pool, { brandId, ...range, restaurantScopes: restaurantScopes(accessible) });
+    res.json({ ...rollup, scope: { ...rollup.scope, totalsScoped: true } });
   } catch (error) { next(error); }
 };
 

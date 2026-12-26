@@ -53,18 +53,24 @@ async function createSourcingRequest(data, userId) {
   return req;
 }
 
+// Used by both the list and dashboard totals so business-authorized
+// requests cannot disappear from headline metrics.
+async function sourcingRequestVisibility(userId) {
+  if (!userId) return { clause: '1=1', params: [] };
+  const accessibleBusinessIds = await listProcurementBusinessIds(userId);
+  return {
+    clause: `(sr.user_id = $1
+      OR (sr.business_id IS NOT NULL AND sr.business_id = ANY($2::int[])))`,
+    params: [userId, accessibleBusinessIds],
+  };
+}
+
 async function listSourcingRequests({
   userId, businessId, status, laneId, assignedOperator, limit = 50, offset = 0
 } = {}) {
+  const { clause, params } = await sourcingRequestVisibility(userId);
   const conditions = ['1=1'];
-  const params = [];
-  if (userId) {
-    const accessibleBusinessIds = await listProcurementBusinessIds(userId);
-    const userParam = params.push(userId);
-    const businessParam = params.push(accessibleBusinessIds);
-    conditions.push(`(sr.user_id = $${userParam}
-      OR (sr.business_id IS NOT NULL AND sr.business_id = ANY($${businessParam}::int[])))`);
-  }
+  if (clause !== '1=1') conditions.push(clause);
   if (businessId)       { conditions.push(`sr.business_id = $${params.push(businessId)}`); }
   if (status)           { conditions.push(`sr.status = $${params.push(status)}`); }
   if (laneId)           { conditions.push(`sr.lane_id = $${params.push(laneId)}`); }
@@ -229,6 +235,6 @@ async function listQuotes({ status, sourcingRequestId, supplierId, limit = 100, 
 }
 
 module.exports = {
-  createSourcingRequest, listSourcingRequests, getSourcingRequest,
+  createSourcingRequest, listSourcingRequests, getSourcingRequest, sourcingRequestVisibility,
   updateSourcingRequestStatus, assignOperator, createQuote, reviewQuote, listQuotes,
 };

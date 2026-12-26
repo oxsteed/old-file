@@ -176,8 +176,26 @@ const MyBookingsPageContent = () => {
   const locale = i18n.language || 'en';
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships'>('helper-bookings');
   const [searchParams, setSearchParams] = useSearchParams();
+  type BookingTab = 'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships';
+  const requestedOwnerTab = searchParams.get('tab') === 'my-tools';
+  const invoiceBooking = Number.parseInt(searchParams.get('bookingId') || '', 10);
+  const hasValidInvoiceLink = Number.isInteger(invoiceBooking) && invoiceBooking >= 1;
+  type NonOwnerTab = Exclude<BookingTab, 'my-tools'>;
+  const [nonOwnerTab, setNonOwnerTab] = useState<NonOwnerTab>('helper-bookings');
+  // Keep the URL-owned tab derived from the router location, not a second
+  // asynchronously synchronized state. Rapid tab navigation/Back can
+  // otherwise batch away the intermediate search-param effect. A valid
+  // invoice deep link retains the existing renter-tab precedence.
+  const activeTab: BookingTab = hasValidInvoiceLink ? 'my-rentals'
+    : requestedOwnerTab && !searchParams.has('bookingId') ? 'my-tools' : nonOwnerTab;
+  const selectBookingTab=(tab:BookingTab)=>{
+    if(tab!=='my-tools')setNonOwnerTab(tab);
+    const next=new URLSearchParams(searchParams);
+    if(tab==='my-tools')next.set('tab','my-tools');
+    else if(next.get('tab')==='my-tools')next.delete('tab');
+    if(next.toString()!==searchParams.toString())setSearchParams(next);
+  };
   // G11-A16 (D-1919): invoice-email deep link (?bookingId=<id>&openPayment=1).
   const [deepLinkedBookingId, setDeepLinkedBookingId] = useState<number | null>(null);
   const deepLinkHandledRef = useRef(false);
@@ -242,18 +260,20 @@ const MyBookingsPageContent = () => {
   }, []);
 
   const loadMoreMyBookings = useCallback(async () => {
-    const page = await toolRentalsApi.getMyBookings({ limit: 30, offset: myBookings.length }).catch(() => []);
+    const page = await toolRentalsApi.getMyBookings({ limit: 30, offset: myBookings.length }).catch(() => null);
+    if (!page) { setError(t('toolRentals.loadingError')); return; }
     setMyBookings((prev) => [...prev, ...page]);
     setMyHasMore(page.length === 30);
     await loadCancelledExtras(page);
-  }, [myBookings.length, loadCancelledExtras]);
+  }, [myBookings.length, loadCancelledExtras, t]);
 
   const loadMoreOwnerBookings = useCallback(async () => {
-    const page = await toolRentalsApi.getBookingsByOwner({ limit: 30, offset: ownerBookings.length }).catch(() => []);
+    const page = await toolRentalsApi.getBookingsByOwner({ limit: 30, offset: ownerBookings.length }).catch(() => null);
+    if (!page) { setError(t('toolRentals.loadingError')); return; }
     setOwnerBookings((prev) => [...prev, ...page]);
     setOwnerHasMore(page.length === 30);
     await loadCancelledExtras(page);
-  }, [ownerBookings.length, loadCancelledExtras]);
+  }, [ownerBookings.length, loadCancelledExtras, t]);
 
   useEffect(() => {
     loadBookings();
@@ -269,11 +289,12 @@ const MyBookingsPageContent = () => {
     if (!raw || deepLinkHandledRef.current) return;
     const id = parseInt(raw, 10);
     if (!Number.isInteger(id) || id < 1) return;
-    setActiveTab('my-rentals');
+    setNonOwnerTab('my-rentals');
     const clearParams = () => {
       const next = new URLSearchParams(searchParams);
       next.delete('bookingId');
       next.delete('openPayment');
+      if(next.get('tab')==='my-tools')next.delete('tab');
       setSearchParams(next, { replace: true });
     };
     const found = myBookings.find((b) => b.id === id);
@@ -305,12 +326,18 @@ const MyBookingsPageContent = () => {
       setLoading(true);
       setError(null);
 
-      const [myRentals, toolBookings, hbResponse, sponsorships] = await Promise.all([
-        toolRentalsApi.getMyBookings({ limit: 30 }).catch(() => []),
-        toolRentalsApi.getBookingsByOwner({ limit: 30 }).catch(() => []),
-        api.get('/bookings').catch(() => ({ data: { data: [] } })),
-        listMySponsorships().catch(() => []),
+      const settled = await Promise.allSettled([
+        toolRentalsApi.getMyBookings({ limit: 30 }),
+        toolRentalsApi.getBookingsByOwner({ limit: 30 }),
+        api.get('/bookings'),
+        listMySponsorships(),
       ]);
+      const [myRentals, toolBookings, hbResponse, sponsorships] = settled.map(
+        (r, i) => (r.status === 'fulfilled' ? r.value : (i === 2 ? { data: { data: [] } } : [])),
+      );
+      if (settled.some((r) => r.status === 'rejected')) {
+        setError(t('toolRentals.loadingError'));
+      }
 
       setMyBookings(myRentals);
       setMyHasMore(myRentals.length === 30);
@@ -1742,25 +1769,25 @@ const MyBookingsPageContent = () => {
         {/* Tabs */}
         <div className="my-bookings-tabs">
           <button
-            onClick={() => setActiveTab('helper-bookings')}
+            onClick={() => selectBookingTab('helper-bookings')}
             className={`my-bookings-tab ${activeTab === 'helper-bookings' ? 'active' : ''}`} data-track="ui.5655b990ea.15"
           >
             {t('booking.tabTitle') || 'Service Bookings'} ({helperBookingsCount})
           </button>
           <button
-            onClick={() => setActiveTab('my-rentals')}
+            onClick={() => selectBookingTab('my-rentals')}
             className={`my-bookings-tab ${activeTab === 'my-rentals' ? 'active' : ''}`} data-track="ui.5655b990ea.16"
           >
             {t('toolRentals.toolsRented') || 'Tools I Rented'} ({myRentalsCount})
           </button>
           <button
-            onClick={() => setActiveTab('my-tools')}
+            onClick={() => selectBookingTab('my-tools')}
             className={`my-bookings-tab ${activeTab === 'my-tools' ? 'active' : ''}`} data-track="ui.5655b990ea.17"
           >
             {t('toolRentals.toolsLent') || 'My Tools Rented'} ({myToolsCount})
           </button>
           <button
-            onClick={() => setActiveTab('my-sponsorships')}
+            onClick={() => selectBookingTab('my-sponsorships')}
             className={`my-bookings-tab ${activeTab === 'my-sponsorships' ? 'active' : ''}`} data-track="ui.5655b990ea.18"
           >
             {t('myBookings.sponsorshipsTab') || 'My Sponsorships'} ({mySponsorships.length})

@@ -11,6 +11,7 @@
  */
 
 const { marker, agreementName, personaById } = require('./personas.cjs');
+const { writeEvidence } = require('./evidence.cjs');
 const { assertSafeBaseUrl } = require('./guard.cjs');
 const { scenariosForGroups, groupForSlot, validateScenarios } = require('./scenarios.cjs');
 
@@ -35,7 +36,12 @@ class PersonaSession {
   }
 
   async request(baseUrl, method, path, body) {
-    const headers = { 'x-oxsteed-client': 'native', accept: 'application/json' };
+    const headers = {
+      'x-oxsteed-client': 'native',
+      accept: 'application/json',
+      // D-2534: each persona carries one of the five locales.
+      'accept-language': personaById(this.personaId).locale || 'en',
+    };
     if (this.accessToken) headers.authorization = `Bearer ${this.accessToken}`;
     if (this.cookies.size > 0) {
       headers.cookie = [...this.cookies.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
@@ -105,9 +111,38 @@ function moneyFingerprint(json) {
   return fields;
 }
 
-async function evaluateScenario({ scenario, session, baseUrl, runId, manifestByPersona }) {
+// Path templates resolve from the seed manifest ids. A missing id is
+// a scenario failure with the reason named, never a silent skip: the
+// seed leg that should have produced it is part of the audit.
+function resolvePath(scenario, manifest) {
+  const ids = manifest.ids || {};
+  let missing = null;
+  const path = String(scenario.path).replace(/\{([^}]+)\}/g, (whole, token) => {
+    let value = null;
+    if (token === 'runMarker') value = encodeURIComponent(marker(manifest.runId));
+    else if (token === 'restaurantId') value = ids.restaurantId;
+    else if (token === 'stationId') value = ids.stationId;
+    else if (token.startsWith('notification:')) value = ids.notificationIds?.[token.slice(13)];
+    else if (token.startsWith('businessId:')) value = ids.businessIds?.[token.slice(11)];
+    if (value === null || value === undefined || value === '') { missing = token; return whole; }
+    return encodeURIComponent(String(value));
+  });
+  return { path, missing };
+}
+
+async function evaluateScenario({ scenario, session, baseUrl, runId, manifestByPersona, manifest }) {
   const failures = [];
-  const res = await session.request(baseUrl, scenario.method, scenario.path);
+  const { path, missing } = resolvePath(scenario, manifest || { runId });
+  if (missing) {
+    return {
+      id: scenario.id, group: scenario.group, actor: scenario.actor,
+      method: scenario.method, path: scenario.path, status: null,
+      pass: false,
+      failures: [`seed manifest missing {${missing}}; seed leg did not produce it`],
+      note: scenario.note,
+    };
+  }
+  const res = await session.request(baseUrl, scenario.method, path);
   const expect = scenario.expect;
 
   if (!expect.statusIn.includes(res.status)) {
@@ -117,8 +152,20 @@ async function evaluateScenario({ scenario, session, baseUrl, runId, manifestByP
     const expected = manifestByPersona[scenario.actor];
     const actualId = res.json?.user?.id || res.json?.id || null;
     const actualEmail = res.json?.user?.email || res.json?.email || null;
-    if (expected && actualId !== expected.userId && actualEmail !== expected.email) {
-      failures.push(`identity mismatch: session for ${scenario.actor} resolved to ${actualEmail || actualId || 'unknown'}`);
+    // Both identifiers must match when present; one matching field
+    // must not mask the other pointing at a different account.
+    if (expected && ((actualId && actualId !== expected.userId)
+        || (actualEmail && actualEmail !== expected.email)
+        || (!actualId && !actualEmail))) {
+      failures.push(`identity mismatch: session for ${scenario.actor} resolved to a different account`);
+    }
+    if (expect.localeIsActor && res.status === 200) {
+      const actualLocale = res.json?.user?.preferred_language
+        || res.json?.preferred_language || null;
+      const expectedLocale = personaById(scenario.actor).locale;
+      if (actualLocale && actualLocale !== expectedLocale) {
+        failures.push(`locale mismatch: ${scenario.actor} seeded ${expectedLocale}, session reports ${actualLocale}`);
+      }
     }
   }
   if (expect.bodyContainsRunMarker && !res.text.includes(marker(runId))) {
@@ -141,7 +188,7 @@ async function evaluateScenario({ scenario, session, baseUrl, runId, manifestByP
   }
   if (expect.moneyUnchanged && res.status === 200) {
     const before = moneyFingerprint(res.json);
-    const again = await session.request(baseUrl, 'GET', scenario.path);
+    const again = await session.request(baseUrl, 'GET', path);
     const after = moneyFingerprint(again.json);
     if (JSON.stringify(before) !== JSON.stringify(after)) {
       failures.push(`money fields changed across read-only requests: ${JSON.stringify(before)} -> ${JSON.stringify(after)}`);
@@ -153,7 +200,7 @@ async function evaluateScenario({ scenario, session, baseUrl, runId, manifestByP
     group: scenario.group,
     actor: scenario.actor,
     method: scenario.method,
-    path: scenario.path,
+    path,
     status: res.status,
     pass: failures.length === 0,
     failures,
@@ -183,6 +230,7 @@ async function runMatrix({
       throw new Error(`scenario ${s.id} is a mutation; pass --allow-mutations against a local/test target`);
     }
   }
+  const runStartedAt = new Date().toISOString();
   const cleanBase = String(baseUrl).replace(/\/$/, '');
   const manifestByPersona = Object.fromEntries(
     (manifest.personas || []).map((p) => [p.personaId, p]),
@@ -220,17 +268,19 @@ async function runMatrix({
       continue;
     }
     results.push(await evaluateScenario({
-      scenario, session, baseUrl: cleanBase, runId: manifest.runId, manifestByPersona,
+      scenario, session, baseUrl: cleanBase, runId: manifest.runId, manifestByPersona, manifest,
     }));
   }
 
   const passed = results.filter((r) => r.pass).length;
+  const startedAt = runStartedAt;
   return {
     runId: manifest.runId,
     baseUrl: cleanBase,
     liveTarget: target.live,
     groups: groups && groups.length > 0 ? groups : 'all',
-    startedAt: new Date().toISOString(),
+    startedAt,
+    finishedAt: new Date().toISOString(),
     loginFailures,
     summary: { total: results.length, passed, failed: results.length - passed },
     results,
@@ -249,7 +299,7 @@ async function cli(argv) {
   const manifestPath = arg('--manifest');
   const baseUrl = arg('--base-url') || process.env.PERSONA_MATRIX_BASE_URL;
   if (!manifestPath || !baseUrl) {
-    throw new Error('Usage: node scripts/persona-matrix/runner.cjs --manifest <path> --base-url <url> [--group <name>] [--allow-mutations]');
+    throw new Error('Usage: node scripts/persona-matrix/runner.cjs --manifest <path> --base-url <url> [--group <name>] [--evidence-dir <dir>] [--allow-mutations]');
   }
   const manifest = JSON.parse(require('fs').readFileSync(manifestPath, 'utf8'));
   const group = arg('--group');
@@ -259,6 +309,11 @@ async function cli(argv) {
     groups: group ? [group] : null,
     allowMutations: argv.includes('--allow-mutations'),
   });
+  const evidenceDir = arg('--evidence-dir');
+  if (evidenceDir) {
+    const { jsonPath, markdownPath } = writeEvidence(report, evidenceDir);
+    console.error(`Evidence: ${jsonPath} and ${markdownPath}`);
+  }
   console.log(JSON.stringify(report, null, 2));
   if (report.summary.failed > 0) process.exit(1);
 }
@@ -270,4 +325,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { PersonaSession, runMatrix, containsPersonaProbe, moneyFingerprint };
+module.exports = { PersonaSession, runMatrix, containsPersonaProbe, moneyFingerprint, resolvePath };

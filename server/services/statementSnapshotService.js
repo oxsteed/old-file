@@ -609,14 +609,14 @@ async function snapshotApprovalsByIssuanceKey(issuanceKeys) {
 }
 
 // Deterministic issuance key for a credit archive document (oxsteed /
-// restaurant): the same key freezeSnapshot parses. The account id is the
-// BIGINT wallet account; the customer id is the statement recipient.
+// restaurant): freezeSnapshot uses the restaurant ID for restaurant wallets.
 function issuanceKeyForCreditDocument(document) {
   const from = document.period_from instanceof Date
     ? document.period_from.toISOString().slice(0, 10) : String(document.period_from).slice(0, 10);
   const to = document.period_to instanceof Date
     ? document.period_to.toISOString().slice(0, 10) : String(document.period_to).slice(0, 10);
-  return `stmt:v1:${document.product}:${Number(document.account_id)}:${String(document.currency_code).toUpperCase()}:${from}:${to}:${String(document.customer_id).toLowerCase()}`;
+  const account = document.product === 'restaurant' ? document.restaurant_id : document.account_id;
+  return `stmt:v1:${document.product}:${Number(account)}:${String(document.currency_code).toUpperCase()}:${from}:${to}:${String(document.customer_id).toLowerCase()}`;
 }
 
 // Re-sums chunk descriptors against the manifest and asserts structural

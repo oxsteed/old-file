@@ -25,3 +25,57 @@
 .g10d-dir-link { font-size: 0.9rem; font-weight: 600; }
 .g10d-dir-start { background: none; border: none; padding: 0; cursor: pointer; font-size: 0.9rem; font-weight: 600; color: var(--color-primary); }
 
+
+/* Scoped intake layout: keep the services index, but make the form the
+   primary surface and keep the entire workflow reachable on narrow screens. */
+.co-intake.consulting-experience { padding: 0; }
+.co-intake .co-intake-layout { width: min(100%, 1260px); margin-inline: auto; display: grid; grid-template-columns: minmax(215px, 275px) minmax(0, 1fr); gap: 1.5rem; align-items: start; padding: 1.5rem; min-width: 0; }
+.co-intake .consulting-services-panel { width: auto !important; min-width: 0; height: auto !important; max-height: calc(100dvh - 112px); top: 80px !important; padding: 1.25rem !important; border: 1px solid var(--color-border) !important; border-radius: 12px; }
+.co-intake .consulting-services-panel li { font-size: .86rem !important; line-height: 1.5 !important; }
+.co-intake .consulting-form-panel { min-width: 0; padding: 0 !important; }
+.co-intake .co-intake-form { padding: clamp(1rem, 3vw, 2.25rem) !important; box-shadow: none !important; border-radius: 12px !important; }
+.co-intake .co-intake-form h1 { font-size: clamp(1.5rem, 3vw, 2rem) !important; line-height: 1.2; scroll-margin-block: 90px; }
+.co-intake .co-intake-form p, .co-intake .co-intake-form li { overflow-wrap: anywhere; }
+.co-intake .co-intake-progress { margin-block-end: 1rem; padding: 1rem !important; }
+.co-intake .co-intake-step { font-weight: 700; font-size: .875rem; margin-block-end: .75rem; color: var(--color-text); }
+.co-intake .co-intake-mobile-stage { display: none; }
+.co-intake .co-intake-steps { list-style: none; padding: 0; margin: 0 0 1rem; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .5rem; align-items: start; }
+.co-intake .co-intake-steps li { display: flex; flex-direction: column; gap: .35rem; align-items: center; color: var(--color-text-muted); font-size: .78rem; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.co-intake .co-intake-steps li > .co-intake-step-number { display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: 50%; width: 30px; height: 30px; font-weight: 700; }
+.co-intake .co-intake-steps li[aria-current="step"] { font-weight: 700; color: var(--color-text); }
+.co-intake .co-intake-steps li[aria-current="step"] > .co-intake-step-number { background: var(--co-action); border-color: var(--co-action); color: white; }
+.co-intake .co-intake-steps li[data-complete="true"] > .co-intake-step-number { background: var(--color-surface); border-color: var(--color-primary); color: var(--color-text); }
+.co-intake .g10d-dir { border-block-end: 1px solid var(--color-border); padding-block-end: 1.25rem; }
+.co-intake .g10d-dir-list { max-height: min(440px, 55vh); overflow: auto; padding: .125rem; }
+.co-intake .g10d-dir-actions { gap: .5rem; }
+.co-intake .g10d-dir-actions :is(button,a), .co-intake .g10d-dir-name { min-height: 44px; display: inline-flex; align-items: center; line-height: 1.3; }
+.co-intake .g10d-dir-actions :is(button,a) { border: 1px solid var(--color-border); border-radius: 8px; padding: .55rem .75rem; color: var(--color-text); }
+.co-intake .g10d-dir-start { background: var(--co-action) !important; color: white !important; border-color: var(--co-action) !important; }
+.co-intake .co-intake-form :is(input:not([type="checkbox"],[type="radio"]), select, textarea) { min-height: 44px; width: 100%; min-width: 0; font-size: 16px !important; background: var(--color-surface) !important; }
+.co-intake .co-intake-form label:has(input[type="checkbox"],input[type="radio"]) { min-height: 44px; }
+.co-intake .co-intake-form input:is([type="checkbox"],[type="radio"]) { flex-shrink: 0; accent-color: var(--co-action); }
+.co-intake .co-intake-form div[style*="display: flex"] { flex-wrap: wrap; }
+.co-intake .co-intake-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .75rem; margin-block-start: 1.5rem; padding-block-start: 1.25rem; border-block-start: 1px solid var(--color-border); }
+.co-intake .co-intake-actions button { min-height: 44px; border-radius: 8px !important; padding: .75rem 1rem !important; }
+.co-intake .co-intake-actions button.co-primary { background: var(--co-action) !important; border: 1px solid var(--co-action) !important; }
+.co-intake .co-intake-package { display: block; min-width: 0; overflow-wrap: anywhere; padding: 1.25rem !important; }
+.co-intake .co-intake-package:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 3px; }
+.co-intake .co-intake-package input { margin-block-end: .75rem; width: 20px; height: 20px; }
+.co-intake .co-intake-note { font-size: .875rem; color: var(--color-text-muted); padding-block: .75rem; }
+.co-intake .co-intake-form fieldset { min-width: 0; }
+@media (max-width: 900px) {
+  .co-intake .co-intake-layout { grid-template-columns: minmax(0,1fr); padding: 1rem; }
+  .co-intake .consulting-services-panel { display: none !important; }
+}
+@media (max-width: 480px) {
+  .co-intake .co-intake-layout { padding: .75rem; gap: .75rem; }
+  .co-intake .co-intake-steps { grid-template-columns: repeat(5,minmax(0,1fr)); gap: .25rem; }
+  .co-intake .co-intake-mobile-stage { display: inline; overflow-wrap: anywhere; }
+  .co-intake .co-intake-steps li { font-size: .8rem; position: relative; }
+  .co-intake .co-intake-step-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .co-intake .co-intake-form div[style*="grid-template-columns: 1fr 1fr"] { grid-template-columns: minmax(0,1fr) !important; }
+  .co-intake .co-intake-actions > button { flex: 1 1 auto; }
+  .co-intake .co-intake-actions .co-primary { flex-basis: 100%; }
+}
+.co-intake-fields { min-width: 0; border: 0; padding: 0; margin: 0; }
+.co-intake .g10d-dir { border-block-start: 1px solid var(--color-border); border-block-end: 0; padding-block: 1.25rem 0; margin-block: 1.25rem 0; }

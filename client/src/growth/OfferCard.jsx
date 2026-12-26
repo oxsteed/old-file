@@ -71,7 +71,7 @@ export default function OfferCard() {
   if (!offer) return <OfferPushPrompt />;
   if (hidden)
     return thanks ? (
-      <p className="mx-auto w-full max-w-2xl p-4 text-sm text-gray-600 dark:text-gray-300">
+      <p className="mx-auto w-full max-w-2xl p-4 text-sm text-fg-gray dark:text-gray-300">
         {t("growthInsights.feedbackRecorded")}
       </p>
     ) : null;
@@ -97,7 +97,7 @@ export default function OfferCard() {
       data-track-private
     >
       <div className="flex items-start justify-between gap-3">
-        <h2 className="text-sm font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+        <h2 className="text-sm font-medium uppercase tracking-wide text-fg-gray-muted dark:text-gray-400">
           {t("growthInsights.offersForYou")}
         </h2>
         <button
@@ -137,13 +137,13 @@ export default function OfferCard() {
       <h3 className="mt-1 text-lg font-semibold">{copy.title}</h3>
       <p className="mt-1 whitespace-pre-line text-sm">{copy.body}</p>
       {copy.disclosure && (
-        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+        <p className="mt-2 text-xs text-fg-gray-muted dark:text-gray-400">
           {copy.disclosure}
         </p>
       )}
       <Link
         to={`/offers/${offer.id}`}
-        className="mt-4 inline-block rounded bg-orange-700 px-4 py-2 text-white"
+        className="mt-4 inline-block rounded bg-solid-orange px-4 py-2 text-on-solid"
       >
         {copy.button}
       </Link>

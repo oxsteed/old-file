@@ -110,3 +110,10 @@ test('merges restaurant pages in order without duplicate or invalid records', ()
     ],
   );
 });
+
+// D-3221 restaurants live: no env leak, no 0.0km.
+test('no NEXT_PUBLIC key leak and distance truth', () => {
+  const src = readFileSync(new URL('../src/pages/food/FoodHomePage.jsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(src, /NEXT_PUBLIC|API_KEY/);
+  assert.match(src, /distance_km\) >= 0\.1/);
+});

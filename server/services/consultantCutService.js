@@ -22,6 +22,11 @@
 const { readSettingRaw } = require('./platformSettingsCache');
 
 const CUT_FLOOR_SETTING_KEY = 'consultant_oxsteed_cut_floor_bps';
+// Default OxSteed cut for a consultant with no stored cut: the pricing
+// registry consulting rule, so the public page and the money path agree.
+function defaultCutBps() {
+  return require('../pricing/pricingRegistry').currentRule('consulting', { currency: 'USD' }).rateBps ?? 2000;
+}
 const DEFAULT_CUT_FLOOR_BPS = 1000;
 
 // G10-8 residual (Dec 6 audit, item 13): the other two self-set money
@@ -151,6 +156,7 @@ async function listPendingCutRequests(client) {
 
 module.exports = {
   CUT_FLOOR_SETTING_KEY,
+  defaultCutBps,
   DEFAULT_CUT_FLOOR_BPS,
   MIN_PACKAGE_PRICE_FLOOR_SETTING_KEY,
   DEFAULT_MIN_PACKAGE_PRICE_FLOOR_CENTS,

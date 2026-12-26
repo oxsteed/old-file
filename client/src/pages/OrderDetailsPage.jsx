@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -31,6 +32,10 @@ import {
   updateFoodOrderReview,
 } from '../api/food';
 import './OrderDetailsPage.css';
+import '../styles/FoodExperience.css';
+import './FoodOrderJourney.css';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import { formatMinorUnits } from './food/foodShared';
 
 const STATUS_GROUPS = {
   positive: new Set(['paid', 'ready', 'completed', 'delivered', 'picked_up']),
@@ -64,8 +69,12 @@ function itemName(item, t) {
   return item.name || item.itemName || t('food.order.yourOrder');
 }
 
+function displayOrderMoney(amount, options) {
+  return options.food ? formatMinorUnits(amount, options.currency, options.locale) : formatCents(amount, { currency: options.currency });
+}
+
 function itemTotal(item, currencyOptions) {
-  return formatCents(
+  return displayOrderMoney(
     item.total_price_cents ?? item.lineTotalCents ?? (Number(item.unit_price_cents || 0) * Number(item.quantity || 0)),
     currencyOptions,
   );
@@ -75,7 +84,7 @@ function itemUnitPrice(item, currencyOptions) {
   const unitPrice = item.unit_price_cents ?? (
     Number(item.lineTotalCents || item.total_price_cents || 0) / Math.max(Number(item.quantity || 1), 1)
   );
-  return formatCents(unitPrice, currencyOptions);
+  return displayOrderMoney(unitPrice, currencyOptions);
 }
 
 function addressText(address) {
@@ -110,20 +119,25 @@ function SummaryCard({ icon: Icon, label, value, detail, tone = '' }) {
 }
 
 export default function OrderDetailsPage() {
+  const {user}=useAuth();const params=useParams(),location=useLocation();
+  const food=location.pathname.startsWith('/food/orders/');
   return (
     <OrderErrorBoundary componentNameKey="orderErrorBoundary.componentNames.orderDetails">
-      <OrderDetailsPageContent />
+      <OrderDetailsPageContent key={food?JSON.stringify([user?.id||null,params.orderId||params.id]):'marketplace'} />
     </OrderErrorBoundary>
   );
 }
 
 function OrderDetailsPageContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const params = useParams();
   const orderId = params.orderId || params.id;
   const navigate = useNavigate();
   const location = useLocation();
   const isFoodOrder = location.pathname.startsWith('/food/orders/');
+  const {user}=useAuth();
+  const foodAlive=useRef(true),foodReadSeq=useRef(0),previewSeq=useRef(0),cancelLock=useRef(false),cancelKey=useRef(null),cancelDialog=useRef(null);
+  useEffect(()=>{foodAlive.current=true;return()=>{foodAlive.current=false;++foodReadSeq.current;++previewSeq.current;};},[]);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -159,19 +173,21 @@ function OrderDetailsPageContent() {
   const [disputeError, setDisputeError] = useState(null);
 
   const loadOrder = async () => {
+    const seq=++foodReadSeq.current;
+    const current=()=>!isFoodOrder||(foodAlive.current&&seq===foodReadSeq.current);
     try {
       setLoading(true);
       setError(null);
       if (isFoodOrder) {
-        setOrder(await getFoodOrder(orderId));
+        const next=await getFoodOrder(orderId);if(!current())return;if(!next||String(next.id)!==String(orderId))throw Error('Order unavailable');setOrder(next);
       } else {
         const response = await api.get(`/orders/${orderId}`);
         setOrder(response.data.data);
       }
     } catch (err) {
-      setError(err.response?.data?.error || t('orders.loadError', { defaultValue: 'Failed to load order' }));
+      if(current())setError(err.response?.data?.error || t('orders.loadError'));
     } finally {
-      setLoading(false);
+      if(current())setLoading(false);
     }
   };
 
@@ -183,7 +199,13 @@ function OrderDetailsPageContent() {
   const FOOD_CANCELLABLE_STATUSES = ['received', 'accepted', 'preparing', 'ready'];
   const canCancelFood = isFoodOrder && order && FOOD_CANCELLABLE_STATUSES.includes(String(order.status || '').toLowerCase());
 
+  const closeFoodCancel=()=>{
+    if(cancelLock.current)return;
+    ++previewSeq.current;setCancelOpen(false);
+  };
   const openFoodCancel = async () => {
+    if(!canCancelFood||cancelLock.current||!foodAlive.current)return;
+    const seq=++previewSeq.current;
     setCancelOpen(true);
     setCancelPreview(null);
     setCancelPreviewError(null);
@@ -191,29 +213,60 @@ function OrderDetailsPageContent() {
     setCancelError(null);
     setCancelPreviewLoading(true);
     try {
-      setCancelPreview(await getFoodCancelPreview(orderId));
+      const preview=await getFoodCancelPreview(orderId);
+      if(!foodAlive.current||seq!==previewSeq.current)return;
+      const minor=value=>(typeof value==='number'||(typeof value==='string'&&/^\d+$/.test(value)))&&Number.isSafeInteger(Number(value))&&Number(value)>=0;
+      if(String(preview?.orderId)!==String(orderId)||preview?.currencyCode!==order.currency_code||
+        typeof preview?.cancellable!=='boolean'||typeof preview?.requiresRestaurantConsent!=='boolean'||
+        !['totalCents','refundCents','bonusRefundCents','prepCancelFeeCents'].every(key=>minor(preview[key])))throw Error(t('foodAcceptance.cancelPreviewUnavailable'));
+      setCancelPreview(preview);
     } catch (err) {
-      setCancelPreviewError(err.response?.data?.error || err.message || t('orders.cancelError'));
+      if(foodAlive.current&&seq===previewSeq.current)setCancelPreviewError(typeof err.response?.data?.error==='string'?err.response.data.error:err.response?.data?.error?.message||err.message||t('orders.cancelError'));
     } finally {
-      setCancelPreviewLoading(false);
+      if(foodAlive.current&&seq===previewSeq.current)setCancelPreviewLoading(false);
     }
   };
 
   const confirmFoodCancel = async () => {
-    if (cancelLoading) return;
-    setCancelLoading(true);
-    setCancelError(null);
+    if(cancelLock.current||!foodAlive.current||!canCancelFood||!cancelPreview?.cancellable||
+      cancelPreview.requiresRestaurantConsent||String(cancelPreview.orderId)!==String(orderId)||
+      cancelPreview.currencyCode!==order.currency_code||cancelPreview.status!==order.status)return;
+    cancelLock.current=true;setCancelLoading(true);setCancelError(null);
+    const storageKey='oxs:food-cancel-intent:'+JSON.stringify([user?.id||null,String(orderId)]);
     try {
-      const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const result = await cancelFoodOrder(orderId, {}, idempotencyKey);
+      // An ambiguous response must retry the identical unchanged cancel
+      // action; the tab-scoped key never authorizes a different actor/order.
+      if(!cancelKey.current){try{cancelKey.current=sessionStorage.getItem(storageKey);}catch{}}
+      if(!cancelKey.current){cancelKey.current=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;try{sessionStorage.setItem(storageKey,cancelKey.current);}catch{}}
+      const result=await cancelFoodOrder(orderId,{},cancelKey.current);
+      if(!foodAlive.current)return;
+      if(!result?.order||String(result.order.id)!==String(orderId)||result.order.status!=='cancelled')throw Error(t('orders.cancelError'));
       setCancelResult(result);
+      cancelKey.current=null;try{sessionStorage.removeItem(storageKey);}catch{}
       await loadOrder();
     } catch (err) {
-      setCancelError(err.response?.data?.error || err.message || t('orders.cancelError'));
+      if(foodAlive.current)setCancelError(typeof err.response?.data?.error==='string'?err.response.data.error:err.response?.data?.error?.message||err.message||t('orders.cancelError'));
     } finally {
-      setCancelLoading(false);
+      cancelLock.current=false;if(foodAlive.current)setCancelLoading(false);
     }
   };
+  useEffect(()=>{
+    if(!cancelOpen||!isFoodOrder||loading)return;
+    const panel=cancelDialog.current,opener=document.activeElement;if(!panel)return;
+    panel.focus({preventScroll:true});
+    const listener=e=>{
+      if(e.key==='Escape'){e.preventDefault();if(!cancelLock.current)closeFoodCancel();return;}
+      if(e.key!=='Tab')return;
+      const nodes=[...panel.querySelectorAll('button:not([disabled]),a[href]')].filter(el=>el.getClientRects().length>0);
+      const first=nodes[0],last=nodes.at(-1),active=document.activeElement;
+      if(!nodes.length){e.preventDefault();return;}
+      if(active===panel||!panel.contains(active)){e.preventDefault();(e.shiftKey?last:first).focus();}
+      else if(e.shiftKey&&active===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',listener);
+    return()=>{document.removeEventListener('keydown',listener);if(opener?.isConnected)opener.focus({preventScroll:true});};
+  },[cancelOpen,isFoodOrder,loading]);
 
   useEffect(() => {
     if (order?.review) {
@@ -282,7 +335,7 @@ function OrderDetailsPageContent() {
       setDisputeSending(false);
     }
   };
-  const currencyOptions = { currency: order?.currency_code || order?.currency || 'USD' };
+  const currencyOptions = { currency: order?.currency_code || order?.currency || 'USD', food: isFoodOrder, locale: i18n.resolvedLanguage || i18n.language };
   const supportUrl = isFoodOrder && order
     ? `/support?orderId=${order.id}${order.tracking_token ? `&token=${order.tracking_token}` : ''}`
     : `/support?orderId=${orderId}`;
@@ -292,7 +345,7 @@ function OrderDetailsPageContent() {
     setHelpSending(true);
     try {
       const context = isFoodOrder && order
-        ? `Order #${order.id} (${order.restaurant_name || 'restaurant'}) - Status: ${order.status}, Total: ${formatCents(order.total_cents, currencyOptions)}. Items: ${(order.items || []).map(i => `${i.quantity}x ${i.item_name || i.name}`).join(', ')}`
+        ? `Order #${order.id} (${order.restaurant_name || 'restaurant'}) - Status: ${order.status}, Total: ${displayOrderMoney(order.total_cents, currencyOptions)}. Items: ${(order.items || []).map(i => `${i.quantity}x ${i.item_name || i.name}`).join(', ')}`
         : `Order #${orderId}`;
       await api.post('/support/public/conversations', {
         message: `[${context}] ${helpMessage.trim()}`,
@@ -349,23 +402,25 @@ function OrderDetailsPageContent() {
 
   useEffect(() => {
     if (!isFoodOrder || !orderId || ['completed','delivered','cancelled','canceled','refunded','picked_up'].includes(order?.status)) return undefined;
+    let active=true;
     const interval = setInterval(async () => {
       if (document.visibilityState === 'hidden') return;
       try {
         const updated = await getFoodOrder(orderId);
+        if(!active||!foodAlive.current||String(updated?.id)!==String(orderId)||cancelLock.current)return;
         setLiveStatus(updated.status);
         if (updated.status !== order?.status) setOrder(updated);
       } catch {
         // The page keeps the last known state when a background refresh fails.
       }
     }, 30000);
-    return () => clearInterval(interval);
+    return () => {active=false;clearInterval(interval);};
   }, [isFoodOrder, orderId, order?.status]);
 
   if (loading) {
     return (
       <PageShell>
-        <div className="order-details-page">
+        <div className={`order-details-page${isFoodOrder ? ' food-experience' : ''}`}>
           <div className="order-details-wrap">
             <div className="order-details-skeleton order-details-skeleton-back" />
             <div className="order-details-skeleton order-details-skeleton-hero" />
@@ -380,7 +435,7 @@ function OrderDetailsPageContent() {
   if (error || !order) {
     return (
       <PageShell>
-        <div className="order-details-page">
+        <div className={`order-details-page${isFoodOrder ? ' food-experience' : ''}`}>
           <div className="order-details-wrap order-details-centered-state">
             <XCircle size={42} aria-hidden="true" />
             <p className="order-details-kicker">{t('common.error')}</p>
@@ -414,7 +469,7 @@ function OrderDetailsPageContent() {
   return (
     <PageShell>
       <PageMeta title={`${t('orders.order')} #${orderId}`} />
-      <div className="order-details-page">
+      <div className={`order-details-page${isFoodOrder ? ' food-experience' : ''}`}>
         <div className="order-details-wrap">
           <div className="order-details-topbar">
             <button type="button" className="order-details-back" onClick={handleBackToOrders} data-track="ui.74ee342991.3"><ArrowLeft size={16} /> {t('orders.backToOrders')}</button>
@@ -424,7 +479,8 @@ function OrderDetailsPageContent() {
           <header className="order-details-hero">
             <div>
               <p className="orders-kicker">{isFoodOrder ? t('orders.foodKicker') : t('orders.order')}</p>
-              <h1>{order.restaurant_name ? `${order.restaurant_name} · ` : ''}{t('orders.order')} #{order.id}</h1>
+              {isFoodOrder && <TenantIdentity name={order.restaurant_name} logoUrl={order.restaurant_logo_url} fallbackName={t('orders.restaurantOrder')} headingLevel={null} size="md" />}
+              <h1>{!isFoodOrder && order.restaurant_name ? `${order.restaurant_name} · ` : ''}{t('orders.order')} #{order.id}</h1>
               <p>{t('orders.placedOn')} {formatDateTime(order.created_at, { month: 'long' })}</p>
             </div>
             <div className={`order-details-status tone-${statusTone(effectiveStatus)}`}>
@@ -435,17 +491,17 @@ function OrderDetailsPageContent() {
 
           {error && <div role="alert" className="order-details-alert"><XCircle size={17} /> {error}<button type="button" onClick={loadOrder} data-track="ui.74ee342991.5">{t('common.tryAgain')}</button></div>}
 
-          <section className="order-details-summary" aria-label={t('orders.summaryAriaLabel', { defaultValue: 'Order summary' })}>
-            <SummaryCard icon={ShoppingBag} label={t('orders.items')} value={totalItems || '—'} detail={`${items.length} ${items.length === 1 ? 'line item' : 'line items'}`} />
-            <SummaryCard icon={CreditCard} label={t('checkout.total')} value={formatCents(order.total_cents, currencyOptions)} detail={paymentMethodLabel} tone="accent" />
-            <SummaryCard icon={MapPin} label={t('orders.fulfillment', { defaultValue: 'Fulfillment' })} value={String(fulfillment).replace(/_/g, ' ')} detail={order.queue_number ? `${t('orders.orderNumber', { defaultValue: 'Order number' })} ${order.queue_number}` : t('orders.notSet', { defaultValue: 'Not set' })} />
-            <SummaryCard icon={CalendarClock} label={t('orders.date')} value={formatDateTime(order.created_at, { month: 'short', day: 'numeric' })} detail={order.updated_at ? `${t('orders.updated', { defaultValue: 'Updated' })} ${formatDateTime(order.updated_at)}` : ''} />
+          <section className="order-details-summary" aria-label={t('orders.summaryAriaLabel')}>
+            <SummaryCard icon={ShoppingBag} label={t('orders.items')} value={totalItems || '—'} detail={isFoodOrder ? undefined : `${items.length} ${items.length === 1 ? 'line item' : 'line items'}`} />
+            <SummaryCard icon={CreditCard} label={t('checkout.total')} value={displayOrderMoney(order.total_cents, currencyOptions)} detail={paymentMethodLabel} tone="accent" />
+            <SummaryCard icon={MapPin} label={t('orders.fulfillment')} value={String(fulfillment).replace(/_/g, ' ')} detail={order.queue_number ? `${t('orders.orderNumber')} ${order.queue_number}` : t('orders.notSet')} />
+            <SummaryCard icon={CalendarClock} label={t('orders.date')} value={formatDateTime(order.created_at, { month: 'short', day: 'numeric' })} detail={order.updated_at ? `${t('orders.updated')} ${formatDateTime(order.updated_at)}` : ''} />
           </section>
 
           <div className="order-details-grid">
             <main className="order-details-main">
               <section className="order-details-card">
-                <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.items')}</p><h2>{t('orders.orderItems', { defaultValue: 'Your order' })}</h2></div><span>{totalItems} {t('orders.items')}</span></div>
+                <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.items')}</p><h2>{t('orders.orderItems')}</h2></div><span>{totalItems} {t('orders.items')}</span></div>
                 <div className="order-details-items">
                   {items.length ? items.map((item) => (
                     <div key={item.id || `${itemName(item, t)}-${item.quantity}`} className="order-details-item">
@@ -458,9 +514,29 @@ function OrderDetailsPageContent() {
                       </div>
                       <b>{itemTotal(item, currencyOptions)}</b>
                     </div>
-                  )) : <div className="order-details-empty-inline"><Package size={24} /><p>{t('orders.noItems', { defaultValue: 'No items were recorded for this order.' })}</p></div>}
+                  )) : <div className="order-details-empty-inline"><Package size={24} /><p>{t('orders.noItems')}</p></div>}
                 </div>
               </section>
+
+              {Array.isArray(order.suborders) && order.suborders.length > 0 && (
+                <section className="order-details-card">
+                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.subordersTitle')}</p><h2>{t('orders.subordersTitle')}</h2></div><span>{order.suborders.length}</span></div>
+                  <div className="order-details-lines">
+                    {order.suborders.map((sub) => (
+                      <DetailLine key={sub.id} icon={Package} label={sub.seller_business_name || t('orders.suborderSeller')}>
+                        {displayOrderMoney(sub.total_cents, currencyOptions)}
+                        {Number(sub.credit_paid_minor) > 0
+                          ? ` · ${t('orders.creditAllocation')}: ${displayOrderMoney(sub.credit_paid_minor, currencyOptions)}`
+                          : ''}
+                        {` · ${statusText(sub.status, t)}`}
+                      </DetailLine>
+                    ))}
+                    {order.manual_payment && (
+                      <p role="note">{t('orders.manualNotGuaranteed')}</p>
+                    )}
+                  </div>
+                </section>
+              )}
 
               {isFoodOrder && String(order.status || '').toLowerCase() === 'completed' && (
                 <section className="order-details-card">
@@ -509,13 +585,13 @@ function OrderDetailsPageContent() {
 
               {(address || order.table_label || order.fulfillment_type) && (
                 <section className="order-details-card">
-                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.fulfillment', { defaultValue: 'Fulfillment' })}</p><h2>{t('orders.deliveryDetails', { defaultValue: 'Where and how' })}</h2></div></div>
+                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.fulfillment')}</p><h2>{t('orders.deliveryDetails')}</h2></div></div>
                   <div className="order-details-lines">
-                    <DetailLine icon={MapPin} label={t('orders.fulfillment', { defaultValue: 'Fulfillment' })}>{String(fulfillment).replace(/_/g, ' ')}</DetailLine>
+                    <DetailLine icon={MapPin} label={t('orders.fulfillment')}>{String(fulfillment).replace(/_/g, ' ')}</DetailLine>
                     {address && <DetailLine icon={MapPin} label={t('orders.shippingAddress')}>{address}</DetailLine>}
                     {deliveryInstructions && <DetailLine icon={MapPin} label={t('orders.deliveryInstructions')}>{deliveryInstructions}</DetailLine>}
-                    {order.table_label && <DetailLine icon={Ticket} label={t('food.order.table', { defaultValue: 'Table' })}>{order.table_label}</DetailLine>}
-                    {order.queue_number && <DetailLine icon={Package} label={t('orders.orderNumber', { defaultValue: 'Order number' })}>#{order.queue_number}</DetailLine>}
+                    {order.table_label && <DetailLine icon={Ticket} label={t('food.order.table')}>{order.table_label}</DetailLine>}
+                    {order.queue_number && <DetailLine icon={Package} label={t('orders.orderNumber')}>#{order.queue_number}</DetailLine>}
                   </div>
                 </section>
               )}
@@ -525,19 +601,19 @@ function OrderDetailsPageContent() {
               <section className="order-details-card order-details-price-card">
                 <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.orderSummary')}</p><h2>{t('checkout.total')}</h2></div></div>
                 <dl className="order-details-price-list">
-                  <div><dt>{t('checkout.subtotal')}</dt><dd>{formatCents(order.subtotal_cents, currencyOptions)}</dd></div>
-                  {order.tax_cents > 0 && <div><dt>{t('checkout.tax')}</dt><dd>{formatCents(order.tax_cents, currencyOptions)}</dd></div>}
-                  {(order.shipping_cents > 0 || order.delivery_fee_cents > 0) && <div><dt>{t('orders.shipping')}</dt><dd>{formatCents(order.shipping_cents || order.delivery_fee_cents, currencyOptions)}</dd></div>}
-                  {order.service_fee_cents > 0 && <div><dt>{t('orders.serviceFee')}</dt><dd>{formatCents(order.service_fee_cents, currencyOptions)}</dd></div>}
-                  {order.tip_cents > 0 && <div><dt>{t('orders.tip')}</dt><dd>{formatCents(order.tip_cents, currencyOptions)}</dd></div>}
-                  {order.discount_cents > 0 && <div className="is-discount"><dt>{t('orders.discount')}</dt><dd>-{formatCents(order.discount_cents, currencyOptions)}</dd></div>}
-                  <div className="is-total"><dt>{t('checkout.total')}</dt><dd>{formatCents(order.total_cents, currencyOptions)}</dd></div>
+                  <div><dt>{t('checkout.subtotal')}</dt><dd>{displayOrderMoney(order.subtotal_cents, currencyOptions)}</dd></div>
+                  {order.tax_cents > 0 && <div><dt>{t('checkout.tax')}</dt><dd>{displayOrderMoney(order.tax_cents, currencyOptions)}</dd></div>}
+                  {(order.shipping_cents > 0 || order.delivery_fee_cents > 0) && <div><dt>{t('orders.shipping')}</dt><dd>{displayOrderMoney(order.shipping_cents || order.delivery_fee_cents, currencyOptions)}</dd></div>}
+                  {order.service_fee_cents > 0 && <div><dt>{t('orders.serviceFee')}</dt><dd>{displayOrderMoney(order.service_fee_cents, currencyOptions)}</dd></div>}
+                  {order.tip_cents > 0 && <div><dt>{t('orders.tip')}</dt><dd>{displayOrderMoney(order.tip_cents, currencyOptions)}</dd></div>}
+                  {order.discount_cents > 0 && <div className="is-discount"><dt>{t('orders.discount')}</dt><dd>-{displayOrderMoney(order.discount_cents, currencyOptions)}</dd></div>}
+                  <div className="is-total"><dt>{t('checkout.total')}</dt><dd>{displayOrderMoney(order.total_cents, currencyOptions)}</dd></div>
                 </dl>
               </section>
 
               {(order.transaction || order.payment_method || order.payment_mode || order.payment_status) && (
                 <section className="order-details-card">
-                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.payment')}</p><h2>{t('orders.paymentDetails', { defaultValue: 'Payment details' })}</h2></div></div>
+                  <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.payment')}</p><h2>{t('orders.paymentDetails')}</h2></div></div>
                   <div className="order-details-lines">
                     <DetailLine icon={CreditCard} label={t('orders.paymentMethod')}>{paymentMethodLabel}</DetailLine>
                     {order.payment_status && <DetailLine icon={CheckCircle2} label={t('orders.status')}>{String(order.payment_status).replace(/_/g, ' ')}</DetailLine>}
@@ -548,18 +624,19 @@ function OrderDetailsPageContent() {
 
               <section className="order-details-actions">
                 {canCancelFood && <button type="button" className="orders-btn orders-btn-danger" onClick={openFoodCancel} data-track="ui.74ee342991.18"><XCircle size={16} /> {t('orders.cancelOrder')}</button>}
-                {isFoodOrder && order?.tracking_token && <button type="button" className="orders-btn orders-btn-primary" onClick={() => navigate(`/food/track/${order.tracking_token}`)} data-track="ui.74ee342991.7"><RefreshCw size={16} /> {t('food.order.liveStatus', { defaultValue: 'Track order live' })}</button>}
-                <button type="button" className="orders-btn" onClick={() => setHelpOpen(true)} data-track="ui.74ee342991.8"><HelpCircle size={16} /> {t('orders.getHelp', { defaultValue: 'Get help with this order' })}</button>
-                {isFoodOrder && !['cancelled', 'refunded'].includes(String(order.status || '').toLowerCase()) && <button type="button" className="orders-btn" onClick={handleOrderAgain} data-track="ui.74ee342991.9"><RotateCcw size={16} /> {t('food.restaurant.orderAgain', { defaultValue: 'Order again' })}</button>}
+                {isFoodOrder && order?.tracking_token && <button type="button" className="orders-btn orders-btn-primary" onClick={() => navigate(`/food/track/${order.tracking_token}`)} data-track="ui.74ee342991.7"><RefreshCw size={16} /> {t('food.order.liveStatus')}</button>}
+                <button type="button" className="orders-btn" onClick={() => setHelpOpen(true)} data-track="ui.74ee342991.8"><HelpCircle size={16} /> {t('orders.getHelp')}</button>
+                {isFoodOrder && !['cancelled', 'refunded'].includes(String(order.status || '').toLowerCase()) && <button type="button" className="orders-btn" onClick={handleOrderAgain} data-track="ui.74ee342991.9"><RotateCcw size={16} /> {t('food.restaurant.orderAgain')}</button>}
                 <button type="button" className="orders-btn" onClick={handleBackToOrders} data-track="ui.74ee342991.10"><ArrowLeft size={16} /> {t('orders.backToOrders')}</button>
               </section>
             </aside>
           </div>
+          {isFoodOrder && <PoweredByOxSteed />}
         </div>
       </div>
 
       {helpOpen && (
-        <div className="order-help-overlay" onClick={() => setHelpOpen(false)}>
+        <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={() => setHelpOpen(false)}>
           <div className="order-help-panel" onClick={e => e.stopPropagation()}>
             <div className="order-help-head">
               <h3>{t('orders.helpTitle')}</h3>
@@ -568,7 +645,7 @@ function OrderDetailsPageContent() {
             {isFoodOrder && order && (
               <div className="order-help-context">
                 <p><strong>{t('orders.order')} #{order.id}</strong>{order.restaurant_name ? ` · ${order.restaurant_name}` : ''}</p>
-                <p>{t(`food.status.${order.status}`, order.status)} · {formatCents(order.total_cents, currencyOptions)}</p>
+                <p>{t(`food.status.${order.status}`, order.status)} · {displayOrderMoney(order.total_cents, currencyOptions)}</p>
                 {(order.items || []).length > 0 && (
                   <p className="order-help-items">{(order.items || []).map(i => `${i.quantity}x ${i.item_name || i.name}`).join(', ')}</p>
                 )}
@@ -578,7 +655,7 @@ function OrderDetailsPageContent() {
               <div className="order-help-sent">
                 <p>{t('orders.helpSent')}</p>
                 <button type="button" className="orders-btn orders-btn-primary" onClick={() => { setHelpOpen(false); setHelpSent(false); }} data-track="ui.74ee342991.12">
-                  {t('common.done', { defaultValue: 'Done' })}
+                  {t('common.done')}
                 </button>
               </div>
             ) : disputeMode ? (
@@ -664,7 +741,7 @@ function OrderDetailsPageContent() {
                     onClick={handleHelpSubmit}
                     disabled={helpSending || !helpMessage.trim()} data-track="ui.74ee342991.14"
                   >
-                    {helpSending ? t('common.sending', { defaultValue: 'Sending...' }) : t('common.send', { defaultValue: 'Send' })}
+                    {helpSending ? t('common.sending') : t('common.send')}
                   </button>
                 </div>
                 {isFoodOrder && (
@@ -679,17 +756,17 @@ function OrderDetailsPageContent() {
       )}
 
       {cancelOpen && (
-        <div className="order-help-overlay" onClick={() => !cancelLoading && setCancelOpen(false)}>
-          <div className="order-help-panel" onClick={e => e.stopPropagation()}>
+        <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={closeFoodCancel}>
+          <div className="order-help-panel" role="dialog" aria-modal="true" aria-label={t('orders.cancelOrder')} tabIndex={-1} ref={cancelDialog} onClick={e => e.stopPropagation()}>
             <div className="order-help-head">
               <h3>{t('orders.cancelOrder')}</h3>
-              <button type="button" className="order-help-close" onClick={() => !cancelLoading && setCancelOpen(false)} aria-label={t('common.close')} data-track="ui.74ee342991.23">×</button>
+              <button type="button" className="order-help-close" onClick={closeFoodCancel} aria-label={t('common.close')} data-track="ui.74ee342991.23">×</button>
             </div>
             {cancelResult ? (
               <div className="order-help-sent">
                 <p>{t('orders.cancelSuccess')}</p>
                 {cancelResult.refundCents > 0 && (
-                  <p>{t('orders.cancelRefund', { amount: formatCents(cancelResult.refundCents, currencyOptions) })}</p>
+                  <p>{t('orders.cancelRefund', { amount: displayOrderMoney(cancelResult.refundCents, currencyOptions) })}</p>
                 )}
                 {cancelResult.replayed && <p>{t('orders.cancelReplayed')}</p>}
                 <button type="button" className="orders-btn orders-btn-primary" onClick={() => setCancelOpen(false)} data-track="ui.74ee342991.24">
@@ -716,20 +793,28 @@ function OrderDetailsPageContent() {
                   </button>
                 </div>
               </>
+            ) : cancelPreview?.requiresRestaurantConsent ? (
+              <>
+                <p role="status">{t('foodAcceptance.cancelConsentRequired')}</p>
+                <Link to={supportUrl} className="orders-btn orders-btn-primary">{t('orders.getHelp')}</Link>
+              </>
             ) : cancelPreview ? (
               <>
-                <p>{t('orders.cancelConfirm', { total: formatCents(cancelPreview.totalCents, currencyOptions) })}</p>
+                <p>{t('orders.cancelConfirm', { total: displayOrderMoney(cancelPreview.totalCents, currencyOptions) })}</p>
                 {cancelPreview.refundCents > 0 ? (
-                  <p>{t('orders.cancelRefundPreview', { amount: formatCents(cancelPreview.refundCents, currencyOptions) })}</p>
+                  <p>{t('orders.cancelRefundPreview', { amount: displayOrderMoney(cancelPreview.refundCents, currencyOptions) })}</p>
                 ) : (
-                  <p>{t('orders.cancelNoRefund')}</p>
+                  Number(cancelPreview.bonusRefundCents)===0&&<p>{t('orders.cancelNoRefund')}</p>
                 )}
+                {cancelPreview.bonusRefundCents>0&&<p>{t('foodAcceptance.cancelBonusPreview',{amount:displayOrderMoney(cancelPreview.bonusRefundCents,currencyOptions)})}</p>}
+                {cancelPreview.prepCancelFeeCents>0&&<p>{t('foodAcceptance.cancelFeePreview',{amount:displayOrderMoney(cancelPreview.prepCancelFeeCents,currencyOptions)})}</p>}
+                {cancelPreview.status!==order?.status&&<p role="status">{t('foodAcceptance.cancelChanged')}</p>}
                 {cancelError && <p role="alert">{cancelError}</p>}
                 <div className="order-help-actions">
                   <button type="button" className="orders-btn" onClick={() => setCancelOpen(false)} disabled={cancelLoading} data-track="ui.74ee342991.26">
                     {t('common.cancel')}
                   </button>
-                  <button type="button" className="orders-btn orders-btn-danger" onClick={confirmFoodCancel} disabled={cancelLoading} data-track="ui.74ee342991.27">
+                  <button type="button" className="orders-btn orders-btn-danger" onClick={confirmFoodCancel} disabled={cancelLoading||cancelPreview.status!==order?.status} data-track="ui.74ee342991.27">
                     {cancelLoading ? t('common.processing') : t('orders.cancelOrder')}
                   </button>
                 </div>

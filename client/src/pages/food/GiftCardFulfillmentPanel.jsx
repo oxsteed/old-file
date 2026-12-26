@@ -34,12 +34,16 @@ export default function GiftCardFulfillmentPanel({
     note: '',
   });
   const [notice, setNotice] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [readFailed, setReadFailed] = useState(false);
   const generation = useRef(0);
   useEffect(() => {
     const version = ++generation.current;
     setCards([]);
     setReport([]);
     setError('');
+    setLoading(true);
+    setReadFailed(false);
     Promise.all([
       api.get(`/restaurants/${restaurantId}/gift-cards`, {
         params: { before: before || undefined },
@@ -57,9 +61,11 @@ export default function GiftCardFulfillmentPanel({
         setReportNext(b.data.next);
       })
       .catch(() => {
-        if (version === generation.current)
+        if (version === generation.current) {
+          setReadFailed(true);
           setError(t('giftFulfillment.loadError'));
-      });
+        }
+      }).finally(() => { if (version === generation.current) setLoading(false); });
     return () => {
       generation.current++;
     };
@@ -166,15 +172,15 @@ export default function GiftCardFulfillmentPanel({
     });
   };
   return (
-    <div className="fd-settings-card-body">
+    <div className="fd-settings-card-body fd-gift-fulfillment fd-catalog-surface">
       <h3>{t('giftFulfillment.title')}</h3>
-      <p>
+      {loading ? <p role="status">{t('food.common.loading')}</p> : !readFailed && <p>
         {t(
           deliveryEnabled
             ? 'giftFulfillment.deliveryOn'
             : 'giftFulfillment.deliveryPaused',
         )}
-      </p>
+      </p>}
       <p>{t('giftFulfillment.printHint')}</p>
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -266,7 +272,7 @@ export default function GiftCardFulfillmentPanel({
       )}
       {selected && (
         <form
-          className="fd-settings-grid"
+          className="fd-settings-grid fd-catalog-form"
           onSubmit={(e) => {
             e.preventDefault();
             mutate(
@@ -429,7 +435,7 @@ export default function GiftCardFulfillmentPanel({
       )}
       {statement.cardId && (
         <form
-          className="fd-settings-grid"
+          className="fd-settings-grid fd-catalog-form"
           onSubmit={reconcile}
           data-track="gift.reconcile"
         >

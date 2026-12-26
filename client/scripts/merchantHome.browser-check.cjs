@@ -572,6 +572,22 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     assert.equal(await tablist.getAttribute('aria-orientation'), 'horizontal');
     const tabBox = await tablist.boundingBox();
     assert.equal(tabBox.y + tabBox.height > 844 - 90, true, 'tabs are a bottom bar');
+    // Mobile utilities collapse, remain keyboard accessible, and keep
+    // tenant scope / role / online / local clock and platform credit visible.
+    const more = page.locator('.ros-rail-utilities');
+    const summary = more.locator('summary');
+    assert.equal(await more.evaluate((node) => node.open), false);
+    assert.equal(await page.locator('.ros-scope select').isVisible(), true);
+    assert.equal(await page.locator('.ros-meta .ros-chip').count(), 3);
+    assert.equal(await page.locator('.ros-meta').isVisible(), true);
+    assert.equal(await page.locator('.ros-powered-by').isVisible(), true);
+    await summary.focus();
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.querySelector('.ros-rail-utilities').open);
+    assert.equal(await page.locator('.ros-preferences').isVisible(), true);
+    await summary.focus();
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => !document.querySelector('.ros-rail-utilities').open);
     // Dark danger button contrast with the real token values.
     const dangerContrast = await page.evaluate(() => {
       const el = document.querySelector('.mh-btn--danger');
@@ -593,6 +609,8 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
       false,
       'arabic mobile dark overflows'
     );
+    await page.waitForFunction(() => !document.querySelector('#_rht_toaster [role="status"]'), { timeout: 10000 });
+    await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: path.join(artifactDir, 'merchant-home-mobile-dark-rtl.png'), fullPage: true });
     await page.evaluate(async () => {
       document.documentElement.className = '';

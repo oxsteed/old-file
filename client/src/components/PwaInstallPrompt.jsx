@@ -96,24 +96,24 @@ export default function PwaInstallPrompt() {
       <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white/95 p-4 shadow-2xl backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">
         {visible.native ? (
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-fg-orange-muted">
               <InstallGlyph />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-gray-900 dark:text-white">{t('pwa.installTitle')}</p>
-              <p className="mt-0.5 text-xs leading-5 text-gray-500 dark:text-gray-400">{t('pwa.installBody')}</p>
+              <p className="mt-0.5 text-xs leading-5 text-fg-gray-muted dark:text-gray-400">{t('pwa.installBody')}</p>
               <div className="mt-3 flex gap-2">
                 <button
                   type="button"
                   onClick={onInstall}
-                  className="rounded-lg bg-orange-500 px-4 py-2 text-xs font-bold text-white hover:bg-orange-600"
+                  className="rounded-lg bg-solid-orange px-4 py-2 text-xs font-bold text-on-solid hover:bg-solid-orange-hover"
                 >
                   {t('pwa.installCta')}
                 </button>
                 <button
                   type="button"
                   onClick={onNotNow}
-                  className="rounded-lg px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                  className="rounded-lg px-3 py-2 text-xs font-semibold text-fg-gray-muted hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                 >
                   {t('pwa.notNow')}
                 </button>
@@ -122,22 +122,22 @@ export default function PwaInstallPrompt() {
           </div>
         ) : (
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-fg-orange-muted">
               <ShareGlyph />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-gray-900 dark:text-white">{t('pwa.iosTitle')}</p>
-              <ol className="mt-1.5 space-y-1 text-xs leading-5 text-gray-500 dark:text-gray-400">
+              <ol className="mt-1.5 space-y-1 text-xs leading-5 text-fg-gray-muted dark:text-gray-400">
                 <li>1. {t('pwa.iosStep1')}</li>
                 <li>2. {t('pwa.iosStep2')}</li>
                 <li>3. {t('pwa.iosStep3')}</li>
               </ol>
-              <p className="mt-1.5 text-[11px] text-gray-400 dark:text-gray-500">{t('pwa.iosNote')}</p>
+              <p className="mt-1.5 text-[11px] text-fg-gray-muted dark:text-gray-400">{t('pwa.iosNote')}</p>
               <div className="mt-3">
                 <button
                   type="button"
                   onClick={onNotNow}
-                  className="rounded-lg px-3 py-2 text-xs font-semibold text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
+                  className="rounded-lg px-3 py-2 text-xs font-semibold text-fg-gray-muted hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                 >
                   {t('pwa.notNow')}
                 </button>

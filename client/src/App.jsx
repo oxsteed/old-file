@@ -17,10 +17,6 @@ import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
 import './styles/practice.css';
 import ProtectedRoute from './components/ProtectedRoute';
-import DeviceOrStaffRoute from './components/DeviceOrStaffRoute';
-import LogisticsOperatorGuard from './components/LogisticsOperatorGuard';
-import InternalWorkspaceGuard from './components/InternalWorkspaceGuard';
-import GrantGuard from './admin/lib/GrantGuard';
 import ErrorBoundary, { RouterAwareErrorBoundary } from './components/ErrorBoundary';
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
@@ -41,7 +37,12 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { settingsAccessRedirectTarget } from './utils/settingsAccessRedirect';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
+import { scheduleNextPage } from './utils/adaptivePreload';
 import { RESERVED_ROUTE_ALIASES } from './shared/legalLinks.js';
+const LogisticsOperatorGuard = lazyWithRetry(() => import('./components/LogisticsOperatorGuard'));
+const InternalWorkspaceGuard = lazyWithRetry(() => import('./components/InternalWorkspaceGuard'));
+const GrantGuard = lazyWithRetry(() => import('./admin/lib/GrantGuard'));
+const DeviceOrStaffRoute = lazyWithRetry(() => import('./components/DeviceOrStaffRoute'));
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 // Page Visibility (D-1763): admin-only banner, lazy so its code stays out
 // of the PWA startup bundle; it renders null for everyone except admins
@@ -108,7 +109,6 @@ const PressPage = lazyWithRetry(() => import('./pages/PressPage'));
 const FaqsPage = lazyWithRetry(() => import('./pages/FaqsPage'));
 const PricingPage = lazyWithRetry(() => import('./pages/PricingPage'));
 const ReferralsPage = lazyWithRetry(() => import('./pages/ReferralsPage'));
-const SupportReportPage = lazyWithRetry(() => import('./pages/SupportReportPage'));
 const SafetyPage = lazyWithRetry(() => import('./pages/SafetyPage'));
 const TrustPage = lazyWithRetry(() => import('./pages/TrustPage'));
 const ProPage = lazyWithRetry(() => import('./pages/ProPage'));
@@ -172,9 +172,11 @@ const RestaurantCreditPage = lazyWithRetry(() => import('./pages/food/Restaurant
 const OxsteedCreditPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditPage'));
 const CreditCashbackStationsPage = lazyWithRetry(() => import('./pages/CreditCashbackStationsPage'));
 const OxsteedVerifyPage = lazyWithRetry(() => import('./pages/OxsteedVerifyPage'));
+const VerifyProductsPage = lazyWithRetry(() => import('./pages/VerifyProductsPage'));
 const OxsteedParcelsPage = lazyWithRetry(() => import('./pages/OxsteedParcelsPage'));
 const CreditStatementsPage = lazyWithRetry(() => import('./pages/food/CreditStatementsPage'));
 const StatementCenterPage = lazyWithRetry(() => import('./pages/food/StatementCenterPage'));
+const TaxReportsPage = lazyWithRetry(() => import('./pages/TaxReportsPage'));
 const StatementArchivePage = lazyWithRetry(() => import('./pages/food/StatementArchivePage'));
 const StatementExportPage = lazyWithRetry(() => import('./pages/food/StatementExportPage'));
 const AuditRequestsPage = lazyWithRetry(() => import('./pages/food/AuditRequestsPage'));
@@ -186,6 +188,8 @@ const OxsteedCreditCardsPage = lazyWithRetry(() => import('./pages/food/OxsteedC
 const OxsteedCreditTransactionPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditTransactionPage'));
 // OxSteed Logistics branch
 const LogisticsHomePage = lazyWithRetry(routeLoaders.logistics, { name: 'logistics' });
+// Local Economy Backbone P1: invite-only unseen via FeatureAccessRouteGate.
+const LocalEconomyPage = lazyWithRetry(() => import('./pages/LocalEconomyPage'));
 const DeliveryPage = lazyWithRetry(() => import('./pages/DeliveryPage'));
 const DeliveryDetailPage = lazyWithRetry(() => import('./pages/DeliveryDetailPage'));
 const DriverPayoutHistoryPage = lazyWithRetry(() => import('./pages/DriverPayoutHistoryPage'));
@@ -256,7 +260,7 @@ const PublicBookingStatusPage = lazyWithRetry(() => import('./pages/PublicBookin
 const PublicPortfolioPage = lazyWithRetry(() => import('./pages/PublicPortfolioPage'));
 const PublicApplicationResultPage = lazyWithRetry(() => import('./pages/PublicApplicationResultPage'));
 const ToolRentalsBrowse = lazyWithRetry(() => import('./pages/ToolRentalsBrowse'));
-const DiscoverPage = lazyWithRetry(() => import('./pages/DiscoverPage'));
+const DiscoverPage = lazyWithRetry(() => import('./pages/DiscoverPage.jsx'));
 const MyBookingsPage = lazyWithRetry(() => import('./pages/MyBookingsPage'));
 const ReceiptsPage = lazyWithRetry(() => import('./pages/ReceiptsPage'));
 const MyQuotesPage = lazyWithRetry(() => import('./pages/MyQuotesPage'));
@@ -292,13 +296,14 @@ const LifeVehiclesPage = lazyWithRetry(() => import('./pages/LifeVehiclesPage'))
 const LifeHomesPage = lazyWithRetry(() => import('./pages/LifeHomesPage'));
 const OrderHistoryPage = lazyWithRetry(() => import('./pages/OrderHistoryPage'));
 const OrderDetailsPage = lazyWithRetry(() => import('./pages/OrderDetailsPage'));
-const SupportTicketDetailPage = lazyWithRetry(() => import('./pages/SupportTicketDetailPage'));
 const MyCallbacksPage = lazyWithRetry(() => import('./pages/MyCallbacksPage'));
 const RestaurantSupportCasePage = lazyWithRetry(() => import('./pages/RestaurantSupportCasePage'));
 const RestaurantSupportCasesPage = lazyWithRetry(() => import('./pages/RestaurantSupportCases'));
 const RestaurantMerchantSupportPage = lazyWithRetry(() => import('./pages/RestaurantMerchantSupport'));
-const SupportEscalationPage = lazyWithRetry(() => import('./pages/SupportEscalationPage'));
-const SupportChatPage = lazyWithRetry(() => import('./pages/SupportChatPage'));
+const SupportHubPage = lazyWithRetry(() => import('./pages/SupportHubPage'));
+const SupportMyCasesPage = lazyWithRetry(() => import('./pages/SupportMyCasesPage'));
+const SupportCaseDetailPage = lazyWithRetry(() => import('./pages/SupportCaseDetailPage'));
+const SupportGuestCasePage = lazyWithRetry(() => import('./pages/SupportGuestCasePage'));
 const SupportAgentPortalPage = lazyWithRetry(() => import('./pages/SupportAgentPortalPage'));
 const SupportAgentWorkspacePage = lazyWithRetry(() => import('./pages/SupportAgentWorkspacePage'));
 const StatusPage = lazyWithRetry(() => import('./pages/StatusPage'));
@@ -364,6 +369,7 @@ import CookieConsent from './components/CookieConsent';
 import TermsGate from './components/TermsGate';
 import { ThemeProvider } from './context/ThemeContext';
 import { DeferredSupportWidget as SupportWidget, DeferredCommandPalette as CommandPalette } from './components/DeferredShellWidgets';
+import { isSupportWidgetSuppressedPath } from './components/supportWidgetState';
 import PwaInstallPrompt from './components/PwaInstallPrompt';
 import PushSoftAsk from './components/PushSoftAsk';
 import { LanguageProvider } from './context/LanguageContext';
@@ -403,11 +409,7 @@ function Guarded({ children }) {
 function DeliveryRoute() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <PageShell><PageLoadingState /></PageShell>;
   }
   return user ? (
     <ProtectedRoute><RouteErrorBoundary><DeliveryPage /></RouteErrorBoundary></ProtectedRoute>
@@ -419,11 +421,7 @@ function DeliveryRoute() {
 function QrGeneratorRoute() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <PageShell><PageLoadingState /></PageShell>;
   }
   return user ? (
     <ProtectedRoute><RouteErrorBoundary><QRCodeGeneratorPage /></RouteErrorBoundary></ProtectedRoute>
@@ -442,6 +440,29 @@ function LegacyHelperProfileRedirect() {
   const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(helperId || ''));
   const pathname = isUuid ? `/helpers/${helperId}` : `/${String(helperId || '').toLowerCase()}`;
   return <Navigate to={{ pathname, search: location.search, hash: location.hash }} replace />;
+}
+
+// One Case (Phase 2): a ticket-era detail link lands on the same
+// record's case page. The Phase 1 migration folded every ticket into
+// a case, and the case detail serves both id shapes.
+function LegacySupportTicketRedirect() {
+  const { ticketId } = useParams();
+  const location = useLocation();
+  return <Navigate to={{ pathname: `/support/cases/${ticketId}`, search: location.search, hash: location.hash }} replace />;
+}
+
+// One Case (Phase 2): the ticket-era doors (chat, escalation, report)
+// redirect into the one door with their area preset. Route state and
+// query params ride along: contextual handoffs carry their drafted
+// first message in state and their linkage (job, booking, access
+// request) in the query string, and dropping either would make the
+// user retype it or lose the record the case is about.
+function LegacySupportDoorRedirect({ area }) {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (area && !params.get('area')) params.set('area', area);
+  const search = params.toString();
+  return <Navigate to={{ pathname: '/support', search: search ? `?${search}` : '' }} state={location.state} replace />;
 }
 
 // Settings Access absorbs Settings Applications. The old path redirects
@@ -495,6 +516,7 @@ function RouteLoadingFallback() {
 function RouteMeta() {
   const { pathname } = useLocation();
   const { t, i18n } = useTranslation();
+  useEffect(() => scheduleNextPage(pathname), [pathname]);
   useEffect(() => {
     const resolved = resolveRouteMeta(pathname, { mediaLaunched: LAUNCH_VISIBILITY.oxsteedMedia });
     if (resolved.noIndex) {
@@ -578,17 +600,12 @@ export default function App() {
     import('./utils/pageVisibilityClient').then((m) => m.ensureHiddenPagePatterns());
   }, []);
 
-  // Hide the AI support launcher on Media pages.
+  // D-3122: the floating launcher never renders over a surface that
+  // carries its own support door or composer (support, media, messages,
+  // merchant operator). One shared predicate owns the list.
   function SupportWidgetGate() {
     const { pathname } = useLocation();
-    const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
-    // D-2467: Messages carries its own single Help home in the list
-    // footer. The global launcher over it was a second support door
-    // with a second composer and draft.
-    const isMessagesPage = /^\/(?:messages|helper\/messages)(?:\/|$)/.test(pathname)
-      || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(pathname);
-    // Item 12: the full page is the chat; no floating panel over it.
-    if (isMediaPage || isMessagesPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
+    if (isSupportWidgetSuppressedPath(pathname)) return null;
     return <SupportWidget />;
   }
 
@@ -695,7 +712,7 @@ export default function App() {
                     <Route path="/pricing"                 element={<Guarded><PricingPage /></Guarded>} />
                     <Route path="/faqs"                  element={<Guarded><FaqsPage /></Guarded>} />
                     <Route path="/referrals"             element={<Guarded><ReferralsPage /></Guarded>} />
-                    <Route path="/support/report"         element={<Guarded><SupportReportPage /></Guarded>} />
+                    <Route path="/support/report"         element={<LegacySupportDoorRedirect area="safety" />} />
                     <Route path="/safety"                 element={<Guarded><SafetyPage /></Guarded>} />
                     <Route path="/trust"                  element={<Guarded><TrustPage /></Guarded>} />
                     <Route path="/pro"                    element={<Guarded><ProPage /></Guarded>} />
@@ -814,6 +831,7 @@ export default function App() {
                         product browsing — no sign-in required. */}
                     <Route path="/kits/:kitId"             element={<Guarded><KitPreviewPage /></Guarded>} />
                     <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><PageShell><ShoppingCartPage /></PageShell></ProtectedRoute></Guarded>} />
+                    <Route path="/shared-cart/by-id/:sharedCartId" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
                     <Route path="/shared-cart/:shareToken" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
                     <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell hideFooter><CheckoutPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Marketplace order detail lives under /marketplace/orders, NOT
@@ -839,11 +857,17 @@ export default function App() {
                     <Route path="/food/track/:token"     element={<FoodTrackPage />} />
 
                     {/* ── Support & Help ───────────────────────────────────── */}
-                    <Route path="/support"                element={<Navigate to="/support/escalation" replace />} />
-                    {/* Item 12: full-page support chat, same conversation as the panel. */}
-                    <Route path="/support/chat"           element={<Guarded><RouteErrorBoundary><SupportChatPage /></RouteErrorBoundary></Guarded>} />
-                    <Route path="/support/escalation"     element={<Guarded><SupportEscalationPage /></Guarded>} />
-                    <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportTicketDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/support"                element={<Guarded><SupportHubPage /></Guarded>} />
+                    {/* One Case (Phase 2): My Cases replaces My Tickets. */}
+                    <Route path="/support/cases" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportMyCasesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/support/cases/:caseId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportCaseDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/support/guest/cases/:caseId" element={<Guarded><SupportGuestCasePage /></Guarded>} />
+                    {/* Ticket-era doors redirect into the one door with
+                        their area preset; the forms are deleted. */}
+                    <Route path="/support/chat"           element={<LegacySupportDoorRedirect />} />
+                    <Route path="/support/escalation"     element={<LegacySupportDoorRedirect area="general" />} />
+                    <Route path="/support/my-tickets" element={<Navigate to="/support/cases" replace />} />
+                    <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><LegacySupportTicketRedirect /></ProtectedRoute></Guarded>} />
                     {/* G18R-A6: my callback requests; the contacted notice links here. */}
                     <Route path="/support/callbacks" element={<Guarded><ProtectedRoute><RouteErrorBoundary><MyCallbacksPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/support/agent" element={<Guarded><ProtectedRoute><SupportAgentPortalPage /></ProtectedRoute></Guarded>} />
@@ -1005,6 +1029,7 @@ export default function App() {
                     <Route path="/restaurants/runner/:restaurantId"    element={<ProtectedRoute><RouteErrorBoundary><RestaurantRunnerPage /></RouteErrorBoundary></ProtectedRoute>} />
                     <Route path="/restaurant-credit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><RestaurantCreditPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/statements" element={<Guarded><ProtectedRoute><RouteErrorBoundary><StatementCenterPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/tax-reports" element={<Guarded><ProtectedRoute><RouteErrorBoundary><TaxReportsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurant-credit/statements" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditStatementsPage product="restaurant" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurant-credit/statements/archive" element={<Guarded><ProtectedRoute><RouteErrorBoundary><StatementArchivePage product="restaurant" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/restaurant-settlement/statements" element={<Guarded><ProtectedRoute><RouteErrorBoundary><StatementArchivePage product="restaurant_settlement" /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
@@ -1019,6 +1044,7 @@ export default function App() {
                     <Route path="/statements/audit-requests/invite" element={<Guarded><AcceptAuditInvitationPage /></Guarded>} />
                     <Route path="/oxsteed-credit/transactions/:transactionId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditTransactionPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/verify" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedVerifyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/verify/products" element={<Guarded><RouteErrorBoundary><VerifyProductsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/parcels" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedParcelsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cashback-stations" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/station-confirm" element={<Guarded><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></Guarded>} />
@@ -1045,6 +1071,7 @@ export default function App() {
                     <Route path="/delivery/operations"          element={<Guarded><LogisticsOperatorGuard><RouteErrorBoundary><DeliveryDispatchPage /></RouteErrorBoundary></LogisticsOperatorGuard></Guarded>} />
                     <Route path="/delivery/operations/tracking/:id" element={<Guarded><LogisticsOperatorGuard><RouteErrorBoundary><DeliveryTrackingOpsPage /></RouteErrorBoundary></LogisticsOperatorGuard></Guarded>} />
                     <Route path="/logistics"                  element={<Guarded><RouteErrorBoundary><LogisticsHomePage /></RouteErrorBoundary></Guarded>} />
+                    <Route path="/local-economy"              element={<Guarded><ProtectedRoute><RouteErrorBoundary><LocalEconomyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/login" element={<Guarded><LogisticsOperatorLoginPage /></Guarded>} />
                     <Route path="/logistics/internal/login" element={<Guarded><LegacyLogisticsLoginRedirect mode="operations" /></Guarded>} />
                     <Route path="/logistics/operations/login" element={<Guarded><LegacyLogisticsLoginRedirect mode="operations" /></Guarded>} />

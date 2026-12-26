@@ -1,0 +1,51 @@
+/* Referral landing body; the global navigation, footer and shared account
+   panel remain independent. */
+.company-referrals .referral-hero { grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); }
+.company-referrals .referral-hero .company-image { height: auto; aspect-ratio: 686 / 403; min-height: 0; }
+.company-referrals .referral-page-label { font-size: 1.15rem; line-height: 1.4; font-weight: 700; margin: 0 0 .45rem; }
+.company-referrals .referral-hero-actions { gap: .85rem; }
+.company-referrals .referral-hero-actions > .company-button { flex: 1 1 125px; max-width: 230px; }
+.company-referrals .referral-outline { border-color: var(--company-ink); }
+.company-referrals .referral-hero-note { font-weight: 500; margin: .85rem 0 .3rem; }
+.company-referrals .referral-hero-detail { font-size: .875rem; }
+.company-referrals .referral-how { padding-block: clamp(1.55rem, 3vw, 2.75rem); }
+.company-referrals .referral-steps { list-style: none; margin: 1.4rem 0 0; padding: 0; gap: clamp(1rem, 2vw, 2rem); }
+.company-referrals .referral-step { position: relative; align-items: flex-start; }
+.company-referrals .referral-step:not(:last-child) { padding-inline-end: 1.55rem; }
+.company-referrals .referral-step-copy { min-width: 0; }
+.company-referrals .referral-step-arrow { position: absolute; inset-inline-end: -.3rem; inset-block-start: 1.1rem; color: var(--company-muted); }
+.company-referrals .referral-reward {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: clamp(1rem, 3vw, 2.5rem);
+  align-items: center;
+  border-radius: 12px;
+  padding: clamp(1.25rem, 3vw, 2.25rem);
+  background: var(--company-accent-bg);
+}
+.company-referrals .referral-reward-icon { padding-inline-end: clamp(1rem, 3vw, 2.4rem); border-inline-end: 1px solid var(--company-border); }
+.company-referrals .referral-reward-copy .company-section-title { margin-block-end: .5rem; }
+.company-referrals .referral-reward-copy .company-copy { color: var(--company-ink); }
+.company-referrals .referral-bottom-actions { justify-content: center; gap: 1rem; margin-block-start: 1.75rem; }
+.company-referrals .referral-bottom-actions > .company-button { min-width: min(240px, 100%); }
+.company-referrals .referral-account { margin-block-start: 2rem; }
+.company-referrals .referral-account > .company-copy { margin-block-end: 1rem; }
+.company-referrals .referral-account button { min-width: 44px; min-height: 44px; }
+.company-referrals .referral-account code { min-width: 0; }
+
+@media (max-width: 768px) {
+  .company-referrals .referral-hero { grid-template-columns: 1fr; }
+  .company-referrals .referral-hero .company-image { aspect-ratio: 1.8 / 1; }
+  .company-referrals .referral-step:not(:last-child) { padding-inline-end: 0; padding-block-end: 1rem; border-bottom: 1px solid var(--company-border); }
+  .company-referrals .referral-step-arrow { display: none; }
+  .company-referrals .referral-reward-icon { padding-inline-end: 1rem; }
+  .company-referrals .referral-reward-icon svg { width: 42px; height: 42px; }
+}
+@media (max-width: 480px) {
+  .company-referrals .referral-hero-actions > .company-button { max-width: none; }
+  .company-referrals .referral-bottom-actions > .company-button { flex: 1 1 100%; }
+  .company-referrals .referral-reward { grid-template-columns: 1fr; }
+  .company-referrals .referral-reward-icon { padding: 0; border: 0; }
+  .company-referrals .referral-account .flex { flex-wrap: wrap; }
+  .company-referrals .referral-account .flex > code { flex-basis: 100%; }
+}

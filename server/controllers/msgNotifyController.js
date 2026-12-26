@@ -3,29 +3,19 @@
 // Slice H (items 71-80): HTTP handlers for message notification prefs,
 // presence, reply-time stats, DND, away settings, and mark-all-read.
 // Every handler requires an authenticated user who participates in the
-// conversation (direct participant or active business rep/owner).
+// conversation (direct participant or in-scope business rep/owner).
 
 const pool = require('../db');
 const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
 const svc = require('../services/msgNotifyService');
+const { conversationParticipantSql } = require('../services/chatThreadAccess');
 
 async function loadParticipantConversation(conversationId, userId) {
   const { rows } = await pool.query(
     `SELECT c.id, c.customer_id, c.helper_id, c.business_id
        FROM conversations c
-      WHERE c.id = $1 AND (
-        c.customer_id = $2
-        OR c.helper_id = $2
-        OR (c.business_id IS NOT NULL AND EXISTS(
-          SELECT 1 FROM business_members bm
-           WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-        ))
-        OR (c.business_id IS NOT NULL AND EXISTS(
-          SELECT 1 FROM businesses b
-           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
-        ))
-      )`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2')}`,
     [conversationId, userId]
   );
   return rows[0] || null;

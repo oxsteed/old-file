@@ -7,8 +7,8 @@
  *
  * Queries still fail open to empty or zero values so the dashboard
  * never hard-errors on a fresh or partial deployment, but a missing
- * or skipped KPI source is no longer silent: getKpis records it and
- * returns a freshness stamp (computedAt, state current or partial,
+ * or skipped reporting source is no longer silent: each aggregation
+ * records it and returns a freshness stamp (computedAt, state current or partial,
  * unavailableSources; G14, D-1928/D-1929), and the client warns that
  * zeros in a partial read may not be real values.
  *
@@ -75,6 +75,17 @@ function reportingScope(req) {
 }
 
 const PLATFORM_WIDE_SCOPE = Object.freeze({ type: 'platform_wide' });
+
+// Keep the established KPI freshness shape on the other aggregate reads.
+// An unavailable source means an existing fail-open value is provisional,
+// not that activity in the authorized scope was proven to be zero.
+function reportFreshness(computedAt, unavailableSources) {
+  return {
+    computedAt,
+    state: unavailableSources.size === 0 ? 'current' : 'partial',
+    unavailableSources: [...unavailableSources],
+  };
+}
 
 // G-45 (D-1320): the position-scoped KPI keys — every number that can be
 // attributed to the caller's position entities (businesses). The rest
@@ -426,8 +437,13 @@ exports.getRevenueChart = async (req, res) => {
     const period = PERIODS[req.query.period] ? req.query.period : '30d';
     const { interval, trunc } = PERIODS[period];
 
+    const computedAt = new Date().toISOString();
+    const unavailableSources = new Set();
     const hasLedger = await tableExists('platform_ledger');
-    if (!hasLedger) return res.json({ chart: [], period, currency });
+    if (!hasLedger) {
+      unavailableSources.add('platform_ledger');
+      return res.json({ chart: [], period, currency, freshness: reportFreshness(computedAt, unavailableSources) });
+    }
 
     // Per-bucket revenue comes from the registry (platformRevenueByPeriod),
     // sharing the canonical take list with platformRevenue, so this chart
@@ -439,6 +455,7 @@ exports.getRevenueChart = async (req, res) => {
       rows = await metricsRegistry.platformRevenueByPeriod(pool, interval, trunc, currency);
     } catch (e) {
       logger.warn('[investor] revenue chart query skipped', { msg: e.message });
+      unavailableSources.add('platform_ledger');
     }
 
     const totals = rows.reduce((acc, r) => ({
@@ -448,7 +465,7 @@ exports.getRevenueChart = async (req, res) => {
     }), { job_fee: 0, subscription: 0, refunds: 0 });
 
     // G-45: platform totals with no per-entity attribution; labeled as such.
-    res.json({ chart: rows, totals, period, currency, scope: PLATFORM_WIDE_SCOPE });
+    res.json({ chart: rows, totals, period, currency, scope: PLATFORM_WIDE_SCOPE, freshness: reportFreshness(computedAt, unavailableSources) });
   } catch (err) {
     logger.error('[investor] getRevenueChart error', { err: err.message });
     res.status(500).json({ error: 'Failed to load revenue chart' });
@@ -458,8 +475,13 @@ exports.getRevenueChart = async (req, res) => {
 // ── GET /api/investor/franchise ──────────────────────────────────────────
 exports.getFranchisePipeline = async (req, res) => {
   try {
+    const computedAt = new Date().toISOString();
+    const unavailableSources = new Set();
     const hasTable = await tableExists('franchise_applications');
-    if (!hasTable) return res.json({ pipeline: [], total: 0 });
+    if (!hasTable) {
+      unavailableSources.add('franchise_applications');
+      return res.json({ pipeline: [], total: 0, freshness: reportFreshness(computedAt, unavailableSources) });
+    }
 
     // G-45: the franchise dataset IS attributable to an entity
     // (franchise_applications.linked_business_id), so an audience holder
@@ -467,7 +489,7 @@ exports.getFranchisePipeline = async (req, res) => {
     // with no positions sees an empty pipeline, not the platform's.
     const scope = reportingScope(req);
     if (scope.type === 'position' && !scope.entityIds.length) {
-      return res.json({ pipeline: [], total: 0, scope });
+      return res.json({ pipeline: [], total: 0, scope, freshness: reportFreshness(computedAt, unavailableSources) });
     }
     const where = scope.type === 'position' ? 'WHERE linked_business_id = ANY($1::bigint[])' : '';
     const params = scope.type === 'position' ? [scope.entityIds] : [];
@@ -493,10 +515,10 @@ exports.getFranchisePipeline = async (req, res) => {
           WHEN 'archived'           THEN 9
           ELSE 10
         END
-    `, params);
+    `, params, () => unavailableSources.add('franchise_applications'));
 
     const total = rows.reduce((s, r) => s + safeInt(r.count), 0);
-    res.json({ pipeline: rows, total, scope });
+    res.json({ pipeline: rows, total, scope, freshness: reportFreshness(computedAt, unavailableSources) });
   } catch (err) {
     logger.error('[investor] getFranchisePipeline error', { err: err.message });
     res.status(500).json({ error: 'Failed to load franchise pipeline' });
@@ -506,8 +528,12 @@ exports.getFranchisePipeline = async (req, res) => {
 // ── GET /api/investor/supply-demand ─────────────────────────────────────
 exports.getSupplyDemand = async (req, res) => {
   try {
+    const computedAt = new Date().toISOString();
+    const unavailableSources = new Set();
     const hasJobs = await tableExists('jobs');
     const hasHP   = await tableExists('helper_profiles');
+    if (!hasJobs) unavailableSources.add('jobs');
+    if (!hasHP) unavailableSources.add('helper_profiles');
 
     // Weekly job posting trend (last 8 weeks)
     let weekly = [];
@@ -521,7 +547,7 @@ exports.getSupplyDemand = async (req, res) => {
         WHERE created_at >= now() - interval '8 weeks'
         GROUP BY 1
         ORDER BY 1 ASC
-      `);
+      `, [], () => unavailableSources.add('jobs'));
     }
 
     // Category breakdown
@@ -538,7 +564,7 @@ exports.getSupplyDemand = async (req, res) => {
         GROUP BY 1
         ORDER BY total DESC
         LIMIT 10
-      `);
+      `, [], () => unavailableSources.add('jobs'));
     }
 
     // Helper availability
@@ -549,13 +575,13 @@ exports.getSupplyDemand = async (req, res) => {
           COUNT(*) FILTER (WHERE is_available_now = TRUE)     AS available_now,
           COUNT(*) FILTER (WHERE COALESCE(is_listed, TRUE))   AS listed
         FROM helper_profiles
-      `);
+      `, [], () => unavailableSources.add('helper_profiles'));
       helpers_available = safeInt(hr?.available_now);
       helpers_listed    = safeInt(hr?.listed);
     }
 
     // G-45: platform totals with no per-entity attribution; labeled as such.
-  res.json({ weekly, categories, helpers_available, helpers_listed, scope: PLATFORM_WIDE_SCOPE });
+    res.json({ weekly, categories, helpers_available, helpers_listed, scope: PLATFORM_WIDE_SCOPE, freshness: reportFreshness(computedAt, unavailableSources) });
   } catch (err) {
     logger.error('[investor] getSupplyDemand error', { err: err.message });
     res.status(500).json({ error: 'Failed to load supply/demand data' });

@@ -204,9 +204,11 @@ async function getDiscountCodes(req, res, next) {
 
 async function getDiscountStats(req, res, next) {
   try {
-    // D-2477: operator stats read the redemption ledger (redeemed
-    // only, split by who funded it) plus the legacy cart history;
-    // reserved/reversed rows are not discount given.
+    // D-2477/D-2580: operator stats read the redemption ledger net
+    // of pro-rated reversals (redeemed only, split by who funded
+    // it) plus the legacy cart history; reserved rows and the
+    // reversed share are not discount given, and the held dispute
+    // share is reported separately from the final reversal.
     const { rows: [stats] } = await pool.query(`
       SELECT
         (SELECT COUNT(*)::INT FROM discount_codes) AS total_codes,
@@ -214,18 +216,43 @@ async function getDiscountStats(req, res, next) {
         (SELECT COALESCE(SUM(usage_count), 0)::BIGINT FROM discount_codes) AS total_uses,
         (SELECT COALESCE(SUM(discount_applied_cents), 0)::BIGINT
            FROM order_discount_history) AS legacy_discount_given_cents,
-        (SELECT COALESCE(SUM(discount_cents), 0)::BIGINT FROM promo_redemptions
+        (SELECT COALESCE(SUM(discount_cents - reversed_cents), 0)::BIGINT FROM promo_redemptions
           WHERE status = 'redeemed') AS redeemed_discount_cents,
         (SELECT COALESCE(SUM(discount_cents), 0)::BIGINT FROM promo_redemptions
+          WHERE status = 'redeemed') AS gross_redeemed_discount_cents,
+        (SELECT COALESCE(SUM(reversed_cents), 0)::BIGINT FROM promo_redemptions
+          WHERE status = 'redeemed') AS reversed_discount_cents,
+        (SELECT COALESCE(SUM(GREATEST(held_reversed_cents - final_reversed_cents, 0)), 0)::BIGINT
+           FROM promo_redemptions WHERE status <> 'reversed') AS dispute_held_cents,
+        (SELECT COUNT(*)::INT FROM promo_redemptions
+          WHERE status = 'redeemed' AND reversed_cents > 0) AS partially_reversed_redemptions,
+        (SELECT COALESCE(SUM(discount_cents - reversed_cents), 0)::BIGINT FROM promo_redemptions
           WHERE status = 'redeemed' AND funded_by = 'platform') AS platform_funded_cents,
-        (SELECT COALESCE(SUM(discount_cents), 0)::BIGINT FROM promo_redemptions
+        (SELECT COALESCE(SUM(discount_cents - reversed_cents), 0)::BIGINT FROM promo_redemptions
           WHERE status = 'redeemed' AND funded_by = 'restaurant') AS restaurant_funded_cents,
-        (SELECT COUNT(*)::INT FROM promo_redemptions WHERE status = 'reserved') AS reserved_redemptions
+        (SELECT COUNT(*)::INT FROM promo_redemptions WHERE status = 'reserved') AS reserved_redemptions,
+        (SELECT COUNT(*)::INT FROM promo_redemptions
+          WHERE status = 'reserved' AND reference_id LIKE 'manual-proof:%') AS manual_proof_reserved_redemptions
     `);
 
+    // D-2583: money totals are also broken out per currency; the
+    // legacy all-currency sums above stay for compatibility but no
+    // surface should present them as one currency's money.
+    const { rows: byCurrency } = await pool.query(`
+      SELECT currency_code,
+        COALESCE(SUM(discount_cents - reversed_cents) FILTER (WHERE status = 'redeemed'), 0)::BIGINT AS net_redeemed_cents,
+        COALESCE(SUM(discount_cents) FILTER (WHERE status = 'redeemed'), 0)::BIGINT AS gross_redeemed_cents,
+        COALESCE(SUM(reversed_cents) FILTER (WHERE status = 'redeemed'), 0)::BIGINT AS reversed_cents,
+        COALESCE(SUM(GREATEST(held_reversed_cents - final_reversed_cents, 0))
+          FILTER (WHERE status <> 'reversed'), 0)::BIGINT AS dispute_held_cents,
+        COALESCE(SUM(discount_cents - reversed_cents)
+          FILTER (WHERE status = 'redeemed' AND funded_by = 'platform'), 0)::BIGINT AS platform_funded_cents,
+        COALESCE(SUM(discount_cents - reversed_cents)
+          FILTER (WHERE status = 'redeemed' AND funded_by = 'restaurant'), 0)::BIGINT AS restaurant_funded_cents
+      FROM promo_redemptions GROUP BY currency_code ORDER BY currency_code`);
     res.json({
       success: true,
-      data: stats
+      data: { ...stats, by_currency: byCurrency }
     });
   } catch (error) {
     next(error);
@@ -249,9 +276,16 @@ async function getDiscountCodeUsage(req, res, next) {
                    'redeemed', COUNT(*) FILTER (WHERE pr.status = 'redeemed'),
                    'reserved', COUNT(*) FILTER (WHERE pr.status = 'reserved'),
                    'reversed', COUNT(*) FILTER (WHERE pr.status = 'reversed'),
+                   'partially_reversed', COUNT(*) FILTER (WHERE pr.status = 'redeemed' AND pr.reversed_cents > 0),
                    'discount_cents_by_currency', (
                      SELECT COALESCE(jsonb_object_agg(c.currency_code, c.cents), '{}'::jsonb) FROM (
-                       SELECT p2.currency_code, SUM(p2.discount_cents)::BIGINT AS cents
+                       SELECT p2.currency_code, SUM(p2.discount_cents - p2.reversed_cents)::BIGINT AS cents
+                         FROM promo_redemptions p2
+                        WHERE p2.discount_code_id = dc.id AND p2.surface = pr.surface AND p2.status = 'redeemed'
+                        GROUP BY 1) c),
+                   'reversed_cents_by_currency', (
+                     SELECT COALESCE(jsonb_object_agg(c.currency_code, c.cents), '{}'::jsonb) FROM (
+                       SELECT p2.currency_code, SUM(p2.reversed_cents)::BIGINT AS cents
                          FROM promo_redemptions p2
                         WHERE p2.discount_code_id = dc.id AND p2.surface = pr.surface AND p2.status = 'redeemed'
                         GROUP BY 1) c)) AS stats
@@ -273,10 +307,41 @@ async function getDiscountCodeUsage(req, res, next) {
   }
 }
 
+// D-2583: the append-only adjustment ledger is the operator audit
+// trail for partial refunds, dispute holds/reinstatements, and
+// manual-proof reserves. Read-only, bounded, newest first; amounts
+// stay in their own currency and are never summed across currencies
+// here (the page groups by the currency on each row).
+async function getPromoAdjustments(req, res, next) {
+  try {
+    const limit = Math.min(200, Math.max(1, Number.parseInt(String(req.query.limit || '50'), 10) || 50));
+    const offset = Math.max(0, Number.parseInt(String(req.query.offset || '0'), 10) || 0);
+    const kind = typeof req.query.kind === 'string' && req.query.kind ? req.query.kind : null;
+    const { rows } = await pool.query(
+      `SELECT a.id, a.redemption_id, a.kind, a.amount_cents,
+              a.cumulative_reversed_cents, a.final_reversed_cents,
+              a.held_reversed_cents, a.cumulative_value_cents,
+              a.original_value_cents, a.currency_code, a.reason,
+              a.source_reference, a.actor_user_id, a.created_at,
+              pr.code, pr.surface, pr.reference_id, pr.status AS redemption_status,
+              pr.discount_cents, pr.reversed_cents, pr.funded_by, pr.dispute_state
+         FROM promo_redemption_adjustments a
+         JOIN promo_redemptions pr ON pr.id = a.redemption_id
+        WHERE ($1::TEXT IS NULL OR a.kind = $1)
+        ORDER BY a.created_at DESC, a.id DESC
+        LIMIT $2 OFFSET $3`,
+      [kind, limit, offset]);
+    res.json({ success: true, data: rows, limit, offset });
+  } catch (error) {
+    next(error);
+  }
+}
+
 module.exports = {
   createDiscountCode,
   updateDiscountCode,
   getDiscountCodes,
   getDiscountStats,
-  getDiscountCodeUsage
+  getDiscountCodeUsage,
+  getPromoAdjustments
 };

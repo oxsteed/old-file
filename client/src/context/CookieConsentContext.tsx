@@ -4,6 +4,7 @@ import type { CookiePreferences } from '../hooks/useCookieConsent';
 
 interface CookieConsentContextValue {
   growthPolicyEffective?: boolean;
+  policyReady?: boolean;
   preferences: CookiePreferences | null;
   showBanner: boolean;
   showSettings: boolean;

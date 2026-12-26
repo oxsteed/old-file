@@ -285,6 +285,11 @@ const ENTRIES = [
     rationale: 'Access control center per-person decision inputs (active grants, Pro status, bridge results): 30s TTL, 5000-entry cap, dropped on grant/revoke by the writing instance. Backing truth is PostgreSQL; other instances converge within the TTL.',
   },
   {
+    file: 'services/access/featureRegistry.js', name: 'userContextInFlight',
+    classification: 'ephemeral', shared: 'none',
+    rationale: 'Sentry OXSTEED-BACKEND-3Y: in-flight promise dedupe so concurrent feature resolvers share one user-context load instead of stampeding the cache with repeated DB queries. Entries delete on settle; correctness never depends on them.',
+  },
+  {
     file: 'utils/lenderEmailI18n.js', name: 'catalogCache',
     classification: 'cache', shared: 'none',
     rationale: 'Lender lifecycle email copy: parses client locale JSON lender.email once per language per process. Immutable on disk except deploys; clearLenderEmailCatalogCache exists for tests.',

@@ -1,5 +1,9 @@
+import './MerchantToolPanels.css';
+import './MerchantHubAcceptance.css';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
+import {AuthContext} from '../../context/AuthContext';
 import i18nInstance from 'i18next';
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useContext,useEffect,useRef,useState } from "react";
 import { useTranslation } from "react-i18next";
 import toast from "react-hot-toast";
 import api from "../../api/axios";
@@ -36,11 +40,26 @@ function formatPercentPoints(value, language) {
   }
 }
 const pct = (value) => formatPercentPoints(value, i18nInstance.language);
-export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
+export default function RestaurantHQPanel(props) {
+  const r=props.restaurant;
+  return <RestaurantHQWorkspace key={`${r.id}:${permits(r,'settings.manage')}:${permits(r,'payroll.view')}:${currentAuthEpoch()}`} {...props}/>;
+}
+function RestaurantHQWorkspace({ t, restaurant, bare = false }) {
+  const epoch=currentAuthEpoch(), mounted=useRef(true), seq=useRef(0), lock=useRef(false);
+  const current=()=>mounted.current && isCurrentAuthEpoch(epoch);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;seq.current++;};},[]);
+  const [sectionErrors,setSectionErrors]=useState({});
+  const [loadedRange,setLoadedRange]=useState('');
+  const begin=()=>{
+    if(!current() || lock.current || loading || error || loadedRange!==`${from}:${to}`)return false;
+    lock.current=true;setBusy(true);return true;
+  };
+  const finish=()=>{lock.current=false;if(current())setBusy(false);};
   const { i18n } = useTranslation(),
     shared = (key) => t(`restaurants.ops.shared.${key}`),
     canManage = permits(restaurant, "settings.manage"),
-    canViewPayroll = permits(restaurant, "payroll.view");
+    canViewPayroll = permits(restaurant, "payroll.view"), canApprovePayRun=canManage && permits(restaurant,'payroll.manage');
+  const actor=useContext(AuthContext)?.user;
   const today = localDate(restaurant.timezone || "UTC");
   const [from, setFrom] = useState(() =>
       new Date(Date.parse(`${today}T00:00Z`) - 30 * 86400000)
@@ -53,7 +72,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
     [regions, setRegions] = useState([]),
     [regionError, setRegionError] = useState(""),
     [error, setError] = useState(""),
-    [loading, setLoading] = useState(false),
+    [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false);
   // Phase 8: converted rollup totals, FX policy/rates, HQ pay-run
   // approvals, per-store labor policies, labor borrowing.
@@ -85,85 +104,48 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
     setRegionId("");
   }, [restaurant.id]);
   const load = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    setRegionError("");
-    try {
-      const report = await getRestaurantHQRollup(restaurant.id, { from, to });
-      setStores(report.stores || []);
-      setConverted(report.converted || null);
-      setSourceId((current) =>
-        (report.stores || []).some((s) => String(s.id) === current)
-          ? current
-          : String(report.stores?.[0]?.id || ""),
-      );
-      if (canViewPayroll) {
-        try {
-          setLabor(await getRestaurantHQLaborRollup(restaurant.id, { from, to }));
-        } catch {
-          setLabor(null);
-        }
-        try {
-          const runs = await listPayRuns(restaurant.id, { limit: 50 });
-          setPayRuns(runs.payRuns || []);
-        } catch {
-          setPayRuns([]);
-        }
-        try {
-          setBorrows(await listLaborBorrows(restaurant.id, { from, to }));
-        } catch {
-          setBorrows([]);
-        }
-        try {
-          setRoster(await getSharedRoster(restaurant.id, { from, to }));
-        } catch {
-          setRoster(null);
-        }
-      }
-      if (canManage) {
-        try {
-          setRegions(await listRestaurantHQRegions(restaurant.id));
-        } catch (e) {
-          setRegionError(apiErrorMessage(e, t("restaurants.ops.hq.loadError")));
-        }
-        try {
-          const policy = await getRestaurantHQFxPolicy(restaurant.id);
-          setFxPolicy(policy);
-          setFxForm({
-            reportingCurrency: policy?.reportingCurrency || "",
-            rateSource: policy?.rateSource || "stored",
-            rateDateMode: policy?.rateDateMode || "period_end",
-            rateDate: policy?.rateDate || "",
-          });
-          setFxRates(await listRestaurantHQFxRates(restaurant.id, { limit: 20 }));
-        } catch {
-          setFxPolicy(null);
-          setFxRates([]);
-        }
-        try {
-          setLaborPolicies(await listRestaurantHQLaborPolicies(restaurant.id));
-        } catch {
-          setLaborPolicies([]);
-        }
-      }
-    } catch (e) {
-      setError(apiErrorMessage(e, t("restaurants.ops.hq.loadError")));
-    } finally {
-      setLoading(false);
-    }
-  }, [restaurant.id, from, to, t, canManage, canViewPayroll]);
-  useEffect(() => {
-    let active = true;
-    load();
-    return () => {
-      active = false;
+    if (!current()) return;
+    const token=++seq.current;
+    setLoading(true);setLoadedRange('');setError('');setRegionError('');setSectionErrors({});setPreview(null);
+    if(!from || !to || from>to){setError(t('restaurants.ops.hq.loadError'));setLoading(false);return;}
+    const range={from,to};
+    const jobs=[['rollup',()=>getRestaurantHQRollup(restaurant.id,range)]];
+    if(canViewPayroll)jobs.push(['labor',()=>getRestaurantHQLaborRollup(restaurant.id,range)],['payRuns',()=>listPayRuns(restaurant.id,{limit:50})],['borrows',()=>listLaborBorrows(restaurant.id,range)],['roster',()=>getSharedRoster(restaurant.id,range)]);
+    if(canManage)jobs.push(['regions',()=>listRestaurantHQRegions(restaurant.id)],['fxPolicy',()=>getRestaurantHQFxPolicy(restaurant.id)],['fxRates',()=>listRestaurantHQFxRates(restaurant.id,{limit:20})],['laborPolicies',()=>listRestaurantHQLaborPolicies(restaurant.id)]);
+    const results=await Promise.allSettled(jobs.map(([,run])=>run()));
+    if(!current() || token!==seq.current)return;
+    const lanes=Object.fromEntries(jobs.map(([key],index)=>[key,results[index]])), errors={};
+    const value=(key,fallback,valid=v=>v!=null)=>{
+      const result=lanes[key];if(!result)return fallback;
+      if(result.status==='fulfilled'&&valid(result.value))return result.value;
+      errors[key]=true;return fallback;
     };
-  }, [load]);
+    const report=value('rollup',null,v=>Array.isArray(v?.stores));
+    const nextStores=report?.stores||[];
+    setStores(nextStores);setConverted(report?.converted||null);
+    const validIds=new Set(nextStores.map(s=>String(s.id)));
+    setSourceId(previous=>validIds.has(previous)?previous:String(nextStores[0]?.id||''));
+    setTargetIds(previous=>previous.filter(id=>validIds.has(id)));
+    setLabor(value('labor',null,v=>Array.isArray(v?.stores)));
+    setPayRuns(value('payRuns',{},v=>Array.isArray(v?.payRuns)).payRuns||[]);
+    setBorrows(value('borrows',[],Array.isArray));
+    setRoster(value('roster',null,v=>Array.isArray(v?.staff)));
+    setRegions(value('regions',[],Array.isArray));
+    if(errors.regions)setRegionError(t('restaurants.ops.hq.loadError'));
+    const policy=value('fxPolicy',null);
+    setFxPolicy(policy);
+    if(policy)setFxForm({reportingCurrency:policy.reportingCurrency||'',rateSource:policy.rateSource||'stored',rateDateMode:policy.rateDateMode||'period_end',rateDate:policy.rateDate||''});
+    setFxRates(value('fxRates',[],Array.isArray));setLaborPolicies(value('laborPolicies',[],Array.isArray));
+    setSectionErrors(errors);
+    if(!report)setError(t('restaurants.ops.hq.loadError'));else setLoadedRange(`${from}:${to}`);
+    setLoading(false);
+  },[restaurant.id,from,to,t,canManage,canViewPayroll,epoch]);
+  useEffect(()=>{load();return()=>{seq.current++;};},[load]);
   useEffect(() => {
     setPreview(null);
   }, [sourceId, targetIds]);
   const publish = async () => {
-    setBusy(true);
+    if(!canManage||!sourceId||!targetIds.length||!stores.some(s=>String(s.id)===sourceId)||targetIds.some(id=>id===sourceId||!stores.some(s=>String(s.id)===id))||!begin())return;
     try {
       const payload = {
         sourceLocationId: Number(sourceId),
@@ -174,26 +156,27 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
           `/restaurants/${restaurant.id}/hq/menu/preview`,
           payload,
         );
-        setPreview(data);
+        if(current())setPreview(data);
         return;
       }
       await publishRestaurantHQMenu(restaurant.id, {
         ...payload,
         expectedRevision: preview.revision,
       });
+      if(!current())return;
       setPreview(null);
       toast.success(t("restaurants.ops.hq.publishSuccess"));
-      await load();
+      if(current())await load();
     } catch (e) {
       setPreview(null);
       toast.error(apiErrorMessage(e, t("restaurants.ops.hq.publishError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
   const saveRegion = async (event) => {
     event.preventDefault();
-    setBusy(true);
+    if(!canManage||sectionErrors.regions||!begin())return;
     try {
       const payload = {
         ...region,
@@ -204,13 +187,13 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
       else await createRestaurantHQRegion(restaurant.id, payload);
       setRegionId("");
       setRegion({ code: "", name: "", parentRegionId: "", status: "active" });
-      await load();
+      if(current())await load();
     } catch (e) {
       toast.error(
         apiErrorMessage(e, t("restaurants.ops.hq.regionCreateError")),
       );
     } finally {
-      setBusy(false);
+      finish();
     }
   };
   const policy = (value, currency) =>
@@ -221,7 +204,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
   // ── Phase 8 handlers ──────────────────────────────────────────
   const saveFxPolicy = async (event) => {
     event.preventDefault();
-    setBusy(true);
+    if(!canManage||sectionErrors.fxPolicy||!begin())return;
     try {
       const saved = await updateRestaurantHQFxPolicy(restaurant.id, {
         reportingCurrency: fxForm.reportingCurrency.trim().toUpperCase() || undefined,
@@ -231,18 +214,18 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
       });
       setFxPolicy(saved);
       toast.success(t("restaurants.ops.hq.fx.policySaved"));
-      load();
+      if(current())await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t("restaurants.ops.hq.fx.policyError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 
   const saveFxRate = async (event) => {
     event.preventDefault();
     if (!rateForm.baseCurrency.trim() || !rateForm.quoteCurrency.trim() || !rateForm.rate || !rateForm.rateDate) return;
-    setBusy(true);
+    if(!canManage||sectionErrors.fxRates||!begin())return;
     try {
       await createRestaurantHQFxRate(restaurant.id, {
         baseCurrency: rateForm.baseCurrency.trim().toUpperCase(),
@@ -252,30 +235,31 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
       });
       setRateForm({ baseCurrency: "", quoteCurrency: "", rate: "", rateDate: "" });
       toast.success(t("restaurants.ops.hq.fx.rateSaved"));
-      load();
+      if(current())await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t("restaurants.ops.hq.fx.rateError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 
   const approveRun = async (payRunId) => {
-    setBusy(true);
+    const run=payRuns.find(r=>String(r.id)===String(payRunId));
+    if(!canApprovePayRun||sectionErrors.payRuns||!run||run.status!=='finalized'||run.approved_by||!actor?.id||String(run.finalized_by)===String(actor.id)||!begin())return;
     try {
       await approveRestaurantHQPayRun(restaurant.id, payRunId);
       toast.success(t("restaurants.ops.hq.payRuns.approved"));
-      load();
+      if(current())await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t("restaurants.ops.hq.payRuns.approveError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 
   const saveLaborPolicy = async (locationId) => {
     const draft = policyEdits[locationId] || {};
-    setBusy(true);
+    if(!canManage||sectionErrors.laborPolicies||!laborPolicies.some(row=>String(row.locationId)===String(locationId))||!begin())return;
     try {
       await updateRestaurantHQLaborPolicy(restaurant.id, locationId, {
         overtimeThresholdHours: draft.overtimeThresholdHours === undefined || draft.overtimeThresholdHours === "" ? undefined : Number(draft.overtimeThresholdHours),
@@ -283,18 +267,18 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
         breakAfterMinutes: draft.breakAfterMinutes === undefined || draft.breakAfterMinutes === "" ? undefined : Number(draft.breakAfterMinutes),
       });
       toast.success(t("restaurants.ops.hq.laborPolicies.saved"));
-      load();
+      if(current())await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t("restaurants.ops.hq.laborPolicies.saveError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 
   const submitBorrow = async (event) => {
     event.preventDefault();
     if (!borrowForm.staffUserId || !borrowForm.homeLocationId || !borrowForm.borrowLocationId || !borrowForm.shiftDate) return;
-    setBusy(true);
+    if(sectionErrors.borrows||sectionErrors.roster||!roster?.staff?.some(m=>String(m.userId)===borrowForm.staffUserId)||!stores.some(s=>String(s.id)===borrowForm.homeLocationId)||!stores.some(s=>String(s.id)===borrowForm.borrowLocationId)||!begin())return;
     try {
       await requestLaborBorrow(restaurant.id, {
         staffUserId: Number(borrowForm.staffUserId),
@@ -307,40 +291,41 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
       });
       toast.success(t("restaurants.ops.hq.borrows.requested"));
       setBorrowForm((f) => ({ ...f, shiftDate: "", roleLabel: "" }));
-      load();
+      if(current())await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t("restaurants.ops.hq.borrows.requestError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 
   const reviewBorrow = async (borrowId, approve) => {
-    setBusy(true);
+    if(sectionErrors.borrows||!borrows.some(b=>String(b.id)===String(borrowId)&&b.status==='requested')||!begin())return;
     try {
       if (approve) await approveLaborBorrow(restaurant.id, borrowId);
       else await declineLaborBorrow(restaurant.id, borrowId);
       toast.success(t(approve ? "restaurants.ops.hq.borrows.approved" : "restaurants.ops.hq.borrows.declined"));
-      load();
+      if(current())await load();
     } catch (err) {
       toast.error(apiErrorMessage(err, t("restaurants.ops.hq.borrows.reviewError")));
     } finally {
-      setBusy(false);
+      finish();
     }
   };
 
   const pendingPayRuns = payRuns.filter((r) => r.status === "finalized" && !r.approved_by);
   const pendingBorrows = borrows.filter((b) => b.status === "requested");
   return (
-    <div className={bare ? "" : "fd-section"}>
+    <div className={bare ? "merchant-tool merchant-tool--hq merchant-hub-acceptance" : "fd-section merchant-tool merchant-tool--hq merchant-hub-acceptance"}>
       <h3>{t("restaurants.ops.hq.title")}</h3>
-      <div className="fd-row">
+      <div className="fd-row merchant-tool__datebar">
         <label>
           {shared("from")}
           <input
             type="date"
             value={from}
             max={to}
+            disabled={busy}
             onChange={(e) => setFrom(e.target.value)}
           />
         </label>
@@ -350,6 +335,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
             type="date"
             value={to}
             min={from}
+            disabled={busy}
             onChange={(e) => setTo(e.target.value)}
           />
         </label>
@@ -357,13 +343,16 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
           type="button"
           className="fd-btn"
           onClick={load}
-          disabled={loading} data-track="ui.ec032c849d.1"
+          disabled={loading || busy} data-track="ui.ec032c849d.1"
         >
           {shared("retry")}
         </button>
       </div>
       {loading && <p role="status">{t("restaurants.ops.hq.loading")}</p>}
       {error && <p role="alert">{error}</p>}
+      {!loading && !error && loadedRange===`${from}:${to}` && <>
+      <div className="merchant-hub-lane-errors">{Object.keys(sectionErrors).filter(k=>k!=='rollup'&&k!=='regions').map(key=><div role="alert" className="merchant-hub-error" key={key}>{t(`restaurants.ops.hq.${({labor:'labor.title',payRuns:'payRuns.title',borrows:'borrows.title',roster:'borrows.rosterTitle',fxPolicy:'fx.title',fxRates:'fx.title',laborPolicies:'laborPolicies.title'})[key]}`)}: {t('common.sectionLoadFailed')}<button type="button" className="fd-btn fd-btn-secondary" disabled={busy} onClick={load} data-track="ui.ec032c849d.18">{t('common.retry')}</button></div>)}</div>
+      {stores.length===0 && <p className="fd-empty">{shared('noStores')}</p>}
       <div className="fd-ops-checklists-grid">
         {stores.map((store) => (
           <section className="fd-ops-checklist-card" key={store.id}>
@@ -372,7 +361,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
               {t("restaurants.ops.hq.auditScore")}:{" "}
               {pct(store.health?.latestAuditScorePercent)} ·{" "}
               {t("restaurants.ops.hq.openFindings")}:{" "}
-              {store.health?.openFindings || 0}
+              {store.health?.openFindings ?? "—"}
             </p>
             <p>
               {t("restaurants.ops.hq.checklists")}:{" "}
@@ -426,7 +415,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
         <section aria-labelledby="hq-labor-title">
           <h4 id="hq-labor-title">{t("restaurants.ops.hq.labor.title")}</h4>
           <p className="fd-muted">{t("restaurants.ops.hq.labor.overtimeNote")}</p>
-          <div style={{ overflowX: "auto" }}>
+          <div className="merchant-tool__table" tabIndex={0} role="region" aria-label={t("restaurants.ops.hq.labor.title")}>
             <table className="fd-table">
               <caption className="sr-only">{t("restaurants.ops.hq.labor.title")}</caption>
               <thead>
@@ -444,11 +433,11 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
                 {labor.stores.map((row) => (
                   <tr key={row.location_id}>
                     <th scope="row">{row.display_name}</th>
-                    <td>{Number(row.total_hours || 0).toFixed(1)}</td>
-                    <td>{Number(row.scheduled_hours || 0).toFixed(1)}</td>
-                    <td>{Number(row.overtime_hours || 0).toFixed(1)}</td>
+                    <td>{row.total_hours == null ? "—" : Number(row.total_hours).toFixed(1)}</td>
+                    <td>{row.scheduled_hours == null ? "—" : Number(row.scheduled_hours).toFixed(1)}</td>
+                    <td>{row.overtime_hours == null ? "—" : Number(row.overtime_hours).toFixed(1)}</td>
                     <td>
-                      {row.labor_cost_cents == null ? "—" : moneyMinor(row.labor_cost_cents, row.currency || "USD", i18n.language)}
+                      {row.labor_cost_cents == null || !row.currency ? "—" : moneyMinor(row.labor_cost_cents, row.currency, i18n.language)}
                       {row.labor_cost_converted_cents != null && labor.totals?.converted && (
                         <span className="fd-muted"> · {moneyMinor(row.labor_cost_converted_cents, labor.totals.converted.reportingCurrency, i18n.language)}</span>
                       )}
@@ -465,10 +454,10 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
                 <tfoot>
                   <tr>
                     <th scope="row">{t("restaurants.ops.hq.labor.total")}</th>
-                    <td>{Number(labor.totals.total_hours || 0).toFixed(1)}</td>
+                    <td>{labor.totals.total_hours == null ? "—" : Number(labor.totals.total_hours).toFixed(1)}</td>
                     <td>—</td>
-                    <td>{Number(labor.totals.overtime_hours || 0).toFixed(1)}</td>
-                    <td>{labor.totals.labor_cost_cents == null ? t("restaurants.ops.hq.labor.mixedCurrency") : moneyMinor(labor.totals.labor_cost_cents, labor.totals.currency || "USD", i18n.language)}</td>
+                    <td>{labor.totals.overtime_hours == null ? "—" : Number(labor.totals.overtime_hours).toFixed(1)}</td>
+                    <td>{labor.totals.labor_cost_cents == null ? t("restaurants.ops.hq.labor.mixedCurrency") : labor.totals.currency ? moneyMinor(labor.totals.labor_cost_cents, labor.totals.currency, i18n.language) : "—"}</td>
                     <td>{pct(labor.totals.labor_percent)}</td>
                     <td>—</td>
                   </tr>
@@ -489,7 +478,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
               )}
             </table>
           </div>
-          {labor.totals.converted?.stale && labor.totals.converted.stalestRateDate && (
+          {labor.totals?.converted?.stale && labor.totals.converted.stalestRateDate && (
             <p role="alert">{t("restaurants.ops.hq.fx.staleRate", { date: labor.totals.converted.stalestRateDate, days: labor.totals.converted.maxRateAgeDays })}</p>
           )}
         </section>
@@ -588,7 +577,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
                 </select>
               </label>
             )}
-            <button className="fd-btn" disabled={busy} data-track="ui.ec032c849d.4">
+            <button className="fd-btn" disabled={busy || sectionErrors.regions} data-track="ui.ec032c849d.4">
               {regionId ? shared("save") : t("restaurants.ops.hq.regionCreate")}
             </button>
             {regionId && (
@@ -614,7 +603,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
           <label>
             {t("restaurants.ops.hq.sourceStore")}
             <select
-              value={sourceId}
+              disabled={busy} value={sourceId}
               onChange={(e) => {
                 setSourceId(e.target.value);
                 setTargetIds([]);
@@ -635,6 +624,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
                 <label key={store.id} className="fd-checkbox-row">
                   <input
                     type="checkbox"
+                    disabled={busy}
                     checked={targetIds.includes(String(store.id))}
                     onChange={() =>
                       setTargetIds((ids) =>
@@ -706,7 +696,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
                 <input type="date" value={fxForm.rateDate} onChange={(e) => setFxForm((f) => ({ ...f, rateDate: e.target.value }))} />
               </label>
             )}
-            <button type="submit" className="fd-btn" disabled={busy} data-track="ui.ec032c849d.9">{shared("save")}</button>
+            <button type="submit" className="fd-btn" disabled={busy || sectionErrors.fxPolicy} data-track="ui.ec032c849d.9">{shared("save")}</button>
           </form>
           <form onSubmit={saveFxRate} className="fd-row fd-form-row-end" data-track="ui.ec032c849d.10">
             <label>
@@ -725,7 +715,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
               {t("restaurants.ops.hq.fx.rateDateLabel")}
               <input type="date" value={rateForm.rateDate} onChange={(e) => setRateForm((f) => ({ ...f, rateDate: e.target.value }))} />
             </label>
-            <button type="submit" className="fd-btn" disabled={busy} data-track="ui.ec032c849d.11">{t("restaurants.ops.hq.fx.addRate")}</button>
+            <button type="submit" className="fd-btn" disabled={busy || sectionErrors.fxRates} data-track="ui.ec032c849d.11">{t("restaurants.ops.hq.fx.addRate")}</button>
           </form>
           {fxRates.length > 0 && (
             <ul className="fd-card-meta">
@@ -738,10 +728,10 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
           )}
           <h4>{t("restaurants.ops.hq.laborPolicies.title")}</h4>
           <p className="fd-muted">{t("restaurants.ops.hq.laborPolicies.hint")}</p>
-          {laborPolicies.length === 0 ? (
+          {sectionErrors.laborPolicies ? null : laborPolicies.length === 0 ? (
             <p className="fd-muted">{t("restaurants.ops.hq.laborPolicies.none")}</p>
           ) : (
-            <div className="fd-scroll-x">
+            <div className="fd-scroll-x merchant-tool__table" tabIndex={0} role="region" aria-label={t("restaurants.ops.hq.laborPolicies.title")}>
               <table className="fd-table">
                 <thead>
                   <tr>
@@ -804,7 +794,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
         <>
           <h4>{t("restaurants.ops.hq.payRuns.title")}</h4>
           <p className="fd-muted">{t("restaurants.ops.hq.payRuns.hint")}</p>
-          {pendingPayRuns.length === 0 ? (
+          {sectionErrors.payRuns ? null : pendingPayRuns.length === 0 ? (
             <p className="fd-muted">{t("restaurants.ops.hq.payRuns.none")}</p>
           ) : (
             <ul className="fd-card-meta">
@@ -813,9 +803,9 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
                   {run.period_from} → {run.period_to} · {run.status}
                   {run.locationIds?.length > 0 ? ` · ${t("restaurants.ops.hq.payRuns.stores", { count: run.locationIds.length })}` : ""}
                   {" "}
-                  <button type="button" className="fd-btn fd-btn-sm" disabled={busy} onClick={() => approveRun(run.id)} data-track="ui.ec032c849d.13">
+                  {canApprovePayRun && actor?.id && String(run.finalized_by)!==String(actor.id) && <button type="button" className="fd-btn fd-btn-sm" disabled={busy} onClick={() => approveRun(run.id)} data-track="ui.ec032c849d.13">
                     {t("restaurants.ops.hq.payRuns.approve")}
-                  </button>
+                  </button>}
                 </li>
               ))}
             </ul>
@@ -858,7 +848,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
               {t("restaurants.ops.hq.borrows.end")}
               <input type="time" value={borrowForm.endTime} onChange={(e) => setBorrowForm((f) => ({ ...f, endTime: e.target.value }))} />
             </label>
-            <button type="submit" className="fd-btn" disabled={busy} data-track="ui.ec032c849d.15">{t("restaurants.ops.hq.borrows.request")}</button>
+            <button type="submit" className="fd-btn" disabled={busy || sectionErrors.borrows || sectionErrors.roster} data-track="ui.ec032c849d.15">{t("restaurants.ops.hq.borrows.request")}</button>
           </form>
           {pendingBorrows.length > 0 && (
             <ul className="fd-card-meta">
@@ -896,6 +886,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
           )}
         </>
       )}
+      </>}
     </div>
   );
 }

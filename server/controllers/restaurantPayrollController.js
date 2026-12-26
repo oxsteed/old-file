@@ -434,6 +434,19 @@ exports.acknowledgeMyShift = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// D-2601: manager acknowledgement queue (payroll.manage, store-scoped).
+exports.getScheduleAcknowledgementQueue = async (req, res, next) => {
+  try {
+    const restaurant = await restaurantAccess(req);
+    await requirePayrollManage(restaurant, req.user.id);
+    const scope = await getLocationScope(restaurant, req.user.id);
+    const queue = await portalSchedule.getAcknowledgementQueue({
+      restaurant, locationIds: scope.location_ids,
+    });
+    res.json(queue);
+  } catch (err) { next(err); }
+};
+
 exports.listMyPayStubs = async (req, res, next) => {
   try {
     const restaurant = await restaurantAccess(req);

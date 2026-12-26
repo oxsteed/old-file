@@ -88,6 +88,7 @@
           "type": "business",
           "id": "7",
           "name": "Acme Tile",
+          "logoUrl": null,
           "role": "employee"
         }
       ],
@@ -116,6 +117,7 @@
           "type": "business",
           "id": "9",
           "name": "Casa",
+          "logoUrl": null,
           "role": "employee"
         }
       ],
@@ -127,6 +129,8 @@
           "name": "Main",
           "restaurantId": "5",
           "businessId": "9",
+          "businessName": null,
+          "logoUrl": null,
           "role": "cashier"
         }
       ],

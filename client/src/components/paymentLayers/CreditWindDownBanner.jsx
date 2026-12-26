@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { formatDay } from './creditLicenceClient';
 import { PAYOUT_DESTINATIONS_ANCHOR } from './CreditWindDownDestinations';
+import SectionLoadError from '../SectionLoadError';
 import './CreditLicencePanels.css';
 
 /**
@@ -17,22 +18,32 @@ export default function CreditWindDownBanner() {
   const { t, i18n } = useTranslation();
   const [status, setStatus] = useState(null);
   const [mine, setMine] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    api.get('/payment-layers/credit/wind-down').then(({ data }) => {
-      if (!alive) return;
-      setStatus(data);
-      if (!data?.active) return;
-      api.get('/payment-layers/credit/wind-down/mine').then(({ data: own }) => { if (alive) setMine(own); }).catch(() => {});
-    }).catch(() => {});
-    return () => { alive = false; };
+  // D-3081: a failed wind-down read is named with retry, never
+  // rendered as no wind-down; stale status and holder state stay.
+  const [statusError, setStatusError] = useState(false);
+  const [mineError, setMineError] = useState(false);
+  const loadMine = useCallback(async () => {
+    try { const { data: own } = await api.get('/payment-layers/credit/wind-down/mine'); setMine(own); setMineError(false); }
+    catch { setMineError(true); }
   }, []);
-  if (!status?.active) return null;
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get('/payment-layers/credit/wind-down');
+      setStatus(data); setStatusError(false);
+      if (data?.active) loadMine();
+    } catch { setStatusError(true); }
+  }, [loadMine]);
+  useEffect(() => { load(); }, [load]);
+  if (!status?.active) {
+    return statusError ? <SectionLoadError compact onRetry={load} /> : null;
+  }
   return (
     <section className="ox-licence-banner" role="alert" aria-labelledby="credit-wind-down-h" dir={i18n.dir?.()}>
       <h2 id="credit-wind-down-h">{t('paymentRail.windDown.title')}</h2>
       <p>{t('paymentRail.windDown.body', { date: formatDay(status.deadline, i18n.language) })}</p>
       <p>{t('paymentRail.windDown.after')}</p>
+      {statusError && <SectionLoadError compact onRetry={load} />}
+      {mineError && <SectionLoadError compact onRetry={loadMine} />}
       {mine?.destinations_allowed && (
         <p>
           <Link className="ox-licence-link" to={`/wallet#${PAYOUT_DESTINATIONS_ANCHOR}`}>

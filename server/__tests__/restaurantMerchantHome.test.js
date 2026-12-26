@@ -586,3 +586,37 @@ describe('round2 review fixes', () => {
     expect(calls[0].params).toEqual(['merchant-home:snooze:3:late_orders:7']);
   });
 });
+
+describe('publicChannelState consumer truth (D-3030)', () => {
+  const now = new Date('2026-12-23T17:00:00Z');
+  const pause = (overrides = {}) => ({
+    channel: 'online', location_id: null,
+    paused_until: new Date(now.getTime() + 3600000).toISOString(),
+    ...overrides,
+  });
+
+  test('restaurant-wide channel pause blocks online despite raw flags reading open', () => {
+    const state = svc.publicChannelState(restaurant(), [pause()], { now });
+    expect(state).toMatchObject({ accepting: false, source: 'channel_pause', paused: true, hoursOpen: true });
+    expect(state.pausedUntil).toBe(pause().paused_until);
+    expect(state).not.toHaveProperty('reason');
+  });
+
+  test('store pause blocks only that store; expired pauses do not block', () => {
+    const store = { id: 7, status: 'active', operating_hours: {}, timezone: 'America/New_York' };
+    expect(svc.publicChannelState(restaurant(), [pause({ location_id: 7 })], { now, location: store }).accepting).toBe(false);
+    expect(svc.publicChannelState(restaurant(), [pause({ location_id: 9 })], { now, location: store }).accepting).toBe(true);
+    expect(svc.publicChannelState(restaurant(), [pause({ location_id: 7 })], { now }).accepting).toBe(true);
+    expect(svc.publicChannelState(restaurant(), [pause({ paused_until: new Date(now.getTime() - 1000).toISOString() })], { now }).accepting).toBe(true);
+  });
+
+  test('paused restaurant, disabled channel, and inactive store never read accepting', () => {
+    expect(svc.publicChannelState(restaurant({ status: 'paused' }), [], { now }))
+      .toMatchObject({ accepting: false, source: 'restaurant_not_active' });
+    expect(svc.publicChannelState(restaurant({ accepts_online_orders: false }), [], { now }))
+      .toMatchObject({ accepting: false, source: 'channel_disabled' });
+    expect(svc.publicChannelState(restaurant(), [], {
+      now, location: { id: 7, status: 'paused', operating_hours: {}, timezone: 'UTC' },
+    })).toMatchObject({ accepting: false, source: 'store_inactive' });
+  });
+});

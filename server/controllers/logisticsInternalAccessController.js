@@ -1,5 +1,6 @@
 const bcrypt = require('bcrypt');
-const { setSessionCookies, bodyTokens } = require('../utils/authCookies');
+const { bodyTokens } = require('../utils/authCookies');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const pool = require('../db');
@@ -206,12 +207,8 @@ function verifyInternalAccessToken(token) {
 
 async function issueSessionForUser(req, user, rememberMe = false, extraClaims = {}) {
   const tokens = generateTokens(user, extraClaims);
-  const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-  const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-  const sessionSql = rememberMe
-    ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '30 days', $4)"
-    : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)";
-  await pool.query(sessionSql, [user.id, hashedRefresh, accessHash, tokens.sid]);
+  // D-2760: remember-me is persisted and never extends an admin session.
+  const issued = await insertSession(pool, { user, tokens, rememberMe: rememberMe === true });
 
   try {
     const loginIp = (req.headers['x-forwarded-for'] || '').split(',')[0].trim()
@@ -227,7 +224,7 @@ async function issueSessionForUser(req, user, rememberMe = false, extraClaims = 
     // non-fatal
   }
 
-  return tokens;
+  return { tokens, issued };
 }
 
 exports.getMyInternalAccess = async (req, res) => {
@@ -646,13 +643,13 @@ exports.loginWithInternalAccess = async (req, res, next) => {
     }
 
     user.internal_access_route = route;
-    const tokens = await issueSessionForUser(req, user, !!rememberMe, {
+    const { tokens, issued } = await issueSessionForUser(req, user, !!rememberMe, {
       internalAccessId: decoded.internalAccessId,
       internalAccessRoute: route,
     });
     // Web sessions authenticate via httpOnly cookies (the client no longer
     // stores the access token); JSON tokens are kept for native clients.
-    setSessionCookies(res, tokens, { rememberMe: !!rememberMe });
+    setIssuedSessionCookies(res, tokens, issued);
     await issueSessionCsrf(res, user.id, tokens.sid);
     return res.json({
       success: true,

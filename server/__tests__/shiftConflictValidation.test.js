@@ -390,6 +390,7 @@ describe('shift conflict validation on swap approval', () => {
       // reassignShiftWork reads the business timezone and the shift
       // window, then finds no appointments to move; all five of its
       // reads resolve here so the two UPDATEs below keep their queued rows.
+      .mockResolvedValueOnce({ rows: [{ id: 7, published_at: null, cancelled_at: null }] }) // D-2602 version check: draft shift, versions at publish
       .mockResolvedValueOnce({ rows: [{ tz: 'UTC' }] }) // business timezone
       .mockResolvedValueOnce({ rows: [{ start_at: `${SWAP_DAY}T09:00:00.000Z`, end_at: `${SWAP_DAY}T17:00:00.000Z` }] }) // shift window
       .mockResolvedValueOnce({ rows: [] }) // staff appointments in the window

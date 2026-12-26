@@ -7,7 +7,7 @@
 // every outcome is a durable earn event from slice A.
 //
 // Commission honesty (D-2227): the only platform commission in food
-// today is the card application fee (FOOD_CARD_FEE_BPS, default 0),
+// today is the card application fee (pricing registry food rule, 0 by default),
 // stamped at order creation from the verified PaymentIntent's
 // application_fee_amount. Hosted pay_now, restaurant_credit and
 // oxsteed_credit charge no platform fee and stamp 0. Legacy orders
@@ -98,12 +98,15 @@ function refundedCounterSql(alias) {
 }
 
 function cardFeeBps() {
-  return Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
+  return Math.max(0, Math.min(10000, require('../pricing/pricingRegistry').currentRule('food', { currency: 'USD' }).rateBps || 0));
 }
 
 // Pure earn-input derivation, exported for unit tests. cashPaidCents
 // is the settled POS cash share of the order total.
-function foodEarnInputs({ order, cashPaidCents = 0, netBonusMinor = null, compPaidCents = 0 }) {
+function foodEarnInputs({
+  order, cashPaidCents = 0, netBonusMinor = null, compPaidCents = 0,
+  manualUnverifiedCents = 0, belowParCreditCents = 0, belowParBps = null,
+}) {
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase()) || 'USD';
   const mode = canonicalMode(order);
   const totalCents = intOrNull(order.total_cents) || 0;
@@ -123,11 +126,21 @@ function foodEarnInputs({ order, cashPaidCents = 0, netBonusMinor = null, compPa
   // comp tender, so a partially comped ticket earns only on the
   // share somebody actually paid for.
   const comp = Math.min(totalCents, intOrNull(compPaidCents) || 0);
-  const cashBaseShare = totalCents > 0 && cash > 0
-    ? Math.floor((baseBeforeCash * cash) / totalCents) : 0;
-  const compBaseShare = totalCents > 0 && comp > 0
-    ? Math.floor((baseBeforeCash * comp) / totalCents) : 0;
-  const eligibleBaseMinor = Math.max(0, baseBeforeCash - cashBaseShare - compBaseShare);
+  // Batch C: one tender classifier owns the pro-rata exclusion.
+  // Cash, comp and unverified manual earn zero; below-par Credit
+  // earns only on its par share; the rest of the bill (card, par
+  // Credit, restaurant wallet at par) keeps earning.
+  const manualUnverified = Math.min(totalCents, intOrNull(manualUnverifiedCents) || 0);
+  const belowPar = Math.min(totalCents, intOrNull(belowParCreditCents) || 0);
+  const excluded = Math.min(totalCents, cash + comp + manualUnverified + belowPar);
+  const { tenderEligibleMinor } = require('./cashbackTenderBase');
+  const belowParEligible = tenderEligibleMinor({
+    kind: 'credit_below_par', amountMinor: belowPar, parBps: belowParBps,
+  });
+  const eligibleTenderMinor = Math.max(0, totalCents - excluded) + belowParEligible;
+  const eligibleBaseMinor = totalCents > 0
+    ? Math.floor((baseBeforeCash * Math.min(totalCents, eligibleTenderMinor)) / totalCents)
+    : 0;
   const platformFeeCents = intOrNull(order.platform_fee_cents);
   const commissionMinor = platformFeeCents == null
     ? 0 : Math.min(totalCents, platformFeeCents);
@@ -713,6 +726,21 @@ async function stampExternalFoodRefund(order, grossTargetCents, disputeId = null
       `UPDATE food_orders SET metadata = $2::jsonb, payment_status = $3, updated_at = NOW()
         WHERE id = $1`,
       [fresh.id, JSON.stringify(nextMeta), paymentStatus]);
+    // D-2580: an external partial refund pro-rates the
+    // restaurant-funded promo by the stamped gross fraction in the
+    // same transaction. A lost dispute stamps here too, but its
+    // promo leg runs through applyPromoDispute after this stamp so
+    // the hold/lost/won lifecycle stays in one place.
+    if (!disputeId && totalCents > 0 && cumulative > 0) {
+      await require('./promoRedemptionService').applyPromoValueReturn(client, {
+        surface: 'food', referenceId: fresh.id, kind: 'refund',
+        cumulativeValueCents: cumulative, originalValueCents: totalCents,
+        currencyCode: fresh.currency_code || null,
+        reason: 'order_refunded_external',
+        sourceReference: fresh.stripe_payment_intent_id || null,
+        idempotencyKey: `food-external-refund:${fresh.id}:${cumulative}:promo`,
+      });
+    }
     return cumulative;
   });
   if (stamped == null) return { skipped: 'order_not_found' };
@@ -1237,7 +1265,7 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
 
 /**
  * Quote-time preview from the real fee math: card mode estimates
- * commission from FOOD_CARD_FEE_BPS on the quoted total (the fee
+ * commission from the pricing registry food rule on the quoted total (the fee
  * actually charged is stamped from the verified intent at order
  * creation); every other mode previews zero platform bonus. A
  * merchant boost previews on any non-cash mode. Guests and related

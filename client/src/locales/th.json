@@ -15104,7 +15104,7 @@
     "heroSubtitle": "บัญชีเดียว เลือกวิธีที่คุณต้องการแสดงตัว",
     "heroNote": "คุณสามารถเปลี่ยนโหมดได้ทุกเมื่อจากตัวสลับในแอป",
     "modeLabel": "ฉันเข้าร่วมในฐานะ",
-    "termsLabel": "ฉันยอมรับ<a href='/terms' target='_blank' class='text-orange-400 underline'>ข้อกำหนดการใช้งาน</a>และ<a href='/privacy' target='_blank' class='text-orange-400 underline'>นโยบายความเป็นส่วนตัว</a>",
+    "termsLabel": "ฉันยอมรับ<a href='/terms' target='_blank' class='text-fg-orange-muted underline'>ข้อกำหนดการใช้งาน</a>และ<a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>นโยบายความเป็นส่วนตัว</a>",
     "submit": "ดำเนินการต่อ",
     "submitting": "กำลังส่งรหัสยืนยัน...",
     "otpTitle": "ตรวจสอบอีเมลของคุณ",

@@ -62,7 +62,7 @@ export default function WorkAgreementPage() {
       const { data: d } = await api.get(`/work-agreements/${id}`);
       setData(d);
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.loadError', { defaultValue: 'Could not load the agreement.' }));
+      setError(e.response?.data?.error || t('workAgreement.loadError'));
     } finally {
       setLoading(false);
     }
@@ -83,7 +83,7 @@ export default function WorkAgreementPage() {
       setSignatureData(null);
       load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.signError', { defaultValue: 'Could not save the signature.' }));
+      setError(e.response?.data?.error || t('workAgreement.signError'));
     } finally {
       setSigning(false);
     }
@@ -109,7 +109,7 @@ export default function WorkAgreementPage() {
         setReleaseNotice('');
       }
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.completeError', { defaultValue: 'Could not confirm completion.' }));
+      setError(e.response?.data?.error || t('workAgreement.completeError'));
     } finally {
       setCompleting(false);
     }
@@ -134,7 +134,7 @@ export default function WorkAgreementPage() {
       setCoSignOpen(false); setCoSignatureData(null); setCoPending(null);
       load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.coError', { defaultValue: 'Could not propose the change order.' }));
+      setError(e.response?.data?.error || t('workAgreement.coError'));
     }
   };
 
@@ -153,7 +153,7 @@ export default function WorkAgreementPage() {
       setCoSignOpen(false); setCoSignatureData(null); setCoPending(null);
       load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.coError', { defaultValue: 'Could not update the change order.' }));
+      setError(e.response?.data?.error || t('workAgreement.coError'));
     }
   };
 
@@ -169,7 +169,7 @@ export default function WorkAgreementPage() {
       await api.post(`/work-agreements/${id}/evidence`, form);
       setEvFile(null); setEvUrl(''); setEvDesc(''); setFileInputKey((k) => k + 1); load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.evidenceError', { defaultValue: 'Could not add evidence.' }));
+      setError(e.response?.data?.error || t('workAgreement.evidenceError'));
     }
   };
 
@@ -182,7 +182,7 @@ export default function WorkAgreementPage() {
       await api.post(`/work-agreements/${id}/documents`, form);
       setDocFile(null); setDocUrl(''); setDocName(''); setFileInputKey((k) => k + 1); load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.docError', { defaultValue: 'Could not add the document.' }));
+      setError(e.response?.data?.error || t('workAgreement.docError'));
     }
   };
 
@@ -191,7 +191,7 @@ export default function WorkAgreementPage() {
       await api.post(`/work-agreements/${id}/warranty-claims`, { description: claimDesc.trim() });
       setClaimOpen(false); setClaimDesc(''); load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.claimError', { defaultValue: 'Could not file the claim.' }));
+      setError(e.response?.data?.error || t('workAgreement.claimError'));
     }
   };
 
@@ -204,12 +204,12 @@ export default function WorkAgreementPage() {
       setClaimNotes((prev) => ({ ...prev, [claimId]: '' }));
       load();
     } catch (e) {
-      setError(e.response?.data?.error || t('workAgreement.claimResolveError', { defaultValue: 'Could not update the claim.' }));
+      setError(e.response?.data?.error || t('workAgreement.claimResolveError'));
     }
   };
 
   if (loading) {
-    return <PageShell><main className="wa-page"><p>{t('workAgreement.loading', { defaultValue: 'Loading…' })}</p></main></PageShell>;
+    return <PageShell><main className="wa-page"><p>{t('workAgreement.loading')}</p></main></PageShell>;
   }
 
   const agreement = data?.agreement;
@@ -226,32 +226,32 @@ export default function WorkAgreementPage() {
   return (
     <PageShell>
       <PageMeta
-        title={t('workAgreement.detailTitle', { defaultValue: 'Work Agreement | OxSteed' })}
-        description={t('workAgreement.detailDescription', { defaultValue: 'Signed work agreement, versions, change orders, evidence and warranty.' })}
+        title={t('workAgreement.detailTitle')}
+        description={t('workAgreement.detailDescription')}
         url={`/agreements/${id}`}
       />
       <main className="wa-page">
-        <Link to={data?.agreement?.job_id ? `/jobs/${data.agreement.job_id}` : '/jobs'} className="wa-back"><ArrowLeft size={16} aria-hidden="true" /> {t('workAgreement.back', { defaultValue: 'Back' })}</Link>
+        <Link to={data?.agreement?.job_id ? `/jobs/${data.agreement.job_id}` : '/jobs'} className="wa-back"><ArrowLeft size={16} aria-hidden="true" /> {t('workAgreement.back')}</Link>
         {agreement?.job_id && <PaymentReauthorizationBanner key={(data?.changeOrders || []).filter((co) => co.status === 'approved').length} jobId={agreement.job_id} alwaysCheck />}
         {error && <p className="wa-error" role="alert">{error}</p>}
         {releaseNotice && <p className="wa-notice" role="status">{releaseNotice}</p>}
-        {!agreement && !loading && <p>{t('workAgreement.notFound', { defaultValue: 'Agreement not found.' })}</p>}
+        {!agreement && !loading && <p>{t('workAgreement.notFound')}</p>}
 
         {agreement && (
           <>
             <header className="wa-header">
               <div>
-                <p className="wa-eyebrow">{t('workAgreement.eyebrow', { defaultValue: 'Work agreement' })}</p>
-                <h1>{t('workAgreement.heading', { defaultValue: 'Agreement' })} · {agreement.status?.replaceAll('_', ' ')}</h1>
+                <p className="wa-eyebrow">{t('workAgreement.eyebrow')}</p>
+                <h1>{t('workAgreement.heading')} · {agreement.status?.replaceAll('_', ' ')}</h1>
                 <p className="wa-records-note">
                   <ShieldCheck size={14} aria-hidden="true" />
-                  {t('workAgreement.recordsNote', { defaultValue: 'OxSteed keeps the records. You and the other party decide the terms.' })}
+                  {t('workAgreement.recordsNote')}
                 </p>
               </div>
               {myRole && !iSigned && version && agreement.status !== 'completed' && (
                 <button type="button" className="wa-primary" onClick={() => setSignOpen(true)} data-track="ui.fb4a7e71c3.1">
                   <PenLine size={16} aria-hidden="true" />
-                  {t('workAgreement.signCta', { defaultValue: 'Sign this version' })}
+                  {t('workAgreement.signCta')}
                 </button>
               )}
             </header>
@@ -260,23 +260,23 @@ export default function WorkAgreementPage() {
                 {t('workAgreement.jobLinkSummary', {
                   defaultValue: 'Job: {{job}} · Payment: {{payment}}',
                   job: jobLink.job_status?.replaceAll('_', ' ') || '—',
-                  payment: jobLink.payment_status?.replaceAll('_', ' ') || t('workAgreement.noPayment', { defaultValue: 'none recorded' }),
+                  payment: jobLink.payment_status?.replaceAll('_', ' ') || t('workAgreement.noPayment'),
                 })}
-                {jobLink.dispute_open ? ` · ${t('workAgreement.disputeOpen', { defaultValue: 'A dispute is open on this job' })}` : ''}
+                {jobLink.dispute_open ? ` · ${t('workAgreement.disputeOpen')}` : ''}
               </p>
             )}
             {agreement.status === 'active' && myRole && (
               <div className="wa-issue-banner" role="note">
                 <CheckCircle2 size={18} aria-hidden="true" />
                 <div>
-                  <strong>{t('workAgreement.completeTitle', { defaultValue: 'Work finished?' })}</strong>
+                  <strong>{t('workAgreement.completeTitle')}</strong>
                   <p>{iConfirmed
-                    ? t('workAgreement.awaitingCounterparty', { defaultValue: 'You confirmed. Waiting for the other party to confirm.' })
-                    : t('workAgreement.completeBody', { defaultValue: 'Both of you confirm before the agreement is marked complete.' })}</p>
+                    ? t('workAgreement.awaitingCounterparty')
+                    : t('workAgreement.completeBody')}</p>
                 </div>
                 {!iConfirmed && (
                   <button type="button" className="wa-btn" onClick={confirmComplete} disabled={completing} data-track="ui.fb4a7e71c3.2">
-                    {t('workAgreement.confirmComplete', { defaultValue: 'Confirm complete' })}
+                    {t('workAgreement.confirmComplete')}
                   </button>
                 )}
               </div>
@@ -285,16 +285,16 @@ export default function WorkAgreementPage() {
               <div className="wa-issue-banner" role="note">
                 <AlertCircle size={18} aria-hidden="true" />
                 <div>
-                  <strong>{t('workAgreement.issueTitle', { defaultValue: 'Having an issue with this work?' })}</strong>
-                  <p>{t('workAgreement.issueBody', { defaultValue: 'Check your warranty terms below and file a claim here first. OxSteed records the claim; you and the other party resolve it.' })}</p>
+                  <strong>{t('workAgreement.issueTitle')}</strong>
+                  <p>{t('workAgreement.issueBody')}</p>
                 </div>
                 <button type="button" className="wa-btn" onClick={() => { setClaimOpen(true); document.getElementById('wa-warranty')?.scrollIntoView({ behavior: 'smooth' }); }} data-track="ui.fb4a7e71c3.3">
-                  {t('workAgreement.fileClaim', { defaultValue: 'File claim' })}
+                  {t('workAgreement.fileClaim')}
                 </button>
               </div>
             )}
 
-            <Section icon={PenLine} title={t('workAgreement.signatures', { defaultValue: 'Signatures' })}>
+            <Section icon={PenLine} title={t('workAgreement.signatures')}>
               <div className="wa-signatures">
                 {['helper', 'customer'].map((role) => {
                   const sig = signatures.find((s) => s.signer_role === role);
@@ -303,32 +303,32 @@ export default function WorkAgreementPage() {
                       <span className="wa-sig__role">{t(`workAgreement.role_${role}`, { defaultValue: role })}</span>
                       {sig ? (
                         <>
-                          <img src={sig.signature_data} alt={t('workAgreement.signedAlt', { defaultValue: 'Signature' })} className="wa-sig__img" />
+                          <img src={sig.signature_data} alt={t('workAgreement.signedAlt')} className="wa-sig__img" />
                           <span className="wa-sig__meta"><CheckCircle2 size={14} aria-hidden="true" /> {new Date(sig.signed_at).toLocaleDateString()}</span>
                         </>
                       ) : (
-                        <span className="wa-sig__meta"><Clock3 size={14} aria-hidden="true" /> {t('workAgreement.awaiting', { defaultValue: 'Awaiting signature' })}</span>
+                        <span className="wa-sig__meta"><Clock3 size={14} aria-hidden="true" /> {t('workAgreement.awaiting')}</span>
                       )}
                     </div>
                   );
                 })}
               </div>
-              {!bothSigned && <p className="wa-muted">{t('workAgreement.bothRequired', { defaultValue: 'Both parties must sign before the agreement becomes active.' })}</p>}
+              {!bothSigned && <p className="wa-muted">{t('workAgreement.bothRequired')}</p>}
             </Section>
 
-            <Section icon={History} title={t('workAgreement.versions', { defaultValue: 'Versions' })}>
+            <Section icon={History} title={t('workAgreement.versions')}>
               <ol className="wa-timeline">
                 {(data.versions || [version]).filter(Boolean).map((v) => (
                   <li key={v.id} className={v.id === version?.id ? 'is-current' : ''}>
                     <span className="wa-timeline__n">v{v.version_number}</span>
                     <span className="wa-timeline__meta">{new Date(v.created_at).toLocaleDateString()}</span>
-                    {v.id === version?.id && <span className="wa-pill">{t('workAgreement.current', { defaultValue: 'Current' })}</span>}
+                    {v.id === version?.id && <span className="wa-pill">{t('workAgreement.current')}</span>}
                   </li>
                 ))}
               </ol>
               {version?.content && (
                 <details className="wa-details">
-                  <summary>{t('workAgreement.viewTerms', { defaultValue: 'View agreed terms' })}</summary>
+                  <summary>{t('workAgreement.viewTerms')}</summary>
                   <dl className="wa-terms">
                     {[
                       ['title', 'termTitle', 'Title'],
@@ -343,7 +343,7 @@ export default function WorkAgreementPage() {
                     ))}
                     {Number.isInteger(version.content.priceCents) && (
                       <div>
-                        <dt>{t('workAgreement.priceLabel', { defaultValue: 'Agreed price' })}</dt>
+                        <dt>{t('workAgreement.priceLabel')}</dt>
                         <dd dir="ltr">{(version.content.priceCents / 100).toFixed(2)}</dd>
                       </div>
                     )}
@@ -352,106 +352,106 @@ export default function WorkAgreementPage() {
               )}
             </Section>
 
-            <Section icon={FileText} title={t('workAgreement.changeOrders', { defaultValue: 'Change orders' })}
-              action={<button type="button" className="wa-btn" onClick={() => setCoOpen(true)} data-track="ui.fb4a7e71c3.4"><Plus size={14} aria-hidden="true" /> {t('workAgreement.proposeCo', { defaultValue: 'Propose' })}</button>}>
-              {(data.changeOrders || []).length === 0 && <p className="wa-muted">{t('workAgreement.noChangeOrders', { defaultValue: 'No change orders yet.' })}</p>}
+            <Section icon={FileText} title={t('workAgreement.changeOrders')}
+              action={<button type="button" className="wa-btn" onClick={() => setCoOpen(true)} data-track="ui.fb4a7e71c3.4"><Plus size={14} aria-hidden="true" /> {t('workAgreement.proposeCo')}</button>}>
+              {(data.changeOrders || []).length === 0 && <p className="wa-muted">{t('workAgreement.noChangeOrders')}</p>}
               {(data.changeOrders || []).map((co) => (
                 <div key={co.id} className="wa-co">
                   <p>{co.description}</p>
-                  <p className="wa-muted">{t('workAgreement.priceChange', { defaultValue: 'Price change' })}: {(co.price_change_cents / 100).toFixed(2)}</p>
+                  <p className="wa-muted">{t('workAgreement.priceChange')}: {(co.price_change_cents / 100).toFixed(2)}</p>
                   <span className={`wa-pill wa-pill--${co.status}`}>{co.status}</span>
                   {co.status === 'proposed' && user && String(co.proposed_by) === String(user.id) && (
-                    <p className="wa-muted">{t('workAgreement.coAwaitingOther', { defaultValue: 'Waiting for the other party to decide.' })}</p>
+                    <p className="wa-muted">{t('workAgreement.coAwaitingOther')}</p>
                   )}
                   {co.status === 'proposed' && user && String(co.proposed_by) !== String(user.id) && (
                     <div className="wa-row">
-                      <button type="button" className="wa-btn" onClick={() => decideChangeOrder(co.id, 'approve')} data-track="ui.fb4a7e71c3.5">{t('workAgreement.approve', { defaultValue: 'Approve' })}</button>
-                      <button type="button" className="wa-btn wa-btn--danger" onClick={() => decideChangeOrder(co.id, 'reject')} data-track="ui.fb4a7e71c3.6">{t('workAgreement.reject', { defaultValue: 'Reject' })}</button>
+                      <button type="button" className="wa-btn" onClick={() => decideChangeOrder(co.id, 'approve')} data-track="ui.fb4a7e71c3.5">{t('workAgreement.approve')}</button>
+                      <button type="button" className="wa-btn wa-btn--danger" onClick={() => decideChangeOrder(co.id, 'reject')} data-track="ui.fb4a7e71c3.6">{t('workAgreement.reject')}</button>
                     </div>
                   )}
                 </div>
               ))}
               {coOpen && (
                 <div className="wa-form">
-                  <label>{t('workAgreement.coDesc', { defaultValue: 'Description' })}
+                  <label>{t('workAgreement.coDesc')}
                     <textarea rows={3} value={coDesc} onChange={(e) => setCoDesc(e.target.value)} /></label>
-                  <label>{t('workAgreement.coPrice', { defaultValue: 'Price change (USD)' })}
+                  <label>{t('workAgreement.coPrice')}
                     <input type="number" step="0.01" value={coPrice} onChange={(e) => setCoPrice(e.target.value)} /></label>
                   <div className="wa-row">
-                    <button type="button" className="wa-primary" onClick={proposeChangeOrder} disabled={!coDesc.trim()} data-track="ui.fb4a7e71c3.7">{t('workAgreement.submit', { defaultValue: 'Submit' })}</button>
-                    <button type="button" className="wa-btn" onClick={() => setCoOpen(false)} data-track="ui.fb4a7e71c3.8">{t('workAgreement.cancel', { defaultValue: 'Cancel' })}</button>
+                    <button type="button" className="wa-primary" onClick={proposeChangeOrder} disabled={!coDesc.trim()} data-track="ui.fb4a7e71c3.7">{t('workAgreement.submit')}</button>
+                    <button type="button" className="wa-btn" onClick={() => setCoOpen(false)} data-track="ui.fb4a7e71c3.8">{t('workAgreement.cancel')}</button>
                   </div>
                 </div>
               )}
             </Section>
 
-            <Section icon={Camera} title={t('workAgreement.evidence', { defaultValue: 'Evidence' })}>
+            <Section icon={Camera} title={t('workAgreement.evidence')}>
               <div className="wa-evidence-grid">
                 {(data.evidence || []).map((ev) => (
                   <figure key={ev.id} className="wa-ev">
                     {!safeHttpUrl(ev.file_url) ? (
-                      <span className="wa-muted">{t('workAgreement.fileUnavailable', { defaultValue: 'File unavailable' })}</span>
+                      <span className="wa-muted">{t('workAgreement.fileUnavailable')}</span>
                     ) : ev.evidence_type !== 'testing_record' ? (
                       <img src={safeHttpUrl(ev.file_url)} alt={ev.description || ev.evidence_type} loading="lazy" />
                     ) : (
-                      <a href={safeHttpUrl(ev.file_url)} target="_blank" rel="noopener noreferrer" className="wa-ev__doc" data-track="ui.fb4a7e71c3.9">{t('workAgreement.testingRecord', { defaultValue: 'Testing record' })}</a>
+                      <a href={safeHttpUrl(ev.file_url)} target="_blank" rel="noopener noreferrer" className="wa-ev__doc" data-track="ui.fb4a7e71c3.9">{t('workAgreement.testingRecord')}</a>
                     )}
                     <figcaption><span className="wa-pill">{ev.evidence_type?.replaceAll('_', ' ')}</span> {ev.description}</figcaption>
                   </figure>
                 ))}
               </div>
               <div className="wa-form wa-form--inline">
-                <select value={evType} onChange={(e) => setEvType(e.target.value)} aria-label={t('workAgreement.evidenceType', { defaultValue: 'Evidence type' })}>
-                  <option value="before_photo">{t('workAgreement.beforePhoto', { defaultValue: 'Before photo' })}</option>
-                  <option value="after_photo">{t('workAgreement.afterPhoto', { defaultValue: 'After photo' })}</option>
-                  <option value="testing_record">{t('workAgreement.testingRecord', { defaultValue: 'Testing record' })}</option>
+                <select value={evType} onChange={(e) => setEvType(e.target.value)} aria-label={t('workAgreement.evidenceType')}>
+                  <option value="before_photo">{t('workAgreement.beforePhoto')}</option>
+                  <option value="after_photo">{t('workAgreement.afterPhoto')}</option>
+                  <option value="testing_record">{t('workAgreement.testingRecord')}</option>
                 </select>
                 <input key={`ev-${fileInputKey}`} type="file" accept={evType === 'testing_record' ? 'image/*,application/pdf' : 'image/*'}
-                  onChange={(e) => setEvFile(e.target.files?.[0] || null)} aria-label={t('workAgreement.chooseFile', { defaultValue: 'Choose a file' })} />
+                  onChange={(e) => setEvFile(e.target.files?.[0] || null)} aria-label={t('workAgreement.chooseFile')} />
                 <input type="url" dir="ltr" value={evUrl} onChange={(e) => setEvUrl(e.target.value)} disabled={!!evFile}
-                  placeholder={t('workAgreement.fileUrlOptional', { defaultValue: 'Or paste an https link' })} />
-                <input value={evDesc} onChange={(e) => setEvDesc(e.target.value)} placeholder={t('workAgreement.description', { defaultValue: 'Description' })} />
-                <button type="button" className="wa-btn" onClick={addEvidence} disabled={!evFile && !evUrl.trim()} data-track="ui.fb4a7e71c3.10"><Upload size={14} aria-hidden="true" /> {t('workAgreement.add', { defaultValue: 'Add' })}</button>
+                  placeholder={t('workAgreement.fileUrlOptional')} />
+                <input value={evDesc} onChange={(e) => setEvDesc(e.target.value)} placeholder={t('workAgreement.description')} />
+                <button type="button" className="wa-btn" onClick={addEvidence} disabled={!evFile && !evUrl.trim()} data-track="ui.fb4a7e71c3.10"><Upload size={14} aria-hidden="true" /> {t('workAgreement.add')}</button>
               </div>
             </Section>
 
-            <Section icon={FolderOpen} title={t('workAgreement.vault', { defaultValue: 'Document vault' })}>
-              {(data.documents || []).length === 0 && <p className="wa-muted">{t('workAgreement.noDocuments', { defaultValue: 'No outside paperwork uploaded yet.' })}</p>}
+            <Section icon={FolderOpen} title={t('workAgreement.vault')}>
+              {(data.documents || []).length === 0 && <p className="wa-muted">{t('workAgreement.noDocuments')}</p>}
               <ul className="wa-docs">
                 {(data.documents || []).map((doc) => (
                   <li key={doc.id}>{safeHttpUrl(doc.file_url)
                     ? <a href={safeHttpUrl(doc.file_url)} target="_blank" rel="noopener noreferrer" data-track="ui.fb4a7e71c3.11">{doc.file_name}</a>
-                    : <span>{doc.file_name} <span className="wa-muted">({t('workAgreement.fileUnavailable', { defaultValue: 'File unavailable' })})</span></span>}</li>
+                    : <span>{doc.file_name} <span className="wa-muted">({t('workAgreement.fileUnavailable')})</span></span>}</li>
                 ))}
               </ul>
               <div className="wa-form wa-form--inline">
                 <input key={`doc-${fileInputKey}`} type="file" accept="application/pdf,image/*"
-                  onChange={(e) => setDocFile(e.target.files?.[0] || null)} aria-label={t('workAgreement.chooseFile', { defaultValue: 'Choose a file' })} />
+                  onChange={(e) => setDocFile(e.target.files?.[0] || null)} aria-label={t('workAgreement.chooseFile')} />
                 <input type="url" dir="ltr" value={docUrl} onChange={(e) => setDocUrl(e.target.value)} disabled={!!docFile}
-                  placeholder={t('workAgreement.fileUrlOptional', { defaultValue: 'Or paste an https link' })} />
-                <input value={docName} onChange={(e) => setDocName(e.target.value)} placeholder={t('workAgreement.fileName', { defaultValue: 'File name' })} />
-                <button type="button" className="wa-btn" onClick={addDocument} disabled={(!docFile && !docUrl.trim()) || (!docFile && !docName.trim())} data-track="ui.fb4a7e71c3.12"><Upload size={14} aria-hidden="true" /> {t('workAgreement.add', { defaultValue: 'Add' })}</button>
+                  placeholder={t('workAgreement.fileUrlOptional')} />
+                <input value={docName} onChange={(e) => setDocName(e.target.value)} placeholder={t('workAgreement.fileName')} />
+                <button type="button" className="wa-btn" onClick={addDocument} disabled={(!docFile && !docUrl.trim()) || (!docFile && !docName.trim())} data-track="ui.fb4a7e71c3.12"><Upload size={14} aria-hidden="true" /> {t('workAgreement.add')}</button>
               </div>
             </Section>
 
-            <Section id="wa-warranty" icon={ShieldCheck} title={t('workAgreement.warranty', { defaultValue: 'Warranty claims' })}
-              action={<button type="button" className="wa-btn" onClick={() => setClaimOpen(true)} data-track="ui.fb4a7e71c3.13"><Plus size={14} aria-hidden="true" /> {t('workAgreement.fileClaim', { defaultValue: 'File claim' })}</button>}>
+            <Section id="wa-warranty" icon={ShieldCheck} title={t('workAgreement.warranty')}
+              action={<button type="button" className="wa-btn" onClick={() => setClaimOpen(true)} data-track="ui.fb4a7e71c3.13"><Plus size={14} aria-hidden="true" /> {t('workAgreement.fileClaim')}</button>}>
               <div className="wa-warranty-terms">
                 <p>
-                  <strong>{t('workAgreement.warrantyMonths', { defaultValue: 'Warranty (months)' })}:</strong>{' '}
+                  <strong>{t('workAgreement.warrantyMonths')}:</strong>{' '}
                   <span dir="ltr">{agreement.warranty_months ?? 0}</span>
                 </p>
                 {agreement.warranty_terms && (
-                  <p><strong>{t('workAgreement.warrantyTermsLabel', { defaultValue: 'Warranty terms' })}:</strong> {agreement.warranty_terms}</p>
+                  <p><strong>{t('workAgreement.warrantyTermsLabel')}:</strong> {agreement.warranty_terms}</p>
                 )}
                 {agreement.reimbursement_terms && (
-                  <p><strong>{t('workAgreement.reimbursementLabel', { defaultValue: 'Reimbursement terms' })}:</strong> {agreement.reimbursement_terms}</p>
+                  <p><strong>{t('workAgreement.reimbursementLabel')}:</strong> {agreement.reimbursement_terms}</p>
                 )}
                 {!agreement.warranty_terms && !agreement.reimbursement_terms && (
-                  <p className="wa-muted">{t('workAgreement.noWarrantyTerms', { defaultValue: 'No written warranty terms were added.' })}</p>
+                  <p className="wa-muted">{t('workAgreement.noWarrantyTerms')}</p>
                 )}
               </div>
-              <p className="wa-muted">{t('workAgreement.warrantyNote', { defaultValue: 'OxSteed records the claim. The parties resolve it between themselves.' })}</p>
+              <p className="wa-muted">{t('workAgreement.warrantyNote')}</p>
               {(data.warrantyClaims || []).map((c) => {
                 const open = ['filed', 'under_review'].includes(c.status);
                 const iFiled = user && String(c.filed_by) === String(user.id);
@@ -462,7 +462,7 @@ export default function WorkAgreementPage() {
                     {c.resolution_note && <p className="wa-muted">{c.resolution_note}</p>}
                     {open && myRole && (
                       <div className="wa-form">
-                        <label>{t('workAgreement.claimNote', { defaultValue: 'Note (optional)' })}
+                        <label>{t('workAgreement.claimNote')}
                           <textarea rows={2} value={claimNotes[c.id] || ''}
                             onChange={(e) => setClaimNotes((prev) => ({ ...prev, [c.id]: e.target.value }))} /></label>
                         <div className="wa-row">
@@ -473,12 +473,12 @@ export default function WorkAgreementPage() {
                           )}
                           <button type="button" className="wa-btn" onClick={() => resolveClaim(c.id, 'resolved')} data-track="ui.fb4a7e71c3.15">
                             {iFiled
-                              ? t('workAgreement.claimWithdraw', { defaultValue: 'Mark resolved' })
-                              : t('workAgreement.claimResolve', { defaultValue: 'Resolved' })}
+                              ? t('workAgreement.claimWithdraw')
+                              : t('workAgreement.claimResolve')}
                           </button>
                           {!iFiled && (
                             <button type="button" className="wa-btn wa-btn--danger" onClick={() => resolveClaim(c.id, 'denied')} data-track="ui.fb4a7e71c3.16">
-                              {t('workAgreement.claimDeny', { defaultValue: 'Decline claim' })}
+                              {t('workAgreement.claimDeny')}
                             </button>
                           )}
                         </div>
@@ -489,28 +489,28 @@ export default function WorkAgreementPage() {
               })}
               {claimOpen && (
                 <div className="wa-form">
-                  <label>{t('workAgreement.claimDesc', { defaultValue: 'What went wrong?' })}
+                  <label>{t('workAgreement.claimDesc')}
                     <textarea rows={3} value={claimDesc} onChange={(e) => setClaimDesc(e.target.value)} /></label>
                   <div className="wa-row">
-                    <button type="button" className="wa-primary" onClick={fileClaim} disabled={!claimDesc.trim()} data-track="ui.fb4a7e71c3.17">{t('workAgreement.submit', { defaultValue: 'Submit' })}</button>
-                    <button type="button" className="wa-btn" onClick={() => setClaimOpen(false)} data-track="ui.fb4a7e71c3.18">{t('workAgreement.cancel', { defaultValue: 'Cancel' })}</button>
+                    <button type="button" className="wa-primary" onClick={fileClaim} disabled={!claimDesc.trim()} data-track="ui.fb4a7e71c3.17">{t('workAgreement.submit')}</button>
+                    <button type="button" className="wa-btn" onClick={() => setClaimOpen(false)} data-track="ui.fb4a7e71c3.18">{t('workAgreement.cancel')}</button>
                   </div>
                 </div>
               )}
             </Section>
 
             {signOpen && (
-              <div className="wa-modal" role="dialog" aria-modal="true" aria-label={t('workAgreement.signTitle', { defaultValue: 'Sign the agreement' })}>
+              <div className="wa-modal" role="dialog" aria-modal="true" aria-label={t('workAgreement.signTitle')}>
                 <div className="wa-modal__box">
-                  <h2>{t('workAgreement.signTitle', { defaultValue: 'Sign the agreement' })}</h2>
-                  <p className="wa-muted">{t('workAgreement.signWarning', { defaultValue: 'Your drawn signature is binding. A new version requires signing again.' })}</p>
+                  <h2>{t('workAgreement.signTitle')}</h2>
+                  <p className="wa-muted">{t('workAgreement.signWarning')}</p>
                   <SignaturePad onChange={setSignatureData} />
                   <div className="wa-row">
                     <button type="button" className="wa-primary" onClick={sign} disabled={!signatureData || signing} data-track="ui.fb4a7e71c3.19">
-                      {signing ? t('workAgreement.signing', { defaultValue: 'Signing…' }) : t('workAgreement.signSubmit', { defaultValue: 'Sign' })}
+                      {signing ? t('workAgreement.signing') : t('workAgreement.signSubmit')}
                     </button>
                     <button type="button" className="wa-btn" onClick={() => { setSignOpen(false); setSignatureData(null); }} data-track="ui.fb4a7e71c3.20">
-                      <XCircle size={14} aria-hidden="true" /> {t('workAgreement.cancel', { defaultValue: 'Cancel' })}
+                      <XCircle size={14} aria-hidden="true" /> {t('workAgreement.cancel')}
                     </button>
                   </div>
                 </div>
@@ -518,19 +518,19 @@ export default function WorkAgreementPage() {
             )}
 
             {coSignOpen && coPending && (
-              <div className="wa-modal" role="dialog" aria-modal="true" aria-label={t('workAgreement.coSignTitle', { defaultValue: 'Sign the change order' })}>
+              <div className="wa-modal" role="dialog" aria-modal="true" aria-label={t('workAgreement.coSignTitle')}>
                 <div className="wa-modal__box">
-                  <h2>{t('workAgreement.coSignTitle', { defaultValue: 'Sign the change order' })}</h2>
-                  <p className="wa-muted">{t('workAgreement.coSignWarning', { defaultValue: 'Your drawn signature is required. Change orders are binding once both parties sign.' })}</p>
+                  <h2>{t('workAgreement.coSignTitle')}</h2>
+                  <p className="wa-muted">{t('workAgreement.coSignWarning')}</p>
                   <SignaturePad onChange={setCoSignatureData} />
                   <div className="wa-row">
                     <button type="button" className="wa-primary"
                       onClick={coPending.type === 'propose' ? submitChangeOrderProposal : submitChangeOrderDecision}
                       disabled={!coSignatureData} data-track="ui.fb4a7e71c3.21">
-                      {t('workAgreement.coSignSubmit', { defaultValue: 'Sign and submit' })}
+                      {t('workAgreement.coSignSubmit')}
                     </button>
                     <button type="button" className="wa-btn" onClick={() => { setCoSignOpen(false); setCoSignatureData(null); setCoPending(null); }} data-track="ui.fb4a7e71c3.22">
-                      <XCircle size={14} aria-hidden="true" /> {t('workAgreement.cancel', { defaultValue: 'Cancel' })}
+                      <XCircle size={14} aria-hidden="true" /> {t('workAgreement.cancel')}
                     </button>
                   </div>
                 </div>

@@ -19,6 +19,7 @@ import {
   applicationPayload, fieldErrorsFrom, formatDate, formatPayRange, localizedOpening,
 } from '../features/careers/careersModel';
 import TurnstileWidget from '../components/TurnstileWidget';
+import SectionLoadError from '../components/SectionLoadError';
 import useCaptcha, { isCaptchaError } from '../hooks/useCaptcha';
 import '../styles/CareerSystem.css';
 
@@ -67,6 +68,8 @@ function ApplyPanel({ opening, user }) {
   const [failure, setFailure] = useState(null);
   const [sending, setSending] = useState(false);
   const [screenAnswers, setScreenAnswers] = useState({});
+  const [screenerDefaultsError, setScreenerDefaultsError] = useState(false);
+  const [screenerDefaultsRetry, setScreenerDefaultsRetry] = useState(0);
   const [saveDefaults, setSaveDefaults] = useState(true);
   // Guest apply is behind verifyCaptcha: the widget shows only when the
   // server enables the check; each token is single-use.
@@ -79,13 +82,16 @@ function ApplyPanel({ opening, user }) {
     let live = true;
     getScreenerDefaults().then((d) => {
       if (!live) return;
+      setScreenerDefaultsError(false);
       const filled = {};
       for (const q of questions) if (q.preset_code && d[q.preset_code] !== undefined) filled[q.id] = d[q.preset_code];
       setScreenAnswers((cur) => ({ ...filled, ...cur }));
-    }).catch(() => {});
+    // A failed defaults read warns with retry (D-3010); answers already
+    // typed stay, and blank preset fields never read as no saved answers.
+    }).catch(() => { if (live) setScreenerDefaultsError(true); });
     return () => { live = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, opening.id]);
+  }, [user?.id, opening.id, screenerDefaultsRetry]);
   const [started, setStarted] = useState(false);
   const facts = useLoad(() => (user ? getCareerFacts() : Promise.resolve({ facts: [] })), [user?.id]);
   const shareable = (facts.data?.facts || []).filter((f) => !f.hidden);
@@ -210,6 +216,7 @@ function ApplyPanel({ opening, user }) {
       <Field label={t('careers.fields.coverLetter')} htmlFor="apply-cover">
         <textarea id="apply-cover" rows={4} maxLength={5000} value={form.cover_letter} onChange={(e) => set('cover_letter')(e.target.value)} />
       </Field>
+      {user && facts.error ? <SectionLoadError compact onRetry={facts.reload} /> : null}
       {user && shareable.length ? (
         <fieldset className="ox-careers-section">
           <legend>{t('careers.apply.shareFacts')}</legend>
@@ -228,6 +235,7 @@ function ApplyPanel({ opening, user }) {
           })}
         </fieldset>
       ) : null}
+      {screenerDefaultsError ? <SectionLoadError compact onRetry={() => setScreenerDefaultsRetry((n) => n + 1)} /> : null}
       <ScreenerFields questions={questions} answers={screenAnswers} onChange={setScreenAnswers} errors={errors} />
       {user && questions.some((q) => q.preset_code) ? <Check id="apply-save-defaults" label={t('careers.mk.screener.saveDefaults')} checked={saveDefaults} onChange={setSaveDefaults} /> : null}
       <Check id="apply-accommodation" label={t('careers.apply.accommodation')} checked={form.accommodation_requested} onChange={set('accommodation_requested')} />

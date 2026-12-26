@@ -13,11 +13,12 @@ const BUSINESS_ISSUED_SQL = `
          bi.due_date AS due_at,
          ROUND(bi.total * 100)::bigint AS amount_cents,
          bi.total,
+         bi.currency_code,
          bi.amount_paid,
          bi.sent_at,
          bi.paid_at,
          bi.created_at,
-         bi.public_token,
+         (bi.public_token IS NOT NULL) AS public_token_on_file,
          b.business_name AS counterparty_name,
          'issued'::text AS perspective
     FROM business_invoices bi
@@ -35,11 +36,12 @@ const BUSINESS_RECEIVED_SQL = `
          bi.due_date AS due_at,
          ROUND(bi.total * 100)::bigint AS amount_cents,
          bi.total,
+         bi.currency_code,
          bi.amount_paid,
          bi.sent_at,
          bi.paid_at,
          bi.created_at,
-         bi.public_token,
+         (bi.public_token IS NOT NULL) AS public_token_on_file,
          COALESCE(b.business_name, TRIM(CONCAT(u.first_name, ' ', u.last_name))) AS counterparty_name,
          'received'::text AS perspective
     FROM business_invoices bi
@@ -64,11 +66,12 @@ const TOOL_RENTAL_ISSUED_SQL = `
          NULL::date AS due_at,
          ROUND(tri.total_amount * 100)::bigint AS amount_cents,
          tri.total_amount AS total,
+         tri.currency AS currency_code,
          CASE WHEN tri.status = 'payment_confirmed' THEN tri.total_amount ELSE 0 END AS amount_paid,
          tri.created_at AS sent_at,
          tri.payment_confirmed_at AS paid_at,
          tri.created_at,
-         NULL::uuid AS public_token,
+         FALSE AS public_token_on_file,
          tr.name AS counterparty_name,
          'issued'::text AS perspective
     FROM tool_rental_invoices tri
@@ -92,11 +95,12 @@ const TOOL_RENTAL_RECEIVED_SQL = `
          NULL::date AS due_at,
          ROUND(tri.total_amount * 100)::bigint AS amount_cents,
          tri.total_amount AS total,
+         tri.currency AS currency_code,
          CASE WHEN tri.status = 'payment_confirmed' THEN tri.total_amount ELSE 0 END AS amount_paid,
          tri.created_at AS sent_at,
          tri.payment_confirmed_at AS paid_at,
          tri.created_at,
-         NULL::uuid AS public_token,
+         FALSE AS public_token_on_file,
          tr.name AS counterparty_name,
          'received'::text AS perspective
     FROM tool_rental_invoices tri
@@ -109,9 +113,11 @@ function decorateInvoiceRow(row) {
   const sourceId = row.source_id;
   const kind = row.invoice_kind;
   const id = kind === 'tool_rental' ? `tr-${sourceId}` : String(sourceId);
+  // D-2823: authenticated readers open the invoice in-app; the public
+  // bearer link is never read back into the payer/issuer inbox.
   const detail_href = kind === 'tool_rental'
     ? `/tool-rentals?rentalInvoiceId=${sourceId}`
-    : (row.public_token ? `/invoice/p/${row.public_token}` : null);
+    : `/invoices?invoiceId=${sourceId}`;
   return {
     ...row,
     id,
@@ -188,11 +194,12 @@ const BUSINESS_ISSUED_FOR_BUSINESSES_SQL = `
          bi.due_date AS due_at,
          ROUND(bi.total * 100)::bigint AS amount_cents,
          bi.total,
+         bi.currency_code,
          bi.amount_paid,
          bi.sent_at,
          bi.paid_at,
          bi.created_at,
-         bi.public_token,
+         (bi.public_token IS NOT NULL) AS public_token_on_file,
          b.business_name AS counterparty_name,
          'issued'::text AS perspective
     FROM business_invoices bi
@@ -260,9 +267,10 @@ async function getUserInvoiceById({ compositeId, userId, userEmail, role, busine
       due_at: null,
       amount_cents: Math.round(Number(row.total_amount || 0) * 100),
       total: row.total_amount,
+      currency_code: row.currency ?? null,
       amount_paid: row.status === 'payment_confirmed' ? row.total_amount : 0,
       created_at: row.created_at,
-      public_token: null,
+      public_token_on_file: false,
       counterparty_name: row.tool_name,
       perspective: row.perspective,
       tool_name: row.tool_name,
@@ -304,11 +312,12 @@ async function getUserInvoiceById({ compositeId, userId, userEmail, role, busine
     due_at: inv.due_date,
     amount_cents: inv.amount_cents,
     total: inv.total,
+    currency_code: inv.currency_code ?? null,
     amount_paid: inv.amount_paid,
     sent_at: inv.sent_at,
     paid_at: inv.paid_at,
     created_at: inv.created_at,
-    public_token: inv.public_token,
+    public_token_on_file: Boolean(inv.public_token),
     counterparty_name: inv.business_name,
     perspective: inv.perspective,
     preferred_language: inv.preferred_language,

@@ -754,6 +754,17 @@ exports.updateReservation = async (req, res, next) => {
     const status = req.body.status == null ? null : String(req.body.status);
     if (status && !RESERVATION_STATUSES.includes(status))
       throw new AppError("Invalid reservation status", 400, "invalid_request");
+    // D-3031: tableId is part of the edit contract (the host-stand form
+    // sends it); undefined keeps the table, null/'' clears it, an id
+    // moves the reservation. It was previously read by nobody, so a
+    // table change silently saved as a no-op.
+    const requestedTableId = req.body.tableId === undefined
+      ? undefined
+      : (req.body.tableId == null || req.body.tableId === ""
+        ? null
+        : positiveId(req.body.tableId, "table"));
+    const editFields = ["guestName", "guestPhone", "guestEmail", "notes", "partySize", "startsAt", "endsAt", "tableId"];
+    const hasEdits = editFields.some((field) => req.body[field] !== undefined);
     const reservation = await withTransaction(
       pool,
       async (client) => {
@@ -775,11 +786,24 @@ exports.updateReservation = async (req, res, next) => {
           identity.location_id,
           client,
         );
+        if (
+          req.body.locationId !== undefined
+          && positiveId(req.body.locationId, "location") !== Number(identity.location_id)
+        ) {
+          throw new AppError(
+            "Reservation belongs to another store",
+            409,
+            "reservation_location_mismatch",
+          );
+        }
+        const finalTableId = requestedTableId === undefined
+          ? (identity.table_id == null ? null : Number(identity.table_id))
+          : requestedTableId;
         let table = null;
-        if (identity.table_id) {
+        if (finalTableId) {
           const { rows } = await client.query(
             "SELECT * FROM restaurant_tables WHERE restaurant_id=$1 AND location_id=$2 AND id=$3 FOR UPDATE",
-            [restaurant.id, identity.location_id, identity.table_id],
+            [restaurant.id, identity.location_id, finalTableId],
           );
           table = rows[0];
           if (!table)
@@ -818,6 +842,30 @@ exports.updateReservation = async (req, res, next) => {
           );
         }
         const finalStatus = status || current.status;
+        // D-3031: a closed reservation is history. Editing its guest,
+        // party, window, or table after cancel/complete/no-show would
+        // rewrite the record the host stand already acted on.
+        if (
+          ["completed", "cancelled", "no_show"].includes(current.status)
+          && hasEdits
+        ) {
+          throw new AppError(
+            "Reservation is closed",
+            409,
+            "reservation_closed",
+          );
+        }
+        if (
+          current.status === "seated"
+          && requestedTableId !== undefined
+          && requestedTableId !== (current.table_id == null ? null : Number(current.table_id))
+        ) {
+          throw new AppError(
+            "Release the table before moving a seated reservation",
+            409,
+            "reservation_seated",
+          );
+        }
         const finalPartySize =
           req.body.partySize === undefined
             ? Number(current.party_size)
@@ -873,7 +921,7 @@ exports.updateReservation = async (req, res, next) => {
             "invalid_request",
           );
         if (
-          current.table_id &&
+          finalTableId &&
           ACTIVE_RESERVATION_STATUSES.includes(finalStatus)
         ) {
           const { rows: conflicts } = await client.query(
@@ -883,7 +931,7 @@ exports.updateReservation = async (req, res, next) => {
             [
               restaurant.id,
               current.location_id,
-              current.table_id,
+              finalTableId,
               reservationId,
               ACTIVE_RESERVATION_STATUSES,
               endsAt,
@@ -905,12 +953,40 @@ exports.updateReservation = async (req, res, next) => {
           updates.push(`ends_at=$${values.length + 1}`);
           values.push(endsAt);
         }
+        if (requestedTableId !== undefined) {
+          updates.push(`table_id=$${values.length + 1}`);
+          values.push(requestedTableId);
+        }
         if (!updates.length)
           throw new AppError(
             "No reservation changes supplied",
             400,
             "invalid_request",
           );
+        // D-3032: closing a seated reservation closes its seating in
+        // the same transaction, under the same open-ticket guard the
+        // table-release path enforces. Previously cancel/complete left
+        // the seating open, so the table read occupied by a party that
+        // no longer existed.
+        const closesSeating = current.status === "seated"
+          && ["completed", "cancelled"].includes(finalStatus);
+        if (closesSeating && current.table_id) {
+          const { rows: openTickets } = await client.query(
+            `SELECT id FROM food_orders
+              WHERE restaurant_id=$1 AND table_id=$2
+                AND status NOT IN ('completed','cancelled','refunded')
+              ORDER BY created_at ASC`,
+            [restaurant.id, current.table_id],
+          );
+          if (openTickets.length) {
+            throw new AppError(
+              "Table has open tickets",
+              409,
+              "table_has_open_tickets",
+              { tableId: Number(current.table_id), openTicketIds: openTickets.map((ticket) => Number(ticket.id)), openTicketCount: openTickets.length },
+            );
+          }
+        }
         const {
           rows: [updated],
         } = await client.query(
@@ -918,6 +994,12 @@ exports.updateReservation = async (req, res, next) => {
         WHERE restaurant_id=$1 AND id=$2 RETURNING *`,
           values,
         );
+        if (closesSeating) {
+          await client.query(
+            "UPDATE restaurant_table_seatings SET closed_at=NOW() WHERE restaurant_id=$1 AND reservation_id=$2 AND closed_at IS NULL",
+            [restaurant.id, reservationId],
+          );
+        }
         return updated;
       },
       "restaurant_reservation_update",

@@ -40,6 +40,9 @@ const signupIntent = require('../services/access/signupIntent');
 const accessModeGate = require('../services/access/modeGate');
 const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Review P2-6-F12
 const { normalizeStoredPublicUrl } = require('../utils/storage');
+const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
+const { blindIndex } = require('../utils/blindIndex');
+const { generateUserId, userContactColumns, userEmailBlindIndex } = require('../security/contactFields');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -125,6 +128,10 @@ function registrationMetadata(pending, sentAt, otpExpires) {
 // other's count, an active lock is never extended or cleared by a racing
 // failure, and attempts survive resends (see resend paths below).
 async function bumpPendingOtpFailure(token) {
+  // Internal callers may already hold the stored form (resume reads the
+  // row by email); match it exactly instead of through candidates,
+  // which refuse stored-shaped presented values by design (D-2640).
+  const candidates = isStoredBearerHash(token) ? [token] : bearerTokenCandidates(token);
   const { rows } = await pool.query(
     `UPDATE pending_registrations SET
         otp_attempts = COALESCE(otp_attempts, 0) + 1,
@@ -132,10 +139,10 @@ async function bumpPendingOtpFailure(token) {
           WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
           ELSE otp_locked_until
         END
-      WHERE token = $1
+      WHERE token = ANY($1::text[])
         AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
       RETURNING otp_attempts, otp_locked_until`,
-    [token],
+    [candidates],
   );
   return rows[0] || null;
 }
@@ -161,6 +168,7 @@ function normalizedRegistrationRegion(country, value) {
 // Cookie names/options live in utils/authCookies (shared with passkey,
 // internal-access and registration controllers).
 const { recordSessionContext } = require('../utils/sessionContext');
+const { insertSession, setIssuedSessionCookies } = require('../utils/sessionIssuance');
 // B6 (D-1013): admin sessions are 12h absolute, never extended by
 // remember-me, and refused at refresh after 30 idle minutes.
 const {
@@ -181,8 +189,6 @@ async function assertAdminSessionAllowed(user, req) {
 }
 const {
   REFRESH_COOKIE_NAME,
-  setAccessTokenCookie,
-  setRefreshTokenCookie,
   clearRefreshTokenCookie,
   isCookieSecure,
   bodyTokens,
@@ -227,15 +233,42 @@ async function currentSessionIdFromRequest(req) {
 // Other devices keep their sessions and pick up the new role/mode at
 // refresh; security revocations (password change, compromise) still revoke
 // all sessions through their own paths.
-async function currentSessionIdForModeSwitch(req) {
+async function currentSessionForModeSwitch(req) {
+  const columns = 'id, remember_me, absolute_expires_at, created_at';
   if (req.csrfSid) {
     const { rows } = await pool.query(
-      'SELECT id FROM sessions WHERE user_id = $1 AND csrf_sid = $2 AND is_valid = true',
+      `SELECT ${columns} FROM sessions WHERE user_id = $1 AND csrf_sid = $2 AND is_valid = true ORDER BY created_at DESC LIMIT 1`,
       [req.user.id, req.csrfSid],
     );
-    if (rows[0]) return rows[0].id;
+    if (rows[0]) return rows[0];
   }
-  return currentSessionIdFromRequest(req);
+  const token = getRefreshTokenFromRequest(req);
+  if (!token) return null;
+  const hashed = crypto.createHash('sha256').update(token).digest('hex');
+  const { rows } = await pool.query(
+    `SELECT ${columns} FROM sessions WHERE refresh_token = $1 AND user_id = $2 ORDER BY is_valid DESC, created_at DESC LIMIT 1`,
+    [hashed, req.user.id],
+  );
+  return rows[0] || null;
+}
+
+async function currentSessionIdForModeSwitch(req) {
+  return (await currentSessionForModeSwitch(req))?.id || null;
+}
+
+// D-2760: a mode/profile re-mint continues the same session family: the
+// remember-me window and the absolute deadline carry over instead of
+// resetting to 7 days / a fresh 90-day cap on every switch.
+function familyContinuity(sessionRow) {
+  if (!sessionRow) return {};
+  let absoluteExpiresAt = sessionRow.absolute_expires_at || null;
+  if (!absoluteExpiresAt && sessionRow.created_at) {
+    const started = new Date(sessionRow.created_at).getTime();
+    if (!Number.isNaN(started)) {
+      absoluteExpiresAt = new Date(started + sessionAbsoluteMaxDays() * 86400000).toISOString();
+    }
+  }
+  return { rememberMe: sessionRow.remember_me === true, absoluteExpiresAt };
 }
 
 function getRefreshTokenFromRequest(req) {
@@ -444,8 +477,9 @@ async function login(req, res, next) {
               ca.onboarding_complete AS connect_onboarding_complete
        FROM users u
        LEFT JOIN connect_accounts ca ON ca.user_id = u.id
-      WHERE u.email = $1 AND u.deleted_at IS NULL`,
-      [normalizedEmail]
+      WHERE (u.email_blind_index = $2 OR u.email = $1) AND u.deleted_at IS NULL`,
+      // D-2862: blind-index login lookup, plaintext dual-read until cutover.
+      [normalizedEmail, userEmailBlindIndex(normalizedEmail)]
     );
     if (!rows[0]) {
       throw new AppError('Invalid email or password', 401, 'auth_failed');
@@ -585,28 +619,11 @@ async function login(req, res, next) {
     await assertAdminSessionAllowed(user, req);
     const tokens = generateTokens(user);
     const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-    // P1-1-F04: persist the remember-me intent on the session row. The
-    // refresh endpoint rotates sessions; without this flag it minted an
-    // unconditional 7-day window and silently degraded a 30-day
-    // remember-me session on the first refresh.
-    // B6 (D-1013): admin sessions are 12h absolute; remember-me never
-    // extends them. absolute_expires_at is set explicitly for admins so
-    // rotation can never stretch the family past 12h from login.
-    const adminSession = isAdminRole(user.role);
-    const sessionSql = adminSession
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', FALSE, $4)"
-      : rememberMe
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '30 days', TRUE, $4)"
-      : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', FALSE, $4)";
-    await pool.query(sessionSql, [user.id, hashedRefresh, accessHash, tokens.sid]);
+    // D-2760: one issuance truth (window, remember-me, absolute deadline,
+    // cookie Max-Age). Admin 12h absolute; remember-me never extends it.
+    const issued = await insertSession(pool, { user, tokens, rememberMe: rememberMe === true });
     await recordSessionContext(pool, hashedRefresh, req);
-
-    // H8d: web clients get the refresh token as an httpOnly cookie; the JSON
-    // body still carries it for native/mobile clients.
-    // B6 (D-1013): remember-me never extends an admin refresh cookie.
-    setRefreshTokenCookie(res, tokens.refreshToken, { rememberMe: rememberMe === true && !isAdminRole(user.role) });
-    setAccessTokenCookie(res, tokens.accessToken);
+    setIssuedSessionCookies(res, tokens, issued);
     // Session-scoped CSRF: the login response itself carries the new
     // session's token, so a client holding a previous session's token
     // re-captures before its first POST instead of 403ing on stale state.
@@ -687,19 +704,6 @@ async function login(req, res, next) {
     // applications the same way. Fire-and-forget; the helper never throws.
     claimGuestApplications(pool, user);
 
-    // Audit fix: set the access token as an httpOnly cookie. The token is
-    // no longer only in localStorage (XSS vector). The response still
-    // includes it for backward compat during the migration.
-    const isProd = process.env.NODE_ENV === 'production';
-    // Audit fix: cookie Max-Age matches JWT expiry (15m), not 1h.
-    // A longer-lived cookie than the token it carries is misleading.
-    res.cookie('oxsteed_access', tokens.accessToken, {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: isProd,
-      path: '/',
-      maxAge: 15 * 60 * 1000,
-    });
     res.json({
       success: true,
       message: 'Login successful',
@@ -844,15 +848,7 @@ async function loginWith2FA(req, res, next) {
     await assertAdminSessionAllowed(user, req);
     const tokens = generateTokens(user);
     const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    const accessHash = crypto.createHash('sha256').update(tokens.accessToken).digest('hex');
-    // P1-1-F04: persist the remember-me intent (see login above).
-    // B6 (D-1013): admin sessions are 12h absolute; remember-me never extends them.
-    const sessionSql = isAdminRole(user.role)
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', FALSE, $4)"
-      : rememberMe
-      ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '30 days', TRUE, $4)"
-      : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, remember_me, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', FALSE, $4)";
-    await pool.query(sessionSql, [user.id, hashedRefresh, accessHash, tokens.sid]);
+    const issued = await insertSession(pool, { user, tokens, rememberMe: rememberMe === true });
     await recordSessionContext(pool, hashedRefresh, req);
 
     // Review P1-1-F05: write the same per-login digital signature and
@@ -864,19 +860,7 @@ async function loginWith2FA(req, res, next) {
       await recordLoginAgreement(req, user, agreementName);
     }
 
-    // H8d: refresh token as httpOnly cookie for web clients (JSON fallback kept).
-    // B6 (D-1013): remember-me never extends an admin refresh cookie.
-    setRefreshTokenCookie(res, tokens.refreshToken, { rememberMe: rememberMe === true && !isAdminRole(user.role) });
-
-    // Set access token cookie (parity with password login).
-    const isProd = process.env.NODE_ENV === 'production';
-    res.cookie('oxsteed_access', tokens.accessToken, {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: process.env.COOKIE_SECURE === 'true' || isProd,
-      path: '/',
-      maxAge: 15 * 60 * 1000,
-    });
+    setIssuedSessionCookies(res, tokens, issued);
 
     // Session-scoped CSRF: same re-capture as the password-login path.
     await issueSessionCsrf(res, user.id, tokens.sid);
@@ -1198,7 +1182,7 @@ async function refreshToken(req, res, next) {
 
     const hashedToken = crypto.createHash('sha256').update(token).digest('hex');
     const { rows: sessionRows } = await pool.query(
-      'SELECT s.id, s.user_id, s.is_valid, s.is_revoked, s.expires_at, s.absolute_expires_at, s.created_at, s.last_activity_at, s.refresh_replay_noted_at, s.csrf_sid, COALESCE(s.remember_me, FALSE) AS remember_me FROM sessions s WHERE s.refresh_token = $1',
+      'SELECT s.id, s.user_id, s.is_valid, s.is_revoked, s.expires_at, s.absolute_expires_at, s.created_at, s.last_activity_at, s.refresh_replay_noted_at, s.csrf_sid, COALESCE(s.remember_me, FALSE) AS remember_me FROM sessions s WHERE s.refresh_token = $1 ORDER BY s.is_valid DESC, s.is_revoked ASC, s.created_at DESC LIMIT 1',
       [hashedToken]
     );
     if (!sessionRows[0]) {
@@ -1238,15 +1222,11 @@ async function refreshToken(req, res, next) {
       throw new AppError('Your session has expired. Please log in again.', 401, 'token_expired');
     }
 
-    // Consume the token atomically. Two requests that pass the SELECT above
-    // must not both rotate the same credential and create two live sessions.
-    const { rows: invalidateRows } = await pool.query(
-      'UPDATE sessions SET is_valid = false, is_revoked = true WHERE refresh_token = $1 AND is_valid = true AND is_revoked = false AND (expires_at IS NULL OR expires_at > NOW()) RETURNING id',
-      [hashedToken]
-    );
-    if (invalidateRows.length === 0) {
-      throw new AppError('This browser session has expired. Please sign in again.', 401, 'token_reuse');
-    }
+    // D-2761: validate BEFORE consuming. The old order consumed the token
+    // first, so an idle/allow-list/suspension refusal (or any failure
+    // between consume and insert) destroyed a session that a retry could
+    // have recovered. Consumption now happens in the same statement as
+    // the rotation insert below, after every check has passed.
 
     const { rows: userRows } = await pool.query(
       `SELECT id, first_name, last_name, email, phone, role,
@@ -1327,31 +1307,40 @@ async function refreshToken(req, res, next) {
     // P1-1-F04: the rotated session inherits the remember-me window of the
     // consumed session (30 days) instead of an unconditional 7 days. The
     // absolute family deadline still caps the rotation.
-    const rotatedRememberMe = sessionRows[0].remember_me === true;
-    // B6 (D-1013): admin rotation window is 12h (0.5 days); remember-me
-    // never extends an admin session.
-    const rotationWindowDays = isAdminRole(user.role)
-      ? adminRefreshWindowMs() / 86400000
-      : (rotatedRememberMe ? 30 : 7);
+    const rotatedRememberMe = !isAdminRole(user.role) && sessionRows[0].remember_me === true;
+    const rotationWindowMs = isAdminRole(user.role)
+      ? adminRefreshWindowMs()
+      : (rotatedRememberMe ? 30 : 7) * 86400000;
+    const newExpiry = new Date(Math.min(Date.now() + rotationWindowMs, absoluteDeadline.getTime()));
+    // Atomic rotation (D-2761): consume the presented row and insert its
+    // successor in ONE statement. Two racing refreshes cannot both rotate
+    // (the loser inserts nothing and reads as reuse), and a failure can
+    // never leave the presented token consumed with no successor.
     const { rows: newSessionRows } = await pool.query(
-      `INSERT INTO sessions (user_id, refresh_token, expires_at, absolute_expires_at, access_token_hash,
-                             parent_session_id, regenerated_from_session_id, remember_me, csrf_sid)
-       VALUES ($1, $2, LEAST(NOW() + make_interval(days => $4), $3::timestamptz), $3::timestamptz, $5, $6, $6, $7, $8)
+      `WITH consumed AS (
+         UPDATE sessions SET is_valid = false, is_revoked = true
+          WHERE id = $9 AND refresh_token = $10 AND is_valid = true
+            AND is_revoked = false AND (expires_at IS NULL OR expires_at > NOW())
+          RETURNING id
+       )
+       INSERT INTO sessions (user_id, refresh_token, expires_at, absolute_expires_at, access_token_hash,
+                             parent_session_id, regenerated_from_session_id, remember_me, csrf_sid,
+                             last_activity_at)
+       SELECT $1, $2, $3::timestamptz, $4::timestamptz, $5, $6, $6, $7, $8, NOW()
+         FROM consumed
        RETURNING expires_at`,
-      [user.id, hashedRefresh, absoluteDeadline.toISOString(), rotationWindowDays, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), sessionRows[0].id || null, rotatedRememberMe, sessionSid]
+      [user.id, hashedRefresh, newExpiry.toISOString(), absoluteDeadline.toISOString(),
+       crypto.createHash('sha256').update(tokens.accessToken).digest('hex'),
+       sessionRows[0].id || null, rotatedRememberMe, sessionSid,
+       sessionRows[0].id || null, hashedToken]
     );
+    if (!newSessionRows?.length) {
+      throw new AppError('This browser session has expired. Please sign in again.', 401, 'token_reuse');
+    }
     await recordSessionContext(pool, hashedRefresh, req);
-    const newExpiry = newSessionRows?.[0]?.expires_at ? new Date(newSessionRows[0].expires_at) : null;
-    // H8d: rotate the httpOnly refresh cookie alongside the session.
-    setRefreshTokenCookie(res, tokens.refreshToken, newExpiry ? { maxAgeMs: Math.max(0, newExpiry.getTime() - Date.now()) } : {});
-    // Set access token cookie (parity with login).
-    const isProdRefresh = process.env.NODE_ENV === 'production';
-    res.cookie('oxsteed_access', tokens.accessToken, {
-      httpOnly: true,
-      sameSite: 'Lax',
-      secure: process.env.COOKIE_SECURE === 'true' || isProdRefresh,
-      path: '/',
-      maxAge: 15 * 60 * 1000,
+    setIssuedSessionCookies(res, tokens, {
+      expiresAt: newSessionRows[0].expires_at || newExpiry,
+      rememberMe: rotatedRememberMe,
     });
     // Session-scoped CSRF: the sid is unchanged by rotation, so the token
     // value is unchanged too; re-issuing it here keeps clients that
@@ -1689,27 +1678,31 @@ async function startRegistration(req, res) {
       });
     }
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    const token = crypto.randomBytes(32).toString('hex');
+    const { token, stored: storedToken } = issueBearerToken();
     const normalizedState = stateTrim || null;
     const normalizedZip = normalized.zip || null;
     const { rows: insertRows } = await pool.query(
       `INSERT INTO pending_registrations (
          token, email, password_hash, first_name, last_name, phone, zip_code,
          address_line1, city, state, country,
-         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to, referral_link_code
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to, referral_link_code,
+         email_blind_index, phone_blind_index
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
        ON CONFLICT (email) DO UPDATE SET
          token = $1, password_hash = $3, first_name = $4, last_name = $5, phone = $6, zip_code = $7,
          address_line1 = $8, city = $9, state = $10, country = $11,
          age_confirmed = $12, role = $13, referral_ref = $14, default_mode = $15,
+         email_blind_index = $19, phone_blind_index = $20,
          signup_intent = $16, signup_return_to = $17, referral_link_code = $18, updated_at = NOW(),
          expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL
        RETURNING id, expires_at`,
       [
-        token, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
+        storedToken, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
         normalized.addressLine1, normalized.city, normalizedState, normalized.country,
         normalized.ageConfirmed, dbRole, normalized.ref, storedMode,
         intentFields ? intentFields.intent : null, intentFields ? intentFields.returnTo : null, referralLinkCode,
+        blindIndex('contact-email', 'email', normalized.email),
+        blindIndex('contact-phone', 'phone', formattedPhone),
       ],
     );
     if (insertRows.length === 0) {
@@ -1734,7 +1727,7 @@ async function acceptTerms(req, res) {
     // 404. No pending row exists for a decoy, so this runs before the lookup.
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = $1 AND expires_at > NOW()', [token]
+      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -1761,12 +1754,12 @@ async function acceptTerms(req, res) {
               terms_acceptance_ua = $4, otp_code = $5, otp_expires_at = $6,
               signup_device_fingerprint = $7,
               otp_attempts = COALESCE(otp_attempts, 0)
-        WHERE token = $1
+        WHERE token = ANY($1::text[])
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($8::int * interval '1 millisecond'))
         RETURNING otp_locked_until`,
-      [token, termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
+      [bearerTokenCandidates(token), termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
     );
     if (!claimedTerms.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
@@ -1777,7 +1770,7 @@ async function acceptTerms(req, res) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
     }
     const sentAt = new Date();
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
     res.json({ message: 'Terms accepted, OTP sent', ...registrationMetadata(pending, sentAt, otpExpires) });
   } catch (err) {
     logger.error('Accept terms error', { err });
@@ -1791,7 +1784,7 @@ async function verifyRegistrationOTP(req, res) {
     if (!token || !otp) return res.status(400).json({ error: 'Token and OTP required', code: 'otp_required' });
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = $1 AND expires_at > NOW()', [token]
+      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -1856,6 +1849,10 @@ async function verifyRegistrationOTP(req, res) {
       : (pending.role && ['customer', 'helper'].includes(pending.role) ? pending.role : 'customer');
     const pendingRole = derivedRole;
 
+    // D-3100: plaintext, ciphertext and blind indexes from one helper.
+    const contact = userContactColumns(generateUserId(), {
+      email: pending.email, phone: pending.phone,
+    });
     const userResult = await withTransaction(pool, async (client) => {
       const result = await client.query(
         `INSERT INTO users (
@@ -1865,7 +1862,9 @@ async function verifyRegistrationOTP(req, res) {
            terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua, referral_code,
            trial_started_at, trial_ends_at, referred_by,
            onboarding_status, onboarding_completed, profile_completed, tier_selected, terms_accepted,
-           contact_completed, membership_tier, default_mode, signup_device_fingerprint
+           contact_completed, membership_tier, default_mode, signup_device_fingerprint,
+           email_blind_index, phone_blind_index,
+           id, email_encrypted, phone_encrypted
          ) VALUES (
            $1,$2,$3,$4,$5,$6,$7,$8,$9,
            $10,$11,
@@ -1873,16 +1872,21 @@ async function verifyRegistrationOTP(req, res) {
            $13,$14,$15,$16,$17,
            $18,$19,$20,
            'onboarding_complete', TRUE, TRUE, TRUE, TRUE,
-           TRUE, 'tier1', $22, $23
+           TRUE, 'tier1', $22, $23, $24, $25, $26, $27, $28
          ) RETURNING *`,
         [
-          pending.email, pending.password_hash, pending.first_name, pending.last_name, pending.phone, pending.zip_code,
+          contact.email, pending.password_hash, pending.first_name, pending.last_name, contact.phone, pending.zip_code,
           cityU, stateU, addr1,
           countryU, preferredCurrency,
           pending.age_confirmed,
           pending.terms_accepted_at, pending.terms_version, pending.terms_acceptance_ip, pending.terms_acceptance_ua, referralCode,
           trial_started_at, trial_ends_at, referrerId,
           pendingRole, pendingDefaultMode, pending.signup_device_fingerprint || null,
+          contact.email_blind_index,
+          contact.phone_blind_index,
+          contact.id,
+          contact.email_encrypted,
+          contact.phone_encrypted,
         ]
       );
       const growthRole = ['customer', 'helper'].includes(pendingRole) ? pendingRole : 'customer';
@@ -1921,7 +1925,7 @@ async function verifyRegistrationOTP(req, res) {
     // Dec 1 audit batch (A5): attach prior guest career applications the
     // same way, once the email is verified on the account.
     claimGuestApplications(pool, user);
-    const { rows: delRows } = await pool.query('DELETE FROM pending_registrations WHERE token = $1 RETURNING id', [token]);
+    const { rows: delRows } = await pool.query('DELETE FROM pending_registrations WHERE token = ANY($1::text[]) RETURNING id', [bearerTokenCandidates(token)]);
     if (delRows.length === 0) {
       // Pentest fix: the pending-registration token is bearer-equivalent;
       // it must not be written to logs.
@@ -2012,18 +2016,12 @@ async function verifyRegistrationOTP(req, res) {
     }
 
     const tokens = generateTokens(user);
-    const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
-    await pool.query(
-      "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-      [user.id, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid]
-    );
-    // H8d: registration completes a login — set the httpOnly cookies too.
-    setRefreshTokenCookie(res, tokens.refreshToken);
-    setAccessTokenCookie(res, tokens.accessToken);
+    const issued = await insertSession(pool, { user, tokens });
+    setIssuedSessionCookies(res, tokens, issued);
     await issueSessionCsrf(res, user.id, tokens.sid);
     const accessContinuation = customerFirstFinalize ? await signupIntent.finalize(user.id, pending) : undefined;
     res.status(201).json({
-      user: formatAuthUser(user), accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+      user: formatAuthUser(user), ...bodyTokens(req, tokens),
       ...(accessContinuation ? { access: accessContinuation } : {}),
     });
   } catch (err) {
@@ -2041,7 +2039,7 @@ async function resendRegistrationOTP(req, res) {
     const { token, email } = req.body;
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = $1 AND expires_at > NOW()', [token]
+      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -2063,12 +2061,12 @@ async function resendRegistrationOTP(req, res) {
     const { rows: claimedResend } = await pool.query(
       `UPDATE pending_registrations
           SET otp_code = $2, otp_expires_at = $3
-        WHERE token = $1
+        WHERE token = ANY($1::text[])
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
         RETURNING id`,
-      [token, otpHash, otpExpires, OTP_RESEND_COOLDOWN_MS]
+      [bearerTokenCandidates(token), otpHash, otpExpires, OTP_RESEND_COOLDOWN_MS]
     );
     if (!claimedResend.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
@@ -2082,7 +2080,7 @@ async function resendRegistrationOTP(req, res) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
     }
     const sentAt = new Date();
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
     res.json({ message: 'OTP resent', ...registrationMetadata(pending, sentAt, otpExpires) });
   } catch (err) {
     logger.error('Resend OTP error', { err });
@@ -2108,8 +2106,10 @@ async function resumeRegistration(req, res) {
     const invalid = () => res.status(400).json({ error: 'Invalid or expired code', code: 'otp_invalid' });
     if (!email || !otp) return invalid();
     const { rows } = await pool.query(
-      `SELECT * FROM pending_registrations WHERE email = $1 AND expires_at > NOW() ORDER BY updated_at DESC LIMIT 1`,
-      [email],
+      `SELECT * FROM pending_registrations
+        WHERE (email_blind_index = $2 OR email = $1) AND expires_at > NOW()
+        ORDER BY updated_at DESC LIMIT 1`,
+      [email, blindIndex('contact-email', 'email', email)],
     );
     if (rows.length === 0) return invalid();
     const pending = rows[0];
@@ -2132,9 +2132,18 @@ async function resumeRegistration(req, res) {
       return res.status(400).json({ error: 'Invalid or expired OTP', code: expired ? 'otp_expired' : 'otp_invalid',
         attemptsRemaining: 3 - newAttempts, ...registrationMetadata(pending) });
     }
+    // The stored token is a hash (D-2640) and cannot be handed back, so
+    // resume rotates it: the OTP proof mints a fresh token, guarded on
+    // the exact stored form so a racing resume cannot both win.
+    const rotated = issueBearerToken();
+    const { rowCount: rotatedCount } = await pool.query(
+      'UPDATE pending_registrations SET token = $1 WHERE id = $2 AND token = $3',
+      [rotated.stored, pending.id, pending.token],
+    );
+    if (!rotatedCount) return invalid();
     // Deliberately no password and no OTP in the response.
     return res.json({
-      token: pending.token,
+      token: rotated.token,
       otpSent: true,
       draft: {
         firstName: pending.first_name || '',
@@ -2178,12 +2187,9 @@ async function forgotPassword(req, res) {
       return res.json(genericResponse);
     }
 
-    const resetToken = crypto.randomBytes(32).toString('hex');
+    const { token: resetToken, stored: resetTokenHash } = issueBearerToken();
     const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-    // M1: store only the SHA-256 of the reset token (mirrors the email-change
-    // flow). The plaintext token travels only inside the emailed link.
-    const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    // D-2640: store only the v1 bearer hash; plaintext travels in the link.
     await pool.query(
       `UPDATE users
        SET reset_token = $1, reset_token_expires = $2, updated_at = NOW()
@@ -2216,14 +2222,14 @@ async function resetPassword(req, res) {
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    // M1: compare against the stored SHA-256; the plaintext token never
-    // touches the database.
-    const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    // D-2640 dual-read: v1 hash or legacy bare SHA-256; reset tokens
+    // were never plaintext, so plaintext stays out of the query.
+    const presentedTokenCandidates = bearerTokenCandidates(token, { legacyPlaintext: false });
     const { rows: resetUsers } = await pool.query(
       `SELECT id FROM users
-       WHERE reset_token = $1
+       WHERE reset_token = ANY($1::text[])
          AND reset_token_expires > NOW()`,
-      [presentedTokenHash],
+      [presentedTokenCandidates],
     );
     if (resetUsers.length === 0) {
       return res.status(400).json({ error: 'Reset link is invalid or expired.' });
@@ -2250,10 +2256,10 @@ async function resetPassword(req, res) {
              reset_token_expires = NULL,
              updated_at = NOW()
          WHERE id = $3
-           AND reset_token = $2
+           AND reset_token = ANY($2::text[])
            AND reset_token_expires > NOW()
          RETURNING id`,
-        [passwordHash, presentedTokenHash, resetUsers[0].id]
+        [passwordHash, presentedTokenCandidates, resetUsers[0].id]
       );
       if (!result.rows.length) return result;
 
@@ -2433,6 +2439,7 @@ async function updateProfile(req, res) {
     let didModeSwitch = false;
     let modeChangeIgnored = null;
     let modeTokens = null;
+    let modeIssued = null;
     await client.query('BEGIN');
     if (requestedMode && requestedMode !== currentMode) {
       if (requestedMode === 'admin' && !['admin', 'super_admin'].includes(currentRole)) {
@@ -2497,15 +2504,26 @@ async function updateProfile(req, res) {
       phoneChanged = digits(phone) !== digits(phoneRows[0] && phoneRows[0].phone);
     }
 
+    // D-3100: a supplied phone dual-writes ciphertext + blind index;
+    // an omitted phone (NULL) keeps the existing representations.
+    const contact = phone
+      ? userContactColumns(req.user.id, { phone })
+      : null;
     const setFragments = [
       'phone = COALESCE($1, phone)',
+      'phone_encrypted = CASE WHEN $1::text IS NULL THEN phone_encrypted ELSE $4 END',
+      'phone_blind_index = CASE WHEN $1::text IS NULL THEN phone_blind_index ELSE $5 END',
       'display_name_preference = COALESCE($2, display_name_preference)',
       'preferred_language = COALESCE($3, preferred_language)',
     ];
     if (phoneChanged) {
       setFragments.push('phone_verified = FALSE', 'phone_verified_at = NULL');
     }
-    const updateParams = [phone || null, pref || null, preferredLang || null];
+    const updateParams = [
+      contact ? contact.phone : null, pref || null, preferredLang || null,
+      contact ? contact.phone_encrypted : null,
+      contact ? contact.phone_blind_index : null,
+    ];
     if (bioValue !== undefined) {
       setFragments.push(`bio = $${updateParams.length + 1}`);
       updateParams.push(bioValue || null);
@@ -2550,24 +2568,19 @@ async function updateProfile(req, res) {
 
     if (didModeSwitch) {
       const tokens = generateTokens(finalRow);
-      const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
       // G-28: only the calling session is revoked; other devices keep theirs.
-      await modeRoleUtil.invalidateCurrentSession(client, req.user.id, await currentSessionIdForModeSwitch(req));
-      // B6 (D-1013): an admin re-mint keeps the 12h absolute window.
-      await client.query(
-        isAdminRole(finalRow.role)
-          ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', $4)"
-          : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-        [finalRow.id, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid],
-      );
+      // D-2760: the re-mint continues the family (remember-me + absolute).
+      const callingSession = await currentSessionForModeSwitch(req);
+      await modeRoleUtil.invalidateCurrentSession(client, req.user.id, callingSession?.id || null);
+      modeIssued = await insertSession(client, {
+        user: finalRow, tokens, ...familyContinuity(callingSession),
+      });
       modeTokens = tokens;
     }
     await client.query('COMMIT');
 
     if (modeTokens) {
-      // Mode switch rotated the session: move both web cookies with it.
-      setRefreshTokenCookie(res, modeTokens.refreshToken);
-      setAccessTokenCookie(res, modeTokens.accessToken);
+      setIssuedSessionCookies(res, modeTokens, modeIssued);
       await issueSessionCsrf(res, finalRow.id, modeTokens.sid);
     }
 
@@ -2576,7 +2589,7 @@ async function updateProfile(req, res) {
       user: formatAuthUser(finalRow),
       mode_switched: didModeSwitch,
       ...(modeChangeIgnored ? { mode_change_ignored: modeChangeIgnored } : {}),
-      ...(modeTokens || {}),
+      ...(modeTokens ? bodyTokens(req, modeTokens) : {}),
     });
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) { /* ignore */ }
@@ -2584,7 +2597,7 @@ async function updateProfile(req, res) {
     if (err.code === '23514' && /OxSteed Credit/.test(err.message || '')) {
       return res.status(409).json({
         error: 'credit_customer_mode_locked',
-        message: 'This account has OxSteed Credit activity and must remain in Customer mode.',
+        message: 'This account has OxSteed Credit activity and must keep a Credit wallet role.',
       });
     }
     res.status(500).json({ error: 'Failed to update profile' });
@@ -2738,10 +2751,8 @@ async function changeEmail(req, res, next) {
     }
 
     // Generate verification tokens for both old and new email
-    const oldEmailToken = crypto.randomBytes(32).toString('hex');
-    const newEmailToken = crypto.randomBytes(32).toString('hex');
-    const oldTokenHash = crypto.createHash('sha256').update(oldEmailToken).digest('hex');
-    const newTokenHash = crypto.createHash('sha256').update(newEmailToken).digest('hex');
+    const { token: oldEmailToken, stored: oldTokenHash } = issueBearerToken();
+    const { token: newEmailToken, stored: newTokenHash } = issueBearerToken();
 
     // Store pending email change (not applied yet). A fresh request resets
     // both per-side confirmations (Dec 2 audit batch, A4/D-1100).
@@ -2825,9 +2836,8 @@ async function confirmEmailChange(req, res, next) {
       const conditions = [];
       const params = [req.user.id];
       for (const side of sides) {
-        const hash = crypto.createHash('sha256').update(presented[side]).digest('hex');
-        params.push(hash);
-        conditions.push(`email_change_${side}_token = $${params.length}`);
+        params.push(bearerTokenCandidates(presented[side], { legacyPlaintext: false }));
+        conditions.push(`email_change_${side}_token = ANY($${params.length}::text[])`);
       }
       const { rows } = await client.query(
         `SELECT id, email, pending_email, email_change_requested_at,
@@ -2851,9 +2861,12 @@ async function confirmEmailChange(req, res, next) {
       if (confirmed.old && confirmed.new) {
         // Both sides confirmed: apply the change atomically and clear the
         // pending state so neither link can be replayed.
+        const contact = userContactColumns(req.user.id, { email: user.pending_email });
         await client.query(
           `UPDATE users
            SET email = $1,
+               email_encrypted = $4,
+               email_blind_index = $3,
                email_verified = TRUE,
                pending_email = NULL,
                email_change_old_token = NULL,
@@ -2863,7 +2876,7 @@ async function confirmEmailChange(req, res, next) {
                email_change_new_confirmed_at = NULL,
                updated_at = NOW()
            WHERE id = $2`,
-          [user.pending_email, req.user.id],
+          [contact.email, req.user.id, contact.email_blind_index, contact.email_encrypted],
         );
         return { applied: true, oldEmail: user.email, newEmail: user.pending_email };
       }
@@ -3091,7 +3104,8 @@ async function switchRole(req, res) {
 
     // G-28: only the calling session is revoked on a mode switch. Other
     // devices keep their sessions and pick up the new role/mode at refresh.
-    const modeSwitchSessionId = await currentSessionIdForModeSwitch(req);
+    const callingSession = await currentSessionForModeSwitch(req);
+    const modeSwitchSessionId = callingSession?.id || null;
     await client.query('BEGIN');
     const updatedUser = await modeRoleUtil.applyModeSwitch(client, userId, newMode);
     if (!updatedUser) {
@@ -3099,18 +3113,13 @@ async function switchRole(req, res) {
       return res.status(409).json({ error: 'state_conflict', message: 'Mode changed during switch. Please try again.' });
     }
     const tokens = generateTokens(updatedUser);
-    const hashedRefresh = crypto.createHash('sha256').update(tokens.refreshToken).digest('hex');
     // Create the replacement session before commit. This keeps the user mode
     // update and its fresh refresh token atomic instead of returning a 500
-    // after the role has already changed.
+    // after the role has already changed. D-2760: family continuity applies.
     await modeRoleUtil.invalidateCurrentSession(client, userId, modeSwitchSessionId);
-    // B6 (D-1013): an admin re-mint keeps the 12h absolute window.
-    await client.query(
-      isAdminRole(updatedUser.role)
-        ? "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, absolute_expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '12 hours', NOW() + interval '12 hours', $4)"
-        : "INSERT INTO sessions (user_id, refresh_token, access_token_hash, expires_at, csrf_sid) VALUES ($1, $2, $3, NOW() + interval '7 days', $4)",
-      [updatedUser.id, hashedRefresh, crypto.createHash('sha256').update(tokens.accessToken).digest('hex'), tokens.sid],
-    );
+    const issued = await insertSession(client, {
+      user: updatedUser, tokens, ...familyContinuity(callingSession),
+    });
     {
       const { emitDomainEvent, accountRoleForMode } = require('../growth/emit');
       const growthRole = accountRoleForMode(newMode);
@@ -3124,13 +3133,7 @@ async function switchRole(req, res) {
     await client.query('COMMIT');
 
     logger.info('Mode switch', { userId, fromMode: currentMode, toMode: newMode, fromRole: currentRole, toRole: updatedUser.role });
-    // H8d: rotate the httpOnly refresh cookie too — switch-role issues a
-    // fresh refresh token, so the cookie must follow.
-    setRefreshTokenCookie(res, tokens.refreshToken);
-    // The web client no longer stores the access token, so the access cookie
-    // must carry the new role/mode too; otherwise the old-role JWT keeps
-    // authenticating until it expires.
-    setAccessTokenCookie(res, tokens.accessToken);
+    setIssuedSessionCookies(res, tokens, issued);
     await issueSessionCsrf(res, updatedUser.id, tokens.sid);
     return res.json({
       success: true,
@@ -3145,7 +3148,7 @@ async function switchRole(req, res) {
     if (err.code === '23514' && /OxSteed Credit/.test(err.message || '')) {
       return res.status(409).json({
         error: 'credit_customer_mode_locked',
-        message: 'This account has OxSteed Credit activity and must remain in Customer mode.',
+        message: 'This account has OxSteed Credit activity and must keep a Credit wallet role.',
       });
     }
     res.status(500).json({ error: 'Failed to switch mode' });

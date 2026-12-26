@@ -42,15 +42,15 @@ export default function PracticeAccountPage() {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{t('practiceAccount.title')}</h1>
         </div>
         <p className="text-slate-700 dark:text-slate-200 leading-relaxed">{t('practiceAccount.description')}</p>
-        <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">{t('practiceAccount.privacy')}</p>
+        <p className="mt-4 text-sm text-fg-slate">{t('practiceAccount.privacy')}</p>
         {status?.practiceMode ? (
-          <Link to="/practice/home" className="inline-flex items-center gap-2 mt-7 rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700">{t('practiceAccount.openPractice')}<ArrowRight size={16} /></Link>
+          <Link to="/practice/home" className="inline-flex items-center gap-2 mt-7 rounded-lg bg-solid-indigo px-4 py-2.5 font-semibold text-on-solid hover:bg-solid-indigo-hover">{t('practiceAccount.openPractice')}<ArrowRight size={16} /></Link>
         ) : (
-          <button type="button" onClick={start} disabled={!status?.enabled || busy} className="mt-7 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={start} disabled={!status?.enabled || busy} className="mt-7 inline-flex items-center gap-2 rounded-lg bg-solid-indigo px-4 py-2.5 font-semibold text-on-solid hover:bg-solid-indigo-hover disabled:cursor-not-allowed disabled:opacity-85">
             {busy ? t('practiceAccount.working') : t('practiceAccount.start')}<ArrowRight size={16} />
           </button>
         )}
-        {!status?.enabled && status && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{t('practiceAccount.notAvailable')}</p>}
+        {!status?.enabled && status && <p className="mt-3 text-sm text-fg-slate">{t('practiceAccount.notAvailable')}</p>}
         {error && <p className="mt-3 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>}
       </div>
     </main>

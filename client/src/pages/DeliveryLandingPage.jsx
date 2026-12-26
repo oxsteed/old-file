@@ -21,6 +21,8 @@ import PageShell from '../components/PageShell';
 import { EstimateCard, storeEstimatePrefill } from '../components/delivery/DeliveryEstimate';
 import { estimateDeliveryPublic, getDeliveryPublicCaptchaConfig } from '../api/delivery';
 import './DeliveryLandingPage.css';
+import '../styles/LogisticsExperience.css';
+import './DeliveryCustomerExperience.css';
 
 function Step({ index, title, description }) {
   return (
@@ -36,7 +38,7 @@ function Step({ index, title, description }) {
   );
 }
 
-function FaqItem({ question, answer, open, onToggle }) {
+function FaqItem({ question, answer, open, onToggle, panelId }) {
   return (
     <div className="delivery-landing-faq__item">
       <button
@@ -44,6 +46,7 @@ function FaqItem({ question, answer, open, onToggle }) {
         className="delivery-landing-faq__question"
         onClick={onToggle}
         aria-expanded={open}
+        aria-controls={panelId}
       >
         <span>{question}</span>
         <ChevronDown
@@ -52,7 +55,7 @@ function FaqItem({ question, answer, open, onToggle }) {
           className={`delivery-landing-faq__chevron${open ? ' is-open' : ''}`}
         />
       </button>
-      {open && <p className="delivery-landing-faq__answer">{answer}</p>}
+      {open && <p className="delivery-landing-faq__answer" id={panelId}>{answer}</p>}
     </div>
   );
 }
@@ -90,7 +93,7 @@ export default function DeliveryLandingPage() {
         description={t('deliveryLanding.metaDescription')}
         url="/delivery"
       />
-      <main className="delivery-landing">
+      <div className="delivery-landing logistics-experience delivery-customer-experience">
         {/* Hero with the instant estimate (same card as the signed-in page,
             priced through the public estimate endpoint). */}
         <div className="delivery-page delivery-page--public" dir={i18n.dir()}>
@@ -203,7 +206,7 @@ export default function DeliveryLandingPage() {
           <h2 id="delivery-faq">{t('deliveryLanding.faqTitle')}</h2>
           <div className="delivery-landing-faq">
             {faqs.map((faq, i) => (
-              <FaqItem
+              <FaqItem panelId={`delivery-faq-${i}`}
                 key={i}
                 question={faq.q}
                 answer={faq.a}
@@ -229,7 +232,7 @@ export default function DeliveryLandingPage() {
             </Link>
           </div>
         </section>
-      </main>
+      </div>
     </PageShell>
   );
 }

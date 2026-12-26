@@ -87,38 +87,38 @@ export default function VerifyEmailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white flex flex-col">
-      <nav className="border-b border-gray-800">
+    <div className="min-h-screen bg-surf-gray-950 text-fg-white flex flex-col">
+      <nav className="border-b border-line-gray-800">
         <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
-          <Link to="/" className="text-2xl font-bold text-orange-500">OxSteed</Link>
+          <Link to="/" className="text-2xl font-bold text-fg-orange-muted">OxSteed</Link>
         </div>
       </nav>
 
       <div className="flex-1 flex flex-col items-center px-4 py-8 md:py-12">
         <div className="w-full max-w-[480px]">
-          <div className="bg-gray-900 border border-gray-800 rounded-xl shadow-lg shadow-black/30 overflow-hidden">
+          <div className="bg-surf-gray-900 border border-line-gray-800 rounded-xl shadow-lg shadow-black/30 overflow-hidden">
             <div className="p-8">
               {/* Header */}
               <div className="flex items-center justify-center mb-6">
-                <Mail className="w-12 h-12 text-orange-500" />
+                <Mail className="w-12 h-12 text-fg-orange-muted" />
               </div>
               <h1 className="text-2xl font-bold text-center mb-2">
                 {t('verifyEmail.title')}
               </h1>
-              <p className="text-gray-400 text-center text-sm mb-6">
+              <p className="text-fg-gray-muted text-center text-sm mb-6">
                 {t('verifyEmail.description')}
               </p>
 
               {step === 'request' ? (
                 <div className="space-y-4">
-                  <p className="text-sm text-gray-300 bg-gray-800/50 p-3 rounded">
+                  <p className="text-sm text-fg-gray bg-surf-gray-800/50 p-3 rounded">
                     {t('verifyEmail.sentTo', { email: user?.email })}
                   </p>
 
                   <button
                     onClick={handleRequestOTP}
                     disabled={loading || resendCooldown > 0}
-                    className="w-full px-4 py-3 bg-orange-500 text-white font-medium rounded-lg hover:bg-orange-600 disabled:opacity-50 transition-colors" data-track="ui.36142490d2.1"
+                    className="w-full px-4 py-3 bg-solid-orange text-on-solid font-medium rounded-lg hover:bg-solid-orange-hover disabled:opacity-85 transition-colors" data-track="ui.36142490d2.1"
                   >
                     {loading ? (
                       <span className="flex items-center justify-center gap-2">
@@ -132,12 +132,12 @@ export default function VerifyEmailPage() {
                     )}
                   </button>
 
-                  <p className="text-xs text-gray-500 text-center">
+                  <p className="text-xs text-fg-gray-muted text-center">
                     {t('verifyEmail.didntReceive')}{' '}
                     <button
                       onClick={handleRequestOTP}
                       disabled={loading || resendCooldown > 0}
-                      className="text-orange-400 hover:text-orange-300 disabled:opacity-50" data-track="ui.36142490d2.2"
+                      className="text-fg-orange-muted hover:text-fg-orange disabled:opacity-85" data-track="ui.36142490d2.2"
                     >
                       {resendCooldown > 0
                         ? t('verifyEmail.resendIn', { seconds: resendCooldown })
@@ -148,7 +148,7 @@ export default function VerifyEmailPage() {
               ) : (
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-300 mb-2">
+                    <label className="block text-sm font-medium text-fg-gray mb-2">
                       {t('auth.otpCode')}
                     </label>
                     <input
@@ -159,7 +159,7 @@ export default function VerifyEmailPage() {
                       maxLength={6}
                       inputMode="numeric"
                       autoComplete="one-time-code"
-                      className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 transition"
+                      className="w-full px-4 py-3 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
                       disabled={loading}
                     />
                   </div>
@@ -167,7 +167,7 @@ export default function VerifyEmailPage() {
                   <button
                     onClick={handleVerifyOTP}
                     disabled={loading || !otp.trim()}
-                    className="w-full px-4 py-3 bg-orange-500 text-white font-medium rounded-lg hover:bg-orange-600 disabled:opacity-50 transition-colors flex items-center justify-center gap-2" data-track="ui.36142490d2.3"
+                    className="w-full px-4 py-3 bg-solid-orange text-on-solid font-medium rounded-lg hover:bg-solid-orange-hover disabled:opacity-85 transition-colors flex items-center justify-center gap-2" data-track="ui.36142490d2.3"
                   >
                     {loading ? (
                       <>
@@ -188,7 +188,7 @@ export default function VerifyEmailPage() {
                       setOtp('');
                     }}
                     disabled={loading}
-                    className="w-full text-sm text-gray-400 hover:text-gray-300 disabled:opacity-50" data-track="ui.36142490d2.4"
+                    className="w-full text-sm text-fg-gray-muted hover:text-fg-gray disabled:opacity-85" data-track="ui.36142490d2.4"
                   >
                     {t('common.back')}
                   </button>
@@ -197,9 +197,9 @@ export default function VerifyEmailPage() {
             </div>
           </div>
 
-          <p className="text-xs text-gray-500 text-center mt-6">
+          <p className="text-xs text-fg-gray-muted text-center mt-6">
             {t('verifyEmail.help')}{' '}
-            <Link to="/support/escalation" className="text-orange-400 hover:text-orange-300">
+            <Link to="/support/escalation" className="text-fg-orange-muted hover:text-fg-orange">
               {t('common.contactSupport')}
             </Link>
           </p>

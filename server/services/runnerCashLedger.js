@@ -32,8 +32,12 @@ const LEDGER_EVENT_TYPES = new Set([
   'cash_expected', 'cash_collected', 'cash_remitted', 'cash_adjustment',
   'fee_earned', 'tip_earned', 'fee_adjusted', 'tip_adjusted',
   'settlement_approved', 'settlement_paid', 'settlement_reversed',
-  'settlement_disputed', 'proof_dispute_opened', 'proof_dispute_resolved',
-  'single_manager_exception',
+  'settlement_disputed', 'settlement_voided', 'proof_dispute_opened',
+  'proof_dispute_resolved', 'single_manager_exception',
+  // D-2680 bond money leg: bond facts are ledger events too, so the
+  // profile projection reconciles against append-only history.
+  'bond_deposited', 'bond_withdrawn', 'bond_reserved', 'bond_released',
+  'bond_slashed',
 ]);
 
 const PROOF_LADDER = {
@@ -110,6 +114,14 @@ function deriveBalances(events) {
       earnings_cents: 0,
       paid_cents: 0,
       pending_earnings_cents: 0,
+      bond_deposited_cents: 0,
+      bond_withdrawn_cents: 0,
+      bond_reserved_cents: 0,
+      bond_released_cents: 0,
+      bond_slashed_cents: 0,
+      bond_available_cents: 0,
+      bond_held_cents: 0,
+      bond_free_cents: 0,
     });
     const amount = Number(event.amount_cents || 0);
     switch (event.event_type) {
@@ -134,6 +146,11 @@ function deriveBalances(events) {
         bucket.cash_remitted_cents -= Number(event.metadata?.cash_remitted_cents || 0);
         break;
       case 'settlement_reversed': bucket.paid_cents -= amount; break;
+      case 'bond_deposited': bucket.bond_deposited_cents += amount; break;
+      case 'bond_withdrawn': bucket.bond_withdrawn_cents += amount; break;
+      case 'bond_reserved': bucket.bond_reserved_cents += amount; break;
+      case 'bond_released': bucket.bond_released_cents += amount; break;
+      case 'bond_slashed': bucket.bond_slashed_cents += amount; break;
       default: break;
     }
   }
@@ -141,6 +158,13 @@ function deriveBalances(events) {
     bucket.cash_owed_cents = bucket.cash_collected_cents - bucket.cash_remitted_cents;
     bucket.earnings_cents = bucket.fee_cents + bucket.tip_cents;
     bucket.pending_earnings_cents = bucket.earnings_cents - bucket.paid_cents;
+    // Bond truth from events: available is what was deposited minus
+    // withdrawn and slashed; held is reserved minus released/slashed.
+    bucket.bond_available_cents = bucket.bond_deposited_cents
+      - bucket.bond_withdrawn_cents - bucket.bond_slashed_cents;
+    bucket.bond_held_cents = bucket.bond_reserved_cents
+      - bucket.bond_released_cents - bucket.bond_slashed_cents;
+    bucket.bond_free_cents = bucket.bond_available_cents - bucket.bond_held_cents;
   }
   return Object.values(byCurrency).sort((a, b) => a.currency_code.localeCompare(b.currency_code));
 }

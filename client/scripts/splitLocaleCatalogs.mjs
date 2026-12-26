@@ -13,12 +13,48 @@ const maxShardBytes = 528 * 1024;
 const minimumShardCount = 3;
 const maxAllowedShards = 6;
 
+// This allowlist is deliberately narrower than the admin* prefix. The
+// public app also embeds logistics, quote, visibility and moderation tools.
+// Keep their labels and shared support namespaces in the regular shards.
+const adminOnly = new Set([
+  'adminProviderHealth', 'adminPaymentsList', 'adminJobDetail', 'adminUsers',
+  'adminTemplates', 'adminReports', 'adminEnforcement', 'adminLicenses',
+  'adminConsultingSessionDetail', 'adminConsultingScheduler', 'adminConsultingSessions',
+  'adminLegalAcceptances', 'adminNavGroups', 'adminVisitors', 'adminOperations',
+  'adminDisputes', 'adminDisputeResolve', 'adminSupportMetrics', 'adminSupportSla',
+  'adminSupportPerformance', 'adminSupportAgents', 'adminCcpaRequests',
+  'adminConsultingDashboard', 'adminLearnProductLinks', 'adminLearnAi',
+  'adminUserDetail', 'adminSupportSettings', 'adminSupportOnboarding',
+  'adminLegalAcceptancesPage', 'adminContentRemovals', 'adminBusinessDetail',
+  'adminSupportEscalation', 'adminCorporateAssignments', 'adminBusinessLaunchDetail',
+  'adminSessionAllowlist', 'adminBusinessReviews', 'adminDiditStalled',
+  'adminAdminAccounts', 'adminSupportAuditLog', 'adminConsultingPayments',
+  'adminLegalAuditLog', 'adminFranchiseRoyaltyFailures', 'adminReconciliation',
+  'adminIncidents', 'adminOpsActions', 'adminBusiness360', 'adminCustomer360',
+  'adminSettingsChanges', 'adminOrderDetail', 'adminMoneyApprovals', 'adminOrderFilters',
+  'adminOrderTable', 'adminRevenueChart', 'adminLearnAssessments', 'adminLearnCohorts',
+  'adminLearnCorrectionsPage', 'adminLearnSubmissions', 'adminSupportAgentChat',
+  'adminSupportAgentDashboard', 'adminSupportCSAT', 'adminSupportQA', 'adminSupportShifts',
+  'adminSupportTeam', 'adminSupportTemplates', 'adminCountryAccess', 'adminMarketZipCodes',
+  'adminPlannedNeeds', 'adminSkillsManager', 'adminToolRentalModeration', 'adminOrgChart',
+  'adminBusinessModeration', 'adminComplianceMetricsPage', 'adminSupportKnowledgeBase',
+  'adminMoneyDisputes', 'adminChargebacks', 'adminFoodOrderDetail', 'adminOperationalNotices',
+  'adminRestaurantSupport', 'adminRestaurantSupportCase', 'adminRestaurants',
+  'adminRestaurantDetail', 'adminRestaurantMediaFlags', 'adminFraudSignals',
+  'adminWebhookReceipts', 'adminWalletIntegrity', 'adminBusinessAudit',
+  'adminRestaurantAnalytics', 'adminCcpaErasureReview', 'adminGrowthErasureParked',
+  'adminLearnMentors', 'adminSupportCallbacks', 'adminQueueOversight',
+  'adminServiceAccountCredentials', 'adminOpsIntegrations',
+]);
+
 await mkdir(outputDirectory, { recursive: true });
 
 for (const language of languages) {
   const catalog = JSON.parse(
     await readFile(join(localeDirectory, `${language}.json`), 'utf8'),
   );
+  // Preserve the shard numbering used by the existing loaders. Partition
+  // after balancing to avoid stale numbered files when a catalog shrinks.
   const entries = Object.entries(catalog);
   const sizedEntries = entries
     .map(([key, value]) => ({
@@ -67,11 +103,17 @@ for (const language of languages) {
   }
 
   const { shards } = split;
+  const admin = entries.filter(([key]) => adminOnly.has(key));
+  const adminPath = join(outputDirectory, `${language}-admin.json`);
+  const adminTmp = `${adminPath}.${process.pid}.tmp`;
+  await writeFile(adminTmp, `${JSON.stringify(Object.fromEntries(admin))}\n`);
+  await rename(adminTmp, adminPath);
 
   await Promise.all(shards.map(async (shard, index) => {
     const outputPath = join(outputDirectory, `${language}-${index}.json`);
     const temporaryPath = `${outputPath}.${process.pid}.tmp`;
-    await writeFile(temporaryPath, `${JSON.stringify(Object.fromEntries(shard))}\n`);
+    const shared = shard.filter(([key]) => !adminOnly.has(key));
+    await writeFile(temporaryPath, `${JSON.stringify(Object.fromEntries(shared))}\n`);
     await rename(temporaryPath, outputPath);
   }));
 }

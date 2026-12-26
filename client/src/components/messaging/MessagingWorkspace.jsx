@@ -1,3 +1,6 @@
+import InboxNavigation from './InboxNavigation';
+import NewMessagePicker from './NewMessagePicker.jsx';
+import { MessageCallProvider } from './MessageCalls';
 import useAppResume from '../../hooks/useAppResume';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -5,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
   Archive,
-  Bell,
   CheckCheck,
   ChevronDown,
   FileText,
@@ -33,26 +35,29 @@ import {
 } from '../../utils/inboxRole';
 import ConversationThread from './ConversationThread';
 import ConversationList from './ConversationList';
+import ConversationAvatarRail from './ConversationAvatarRail';
 import useMessageShortcuts from '../../hooks/useMessageShortcuts';
 import MessageContextPanel from './MessageContextPanel';
+import useMoneyContext from './useMoneyContext';
 import './MsgMoney.css';
 import PresenceDot from './PresenceDot';
 import MessageToast, { playMessageAlertSound } from './MessageToast';
-import NotificationSettingsPanel from './NotificationSettingsPanel';
 import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
-import MessagesListFooter from './MessagesListFooter';
 import MessagesStarredList from './MessagesStarredList';
 import {
   applyIncomingConversationUpdate,
   applySentConversationUpdate,
+  applyConversationFlagUpdate,
   loadConversationDraftPreview,
   countNeedsReply,
   countVisibleUnread,
   matchesListFilter,
   rowHasUnread,
+  scopeCounts,
+  detailsExceptionCount,
 } from './messengerShellState';
 import { useMessageKeyboardNav } from './useMessageKeyboardNav';
 import { conversationMatchesQuery } from './msgSearchUtils';
@@ -75,6 +80,8 @@ import {
 import '../../pages/MessagesPage.css';
 import './SharedMessengerShell.css';
 import './MsgShellV2.css';
+import './MessagesInbox.css';
+import { isRateLimited, settleSections } from '../../lib/asyncState';
 
 const ARCHIVE_PAGE_SIZE = 50;
 const CONVERSATIONS_PAGE_SIZE = 25;
@@ -87,10 +94,10 @@ function sortConversationsByActivity(list) {
   });
 }
 
-function normalizeBusinessConversation(conversation) {
+function normalizeBusinessConversation(conversation, labels = {}) {
   const name = conversation.customer_name
     || conversation.subject
-    || (conversation.conversation_type === 'team' ? 'Team conversation' : 'Business conversation');
+    || (conversation.conversation_type === 'team' ? labels.team : labels.business);
   return {
     ...conversation,
     other_user_name: conversation.other_user_name || name,
@@ -105,6 +112,7 @@ function normalizeBusinessConversation(conversation) {
 export default function MessagingWorkspace({ role = 'auto', businessId = null, embedded = false }) {
   const { t, i18n } = useTranslation();
   const { user, hasHelperAccess } = useAuth();
+  const shellUserKey = user?.id || 'anon';
   const location = useLocation();
   const helperRoute = Boolean(businessId) || location.pathname.startsWith('/helper/messages') || role === 'helper';
   const basePath = businessId ? `/business/${businessId}/workspace/messages` : helperRoute ? '/helper/messages' : '/messages';
@@ -121,7 +129,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [embeddedInquiryId, setEmbeddedInquiryId] = useState(null);
   const [conversations, setConversations] = useState([]);
   const [archivedConversations, setArchivedConversations] = useState([]);
-  const [showArchived, setShowArchived] = useState(false);
+  const [archivedTotal, setArchivedTotal] = useState(0);
+  const [embeddedArchived, setEmbeddedArchived] = useState(false);
   const [archivedLoading, setArchivedLoading] = useState(false);
   const [archivedError, setArchivedError] = useState('');
   const [archivedHasMore, setArchivedHasMore] = useState(false);
@@ -137,6 +146,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // never overwrite the newer list or clear its loading state.
   const convFetchSeqRef = useRef(0);
   const archivedFetchSeqRef = useRef(0);
+  const fetchArchivedRef = useRef(null);
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
   // Mobile refactor v2: pane, conversation, search, and filter live in
@@ -145,10 +155,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // shared link lands on the same filtered list. Embedded workspaces
   // (Business Hub, media) keep local state and never touch the URL.
   const [searchParams, setSearchParams] = useSearchParams();
+  const showArchived = embedded ? embeddedArchived : searchParams.get('archive') === '1';
   const [query, setQueryState] = useState(() => (embedded ? '' : searchParams.get('q') || ''));
   const [filter, setFilterState] = useState(() => {
     const value = embedded ? 'all' : searchParams.get('filter') || 'all';
-    return ['all', 'unread', 'needs-reply', 'bookings', 'guests'].includes(value) ? value : 'all';
+    return ['all', 'unread', 'needs-reply', 'bookings', 'active-jobs', 'guests', 'pinned', 'starred', 'muted'].includes(value) ? value : 'all';
   });
   const [sideFilter, setSideFilterState] = useState(() => {
     const value = embedded ? 'all' : searchParams.get('side') || 'all';
@@ -161,10 +172,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const [showQuoteHistory, setShowQuoteHistory] = useState(false);
   // Slice I (item 83): server-persisted display prefs; the workspace root
   // carries the pref classes and the settings panel lives in the toolbar.
-  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs } = useMessageDisplayPrefs();
+  const { prefs: displayPrefs, savePrefs: saveDisplayPrefs, loadError: displayPrefsError, retry: retryDisplayPrefs } = useMessageDisplayPrefs();
   const [showWorkspaceSettings, setShowWorkspaceSettings] = useState(false);  // Slice H (items 79, 80): mark-all-read + new-message toasts.
   const [messageToasts, setMessageToasts] = useState([]);
-  const [showInboxNotify, setShowInboxNotify] = useState(false);
   const [businessFilter, setBusinessFilter] = useState('all');
   const [managedBusinesses, setManagedBusinesses] = useState([]);
   const [starting, setStarting] = useState(false);
@@ -176,6 +186,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // ConversationListSearch panel: date/sender/attachment filters plus the
   // server-side saved searches) is closed until the filter icon opens it.
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [railExpanded, setRailExpanded] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-rail-expanded:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  const [railMobileOpen, setRailMobileOpen] = useState(false);
+  const [newMessageOpen, setNewMessageOpen] = useState(false);
   // v2 slice 3 (D-1667): right-panel collapse, persisted per browser; when
   // collapsed the center pane expands into the freed column.
   const [contextPanelCollapsed, setContextPanelCollapsed] = useState(() => {
@@ -187,19 +202,54 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Mobile refactor v2 shell state. The expand arrow state is remembered
   // per user; the search row and the single-open accordion sections are
   // session state. The gesture hint shows once per user.
-  const shellUserKey = user?.id || 'anon';
   const [filtersOpen, setFiltersOpen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-filters-open:${shellUserKey}`) === 'on'; } catch { return false; }
   });
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(!embedded);
   const [openSection, setOpenSection] = useState(null); // advanced | archived | starred | settings
   const [hintSeen, setHintSeen] = useState(() => {
     try { return localStorage.getItem(`oxs:msg-hint-seen:${shellUserKey}`) === 'on'; } catch { return false; }
   });
-  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-details-open:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  const [wideInbox, setWideInbox] = useState(() => typeof window !== 'undefined'
+    && Boolean(window.matchMedia?.('(min-width: 1280px)').matches));
+  useEffect(() => {
+    const media = window.matchMedia?.('(min-width: 1280px)');
+    if (!media) return undefined;
+    const update = () => {
+      setWideInbox(media.matches);
+      if (!media.matches) setDetailsOpen(false);
+    };
+    media.addEventListener('change', update);
+    update();
+    return () => media.removeEventListener('change', update);
+  }, []);
+  const [focusMode, setFocusMode] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-focus-mode:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  useEffect(() => {
+    try { localStorage.setItem(`oxs:msg-details-open:${shellUserKey}`, detailsOpen ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [detailsOpen, shellUserKey]);
+  // D-3213: Escape closes Details; opening Details always uncollapses
+  // the panel so a remembered collapsed rail never reads as blank.
+  useEffect(() => {
+    if (!detailsOpen) return undefined;
+    const onKey = (event) => { if (event.key === 'Escape') setDetailsOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [detailsOpen]);
+  useEffect(() => { if (detailsOpen) setContextPanelCollapsed(false); }, [detailsOpen]);
+  useEffect(() => {
+    try { localStorage.setItem(`oxs:msg-focus-mode:${shellUserKey}`, focusMode ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [focusMode, shellUserKey]);
   useEffect(() => {
     try { localStorage.setItem(`oxs:msg-filters-open:${shellUserKey}`, filtersOpen ? 'on' : 'off'); } catch { /* ignore */ }
   }, [filtersOpen, shellUserKey]);
+  useEffect(() => {
+    try { localStorage.setItem(`oxs:msg-rail-expanded:${shellUserKey}`, railExpanded ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [railExpanded, shellUserKey]);
   const dismissHint = () => {
     setHintSeen(true);
     try { localStorage.setItem(`oxs:msg-hint-seen:${shellUserKey}`, 'on'); } catch { /* ignore */ }
@@ -225,12 +275,42 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const setQuery = (value) => { setQueryState(value); writeListParams({ q: value }); };
   const setFilter = (value) => { setFilterState(value); writeListParams({ filter: value }); };
   const setSideFilter = (value) => { setSideFilterState(value); writeListParams({ side: value }); };
-  const listSearchString = () => {
+  const setShowArchived = (value) => {
+    if (embedded) setEmbeddedArchived(value);
+    else writeListParams({ archive: value ? '1' : null });
+  };
+  // Picking a rail item closes the mobile drawer; the expanded desktop
+  // rail stays open until the user collapses it (it only overlays the
+  // inbox below the desktop breakpoint).
+  const closeRailAfterPick = () => {
+    setRailMobileOpen(false);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) setRailExpanded(false);
+  };
+  const selectRailView = (value) => {
+    if (value === 'archived') {
+      setShowArchived(true);
+    } else {
+      setShowArchived(false);
+      setFilter(value);
+    }
+    closeRailAfterPick();
+  };
+  const selectRailScope = (value) => {
+    setSideFilter(value);
+    closeRailAfterPick();
+  };
+  const selectRailBusiness = (value) => {
+    setBusinessFilter(value);
+    setLoading(true);
+    closeRailAfterPick();
+  };
+  const listSearchString = (archive = showArchived) => {
     if (embedded) return '';
     const params = new URLSearchParams();
     if (query) params.set('q', query);
     if (filter !== 'all') params.set('filter', filter);
     if (sideFilter !== 'all') params.set('side', sideFilter);
+    if (archive) params.set('archive', '1');
     const text = params.toString();
     return text ? `?${text}` : '';
   };
@@ -246,7 +326,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const nextSide = searchParams.get('side') || 'all';
     setQueryState((value) => (value === nextQuery ? value : nextQuery));
     setFilterState((value) => {
-      const valid = ['all', 'unread', 'needs-reply', 'bookings', 'guests'].includes(nextFilter) ? nextFilter : 'all';
+      const valid = ['all', 'unread', 'needs-reply', 'bookings', 'active-jobs', 'guests', 'pinned', 'starred', 'muted'].includes(nextFilter) ? nextFilter : 'all';
       return value === valid ? value : valid;
     });
     setSideFilterState((value) => {
@@ -258,6 +338,26 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-context-collapsed', contextPanelCollapsed ? 'on' : 'off'); } catch { /* ignore */ }
   }, [contextPanelCollapsed]);
+
+  // D-3206 keyboard-safe composer: publish the visual-viewport keyboard
+  // inset so the sticky composer and details sheet stay above the
+  // on-screen keyboard instead of being clipped by it.
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!viewport) return undefined;
+    const update = () => {
+      const inset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty('--msg-keyboard-inset', `${inset}px`);
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+      document.documentElement.style.removeProperty('--msg-keyboard-inset');
+    };
+  }, []);
 
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-compact-list', compactListMode ? 'on' : 'off'); } catch { /* ignore */ }
@@ -274,7 +374,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     : null);
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
-  useEffect(() => { setDetailsOpen(false); }, [conversationId, selectedInquiryId]);
+  useEffect(() => {
+    setDetailsOpen(!embedded && wideInbox && hasThread);
+  }, [conversationId, selectedInquiryId, embedded, wideInbox, hasThread]);
   // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
   // opens in-thread search (dispatched as an event; the thread owns its
   // panel). v2 slice 3 (D-1666): the hook now takes the left-pane search
@@ -287,6 +389,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     onOpenListSearch: () => setSearchOpen(true),
   });
   const userId = user?.id || null;
+  const inboxMoney = useMoneyContext(
+    userId && !businessId && !selectedGuestId ? conversationId : null, userId,
+  );
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
   const dualRole = showHelperInbox && conversations.some((conv) => conversationSide(userId, conv) === 'customer');
   // v2 (D-1641): the inbox list groups by the workspace persona.
@@ -297,13 +402,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     let cancelled = false;
     (async () => {
       try {
-        const [ownedRes, managedRes] = await Promise.all([
-          api.get('/businesses').catch(() => ({ data: { businesses: [] } })),
-          api.get('/businesses/managed').catch(() => ({ data: { businesses: [] } })),
-        ]);
+        const settled = await settleSections({
+          owned: api.get('/businesses'),
+          managed: api.get('/businesses/managed'),
+        });
+        if (settled.hasFailure && !cancelled) {
+          // A failed business list must not read as "no businesses":
+          // the filter would silently vanish. Keep what loaded and
+          // surface the partial failure with the list error banner.
+          setLoadError(t('messages.businessListFailed'));
+        }
         const all = [
-          ...(ownedRes.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
-          ...(managedRes.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
+          ...(settled.values.owned?.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
+          ...(settled.values.managed?.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
         ];
         const seen = new Set();
         if (cancelled) return;
@@ -317,7 +428,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       }
     })();
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, t]);
 
   // Paginated conversation list (server limit/offset + hasMore). `append`
   // loads the next page; otherwise the list resets to the first page.
@@ -335,25 +446,39 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         setLoading(true);
       }
       if (businessId) {
-        const [data, guestRes] = await Promise.all([
-          getBusinessConversations(businessId, { limit: 100, offset: 0 }),
-          api.get('/messages/guest-inquiries', { params: { business_id: businessId } }).catch(() => ({ data: [] })),
-        ]);
+        const settled = await settleSections({
+          conversations: getBusinessConversations(businessId, { limit: 100, offset: 0 }),
+          guestInquiries: api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
+        });
         if (!isCurrentFetch()) return;
-        const businessConversations = (data?.conversations || []).map(normalizeBusinessConversation);
-        const guestInquiries = Array.isArray(guestRes.data) ? guestRes.data : [];
+        if (settled.allFailed) throw settled.errors.conversations;
+        if (settled.hasFailure) {
+          setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
+            ? t('messages.rateLimitedWait') : t('messages.partialLoadFailed'));
+        }
+        const businessConversations = (settled.values.conversations?.conversations || [])
+          .map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
+        const guestInquiries = Array.isArray(settled.values.guestInquiries?.data)
+          ? settled.values.guestInquiries.data : [];
         setConversations(sortConversationsByActivity([...guestInquiries, ...businessConversations]));
         return;
       }
       const baseParams = businessFilter !== 'all' ? { business_id: businessFilter } : undefined;
       const offset = append ? page.offset : 0;
       const params = { ...(baseParams || {}), limit: CONVERSATIONS_PAGE_SIZE, offset };
-      const [convRes, guestRes] = await Promise.all([
-        api.get('/messages/conversations', { params }),
-        append
+      const settled = await settleSections({
+        conversations: api.get('/messages/conversations', { params }),
+        guestInquiries: append
           ? Promise.resolve({ data: [] })
-          : api.get('/messages/guest-inquiries', { params: baseParams }).catch(() => ({ data: [] })),
-      ]);
+          : api.get('/messages/guest-inquiries', { params: baseParams }),
+      });
+      if (settled.errors.conversations) throw settled.errors.conversations;
+      if (settled.hasFailure && isCurrentFetch()) {
+        setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
+          ? t('messages.rateLimitedWait') : t('messages.partialLoadFailed'));
+      }
+      const convRes = settled.values.conversations || { data: { conversations: [], hasMore: false } };
+      const guestRes = settled.values.guestInquiries || { data: [] };
       // The paginated shape is { conversations, hasMore }; a bare array is the
       // legacy full-list shape (treated as a single complete page).
       if (!isCurrentFetch()) return;
@@ -377,7 +502,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     } catch (err) {
       if (!isCurrentFetch()) return;
       console.error('Failed to load conversations:', err);
-      setLoadError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      setLoadError(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     } finally {
       if (isCurrentFetch()) {
         setLoading(false);
@@ -404,7 +529,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           offset: nextOffset,
         });
         if (!isCurrentFetch()) return;
-        const incoming = (data?.conversations || []).map(normalizeBusinessConversation);
+        const incoming = (data?.conversations || []).map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
         setArchivedConversations((previous) => {
           if (!append) return incoming;
           const seen = new Set(previous.map((item) => String(item.id)));
@@ -412,6 +537,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         });
         setArchivedOffset(nextOffset + incoming.length);
         setArchivedHasMore(nextOffset + incoming.length < (Number(data?.total) || 0));
+        setArchivedTotal(Number(data?.total) || incoming.length);
       } else {
         const { data } = await api.get('/messages/archived', {
           params: { limit: ARCHIVE_PAGE_SIZE, offset: nextOffset },
@@ -425,15 +551,21 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         });
         setArchivedOffset(nextOffset + incoming.length);
         setArchivedHasMore(Boolean(data?.hasMore));
+        setArchivedTotal(Number(data?.total) || incoming.length);
       }
     } catch (err) {
       if (!isCurrentFetch()) return;
-      setArchivedError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      setArchivedError(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     } finally {
       if (isCurrentFetch()) setArchivedLoading(false);
     }
   }, [archivedOffset, businessId, t]);
+
+  useEffect(() => { fetchArchivedRef.current = fetchArchived; }, [fetchArchived]);
+  useEffect(() => {
+    if (!embedded || showArchived) void fetchArchivedRef.current?.();
+  }, [embedded, showArchived]);
 
   useAppResume(fetchConversations);
 
@@ -629,7 +761,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         navigate(`${basePath}/${res.data.id}`, { replace: true });
       })
       .catch((err) => {
-        const message = err.response?.data?.error || t('messages.startFailed');
+        const message = isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.startFailed');
         toast.error(message);
       })
       .finally(() => {
@@ -664,11 +796,24 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     [conversations, userId, newInbound]
   );
 
-  const filteredConversations = useMemo(() => conversations.filter((conv) => (
-    matchesListFilter(conv, filter, { userId, newInbound })
-    && conversationMatchesSide(userId, conv, sideFilter)
-    && conversationMatchesQuery(conv, query)
-  )), [conversations, query, filter, sideFilter, newInbound, userId]);
+  const sideCounts = useMemo(
+    () => scopeCounts(conversations, (conv) => conversationSide(userId, conv)),
+    [conversations, userId]
+  );
+
+  const filteredConversations = useMemo(() => {
+    const visible = conversations.filter((conv) => (
+      matchesListFilter(conv, filter, { userId, newInbound })
+      && conversationMatchesSide(userId, conv, sideFilter)
+      && (businessFilter === 'all' || String(conv.business_id) === String(businessFilter))
+      && conversationMatchesQuery(conv, query)
+    ));
+    // Keep keyboard navigation in the same order as the flat customer inbox.
+    if (!embedded && inboxPersona === 'customer') {
+      visible.sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)));
+    }
+    return visible;
+  }, [conversations, query, filter, sideFilter, businessFilter, newInbound, userId, embedded, inboxPersona]);
 
   const filteredArchivedConversations = useMemo(
     () => archivedConversations.filter((conv) => conversationMatchesQuery(conv, query)),
@@ -715,7 +860,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConversations((previous) => previous.map((conv) => ({ ...conv, unread_count: 0 })));
       toast.success(t('msgNotify.markedAllRead'));
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     }
   };
 
@@ -803,10 +948,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           setEmbeddedConversationId(null);
           setEmbeddedInquiryId(null);
         }
-        else navigate(`${basePath}${listSearchString()}`);
+        else navigate(`${basePath}${listSearchString(false)}`);
       }
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.restoreFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.restoreFailed'));
     } finally {
       setArchiveActionId(null);
     }
@@ -831,7 +976,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.archiveFailed'));
     } finally {
       setArchiveActionId(null);
     }
@@ -846,11 +991,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // only the active list left an archived thread's mute state stale, so
   // the next toggle repeated the same direction and toast.
   const patchConversation = (conversationId, patch) => {
-    const apply = (previous) => previous.map((item) => (
-      String(item.id) === String(conversationId) ? { ...item, ...patch } : item
-    ));
-    setConversations(apply);
-    setArchivedConversations(apply);
+    setConversations((previous) => applyConversationFlagUpdate(previous, conversationId, patch));
+    setArchivedConversations((previous) => applyConversationFlagUpdate(previous, conversationId, patch));
   };
 
   const togglePin = async (conv) => {
@@ -868,7 +1010,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(confirmed ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
     } catch (err) {
       patchConversation(id, { is_pinned: !next });
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.pinFailed' : 'msgList.unpinFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.pinFailed' : 'msgList.unpinFailed'));
     }
   };
 
@@ -887,7 +1029,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(confirmed ? 'msgShell.starredToast' : 'msgShell.unstarredToast'));
     } catch (err) {
       patchConversation(id, { is_starred: !next });
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.starFailed' : 'msgList.unstarFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.starFailed' : 'msgList.unstarFailed'));
     }
   };
 
@@ -906,7 +1048,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(confirmed ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
     } catch (err) {
       patchConversation(id, { is_muted: !next });
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed'));
     }
   };
 
@@ -922,7 +1064,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         return next;
       });
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     }
   };
 
@@ -984,19 +1126,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         toast.success(t('messages.archived'));
         await fetchConversations();
       } catch (err) {
-        toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
+        toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.archiveFailed'));
       }
       return;
     }
     await archiveConversation(conv.id);
   };
 
-  const closeThread = () => {
+  const closeThread = (archiveOverride) => {
     if (embedded) {
       setEmbeddedConversationId(null);
       setEmbeddedInquiryId(null);
     }
-    else navigate(`${basePath}${listSearchString()}`);
+    else navigate(`${basePath}${listSearchString(typeof archiveOverride === 'boolean' ? archiveOverride : showArchived)}`);
   };
 
   // v2 slice 3 (D-1659): the archived toggle and the quote-history toggle
@@ -1004,18 +1146,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // behavior is unchanged (opening either clears the open thread, D-1645).
   const toggleArchived = () => {
     const next = !showArchived;
-    setShowArchived(next);
-    if (next) {
-      fetchArchived();
-      if (hasThread) closeThread();
+    if (next && hasThread && !embedded) {
+      closeThread(true);
+      return;
     }
+    setShowArchived(next);
+    if (next && hasThread) closeThread();
   };
 
   const toggleQuoteHistory = () => {
     const next = !showQuoteHistory;
     setShowQuoteHistory(next);
     setShowArchived(false);
-    if (next && hasThread) closeThread();
+    if (next && hasThread) closeThread(false);
   };
 
   // Slice I (item 81): arrow keys move between conversations, Enter opens,
@@ -1031,6 +1174,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const workspaceDir = isRtlLanguage(i18n.language) ? 'rtl' : 'ltr';
   const selectedConversation = [...conversations, ...archivedConversations]
     .find((conv) => String(conv.id) === String(selectedId));
+  const jobActionRef = useRef(null);
+  const newMessageBtnRef = useRef(null);
+  const checklistInDetails = !embedded && !businessId && (!wideInbox || (detailsOpen && !contextPanelCollapsed));
+  const sidebarChecklistJobId = checklistInDetails ? selectedConversation?.job_id : null;
   // v2 slice 3 (D-1670): the thread refuses the provider-only panels on
   // archived threads (canUseProviderTools needs !isArchived), so the panel
   // hides its create buttons there instead of rendering dead ones.
@@ -1047,21 +1194,42 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
   const workspaceContent = (
     <div
-      className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
+      className={`messages-page workspace${!embedded ? ' messages-page--inbox' : ''}${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
       dir={workspaceDir}
     >
+        {!embedded && <InboxNavigation
+          conversations={conversations}
+          archivedConversations={archivedConversations}
+          archivedCount={archivedTotal}
+          managedBusinesses={managedBusinesses}
+          userId={userId}
+          newInbound={newInbound}
+          filter={filter}
+          sideFilter={sideFilter}
+          businessFilter={businessFilter}
+          showArchived={showArchived}
+          expanded={railExpanded}
+          mobileOpen={railMobileOpen}
+          onToggleExpanded={() => setRailExpanded((value) => !value)}
+          onClose={() => setRailMobileOpen(false)}
+          onSelectView={selectRailView}
+          onSelectScope={selectRailScope}
+          onSelectBusiness={selectRailBusiness}
+          onOpenSettings={() => setShowWorkspaceSettings(true)}
+        />}
         {showWorkspaceSettings && (
           <MessageSettingsPanel
             open={showWorkspaceSettings}
             onClose={() => setShowWorkspaceSettings(false)}
+            showInboxNotifications
             displayPrefs={displayPrefs}
             onDisplayPrefsChange={saveDisplayPrefs}
+            displayPrefsError={displayPrefsError}
+            onRetryDisplayPrefs={retryDisplayPrefs}
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
-          <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
-        )}
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${embedded && !showStandaloneEmpty && conversations.length > 0 ? ' has-avatar-rail' : ''}${embedded && focusMode && hasThread ? ' is-focus-mode' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>
 
           {showStandaloneEmpty ? (
             loadError ? (
@@ -1083,6 +1251,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : showHelperInbox ? <EmptyHelperInbox t={t} /> : <EmptyMessages t={t} />
           ) : (
             <>
+          {embedded && conversations.length > 0 && (
+            <ConversationAvatarRail
+              items={conversations}
+              selectedId={selectedId}
+              onSelect={handleOpen}
+              userId={userId}
+              newInbound={newInbound}
+              presence={presence}
+              focusMode={focusMode}
+              onToggleFocusMode={hasThread ? () => setFocusMode((value) => !value) : null}
+            />
+          )}
           <div className="messages-inbox-pane">
             {/* v2 slice 3 (D-1657/D-1658/D-1659/D-1660/D-1666): the picture
                 shell moves the search and filters into the left pane. The
@@ -1096,8 +1276,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 (arrow state remembered per user). */}
             <div className="msg-inbox-head">
               <div className="msg-list-title-row">
+                {!embedded && <button type="button" className="msg-mobile-filter-btn" onClick={() => setRailMobileOpen(true)} data-track-private>{t('messages.filterAriaLabel')}</button>}
                 <h1>{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
-                <button
+                {embedded && <button
                   type="button"
                   className="msg-list-expand-btn"
                   aria-expanded={filtersOpen}
@@ -1113,21 +1294,23 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       {activeFilterCount}
                     </span>
                   )}
-                </button>
+                </button>}
                 <span className="msg-list-title-spacer" />
                 {unreadCount > 0 && (
                   <button
                     type="button"
                     className="msg-list-mark-read-btn"
+                    aria-label={t('msgNotify.markAllRead')}
+                    title={t('msgNotify.markAllRead')}
                     onClick={handleMarkAllRead}
                     disabled={loading}
                     data-track="ui.ff5a46a66a.8a"
                   >
                     <CheckCheck size={15} aria-hidden />
-                    {t('msgNotify.markAllRead')}
+                    {embedded && t('msgNotify.markAllRead')}
                   </button>
                 )}
-                <button
+                {embedded && <button
                   type="button"
                   className={`msg-list-search-btn${searchOpen ? ' on' : ''}`}
                   aria-expanded={searchOpen}
@@ -1141,9 +1324,37 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 >
                   <Search size={17} aria-hidden />
                   {query.trim() && <span className="msg-list-filter-badge" aria-hidden>1</span>}
-                </button>
+                </button>}
+                {!embedded && (
+                  <span className="msg-new-message-wrap">
+                    <button ref={newMessageBtnRef} type="button" className="msg-new-message-btn" aria-expanded={newMessageOpen} onClick={() => setNewMessageOpen((value) => !value)} data-track-private>
+                      <MessageSquare size={15} aria-hidden /> {t('messages.newMessage')}
+                    </button>
+                    {newMessageOpen && (
+                      <NewMessagePicker
+                        anchorRef={newMessageBtnRef}
+                        conversations={conversations}
+                        basePath={basePath}
+                        onClose={() => setNewMessageOpen(false)}
+                      />
+                    )}
+                  </span>
+                )}
               </div>
-              {searchOpen && (
+              {(showArchived || filter !== 'all' || sideFilter !== 'all' || businessFilter !== 'all') && (
+              <p className="msg-current-view-line">{showArchived ? t('messages.viewArchived') : ({
+                all: t('messages.allFilter'),
+                unread: t('messages.unreadFilter'),
+                'needs-reply': t('msgList.filterNeedsReply'),
+                'active-jobs': t('msgShell.inbox.active'),
+                guests: t('msgList.filterGuestLeads'),
+                bookings: t('msgShell.jobsFilter'),
+                pinned: t('msgList.pin'),
+                starred: t('msgThread.starred'),
+                muted: t('msgList.muted'),
+              }[filter] || t('messages.allFilter'))}{sideFilter !== 'all' ? ` · ${t(sideFilter === 'helper' ? 'messages.sideHelper' : 'messages.sideCustomer')}` : ''}</p>
+              )}
+              {(!embedded || searchOpen) && (
                 <div className="msg-inbox-search-row">
                   <label
                     className="messages-search"
@@ -1157,7 +1368,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       onQueryChange={setQuery}
                       onSelect={(item) => setQuery(item?.title || '')}
                       recentsKey="oxsteed_messages_search_recents"
-                      placeholder={t('msgShell.searchAllMessages')}
+                      placeholder={t(embedded ? 'msgShell.searchAllMessages' : 'msgShell.inbox.search')}
                       ariaLabel={t('msgShell.searchAllMessages')}
                       className="messages-search-suggest"
                     />
@@ -1175,7 +1386,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   )}
                 </div>
               )}
-              {!hintSeen && (
+              {embedded && !hintSeen && (
                 <div className="msg-gesture-hint" role="note">
                   <p>{t('msgShell.gestureHint')}</p>
                   <button type="button" onClick={dismissHint} aria-label={t('msgShell.dismissHint')} data-track-private>
@@ -1183,7 +1394,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   </button>
                 </div>
               )}
-              {filtersOpen && (
+              {embedded && filtersOpen && (
                 <div className="msg-list-expand-area" id="msg-list-expand-area">
                   {(dualRole || (!businessId && managedBusinesses.length > 0)) && (
                     <div className="msg-list-scope" role="group" aria-label={t('msgShell.allWork')}>
@@ -1191,12 +1402,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                         <>
                           <button type="button" className={sideFilter === 'all' ? 'active' : ''} aria-pressed={sideFilter === 'all'} onClick={() => setSideFilter('all')} data-track="ui.ff5a46a66a.4">
                             {t('msgShell.allWork')}
+                            <em>{sideCounts.all}</em>
                           </button>
                           <button type="button" className={sideFilter === 'helper' ? 'active' : ''} aria-pressed={sideFilter === 'helper'} onClick={() => setSideFilter('helper')} data-track="ui.ff5a46a66a.5">
                             {t('messages.sideHelper')}
+                            <em>{sideCounts.helper}</em>
                           </button>
                           <button type="button" className={sideFilter === 'customer' ? 'active' : ''} aria-pressed={sideFilter === 'customer'} onClick={() => setSideFilter('customer')} data-track="ui.ff5a46a66a.6">
                             {t('messages.sideCustomer')}
+                            <em>{sideCounts.customer}</em>
                           </button>
                         </>
                       )}
@@ -1215,31 +1429,31 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                     </div>
                   )}
                   <div className="messages-filter" role="group" aria-label={t('messages.filterAriaLabel')}>
-                    <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1">
+                    <button type="button" className={filter === 'all' ? 'active' : ''} aria-pressed={filter === 'all'} onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1">
                       {t('messages.allFilter')}
                       <em>{conversations.length}</em>
                     </button>
-                    <button type="button" className={filter === 'needs-reply' ? 'active' : ''} onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13">
+                    <button type="button" className={filter === 'needs-reply' ? 'active' : ''} aria-pressed={filter === 'needs-reply'} onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13">
                       {t('msgList.filterNeedsReply')}
-                      {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
+                      <em>{needsReplyCount}</em>
                     </button>
-                    <button type="button" className={filter === 'guests' ? 'active' : ''} onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18">
+                    <button type="button" className={filter === 'guests' ? 'active' : ''} aria-pressed={filter === 'guests'} onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18">
                       {t('msgList.filterGuestLeads')}
-                      {guestCount > 0 && <em>{guestCount}</em>}
+                      <em>{guestCount}</em>
                     </button>
-                    <button type="button" className={filter === 'bookings' ? 'active' : ''} onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17">
+                    <button type="button" className={filter === 'bookings' ? 'active' : ''} aria-pressed={filter === 'bookings'} onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17">
                       {t('msgShell.jobsFilter')}
-                      {bookingsCount > 0 && <em>{bookingsCount}</em>}
+                      <em>{bookingsCount}</em>
                     </button>
-                    <button type="button" className={filter === 'unread' ? 'active' : ''} onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2">
+                    <button type="button" className={filter === 'unread' ? 'active' : ''} aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2">
                       {t('messages.unreadFilter')}
-                      {unreadCount > 0 && <em>{unreadCount}</em>}
+                      <em>{unreadCount}</em>
                     </button>
                   </div>
                   <div className="msg-list-sections">
                     <section>
                       <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'advanced'} onClick={() => toggleSection('advanced')} data-track="ui.ff5a46a66a.20">
-                        <span>{t('msgShell.advancedSearch')}</span>
+                        <span>{t('msgShell.moreFilters')}</span>
                         <ChevronDown size={15} aria-hidden className={openSection === 'advanced' ? 'is-open' : ''} />
                       </button>
                     </section>
@@ -1270,9 +1484,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       </button>
                       {openSection === 'settings' && (
                         <div className="msg-list-settings-actions">
-                          <button type="button" aria-pressed={showInboxNotify} onClick={() => setShowInboxNotify((value) => !value)} data-track="ui.ff5a46a66a.8b">
-                            <Bell size={14} aria-hidden /> {t('msgNotify.notifications')}
-                          </button>
                           <button type="button" aria-pressed={showWorkspaceSettings} onClick={() => setShowWorkspaceSettings((value) => !value)} data-track="ui.ff5a46a66a.16">
                             <Settings size={14} aria-hidden /> {t('msgA11y.settingsButton')}
                           </button>
@@ -1321,7 +1532,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             {showArchived ? (
               archivedLoading ? (
                 <div className="messages-loading" role="status">
-                  <div className="messages-spinner" aria-hidden="true" />
+                  <SkeletonRows count={6} />
                   <p>{t('common.loading')}</p>
                 </div>
               ) : archivedError ? (
@@ -1343,6 +1554,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <>
                   <ConversationList
                     items={filteredArchivedConversations}
+                    inbox={!embedded}
                     selectedId={selectedId}
                     onSelect={handleOpen}
                     getDraftPreview={(conv) => loadConversationDraftPreview({
@@ -1371,7 +1583,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             ) : loading || starting ? (
               starting ? (
                 <div className="messages-loading" role="status">
-                  <div className="messages-spinner" aria-hidden="true" />
+                  <SkeletonRows count={6} />
                   <p>{t('messages.startingConversation')}</p>
                 </div>
               ) : (
@@ -1394,14 +1606,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <h2>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.title')
-                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                    : ['needs-reply', 'bookings', 'active-jobs', 'guests'].includes(filter)
                       ? t('msgList.filteredEmpty.title')
                       : t(showHelperInbox ? 'messages.helperFilteredEmpty.title' : 'messages.filteredEmpty.title')}
                 </h2>
                 <p>
                   {filter === 'unread'
                     ? t('messages.filteredUnreadEmpty.text')
-                    : ['needs-reply', 'bookings', 'guests'].includes(filter)
+                    : ['needs-reply', 'bookings', 'active-jobs', 'guests'].includes(filter)
                       ? t('msgList.filteredEmpty.text')
                       : t(showHelperInbox ? 'messages.helperFilteredEmpty.text' : 'messages.filteredEmpty.text')}
                 </p>
@@ -1418,6 +1630,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   selectedId={selectedId}
                   onSelect={handleOpen}
                   persona={inboxPersona}
+                  inbox={!embedded}
                   focusedIndex={keyboardNav.focusedIndex}
                   className={compactListMode ? 'msg-compact' : ''}
                   onFocusIndexChange={keyboardNav.setFocusedIndex}
@@ -1467,7 +1680,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             )}
               </>
             )}
-            <MessagesListFooter key={userId || 'anon'} userId={userId} />
           </div>
 
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
@@ -1477,9 +1689,16 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
+                isPinned={Boolean(selectedConversation?.is_pinned)}
+                onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
+                isStarred={Boolean(selectedConversation?.is_starred)}
+                onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : conversationId ? (
               <ConversationThread
+                sharedMoney={businessId ? null : inboxMoney}
+                inbox={!embedded}
+                jobActionRef={jobActionRef}
                 key={`thread-${conversationId}`}
                 conversationId={conversationId}
                 role={threadRole}
@@ -1490,9 +1709,17 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 businessId={businessId}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
+                displayPrefsError={displayPrefsError}
+                onRetryDisplayPrefs={retryDisplayPrefs}
                 onOpenDetails={() => { setContextPanelCollapsed(false); setDetailsOpen(true); }}
+                detailsExceptionCount={detailsOpen ? 0 : detailsExceptionCount(selectedConversation, { userId, newInbound })}
+                checklistInDetails={checklistInDetails}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
+                conversationPinned={Boolean(selectedConversation?.is_pinned)}
+                onTogglePin={businessId || !selectedConversation ? null : () => togglePin(selectedConversation)}
+                conversationStarred={Boolean(selectedConversation?.is_starred)}
+                onToggleStar={businessId || !selectedConversation ? null : () => toggleStar(selectedConversation)}
               />
             ) : showArchived ? (
               <div className="messages-thread-empty desktop-only">
@@ -1531,21 +1758,29 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 <X size={16} aria-hidden />
               </button>
             <MessageContextPanel
+              sharedMoney={businessId ? null : inboxMoney}
               key={`details-${conversationId}`}
               conversationId={conversationId}
               role={threadRole}
               collapsed={contextPanelCollapsed}
+              exceptionCount={contextPanelCollapsed ? detailsExceptionCount(selectedConversation, { userId, newInbound }) : 0}
               onToggleCollapsed={() => setContextPanelCollapsed((value) => !value)}
               providerMode={helperRoute}
               isBusinessConversation={Boolean(businessId)}
               isArchived={isSelectedArchived}
+              showInboxSummary={!embedded && !businessId}
+              checklistJobId={sidebarChecklistJobId}
+              onJobAction={(action) => {
+                if (!wideInbox) setDetailsOpen(false);
+                jobActionRef.current?.(action);
+              }}
               // D-1639: the panel's "View quote history" link opens the
               // existing quote-history view, same as the More-menu button
               // (which also closes the open thread).
               onOpenQuoteHistory={() => {
                 setShowQuoteHistory(true);
                 setShowArchived(false);
-                if (hasThread) closeThread();
+                if (hasThread) closeThread(false);
               }}
             />
             </div>
@@ -1556,7 +1791,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         {showStandaloneEmpty && (
           <>
             <h1 className="msg-sr-only">{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
-            <MessagesListFooter key={userId || 'anon'} userId={userId} />
           </>
         )}
     </div>
@@ -1572,7 +1806,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell hideFooter>{workspaceContent}</PageShell>
+        <PageShell>
+          <MessageCallProvider socket={socket} connected={connected} enabled={!businessId}>
+            {workspaceContent}
+          </MessageCallProvider>
+        </PageShell>
       )}
       <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>

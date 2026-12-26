@@ -145,20 +145,30 @@ describe('deployment release identity wiring', () => {
     const catalogSource = fs.readFileSync(path.join(repositoryRoot, 'client/src/pages/DirectCatalogLanding.jsx'), 'utf8');
     const adminSource = fs.readFileSync(path.join(repositoryRoot, 'client/src/admin/pages/DirectCatalog.jsx'), 'utf8');
 
+    const catalogCardSource = fs.readFileSync(path.join(repositoryRoot, 'client/src/components/DirectCatalogCards.jsx'), 'utf8');
     expect(catalogSource).toContain('const SERVICE_PAGE_SIZE = 24;');
-    expect(catalogSource).toContain('getDirectCatalog(i18n.resolvedLanguage');
-    expect(catalogSource).toContain('offset: (servicePage - 1) * SERVICE_PAGE_SIZE');
-    expect(catalogSource).toContain('setServices((current) => servicePage === 1 ? nextServices : [...current, ...nextServices])');
+    expect(catalogSource).toContain("getDirectCatalog(locale,{view:'services',categorySlug:selected.slug,search:query||undefined,limit:SERVICE_PAGE_SIZE,offset})");
+    expect(catalogSource).toContain('setOffset(n=>n+SERVICE_PAGE_SIZE)');
+    expect(catalogSource).toContain('setAttempt(n=>n+1)');
+    expect(catalogSource).toContain('if(!active)return;');
+    expect(catalogSource).toContain('key={JSON.stringify([selectedSlug,query,i18n.resolvedLanguage])}');
+    expect(catalogSource).toContain('offset===0?rows:[...new Map([...previous,...rows].map(row=>[row.id,row])).values()]');
+    expect(catalogSource).toContain('offset+rows.length<total');
     expect(catalogSource).toContain('searchServicesAria');
     expect(catalogSource).toContain('searchCategoriesAria');
-    expect(catalogSource).toContain('direct/request-quote?service=${encodeURIComponent(service.name)}&serviceSlug=${encodeURIComponent(service.slug)}&serviceId=${encodeURIComponent(service.id)}');
-    expect(catalogSource).toContain('toolCategory?.name || tool.categorySlug');
+    expect(catalogCardSource).toContain('new URLSearchParams({ service: service.name, serviceSlug: service.slug, serviceId: service.id })');
+    expect(catalogCardSource).toContain('to={`/direct/request-quote?${query}`}');
+    expect(catalogCardSource).toContain('requestable = service.requestable === true');
+    expect(catalogSource).toContain('category={categories.find(c=>c.slug===tool.categorySlug)?.name}');
+    expect(catalogCardSource).toContain('{category && <p');
     const portalSource = fs.readFileSync(path.join(repositoryRoot, 'client/src/pages/DirectPortalPage.jsx'), 'utf8');
     expect(portalSource).toContain('const catalogData = await getDirectCatalog(i18n.resolvedLanguage);');
     expect(portalSource).toContain('serviceIds: selectedCatalogServices.map((service) => service.id)');
-    expect(portalSource).toContain('serviceSlug: primaryCatalogService?.slug || linkedServiceSlug || undefined');
+    expect(portalSource).toContain('serviceSlug: primaryCatalogService?.slug || undefined');
+    expect(portalSource).not.toContain('serviceSlug: primaryCatalogService?.slug || linkedServiceSlug');
+    expect(portalSource).toContain('const primaryCatalogService = selectedCatalogServices[0]');
     expect(portalSource).toContain('directCatalog.selectedService');
-    expect(portalSource).toContain('Choose the catalog services you want included. You can add more than one.');
+    expect(portalSource).toContain('selectedServices');
     const quoteController = fs.readFileSync(path.join(repositoryRoot, 'server/controllers/quoteRequestsController.js'), 'utf8');
     expect(quoteController).toContain('INSERT INTO quote_request_services');
     expect(adminSource).toContain('directCatalogAdmin.skillCategoryLabel');
@@ -180,8 +190,13 @@ describe('deployment release identity wiring', () => {
     const partnerLedger = fs.readFileSync(path.join(repositoryRoot, 'client/src/admin/pages/super/OxsteedCreditPartnerLedger.jsx'), 'utf8');
 
     expect(partnerLedger).toContain('if (isCurrentCreditRequest(loadRequestRef, requestId)) setLoading(false);');
-    expect(partnerLedger).toContain('if (!partnerId || loading || saving) return;');
-    expect(partnerLedger).toContain('disabled={!ledger || loading || saving || busy}');
+    expect(partnerLedger).toContain('if (!ledgerReady || saving || busy) return;');
+    expect(partnerLedger).toContain('const ledgerReady = Boolean(selectedPartner && loadedPartnerId === String(partnerId)');
+    expect(partnerLedger).toContain('&& !loading');
+    expect(partnerLedger).toContain('selectedPartner.settlementCurrencyCode === ledgerCurrency');
+    expect(partnerLedger).toContain('disabled={!ledgerReady || saving || busy}');
+    expect(partnerLedger).toContain('const currentScope = scopeRef.current;');
+    expect(partnerLedger).toContain('if (!currentScope?.ready || currentScope.partnerId !== String(partnerId) || currentScope.currencyCode !== currencyCode) {');
     expect(partnerLedger).toContain('invalidateCreditRequest(loadRequestRef);');
   });
 
@@ -343,7 +358,8 @@ describe('deployment release identity wiring', () => {
     expect(source).toContain('function CreditAuditHistory({');
     expect(source).toContain('function CreditPayoutRecovery({');
     expect(source).toContain('settlementAgreements={settlementAgreementOptions}');
-    expect(source).toContain('reconciliationRuns={reconciliationRuns}');
+    expect(source).toContain('reconciliationRuns={ledger.runs}');
+    expect(source).toContain('reconciliationPagination={ledger.pagination}');
     expect(source).toContain('expectedStatus: settlement.status');
     for (const key of requiredTranslationKeys) expect(source).toContain(key);
     expect(source).not.toContain('>Create snapshot</button>');

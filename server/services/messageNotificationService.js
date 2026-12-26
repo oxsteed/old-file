@@ -111,7 +111,9 @@ async function resolveConversationRecipients({ dbClient = db, conversationId, se
     const reps = await dbClient.query(
       `SELECT member_id
          FROM business_members
-        WHERE business_id = $1 AND status = 'active'`,
+        WHERE business_id = $1 AND status = 'active'
+          AND (access_valid_until IS NULL OR access_valid_until > NOW())
+          AND (expires_at IS NULL OR expires_at > NOW())`,
       [conversation.business_id]
     );
     reps.rows.forEach((row) => recipientIds.add(row.member_id));

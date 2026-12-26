@@ -12,6 +12,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { sanitizeMessage, } = require('../utils/messageSanitizer');
 const { sanitizeMessageMetadata } = require('../utils/messageMetadata');
 const { deliverDueScheduledMessages } = require('../services/scheduledMessageDelivery');
+const { conversationParticipantSql } = require('../services/chatThreadAccess');
 
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const MAX_TEMPLATE_NAME = 120;
@@ -27,19 +28,12 @@ function badRequest(message, fields) {
   throw new AppError(message, 400, 'validation_failed', fields || {});
 }
 
-/** Caller must be a participant (or active business rep) of the conversation. */
+/** D-2486: caller must pass canonical conversation access (expiry + scope). */
 async function requireConversationParticipant(conversationId, userId) {
   const result = await pool.query(
     `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at
        FROM conversations c
-      WHERE c.id = $1 AND (
-        c.customer_id = $2
-        OR c.helper_id = $2
-        OR (c.business_id IS NOT NULL AND EXISTS(
-          SELECT 1 FROM business_members bm
-          WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-        ))
-      )`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2')}`,
     [conversationId, userId],
   );
   if (result.rows.length === 0) throw new AppError('Access denied', 403, 'access_denied');
@@ -306,7 +300,9 @@ async function listMembers(req, res, next) {
         `SELECT u.id, u.first_name, u.last_name
            FROM business_members bm
            JOIN users u ON u.id = bm.member_id
-          WHERE bm.business_id = $1 AND bm.status = 'active'`,
+          WHERE bm.business_id = $1 AND bm.status = 'active'
+            AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+            AND (bm.expires_at IS NULL OR bm.expires_at > NOW())`,
         [conv.business_id],
       );
       for (const rep of reps) {

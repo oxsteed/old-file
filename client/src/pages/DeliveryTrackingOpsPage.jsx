@@ -15,6 +15,8 @@ import {
   deliveryDate, deliveryError,
 } from '../api/delivery';
 import '../styles/DeliveryPage.css';
+import '../styles/LogisticsExperience.css';
+import '../styles/DeliveryOperatorExperience.css';
 
 const T = 'delivery.tracking.ops';
 // Matches server/services/deliveryTrackingEventBus.js TRACKING_SOCKET_EVENTS.
@@ -47,6 +49,13 @@ export default function DeliveryTrackingOpsPage() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const allowed = canAccessOperationsWorkspace(user);
+  if (!allowed) return <PageShell><div className="delivery-page logistics-experience logistics-operator delivery-operator-workspace" dir={i18n.dir()}><h1>{t('delivery.ui.permission')}</h1><p>{t(`${T}.subtitle`)}</p><Link className="delivery-button delivery-button--primary" to="/logistics/login?mode=operations&next=%2Fdelivery%2Foperations">{t('delivery.ui.operationsLogin')}</Link><Link to="/delivery">{t('delivery.detail.back')}</Link></div></PageShell>;
+  // Exact positions, verification drafts, and public tokens only belong to this job/operator.
+  return <TrackingWorkspace key={`${user?.id ?? user?.user_id}:${id}`} id={id} />;
+}
+
+function TrackingWorkspace({ id }) {
+  const { t, i18n } = useTranslation();
   const { socket, connected, connectionState } = useSocket();
   const [tab, setTab] = useState('location');
   const [tracking, setTracking] = useState(null);
@@ -68,11 +77,17 @@ export default function DeliveryTrackingOpsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const refreshTimer = useRef(null);
+  const requestSequence = useRef(0);
+  const operationLock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const language = i18n.language;
 
   const date = (value) => deliveryDate(value, language);
 
   const loadTracking = useCallback(async ({ silent = false } = {}) => {
+    if (!mounted.current) return;
+    const request = ++requestSequence.current;
     if (!silent) setLoading(true);
     try {
       const [exact, detail, queue, conns, linkList] = await Promise.all([
@@ -82,6 +97,7 @@ export default function DeliveryTrackingOpsPage() {
         listTelematicsConnections(),
         listTrackingLinks(id),
       ]);
+      if (request !== requestSequence.current) return;
       setTracking(exact?.tracking || null);
       setJobDetail(detail?.job || null);
       const points = Array.isArray(queue?.points) ? queue.points : [];
@@ -90,13 +106,16 @@ export default function DeliveryTrackingOpsPage() {
       setLinks(Array.isArray(linkList?.links) ? linkList.links : []);
       setError('');
     } catch (failure) {
-      if (!silent) setError(deliveryError(failure, t, `${T}.loadError`));
+      if (request !== requestSequence.current) return;
+      // Never keep exact data available after a denied or failed authoritative refresh.
+      setTracking(null); setJobDetail(null); setReviewPoints([]); setConnections([]); setLinks([]); setNewToken(null);
+      setError(deliveryError(failure, t, `${T}.loadError`));
     } finally {
-      if (!silent) setLoading(false);
+      if (request === requestSequence.current) setLoading(false);
     }
   }, [id, reviewState, t]);
 
-  useEffect(() => { if (allowed) loadTracking(); else setLoading(false); }, [allowed, loadTracking]);
+  useEffect(() => { loadTracking(); return () => { requestSequence.current += 1; }; }, [loadTracking]);
 
   const scheduleRefresh = useCallback(() => {
     if (refreshTimer.current) return;
@@ -107,7 +126,7 @@ export default function DeliveryTrackingOpsPage() {
     }, 1500);
   }, [loadTracking, t]);
 
-  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current); }, []);
+  useEffect(() => () => { if (refreshTimer.current) clearTimeout(refreshTimer.current); refreshTimer.current = null; }, [scheduleRefresh]);
 
   // Ops users receive exact tracking broadcasts on the ops_delivery room
   // (joined server-side). Refresh authoritative state on each job event.
@@ -126,16 +145,19 @@ export default function DeliveryTrackingOpsPage() {
   }, [socket, id, scheduleRefresh]);
 
   const run = async (operation, successKey) => {
+    if (operationLock.current) return null;
+    operationLock.current = true;
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await operation();
+      if (!mounted.current) return null;
       if (successKey) setNotice(t(successKey));
       await loadTracking({ silent: true });
       return result;
     } catch (failure) {
       setError(deliveryError(failure, t));
       return null;
-    } finally { setBusy(false); }
+    } finally { operationLock.current = false; setBusy(false); }
   };
 
   const job = tracking?.job || {};
@@ -153,14 +175,14 @@ export default function DeliveryTrackingOpsPage() {
   const lastUpdateMs = tracking?.lastLocationAt ? new Date(tracking.lastLocationAt).getTime() : NaN;
   const staleMs = Number.isFinite(lastUpdateMs) ? Date.now() - lastUpdateMs : null;
   const isStale = staleMs != null && staleMs > STALE_MS;
-  const health = !assignment ? 'idle' : (isStale ? 'stale' : 'active');
+  const health = !assignment || staleMs == null ? 'idle' : (isStale ? 'stale' : 'active');
 
   const sourceLabel = (source) => t(`${T}.location.sources.${source}`, { defaultValue: String(source || '').replace(/_/g, ' ') });
   const customerId = jobDetail?.customer_user_id;
-  const vehicleId = device?.vehicle_id ? String(device.vehicle_id) : '';
-  const visibleConnections = showAllConnections || !vehicleId
-    ? connections
-    : connections.filter((conn) => String(conn.vehicleId ?? '') === vehicleId);
+  const selectedVehicle = device?.vehicle_id ?? assignment?.vehicle_id;
+  const vehicleId = selectedVehicle == null ? '' : String(selectedVehicle);
+  const visibleConnections = showAllConnections ? connections
+    : vehicleId ? connections.filter((conn) => String(conn.vehicleId ?? '') === vehicleId) : [];
 
   const copyToken = async () => {
     if (!newToken?.token) return;
@@ -179,10 +201,8 @@ export default function DeliveryTrackingOpsPage() {
     return 'active';
   };
 
-  if (!allowed) return <PageShell><div className="delivery-page" dir={i18n.dir()}><h1>{t('delivery.ui.permission')}</h1><p>{t(`${T}.subtitle`)}</p><Link className="delivery-button delivery-button--primary" to="/logistics/login?mode=operations&next=%2Fdelivery%2Foperations">{t('delivery.ui.operationsLogin')}</Link><Link to="/delivery">{t('delivery.detail.back')}</Link></div></PageShell>;
-
   return <PageShell><PageMeta title={t(`${T}.metaTitle`)} description={t(`${T}.subtitle`)} />
-    <div className="delivery-page delivery-dispatch-page" dir={i18n.dir()}>
+    <div className="delivery-page delivery-dispatch-page logistics-experience logistics-operator delivery-operator-workspace delivery-tracking-workspace" dir={i18n.dir()}>
       <header className="delivery-hero">
         <div>
           <Link className="delivery-back-link" to="/delivery/operations">{t(`${T}.back`)}</Link>
@@ -190,18 +210,19 @@ export default function DeliveryTrackingOpsPage() {
           <p>{t(`${T}.subtitle`)}</p>
         </div>
         <div className="delivery-dispatch-actions">
-          <span className="delivery-status" role="status">{connected ? t(`${T}.health.live`) : t(`${T}.health.${connectionState === 'reconnecting' ? 'reconnecting' : 'offline'}`)}</span>
+          <span className="delivery-status logistics-status" data-tone={connected ? 'ok' : 'pending'} role="status">{connected ? t(`${T}.health.live`) : t(`${T}.health.${connectionState === 'reconnecting' ? 'reconnecting' : 'offline'}`)}</span>
           <button className="delivery-button delivery-button--secondary" disabled={loading || busy} onClick={() => loadTracking()} data-track="ui.c237fe248f.1">{t(`${T}.refresh`)}</button>
         </div>
       </header>
       {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
       {notice && <p className="delivery-alert delivery-alert--success" role="status">{notice}</p>}
-      {loading && <p role="status">{t(`${T}.loading`)}</p>}
+      {loading && <p className="delivery-operator-state" role="status">{t(`${T}.loading`)}</p>}
 
+      {!loading && !tracking && !error && <p className="delivery-operator-state" role="status">{t(`${T}.loadError`)}</p>}
       {!loading && tracking && <>
         <Section title={`${t(`${T}.header.reference`)}: ${job.reference || id}`}>
           <div className="delivery-stop-grid">
-            <p><strong>{t(`${T}.header.status`)}:</strong> {job.status || '—'}</p>
+            <p><strong>{t(`${T}.header.status`)}:</strong> {job.status ? t(`delivery.helper.status.${job.status}`, { defaultValue: job.status }) : '—'}</p>
             <p><strong>{t(`${T}.header.customer`)}:</strong> {customerId ? t(`${T}.header.customerMasked`, { id: maskId(customerId) }) : t(`${T}.header.customerUnknown`)}</p>
             {(jobDetail?.origin_city || jobDetail?.destination_city) && <p><strong>{t(`${T}.header.route`)}:</strong> {jobDetail.origin_city || '—'} → {jobDetail.destination_city || '—'}</p>}
           </div>
@@ -211,16 +232,17 @@ export default function DeliveryTrackingOpsPage() {
             <p><strong>{t(`${T}.header.consent`)}:</strong> {consent ? t(`${T}.header.consentRecorded`, { version: consent.consent_version || '—' }) : t(`${T}.header.noConsent`)}</p>
           </div>
           <div className="delivery-stop-grid">
-            <p><strong>{t(`${T}.health.title`)}:</strong> <span className="delivery-status">{t(`${T}.health.${health}`)}</span></p>
+            <p><strong>{t(`${T}.health.title`)}:</strong> <span className="delivery-status logistics-status" data-tone={health === 'active' ? 'ok' : health === 'stale' ? 'pending' : 'info'}>{t(`${T}.health.${health}`)}</span></p>
             <p><strong>{t(`${T}.health.lastUpdate`)}:</strong> {staleMs == null ? t(`${T}.health.never`) : date(tracking.lastLocationAt)}</p>
             {isStale && <p><strong>{t(`${T}.health.staleFor`)}:</strong> {t(`${T}.health.minutes`, { count: Math.round(staleMs / 60000) })}</p>}
           </div>
         </Section>
 
-        <nav className="delivery-dispatch-actions" aria-label={t(`${T}.title`)}>
-          {TABS.map((key) => <button key={key} className={`delivery-button ${tab === key ? 'delivery-button--primary' : 'delivery-button--secondary'}`} aria-pressed={tab === key} onClick={() => setTab(key)} data-track="ui.c237fe248f.2">{t(`${T}.tabs.${key}`)}</button>)}
+        <nav className="delivery-dispatch-actions delivery-operator-nav" aria-label={t(`${T}.title`)}>
+          {TABS.map((key) => <button key={key} className={`delivery-button ${tab === key ? 'delivery-button--primary' : 'delivery-button--secondary'}`} aria-pressed={tab === key} aria-controls="tracking-section" onClick={() => setTab(key)} data-track="ui.c237fe248f.2">{t(`${T}.tabs.${key}`)}</button>)}
         </nav>
 
+        <div className="delivery-operator-tool" id="tracking-section">
         {tab === 'location' && <Section title={t(`${T}.location.title`)}>
           {!latest && <p>{t(`${T}.location.noPoints`)}</p>}
           {latest && <div className="delivery-stop-grid">
@@ -238,7 +260,7 @@ export default function DeliveryTrackingOpsPage() {
         {tab === 'eta' && <Section title={t(`${T}.eta.title`)}>
           <div className="delivery-dispatch-actions"><button className="delivery-button delivery-button--primary" disabled={busy} onClick={() => run(() => refreshTrackingEta(id), `${T}.eta.refreshed`)} data-track="ui.c237fe248f.3">{busy ? t(`${T}.eta.refreshing`) : t(`${T}.eta.refreshEta`)}</button></div>
           {!etaHistory.length && <p>{t(`${T}.eta.empty`)}</p>}
-          {!!etaHistory.length && <div className="delivery-table-wrap"><table className="delivery-table"><thead><tr>
+          {!!etaHistory.length && <div className="delivery-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t(`${T}.${tab}.title`)}><table className="delivery-table"><thead><tr>
             {['etaAt', 'source', 'confidence', 'basis', 'createdAt'].map((key) => <th key={key}>{t(`${T}.eta.columns.${key}`)}</th>)}
           </tr></thead><tbody>{etaHistory.map((row) => <tr key={row.id}>
             <td>{date(row.eta_at)}</td><td>{row.source || '—'}</td><td>{row.confidence ?? '—'}</td><td>{row.basis || '—'}</td><td>{date(row.created_at)}</td>
@@ -248,7 +270,7 @@ export default function DeliveryTrackingOpsPage() {
         {tab === 'geofences' && <Section title={t(`${T}.geofences.title`)}>
           <h3>{t(`${T}.geofences.definitions`)}</h3>
           {!geofences.length && <p>{t(`${T}.geofences.empty`)}</p>}
-          {!!geofences.length && <div className="delivery-table-wrap"><table className="delivery-table"><thead><tr>
+          {!!geofences.length && <div className="delivery-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t(`${T}.${tab}.title`)}><table className="delivery-table"><thead><tr>
             {['kind', 'center', 'radius', 'status'].map((key) => <th key={key}>{t(`${T}.geofences.columns.${key}`)}</th>)}
           </tr></thead><tbody>{geofences.map((row) => <tr key={row.id}>
             <td>{t(`${T}.geofences.kinds.${row.kind}`, { defaultValue: row.kind })}</td>
@@ -258,7 +280,7 @@ export default function DeliveryTrackingOpsPage() {
           </tr>)}</tbody></table></div>}
           <h3>{t(`${T}.geofences.observations`)}</h3>
           {!observations.length && <p>{t(`${T}.geofences.noObservations`)}</p>}
-          {!!observations.length && <div className="delivery-table-wrap"><table className="delivery-table"><thead><tr>
+          {!!observations.length && <div className="delivery-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t(`${T}.${tab}.title`)}><table className="delivery-table"><thead><tr>
             {['event', 'kind', 'observedAt'].map((key) => <th key={key}>{t(`${T}.geofences.columns.${key}`)}</th>)}
           </tr></thead><tbody>{observations.map((row) => <tr key={row.id}>
             <td>{t(`${T}.geofences.events.${row.observation}`, { defaultValue: row.observation })}</td>
@@ -269,7 +291,7 @@ export default function DeliveryTrackingOpsPage() {
 
         {tab === 'scans' && <Section title={t(`${T}.scans.title`)}>
           {!scans.length && <p>{t(`${T}.scans.empty`)}</p>}
-          {!!scans.length && <div className="delivery-table-wrap"><table className="delivery-table"><thead><tr>
+          {!!scans.length && <div className="delivery-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t(`${T}.${tab}.title`)}><table className="delivery-table"><thead><tr>
             {['type', 'code', 'format', 'scannedBy', 'scannedAt'].map((key) => <th key={key}>{t(`${T}.scans.columns.${key}`)}</th>)}
           </tr></thead><tbody>{scans.map((row) => <tr key={row.id}>
             <td>{t(`${T}.scans.types.${row.scan_type}`, { defaultValue: row.scan_type })}</td>
@@ -280,7 +302,7 @@ export default function DeliveryTrackingOpsPage() {
 
         {tab === 'events' && <Section title={t(`${T}.events.title`)}>
           {!events.length && <p>{t(`${T}.events.empty`)}</p>}
-          {!!events.length && <div className="delivery-table-wrap"><table className="delivery-table"><thead><tr>
+          {!!events.length && <div className="delivery-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t(`${T}.${tab}.title`)}><table className="delivery-table"><thead><tr>
             {['type', 'actor', 'provider', 'version', 'occurredAt'].map((key) => <th key={key}>{t(`${T}.events.columns.${key}`)}</th>)}
           </tr></thead><tbody>{events.map((row) => <tr key={row.id}>
             <td>{t(`${T}.events.types.${row.event_type}`, { defaultValue: row.event_type })}</td>
@@ -314,7 +336,7 @@ export default function DeliveryTrackingOpsPage() {
           {!showAllConnections && vehicleId && <p>{t(`${T}.provider.forVehicle`)}</p>}
           {!visibleConnections.length && <p>{t(`${T}.provider.empty`)}</p>}
           {visibleConnections.map((conn) => <article key={conn.id} className="delivery-review-item">
-            <p><strong>{conn.provider}</strong> · {t(`${T}.provider.columns.vehicle`)}: {conn.vehicleId ?? '—'} · <span className="delivery-status">{t(`${T}.provider.statuses.${conn.status}`, { defaultValue: conn.status })}</span></p>
+            <p><strong>{conn.provider}</strong> · {t(`${T}.provider.columns.vehicle`)}: {conn.vehicleId ?? '—'} · <span className="delivery-status logistics-status">{t(`${T}.provider.statuses.${conn.status}`, { defaultValue: conn.status })}</span></p>
             <p>{t(`${T}.provider.columns.cursor`)}: {conn.cursor ?? '—'} · {t(`${T}.provider.columns.lastSync`)}: {date(conn.lastSyncAt)} · {t(`${T}.provider.columns.errors`)}: {conn.errorCount ?? 0}</p>
             {conn.lastError && <p>{t(`${T}.provider.columns.lastError`)}: {conn.lastError}</p>}
             <div className="delivery-dispatch-actions">
@@ -346,7 +368,7 @@ export default function DeliveryTrackingOpsPage() {
 
         {tab === 'links' && <Section title={t(`${T}.links.title`)}>
           {!links.length && <p>{t(`${T}.links.empty`)}</p>}
-          {!!links.length && <div className="delivery-table-wrap"><table className="delivery-table"><thead><tr>
+          {!!links.length && <div className="delivery-table-wrap logistics-table-wrap" role="region" tabIndex={0} aria-label={t(`${T}.${tab}.title`)}><table className="delivery-table"><thead><tr>
             {['prefix', 'expiresAt', 'uses', 'lastUsed', 'createdAt'].map((key) => <th key={key}>{t(`${T}.links.columns.${key}`)}</th>)}
             <th>{t(`${T}.provider.columns.status`)}</th><th>{t(`${T}.common.actions`)}</th>
           </tr></thead><tbody>{links.map((link) => <tr key={link.id}>
@@ -354,7 +376,7 @@ export default function DeliveryTrackingOpsPage() {
             <td>{link.use_count ?? 0}</td><td>{date(link.last_used_at)}</td><td>{date(link.created_at)}</td>
             <td>{t(`${T}.links.status.${linkStatus(link)}`)}</td>
             <td>{!link.revoked_at && <form className="delivery-form" onSubmit={(event) => { event.preventDefault(); if (window.confirm(t(`${T}.links.confirmRevoke`))) run(() => revokeTrackingLink(id, link.id, revokeReason[link.id] || ''), `${T}.links.revoked`); }} data-track="ui.c237fe248f.14">
-              <input className="delivery-input" disabled={busy} maxLength={500} value={revokeReason[link.id] || ''} placeholder={t(`${T}.links.revokeReasonPlaceholder`)} onChange={(event) => setRevokeReason({ ...revokeReason, [link.id]: event.target.value })} />
+              <input aria-label={t(`${T}.links.revokeReasonPlaceholder`)} className="delivery-input" disabled={busy} maxLength={500} value={revokeReason[link.id] || ''} placeholder={t(`${T}.links.revokeReasonPlaceholder`)} onChange={(event) => setRevokeReason({ ...revokeReason, [link.id]: event.target.value })} />
               <button className="delivery-button delivery-button--secondary" disabled={busy} data-track="ui.c237fe248f.15">{t(`${T}.links.revoke`)}</button>
             </form>}</td>
           </tr>)}</tbody></table></div>}
@@ -377,6 +399,7 @@ export default function DeliveryTrackingOpsPage() {
             </div>
           </article>}
         </Section>}
+        </div>
       </>}
     </div>
   </PageShell>;

@@ -2,15 +2,20 @@
 //
 // The dashboard uses customer Home unless the server has disabled the access projection.
 
-import { Suspense, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Suspense, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { dashboardKeyForMode } from '../utils/modeAccess';
-import { normalizeLaunchDashboardMode } from '../utils/launchScope';
+import { LAUNCH_VISIBILITY, normalizeLaunchDashboardMode } from '../utils/launchScope';
 import useAccessProjection from '../hooks/useAccessProjection';
 import PersonaWorkspaceNotice from '../components/PersonaWorkspaceNotice';
 import OfferCard from '../growth/OfferCard';
+import PageLoadingState from '../components/PageLoadingState.jsx';
+import { currentAuthEpoch } from '../api/authSessionEpoch';
+import { AccountDashboardIntroProvider } from '../components/AccountDashboardIntro';
+import '../styles/AccountExperience.css';
+import '../styles/AccountDashboardExperience.css';
 
 // Download only the active mode's dashboard. Other modes stay available
 // without adding their screens and dependencies to every dashboard visit.
@@ -25,69 +30,81 @@ const BusinessManagerDashboard = lazyWithRetry(() => import('./BusinessManagerDa
 const BusinessRepresentativeDashboard = lazyWithRetry(() => import('./BusinessRepresentativeDashboard'));
 const BusinessEmployeeDashboard = lazyWithRetry(() => import('./BusinessEmployeeDashboard'));
 
-function Spinner() {
-  return (
-    <div className="flex items-center justify-center min-h-screen bg-gray-950">
-      <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
-    </div>
-  );
-}
+function Spinner() { return <PageLoadingState />; }
 
 export default function SmartDashboard() {
   const { user, loading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const projection = useAccessProjection(user);
-  const effectiveMode = projection?.flags?.accessProjection === false
-    ? normalizeLaunchDashboardMode(user?.default_mode || user?.role, user?.role)
-    : 'customer';
   const preferredMode = normalizeLaunchDashboardMode(user?.default_mode || user?.role, user?.role);
-  const key = dashboardKeyForMode(effectiveMode);
+  const actorScope = JSON.stringify([user?.id ?? null, user?.role ?? null, preferredMode, currentAuthEpoch()]);
+  const legacy = projection?.flags?.accessProjection === false;
+  const routePending = !projection || ['loading','refreshing'].includes(projection.status);
+  const pending = useRef(null);
+  // A previous explicit rollback can refresh on focus. Hide and suspend its
+  // visible interaction while the result is unknown, preserving its draft
+  // only for the same account/session/route. No legacy branch is selected
+  // for a new account before that account's explicit rollback response.
+  const requestedKey = dashboardKeyForMode(legacy ? preferredMode : 'customer');
+  const wantToolEditor = requestedKey === 'tool_owner'
+    && new URLSearchParams(location.search).get('tab') === 'skills'
+    && LAUNCH_VISIBILITY?.personalLifeDashboard === true;
+  const confirmedKey = wantToolEditor ? 'tool_editor' : requestedKey;
+  if (pending.current?.actorScope !== actorScope) pending.current = null;
+  if (!routePending && user) pending.current = {actorScope, key:confirmedKey};
+  const key = routePending ? pending.current?.key : confirmedKey;
 
   useEffect(() => {
-    if (loading || !user) return;
+    if (loading || !user || routePending) return;
     if (key === 'support_agent') {
       navigate('/support/agent', { replace: true });
-    } else if (key === 'investor') {
-      // Gated dead link (Nov 3 audit): /investor/dashboard redirects to
-      // /dashboard in the launch gate, so land there directly.
-      navigate('/dashboard', { replace: true });
     } else if (key === 'logistics') {
       navigate('/logistics', { replace: true });
     } else if (key === 'admin') {
       navigate('/admin', { replace: true });
     }
-  }, [user, loading, navigate, key]);
+  }, [user, loading, navigate, key, routePending]);
 
-  if (loading || !user) return <Spinner />;
+  if (loading || !user || !key) return <Spinner />;
 
-  // The "Offers for you" card (growth spec 16.1) sits at the top of every
-  // role home; it renders nothing when there is no offer and no prompt.
-  const withOffers = (dashboard) => (
-    <>
-      <div className="px-4 pt-4">
-        <OfferCard />
-      </div>
-      <Suspense fallback={<Spinner />}>{dashboard}</Suspense>
-    </>
-  );
-
+  let dashboard;
   switch (key) {
-    case 'helper':              return withOffers(<HelperDashboard />);
-    case 'business_owner':      return withOffers(<BusinessOwnerDashboard />);
-    case 'consultant':          return withOffers(<ConsultantContractorDashboard />);
-    case 'tool_owner':          return withOffers(<ToolOwnerDashboard />);
-    case 'franchise_applicant': return withOffers(<FranchiseApplicantDashboard />);
-    case 'life':                return withOffers(<LifeDashboard />);
-    case 'business_manager':    return withOffers(<BusinessManagerDashboard />);
-    case 'business_representative': return withOffers(<BusinessRepresentativeDashboard />);
-    case 'business_employee':   return withOffers(<BusinessEmployeeDashboard />);
-    case 'investor':
+    case 'helper': dashboard=<HelperDashboard />; break;
+    case 'business_owner': dashboard=<BusinessOwnerDashboard />; break;
+    case 'consultant': dashboard=<ConsultantContractorDashboard />; break;
+    case 'tool_owner': dashboard=<ToolOwnerDashboard />; break;
+    // The explicit pre-existing /profile/tool-rentals link targets the
+    // Dashboard skills editor. Legacy tool owners must reach that editor
+    // instead of bouncing back to their overview. Server grants remain
+    // authoritative for listing creation and management.
+    case 'tool_editor': dashboard=<Dashboard />; break;
+    case 'franchise_applicant': dashboard=<FranchiseApplicantDashboard />; break;
+    case 'life': dashboard=<LifeDashboard />; break;
+    case 'business_manager': dashboard=<BusinessManagerDashboard />; break;
+    case 'business_representative': dashboard=<BusinessRepresentativeDashboard />; break;
+    case 'business_employee': dashboard=<BusinessEmployeeDashboard />; break;
     case 'logistics':
     case 'support_agent':
     case 'admin':
-      // Effect above handles navigation; render spinner while it happens.
       return <Spinner />;
+    // Investor mode has no separate home; render the customer dashboard.
+    case 'investor':
     case 'customer':
-    default:                    return withOffers(<><PersonaWorkspaceNotice preferredMode={preferredMode} projection={projection} /><Dashboard /></>);
+    default: dashboard=<Dashboard />; break;
   }
+  const customerHome = key === 'customer' || key === 'investor';
+  return (
+    <>
+      {routePending && <Spinner />}
+      <div hidden={routePending} inert={routePending || undefined} aria-hidden={routePending || undefined}>
+        <AccountDashboardIntroProvider key={actorScope+':'+key} value={<>
+          {customerHome && <PersonaWorkspaceNotice preferredMode={preferredMode} projection={projection} showUnavailable />}
+          <OfferCard />
+        </>}>
+          <Suspense fallback={<Spinner />}>{dashboard}</Suspense>
+        </AccountDashboardIntroProvider>
+      </div>
+    </>
+  );
 }

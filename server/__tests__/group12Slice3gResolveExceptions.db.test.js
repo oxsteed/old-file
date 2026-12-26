@@ -169,11 +169,11 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
     subject = 'Help needed',
   } = {}) {
     const { rows } = await db.query(
-      `INSERT INTO support_tickets
-         (user_id, name, email, subject, category, priority, status, source,
+      `INSERT INTO support_conversations
+         (customer_id, guest_name, guest_email, subject, category, priority, status,
           franchise_application_id, franchise_location_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'widget', $8, $9)
-       RETURNING id, ticket_number, status, priority, category`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, case_number AS ticket_number, status, priority, category`,
       [user.id, 'Franchise Fixture', user.email, subject, category, priority, status, applicationId, locationId],
     );
     return rows[0];
@@ -198,10 +198,10 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
       expect(escalated.body.ticket.priority).toBe('urgent');
 
       const { rows: ticketRows } = await db.query(
-        'SELECT priority FROM support_tickets WHERE id = $1', [ticket.id]);
+        'SELECT priority FROM support_conversations WHERE id = $1', [ticket.id]);
       expect(ticketRows[0].priority).toBe('urgent');
       const { rows: messageRows } = await db.query(
-        'SELECT content, is_internal FROM support_messages WHERE ticket_id = $1 ORDER BY created_at DESC LIMIT 1',
+        "SELECT content, (message_type = 'internal_note') AS is_internal FROM support_conversation_messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 1",
         [ticket.id]);
       expect(messageRows).toHaveLength(1);
       expect(messageRows[0].content).toContain('Escalated to headquarters');
@@ -969,7 +969,7 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
     test('a resolved ticket with an unverified action awaits verification; HQ accept closes the exception', async () => {
       const { operator, applicationId, ticket, action } = await setupResolvedAction();
       const admin = await addUser('super_admin');
-      await db.query("UPDATE support_tickets SET status = 'resolved', resolved_at = NOW() WHERE id = $1", [ticket.id]);
+      await db.query("UPDATE support_conversations SET status = 'resolved', resolved_at = NOW() WHERE id = $1", [ticket.id]);
 
       const waiting = await resolutionFor(operator, applicationId).expect(200);
       expect(waiting.body.total).toBe(1);
@@ -1019,7 +1019,7 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
     test('reopening a ticket reopens the exception, and it may escalate again', async () => {
       const { operator, applicationId, ticket, action } = await setupResolvedAction();
       const admin = await addUser('super_admin');
-      await db.query("UPDATE support_tickets SET status = 'resolved', resolved_at = NOW() WHERE id = $1", [ticket.id]);
+      await db.query("UPDATE support_conversations SET status = 'resolved', resolved_at = NOW() WHERE id = $1", [ticket.id]);
       await reviewAs(admin, applicationId, action.id, { decision: 'accept' }).expect(200);
 
       let resolution = await resolutionFor(operator, applicationId).expect(200);
@@ -1027,12 +1027,9 @@ describeDb('Group 12 Slice 3g: Resolve exceptions (631-635)', () => {
 
       // The generic reopen: status back to open, resolved_at cleared, a
       // 'reopened' event recorded — the derived exception reopens.
-      await db.query("UPDATE support_tickets SET status = 'open', resolved_at = NULL, closed_at = NULL WHERE id = $1", [ticket.id]);
-      await db.query(
-        `INSERT INTO support_ticket_events (ticket_id, actor_id, event_type, before_status, after_status)
-         VALUES ($1, $2, 'reopened', 'resolved', 'open')`,
-        [ticket.id, operator.id],
-      );
+      await db.query("UPDATE support_conversations SET status = 'open', resolved_at = NULL, closed_at = NULL, reopened_at = NOW() WHERE id = $1", [ticket.id]);
+      // Phase 4: the reopen signal is the case's reopened_at stamp,
+      // set by the UPDATE above (cases have no ticket-events table).
 
       resolution = await resolutionFor(operator, applicationId).expect(200);
       expect(resolution.body.open).toBe(1);

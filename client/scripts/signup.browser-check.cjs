@@ -17,7 +17,7 @@ async function fixture() {
     '../api/businesses': `export const listMyInvitations=async()=>window.missingInvite?[]:[{id:'invite-123',business_name:'Synthetic team',role:'employee'}];
       export const acceptInvitation=async(id)=>{window.calls.push({url:'accept-invitation',id});};
       export const declineInvitation=async(id)=>{window.calls.push({url:'decline-invitation',id});};`,
-    '../api/auth': `export const persistSessionPayload=()=>{}; export const authAPI = { post: async () => ({}) }; export const clearStoredSession = () => {}; export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }), put: async () => ({ data: {} }) };`,
+    '../api/auth': `export const persistSessionPayload=()=>{}; export const authAPI = { post: async () => ({}) }; export const clearStoredSession = () => {}; export const hasSessionHint = () => false; export const markSessionHint = () => {}; export default { get: async () => ({ data: {} }), post: async () => ({ data: {} }), put: async () => ({ data: {} }) };`,
     '../components/PageMeta': `export default ()=>null;`,
     '../components/Footer': `import React from 'react';export default ()=> <footer data-footer>© OxSteed</footer>;`,
     './Navbar': `import React from 'react'; export {OxSteedIcon} from '${root}/src/components/OxSteedIcon.jsx'; export default () => <nav>Mock Navbar</nav>;`,
@@ -85,7 +85,7 @@ async function fixture() {
     createRoot(document.getElementById('root')).render(<BrowserRouter><Harness/></BrowserRouter>);`},
     bundle:true,write:false,outfile:'app.js',jsx:'automatic',define:{'import.meta.env':'{}'},
     plugins:[{name:'signup-fixture',setup(plugin){plugin.onResolve({filter:/.*/},args=>{
-        if(args.importer.endsWith('/media/MediaLinkModal.jsx')&&['../Login','../ForgotPassword','../PublicProfile','../SmartDashboard','../SettingsPage','../Settings/Notifications','../SupportEscalationPage','../DiscoverPage'].includes(args.path))return {path:'unused-modal-page',namespace:'fixture'};
+        if(args.importer.endsWith('/media/MediaLinkModal.jsx')&&['../Login','../ForgotPassword','../PublicProfile','../SmartDashboard','../SettingsPage','../Settings/Notifications','../SupportEscalationPage','../SupportHubPage','../DiscoverPage','../DiscoverPage.jsx'].includes(args.path))return {path:'unused-modal-page',namespace:'fixture'};
         if(args.path==='../api/businesses'&&!args.importer.endsWith('/pages/JoinPage.jsx'))return undefined;
         return mocks[args.path]?{path:args.path,namespace:'fixture'}:undefined;});
       plugin.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'jsx',resolveDir:root}));}}] });
@@ -248,14 +248,15 @@ test('age, drafts, errors, intents, referrals, OTP paste, routing and edit/resta
       const draft=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('oxsteed:join-draft:v1')));assert.equal(draft.form.password,undefined);assert.ok(draft.metadata.resendAvailableAt);
       assert.equal(await page.locator('.signup-secondary').isDisabled(),true);
       // Clipboard paste submits once even when another input event follows.
-      await page.locator('[autocomplete="one-time-code"]').evaluate(el=>{const data=new DataTransfer();data.setData('text','000 000');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true}));});
+      await page.locator('[autocomplete="one-time-code"]').evaluate(el=>{const data=new DataTransfer();data.setData('text','٠٠٠ ٠٠٠');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true}));});
       await page.locator('#signup-otp-error').waitFor();assert.match(await page.locator('#signup-otp-error').textContent(),/incorrect|code/i);
       assert.equal(await page.evaluate(()=>window.calls.filter(c=>c.url.endsWith('/verify-otp')).length),1);
+      assert.equal(await page.evaluate(()=>window.calls.find(c=>c.url.endsWith('/verify-otp')).payload.otp),'000000');
       await page.reload();await page.locator('[autocomplete="one-time-code"]').waitFor();assert.match(await page.locator('.signup-secondary').textContent(),/\d/);
       await page.evaluate(()=>window.failure='expired');await page.locator('[autocomplete="one-time-code"]').fill('123456');await page.locator('#signup-otp-error').waitFor();
       await page.locator('.signup-verification .signup-primary').click();await page.locator('#email').waitFor();
       assert.equal(await page.locator('#email').inputValue(),'synthetic@example.test');assert.equal(await page.locator('#password').inputValue(),'');assert.equal(await page.locator('#ageConfirmed').isChecked(),false);
-      await page.locator('#password').fill('Synthetic1');await page.locator('#ageConfirmed').check();await page.evaluate(()=>window.failure='success');await submit(page);await page.locator('[autocomplete="one-time-code"]').fill('123456');
+      assert.equal(await page.locator('#termsAccepted').isChecked(),false);await page.locator('#password').fill('Synthetic1');await page.locator('#ageConfirmed').check();await page.locator('#termsAccepted').check();await page.evaluate(()=>window.failure='success');await submit(page);await page.locator('[autocomplete="one-time-code"]').fill('123456');
       // Helper/business intents stay on /join (application panel), so the
       // route wait below resolves immediately and cannot prove the OTP
       // verification finished. Wait for the registered user first: the

@@ -135,14 +135,14 @@ export default function SupportTemplates() {
       <SupportSubNav />
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportTemplates.title')}</h1>
-          <p className="text-gray-400 text-sm">{t('adminSupportTemplates.description')}</p>
+          <h1 className="text-fg-white font-bold text-3xl mb-2">{t('adminSupportTemplates.title')}</h1>
+          <p className="text-fg-gray-muted text-sm">{t('adminSupportTemplates.description')}</p>
         </div>
         <div className="flex gap-3">
           <button
             onClick={loadTemplates}
             disabled={loading}
-            className="p-2.5 bg-gray-700 border border-gray-600 text-gray-400 rounded-lg hover:text-white transition"
+            className="p-2.5 bg-surf-gray-700 border border-line-gray-600 text-fg-gray-muted rounded-lg hover:text-fg-white transition"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -152,7 +152,7 @@ export default function SupportTemplates() {
               setFormData({ name: '', content: '', category: 'general', shortcut: '' });
               setShowForm(true);
             }}
-            className="flex items-center gap-2 px-4 py-2.5 bg-orange-600 hover:bg-orange-700 text-white rounded-lg font-medium transition"
+            className="flex items-center gap-2 px-4 py-2.5 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg font-medium transition"
           >
             <Plus size={18} />
             {t('adminSupportTemplates.newTemplate')}
@@ -176,64 +176,64 @@ export default function SupportTemplates() {
 
       <div className="grid grid-cols-1 gap-4">
         {templates.length === 0 ? (
-          <div className="text-center py-12 bg-gray-800 border border-gray-700 rounded-xl">
-            <MessageSquare size={40} className="mx-auto mb-3 text-gray-600" />
-            <p className="text-gray-400">{t('adminSupportTemplates.emptyTemplates')}</p>
+          <div className="text-center py-12 bg-surf-gray-800 border border-line-gray-700 rounded-xl">
+            <MessageSquare size={40} className="mx-auto mb-3 text-fg-gray" />
+            <p className="text-fg-gray-muted">{t('adminSupportTemplates.emptyTemplates')}</p>
           </div>
         ) : (
           templates.map(template => (
-            <div key={template.id} className="bg-gray-800 border border-gray-700 rounded-xl p-6">
+            <div key={template.id} className="bg-surf-gray-800 border border-line-gray-700 rounded-xl p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
-                    <h3 className="text-white font-bold text-lg">{template.name}</h3>
+                    <h3 className="text-fg-white font-bold text-lg">{template.name}</h3>
                     {template.shortcut && (
-                      <span className="px-2 py-1 bg-blue-900/30 text-blue-300 rounded text-xs font-mono">
+                      <span className="px-2 py-1 bg-blue-500/12 text-fg-blue rounded text-xs font-mono">
                         {template.shortcut}
                       </span>
                     )}
                   </div>
-                  <span className="px-2 py-1 bg-gray-700 rounded text-xs text-gray-300 capitalize">
+                  <span className="px-2 py-1 bg-surf-gray-700 rounded text-xs text-fg-gray capitalize">
                     {categories.find((cat) => cat.value === template.category)?.label || template.category}
                   </span>
                 </div>
                 <div className="flex gap-2">
                   <button
                     onClick={() => handleCopy(template.content, template.id)}
-                    className="p-2 hover:bg-gray-700 rounded transition"
+                    className="p-2 hover:bg-surf-gray-700 rounded transition"
                     title={t('adminSupportTemplates.copyTitle')}
                     aria-label={t('adminSupportTemplates.copyTitle')}
                   >
                     <Copy
                       size={16}
                       className={
-                        copiedId === template.id ? 'text-green-400' : 'text-gray-400'
+                        copiedId === template.id ? 'text-fg-green-muted' : 'text-fg-gray-muted'
                       }
                     />
                   </button>
                   <button
                     onClick={() => handleEdit(template)}
-                    className="p-2 hover:bg-gray-700 rounded transition"
+                    className="p-2 hover:bg-surf-gray-700 rounded transition"
                     title={t('adminSupportTemplates.editTemplateAria', { defaultValue: 'Edit template: {{name}}', name: template.name })}
                     aria-label={t('adminSupportTemplates.editTemplateAria', { defaultValue: 'Edit template: {{name}}', name: template.name })}
                   >
-                    <Edit2 size={16} className="text-gray-400" />
+                    <Edit2 size={16} className="text-fg-gray-muted" />
                   </button>
                   <button
                     onClick={() => handleDelete(template.id)}
-                    className="p-2 hover:bg-red-900/30 rounded transition"
+                    className="p-2 hover:bg-red-500/12 rounded transition"
                     title={t('adminSupportTemplates.deleteTemplateAria', { defaultValue: 'Delete template: {{name}}', name: template.name })}
                     aria-label={t('adminSupportTemplates.deleteTemplateAria', { defaultValue: 'Delete template: {{name}}', name: template.name })}
                   >
-                    <Trash2 size={16} className="text-red-400" />
+                    <Trash2 size={16} className="text-fg-red-muted" />
                   </button>
                 </div>
               </div>
-              <p className="text-gray-300 text-sm bg-gray-700/30 rounded p-3 line-clamp-3">
+              <p className="text-fg-gray text-sm bg-surf-gray-700/30 rounded p-3 line-clamp-3">
                 {template.content}
               </p>
               {template.usage_count && (
-                <div className="mt-3 flex items-center gap-1 text-gray-500 text-xs">
+                <div className="mt-3 flex items-center gap-1 text-fg-gray-muted text-xs">
                   <TrendingUp size={12} />
                   {t('adminSupportTemplates.usesCount', { count: template.usage_count })}
                 </div>
@@ -245,36 +245,36 @@ export default function SupportTemplates() {
 
       {showForm && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-800 border border-gray-700 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-            <div className="border-b border-gray-700 p-6 flex items-center justify-between sticky top-0 bg-gray-800">
-              <h2 className="text-white font-bold text-xl">
+          <div className="bg-surf-gray-800 border border-line-gray-700 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto">
+            <div className="border-b border-line-gray-700 p-6 flex items-center justify-between sticky top-0 bg-surf-gray-800">
+              <h2 className="text-fg-white font-bold text-xl">
                 {selectedTemplate ? t('adminSupportTemplates.modalEditTitle') : t('adminSupportTemplates.modalNewTitle')}
               </h2>
               <button
                 onClick={() => setShowForm(false)}
-                className="text-gray-500 hover:text-white text-2xl"
+                className="text-fg-gray-muted hover:text-fg-white text-2xl"
               >
                 ×
               </button>
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelName')}</label>
+                <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelName')}</label>
                 <input
                   type="text"
                   value={formData.name}
                   onChange={e => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-orange-500"
+                  className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white focus:outline-none focus:border-line-orange-500"
                   placeholder={t('adminSupportTemplates.namePlaceholder')}
                 />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelCategory')}</label>
+                  <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelCategory')}</label>
                   <select
                     value={formData.category}
                     onChange={e => setFormData({ ...formData, category: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-orange-500"
+                    className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white focus:outline-none focus:border-line-orange-500"
                   >
                     {categories.map(cat => (
                       <option key={cat.value} value={cat.value} className="capitalize">
@@ -284,35 +284,35 @@ export default function SupportTemplates() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelShortcut')}</label>
+                  <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelShortcut')}</label>
                   <input
                     type="text"
                     value={formData.shortcut}
                     onChange={e => setFormData({ ...formData, shortcut: e.target.value })}
-                    className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-orange-500"
+                    className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white focus:outline-none focus:border-line-orange-500"
                     placeholder="/wm"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelContent')}</label>
+                <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelContent')}</label>
                 <textarea
                   value={formData.content}
                   onChange={e => setFormData({ ...formData, content: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-700 border border-gray-600 rounded-lg text-white focus:outline-none focus:border-orange-500 h-48"
+                  className="w-full px-4 py-2 bg-surf-gray-700 border border-line-gray-600 rounded-lg text-fg-white focus:outline-none focus:border-line-orange-500 h-48"
                   placeholder={t('adminSupportTemplates.contentPlaceholder')}
                 />
               </div>
-              <div className="flex gap-3 pt-4 border-t border-gray-700">
+              <div className="flex gap-3 pt-4 border-t border-line-gray-700">
                 <button
                   onClick={() => setShowForm(false)}
-                  className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg transition"
+                  className="flex-1 px-4 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded-lg transition"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
                   onClick={handleSave}
-                  className="flex-1 px-4 py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg transition font-medium"
+                  className="flex-1 px-4 py-2 bg-solid-orange hover:bg-solid-orange-hover text-on-solid rounded-lg transition font-medium"
                 >
                   {selectedTemplate ? t('adminSupportTemplates.updateTemplate') : t('adminSupportTemplates.createTemplate')}
                 </button>

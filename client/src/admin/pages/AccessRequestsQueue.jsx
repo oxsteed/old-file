@@ -70,9 +70,23 @@ function formatDateTime(value, locale) {
 // Appending a cursor page never duplicates a row already shown, so a
 // double-clicked Load more (or a retry of the same page) cannot render
 // the same case twice.
-function appendUnique(prev, next) {
-  const seen = new Set(prev.map((row) => String(row.id)));
-  return [...prev, ...(next || []).filter((row) => !seen.has(String(row.id)))];
+function appendUnique(prev, next, keyOf = (row) => String(row.id)) {
+  const seen = new Set(prev.map(keyOf));
+  return [...prev, ...(next || []).filter((row) => !seen.has(keyOf(row)))];
+}
+
+// D-2540 (Reviewer 851-900 second re-audit): one honest failed state
+// with retry for every reviewer section. A failed load is never a
+// dead-end message the reviewer can only escape by reloading the page.
+function LoadFailed({ t, onRetry, track }) {
+  return (
+    <div role="alert" className="space-y-2 text-sm">
+      <p className="text-fg-gray dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+      <button type="button" onClick={onRetry} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track={track}>
+        {t('progressiveAccess.actions.retry', { ns: NS })}
+      </button>
+    </div>
+  );
 }
 
 function formatAnswer(value) {
@@ -437,10 +451,10 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
           {t(`progressiveAccess.capabilities.${req.capability}`, { ns: NS, defaultValue: req.capability })}
         </h2>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
+        <p className="text-sm text-fg-gray dark:text-gray-300">
           {t(`progressiveAccess.status.${req.status}`, { ns: NS, defaultValue: req.status })}
         </p>
-        <p className="text-sm text-gray-600 dark:text-gray-300">
+        <p className="text-sm text-fg-gray dark:text-gray-300">
           {req.assignedReviewerName
             ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: req.assignedReviewerName })
             : t('progressiveAccess.admin.unassigned', { ns: NS })}
@@ -453,7 +467,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm">
           <PriorityBadge t={t} priority={req.priority} />
           {req.ageSeconds != null && (
-            <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(req.ageSeconds, locale)}</span>
+            <span className="text-xs text-fg-gray dark:text-gray-300">{formatWait(req.ageSeconds, locale)}</span>
           )}
         </p>
       </header>
@@ -461,13 +475,13 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
       <section aria-labelledby="ar-applicant">
         <h3 id="ar-applicant" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.applicant', { ns: NS })}</h3>
         <dl className="mt-1 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-          <dt className="text-gray-500">{t('progressiveAccess.admin.applicant', { ns: NS })}</dt>
+          <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.applicant', { ns: NS })}</dt>
           <dd className="text-gray-900 dark:text-gray-100">{req.applicant.displayName || req.applicant.id}</dd>
-          <dt className="text-gray-500">{t('progressiveAccess.admin.emailVerified', { ns: NS })}</dt>
+          <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.emailVerified', { ns: NS })}</dt>
           <dd>{t(req.applicant.emailVerified ? 'progressiveAccess.admin.yes' : 'progressiveAccess.admin.no', { ns: NS })}</dd>
-          <dt className="text-gray-500">{t('progressiveAccess.admin.identityVerified', { ns: NS })}</dt>
+          <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.identityVerified', { ns: NS })}</dt>
           <dd>{t(req.applicant.identityVerified ? 'progressiveAccess.admin.yes' : 'progressiveAccess.admin.no', { ns: NS })}</dd>
-          <dt className="text-gray-500">{t('progressiveAccess.admin.currentAccess', { ns: NS })}</dt>
+          <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.currentAccess', { ns: NS })}</dt>
           <dd>{(data.currentAccess || []).map((c) => t(`progressiveAccess.capabilities.${c}`, { ns: NS, defaultValue: c })).join(', ')}</dd>
         </dl>
       </section>
@@ -480,7 +494,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             const value = reviewed ? reviewed.value : req.answers?.[f.name];
             return (
               <div key={f.name} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                <dt className="text-gray-500">{t(`progressiveAccess.fields.${f.name}`, { ns: NS, defaultValue: f.name })}</dt>
+                <dt className="text-fg-gray-muted">{t(`progressiveAccess.fields.${f.name}`, { ns: NS, defaultValue: f.name })}</dt>
                 <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">
                   {formatAnswer(value)}
                   {reviewed && !reviewed.valid && (
@@ -496,7 +510,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           })}
           {(data.fieldReview?.unknownFields || []).map((f) => (
             <div key={`unknown-${f.name}`} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{f.name}</dt>
+              <dt className="text-fg-gray-muted">{f.name}</dt>
               <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">
                 {formatAnswer(f.value)}
                 <span className="ml-2 text-xs font-semibold text-amber-700 dark:text-amber-300">
@@ -507,7 +521,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           ))}
         </dl>
         {data.fieldReview && (
-          <p className={`mt-2 text-xs ${data.fieldReview.answersValid ? 'text-gray-600 dark:text-gray-300' : 'font-semibold text-red-700 dark:text-red-300'}`} role="note">
+          <p className={`mt-2 text-xs ${data.fieldReview.answersValid ? 'text-fg-gray dark:text-gray-300' : 'font-semibold text-red-700 dark:text-red-300'}`} role="note">
             {data.fieldReview.answersValid
               ? t('progressiveAccess.admin.fieldReview.allValid', { ns: NS })
               : t('progressiveAccess.admin.fieldReview.hasIssues', { ns: NS })}
@@ -520,11 +534,11 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           <h3 id="ar-policy-version" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.policyVersion.title', { ns: NS })}</h3>
           <dl className="mt-1 space-y-1 text-sm">
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.policyVersion.submitted', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.policyVersion.submitted', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{data.policyVersion.submittedVersion || '—'}</dd>
             </div>
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.policyVersion.current', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.policyVersion.current', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{data.policyVersion.currentVersion || '—'}</dd>
             </div>
           </dl>
@@ -540,7 +554,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
 
       <section aria-labelledby="ar-timeline">
         <h3 id="ar-timeline" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.timeline.title', { ns: NS })}</h3>
-        <ol className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+        <ol className="mt-1 space-y-1 text-xs text-fg-gray dark:text-gray-300">
           {(data.timeline || data.history || []).map((e, index) => {
             const kind = e.kind || e.action;
             const at = e.at || e.created_at;
@@ -575,11 +589,11 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           <h3 id="ar-information" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.information.title', { ns: NS })}</h3>
           <dl className="mt-1 space-y-1 text-sm">
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.information.question', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.information.question', { ns: NS })}</dt>
               <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">{data.informationRound.question}</dd>
             </div>
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.information.askedBy', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.information.askedBy', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {data.informationRound.askedByName || data.informationRound.askedBy || '—'}
                 {data.informationRound.askedAt ? ` · ${formatDate(data.informationRound.askedAt, locale)}` : ''}
@@ -587,13 +601,13 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             </div>
             {data.informationRound.templateKey && (
               <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                <dt className="text-gray-500">{t('progressiveAccess.admin.infoRequest.template', { ns: NS })}</dt>
+                <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.infoRequest.template', { ns: NS })}</dt>
                 <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{t(`progressiveAccess.questionTemplates.${data.informationRound.templateKey}.title`, { ns: NS, defaultValue: data.informationRound.templateKey })}</dd>
               </div>
             )}
             {data.informationRound.dueAt && (
               <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                <dt className="text-gray-500">{t('progressiveAccess.admin.infoRequest.dueDate', { ns: NS })}</dt>
+                <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.infoRequest.dueDate', { ns: NS })}</dt>
                 <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                   {formatDate(data.informationRound.dueAt, locale)}
                   {data.informationRound.overdue && (
@@ -605,16 +619,16 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           </dl>
           {data.informationRound.status === 'answered' ? (
             <>
-              <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
+              <p className="mt-2 text-xs text-fg-gray dark:text-gray-300">
                 {t('progressiveAccess.admin.information.responded', { ns: NS, date: data.informationRound.respondedAt ? formatDate(data.informationRound.respondedAt, locale) : '' })}
               </p>
               {(data.informationRound.changedFields || []).length === 0 ? (
-                <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.information.noChanges', { ns: NS })}</p>
+                <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.information.noChanges', { ns: NS })}</p>
               ) : (
                 <dl className="mt-2 space-y-1 text-sm">
                   {data.informationRound.changedFields.map((c) => (
                     <div key={c.field} className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                      <dt className="text-gray-500">{t(`progressiveAccess.fields.${c.field}`, { ns: NS, defaultValue: c.field })}</dt>
+                      <dt className="text-fg-gray-muted">{t(`progressiveAccess.fields.${c.field}`, { ns: NS, defaultValue: c.field })}</dt>
                       <dd className="break-words text-gray-900 dark:text-gray-100 sm:col-span-2" dir="auto">
                         {formatAnswer(c.before)} → {formatAnswer(c.after)}
                       </dd>
@@ -625,10 +639,10 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             </>
           ) : (
             <div className="mt-2 space-y-1 text-sm">
-              <p className="text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.information.waiting', { ns: NS })}</p>
+              <p className="text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.information.waiting', { ns: NS })}</p>
               {req.status === 'needs_information' && (
                 <>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                  <p className="text-xs text-fg-gray dark:text-gray-300">
                     {t('progressiveAccess.admin.reminder.sent', { ns: NS, count: data.informationRound.reminderCount || 0 })}
                     {data.informationRound.lastReminderAt ? ` · ${t('progressiveAccess.admin.reminder.lastSent', { ns: NS, date: formatDateTime(data.informationRound.lastReminderAt, locale) })}` : ''}
                   </p>
@@ -636,7 +650,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                     type="button"
                     disabled={remindBusy || (data.informationRound.nextReminderAt && new Date(data.informationRound.nextReminderAt).getTime() > Date.now())}
                     onClick={remind}
-                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50"
+                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85"
                     data-track="ui.admin.access_requests.remind"
                   >
                     {t('progressiveAccess.admin.reminder.send', { ns: NS })}
@@ -651,7 +665,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
       <section aria-labelledby="ar-attachments">
         <h3 id="ar-attachments" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.attachments.title', { ns: NS })}</h3>
         {(data.attachments || []).length === 0 ? (
-          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.attachments.empty', { ns: NS })}</p>
+          <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.attachments.empty', { ns: NS })}</p>
         ) : (
           <ul className="mt-1 space-y-2 text-sm">
             {(data.attachments || []).map((a) => (
@@ -663,7 +677,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                       {t('progressiveAccess.admin.attachments.restrictedBadge', { ns: NS })}
                     </span>
                   )}
-                  <span className="ml-2 text-xs text-gray-600 dark:text-gray-300">
+                  <span className="ml-2 text-xs text-fg-gray dark:text-gray-300">
                     {t('progressiveAccess.admin.attachments.sizeKb', { ns: NS, kb: Math.max(1, Math.round((a.sizeBytes || 0) / 1024)) })}
                     {a.createdAt ? ` · ${formatDate(a.createdAt, locale)}` : ''}
                   </span>
@@ -673,7 +687,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                     type="button"
                     disabled={restrictBusy === a.id || a.canRestrict === false}
                     onClick={() => setAttachmentRestricted(a, !a.restricted)}
-                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.attachment_restrict"
                   >
                     {a.restricted
@@ -684,7 +698,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                     type="button"
                     disabled={downloadBusy === a.id || a.canDownload === false}
                     onClick={() => downloadAttachment(a)}
-                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.attachment_download"
                   >
                     {a.canDownload === false
@@ -697,14 +711,14 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           </ul>
         )}
         {(data.attachments || []).some((a) => a.canRestrict === false) && (
-          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.attachments.restrictOwnerOnly', { ns: NS })}</p>
+          <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.attachments.restrictOwnerOnly', { ns: NS })}</p>
         )}
       </section>
 
       {isDecided && (
         <section aria-labelledby="ar-public-reason">
           <h3 id="ar-public-reason" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.publicReason.title', { ns: NS })}</h3>
-          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.publicReason.help', { ns: NS })}</p>
+          <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.publicReason.help', { ns: NS })}</p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <label className="block text-sm text-gray-700 dark:text-gray-200">
               {t('progressiveAccess.admin.reasonCode', { ns: NS })}
@@ -716,7 +730,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               type="button"
               disabled={editReasonBusy || editReasonCode === req.publicReasonCode}
               onClick={savePublicReason}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+              className="rounded-lg border border-gray-300 px-3 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
               data-track="ui.admin.access_requests.public_reason_save"
             >
               {t('progressiveAccess.admin.publicReason.save', { ns: NS })}
@@ -727,10 +741,10 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
 
       <section aria-labelledby="ar-private-note">
         <h3 id="ar-private-note" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.privateNote.title', { ns: NS })}</h3>
-        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
+        <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
         <textarea className={cls} rows={2} maxLength={2000} value={privateNote} onChange={(e) => setPrivateNote(e.target.value)} placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })} />
         {privateNoteConflict && (
-          <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100">
+          <div role="alert" className="mt-2 rounded-lg border border-line-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-100">
             <p>{t('progressiveAccess.admin.privateNote.conflict', { ns: NS })}</p>
             {privateNoteConflict.note && (
               <>
@@ -744,7 +758,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           type="button"
           disabled={privateNoteBusy}
           onClick={savePrivateNote}
-          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
           data-track="ui.admin.access_requests.private_note_save"
         >
           {t('progressiveAccess.admin.privateNote.save', { ns: NS })}
@@ -753,12 +767,12 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
 
       <section aria-labelledby="ar-disclosure">
         <h3 id="ar-disclosure" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.disclosure.title', { ns: NS })}</h3>
-        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.disclosure.help', { ns: NS })}</p>
+        <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.disclosure.help', { ns: NS })}</p>
         <button
           type="button"
           disabled={previewBusy}
           onClick={loadPreview}
-          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
           data-track="ui.admin.access_requests.disclosure_preview"
         >
           {t('progressiveAccess.admin.disclosure.load', { ns: NS })}
@@ -766,11 +780,11 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         {preview && (
           <dl className="mt-2 space-y-1 text-sm">
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.status', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.status', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{t(`progressiveAccess.status.${preview.applicantView.status}`, { ns: NS, defaultValue: preview.applicantView.status })}</dd>
             </div>
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.reason', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.reason', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {preview.receipt?.reason
                   ? t(`progressiveAccess.reasons.${preview.receipt.reason}`, { ns: NS, defaultValue: preview.receipt.reason })
@@ -779,12 +793,12 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             </div>
             {preview.receipt && (
               <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.reference', { ns: NS })}</dt>
+                <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.reference', { ns: NS })}</dt>
                 <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">{preview.receipt.reference}</dd>
               </div>
             )}
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.withheld', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.withheld', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {t('progressiveAccess.admin.disclosure.withheldDetail', {
                   ns: NS,
@@ -800,12 +814,12 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
 
       <section aria-labelledby="ar-retention">
         <h3 id="ar-retention" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.retention.title', { ns: NS })}</h3>
-        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.retention.help', { ns: NS })}</p>
+        <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.retention.help', { ns: NS })}</p>
         <button
           type="button"
           disabled={retentionBusy}
           onClick={loadRetention}
-          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+          className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
           data-track="ui.admin.access_requests.retention_load"
         >
           {t('progressiveAccess.admin.retention.load', { ns: NS })}
@@ -813,7 +827,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
         {retentionSummary && (
           <dl className="mt-2 space-y-1 text-sm">
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.retention.decisions', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.retention.decisions', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {t('progressiveAccess.admin.retention.keptIndefinitely', { ns: NS })}
                 {' · '}
@@ -821,7 +835,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.retention.attachments', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.retention.attachments', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {t('progressiveAccess.admin.retention.keptWithCase', { ns: NS })}
                 {' · '}
@@ -829,7 +843,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               </dd>
             </div>
             <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-              <dt className="text-gray-500">{t('progressiveAccess.admin.retention.privateNote', { ns: NS })}</dt>
+              <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.retention.privateNote', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {retentionSummary.counts.privateNotePresent
                   ? t('progressiveAccess.admin.yes', { ns: NS })
@@ -852,13 +866,13 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             {' · '}
             {t(`progressiveAccess.status.${data.duplicateOf.status}`, { ns: NS, defaultValue: data.duplicateOf.status })}
             {' '}
-            <button type="button" disabled={linkBusy} onClick={unlinkDuplicate} className="ml-2 rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_unlink">
+            <button type="button" disabled={linkBusy} onClick={unlinkDuplicate} className="ml-2 rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_unlink">
               {t('progressiveAccess.admin.duplicates.unlink', { ns: NS })}
             </button>
           </p>
         )}
         {(data.duplicates || []).length === 0 ? (
-          <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.duplicates.empty', { ns: NS })}</p>
+          <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.duplicates.empty', { ns: NS })}</p>
         ) : (
           <ul className="mt-1 space-y-2 text-sm">
             {(data.duplicates || []).map((d) => (
@@ -871,14 +885,14 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                   {d.submittedAt ? ` · ${formatDate(d.submittedAt, locale)}` : ''}
                 </span>
                 <span className="flex gap-2">
-                  <button type="button" onClick={() => onOpen?.(d.id)} className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_open">
+                  <button type="button" onClick={() => onOpen?.(d.id)} className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_open">
                     {t('progressiveAccess.admin.duplicates.open', { ns: NS })}
                   </button>
                   <button
                     type="button"
                     disabled={linkBusy || (data.duplicateOf && String(data.duplicateOf.id) === String(d.id))}
                     onClick={() => linkDuplicate(d.id)}
-                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.duplicate_link"
                   >
                     {t('progressiveAccess.admin.duplicates.link', { ns: NS })}
@@ -919,7 +933,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               </label>
               {templatesFailed && (
                 <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-                  <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+                  <p className="text-fg-gray dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
                   <button type="button" onClick={loadTemplates} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.templates_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
                 </div>
               )}
@@ -944,7 +958,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             </>
           )}
           {needsInvestorConfirmation && (
-            <label className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
+            <label className="flex items-start gap-2 rounded-lg border border-line-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100">
               <input type="checkbox" checked={audienceConfirmed} onChange={(e) => setAudienceConfirmed(e.target.checked)} className="mt-0.5" />
               <span>{t('progressiveAccess.admin.investorConfirm', { ns: NS })}</span>
             </label>
@@ -952,7 +966,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           {needsInvestorConfirmation && data.priorAudience && (
             <section aria-labelledby="ar-retained-scope" className="space-y-2 rounded-lg border border-gray-300 p-3 dark:border-gray-600">
               <h3 id="ar-retained-scope" className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.retainedScope.title', { ns: NS })}</h3>
-              <p className="text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.retainedScope.help', { ns: NS })}</p>
+              <p className="text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.retainedScope.help', { ns: NS })}</p>
               {(data.priorAudience.datasets || []).length > 0 && (
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.retainedScope.datasets', { ns: NS })}</p>
@@ -991,10 +1005,10 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             <textarea className={cls} rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           {actions.includes('escalate') && (
-            <p className="-mt-2 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.escalateReason', { ns: NS })}</p>
+            <p className="-mt-2 text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.escalateReason', { ns: NS })}</p>
           )}
           {conflict && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
+            <div className="rounded-lg border border-line-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
               <p className="font-semibold">{t('progressiveAccess.decide.conflict.title', { ns: NS })}</p>
               <p className="mt-1 text-xs">{t('progressiveAccess.decide.conflict.body', { ns: NS })}</p>
               <p className="mt-1 text-xs">
@@ -1007,7 +1021,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               <button
                 type="button"
                 onClick={() => { setConflict(null); onReload(); }}
-                className="mt-2 rounded-lg border border-amber-400 px-3 py-1 text-xs font-semibold disabled:opacity-50"
+                className="mt-2 rounded-lg border border-line-amber-400 px-3 py-1 text-xs font-semibold disabled:opacity-85"
                 data-track="ui.admin.access_requests.conflict_reload"
               >
                 {t('progressiveAccess.decide.conflict.reload', { ns: NS })}
@@ -1019,38 +1033,38 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.decide.confirm.title', { ns: NS })}</p>
               <dl className="space-y-1 text-sm text-gray-700 dark:text-gray-200">
                 <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.access', { ns: NS })}</dt>
+                  <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.access', { ns: NS })}</dt>
                   <dd className="sm:col-span-2">{t(`progressiveAccess.capabilities.${req.capability}`, { ns: NS, defaultValue: req.capability })}</dd>
                 </div>
                 <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.applicant', { ns: NS })}</dt>
+                  <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.applicant', { ns: NS })}</dt>
                   <dd className="sm:col-span-2">{req.applicant.displayName || req.applicant.id}</dd>
                 </div>
                 {req.subjectDisplay?.name && (
                   <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.subject', { ns: NS })}</dt>
+                    <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.subject', { ns: NS })}</dt>
                     <dd className="break-words sm:col-span-2" dir="auto">{req.subjectDisplay.name}</dd>
                   </div>
                 )}
                 {data.policyVersion?.submittedVersion && (
                   <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.policyVersion', { ns: NS })}</dt>
+                    <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.policyVersion', { ns: NS })}</dt>
                     <dd className="sm:col-span-2">{data.policyVersion.submittedVersion}</dd>
                   </div>
                 )}
                 <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.reason', { ns: NS })}</dt>
+                  <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.reason', { ns: NS })}</dt>
                   <dd className="sm:col-span-2">{t(`progressiveAccess.reasons.${reasonCode}`, { ns: NS })}</dd>
                 </div>
                 {note.trim() && (
                   <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.note', { ns: NS })}</dt>
+                    <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.note', { ns: NS })}</dt>
                     <dd className="break-words sm:col-span-2" dir="auto">{note.trim()}</dd>
                   </div>
                 )}
                 {confirmDecision === 'approve' && (retainedDatasets.length > 0 || retainedEntityIds.length > 0) && (
                   <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.retainedScope', { ns: NS })}</dt>
+                    <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.retainedScope', { ns: NS })}</dt>
                     <dd className="sm:col-span-2">{[...retainedDatasets, ...retainedEntityIds.map((id) => String(id))].join(', ')}</dd>
                   </div>
                 )}
@@ -1060,7 +1074,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                   type="button"
                   disabled={busy}
                   onClick={() => decide(confirmDecision)}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${confirmDecision === 'approve' ? 'bg-emerald-600' : 'bg-red-600'}`}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85 ${confirmDecision === 'approve' ? 'bg-solid-emerald' : 'bg-solid-red'}`}
                   data-track={`ui.admin.access_requests.confirm_${confirmDecision}`}
                 >
                   {t(`progressiveAccess.decide.confirm.${confirmDecision === 'approve' ? 'approve' : 'decline'}`, { ns: NS })}
@@ -1069,7 +1083,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                   type="button"
                   disabled={busy}
                   onClick={() => setConfirmDecision(null)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                   data-track="ui.admin.access_requests.confirm_cancel"
                 >
                   {t('progressiveAccess.decide.confirm.cancel', { ns: NS })}
@@ -1084,7 +1098,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                 type="button"
                 disabled={busy || (a === 'request_information' && !infoRequest.trim()) || (a === 'escalate' && !note.trim()) || (a === 'approve' && needsInvestorConfirmation && !audienceConfirmed) || (a === 'approve' && approvalBlocked)}
                 onClick={() => ((a === 'approve' || a === 'decline') ? startConfirm(a) : decide(a))}
-                className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-50 ${a === 'approve' ? 'bg-emerald-600 text-white' : a === 'decline' ? 'bg-red-600 text-white' : 'border border-gray-300 text-gray-900 dark:border-gray-600 dark:text-gray-100'}`}
+                className={`rounded-lg px-4 py-2 text-sm font-semibold disabled:opacity-85 ${a === 'approve' ? 'bg-solid-emerald text-on-solid' : a === 'decline' ? 'bg-solid-red text-on-solid' : 'border border-gray-300 text-gray-900 dark:border-gray-600 dark:text-gray-100'}`}
                 data-track={`ui.admin.access_requests.${a}`}
               >
                 {t(`progressiveAccess.admin.actions.${a}`, { ns: NS })}
@@ -1105,7 +1119,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           </label>
           {reviewersFailed && (
             <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-              <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+              <p className="text-fg-gray dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
               <button type="button" onClick={loadReviewers} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.reviewers_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
             </div>
           )}
@@ -1117,7 +1131,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             type="button"
             disabled={!transferTo || transferBusy}
             onClick={transfer}
-            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+            className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
             data-track="ui.admin.access_requests.transfer"
           >
             {t('progressiveAccess.admin.transfer.submit', { ns: NS })}
@@ -1477,15 +1491,15 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
       <p className="mt-1 flex flex-wrap items-center gap-2">
         <PriorityBadge t={t} priority={req.priority} />
         {req.ageSeconds != null && (
-          <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(req.ageSeconds, locale)}</span>
+          <span className="text-xs text-fg-gray dark:text-gray-300">{formatWait(req.ageSeconds, locale)}</span>
         )}
       </p>
-      <p className="text-xs text-gray-600 dark:text-gray-300">
+      <p className="text-xs text-fg-gray dark:text-gray-300">
         {req.applicantName || req.applicantEmail || req.userId}
         {req.applicantEmail && req.applicantName ? ` · ${req.applicantEmail}` : ''}
         {req.createdAt ? ` · ${formatDate(req.createdAt, locale)}` : ''}
       </p>
-      <p className="text-xs text-gray-600 dark:text-gray-300">
+      <p className="text-xs text-fg-gray dark:text-gray-300">
         {req.assignedReviewerName
           ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: req.assignedReviewerName })
           : t('progressiveAccess.admin.unassigned', { ns: NS })}
@@ -1495,7 +1509,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
           {t('progressiveAccess.admin.escalated', { ns: NS, reason: req.escalationReason })}
         </p>
       )}
-      {req.note && <p className="mt-1 text-xs text-gray-600 dark:text-gray-300" dir="auto">{req.note}</p>}
+      {req.note && <p className="mt-1 text-xs text-fg-gray dark:text-gray-300" dir="auto">{req.note}</p>}
       {req.status === 'pending' ? (
         <div className="mt-3 space-y-2">
           {req.canDecide === false && (
@@ -1515,14 +1529,14 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
             />
           </label>
           {!(provNotes[req.id] || '').trim() && (
-            <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.declineNoteRequired', { ns: NS })}</p>
+            <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.declineNoteRequired', { ns: NS })}</p>
           )}
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               disabled={provBusy === req.id}
               onClick={() => setConfirmDecision('approved')}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-solid-emerald px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
               data-track="ui.admin.access_requests.provisioning_approve"
             >
               {t('progressiveAccess.admin.actions.approve', { ns: NS })}
@@ -1531,7 +1545,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
               type="button"
               disabled={provBusy === req.id || !(provNotes[req.id] || '').trim()}
               onClick={() => setConfirmDecision('declined')}
-              className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="rounded-lg bg-solid-red px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85"
               data-track="ui.admin.access_requests.provisioning_decline"
             >
               {t('progressiveAccess.admin.actions.decline', { ns: NS })}
@@ -1545,7 +1559,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                 type="button"
                 disabled={busy === 'claim'}
                 onClick={claim}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                 data-track="ui.admin.access_requests.provisioning_claim"
               >
                 {t('progressiveAccess.admin.claim', { ns: NS })}
@@ -1553,7 +1567,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
             )}
           </div>
           {conflict && (
-            <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
+            <div className="rounded-lg border border-line-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-100" role="alert">
               <p className="font-semibold">{t('progressiveAccess.decide.conflict.title', { ns: NS })}</p>
               <p className="mt-1 text-xs">{t('progressiveAccess.decide.conflict.body', { ns: NS })}</p>
               <p className="mt-1 text-xs">
@@ -1566,7 +1580,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
               <button
                 type="button"
                 onClick={() => { setConflict(null); onChanged(); }}
-                className="mt-2 rounded-lg border border-amber-400 px-3 py-1 text-xs font-semibold disabled:opacity-50"
+                className="mt-2 rounded-lg border border-line-amber-400 px-3 py-1 text-xs font-semibold disabled:opacity-85"
                 data-track="ui.admin.access_requests.provisioning_conflict_reload"
               >
                 {t('progressiveAccess.decide.conflict.reload', { ns: NS })}
@@ -1578,16 +1592,16 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
               <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.decide.confirm.title', { ns: NS })}</p>
               <dl className="space-y-1 text-sm text-gray-700 dark:text-gray-200">
                 <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.request', { ns: NS })}</dt>
+                  <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.request', { ns: NS })}</dt>
                   <dd className="sm:col-span-2">{t(`progressiveAccess.provisioning.kinds.${req.kind}`, { ns: NS })}</dd>
                 </div>
                 <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                  <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.applicant', { ns: NS })}</dt>
+                  <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.applicant', { ns: NS })}</dt>
                   <dd className="sm:col-span-2">{req.applicantName || req.applicantEmail || req.userId}</dd>
                 </div>
                 {(provNotes[req.id] || '').trim() && (
                   <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
-                    <dt className="text-gray-500">{t('progressiveAccess.decide.confirm.reason', { ns: NS })}</dt>
+                    <dt className="text-fg-gray-muted">{t('progressiveAccess.decide.confirm.reason', { ns: NS })}</dt>
                     <dd className="break-words sm:col-span-2" dir="auto">{(provNotes[req.id] || '').trim()}</dd>
                   </div>
                 )}
@@ -1595,7 +1609,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
               {confirmDecision === 'approved' && (
                 <div className="space-y-2">
                   <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
-                  <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
+                  <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
                   <label className="block text-sm text-gray-700 dark:text-gray-200">
                     {t('progressiveAccess.admin.provisioning.manifest.environment', { ns: NS })}
                     <select className={inputCls} value={manifestEnv} onChange={(e) => setManifestEnv(e.target.value)}>
@@ -1613,7 +1627,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                       placeholder={t('progressiveAccess.admin.provisioning.manifest.capabilitiesPlaceholder', { ns: NS })}
                       onChange={(e) => setManifestCapabilities(e.target.value)}
                     />
-                    <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
+                    <span className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
                   </label>
                   <label className="block text-sm text-gray-700 dark:text-gray-200">
                     {t('progressiveAccess.admin.provisioning.manifest.note', { ns: NS })}
@@ -1626,7 +1640,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   type="button"
                   disabled={busy === 'decide' || provBusy === req.id}
                   onClick={confirmDecide}
-                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${confirmDecision === 'approved' ? 'bg-emerald-600' : 'bg-red-600'}`}
+                  className={`rounded-lg px-4 py-2 text-sm font-semibold text-on-solid disabled:opacity-85 ${confirmDecision === 'approved' ? 'bg-solid-emerald' : 'bg-solid-red'}`}
                   data-track={`ui.admin.access_requests.provisioning_confirm_${confirmDecision}`}
                 >
                   {t(`progressiveAccess.decide.confirm.${confirmDecision === 'approved' ? 'approve' : 'decline'}`, { ns: NS })}
@@ -1635,7 +1649,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   type="button"
                   disabled={busy === 'decide'}
                   onClick={() => setConfirmDecision(null)}
-                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                   data-track="ui.admin.access_requests.provisioning_confirm_cancel"
                 >
                   {t('progressiveAccess.decide.confirm.cancel', { ns: NS })}
@@ -1664,7 +1678,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   </label>
                   {reviewersFailed && (
                     <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
-                      <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+                      <p className="text-fg-gray dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
                       <button type="button" onClick={loadReviewers} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.provisioning_reviewers_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
                     </div>
                   )}
@@ -1676,7 +1690,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     type="button"
                     disabled={!transferTo || busy === 'transfer'}
                     onClick={transfer}
-                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.provisioning_transfer"
                   >
                     {t('progressiveAccess.admin.transfer.submit', { ns: NS })}
@@ -1695,7 +1709,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                 type="button"
                 disabled={!escReason.trim() || busy === 'escalate'}
                 onClick={escalate}
-                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                 data-track="ui.admin.access_requests.provisioning_escalate"
               >
                 {t('progressiveAccess.admin.actions.escalate', { ns: NS })}
@@ -1704,13 +1718,13 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
           )}
         </div>
       ) : (
-        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+        <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">
           {t(`progressiveAccess.status.${req.status}`, { ns: NS })}
           {req.decisionNote ? ` · ${req.decisionNote}` : ''}
         </p>
       )}
       {req.status === 'approved' && (
-        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+        <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">
           {req.owningTeam ? `${t(`progressiveAccess.provisioning.teams.${req.owningTeam}`, { ns: NS, defaultValue: req.owningTeam })} · ` : ''}
           {t(`progressiveAccess.provisioning.issuance.${req.issuanceStatus}`, { ns: NS, defaultValue: req.issuanceStatus })}
           {req.acknowledgedAt ? ` · ${t('progressiveAccess.admin.provisioning.routing.acknowledgedLabel', { ns: NS })}` : ''}
@@ -1729,14 +1743,14 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
         {showDetail && (
           <div className="mt-2 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
             {detailLoading ? (
-              <p className="text-xs text-gray-600 dark:text-gray-300" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+              <p className="text-xs text-fg-gray dark:text-gray-300" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
             ) : detailFailed || !provDetail ? (
-              <p className="text-xs text-gray-600 dark:text-gray-300" role="alert">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+              <p className="text-xs text-fg-gray dark:text-gray-300" role="alert">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
             ) : (
               <>
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.timeline', { ns: NS })}</p>
-                  <ol className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                  <ol className="mt-1 space-y-1 text-xs text-fg-gray dark:text-gray-300">
                     {(provDetail.timeline || []).map((e, index) => (
                       <li key={`${e.kind}-${e.at}-${index}`}>
                         {e.at ? `${formatDateTime(e.at, locale)} · ` : ''}
@@ -1750,41 +1764,41 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.provisioning.intake.title', { ns: NS })}</p>
                   {!(req.useCase || req.targetSystem || req.dataAccessed || req.justification || req.capabilitySummary || req.environment) ? (
-                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.provisioning.intake.empty', { ns: NS })}</p>
+                    <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.provisioning.intake.empty', { ns: NS })}</p>
                   ) : (
                     <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
                       {req.useCase && (
                         <div>
-                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.useCase', { ns: NS })}</dt>
+                          <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.intake.useCase', { ns: NS })}</dt>
                           <dd dir="auto">{req.useCase}</dd>
                         </div>
                       )}
                       {req.targetSystem && (
                         <div>
-                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.targetSystem', { ns: NS })}</dt>
+                          <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.intake.targetSystem', { ns: NS })}</dt>
                           <dd dir="auto">{req.targetSystem}</dd>
                         </div>
                       )}
                       {req.dataAccessed && (
                         <div>
-                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.dataAccessed', { ns: NS })}</dt>
+                          <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.intake.dataAccessed', { ns: NS })}</dt>
                           <dd dir="auto">{req.dataAccessed}</dd>
                         </div>
                       )}
                       {req.justification && (
                         <div>
-                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.justification', { ns: NS })}</dt>
+                          <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.intake.justification', { ns: NS })}</dt>
                           <dd dir="auto">{req.justification}</dd>
                         </div>
                       )}
                       {req.capabilitySummary && (
                         <div>
-                          <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.capabilitySummary', { ns: NS })}</dt>
+                          <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.intake.capabilitySummary', { ns: NS })}</dt>
                           <dd dir="auto">{req.capabilitySummary}</dd>
                         </div>
                       )}
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.provisioning.intake.environment', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.intake.environment', { ns: NS })}</dt>
                         <dd>
                           {req.environment === 'test'
                             ? t('progressiveAccess.provisioning.intake.environmentTest', { ns: NS })
@@ -1804,13 +1818,13 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                       {' '}
                       {provDetail.duplicateOf.status}
                       {' '}
-                      <button type="button" disabled={linkBusy} onClick={unlinkProvDuplicate} className="ml-2 rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_duplicate_unlink">
+                      <button type="button" disabled={linkBusy} onClick={unlinkProvDuplicate} className="ml-2 rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_duplicate_unlink">
                         {t('progressiveAccess.admin.duplicates.unlink', { ns: NS })}
                       </button>
                     </p>
                   )}
                   {(provDetail.duplicates || []).length === 0 ? (
-                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.duplicates.empty', { ns: NS })}</p>
+                    <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.duplicates.empty', { ns: NS })}</p>
                   ) : (
                     <ul className="mt-1 space-y-2 text-xs">
                       {(provDetail.duplicates || []).map((d) => (
@@ -1824,7 +1838,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                             type="button"
                             disabled={linkBusy || (provDetail.duplicateOf && String(provDetail.duplicateOf.id) === String(d.id))}
                             onClick={() => linkProvDuplicate(d.id)}
-                            className="rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                            className="rounded-lg border border-gray-300 px-2 py-0.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                             data-track="ui.admin.access_requests.provisioning_duplicate_link"
                           >
                             {t('progressiveAccess.admin.duplicates.link', { ns: NS })}
@@ -1837,7 +1851,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                 {req.status !== 'pending' && (
                   <div>
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.publicReason.title', { ns: NS })}</p>
-                    <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.publicReason.provHelp', { ns: NS })}</p>
+                    <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.publicReason.provHelp', { ns: NS })}</p>
                     <input
                       className={inputCls}
                       value={decisionNoteEdit}
@@ -1848,7 +1862,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                       type="button"
                       disabled={busy === 'decision-note' || !decisionNoteEdit.trim() || decisionNoteEdit.trim() === (req.decisionNote || '')}
                       onClick={saveDecisionNote}
-                      className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                      className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                       data-track="ui.admin.access_requests.provisioning_decision_note_save"
                     >
                       {t('progressiveAccess.admin.publicReason.save', { ns: NS })}
@@ -1857,7 +1871,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                 )}
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.privateNote.title', { ns: NS })}</p>
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
+                  <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.privateNote.help', { ns: NS })}</p>
                   <textarea
                     className={inputCls}
                     rows={2}
@@ -1867,7 +1881,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     placeholder={t('progressiveAccess.admin.privateNote.placeholder', { ns: NS })}
                   />
                   {provPrivateNoteConflict && (
-                    <div role="alert" className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+                    <div role="alert" className="mt-2 rounded-lg border border-line-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
                       <p>{t('progressiveAccess.admin.privateNote.conflict', { ns: NS })}</p>
                       {provPrivateNoteConflict.note && (
                         <>
@@ -1881,7 +1895,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     type="button"
                     disabled={busy === 'private-note'}
                     onClick={saveProvPrivateNote}
-                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.provisioning_private_note_save"
                   >
                     {t('progressiveAccess.admin.privateNote.save', { ns: NS })}
@@ -1893,7 +1907,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     type="button"
                     disabled={provPreviewBusy}
                     onClick={loadProvPreview}
-                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.provisioning_disclosure_preview"
                   >
                     {t('progressiveAccess.admin.disclosure.load', { ns: NS })}
@@ -1901,15 +1915,15 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   {provPreview && (
                     <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.status', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.status', { ns: NS })}</dt>
                         <dd>{t(`progressiveAccess.status.${provPreview.applicantView.status}`, { ns: NS, defaultValue: provPreview.applicantView.status })}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.reason', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.reason', { ns: NS })}</dt>
                         <dd dir="auto">{provPreview.receipt?.reason || '—'}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.disclosure.withheld', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.disclosure.withheld', { ns: NS })}</dt>
                         <dd>
                           {t('progressiveAccess.admin.disclosure.withheldDetail', {
                             ns: NS,
@@ -1928,7 +1942,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     type="button"
                     disabled={provRetentionBusy}
                     onClick={loadProvRetention}
-                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                    className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                     data-track="ui.admin.access_requests.provisioning_retention_load"
                   >
                     {t('progressiveAccess.admin.retention.load', { ns: NS })}
@@ -1936,7 +1950,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   {provRetention && (
                     <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.retention.decisions', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.retention.decisions', { ns: NS })}</dt>
                         <dd>
                           {t('progressiveAccess.admin.retention.keptIndefinitely', { ns: NS })}
                           {' · '}
@@ -1944,7 +1958,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.retention.privateNote', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.retention.privateNote', { ns: NS })}</dt>
                         <dd>
                           {provRetention.counts.privateNotePresent
                             ? t('progressiveAccess.admin.yes', { ns: NS })
@@ -1959,23 +1973,23 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.routing.title', { ns: NS })}</p>
                     <dl className="mt-2 space-y-1 text-xs text-gray-700 dark:text-gray-200">
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.team', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.provisioning.routing.team', { ns: NS })}</dt>
                         <dd>{req.owningTeam ? t(`progressiveAccess.provisioning.teams.${req.owningTeam}`, { ns: NS, defaultValue: req.owningTeam }) : '—'}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.issuanceTitle', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.provisioning.routing.issuanceTitle', { ns: NS })}</dt>
                         <dd>{t(`progressiveAccess.provisioning.issuance.${req.issuanceStatus}`, { ns: NS, defaultValue: req.issuanceStatus })}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.routing.acknowledgeTitle', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.provisioning.routing.acknowledgeTitle', { ns: NS })}</dt>
                         <dd>{req.acknowledgedAt ? t('progressiveAccess.admin.provisioning.routing.acknowledgedLabel', { ns: NS }) : t('progressiveAccess.admin.provisioning.routing.notAcknowledged', { ns: NS })}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.provisioning.ownerAck.title', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.ownerAck.title', { ns: NS })}</dt>
                         <dd>{req.ownerAcknowledgedAt ? t('progressiveAccess.provisioning.ownerAck.acknowledged', { ns: NS }) : t('progressiveAccess.provisioning.ownerAck.pending', { ns: NS })}</dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.provisioning.activation.title', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.provisioning.activation.title', { ns: NS })}</dt>
                         <dd>
                           {req.activationVerifiedAt
                             ? req.activationVerifiedMethod === 'team_attestation'
@@ -1985,7 +1999,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         </dd>
                       </div>
                       <div>
-                        <dt className="text-gray-500">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</dt>
+                        <dt className="text-fg-gray-muted">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</dt>
                         <dd>
                           {req.approvedScope ? (
                             <>
@@ -2021,7 +2035,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         {!req.approvedScope && (
                           <>
                             <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
-                            <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
+                            <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
                             <label className="block text-sm text-gray-700 dark:text-gray-200">
                               {t('progressiveAccess.admin.provisioning.manifest.environment', { ns: NS })}
                               <select className={inputCls} value={manifestEnv} onChange={(e) => setManifestEnv(e.target.value)}>
@@ -2039,7 +2053,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                                 placeholder={t('progressiveAccess.admin.provisioning.manifest.capabilitiesPlaceholder', { ns: NS })}
                                 onChange={(e) => setManifestCapabilities(e.target.value)}
                               />
-                              <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
+                              <span className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
                             </label>
                             <label className="block text-sm text-gray-700 dark:text-gray-200">
                               {t('progressiveAccess.admin.provisioning.manifest.note', { ns: NS })}
@@ -2051,7 +2065,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           type="button"
                           disabled={busy === 'handoff'}
                           onClick={doHandoff}
-                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_handoff"
                         >
                           {t('progressiveAccess.admin.provisioning.routing.handoff', { ns: NS })}
@@ -2061,7 +2075,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     {req.status === 'approved' && !req.approvedScope && !req.canHandoff && req.canSetManifest && (
                       <div className="mt-2 space-y-2">
                         <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.manifest.title', { ns: NS })}</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
+                        <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.help', { ns: NS })}</p>
                         <label className="block text-sm text-gray-700 dark:text-gray-200">
                           {t('progressiveAccess.admin.provisioning.manifest.environment', { ns: NS })}
                           <select className={inputCls} value={manifestEnv} onChange={(e) => setManifestEnv(e.target.value)}>
@@ -2079,7 +2093,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                             placeholder={t('progressiveAccess.admin.provisioning.manifest.capabilitiesPlaceholder', { ns: NS })}
                             onChange={(e) => setManifestCapabilities(e.target.value)}
                           />
-                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
+                          <span className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.manifest.capabilitiesHelp', { ns: NS })}</span>
                         </label>
                         <label className="block text-sm text-gray-700 dark:text-gray-200">
                           {t('progressiveAccess.admin.provisioning.manifest.note', { ns: NS })}
@@ -2089,7 +2103,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           type="button"
                           disabled={busy === 'manifest' || (!manifestEnv && !manifestCapabilities.trim() && !manifestNote.trim())}
                           onClick={doSetManifest}
-                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_manifest_save"
                         >
                           {t('progressiveAccess.provisioning.intake.save', { ns: NS })}
@@ -2111,7 +2125,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         <label className="block text-sm text-gray-700 dark:text-gray-200">
                           {t('progressiveAccess.admin.provisioning.routing.reference', { ns: NS })}
                           <input className={inputCls} maxLength={200} value={issuanceReference} onChange={(e) => setIssuanceReference(e.target.value)} />
-                          <span className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.provisioning.routing.referenceHelp', { ns: NS })}</span>
+                          <span className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.provisioning.routing.referenceHelp', { ns: NS })}</span>
                         </label>
                         <label className="block text-sm text-gray-700 dark:text-gray-200">
                           {t('progressiveAccess.admin.provisioning.routing.note', { ns: NS })}
@@ -2121,7 +2135,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           type="button"
                           disabled={busy === 'issuance' || (issuanceOutcome === 'issued' && !issuanceReference.trim()) || (issuanceOutcome === 'issued' && !req.approvedScope)}
                           onClick={doIssuance}
-                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_issuance_report"
                         >
                           {t('progressiveAccess.admin.provisioning.routing.report', { ns: NS })}
@@ -2130,12 +2144,12 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     )}
                     {req.status === 'approved' && req.issuanceStatus === 'issued' && !req.activationVerifiedAt && req.canVerifyActivation && (
                       <div className="mt-2 space-y-2">
-                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.provisioning.activation.teamHint', { ns: NS })}</p>
+                        <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.provisioning.activation.teamHint', { ns: NS })}</p>
                         <button
                           type="button"
                           disabled={busy === 'verify-activation'}
                           onClick={doVerifyActivation}
-                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_verify_activation"
                         >
                           {t('progressiveAccess.provisioning.activation.verify', { ns: NS })}
@@ -2161,7 +2175,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           type="button"
                           disabled={busy === 'acknowledge'}
                           onClick={doAcknowledge}
-                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_acknowledge"
                         >
                           {t('progressiveAccess.admin.provisioning.routing.acknowledge', { ns: NS })}
@@ -2171,7 +2185,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                     <div className="mt-3">
                       <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.provisioning.exceptions.title', { ns: NS })}</p>
                       {(provDetail.exceptions || []).length === 0 ? (
-                        <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.exceptions.empty', { ns: NS })}</p>
+                        <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.exceptions.empty', { ns: NS })}</p>
                       ) : (
                         <ul className="mt-1 space-y-2 text-xs">
                           {(provDetail.exceptions || []).map((ex) => (
@@ -2198,14 +2212,14 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                                     type="button"
                                     disabled={busy === 'exception-resolve' || !(exResolutions[ex.id] || '').trim()}
                                     onClick={() => doResolveException(ex.id)}
-                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                                    className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                                     data-track="ui.admin.access_requests.provisioning_exception_resolve"
                                   >
                                     {t('progressiveAccess.admin.provisioning.exceptions.resolve', { ns: NS })}
                                   </button>
                                 </span>
                               )}
-                              {ex.resolution && <span className="block text-gray-600 dark:text-gray-300" dir="auto">{ex.resolution}</span>}
+                              {ex.resolution && <span className="block text-fg-gray dark:text-gray-300" dir="auto">{ex.resolution}</span>}
                             </li>
                           ))}
                         </ul>
@@ -2223,7 +2237,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                           type="button"
                           disabled={busy === 'exception' || !exReason.trim()}
                           onClick={doFileException}
-                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100"
+                          className="rounded-lg border border-gray-300 px-3 py-1.5 text-xs font-semibold text-gray-900 disabled:opacity-85 dark:border-gray-600 dark:text-gray-100"
                           data-track="ui.admin.access_requests.provisioning_exception_file"
                         >
                           {t('progressiveAccess.admin.provisioning.exceptions.file', { ns: NS })}
@@ -2263,24 +2277,34 @@ function GrantChangesSection({ t, locale }) {
   const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 
+  // D-2541: only the latest grant queue/detail response writes state,
+  // same rule as the access and provisioning queues. A slow earlier
+  // kind must never overwrite the newer one, and a cursor page never
+  // renders the same grant change twice.
+  const gcSeq = useRef(0);
+  const gcDetailSeq = useRef(0);
   const load = useCallback(async (after = null) => {
+    const seq = ++gcSeq.current;
     setLoading(true);
     setFailed(false);
     try {
       const d = await accessAPI.reviewGrantChanges({ kind, after: after || undefined, limit: 25 });
-      setItems((prev) => (after ? [...prev, ...(d.items || [])] : d.items || []));
+      if (seq !== gcSeq.current) return;
+      const keyOf = (item) => `${item.kind}:${item.grant.id}:${item.change ? item.change.id : ''}`;
+      setItems((prev) => (after ? appendUnique(prev, d.items, keyOf) : d.items || []));
       setCursor(d.nextCursor || null);
       setTotal(typeof d.total === 'number' ? d.total : null);
     } catch {
-      setFailed(true);
+      if (seq === gcSeq.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (seq === gcSeq.current) setLoading(false);
     }
   }, [kind]);
 
   useEffect(() => { load(); }, [load]);
 
   const openDetail = useCallback(async (grantId) => {
+    const seq = ++gcDetailSeq.current;
     setSelectedId(grantId);
     setDetail(null);
     setRelated(null);
@@ -2290,9 +2314,11 @@ function GrantChangesSection({ t, locale }) {
         accessAPI.reviewGrantChangeDetail(grantId),
         accessAPI.reviewRelatedAccess(grantId),
       ]);
+      if (seq !== gcDetailSeq.current) return;
       setDetail(d);
       setRelated(r);
     } catch {
+      if (seq !== gcDetailSeq.current) return;
       setSelectedId(null);
       toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     }
@@ -2300,8 +2326,16 @@ function GrantChangesSection({ t, locale }) {
 
   const reloadDetail = useCallback(async () => {
     if (!selectedId) return;
-    try { setDetail(await accessAPI.reviewGrantChangeDetail(selectedId)); } catch { /* queue reload covers it */ }
-  }, [selectedId]);
+    const seq = ++gcDetailSeq.current;
+    try {
+      const d = await accessAPI.reviewGrantChangeDetail(selectedId);
+      if (seq === gcDetailSeq.current) setDetail(d);
+    } catch {
+      // D-2541: a failed detail reload is said out loud; the stale
+      // detail on screen must not pass for current state.
+      if (seq === gcDetailSeq.current) toast.error(t('progressiveAccess.loadFailed', { ns: NS }));
+    }
+  }, [selectedId, t]);
 
   const doGrantAction = async (action) => {
     const grant = detail?.grant;
@@ -2345,8 +2379,10 @@ function GrantChangesSection({ t, locale }) {
   const doPreview = async () => {
     if (!selectedId || busy === 'preview') return;
     setBusy('preview');
+    const seq = gcDetailSeq.current;
     try {
-      setPreview(await accessAPI.reviewRevocationPreview(selectedId));
+      const d = await accessAPI.reviewRevocationPreview(selectedId);
+      if (seq === gcDetailSeq.current) setPreview(d);
     } catch {
       toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
@@ -2364,17 +2400,17 @@ function GrantChangesSection({ t, locale }) {
   return (
     <section aria-labelledby="ar-grant-changes-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
       <h2 id="ar-grant-changes-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.grantChanges.title', { ns: NS })}</h2>
-      <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.subtitle', { ns: NS })}</p>
+      <p className="mb-3 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.subtitle', { ns: NS })}</p>
       <div className="mb-3 flex flex-wrap gap-4">
         <label className="text-sm text-gray-700 dark:text-gray-200">
           {t('progressiveAccess.admin.grantChanges.kind', { ns: NS })}
-          <select className={`${selectCls} block`} value={kind} onChange={(e) => { setKind(e.target.value); setSelectedId(null); setDetail(null); }} data-track="ui.admin.access_requests.grant_changes_kind">
+          <select className={`${selectCls} block`} value={kind} onChange={(e) => { setKind(e.target.value); setSelectedId(null); setDetail(null); setRelated(null); setPreview(null); setItems([]); setCursor(null); setTotal(null); gcDetailSeq.current += 1; }} data-track="ui.admin.access_requests.grant_changes_kind">
             {GC_KINDS.map((k) => <option key={k} value={k}>{t(`progressiveAccess.admin.grantChanges.kinds.${k}`, { ns: NS })}</option>)}
           </select>
         </label>
       </div>
       {total != null && !failed && (
-        <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: total })}</p>
+        <p className="mb-3 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: total })}</p>
       )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="lg:col-span-2">
@@ -2384,7 +2420,7 @@ function GrantChangesSection({ t, locale }) {
               <button type="button" onClick={() => load()} className="rounded-lg border border-gray-300 px-3 py-1.5" data-track="ui.admin.access_requests.grant_changes_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
             </div>
           ) : items.length === 0 && !loading ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.empty', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.empty', { ns: NS })}</p>
           ) : (
             <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" aria-busy={loading}>
               {items.map((item) => (
@@ -2397,12 +2433,12 @@ function GrantChangesSection({ t, locale }) {
                     data-track="ui.admin.access_requests.grant_changes_open"
                   >
                     <span className="block font-medium text-gray-900 dark:text-white">{item.grant.holderName || item.grant.userId}</span>
-                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                    <span className="block text-xs text-fg-gray dark:text-gray-300">
                       {t(`progressiveAccess.capabilities.${item.grant.capability}`, { ns: NS, defaultValue: item.grant.capability })}
                       {` · ${t(`progressiveAccess.admin.grantChanges.status.${item.grant.status}`, { ns: NS, defaultValue: item.grant.status })}`}
                     </span>
                     {item.change && (
-                      <span className="block text-xs text-gray-600 dark:text-gray-300">
+                      <span className="block text-xs text-fg-gray dark:text-gray-300">
                         {t(`progressiveAccess.admin.grantChanges.actions.${item.change.action}`, { ns: NS, defaultValue: item.change.action })}
                         {item.change.reasonCode ? ` · ${item.change.reasonCode}` : ''}
                         {item.change.createdAt ? ` · ${formatDate(item.change.createdAt, locale)}` : ''}
@@ -2410,7 +2446,7 @@ function GrantChangesSection({ t, locale }) {
                       </span>
                     )}
                     {item.grant.expiresAt && (
-                      <span className="block text-xs text-gray-600 dark:text-gray-300">
+                      <span className="block text-xs text-fg-gray dark:text-gray-300">
                         {t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: formatDate(item.grant.expiresAt, locale) })}
                       </span>
                     )}
@@ -2420,21 +2456,21 @@ function GrantChangesSection({ t, locale }) {
             </ul>
           )}
           {cursor && (
-            <button type="button" disabled={loading} onClick={() => load(cursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_more">
+            <button type="button" disabled={loading} onClick={() => load(cursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_more">
               {t('progressiveAccess.admin.loadMore', { ns: NS })}
             </button>
           )}
         </div>
         <div className="lg:col-span-3">
           {!selectedId ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.select', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.select', { ns: NS })}</p>
           ) : !detail ? (
-            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <div className="space-y-4">
               <div>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">{grant.holderName || grant.userId}</p>
-                <p className="text-xs text-gray-600 dark:text-gray-300">
+                <p className="text-xs text-fg-gray dark:text-gray-300">
                   {t(`progressiveAccess.capabilities.${grant.capability}`, { ns: NS, defaultValue: grant.capability })}
                   {` · ${t(`progressiveAccess.admin.grantChanges.status.${grant.status}`, { ns: NS, defaultValue: grant.status })}`}
                   {grant.expiresAt ? ` · ${t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: formatDate(grant.expiresAt, locale) })}` : ''}
@@ -2444,9 +2480,9 @@ function GrantChangesSection({ t, locale }) {
               <div>
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.historyTitle', { ns: NS })}</p>
                 {(detail.changes || []).length === 0 ? (
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.historyEmpty', { ns: NS })}</p>
+                  <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.historyEmpty', { ns: NS })}</p>
                 ) : (
-                  <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                  <ul className="mt-1 space-y-1 text-xs text-fg-gray dark:text-gray-300">
                     {detail.changes.map((c) => (
                       <li key={c.id} dir="auto">
                         {t(`progressiveAccess.admin.grantChanges.actions.${c.action}`, { ns: NS, defaultValue: c.action })}
@@ -2464,9 +2500,9 @@ function GrantChangesSection({ t, locale }) {
               {pendingFollowup && (
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.followupTitle', { ns: NS })}</p>
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.followupHint', { ns: NS })}</p>
+                  <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.grantChanges.followupHint', { ns: NS })}</p>
                   <input className={inputCls} maxLength={1000} value={followupNote} placeholder={t('progressiveAccess.admin.grantChanges.followupNotePlaceholder', { ns: NS })} onChange={(e) => setFollowupNote(e.target.value)} />
-                  <button type="button" disabled={busy === 'followup' || !followupNote.trim()} onClick={() => doCompleteFollowup(pendingFollowup.id)} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_followup_complete">
+                  <button type="button" disabled={busy === 'followup' || !followupNote.trim()} onClick={() => doCompleteFollowup(pendingFollowup.id)} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_followup_complete">
                     {t('progressiveAccess.admin.grantChanges.followupComplete', { ns: NS })}
                   </button>
                 </div>
@@ -2475,11 +2511,11 @@ function GrantChangesSection({ t, locale }) {
               {related && (
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.relatedTitle', { ns: NS })}</p>
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                  <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">
                     {t('progressiveAccess.admin.grantChanges.relatedSummary', { ns: NS, total: related.summary.total, sameSubject: related.summary.sameSubject, sameFamily: related.summary.sameFamily, unrelated: related.summary.unrelated })}
                   </p>
                   {(related.otherGrants || []).length > 0 && (
-                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                    <ul className="mt-1 space-y-1 text-xs text-fg-gray dark:text-gray-300">
                       {related.otherGrants.map((o) => (
                         <li key={o.id}>
                           {t(`progressiveAccess.capabilities.${o.capability}`, { ns: NS, defaultValue: o.capability })}
@@ -2498,11 +2534,11 @@ function GrantChangesSection({ t, locale }) {
                 <div>
                   <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.grantChanges.previewTitle', { ns: NS })}</p>
                   {!preview ? (
-                    <button type="button" disabled={busy === 'preview'} onClick={doPreview} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_preview">
+                    <button type="button" disabled={busy === 'preview'} onClick={doPreview} className="mt-2 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_preview">
                       {t('progressiveAccess.admin.grantChanges.previewLoad', { ns: NS })}
                     </button>
                   ) : (
-                    <ul className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
+                    <ul className="mt-1 space-y-1 text-xs text-fg-gray dark:text-gray-300">
                       <li>{t('progressiveAccess.admin.grantChanges.previewListings', { ns: NS, count: preview.effects.toolListingsToUnpublish })}</li>
                       {preview.effects.investorAudience && (
                         <li>{t('progressiveAccess.admin.grantChanges.previewAudience', { ns: NS, datasets: (preview.effects.investorAudience.datasets || []).join(', '), count: preview.effects.investorAudience.entityCount })}</li>
@@ -2531,7 +2567,7 @@ function GrantChangesSection({ t, locale }) {
                 )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {grant.status === 'suspended' && !grantExpired && (
-                    <button type="button" disabled={!!busy} onClick={() => doGrantAction('reinstate')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_reinstate">
+                    <button type="button" disabled={!!busy} onClick={() => doGrantAction('reinstate')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_reinstate">
                       {t('progressiveAccess.admin.grantChanges.actions.reinstate', { ns: NS })}
                     </button>
                   )}
@@ -2542,15 +2578,15 @@ function GrantChangesSection({ t, locale }) {
                           select above, like revoke. Suspension is temporary:
                           listings stay published but hidden until reinstatement. */}
                       {grant.status === 'active' && (
-                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('suspend')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_suspend">
+                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('suspend')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_suspend">
                           {t('progressiveAccess.admin.grantChanges.actions.suspend', { ns: NS })}
                         </button>
                       )}
-                      <button type="button" disabled={!!busy} onClick={() => doGrantAction('revoke')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_revoke">
+                      <button type="button" disabled={!!busy} onClick={() => doGrantAction('revoke')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_revoke">
                         {t('progressiveAccess.admin.grantChanges.actions.revoke', { ns: NS })}
                       </button>
                       {grantExpired && (
-                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('expire')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.grant_changes_expire">
+                        <button type="button" disabled={!!busy} onClick={() => doGrantAction('expire')} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.grant_changes_expire">
                           {t('progressiveAccess.admin.grantChanges.actions.expire', { ns: NS })}
                         </button>
                       )}
@@ -2600,17 +2636,24 @@ function PolicySection({ t, i18n }) {
   const [rollbackTarget, setRollbackTarget] = useState('');
   const [rollbackPlan, setRollbackPlan] = useState(null);
   const [rollbackPlans, setRollbackPlans] = useState(null);
+  const [rollbackPlansFailed, setRollbackPlansFailed] = useState(false);
   const [rollbackNote, setRollbackNote] = useState('');
   const [rollbackBusy, setRollbackBusy] = useState(false);
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 
+  // D-2542: capability-scoped policy reads are sequence-guarded and
+  // cleared on capability change, so one capability's versions, copy,
+  // or rollback plans never render under another's name.
+  const policySeq = useRef({});
+  const nextPolicySeq = (key) => { policySeq.current[key] = (policySeq.current[key] || 0) + 1; return policySeq.current[key]; };
   const loadPolicies = useCallback(async () => {
+    const seq = nextPolicySeq('policies');
     setPoliciesFailed(false);
     try {
       const d = await accessAPI.reviewPolicyList();
-      setPolicies(d.policies || []);
+      if (seq === policySeq.current.policies) setPolicies(d.policies || []);
     } catch {
-      setPoliciesFailed(true);
+      if (seq === policySeq.current.policies) setPoliciesFailed(true);
     }
   }, []);
   useEffect(() => { loadPolicies(); }, [loadPolicies]);
@@ -2621,41 +2664,47 @@ function PolicySection({ t, i18n }) {
   const selectedPolicy = (policies || []).find((p) => p.capability === capability) || null;
 
   const loadEligibility = useCallback(async () => {
+    const seq = nextPolicySeq('eligibility');
     setEligibilityFailed(false);
     try {
       const d = await accessAPI.reviewPolicyEligibility();
-      setEligibility(d.capabilities || []);
+      if (seq === policySeq.current.eligibility) setEligibility(d.capabilities || []);
     } catch {
-      setEligibilityFailed(true);
+      if (seq === policySeq.current.eligibility) setEligibilityFailed(true);
     }
   }, []);
   const loadVersions = useCallback(async (cap) => {
     if (!cap) return;
+    const seq = nextPolicySeq('versions');
     setVersionsFailed(false);
     try {
       const d = await accessAPI.reviewPolicyVersions(cap);
-      setVersions(d);
+      if (seq === policySeq.current.versions) setVersions(d);
     } catch {
-      setVersionsFailed(true);
+      if (seq === policySeq.current.versions) setVersionsFailed(true);
     }
   }, []);
   const loadCopy = useCallback(async (cap) => {
     if (!cap) return;
+    const seq = nextPolicySeq('copy');
     setCopyFailed(false);
     try {
       const d = await accessAPI.reviewPolicyApplicantCopy(cap);
-      setCopy(d);
+      if (seq === policySeq.current.copy) setCopy(d);
     } catch {
-      setCopyFailed(true);
+      if (seq === policySeq.current.copy) setCopyFailed(true);
     }
   }, []);
   const loadRollbackPlans = useCallback(async (cap) => {
     if (!cap) return;
+    const seq = nextPolicySeq('rollbackPlans');
+    setRollbackPlansFailed(false);
     try {
       const d = await accessAPI.reviewPolicyRollbackPlans(cap);
-      setRollbackPlans(d.plans || []);
+      if (seq === policySeq.current.rollbackPlans) setRollbackPlans(d.plans || []);
     } catch {
-      setRollbackPlans([]);
+      // D-2542: a failed plans load is not "no plans saved".
+      if (seq === policySeq.current.rollbackPlans) { setRollbackPlans(null); setRollbackPlansFailed(true); }
     }
   }, []);
 
@@ -2670,6 +2719,7 @@ function PolicySection({ t, i18n }) {
   // for the selected capability; the reviewer edits the version and the
   // fields, then previews the blast radius.
   useEffect(() => {
+    setVersions(null); setCopy(null); setRollbackPlans(null); setRollbackPlan(null); setRollbackTarget('');
     if (!selectedPolicy) return;
     setPreviewVersion(selectedPolicy.version);
     setPreviewFields(selectedPolicy.form.fields.map((f) => ({ ...f })));
@@ -2758,7 +2808,7 @@ function PolicySection({ t, i18n }) {
   return (
     <section aria-labelledby="ar-policy-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
       <h2 id="ar-policy-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.policy.title', { ns: NS })}</h2>
-      <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.subtitle', { ns: NS })}</p>
+      <p className="mb-3 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.subtitle', { ns: NS })}</p>
       <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label={t('progressiveAccess.admin.policy.title', { ns: NS })}>
         {POLICY_TABS.map((k) => (
           <button
@@ -2767,7 +2817,7 @@ function PolicySection({ t, i18n }) {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'border border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}
+            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-surf-gray-900 text-fg-white dark:bg-white dark:text-gray-900' : 'border border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}
             data-track={`ui.admin.access_requests.policy_tab_${k}`}
           >
             {t(`progressiveAccess.admin.policy.tabs.${k}`, { ns: NS })}
@@ -2778,11 +2828,11 @@ function PolicySection({ t, i18n }) {
       {tab === 'policies' && (
         <div>
           {policiesFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadPolicies()} track="ui.admin.access_requests.policy_policies_retry" />
           ) : !policies ? (
-            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : policies.length === 0 ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.policies.empty', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.policies.empty', { ns: NS })}</p>
           ) : (
             <ul className="space-y-3">
               {policies.map((p) => (
@@ -2791,13 +2841,13 @@ function PolicySection({ t, i18n }) {
                     {t(`progressiveAccess.capabilities.${p.capability}`, { ns: NS, defaultValue: p.capability })}
                     {` · ${p.version}`}
                   </p>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                  <p className="text-xs text-fg-gray dark:text-gray-300">
                     {t('progressiveAccess.admin.policy.policies.openRequests', { ns: NS, count: p.counts.openRequestsUnderCurrentVersion })}
                     {` · ${t('progressiveAccess.admin.policy.policies.activeGrants', { ns: NS, count: p.counts.activeGrantsUnderCurrentVersion })}`}
                     {` · ${t('progressiveAccess.admin.policy.policies.decisions', { ns: NS, count: p.counts.decisionsUnderCurrentVersion })}`}
                     {` · ${p.reviewPermission}`}
                   </p>
-                  <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">
+                  <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">
                     {t('progressiveAccess.admin.policy.policies.formFields', { ns: NS })}
                     {': '}
                     {p.form.fields.map((f) => `${f.name}${f.required ? '*' : ''}`).join(', ') || '—'}
@@ -2811,7 +2861,7 @@ function PolicySection({ t, i18n }) {
 
       {tab === 'preview' && (
         <div className="space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.preview.hint', { ns: NS })}</p>
+          <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.preview.hint', { ns: NS })}</p>
           <div className="flex flex-wrap gap-4">
             <label className="text-sm text-gray-700 dark:text-gray-200">
               {t('progressiveAccess.admin.capability', { ns: NS })}
@@ -2829,7 +2879,7 @@ function PolicySection({ t, i18n }) {
               {previewFields.map((f, i) => (
                 <li key={`${f.name}:${i}`} className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 p-2 text-sm dark:border-gray-700">
                   <span className="font-medium text-gray-900 dark:text-white">{f.name}</span>
-                  <span className="text-xs text-gray-600 dark:text-gray-300">{f.type}</span>
+                  <span className="text-xs text-fg-gray dark:text-gray-300">{f.type}</span>
                   <label className="text-xs text-gray-700 dark:text-gray-200">
                     <input type="checkbox" checked={!!f.required} onChange={(e) => setPreviewFields(previewFields.map((x, j) => (j === i ? { ...x, required: e.target.checked } : x)))} />
                     {` ${t('progressiveAccess.admin.policy.preview.required', { ns: NS })}`}
@@ -2863,12 +2913,12 @@ function PolicySection({ t, i18n }) {
                 setPreviewFields([...(previewFields || []), { name: newFieldName.trim(), type: newFieldType, required: newFieldRequired }]);
                 setNewFieldName('');
               }}
-              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50"
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85"
               data-track="ui.admin.access_requests.policy_preview_add_field"
             >
               {t('progressiveAccess.admin.policy.preview.addField', { ns: NS })}
             </button>
-            <button type="button" disabled={previewBusy} onClick={runPreview} className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_preview_run">
+            <button type="button" disabled={previewBusy} onClick={runPreview} className="rounded-lg bg-surf-gray-900 px-3 py-1.5 text-sm text-fg-white disabled:opacity-85 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_preview_run">
               {t('progressiveAccess.admin.policy.preview.run', { ns: NS })}
             </button>
           </div>
@@ -2897,11 +2947,11 @@ function PolicySection({ t, i18n }) {
       {tab === 'eligibility' && (
         <div>
           {eligibilityFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadEligibility()} track="ui.admin.access_requests.policy_eligibility_retry" />
           ) : !eligibility ? (
-            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : eligibility.length === 0 ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.eligibility.empty', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.eligibility.empty', { ns: NS })}</p>
           ) : (
             <ul className="space-y-3">
               {eligibility.map((c) => (
@@ -2916,7 +2966,7 @@ function PolicySection({ t, i18n }) {
                     )}
                   </p>
                   {c.eligibleReviewers.length === 0 ? (
-                    <p className="text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.eligibility.empty', { ns: NS })}</p>
+                    <p className="text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.eligibility.empty', { ns: NS })}</p>
                   ) : (
                     <ul className="mt-1 space-y-1">
                       {c.eligibleReviewers.map((r) => (
@@ -2954,22 +3004,22 @@ function PolicySection({ t, i18n }) {
               {t('progressiveAccess.admin.policy.versions.note', { ns: NS })}
               <input className={`${selectCls} block`} value={versionNote} onChange={(e) => setVersionNote(e.target.value)} placeholder={t('progressiveAccess.admin.policy.versions.notePlaceholder', { ns: NS })} />
             </label>
-            <button type="button" disabled={recordBusy || !capability} onClick={recordVersion} className="self-end rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_record_version">
+            <button type="button" disabled={recordBusy || !capability} onClick={recordVersion} className="self-end rounded-lg bg-surf-gray-900 px-3 py-1.5 text-sm text-fg-white disabled:opacity-85 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_record_version">
               {t('progressiveAccess.admin.policy.versions.record', { ns: NS })}
             </button>
           </div>
           {versionsFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadVersions(capability)} track="ui.admin.access_requests.policy_versions_retry" />
           ) : !versions ? (
-            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (versions.versions || []).length === 0 ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.versions.empty', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.versions.empty', { ns: NS })}</p>
           ) : (
             <ul className="space-y-3">
               {versions.versions.map((v) => (
                 <li key={v.id} className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700">
                   <p className="font-semibold text-gray-900 dark:text-white">{v.version}{v.version === versions.currentVersion ? ' · ' : ''}{v.version === versions.currentVersion ? t('progressiveAccess.admin.policy.versions.current', { ns: NS }) : ''}</p>
-                  <p className="text-xs text-gray-600 dark:text-gray-300">
+                  <p className="text-xs text-fg-gray dark:text-gray-300">
                     {v.recordedByName || v.recordedBy || '—'}
                     {v.recordedAt ? ` · ${formatDate(v.recordedAt, i18n.language)}` : ''}
                     {v.note ? ` · ${v.note}` : ''}
@@ -3005,15 +3055,15 @@ function PolicySection({ t, i18n }) {
             </label>
           </div>
           {copyFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadCopy(capability)} track="ui.admin.access_requests.policy_copy_retry" />
           ) : !copy ? (
-            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <div className="space-y-3 text-sm">
               <div>
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.capabilityLabel', { ns: NS })}</p>
                 <p className="text-gray-900 dark:text-white">{t(copy.capabilityLabelKey, { ns: NS, defaultValue: copy.capability })}</p>
-                <p className="text-gray-600 dark:text-gray-300">{t(copy.capabilityHelpKey, { ns: NS, defaultValue: '' })}</p>
+                <p className="text-fg-gray dark:text-gray-300">{t(copy.capabilityHelpKey, { ns: NS, defaultValue: '' })}</p>
               </div>
               <div>
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.copy.fields', { ns: NS })}</p>
@@ -3056,7 +3106,7 @@ function PolicySection({ t, i18n }) {
 
       {tab === 'rollback' && (
         <div className="space-y-4">
-          <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.rollback.hint', { ns: NS })}</p>
+          <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.rollback.hint', { ns: NS })}</p>
           <div className="flex flex-wrap gap-4">
             <label className="text-sm text-gray-700 dark:text-gray-200">
               {t('progressiveAccess.admin.capability', { ns: NS })}
@@ -3071,12 +3121,12 @@ function PolicySection({ t, i18n }) {
                 {recordedTargets.map((v) => <option key={v} value={v}>{v}</option>)}
               </select>
             </label>
-            <button type="button" disabled={rollbackBusy || !rollbackTarget} onClick={computeRollback} className="self-end rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.policy_rollback_compute">
+            <button type="button" disabled={rollbackBusy || !rollbackTarget} onClick={computeRollback} className="self-end rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.policy_rollback_compute">
               {t('progressiveAccess.admin.policy.rollback.compute', { ns: NS })}
             </button>
           </div>
           {recordedTargets.length === 0 && (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.policy.rollback.noVersions', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.policy.rollback.noVersions', { ns: NS })}</p>
           )}
           {rollbackPlan && (
             <div className="rounded-lg border border-gray-200 p-3 text-sm dark:border-gray-700" aria-live="polite">
@@ -3091,7 +3141,7 @@ function PolicySection({ t, i18n }) {
               <ol className="mt-2 list-decimal pl-5 text-gray-700 dark:text-gray-200">
                 {rollbackPlan.steps.map((s) => <li key={s.order}>{s.title}</li>)}
               </ol>
-              <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">{rollbackPlan.execution}</p>
+              <p className="mt-2 text-xs text-fg-gray dark:text-gray-300">{rollbackPlan.execution}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <input
                   className={selectCls}
@@ -3100,11 +3150,14 @@ function PolicySection({ t, i18n }) {
                   placeholder={t('progressiveAccess.admin.policy.rollback.notePlaceholder', { ns: NS })}
                   aria-label={t('progressiveAccess.admin.policy.rollback.note', { ns: NS })}
                 />
-                <button type="button" disabled={rollbackBusy} onClick={saveRollback} className="rounded-lg bg-gray-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_rollback_save">
+                <button type="button" disabled={rollbackBusy} onClick={saveRollback} className="rounded-lg bg-surf-gray-900 px-3 py-1.5 text-sm text-fg-white disabled:opacity-85 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.policy_rollback_save">
                   {t('progressiveAccess.admin.policy.rollback.save', { ns: NS })}
                 </button>
               </div>
             </div>
+          )}
+          {rollbackPlansFailed && (
+            <LoadFailed t={t} onRetry={() => loadRollbackPlans(capability)} track="ui.admin.access_requests.policy_rollback_plans_retry" />
           )}
           {(rollbackPlans || []).length > 0 && (
             <div>
@@ -3168,31 +3221,26 @@ function ReportsSection({ t, i18n }) {
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
   const locale = i18n.language || 'en';
 
-  const loadQueueAge = useCallback(async () => {
-    setQueueAgeFailed(false);
-    try { setQueueAge(await accessAPI.reviewQueueAge()); }
-    catch { setQueueAgeFailed(true); }
+  // D-2543: report reads are sequence-guarded per report, so a slow
+  // earlier period (or a retry racing a tab revisit) never overwrites
+  // the newer report the reviewer is looking at.
+  const reportSeq = useRef({});
+  const guardedReport = useCallback(async (key, load, setData, setFailed) => {
+    const seq = (reportSeq.current[key] || 0) + 1;
+    reportSeq.current[key] = seq;
+    setFailed(false);
+    try {
+      const d = await load();
+      if (seq === reportSeq.current[key]) setData(d);
+    } catch {
+      if (seq === reportSeq.current[key]) setFailed(true);
+    }
   }, []);
-  const loadVolume = useCallback(async (days) => {
-    setVolumeFailed(false);
-    try { setVolume(await accessAPI.reviewDecisionVolume(days)); }
-    catch { setVolumeFailed(true); }
-  }, []);
-  const loadPendingInfo = useCallback(async () => {
-    setPendingInfoFailed(false);
-    try { setPendingInfo(await accessAPI.reviewPendingInformation()); }
-    catch { setPendingInfoFailed(true); }
-  }, []);
-  const loadDelay = useCallback(async () => {
-    setDelayFailed(false);
-    try { setDelay(await accessAPI.reviewProvisioningDelay()); }
-    catch { setDelayFailed(true); }
-  }, []);
-  const loadSamples = useCallback(async () => {
-    setSamplesFailed(false);
-    try { setSamples(await accessAPI.reviewListQualitySamples({})); }
-    catch { setSamplesFailed(true); }
-  }, []);
+  const loadQueueAge = useCallback(() => guardedReport('queueAge', () => accessAPI.reviewQueueAge(), setQueueAge, setQueueAgeFailed), [guardedReport]);
+  const loadVolume = useCallback((days) => guardedReport('volume', () => accessAPI.reviewDecisionVolume(days), setVolume, setVolumeFailed), [guardedReport]);
+  const loadPendingInfo = useCallback(() => guardedReport('pendingInfo', () => accessAPI.reviewPendingInformation(), setPendingInfo, setPendingInfoFailed), [guardedReport]);
+  const loadDelay = useCallback(() => guardedReport('delay', () => accessAPI.reviewProvisioningDelay(), setDelay, setDelayFailed), [guardedReport]);
+  const loadSamples = useCallback(() => guardedReport('samples', () => accessAPI.reviewListQualitySamples({}), setSamples, setSamplesFailed), [guardedReport]);
 
   useEffect(() => { loadQueueAge(); }, [loadQueueAge]);
   useEffect(() => {
@@ -3238,7 +3286,7 @@ function ReportsSection({ t, i18n }) {
   return (
     <section aria-labelledby="ar-reports" className="mt-8 rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
       <h2 id="ar-reports" className="text-base font-semibold text-gray-900 dark:text-gray-100">{t('progressiveAccess.admin.reports.title', { ns: NS })}</h2>
-      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.reports.subtitle', { ns: NS })}</p>
+      <p className="mt-1 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.reports.subtitle', { ns: NS })}</p>
       <div className="mb-4 mt-3 flex flex-wrap gap-2" role="tablist" aria-label={t('progressiveAccess.admin.reports.title', { ns: NS })}>
         {REPORT_TABS.map((k) => (
           <button
@@ -3247,7 +3295,7 @@ function ReportsSection({ t, i18n }) {
             role="tab"
             aria-selected={tab === k}
             onClick={() => setTab(k)}
-            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900' : 'border border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}
+            className={`rounded-full px-3 py-1.5 text-sm font-medium ${tab === k ? 'bg-surf-gray-900 text-fg-white dark:bg-white dark:text-gray-900' : 'border border-gray-300 text-gray-700 dark:border-gray-600 dark:text-gray-200'}`}
             data-track={`ui.admin.access_requests.reports_tab_${k}`}
           >
             {t(`progressiveAccess.admin.reports.tabs.${k}`, { ns: NS })}
@@ -3258,9 +3306,9 @@ function ReportsSection({ t, i18n }) {
       {tab === 'queueAge' && (
         <div>
           {queueAgeFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadQueueAge()} track="ui.admin.access_requests.reports_queue_age_retry" />
           ) : !queueAge ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <div className="space-y-4">
               <div>
@@ -3270,7 +3318,7 @@ function ReportsSection({ t, i18n }) {
                 </p>
                 <table className="mt-2 w-full text-left text-sm">
                   <thead>
-                    <tr className="text-xs text-gray-500 dark:text-gray-400">
+                    <tr className="text-xs text-fg-gray-muted dark:text-gray-400">
                       <th className="py-1 pr-2 font-medium">{t('progressiveAccess.admin.reports.queueAge.capability', { ns: NS })}</th>
                       {queueAge.buckets.map((b) => (
                         <th key={b} className="py-1 pr-2 font-medium">{t(`progressiveAccess.admin.reports.queueAge.buckets.${b}`, { ns: NS })}</th>
@@ -3302,7 +3350,7 @@ function ReportsSection({ t, i18n }) {
 
               {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
               {queueAge.access.oldestTruncated && (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.oldest.length, total: queueAge.access.totals.actionable })}</p>
+                <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.oldest.length, total: queueAge.access.totals.actionable })}</p>
               )}
               {queueAge.access.waitingOnApplicant.length > 0 && (
                 <div>
@@ -3317,13 +3365,13 @@ function ReportsSection({ t, i18n }) {
 
               {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
               {queueAge.access.waitingTruncated && (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.waitingOnApplicant.length, total: queueAge.access.totals.waitingOnApplicant })}</p>
+                <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.access.waitingOnApplicant.length, total: queueAge.access.totals.waitingOnApplicant })}</p>
               )}
               <div>
                 <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.reports.queueAge.provisioningTitle', { ns: NS })}</p>
                 <table className="mt-2 w-full text-left text-sm">
                   <thead>
-                    <tr className="text-xs text-gray-500 dark:text-gray-400">
+                    <tr className="text-xs text-fg-gray-muted dark:text-gray-400">
                       <th className="py-1 pr-2 font-medium">{t('progressiveAccess.admin.reports.queueAge.kind', { ns: NS })}</th>
                       {queueAge.buckets.map((b) => (
                         <th key={b} className="py-1 pr-2 font-medium">{t(`progressiveAccess.admin.reports.queueAge.buckets.${b}`, { ns: NS })}</th>
@@ -3350,7 +3398,7 @@ function ReportsSection({ t, i18n }) {
                 )}
                 {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
                 {queueAge.provisioning.oldestTruncated && (
-                  <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.provisioning.oldest.length, total: queueAge.provisioning.totals.pending })}</p>
+                  <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: queueAge.provisioning.oldest.length, total: queueAge.provisioning.totals.pending })}</p>
                 )}
               </div>
             </div>
@@ -3362,16 +3410,16 @@ function ReportsSection({ t, i18n }) {
         <div>
           <label className="text-sm text-gray-700 dark:text-gray-200">
             {t('progressiveAccess.admin.reports.volume.period', { ns: NS })}
-            <select value={volumeDays} onChange={(e) => setVolumeDays(Number(e.target.value))} className={selectCls} data-track="ui.admin.access_requests.reports_volume_period">
+            <select value={volumeDays} onChange={(e) => { setVolume(null); setVolumeDays(Number(e.target.value)); }} className={selectCls} data-track="ui.admin.access_requests.reports_volume_period">
               {VOLUME_PERIODS.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
             </select>
           </label>
           {volumeFailed ? (
-            <p role="alert" className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadVolume(volumeDays)} track="ui.admin.access_requests.reports_volume_retry" />
           ) : !volume ? (
-            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="mt-3 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <div className="mt-3 space-y-4">
               <p className="text-sm text-gray-700 dark:text-gray-200">
@@ -3411,9 +3459,9 @@ function ReportsSection({ t, i18n }) {
       {tab === 'pendingInformation' && (
         <div>
           {pendingInfoFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadPendingInfo()} track="ui.admin.access_requests.reports_pending_retry" />
           ) : !pendingInfo ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-gray-700 dark:text-gray-200">
@@ -3436,7 +3484,7 @@ function ReportsSection({ t, i18n }) {
                       <li key={c.id} className="rounded-lg border border-gray-200 p-2 dark:border-gray-700">
                         <p className="font-medium">{`${c.capability} · ${c.applicantName || ''}`}</p>
                         {c.question && <p className="mt-0.5">{c.question}</p>}
-                        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">
                           {c.dueAt ? t('progressiveAccess.admin.reports.pending.due', { ns: NS, date: new Date(c.dueAt).toLocaleDateString(locale) }) : t('progressiveAccess.admin.reports.pending.noDue', { ns: NS })}
                           {c.overdue ? ` · ${t('progressiveAccess.admin.reports.pending.overdueLabel', { ns: NS })}` : ''}
                           {c.reminderCount ? ` · ${t('progressiveAccess.admin.reports.pending.reminders', { ns: NS, count: c.reminderCount })}` : ''}
@@ -3446,7 +3494,7 @@ function ReportsSection({ t, i18n }) {
                   </ul>
                   {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
                   {pendingInfo.casesTruncated && (
-                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: pendingInfo.cases.length, total: pendingInfo.totals.cases })}</p>
+                    <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: pendingInfo.cases.length, total: pendingInfo.totals.cases })}</p>
                   )}
                 </div>
               )}
@@ -3458,22 +3506,22 @@ function ReportsSection({ t, i18n }) {
       {tab === 'provisioningDelay' && (
         <div>
           {delayFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadDelay()} track="ui.admin.access_requests.reports_delay_retry" />
           ) : !delay ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <div className="space-y-4">
               <p className="text-sm text-gray-700 dark:text-gray-200">
                 {t('progressiveAccess.admin.reports.delay.totals', { ns: NS, delayed: delay.totals.delayed, stalled: delay.totals.stalled, failed: delay.totals.failed })}
               </p>
               {delay.cases.length === 0 ? (
-                <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.reports.empty', { ns: NS })}</p>
+                <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.reports.empty', { ns: NS })}</p>
               ) : (
                 <ul className="space-y-2 text-sm text-gray-700 dark:text-gray-200">
                   {delay.cases.map((c) => (
                     <li key={c.id} className="rounded-lg border border-gray-200 p-2 dark:border-gray-700">
                       <p className="font-medium">{`${c.kind} · ${t(`progressiveAccess.provisioning.issuance.${c.issuanceStatus}`, { ns: NS })}`}</p>
-                      <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                      <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">
                         {t('progressiveAccess.admin.reports.delay.delay', { ns: NS, wait: formatWait(c.delaySeconds, locale) })}
                         {c.owningTeam ? ` · ${t('progressiveAccess.admin.reports.delay.team', { ns: NS, team: c.owningTeam })}` : ''}
                         {c.openExceptions ? ` · ${t('progressiveAccess.admin.reports.delay.exceptions', { ns: NS, count: c.openExceptions })}` : ''}
@@ -3485,7 +3533,7 @@ function ReportsSection({ t, i18n }) {
               )}
               {/* G17-B15: totals cover the full queue; this list is a capped sample. */}
               {delay.casesTruncated && (
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: delay.cases.length, total: delay.totals.delayed })}</p>
+                <p className="mt-1 text-xs text-fg-gray-muted dark:text-gray-400">{t('progressiveAccess.admin.reports.listCapped', { ns: NS, shown: delay.cases.length, total: delay.totals.delayed })}</p>
               )}
             </div>
           )}
@@ -3509,7 +3557,7 @@ function ReportsSection({ t, i18n }) {
                 {[3, 5, 10].map((n) => (<option key={n} value={n}>{n}</option>))}
               </select>
             </label>
-            <button type="button" disabled={sampleBusy} onClick={createSampleRun} className="rounded-lg bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.reports_sampling_create">
+            <button type="button" disabled={sampleBusy} onClick={createSampleRun} className="rounded-lg bg-surf-gray-900 px-3 py-2 text-sm text-fg-white disabled:opacity-85 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.reports_sampling_create">
               {t('progressiveAccess.admin.reports.sampling.create', { ns: NS })}
             </button>
           </div>
@@ -3519,17 +3567,17 @@ function ReportsSection({ t, i18n }) {
             </p>
           )}
           {samplesFailed ? (
-            <p role="alert" className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadSamples()} track="ui.admin.access_requests.reports_samples_retry" />
           ) : !samples ? (
-            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="mt-3 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : latestSamples.length === 0 ? (
-            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.reports.empty', { ns: NS })}</p>
+            <p className="mt-3 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.reports.empty', { ns: NS })}</p>
           ) : (
             <ul className="mt-3 space-y-2 text-sm text-gray-700 dark:text-gray-200">
               {latestSamples.map((s) => (
                 <li key={s.id} className="rounded-lg border border-gray-200 p-2 dark:border-gray-700">
                   <p className="font-medium">{`${s.capability} · ${s.decisionAction === 'approve' ? t('progressiveAccess.admin.reports.volume.approved', { ns: NS }) : t('progressiveAccess.admin.reports.volume.declined', { ns: NS })}${s.decidedByName ? ` · ${s.decidedByName}` : ''} · ${s.decidedAt ? new Date(s.decidedAt).toLocaleDateString(locale) : ''}`}</p>
-                  <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  <p className="mt-0.5 text-xs text-fg-gray-muted dark:text-gray-400">
                     {t(`progressiveAccess.admin.reports.sampling.outcome.${s.reviewOutcome}`, { ns: NS })}
                     {s.reviewNote ? ` · ${s.reviewNote}` : ''}
                   </p>
@@ -3551,7 +3599,7 @@ function ReportsSection({ t, i18n }) {
                         aria-label={t('progressiveAccess.admin.reports.sampling.note', { ns: NS })}
                         className="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
                       />
-                      <button type="button" disabled={!reviewOutcomes[s.id] || reviewBusy === s.id} onClick={() => reviewSample(s)} className="rounded-lg bg-gray-900 px-3 py-2 text-sm text-white disabled:opacity-50 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.reports_sampling_review">
+                      <button type="button" disabled={!reviewOutcomes[s.id] || reviewBusy === s.id} onClick={() => reviewSample(s)} className="rounded-lg bg-surf-gray-900 px-3 py-2 text-sm text-fg-white disabled:opacity-85 dark:bg-white dark:text-gray-900" data-track="ui.admin.access_requests.reports_sampling_review">
                         {t('progressiveAccess.admin.reports.sampling.submit', { ns: NS })}
                       </button>
                     </div>
@@ -3780,7 +3828,7 @@ export default function AccessRequestsQueue() {
   return (
     <div className="p-4 sm:p-6">
       <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('progressiveAccess.admin.title', { ns: NS })}</h1>
-      <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.subtitle', { ns: NS })}</p>
+      <p className="mb-4 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.subtitle', { ns: NS })}</p>
 
       <div className="mb-4 flex flex-wrap gap-4">
         <label className="text-sm text-gray-700 dark:text-gray-200">
@@ -3818,7 +3866,7 @@ export default function AccessRequestsQueue() {
         </label>
       </div>
       {total != null && !failed && (
-        <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: total })}</p>
+        <p className="mb-3 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: total })}</p>
       )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -3829,7 +3877,7 @@ export default function AccessRequestsQueue() {
               <button type="button" onClick={() => load()} className="rounded-lg border border-gray-300 px-3 py-1.5" data-track="ui.admin.access_requests.retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
             </div>
           ) : items.length === 0 && !loading ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.empty', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.empty', { ns: NS })}</p>
           ) : (
             <ul className="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700" aria-busy={loading}>
               {items.map((r) => (
@@ -3845,20 +3893,20 @@ export default function AccessRequestsQueue() {
                     <span className="mt-1 flex flex-wrap items-center gap-2">
                       <PriorityBadge t={t} priority={r.priority} />
                       {r.ageSeconds != null && (
-                        <span className="text-xs text-gray-600 dark:text-gray-300">{formatWait(r.ageSeconds, i18n.language)}</span>
+                        <span className="text-xs text-fg-gray dark:text-gray-300">{formatWait(r.ageSeconds, i18n.language)}</span>
                       )}
                     </span>
-                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                    <span className="block text-xs text-fg-gray dark:text-gray-300">
                       {t(`progressiveAccess.capabilities.${r.capability}`, { ns: NS, defaultValue: r.capability })}
                       {r.submittedAt ? ` · ${formatDate(r.submittedAt, i18n.language)}` : ''}
                     </span>
-                    <span className="block text-xs text-gray-600 dark:text-gray-300">
+                    <span className="block text-xs text-fg-gray dark:text-gray-300">
                       {r.assignedReviewerName
                         ? t('progressiveAccess.admin.assignedTo', { ns: NS, name: r.assignedReviewerName })
                         : t('progressiveAccess.admin.unassigned', { ns: NS })}
                     </span>
                     {r.infoDueAt && (
-                      <span className="block text-xs text-gray-600 dark:text-gray-300">
+                      <span className="block text-xs text-fg-gray dark:text-gray-300">
                         {t('progressiveAccess.admin.due', { ns: NS, date: formatDate(r.infoDueAt, i18n.language) })}
                         {r.infoOverdue && (
                           <span className="ml-1 font-semibold text-red-700 dark:text-red-300">{t('progressiveAccess.admin.overdue', { ns: NS })}</span>
@@ -3876,16 +3924,16 @@ export default function AccessRequestsQueue() {
             </ul>
           )}
           {cursor && (
-            <button type="button" disabled={loading} onClick={() => load(cursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.more">
+            <button type="button" disabled={loading} onClick={() => load(cursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.more">
               {t('progressiveAccess.admin.loadMore', { ns: NS })}
             </button>
           )}
         </div>
         <div className="lg:col-span-3">
           {!selected ? (
-            <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.select', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.select', { ns: NS })}</p>
           ) : !detail ? (
-            <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+            <p className="text-sm text-fg-gray" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
             <DecisionPanel key={`${detail.request.id}:${detail.request.version}`} t={t} locale={i18n.language} data={detail} draft={decideDrafts[detail.request.id] || null} onDraftChange={handleDraftChange} onDecided={decidedDetail} onReload={reloadDetail} onOpen={openDetail} />
           )}
@@ -3898,7 +3946,7 @@ export default function AccessRequestsQueue() {
         nothing by itself. */}
       <section aria-labelledby="ar-provisioning-title" className="mt-8 border-t border-gray-200 pt-6 dark:border-gray-700">
         <h2 id="ar-provisioning-title" className="text-lg font-semibold text-gray-900 dark:text-white">{t('progressiveAccess.admin.provisioning.title', { ns: NS })}</h2>
-        <p className="mb-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.subtitle', { ns: NS })}</p>
+        <p className="mb-3 text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.subtitle', { ns: NS })}</p>
         <div className="mb-3 flex flex-wrap gap-4">
           <label className="text-sm text-gray-700 dark:text-gray-200">
             {t('progressiveAccess.admin.status', { ns: NS })}
@@ -3937,7 +3985,7 @@ export default function AccessRequestsQueue() {
             .filter((r) => !provTrackerIssuance || r.issuanceStatus === provTrackerIssuance);
           const trackerEmpty = (provTracker?.exceptions.length || 0) === 0
             && (provTracker?.stalled.length || 0) === 0;
-          const trackerRowCls = 'block w-full rounded-md px-2 py-1.5 text-start text-xs text-gray-600 hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-50 dark:text-gray-300 dark:hover:bg-gray-800';
+          const trackerRowCls = 'block w-full rounded-md px-2 py-1.5 text-start text-xs text-fg-gray hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-gray-400 disabled:opacity-85 dark:text-gray-300 dark:hover:bg-gray-800';
           return (
           <div className="mb-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -3956,13 +4004,13 @@ export default function AccessRequestsQueue() {
             </div>
             {provTrackerFailed ? (
               <div role="alert" className="mt-2 space-y-2 text-sm">
-                <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.loadFailed', { ns: NS })}</p>
+                <p className="text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.loadFailed', { ns: NS })}</p>
                 <button type="button" onClick={() => loadProvTracker()} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.provisioning_tracker_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
               </div>
             ) : trackerEmpty ? (
-              <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.empty', { ns: NS })}</p>
+              <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.empty', { ns: NS })}</p>
             ) : trackerExceptions.length === 0 && trackerStalled.length === 0 ? (
-              <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.filteredEmpty', { ns: NS })}</p>
+              <p className="mt-1 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.tracker.filteredEmpty', { ns: NS })}</p>
             ) : (
               <>
                 {trackerExceptions.length > 0 && (
@@ -4036,20 +4084,20 @@ export default function AccessRequestsQueue() {
           );
         })()}
         {provOutOfScope && (
-          <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
+          <p className="mb-3 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.outOfScope', { ns: NS })}</p>
         )}
         {provTotal != null && !provFailed && !provOutOfScope && (
-          <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: provTotal })}</p>
+          <p className="mb-3 text-xs text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: provTotal })}</p>
         )}
         {provFailed ? (
           <div role="alert" className="space-y-2 text-sm">
-            <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <p className="text-fg-gray dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
             <button type="button" onClick={() => loadProvisioning()} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.provisioning_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
           </div>
         ) : provRequests.length === 0 && provLoading ? (
-          <p className="text-sm text-gray-600 dark:text-gray-300" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
+          <p className="text-sm text-fg-gray dark:text-gray-300" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
         ) : provRequests.length === 0 ? (
-          <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.empty', { ns: NS })}</p>
+          <p className="text-sm text-fg-gray dark:text-gray-300">{t('progressiveAccess.admin.provisioning.empty', { ns: NS })}</p>
         ) : (
           <ul className="space-y-3">
             {provRequests.map((req) => (
@@ -4068,7 +4116,7 @@ export default function AccessRequestsQueue() {
           </ul>
         )}
         {provCursor && (
-          <button type="button" disabled={provLoading} onClick={() => loadProvisioning(provCursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.provisioning_more">
+          <button type="button" disabled={provLoading} onClick={() => loadProvisioning(provCursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-85" data-track="ui.admin.access_requests.provisioning_more">
             {t('progressiveAccess.admin.loadMore', { ns: NS })}
           </button>
         )}
