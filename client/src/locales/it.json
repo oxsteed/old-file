@@ -41791,7 +41791,17 @@
     "typeMarketplaceRefund": "Rimborso marketplace",
     "typeDisputeRefund": "Rimborso contestazione",
     "typeRestaurantPayout": "Pagamento ristorante",
-    "typeAffiliatePayout": "Pagamento affiliato"
+    "typeAffiliatePayout": "Pagamento affiliato",
+    "typeRestaurantCreditFundingVerify": "Verifica finanziamento credito ristorante",
+    "typeInvestDistribution": "Distribuzione Invest",
+    "subject": "Soggetto",
+    "reason": "Motivo",
+    "subjectUnknown": "Soggetto sconosciuto",
+    "typeFeeConfig": "Modifica configurazione commissioni",
+    "typeFundingInstructionsChange": "Modifica istruzioni di finanziamento",
+    "typeRestaurantCreditApproval": "Approvazione credito ristorante",
+    "typeRestaurantPayoutConnect": "Collegamento account pagamenti ristorante",
+    "typeRestaurantPayoutDisconnect": "Scollegamento account pagamenti ristorante"
   },
   "adminOrderFilters": {
     "searchOrders": "Cerca ordini",
@@ -59260,5 +59270,17 @@
     "privacyLink": "Scopri come gestiamo la tua e-mail.",
     "success": "Grazie, sei nella lista.",
     "errorGeneric": "Impossibile iscriversi. Riprova."
+  },
+  "adminNavGroups": {
+    "overview": "Panoramica",
+    "people": "Persone",
+    "work": "Lavoro",
+    "support": "Supporto",
+    "trust": "Fiducia e sicurezza",
+    "money": "Denaro",
+    "growth": "Crescita",
+    "operations": "Operazioni",
+    "learn": "Learn",
+    "platform": "Piattaforma"
   }
 }

@@ -41810,7 +41810,17 @@
     "typeMarketplaceRefund": "Возврат на маркетплейсе",
     "typeDisputeRefund": "Возврат по спору",
     "typeRestaurantPayout": "Выплата ресторану",
-    "typeAffiliatePayout": "Партнёрская выплата"
+    "typeAffiliatePayout": "Партнёрская выплата",
+    "typeRestaurantCreditFundingVerify": "Проверка финансирования кредита ресторана",
+    "typeInvestDistribution": "Распределение Invest",
+    "subject": "Объект",
+    "reason": "Причина",
+    "subjectUnknown": "Неизвестный объект",
+    "typeFeeConfig": "Изменение настройки комиссий",
+    "typeFundingInstructionsChange": "Изменение инструкций по финансированию",
+    "typeRestaurantCreditApproval": "Одобрение кредита ресторана",
+    "typeRestaurantPayoutConnect": "Подключение счёта выплат ресторана",
+    "typeRestaurantPayoutDisconnect": "Отключение счёта выплат ресторана"
   },
   "adminOrderFilters": {
     "searchOrders": "Поиск заказов",
@@ -59284,5 +59294,17 @@
     "privacyLink": "Узнайте, как мы обрабатываем вашу электронную почту.",
     "success": "Спасибо, вы в списке.",
     "errorGeneric": "Не удалось подписаться. Попробуйте ещё раз."
+  },
+  "adminNavGroups": {
+    "overview": "Обзор",
+    "people": "Люди",
+    "work": "Работа",
+    "support": "Поддержка",
+    "trust": "Доверие и безопасность",
+    "money": "Деньги",
+    "growth": "Рост",
+    "operations": "Операции",
+    "learn": "Обучение",
+    "platform": "Платформа"
   }
 }

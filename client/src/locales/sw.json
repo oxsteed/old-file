@@ -45606,7 +45606,17 @@
     "typeMarketplaceRefund": "Marejesho ya soko",
     "typeDisputeRefund": "Marejesho ya mgogoro",
     "typeRestaurantPayout": "Malipo ya mgahawa",
-    "typeAffiliatePayout": "Malipo ya mshirika"
+    "typeAffiliatePayout": "Malipo ya mshirika",
+    "typeRestaurantCreditFundingVerify": "Uthibitishaji wa ufadhili wa mkopo wa mgahawa",
+    "typeInvestDistribution": "Usambazaji wa uwekezaji",
+    "subject": "Mhusika",
+    "reason": "Sababu",
+    "subjectUnknown": "Mhusika hajulikani",
+    "typeFeeConfig": "Mabadiliko ya mipangilio ya ada",
+    "typeFundingInstructionsChange": "Mabadiliko ya maelekezo ya ufadhili",
+    "typeRestaurantCreditApproval": "Idhinisho la mkopo wa mgahawa",
+    "typeRestaurantPayoutConnect": "Kuunganisha akaunti ya malipo ya mgahawa",
+    "typeRestaurantPayoutDisconnect": "Kukata akaunti ya malipo ya mgahawa"
   },
   "helperOnboarding": {
     "title": "Maliza kusanidi akaunti yako ya msaidizi",
@@ -59259,5 +59269,17 @@
     "privacyLink": "Ona jinsi tunavyoshughulikia barua pepe yako.",
     "success": "Asante, uko kwenye orodha.",
     "errorGeneric": "Imeshindwa kujiandikisha. Tafadhali jaribu tena."
+  },
+  "adminNavGroups": {
+    "overview": "Muhtasari",
+    "people": "Watu",
+    "work": "Kazi",
+    "support": "Msaada",
+    "trust": "Uaminifu na Usalama",
+    "money": "Pesa",
+    "growth": "Ukuaji",
+    "operations": "Uendeshaji",
+    "learn": "Jifunze",
+    "platform": "Jukwaa"
   }
 }

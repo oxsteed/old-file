@@ -41791,7 +41791,17 @@
     "typeMarketplaceRefund": "市场退款",
     "typeDisputeRefund": "争议退款",
     "typeRestaurantPayout": "餐厅付款",
-    "typeAffiliatePayout": "联盟付款"
+    "typeAffiliatePayout": "联盟付款",
+    "typeRestaurantCreditFundingVerify": "餐厅 Credit 注资核验",
+    "typeInvestDistribution": "投资分配",
+    "subject": "主体",
+    "reason": "原因",
+    "subjectUnknown": "未知主体",
+    "typeFeeConfig": "费用配置变更",
+    "typeFundingInstructionsChange": "注资说明变更",
+    "typeRestaurantCreditApproval": "餐厅 Credit 批准",
+    "typeRestaurantPayoutConnect": "餐厅付款账户连接",
+    "typeRestaurantPayoutDisconnect": "餐厅付款账户断开连接"
   },
   "adminOrderFilters": {
     "searchOrders": "搜索订单",
@@ -59260,5 +59270,17 @@
     "privacyLink": "查看我们如何处理您的电子邮件。",
     "success": "谢谢，您已加入名单。",
     "errorGeneric": "无法订阅。请重试。"
+  },
+  "adminNavGroups": {
+    "overview": "总览",
+    "people": "用户",
+    "work": "工作",
+    "support": "支持",
+    "trust": "信任与安全",
+    "money": "资金",
+    "growth": "增长",
+    "operations": "运营",
+    "learn": "学习",
+    "platform": "平台"
   }
 }

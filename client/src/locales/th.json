@@ -41811,7 +41811,17 @@
     "typeMarketplaceRefund": "การคืนเงินตลาด",
     "typeDisputeRefund": "การคืนเงินข้อพิพาท",
     "typeRestaurantPayout": "การจ่ายเงินร้านอาหาร",
-    "typeAffiliatePayout": "การจ่ายเงินพันธมิตร"
+    "typeAffiliatePayout": "การจ่ายเงินพันธมิตร",
+    "typeRestaurantCreditFundingVerify": "การยืนยันการเติมเงินเครดิตร้านอาหาร",
+    "typeInvestDistribution": "การกระจายเงินลงทุน",
+    "subject": "หัวข้อ",
+    "reason": "เหตุผล",
+    "subjectUnknown": "ไม่ทราบหัวข้อ",
+    "typeFeeConfig": "การเปลี่ยนแปลงการตั้งค่าค่าธรรมเนียม",
+    "typeFundingInstructionsChange": "การเปลี่ยนแปลงคำแนะนำการเติมเงิน",
+    "typeRestaurantCreditApproval": "การอนุมัติเครดิตร้านอาหาร",
+    "typeRestaurantPayoutConnect": "การเชื่อมต่อบัญชีรับเงินร้านอาหาร",
+    "typeRestaurantPayoutDisconnect": "การยกเลิกการเชื่อมต่อบัญชีรับเงินร้านอาหาร"
   },
   "adminOrderFilters": {
     "searchOrders": "ค้นหาคำสั่งซื้อ",
@@ -59285,5 +59295,17 @@
     "privacyLink": "ดูวิธีที่เราจัดการอีเมลของคุณ",
     "success": "ขอบคุณ คุณอยู่ในรายชื่อแล้ว",
     "errorGeneric": "สมัครไม่สำเร็จ โปรดลองอีกครั้ง"
+  },
+  "adminNavGroups": {
+    "overview": "ภาพรวม",
+    "people": "ผู้คน",
+    "work": "งาน",
+    "support": "ฝ่ายสนับสนุน",
+    "trust": "ความไว้วางใจและความปลอดภัย",
+    "money": "เงิน",
+    "growth": "การเติบโต",
+    "operations": "การดำเนินงาน",
+    "learn": "เรียนรู้",
+    "platform": "แพลตฟอร์ม"
   }
 }

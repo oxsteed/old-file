@@ -41811,7 +41811,17 @@
     "typeMarketplaceRefund": "মার্কেটপ্লেস রিফান্ড",
     "typeDisputeRefund": "বিরোধ রিফান্ড",
     "typeRestaurantPayout": "রেস্তোরাঁ পেআউট",
-    "typeAffiliatePayout": "অ্যাফিলিয়েট পেআউট"
+    "typeAffiliatePayout": "অ্যাফিলিয়েট পেআউট",
+    "typeRestaurantCreditFundingVerify": "রেস্তোরাঁ ক্রেডিট তহবিল যাচাই",
+    "typeInvestDistribution": "বিনিয়োগ বণ্টন",
+    "subject": "বিষয়",
+    "reason": "কারণ",
+    "subjectUnknown": "অজানা বিষয়",
+    "typeFeeConfig": "ফি কনফিগ পরিবর্তন",
+    "typeFundingInstructionsChange": "তহবিল নির্দেশনা পরিবর্তন",
+    "typeRestaurantCreditApproval": "রেস্তোরাঁ ক্রেডিট অনুমোদন",
+    "typeRestaurantPayoutConnect": "রেস্তোরাঁ পেআউট অ্যাকাউন্ট সংযুক্ত করা",
+    "typeRestaurantPayoutDisconnect": "রেস্তোরাঁ পেআউট অ্যাকাউন্ট সংযোগ বিচ্ছিন্ন করা"
   },
   "adminOrderFilters": {
     "searchOrders": "অর্ডার খুঁজুন",
@@ -59285,5 +59295,17 @@
     "privacyLink": "আমরা আপনার ইমেল কীভাবে ব্যবহার করি দেখুন।",
     "success": "ধন্যবাদ, আপনি তালিকায় আছেন।",
     "errorGeneric": "সাবস্ক্রাইব করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+  },
+  "adminNavGroups": {
+    "overview": "সারসংক্ষেপ",
+    "people": "মানুষ",
+    "work": "কাজ",
+    "support": "সহায়তা",
+    "trust": "বিশ্বাস ও নিরাপত্তা",
+    "money": "অর্থ",
+    "growth": "বৃদ্ধি",
+    "operations": "পরিচালনা",
+    "learn": "শেখা",
+    "platform": "প্ল্যাটফর্ম"
   }
 }

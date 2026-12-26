@@ -41790,7 +41790,17 @@
     "typeMarketplaceRefund": "مارکیٹ پلیس کی رقم واپسی",
     "typeDisputeRefund": "تنازعہ کی رقم واپسی",
     "typeRestaurantPayout": "ریسٹورنٹ کی ادائیگی",
-    "typeAffiliatePayout": "افلیئیٹ ادائیگی"
+    "typeAffiliatePayout": "افلیئیٹ ادائیگی",
+    "typeRestaurantCreditFundingVerify": "ریسٹورنٹ کریڈٹ فنڈنگ کی تصدیق",
+    "typeInvestDistribution": "سرمایہ کاری کی تقسیم",
+    "subject": "موضوع",
+    "reason": "وجہ",
+    "subjectUnknown": "نامعلوم موضوع",
+    "typeFeeConfig": "فیس کی ترتیب میں تبدیلی",
+    "typeFundingInstructionsChange": "فنڈنگ ہدایات میں تبدیلی",
+    "typeRestaurantCreditApproval": "ریسٹورنٹ کریڈٹ کی منظوری",
+    "typeRestaurantPayoutConnect": "ریسٹورنٹ ادائیگی اکاؤنٹ منسلک کرنا",
+    "typeRestaurantPayoutDisconnect": "ریسٹورنٹ ادائیگی اکاؤنٹ منقطع کرنا"
   },
   "adminOrderFilters": {
     "searchOrders": "آرڈرز تلاش کریں",
@@ -59259,5 +59269,17 @@
     "privacyLink": "دیکھیں کہ ہم آپ کے ای میل کو کیسے سنبھالتے ہیں۔",
     "success": "شکریہ، آپ فہرست میں شامل ہیں۔",
     "errorGeneric": "سبسکرائب نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔"
+  },
+  "adminNavGroups": {
+    "overview": "جائزہ",
+    "people": "افراد",
+    "work": "کام",
+    "support": "سپورٹ",
+    "trust": "اعتماد اور تحفظ",
+    "money": "رقم",
+    "growth": "ترقی",
+    "operations": "آپریشنز",
+    "learn": "سیکھیں",
+    "platform": "پلیٹ فارم"
   }
 }

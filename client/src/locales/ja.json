@@ -41790,7 +41790,17 @@
     "typeMarketplaceRefund": "マーケットプレイス返金",
     "typeDisputeRefund": "異議返金",
     "typeRestaurantPayout": "レストラン支払い",
-    "typeAffiliatePayout": "アフィリエイト支払い"
+    "typeAffiliatePayout": "アフィリエイト支払い",
+    "typeRestaurantCreditFundingVerify": "レストランクレジット資金の確認",
+    "typeInvestDistribution": "投資分配",
+    "subject": "対象",
+    "reason": "理由",
+    "subjectUnknown": "不明な対象",
+    "typeFeeConfig": "手数料設定の変更",
+    "typeFundingInstructionsChange": "資金提供手順の変更",
+    "typeRestaurantCreditApproval": "レストランクレジットの承認",
+    "typeRestaurantPayoutConnect": "レストラン出金アカウントの接続",
+    "typeRestaurantPayoutDisconnect": "レストラン出金アカウントの接続解除"
   },
   "adminOrderFilters": {
     "searchOrders": "注文を検索",
@@ -59259,5 +59269,17 @@
     "privacyLink": "メールアドレスの取り扱いについてはこちらをご覧ください。",
     "success": "ありがとうございます。登録が完了しました。",
     "errorGeneric": "登録できませんでした。もう一度お試しください。"
+  },
+  "adminNavGroups": {
+    "overview": "概要",
+    "people": "ユーザー",
+    "work": "仕事",
+    "support": "サポート",
+    "trust": "信頼と安全",
+    "money": "資金",
+    "growth": "グロース",
+    "operations": "運営",
+    "learn": "学習",
+    "platform": "プラットフォーム"
   }
 }

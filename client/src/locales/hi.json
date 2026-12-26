@@ -41791,7 +41791,17 @@
     "typeMarketplaceRefund": "मार्केटप्लेस रिफंड",
     "typeDisputeRefund": "विवाद रिफंड",
     "typeRestaurantPayout": "रेस्तरां भुगतान",
-    "typeAffiliatePayout": "एफिलिएट भुगतान"
+    "typeAffiliatePayout": "एफिलिएट भुगतान",
+    "typeRestaurantCreditFundingVerify": "रेस्तरां क्रेडिट फंडिंग सत्यापन",
+    "typeInvestDistribution": "निवेश वितरण",
+    "subject": "विषय",
+    "reason": "कारण",
+    "subjectUnknown": "अज्ञात विषय",
+    "typeFeeConfig": "शुल्क कॉन्फ़िगरेशन परिवर्तन",
+    "typeFundingInstructionsChange": "फंडिंग निर्देश परिवर्तन",
+    "typeRestaurantCreditApproval": "रेस्तरां क्रेडिट अनुमोदन",
+    "typeRestaurantPayoutConnect": "रेस्तरां भुगतान खाता कनेक्ट",
+    "typeRestaurantPayoutDisconnect": "रेस्तरां भुगतान खाता डिस्कनेक्ट"
   },
   "adminOrderFilters": {
     "searchOrders": "ऑर्डर खोजें",
@@ -59260,5 +59270,17 @@
     "privacyLink": "देखें कि हम आपके ईमेल को कैसे संभालते हैं।",
     "success": "धन्यवाद, आप सूची में हैं।",
     "errorGeneric": "सदस्यता नहीं ली जा सकी। कृपया फिर से प्रयास करें।"
+  },
+  "adminNavGroups": {
+    "overview": "अवलोकन",
+    "people": "लोग",
+    "work": "काम",
+    "support": "सहायता",
+    "trust": "विश्वास और सुरक्षा",
+    "money": "धन",
+    "growth": "विकास",
+    "operations": "संचालन",
+    "learn": "सीखें",
+    "platform": "प्लेटफ़ॉर्म"
   }
 }

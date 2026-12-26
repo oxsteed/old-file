@@ -41811,7 +41811,17 @@
     "typeMarketplaceRefund": "Pazaryeri iadesi",
     "typeDisputeRefund": "Anlaşmazlık iadesi",
     "typeRestaurantPayout": "Restoran ödemesi",
-    "typeAffiliatePayout": "Satış ortağı ödemesi"
+    "typeAffiliatePayout": "Satış ortağı ödemesi",
+    "typeRestaurantCreditFundingVerify": "Restoran kredi fonlaması doğrulaması",
+    "typeInvestDistribution": "Yatırım dağıtımı",
+    "subject": "Konu",
+    "reason": "Neden",
+    "subjectUnknown": "Bilinmeyen konu",
+    "typeFeeConfig": "Ücret yapılandırması değişikliği",
+    "typeFundingInstructionsChange": "Fonlama talimatları değişikliği",
+    "typeRestaurantCreditApproval": "Restoran kredi onayı",
+    "typeRestaurantPayoutConnect": "Restoran ödeme hesabı bağlama",
+    "typeRestaurantPayoutDisconnect": "Restoran ödeme hesabı bağlantısını kesme"
   },
   "adminOrderFilters": {
     "searchOrders": "Sipariş Ara",
@@ -59285,5 +59295,17 @@
     "privacyLink": "E-postanızı nasıl işlediğimizi görün.",
     "success": "Teşekkürler, listeye eklendiniz.",
     "errorGeneric": "Abone olunamadı. Lütfen tekrar deneyin."
+  },
+  "adminNavGroups": {
+    "overview": "Genel Bakış",
+    "people": "Kişiler",
+    "work": "İş",
+    "support": "Destek",
+    "trust": "Güven ve Güvenlik",
+    "money": "Para",
+    "growth": "Büyüme",
+    "operations": "Operasyonlar",
+    "learn": "Öğrenme",
+    "platform": "Platform"
   }
 }

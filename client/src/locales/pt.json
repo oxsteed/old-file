@@ -41791,7 +41791,17 @@
     "typeMarketplaceRefund": "Reembolso do marketplace",
     "typeDisputeRefund": "Reembolso de disputa",
     "typeRestaurantPayout": "Pagamento ao restaurante",
-    "typeAffiliatePayout": "Pagamento de afiliado"
+    "typeAffiliatePayout": "Pagamento de afiliado",
+    "typeRestaurantCreditFundingVerify": "Verificação de financiamento de crédito do restaurante",
+    "typeInvestDistribution": "Distribuição do Invest",
+    "subject": "Assunto",
+    "reason": "Motivo",
+    "subjectUnknown": "Assunto desconhecido",
+    "typeFeeConfig": "Alteração na configuração de taxas",
+    "typeFundingInstructionsChange": "Alteração nas instruções de financiamento",
+    "typeRestaurantCreditApproval": "Aprovação de crédito do restaurante",
+    "typeRestaurantPayoutConnect": "Conexão da conta de pagamento do restaurante",
+    "typeRestaurantPayoutDisconnect": "Desconexão da conta de pagamento do restaurante"
   },
   "adminOrderFilters": {
     "searchOrders": "Buscar pedidos",
@@ -59260,5 +59270,17 @@
     "privacyLink": "Veja como tratamos seu e-mail.",
     "success": "Obrigado, você está na lista.",
     "errorGeneric": "Não foi possível inscrever. Tente novamente."
+  },
+  "adminNavGroups": {
+    "overview": "Visão geral",
+    "people": "Pessoas",
+    "work": "Trabalho",
+    "support": "Suporte",
+    "trust": "Confiança e segurança",
+    "money": "Dinheiro",
+    "growth": "Crescimento",
+    "operations": "Operações",
+    "learn": "Aprender",
+    "platform": "Plataforma"
   }
 }

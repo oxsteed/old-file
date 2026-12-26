@@ -41791,7 +41791,17 @@
     "typeMarketplaceRefund": "Hoàn tiền Marketplace",
     "typeDisputeRefund": "Hoàn tiền tranh chấp",
     "typeRestaurantPayout": "Chi trả cho nhà hàng",
-    "typeAffiliatePayout": "Thanh toán cho đối tác liên kết"
+    "typeAffiliatePayout": "Thanh toán cho đối tác liên kết",
+    "typeRestaurantCreditFundingVerify": "Xác minh cấp vốn Credit nhà hàng",
+    "typeInvestDistribution": "Phân phối Invest",
+    "subject": "Đối tượng",
+    "reason": "Lý do",
+    "subjectUnknown": "Đối tượng không xác định",
+    "typeFeeConfig": "Thay đổi cấu hình phí",
+    "typeFundingInstructionsChange": "Thay đổi hướng dẫn cấp vốn",
+    "typeRestaurantCreditApproval": "Phê duyệt Credit nhà hàng",
+    "typeRestaurantPayoutConnect": "Kết nối tài khoản chi trả nhà hàng",
+    "typeRestaurantPayoutDisconnect": "Ngắt kết nối tài khoản chi trả nhà hàng"
   },
   "adminOrderFilters": {
     "searchOrders": "Tìm kiếm đơn hàng",
@@ -59260,5 +59270,17 @@
     "privacyLink": "Xem cách chúng tôi xử lý email của bạn.",
     "success": "Cảm ơn bạn, bạn đã có trong danh sách.",
     "errorGeneric": "Không thể đăng ký. Vui lòng thử lại."
+  },
+  "adminNavGroups": {
+    "overview": "Tổng quan",
+    "people": "Mọi người",
+    "work": "Công việc",
+    "support": "Hỗ trợ",
+    "trust": "Tin cậy và an toàn",
+    "money": "Tiền",
+    "growth": "Tăng trưởng",
+    "operations": "Vận hành",
+    "learn": "Học tập",
+    "platform": "Nền tảng"
   }
 }

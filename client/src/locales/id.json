@@ -41811,7 +41811,17 @@
     "typeMarketplaceRefund": "Pengembalian dana marketplace",
     "typeDisputeRefund": "Pengembalian dana sengketa",
     "typeRestaurantPayout": "Pembayaran restoran",
-    "typeAffiliatePayout": "Pembayaran afiliasi"
+    "typeAffiliatePayout": "Pembayaran afiliasi",
+    "typeRestaurantCreditFundingVerify": "Verifikasi pendanaan kredit restoran",
+    "typeInvestDistribution": "Distribusi investasi",
+    "subject": "Subjek",
+    "reason": "Alasan",
+    "subjectUnknown": "Subjek tidak diketahui",
+    "typeFeeConfig": "Perubahan konfigurasi biaya",
+    "typeFundingInstructionsChange": "Perubahan instruksi pendanaan",
+    "typeRestaurantCreditApproval": "Persetujuan kredit restoran",
+    "typeRestaurantPayoutConnect": "Penghubungan akun pembayaran restoran",
+    "typeRestaurantPayoutDisconnect": "Pemutusan akun pembayaran restoran"
   },
   "adminOrderFilters": {
     "searchOrders": "Cari Pesanan",
@@ -59285,5 +59295,17 @@
     "privacyLink": "Lihat cara kami menangani email Anda.",
     "success": "Terima kasih, Anda sudah masuk daftar.",
     "errorGeneric": "Tidak dapat berlangganan. Silakan coba lagi."
+  },
+  "adminNavGroups": {
+    "overview": "Ringkasan",
+    "people": "Orang",
+    "work": "Pekerjaan",
+    "support": "Dukungan",
+    "trust": "Kepercayaan dan Keselamatan",
+    "money": "Keuangan",
+    "growth": "Pertumbuhan",
+    "operations": "Operasi",
+    "learn": "Learn",
+    "platform": "Platform"
   }
 }

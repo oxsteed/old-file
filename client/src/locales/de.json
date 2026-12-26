@@ -41810,7 +41810,17 @@
     "typeMarketplaceRefund": "Marktplatzrückerstattung",
     "typeDisputeRefund": "Rückerstattung bei Streitigkeit",
     "typeRestaurantPayout": "Restaurantauszahlung",
-    "typeAffiliatePayout": "Affiliate-Auszahlung"
+    "typeAffiliatePayout": "Affiliate-Auszahlung",
+    "typeRestaurantCreditFundingVerify": "Verifizierung der Restaurant-Credit-Finanzierung",
+    "typeInvestDistribution": "Invest-Ausschüttung",
+    "subject": "Betreff",
+    "reason": "Grund",
+    "subjectUnknown": "Unbekannter Betreff",
+    "typeFeeConfig": "Änderung der Gebührenkonfiguration",
+    "typeFundingInstructionsChange": "Änderung der Finanzierungsanweisungen",
+    "typeRestaurantCreditApproval": "Genehmigung von Restaurant-Credit",
+    "typeRestaurantPayoutConnect": "Auszahlungskonto des Restaurants verbinden",
+    "typeRestaurantPayoutDisconnect": "Auszahlungskonto des Restaurants trennen"
   },
   "adminOrderFilters": {
     "searchOrders": "Bestellungen suchen",
@@ -59284,5 +59294,17 @@
     "privacyLink": "Erfahren Sie, wie wir mit Ihrer E-Mail umgehen.",
     "success": "Danke, Sie sind auf der Liste.",
     "errorGeneric": "Abonnement nicht möglich. Bitte versuchen Sie es erneut."
+  },
+  "adminNavGroups": {
+    "overview": "Übersicht",
+    "people": "Personen",
+    "work": "Arbeit",
+    "support": "Support",
+    "trust": "Vertrauen und Sicherheit",
+    "money": "Geld",
+    "growth": "Wachstum",
+    "operations": "Betrieb",
+    "learn": "Lernen",
+    "platform": "Plattform"
   }
 }
