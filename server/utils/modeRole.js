@@ -13,6 +13,7 @@
 'use strict';
 
 const crypto = require('crypto');
+const { userContactRead: contactRead, authUserProjection } = require('../security/userContactRead');
 const tokenRevocationService = require('../services/tokenRevocationService');
 
 // ── Mode → DB role mapping ───────────────────────────────────────────────────
@@ -182,7 +183,7 @@ async function applyModeSwitch(client, userId, newMode) {
   // Re-fetch joined with helper_profiles + primary business so the response
   // shape matches what formatAuthUser expects.
   const { rows } = await client.query(
-    `SELECT u.*, b.business_name, hp.is_listed
+    `SELECT ${authUserProjection('u')}, b.business_name, hp.is_listed
        FROM users u
        LEFT JOIN businesses b
               ON b.user_id = u.id AND b.is_primary = TRUE
@@ -191,7 +192,7 @@ async function applyModeSwitch(client, userId, newMode) {
       WHERE u.id = $1`,
     [userId],
   );
-  return rows[0] || null;
+  return contactRead.hydrate(rows[0], ['email', 'phone']) || null;
 }
 
 /**

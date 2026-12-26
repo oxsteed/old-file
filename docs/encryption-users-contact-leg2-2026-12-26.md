@@ -1,0 +1,76 @@
+# User contact encryption read migration (leg 2), checkpoint 1
+
+**NOT activated, NOT complete. No production sweep performed or validated.**
+
+Leg 1 is writer-complete for canonical `users.email` and `users.phone`.
+The first staged read batch changes the existing password auth, refresh, OTP,
+registration/email collision checks, email-change, profile and session-auth
+queries to an explicit two-mode source-level selector and hydration helper.
+No runtime environment flag enables encrypted reads. The checked-in activation
+constant remains false. Legacy query and normalization behavior is retained
+until a distinct reviewed release after the owner approves actual evidence.
+The strict mode only reads ciphertext/index pairs and verifies current HMAC
+and v2 AAD authentication against the owning row ID; it cannot guess from
+plaintext, return ciphertext or use another user's row. Active email is required;
+phone may be unset. Deleted rows are excluded from private lookup. Strict SMS
+requires the actual last verified phone_number to match canonical phone and
+phone_verified; otherwise OTP uses the account email, never caller phone.
+
+## Review inventory and limitations
+
+`encryption-users-contact-leg2-review-inventory.json` is a conservative
+source-review queue of direct SQL users table references and literal dynamic
+users identifiers, including files without contact hints. The regression test
+requires every matching runtime file to have an explicit disposition; no file
+is silently marked migrated from a regex hit. The inventory is **not** a SQL
+parser, proof that every alias has been resolved, or evidence a file is safe
+merely because no hint matched. Review remaining indirect DTOs, query builders,
+SQL views/functions, operational scripts, jobs/workers, and joins separately.
+
+Batch 1: `controllers/authController.js`, `middleware/auth.js`,
+`utils/modeRole.js`. Other auth paths (passkeys, mobile, logistics internal
+access, staff/SSO, account recovery) and notification workers/services are
+pending. Existing JWT email claim and legitimate authenticated contact DTOs
+remain part of their wire contract; this does not remove email from tokens or
+all private metadata elsewhere. No change to phone_number / phone_e164
+storage, active uniqueness, writer dual-write, deletion, or registry debt.
+
+## Activation requirements (separate reviewed source release)
+
+1. All runtime/SQL/operational/indirect readers reviewed and migrated with
+   route scopes, exact equality/canonical versus verified phone and explicit
+   decisions for partial search, joins, existence, deleted identities and
+   sensitive DTOs. Static inventory alone does not prove coverage.
+2. On the actual current production database, owner-authorized non-dry-run
+   sweeper completion, persisted run ID, zero active nonempty contact missing
+   ciphertext/index, zero errors and complete coverage. Existing dry-run and
+   missing-only count are insufficient. `recordRun` may fail; no null ID proof.
+3. Full consistent-snapshot integrity audit authenticating **every** active
+   ciphertext with users.id and proper column/purpose, comparing decrypted
+   canonical value with normalized legacy value and stored HMAC with current
+   key, and checking null consistency, required email, actual count coverage.
+   The pure `auditUserContactRows` helper is not a production verifier, proof
+   issuer or sweep; it returns counts only. A production verifier must bind
+   proof to actual DB snapshot, environment, stable key identity, current
+   writer revision and concurrency handling, and must never log raw data.
+4. If dedicated index key changes, existing non-null HMACs must be rebuilt
+   through a separately authorized reindex operation. Missing-only sweeper
+   does not repair old non-null indexes. Check strict lookup key continuity at
+   activation/startup; an index miss cannot distinguish absent user from a
+   stale index without the full inventory proof. No unreviewed key rotation.
+5. Explicit owner decision on verified evidence, separate reviewed release
+   and rollback plan before changing the hard-disabled source gate. No
+   plaintext drop, migration 3 or production execution in this checkpoint.
+
+## Checkpoint 1 evidence
+
+- Conservative inventory: 540 candidate runtime files, 311 with contact hints,
+  398 wildcard hints; 534 unreviewed, three staged auth files and three
+  contact helper/audit-only files. The true reader count is not yet known.
+- Focused unit and real Express route tests use synthetic keys/contacts and
+  mocked DB, email and SMS. No DB or provider calls outside mocks.
+- Legacy and strict suites: 10/10 suites, 95/95 tests passed after staged
+  MFA pre-mint integrity ordering; subsequent exact strict route test suite
+  6/6 passed including authenticated `/api/auth/me` no metadata and deleted
+  account exclusion (96 focused cases total). No production DB, real mail/SMS,
+  whole deployment, production proof or full regression claimed.

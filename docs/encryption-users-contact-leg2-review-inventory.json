@@ -1,0 +1,2702 @@
+{
+  "analytics/helperEarnings.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "analytics/promotionLinkAnalytics.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "analytics/regionGeoSourceSwitch.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "analytics/regionScope.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "bootstrap/realtime.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/PayoutController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/accessControlController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/adminConsultingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminFeaturedPlacementController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/adminLenderController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/adminMessageController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminOrdersController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminPermissionController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminRegionController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/adminSearchController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminSelfSettingsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/adminSessionAllowlistController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/affiliatePayoutsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/agentCreditAdjustmentController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/agentOnboardingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/allPhasesConsultingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/apiProductsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/appointmentController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/authController.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/availabilityController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/beautyOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/bidController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/bookingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/bookingRecipientController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessAccessCodesController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/businessAppointmentsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessCalendarController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessClientsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessConversationAssignmentController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/businessHealthAlertsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessInvoiceController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessLaunchController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessLaunchNotesController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessMembersController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessMessagingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessModerationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessPackagesController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessProfileImageController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/businessReviewManagementController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessServicesController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessSkillsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/businessStaffScheduleController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessTeamController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/businessWaitlistController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/calendarNotificationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/careers/adminController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/careers/employerController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/ccpaController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/chatBookingRequestsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/chatController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/chatQuotesController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantChangeController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantCloseoutController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantConfidentialityController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantDeliverableController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantNetworkController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantPracticeController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/consultantSchedulingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/continuityOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/conversationAssignmentController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/conversationMessageController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/conversationsAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/corporateRolesController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/creativeOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/creditKioskCashierController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/customer360Controller.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/customer360WorkspaceController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/deliveryTrackingOpsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/diditController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/directController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/discoverController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/disputeAppealController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/disputeController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/enforcementController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/enforcementPolicyController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/escalationPoliciesController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/feeConfigController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/foodController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/foodWalletController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/franchiseController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/franchiseTerritoryController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/fraudCaseController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/guestChatController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/helperAvailabilityController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/helperRegistrationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/helpersController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/householdController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/internalWorkspacesController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/investigationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/investorController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/investorReportingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/invoiceController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/jobController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/leadController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/learnController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/learnerAssessmentController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/learnerController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/learnerMentoringController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/learnerPortfolioController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/legalDocumentsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/lifeDashboardController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/localDeliveryController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/logisticsAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/logisticsInternalAccessController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/logisticsRefundsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/logisticsWarehouseController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/loyaltyTiersController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mainAppController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/maintenanceRequestController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/marketplaceProductsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mediaAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mediaAssetController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/mediaController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mediaCreatorController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mediaCreatorWorkAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mediaVerificationAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/mediaVerificationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/messageComposerController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/messageController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/messageSearchController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/mobileController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/moderationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/monitoringController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/msgMoneyController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/msgTrustController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/oneTruthController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/opsIntegrationsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/ordersController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/oxsteedCreditController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/oxsteedCreditTopupController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/passkeyController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/paymentController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/paymentDisputeAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/paymentsAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/performanceAnalyticsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/plannedNeedsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/professionalOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/profileVisibilityApprovalsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/profileVisibilityController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/propertyOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/queueController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/quoteRequestsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/receiptsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/recommendationController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/referralController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/reportingController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reputationController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/restaurantAppFlowController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantAuditsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantComplianceController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantCreditAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantHostingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantInventoryController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantInventoryOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantKioskController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/restaurantLocationAccessController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/restaurantMediaController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantMediaVideoController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "controllers/restaurantPayoutController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantRunnerController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantStaffDocumentsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/restaurantSupportController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantTeamCommsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/restaurantTrainingController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reviewController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reviewModerationController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/reviewsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/runnerIndependentController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/safetyController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/satisfactionSurveyController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/sharedCartsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/shoppingCartsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/siteVisitController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/skillBasedRoutingController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/slaMetricsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/smsNotificationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/subscriptionController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/superAdminController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/superAdminUserController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportAgentPortalController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportAgentsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportCallbackController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportChatController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportConversationsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/supportFollowUpReminderController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportQualityController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/supportRoutingController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/templateController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/toolBookingsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/toolRentalDisputesController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/toolReviewsController.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "controllers/tradesOperationsController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/twoFactorController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/userPasskeyController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/userReportController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/verificationController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/vortexController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "controllers/webhookController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "controllers/workforceController.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "growth/access.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "growth/ageVerification/index.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "growth/campaigns.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/gate.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/geo/clusters.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/policyNotice.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "growth/propensity.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/recommend/produce.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "growth/rollups/domain.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "growth/segments/compile.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/careersJobs.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/consultingNoShowFollowup.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/consultingPostSessionFollowup.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/customer360Alerts.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/customer360Upgrades.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/customerReengagementJob.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/directCalendarReminders.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/emailDigestBatch.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/franchiseStandardReminders.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "jobs/growthNightlyRollups.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/guestChatSessionTimeout.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/metricSnapshots.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/metricThresholdAlerts.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/offerCampaignDelivery.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/plannedNeedsScheduler.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "jobs/policyNoticeDelivery.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/restaurantRetentionJob.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "jobs/scheduledDeletionJob.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "jobs/weeklySummary.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "middleware/adminAuth.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/auth.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/checkRestrictions.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/connectorAuth.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/enforceBookingRules.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "middleware/lenderMoneyGate.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/prerenderHelperProfile.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "middleware/regionAuth.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireFreshAuth.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireLogisticsAccess.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireSensitiveReauth.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "middleware/requireUserTotpStepUp.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "models/bidModel.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/disputeModel.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/jobModel.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/mainAppContractsModel.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "models/reviewModel.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "models/userModel.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "realtime/chatNamespace.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "realtime/messageCalls.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/auditRequests.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/entities.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/growthInsights.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/helperProfile.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "routes/helperQuotes.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/invoices.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/legalDocuments.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/messages.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "routes/partners.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "routes/priceGuidance.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/privacy.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "routes/qrPayments.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "routes/settlementStatementArchive.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/sitemap.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/statementAdmin.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/statementArchive.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/statementInvestigation.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/support.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/tax.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/toolRentals.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "routes/upload.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "routes/users.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "security/bearerTokens.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/contactFields.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/userContactRead.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "security/userContactReadAudit.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/accessAreas.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/accessService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/activation.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/access/backfill.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/businessGate.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/access/countryAccessService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/evidence.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/access/featureAccessService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/featureRegistry.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/grantChanges.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/identitySummary.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/informationRounds.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/inviteIdentityGate.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/access/operationsReports.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/outboxWorker.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/pilotGrants.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/access/policyManagement.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/reviewService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/sectorAccessService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/access/verifiedCountry.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/accountDeletionGuard.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/adminAccountLifecycle.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/adminAccountRequestService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/adminDiditStalledService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/adminGrantFanout.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/adminPhoneVerificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/affiliateAntiFraudService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateEarningsHistory.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateProgramReadiness.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/affiliateReferralLinks.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateSupplierCatalog.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/affiliateSupplierOrders.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/affiliateSupplierReturns.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/auditService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/bookingRecipientService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/bookingRequestLifecycle.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/broadcastDeliveryService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessAuditLog.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessConversationSync.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/businessCustomer360.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessInvoicePaymentReminderWorker.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/businessInvoiceStripeConnectService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessMembershipExpiry.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/adminQueueNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/businessOwner/continuityService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/expansionService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/financeService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/launchService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/listingClaimService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessOwner/oversightService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/performanceService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/policyService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workCommsService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workJobsService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workLeaveService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workOutcomesService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessOwner/workStartService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/businessPublicOwner.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/businessRoleTemplates.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/businessTeamReadiness.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/cancellationFeeService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/ageGate.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/applications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/fairness.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/marketplace/candidates.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/delivery.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/employers.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/preferences.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/careers/marketplace/resume.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/scheduling.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/marketplace/seeker.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/notify.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/careers/onboardingRun.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/careers/openings.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/careers/profileFacts.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/careers/searchExtras.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/careers/talent.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/ccpaErasureService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/chargebackEvidenceService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/complianceCaseService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/consultantCutService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/consultantEligibility.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/consultantPayoutService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/consultantSessionPayoutService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/contactMaskingService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/countryAccessService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditBonusNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditCashoutService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCircleNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditCompliance/accessReviewService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/amlRules.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/creditCooling.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/disputeSlaService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/dormancyService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/kycRequirementsService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/notices.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/creditCompliance/reportPackService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/sarService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/starterLimits.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCompliance/windDownService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditCustomerDiditGate.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/creditLegsService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditPayoutDestinationService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/creditStatementService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/creditStationsService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Anomalies.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Health.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Inbox.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Lifecycle.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Links.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Playbooks.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/customer360Queues.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Summaries.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/customer360Workspace.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/deliveryDriverApprovalService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/deliveryPayoutAdjustmentService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/deliveryPhoneRelayService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/deliveryReceiptPdf.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/deliveryTrackingService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/deliveryWeeklyReportService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/digestDelivery.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/directSlotEngine.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/dualApprovalService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/encryptionRotationSweeper.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/equipmentOperations.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/guestProfileChatVerification.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperAvailabilityService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/helperBusinessTransitionService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/helperContext.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperJobSupportService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/helperOnboarding.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperQuoteNegotiation.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/helperRepeatCustomerService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/helperReputationService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/helperWorkService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/householdDelegationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/identityVerificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/incidentAlertService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/incidentStore.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/invest/investApi.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/investigationAccessService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/investorInvitationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/jobEditService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/jobExceptionService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/jobQuoteBridge.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/learnVideoReviewAlerts.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/learnerAssessment.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerCloseAccess.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/learnerCohorts.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerMentoring.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerOpportunities.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerPath.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerPortfolio.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/learnerReminderWorker.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/learnerTraining.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/learnerTransition.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/lender/adminOverviewService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/lender/bankLinkService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/lender/inviteService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/lender/notifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/localDeliveryDispatchService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/localDeliveryEventWorker.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/localEconomyNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/localEconomyService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/loginAlertService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/logisticsAuditService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/logisticsRefundPorts.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/logisticsRefundService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/matchService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaCreatorNotificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/mediaDraftAttachments.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/mediaEntityVisibility.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaFeedContext.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaPublisherPolicy.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/mediaSafetyPolicy.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/modePlatformApprovalService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/moneyMovementExecutors.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/msgNotifyService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/notificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/notificationTemplates.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/orderNotificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditAdminService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditCardRecovery.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditCardSecurity.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditCardService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditParticipantService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditTopupService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/oxsteedCreditWithdrawalService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedLogisticsService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/oxsteedVerifyService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/pageVisibility.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/paymentRails/index.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/paymentRails/stripeRail.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/pooledOrderService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/privacyRetentionService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/profileSlugResolver.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/profileVisibilityNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/propertyManager/portfolioService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/propertyManager/upkeepService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/propertyManager/workService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/provisioningNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/purchaseOrderService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/queueClosure.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/recurringProcurementService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantBreakAttestation.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantCreditDeriskService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantErasureNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/restaurantLaborBorrowService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantLoyaltyCampaignService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantPayrollService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantPersona/ownerService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantPersona/teamService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantPortalSchedulePay.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantPunchCloseout.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantRetentionService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantScheduledReports.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/restaurantTemperatureService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/restaurantTrainingLifecycle.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/reviewCaseAssignmentNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/reviewCaseResponseNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/runnerActor.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/safetySOSService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/sanctionsScreeningService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/scheduleForecast.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/scheduledMessageDelivery.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/scopeModel.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/serviceAccountCredentials.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/settlementStatementService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/signupProvisioningService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/smsNotificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/sourcingService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/statementAmendmentService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/statementCenterService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/statementEntryAnnotationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/statementIssuanceService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/statementSnapshotService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/stepupChallengeService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/storageCleanupService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/superAdminLifecycleNotifications.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportAccountSnapshot.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/supportAreaService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/supportCaseLifecycleService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/supportChatActions.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/supportChatNudges.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportNotificationService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "services/supportRoutingService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/supportWaitService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/userFinancialContextService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "services/userInvoicesService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "services/warehouseService.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": true
+  },
+  "services/websocketService.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "utils/disputeView.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": true
+  },
+  "utils/modeRole.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "utils/profileSlug.js": {
+    "status": "unreviewed",
+    "contactHint": true,
+    "wildcardHint": false
+  },
+  "utils/socketAuthValidator.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "utils/suspension.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  },
+  "utils/transaction.js": {
+    "status": "unreviewed",
+    "contactHint": false,
+    "wildcardHint": false
+  }
+}
