@@ -78,7 +78,10 @@ async function fixture() {
       plugin.onLoad({ filter: /.*/, namespace: 'fixture' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
     } }],
   });
-  const css = ['pages/food/StatementCenterPage.css', 'pages/food/CreditStatementsPage.css', 'pages/food/StatementArchivePage.css']
+  const index = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const themes = [index.match(/:root\s*\{[^}]*\}/)?.[0], index.match(/html:not\(\.dark\),\s*\[data-theme="light"\]\s*\{[^}]*\}/)?.[0]].join('\n');
+  assert.ok(themes.includes('--font-body:'));
+  const css = ['pages/food/StatementCenterPage.css', 'pages/food/CreditStatementsPage.css', 'pages/food/StatementArchivePage.css','styles/FoodExperience.css','styles/FoodFinanceExperience.css','pages/food/StatementFinanceExperience.css']
     .map(file => fs.readFileSync(path.join(root, 'src', file), 'utf8')).join('\n');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'text/javascript'); res.end(bundled.outputFiles[0].contents); return; }
@@ -87,7 +90,7 @@ async function fixture() {
     const catalog = JSON.parse(fs.readFileSync(path.join(root, 'src/i18n/locales', lang, 'credit.json'), 'utf8'));
     const products = params.get('customer') ? { oxsteedCredit: allProducts.oxsteedCredit } : allProducts;
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end(`<html lang="${lang}" data-theme="${params.get('theme') || 'light'}"><head><style>*{box-sizing:border-box}body{margin:0;font-family:Arial}${css}</style></head><body><div id="root"></div><script>window.catalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};window.products=${JSON.stringify(products)};window.requests=[];</script><script src="/app.js"></script></body></html>`);
+    res.end(`<html lang="${lang}" class="${params.get('theme') === 'dark' ? 'dark' : ''}" data-theme="${params.get('theme') || 'light'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${themes}*{box-sizing:border-box}body{margin:0;font-family:var(--font-body)}${css}</style></head><body><div id="root"></div><script>window.catalog=${JSON.stringify(catalog).replace(/</g, '\\u003c')};window.products=${JSON.stringify(products)};window.requests=[];</script><script src="/app.js"></script></body></html>`);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch({ headless: true, channel: 'chrome' });

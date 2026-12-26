@@ -1,4 +1,21 @@
 {
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
+    "accountingEmpty": "No records have been returned yet.",
+    "approvalUnavailable": "Credit approval or funding policy could not be verified. Refresh to check the current state.",
+    "reconciliation": "Location reconciliation",
+    "related": "Related operations",
+    "notes": "Finance notes",
+    "unknown": "Unavailable",
+    "loading": "Loading",
+    "notApplicable": "Not available yet",
+    "payable": "Partner payable balance",
+    "exposure": "Outstanding customer credit",
+    "reserve": "Prepaid credit reserve",
+    "wallet": "Available wallet earnings",
+    "summary": "Separate finance balances",
+    "title": "Restaurant finance"
+  },
   "writingAssistant": {"open": "Writing", "title": "Writing Assistant", "close": "Close writing assistant", "privacy": "Check spelling, grammar, punctuation and capitalization for free. Your text is checked only when you ask, is never stored, and is never used to train anything. Turn it on to start.", "privacyShort": "Text is never stored or used for training.", "enable": "Turn on writing help", "turnOff": "Turn off", "empty": "Write something first, then check it here.", "checking": "Checking your writing", "working": "Working on it", "noIssues": "No issues found. Nice writing.", "apply": "Fix", "applyAll": "Fix all", "rewrite": "Rewrite", "clarity": "Make clearer", "tone": "Tone", "applyTone": "Change tone", "translateTo": "Translate to", "translate": "Translate", "useThis": "Use this", "dismiss": "Dismiss", "error": "Writing help could not finish. Please try again.", "styleGuide": "Style guide", "styleGuideHint": "One term per line: word to avoid = word to use. Applied to every check.", "styleGuidePlaceholder": "cheap = affordable", "saveGuide": "Save style guide", "styleGuidePro": "Style guides with your own preferred terms are part of Pro and business accounts. Basic checking stays free.", "issues": {"spelling": "Spelling: {{original}} should be {{suggestion}}", "grammar": "Grammar: {{original}} should be {{suggestion}}", "punctuation": "Punctuation: fix {{original}}", "capitalization": "Capitalization: {{original}} should be {{suggestion}}", "repeatedWord": "Repeated word: {{original}}", "styleGuide": "Style guide: use {{suggestion}} instead of {{original}}"}, "tones": {"friendly": "Friendly", "professional": "Professional", "concise": "Concise", "confident": "Confident", "warm": "Warm"}, "locales": {"en": "English", "es": "Spanish", "fr": "French", "ht": "Haitian Creole", "ar": "Arabic"}, "surfaces": {"messages": "Messages", "listings": "Listings", "menus": "Menus", "support": "Support", "learn": "Learn", "profiles": "Profiles", "jobs": "Jobs", "other": "Other"}, "actions": {"check": "Check", "rewrite": "Rewrite", "tone": "Tone", "clarity": "Clarity", "translate": "Translation"}},
   "adminWritingAssistant": {"title": "Writing Assistant", "subtitle": "Free basic checking in five languages, with Ollama rewrite, tone, clarity and translation only while the model server is healthy.", "enabled": "Assistant is on", "disabled": "Assistant is off", "turnOn": "Turn on", "turnOff": "Turn off", "aiAvailable": "Ollama writing actions available", "aiUnavailable": "Ollama writing actions hidden (model server not verified healthy)", "window": "Last 30 days", "events": "Uses", "users": "People", "issues": "Issues found", "optedIn": "Opted in", "styleGuides": "Style guides", "bySurface": "By surface", "byAction": "By action", "byLocale": "By language", "privacyNote": "Counts only. Checked and rewritten text is never stored, so there is no user text to review here.", "loadError": "Writing Assistant data could not load.", "updated": "Writing Assistant setting saved.", "none": "No uses yet."},
   "franchiseApplicantDashboard": {"title": "Application status", "territory": "Territory"},

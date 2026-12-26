@@ -547,7 +547,7 @@
       "creditsOnly": "Kredi sèlman",
       "debitsOnly": "Debi sèlman",
       "direction": "Direksyon",
-      "invalidAmount": "Montan yo dwe nonb ak jiska de desimal.",
+      "invalidAmount": "Antre yon montan ki pa negatif, ak kantite chif desimal lajan sa a aksepte.",
       "matching": "{{count}} sou {{total}} tranzaksyon",
       "maxAmount": "Montan maksimòm",
       "minAmount": "Montan minimòm",

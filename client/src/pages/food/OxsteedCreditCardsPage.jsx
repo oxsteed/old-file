@@ -33,6 +33,10 @@ import { safeCreditErrorMessage } from '../../lib/creditErrors';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import './OxsteedCreditCardsPage.css';
 import './OxsteedCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import SectionLoadError from '../../components/SectionLoadError';
 
@@ -239,7 +243,7 @@ export default function OxsteedCreditCardsPage() {
     <>
       <PageMeta title={t('cards.metaTitle')} description={t('cards.metaDescription')} noIndex />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-cards">
         <div className="ox-credit-shell">
           <Link to="/oxsteed-credit" className="ox-credit-back"><ArrowLeft size={16} /> {t('cards.backToCredit')}</Link>
 

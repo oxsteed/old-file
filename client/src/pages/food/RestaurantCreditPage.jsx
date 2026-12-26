@@ -18,9 +18,9 @@ import {
   Send,
   ShieldCheck,
   Wallet,
-  X,
 } from 'lucide-react';
 import Navbar from '../../components/Navbar';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import Footer from '../../components/Footer';
 import PageMeta from '../../components/PageMeta';
 import {
@@ -45,6 +45,10 @@ import {
   uploadFoodWalletLoadProof,
 } from '../../api/food';
 import './RestaurantCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+import CreditExperienceModal from './CreditExperienceModal';
 import { parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
@@ -127,22 +131,7 @@ function WalletQr({ value }) {
   return <div ref={container} className="credit-qr" aria-label={t('restaurantWallet.paymentQrAria')} />;
 }
 
-function Modal({ title, subtitle, onClose, children }) {
-  const { t } = useTranslation('credit');
-  return (
-    <div className="credit-modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="credit-modal" role="dialog" aria-modal="true" aria-label={title}>
-        <button type="button" className="credit-modal-close" onClick={onClose} aria-label={t('restaurantWallet.close')}>
-          <X size={20} />
-        </button>
-        <p className="credit-eyebrow">{t('restaurantWallet.restaurantCredit')}</p>
-        <h2>{title}</h2>
-        {subtitle && <p className="credit-modal-subtitle">{subtitle}</p>}
-        {children}
-      </section>
-    </div>
-  );
-}
+const Modal = CreditExperienceModal;
 
 function EmptyState({ title, detail }) {
   return (
@@ -171,6 +160,9 @@ export default function RestaurantCreditPage() {
   const [disputeTarget, setDisputeTarget] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [loadedRestaurantId, setLoadedRestaurantId] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const selectedRequestRef = useRef(0);
 
   const selectedRestaurantId = requestedRestaurantId || wallets[0]?.restaurantId || null;
 
@@ -181,6 +173,8 @@ export default function RestaurantCreditPage() {
   }, []);
 
   const loadSelectedWallet = useCallback(async (restaurantId, { quiet = false } = {}) => {
+    const requestId = ++selectedRequestRef.current;
+    setLoadError(false);
     if (!restaurantId) {
       setWallet(null);
       setRestaurant(null);
@@ -203,17 +197,20 @@ export default function RestaurantCreditPage() {
         // it here would leave the load-policy gating dead.
         getRestaurantTopupEligibility(restaurantId).then((data) => (data?.eligibility ? { ...data.eligibility, loadOptions: data.loadOptions } : null)),
       ]);
+      if (requestId !== selectedRequestRef.current) return;
       setWallet(walletResult);
+      setLoadedRestaurantId(String(restaurantId));
       setTransfers(transferResult);
       setRequests(requestResult);
       setHolds(holdResult);
       setRestaurant(restaurantResult?.restaurant || restaurantResult || null);
       setTopupEligibility(topupEligibilityResult);
     } catch (error) {
+      if (requestId !== selectedRequestRef.current) return;
+      setLoadError(true);
       toast.error(safeCreditErrorMessage(error, t('restaurantWallet.loadFailed')));
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestId === selectedRequestRef.current) { setLoading(false); setRefreshing(false); }
     }
   }, [t]);
 
@@ -232,6 +229,7 @@ export default function RestaurantCreditPage() {
       .catch((error) => {
         if (active) {
           setLoading(false);
+          setLoadError(true);
           toast.error(safeCreditErrorMessage(error, t('restaurantWallet.walletsLoadFailed')));
         }
       });
@@ -239,10 +237,17 @@ export default function RestaurantCreditPage() {
   }, [loadWallets, requestedRestaurantId, setSearchParams, t]);
 
   useEffect(() => {
+    setModal(null);
+    setDisputeTarget(null);
+  }, [selectedRestaurantId]);
+
+  useEffect(() => {
     if (selectedRestaurantId) loadSelectedWallet(selectedRestaurantId);
+    return () => { selectedRequestRef.current += 1; };
   }, [loadSelectedWallet, selectedRestaurantId]);
 
-  const displayName = wallet?.restaurantName || restaurant?.display_name || restaurant?.displayName || 'Restaurant';
+  const selectedLoaded = Boolean(selectedRestaurantId && loadedRestaurantId === String(selectedRestaurantId));
+  const displayName = (selectedLoaded && !loadError ? (wallet?.restaurantName || restaurant?.display_name || restaurant?.displayName) : null) || wallets.find((entry) => String(entry.restaurantId) === String(selectedRestaurantId))?.restaurantName || t('restaurantWallet.restaurant');
   const currency = wallet?.currencyCode || restaurant?.currency_code || restaurant?.currencyCode || 'USD';
   const reservedCents = Number(wallet?.reservedCents || 0);
   const availableCents = walletAvailableCents(wallet);
@@ -291,19 +296,21 @@ export default function RestaurantCreditPage() {
   };
 
   return (
-    <div className="credit-page-shell">
+    <div className="credit-page-shell cc-restaurant-shell">
       <PageMeta title={t('restaurantWallet.title')} description={t('restaurantWallet.description')} />
       <Navbar />
-      <main className="credit-page">
+      <main className="credit-page food-experience food-experience--finance cc-experience cc-restaurant">
         <header className="credit-hero">
           <div>
             <Link to="/restaurants" className="credit-back"><ArrowLeft size={16} /> {t('restaurantWallet.back')}</Link>
             <p className="credit-eyebrow">{t('restaurantWallet.eyebrow')}</p>
-            <h1>{t('restaurantWallet.title')}</h1>
+            <TenantIdentity name={selectedRestaurantId ? (selectedLoaded || wallets.some((entry) => String(entry.restaurantId) === String(selectedRestaurantId)) ? displayName : null) : null}
+              logoUrl={selectedLoaded && !loadError ? restaurant?.logo_url || restaurant?.logoUrl : null}
+              workspaceLabel={t('restaurantWallet.title')} size="lg" />
             <p>{t('restaurantWallet.scopeDescription')}</p>
           </div>
           <div className="credit-hero-actions">
-            <Link to={selectedRestaurantId ? `/statements?statementRecord=restaurantCredit&restaurantId=${encodeURIComponent(selectedRestaurantId)}&currency=${encodeURIComponent(currency)}` : '/statements?statementRecord=restaurantCredit'} className="credit-icon-button">{t('statements.link')}</Link>
+            <Link to={selectedLoaded && !loadError ? `/statements?statementRecord=restaurantCredit&restaurantId=${encodeURIComponent(selectedRestaurantId)}&currency=${encodeURIComponent(currency)}` : '/statements?statementRecord=restaurantCredit'} className="credit-icon-button">{t('statements.link')}</Link>
             <Link to="/oxsteed-credit" className="credit-icon-button">{t('creditProductName')}</Link>
             <Link to="/credit/apply" className="credit-icon-button">{t('creditApplyTitle')}</Link>
             {wallets.length > 0 && (
@@ -330,8 +337,10 @@ export default function RestaurantCreditPage() {
           <Link to="/how-it-works/food">{guideT('experienceGuides.areas.food.title', { defaultValue: 'Local Food Directory' })}</Link>
         </nav>
 
-        {loading ? (
-          <div className="credit-loading"><RefreshCw className="credit-spin" /> {t('restaurantWallet.loading')}</div>
+        {loadError ? (
+          <section className="food-finance-panel" role="alert"><p>{t('restaurantWallet.loadFailed')}</p><button type="button" className="credit-icon-button" onClick={() => selectedRestaurantId ? loadSelectedWallet(selectedRestaurantId) : loadWallets().then(() => setLoadError(false)).catch(() => setLoadError(true))}>{t('retry')}</button></section>
+        ) : loading || refreshing || (selectedRestaurantId && !selectedLoaded) ? (
+          <div className="credit-loading" role="status"><RefreshCw className="credit-spin" /> {t('restaurantWallet.loading')}</div>
         ) : !selectedRestaurantId ? (
           <EmptyState title={t('restaurantWallet.noSelected')} detail={t('restaurantWallet.noSelectedDetail')} />
         ) : (
@@ -340,13 +349,12 @@ export default function RestaurantCreditPage() {
               <div className="credit-balance-heading">
                 <div className="credit-restaurant-mark"><Wallet size={26} /></div>
                 <div>
-                  <span>{displayName}</span>
+                  <span>{t('restaurantWallet.available')} · {currency}</span>
                   <strong>{wallet ? formatFoodMoney(availableCents, currency) : formatFoodMoney(0, currency)}</strong>
-                  <small>{t('restaurantWallet.available')}</small>
                 </div>
                 <span className={`credit-status credit-status-${wallet?.status || 'new'}`}>{wallet?.status ? localizeStatus(t, wallet.status) : t('restaurantWallet.noWallet')}</span>
               </div>
-              {reservedCents > 0 && (
+              {wallet && (
                 <div className="credit-balance-reserved">
                   <Clock3 size={16} /> {t('restaurantWallet.reservedMessage', { amount: formatFoodMoney(reservedCents, currency) })}
                 </div>
@@ -433,14 +441,15 @@ export default function RestaurantCreditPage() {
             </section>
           </>
         )}
+        <PoweredByOxSteed className="cc-powered" />
       </main>
       <Footer />
 
-      {modal === 'pay' && <PaymentModal wallet={wallet} onClose={() => setModal(null)} onChanged={refresh} />}
-      {modal === 'transfer' && <TransferModal wallet={wallet} onClose={() => setModal(null)} onChanged={refresh} />}
-      {modal === 'request' && <CreditRequestModal restaurantId={selectedRestaurantId} restaurantName={displayName} currency={currency} onClose={() => setModal(null)} onChanged={refresh} />}
-      {disputeTarget && <DisputeModal request={disputeTarget} restaurantId={selectedRestaurantId} currency={currency} onClose={() => setDisputeTarget(null)} onChanged={refresh} />}
-      {modal === 'topup' && <TopupModal restaurantId={selectedRestaurantId} restaurantName={displayName} currency={currency} onClose={() => setModal(null)} onChanged={refresh} />}
+      {selectedLoaded && !loadError && modal === 'pay' && <PaymentModal wallet={wallet} onClose={() => setModal(null)} onChanged={refresh} />}
+      {selectedLoaded && !loadError && modal === 'transfer' && <TransferModal wallet={wallet} onClose={() => setModal(null)} onChanged={refresh} />}
+      {selectedLoaded && !loadError && modal === 'request' && <CreditRequestModal restaurantId={selectedRestaurantId} restaurantName={displayName} currency={currency} onClose={() => setModal(null)} onChanged={refresh} />}
+      {selectedLoaded && !loadError && disputeTarget && <DisputeModal request={disputeTarget} restaurantId={selectedRestaurantId} currency={currency} onClose={() => setDisputeTarget(null)} onChanged={refresh} />}
+      {selectedLoaded && !loadError && modal === 'topup' && <TopupModal restaurantId={selectedRestaurantId} restaurantName={displayName} currency={currency} onClose={() => setModal(null)} onChanged={refresh} />}
     </div>
   );
 }
@@ -523,7 +532,7 @@ function PaymentModal({ wallet, onClose, onChanged }) {
   };
 
   return (
-    <Modal title={t('restaurantWallet.payTitle')} subtitle={session ? t('restaurantWallet.paySubtitle') : t('restaurantWallet.availableAmount', { amount: formatFoodMoney(walletAvailableCents(wallet), currency) })} onClose={cancelSession}>
+    <Modal restaurantName={wallet.restaurantName} title={t('restaurantWallet.payTitle')} subtitle={session ? t('restaurantWallet.paySubtitle') : t('restaurantWallet.availableAmount', { amount: formatFoodMoney(walletAvailableCents(wallet), currency) })} onClose={cancelSession}>
       {!session ? (
         <form className="credit-form" onSubmit={createSession}>
           <label><span>{t('restaurantWallet.amount')}</span><div className="credit-money-input"><span>{currency}</span><input autoFocus inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" /></div></label>
@@ -583,7 +592,7 @@ function TransferModal({ wallet, onClose, onChanged }) {
   };
 
   return (
-    <Modal title={t('restaurantWallet.sendTitle')} subtitle={t('restaurantWallet.sendSubtitle', { restaurant: wallet.restaurantName })} onClose={onClose}>
+    <Modal restaurantName={wallet.restaurantName} title={t('restaurantWallet.sendTitle')} subtitle={t('restaurantWallet.sendSubtitle', { restaurant: wallet.restaurantName })} onClose={onClose}>
       <form className="credit-form" onSubmit={submit}>
         <label><span>{t('restaurantWallet.recipientEmail')}</span><input type="email" autoFocus required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="customer@example.com" /></label>
         <label><span>{t('restaurantWallet.amount')}</span><div className="credit-money-input"><span>{currency}</span><input inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" /></div></label>
@@ -661,7 +670,7 @@ function CreditRequestModal({ restaurantId, restaurantName, currency, onClose, o
   };
 
   return (
-    <Modal title={t('restaurantWallet.requestTitle')} subtitle={t('restaurantWallet.requestSubtitle', { restaurant: restaurantName })} onClose={onClose}>
+    <Modal restaurantName={restaurantName} title={t('restaurantWallet.requestTitle')} subtitle={t('restaurantWallet.requestSubtitle', { restaurant: restaurantName })} onClose={onClose}>
       <form className="credit-form" onSubmit={submit}>
         <label><span>{t('restaurantWallet.amountPaid')}</span><div className="credit-money-input"><span>{currency}</span><input autoFocus inputMode="decimal" required value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0.00" /></div></label>
         <div className="credit-proof-choice" role="group" aria-label={t('restaurantWallet.proofMethod')}>
@@ -914,7 +923,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
 
   if (!stripePromise) {
     return (
-      <Modal title={t('restaurantTopups.modalTitle')} onClose={close}>
+      <Modal restaurantName={restaurantName} title={t('restaurantTopups.modalTitle')} onClose={close}>
         <p role="alert" className="credit-modal-subtitle">{t('restaurantTopups.stripeUnavailable')}</p>
         <button type="button" className="credit-secondary" onClick={close}>{t('restaurantTopups.close')}</button>
       </Modal>
@@ -923,6 +932,7 @@ function TopupModal({ restaurantId, restaurantName, currency, onClose, onChanged
 
   return (
     <Modal
+      restaurantName={restaurantName}
       title={t('restaurantTopups.modalTitle')}
       subtitle={t('restaurantTopups.modalSubtitle', { restaurant: restaurantName })}
       onClose={close}

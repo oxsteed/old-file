@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -161,11 +164,11 @@ export default function StatementAccessibleView() {
     <div className="statement-accessible-shell" dir={i18n.dir(uiLanguage)}>
       <PageMeta title={text('title')} description={text('description')} noIndex />
       <Navbar />
-      <main className="statement-accessible-page">
+      <main className="statement-accessible-page food-experience food-experience--finance statement-finance-page">
         <Link to="/statements" className="sa-back">
           <ArrowLeft size={16} aria-hidden="true" />{text('backToStatements')}
         </Link>
-        <header className="sa-header">
+        <header className="sa-header statement-finance-header">
           <FileText size={30} aria-hidden="true" />
           <div>
             <h1>{text('title')}</h1>
@@ -223,7 +226,7 @@ export default function StatementAccessibleView() {
         ) : null}
 
         <div className="sa-cards">
-          <section className="sa-card" aria-labelledby="sa-pdf-title">
+          <section className="sa-card food-finance-panel" aria-labelledby="sa-pdf-title">
             <FileText size={26} aria-hidden="true" />
             <h2 id="sa-pdf-title">{text('pdfTitle')}</h2>
             <p>{text('pdfDescription')}</p>
@@ -239,7 +242,7 @@ export default function StatementAccessibleView() {
             </button>
           </section>
 
-          <section className="sa-card" aria-labelledby="sa-html-title">
+          <section className="sa-card food-finance-panel" aria-labelledby="sa-html-title">
             <Code2 size={26} aria-hidden="true" />
             <h2 id="sa-html-title">{text('htmlTitle')}</h2>
             <p>{text('htmlDescription')}</p>
@@ -252,7 +255,7 @@ export default function StatementAccessibleView() {
             )}
           </section>
 
-          <section className="sa-card" aria-labelledby="sa-csv-title">
+          <section className="sa-card food-finance-panel" aria-labelledby="sa-csv-title">
             <TableProperties size={26} aria-hidden="true" />
             <h2 id="sa-csv-title">{text('csvTitle')}</h2>
             <p>{text('csvDescription')}</p>

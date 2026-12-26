@@ -57,3 +57,49 @@
 .fd-credit-policy-option strong { display: block; }
 .fd-credit-policy-option small { display: block; color: var(--muted-text); font-size: 0.8rem; }
 .fd-credit-policy-option:has(input:disabled) { opacity: 0.55; cursor: not-allowed; }
+
+/* Scoped restaurant finance workspace: no change to app chrome or other roles. */
+.fd-merchant-finance { gap: var(--food-finance-gap); color: var(--food-ink); }
+.fd-merchant-finance .fd-finance-heading h2 { font: 750 var(--food-heading-size)/1.14 var(--food-body); color: var(--food-ink); }
+.fd-merchant-finance .fd-finance-eyebrow { letter-spacing: .02em; font-size: .88rem; text-transform: none; }
+.fd-merchant-finance .fd-finance-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+.fd-merchant-finance .food-finance-metric p { margin: 0; }
+.fd-merchant-finance .food-finance-metric-label { display:flex; align-items:center; gap:.55rem; min-height:2.7em; }
+.fd-merchant-finance .food-finance-metric-label svg { flex-shrink:0; color:var(--food-brand); }
+.fd-merchant-finance .food-finance-amount { display:block; }
+.fd-merchant-finance .food-finance-metric .food-finance-muted { margin-block-start:.4rem; }
+.fd-merchant-finance .fd-finance-tabs { display:flex; overflow-x:auto; max-width:100%; gap:.5rem; border-block-end:1px solid var(--food-border); }
+.fd-merchant-finance .fd-finance-tabs button { display:inline-flex; gap:.45rem; align-items:center; justify-content:center; flex:1 0 auto; padding:.8rem .65rem; background:transparent; border:0; border-block-end:3px solid transparent; color:var(--food-muted); font-weight:650; cursor:pointer; min-width:44px; }
+.fd-merchant-finance .fd-finance-tabs button[aria-selected=true] { color:var(--food-brand); border-block-end-color:var(--food-brand); }
+.fd-merchant-finance .fd-finance-tabs button:focus-visible { outline-offset:-4px; }
+.fd-merchant-finance .fd-finance-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,28%); align-items:start; gap:var(--food-finance-gap); }
+.fd-merchant-finance :is(.fd-finance-main,.fd-finance-tabpanel,.fd-finance-side) { display:grid; min-width:0; gap:var(--food-finance-gap); }
+.fd-merchant-finance [role=tabpanel][hidden] { display:none !important; }
+.fd-merchant-finance .fd-finance-card { background:var(--food-surface); border-color:var(--food-border); border-radius:var(--food-panel-radius); box-shadow:var(--food-panel-shadow); }
+.fd-merchant-finance .fd-finance-side h3 { display:flex; align-items:center; gap:.6rem; font-size:1.02rem; margin:0 0 .8rem; }
+.fd-merchant-finance .fd-finance-side h3 svg { flex-shrink:0; color:var(--food-brand); }
+.fd-merchant-finance .fd-finance-side p { color:var(--food-muted); font-size:.9rem; margin:.5rem 0; }
+.fd-merchant-finance .fd-finance-side a { display:flex; justify-content:space-between; align-items:center; gap:.5rem; min-height:44px; padding:.5rem 0; color:var(--food-ink); text-decoration:none; border-block-start:1px solid var(--food-border); }
+.fd-merchant-finance .fd-finance-side a svg { flex-shrink:0; }
+.fd-merchant-finance .fd-payout-history .fd-payout-status-grid { padding: .65rem 0; border-block-start:1px solid var(--food-border); }
+.fd-merchant-finance .fd-payout-row-heading { flex-wrap:wrap; align-items:center; }
+.fd-merchant-finance .fd-payout-row-heading span:not(.food-finance-status) { display:block; color:var(--food-muted); font-size:.85rem; }
+.fd-merchant-finance input[type=checkbox], .fd-merchant-finance input[type=radio] { min-height:auto; }
+.fd-merchant-finance :is(.fd-credit-policy-option,.fd-finance-advanced summary) { min-height:44px; }
+.fd-accounting-finance .fd-accounting-content { min-width:0; display:grid; gap:1rem; border:0; padding:0; margin:0; }
+.fd-accounting-finance .fd-accounting-content[hidden] { display:none; }
+.fd-accounting-finance :is(form,ul:not(:empty)) { min-width:0; padding:var(--food-finance-pad); border:1px solid var(--food-border); border-radius:var(--food-panel-radius); background:var(--food-surface); }
+.fd-accounting-finance :is(button,input,select),.fd-payroll-finance :is(button,input:not([type=checkbox]):not([type=radio]),select),.fd-location-reconciliation :is(button,select,input:not([type=checkbox]):not([type=radio]),.ox-credit-back) { min-height:44px; max-width:100%; }
+.fd-accounting-finance button,.fd-payroll-finance button,.fd-location-reconciliation button { min-width:44px; }
+.fd-payroll-finance { min-width:0; }
+.fd-payroll-finance .fd-ops-subhead { margin-block:1.5rem .65rem; color:var(--food-ink); font-size:var(--food-section-size); }
+.fd-payroll-finance :is(.fd-card,.fd-ops-checklist-card) { background:var(--food-surface); border:1px solid var(--food-border); border-radius:var(--food-panel-radius); padding:var(--food-finance-pad); }
+.fd-payroll-finance .fd-ops-checklist-card strong { font-variant-numeric:tabular-nums; color:var(--food-ink); overflow-wrap:anywhere; }
+.fd-payroll-finance .fd-ops-inventory-row { flex-wrap:wrap; min-width:0; }
+.fd-location-reconciliation .ox-credit-back { display:inline-flex; align-items:center; }
+.fd-location-reconciliation .lrec-section { background:var(--food-surface); border-color:var(--food-border); border-radius:var(--food-panel-radius); padding:var(--food-finance-pad); }
+.fd-location-reconciliation .lrec-field { min-width:0; }
+.fd-location-reconciliation .lrec-row { flex-wrap:wrap; }
+@media(max-width:1040px) { .fd-merchant-finance .fd-finance-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:850px) { .fd-merchant-finance .fd-finance-layout { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:350px) { .fd-merchant-finance .fd-finance-metrics { grid-template-columns:minmax(0,1fr); } }

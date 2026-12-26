@@ -1,5 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { listAccountingIntegrations, listAccountingExports, saveAccountingIntegration, connectAccountingProvider, queueAccountingJournal, reconcileAccountingExport } from '../../api/restaurants';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './RestaurantFinanceWorkspace.css';
 import { apiErrorMessage } from './foodShared';
 
 const accounts = ['sales','taxPayable','serviceFees','deliveryFees','tipsPayable','paymentClearing'];
@@ -8,12 +11,16 @@ export default function RestaurantAccountingPanel({ restaurant, t }) {
   const [integrations,setIntegrations]=useState([]),[exports,setExports]=useState([]),[provider,setProvider]=useState('quickbooks');
   const [company,setCompany]=useState(''),[mapping,setMapping]=useState(Object.fromEntries(accounts.map((a,i)=>[a,defaults[i]])));
   const [from,setFrom]=useState(''),[to,setTo]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+  const [loading,setLoading]=useState(true),[loadError,setLoadError]=useState('');
   const key=useRef(null),prefix='restaurants.accountingRuntime.';
-  const load=useCallback(async()=>{const [i,e]=await Promise.all([listAccountingIntegrations(restaurant.id),listAccountingExports(restaurant.id)]);setIntegrations(i);setExports(e);},[restaurant.id]);
+  const load=useCallback(async()=>{setLoading(true);setLoadError('');try{const [i,e]=await Promise.all([listAccountingIntegrations(restaurant.id),listAccountingExports(restaurant.id)]);setIntegrations(i);setExports(e);}catch(e){setLoadError(apiErrorMessage(e,t('merchantFinanceRedesign.accountingUnavailable')));}finally{setLoading(false);}},[restaurant.id,t]);
   useEffect(()=>{load().catch(e=>setMessage(apiErrorMessage(e)));},[load]);
   useEffect(()=>{const i=integrations.find(i=>i.provider===provider);setCompany(i?.externalCompanyId||'');setMapping(i?.accountMapping||Object.fromEntries(accounts.map((a,i)=>[a,defaults[i]])));},[provider,integrations]);
   async function run(fn){setBusy(true);setMessage('');try{await fn();await load();}catch(e){setMessage(apiErrorMessage(e));}finally{setBusy(false);}}
-  return <div className="space-y-4">
+  return <div className="food-experience food-experience--finance fd-accounting-finance space-y-4">
+    {loading && <p role="status">{t('food.common.loading')}</p>}
+    {!loading && loadError && <div role="alert">{loadError} <button className="btn-secondary" type="button" onClick={load} data-track="ui.12407f1614.8">{t('food.common.retry')}</button></div>}
+    <fieldset disabled={loading||!!loadError} className="fd-accounting-content" hidden={loading||!!loadError}>
     <p className="text-sm text-fg-gray dark:text-gray-300">{t(prefix+'description')}</p>
     <p role="status" className="text-sm">{message}</p>
     <form onSubmit={e=>{e.preventDefault();run(()=>saveAccountingIntegration(restaurant.id,provider,{status:'configured',externalCompanyId:company,accountMapping:mapping}));}} className="space-y-3" data-track="ui.12407f1614.1">
@@ -30,6 +37,8 @@ export default function RestaurantAccountingPanel({ restaurant, t }) {
       <button className="btn-secondary self-end" disabled={busy} data-track="ui.12407f1614.5">{t(prefix+'queue')}</button>
     </form>
     <button className="btn-secondary" disabled={busy} onClick={()=>run(load)} data-track="ui.12407f1614.6">{t(prefix+'refresh')}</button>
+    {exports.length===0 && <p className="food-finance-muted">{t('merchantFinanceRedesign.accountingEmpty')}</p>}
     <ul className="space-y-2">{exports.map(e=><li key={e.id} className="flex flex-wrap items-center gap-2"><span>#{e.id} · {e.currencyCode} · {t(prefix+'states.'+e.status)}</span><button className="btn-secondary" disabled={busy||e.status==='sending'} onClick={()=>run(async()=>{const result=await reconcileAccountingExport(restaurant.id,e.id);setMessage(t(prefix+(result.verified?'verified':'review')));})} data-track="ui.12407f1614.7">{t(prefix+'reconcile')}</button></li>)}</ul>
+    </fieldset>
   </div>;
 }

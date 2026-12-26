@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -159,7 +162,7 @@ export default function MonthlyStatement({ scope, record, userId, language, refr
   if (!currency || !accountId) return <p role="status">{text('statusNone')}</p>;
   const today = new Date().toISOString().slice(0, 10);
   const activity = { from: `${today.slice(0, 7)}-01`, to: today };
-  return <div className="statement-month">
+  return <div className="statement-month statement-finance-month">
     {period && <MonthPicker {...{ periods, period, language, scope }} onChange={value => {
       const next = new URLSearchParams(params);
       next.set('period', value);
@@ -187,7 +190,7 @@ export default function MonthlyStatement({ scope, record, userId, language, refr
       <Suspense fallback={<p role="status">{text('loading')}</p>}>
         {panel === 'activity' && record.personal ? <CreditStatementsPage embedded product={product} accountScope={scope} />
           : panel && <div className="statement-archive-shell statement-center-embedded">
-            <div className="statement-archive-page">
+            <div className="statement-archive-page food-experience food-experience--finance statement-finance-page">
               <StatementExportPanel key={panel} product={product} initialPeriod={panel === 'activity' ? activity : range}
                 accounts={[{ accountId, restaurantId: scope.restaurantId, currencyCode: currency, name: scope.label }]} />
             </div>

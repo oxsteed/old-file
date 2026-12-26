@@ -1,4 +1,21 @@
 {
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Nou pa t ka chaje dosye kontablite yo. Rafrechi anvan ou fè chanjman.",
+    "accountingEmpty": "Poko gen dosye ki retounen.",
+    "approvalUnavailable": "Nou pa t ka verifye apwobasyon kredi oswa règleman finansman. Rafrechi pou tcheke eta aktyèl la.",
+    "reconciliation": "Rekonsilyasyon pa lokal",
+    "related": "Operasyon ki gen rapò",
+    "notes": "Nòt finansye",
+    "unknown": "Pa disponib",
+    "loading": "Ap chaje",
+    "notApplicable": "Poko disponib",
+    "payable": "Balans pou peye patnè a",
+    "exposure": "Kredi kliyan ki poko regle",
+    "reserve": "Rezèv kredi prepeye",
+    "wallet": "Revni bous ki disponib",
+    "summary": "Balans finansye separe",
+    "title": "Finans restoran an"
+  },
   "writingAssistant": {"open": "Ekriti", "title": "Asistan ekriti", "close": "Fèmen asistan ekriti a", "privacy": "Tcheke òtograf, gramè, ponktiyasyon ak majiskil gratis. Yo tcheke tèks ou sèlman lè ou mande, yo pa janm sere li, epi yo pa janm itilize li pou antrene anyen. Limen li pou kòmanse.", "privacyShort": "Yo pa janm sere tèks ni itilize li pou antrènman.", "enable": "Limen èd ekriti", "turnOff": "Etenn", "empty": "Ekri yon bagay anvan, apre tcheke li isit la.", "checking": "N ap tcheke ekriti ou", "working": "N ap travay sou li", "noIssues": "Nou pa jwenn pwoblèm. Bèl ekriti.", "apply": "Korije", "applyAll": "Korije tout", "rewrite": "Reekri", "clarity": "Fè li pi klè", "tone": "Ton", "applyTone": "Chanje ton", "translateTo": "Tradui an", "translate": "Tradui", "useThis": "Itilize sa", "dismiss": "Voye jete", "error": "Èd ekriti a pa t ka fini. Tanpri eseye ankò.", "styleGuide": "Gid stil", "styleGuideHint": "Yon tèm pa liy: mo pou evite = mo pou itilize. Li aplike nan chak tchek.", "styleGuidePlaceholder": "bon mache = abòdab", "saveGuide": "Sere gid stil la", "styleGuidePro": "Gid stil ak tèm ou prefere yo fè pati Pro ak kont biznis. Tchek debaz la rete gratis.", "issues": {"spelling": "Òtograf: {{original}} ta dwe {{suggestion}}", "grammar": "Gramè: {{original}} ta dwe {{suggestion}}", "punctuation": "Ponktiyasyon: korije {{original}}", "capitalization": "Majiskil: {{original}} ta dwe {{suggestion}}", "repeatedWord": "Mo repete: {{original}}", "styleGuide": "Gid stil: itilize {{suggestion}} olye {{original}}"}, "tones": {"friendly": "Zanmitay", "professional": "Pwofesyonèl", "concise": "Kout", "confident": "Avèk konfyans", "warm": "Cho"}, "locales": {"en": "Angle", "es": "Panyòl", "fr": "Fransè", "ht": "Kreyòl ayisyen", "ar": "Arab"}, "surfaces": {"messages": "Mesaj", "listings": "Anons", "menus": "Meni", "support": "Sipò", "learn": "Aprann", "profiles": "Pwofil", "jobs": "Travay", "other": "Lòt"}, "actions": {"check": "Tchek", "rewrite": "Reekri", "tone": "Ton", "clarity": "Klate", "translate": "Tradiksyon"}},
   "adminWritingAssistant": {"title": "Asistan ekriti", "subtitle": "Tchek debaz gratis nan senk lang, ak reekri, ton, klate ak tradiksyon Ollama sèlman pandan sèvè modèl la an sante.", "enabled": "Asistan an limen", "disabled": "Asistan an etenn", "turnOn": "Limen", "turnOff": "Etenn", "aiAvailable": "Aksyon ekriti Ollama disponib", "aiUnavailable": "Aksyon ekriti Ollama kache (sèvè modèl la pa verifye)", "window": "30 dènye jou", "events": "Itilizasyon", "users": "Moun", "issues": "Pwoblèm yo jwenn", "optedIn": "Ki dakò", "styleGuides": "Gid stil", "bySurface": "Pa sifas", "byAction": "Pa aksyon", "byLocale": "Pa lang", "privacyNote": "Konte sèlman. Yo pa janm sere tèks yo tcheke oswa reekri, kidonk pa gen tèks itilizatè pou revize isit la.", "loadError": "Done asistan ekriti a pa t ka chaje.", "updated": "Reglaj asistan ekriti a sere.", "none": "Poko gen itilizasyon."},
   "franchiseApplicantDashboard": {"title": "Eta aplikasyon an", "territory": "Teritwa"},

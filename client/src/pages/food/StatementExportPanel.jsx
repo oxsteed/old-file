@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -97,13 +100,13 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
     return () => clearTimeout(timer);
   }, [bulkJobs]);
 
-  const chosen = accounts.find(account => String(account.accountId) === accountId) || accounts[0];
-  const currencyCode = currency || chosen?.currencyCode || '';
+  const chosen = accountId ? accounts.find(account => String(account.accountId) === accountId) : accounts[0];
+  const currencyCode = chosen?.currencyCode || currency || '';
   const canRequest = product && chosen && /^[A-Z]{3}$/.test(currencyCode) && validStatementPeriod(period.from, period.to);
   const isAccounting = ACCOUNTING_FORMATS.has(format);
 
-  function buildInput(account, from, to, selectedFormat) {
-    return { product, from, to, currencyCode: account.currencyCode || currencyCode, format: selectedFormat, language,
+  function buildInput(account, from, to, selectedFormat, scopedCurrency = '') {
+    return { product, from, to, currencyCode: account.currencyCode || scopedCurrency, format: selectedFormat, language,
       ...(product === 'business' ? { businessId: account.accountId } : {}),
       ...(['restaurant', 'restaurant_settlement'].includes(product) ? { restaurantId: account.restaurantId || account.accountId } : {}) };
   }
@@ -111,7 +114,7 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
   async function submit(event) {
     event.preventDefault(); if (!canRequest || busy) return;
     setBusy(true); setError(false);
-    const input = buildInput(chosen, period.from, period.to, format);
+    const input = buildInput(chosen, period.from, period.to, format, currencyCode);
     try {
       if (isAccounting) {
         // Accounting formats stream a single file synchronously; no job.
@@ -184,7 +187,8 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
       bulkItems.push(buildInput(account, selected.from, selected.to, bulkFormat));
     }
   }
-  const canBulk = product && bulkItems.length > 0 && bulkItems.length <= BULK_MAX_ITEMS
+  const allBulkScopesAvailable = [...bulkAccounts].every(id => accounts.some(account => String(account.accountId) === id));
+  const canBulk = product && allBulkScopesAvailable && bulkItems.length > 0 && bulkItems.length <= BULK_MAX_ITEMS
     && bulkItems.every(item => /^[A-Z]{3}$/.test(item.currencyCode) && validStatementPeriod(item.from, item.to));
   const bulkReady = bulkJobs.length > 0 && bulkJobs.every(item => item.state === 'complete');
   const bulkPendingCount = bulkJobs.filter(item => !TERMINAL.has(item.state)).length;
@@ -221,22 +225,23 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
   }
 
   if (historyView) {
-    return <section className="sa-export sa-item" aria-labelledby="statement-export-history-heading">
+    return <section className="sa-export sa-item food-finance-panel statement-finance-export" aria-labelledby="statement-export-history-heading">
       <ExportHistory onBack={closeHistory} />
     </section>;
   }
 
-  return <section className="sa-export sa-item" aria-labelledby="statement-export-heading">
+  return <section className="sa-export sa-item food-finance-panel statement-finance-export" aria-labelledby="statement-export-heading">
     <h2 id="statement-export-heading">{text('export')}</h2>
     <p><Link to={`?${new URLSearchParams([...search, ['view', 'history']])}`}>{t('statements.exportHistory.viewHistory')}</Link></p>
-    {!routeJobId && <form className="sa-filters" onSubmit={submit}>
+    {!routeJobId && <form className="sa-filters statement-finance-export-filters" onSubmit={submit}>
       <div className="sa-field"><label htmlFor="export-account">{t('archive.account')}</label>
-        <select id="export-account" value={accountId || String(chosen?.accountId || '')} onChange={event => setAccountId(event.target.value)}>
+        <select id="export-account" value={chosen ? String(chosen.accountId) : ''} onChange={event => { setAccountId(event.target.value); setCurrency(''); }}>
+          {!chosen && <option value="" disabled>{t('archive.account')}</option>}
           {accounts.map(account => <option key={account.accountId} value={account.accountId}>{account.name || account.restaurantName || String(account.accountId)}{account.currencyCode ? ` · ${account.currencyCode}` : ''}</option>)}
         </select></div>
       <div className="sa-field"><label htmlFor="export-from">{t('statements.from')}</label><input id="export-from" type="date" required value={period.from} onChange={event => setPeriod(value => ({ ...value, from: event.target.value }))} /></div>
       <div className="sa-field"><label htmlFor="export-to">{t('statements.to')}</label><input id="export-to" type="date" required value={period.to} onChange={event => setPeriod(value => ({ ...value, to: event.target.value }))} /></div>
-      <div className="sa-field"><label htmlFor="export-currency">{t('archive.currency')}</label><input id="export-currency" readOnly={Boolean(initialPeriod && chosen?.currencyCode)} required maxLength={3} value={currencyCode} onChange={event => setCurrency(event.target.value.toUpperCase())} /></div>
+      <div className="sa-field"><label htmlFor="export-currency">{t('archive.currency')}</label><input id="export-currency" readOnly={Boolean(chosen?.currencyCode)} required maxLength={3} value={currencyCode} onChange={event => setCurrency(event.target.value.toUpperCase())} /></div>
       <div className="sa-field"><label htmlFor="export-format">{t('archive.kind')}</label><select id="export-format" value={format} onChange={event => setFormat(event.target.value)}>
         <option value="csv">CSV</option>
         <option value="pdf">PDF</option>
@@ -244,19 +249,20 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
         <option value="qfx">{accountingText('formatQfx')}</option>
         <option value="qbo">{accountingText('formatQbo')}</option>
       </select></div>
-      <button type="submit" disabled={!canRequest || busy}>{text('export')}</button>
+      <button type="submit" className="statement-finance-primary" disabled={!canRequest || busy}>{text('export')}</button>
     </form>}
+    {!routeJobId && accountId && !chosen && <p role="alert">{text('accountUnavailable')}</p>}
     {isAccounting && !routeJobId && <p className="sa-muted">{accountingText('formatHelp')}</p>}
     {error && <p role="alert">{isAccounting ? accountingText('downloadError') : text('exportError')} <button type="button" disabled={busy} onClick={() => setRefresh(value => value + 1)}>{t('archive.retry')}</button></p>}
-    {job && <div role="status" aria-live="polite">
-      <p>{text(job.state === 'complete' ? 'exportReady' : job.state === 'failed' ? 'exportError' : job.state === 'cancelled' ? 'exportCancelled' : job.state === 'expired' ? 'exportExpired' : 'exportPending')}</p>
-      {job.rowsTotal != null && <p><bdi>{job.rowsRendered} / {job.rowsTotal}</bdi> {t('archive.transactionsLabel')}</p>}
+    {job && <div className="statement-finance-job" role="status" aria-live="polite">
+      <p className="food-finance-status" data-tone={job.state === 'complete' ? 'ok' : job.state === 'failed' ? 'alert' : job.state === 'expired' || job.state === 'cancelled' ? 'info' : 'pending'}>{text(job.state === 'complete' ? 'exportReady' : job.state === 'failed' ? 'exportError' : job.state === 'cancelled' ? 'exportCancelled' : job.state === 'expired' ? 'exportExpired' : 'exportPending')}</p>
+      {job.rowsTotal != null && <div className="statement-finance-job-progress"><p><bdi>{job.rowsRendered} / {job.rowsTotal}</bdi> {t('archive.transactionsLabel')}</p>{Number.isFinite(job.rowsTotal) && job.rowsTotal > 0 && Number.isFinite(job.rowsRendered) && <progress aria-label={t('archive.transactionsLabel')} max={job.rowsTotal} value={job.rowsRendered} />}</div>}
       {!TERMINAL.has(job.state) && <button type="button" disabled={busy || job.cancelRequested} onClick={() => action(cancelStatementExport)}>{text('cancelExport')}</button>}
       {job.canRetry && <button type="button" disabled={busy} onClick={() => action(retryStatementExport)}>{text('retryExport')}</button>}
       {job.state === 'expired' && <button type="button" disabled={busy} onClick={reissueExpired}>{text('requestAgain')}</button>}
     </div>}
     {manifest && <section aria-label={text('exportFiles')}><h3>{text('exportFiles')}</h3><ul className="sa-list">
-      {manifest.files.map(file => <li key={file.id}><button type="button" disabled={busy} onClick={() => download(file)}>{t('archive.download')} {file.kind.toUpperCase()} · {file.part}</button><bdi> {file.rowFrom}–{file.rowTo}</bdi></li>)}
+      {manifest.files.map(file => <li className="statement-finance-export-file" key={file.id}><button type="button" disabled={busy} onClick={() => download(file)}>{t('archive.download')} {file.kind.toUpperCase()} · {file.part}</button><bdi> {file.rowFrom}–{file.rowTo}</bdi></li>)}
     </ul></section>}
 
     {!routeJobId && product && accounts.length > 0 && <section aria-labelledby="bulk-export-heading" className="sa-bulk">
@@ -270,7 +276,7 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
         <div className="sa-field">
           <span id="bulk-accounts-label">{bulkText('selectAccounts')}</span>
           <div role="group" aria-labelledby="bulk-accounts-label" className="sa-checkbox-list">
-            <label><input type="checkbox" checked={bulkAccounts.size === accounts.length && accounts.length > 0}
+            <label><input type="checkbox" checked={allBulkScopesAvailable && bulkAccounts.size === accounts.length && accounts.length > 0}
               onChange={event => setBulkAccounts(new Set(event.target.checked ? accounts.map(account => String(account.accountId)) : []))} /> {bulkText('selectAll')}</label>
             {accounts.map(account => <label key={account.accountId}>
               <input type="checkbox" checked={bulkAccounts.has(String(account.accountId))} onChange={() => toggleBulkAccount(String(account.accountId))} />
@@ -295,8 +301,10 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
             {BULK_FORMATS.map(value => <option key={value} value={value}>{value.toUpperCase()}</option>)}
           </select></div>
         <p>{bulkText('selectedCount', { count: bulkItems.length })}</p>
+        {!allBulkScopesAvailable && <div role="alert"><p>{text('accountUnavailable')}</p><button type="button" onClick={() => setBulkAccounts(new Set())}>{bulkText('clearAll')}</button></div>}
+        {bulkItems.length > 0 && bulkItems.some(item => !/^[A-Z]{3}$/.test(item.currencyCode)) && <p role="alert">{t('archive.currency')}: {t('archive.notAvailable')}</p>}
         {bulkItems.length === 0 && <p role="status">{bulkText('noSelection')}</p>}
-        <button type="button" disabled={!canBulk || busy} onClick={startBulk}>{busy ? bulkText('starting') : bulkText('startBulk')}</button>
+        <button type="button" className="statement-finance-primary" disabled={!canBulk || busy} onClick={startBulk}>{busy ? bulkText('starting') : bulkText('startBulk')}</button>
         {bulkError && <p role="alert">{bulkText('startError')}</p>}
         {bulkJobs.length > 0 && <div className="sa-bulk-jobs">
           <h4>{bulkText('jobsTitle')}</h4>
@@ -309,7 +317,7 @@ export default function StatementExportPanel({ product, accounts = [], initialPe
             </li>)}
           </ul>
           {bulkPendingCount > 0 && <p role="status">{bulkText('notAllReady', { count: bulkPendingCount })}</p>}
-          {bulkReady && <button type="button" disabled={busy} onClick={downloadPackage}>{busy ? bulkText('downloading') : bulkText('downloadPackage')}</button>}
+          {bulkReady && <button type="button" className="statement-finance-primary" disabled={busy} onClick={downloadPackage}>{busy ? bulkText('downloading') : bulkText('downloadPackage')}</button>}
         </div>}
       </>}
     </section>}

@@ -1,4 +1,21 @@
 {
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "No se pudieron cargar los registros contables. Actualiza antes de realizar cambios.",
+    "accountingEmpty": "Todavía no se han recibido registros.",
+    "approvalUnavailable": "No se pudo verificar la aprobación de crédito o la política de financiación. Actualiza para consultar el estado actual.",
+    "reconciliation": "Conciliación por ubicación",
+    "related": "Operaciones relacionadas",
+    "notes": "Notas financieras",
+    "unknown": "No disponible",
+    "loading": "Cargando",
+    "notApplicable": "Todavía no disponible",
+    "payable": "Saldo por pagar al socio",
+    "exposure": "Crédito pendiente de clientes",
+    "reserve": "Reserva de crédito prepagada",
+    "wallet": "Ingresos disponibles de la billetera",
+    "summary": "Saldos financieros separados",
+    "title": "Finanzas del restaurante"
+  },
   "reservationRequest": {
     "eyebrow": "Planea tu visita",
     "steps": "Pasos para solicitar una reserva",

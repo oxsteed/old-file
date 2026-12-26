@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +15,7 @@ import {
   validStatementPeriod, isCompleteCreditStatement, STATEMENT_PAGE_SIZE,
 } from '../../api/creditStatements';
 import { formatStatementMoney } from '../../lib/creditStatementFormat';
+import { parseMoneyInput, minorUnitDecimals } from './foodShared';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { dataAsOfDate } from '../../lib/statementFreshness';
 import { trendPeriodForStatement } from '../../lib/statementTrends';
@@ -166,22 +170,25 @@ function filtersActive(filters) {
 
 // Major-unit input ("25.50") to integer minor units. Returns null for
 // invalid input so bad values never silently filter to zero.
-function toMinorUnits(value) {
-  if (value === '' || value == null) return null;
-  const parsed = Number(String(value).trim());
-  if (!Number.isFinite(parsed) || parsed < 0 || !/^\d+(\.\d{1,2})?$/.test(String(value).trim())) return null;
-  return Math.round(parsed * 100);
+function toMinorUnits(value, currencyCode) {
+  if (value === '' || value == null || !currencyCode) return null;
+  return parseMoneyInput(value, currencyCode);
 }
 
-function entryMatchesFilters(entry, filters) {
+function invalidAmountFilters(filters, currencyCode) {
+  return (filters.minAmount !== '' && toMinorUnits(filters.minAmount, currencyCode) === null)
+    || (filters.maxAmount !== '' && toMinorUnits(filters.maxAmount, currencyCode) === null);
+}
+
+function entryMatchesFilters(entry, filters, currencyCode) {
   if (filters.type && entry.type !== filters.type) return false;
   if (filters.direction === 'debit' && !(entry.debitCents > 0)) return false;
   if (filters.direction === 'credit' && !(entry.creditCents > 0)) return false;
   if (filters.status === 'reversed' && !REVERSAL_TYPES.has(entry.type)) return false;
   if (filters.related && RELATED_TYPE_MAP[entry.type] !== filters.related) return false;
   const amount = Math.max(Number(entry.debitCents) || 0, Number(entry.creditCents) || 0);
-  const min = toMinorUnits(filters.minAmount);
-  const max = toMinorUnits(filters.maxAmount);
+  const min = toMinorUnits(filters.minAmount, currencyCode);
+  const max = toMinorUnits(filters.maxAmount, currencyCode);
   if (min !== null && amount < min) return false;
   if (max !== null && amount > max) return false;
   return true;
@@ -225,9 +232,15 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
       && (product !== 'restaurant' || String(entry.restaurantId) === String(accountScope.restaurantId))));
   const accountsLoading = accounts.product !== product || accounts.status === 'loading';
   const accountsFailed = accounts.product === product && accounts.status === 'error';
-  const selected = entries.find(entry => (!searchParams.get('currencyCode') || entry.currencyCode === searchParams.get('currencyCode'))
-    && (product !== 'restaurant' || !searchParams.get('restaurantId') || String(entry.restaurantId) === searchParams.get('restaurantId')))
-    || entries[0];
+  const explicitCurrency = searchParams.get('currencyCode');
+  const explicitRestaurant = product === 'restaurant' ? searchParams.get('restaurantId') : null;
+  const explicitlySelected = searchParams.has('currencyCode') || (product === 'restaurant' && searchParams.has('restaurantId'));
+  const selected = accountScope
+    ? entries[0]
+    : explicitlySelected
+      ? entries.find(entry => (!searchParams.has('currencyCode') || entry.currencyCode === explicitCurrency)
+        && (product !== 'restaurant' || !searchParams.has('restaurantId') || String(entry.restaurantId) === explicitRestaurant))
+      : entries[0];
   const identity = `${product}/${selected ? accountKey(selected, product) : ''}/${language}`;
   const identityRef = useRef(identity);
   identityRef.current = identity;
@@ -299,8 +312,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
 
   function applyDraft(event) {
     event?.preventDefault();
-    const invalid = (draft.minAmount !== '' && toMinorUnits(draft.minAmount) === null)
-      || (draft.maxAmount !== '' && toMinorUnits(draft.maxAmount) === null);
+    const invalid = invalidAmountFilters(draft, selected?.currencyCode);
     if (invalid) {
       setFilterError('filters.invalidAmount');
       return;
@@ -442,7 +454,8 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
   const date = value => localizedDate(value, language, text('notAvailable'));
   const timestamp = value => formatCreditDateTime(value, text('notAvailable'), language);
   const activeFilter = filtersActive(filters);
-  const filteredTransactions = (statement?.transactions || []).filter(entry => entryMatchesFilters(entry, filters));
+  const invalidActiveAmounts = Boolean(statement && invalidAmountFilters(filters, statement.currencyCode));
+  const filteredTransactions = invalidActiveAmounts ? [] : (statement?.transactions || []).filter(entry => entryMatchesFilters(entry, filters, statement?.currencyCode));
   const sortedTransactions = [...filteredTransactions].sort((a, b) => compareEntries(a, b, sort.key, sort.dir));
   const pageCount = Math.max(1, Math.ceil(sortedTransactions.length / STATEMENT_PAGE_SIZE));
   const rows = sortedTransactions.slice(page * STATEMENT_PAGE_SIZE, (page + 1) * STATEMENT_PAGE_SIZE) || [];
@@ -459,43 +472,45 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
   return <div className={`credit-statements-shell${embedded ? ' statement-center-embedded' : ''}`} dir={i18n.dir(language)}>
     {!embedded && <PageMeta title={text('title')} description={text('description')} noIndex />}
     {!embedded && <Navbar />}
-    <Content className="credit-statements-page">
+    <Content className="credit-statements-page food-experience food-experience--finance statement-finance-page">
       {!embedded && <Link to="/statements" className="cs-back"><ArrowLeft size={16} aria-hidden="true" />{text('back')}</Link>}
-      {!embedded && <header className="cs-header"><FileText size={30} aria-hidden="true" /><div><h1>{text('title')}</h1><p>{text('description')}</p></div></header>}
+      {!embedded && <header className="cs-header statement-finance-header"><FileText size={30} aria-hidden="true" /><div><h1>{text('title')}</h1><p>{text('description')}</p></div></header>}
       <p className="cs-scope">{text('scope')}</p>
       {!embedded && <p className="cs-archive-link"><Link to={`${root}/statements/archive`}>{text('archiveLink')}</Link></p>}
       {accountsLoading ? <div className="cs-state" role="status">{text('loadingAccounts')}</div>
         : accountsFailed ? <div className="cs-state" role="alert"><p>{text('accountsError')}</p><button type="button" onClick={() => setAccountRetry(value => value + 1)}>{text('retry')}</button></div>
           : !entries.length ? <div className="cs-state" role="status"><h2>{text('noAccounts')}</h2><p>{text('noAccountsBody')}</p><Link to="/statements">{text('back')}</Link></div>
             : <>
-              <form className="cs-filters" onSubmit={apply}>
-                {!accountScope && <div className="cs-field"><label htmlFor="statement-account">{text('account')}</label><select id="statement-account" value={accountKey(selected, product)} onChange={changeAccount}>
+              <form className="cs-filters food-finance-panel" onSubmit={apply}>
+                {!accountScope && <div className="cs-field"><label htmlFor="statement-account">{text('account')}</label><select id="statement-account" value={selected ? accountKey(selected, product) : ''} onChange={changeAccount}>
+                  {!selected && <option value="" disabled>{text('ready')}</option>}
                   {entries.map(entry => <option key={accountKey(entry, product)} value={accountKey(entry, product)}>{text('accountOption', { name: product === 'restaurant' ? entry.restaurantName || text('restaurantProduct') : text('oxsteedProduct'), currency: entry.currencyCode })}</option>)}
                 </select></div>}
                 <div className="cs-field"><label htmlFor="statement-from">{text('from')}</label><input id="statement-from" type="date" value={dates.from} onChange={event => setDates(current => ({ ...current, from: event.target.value }))} max={new Date().toISOString().slice(0, 10)} required aria-describedby="statement-period-help" /></div>
                 <div className="cs-field"><label htmlFor="statement-to">{text('to')}</label><input id="statement-to" type="date" value={dates.to} onChange={event => setDates(current => ({ ...current, to: event.target.value }))} max={new Date().toISOString().slice(0, 10)} required aria-describedby="statement-period-help" /></div>
-                <button type="submit" className="cs-primary" disabled={loading}>{text('apply')}</button>
+                <button type="submit" className="cs-primary" disabled={loading || !selected}>{text('apply')}</button>
                 <p id="statement-period-help">{text('periodHelp')}</p>
                 <button type="button" onClick={() => { const today = new Date().toISOString().slice(0, 10); setDates({ from: `${today.slice(0, 7)}-01`, to: today }); }}>{text('currentMonth')}</button>
               </form>
+              {!selected && <div className="cs-error" role="alert"><p>{text('accountNotFound')}</p></div>}
               {error && <div className="cs-error" role="alert"><p>{text(error)}</p>{error !== 'invalidPeriod' && <button type="button" onClick={apply} disabled={loading}>{text('retry')}</button>}<Link to="/support/escalation">{text('support')}</Link></div>}
               <div aria-busy={loading}>
                 {loading ? <div className="cs-state" role="status">{text('loadingStatement')}</div>
-                  : !statement ? !error && <div className="cs-state" role="status"><h2>{text('ready')}</h2><p>{text('readyBody')}</p></div>
+                  : !statement ? !error && selected && <div className="cs-state" role="status"><h2>{text('ready')}</h2><p>{text('readyBody')}</p></div>
                     : <>
-                      <section className="cs-document" aria-labelledby="statement-document-heading">
-                        <div className="cs-document-header"><div><span className="cs-kind">{statement.kind === 'monthly' && <LockKeyhole size={14} aria-hidden="true" />}{text(statement.kind)}</span><h2 id="statement-document-heading">{statement.accountLabel || text(product === 'restaurant' ? 'restaurantProduct' : 'oxsteedProduct')}</h2><p>{text('period', { from: date(statement.period.from), to: date(statement.period.to) })}</p></div>
-                          <div className="cs-downloads"><button type="button" onClick={() => download('pdf')} disabled={downloadState === 'busy'}><Download size={16} aria-hidden="true" />{text('pdf')}</button><button type="button" onClick={() => download('csv')} disabled={downloadState === 'busy'}>{text('csv')}</button></div>
+                      <section className="cs-document food-finance-panel" aria-labelledby="statement-document-heading">
+                        <div className="cs-document-header"><div><span className="cs-kind food-finance-status" data-tone={statement.kind === 'monthly' ? 'ok' : 'info'}>{statement.kind === 'monthly' && <LockKeyhole size={14} aria-hidden="true" />}{text(statement.kind)}</span><h2 id="statement-document-heading">{statement.accountLabel || text(product === 'restaurant' ? 'restaurantProduct' : 'oxsteedProduct')}</h2><span className="statement-finance-currency"><bdi>{statement.currencyCode}</bdi></span><p>{text('period', { from: date(statement.period.from), to: date(statement.period.to) })}</p></div>
+                          <div className="cs-downloads"><button type="button" className="cs-primary" onClick={() => download('pdf')} disabled={downloadState === 'busy'}><Download size={16} aria-hidden="true" />{text('pdf')}</button><button type="button" onClick={() => download('csv')} disabled={downloadState === 'busy'}>{text('csv')}</button></div>
                         </div>
                         <p>{text(statement.kind === 'monthly' ? 'monthlyNote' : 'interimNote')}</p>
                         <dl className="cs-identifiers"><div><dt>{text('owner')}</dt><dd><bdi>{statement.ownerName || text('notAvailable')}</bdi></dd></div><div><dt>{text('reference')}</dt><dd><bdi>{statement.accountReference || text('notAvailable')}</bdi></dd></div><div><dt>{text('documentId')}</dt><dd><bdi>{statement.id}</bdi></dd></div></dl>
                         <p className="cs-meta">{text('generated', { date: timestamp(statement.generatedAt) })}</p>
                         {statement.kind === 'interim' && <p className="cs-meta">{text('dataAsOf', { date: date(dataAsOfDate(statement)) })}</p>}
-                        <dl className="cs-balances">{[['opening', statement.openingBalanceCents], ['credits', statement.totalCreditsCents], ['debits', statement.totalDebitsCents], ['closing', statement.closingBalanceCents]].map(([key, amount]) => <div key={key}><dt>{text(key)}</dt><dd><bdi>{money(amount)}</bdi></dd></div>)}</dl>
+                        <dl className="cs-balances food-finance-summary">{[['opening', statement.openingBalanceCents], ['credits', statement.totalCreditsCents], ['debits', statement.totalDebitsCents], ['closing', statement.closingBalanceCents]].map(([key, amount]) => <div className="food-finance-metric" key={key}><dt>{text(key)}</dt><dd><bdi>{money(amount)}</bdi></dd></div>)}</dl>
                         {downloadState && <p role={downloadState === 'error' ? 'alert' : 'status'}>{text(downloadState === 'busy' ? 'downloading' : downloadState === 'error' ? 'downloadError' : 'downloaded')}</p>}
                         {statement.contentHash && <details className="cs-hash"><summary>{text('contentHash')}</summary><code dir="ltr">{statement.contentHash}</code></details>}
                       </section>
-                      <section className="cs-activity" aria-labelledby="statement-activity-heading"><h2 id="statement-activity-heading">{text('activity')}</h2><p>{activeFilter ? t('statements.filters.matching', { count: filteredTransactions.length, total: statement.transactionCount }) : text('activityCount', { count: statement.transactionCount })}</p>
+                      <section className="cs-activity food-finance-panel" aria-labelledby="statement-activity-heading"><h2 id="statement-activity-heading">{text('activity')}</h2><p>{activeFilter ? t('statements.filters.matching', { count: filteredTransactions.length, total: statement.transactionCount }) : text('activityCount', { count: statement.transactionCount })}</p>
                         <SavedViews product={product} getCurrentView={() => ({ filters: { ...filters }, sort: { ...sort } })} onApply={applySavedView} />
                         <form className="cs-advanced-filters" onSubmit={applyDraft}>
                           <h3>{t('statements.filters.title')}</h3>
@@ -504,8 +519,8 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
                               <option value="">{t('statements.filters.allTypes')}</option>
                               {availableTypes.map(type => <option key={type} value={type}>{['debit', 'credit'].includes(type) ? text(type) : localizeCreditTransactionType(type, t)}</option>)}
                             </select></div>
-                            <div className="cs-field"><label htmlFor="statement-filter-min">{t('statements.filters.minAmount')}</label><input id="statement-filter-min" type="text" inputMode="decimal" value={draft.minAmount} onChange={event => setDraft(current => ({ ...current, minAmount: event.target.value }))} placeholder="0.00" /></div>
-                            <div className="cs-field"><label htmlFor="statement-filter-max">{t('statements.filters.maxAmount')}</label><input id="statement-filter-max" type="text" inputMode="decimal" value={draft.maxAmount} onChange={event => setDraft(current => ({ ...current, maxAmount: event.target.value }))} placeholder="0.00" /></div>
+                            <div className="cs-field"><label htmlFor="statement-filter-min">{t('statements.filters.minAmount')}</label><input id="statement-filter-min" type="text" inputMode="decimal" value={draft.minAmount} onChange={event => setDraft(current => ({ ...current, minAmount: event.target.value }))} placeholder={statement.currencyCode && minorUnitDecimals(statement.currencyCode) > 0 ? `0.${'0'.repeat(minorUnitDecimals(statement.currencyCode))}` : '0'} /></div>
+                            <div className="cs-field"><label htmlFor="statement-filter-max">{t('statements.filters.maxAmount')}</label><input id="statement-filter-max" type="text" inputMode="decimal" value={draft.maxAmount} onChange={event => setDraft(current => ({ ...current, maxAmount: event.target.value }))} placeholder={statement.currencyCode && minorUnitDecimals(statement.currencyCode) > 0 ? `0.${'0'.repeat(minorUnitDecimals(statement.currencyCode))}` : '0'} /></div>
                             <div className="cs-field"><label htmlFor="statement-filter-direction">{t('statements.filters.direction')}</label><select id="statement-filter-direction" value={draft.direction} onChange={event => setDraft(current => ({ ...current, direction: event.target.value }))}>
                               <option value="">{t('statements.filters.allDirections')}</option>
                               <option value="debit">{t('statements.filters.debitsOnly')}</option>
@@ -525,14 +540,14 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
                               <option value="refund">{t('statements.filters.relatedRefund')}</option>
                             </select></div>
                           </div>
-                          {filterError && <p role="alert" className="cs-filter-error">{t(`statements.${filterError}`)}</p>}
+                          {(filterError || invalidActiveAmounts) && <p role="alert" className="cs-filter-error">{t(`statements.${filterError || 'filters.invalidAmount'}`)}</p>}
                           <div className="cs-advanced-actions">
                             <button type="submit" className="cs-primary">{t('statements.filters.apply')}</button>
                             <button type="button" onClick={clearFilters}>{t('statements.filters.clear')}</button>
                           </div>
                         </form>
                         {!statement.transactions.length ? <p className="cs-state">{text('noActivity')}</p> : <>
-                          <div className="cs-table-scroll" role="region" aria-labelledby="statement-activity-heading" tabIndex={0}>
+                          <div className="cs-table-scroll food-finance-table-wrap" role="region" aria-labelledby="statement-activity-heading" tabIndex={0}>
                             <table><caption className="cs-sr-only">{text('activity')}</caption><thead><tr>{sortColumns.map(column => <th key={column.key} scope="col" aria-sort={sort.key === column.key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
                               <button
                                 type="button"
@@ -548,7 +563,7 @@ export default function CreditStatementsPage({ product = 'oxsteed', embedded = f
                         </>}
                       </section>
                       <PeriodTrends product={product} accountId={accountKey(selected, product)} period={trendPeriodForStatement(statement?.period)} />
-                      {statement.holdsAsOf && <section className="cs-holds" aria-labelledby="statement-holds-heading"><h2 id="statement-holds-heading">{text('holds')}</h2><p>{text('holdsNote')}</p><p>{text('holdsAsOf', { date: timestamp(statement.holdsAsOf) })}</p><dl><dt>{text('heldTotal')}</dt><dd><bdi>{money(statement.totalHeldCents)}</bdi></dd></dl>
+                      {statement.holdsAsOf && <section className="cs-holds food-finance-panel" aria-labelledby="statement-holds-heading"><h2 id="statement-holds-heading">{text('holds')}</h2><p>{text('holdsNote')}</p><p>{text('holdsAsOf', { date: timestamp(statement.holdsAsOf) })}</p><dl><dt>{text('heldTotal')}</dt><dd><bdi>{money(statement.totalHeldCents)}</bdi></dd></dl>
                         {!statement.holds.length ? <p>{text('noHolds')}</p> : <ul>{statement.holds.map(hold => <li key={hold.id}><bdi>{money(hold.amountCents)}</bdi><span>{text('expires', { date: timestamp(hold.expiresAt) })}</span></li>)}</ul>}
                       </section>}
                     </>}

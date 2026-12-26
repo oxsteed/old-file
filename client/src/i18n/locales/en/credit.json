@@ -547,7 +547,7 @@
       "creditsOnly": "Credits only",
       "debitsOnly": "Debits only",
       "direction": "Direction",
-      "invalidAmount": "Amounts must be numbers with up to two decimals.",
+      "invalidAmount": "Enter a non-negative amount with the decimal precision supported by this currency.",
       "matching": "{{count}} of {{total}} transactions",
       "maxAmount": "Max amount",
       "minAmount": "Min amount",

@@ -1,4 +1,21 @@
 {
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Nou pa t ka chaje dosye kontablite yo. Rafrechi anvan ou fè chanjman.",
+    "accountingEmpty": "Poko gen dosye ki retounen.",
+    "approvalUnavailable": "Nou pa t ka verifye apwobasyon kredi oswa règleman finansman. Rafrechi pou tcheke eta aktyèl la.",
+    "reconciliation": "Rekonsilyasyon pa lokal",
+    "related": "Operasyon ki gen rapò",
+    "notes": "Nòt finansye",
+    "unknown": "Pa disponib",
+    "loading": "Ap chaje",
+    "notApplicable": "Poko disponib",
+    "payable": "Balans pou peye patnè a",
+    "exposure": "Kredi kliyan ki poko regle",
+    "reserve": "Rezèv kredi prepeye",
+    "wallet": "Revni bous ki disponib",
+    "summary": "Balans finansye separe",
+    "title": "Finans restoran an"
+  },
   "reservationRequest": {
     "eyebrow": "Planifye vizit ou",
     "steps": "Etap pou mande yon rezèvasyon",

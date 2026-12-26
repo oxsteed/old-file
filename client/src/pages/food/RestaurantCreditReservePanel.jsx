@@ -272,7 +272,7 @@ function ReservePurchaseModal({ restaurantId, currency, onClose, onPurchased }) 
   );
 }
 
-export default function RestaurantCreditReservePanel({ restaurant }) {
+export default function RestaurantCreditReservePanel({ restaurant, onFinanceSnapshot }) {
   const { t } = useTranslation();
   const restaurantId = restaurant?.id;
   const currency = restaurant?.currency_code || 'USD';
@@ -280,6 +280,7 @@ export default function RestaurantCreditReservePanel({ restaurant }) {
   const [ledger, setLedger] = useState({ entries: [], total: 0 });
   const [loading, setLoading] = useState(true);
   const [purchaseOpen, setPurchaseOpen] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   const load = useCallback(async () => {
     if (!restaurantId) return;
@@ -290,11 +291,13 @@ export default function RestaurantCreditReservePanel({ restaurant }) {
         listCreditReserveLedger(restaurantId, { limit: LEDGER_PAGE_SIZE, offset: 0 }),
       ]);
       setBalance(balanceResult || null);
+      setLoadError(false);
       setLedger({
         entries: Array.isArray(ledgerResult?.entries) ? ledgerResult.entries : [],
         total: Number(ledgerResult?.total || 0),
       });
     } catch (error) {
+      setLoadError(true);
       toast.error(apiErrorMessage(error, t('food.creditCenter.reserve.loadError')));
     } finally {
       setLoading(false);
@@ -302,9 +305,12 @@ export default function RestaurantCreditReservePanel({ restaurant }) {
   }, [restaurantId]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    onFinanceSnapshot?.({status:loading?'loading':loadError||typeof balance?.optedIn!=='boolean'?'unavailable':balance.optedIn===false?'not_applicable':'ready',amountCents:balance?.balanceCents??null,currencyCode:balance?.currencyCode??null});
+  }, [balance, loading, loadError, onFinanceSnapshot]);
 
   return (
-    <section className="fd-section" aria-label={t('food.creditCenter.reserve.kicker')}>
+    <section className="fd-section fd-finance-reserve" aria-label={t('food.creditCenter.reserve.kicker')}>
       <div className="fd-credit-manager-head" style={{ marginBottom: '0.75rem' }}>
         <div>
           <p className="fd-credit-manager-kicker">{t('food.creditCenter.reserve.kicker')}</p>
@@ -312,31 +318,31 @@ export default function RestaurantCreditReservePanel({ restaurant }) {
             {t('food.creditCenter.reserve.intro')}
           </p>
         </div>
-        <button type="button" className="fd-btn fd-btn-sm" onClick={() => setPurchaseOpen(true)} data-track-private>
+        <button type="button" className="fd-btn fd-btn-sm" onClick={() => setPurchaseOpen(true)} disabled={loading || loadError || typeof balance?.optedIn !== 'boolean'} data-track-private>
           {t('food.creditCenter.reserve.buy')}
         </button>
       </div>
 
       {loading ? (
-        <div className="fd-empty">{t('food.creditCenter.reserve.loading')}</div>
-      ) : (
+        <div className="fd-empty" role="status">{t('food.creditCenter.reserve.loading')}</div>
+      ) : loadError || typeof balance?.optedIn !== 'boolean' ? (<div className="fd-finance-notice" role="alert">{t('food.creditCenter.reserve.loadError')} <button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track-private>{t('food.common.retry')}</button></div>) : (
         <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-            <div className="fd-card" style={{ flex: '1 1 160px', padding: '0.85rem 1rem' }}>
+          <div className="food-finance-summary fd-finance-submetrics">
+            <div className="food-finance-metric">
               <p className="fd-card-meta">{t('food.creditCenter.reserve.availableBalance')}</p>
-              <strong style={{ fontSize: '1.35rem' }}>{formatFoodMoney(Number(balance?.balanceCents || 0), currency)}</strong>
+              <strong style={{ fontSize: '1.35rem' }}>{balance?.balanceCents == null ? '—' : formatFoodMoney(Number(balance.balanceCents), balance.currencyCode || currency)}</strong>
             </div>
-            <div className="fd-card" style={{ flex: '1 1 160px', padding: '0.85rem 1rem' }}>
+            <div className="food-finance-metric">
               <p className="fd-card-meta">{t('food.creditCenter.reserve.lifetimePurchased')}</p>
-              <strong style={{ fontSize: '1.35rem' }}>{formatFoodMoney(Number(balance?.lifetimePurchasedCents || 0), currency)}</strong>
+              <strong style={{ fontSize: '1.35rem' }}>{balance?.lifetimePurchasedCents == null ? '—' : formatFoodMoney(Number(balance.lifetimePurchasedCents), balance.currencyCode || currency)}</strong>
             </div>
-            <div className="fd-card" style={{ flex: '1 1 160px', padding: '0.85rem 1rem' }}>
+            <div className="food-finance-metric">
               <p className="fd-card-meta">{t('food.creditCenter.reserve.lifetimeIssued')}</p>
-              <strong style={{ fontSize: '1.35rem' }}>{formatFoodMoney(Number(balance?.lifetimeIssuedCents || 0), currency)}</strong>
+              <strong style={{ fontSize: '1.35rem' }}>{balance?.lifetimeIssuedCents == null ? '—' : formatFoodMoney(Number(balance.lifetimeIssuedCents), balance.currencyCode || currency)}</strong>
             </div>
           </div>
 
-          {!balance?.optedIn && (
+          {balance?.optedIn === false && (
             <p className="fd-card-meta" style={{ marginBottom: '1rem' }}>
               {t('food.creditCenter.reserve.notEnrolled')}
             </p>

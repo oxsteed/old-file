@@ -1,4 +1,21 @@
 {
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
+    "accountingEmpty": "No records have been returned yet.",
+    "approvalUnavailable": "Credit approval or funding policy could not be verified. Refresh to check the current state.",
+    "reconciliation": "Location reconciliation",
+    "related": "Related operations",
+    "notes": "Finance notes",
+    "unknown": "Unavailable",
+    "loading": "Loading",
+    "notApplicable": "Not available yet",
+    "payable": "Partner payable balance",
+    "exposure": "Outstanding customer credit",
+    "reserve": "Prepaid credit reserve",
+    "wallet": "Available wallet earnings",
+    "summary": "Separate finance balances",
+    "title": "Restaurant finance"
+  },
   "reservationRequest": {
     "eyebrow": "Plan your visit",
     "steps": "Reservation request steps",
