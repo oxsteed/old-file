@@ -1,10 +1,13 @@
-import { useState } from 'react';
+import '../../styles/FoodExperience.css';
+import '../../styles/AdminRestaurantExperience.css';
+import './FoodAdminOperations.css';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import adminApi from '../../lib/adminApi';
 import AdminErrorState from '../lib/AdminErrorState';
 import { serverErrorMessage } from '../lib/RsdPager';
-import { adminMoney } from '../lib/formatters';
+import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 
 // Admin restaurant analytics roll-up (finding 54, admin half): read-only
 // views over the existing merchant report controllers, so an admin can
@@ -25,6 +28,8 @@ export default function RestaurantAnalytics() {
   const [loadError, setLoadError] = useState('');
   const [detailError, setDetailError] = useState('');
   const [capNotice, setCapNotice] = useState('');
+  const detailRequest = useRef(0);
+  const [detailLoading, setDetailLoading] = useState(false);
 
   const load = async (event) => {
     event?.preventDefault();
@@ -41,6 +46,9 @@ export default function RestaurantAnalytics() {
       ? t('adminRestaurantAnalytics.capped', { count: MAX_COMPARE_IDS })
       : '');
     setLoading(true);
+    detailRequest.current += 1;
+    setDetailLoading(false);
+    setDetailError('');
     setLoadError('');
     setRows([]);
     setSelected(null);
@@ -52,7 +60,7 @@ export default function RestaurantAnalytics() {
       const results = await Promise.all(ids.map(async (id) => {
         try {
           const { data } = await adminApi.get(`/admin/super/restaurants/${id}/reports/sales`, { timeout: 15000, params });
-          return { id, ok: true, sales: data };
+          return { id, ok: true, sales: data, params };
         } catch (err) {
           return { id, ok: false, error: serverErrorMessage(err, t('adminRestaurantAnalytics.loadFailed')) };
         }
@@ -63,44 +71,43 @@ export default function RestaurantAnalytics() {
     }
   };
 
-  const loadDetail = async (id) => {
+  const loadDetail = async (id, params) => {
+    const requestId = ++detailRequest.current;
     setDetailError('');
+    setSelected(null);
+    setDetailLoading(true);
     try {
-      const params = {
-        ...(from ? { from_date: from } : {}),
-        ...(to ? { to_date: to } : {}),
-      };
       const [inventory, operations, loyalty] = await Promise.all([
         adminApi.get(`/admin/super/restaurants/${id}/reports/inventory`, { timeout: 15000, params }).then((res) => res.data),
         adminApi.get(`/admin/super/restaurants/${id}/reports/operations`, { timeout: 15000, params }).then((res) => res.data),
         adminApi.get(`/admin/super/restaurants/${id}/reports/loyalty`, { timeout: 15000, params }).then((res) => res.data),
       ]);
-      setSelected({ id, inventory, operations, loyalty });
+      if (requestId === detailRequest.current) setSelected({ id, inventory, operations, loyalty });
     } catch (err) {
-      setDetailError(serverErrorMessage(err, t('adminRestaurantAnalytics.loadFailed')));
-    }
+      if (requestId === detailRequest.current) setDetailError(serverErrorMessage(err, t('adminRestaurantAnalytics.loadFailed')));
+    } finally { if (requestId === detailRequest.current) setDetailLoading(false); }
   };
 
   return (
-    <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminRestaurantAnalytics.title')}</h1>
-      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurantAnalytics.subtitle')}</p>
+    <div className="food-experience food-experience--admin afood-page afood-restaurantanalytics admin-experience-stack">
+      <h1 className="admin-experience-heading">{t('adminRestaurantAnalytics.title')}</h1>
+      <p className="admin-experience-muted">{t('adminRestaurantAnalytics.subtitle')}</p>
 
-      <form onSubmit={load} className="mb-4 flex flex-wrap gap-2">
-        <input value={idsInput} onChange={(event) => setIdsInput(event.target.value)} placeholder={t('adminRestaurantAnalytics.idsPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
-        <input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
-        <input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+      <form onSubmit={load} className="admin-experience-panel admin-experience-filters afood-filter">
+        <input value={idsInput} onChange={(event) => setIdsInput(event.target.value)} placeholder={t('adminRestaurantAnalytics.idsPlaceholder')} aria-label={t('adminRestaurantAnalytics.idsPlaceholder')} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <input type="date" aria-label={t('auditLogFilter.fromDate')} value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
+        <input type="date" aria-label={t('auditLogFilter.toDate')} value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white" />
         <button type="submit" disabled={loading} className="rounded-lg bg-solid-orange px-3 py-2 text-sm font-semibold text-on-solid disabled:opacity-85">
           {t('adminRestaurantAnalytics.compare')}
         </button>
       </form>
 
-      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
+      {loading && <p role="status" className="admin-experience-panel afood-loading">{t('common.loading')}</p>}
       {loadError && !loading && <AdminErrorState message={loadError} onRetry={load} />}
       {capNotice && !loading && <p role="status" className="mb-4 text-sm text-fg-amber">{capNotice}</p>}
       {!loading && rows.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line-slate-800">
-          <table className="min-w-[720px] w-full text-left text-sm">
+        <div className="admin-experience-table-wrap">
+          <table className="admin-experience-table afood-report-table">
             <thead className="bg-surf-slate-900 text-fg-gray-muted">
               <tr>
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.restaurant')}</th>
@@ -112,26 +119,18 @@ export default function RestaurantAnalytics() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line-slate-800 text-fg-gray-strong">
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="px-3 py-2">{row.id}</td>
-                  {row.ok ? (
-                    <>
-                      <td className="px-3 py-2">{row.sales?.totals?.orders ?? 0}</td>
-                      <td className="px-3 py-2">{adminMoney(Number(row.sales?.totals?.revenue_cents || 0), row.sales?.currency || 'USD')}</td>
-                      <td className="px-3 py-2">{adminMoney(Number(row.sales?.totals?.refunds_cents || 0), row.sales?.currency || 'USD')}</td>
-                      <td className="px-3 py-2">{adminMoney(Number(row.sales?.totals?.avg_ticket_cents || 0), row.sales?.currency || 'USD')}</td>
-                      <td className="px-3 py-2">
-                        <button type="button" onClick={() => loadDetail(row.id)} className="text-fg-orange-muted hover:underline">
-                          {t('adminRestaurantAnalytics.viewDetail')}
-                        </button>
-                      </td>
-                    </>
-                  ) : (
-                    <td colSpan="5" className="px-3 py-2 text-sm text-fg-red">{row.error}</td>
-                  )}
-                </tr>
-              ))}
+              {rows.flatMap((row) => {
+                if (!row.ok) return <tr key={row.id}><td>{row.id}</td><td colSpan="5" className="text-fg-red">{row.error}</td></tr>;
+                const currencies = row.sales?.currencies?.length ? row.sales.currencies : [row.sales];
+                return currencies.map((scope, index) => (
+                  <tr key={`${row.id}-${scope?.currency || index}`}>
+                    <td><strong>{row.id}</strong><small>{scope?.currency || '—'}</small></td>
+                    <td>{scope?.totals?.orders ?? '—'}</td>
+                    {['revenue_cents','refunds_cents','avg_ticket_cents'].map(field => <td key={field} className="admin-experience-amount"><bdi>{scope?.currency && scope?.totals?.[field] != null ? formatCreditMinorUnits(scope.totals[field], scope.currency) : '—'}</bdi><small>{scope?.currency || ''}</small></td>)}
+                    <td>{index === 0 && <button type="button" onClick={() => loadDetail(row.id, row.params)} className="afood-secondary admin-experience-control">{t('adminRestaurantAnalytics.viewDetail')}</button>}</td>
+                  </tr>
+                ));
+              })}
             </tbody>
           </table>
         </div>
@@ -139,8 +138,9 @@ export default function RestaurantAnalytics() {
       {detailError && (
         <div className="mt-4 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{detailError}</div>
       )}
+      {detailLoading && <p role="status" className="admin-experience-panel afood-loading">{t('common.loading')}</p>}
       {selected && (
-        <section className="mt-6 rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4">
+        <section className="admin-experience-panel">
           <h2 className="mb-3 font-semibold text-fg-white">{t('adminRestaurantAnalytics.detailTitle', { id: selected.id })}</h2>
           <p className="text-sm text-fg-gray">
             {t('adminRestaurantAnalytics.inventoryCounts', {

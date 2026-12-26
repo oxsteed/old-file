@@ -8099,5 +8099,55 @@
     "wallet": "Ingresos disponibles de la billetera",
     "summary": "Saldos financieros separados",
     "title": "Finanzas del restaurante"
+  },
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Introduce un importe entero de entre 1 y {{max}} unidades menores.",
+    "refundFullPlaceholder": "Deja en blanco para un reembolso completo",
+    "refundMinorUnits": "(unidades menores, opcional)",
+    "refundAmount": "Importe del reembolso parcial"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Oculto",
+      "dismissed": "Descartado",
+      "resolved": "Resuelto",
+      "open": "Abierto"
+    },
+    "statusLabel": "Estado"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Compartido",
+      "runner": "Repartidor",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurante"
+    },
+    "statusLabels": {
+      "escalated": "Escalado",
+      "reopened": "Reabierto",
+      "closed": "Cerrado",
+      "resolved": "Resuelto",
+      "resolution_offered": "Resolución ofrecida",
+      "investigating": "En investigación",
+      "awaiting_oxsteed": "En espera de OxSteed",
+      "awaiting_customer": "En espera del cliente",
+      "awaiting_restaurant": "En espera del restaurante",
+      "new": "Nuevo"
+    },
+    "ownerLabel": "Responsable",
+    "statusLabel": "Estado"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Introduce un importe entero positivo en unidades menores.",
+    "amountPlaceholder": "Importe en unidades menores",
+    "offeredResolution": "Resolución ofrecida: {{resolution}} ({{amount}} unidades menores)",
+    "resolutionQueued": "Resolución en espera de un segundo administrador. No se han movido fondos."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} unidades menores; moneda no registrada",
+    "customerRequired": "Introduce el ID o correo electrónico del cliente para la comprobación.",
+    "reconciliationScope": "La conciliación abarca todo el restaurante. Los filtros de cliente solo se aplican a comprobaciones de integridad y estados de cuenta del cliente.",
+    "integrityConfirm": "Esta comprobación puede bloquear la billetera del cliente seleccionado si falla la verificación de integridad. ¿Continuar?"
   }
 }

@@ -1,3 +1,7 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/AdminRestaurantExperience.css';
+import './FoodAdminOperations.css';
+import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -273,18 +277,19 @@ export default function Business360() {
         (d) => d ?? {},
       ),
     ]);
+    sections.restaurantScope = { ok: true, value: String(business.id) };
     return sections;
   }, [profileKey, businessId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Pay-runs are paged separately from the aux sections so the tab can
   // page through a long payroll history without refetching everything.
-  const { data: payRunPage, loading: payRunLoading, reload: reloadPayRuns } = useAbortableFetch(async (signal) => {
+  const { data: payRunPage, loading: payRunLoading, error: payRunError, reload: reloadPayRuns } = useAbortableFetch(async (signal) => {
     if (!business) return null;
     const { data } = await adminApi.get(`/admin/businesses/${businessId}/restaurant-pay-runs`, {
       signal,
       params: { limit: 20, offset: payRunOffset },
     });
-    return data ?? { payRuns: [], total: 0 };
+    return { ...(data ?? { payRuns: [], total: 0 }), restaurantScope: String(businessId) };
   }, [profileKey, businessId, payRunOffset]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const sectionValue = (key) => {
@@ -474,32 +479,35 @@ export default function Business360() {
 
       {/* ── Restaurants ── */}
       {tab === 'restaurants' && (
-        <Section
+        <div className="food-experience food-experience--admin afood-business-restaurants"><Section
           title={t(`${NS}.restaurants.title`)}
           subtitle={t(`${NS}.restaurants.subtitle`)}
           count={restaurants.length}
           error={sectionError('restaurantSupport') || sectionError('restaurantWallets') || sectionError('restaurantOrders')}
           onRetry={reloadAux}
         >
-          {!restaurants.length ? <EmptyState message={t(`${NS}.restaurants.empty`)} /> : (
+          {profileLoading || String(business?.id) !== String(businessId) || auxLoading || sectionValue('restaurantScope') !== String(businessId) ? <p role="status">{t(`${NS}.loading`)}</p> : !restaurants.length ? <EmptyState message={t(`${NS}.restaurants.empty`)} /> : (
             <div className="space-y-4">
               {restaurants.map((restaurant) => {
                 const support = supportFor(restaurant.id);
                 const wallets = walletsFor(restaurant.id);
+                const walletSummary = restaurantWallets?.restaurants?.find((item) => String(item.id) === String(restaurant.id));
                 const orderSection = ordersFor(restaurant.id);
                 const walletBalanceByCurrency = {};
+                let unknownWalletAmount = false;
                 wallets.forEach((wallet) => {
-                  const code = wallet.currencyCode || 'USD';
-                  walletBalanceByCurrency[code] = (walletBalanceByCurrency[code] || 0) + Number(wallet.balanceCents || 0);
+                  const code = wallet.currencyCode;
+                  if (!code || wallet.balanceCents == null || !Number.isFinite(Number(wallet.balanceCents))) { unknownWalletAmount = true; return; }
+                  walletBalanceByCurrency[code] = (walletBalanceByCurrency[code] || 0) + Number(wallet.balanceCents);
                 });
                 const statusTone = restaurant.status === 'active' ? 'emerald'
                   : restaurant.status === 'suspended' ? 'red'
                   : restaurant.status === 'paused' ? 'amber' : 'gray';
                 return (
-                  <div key={restaurant.id} className="rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 p-4 space-y-3">
+                  <div key={restaurant.id} className="admin-experience-panel afood-business-restaurant">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">{restaurant.display_name || t(`${NS}.restaurants.unnamed`)}</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">{restaurant.display_name || t(`${NS}.restaurants.unnamed`)}</p>
                         <p className="mt-1 text-[11px] text-fg-gray">
                           {restaurant.accepts_online_orders
                             ? t(`${NS}.restaurants.orderingOn`)
@@ -518,10 +526,10 @@ export default function Business360() {
                       </div>
                     </div>
 
-                    <div className="grid sm:grid-cols-3 gap-3 text-[11px] text-fg-gray">
+                    <div className="afood-summary-grid">
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.ordersHeading`)}</p>
-                        {orderSection.error
+                        {auxLoading ? <p>{t(`${NS}.loading`)}</p> : orderSection.error
                           ? <p className="mt-1 text-fg-red">{orderSection.error}</p>
                           : (
                             <>
@@ -530,7 +538,7 @@ export default function Business360() {
                                 <p key={order.id} className="mt-1 truncate">
                                   <Link to={`/admin/food-orders/${order.id}`} className="text-fg-sky-muted hover:text-fg-sky hover:underline">#{order.id}</Link>
                                   {' · '}{humanize(order.status)}
-                                  {' · '}{adminMoney(Number(order.total_cents || 0) / 100, order.currency_code || 'USD')}
+                                  {' · '}{order.currency_code && order.total_cents != null ? formatCreditMinorUnits(order.total_cents, order.currency_code) : '—'} {order.currency_code || ''}
                                 </p>
                               ))}
                             </>
@@ -538,21 +546,21 @@ export default function Business360() {
                       </div>
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.supportHeading`)}</p>
-                        {sectionError('restaurantSupport')
+                        {auxLoading ? <p>{t(`${NS}.loading`)}</p> : sectionError('restaurantSupport')
                           ? <p className="mt-1 text-fg-red">{sectionError('restaurantSupport')}</p>
                           : support
                             ? <p className="mt-1">{t(`${NS}.restaurants.supportCounts`, { cases: support.cases, open: support.open_cases, escalated: support.escalated_cases })}</p>
                             : <p className="mt-1">{t(`${NS}.restaurants.supportNone`)}</p>}
                         <p className="mt-1 font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.walletsHeading`)}</p>
-                        {sectionError('restaurantWallets')
+                        {auxLoading ? <p>{t(`${NS}.loading`)}</p> : sectionError('restaurantWallets')
                           ? <p className="mt-1 text-fg-red">{sectionError('restaurantWallets')}</p>
-                          : wallets.length === 0
-                            ? <p className="mt-1">{t(`${NS}.restaurants.walletsEmpty`)}</p>
-                            : (
+                          : (
                               <>
-                                <p className="mt-1">{t(`${NS}.restaurants.walletCount`, { count: wallets.length })}</p>
-                                {Object.entries(walletBalanceByCurrency).map(([code, cents]) => (
-                                  <p key={code} className="mt-1">{adminMoney(cents / 100, code)} {code}</p>
+                                <p className="mt-1">{walletSummary?.walletCount != null ? t(`${NS}.restaurants.walletCount`, { count: walletSummary.walletCount }) : '—'}</p>
+                                <p className="mt-1">{t('credit:loadedCount', { count: wallets.length })}</p>
+                                {unknownWalletAmount && <p>—</p>}
+                                {walletSummary?.walletCount === wallets.length && Object.entries(walletBalanceByCurrency).map(([code, cents]) => (
+                                  <p key={code} className="mt-1">{formatCreditMinorUnits(cents, code)} {code}</p>
                                 ))}
                               </>
                             )}
@@ -571,9 +579,10 @@ export default function Business360() {
                   {t(`${NS}.restaurants.payRunsTitle`)} · {t(`${NS}.common.records`, { count: payRunsTotal })}
                 </p>
                 {payRunLoading && <p className="text-xs text-fg-gray-muted">{t(`${NS}.loading`)}</p>}
-                {!payRunLoading && payRuns.length === 0 && <EmptyState message={t(`${NS}.restaurants.payRunsEmpty`)} />}
+                {payRunError && !payRunLoading && <p role="alert" className="text-fg-red">{t(`${NS}.loadFailed`)} <button type="button" onClick={reloadPayRuns}>{t('common.retry')}</button></p>}
+                {!payRunError && !payRunLoading && payRunPage?.restaurantScope === String(businessId) && payRuns.length === 0 && <EmptyState message={t(`${NS}.restaurants.payRunsEmpty`)} />}
                 <div className="space-y-2">
-                  {payRuns.map((run) => (
+                  {!payRunError && !payRunLoading && payRunPage?.restaurantScope === String(businessId) && payRuns.map((run) => (
                     <div key={run.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-3">
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-gray-900 dark:text-white truncate">{run.restaurant_name || t(`${NS}.restaurants.unnamed`)}</p>
@@ -585,13 +594,13 @@ export default function Business360() {
                       <div className="flex items-center gap-2">
                         <ToneBadge tone={run.status === 'finalized' ? 'emerald' : run.status === 'void' ? 'red' : 'gray'}>{humanize(run.status)}</ToneBadge>
                         {run.totals?.total_pay_cents != null && (
-                          <strong className="text-sm text-gray-900 dark:text-white">{adminMoney(Number(run.totals.total_pay_cents || 0) / 100, run.totals.currency || 'USD')}</strong>
+                          <strong className="text-sm text-gray-900 dark:text-white">{run.totals.currency ? formatCreditMinorUnits(run.totals.total_pay_cents, run.totals.currency) : '—'} {run.totals.currency || ''}</strong>
                         )}
                       </div>
                     </div>
                   ))}
                 </div>
-                {payRunsTotal > 20 && (
+                {!payRunError && !payRunLoading && payRunPage?.restaurantScope === String(businessId) && payRunsTotal > 20 && (
                   <div className="flex flex-wrap items-center gap-2 mt-3">
                     <span className="text-[11px] text-fg-gray-muted">{t(`${NS}.restaurants.payRunsShowing`, { from: payRunOffset + 1, to: Math.min(payRunsTotal, payRunOffset + 20), total: payRunsTotal })}</span>
                     <button type="button" className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-xs font-semibold disabled:opacity-85" disabled={payRunOffset === 0} onClick={() => setPayRunOffset((v) => Math.max(0, v - 20))}>{t(`${NS}.common.previous`)}</button>
@@ -601,7 +610,7 @@ export default function Business360() {
               </div>
             </div>
           )}
-        </Section>
+        </Section></div>
       )}
 
       {/* ── Jobs ── */}

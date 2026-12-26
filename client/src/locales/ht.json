@@ -50812,6 +50812,10 @@
     }
   },
   "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Antre yon montan antye ant 1 ak {{max}} inite minè.",
+    "refundFullPlaceholder": "Kite vid pou yon ranbousman konplè",
+    "refundMinorUnits": "(inite minè, opsyonèl)",
+    "refundAmount": "Montan ranbousman pasyèl",
     "notProvided": "Pa bay",
     "notFound": "Kòmand pa jwenn",
     "kicker": "Kòmand manje",
@@ -52978,6 +52982,26 @@
     "showing": "Ap montre {{from}} pou {{to}} sou {{total}}"
   },
   "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Pataje",
+      "runner": "Livrezon",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restoran"
+    },
+    "statusLabels": {
+      "escalated": "Eskalade",
+      "reopened": "Relouvri",
+      "closed": "Fèmen",
+      "resolved": "Rezoud",
+      "resolution_offered": "Rezolisyon ofri",
+      "investigating": "Ankèt ap fèt",
+      "awaiting_oxsteed": "Ap tann OxSteed",
+      "awaiting_customer": "Ap tann kliyan an",
+      "awaiting_restaurant": "Ap tann restoran an",
+      "new": "Nouvo"
+    },
+    "ownerLabel": "Responsab",
+    "statusLabel": "Estati",
     "title": "Ka sipò restoran",
     "subtitle": "Ka kliyan restoran yo, restoran yo ak OxSteed ap trete.",
     "allStatuses": "Tout estati yo",
@@ -52988,12 +53012,14 @@
     "restaurant": "Restoran {{id}}"
   },
   "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Antre yon montan pozitif antye an inite minè.",
+    "resolutionQueued": "Rezolisyon an ap tann yon dezyèm administratè. Pa gen lajan ki deplase.",
     "backToQueue": "Retounen nan ke sipò a",
     "loadFailed": "Pa t kapab chaje ka sipò sa a.",
     "empty": "Ka sipò pa jwenn.",
     "restaurant": "Restoran {{id}}",
     "order": "Kòmann {{id}}",
-    "offeredResolution": "Rezolisyon yo pwopoze: {{resolution}} ({{amount}} santim)",
+    "offeredResolution": "Rezolisyon yo ofri: {{resolution}} ({{amount}} inite minè)",
     "replyTitle": "Reponn kòm OxSteed",
     "replyNote": "Repons sa a voye kòm OxSteed, pa kòm restoran an.",
     "sendReply": "Voye repons lan",
@@ -53005,7 +53031,7 @@
     "close": "Fèmen",
     "reopen": "Relouvri",
     "approvePlaceholder": "Apwouve yon rezolisyon",
-    "amountPlaceholder": "Montan an santim",
+    "amountPlaceholder": "Montan an inite minè",
     "approve": "Apwouve rezolisyon an",
     "approveNote": "Apwouve yon rezolisyon ranbousman toujou mande kliyan an aksepte li anvan lajan deplase.",
     "messagesTitle": "Mesaj",
@@ -53061,6 +53087,14 @@
     "confirmAction": "Èske ou sèten?"
   },
   "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Vizib",
+      "hidden": "Kache",
+      "dismissed": "Rejte",
+      "resolved": "Rezoud",
+      "open": "Ouvè"
+    },
+    "statusLabel": "Estati",
     "title": "Drapo medya restoran",
     "subtitle": "Drapo kominote a sou videyo restoran, ak revizyon odite ak restorasyon.",
     "restaurantIdPlaceholder": "Id restoran an",
@@ -53130,6 +53164,10 @@
     "deadLetter": "Nan lèt mouri depi {{when}}. Rejwe li oswa rezoud li."
   },
   "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} inite minè; lajan an pa anrejistre",
+    "customerRequired": "Antre idantifyan oswa imèl kliyan an pou verifikasyon an.",
+    "reconciliationScope": "Rekonsilyasyon an kouvri tout restoran an. Filtè kliyan yo aplike sèlman pou verifikasyon entegrite ak relve kliyan.",
+    "integrityConfirm": "Verifikasyon sa a ka bloke bous kliyan ou chwazi a si verifikasyon entegrite a echwe. Kontinye?",
     "title": "Entegrite bòs restoran",
     "subtitle": "Lekti entegrite ak rekonsilyasyon pou bòs kliyan restoran, plis relve CSV.",
     "restaurantIdPlaceholder": "Id restoran an",

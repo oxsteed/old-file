@@ -50812,6 +50812,10 @@
     }
   },
   "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Introduce un importe entero de entre 1 y {{max}} unidades menores.",
+    "refundFullPlaceholder": "Deja en blanco para un reembolso completo",
+    "refundMinorUnits": "(unidades menores, opcional)",
+    "refundAmount": "Importe del reembolso parcial",
     "notProvided": "No proporcionado",
     "notFound": "Pedido no encontrado",
     "kicker": "Pedido de comida",
@@ -52978,6 +52982,26 @@
     "showing": "Mostrando {{from}} a {{to}} de {{total}}"
   },
   "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Compartido",
+      "runner": "Repartidor",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurante"
+    },
+    "statusLabels": {
+      "escalated": "Escalado",
+      "reopened": "Reabierto",
+      "closed": "Cerrado",
+      "resolved": "Resuelto",
+      "resolution_offered": "Resolución ofrecida",
+      "investigating": "En investigación",
+      "awaiting_oxsteed": "En espera de OxSteed",
+      "awaiting_customer": "En espera del cliente",
+      "awaiting_restaurant": "En espera del restaurante",
+      "new": "Nuevo"
+    },
+    "ownerLabel": "Responsable",
+    "statusLabel": "Estado",
     "title": "Casos de soporte de restaurantes",
     "subtitle": "Casos de clientes de restaurantes, atendidos por restaurantes y OxSteed.",
     "allStatuses": "Todos los estados",
@@ -52988,12 +53012,14 @@
     "restaurant": "Restaurante {{id}}"
   },
   "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Introduce un importe entero positivo en unidades menores.",
+    "resolutionQueued": "Resolución en espera de un segundo administrador. No se han movido fondos.",
     "backToQueue": "Volver a la cola de soporte",
     "loadFailed": "No se pudo cargar este caso de soporte.",
     "empty": "Caso de soporte no encontrado.",
     "restaurant": "Restaurante {{id}}",
     "order": "Pedido {{id}}",
-    "offeredResolution": "Resolución ofrecida: {{resolution}} ({{amount}} centavos)",
+    "offeredResolution": "Resolución ofrecida: {{resolution}} ({{amount}} unidades menores)",
     "replyTitle": "Responder como OxSteed",
     "replyNote": "Esta respuesta se envía como OxSteed, no como el restaurante.",
     "sendReply": "Enviar respuesta",
@@ -53005,7 +53031,7 @@
     "close": "Cerrar",
     "reopen": "Reabrir",
     "approvePlaceholder": "Aprobar una resolución",
-    "amountPlaceholder": "Monto en centavos",
+    "amountPlaceholder": "Importe en unidades menores",
     "approve": "Aprobar resolución",
     "approveNote": "Aprobar una resolución de reembolso aún requiere que el cliente la acepte antes de mover dinero.",
     "messagesTitle": "Mensajes",
@@ -53061,6 +53087,14 @@
     "confirmAction": "¿Está seguro?"
   },
   "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Oculto",
+      "dismissed": "Descartado",
+      "resolved": "Resuelto",
+      "open": "Abierto"
+    },
+    "statusLabel": "Estado",
     "title": "Señales de medios de restaurantes",
     "subtitle": "Señales de la comunidad sobre videos de restaurantes, con revisión auditada y restauración.",
     "restaurantIdPlaceholder": "Id del restaurante",
@@ -53130,6 +53164,10 @@
     "deadLetter": "En letra muerta desde {{when}}. Repítalo o resuélvalo."
   },
   "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} unidades menores; moneda no registrada",
+    "customerRequired": "Introduce el ID o correo electrónico del cliente para la comprobación.",
+    "reconciliationScope": "La conciliación abarca todo el restaurante. Los filtros de cliente solo se aplican a comprobaciones de integridad y estados de cuenta del cliente.",
+    "integrityConfirm": "Esta comprobación puede bloquear la billetera del cliente seleccionado si falla la verificación de integridad. ¿Continuar?",
     "title": "Integridad de billeteras de restaurantes",
     "subtitle": "Lecturas de integridad y conciliación para billeteras de clientes de restaurantes, más estados CSV.",
     "restaurantIdPlaceholder": "Id del restaurante",
