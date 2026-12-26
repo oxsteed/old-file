@@ -51868,5 +51868,183 @@
     "unstarConversation": "Rimuovi contrassegno speciale dalla conversazione",
     "starredToast": "Conversazione contrassegnata come speciale",
     "unstarredToast": "Contrassegno speciale rimosso dalla conversazione"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - Trova aiuto locale oggi",
+      "description": "Pubblica un lavoro, confronta le offerte di aiutanti locali qualificati e paga su OxSteed. Iniziare è gratuito."
+    },
+    "about": {
+      "title": "Informazioni su OxSteed",
+      "description": "Scopri cosa sta costruendo OxSteed: un marketplace di servizi locali che mette in contatto le persone con aiutanti qualificati."
+    },
+    "howItWorks": {
+      "title": "Come funziona OxSteed",
+      "description": "Pubblica un lavoro, confronta le offerte, assumi con fiducia e paga tramite OxSteed. Scopri come funziona, passo dopo passo."
+    },
+    "howItWorksArea": {
+      "title": "Come funziona {{area}} su OxSteed",
+      "description": "Scopri come funzionano i lavori di {{area}} su OxSteed, dalla pubblicazione al pagamento."
+    },
+    "helpers": {
+      "title": "Trova aiutanti locali",
+      "description": "Sfoglia gli aiutanti locali qualificati su OxSteed, confronta i profili e richiedi un preventivo."
+    },
+    "helperProfile": {
+      "title": "Aiutante locale su OxSteed",
+      "description": "Visualizza questo profilo di aiutante su OxSteed, scopri competenze e recensioni e richiedi un preventivo."
+    },
+    "profile": {
+      "title": "Profilo pubblico su OxSteed",
+      "description": "Visualizza questo profilo pubblico su OxSteed e mettiti in contatto."
+    },
+    "jobs": {
+      "title": "Trova lavori locali",
+      "description": "Sfoglia i lavori aperti su OxSteed e candidati per lavorare vicino a te."
+    },
+    "jobPublic": {
+      "title": "Offerta di lavoro su OxSteed",
+      "description": "Visualizza questo lavoro aperto su OxSteed e scopri come candidarti."
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "Prenota servizi locali direttamente su OxSteed, dalle competenze agli strumenti ai preventivi."
+    },
+    "directSkills": {
+      "title": "Competenze Direct su OxSteed",
+      "description": "Sfoglia le competenze disponibili tramite OxSteed Direct e trova l'aiuto giusto."
+    },
+    "directServices": {
+      "title": "Servizi Direct su OxSteed",
+      "description": "Sfoglia i servizi disponibili tramite OxSteed Direct e richiedi un preventivo."
+    },
+    "directTools": {
+      "title": "Strumenti Direct su OxSteed",
+      "description": "Sfoglia gli strumenti disponibili tramite OxSteed Direct."
+    },
+    "directRequestQuote": {
+      "title": "Richiedi un preventivo su OxSteed Direct",
+      "description": "Di' a OxSteed Direct di cosa hai bisogno e ricevi un preventivo da un fornitore locale."
+    },
+    "restaurants": {
+      "title": "Ristoranti locali su OxSteed",
+      "description": "Sfoglia i ristoranti locali su OxSteed e ordina cibo da ritirare o a domicilio."
+    },
+    "restaurantDetail": {
+      "title": "Ristorante su OxSteed",
+      "description": "Visualizza questo ristorante su OxSteed, sfoglia il menu e ordina."
+    },
+    "careers": {
+      "title": "Lavora con noi in OxSteed",
+      "description": "Scopri le posizioni aperte in OxSteed e candidati per unirti al team."
+    },
+    "careerDetail": {
+      "title": "Posizione aperta in OxSteed",
+      "description": "Visualizza questa posizione aperta in OxSteed e candidati."
+    },
+    "help": {
+      "title": "Centro assistenza OxSteed",
+      "description": "Trova assistenza per gli strumenti OxSteed per ristoranti, dal POS e la cucina al personale e all'inventario."
+    },
+    "terms": {
+      "title": "Termini di servizio",
+      "description": "Leggi i termini di servizio di OxSteed."
+    },
+    "privacy": {
+      "title": "Informativa sulla privacy",
+      "description": "Scopri come OxSteed raccoglie, utilizza e protegge le tue informazioni."
+    },
+    "security": {
+      "title": "Sicurezza in OxSteed",
+      "description": "Scopri come OxSteed protegge il tuo account e i tuoi dati."
+    },
+    "accessibility": {
+      "title": "Accessibilità in OxSteed",
+      "description": "Scopri l'accessibilità su OxSteed e come ricevere assistenza."
+    },
+    "cookiePolicy": {
+      "title": "Informativa sui cookie",
+      "description": "Scopri come OxSteed utilizza i cookie e tecnologie simili."
+    },
+    "doNotSell": {
+      "title": "Non vendere le mie informazioni personali",
+      "description": "Scopri come opporti alla vendita o alla condivisione delle tue informazioni personali su OxSteed."
+    },
+    "enforcementPolicy": {
+      "title": "Politica di applicazione delle regole",
+      "description": "Scopri come OxSteed applica le proprie regole."
+    },
+    "legalBackgroundCheck": {
+      "title": "Politica sui controlli dei precedenti",
+      "description": "Leggi la politica di OxSteed sui controlli dei precedenti."
+    },
+    "legalArbitration": {
+      "title": "Accordo di arbitrato",
+      "description": "Leggi l'accordo di arbitrato di OxSteed."
+    },
+    "legalEscrowPolicy": {
+      "title": "Politica di deposito in garanzia",
+      "description": "Scopri come OxSteed gestisce i pagamenti in deposito in garanzia."
+    },
+    "legalAccountTermination": {
+      "title": "Politica di chiusura dell'account",
+      "description": "Scopri quando e come OxSteed può chiudere un account."
+    },
+    "legalDisputeResolution": {
+      "title": "Risoluzione delle controversie",
+      "description": "Scopri come vengono risolte le controversie su OxSteed."
+    },
+    "legalIndependentContractor": {
+      "title": "Accordo per collaboratori indipendenti",
+      "description": "Leggi l'accordo di OxSteed per collaboratori indipendenti."
+    },
+    "legalCreditTerms": {
+      "title": "Termini di OxSteed Credit",
+      "description": "Leggi i termini di OxSteed Credit, inclusi Bonus Credit, cashback, rimborsi e scadenze."
+    },
+    "join": {
+      "title": "Unisciti a OxSteed",
+      "description": "Crea il tuo account OxSteed gratuito e inizia oggi stesso ad assumere o a offrire aiuto."
+    },
+    "status": {
+      "title": "Stato di OxSteed",
+      "description": "Controlla lo stato attuale dei servizi OxSteed."
+    },
+    "delivery": {
+      "title": "OxSteed Delivery",
+      "description": "Scopri le consegne su OxSteed, per clienti e corrieri."
+    },
+    "qrGenerator": {
+      "title": "Generatore di codici QR",
+      "description": "Crea un codice QR su OxSteed per pagamenti e link."
+    },
+    "support": {
+      "title": "Assistenza OxSteed",
+      "description": "Ricevi assistenza dall'assistenza OxSteed o segnala un problema."
+    },
+    "consultingIntake": {
+      "title": "Richiesta di consulenza",
+      "description": "Avvia una richiesta di consulenza con OxSteed."
+    },
+    "toolRentals": {
+      "title": "Noleggio strumenti su OxSteed",
+      "description": "Sfoglia gli strumenti a noleggio su OxSteed."
+    },
+    "toolRentalDetail": {
+      "title": "Noleggio strumento su OxSteed",
+      "description": "Visualizza questo noleggio strumento su OxSteed e controlla la disponibilità."
+    },
+    "campaigns": {
+      "title": "Campagne logistiche su OxSteed",
+      "description": "Sfoglia le campagne logistiche su OxSteed."
+    },
+    "campaignDetail": {
+      "title": "Campagna logistica su OxSteed",
+      "description": "Visualizza questa campagna logistica su OxSteed."
+    },
+    "businessProfile": {
+      "title": "Attività su OxSteed",
+      "description": "Visualizza questa attività su OxSteed, scopri i servizi e mettiti in contatto."
+    }
   }
 }

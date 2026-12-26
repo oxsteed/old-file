@@ -51867,5 +51867,183 @@
     "unstarConversation": "گفتگو سے ستارہ ہٹائیں",
     "starredToast": "گفتگو کو ستارہ لگا دیا گیا",
     "unstarredToast": "گفتگو سے ستارہ ہٹا دیا گیا"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - آج ہی مقامی مدد حاصل کریں",
+      "description": "کام پوسٹ کریں، ہنر مند مقامی مددگاروں کی بولیوں کا موازنہ کریں، اور OxSteed پر ادائیگی کریں۔ شروع کرنا مفت ہے۔"
+    },
+    "about": {
+      "title": "OxSteed کے بارے میں",
+      "description": "جانیں کہ OxSteed کیا بنا رہا ہے: ایک مقامی خدمات کی مارکیٹ پلیس جو لوگوں کو ہنر مند مددگاروں سے جوڑتی ہے۔"
+    },
+    "howItWorks": {
+      "title": "OxSteed کیسے کام کرتا ہے",
+      "description": "کام پوسٹ کریں، بولیوں کا موازنہ کریں، اعتماد کے ساتھ خدمات حاصل کریں، اور OxSteed کے ذریعے ادائیگی کریں۔ دیکھیں یہ کیسے کام کرتا ہے، مرحلہ وار۔"
+    },
+    "howItWorksArea": {
+      "title": "{{area}} OxSteed پر کیسے کام کرتا ہے",
+      "description": "جانیں کہ OxSteed پر {{area}} کے کام کیسے ہوتے ہیں، پوسٹ کرنے سے ادائیگی تک۔"
+    },
+    "helpers": {
+      "title": "مقامی مددگار تلاش کریں",
+      "description": "OxSteed پر ہنر مند مقامی مددگار دیکھیں، پروفائلز کا موازنہ کریں، اور قیمت کی درخواست کریں۔"
+    },
+    "helperProfile": {
+      "title": "OxSteed پر مقامی مددگار",
+      "description": "OxSteed پر اس مددگار کی پروفائل دیکھیں، مہارتیں اور جائزے دیکھیں، اور قیمت کی درخواست کریں۔"
+    },
+    "profile": {
+      "title": "OxSteed پر عوامی پروفائل",
+      "description": "OxSteed پر یہ عوامی پروفائل دیکھیں اور رابطہ کریں۔"
+    },
+    "jobs": {
+      "title": "مقامی کام تلاش کریں",
+      "description": "OxSteed پر کھلے کام دیکھیں اور اپنے قریب کام کے لیے درخواست دیں۔"
+    },
+    "jobPublic": {
+      "title": "OxSteed پر ملازمت کا موقع",
+      "description": "OxSteed پر یہ کھلا کام دیکھیں اور درخواست دینے کا طریقہ جانیں۔"
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "OxSteed پر مقامی خدمات براہ راست بک کریں، مہارتوں سے اوزاروں اور قیمتوں تک۔"
+    },
+    "directSkills": {
+      "title": "OxSteed پر Direct مہارتیں",
+      "description": "OxSteed Direct کے ذریعے دستیاب مہارتیں دیکھیں اور درست مدد تلاش کریں۔"
+    },
+    "directServices": {
+      "title": "OxSteed پر Direct خدمات",
+      "description": "OxSteed Direct کے ذریعے دستیاب خدمات دیکھیں اور قیمت کی درخواست کریں۔"
+    },
+    "directTools": {
+      "title": "OxSteed پر Direct اوزار",
+      "description": "OxSteed Direct کے ذریعے دستیاب اوزار دیکھیں۔"
+    },
+    "directRequestQuote": {
+      "title": "OxSteed Direct پر قیمت کی درخواست کریں",
+      "description": "OxSteed Direct کو بتائیں کہ آپ کو کیا چاہیے اور مقامی فراہم کنندہ سے قیمت حاصل کریں۔"
+    },
+    "restaurants": {
+      "title": "OxSteed پر مقامی ریسٹورنٹس",
+      "description": "OxSteed پر مقامی ریسٹورنٹس دیکھیں اور پک اپ یا ڈیلیوری کے لیے کھانا آرڈر کریں۔"
+    },
+    "restaurantDetail": {
+      "title": "OxSteed پر ریسٹورنٹ",
+      "description": "OxSteed پر یہ ریسٹورنٹ دیکھیں، مینو دیکھیں، اور آرڈر کریں۔"
+    },
+    "careers": {
+      "title": "OxSteed میں کیریئرز",
+      "description": "OxSteed میں کھلی آسامیاں دیکھیں اور ٹیم میں شامل ہونے کے لیے درخواست دیں۔"
+    },
+    "careerDetail": {
+      "title": "OxSteed میں ملازمت کا موقع",
+      "description": "OxSteed میں یہ کھلی آسامی دیکھیں اور درخواست دیں۔"
+    },
+    "help": {
+      "title": "OxSteed مدد مرکز",
+      "description": "OxSteed ریسٹورنٹ ٹولز کے لیے مدد حاصل کریں، POS اور کچن سے عملے اور انوینٹری تک۔"
+    },
+    "terms": {
+      "title": "خدمت کی شرائط",
+      "description": "OxSteed کی خدمت کی شرائط پڑھیں۔"
+    },
+    "privacy": {
+      "title": "رازداری کی پالیسی",
+      "description": "پڑھیں کہ OxSteed آپ کی معلومات کیسے جمع کرتا، استعمال کرتا اور محفوظ رکھتا ہے۔"
+    },
+    "security": {
+      "title": "OxSteed میں سیکیورٹی",
+      "description": "جانیں کہ OxSteed آپ کے اکاؤنٹ اور آپ کے ڈیٹا کی حفاظت کیسے کرتا ہے۔"
+    },
+    "accessibility": {
+      "title": "OxSteed میں رسائی",
+      "description": "OxSteed پر رسائی کے بارے میں جانیں اور مدد حاصل کرنے کا طریقہ دیکھیں۔"
+    },
+    "cookiePolicy": {
+      "title": "کوکی پالیسی",
+      "description": "پڑھیں کہ OxSteed کوکیز اور اسی جیسی ٹیکنالوجیز کیسے استعمال کرتا ہے۔"
+    },
+    "doNotSell": {
+      "title": "میری ذاتی معلومات فروخت نہ کریں",
+      "description": "جانیں کہ OxSteed پر اپنی ذاتی معلومات کی فروخت یا اشتراک سے کیسے انکار کریں۔"
+    },
+    "enforcementPolicy": {
+      "title": "نفاذ کی پالیسی",
+      "description": "پڑھیں کہ OxSteed اپنے قواعد کیسے نافذ کرتا ہے۔"
+    },
+    "legalBackgroundCheck": {
+      "title": "پس منظر کی جانچ کی پالیسی",
+      "description": "OxSteed کی پس منظر کی جانچ کی پالیسی پڑھیں۔"
+    },
+    "legalArbitration": {
+      "title": "ثالثی کا معاہدہ",
+      "description": "OxSteed کا ثالثی کا معاہدہ پڑھیں۔"
+    },
+    "legalEscrowPolicy": {
+      "title": "ایسکرو پالیسی",
+      "description": "پڑھیں کہ OxSteed ایسکرو ادائیگیاں کیسے سنبھالتا ہے۔"
+    },
+    "legalAccountTermination": {
+      "title": "اکاؤنٹ ختم کرنے کی پالیسی",
+      "description": "پڑھیں کہ OxSteed کب اور کیسے اکاؤنٹ ختم کر سکتا ہے۔"
+    },
+    "legalDisputeResolution": {
+      "title": "تنازعات کا حل",
+      "description": "پڑھیں کہ OxSteed پر تنازعات کیسے حل کیے جاتے ہیں۔"
+    },
+    "legalIndependentContractor": {
+      "title": "آزاد ٹھیکیدار کا معاہدہ",
+      "description": "OxSteed کا آزاد ٹھیکیدار کا معاہدہ پڑھیں۔"
+    },
+    "legalCreditTerms": {
+      "title": "OxSteed Credit کی شرائط",
+      "description": "OxSteed Credit کی شرائط پڑھیں، بشمول Bonus Credit، کیش بیک، ریفنڈز اور میعاد ختم ہونا۔"
+    },
+    "join": {
+      "title": "OxSteed میں شامل ہوں",
+      "description": "اپنا مفت OxSteed اکاؤنٹ بنائیں اور آج ہی خدمات حاصل کرنا یا مدد کرنا شروع کریں۔"
+    },
+    "status": {
+      "title": "OxSteed کی صورتحال",
+      "description": "OxSteed خدمات کی موجودہ صورتحال دیکھیں۔"
+    },
+    "delivery": {
+      "title": "OxSteed ڈیلیوری",
+      "description": "OxSteed پر ڈیلیوری کے بارے میں جانیں، گاہکوں اور ڈرائیورز کے لیے۔"
+    },
+    "qrGenerator": {
+      "title": "QR کوڈ جنریٹر",
+      "description": "ادائیگیوں اور لنکس کے لیے OxSteed پر QR کوڈ بنائیں۔"
+    },
+    "support": {
+      "title": "OxSteed سپورٹ",
+      "description": "OxSteed سپورٹ سے مدد حاصل کریں یا مسئلہ آگے بڑھائیں۔"
+    },
+    "consultingIntake": {
+      "title": "مشاورت کی درخواست",
+      "description": "OxSteed کے ساتھ مشاورت کی درخواست شروع کریں۔"
+    },
+    "toolRentals": {
+      "title": "OxSteed پر اوزار کرایے پر",
+      "description": "OxSteed پر کرایے کے لیے دستیاب اوزار دیکھیں۔"
+    },
+    "toolRentalDetail": {
+      "title": "OxSteed پر اوزار کرایے پر",
+      "description": "OxSteed پر یہ کرایے کا اوزار دیکھیں اور دستیابی چیک کریں۔"
+    },
+    "campaigns": {
+      "title": "OxSteed پر لاجسٹکس مہمات",
+      "description": "OxSteed پر لاجسٹکس مہمات دیکھیں۔"
+    },
+    "campaignDetail": {
+      "title": "OxSteed پر لاجسٹکس مہم",
+      "description": "OxSteed پر یہ لاجسٹکس مہم دیکھیں۔"
+    },
+    "businessProfile": {
+      "title": "OxSteed پر کاروبار",
+      "description": "OxSteed پر یہ کاروبار دیکھیں، خدمات دیکھیں، اور رابطہ کریں۔"
+    }
   }
 }

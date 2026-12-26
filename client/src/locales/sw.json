@@ -51867,5 +51867,183 @@
     "unstarConversation": "Ondoa nyota kwenye mazungumzo",
     "starredToast": "Mazungumzo yamewekewa nyota",
     "unstarredToast": "Nyota imeondolewa kwenye mazungumzo"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - Ajiri Msaada wa Karibu Leo",
+      "description": "Chapisha kazi, linganisha zabuni kutoka kwa wasaidizi stadi wa karibu, na ulipe kupitia OxSteed. Bure kuanza."
+    },
+    "about": {
+      "title": "Kuhusu OxSteed",
+      "description": "Jifunze kile OxSteed inachojenga: soko la huduma za karibu linalowaunganisha watu na wasaidizi stadi."
+    },
+    "howItWorks": {
+      "title": "Jinsi OxSteed Inavyofanya Kazi",
+      "description": "Chapisha kazi, linganisha zabuni, ajiri kwa ujasiri, na ulipe kupitia OxSteed. Tazama jinsi inavyofanya kazi, hatua kwa hatua."
+    },
+    "howItWorksArea": {
+      "title": "Jinsi {{area}} Inavyofanya Kazi katika OxSteed",
+      "description": "Jifunze jinsi kazi za {{area}} zinavyofanya kazi katika OxSteed, kuanzia kuchapisha hadi malipo."
+    },
+    "helpers": {
+      "title": "Tafuta Wasaidizi wa Karibu",
+      "description": "Vinjari wasaidizi stadi wa karibu katika OxSteed, linganisha wasifu, na uombe nukuu."
+    },
+    "helperProfile": {
+      "title": "Msaidizi wa Karibu katika OxSteed",
+      "description": "Tazama wasifu huu wa msaidizi katika OxSteed, ona ujuzi na maoni, na uombe nukuu."
+    },
+    "profile": {
+      "title": "Wasifu wa Umma katika OxSteed",
+      "description": "Tazama wasifu huu wa umma katika OxSteed na uwasiliane."
+    },
+    "jobs": {
+      "title": "Tafuta Kazi za Karibu",
+      "description": "Vinjari kazi zilizo wazi katika OxSteed na uombe kazi karibu nawe."
+    },
+    "jobPublic": {
+      "title": "Nafasi ya Kazi katika OxSteed",
+      "description": "Tazama kazi hii iliyo wazi katika OxSteed na uone jinsi ya kuomba."
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "Agiza huduma za karibu moja kwa moja katika OxSteed, kuanzia ujuzi hadi zana na nukuu."
+    },
+    "directSkills": {
+      "title": "Ujuzi katika OxSteed Direct",
+      "description": "Vinjari ujuzi unaopatikana kupitia OxSteed Direct na upate msaada unaofaa."
+    },
+    "directServices": {
+      "title": "Huduma katika OxSteed Direct",
+      "description": "Vinjari huduma zinazopatikana kupitia OxSteed Direct na uombe nukuu."
+    },
+    "directTools": {
+      "title": "Zana katika OxSteed Direct",
+      "description": "Vinjari zana zinazopatikana kupitia OxSteed Direct."
+    },
+    "directRequestQuote": {
+      "title": "Omba Nukuu katika OxSteed Direct",
+      "description": "Iambie OxSteed Direct unachohitaji na upate nukuu kutoka kwa mtoa huduma wa karibu."
+    },
+    "restaurants": {
+      "title": "Mikahawa ya Karibu katika OxSteed",
+      "description": "Vinjari mikahawa ya karibu katika OxSteed na uagize chakula cha kuchukua au kuwasilishiwa."
+    },
+    "restaurantDetail": {
+      "title": "Mgahawa katika OxSteed",
+      "description": "Tazama mgahawa huu katika OxSteed, vinjari menyu, na uagize."
+    },
+    "careers": {
+      "title": "Kazi katika OxSteed",
+      "description": "Tazama nafasi zilizo wazi katika OxSteed na uombe kujiunga na timu."
+    },
+    "careerDetail": {
+      "title": "Nafasi ya Kazi katika OxSteed",
+      "description": "Tazama nafasi hii iliyo wazi katika OxSteed na uombe."
+    },
+    "help": {
+      "title": "Kituo cha Msaada cha OxSteed",
+      "description": "Pata msaada kwa zana za mikahawa za OxSteed, kuanzia POS na jikoni hadi wafanyakazi na hesabu ya bidhaa."
+    },
+    "terms": {
+      "title": "Masharti ya Huduma",
+      "description": "Soma masharti ya huduma ya OxSteed."
+    },
+    "privacy": {
+      "title": "Sera ya Faragha",
+      "description": "Soma jinsi OxSteed inavyokusanya, kutumia, na kulinda taarifa zako."
+    },
+    "security": {
+      "title": "Usalama katika OxSteed",
+      "description": "Jifunze jinsi OxSteed inavyolinda akaunti yako na data yako."
+    },
+    "accessibility": {
+      "title": "Ufikiaji katika OxSteed",
+      "description": "Jifunze kuhusu ufikiaji katika OxSteed na jinsi ya kupata msaada."
+    },
+    "cookiePolicy": {
+      "title": "Sera ya Vidakuzi",
+      "description": "Soma jinsi OxSteed inavyotumia vidakuzi na teknolojia zinazofanana."
+    },
+    "doNotSell": {
+      "title": "Usiuze Taarifa Zangu Binafsi",
+      "description": "Jifunze jinsi ya kujiondoa katika uuzaji au ushiriki wa taarifa zako binafsi katika OxSteed."
+    },
+    "enforcementPolicy": {
+      "title": "Sera ya Utekelezaji",
+      "description": "Soma jinsi OxSteed inavyotekeleza sheria zake."
+    },
+    "legalBackgroundCheck": {
+      "title": "Sera ya Ukaguzi wa Usuli",
+      "description": "Soma sera ya ukaguzi wa usuli ya OxSteed."
+    },
+    "legalArbitration": {
+      "title": "Mkataba wa Usuluhishi",
+      "description": "Soma mkataba wa usuluhishi wa OxSteed."
+    },
+    "legalEscrowPolicy": {
+      "title": "Sera ya Escrow",
+      "description": "Soma jinsi OxSteed inavyoshughulikia malipo ya escrow."
+    },
+    "legalAccountTermination": {
+      "title": "Sera ya Kusitisha Akaunti",
+      "description": "Soma ni lini na jinsi OxSteed inavyoweza kusitisha akaunti."
+    },
+    "legalDisputeResolution": {
+      "title": "Utatuzi wa Mizozo",
+      "description": "Soma jinsi mizozo inavyotatuliwa katika OxSteed."
+    },
+    "legalIndependentContractor": {
+      "title": "Mkataba wa Mkandarasi Huru",
+      "description": "Soma mkataba wa mkandarasi huru wa OxSteed."
+    },
+    "legalCreditTerms": {
+      "title": "Masharti ya OxSteed Credit",
+      "description": "Soma masharti ya OxSteed Credit, yakiwemo Bonus Credit, cashback, marejesho ya fedha, na muda wa kuisha."
+    },
+    "join": {
+      "title": "Jiunge na OxSteed",
+      "description": "Unda akaunti yako ya bure ya OxSteed na uanze kuajiri au kusaidia leo."
+    },
+    "status": {
+      "title": "Hali ya OxSteed",
+      "description": "Angalia hali ya sasa ya huduma za OxSteed."
+    },
+    "delivery": {
+      "title": "OxSteed Delivery",
+      "description": "Jifunze kuhusu uwasilishaji katika OxSteed, kwa wateja na madereva."
+    },
+    "qrGenerator": {
+      "title": "Kizalishaji cha Msimbo wa QR",
+      "description": "Unda msimbo wa QR katika OxSteed kwa malipo na viungo."
+    },
+    "support": {
+      "title": "Msaada wa OxSteed",
+      "description": "Pata msaada kutoka kwa msaada wa OxSteed au inua suala lako."
+    },
+    "consultingIntake": {
+      "title": "Upokeaji wa Ushauri",
+      "description": "Anza upokeaji wa ushauri na OxSteed."
+    },
+    "toolRentals": {
+      "title": "Ukodishaji wa Zana katika OxSteed",
+      "description": "Vinjari zana za kukodisha katika OxSteed."
+    },
+    "toolRentalDetail": {
+      "title": "Zana ya Kukodisha katika OxSteed",
+      "description": "Tazama zana hii ya kukodisha katika OxSteed na angalia upatikanaji wake."
+    },
+    "campaigns": {
+      "title": "Kampeni za Lojistiki katika OxSteed",
+      "description": "Vinjari kampeni za lojistiki katika OxSteed."
+    },
+    "campaignDetail": {
+      "title": "Kampeni ya Lojistiki katika OxSteed",
+      "description": "Tazama kampeni hii ya lojistiki katika OxSteed."
+    },
+    "businessProfile": {
+      "title": "Biashara katika OxSteed",
+      "description": "Tazama biashara hii katika OxSteed, ona huduma zake, na uwasiliane."
+    }
   }
 }

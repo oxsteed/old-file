@@ -51896,5 +51896,183 @@
     "unstarConversation": "Stern von Unterhaltung entfernen",
     "starredToast": "Unterhaltung mit Stern markiert",
     "unstarredToast": "Stern von Unterhaltung entfernt"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - Heute lokale Hilfe finden",
+      "description": "Stellen Sie eine Aufgabe ein, vergleichen Sie Angebote von qualifizierten lokalen Helfern und zahlen Sie über OxSteed. Kostenlos starten."
+    },
+    "about": {
+      "title": "Über OxSteed",
+      "description": "Erfahren Sie, was OxSteed aufbaut: einen Marktplatz für lokale Dienstleistungen, der Menschen mit qualifizierten Helfern verbindet."
+    },
+    "howItWorks": {
+      "title": "So funktioniert OxSteed",
+      "description": "Stellen Sie eine Aufgabe ein, vergleichen Sie Angebote, stellen Sie mit gutem Gefühl ein und zahlen Sie über OxSteed. Sehen Sie Schritt für Schritt, wie es funktioniert."
+    },
+    "howItWorksArea": {
+      "title": "So funktioniert {{area}} auf OxSteed",
+      "description": "Erfahren Sie, wie {{area}}-Aufgaben auf OxSteed ablaufen, vom Einstellen bis zur Zahlung."
+    },
+    "helpers": {
+      "title": "Lokale Helfer finden",
+      "description": "Durchsuchen Sie qualifizierte lokale Helfer auf OxSteed, vergleichen Sie Profile und fordern Sie ein Angebot an."
+    },
+    "helperProfile": {
+      "title": "Lokaler Helfer auf OxSteed",
+      "description": "Sehen Sie sich dieses Helferprofil auf OxSteed an, entdecken Sie Fähigkeiten und Bewertungen und fordern Sie ein Angebot an."
+    },
+    "profile": {
+      "title": "Öffentliches Profil auf OxSteed",
+      "description": "Sehen Sie sich dieses öffentliche Profil auf OxSteed an und nehmen Sie Kontakt auf."
+    },
+    "jobs": {
+      "title": "Lokale Jobs finden",
+      "description": "Durchsuchen Sie offene Jobs auf OxSteed und bewerben Sie sich für Arbeit in Ihrer Nähe."
+    },
+    "jobPublic": {
+      "title": "Stellenangebot auf OxSteed",
+      "description": "Sehen Sie sich diesen offenen Job auf OxSteed an und erfahren Sie, wie Sie sich bewerben."
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "Buchen Sie lokale Dienstleistungen direkt auf OxSteed, von Fähigkeiten über Werkzeuge bis zu Angeboten."
+    },
+    "directSkills": {
+      "title": "Direct Skills auf OxSteed",
+      "description": "Durchsuchen Sie über OxSteed Direct verfügbare Fähigkeiten und finden Sie die richtige Hilfe."
+    },
+    "directServices": {
+      "title": "Direct Services auf OxSteed",
+      "description": "Durchsuchen Sie über OxSteed Direct verfügbare Dienstleistungen und fordern Sie ein Angebot an."
+    },
+    "directTools": {
+      "title": "Direct Tools auf OxSteed",
+      "description": "Durchsuchen Sie über OxSteed Direct verfügbare Werkzeuge."
+    },
+    "directRequestQuote": {
+      "title": "Angebot auf OxSteed Direct anfordern",
+      "description": "Teilen Sie OxSteed Direct mit, was Sie brauchen, und erhalten Sie ein Angebot von einem lokalen Anbieter."
+    },
+    "restaurants": {
+      "title": "Lokale Restaurants auf OxSteed",
+      "description": "Durchsuchen Sie lokale Restaurants auf OxSteed und bestellen Sie Essen zur Abholung oder Lieferung."
+    },
+    "restaurantDetail": {
+      "title": "Restaurant auf OxSteed",
+      "description": "Sehen Sie sich dieses Restaurant auf OxSteed an, durchsuchen Sie die Speisekarte und bestellen Sie."
+    },
+    "careers": {
+      "title": "Karriere bei OxSteed",
+      "description": "Sehen Sie sich offene Stellen bei OxSteed an und bewerben Sie sich für das Team."
+    },
+    "careerDetail": {
+      "title": "Stellenangebot bei OxSteed",
+      "description": "Sehen Sie sich diese offene Stelle bei OxSteed an und bewerben Sie sich."
+    },
+    "help": {
+      "title": "OxSteed Hilfebereich",
+      "description": "Finden Sie Hilfe zu den Restaurant-Tools von OxSteed, von POS und Küche bis zu Team und Lagerbestand."
+    },
+    "terms": {
+      "title": "Nutzungsbedingungen",
+      "description": "Lesen Sie die Nutzungsbedingungen von OxSteed."
+    },
+    "privacy": {
+      "title": "Datenschutzerklärung",
+      "description": "Lesen Sie, wie OxSteed Ihre Daten erhebt, verwendet und schützt."
+    },
+    "security": {
+      "title": "Sicherheit bei OxSteed",
+      "description": "Erfahren Sie, wie OxSteed Ihr Konto und Ihre Daten schützt."
+    },
+    "accessibility": {
+      "title": "Barrierefreiheit bei OxSteed",
+      "description": "Erfahren Sie mehr über Barrierefreiheit auf OxSteed und wie Sie Hilfe erhalten."
+    },
+    "cookiePolicy": {
+      "title": "Cookie-Richtlinie",
+      "description": "Lesen Sie, wie OxSteed Cookies und ähnliche Technologien verwendet."
+    },
+    "doNotSell": {
+      "title": "Meine personenbezogenen Daten nicht verkaufen",
+      "description": "Erfahren Sie, wie Sie dem Verkauf oder der Weitergabe Ihrer personenbezogenen Daten auf OxSteed widersprechen können."
+    },
+    "enforcementPolicy": {
+      "title": "Durchsetzungsrichtlinie",
+      "description": "Lesen Sie, wie OxSteed seine Regeln durchsetzt."
+    },
+    "legalBackgroundCheck": {
+      "title": "Richtlinie zur Hintergrundprüfung",
+      "description": "Lesen Sie die Richtlinie von OxSteed zur Hintergrundprüfung."
+    },
+    "legalArbitration": {
+      "title": "Schiedsvereinbarung",
+      "description": "Lesen Sie die Schiedsvereinbarung von OxSteed."
+    },
+    "legalEscrowPolicy": {
+      "title": "Treuhandrichtlinie",
+      "description": "Lesen Sie, wie OxSteed Treuhandzahlungen abwickelt."
+    },
+    "legalAccountTermination": {
+      "title": "Richtlinie zur Kontokündigung",
+      "description": "Lesen Sie, wann und wie OxSteed ein Konto kündigen kann."
+    },
+    "legalDisputeResolution": {
+      "title": "Streitbeilegung",
+      "description": "Lesen Sie, wie Streitigkeiten auf OxSteed beigelegt werden."
+    },
+    "legalIndependentContractor": {
+      "title": "Vereinbarung für unabhängige Auftragnehmer",
+      "description": "Lesen Sie die Vereinbarung von OxSteed für unabhängige Auftragnehmer."
+    },
+    "legalCreditTerms": {
+      "title": "OxSteed Credit Bedingungen",
+      "description": "Lesen Sie die OxSteed Credit Bedingungen, einschließlich Bonus Credit, Cashback, Rückerstattungen und Ablauf."
+    },
+    "join": {
+      "title": "Bei OxSteed registrieren",
+      "description": "Erstellen Sie Ihr kostenloses OxSteed-Konto und beginnen Sie noch heute mit dem Einstellen oder Helfen."
+    },
+    "status": {
+      "title": "OxSteed Status",
+      "description": "Überprüfen Sie den aktuellen Status der OxSteed-Dienste."
+    },
+    "delivery": {
+      "title": "OxSteed Delivery",
+      "description": "Erfahren Sie mehr über die Lieferung auf OxSteed, für Kunden und Fahrer."
+    },
+    "qrGenerator": {
+      "title": "QR-Code-Generator",
+      "description": "Erstellen Sie einen QR-Code auf OxSteed für Zahlungen und Links."
+    },
+    "support": {
+      "title": "OxSteed Support",
+      "description": "Erhalten Sie Hilfe vom OxSteed Support oder eskalieren Sie ein Problem."
+    },
+    "consultingIntake": {
+      "title": "Beratungsanfrage",
+      "description": "Starten Sie eine Beratungsanfrage bei OxSteed."
+    },
+    "toolRentals": {
+      "title": "Werkzeugverleih auf OxSteed",
+      "description": "Durchsuchen Sie Werkzeuge zur Miete auf OxSteed."
+    },
+    "toolRentalDetail": {
+      "title": "Werkzeugverleih auf OxSteed",
+      "description": "Sehen Sie sich diesen Werkzeugverleih auf OxSteed an und prüfen Sie die Verfügbarkeit."
+    },
+    "campaigns": {
+      "title": "Logistikkampagnen auf OxSteed",
+      "description": "Durchsuchen Sie Logistikkampagnen auf OxSteed."
+    },
+    "campaignDetail": {
+      "title": "Logistikkampagne auf OxSteed",
+      "description": "Sehen Sie sich diese Logistikkampagne auf OxSteed an."
+    },
+    "businessProfile": {
+      "title": "Unternehmen auf OxSteed",
+      "description": "Sehen Sie sich dieses Unternehmen auf OxSteed an, entdecken Sie Dienstleistungen und nehmen Sie Kontakt auf."
+    }
   }
 }

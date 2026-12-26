@@ -51868,5 +51868,183 @@
     "unstarConversation": "取消对话星标",
     "starredToast": "对话已加星标",
     "unstarredToast": "对话已取消星标"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - 今天就雇佣本地帮手",
+      "description": "在 OxSteed 发布工作，比较技术娴熟的本地帮手的报价并完成付款。免费开始使用。"
+    },
+    "about": {
+      "title": "关于 OxSteed",
+      "description": "了解 OxSteed 正在打造的平台：一个将人们与技术娴熟的帮手连接起来的本地服务市场。"
+    },
+    "howItWorks": {
+      "title": "OxSteed 如何运作",
+      "description": "发布工作、比较报价、放心雇佣，并通过 OxSteed 付款。一步步了解其运作方式。"
+    },
+    "howItWorksArea": {
+      "title": "{{area}} 在 OxSteed 上如何运作",
+      "description": "了解 {{area}} 工作在 OxSteed 上从发布到付款的整个流程。"
+    },
+    "helpers": {
+      "title": "查找本地帮手",
+      "description": "在 OxSteed 浏览技术娴熟的本地帮手，比较个人资料并获取报价。"
+    },
+    "helperProfile": {
+      "title": "OxSteed 上的本地帮手",
+      "description": "在 OxSteed 查看这位帮手的个人资料，了解其技能和评价，并获取报价。"
+    },
+    "profile": {
+      "title": "OxSteed 上的公开个人资料",
+      "description": "在 OxSteed 查看此公开个人资料并取得联系。"
+    },
+    "jobs": {
+      "title": "查找本地工作",
+      "description": "在 OxSteed 浏览开放的工作，并申请在您附近工作。"
+    },
+    "jobPublic": {
+      "title": "OxSteed 上的招聘职位",
+      "description": "在 OxSteed 查看此开放工作，并了解如何申请。"
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "在 OxSteed 上直接预订本地服务，从技能、工具到报价一应俱全。"
+    },
+    "directSkills": {
+      "title": "OxSteed 上的 Direct 技能",
+      "description": "浏览通过 OxSteed Direct 提供的技能，找到合适的帮助。"
+    },
+    "directServices": {
+      "title": "OxSteed 上的 Direct 服务",
+      "description": "浏览通过 OxSteed Direct 提供的服务，并获取报价。"
+    },
+    "directTools": {
+      "title": "OxSteed 上的 Direct 工具",
+      "description": "浏览通过 OxSteed Direct 提供的工具。"
+    },
+    "directRequestQuote": {
+      "title": "在 OxSteed Direct 获取报价",
+      "description": "告诉 OxSteed Direct 您的需求，从本地服务商那里获得报价。"
+    },
+    "restaurants": {
+      "title": "OxSteed 上的本地餐厅",
+      "description": "在 OxSteed 浏览本地餐厅，订购食物自取或配送。"
+    },
+    "restaurantDetail": {
+      "title": "OxSteed 上的餐厅",
+      "description": "在 OxSteed 查看这家餐厅，浏览菜单并下单。"
+    },
+    "careers": {
+      "title": "OxSteed 的职业机会",
+      "description": "查看 OxSteed 的开放职位，并申请加入团队。"
+    },
+    "careerDetail": {
+      "title": "OxSteed 的招聘职位",
+      "description": "查看 OxSteed 的这个开放职位并提交申请。"
+    },
+    "help": {
+      "title": "OxSteed 帮助中心",
+      "description": "获取 OxSteed 餐厅工具方面的帮助，涵盖 POS、厨房、员工和库存等内容。"
+    },
+    "terms": {
+      "title": "服务条款",
+      "description": "阅读 OxSteed 的服务条款。"
+    },
+    "privacy": {
+      "title": "隐私政策",
+      "description": "了解 OxSteed 如何收集、使用和保护您的信息。"
+    },
+    "security": {
+      "title": "OxSteed 的安全保障",
+      "description": "了解 OxSteed 如何保护您的账户和数据。"
+    },
+    "accessibility": {
+      "title": "OxSteed 的无障碍功能",
+      "description": "了解 OxSteed 的无障碍功能以及如何获得帮助。"
+    },
+    "cookiePolicy": {
+      "title": "Cookie 政策",
+      "description": "了解 OxSteed 如何使用 Cookie 和类似技术。"
+    },
+    "doNotSell": {
+      "title": "请勿出售我的个人信息",
+      "description": "了解如何选择退出在 OxSteed 上出售或共享您的个人信息。"
+    },
+    "enforcementPolicy": {
+      "title": "执行政策",
+      "description": "了解 OxSteed 如何执行其规则。"
+    },
+    "legalBackgroundCheck": {
+      "title": "背景调查政策",
+      "description": "阅读 OxSteed 的背景调查政策。"
+    },
+    "legalArbitration": {
+      "title": "仲裁协议",
+      "description": "阅读 OxSteed 的仲裁协议。"
+    },
+    "legalEscrowPolicy": {
+      "title": "托管政策",
+      "description": "了解 OxSteed 如何处理托管付款。"
+    },
+    "legalAccountTermination": {
+      "title": "账户终止政策",
+      "description": "了解 OxSteed 可能在何时以及如何终止账户。"
+    },
+    "legalDisputeResolution": {
+      "title": "争议解决",
+      "description": "了解在 OxSteed 上如何解决争议。"
+    },
+    "legalIndependentContractor": {
+      "title": "独立承包商协议",
+      "description": "阅读 OxSteed 的独立承包商协议。"
+    },
+    "legalCreditTerms": {
+      "title": "OxSteed Credit 条款",
+      "description": "阅读 OxSteed Credit 条款，包括 Bonus Credit、返现、退款和有效期。"
+    },
+    "join": {
+      "title": "加入 OxSteed",
+      "description": "创建您的免费 OxSteed 账户，今天就开始雇佣或提供帮助。"
+    },
+    "status": {
+      "title": "OxSteed 状态",
+      "description": "查看 OxSteed 服务的当前状态。"
+    },
+    "delivery": {
+      "title": "OxSteed 配送",
+      "description": "了解 OxSteed 的配送服务，面向顾客和司机。"
+    },
+    "qrGenerator": {
+      "title": "二维码生成器",
+      "description": "在 OxSteed 上创建用于付款和链接的二维码。"
+    },
+    "support": {
+      "title": "OxSteed 支持",
+      "description": "从 OxSteed 支持团队获得帮助或上报问题。"
+    },
+    "consultingIntake": {
+      "title": "咨询登记",
+      "description": "在 OxSteed 开始一次咨询登记。"
+    },
+    "toolRentals": {
+      "title": "OxSteed 上的工具租赁",
+      "description": "在 OxSteed 浏览可租赁的工具。"
+    },
+    "toolRentalDetail": {
+      "title": "OxSteed 上的工具租赁",
+      "description": "在 OxSteed 查看此工具租赁并确认可用情况。"
+    },
+    "campaigns": {
+      "title": "OxSteed 上的物流活动",
+      "description": "在 OxSteed 浏览物流活动。"
+    },
+    "campaignDetail": {
+      "title": "OxSteed 上的物流活动",
+      "description": "在 OxSteed 查看此物流活动。"
+    },
+    "businessProfile": {
+      "title": "OxSteed 上的商家",
+      "description": "在 OxSteed 查看这家商家，了解其服务并取得联系。"
+    }
   }
 }
