@@ -44930,5 +44930,831 @@
       "moreBody": "Cara baru menggunakan OxSteed akan muncul di sini saat siap. Tidak ada yang perlu Anda lakukan.",
       "browseAll": "Jelajahi semuanya"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "Investasi",
+      "intro": "Satu ruang kerja untuk laporan terverifikasi, peluang yang memenuhi syarat, serta kontribusi dan laporan Anda.",
+      "reports": {
+        "title": "Laporan",
+        "description": "Tinjau kinerja entitas terverifikasi, pembaruan, dan catatan pelaporan untuk hubungan yang berhak Anda lihat."
+      },
+      "opportunities": {
+        "title": "Peluang investasi",
+        "description": "Jelajahi peluang yang diterbitkan dari entitas yang memenuhi syarat. Tinjau ketentuan dan kelayakan sebelum meminta untuk berpartisipasi."
+      },
+      "contributions": {
+        "title": "Kontribusi dan laporan",
+        "description": "Tinjau kontribusi Kredit OxSteed Anda, alokasi, perjanjian, laporan, dan riwayat aktivitas yang tidak dapat diubah."
+      },
+      "actions": {
+        "open": "Buka",
+        "setup": "Selesaikan penyiapan"
+      },
+      "status": {
+        "available": "Tersedia",
+        "readOnly": "Hanya baca",
+        "setup": "Perlu penyiapan"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "Menghimpun modal",
+        "intro": "Ajukan permohonan untuk menghimpun modal dari investor bagi salah satu bisnis Anda. Permohonan Anda tetap bersifat pribadi sampai peninjau menyetujuinya untuk diterbitkan.",
+        "documentsNotice": "Jangan sertakan dokumen identitas atau keuangan yang sensitif dalam formulir ini. Dokumen tersebut diproses melalui alur verifikasi dan dokumen terbatas, tidak pernah dalam deskripsi peluang publik.",
+        "business": {
+          "label": "Bisnis",
+          "choose": "Pilih bisnis",
+          "empty": {
+            "title": "Tidak ada bisnis untuk penggalangan",
+            "copy": "Anda belum mewakili bisnis apa pun. Buat bisnis terlebih dahulu, lalu kembali untuk menghimpun modal."
+          }
+        },
+        "authority": {
+          "label": "Saya berwenang mewakili entitas ini dan mengajukan permohonan penggalangan dana ini atas namanya.",
+          "hint": "Hanya pemilik, manajer, atau perwakilan resmi bisnis yang dapat menghimpun modal untuk bisnis tersebut."
+        },
+        "sections": {
+          "entity": {
+            "title": "Entitas",
+            "hint": "Siapa yang menghimpun modal, dan berdasarkan kewenangan apa."
+          },
+          "raise": {
+            "title": "Penggalangan",
+            "hint": "Tujuan pendanaan, target, dan ketentuan. Khusus bagi hasil pendapatan, khusus Amerika Serikat."
+          },
+          "details": {
+            "title": "Detail entitas",
+            "hint": "Informasi pendukung untuk peninjau dan investor. Sajikan secara faktual; prakiraan dan janji imbal hasil tidak termasuk di sini."
+          },
+          "agreement": {
+            "title": "Perjanjian",
+            "hint": "Perjanjian yang mengikat dan diterima investor. Versi persis yang diterima pada saat komitmen berlaku atas komitmen tersebut."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "Judul peluang"
+          },
+          "purpose": {
+            "label": "Tujuan pendanaan",
+            "hint": "Apa yang dilakukan bisnis dan mengapa bisnis menghimpun modal."
+          },
+          "target": {
+            "label": "Jumlah target (USD)",
+            "hint": "Jumlah penuh yang ingin dikumpulkan oleh penggalangan ini."
+          },
+          "minimum": {
+            "label": "Kontribusi minimum (USD)",
+            "hint": "Jumlah terkecil yang dapat dikomitmenkan oleh satu investor. Tidak boleh melebihi target."
+          },
+          "deadline": {
+            "label": "Tenggat",
+            "hint": "Penutupan bersifat semua-atau-tidak-sama-sekali: target, tenggat, dan syarat penutupan yang disetujui semuanya harus terpenuhi."
+          },
+          "valuation": {
+            "label": "Aturan valuasi",
+            "hint": "Cara bagi hasil pendapatan dihitung, misalnya persentase dari pendapatan bulanan."
+          },
+          "useOfProceeds": {
+            "label": "Penggunaan hasil dana"
+          },
+          "intermediary": {
+            "label": "Referensi perantara",
+            "hint": "Referensi untuk perantara terdaftar, jika sudah ditetapkan."
+          },
+          "legal": {
+            "label": "Detail badan hukum, kegiatan usaha, dan riwayat operasional",
+            "hint": "Bentuk hukum, yurisdiksi, kegiatan bisnis, dan berapa lama bisnis telah beroperasi."
+          },
+          "financials": {
+            "label": "Informasi keuangan",
+            "hint": "Ringkasan keuangan yang mendukung penggalangan ini. Jangan tempelkan dokumen sensitif di sini."
+          },
+          "ownership": {
+            "label": "Informasi kepemilikan"
+          },
+          "risks": {
+            "label": "Risiko material"
+          },
+          "relatedParties": {
+            "label": "Hubungan pihak terkait",
+            "hint": "Hubungan apa pun antara entitas, pemiliknya, dan pihak lain yang perlu diketahui investor."
+          },
+          "agreement": {
+            "label": "Teks perjanjian"
+          }
+        },
+        "submit": "Buat draf pribadi",
+        "creating": "Membuat draf...",
+        "created": {
+          "title": "Draf pribadi dibuat",
+          "copy": "Draf ini bersifat pribadi. Hanya Anda dan peninjau yang dapat melihatnya.",
+          "target": "Target {{amount}}"
+        },
+        "preview": {
+          "title": "Pratinjau investor",
+          "hint": "Cara investor akan melihat peluang ini setelah diterbitkan."
+        },
+        "submitReview": "Ajukan untuk ditinjau",
+        "submitReviewNote": "Pengajuan tidak menerbitkan peluang. Peninjau harus menyetujuinya terlebih dahulu, dan penerbitan adalah langkah terpisah.",
+        "submitted": {
+          "copy": "Diajukan untuk ditinjau. Peluang ini belum diterbitkan."
+        },
+        "manageLink": "Kelola penggalangan ini",
+        "error": {
+          "loadFailed": "Tidak dapat memuat bisnis Anda. Silakan coba lagi.",
+          "createFailed": "Tidak dapat membuat draf. Silakan coba lagi.",
+          "agreementFailed": "Draf berhasil dibuat, tetapi versi perjanjian tidak dapat disimpan. Tambahkan dari halaman kelola.",
+          "submitFailed": "Tidak dapat mengajukan untuk ditinjau. Silakan coba lagi."
+        },
+        "errors": {
+          "business": "Pilih bisnis untuk penggalangan ini.",
+          "authority": "Konfirmasikan bahwa Anda berwenang mewakili entitas ini.",
+          "title": "Judul peluang wajib diisi.",
+          "purpose": "Tujuan pendanaan wajib diisi.",
+          "target": "Masukkan jumlah target yang valid dan lebih besar dari nol.",
+          "minimum": "Kontribusi minimum harus berada di antara nol dan target.",
+          "deadline": "Pilih tenggat di masa mendatang.",
+          "valuation": "Aturan valuasi wajib diisi.",
+          "useOfProceeds": "Jelaskan penggunaan hasil dana.",
+          "agreement": "Teks perjanjian wajib diisi."
+        }
+      },
+      "edit": {
+        "title": "Ubah draf penggalangan",
+        "intro": "Ubah kolom draf di bawah ini. Menyimpan perubahan tetap menjadikan peluang ini draf pribadi. Teks perjanjian dikelola dari halaman kelola, dan menyimpan tidak pernah menerbitkan apa pun.",
+        "draftNotice": "Draf ini bersifat pribadi. Hanya Anda dan peninjau yang dapat melihatnya. Menyimpan perubahan tidak pernah menerbitkan peluang.",
+        "save": "Simpan perubahan draf",
+        "saving": "Menyimpan draf...",
+        "saved": {
+          "title": "Draf disimpan",
+          "copy": "Perubahan Anda telah disimpan. Draf masih bersifat pribadi."
+        },
+        "notEditable": {
+          "copy": "Hanya draf yang dapat diubah secara langsung. Setelah diajukan, perubahan dilakukan melalui proses amendemen dengan pemberitahuan dan konfirmasi ulang investor."
+        },
+        "error": {
+          "loadFailed": "Tidak dapat memuat draf ini. Silakan coba lagi.",
+          "saveFailed": "Tidak dapat menyimpan draf. Silakan coba lagi.",
+          "amendmentRequired": "Hanya draf yang dapat diubah secara langsung. Peluang ini sudah berlanjut, sehingga perubahan dilakukan melalui proses amendemen."
+        }
+      },
+      "raises": {
+        "title": "Penggalangan saya",
+        "intro": "Permohonan penggalangan dana entitas Anda, dari draf pribadi hingga penggalangan yang diterbitkan.",
+        "newRaise": "Mulai penggalangan baru",
+        "error": {
+          "loadFailed": "Tidak dapat memuat penggalangan Anda. Silakan coba lagi."
+        },
+        "empty": {
+          "title": "Belum ada penggalangan",
+          "copy": "Mulai penggalangan baru untuk mengajukan modal bagi salah satu bisnis Anda."
+        },
+        "card": {
+          "target": "Target {{amount}}",
+          "committed": "Terkomitmen {{amount}}",
+          "completed": "Selesai {{amount}}",
+          "progress": "{{percent}}% terdanai",
+          "deadline": "Tenggat {{date}}",
+          "manage": "Kelola",
+          "edit": "Ubah draf",
+          "viewPublic": "Lihat halaman publik"
+        }
+      },
+      "manage": {
+        "title": "Kelola penggalangan",
+        "error": {
+          "loadFailed": "Tidak dapat memuat penggalangan ini. Silakan coba lagi.",
+          "actionFailed": "Tindakan tersebut tidak dapat diselesaikan. Silakan coba lagi.",
+          "previewFailed": "Tidak dapat memuat pratinjau investor. Silakan coba lagi."
+        },
+        "status": {
+          "title": "Status penggalangan dana",
+          "target": "Target {{amount}}",
+          "committed": "Terkomitmen {{amount}}",
+          "completed": "Selesai {{amount}}",
+          "progress": "{{percent}}% terdanai",
+          "deadline": "Tenggat {{date}}",
+          "conditionsApproved": "Syarat penutupan disetujui.",
+          "closedAt": "Ditutup {{date}}"
+        },
+        "submitted": "Diajukan untuk ditinjau. Peluang ini belum diterbitkan.",
+        "preview": {
+          "button": "Tampilkan pratinjau investor"
+        },
+        "questions": {
+          "title": "Pertanyaan investor",
+          "hint": "Pertanyaan dari pemohon dan investor dalam peluang ini. Jawab di sini.",
+          "empty": {
+            "title": "Belum ada pertanyaan",
+            "copy": "Pertanyaan investor akan muncul di sini saat diterima."
+          },
+          "answerLabel": "Jawaban Anda",
+          "answerButton": "Kirim jawaban",
+          "answered": "Jawaban terkirim.",
+          "answeredLabel": "Terjawab",
+          "answerRequired": "Tulis jawaban sebelum mengirim."
+        },
+        "updates": {
+          "title": "Pembaruan dan jadwal pelaporan",
+          "hint": "Terbitkan pembaruan untuk investor. Tanggal jatuh tempo yang terlewat ditampilkan sebagai terlambat dan tidak pernah hilang.",
+          "empty": {
+            "title": "Belum ada pembaruan",
+            "copy": "Buat pembaruan pertama untuk penggalangan ini."
+          },
+          "required": "Judul dan isi pembaruan wajib diisi.",
+          "created": "Pembaruan dibuat sebagai draf.",
+          "published": "Pembaruan diterbitkan.",
+          "publish": "Terbitkan",
+          "overdue": "Terlambat sejak {{date}}",
+          "status": {
+            "draft": "Draf",
+            "published": "Diterbitkan",
+            "overdue": "Terlambat"
+          },
+          "form": {
+            "title": "Judul pembaruan",
+            "body": "Pembaruan",
+            "due": "Tanggal jatuh tempo",
+            "dueHint": "Kapan pembaruan ini jatuh tempo bagi investor.",
+            "submit": "Buat pembaruan"
+          }
+        },
+        "amendments": {
+          "title": "Perubahan material",
+          "hint": "Ketentuan tidak dapat berubah secara diam-diam setelah ada komitmen. Perubahan material melalui proses terkendali ini: draf, pemberitahuan investor, lalu konfirmasi ulang.",
+          "empty": {
+            "title": "Tidak ada amendemen",
+            "copy": "Belum ada perubahan material yang diusulkan untuk peluang ini."
+          },
+          "required": "Jelaskan perubahan sebelum membuat amendemen.",
+          "created": "Draf amendemen dibuat.",
+          "proposed": "Amendemen diusulkan. Pemberitahuan investor telah dikirim.",
+          "untitled": "Amendemen",
+          "proposedState": "Pemberitahuan dikirim {{sent}}. Investor harus melakukan konfirmasi ulang paling lambat {{deadline}}.",
+          "effectiveState": "Berlaku. Perubahan telah diterapkan pada peluang.",
+          "rejectedState": "Ditolak oleh peninjau.",
+          "deadlineRequired": "Pilih tenggat konfirmasi ulang di masa mendatang.",
+          "status": {
+            "draft": "Draf",
+            "proposed": "Diusulkan",
+            "effective": "Berlaku",
+            "withdrawn": "Ditarik",
+            "rejected": "Ditolak"
+          },
+          "form": {
+            "summary": "Apa yang berubah",
+            "summaryHint": "Jelaskan perubahan material dengan bahasa yang sederhana.",
+            "version": "Versi perjanjian baru",
+            "versionHint": "Pilih versi perjanjian yang menjadi tujuan perpindahan investor akibat perubahan ini, jika ada.",
+            "noNewVersion": "Tidak ada versi perjanjian baru",
+            "submit": "Buat amendemen"
+          },
+          "propose": {
+            "deadline": "Tenggat konfirmasi ulang",
+            "button": "Usulkan dan beri tahu investor"
+          }
+        },
+        "agreements": {
+          "title": "Versi perjanjian",
+          "hint": "Versi perjanjian persis yang diterima investor. Suatu komitmen mencatat versi persis yang diterima.",
+          "empty": {
+            "title": "Belum ada versi perjanjian",
+            "copy": "Tambahkan versi perjanjian pertama. Peluang tidak dapat disetujui tanpa versi perjanjian."
+          },
+          "required": "Teks perjanjian wajib diisi.",
+          "created": "Versi perjanjian dibuat.",
+          "current": "Versi saat ini",
+          "form": {
+            "body": "Teks perjanjian",
+            "submit": "Tambahkan versi perjanjian"
+          }
+        },
+        "obligations": {
+          "title": "Setelah penutupan: pelaporan dan kewajiban",
+          "hint": "Penggalangan telah ditutup. Kewajiban ini tetap melekat pada entitas.",
+          "item1": "Terbitkan pembaruan sesuai jadwal pelaporan di atas. Pembaruan yang terlewat ditampilkan sebagai terlambat.",
+          "item2": "Bayar distribusi melalui alur penyelesaian yang disetujui. Tidak ada distribusi yang dijanjikan kepada investor.",
+          "item3": "Simpan catatan penggalangan, perjanjian yang diterima, dan semua laporan."
+        }
+      }
+    },
+    "review": {
+      "title": "Antrean peninjauan Invest",
+      "intro": "Permohonan partisipasi, peninjauan penerbitan peluang, persetujuan penutupan, dan pencairan hasil dana. Setiap antrean hanya menampilkan hal yang tercakup oleh izin peninjauan Anda.",
+      "empty": "Tidak ada antrean peninjauan yang tersedia untuk izin Anda.",
+      "emptyType": "Tidak ada yang menunggu dalam antrean ini.",
+      "select": "Pilih item untuk meninjaunya.",
+      "tabs": {
+        "applications": "Permohonan",
+        "opportunities": "Peluang",
+        "amendments": "Amendemen",
+        "closing": "Penutupan",
+        "proceeds": "Hasil dana"
+      },
+      "errors": {
+        "loadFailed": "Tidak dapat memuat antrean peninjauan. Silakan coba lagi.",
+        "generic": "Tindakan peninjauan tersebut tidak dapat diselesaikan. Silakan coba lagi.",
+        "notPermitted": "Anda tidak memiliki izin peninjauan investasi, sehingga antrean ini kosong untuk Anda.",
+        "selfApproval": "Anda tidak dapat meninjau permohonan, peluang, atau penutupan Anda sendiri. Peninjau lain harus memutuskan.",
+        "versionConflict": "Item ini telah berubah sejak dimuat. Item telah dimuat ulang; tinjau versi terbaru dan coba lagi.",
+        "proceedsBlocked": "Hasil dana belum dapat dicairkan. Peluang harus ditutup dengan syarat penutupan yang disetujui terlebih dahulu.",
+        "noAgreement": "Peluang ini tidak dapat disetujui tanpa versi perjanjian.",
+        "transitionInvalid": "Item ini tidak dapat berpindah ke status tersebut dari statusnya saat ini.",
+        "reconfirmationPending": "Beberapa investor belum mengonfirmasi ulang amendemen ini. Tunggu konfirmasi ulang, atau sampai tenggat konfirmasi ulang berlalu, sebelum menjadikannya berlaku.",
+        "escrowNothingPending": "Tidak ada ekspektasi escrow yang menunggu untuk komitmen ini. Mungkin sudah dikonfirmasi."
+      },
+      "actions": {
+        "approve": "Setujui",
+        "decline": "Tolak",
+        "needsInformation": "Perlu informasi",
+        "claim": "Ambil untuk ditinjau",
+        "publish": "Terbitkan"
+      },
+      "application": {
+        "applicant": "Pemohon",
+        "identity": "Identitas terverifikasi",
+        "authority": "Kewenangan terverifikasi",
+        "agreementAccepted": "Perjanjian diterima",
+        "version": "Versi yang diharapkan",
+        "eligibility": "Kelayakan",
+        "note": "Catatan peninjauan",
+        "confirmIdentity": "Identitas terverifikasi",
+        "confirmAuthority": "Kewenangan terverifikasi",
+        "no": "Tidak",
+        "noteRequired": "Catatan wajib diisi saat meminta informasi lebih lanjut.",
+        "verifyRequired": "Persetujuan memerlukan verifikasi identitas dan kewenangan."
+      },
+      "opportunity": {
+        "target": "Target",
+        "minimum": "Kontribusi minimum",
+        "committed": "Terkomitmen",
+        "progress": "{{percent}}% terdanai",
+        "purpose": "Tujuan pendanaan",
+        "valuation": "Aturan valuasi",
+        "useOfProceeds": "Penggunaan hasil dana",
+        "version": "Versi yang diharapkan",
+        "details": "Detail entitas",
+        "detail": {
+          "legalDetails": "Detail hukum",
+          "financials": "Keuangan",
+          "ownership": "Kepemilikan",
+          "risks": "Risiko",
+          "relatedParties": "Pihak terkait"
+        },
+        "decideTitle": "Keputusan peninjauan",
+        "note": "Catatan peninjauan",
+        "verifiedItems": "Item terverifikasi (satu per baris)",
+        "publishNote": "Penerbitan terpisah dari persetujuan. Perwakilan entitas tidak dapat menerbitkan peluangnya sendiri."
+      },
+      "closing": {
+        "title": "Penutupan",
+        "conditionsApproved": "Syarat penutupan disetujui {{date}}.",
+        "conditionsPending": "Syarat penutupan belum disetujui.",
+        "reviewApproved": "Tahap peninjauan disetujui oleh {{approver}}.",
+        "reviewPending": "Peninjauan penutupan belum disetujui.",
+        "executionApproved": "Tahap eksekusi disetujui oleh {{approver}}.",
+        "executionPending": "Eksekusi penutupan belum disetujui.",
+        "gateOff": "Komitmen langsung tidak aktif. Penutupan, pencairan hasil dana, dan distribusi tidak berfungsi sampai gerbang komitmen langsung disetujui untuk uji coba.",
+        "note": "Catatan penutupan",
+        "approveConditions": "Setujui syarat penutupan",
+        "approveReview": "Setujui tahap peninjauan",
+        "approveExecution": "Setujui tahap eksekusi",
+        "close": "Tutup peluang",
+        "separateApprovers": "Tahap peninjauan dan eksekusi memerlukan penyetuju yang berbeda, dan keduanya tidak boleh merupakan perwakilan entitas. Hanya penyetuju eksekusi yang disetujui yang dapat melaksanakan penutupan.",
+        "currentVersionOnly": "Penutupan hanya mencakup komitmen pada versi perjanjian saat ini. Komitmen pada versi lama tetap dicadangkan dan harus dibatalkan secara terpisah."
+      },
+      "proceeds": {
+        "title": "Hasil dana dan distribusi",
+        "release": "Cairkan hasil dana",
+        "blockedNote": "Pencairan hasil dana tetap terblokir sampai peluang ditutup dengan syarat penutupan yang disetujui."
+      },
+      "amendments": {
+        "changes": "Perubahan yang diusulkan",
+        "reconfirmationTitle": "Konfirmasi ulang investor",
+        "reconfirmation": "{{reconfirmed}} dari {{total}} investor telah mengonfirmasi ulang, {{pending}} masih harus mengonfirmasi ulang.",
+        "reconfirmationPendingUsers": "Menunggu konfirmasi ulang (ID pengguna investor):",
+        "reconfirmationNone": "Amendemen ini tidak membawa versi perjanjian baru, sehingga tidak ada yang perlu dikonfirmasi ulang.",
+        "deadline": "Tenggat konfirmasi ulang: {{date}}",
+        "note": "Catatan peninjauan",
+        "makeEffective": "Jadikan berlaku",
+        "reject": "Tolak",
+        "effectiveNote": "Menjadikan amendemen berlaku akan menerapkan perubahannya pada peluang dan menjadikan versi perjanjian barunya sebagai versi saat ini. Penolakan tidak menerapkan apa pun."
+      },
+      "failClose": {
+        "title": "Penutupan tidak berhasil",
+        "copy": "Penutupan gagal melepaskan setiap komitmen yang masih dicadangkan kembali ke lot Kredit asalnya dan menandai peluang sebagai tidak berhasil. Gunakan ini ketika penggalangan tidak akan ditutup.",
+        "reason": "Alasan",
+        "button": "Tutup peluang sebagai gagal",
+        "note": "Peluang yang ditutup sebagai gagal tidak dapat dibuka kembali. Proses penyapuan per jam melakukan ini secara otomatis untuk penggalangan yang melewati tenggat dengan target tidak terpenuhi."
+      },
+      "distributions": {
+        "position": "Posisi",
+        "choosePosition": "Pilih posisi",
+        "amount": "Jumlah distribusi (USD)",
+        "submit": "Minta distribusi",
+        "empty": "Belum ada posisi untuk peluang ini.",
+        "required": "Pilih posisi dan masukkan jumlah yang valid.",
+        "queued": "Distribusi masuk antrean. Admin kedua harus menyetujuinya di Persetujuan Uang sebelum Kredit apa pun berpindah.",
+        "dualApprovalNote": "Distribusi memerlukan persetujuan admin kedua. Tidak ada yang dikreditkan sampai saat itu, dan totalnya tidak boleh melebihi hasil dana peluang."
+      },
+      "escrow": {
+        "title": "Konfirmasi escrow mitra",
+        "copy": "Catat konfirmasi mitra bahwa dana yang dikomitmenkan untuk suatu posisi ditahan dalam escrow. Penutupan sengaja membiarkan ini menunggu: hanya masukan mitra yang eksplisit yang mengonfirmasinya.",
+        "position": "Posisi",
+        "choosePosition": "Pilih posisi",
+        "partnerRefLabel": "Referensi mitra",
+        "partnerRefPlaceholder": "Referensi konfirmasi mitra",
+        "noteLabel": "Catatan",
+        "confirm": "Konfirmasi escrow",
+        "confirmed": "Escrow dikonfirmasi untuk komitmen ini.",
+        "partnerRefRequired": "Referensi mitra wajib diisi."
+      }
+    },
+    "application": {
+      "agreementAccepted": "Versi perjanjian telah diterima dan dicatat.",
+      "choose": {
+        "title": "Pilih peluang untuk diajukan"
+      },
+      "currentStatus": "Status permohonan: {{status}}",
+      "draftSaved": "Draf Anda telah disimpan. Anda dapat kembali dan melanjutkannya kapan saja.",
+      "error": {
+        "acceptFailed": "Perjanjian tidak dapat diterima.",
+        "loadFailed": "Permohonan tidak dapat dimuat.",
+        "saveFailed": "Draf tidak dapat disimpan.",
+        "saveFirst": "Simpan draf sebelum mengajukan.",
+        "submitFailed": "Permohonan tidak dapat diajukan.",
+        "withdrawFailed": "Permohonan tidak dapat ditarik."
+      },
+      "intro": "Ajukan permohonan untuk menginvestasikan Kredit OxSteed yang memenuhi syarat dalam peluang entitas. Setiap bagian di bawah ini terpisah: identitas dan kewenangan diverifikasi oleh peninjau, kelayakan adalah pernyataan Anda sendiri, dan penerimaan perjanjian dicatat secara tersendiri.",
+      "noApplicationYet": "Anda belum memiliki permohonan untuk peluang ini. Simpan draf untuk memulainya.",
+      "noBlockNotice": "Mengajukan permohonan tidak mengubah apa pun pada akun Anda. Anda tetap dapat menyewa bantuan, memesan makanan, mengirim pesan, dan menggunakan setiap fitur pelanggan biasa selama permohonan Anda terbuka.",
+      "saveDraft": "Simpan draf",
+      "sections": {
+        "agreement": {
+          "acceptButton": "Terima versi perjanjian ini",
+          "acceptedAt": "Perjanjian diterima pada {{date}}.",
+          "hash": "Sidik jari konten (SHA-256)",
+          "hint": "Penerimaan dicatat secara terpisah dari bagian lain, terhadap versi perjanjian persis yang ditampilkan di sini.",
+          "none": "Belum ada versi perjanjian yang diterbitkan untuk peluang ini.",
+          "notAccepted": "Perjanjian belum diterima.",
+          "title": "5. Penerimaan perjanjian",
+          "version": "Versi perjanjian"
+        },
+        "documents": {
+          "hint": "Dokumen yang dapat Anda lihat sebagai pemohon. Akses berlaku per investor dan per peluang.",
+          "title": "4. Akses dokumen rahasia"
+        },
+        "eligibility": {
+          "actingAs": "Saya berinvestasi",
+          "actingAsOrganization": "Sebagai perwakilan resmi suatu organisasi",
+          "actingAsSelf": "Untuk diri saya sendiri",
+          "adult": "Saya berusia 18 tahun atau lebih.",
+          "creditOnlyAck": "Saya memahami investasi hanya dilakukan dengan Kredit OxSteed yang memenuhi syarat. Tidak ada pembayaran kartu, bank, atau tunai yang digunakan.",
+          "hint": "Pernyataan Anda sendiri mengenai kelayakan. Pernyataan ini diperiksa lagi saat Anda berkomitmen dan lagi saat penutupan.",
+          "organizationName": "Nama organisasi",
+          "riskAck": "Saya memahami investasi mengandung risiko, termasuk kemungkinan kehilangan jumlah yang dikomitmenkan, dan tidak ada imbal hasil yang dijamin.",
+          "title": "2. Kelayakan partisipasi",
+          "usResident": "Saya adalah penduduk Amerika Serikat."
+        },
+        "identity": {
+          "authorityVerified": "Kewenangan organisasi terverifikasi",
+          "hint": "Ini adalah temuan peninjau. Peninjau memverifikasi identitas Anda dan, jika Anda bertindak untuk suatu organisasi, kewenangan Anda untuk bertindak atas namanya. Tidak ada hal di sini yang diputuskan oleh formulir ini.",
+          "identityVerified": "Identitas terverifikasi",
+          "note": "Jika informasi lebih lanjut diperlukan, peninjau akan mengembalikan permohonan dengan catatan dan Anda dapat memperbaruinya.",
+          "title": "1. Identitas dan kewenangan organisasi"
+        },
+        "requirements": {
+          "ack": "Saya telah membaca persyaratan peluang ini dan saya memenuhinya.",
+          "hint": "Persyaratan peluang ini. Konfirmasikan bahwa Anda telah membacanya sebelum mengajukan permohonan.",
+          "title": "3. Persyaratan khusus peluang"
+        }
+      },
+      "status": {
+        "approved": "Disetujui",
+        "declined": "Ditolak",
+        "draft": "Draf",
+        "needsInformation": "Perlu informasi",
+        "submitted": "Diajukan",
+        "underReview": "Sedang ditinjau",
+        "withdrawn": "Ditarik"
+      },
+      "submit": "Ajukan permohonan",
+      "submitted": "Permohonan Anda telah diajukan.",
+      "title": "Minta akses investor",
+      "withdraw": "Tarik permohonan",
+      "withdrawn": "Permohonan Anda telah ditarik."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "Jumlah tersebut melebihi Kredit Anda yang memenuhi syarat sebesar {{eligible}}.",
+        "belowMinimum": "Jumlah tersebut di bawah kontribusi minimum sebesar {{minimum}}.",
+        "hint": "Masukkan jumlah Kredit yang memenuhi syarat untuk dicadangkan. Jumlah harus minimal sebesar kontribusi minimum dan tidak melebihi saldo Anda yang memenuhi syarat.",
+        "invalid": "Masukkan jumlah yang valid, misalnya 250.00.",
+        "label": "Jumlah dalam dolar AS (minimum {{minimum}})",
+        "riskAck": "Saya memahami investasi ini mengandung risiko, termasuk kemungkinan kehilangan jumlah yang dikomitmenkan, dan tidak ada imbal hasil yang dijamin.",
+        "riskRequired": "Konfirmasikan pengakuan risiko sebelum melanjutkan.",
+        "title": "Jumlah"
+      },
+      "backButton": "Kembali ke jumlah",
+      "confirmButton": "Konfirmasi komitmen investasi",
+      "eligibleBalance": "Kredit yang memenuhi syarat tersedia: {{amount}}",
+      "error": {
+        "confirmFailed": "Komitmen tidak dapat dicatat.",
+        "loadFailed": "Halaman komitmen tidak dapat dimuat."
+      },
+      "gateOff": "Komitmen investasi belum tersedia. Komitmen hanya dibuka untuk uji coba yang disetujui, setelah penasihat hukum dan mitra penyelesaian menyetujui. Anda tetap dapat meninjau peluang dan mengajukan permohonan.",
+      "intro": "Cadangkan Kredit OxSteed yang memenuhi syarat untuk peluang ini. Komitmen tetap menunggu sampai peluang ditutup. Tinjau setiap baris di bawah ini sebelum Anda mengonfirmasi.",
+      "noApprovedApplication": "Anda memerlukan permohonan partisipasi yang disetujui untuk peluang ini sebelum dapat berkomitmen.",
+      "receipt": {
+        "hint": "Komitmen menunggu Anda dicatat di bawah ini. Komitmen hanya selesai jika peluang ditutup.",
+        "replayed": "Konfirmasi ini sudah dicatat sebelumnya. Tidak ada komitmen duplikat yang dibuat.",
+        "title": "Komitmen dicatat"
+      },
+      "review": {
+        "agreementVersion": "Versi perjanjian yang diterima",
+        "agreementVersionValue": "Versi {{version}} (SHA-256 {{hash}}...)",
+        "amount": "Jumlah Kredit yang memenuhi syarat",
+        "cancellation": "Pembatalan",
+        "cancellationTerms": "Komitmen yang dicadangkan dapat dibatalkan selama masih dicadangkan. Saat dibatalkan, Kredit yang dicadangkan dilepaskan kembali ke klasifikasi dan pembatasan saldo asal, dan komitmen dicatat sebagai dibatalkan. Komitmen yang telah selesai tidak dapat dibatalkan.",
+        "fees": "Biaya",
+        "feesNote": "Tidak ada biaya investor yang dikenakan dalam versi ini. Belum ada jadwal biaya perantara yang ditetapkan, sehingga tidak ada biaya yang ditambahkan ke jumlah di atas.",
+        "hint": "Periksa setiap baris. Tidak ada yang bersifat final sampai Anda mengonfirmasi.",
+        "incomplete": "Beberapa baris peninjauan belum lengkap. Silakan kembali dan lengkapi detail komitmen.",
+        "noFees": "Tidak ada biaya.",
+        "referenceValue": "Nilai referensi moneter",
+        "referenceValueNote": "Nilai referensi moneter ditetapkan saat pencadangan, pada nilai tukar referensi Kredit yang berlaku saat itu. Nilai ini ditampilkan pada tanda terima konfirmasi Anda setelah Anda mengonfirmasi.",
+        "rights": "Hak Anda",
+        "rightsSummary": "Hak diatur oleh versi perjanjian {{version}} (SHA-256 {{hash}}). Teks perjanjian lengkap adalah dokumen yang mengikat.",
+        "rightsSummaryFallback": "Hak diatur oleh versi perjanjian yang mengikat yang tercatat pada komitmen.",
+        "risk": "Risiko",
+        "riskNote": "Investasi mengandung risiko, termasuk kemungkinan kehilangan jumlah yang dikomitmenkan. Tidak ada imbal hasil yang dijamin dan distribusi tidak dijanjikan.",
+        "status": "Status",
+        "statusNote": "Ini adalah komitmen yang menunggu, bukan investasi yang telah selesai. Kredit dicadangkan dan komitmen hanya selesai jika peluang ditutup.",
+        "statusPending": "Komitmen menunggu",
+        "title": "Tinjau komitmen Anda",
+        "valuationRule": "Aturan valuasi",
+        "valuationRuleFallback": "Bagi hasil pendapatan. Aturan persisnya terdapat dalam perjanjian yang mengikat."
+      },
+      "reviewButton": "Tinjau komitmen",
+      "title": "Buat komitmen investasi"
+    },
+    "common": {
+      "country": {
+        "usOnly": "Khusus Amerika Serikat"
+      },
+      "loading": "Memuat investasi.",
+      "notAvailable": "OxSteed Invest tidak tersedia saat ini. Silakan coba lagi nanti.",
+      "notSet": "Belum ditetapkan",
+      "notYet": "Belum",
+      "retry": "Coba lagi",
+      "riskNotice": "Investasi mengandung risiko, termasuk kemungkinan kehilangan jumlah yang dikomitmenkan. Tidak ada imbal hasil yang dijamin dan distribusi tidak dijanjikan.",
+      "status": {
+        "approved": "Disetujui",
+        "cancelled": "Dibatalkan",
+        "closed": "Ditutup",
+        "closing": "Penutupan",
+        "draft": "Draf",
+        "paused": "Dijeda",
+        "published": "Diterbitkan",
+        "submitted": "Diajukan",
+        "underReview": "Sedang ditinjau",
+        "unsuccessful": "Tidak berhasil",
+        "withdrawn": "Ditarik"
+      },
+      "structure": {
+        "revenueShare": "Bagi hasil pendapatan"
+      },
+      "yes": "Ya"
+    },
+    "detail": {
+      "actions": {
+        "apply": "Minta akses investor",
+        "commit": "Buat komitmen",
+        "viewApplication": "Lihat permohonan saya"
+      },
+      "answers": {
+        "hint": "Setiap jawaban diberi label asal sumbernya. Materi yang disediakan entitas adalah pernyataan entitas itu sendiri. Materi yang diperiksa dihitung dari catatan investasi.",
+        "title": "Tentang peluang ini",
+        "q": {
+          "what": "Apa peluang ini?",
+          "who": "Siapa yang menghimpun modal?",
+          "howMuch": "Berapa jumlah yang dihimpun?",
+          "returnOffered": "Imbal hasil apa yang ditawarkan?",
+          "useOfProceeds": "Untuk apa dana akan digunakan?",
+          "risks": "Apa saja risikonya?",
+          "whenCloses": "Kapan penutupannya?",
+          "agreement": "Perjanjian apa yang mengaturnya?"
+        },
+        "a": {
+          "notProvided": "Tidak disediakan.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Bisnis entitas {{businessId}}",
+          "legalDetails": "Detail hukum: {{details}}",
+          "ownership": "Kepemilikan: {{ownership}}",
+          "howMuch": "Target {{target}}, minimum {{minimum}}. Komitmen yang dicadangkan sejauh ini: {{reserved}} dari {{count}} investor. Komitmen yang dicadangkan bersifat menunggu, bukan pendanaan yang telah selesai.",
+          "returnDefault": "Bagi hasil pendapatan. Aturan persisnya terdapat dalam perjanjian yang mengikat.",
+          "risksDefault": "Risiko dicantumkan dalam perjanjian yang mengikat. Investasi mengandung risiko, termasuk kemungkinan kehilangan jumlah yang dikomitmenkan. Tidak ada imbal hasil yang dijamin.",
+          "whenCloses": "Tenggat {{date}}. Status: {{status}}. Penutupan bersifat semua-atau-tidak-sama-sekali: target, tenggat, dan syarat penutupan yang disetujui semuanya harus terpenuhi.",
+          "agreementVersion": "Versi perjanjian {{versionId}}. Versi persis yang diterima pada saat komitmen berlaku atas komitmen tersebut.",
+          "agreementNone": "Belum ada versi perjanjian yang diterbitkan."
+        }
+      },
+      "applicationStatus": "Permohonan Anda untuk peluang ini adalah {{status}}.",
+      "backToDirectory": "Kembali ke semua investasi",
+      "documents": {
+        "confidential": "Rahasia",
+        "empty": {
+          "copy": "Saat ini tidak ada dokumen yang dapat Anda lihat untuk peluang ini.",
+          "title": "Tidak ada dokumen tersedia"
+        },
+        "hint": "Hanya dokumen yang boleh Anda lihat yang dicantumkan. Dokumen rahasia hanya ditampilkan kepada pemohon dan investor untuk peluang ini.",
+        "title": "Dokumen",
+        "visibility": {
+          "applicants": "Pemohon",
+          "committed": "Investor dengan komitmen",
+          "public": "Publik",
+          "reviewers": "Peninjau"
+        }
+      },
+      "error": {
+        "loadFailed": "Peluang ini tidak dapat dimuat."
+      },
+      "exit": {
+        "cancellation": "Komitmen yang dicadangkan dapat dibatalkan selama masih dicadangkan. Saat dibatalkan, Kredit yang dicadangkan dilepaskan kembali ke klasifikasi dan pembatasan saldo asal, dan komitmen dicatat sebagai dibatalkan. Komitmen yang telah selesai tidak dapat dibatalkan.",
+        "distributions": "Distribusi tidak dijanjikan. Jika entitas membayar, distribusi dikreditkan kembali sebagai Kredit melalui alur penyelesaian yang disetujui, dengan catatan yang dapat dilacak. Tidak ada janji distribusi, penebusan tunai, atau perlindungan pokok.",
+        "hint": "Cara suatu komitmen dapat berakhir, dan apa yang terjadi pada Kredit.",
+        "title": "Pembatalan, pengalihan, dan keluar",
+        "transfer": "Komitmen tidak dapat dialihkan kepada orang lain. Setelah penutupan, keluar bergantung pada ketentuan perjanjian yang mengikat."
+      },
+      "funding": {
+        "completed": "Pendanaan selesai",
+        "pendingNote": "Komitmen yang menunggu adalah pencadangan Kredit. Komitmen tersebut bukan pendanaan yang telah selesai dan hanya selesai jika peluang ditutup.",
+        "reserved": "Komitmen menunggu",
+        "title": "Pendanaan sejauh ini"
+      },
+      "provenance": {
+        "checked": "Sumber: diperiksa terhadap catatan investasi",
+        "entityProvided": "Sumber: disediakan oleh entitas"
+      },
+      "qa": {
+        "askButton": "Ajukan pertanyaan",
+        "askFailed": "Pertanyaan Anda tidak dapat dikirim.",
+        "askLabel": "Ajukan pertanyaan kepada entitas",
+        "asked": "Pertanyaan Anda telah dikirim.",
+        "empty": {
+          "copy": "Belum ada pertanyaan yang diajukan untuk peluang ini.",
+          "title": "Belum ada pertanyaan"
+        },
+        "hint": "Pertanyaan dari investor dalam peluang ini dan jawaban entitas.",
+        "notAvailable": "Pertanyaan dan jawaban dapat dilihat oleh investor dalam peluang ini.",
+        "questionRequired": "Tulis pertanyaan terlebih dahulu.",
+        "title": "Pertanyaan dan jawaban",
+        "unanswered": "Menunggu jawaban dari entitas."
+      },
+      "verification": {
+        "notVerifiedTitle": "Tidak diverifikasi oleh OxSteed",
+        "verifiedTitle": "Apa yang diverifikasi OxSteed",
+        "noteReviewed": "OxSteed meninjau item yang dicantumkan. Verifikasi suatu dokumen bukan jaminan imbal hasil apa pun, dan tidak berarti investasi ini aman.",
+        "noteNotVerified": "Belum ada bagian dari peluang ini yang diverifikasi oleh OxSteed. Materi yang disediakan entitas di bawah ini adalah pernyataan entitas itu sendiri, bukan temuan OxSteed."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "{{reserved}} dalam komitmen menunggu dan {{completed}} dalam pendanaan selesai.",
+        "deadline": "Tenggat pendanaan",
+        "minimum": "Kontribusi minimum",
+        "progress": "{{percent}}% dari target pendanaan telah tercakup oleh komitmen sejauh ini.",
+        "structure": "Struktur investasi",
+        "target": "Target pendanaan",
+        "view": "Lihat peluang"
+      },
+      "empty": {
+        "copy": "Saat ini tidak ada peluang yang diterbitkan. Silakan periksa kembali nanti.",
+        "title": "Tidak ada peluang investasi saat ini"
+      },
+      "entityUnknown": "Nama entitas tidak disediakan",
+      "error": {
+        "loadFailed": "Direktori investasi tidak dapat dimuat."
+      },
+      "intro": "Peluang dari entitas yang memenuhi syarat, didanai dengan Kredit OxSteed yang memenuhi syarat. Peluang dicantumkan dalam urutan penerbitan atau penutupan. OxSteed tidak memeringkat atau merekomendasikan investasi.",
+      "myInvestments": "Investasi saya",
+      "participation": {
+        "creditOnly": "Kontribusi hanya menggunakan Kredit OxSteed yang memenuhi syarat. Tidak ada pembayaran kartu, bank, atau tunai yang digunakan.",
+        "gateOff": "Komitmen belum dibuka. Komitmen hanya dibuka untuk uji coba yang disetujui, setelah penasihat hukum dan mitra penyelesaian menyetujui. Anda tetap dapat meninjau peluang dan mengajukan permohonan.",
+        "gateOn": "Komitmen terbuka untuk peserta yang disetujui. Anda memerlukan permohonan yang disetujui sebelum dapat berkomitmen.",
+        "pending": "Komitmen tetap menunggu sampai peluang ditutup. Penutupan bersifat semua-atau-tidak-sama-sekali: target, tenggat, dan syarat penutupan yang disetujui semuanya harus terpenuhi.",
+        "structure": "Setiap peluang adalah investasi bagi hasil pendapatan pada entitas Amerika Serikat.",
+        "title": "Cara partisipasi bekerja"
+      },
+      "requestAccess": "Minta akses investor",
+      "sort": {
+        "closingDate": "Tanggal penutupan",
+        "label": "Urutkan berdasarkan",
+        "publicationDate": "Tanggal penerbitan"
+      },
+      "title": "Jelajahi investasi"
+    },
+    "my": {
+      "agreementVersion": "Versi perjanjian {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "Anda belum menerima versi perjanjian apa pun.",
+          "title": "Tidak ada perjanjian"
+        },
+        "hint": "Versi perjanjian persis yang Anda terima, beserta sidik jari kontennya.",
+        "title": "Perjanjian dan laporan"
+      },
+      "applications": {
+        "empty": {
+          "copy": "Anda belum mengajukan permohonan untuk berinvestasi.",
+          "title": "Tidak ada permohonan"
+        },
+        "title": "Permohonan",
+        "view": "Lihat permohonan"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "Anda tidak memiliki komitmen yang dibatalkan atau tidak berhasil.",
+          "title": "Tidak ada komitmen yang dibatalkan"
+        },
+        "hint": "Komitmen yang dibatalkan atau tidak selesai saat penutupan. Kredit dilepaskan kembali ke saldo asal.",
+        "title": "Komitmen yang dibatalkan dan tidak berhasil"
+      },
+      "cancelledNotice": "Komitmen dibatalkan dan Kredit yang dicadangkan dilepaskan kembali ke saldo asal.",
+      "completed": {
+        "empty": {
+          "copy": "Anda belum memiliki investasi yang selesai.",
+          "title": "Tidak ada investasi yang selesai"
+        },
+        "hint": "Komitmen yang selesai saat penutupan.",
+        "status": "Selesai",
+        "title": "Investasi yang selesai"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "Belum ada distribusi yang dikreditkan kepada Anda.",
+          "title": "Tidak ada distribusi"
+        },
+        "hint": "Nilai yang dikreditkan kembali sebagai Kredit. Distribusi tidak dijanjikan dan tidak ada imbal hasil yang dijamin.",
+        "title": "Distribusi dan penyesuaian"
+      },
+      "eligibleBalance": "Kredit yang memenuhi syarat tersedia: {{amount}}",
+      "error": {
+        "cancelFailed": "Komitmen tidak dapat dibatalkan.",
+        "loadFailed": "Investasi Anda tidak dapat dimuat.",
+        "reconfirmFailed": "Amendemen tidak dapat dikonfirmasi ulang."
+      },
+      "intro": "Komitmen menunggu Anda, investasi yang selesai, komitmen yang dibatalkan, pembaruan entitas, distribusi, perjanjian, dan permintaan dukungan. Jumlah yang ditampilkan adalah jumlah yang dikomitmenkan atau didistribusikan. Tidak ada nilai pasar yang ditampilkan.",
+      "pending": {
+        "cancel": "Batalkan komitmen",
+        "empty": {
+          "copy": "Anda tidak memiliki komitmen yang dicadangkan saat ini.",
+          "title": "Tidak ada komitmen menunggu"
+        },
+        "hint": "Kredit yang dicadangkan. Ini bukan investasi yang telah selesai.",
+        "status": "Menunggu",
+        "title": "Komitmen menunggu"
+      },
+      "reconfirmation": {
+        "button": "Konfirmasi ulang",
+        "hint": "Perubahan material diusulkan untuk salah satu peluang Anda. Lakukan konfirmasi ulang untuk menerima versi perjanjian baru bagi komitmen Anda yang masih dicadangkan.",
+        "item": "Perubahan material memerlukan konfirmasi ulang Anda.",
+        "title": "Konfirmasi ulang diperlukan"
+      },
+      "reconfirmed": "Amendemen telah dikonfirmasi ulang terhadap versi perjanjian baru.",
+      "support": {
+        "category": "Kategori",
+        "categoryAgreement": "Perjanjian",
+        "categoryComplaint": "Keluhan",
+        "categoryDistribution": "Distribusi",
+        "categoryInvestment": "Pertanyaan investasi",
+        "details": "Detail",
+        "empty": {
+          "copy": "Anda belum mengirim permintaan dukungan investasi.",
+          "title": "Tidak ada permintaan dukungan"
+        },
+        "failed": "Permintaan dukungan Anda tidak dapat dikirim.",
+        "hint": "Ajukan pertanyaan atau sampaikan keluhan tentang suatu investasi. Keluhan diperlakukan sebagai prioritas tinggi.",
+        "required": "Tambahkan subjek dan detail terlebih dahulu.",
+        "sent": "Permintaan dukungan Anda telah dikirim.",
+        "subject": "Subjek",
+        "submit": "Kirim permintaan dukungan",
+        "ticket": "Tiket {{number}} - {{status}}",
+        "title": "Permintaan dukungan"
+      },
+      "suspendedNotice": "Akun Anda ditangguhkan. Catatan investasi Anda ditampilkan hanya baca. Kepemilikan, laporan, dan kewajiban Anda tetap berlaku. Penulisan tidak tersedia.",
+      "title": "Investasi saya",
+      "updates": {
+        "empty": {
+          "copy": "Saat ini tidak ada pembaruan entitas untuk investasi Anda.",
+          "title": "Tidak ada pembaruan"
+        },
+        "hint": "Pembaruan yang diterbitkan dari entitas tempat Anda berinvestasi. Pembaruan yang terlewat tetap ditampilkan sebagai terlambat.",
+        "overdue": "Terlambat",
+        "title": "Pembaruan entitas"
+      }
+    }
   }
 }

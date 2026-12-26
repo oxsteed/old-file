@@ -44929,5 +44929,831 @@
       "moreBody": "Neue Möglichkeiten, OxSteed zu nutzen, erscheinen hier, wenn sie bereit sind. Sie müssen nichts tun.",
       "browseAll": "Alles durchsuchen"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "Investitionen",
+      "intro": "Ein Arbeitsbereich für geprüfte Berichte, berechtigte Möglichkeiten sowie Ihre Beiträge und Abrechnungen.",
+      "reports": {
+        "title": "Berichte",
+        "description": "Prüfen Sie geprüfte Unternehmensleistung, Updates und Berichtsunterlagen für die Beziehungen, die Sie einsehen dürfen."
+      },
+      "opportunities": {
+        "title": "Investitionsmöglichkeiten",
+        "description": "Entdecken Sie veröffentlichte Möglichkeiten berechtigter Unternehmen. Prüfen Sie die Bedingungen und die Berechtigung, bevor Sie eine Teilnahme beantragen."
+      },
+      "contributions": {
+        "title": "Beiträge und Abrechnungen",
+        "description": "Prüfen Sie Ihre OxSteed Credit-Beiträge, Zuteilungen, Vereinbarungen, Abrechnungen und den unveränderlichen Aktivitätsverlauf."
+      },
+      "actions": {
+        "open": "Öffnen",
+        "setup": "Einrichtung abschließen"
+      },
+      "status": {
+        "available": "Verfügbar",
+        "readOnly": "Schreibgeschützt",
+        "setup": "Einrichtung erforderlich"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "Kapital beschaffen",
+        "intro": "Beantragen Sie, Kapital von Investoren für eines Ihrer Unternehmen zu beschaffen. Ihr Antrag bleibt privat, bis ein Prüfer ihn zur Veröffentlichung freigibt.",
+        "documentsNotice": "Fügen Sie keine sensiblen Identitäts- oder Finanzdokumente in dieses Formular ein. Diese laufen über eingeschränkte Verifizierungs- und Dokumentenprozesse, niemals in einer öffentlichen Beschreibung der Möglichkeit.",
+        "business": {
+          "label": "Unternehmen",
+          "choose": "Unternehmen auswählen",
+          "empty": {
+            "title": "Kein Unternehmen für eine Kapitalbeschaffung",
+            "copy": "Sie vertreten noch kein Unternehmen. Erstellen Sie zuerst ein Unternehmen und kommen Sie dann zurück, um Kapital zu beschaffen."
+          }
+        },
+        "authority": {
+          "label": "Ich bin berechtigt, dieses Unternehmen zu vertreten und diesen Antrag auf Kapitalbeschaffung in seinem Namen einzureichen.",
+          "hint": "Nur ein Inhaber, Geschäftsführer oder bevollmächtigter Vertreter des Unternehmens kann für es Kapital beschaffen."
+        },
+        "sections": {
+          "entity": {
+            "title": "Unternehmen",
+            "hint": "Wer beschafft Kapital und mit welcher Befugnis."
+          },
+          "raise": {
+            "title": "Die Kapitalbeschaffung",
+            "hint": "Finanzierungszweck, Ziel und Bedingungen. Nur Umsatzbeteiligung, nur Vereinigte Staaten."
+          },
+          "details": {
+            "title": "Unternehmensdetails",
+            "hint": "Unterstützende Informationen für Prüfer und Investoren. Bleiben Sie sachlich; Prognosen und Renditeversprechen gehören nicht hierher."
+          },
+          "agreement": {
+            "title": "Vereinbarung",
+            "hint": "Die maßgebliche Vereinbarung, die Investoren akzeptieren. Die zum Zeitpunkt der Zusage akzeptierte genaue Version regelt die Zusage."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "Titel der Möglichkeit"
+          },
+          "purpose": {
+            "label": "Finanzierungszweck",
+            "hint": "Was das Unternehmen tut und warum es Kapital beschafft."
+          },
+          "target": {
+            "label": "Zielbetrag (USD)",
+            "hint": "Der Gesamtbetrag, den die Kapitalbeschaffung einsammeln soll."
+          },
+          "minimum": {
+            "label": "Mindestbeitrag (USD)",
+            "hint": "Der kleinste Betrag, den ein Investor zusagen kann. Er darf nicht höher als das Ziel sein."
+          },
+          "deadline": {
+            "label": "Frist",
+            "hint": "Der Abschluss erfolgt nach dem Alles-oder-nichts-Prinzip: Ziel, Frist und genehmigte Abschlussbedingungen müssen alle erfüllt sein."
+          },
+          "valuation": {
+            "label": "Bewertungsregel",
+            "hint": "Wie die Umsatzbeteiligung berechnet wird, zum Beispiel als Prozentsatz des monatlichen Umsatzes."
+          },
+          "useOfProceeds": {
+            "label": "Verwendung der Erlöse"
+          },
+          "intermediary": {
+            "label": "Vermittlerreferenz",
+            "hint": "Referenz für den registrierten Vermittler, falls bereits einer zugewiesen ist."
+          },
+          "legal": {
+            "label": "Rechtliche Unternehmensdetails, Geschäftstätigkeit und Betriebsgeschichte",
+            "hint": "Rechtsform, Gerichtsstand, was das Unternehmen tut und wie lange es bereits tätig ist."
+          },
+          "financials": {
+            "label": "Finanzinformationen",
+            "hint": "Zusammengefasste Finanzdaten, die die Kapitalbeschaffung stützen. Fügen Sie hier keine sensiblen Dokumente ein."
+          },
+          "ownership": {
+            "label": "Eigentumsinformationen"
+          },
+          "risks": {
+            "label": "Wesentliche Risiken"
+          },
+          "relatedParties": {
+            "label": "Beziehungen zu nahestehenden Parteien",
+            "hint": "Jede Beziehung zwischen dem Unternehmen, seinen Inhabern und anderen Parteien, die ein Investor kennen sollte."
+          },
+          "agreement": {
+            "label": "Vereinbarungstext"
+          }
+        },
+        "submit": "Privaten Entwurf erstellen",
+        "creating": "Entwurf wird erstellt…",
+        "created": {
+          "title": "Privater Entwurf erstellt",
+          "copy": "Dieser Entwurf ist privat. Nur Sie und Prüfer können ihn sehen.",
+          "target": "Ziel {{amount}}"
+        },
+        "preview": {
+          "title": "Investoren-Vorschau",
+          "hint": "So sehen Investoren diese Möglichkeit, sobald sie veröffentlicht ist."
+        },
+        "submitReview": "Zur Prüfung einreichen",
+        "submitReviewNote": "Das Einreichen veröffentlicht die Möglichkeit nicht. Ein Prüfer muss sie zuerst genehmigen, und die Veröffentlichung ist ein separater Schritt.",
+        "submitted": {
+          "copy": "Zur Prüfung eingereicht. Die Möglichkeit ist nicht veröffentlicht."
+        },
+        "manageLink": "Diese Kapitalbeschaffung verwalten",
+        "error": {
+          "loadFailed": "Ihre Unternehmen konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
+          "createFailed": "Der Entwurf konnte nicht erstellt werden. Bitte versuchen Sie es erneut.",
+          "agreementFailed": "Der Entwurf wurde erstellt, aber die Vereinbarungsversion konnte nicht gespeichert werden. Fügen Sie sie auf der Verwaltungsseite hinzu.",
+          "submitFailed": "Die Einreichung zur Prüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut."
+        },
+        "errors": {
+          "business": "Wählen Sie ein Unternehmen für diese Kapitalbeschaffung.",
+          "authority": "Bestätigen Sie, dass Sie berechtigt sind, dieses Unternehmen zu vertreten.",
+          "title": "Ein Titel für die Möglichkeit ist erforderlich.",
+          "purpose": "Ein Finanzierungszweck ist erforderlich.",
+          "target": "Geben Sie einen gültigen Zielbetrag größer als null ein.",
+          "minimum": "Der Mindestbeitrag muss zwischen null und dem Ziel liegen.",
+          "deadline": "Wählen Sie eine zukünftige Frist.",
+          "valuation": "Eine Bewertungsregel ist erforderlich.",
+          "useOfProceeds": "Beschreiben Sie die Verwendung der Erlöse.",
+          "agreement": "Vereinbarungstext ist erforderlich."
+        }
+      },
+      "edit": {
+        "title": "Entwurf der Kapitalbeschaffung bearbeiten",
+        "intro": "Ändern Sie die Entwurfsfelder unten. Das Speichern behält die Möglichkeit als privaten Entwurf. Der Vereinbarungstext wird auf der Verwaltungsseite verwaltet, und Speichern veröffentlicht niemals etwas.",
+        "draftNotice": "Dieser Entwurf ist privat. Nur Sie und Prüfer können ihn sehen. Das Speichern von Änderungen veröffentlicht die Möglichkeit niemals.",
+        "save": "Entwurfsänderungen speichern",
+        "saving": "Entwurf wird gespeichert…",
+        "saved": {
+          "title": "Entwurf gespeichert",
+          "copy": "Ihre Änderungen sind gespeichert. Der Entwurf ist weiterhin privat."
+        },
+        "notEditable": {
+          "copy": "Nur ein Entwurf kann direkt bearbeitet werden. Nach dem Einreichen laufen Änderungen über das Änderungsverfahren mit Investorenbenachrichtigung und erneuter Bestätigung."
+        },
+        "error": {
+          "loadFailed": "Dieser Entwurf konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+          "saveFailed": "Der Entwurf konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+          "amendmentRequired": "Nur ein Entwurf kann direkt bearbeitet werden. Diese Möglichkeit ist bereits weiter fortgeschritten, daher laufen Änderungen über das Änderungsverfahren."
+        }
+      },
+      "raises": {
+        "title": "Meine Kapitalbeschaffungen",
+        "intro": "Ihre Anträge auf Unternehmensfinanzierung, vom privaten Entwurf bis zur veröffentlichten Kapitalbeschaffung.",
+        "newRaise": "Neue Kapitalbeschaffung starten",
+        "error": {
+          "loadFailed": "Ihre Kapitalbeschaffungen konnten nicht geladen werden. Bitte versuchen Sie es erneut."
+        },
+        "empty": {
+          "title": "Noch keine Kapitalbeschaffungen",
+          "copy": "Starten Sie eine neue Kapitalbeschaffung, um Kapital für eines Ihrer Unternehmen zu beantragen."
+        },
+        "card": {
+          "target": "Ziel {{amount}}",
+          "committed": "Zugesagt {{amount}}",
+          "completed": "Abgeschlossen {{amount}}",
+          "progress": "{{percent}} % finanziert",
+          "deadline": "Frist {{date}}",
+          "manage": "Verwalten",
+          "edit": "Entwurf bearbeiten",
+          "viewPublic": "Öffentliche Seite ansehen"
+        }
+      },
+      "manage": {
+        "title": "Kapitalbeschaffung verwalten",
+        "error": {
+          "loadFailed": "Diese Kapitalbeschaffung konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+          "actionFailed": "Diese Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+          "previewFailed": "Die Investoren-Vorschau konnte nicht geladen werden. Bitte versuchen Sie es erneut."
+        },
+        "status": {
+          "title": "Status der Kapitalbeschaffung",
+          "target": "Ziel {{amount}}",
+          "committed": "Zugesagt {{amount}}",
+          "completed": "Abgeschlossen {{amount}}",
+          "progress": "{{percent}} % finanziert",
+          "deadline": "Frist {{date}}",
+          "conditionsApproved": "Abschlussbedingungen genehmigt.",
+          "closedAt": "Abgeschlossen am {{date}}"
+        },
+        "submitted": "Zur Prüfung eingereicht. Die Möglichkeit ist nicht veröffentlicht.",
+        "preview": {
+          "button": "Investoren-Vorschau anzeigen"
+        },
+        "questions": {
+          "title": "Investorenfragen",
+          "hint": "Fragen von Antragstellern und Investoren zu dieser Möglichkeit. Beantworten Sie sie hier.",
+          "empty": {
+            "title": "Noch keine Fragen",
+            "copy": "Investorenfragen erscheinen hier, sobald sie eingehen."
+          },
+          "answerLabel": "Ihre Antwort",
+          "answerButton": "Antwort senden",
+          "answered": "Antwort gesendet.",
+          "answeredLabel": "Beantwortet",
+          "answerRequired": "Schreiben Sie eine Antwort, bevor Sie senden."
+        },
+        "updates": {
+          "title": "Updates und Berichtsplan",
+          "hint": "Veröffentlichen Sie Updates für Investoren. Ein verpasster Fälligkeitstermin wird als überfällig angezeigt und verschwindet nie.",
+          "empty": {
+            "title": "Noch keine Updates",
+            "copy": "Erstellen Sie das erste Update für diese Kapitalbeschaffung."
+          },
+          "required": "Ein Update-Titel und ein Text sind erforderlich.",
+          "created": "Update als Entwurf erstellt.",
+          "published": "Update veröffentlicht.",
+          "publish": "Veröffentlichen",
+          "overdue": "Überfällig seit {{date}}",
+          "status": {
+            "draft": "Entwurf",
+            "published": "Veröffentlicht",
+            "overdue": "Überfällig"
+          },
+          "form": {
+            "title": "Update-Titel",
+            "body": "Update",
+            "due": "Fälligkeitsdatum",
+            "dueHint": "Wann dieses Update für Investoren fällig ist.",
+            "submit": "Update erstellen"
+          }
+        },
+        "amendments": {
+          "title": "Wesentliche Änderungen",
+          "hint": "Bedingungen können sich nicht stillschweigend ändern, sobald Zusagen bestehen. Eine wesentliche Änderung durchläuft diesen kontrollierten Prozess: Entwurf, Investorenbenachrichtigung, dann erneute Bestätigung.",
+          "empty": {
+            "title": "Keine Änderungen",
+            "copy": "Für diese Möglichkeit wurden keine wesentlichen Änderungen vorgeschlagen."
+          },
+          "required": "Beschreiben Sie die Änderung, bevor Sie sie erstellen.",
+          "created": "Änderungsentwurf erstellt.",
+          "proposed": "Änderung vorgeschlagen. Die Investorenbenachrichtigung wurde gesendet.",
+          "untitled": "Änderung",
+          "proposedState": "Benachrichtigung gesendet am {{sent}}. Investoren müssen bis {{deadline}} erneut bestätigen.",
+          "effectiveState": "Wirksam. Die Änderungen wurden auf die Möglichkeit angewendet.",
+          "rejectedState": "Von einem Prüfer abgelehnt.",
+          "deadlineRequired": "Wählen Sie eine zukünftige Frist für die erneute Bestätigung.",
+          "status": {
+            "draft": "Entwurf",
+            "proposed": "Vorgeschlagen",
+            "effective": "Wirksam",
+            "withdrawn": "Zurückgezogen",
+            "rejected": "Abgelehnt"
+          },
+          "form": {
+            "summary": "Was sich ändert",
+            "summaryHint": "Beschreiben Sie die wesentliche Änderung in einfacher Sprache.",
+            "version": "Neue Vereinbarungsversion",
+            "versionHint": "Wählen Sie die Vereinbarungsversion, zu der die Änderung Investoren überführt, falls zutreffend.",
+            "noNewVersion": "Keine neue Vereinbarungsversion",
+            "submit": "Änderung erstellen"
+          },
+          "propose": {
+            "deadline": "Frist für erneute Bestätigung",
+            "button": "Vorschlagen und Investoren benachrichtigen"
+          }
+        },
+        "agreements": {
+          "title": "Vereinbarungsversionen",
+          "hint": "Die genauen Vereinbarungsversionen, die Investoren akzeptieren. Eine Zusage zeichnet die exakt akzeptierte Version auf.",
+          "empty": {
+            "title": "Noch keine Vereinbarungsversion",
+            "copy": "Fügen Sie die erste Vereinbarungsversion hinzu. Eine Möglichkeit kann ohne eine solche nicht genehmigt werden."
+          },
+          "required": "Vereinbarungstext ist erforderlich.",
+          "created": "Vereinbarungsversion erstellt.",
+          "current": "Aktuelle Version",
+          "form": {
+            "body": "Vereinbarungstext",
+            "submit": "Vereinbarungsversion hinzufügen"
+          }
+        },
+        "obligations": {
+          "title": "Nach dem Abschluss: Berichterstattung und Pflichten",
+          "hint": "Die Kapitalbeschaffung ist geschlossen. Diese Pflichten verbleiben beim Unternehmen.",
+          "item1": "Veröffentlichen Sie Updates nach dem obigen Berichtsplan. Verpasste Updates werden als überfällig angezeigt.",
+          "item2": "Zahlen Sie Ausschüttungen über den genehmigten Abwicklungsprozess. Investoren wird keine Ausschüttung versprochen.",
+          "item3": "Bewahren Sie Unterlagen zur Kapitalbeschaffung, zu den akzeptierten Vereinbarungen und zu allen Berichten auf."
+        }
+      }
+    },
+    "review": {
+      "title": "Warteschlange für Investitionsprüfungen",
+      "intro": "Teilnahmeanträge, Veröffentlichungsprüfungen von Möglichkeiten, Abschlussgenehmigungen und Erlösfreigabe. Jede Warteschlange zeigt nur das, was Ihre Prüfungsberechtigungen abdecken.",
+      "empty": "Für Ihre Berechtigungen sind keine Prüfungswarteschlangen verfügbar.",
+      "emptyType": "In dieser Warteschlange wartet nichts.",
+      "select": "Wählen Sie ein Element aus, um es zu prüfen.",
+      "tabs": {
+        "applications": "Anträge",
+        "opportunities": "Möglichkeiten",
+        "amendments": "Änderungen",
+        "closing": "Abschluss",
+        "proceeds": "Erlöse"
+      },
+      "errors": {
+        "loadFailed": "Die Prüfungswarteschlange konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+        "generic": "Diese Prüfungsaktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+        "notPermitted": "Sie haben keine Berechtigung zur Investitionsprüfung, daher ist diese Warteschlange für Sie leer.",
+        "selfApproval": "Sie können Ihren eigenen Antrag, Ihre eigene Möglichkeit oder Ihren eigenen Abschluss nicht prüfen. Ein anderer Prüfer muss entscheiden.",
+        "versionConflict": "Dieses Element hat sich seit dem Laden geändert. Es wurde neu geladen; prüfen Sie die neueste Version und versuchen Sie es erneut.",
+        "proceedsBlocked": "Erlöse können noch nicht freigegeben werden. Die Möglichkeit muss zuerst mit genehmigten Abschlussbedingungen geschlossen werden.",
+        "noAgreement": "Diese Möglichkeit kann ohne eine Vereinbarungsversion nicht genehmigt werden.",
+        "transitionInvalid": "Dieses Element kann aus seinem aktuellen Zustand nicht in diesen Zustand wechseln.",
+        "reconfirmationPending": "Einige Investoren haben diese Änderung noch nicht erneut bestätigt. Warten Sie auf die erneute Bestätigung oder bis die Frist dafür verstrichen ist, bevor Sie sie wirksam machen.",
+        "escrowNothingPending": "Keine ausstehende Treuhand-Erwartung für diese Zusage. Sie wurde möglicherweise bereits bestätigt."
+      },
+      "actions": {
+        "approve": "Genehmigen",
+        "decline": "Ablehnen",
+        "needsInformation": "Informationen erforderlich",
+        "claim": "Zur Prüfung übernehmen",
+        "publish": "Veröffentlichen"
+      },
+      "application": {
+        "applicant": "Antragsteller",
+        "identity": "Identität verifiziert",
+        "authority": "Befugnis verifiziert",
+        "agreementAccepted": "Vereinbarung akzeptiert",
+        "version": "Erwartete Version",
+        "eligibility": "Berechtigung",
+        "note": "Prüfvermerk",
+        "confirmIdentity": "Identität verifiziert",
+        "confirmAuthority": "Befugnis verifiziert",
+        "no": "Nein",
+        "noteRequired": "Ein Vermerk ist erforderlich, wenn Sie weitere Informationen anfordern.",
+        "verifyRequired": "Die Genehmigung erfordert die Verifizierung von Identität und Befugnis."
+      },
+      "opportunity": {
+        "target": "Ziel",
+        "minimum": "Mindestbeitrag",
+        "committed": "Zugesagt",
+        "progress": "{{percent}} % finanziert",
+        "purpose": "Finanzierungszweck",
+        "valuation": "Bewertungsregel",
+        "useOfProceeds": "Verwendung der Erlöse",
+        "version": "Erwartete Version",
+        "details": "Unternehmensdetails",
+        "detail": {
+          "legalDetails": "Rechtliche Details",
+          "financials": "Finanzdaten",
+          "ownership": "Eigentum",
+          "risks": "Risiken",
+          "relatedParties": "Nahestehende Parteien"
+        },
+        "decideTitle": "Prüfungsentscheidung",
+        "note": "Prüfvermerk",
+        "verifiedItems": "Verifizierte Punkte (einer pro Zeile)",
+        "publishNote": "Die Veröffentlichung ist von der Genehmigung getrennt. Der Unternehmensvertreter kann seine eigene Möglichkeit nicht veröffentlichen."
+      },
+      "closing": {
+        "title": "Abschluss",
+        "conditionsApproved": "Abschlussbedingungen genehmigt am {{date}}.",
+        "conditionsPending": "Die Abschlussbedingungen sind noch nicht genehmigt.",
+        "reviewApproved": "Prüfung genehmigt von {{approver}}.",
+        "reviewPending": "Die Abschlussprüfung ist noch nicht genehmigt.",
+        "executionApproved": "Ausführung genehmigt von {{approver}}.",
+        "executionPending": "Die Abschlussausführung ist noch nicht genehmigt.",
+        "gateOff": "Live-Zusagen sind deaktiviert. Abschluss, Erlösfreigabe und Ausschüttungen sind inaktiv, bis die Freigabe für Live-Zusagen für ein Pilotprojekt genehmigt ist.",
+        "note": "Abschlussvermerk",
+        "approveConditions": "Abschlussbedingungen genehmigen",
+        "approveReview": "Prüfungsphase genehmigen",
+        "approveExecution": "Ausführungsphase genehmigen",
+        "close": "Möglichkeit schließen",
+        "separateApprovers": "Prüfung und Ausführung benötigen unterschiedliche Genehmiger, und keiner von beiden darf der Unternehmensvertreter sein. Nur der genehmigte Ausführungsgenehmiger kann den Abschluss ausführen.",
+        "currentVersionOnly": "Der Abschluss erfasst nur Zusagen zur aktuellen Vereinbarungsversion. Zusagen zu einer älteren Version bleiben reserviert und müssen separat storniert werden."
+      },
+      "proceeds": {
+        "title": "Erlöse und Ausschüttungen",
+        "release": "Erlöse freigeben",
+        "blockedNote": "Die Erlösfreigabe bleibt blockiert, bis die Möglichkeit mit genehmigten Abschlussbedingungen geschlossen ist."
+      },
+      "amendments": {
+        "changes": "Vorgeschlagene Änderungen",
+        "reconfirmationTitle": "Erneute Bestätigung durch Investoren",
+        "reconfirmation": "{{reconfirmed}} von {{total}} Investoren haben erneut bestätigt, {{pending}} müssen noch erneut bestätigen.",
+        "reconfirmationPendingUsers": "Warten auf erneute Bestätigung (Investoren-Benutzer-IDs):",
+        "reconfirmationNone": "Diese Änderung bringt keine neue Vereinbarungsversion mit sich, daher gibt es nichts erneut zu bestätigen.",
+        "deadline": "Frist für erneute Bestätigung: {{date}}",
+        "note": "Prüfvermerk",
+        "makeEffective": "Als wirksam markieren",
+        "reject": "Ablehnen",
+        "effectiveNote": "Das Wirksamwerden einer Änderung wendet ihre Änderungen auf die Möglichkeit an und macht ihre neue Vereinbarungsversion zur aktuellen. Eine Ablehnung wendet nichts an."
+      },
+      "failClose": {
+        "title": "Erfolgloser Abschluss",
+        "copy": "Das Schließen als fehlgeschlagen gibt jede noch reservierte Zusage an ihre ursprünglichen Credit-Posten zurück und markiert die Möglichkeit als erfolglos. Verwenden Sie dies, wenn die Kapitalbeschaffung nicht abgeschlossen wird.",
+        "reason": "Grund",
+        "button": "Möglichkeit als fehlgeschlagen schließen",
+        "note": "Eine als fehlgeschlagen geschlossene Möglichkeit kann nicht wieder geöffnet werden. Der stündliche Hintergrundprozess tut dies automatisch für Kapitalbeschaffungen, deren Frist verstrichen ist, ohne dass das Ziel erreicht wurde."
+      },
+      "distributions": {
+        "position": "Position",
+        "choosePosition": "Position auswählen",
+        "amount": "Ausschüttungsbetrag (USD)",
+        "submit": "Ausschüttung anfordern",
+        "empty": "Für diese Möglichkeit existieren noch keine Positionen.",
+        "required": "Wählen Sie eine Position und geben Sie einen gültigen Betrag ein.",
+        "queued": "Ausschüttung in die Warteschlange gestellt. Ein zweiter Administrator muss sie in den Money Approvals genehmigen, bevor Credit bewegt wird.",
+        "dualApprovalNote": "Ausschüttungen benötigen die Genehmigung eines zweiten Administrators. Bis dahin wird nichts gutgeschrieben, und der Gesamtbetrag darf die Erlöse der Möglichkeit nicht übersteigen."
+      },
+      "escrow": {
+        "title": "Treuhandbestätigung des Partners",
+        "copy": "Zeichnen Sie die Bestätigung des Partners auf, dass die zugesagten Mittel für eine Position treuhänderisch verwahrt werden. Der Abschluss lässt dies absichtlich ausstehend: Nur eine ausdrückliche Eingabe des Partners bestätigt es.",
+        "position": "Position",
+        "choosePosition": "Position auswählen",
+        "partnerRefLabel": "Partnerreferenz",
+        "partnerRefPlaceholder": "Referenz der Partnerbestätigung",
+        "noteLabel": "Vermerk",
+        "confirm": "Treuhand bestätigen",
+        "confirmed": "Treuhand für diese Zusage bestätigt.",
+        "partnerRefRequired": "Eine Partnerreferenz ist erforderlich."
+      }
+    },
+    "application": {
+      "agreementAccepted": "Die Vereinbarungsversion wurde akzeptiert und aufgezeichnet.",
+      "choose": {
+        "title": "Wählen Sie eine Möglichkeit, für die Sie sich bewerben"
+      },
+      "currentStatus": "Antragsstatus: {{status}}",
+      "draftSaved": "Ihr Entwurf wurde gespeichert. Sie können jederzeit zurückkommen und ihn fortsetzen.",
+      "error": {
+        "acceptFailed": "Die Vereinbarung konnte nicht akzeptiert werden.",
+        "loadFailed": "Der Antrag konnte nicht geladen werden.",
+        "saveFailed": "Der Entwurf konnte nicht gespeichert werden.",
+        "saveFirst": "Speichern Sie einen Entwurf, bevor Sie einreichen.",
+        "submitFailed": "Der Antrag konnte nicht eingereicht werden.",
+        "withdrawFailed": "Der Antrag konnte nicht zurückgezogen werden."
+      },
+      "intro": "Bewerben Sie sich, um berechtigtes OxSteed Credit in eine Unternehmensmöglichkeit zu investieren. Jeder Abschnitt unten ist getrennt: Identität und Befugnis werden von einem Prüfer verifiziert, die Berechtigung ist Ihre eigene Erklärung, und die Akzeptanz der Vereinbarung wird gesondert aufgezeichnet.",
+      "noApplicationYet": "Sie haben noch keinen Antrag für diese Möglichkeit. Speichern Sie einen Entwurf, um einen zu beginnen.",
+      "noBlockNotice": "Die Bewerbung ändert nichts anderes an Ihrem Konto. Sie können weiterhin Hilfe beauftragen, Essen bestellen, Nachrichten senden und jede gewöhnliche Kundenfunktion nutzen, während Ihr Antrag offen ist.",
+      "saveDraft": "Entwurf speichern",
+      "sections": {
+        "agreement": {
+          "acceptButton": "Diese Vereinbarungsversion akzeptieren",
+          "acceptedAt": "Vereinbarung akzeptiert am {{date}}.",
+          "hash": "Inhalts-Fingerabdruck (SHA-256)",
+          "hint": "Die Akzeptanz wird getrennt von den anderen Abschnitten aufgezeichnet, und zwar für die exakt hier gezeigte Vereinbarungsversion.",
+          "none": "Für diese Möglichkeit wurde noch keine Vereinbarungsversion veröffentlicht.",
+          "notAccepted": "Die Vereinbarung wurde noch nicht akzeptiert.",
+          "title": "5. Akzeptanz der Vereinbarung",
+          "version": "Vereinbarungsversion"
+        },
+        "documents": {
+          "hint": "Dokumente, die Sie als Antragsteller sehen können. Der Zugriff gilt pro Investor und pro Möglichkeit.",
+          "title": "4. Zugriff auf vertrauliche Dokumente"
+        },
+        "eligibility": {
+          "actingAs": "Ich investiere",
+          "actingAsOrganization": "Als bevollmächtigter Vertreter einer Organisation",
+          "actingAsSelf": "Für mich selbst",
+          "adult": "Ich bin 18 Jahre oder älter.",
+          "creditOnlyAck": "Ich verstehe, dass Investitionen nur mit berechtigtem OxSteed Credit erfolgen. Es wird keine Karten-, Bank- oder Barzahlung verwendet.",
+          "hint": "Ihre eigenen Erklärungen zur Berechtigung. Sie werden erneut geprüft, wenn Sie zusagen, und erneut beim Abschluss.",
+          "organizationName": "Name der Organisation",
+          "riskAck": "Ich verstehe, dass Investieren mit Risiken verbunden ist, einschließlich eines möglichen Verlusts des zugesagten Betrags, und dass keine Rendite garantiert ist.",
+          "title": "2. Teilnahmeberechtigung",
+          "usResident": "Ich bin Einwohner der Vereinigten Staaten."
+        },
+        "identity": {
+          "authorityVerified": "Organisationsbefugnis verifiziert",
+          "hint": "Dies sind Feststellungen des Prüfers. Ein Prüfer verifiziert Ihre Identität und, wenn Sie für eine Organisation handeln, Ihre Befugnis, für sie zu handeln. Nichts hier wird durch dieses Formular entschieden.",
+          "identityVerified": "Identität verifiziert",
+          "note": "Wenn weitere Informationen benötigt werden, sendet der Prüfer den Antrag mit einem Vermerk zurück und Sie können ihn aktualisieren.",
+          "title": "1. Identität und Organisationsbefugnis"
+        },
+        "requirements": {
+          "ack": "Ich habe die Anforderungen dieser Möglichkeit gelesen und erfülle sie.",
+          "hint": "Die Anforderungen dieser Möglichkeit. Bestätigen Sie, dass Sie sie gelesen haben, bevor Sie sich bewerben.",
+          "title": "3. Möglichkeitsspezifische Anforderungen"
+        }
+      },
+      "status": {
+        "approved": "Genehmigt",
+        "declined": "Abgelehnt",
+        "draft": "Entwurf",
+        "needsInformation": "Informationen erforderlich",
+        "submitted": "Eingereicht",
+        "underReview": "In Prüfung",
+        "withdrawn": "Zurückgezogen"
+      },
+      "submit": "Antrag einreichen",
+      "submitted": "Ihr Antrag wurde eingereicht.",
+      "title": "Investorenzugang beantragen",
+      "withdraw": "Antrag zurückziehen",
+      "withdrawn": "Ihr Antrag wurde zurückgezogen."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "Der Betrag übersteigt Ihr berechtigtes Credit von {{eligible}}.",
+        "belowMinimum": "Der Betrag liegt unter dem Mindestbeitrag von {{minimum}}.",
+        "hint": "Geben Sie den Betrag an berechtigtem Credit ein, der reserviert werden soll. Er muss mindestens dem Mindestbeitrag entsprechen und darf Ihr berechtigtes Guthaben nicht übersteigen.",
+        "invalid": "Geben Sie einen gültigen Betrag ein, zum Beispiel 250.00.",
+        "label": "Betrag in US-Dollar (mindestens {{minimum}})",
+        "riskAck": "Ich verstehe, dass diese Investition mit Risiken verbunden ist, einschließlich eines möglichen Verlusts des zugesagten Betrags, und dass keine Rendite garantiert ist.",
+        "riskRequired": "Bestätigen Sie die Risikobestätigung, bevor Sie fortfahren.",
+        "title": "Betrag"
+      },
+      "backButton": "Zurück zum Betrag",
+      "confirmButton": "Investitionszusage bestätigen",
+      "eligibleBalance": "Verfügbares berechtigtes Credit: {{amount}}",
+      "error": {
+        "confirmFailed": "Die Zusage konnte nicht aufgezeichnet werden.",
+        "loadFailed": "Die Zusageseite konnte nicht geladen werden."
+      },
+      "gateOff": "Investitionszusagen sind noch nicht verfügbar. Zusagen öffnen nur für das genehmigte Pilotprojekt, nachdem Rechtsberatung und der Abwicklungspartner zugestimmt haben. Sie können die Möglichkeit weiterhin prüfen und sich bewerben.",
+      "intro": "Reservieren Sie berechtigtes OxSteed Credit für diese Möglichkeit. Die Zusage bleibt ausstehend, bis die Möglichkeit geschlossen wird. Prüfen Sie jede Zeile unten, bevor Sie bestätigen.",
+      "noApprovedApplication": "Sie benötigen einen genehmigten Teilnahmeantrag für diese Möglichkeit, bevor Sie zusagen können.",
+      "receipt": {
+        "hint": "Ihre ausstehende Zusage ist unten aufgezeichnet. Sie wird nur abgeschlossen, wenn die Möglichkeit geschlossen wird.",
+        "replayed": "Diese Bestätigung wurde bereits aufgezeichnet. Es wurde keine doppelte Zusage erstellt.",
+        "title": "Zusage aufgezeichnet"
+      },
+      "review": {
+        "agreementVersion": "Akzeptierte Vereinbarungsversion",
+        "agreementVersionValue": "Version {{version}} (SHA-256 {{hash}}...)",
+        "amount": "Betrag an berechtigtem Credit",
+        "cancellation": "Stornierung",
+        "cancellationTerms": "Eine reservierte Zusage kann storniert werden, solange sie noch reserviert ist. Bei Stornierung wird das reservierte Credit in die ursprüngliche Guthabenklassifizierung und die ursprünglichen Beschränkungen zurückgebucht, und die Zusage wird als storniert aufgezeichnet. Eine abgeschlossene Zusage kann nicht storniert werden.",
+        "fees": "Gebühren",
+        "feesNote": "In dieser Version werden keine Investorengebühren erhoben. Es wurde kein Gebührenplan eines Vermittlers definiert, daher wird dem obigen Betrag keine Gebühr hinzugefügt.",
+        "hint": "Prüfen Sie jede Zeile. Nichts ist endgültig, bis Sie bestätigen.",
+        "incomplete": "Einige Prüfzeilen fehlen. Bitte gehen Sie zurück und vervollständigen Sie die Zusagedetails.",
+        "noFees": "Keine Gebühren.",
+        "referenceValue": "Monetärer Referenzwert",
+        "referenceValueNote": "Der monetäre Referenzwert wird bei der Reservierung festgelegt, zum Credit-Referenzkurs, der zu diesem Zeitpunkt gilt. Er wird nach Ihrer Bestätigung auf Ihrem Bestätigungsbeleg angezeigt.",
+        "rights": "Ihre Rechte",
+        "rightsSummary": "Die Rechte richten sich nach der Vereinbarungsversion {{version}} (SHA-256 {{hash}}). Der vollständige Vereinbarungstext ist das maßgebliche Dokument.",
+        "rightsSummaryFallback": "Die Rechte richten sich nach der maßgeblichen Vereinbarungsversion, die bei der Zusage aufgezeichnet wurde.",
+        "risk": "Risiko",
+        "riskNote": "Investieren ist mit Risiken verbunden, einschließlich eines möglichen Verlusts des zugesagten Betrags. Keine Rendite ist garantiert und Ausschüttungen werden nicht versprochen.",
+        "status": "Status",
+        "statusNote": "Dies ist eine ausstehende Zusage, keine abgeschlossene Investition. Das Credit ist reserviert und die Zusage wird nur abgeschlossen, wenn die Möglichkeit geschlossen wird.",
+        "statusPending": "Ausstehende Zusage",
+        "title": "Prüfen Sie Ihre Zusage",
+        "valuationRule": "Bewertungsregel",
+        "valuationRuleFallback": "Umsatzbeteiligung. Die genaue Regel steht in der maßgeblichen Vereinbarung."
+      },
+      "reviewButton": "Zusage prüfen",
+      "title": "Eine Investitionszusage machen"
+    },
+    "common": {
+      "country": {
+        "usOnly": "Nur Vereinigte Staaten"
+      },
+      "loading": "Investitionen werden geladen.",
+      "notAvailable": "OxSteed Invest ist derzeit nicht verfügbar. Bitte versuchen Sie es später erneut.",
+      "notSet": "Nicht festgelegt",
+      "notYet": "Noch nicht",
+      "retry": "Erneut versuchen",
+      "riskNotice": "Investieren ist mit Risiken verbunden, einschließlich eines möglichen Verlusts des zugesagten Betrags. Keine Rendite ist garantiert und Ausschüttungen werden nicht versprochen.",
+      "status": {
+        "approved": "Genehmigt",
+        "cancelled": "Storniert",
+        "closed": "Geschlossen",
+        "closing": "Wird geschlossen",
+        "draft": "Entwurf",
+        "paused": "Pausiert",
+        "published": "Veröffentlicht",
+        "submitted": "Eingereicht",
+        "underReview": "In Prüfung",
+        "unsuccessful": "Erfolglos",
+        "withdrawn": "Zurückgezogen"
+      },
+      "structure": {
+        "revenueShare": "Umsatzbeteiligung"
+      },
+      "yes": "Ja"
+    },
+    "detail": {
+      "actions": {
+        "apply": "Investorenzugang beantragen",
+        "commit": "Zusage machen",
+        "viewApplication": "Meinen Antrag ansehen"
+      },
+      "answers": {
+        "hint": "Jede Antwort ist mit ihrer Herkunft gekennzeichnet. Vom Unternehmen bereitgestelltes Material ist die eigene Aussage des Unternehmens. Geprüftes Material wurde aus den Investitionsunterlagen berechnet.",
+        "title": "Über diese Möglichkeit",
+        "q": {
+          "what": "Was ist diese Möglichkeit?",
+          "who": "Wer beschafft Kapital?",
+          "howMuch": "Wie viel wird beschafft?",
+          "returnOffered": "Welche Rendite wird angeboten?",
+          "useOfProceeds": "Wofür werden die Mittel verwendet?",
+          "risks": "Was sind die Risiken?",
+          "whenCloses": "Wann wird sie geschlossen?",
+          "agreement": "Welche Vereinbarung regelt sie?"
+        },
+        "a": {
+          "notProvided": "Nicht angegeben.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Unternehmen {{businessId}}",
+          "legalDetails": "Rechtliche Details: {{details}}",
+          "ownership": "Eigentum: {{ownership}}",
+          "howMuch": "Ziel {{target}}, Minimum {{minimum}}. Bisher reservierte Zusagen: {{reserved}} von {{count}} Investoren. Reservierte Zusagen sind ausstehend, keine abgeschlossene Finanzierung.",
+          "returnDefault": "Umsatzbeteiligung. Die genaue Regel steht in der maßgeblichen Vereinbarung.",
+          "risksDefault": "Risiken sind in der maßgeblichen Vereinbarung aufgeführt. Investieren ist mit Risiken verbunden, einschließlich eines möglichen Verlusts des zugesagten Betrags. Keine Rendite ist garantiert.",
+          "whenCloses": "Frist {{date}}. Status: {{status}}. Der Abschluss erfolgt nach dem Alles-oder-nichts-Prinzip: Ziel, Frist und genehmigte Abschlussbedingungen müssen alle erfüllt sein.",
+          "agreementVersion": "Vereinbarungsversion {{versionId}}. Die zum Zeitpunkt der Zusage akzeptierte genaue Version regelt die Zusage.",
+          "agreementNone": "Es wurde noch keine Vereinbarungsversion veröffentlicht."
+        }
+      },
+      "applicationStatus": "Ihr Antrag für diese Möglichkeit ist {{status}}.",
+      "backToDirectory": "Zurück zu allen Investitionen",
+      "documents": {
+        "confidential": "Vertraulich",
+        "empty": {
+          "copy": "Derzeit gibt es keine Dokumente, die Sie für diese Möglichkeit einsehen können.",
+          "title": "Keine Dokumente verfügbar"
+        },
+        "hint": "Nur Dokumente, die Sie einsehen dürfen, sind aufgeführt. Vertrauliche Dokumente werden nur Antragstellern und Investoren dieser Möglichkeit gezeigt.",
+        "title": "Dokumente",
+        "visibility": {
+          "applicants": "Antragsteller",
+          "committed": "Investoren mit einer Zusage",
+          "public": "Öffentlich",
+          "reviewers": "Prüfer"
+        }
+      },
+      "error": {
+        "loadFailed": "Diese Möglichkeit konnte nicht geladen werden."
+      },
+      "exit": {
+        "cancellation": "Eine reservierte Zusage kann storniert werden, solange sie noch reserviert ist. Bei Stornierung wird das reservierte Credit in die ursprüngliche Guthabenklassifizierung und die ursprünglichen Beschränkungen zurückgebucht, und die Zusage wird als storniert aufgezeichnet. Eine abgeschlossene Zusage kann nicht storniert werden.",
+        "distributions": "Ausschüttungen werden nicht versprochen. Wenn das Unternehmen zahlt, wird die Ausschüttung über den genehmigten Abwicklungsprozess als Credit gutgeschrieben, mit einer nachvollziehbaren Aufzeichnung. Es gibt kein Versprechen von Ausschüttungen, Einlösbarkeit in Bargeld oder Kapitalschutz.",
+        "hint": "Wie eine Zusage enden kann und was mit dem Credit geschieht.",
+        "title": "Stornierung, Übertragung und Ausstieg",
+        "transfer": "Eine Zusage kann nicht auf eine andere Person übertragen werden. Nach dem Abschluss hängt der Ausstieg von den Bedingungen der maßgeblichen Vereinbarung ab."
+      },
+      "funding": {
+        "completed": "Abgeschlossene Finanzierung",
+        "pendingNote": "Ausstehende Zusagen sind Reservierungen von Credit. Sie sind keine abgeschlossene Finanzierung und werden nur abgeschlossen, wenn die Möglichkeit geschlossen wird.",
+        "reserved": "Ausstehende Zusagen",
+        "title": "Bisherige Finanzierung"
+      },
+      "provenance": {
+        "checked": "Quelle: gegen die Investitionsunterlagen geprüft",
+        "entityProvided": "Quelle: vom Unternehmen bereitgestellt"
+      },
+      "qa": {
+        "askButton": "Frage stellen",
+        "askFailed": "Ihre Frage konnte nicht gesendet werden.",
+        "askLabel": "Stellen Sie dem Unternehmen eine Frage",
+        "asked": "Ihre Frage wurde gesendet.",
+        "empty": {
+          "copy": "Für diese Möglichkeit wurden keine Fragen gestellt.",
+          "title": "Noch keine Fragen"
+        },
+        "hint": "Fragen von Investoren dieser Möglichkeit und die Antworten des Unternehmens.",
+        "notAvailable": "Fragen und Antworten sind für Investoren dieser Möglichkeit sichtbar.",
+        "questionRequired": "Schreiben Sie zuerst eine Frage.",
+        "title": "Fragen und Antworten",
+        "unanswered": "Warten auf eine Antwort des Unternehmens."
+      },
+      "verification": {
+        "notVerifiedTitle": "Nicht von OxSteed verifiziert",
+        "verifiedTitle": "Was OxSteed verifiziert hat",
+        "noteReviewed": "OxSteed hat die aufgeführten Punkte geprüft. Die Verifizierung eines Dokuments ist keine Garantie für eine Rendite und bedeutet nicht, dass die Investition sicher ist.",
+        "noteNotVerified": "Noch wurde kein Teil dieser Möglichkeit von OxSteed verifiziert. Das unten vom Unternehmen bereitgestellte Material ist die eigene Aussage des Unternehmens, keine Feststellung von OxSteed."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "{{reserved}} in ausstehenden Zusagen und {{completed}} in abgeschlossener Finanzierung.",
+        "deadline": "Finanzierungsfrist",
+        "minimum": "Mindestbeitrag",
+        "progress": "{{percent}} % des Finanzierungsziels sind bisher durch Zusagen gedeckt.",
+        "structure": "Investitionsstruktur",
+        "target": "Finanzierungsziel",
+        "view": "Möglichkeit ansehen"
+      },
+      "empty": {
+        "copy": "Derzeit gibt es keine veröffentlichten Möglichkeiten. Bitte schauen Sie später wieder vorbei.",
+        "title": "Derzeit keine Investitionsmöglichkeiten"
+      },
+      "entityUnknown": "Unternehmensname nicht angegeben",
+      "error": {
+        "loadFailed": "Das Investitionsverzeichnis konnte nicht geladen werden."
+      },
+      "intro": "Möglichkeiten berechtigter Unternehmen, finanziert mit berechtigtem OxSteed Credit. Die Möglichkeiten sind in Veröffentlichungs- oder Abschlussreihenfolge aufgeführt. OxSteed stuft Investitionen nicht ein und empfiehlt sie nicht.",
+      "myInvestments": "Meine Investitionen",
+      "participation": {
+        "creditOnly": "Beiträge erfolgen nur mit berechtigtem OxSteed Credit. Es wird keine Karten-, Bank- oder Barzahlung verwendet.",
+        "gateOff": "Zusagen sind noch nicht geöffnet. Sie öffnen nur für das genehmigte Pilotprojekt, nachdem Rechtsberatung und der Abwicklungspartner zugestimmt haben. Sie können Möglichkeiten weiterhin prüfen und sich bewerben.",
+        "gateOn": "Zusagen sind für genehmigte Teilnehmer geöffnet. Sie benötigen einen genehmigten Antrag, bevor Sie zusagen können.",
+        "pending": "Eine Zusage bleibt ausstehend, bis die Möglichkeit geschlossen wird. Der Abschluss erfolgt nach dem Alles-oder-nichts-Prinzip: Ziel, Frist und genehmigte Abschlussbedingungen müssen alle erfüllt sein.",
+        "structure": "Jede Möglichkeit ist eine Umsatzbeteiligungs-Investition in ein Unternehmen in den Vereinigten Staaten.",
+        "title": "So funktioniert die Teilnahme"
+      },
+      "requestAccess": "Investorenzugang beantragen",
+      "sort": {
+        "closingDate": "Abschlussdatum",
+        "label": "Sortieren nach",
+        "publicationDate": "Veröffentlichungsdatum"
+      },
+      "title": "Investitionen entdecken"
+    },
+    "my": {
+      "agreementVersion": "Vereinbarungsversion {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "Sie haben noch keine Vereinbarungsversion akzeptiert.",
+          "title": "Keine Vereinbarungen"
+        },
+        "hint": "Die genauen Vereinbarungsversionen, die Sie akzeptiert haben, mit ihren Inhalts-Fingerabdrücken.",
+        "title": "Vereinbarungen und Abrechnungen"
+      },
+      "applications": {
+        "empty": {
+          "copy": "Sie haben sich noch nicht für eine Investition beworben.",
+          "title": "Keine Anträge"
+        },
+        "title": "Anträge",
+        "view": "Antrag ansehen"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "Sie haben keine stornierten oder erfolglosen Zusagen.",
+          "title": "Keine stornierten Zusagen"
+        },
+        "hint": "Zusagen, die storniert wurden oder beim Abschluss nicht abgeschlossen wurden. Das Credit wurde auf den ursprünglichen Saldo zurückgebucht.",
+        "title": "Stornierte und erfolglose Zusagen"
+      },
+      "cancelledNotice": "Die Zusage wurde storniert und das reservierte Credit wurde auf den ursprünglichen Saldo zurückgebucht.",
+      "completed": {
+        "empty": {
+          "copy": "Sie haben noch keine abgeschlossenen Investitionen.",
+          "title": "Keine abgeschlossenen Investitionen"
+        },
+        "hint": "Zusagen, die beim Abschluss abgeschlossen wurden.",
+        "status": "Abgeschlossen",
+        "title": "Abgeschlossene Investitionen"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "Ihnen wurden noch keine Ausschüttungen gutgeschrieben.",
+          "title": "Keine Ausschüttungen"
+        },
+        "hint": "Als Credit gutgeschriebener Wert. Ausschüttungen werden nicht versprochen und keine Rendite ist garantiert.",
+        "title": "Ausschüttungen und Anpassungen"
+      },
+      "eligibleBalance": "Verfügbares berechtigtes Credit: {{amount}}",
+      "error": {
+        "cancelFailed": "Die Zusage konnte nicht storniert werden.",
+        "loadFailed": "Ihre Investitionen konnten nicht geladen werden.",
+        "reconfirmFailed": "Die Änderung konnte nicht erneut bestätigt werden."
+      },
+      "intro": "Ihre ausstehenden Zusagen, abgeschlossenen Investitionen, stornierten Zusagen, Unternehmens-Updates, Ausschüttungen, Vereinbarungen und Supportanfragen. Die angezeigten Beträge sind zugesagte oder ausgeschüttete Beträge. Es wird kein Marktwert angezeigt.",
+      "pending": {
+        "cancel": "Zusage stornieren",
+        "empty": {
+          "copy": "Sie haben derzeit keine reservierten Zusagen.",
+          "title": "Keine ausstehenden Zusagen"
+        },
+        "hint": "Reserviertes Credit. Dies sind keine abgeschlossenen Investitionen.",
+        "status": "Ausstehend",
+        "title": "Ausstehende Zusagen"
+      },
+      "reconfirmation": {
+        "button": "Erneut bestätigen",
+        "hint": "Für eine Ihrer Möglichkeiten wurde eine wesentliche Änderung vorgeschlagen. Bestätigen Sie erneut, um die neue Vereinbarungsversion für Ihre noch reservierten Zusagen zu akzeptieren.",
+        "item": "Eine wesentliche Änderung erfordert Ihre erneute Bestätigung.",
+        "title": "Erneute Bestätigung erforderlich"
+      },
+      "reconfirmed": "Die Änderung wurde gegenüber der neuen Vereinbarungsversion erneut bestätigt.",
+      "support": {
+        "category": "Kategorie",
+        "categoryAgreement": "Vereinbarung",
+        "categoryComplaint": "Beschwerde",
+        "categoryDistribution": "Ausschüttung",
+        "categoryInvestment": "Investitionsfrage",
+        "details": "Details",
+        "empty": {
+          "copy": "Sie haben noch keine Investitions-Supportanfrage gesendet.",
+          "title": "Keine Supportanfragen"
+        },
+        "failed": "Ihre Supportanfrage konnte nicht gesendet werden.",
+        "hint": "Stellen Sie eine Frage oder reichen Sie eine Beschwerde zu einer Investition ein. Beschwerden werden mit hoher Priorität behandelt.",
+        "required": "Fügen Sie zuerst einen Betreff und Details hinzu.",
+        "sent": "Ihre Supportanfrage wurde gesendet.",
+        "subject": "Betreff",
+        "submit": "Supportanfrage senden",
+        "ticket": "Ticket {{number}} - {{status}}",
+        "title": "Supportanfragen"
+      },
+      "suspendedNotice": "Ihr Konto ist gesperrt. Ihre Investitionsunterlagen werden schreibgeschützt angezeigt. Ihr Eigentum, Ihre Abrechnungen und Ihre Pflichten bleiben bestehen. Schreibvorgänge sind nicht verfügbar.",
+      "title": "Meine Investitionen",
+      "updates": {
+        "empty": {
+          "copy": "Derzeit gibt es keine Unternehmens-Updates für Ihre Investitionen.",
+          "title": "Keine Updates"
+        },
+        "hint": "Veröffentlichte Updates von Unternehmen, in die Sie investiert haben. Verpasste Updates bleiben als überfällig sichtbar.",
+        "overdue": "Überfällig",
+        "title": "Unternehmens-Updates"
+      }
+    }
   }
 }

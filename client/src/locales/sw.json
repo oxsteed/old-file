@@ -44900,5 +44900,831 @@
       "moreBody": "Njia mpya za kutumia OxSteed zitaonekana hapa zitakapokuwa tayari. Hakuna unachohitaji kufanya.",
       "browseAll": "Vinjari vyote"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "Uwekezaji",
+      "intro": "Eneo moja la kazi kwa ripoti zilizothibitishwa, fursa zinazostahiki, na michango na taarifa zako.",
+      "reports": {
+        "title": "Ripoti",
+        "description": "Pitia utendaji wa taasisi uliothibitishwa, taarifa za hivi karibuni, na rekodi za kuripoti kwa mahusiano uliyoidhinishwa kuyatazama."
+      },
+      "opportunities": {
+        "title": "Fursa za uwekezaji",
+        "description": "Gundua fursa zilizochapishwa kutoka kwa taasisi zinazostahiki. Pitia masharti na ustahiki kabla ya kuomba kushiriki."
+      },
+      "contributions": {
+        "title": "Michango na taarifa",
+        "description": "Pitia michango yako ya OxSteed Credit, mgao, mikataba, taarifa, na historia ya shughuli isiyobadilika."
+      },
+      "actions": {
+        "open": "Fungua",
+        "setup": "Kamilisha usanidi"
+      },
+      "status": {
+        "available": "Inapatikana",
+        "readOnly": "Kusoma tu",
+        "setup": "Usanidi unahitajika"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "Kukusanya mtaji",
+        "intro": "Omba kukusanya mtaji kutoka kwa wawekezaji kwa ajili ya mojawapo ya biashara zako. Ombi lako linabaki kuwa la faragha hadi mkaguzi aliidhinishe kwa uchapishaji.",
+        "documentsNotice": "Usiweke nyaraka nyeti za utambulisho au za kifedha katika fomu hii. Hizo hupitia michakato yenye vizuizi ya uthibitishaji na nyaraka, kamwe si katika maelezo ya fursa ya umma.",
+        "business": {
+          "label": "Biashara",
+          "choose": "Chagua biashara",
+          "empty": {
+            "title": "Hakuna biashara ya kukusanyia mtaji",
+            "copy": "Bado huiwakilishi biashara yoyote. Unda biashara kwanza, kisha rudi kukusanya mtaji."
+          }
+        },
+        "authority": {
+          "label": "Nimeidhinishwa kuiwakilisha taasisi hii na kuwasilisha ombi hili la kukusanya fedha kwa niaba yake.",
+          "hint": "Mmiliki, meneja, au mwakilishi aliyeidhinishwa wa biashara pekee ndiye anayeweza kukusanya mtaji kwa ajili yake."
+        },
+        "sections": {
+          "entity": {
+            "title": "Taasisi",
+            "hint": "Nani anakusanya, na kwa mamlaka gani."
+          },
+          "raise": {
+            "title": "Ukusanyaji",
+            "hint": "Madhumuni ya ufadhili, lengo, na masharti. Mgawo wa mapato tu, Marekani tu."
+          },
+          "details": {
+            "title": "Maelezo ya taasisi",
+            "hint": "Taarifa za kusaidia wakaguzi na wawekezaji. Ziweke za kweli; utabiri na ahadi za faida hazistahili kuwa hapa."
+          },
+          "agreement": {
+            "title": "Mkataba",
+            "hint": "Mkataba unaotawala ambao wawekezaji wanakubali. Toleo kamili lililokubaliwa wakati wa kuahidi ndilo linalotawala ahadi hiyo."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "Kichwa cha fursa"
+          },
+          "purpose": {
+            "label": "Madhumuni ya ufadhili",
+            "hint": "Biashara inafanya nini na kwa nini inakusanya."
+          },
+          "target": {
+            "label": "Kiasi lengwa (USD)",
+            "hint": "Kiasi kamili ambacho ukusanyaji unalenga kukusanya."
+          },
+          "minimum": {
+            "label": "Mchango wa chini (USD)",
+            "hint": "Kiasi kidogo zaidi ambacho mwekezaji mmoja anaweza kuahidi. Hakiwezi kuwa zaidi ya lengo."
+          },
+          "deadline": {
+            "label": "Tarehe ya mwisho",
+            "hint": "Ufungaji ni wa yote au hakuna: lengo, tarehe ya mwisho, na masharti ya ufungaji yaliyoidhinishwa lazima yote yatimizwe."
+          },
+          "valuation": {
+            "label": "Kanuni ya uthamini",
+            "hint": "Jinsi mgawo wa mapato unavyohesabiwa, kwa mfano asilimia ya mapato ya kila mwezi."
+          },
+          "useOfProceeds": {
+            "label": "Matumizi ya mapato"
+          },
+          "intermediary": {
+            "label": "Rejarejeo ya mpatanishi",
+            "hint": "Rejarejeo ya mpatanishi aliyesajiliwa, ikiwa tayari ameteuliwa."
+          },
+          "legal": {
+            "label": "Maelezo ya kisheria ya taasisi, shughuli za biashara, na historia ya uendeshaji",
+            "hint": "Aina ya kisheria, mamlaka, biashara inafanya nini, na imeendeshwa kwa muda gani."
+          },
+          "financials": {
+            "label": "Taarifa za kifedha",
+            "hint": "Muhtasari wa kifedha unaounga mkono ukusanyaji. Usibandike nyaraka nyeti hapa."
+          },
+          "ownership": {
+            "label": "Taarifa za umiliki"
+          },
+          "risks": {
+            "label": "Hatari muhimu"
+          },
+          "relatedParties": {
+            "label": "Mahusiano ya wahusika wanaohusiana",
+            "hint": "Uhusiano wowote kati ya taasisi, wamiliki wake, na wahusika wengine ambao mwekezaji anapaswa kuujua."
+          },
+          "agreement": {
+            "label": "Maandishi ya mkataba"
+          }
+        },
+        "submit": "Unda rasimu ya faragha",
+        "creating": "Inaunda rasimu...",
+        "created": {
+          "title": "Rasimu ya faragha imeundwa",
+          "copy": "Rasimu hii ni ya faragha. Wewe na wakaguzi pekee ndio mnaoweza kuiona.",
+          "target": "Lengo {{amount}}"
+        },
+        "preview": {
+          "title": "Hakiki ya mwekezaji",
+          "hint": "Jinsi wawekezaji watakavyoiona fursa hii ikishachapishwa."
+        },
+        "submitReview": "Wasilisha kwa ukaguzi",
+        "submitReviewNote": "Uwasilishaji hauchapishi fursa. Mkaguzi lazima aiidhinishe kwanza, na uchapishaji ni hatua tofauti.",
+        "submitted": {
+          "copy": "Imewasilishwa kwa ukaguzi. Fursa haijachapishwa."
+        },
+        "manageLink": "Simamia ukusanyaji huu",
+        "error": {
+          "loadFailed": "Imeshindwa kupakia biashara zako. Tafadhali jaribu tena.",
+          "createFailed": "Imeshindwa kuunda rasimu. Tafadhali jaribu tena.",
+          "agreementFailed": "Rasimu iliundwa, lakini toleo la mkataba halikuweza kuhifadhiwa. Liongeze kutoka ukurasa wa usimamizi.",
+          "submitFailed": "Imeshindwa kuwasilisha kwa ukaguzi. Tafadhali jaribu tena."
+        },
+        "errors": {
+          "business": "Chagua biashara kwa ukusanyaji huu.",
+          "authority": "Thibitisha kuwa umeidhinishwa kuiwakilisha taasisi hii.",
+          "title": "Kichwa cha fursa kinahitajika.",
+          "purpose": "Madhumuni ya ufadhili yanahitajika.",
+          "target": "Weka kiasi lengwa halali kikubwa kuliko sifuri.",
+          "minimum": "Mchango wa chini lazima uwe kati ya sifuri na lengo.",
+          "deadline": "Chagua tarehe ya mwisho ya baadaye.",
+          "valuation": "Kanuni ya uthamini inahitajika.",
+          "useOfProceeds": "Elezea matumizi ya mapato.",
+          "agreement": "Maandishi ya mkataba yanahitajika."
+        }
+      },
+      "edit": {
+        "title": "Hariri rasimu ya ukusanyaji",
+        "intro": "Badilisha sehemu za rasimu hapa chini. Kuhifadhi huifanya fursa ibaki rasimu ya faragha. Maandishi ya mkataba yanasimamiwa kutoka ukurasa wa usimamizi, na kuhifadhi kamwe hakuchapishi chochote.",
+        "draftNotice": "Rasimu hii ni ya faragha. Wewe na wakaguzi pekee ndio mnaoweza kuiona. Kuhifadhi mabadiliko kamwe hakuchapishi fursa.",
+        "save": "Hifadhi mabadiliko ya rasimu",
+        "saving": "Inahifadhi rasimu...",
+        "saved": {
+          "title": "Rasimu imehifadhiwa",
+          "copy": "Mabadiliko yako yamehifadhiwa. Rasimu bado ni ya faragha."
+        },
+        "notEditable": {
+          "copy": "Rasimu pekee ndiyo inayoweza kuhaririwa moja kwa moja. Ikishawasilishwa, mabadiliko hupitia mchakato wa marekebisho pamoja na notisi kwa wawekezaji na uthibitishaji upya."
+        },
+        "error": {
+          "loadFailed": "Imeshindwa kupakia rasimu hii. Tafadhali jaribu tena.",
+          "saveFailed": "Imeshindwa kuhifadhi rasimu. Tafadhali jaribu tena.",
+          "amendmentRequired": "Rasimu pekee ndiyo inayoweza kuhaririwa moja kwa moja. Fursa hii tayari imeendelea, kwa hivyo mabadiliko hupitia mchakato wa marekebisho."
+        }
+      },
+      "raises": {
+        "title": "Ukusanyaji wangu",
+        "intro": "Maombi yako ya taasisi ya kukusanya fedha, kutoka rasimu ya faragha hadi ukusanyaji uliochapishwa.",
+        "newRaise": "Anza ukusanyaji mpya",
+        "error": {
+          "loadFailed": "Imeshindwa kupakia ukusanyaji wako. Tafadhali jaribu tena."
+        },
+        "empty": {
+          "title": "Hakuna ukusanyaji bado",
+          "copy": "Anza ukusanyaji mpya ili kuomba mtaji kwa ajili ya mojawapo ya biashara zako."
+        },
+        "card": {
+          "target": "Lengo {{amount}}",
+          "committed": "Imeahidiwa {{amount}}",
+          "completed": "Imekamilika {{amount}}",
+          "progress": "Imefadhiliwa {{percent}}%",
+          "deadline": "Tarehe ya mwisho {{date}}",
+          "manage": "Simamia",
+          "edit": "Hariri rasimu",
+          "viewPublic": "Tazama ukurasa wa umma"
+        }
+      },
+      "manage": {
+        "title": "Simamia ukusanyaji",
+        "error": {
+          "loadFailed": "Imeshindwa kupakia ukusanyaji huu. Tafadhali jaribu tena.",
+          "actionFailed": "Kitendo hicho hakikuweza kukamilishwa. Tafadhali jaribu tena.",
+          "previewFailed": "Imeshindwa kupakia hakiki ya mwekezaji. Tafadhali jaribu tena."
+        },
+        "status": {
+          "title": "Hali ya ukusanyaji wa fedha",
+          "target": "Lengo {{amount}}",
+          "committed": "Imeahidiwa {{amount}}",
+          "completed": "Imekamilika {{amount}}",
+          "progress": "Imefadhiliwa {{percent}}%",
+          "deadline": "Tarehe ya mwisho {{date}}",
+          "conditionsApproved": "Masharti ya ufungaji yameidhinishwa.",
+          "closedAt": "Imefungwa {{date}}"
+        },
+        "submitted": "Imewasilishwa kwa ukaguzi. Fursa haijachapishwa.",
+        "preview": {
+          "button": "Onyesha hakiki ya mwekezaji"
+        },
+        "questions": {
+          "title": "Maswali ya wawekezaji",
+          "hint": "Maswali kutoka kwa waombaji na wawekezaji katika fursa hii. Yajibu hapa.",
+          "empty": {
+            "title": "Hakuna maswali bado",
+            "copy": "Maswali ya wawekezaji yataonekana hapa yatakapofika."
+          },
+          "answerLabel": "Jibu lako",
+          "answerButton": "Tuma jibu",
+          "answered": "Jibu limetumwa.",
+          "answeredLabel": "Imejibiwa",
+          "answerRequired": "Andika jibu kabla ya kutuma."
+        },
+        "updates": {
+          "title": "Taarifa za hivi karibuni na ratiba ya kuripoti",
+          "hint": "Chapisha taarifa za hivi karibuni kwa wawekezaji. Tarehe ya mwisho iliyokoswa huonekana kuwa imechelewa na kamwe haipotei.",
+          "empty": {
+            "title": "Hakuna taarifa za hivi karibuni bado",
+            "copy": "Unda taarifa ya kwanza ya hivi karibuni kwa ukusanyaji huu."
+          },
+          "required": "Kichwa na maudhui ya taarifa ya hivi karibuni vinahitajika.",
+          "created": "Taarifa ya hivi karibuni imeundwa kama rasimu.",
+          "published": "Taarifa ya hivi karibuni imechapishwa.",
+          "publish": "Chapisha",
+          "overdue": "Imechelewa tangu {{date}}",
+          "status": {
+            "draft": "Rasimu",
+            "published": "Imechapishwa",
+            "overdue": "Imechelewa"
+          },
+          "form": {
+            "title": "Kichwa cha taarifa",
+            "body": "Taarifa ya hivi karibuni",
+            "due": "Tarehe ya mwisho",
+            "dueHint": "Wakati taarifa hii inapaswa kuwasilishwa kwa wawekezaji.",
+            "submit": "Unda taarifa"
+          }
+        },
+        "amendments": {
+          "title": "Mabadiliko muhimu",
+          "hint": "Masharti hayawezi kubadilika kimya kimya baada ya ahadi kuwepo. Badiliko muhimu hupitia mchakato huu unaodhibitiwa: rasimu, notisi kwa wawekezaji, kisha uthibitishaji upya.",
+          "empty": {
+            "title": "Hakuna marekebisho",
+            "copy": "Hakuna mabadiliko muhimu yaliyopendekezwa kwa fursa hii."
+          },
+          "required": "Elezea badiliko kabla ya kuunda marekebisho.",
+          "created": "Rasimu ya marekebisho imeundwa.",
+          "proposed": "Marekebisho yamependekezwa. Notisi kwa wawekezaji imetumwa.",
+          "untitled": "Marekebisho",
+          "proposedState": "Notisi imetumwa {{sent}}. Wawekezaji lazima wathibitishe upya kufikia {{deadline}}.",
+          "effectiveState": "Yameanza kutumika. Mabadiliko yalitumika kwenye fursa.",
+          "rejectedState": "Yamekataliwa na mkaguzi.",
+          "deadlineRequired": "Chagua tarehe ya mwisho ya baadaye ya uthibitishaji upya.",
+          "status": {
+            "draft": "Rasimu",
+            "proposed": "Yamependekezwa",
+            "effective": "Yameanza kutumika",
+            "withdrawn": "Yameondolewa",
+            "rejected": "Yamekataliwa"
+          },
+          "form": {
+            "summary": "Ni nini kinachobadilika",
+            "summaryHint": "Elezea badiliko muhimu kwa lugha rahisi.",
+            "version": "Toleo jipya la mkataba",
+            "versionHint": "Chagua toleo la mkataba ambalo badiliko linawahamisha wawekezaji kwalo, ikiwa lipo.",
+            "noNewVersion": "Hakuna toleo jipya la mkataba",
+            "submit": "Unda marekebisho"
+          },
+          "propose": {
+            "deadline": "Tarehe ya mwisho ya uthibitishaji upya",
+            "button": "Pendekeza na uwaarifu wawekezaji"
+          }
+        },
+        "agreements": {
+          "title": "Matoleo ya mkataba",
+          "hint": "Matoleo kamili ya mkataba ambayo wawekezaji wanakubali. Ahadi hurekodi toleo kamili lililokubaliwa.",
+          "empty": {
+            "title": "Hakuna toleo la mkataba bado",
+            "copy": "Ongeza toleo la kwanza la mkataba. Fursa haiwezi kuidhinishwa bila toleo moja."
+          },
+          "required": "Maandishi ya mkataba yanahitajika.",
+          "created": "Toleo la mkataba limeundwa.",
+          "current": "Toleo la sasa",
+          "form": {
+            "body": "Maandishi ya mkataba",
+            "submit": "Ongeza toleo la mkataba"
+          }
+        },
+        "obligations": {
+          "title": "Baada ya ufungaji: kuripoti na wajibu",
+          "hint": "Ukusanyaji umefungwa. Wajibu huu unabaki kwa taasisi.",
+          "item1": "Chapisha taarifa za hivi karibuni kwa ratiba ya kuripoti iliyo hapo juu. Taarifa zilizokoswa huonekana kuwa zimechelewa.",
+          "item2": "Lipa migao kupitia mchakato wa malipo ulioidhinishwa. Hakuna mgao unaoahidiwa kwa wawekezaji.",
+          "item3": "Weka rekodi za ukusanyaji, mikataba iliyokubaliwa, na ripoti zote."
+        }
+      }
+    },
+    "review": {
+      "title": "Foleni ya ukaguzi wa uwekezaji",
+      "intro": "Maombi ya ushiriki, ukaguzi wa uchapishaji wa fursa, idhini za ufungaji, na uachiliaji wa mapato. Kila foleni huonyesha tu kile ambacho ruhusa zako za ukaguzi zinahusu.",
+      "empty": "Hakuna foleni za ukaguzi zinazopatikana kwa ruhusa zako.",
+      "emptyType": "Hakuna kinachosubiri katika foleni hii.",
+      "select": "Chagua kipengee ili ukikague.",
+      "tabs": {
+        "applications": "Maombi",
+        "opportunities": "Fursa",
+        "amendments": "Marekebisho",
+        "closing": "Ufungaji",
+        "proceeds": "Mapato"
+      },
+      "errors": {
+        "loadFailed": "Imeshindwa kupakia foleni ya ukaguzi. Tafadhali jaribu tena.",
+        "generic": "Kitendo hicho cha ukaguzi hakikuweza kukamilishwa. Tafadhali jaribu tena.",
+        "notPermitted": "Huna ruhusa ya ukaguzi wa uwekezaji, kwa hivyo foleni hii ni tupu kwako.",
+        "selfApproval": "Huwezi kukagua ombi, fursa, au ufungaji wako mwenyewe. Mkaguzi mwingine lazima aamue.",
+        "versionConflict": "Kipengee hiki kimebadilika tangu kilipopakiwa. Kimepakiwa upya; pitia toleo la hivi karibuni na ujaribu tena.",
+        "proceedsBlocked": "Mapato bado hayawezi kuachiliwa. Fursa lazima ifungwe kwanza na masharti ya ufungaji yaliyoidhinishwa.",
+        "noAgreement": "Fursa hii haiwezi kuidhinishwa bila toleo la mkataba.",
+        "transitionInvalid": "Kipengee hiki hakiwezi kuhamia hali hiyo kutoka kilipo sasa.",
+        "reconfirmationPending": "Baadhi ya wawekezaji bado hawajathibitisha upya marekebisho haya. Subiri uthibitishaji upya, au tarehe ya mwisho ya uthibitishaji upya ipite, kabla ya kuyafanya yaanze kutumika.",
+        "escrowNothingPending": "Hakuna matarajio ya escrow yanayosubiri kwa ahadi hii. Huenda tayari yamethibitishwa."
+      },
+      "actions": {
+        "approve": "Idhinisha",
+        "decline": "Kataa",
+        "needsInformation": "Inahitaji taarifa",
+        "claim": "Chukua kwa ukaguzi",
+        "publish": "Chapisha"
+      },
+      "application": {
+        "applicant": "Mwombaji",
+        "identity": "Utambulisho umethibitishwa",
+        "authority": "Mamlaka yamethibitishwa",
+        "agreementAccepted": "Mkataba umekubaliwa",
+        "version": "Toleo linalotarajiwa",
+        "eligibility": "Ustahiki",
+        "note": "Kumbukumbu ya ukaguzi",
+        "confirmIdentity": "Utambulisho umethibitishwa",
+        "confirmAuthority": "Mamlaka yamethibitishwa",
+        "no": "Hapana",
+        "noteRequired": "Kumbukumbu inahitajika unapoomba taarifa zaidi.",
+        "verifyRequired": "Idhini inahitaji uthibitishaji wa utambulisho na mamlaka."
+      },
+      "opportunity": {
+        "target": "Lengo",
+        "minimum": "Mchango wa chini",
+        "committed": "Imeahidiwa",
+        "progress": "Imefadhiliwa {{percent}}%",
+        "purpose": "Madhumuni ya ufadhili",
+        "valuation": "Kanuni ya uthamini",
+        "useOfProceeds": "Matumizi ya mapato",
+        "version": "Toleo linalotarajiwa",
+        "details": "Maelezo ya taasisi",
+        "detail": {
+          "legalDetails": "Maelezo ya kisheria",
+          "financials": "Taarifa za kifedha",
+          "ownership": "Umiliki",
+          "risks": "Hatari",
+          "relatedParties": "Wahusika wanaohusiana"
+        },
+        "decideTitle": "Uamuzi wa ukaguzi",
+        "note": "Kumbukumbu ya ukaguzi",
+        "verifiedItems": "Vipengee vilivyothibitishwa (kimoja kwa kila mstari)",
+        "publishNote": "Uchapishaji ni tofauti na idhini. Mwakilishi wa taasisi hawezi kuchapisha fursa yake mwenyewe."
+      },
+      "closing": {
+        "title": "Ufungaji",
+        "conditionsApproved": "Masharti ya ufungaji yameidhinishwa {{date}}.",
+        "conditionsPending": "Masharti ya ufungaji bado hayajaidhinishwa.",
+        "reviewApproved": "Ukaguzi umeidhinishwa na {{approver}}.",
+        "reviewPending": "Ukaguzi wa ufungaji bado haujaidhinishwa.",
+        "executionApproved": "Utekelezaji umeidhinishwa na {{approver}}.",
+        "executionPending": "Utekelezaji wa ufungaji bado haujaidhinishwa.",
+        "gateOff": "Ahadi za moja kwa moja zimezimwa. Ufungaji, uachiliaji wa mapato, na migao havifanyi kazi hadi lango la ahadi za moja kwa moja liidhinishwe kwa majaribio.",
+        "note": "Kumbukumbu ya ufungaji",
+        "approveConditions": "Idhinisha masharti ya ufungaji",
+        "approveReview": "Idhinisha hatua ya ukaguzi",
+        "approveExecution": "Idhinisha hatua ya utekelezaji",
+        "close": "Funga fursa",
+        "separateApprovers": "Ukaguzi na utekelezaji vinahitaji waidhinishaji tofauti, na hakuna kati yao anayeweza kuwa mwakilishi wa taasisi. Muidhinishaji wa utekelezaji aliyeidhinishwa pekee ndiye anayeweza kutekeleza ufungaji.",
+        "currentVersionOnly": "Ufungaji unachukua ahadi zilizo kwenye toleo la sasa la mkataba pekee. Ahadi zilizo kwenye toleo la zamani zinabaki zimehifadhiwa na lazima zighairiwe kando."
+      },
+      "proceeds": {
+        "title": "Mapato na migao",
+        "release": "Achilia mapato",
+        "blockedNote": "Uachiliaji wa mapato unabaki umezuiwa hadi fursa ifungwe na masharti ya ufungaji yaliyoidhinishwa."
+      },
+      "amendments": {
+        "changes": "Mabadiliko yaliyopendekezwa",
+        "reconfirmationTitle": "Uthibitishaji upya wa wawekezaji",
+        "reconfirmation": "Wawekezaji {{reconfirmed}} kati ya {{total}} wamethibitisha upya, {{pending}} bado wanapaswa kuthibitisha upya.",
+        "reconfirmationPendingUsers": "Wanasubiri uthibitishaji upya (vitambulisho vya watumiaji wawekezaji):",
+        "reconfirmationNone": "Marekebisho haya hayana toleo jipya la mkataba, kwa hivyo hakuna cha kuthibitisha upya.",
+        "deadline": "Tarehe ya mwisho ya uthibitishaji upya: {{date}}",
+        "note": "Kumbukumbu ya ukaguzi",
+        "makeEffective": "Weka yaanze kutumika",
+        "reject": "Kataa",
+        "effectiveNote": "Kufanya marekebisho yaanze kutumika kunatumia mabadiliko yake kwenye fursa na kufanya toleo lake jipya la mkataba kuwa la sasa. Kukataa hakutumii chochote."
+      },
+      "failClose": {
+        "title": "Ufungaji usiofanikiwa",
+        "copy": "Kufunga kwa kushindwa huachilia kila ahadi iliyobaki imehifadhiwa kurudi kwenye mafungu yake ya awali ya Credit na kuweka fursa kuwa haikufanikiwa. Itumie wakati ukusanyaji hautafungwa.",
+        "reason": "Sababu",
+        "button": "Funga fursa kwa kushindwa",
+        "note": "Fursa iliyofungwa kwa kushindwa haiwezi kufunguliwa upya. Kisafisha cha kila saa hufanya hivi kiotomatiki kwa ukusanyaji uliopita tarehe ya mwisho na lengo halijafikiwa."
+      },
+      "distributions": {
+        "position": "Nafasi",
+        "choosePosition": "Chagua nafasi",
+        "amount": "Kiasi cha mgao (USD)",
+        "submit": "Omba mgao",
+        "empty": "Hakuna nafasi zilizopo kwa fursa hii bado.",
+        "required": "Chagua nafasi na uweke kiasi halali.",
+        "queued": "Mgao umewekwa kwenye foleni. Msimamizi wa pili lazima auidhinishe katika Idhini za Fedha kabla ya Credit yoyote kusogezwa.",
+        "dualApprovalNote": "Migao inahitaji idhini ya pili ya msimamizi. Hakuna kinachowekwa hadi hapo, na jumla haiwezi kuzidi mapato ya fursa."
+      },
+      "escrow": {
+        "title": "Uthibitishaji wa escrow wa mshirika",
+        "copy": "Rekodi uthibitishaji wa mshirika kwamba fedha zilizoahidiwa kwa nafasi zinashikiliwa kwenye escrow. Ufungaji huacha hili likisubiri kwa makusudi: ingizo dhahiri la mshirika pekee ndilo linalolithibitisha.",
+        "position": "Nafasi",
+        "choosePosition": "Chagua nafasi",
+        "partnerRefLabel": "Rejarejeo ya mshirika",
+        "partnerRefPlaceholder": "Rejarejeo ya uthibitishaji wa mshirika",
+        "noteLabel": "Kumbukumbu",
+        "confirm": "Thibitisha escrow",
+        "confirmed": "Escrow imethibitishwa kwa ahadi hii.",
+        "partnerRefRequired": "Rejarejeo ya mshirika inahitajika."
+      }
+    },
+    "application": {
+      "agreementAccepted": "Toleo la mkataba lilikubaliwa na kurekodiwa.",
+      "choose": {
+        "title": "Chagua fursa ya kuombea"
+      },
+      "currentStatus": "Hali ya ombi: {{status}}",
+      "draftSaved": "Rasimu yako imehifadhiwa. Unaweza kurudi na kuiendeleza wakati wowote.",
+      "error": {
+        "acceptFailed": "Mkataba haukuweza kukubaliwa.",
+        "loadFailed": "Ombi halikuweza kupakiwa.",
+        "saveFailed": "Rasimu haikuweza kuhifadhiwa.",
+        "saveFirst": "Hifadhi rasimu kabla ya kuwasilisha.",
+        "submitFailed": "Ombi halikuweza kuwasilishwa.",
+        "withdrawFailed": "Ombi halikuweza kuondolewa."
+      },
+      "intro": "Omba kuwekeza OxSteed Credit inayostahiki katika fursa ya taasisi. Kila sehemu hapa chini ni tofauti: utambulisho na mamlaka huthibitishwa na mkaguzi, ustahiki ni kauli yako mwenyewe, na ukubali wa mkataba hurekodiwa kivyake.",
+      "noApplicationYet": "Bado huna ombi kwa fursa hii. Hifadhi rasimu ili uanze moja.",
+      "noBlockNotice": "Kuomba hakubadilishi chochote kingine kuhusu akaunti yako. Bado unaweza kuajiri msaada, kuagiza chakula, kutuma ujumbe, na kutumia kila kipengele cha kawaida cha mteja wakati ombi lako likiwa wazi.",
+      "saveDraft": "Hifadhi rasimu",
+      "sections": {
+        "agreement": {
+          "acceptButton": "Kubali toleo hili la mkataba",
+          "acceptedAt": "Mkataba ulikubaliwa tarehe {{date}}.",
+          "hash": "Alama ya kidole ya maudhui (SHA-256)",
+          "hint": "Ukubali hurekodiwa tofauti na sehemu nyingine, dhidi ya toleo kamili la mkataba lililoonyeshwa hapa.",
+          "none": "Hakuna toleo la mkataba lililochapishwa kwa fursa hii bado.",
+          "notAccepted": "Mkataba bado haujakubaliwa.",
+          "title": "5. Ukubali wa mkataba",
+          "version": "Toleo la mkataba"
+        },
+        "documents": {
+          "hint": "Nyaraka unazoweza kuziona kama mwombaji. Ufikiaji ni kwa kila mwekezaji na kwa kila fursa.",
+          "title": "4. Ufikiaji wa nyaraka za siri"
+        },
+        "eligibility": {
+          "actingAs": "Nawekeza",
+          "actingAsOrganization": "Kama mwakilishi aliyeidhinishwa wa shirika",
+          "actingAsSelf": "Kwa ajili yangu mwenyewe",
+          "adult": "Nina umri wa miaka 18 au zaidi.",
+          "creditOnlyAck": "Ninaelewa uwekezaji unafanywa kwa OxSteed Credit inayostahiki pekee. Hakuna malipo ya kadi, benki, au pesa taslimu yanayotumika.",
+          "hint": "Kauli zako mwenyewe kuhusu ustahiki. Zinachunguzwa tena unapoahidi na tena wakati wa ufungaji.",
+          "organizationName": "Jina la shirika",
+          "riskAck": "Ninaelewa uwekezaji unahusisha hatari, ikiwa ni pamoja na uwezekano wa kupoteza kiasi kilichoahidiwa, na hakuna faida inayodhaminiwa.",
+          "title": "2. Ustahiki wa ushiriki",
+          "usResident": "Mimi ni mkazi wa Marekani."
+        },
+        "identity": {
+          "authorityVerified": "Mamlaka ya shirika yamethibitishwa",
+          "hint": "Haya ni matokeo ya mkaguzi. Mkaguzi huthibitisha utambulisho wako na, ikiwa unatenda kwa niaba ya shirika, mamlaka yako ya kulitendea. Hakuna chochote hapa kinachoamuliwa na fomu hii.",
+          "identityVerified": "Utambulisho umethibitishwa",
+          "note": "Ikiwa taarifa zaidi zinahitajika, mkaguzi atalirudisha ombi pamoja na kumbukumbu na unaweza kulisasisha.",
+          "title": "1. Utambulisho na mamlaka ya shirika"
+        },
+        "requirements": {
+          "ack": "Nimesoma mahitaji ya fursa hii na ninayakidhi.",
+          "hint": "Mahitaji ya fursa hii. Thibitisha kuwa umeyasoma kabla ya kuomba.",
+          "title": "3. Mahitaji mahususi ya fursa"
+        }
+      },
+      "status": {
+        "approved": "Imeidhinishwa",
+        "declined": "Imekataliwa",
+        "draft": "Rasimu",
+        "needsInformation": "Inahitaji taarifa",
+        "submitted": "Imewasilishwa",
+        "underReview": "Inakaguliwa",
+        "withdrawn": "Imeondolewa"
+      },
+      "submit": "Wasilisha ombi",
+      "submitted": "Ombi lako limewasilishwa.",
+      "title": "Omba ufikiaji wa mwekezaji",
+      "withdraw": "Ondoa ombi",
+      "withdrawn": "Ombi lako limeondolewa."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "Kiasi ni zaidi ya Credit yako inayostahiki ya {{eligible}}.",
+        "belowMinimum": "Kiasi kiko chini ya mchango wa chini wa {{minimum}}.",
+        "hint": "Weka kiasi cha Credit inayostahiki cha kuhifadhi. Lazima kiwe angalau mchango wa chini na kisizidi salio lako linalostahiki.",
+        "invalid": "Weka kiasi halali, kwa mfano 250.00.",
+        "label": "Kiasi kwa dola za Marekani (kiwango cha chini {{minimum}})",
+        "riskAck": "Ninaelewa uwekezaji huu unahusisha hatari, ikiwa ni pamoja na uwezekano wa kupoteza kiasi kilichoahidiwa, na hakuna faida inayodhaminiwa.",
+        "riskRequired": "Thibitisha utambuzi wa hatari kabla ya kuendelea.",
+        "title": "Kiasi"
+      },
+      "backButton": "Rudi kwenye kiasi",
+      "confirmButton": "Thibitisha ahadi ya uwekezaji",
+      "eligibleBalance": "Credit inayostahiki inayopatikana: {{amount}}",
+      "error": {
+        "confirmFailed": "Ahadi haikuweza kurekodiwa.",
+        "loadFailed": "Ukurasa wa ahadi haukuweza kupakiwa."
+      },
+      "gateOff": "Ahadi za uwekezaji bado hazipatikani. Ahadi hufunguka tu kwa majaribio yaliyoidhinishwa, baada ya mshauri wa kisheria na mshirika wa malipo kuidhinisha. Bado unaweza kuipitia fursa na kuomba.",
+      "intro": "Hifadhi OxSteed Credit inayostahiki kwa fursa hii. Ahadi inabaki ikisubiri hadi fursa ifungwe. Pitia kila safu hapa chini kabla ya kuthibitisha.",
+      "noApprovedApplication": "Unahitaji ombi la ushiriki lililoidhinishwa kwa fursa hii kabla ya kuweza kuahidi.",
+      "receipt": {
+        "hint": "Ahadi yako inayosubiri imerekodiwa hapa chini. Inakamilika tu ikiwa fursa itafungwa.",
+        "replayed": "Uthibitishaji huu tayari ulirekodiwa. Hakuna ahadi ya nakala iliyoundwa.",
+        "title": "Ahadi imerekodiwa"
+      },
+      "review": {
+        "agreementVersion": "Toleo la mkataba lililokubaliwa",
+        "agreementVersionValue": "Toleo {{version}} (SHA-256 {{hash}}...)",
+        "amount": "Kiasi cha Credit inayostahiki",
+        "cancellation": "Kughairi",
+        "cancellationTerms": "Ahadi iliyohifadhiwa inaweza kughairiwa ikiwa bado imehifadhiwa. Inapoghairiwa Credit iliyohifadhiwa huachiliwa kurudi kwenye uainishaji na vizuizi vya awali vya salio, na ahadi hurekodiwa kuwa imeghairiwa. Ahadi iliyokamilika haiwezi kughairiwa.",
+        "fees": "Ada",
+        "feesNote": "Hakuna ada za mwekezaji zinazotozwa katika toleo hili. Hakuna ratiba ya ada ya mpatanishi iliyofafanuliwa, kwa hivyo hakuna ada inayoongezwa kwenye kiasi kilicho hapo juu.",
+        "hint": "Angalia kila safu. Hakuna kilicho cha mwisho hadi uthibitishe.",
+        "incomplete": "Baadhi ya safu za ukaguzi hazipo. Tafadhali rudi ukamilishe maelezo ya ahadi.",
+        "noFees": "Hakuna ada.",
+        "referenceValue": "Thamani ya rejea ya kifedha",
+        "referenceValueNote": "Thamani ya rejea ya kifedha huwekwa wakati wa uhifadhi, kwa kiwango cha rejea cha Credit kinachotumika wakati huo. Inaonyeshwa kwenye risiti yako ya uthibitishaji baada ya kuthibitisha.",
+        "rights": "Haki zako",
+        "rightsSummary": "Haki zinatawaliwa na toleo la mkataba {{version}} (SHA-256 {{hash}}). Maandishi kamili ya mkataba ndiyo nyaraka inayotawala.",
+        "rightsSummaryFallback": "Haki zinatawaliwa na toleo la mkataba linalotawala lililorekodiwa kwenye ahadi.",
+        "risk": "Hatari",
+        "riskNote": "Uwekezaji unahusisha hatari, ikiwa ni pamoja na uwezekano wa kupoteza kiasi kilichoahidiwa. Hakuna faida inayodhaminiwa na migao haijaahidiwa.",
+        "status": "Hali",
+        "statusNote": "Hii ni ahadi inayosubiri, si uwekezaji uliokamilika. Credit imehifadhiwa na ahadi inakamilika tu ikiwa fursa itafungwa.",
+        "statusPending": "Ahadi inayosubiri",
+        "title": "Pitia ahadi yako",
+        "valuationRule": "Kanuni ya uthamini",
+        "valuationRuleFallback": "Mgawo wa mapato. Kanuni kamili iko katika mkataba unaotawala."
+      },
+      "reviewButton": "Pitia ahadi",
+      "title": "Toa ahadi ya uwekezaji"
+    },
+    "common": {
+      "country": {
+        "usOnly": "Marekani tu"
+      },
+      "loading": "Inapakia uwekezaji.",
+      "notAvailable": "OxSteed Invest haipatikani kwa sasa. Tafadhali jaribu tena baadaye.",
+      "notSet": "Haijawekwa",
+      "notYet": "Bado",
+      "retry": "Jaribu tena",
+      "riskNotice": "Uwekezaji unahusisha hatari, ikiwa ni pamoja na uwezekano wa kupoteza kiasi kilichoahidiwa. Hakuna faida inayodhaminiwa na migao haijaahidiwa.",
+      "status": {
+        "approved": "Imeidhinishwa",
+        "cancelled": "Imeghairiwa",
+        "closed": "Imefungwa",
+        "closing": "Inafungwa",
+        "draft": "Rasimu",
+        "paused": "Imesitishwa",
+        "published": "Imechapishwa",
+        "submitted": "Imewasilishwa",
+        "underReview": "Inakaguliwa",
+        "unsuccessful": "Haikufanikiwa",
+        "withdrawn": "Imeondolewa"
+      },
+      "structure": {
+        "revenueShare": "Mgawo wa mapato"
+      },
+      "yes": "Ndiyo"
+    },
+    "detail": {
+      "actions": {
+        "apply": "Omba ufikiaji wa mwekezaji",
+        "commit": "Toa ahadi",
+        "viewApplication": "Tazama ombi langu"
+      },
+      "answers": {
+        "hint": "Kila jibu limeandikwa chanzo chake. Nyenzo zinazotolewa na taasisi ni kauli ya taasisi yenyewe. Nyenzo zilizokaguliwa zilihesabiwa kutoka rekodi za uwekezaji.",
+        "title": "Kuhusu fursa hii",
+        "q": {
+          "what": "Fursa hii ni nini?",
+          "who": "Nani anakusanya?",
+          "howMuch": "Kiasi gani kinachokusanywa?",
+          "returnOffered": "Faida gani inayotolewa?",
+          "useOfProceeds": "Fedha zitatumika kwa nini?",
+          "risks": "Hatari ni zipi?",
+          "whenCloses": "Inafungwa lini?",
+          "agreement": "Mkataba gani unaitawala?"
+        },
+        "a": {
+          "notProvided": "Haijatolewa.",
+          "whoNamedLocation": "{{name}} ({{location}})",
+          "whoUnnamed": "Biashara ya taasisi {{businessId}}",
+          "legalDetails": "Maelezo ya kisheria: {{details}}",
+          "ownership": "Umiliki: {{ownership}}",
+          "howMuch": "Lengo {{target}}, kiwango cha chini {{minimum}}. Ahadi zilizohifadhiwa hadi sasa: {{reserved}} kutoka kwa wawekezaji {{count}}. Ahadi zilizohifadhiwa zinasubiri, si ufadhili uliokamilika.",
+          "returnDefault": "Mgawo wa mapato. Kanuni kamili iko katika mkataba unaotawala.",
+          "risksDefault": "Hatari zimeorodheshwa katika mkataba unaotawala. Uwekezaji unahusisha hatari, ikiwa ni pamoja na uwezekano wa kupoteza kiasi kilichoahidiwa. Hakuna faida inayodhaminiwa.",
+          "whenCloses": "Tarehe ya mwisho {{date}}. Hali: {{status}}. Ufungaji ni wa yote au hakuna: lengo, tarehe ya mwisho, na masharti ya ufungaji yaliyoidhinishwa lazima yote yatimizwe.",
+          "agreementVersion": "Toleo la mkataba {{versionId}}. Toleo kamili lililokubaliwa wakati wa kuahidi ndilo linalotawala ahadi.",
+          "agreementNone": "Hakuna toleo la mkataba lililochapishwa bado."
+        }
+      },
+      "applicationStatus": "Ombi lako kwa fursa hii ni {{status}}.",
+      "backToDirectory": "Rudi kwenye uwekezaji wote",
+      "documents": {
+        "confidential": "Siri",
+        "empty": {
+          "copy": "Hakuna nyaraka unazoweza kuzitazama kwa fursa hii kwa sasa.",
+          "title": "Hakuna nyaraka zinazopatikana"
+        },
+        "hint": "Nyaraka unazoruhusiwa kuziona pekee ndizo zilizoorodheshwa. Nyaraka za siri huonyeshwa kwa waombaji na wawekezaji wa fursa hii pekee.",
+        "title": "Nyaraka",
+        "visibility": {
+          "applicants": "Waombaji",
+          "committed": "Wawekezaji wenye ahadi",
+          "public": "Umma",
+          "reviewers": "Wakaguzi"
+        }
+      },
+      "error": {
+        "loadFailed": "Fursa hii haikuweza kupakiwa."
+      },
+      "exit": {
+        "cancellation": "Ahadi iliyohifadhiwa inaweza kughairiwa ikiwa bado imehifadhiwa. Inapoghairiwa Credit iliyohifadhiwa huachiliwa kurudi kwenye uainishaji na vizuizi vya awali vya salio, na ahadi hurekodiwa kuwa imeghairiwa. Ahadi iliyokamilika haiwezi kughairiwa.",
+        "distributions": "Migao haijaahidiwa. Ikiwa taasisi italipa, mgao huwekwa tena kama Credit kupitia mchakato wa malipo ulioidhinishwa, na rekodi inayoweza kufuatiliwa. Hakuna ahadi ya migao, uwezo wa kurejesha pesa taslimu, au ulinzi wa mtaji.",
+        "hint": "Jinsi ahadi inavyoweza kuisha, na kinachotokea kwa Credit.",
+        "title": "Kughairi, kuhamisha, na kutoka",
+        "transfer": "Ahadi haiwezi kuhamishiwa kwa mtu mwingine. Baada ya ufungaji, kutoka kunategemea masharti ya mkataba unaotawala."
+      },
+      "funding": {
+        "completed": "Ufadhili uliokamilika",
+        "pendingNote": "Ahadi zinazosubiri ni uhifadhi wa Credit. Si ufadhili uliokamilika na zinakamilika tu ikiwa fursa itafungwa.",
+        "reserved": "Ahadi zinazosubiri",
+        "title": "Ufadhili hadi sasa"
+      },
+      "provenance": {
+        "checked": "Chanzo: kimekaguliwa dhidi ya rekodi za uwekezaji",
+        "entityProvided": "Chanzo: kimetolewa na taasisi"
+      },
+      "qa": {
+        "askButton": "Uliza swali",
+        "askFailed": "Swali lako halikuweza kutumwa.",
+        "askLabel": "Uliza taasisi swali",
+        "asked": "Swali lako limetumwa.",
+        "empty": {
+          "copy": "Hakuna maswali yaliyoulizwa kwa fursa hii.",
+          "title": "Hakuna maswali bado"
+        },
+        "hint": "Maswali kutoka kwa wawekezaji katika fursa hii na majibu ya taasisi.",
+        "notAvailable": "Maswali na majibu yanaonekana kwa wawekezaji katika fursa hii.",
+        "questionRequired": "Andika swali kwanza.",
+        "title": "Maswali na majibu",
+        "unanswered": "Inasubiri jibu kutoka kwa taasisi."
+      },
+      "verification": {
+        "notVerifiedTitle": "Haijathibitishwa na OxSteed",
+        "verifiedTitle": "Kile OxSteed ilichothibitisha",
+        "noteReviewed": "OxSteed ilikagua vipengee vilivyoorodheshwa. Uthibitishaji wa nyaraka si dhamana ya faida yoyote, na haumaanishi uwekezaji ni salama.",
+        "noteNotVerified": "Hakuna sehemu ya fursa hii iliyothibitishwa na OxSteed bado. Nyenzo zinazotolewa na taasisi hapa chini ni kauli ya taasisi yenyewe, si uamuzi wa OxSteed."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "{{reserved}} katika ahadi zinazosubiri na {{completed}} katika ufadhili uliokamilika.",
+        "deadline": "Tarehe ya mwisho ya ufadhili",
+        "minimum": "Mchango wa chini",
+        "progress": "{{percent}}% ya lengo la ufadhili imefunikwa na ahadi hadi sasa.",
+        "structure": "Muundo wa uwekezaji",
+        "target": "Lengo la ufadhili",
+        "view": "Tazama fursa"
+      },
+      "empty": {
+        "copy": "Hakuna fursa zilizochapishwa kwa sasa. Tafadhali angalia tena baadaye.",
+        "title": "Hakuna fursa za uwekezaji kwa sasa"
+      },
+      "entityUnknown": "Jina la taasisi halijatolewa",
+      "error": {
+        "loadFailed": "Orodha ya uwekezaji haikuweza kupakiwa."
+      },
+      "intro": "Fursa kutoka kwa taasisi zinazostahiki, zikifadhiliwa kwa OxSteed Credit inayostahiki. Fursa zimeorodheshwa kwa mpangilio wa uchapishaji au ufungaji. OxSteed haipangi wala kupendekeza uwekezaji.",
+      "myInvestments": "Uwekezaji wangu",
+      "participation": {
+        "creditOnly": "Michango hutumia OxSteed Credit inayostahiki pekee. Hakuna malipo ya kadi, benki, au pesa taslimu yanayotumika.",
+        "gateOff": "Ahadi bado hazijafunguliwa. Zinafunguka tu kwa majaribio yaliyoidhinishwa, baada ya mshauri wa kisheria na mshirika wa malipo kuidhinisha. Bado unaweza kupitia fursa na kuomba.",
+        "gateOn": "Ahadi zimefunguka kwa washiriki walioidhinishwa. Unahitaji ombi lililoidhinishwa kabla ya kuweza kuahidi.",
+        "pending": "Ahadi inabaki ikisubiri hadi fursa ifungwe. Ufungaji ni wa yote au hakuna: lengo, tarehe ya mwisho, na masharti ya ufungaji yaliyoidhinishwa lazima yote yatimizwe.",
+        "structure": "Kila fursa ni uwekezaji wa mgawo wa mapato katika taasisi ya Marekani.",
+        "title": "Jinsi ushiriki unavyofanya kazi"
+      },
+      "requestAccess": "Omba ufikiaji wa mwekezaji",
+      "sort": {
+        "closingDate": "Tarehe ya ufungaji",
+        "label": "Panga kwa",
+        "publicationDate": "Tarehe ya uchapishaji"
+      },
+      "title": "Gundua uwekezaji"
+    },
+    "my": {
+      "agreementVersion": "Toleo la mkataba {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "Bado hujakubali toleo la mkataba.",
+          "title": "Hakuna mikataba"
+        },
+        "hint": "Matoleo kamili ya mkataba uliyoyakubali, pamoja na alama zao za vidole za maudhui.",
+        "title": "Mikataba na taarifa"
+      },
+      "applications": {
+        "empty": {
+          "copy": "Bado hujaomba kuwekeza.",
+          "title": "Hakuna maombi"
+        },
+        "title": "Maombi",
+        "view": "Tazama ombi"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "Huna ahadi zilizoghairiwa au ambazo hazikufanikiwa.",
+          "title": "Hakuna ahadi zilizoghairiwa"
+        },
+        "hint": "Ahadi zilizoghairiwa au ambazo hazikukamilika wakati wa ufungaji. Credit iliachiliwa kurudi kwenye salio la awali.",
+        "title": "Ahadi zilizoghairiwa na ambazo hazikufanikiwa"
+      },
+      "cancelledNotice": "Ahadi ilighairiwa na Credit iliyohifadhiwa iliachiliwa kurudi kwenye salio la awali.",
+      "completed": {
+        "empty": {
+          "copy": "Bado huna uwekezaji uliokamilika.",
+          "title": "Hakuna uwekezaji uliokamilika"
+        },
+        "hint": "Ahadi zilizokamilika wakati wa ufungaji.",
+        "status": "Imekamilika",
+        "title": "Uwekezaji uliokamilika"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "Hakuna migao iliyowekwa kwako bado.",
+          "title": "Hakuna migao"
+        },
+        "hint": "Thamani iliyowekwa tena kama Credit. Migao haijaahidiwa na hakuna faida inayodhaminiwa.",
+        "title": "Migao na marekebisho"
+      },
+      "eligibleBalance": "Credit inayostahiki inayopatikana: {{amount}}",
+      "error": {
+        "cancelFailed": "Ahadi haikuweza kughairiwa.",
+        "loadFailed": "Uwekezaji wako haukuweza kupakiwa.",
+        "reconfirmFailed": "Marekebisho hayakuweza kuthibitishwa upya."
+      },
+      "intro": "Ahadi zako zinazosubiri, uwekezaji uliokamilika, ahadi zilizoghairiwa, taarifa za taasisi, migao, mikataba, na maombi ya msaada. Kiasi kilichoonyeshwa ni kiasi kilichoahidiwa au kilichogawiwa. Hakuna thamani ya soko inayoonyeshwa.",
+      "pending": {
+        "cancel": "Ghairi ahadi",
+        "empty": {
+          "copy": "Huna ahadi zilizohifadhiwa kwa sasa.",
+          "title": "Hakuna ahadi zinazosubiri"
+        },
+        "hint": "Credit iliyohifadhiwa. Hizi si uwekezaji uliokamilika.",
+        "status": "Inasubiri",
+        "title": "Ahadi zinazosubiri"
+      },
+      "reconfirmation": {
+        "button": "Thibitisha upya",
+        "hint": "Badiliko muhimu lilipendekezwa kwa mojawapo ya fursa zako. Thibitisha upya ili kukubali toleo jipya la mkataba kwa ahadi zako ambazo bado zimehifadhiwa.",
+        "item": "Badiliko muhimu linahitaji uthibitishaji wako upya.",
+        "title": "Uthibitishaji upya unahitajika"
+      },
+      "reconfirmed": "Marekebisho yalithibitishwa upya dhidi ya toleo jipya la mkataba.",
+      "support": {
+        "category": "Aina",
+        "categoryAgreement": "Mkataba",
+        "categoryComplaint": "Malalamiko",
+        "categoryDistribution": "Mgao",
+        "categoryInvestment": "Swali la uwekezaji",
+        "details": "Maelezo",
+        "empty": {
+          "copy": "Bado hujatuma ombi la msaada wa uwekezaji.",
+          "title": "Hakuna maombi ya msaada"
+        },
+        "failed": "Ombi lako la msaada halikuweza kutumwa.",
+        "hint": "Uliza swali au wasilisha malalamiko kuhusu uwekezaji. Malalamiko yanachukuliwa kuwa ya kipaumbele cha juu.",
+        "required": "Ongeza mada na maelezo kwanza.",
+        "sent": "Ombi lako la msaada limetumwa.",
+        "subject": "Mada",
+        "submit": "Tuma ombi la msaada",
+        "ticket": "Tiketi {{number}} - {{status}}",
+        "title": "Maombi ya msaada"
+      },
+      "suspendedNotice": "Akaunti yako imesimamishwa. Rekodi zako za uwekezaji zinaonyeshwa kwa kusoma tu. Umiliki wako, taarifa, na wajibu vinabaki. Uandikaji haupatikani.",
+      "title": "Uwekezaji wangu",
+      "updates": {
+        "empty": {
+          "copy": "Hakuna taarifa za taasisi kwa uwekezaji wako kwa sasa.",
+          "title": "Hakuna taarifa za hivi karibuni"
+        },
+        "hint": "Taarifa zilizochapishwa kutoka kwa taasisi ulizowekeza. Taarifa zilizokoswa zinabaki kuonekana kuwa zimechelewa.",
+        "overdue": "Imechelewa",
+        "title": "Taarifa za taasisi"
+      }
+    }
   }
 }

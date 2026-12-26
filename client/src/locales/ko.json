@@ -44901,5 +44901,831 @@
       "moreBody": "OxSteed를 사용하는 새로운 방법이 준비되면 여기에 표시됩니다. 따로 하실 일은 없습니다.",
       "browseAll": "모두 둘러보기"
     }
+  },
+  "invest": {
+    "workspace": {
+      "title": "투자",
+      "intro": "인증된 보고서, 참여 가능한 투자 기회, 그리고 귀하의 출자 내역과 명세서를 한곳에서 확인하는 작업 공간입니다.",
+      "reports": {
+        "title": "보고서",
+        "description": "열람 권한이 있는 관계에 대해 인증된 법인 실적, 업데이트 및 보고 기록을 검토하세요."
+      },
+      "opportunities": {
+        "title": "투자 기회",
+        "description": "자격을 갖춘 법인이 게시한 투자 기회를 살펴보세요. 참여를 요청하기 전에 조건과 자격 요건을 검토하세요."
+      },
+      "contributions": {
+        "title": "출자 내역 및 명세서",
+        "description": "귀하의 OxSteed Credit 출자, 배분, 계약, 명세서 및 변경할 수 없는 활동 기록을 검토하세요."
+      },
+      "actions": {
+        "open": "열기",
+        "setup": "설정 완료"
+      },
+      "status": {
+        "available": "이용 가능",
+        "readOnly": "읽기 전용",
+        "setup": "설정 필요"
+      }
+    },
+    "entity": {
+      "raise": {
+        "title": "자본 조달",
+        "intro": "귀하의 사업 중 하나를 위해 투자자로부터 자본을 조달하려면 신청하세요. 신청서는 검토자가 게시를 승인할 때까지 비공개로 유지됩니다.",
+        "documentsNotice": "이 양식에는 민감한 신원 정보나 재무 문서를 포함하지 마세요. 그런 문서는 공개 투자 기회 설명이 아닌, 제한된 인증 및 문서 절차를 통해 제출해야 합니다.",
+        "business": {
+          "label": "사업",
+          "choose": "사업 선택",
+          "empty": {
+            "title": "자본을 조달할 사업이 없습니다",
+            "copy": "아직 대표하는 사업이 없습니다. 먼저 사업을 만든 다음 돌아와서 자본을 조달하세요."
+          }
+        },
+        "authority": {
+          "label": "본인은 이 법인을 대표하고 그 법인을 대신하여 이 자금 조달 신청서를 제출할 권한이 있습니다.",
+          "hint": "사업의 소유자, 관리자 또는 권한 있는 대표자만 그 사업을 위해 자본을 조달할 수 있습니다."
+        },
+        "sections": {
+          "entity": {
+            "title": "법인",
+            "hint": "누가, 어떤 권한으로 조달하는지."
+          },
+          "raise": {
+            "title": "조달 내용",
+            "hint": "자금 조달 목적, 목표 금액 및 조건. 수익 공유 방식만 가능하며, 미국 내에서만 가능합니다."
+          },
+          "details": {
+            "title": "법인 상세 정보",
+            "hint": "검토자와 투자자를 위한 보조 정보. 사실대로 작성하세요. 전망이나 수익 약속은 여기에 포함되지 않습니다."
+          },
+          "agreement": {
+            "title": "계약",
+            "hint": "투자자가 수락하는 지배 계약. 약정 시점에 수락한 정확한 버전이 약정에 적용됩니다."
+          }
+        },
+        "form": {
+          "title": {
+            "label": "투자 기회 제목"
+          },
+          "purpose": {
+            "label": "자금 조달 목적",
+            "hint": "사업이 하는 일과 조달하는 이유."
+          },
+          "target": {
+            "label": "목표 금액(USD)",
+            "hint": "조달이 모으려는 전체 금액."
+          },
+          "minimum": {
+            "label": "최소 출자액(USD)",
+            "hint": "투자자 한 명이 약정할 수 있는 최소 금액. 목표 금액을 초과할 수 없습니다."
+          },
+          "deadline": {
+            "label": "마감일",
+            "hint": "마감은 전부 아니면 전무(all-or-nothing) 방식입니다. 목표 금액, 마감일, 승인된 마감 조건이 모두 충족되어야 합니다."
+          },
+          "valuation": {
+            "label": "평가 규칙",
+            "hint": "수익 공유가 계산되는 방식. 예를 들어 월 매출의 일정 비율."
+          },
+          "useOfProceeds": {
+            "label": "조달 자금 사용 계획"
+          },
+          "intermediary": {
+            "label": "중개기관 참조",
+            "hint": "이미 지정된 경우, 등록된 중개기관에 대한 참조 정보."
+          },
+          "legal": {
+            "label": "법인 상세 정보, 사업 활동 및 운영 이력",
+            "hint": "법적 형태, 관할 지역, 사업이 하는 일, 운영 기간."
+          },
+          "financials": {
+            "label": "재무 정보",
+            "hint": "조달을 뒷받침하는 요약 재무 정보. 민감한 문서를 여기에 붙여 넣지 마세요."
+          },
+          "ownership": {
+            "label": "소유권 정보"
+          },
+          "risks": {
+            "label": "중대한 위험"
+          },
+          "relatedParties": {
+            "label": "특수관계자 관계",
+            "hint": "투자자가 알아야 할 법인, 그 소유자 및 기타 당사자 간의 모든 관계."
+          },
+          "agreement": {
+            "label": "계약 본문"
+          }
+        },
+        "submit": "비공개 초안 만들기",
+        "creating": "초안 만드는 중...",
+        "created": {
+          "title": "비공개 초안이 만들어졌습니다",
+          "copy": "이 초안은 비공개입니다. 귀하와 검토자만 볼 수 있습니다.",
+          "target": "목표 {{amount}}"
+        },
+        "preview": {
+          "title": "투자자 미리보기",
+          "hint": "게시된 후 투자자에게 이 투자 기회가 어떻게 보이는지."
+        },
+        "submitReview": "검토 제출",
+        "submitReviewNote": "제출해도 투자 기회가 게시되지 않습니다. 검토자가 먼저 승인해야 하며, 게시는 별도의 단계입니다.",
+        "submitted": {
+          "copy": "검토를 위해 제출되었습니다. 투자 기회는 게시되지 않았습니다."
+        },
+        "manageLink": "이 조달 관리",
+        "error": {
+          "loadFailed": "사업 목록을 불러올 수 없습니다. 다시 시도해 주세요.",
+          "createFailed": "초안을 만들 수 없습니다. 다시 시도해 주세요.",
+          "agreementFailed": "초안은 만들어졌지만 계약 버전을 저장할 수 없습니다. 관리 페이지에서 추가하세요.",
+          "submitFailed": "검토를 위해 제출할 수 없습니다. 다시 시도해 주세요."
+        },
+        "errors": {
+          "business": "이 조달에 대한 사업을 선택하세요.",
+          "authority": "이 법인을 대표할 권한이 있음을 확인하세요.",
+          "title": "투자 기회 제목이 필요합니다.",
+          "purpose": "자금 조달 목적이 필요합니다.",
+          "target": "0보다 큰 유효한 목표 금액을 입력하세요.",
+          "minimum": "최소 출자액은 0과 목표 금액 사이여야 합니다.",
+          "deadline": "미래의 마감일을 선택하세요.",
+          "valuation": "평가 규칙이 필요합니다.",
+          "useOfProceeds": "조달 자금 사용 계획을 설명하세요.",
+          "agreement": "계약 본문이 필요합니다."
+        }
+      },
+      "edit": {
+        "title": "조달 초안 편집",
+        "intro": "아래 초안 항목을 변경하세요. 저장해도 투자 기회는 비공개 초안으로 유지됩니다. 계약 본문은 관리 페이지에서 관리되며, 저장해도 어떤 것도 게시되지 않습니다.",
+        "draftNotice": "이 초안은 비공개입니다. 귀하와 검토자만 볼 수 있습니다. 변경 사항을 저장해도 투자 기회가 게시되지 않습니다.",
+        "save": "초안 변경 사항 저장",
+        "saving": "초안 저장 중...",
+        "saved": {
+          "title": "초안이 저장되었습니다",
+          "copy": "변경 사항이 저장되었습니다. 초안은 여전히 비공개입니다."
+        },
+        "notEditable": {
+          "copy": "초안만 직접 편집할 수 있습니다. 제출된 이후에는 변경 사항이 투자자 통지와 재확인을 거치는 수정 절차를 통해 처리됩니다."
+        },
+        "error": {
+          "loadFailed": "이 초안을 불러올 수 없습니다. 다시 시도해 주세요.",
+          "saveFailed": "초안을 저장할 수 없습니다. 다시 시도해 주세요.",
+          "amendmentRequired": "초안만 직접 편집할 수 있습니다. 이 투자 기회는 이미 다음 단계로 진행되었으므로, 변경 사항은 수정 절차를 통해 처리됩니다."
+        }
+      },
+      "raises": {
+        "title": "내 조달",
+        "intro": "비공개 초안부터 게시된 조달까지, 귀하의 법인 자금 조달 신청.",
+        "newRaise": "새 조달 시작",
+        "error": {
+          "loadFailed": "조달 목록을 불러올 수 없습니다. 다시 시도해 주세요."
+        },
+        "empty": {
+          "title": "아직 조달이 없습니다",
+          "copy": "새 조달을 시작하여 귀하의 사업 중 하나를 위한 자본을 신청하세요."
+        },
+        "card": {
+          "target": "목표 {{amount}}",
+          "committed": "약정 {{amount}}",
+          "completed": "완료 {{amount}}",
+          "progress": "{{percent}}% 조달됨",
+          "deadline": "마감일 {{date}}",
+          "manage": "관리",
+          "edit": "초안 편집",
+          "viewPublic": "공개 페이지 보기"
+        }
+      },
+      "manage": {
+        "title": "조달 관리",
+        "error": {
+          "loadFailed": "이 조달을 불러올 수 없습니다. 다시 시도해 주세요.",
+          "actionFailed": "해당 작업을 완료할 수 없습니다. 다시 시도해 주세요.",
+          "previewFailed": "투자자 미리보기를 불러올 수 없습니다. 다시 시도해 주세요."
+        },
+        "status": {
+          "title": "자금 조달 현황",
+          "target": "목표 {{amount}}",
+          "committed": "약정 {{amount}}",
+          "completed": "완료 {{amount}}",
+          "progress": "{{percent}}% 조달됨",
+          "deadline": "마감일 {{date}}",
+          "conditionsApproved": "마감 조건이 승인되었습니다.",
+          "closedAt": "{{date}}에 마감됨"
+        },
+        "submitted": "검토를 위해 제출되었습니다. 투자 기회는 게시되지 않았습니다.",
+        "preview": {
+          "button": "투자자 미리보기 표시"
+        },
+        "questions": {
+          "title": "투자자 질문",
+          "hint": "이 투자 기회에 대한 신청자와 투자자의 질문입니다. 여기에서 답변하세요.",
+          "empty": {
+            "title": "아직 질문이 없습니다",
+            "copy": "투자자 질문이 도착하면 여기에 표시됩니다."
+          },
+          "answerLabel": "귀하의 답변",
+          "answerButton": "답변 보내기",
+          "answered": "답변이 전송되었습니다.",
+          "answeredLabel": "답변 완료",
+          "answerRequired": "보내기 전에 답변을 작성하세요."
+        },
+        "updates": {
+          "title": "업데이트 및 보고 일정",
+          "hint": "투자자를 위한 업데이트를 게시하세요. 기한을 놓치면 연체로 표시되며 사라지지 않습니다.",
+          "empty": {
+            "title": "아직 업데이트가 없습니다",
+            "copy": "이 조달에 대한 첫 번째 업데이트를 만드세요."
+          },
+          "required": "업데이트 제목과 본문이 필요합니다.",
+          "created": "업데이트가 초안으로 만들어졌습니다.",
+          "published": "업데이트가 게시되었습니다.",
+          "publish": "게시",
+          "overdue": "{{date}}부터 연체",
+          "status": {
+            "draft": "초안",
+            "published": "게시됨",
+            "overdue": "연체"
+          },
+          "form": {
+            "title": "업데이트 제목",
+            "body": "업데이트",
+            "due": "기한",
+            "dueHint": "이 업데이트를 투자자에게 제공해야 하는 기한.",
+            "submit": "업데이트 만들기"
+          }
+        },
+        "amendments": {
+          "title": "중대한 변경",
+          "hint": "약정이 존재한 이후에는 조건을 조용히 변경할 수 없습니다. 중대한 변경은 초안, 투자자 통지, 재확인으로 이어지는 이 통제된 절차를 거칩니다.",
+          "empty": {
+            "title": "수정 사항 없음",
+            "copy": "이 투자 기회에 대해 제안된 중대한 변경이 없습니다."
+          },
+          "required": "수정 사항을 만들기 전에 변경 내용을 설명하세요.",
+          "created": "수정 초안이 만들어졌습니다.",
+          "proposed": "수정 사항이 제안되었습니다. 투자자 통지가 발송되었습니다.",
+          "untitled": "수정 사항",
+          "proposedState": "{{sent}}에 통지 발송. 투자자는 {{deadline}}까지 재확인해야 합니다.",
+          "effectiveState": "효력이 발생했습니다. 변경 사항이 투자 기회에 적용되었습니다.",
+          "rejectedState": "검토자에 의해 거부되었습니다.",
+          "deadlineRequired": "미래의 재확인 기한을 선택하세요.",
+          "status": {
+            "draft": "초안",
+            "proposed": "제안됨",
+            "effective": "효력 발생",
+            "withdrawn": "철회됨",
+            "rejected": "거부됨"
+          },
+          "form": {
+            "summary": "변경 내용",
+            "summaryHint": "중대한 변경을 쉬운 말로 설명하세요.",
+            "version": "새 계약 버전",
+            "versionHint": "해당하는 경우, 변경으로 투자자가 이동하게 되는 계약 버전을 선택하세요.",
+            "noNewVersion": "새 계약 버전 없음",
+            "submit": "수정 사항 만들기"
+          },
+          "propose": {
+            "deadline": "재확인 기한",
+            "button": "제안하고 투자자에게 통지"
+          }
+        },
+        "agreements": {
+          "title": "계약 버전",
+          "hint": "투자자가 수락하는 정확한 계약 버전. 약정에는 수락한 정확한 버전이 기록됩니다.",
+          "empty": {
+            "title": "아직 계약 버전이 없습니다",
+            "copy": "첫 번째 계약 버전을 추가하세요. 계약 버전이 없으면 투자 기회를 승인할 수 없습니다."
+          },
+          "required": "계약 본문이 필요합니다.",
+          "created": "계약 버전이 만들어졌습니다.",
+          "current": "현재 버전",
+          "form": {
+            "body": "계약 본문",
+            "submit": "계약 버전 추가"
+          }
+        },
+        "obligations": {
+          "title": "마감 후: 보고 및 의무",
+          "hint": "조달이 마감되었습니다. 이러한 의무는 법인에 계속 남습니다.",
+          "item1": "위의 보고 일정에 따라 업데이트를 게시하세요. 놓친 업데이트는 연체로 표시됩니다.",
+          "item2": "승인된 정산 절차를 통해 분배금을 지급하세요. 투자자에게 어떤 분배도 약속되지 않습니다.",
+          "item3": "조달, 수락된 계약 및 모든 보고서의 기록을 보관하세요."
+        }
+      }
+    },
+    "review": {
+      "title": "투자 검토 대기열",
+      "intro": "참여 신청, 투자 기회 게시 검토, 마감 승인 및 조달 자금 지급. 각 대기열은 귀하의 검토 권한이 적용되는 항목만 표시합니다.",
+      "empty": "귀하의 권한으로 이용할 수 있는 검토 대기열이 없습니다.",
+      "emptyType": "이 대기열에 대기 중인 항목이 없습니다.",
+      "select": "검토할 항목을 선택하세요.",
+      "tabs": {
+        "applications": "신청",
+        "opportunities": "투자 기회",
+        "amendments": "수정 사항",
+        "closing": "마감",
+        "proceeds": "조달 자금"
+      },
+      "errors": {
+        "loadFailed": "검토 대기열을 불러올 수 없습니다. 다시 시도해 주세요.",
+        "generic": "해당 검토 작업을 완료할 수 없습니다. 다시 시도해 주세요.",
+        "notPermitted": "투자 검토 권한이 없어 이 대기열은 비어 있습니다.",
+        "selfApproval": "본인의 신청, 투자 기회 또는 마감을 검토할 수 없습니다. 다른 검토자가 결정해야 합니다.",
+        "versionConflict": "이 항목이 불러온 이후 변경되었습니다. 다시 불러왔으니 최신 버전을 검토하고 다시 시도하세요.",
+        "proceedsBlocked": "조달 자금을 아직 지급할 수 없습니다. 투자 기회가 먼저 승인된 마감 조건으로 마감되어야 합니다.",
+        "noAgreement": "이 투자 기회는 계약 버전이 없으면 승인할 수 없습니다.",
+        "transitionInvalid": "이 항목은 현재 상태에서 해당 상태로 이동할 수 없습니다.",
+        "reconfirmationPending": "일부 투자자가 이 수정 사항을 아직 재확인하지 않았습니다. 효력을 발생시키기 전에 재확인을 기다리거나 재확인 기한이 지나기를 기다리세요.",
+        "escrowNothingPending": "이 약정에 대한 보류 중인 에스크로 예상 내역이 없습니다. 이미 확인되었을 수 있습니다."
+      },
+      "actions": {
+        "approve": "승인",
+        "decline": "거절",
+        "needsInformation": "추가 정보 필요",
+        "claim": "검토 맡기",
+        "publish": "게시"
+      },
+      "application": {
+        "applicant": "신청자",
+        "identity": "신원 확인됨",
+        "authority": "권한 확인됨",
+        "agreementAccepted": "계약 수락됨",
+        "version": "예상 버전",
+        "eligibility": "자격 요건",
+        "note": "검토 메모",
+        "confirmIdentity": "신원 확인됨",
+        "confirmAuthority": "권한 확인됨",
+        "no": "아니요",
+        "noteRequired": "추가 정보를 요청할 때는 메모가 필요합니다.",
+        "verifyRequired": "승인하려면 신원 및 권한 확인이 필요합니다."
+      },
+      "opportunity": {
+        "target": "목표 금액",
+        "minimum": "최소 출자액",
+        "committed": "약정액",
+        "progress": "{{percent}}% 조달됨",
+        "purpose": "자금 조달 목적",
+        "valuation": "평가 규칙",
+        "useOfProceeds": "조달 자금 사용 계획",
+        "version": "예상 버전",
+        "details": "법인 상세 정보",
+        "detail": {
+          "legalDetails": "법적 상세 정보",
+          "financials": "재무 정보",
+          "ownership": "소유권",
+          "risks": "위험",
+          "relatedParties": "특수관계자"
+        },
+        "decideTitle": "검토 결정",
+        "note": "검토 메모",
+        "verifiedItems": "확인된 항목(한 줄에 하나씩)",
+        "publishNote": "게시는 승인과 별개입니다. 법인 대표자는 본인의 투자 기회를 게시할 수 없습니다."
+      },
+      "closing": {
+        "title": "마감",
+        "conditionsApproved": "마감 조건이 {{date}}에 승인되었습니다.",
+        "conditionsPending": "마감 조건이 아직 승인되지 않았습니다.",
+        "reviewApproved": "{{approver}}님이 검토를 승인했습니다.",
+        "reviewPending": "마감 검토가 아직 승인되지 않았습니다.",
+        "executionApproved": "{{approver}}님이 실행을 승인했습니다.",
+        "executionPending": "마감 실행이 아직 승인되지 않았습니다.",
+        "gateOff": "실시간 약정이 비활성화되어 있습니다. 실시간 약정 게이트가 파일럿에 대해 승인될 때까지 마감, 조달 자금 지급 및 분배는 작동하지 않습니다.",
+        "note": "마감 메모",
+        "approveConditions": "마감 조건 승인",
+        "approveReview": "검토 단계 승인",
+        "approveExecution": "실행 단계 승인",
+        "close": "투자 기회 마감",
+        "separateApprovers": "검토와 실행에는 서로 다른 승인자가 필요하며, 어느 쪽도 법인 대표자가 될 수 없습니다. 승인된 실행 승인자만 마감을 실행할 수 있습니다.",
+        "currentVersionOnly": "마감은 현재 계약 버전에 대한 약정만 포함합니다. 이전 버전에 대한 약정은 예약 상태로 남으며 별도로 취소해야 합니다."
+      },
+      "proceeds": {
+        "title": "조달 자금 및 분배",
+        "release": "조달 자금 지급",
+        "blockedNote": "조달 자금 지급은 투자 기회가 승인된 마감 조건으로 마감될 때까지 차단된 상태로 유지됩니다."
+      },
+      "amendments": {
+        "changes": "제안된 변경 사항",
+        "reconfirmationTitle": "투자자 재확인",
+        "reconfirmation": "투자자 {{total}}명 중 {{reconfirmed}}명이 재확인했고, {{pending}}명이 아직 재확인하지 않았습니다.",
+        "reconfirmationPendingUsers": "재확인 대기 중(투자자 사용자 ID):",
+        "reconfirmationNone": "이 수정 사항에는 새 계약 버전이 없으므로 재확인할 내용이 없습니다.",
+        "deadline": "재확인 기한: {{date}}",
+        "note": "검토 메모",
+        "makeEffective": "효력 발생 표시",
+        "reject": "거부",
+        "effectiveNote": "수정 사항에 효력을 발생시키면 그 변경 사항이 투자 기회에 적용되고 새 계약 버전이 현재 버전이 됩니다. 거부하면 아무것도 적용되지 않습니다."
+      },
+      "failClose": {
+        "title": "마감 실패 처리",
+        "copy": "실패 마감은 아직 예약된 모든 약정을 원래의 Credit 로트(lot)로 되돌리고 투자 기회를 실패로 표시합니다. 조달이 마감되지 않을 때 사용하세요.",
+        "reason": "사유",
+        "button": "투자 기회 실패 마감",
+        "note": "실패 마감된 투자 기회는 다시 열 수 없습니다. 시간별 스윕(sweeper)이 마감일이 지났고 목표가 충족되지 않은 조달에 대해 이를 자동으로 수행합니다."
+      },
+      "distributions": {
+        "position": "포지션",
+        "choosePosition": "포지션 선택",
+        "amount": "분배 금액(USD)",
+        "submit": "분배 요청",
+        "empty": "이 투자 기회에 대한 포지션이 아직 없습니다.",
+        "required": "포지션을 선택하고 유효한 금액을 입력하세요.",
+        "queued": "분배가 대기열에 등록되었습니다. Credit이 이동하기 전에 두 번째 관리자가 자금 승인(Money Approvals)에서 승인해야 합니다.",
+        "dualApprovalNote": "분배에는 두 번째 관리자의 승인이 필요합니다. 그때까지는 아무것도 적립되지 않으며, 총액은 투자 기회 조달 자금을 초과할 수 없습니다."
+      },
+      "escrow": {
+        "title": "파트너 에스크로 확인",
+        "copy": "포지션에 약정된 자금이 에스크로로 보관되고 있음을 파트너가 확인했음을 기록하세요. 마감 시 이 항목은 의도적으로 보류 상태로 남습니다. 명시적인 파트너 입력만이 이를 확인합니다.",
+        "position": "포지션",
+        "choosePosition": "포지션 선택",
+        "partnerRefLabel": "파트너 참조",
+        "partnerRefPlaceholder": "파트너 확인 참조",
+        "noteLabel": "메모",
+        "confirm": "에스크로 확인",
+        "confirmed": "이 약정에 대한 에스크로가 확인되었습니다.",
+        "partnerRefRequired": "파트너 참조가 필요합니다."
+      }
+    },
+    "application": {
+      "agreementAccepted": "계약 버전이 수락되고 기록되었습니다.",
+      "choose": {
+        "title": "신청할 투자 기회 선택"
+      },
+      "currentStatus": "신청 상태: {{status}}",
+      "draftSaved": "초안이 저장되었습니다. 언제든지 돌아와서 이어서 작성할 수 있습니다.",
+      "error": {
+        "acceptFailed": "계약을 수락할 수 없습니다.",
+        "loadFailed": "신청서를 불러올 수 없습니다.",
+        "saveFailed": "초안을 저장할 수 없습니다.",
+        "saveFirst": "제출하기 전에 초안을 저장하세요.",
+        "submitFailed": "신청서를 제출할 수 없습니다.",
+        "withdrawFailed": "신청서를 철회할 수 없습니다."
+      },
+      "intro": "자격 있는 OxSteed Credit을 법인 투자 기회에 투자하기 위해 신청하세요. 아래 각 섹션은 별개입니다. 신원과 권한은 검토자가 확인하고, 자격 요건은 본인의 진술이며, 계약 수락은 별도로 기록됩니다.",
+      "noApplicationYet": "이 투자 기회에 대한 신청서가 아직 없습니다. 초안을 저장하여 신청을 시작하세요.",
+      "noBlockNotice": "신청해도 계정의 다른 어떤 것도 변경되지 않습니다. 신청이 열려 있는 동안에도 도움 요청, 음식 주문, 메시지 전송 및 모든 일반 고객 기능을 계속 사용할 수 있습니다.",
+      "saveDraft": "초안 저장",
+      "sections": {
+        "agreement": {
+          "acceptButton": "이 계약 버전 수락",
+          "acceptedAt": "{{date}}에 계약을 수락했습니다.",
+          "hash": "콘텐츠 지문(SHA-256)",
+          "hint": "수락은 여기에 표시된 정확한 계약 버전에 대해 다른 섹션과 별도로 기록됩니다.",
+          "none": "이 투자 기회에 대해 아직 게시된 계약 버전이 없습니다.",
+          "notAccepted": "계약이 아직 수락되지 않았습니다.",
+          "title": "5. 계약 수락",
+          "version": "계약 버전"
+        },
+        "documents": {
+          "hint": "신청자로서 볼 수 있는 문서. 접근 권한은 투자자별, 투자 기회별로 부여됩니다.",
+          "title": "4. 기밀 문서 접근"
+        },
+        "eligibility": {
+          "actingAs": "투자 주체",
+          "actingAsOrganization": "조직의 권한 있는 대표자로서",
+          "actingAsSelf": "본인으로서",
+          "adult": "본인은 만 18세 이상입니다.",
+          "creditOnlyAck": "본인은 투자가 자격 있는 OxSteed Credit으로만 이루어지며, 카드, 은행 또는 현금 결제가 사용되지 않음을 이해합니다.",
+          "hint": "자격 요건에 대한 본인의 진술. 약정 시점과 마감 시점에 다시 확인됩니다.",
+          "organizationName": "조직 이름",
+          "riskAck": "본인은 투자에는 약정 금액의 손실 가능성을 포함한 위험이 수반되며, 어떤 수익도 보장되지 않음을 이해합니다.",
+          "title": "2. 참여 자격",
+          "usResident": "본인은 미국 거주자입니다."
+        },
+        "identity": {
+          "authorityVerified": "조직 권한 확인됨",
+          "hint": "이는 검토자의 확인 결과입니다. 검토자는 귀하의 신원과, 조직을 대신하는 경우 그 조직을 대행할 권한을 확인합니다. 이 양식에서는 어떤 것도 결정되지 않습니다.",
+          "identityVerified": "신원 확인됨",
+          "note": "추가 정보가 필요하면 검토자가 메모와 함께 신청서를 반려하며, 귀하는 이를 업데이트할 수 있습니다.",
+          "title": "1. 신원 및 조직 권한"
+        },
+        "requirements": {
+          "ack": "본인은 이 투자 기회의 요건을 읽었으며 이를 충족합니다.",
+          "hint": "이 투자 기회의 요건. 신청하기 전에 읽었음을 확인하세요.",
+          "title": "3. 투자 기회별 요건"
+        }
+      },
+      "status": {
+        "approved": "승인됨",
+        "declined": "거절됨",
+        "draft": "초안",
+        "needsInformation": "추가 정보 필요",
+        "submitted": "제출됨",
+        "underReview": "검토 중",
+        "withdrawn": "철회됨"
+      },
+      "submit": "신청서 제출",
+      "submitted": "신청서가 제출되었습니다.",
+      "title": "투자자 접근 요청",
+      "withdraw": "신청 철회",
+      "withdrawn": "신청서가 철회되었습니다."
+    },
+    "commit": {
+      "amount": {
+        "aboveEligible": "금액이 귀하의 자격 있는 Credit {{eligible}}를 초과합니다.",
+        "belowMinimum": "금액이 최소 출자액 {{minimum}}보다 적습니다.",
+        "hint": "예약할 자격 있는 Credit 금액을 입력하세요. 최소 출자액 이상이어야 하며 자격 있는 잔액을 초과할 수 없습니다.",
+        "invalid": "유효한 금액을 입력하세요. 예: 250.00.",
+        "label": "미국 달러 금액(최소 {{minimum}})",
+        "riskAck": "본인은 이 투자에는 약정 금액의 손실 가능성을 포함한 위험이 수반되며, 어떤 수익도 보장되지 않음을 이해합니다.",
+        "riskRequired": "계속하기 전에 위험 고지를 확인하세요.",
+        "title": "금액"
+      },
+      "backButton": "금액으로 돌아가기",
+      "confirmButton": "투자 약정 확인",
+      "eligibleBalance": "사용 가능한 자격 있는 Credit: {{amount}}",
+      "error": {
+        "confirmFailed": "약정을 기록할 수 없습니다.",
+        "loadFailed": "약정 페이지를 불러올 수 없습니다."
+      },
+      "gateOff": "투자 약정을 아직 이용할 수 없습니다. 약정은 법률 자문과 정산 파트너의 승인 후, 승인된 파일럿에 대해서만 열립니다. 투자 기회를 검토하고 신청하는 것은 계속할 수 있습니다.",
+      "intro": "이 투자 기회를 위해 자격 있는 OxSteed Credit을 예약하세요. 약정은 투자 기회가 마감될 때까지 보류 상태로 유지됩니다. 확인하기 전에 아래 모든 항목을 검토하세요.",
+      "noApprovedApplication": "약정하려면 이 투자 기회에 대한 승인된 참여 신청이 필요합니다.",
+      "receipt": {
+        "hint": "보류 중인 약정이 아래에 기록되어 있습니다. 투자 기회가 마감될 때만 완료됩니다.",
+        "replayed": "이 확인은 이미 기록되었습니다. 중복 약정이 만들어지지 않았습니다.",
+        "title": "약정이 기록되었습니다"
+      },
+      "review": {
+        "agreementVersion": "수락한 계약 버전",
+        "agreementVersionValue": "버전 {{version}}(SHA-256 {{hash}}...)",
+        "amount": "자격 있는 Credit 금액",
+        "cancellation": "취소",
+        "cancellationTerms": "예약된 약정은 아직 예약 상태인 동안 취소할 수 있습니다. 취소하면 예약된 Credit은 원래의 잔액 분류 및 제한으로 되돌려지고, 약정은 취소된 것으로 기록됩니다. 완료된 약정은 취소할 수 없습니다.",
+        "fees": "수수료",
+        "feesNote": "이 빌드에서는 투자자 수수료가 부과되지 않습니다. 중개기관 수수료 일정이 정해지지 않았으므로 위 금액에 수수료가 추가되지 않습니다.",
+        "hint": "모든 항목을 확인하세요. 확인하기 전까지는 어떤 것도 확정되지 않습니다.",
+        "incomplete": "일부 검토 항목이 누락되었습니다. 돌아가서 약정 상세 정보를 완성하세요.",
+        "noFees": "수수료 없음.",
+        "referenceValue": "금액 참조 가치",
+        "referenceValueNote": "금액 참조 가치는 예약 시점에 당시 유효한 Credit 참조 환율로 정해집니다. 확인 후 확인 영수증에 표시됩니다.",
+        "rights": "귀하의 권리",
+        "rightsSummary": "권리는 계약 버전 {{version}}(SHA-256 {{hash}})의 적용을 받습니다. 계약 전문이 지배 문서입니다.",
+        "rightsSummaryFallback": "권리는 약정에 기록된 지배 계약 버전의 적용을 받습니다.",
+        "risk": "위험",
+        "riskNote": "투자에는 약정 금액의 손실 가능성을 포함한 위험이 수반됩니다. 어떤 수익도 보장되지 않으며 분배도 약속되지 않습니다.",
+        "status": "상태",
+        "statusNote": "이는 보류 중인 약정이며 완료된 투자가 아닙니다. Credit은 예약되어 있으며 약정은 투자 기회가 마감될 때만 완료됩니다.",
+        "statusPending": "보류 중인 약정",
+        "title": "약정 검토",
+        "valuationRule": "평가 규칙",
+        "valuationRuleFallback": "수익 공유. 정확한 규칙은 지배 계약에 있습니다."
+      },
+      "reviewButton": "약정 검토",
+      "title": "투자 약정하기"
+    },
+    "common": {
+      "country": {
+        "usOnly": "미국 전용"
+      },
+      "loading": "투자를 불러오는 중입니다.",
+      "notAvailable": "OxSteed Invest를 지금 이용할 수 없습니다. 나중에 다시 시도해 주세요.",
+      "notSet": "설정되지 않음",
+      "notYet": "아직 없음",
+      "retry": "다시 시도",
+      "riskNotice": "투자에는 약정 금액의 손실 가능성을 포함한 위험이 수반됩니다. 어떤 수익도 보장되지 않으며 분배도 약속되지 않습니다.",
+      "status": {
+        "approved": "승인됨",
+        "cancelled": "취소됨",
+        "closed": "마감됨",
+        "closing": "마감 중",
+        "draft": "초안",
+        "paused": "일시 중지됨",
+        "published": "게시됨",
+        "submitted": "제출됨",
+        "underReview": "검토 중",
+        "unsuccessful": "실패",
+        "withdrawn": "철회됨"
+      },
+      "structure": {
+        "revenueShare": "수익 공유"
+      },
+      "yes": "예"
+    },
+    "detail": {
+      "actions": {
+        "apply": "투자자 접근 요청",
+        "commit": "약정하기",
+        "viewApplication": "내 신청 보기"
+      },
+      "answers": {
+        "hint": "각 답변에는 출처가 표시되어 있습니다. 법인이 제공한 자료는 법인 자체의 진술입니다. 확인된 자료는 투자 기록을 바탕으로 계산된 것입니다.",
+        "title": "이 투자 기회에 대하여",
+        "q": {
+          "what": "이 투자 기회는 무엇인가요?",
+          "who": "누가 조달하나요?",
+          "howMuch": "얼마를 조달하나요?",
+          "returnOffered": "어떤 수익이 제공되나요?",
+          "useOfProceeds": "자금은 무엇에 사용되나요?",
+          "risks": "위험은 무엇인가요?",
+          "whenCloses": "언제 마감되나요?",
+          "agreement": "어떤 계약이 적용되나요?"
+        },
+        "a": {
+          "notProvided": "제공되지 않음.",
+          "whoNamedLocation": "{{name}}({{location}})",
+          "whoUnnamed": "법인 사업 {{businessId}}",
+          "legalDetails": "법적 상세 정보: {{details}}",
+          "ownership": "소유권: {{ownership}}",
+          "howMuch": "목표 {{target}}, 최소 {{minimum}}. 지금까지 예약된 약정: 투자자 {{count}}명으로부터 {{reserved}}. 예약된 약정은 보류 중이며 완료된 자금 조달이 아닙니다.",
+          "returnDefault": "수익 공유. 정확한 규칙은 지배 계약에 있습니다.",
+          "risksDefault": "위험은 지배 계약에 기재되어 있습니다. 투자에는 약정 금액의 손실 가능성을 포함한 위험이 수반됩니다. 어떤 수익도 보장되지 않습니다.",
+          "whenCloses": "마감일 {{date}}. 상태: {{status}}. 마감은 전부 아니면 전무 방식입니다. 목표 금액, 마감일, 승인된 마감 조건이 모두 충족되어야 합니다.",
+          "agreementVersion": "계약 버전 {{versionId}}. 약정 시점에 수락한 정확한 버전이 약정에 적용됩니다.",
+          "agreementNone": "아직 게시된 계약 버전이 없습니다."
+        }
+      },
+      "applicationStatus": "이 투자 기회에 대한 귀하의 신청은 {{status}}입니다.",
+      "backToDirectory": "모든 투자로 돌아가기",
+      "documents": {
+        "confidential": "기밀",
+        "empty": {
+          "copy": "지금 이 투자 기회에 대해 볼 수 있는 문서가 없습니다.",
+          "title": "이용 가능한 문서 없음"
+        },
+        "hint": "볼 권한이 있는 문서만 표시됩니다. 기밀 문서는 이 투자 기회의 신청자와 투자자에게만 표시됩니다.",
+        "title": "문서",
+        "visibility": {
+          "applicants": "신청자",
+          "committed": "약정이 있는 투자자",
+          "public": "공개",
+          "reviewers": "검토자"
+        }
+      },
+      "error": {
+        "loadFailed": "이 투자 기회를 불러올 수 없습니다."
+      },
+      "exit": {
+        "cancellation": "예약된 약정은 아직 예약 상태인 동안 취소할 수 있습니다. 취소하면 예약된 Credit은 원래의 잔액 분류 및 제한으로 되돌려지고, 약정은 취소된 것으로 기록됩니다. 완료된 약정은 취소할 수 없습니다.",
+        "distributions": "분배는 약속되지 않습니다. 법인이 지급하는 경우, 분배금은 추적 가능한 기록과 함께 승인된 정산 절차를 통해 Credit으로 다시 적립됩니다. 분배, 현금 상환 가능성 또는 원금 보호에 대한 약속은 없습니다.",
+        "hint": "약정이 어떻게 종료될 수 있는지, 그리고 Credit에 어떤 일이 일어나는지.",
+        "title": "취소, 양도 및 종료",
+        "transfer": "약정은 다른 사람에게 양도할 수 없습니다. 마감 이후의 종료는 지배 계약의 조건에 따릅니다."
+      },
+      "funding": {
+        "completed": "완료된 자금 조달",
+        "pendingNote": "보류 중인 약정은 Credit의 예약입니다. 완료된 자금 조달이 아니며 투자 기회가 마감될 때만 완료됩니다.",
+        "reserved": "보류 중인 약정",
+        "title": "지금까지의 자금 조달"
+      },
+      "provenance": {
+        "checked": "출처: 투자 기록과 대조하여 확인됨",
+        "entityProvided": "출처: 법인이 제공함"
+      },
+      "qa": {
+        "askButton": "질문하기",
+        "askFailed": "질문을 보낼 수 없습니다.",
+        "askLabel": "법인에 질문하기",
+        "asked": "질문이 전송되었습니다.",
+        "empty": {
+          "copy": "이 투자 기회에 대해 아직 질문이 없습니다.",
+          "title": "아직 질문이 없습니다"
+        },
+        "hint": "이 투자 기회의 투자자들의 질문과 법인의 답변.",
+        "notAvailable": "질문과 답변은 이 투자 기회의 투자자에게 표시됩니다.",
+        "questionRequired": "먼저 질문을 작성하세요.",
+        "title": "질문과 답변",
+        "unanswered": "법인의 답변을 기다리는 중입니다."
+      },
+      "verification": {
+        "notVerifiedTitle": "OxSteed가 확인하지 않음",
+        "verifiedTitle": "OxSteed가 확인한 사항",
+        "noteReviewed": "OxSteed는 기재된 항목을 검토했습니다. 문서의 확인은 어떤 수익도 보장하지 않으며, 투자가 안전하다는 의미도 아닙니다.",
+        "noteNotVerified": "이 투자 기회의 어떤 부분도 아직 OxSteed가 확인하지 않았습니다. 아래의 법인이 제공한 자료는 법인 자체의 진술이며 OxSteed의 조사 결과가 아닙니다."
+      }
+    },
+    "directory": {
+      "card": {
+        "committed": "보류 중인 약정에 {{reserved}}, 완료된 자금 조달에 {{completed}}.",
+        "deadline": "자금 조달 마감일",
+        "minimum": "최소 출자액",
+        "progress": "지금까지의 약정으로 자금 조달 목표의 {{percent}}%가 충당되었습니다.",
+        "structure": "투자 구조",
+        "target": "자금 조달 목표",
+        "view": "투자 기회 보기"
+      },
+      "empty": {
+        "copy": "현재 게시된 투자 기회가 없습니다. 나중에 다시 확인해 주세요.",
+        "title": "지금은 투자 기회가 없습니다"
+      },
+      "entityUnknown": "법인 이름이 제공되지 않음",
+      "error": {
+        "loadFailed": "투자 디렉터리를 불러올 수 없습니다."
+      },
+      "intro": "자격 있는 법인으로부터, 자격 있는 OxSteed Credit으로 자금을 조달하는 투자 기회. 투자 기회는 게시 또는 마감 순서로 표시됩니다. OxSteed는 투자를 순위를 매기거나 추천하지 않습니다.",
+      "myInvestments": "내 투자",
+      "participation": {
+        "creditOnly": "출자는 자격 있는 OxSteed Credit으로만 이루어집니다. 카드, 은행 또는 현금 결제는 사용되지 않습니다.",
+        "gateOff": "약정은 아직 열려 있지 않습니다. 법률 자문과 정산 파트너의 승인 후, 승인된 파일럿에 대해서만 열립니다. 투자 기회를 검토하고 신청하는 것은 계속할 수 있습니다.",
+        "gateOn": "약정은 승인된 참여자에게 열려 있습니다. 약정하려면 승인된 신청이 필요합니다.",
+        "pending": "약정은 투자 기회가 마감될 때까지 보류 상태로 유지됩니다. 마감은 전부 아니면 전무 방식입니다. 목표 금액, 마감일, 승인된 마감 조건이 모두 충족되어야 합니다.",
+        "structure": "각 투자 기회는 미국 법인에 대한 수익 공유 투자입니다.",
+        "title": "참여 방법"
+      },
+      "requestAccess": "투자자 접근 요청",
+      "sort": {
+        "closingDate": "마감일",
+        "label": "정렬 기준",
+        "publicationDate": "게시일"
+      },
+      "title": "투자 살펴보기"
+    },
+    "my": {
+      "agreementVersion": "계약 버전 {{version}}",
+      "agreements": {
+        "empty": {
+          "copy": "아직 수락한 계약 버전이 없습니다.",
+          "title": "계약 없음"
+        },
+        "hint": "귀하가 수락한 정확한 계약 버전과 그 콘텐츠 지문.",
+        "title": "계약 및 명세서"
+      },
+      "applications": {
+        "empty": {
+          "copy": "아직 투자를 신청하지 않았습니다.",
+          "title": "신청 없음"
+        },
+        "title": "신청",
+        "view": "신청 보기"
+      },
+      "cancelled": {
+        "empty": {
+          "copy": "취소되었거나 실패한 약정이 없습니다.",
+          "title": "취소된 약정 없음"
+        },
+        "hint": "취소되었거나 마감 시 완료되지 않은 약정. Credit은 원래 잔액으로 되돌려졌습니다.",
+        "title": "취소 및 실패한 약정"
+      },
+      "cancelledNotice": "약정이 취소되었고 예약된 Credit이 원래 잔액으로 되돌려졌습니다.",
+      "completed": {
+        "empty": {
+          "copy": "아직 완료된 투자가 없습니다.",
+          "title": "완료된 투자 없음"
+        },
+        "hint": "마감 시 완료된 약정.",
+        "status": "완료됨",
+        "title": "완료된 투자"
+      },
+      "distributions": {
+        "empty": {
+          "copy": "아직 적립된 분배금이 없습니다.",
+          "title": "분배금 없음"
+        },
+        "hint": "Credit으로 되돌려 적립된 가치. 분배금은 약속되지 않으며 어떤 수익도 보장되지 않습니다.",
+        "title": "분배금 및 조정"
+      },
+      "eligibleBalance": "사용 가능한 자격 있는 Credit: {{amount}}",
+      "error": {
+        "cancelFailed": "약정을 취소할 수 없습니다.",
+        "loadFailed": "투자 내역을 불러올 수 없습니다.",
+        "reconfirmFailed": "수정 사항을 재확인할 수 없습니다."
+      },
+      "intro": "귀하의 보류 중인 약정, 완료된 투자, 취소된 약정, 법인 업데이트, 분배금, 계약 및 지원 요청. 표시된 금액은 약정 또는 분배된 금액입니다. 시장 가치는 표시되지 않습니다.",
+      "pending": {
+        "cancel": "약정 취소",
+        "empty": {
+          "copy": "현재 예약된 약정이 없습니다.",
+          "title": "보류 중인 약정 없음"
+        },
+        "hint": "예약된 Credit. 이는 완료된 투자가 아닙니다.",
+        "status": "보류 중",
+        "title": "보류 중인 약정"
+      },
+      "reconfirmation": {
+        "button": "재확인",
+        "hint": "귀하의 투자 기회 중 하나에 대해 중대한 변경이 제안되었습니다. 재확인하면 아직 예약 상태인 약정에 대해 새 계약 버전을 수락하게 됩니다.",
+        "item": "중대한 변경에 귀하의 재확인이 필요합니다.",
+        "title": "재확인 필요"
+      },
+      "reconfirmed": "수정 사항이 새 계약 버전에 대해 재확인되었습니다.",
+      "support": {
+        "category": "카테고리",
+        "categoryAgreement": "계약",
+        "categoryComplaint": "불만",
+        "categoryDistribution": "분배",
+        "categoryInvestment": "투자 질문",
+        "details": "상세 내용",
+        "empty": {
+          "copy": "아직 투자 지원 요청을 보내지 않았습니다.",
+          "title": "지원 요청 없음"
+        },
+        "failed": "지원 요청을 보낼 수 없습니다.",
+        "hint": "투자에 대해 질문하거나 불만을 제기하세요. 불만은 높은 우선순위로 처리됩니다.",
+        "required": "먼저 제목과 상세 내용을 추가하세요.",
+        "sent": "지원 요청이 전송되었습니다.",
+        "subject": "제목",
+        "submit": "지원 요청 보내기",
+        "ticket": "티켓 {{number}} - {{status}}",
+        "title": "지원 요청"
+      },
+      "suspendedNotice": "귀하의 계정이 정지되었습니다. 투자 기록은 읽기 전용으로 표시됩니다. 귀하의 소유권, 명세서 및 의무는 그대로 유지됩니다. 쓰기는 이용할 수 없습니다.",
+      "title": "내 투자",
+      "updates": {
+        "empty": {
+          "copy": "현재 귀하의 투자에 대한 법인 업데이트가 없습니다.",
+          "title": "업데이트 없음"
+        },
+        "hint": "귀하가 투자한 법인이 게시한 업데이트. 놓친 업데이트는 연체로 계속 표시됩니다.",
+        "overdue": "연체",
+        "title": "법인 업데이트"
+      }
+    }
   }
 }
