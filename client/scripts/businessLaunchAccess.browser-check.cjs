@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const fs = require('node:fs');
+const postcss = require('postcss');
+const tailwind = require('@tailwindcss/postcss');
 const { build } = require('esbuild');
 const { chromium } = require('playwright-core');
 
@@ -38,6 +41,14 @@ test('an Owner application can open linked Business Launch intake and show its i
       }));
     } }],
   });
+  // Real intake layout is scoped through CSS; an unstyled fixture leaves
+  // the sticky services sidebar in normal flow. Keep synthetic API mocks
+  // but exercise the actual page styles through the linked launch route.
+  const indexPath = path.join(root, 'src/index.css');
+  const index = fs.readFileSync(indexPath, 'utf8').replace('@import "tailwindcss";',
+    '@import "tailwindcss" source(none);\n@source "./pages/ConsultingIntakePage.jsx";\n@source "./pages/Settings/ApplicationsPage.jsx";\n@source "./components";');
+  const theme = (await postcss([tailwind({ base: root, optimize: false })]).process(index, { from: indexPath })).css;
+  const intakeCss = [theme,'body{margin:0}', ...['src/styles/ConsultingExperience.css','src/pages/ConsultingIntakePage.css'].map(file => fs.readFileSync(path.join(root, file),'utf8'))].join('\n');
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
   try {
     const page = await browser.newPage();
@@ -51,6 +62,7 @@ test('an Owner application can open linked Business Launch intake and show its i
       const { pathname } = new URL(route.request().url());
       const method = route.request().method();
       if (pathname === '/fixture.js') return route.fulfill({ contentType: 'text/javascript', body: bundle.outputFiles[0].text });
+      if (pathname === '/fixture.css') return route.fulfill({ contentType: 'text/css', body: intakeCss });
       if (pathname === '/api/me/access') return route.fulfill({ json: { accountId: 'applicant', access: { personal: ['customer'] } } });
       if (pathname === '/api/me/access-policies') return route.fulfill({ json: { policies: [{
         capability: 'business.own', applicantMayRequest: true, subjectTypes: ['business_proposal', 'business'], form: { fields: [] },
@@ -85,7 +97,7 @@ test('an Owner application can open linked Business Launch intake and show its i
         application.businessLaunch = { status: 'pending' };
         return route.fulfill({ status: 201, json: { requestId: 'fixture-launch' } });
       }
-      return route.fulfill({ contentType: 'text/html', body: '<div id="root"></div><script defer src="/fixture.js"></script>' });
+      return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture.css"></head><body><div id="root"></div><script defer src="/fixture.js"></script></body></html>' });
     });
 
     // The applyable list no longer has a visible Apply button on this page;
@@ -115,6 +127,7 @@ test('an Owner application can open linked Business Launch intake and show its i
     await next.click();
     const packages = require('../src/locales/en.json').consulting.intake.packageDetails;
     await page.getByRole('heading', { name: packages.launch.name }).click();
+    assert.equal(await page.locator('[name=package_selected][value=launch]').isChecked(),true);
     await next.click();
     const submit = require('../src/locales/en.json').consulting.intake.buttons.submit;
     await page.getByRole('button', { name: submit, exact: true }).click();
