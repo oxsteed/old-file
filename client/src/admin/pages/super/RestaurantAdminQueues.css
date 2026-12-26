@@ -1,0 +1,33 @@
+/* Only converted admin page bodies and their own dialogs. No shell rules. */
+.admin-restaurant-queues { min-width:0; padding:clamp(.8rem,2vw,1.4rem); max-width:100%; overflow-wrap:anywhere; color:var(--food-ink); }
+.admin-restaurant-queues .admin-experience-muted { overflow-wrap:anywhere; }
+.admin-restaurant-queues :is(button,input:not([type=checkbox]):not([type=radio]),select,textarea) { min-height:44px; max-width:100%; }
+.admin-restaurant-queues button { min-width:44px; }
+.admin-restaurant-queues :is(button,input,select,textarea):focus-visible { outline:2px solid var(--food-accent-text); outline-offset:3px; }
+.admin-restaurant-queues button[aria-pressed=true] { border:1px solid var(--food-brand); background:var(--food-accent-bg); color:var(--food-accent-text); }
+.admin-restaurant-queues .admin-queue-filters { padding:.45rem 0 .8rem; border-block-end:1px solid var(--food-border); }
+.admin-restaurant-queues .admin-queue-row { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.65rem 1rem; padding:var(--food-admin-pad); }
+.admin-restaurant-queues .admin-queue-row > div { min-width:0; }
+.admin-restaurant-queues .admin-queue-row > div:last-child { flex-wrap:wrap; }
+.admin-restaurant-queues .admin-queue-identity { font-weight:700; font-size:1rem; color:var(--food-ink); overflow-wrap:anywhere; margin:0 0 .25rem; }
+.admin-restaurant-queues .admin-queue-row .admin-experience-amount { color:var(--food-ink); font-size:1.25rem; display:inline-block; margin-block:.4rem; }
+.admin-restaurant-queues :is(.admin-payrun-row,.admin-queue-record) { overflow-wrap:anywhere; }
+.admin-restaurant-queues .admin-payrun-row > div:first-child > div { min-width:0; }
+.admin-restaurant-queues .admin-queue-dialog { max-height:calc(100dvh - 2rem); overflow:auto; overscroll-behavior:contain; }
+.admin-credit-queue .admin-credit-header { display:block; }
+.admin-credit-queue .admin-credit-metrics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:var(--food-admin-gap); min-width:0; }
+.admin-credit-queue .admin-credit-metrics > div { min-width:0; overflow-wrap:anywhere; }
+.admin-credit-queue .admin-credit-metrics > div p { margin-block:.35rem; }
+.admin-credit-queue .admin-credit-workspace { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); gap:var(--food-admin-gap); min-width:0; }
+.admin-credit-queue .admin-credit-subgrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--food-admin-gap); }
+.admin-credit-queue .admin-experience-table-wrap { max-width:100%; }
+.admin-credit-queue .admin-credit-wallet-table { min-width:660px; }
+.admin-credit-queue .admin-credit-wallet-select { display:block; font-weight:700; text-align:start; color:var(--food-ink); background:transparent; cursor:pointer; border:0; padding:.35rem 0; text-decoration:underline; overflow-wrap:anywhere; }
+.admin-credit-queue .admin-experience-panel { overflow-wrap:anywhere; }
+.admin-credit-queue .admin-experience-table td { overflow-wrap:normal; }
+@media(max-width:1220px) { .admin-credit-queue .admin-credit-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); } .admin-credit-queue .admin-credit-workspace { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:750px) { .admin-credit-queue .admin-credit-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); } .admin-credit-queue .admin-credit-subgrid { grid-template-columns:minmax(0,1fr); } .admin-restaurant-queues .admin-queue-row { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:350px) { .admin-credit-queue .admin-credit-metrics { grid-template-columns:minmax(0,1fr); } }
+
+.admin-credit-queue .flex.shrink-0 { flex-wrap:wrap; max-width:100%; min-width:0; }
+.admin-credit-queue .admin-experience-metrics, .admin-credit-queue button { overflow-wrap:anywhere; }

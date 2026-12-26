@@ -50812,6 +50812,10 @@
     }
   },
   "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Enter a whole-number amount between 1 and {{max}} minor units.",
+    "refundFullPlaceholder": "Leave blank for full refund",
+    "refundMinorUnits": "(minor units, optional)",
+    "refundAmount": "Partial refund amount",
     "notProvided": "Not provided",
     "notFound": "Order not found",
     "kicker": "Food order",
@@ -52978,6 +52982,26 @@
     "showing": "Showing {{from}} to {{to}} of {{total}}"
   },
   "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Shared",
+      "runner": "Runner",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurant"
+    },
+    "statusLabels": {
+      "escalated": "Escalated",
+      "reopened": "Reopened",
+      "closed": "Closed",
+      "resolved": "Resolved",
+      "resolution_offered": "Resolution offered",
+      "investigating": "Investigating",
+      "awaiting_oxsteed": "Awaiting OxSteed",
+      "awaiting_customer": "Awaiting customer",
+      "awaiting_restaurant": "Awaiting restaurant",
+      "new": "New"
+    },
+    "ownerLabel": "Owner",
+    "statusLabel": "Status",
     "title": "Restaurant support cases",
     "subtitle": "Cases filed by restaurant customers, worked by restaurants and OxSteed.",
     "allStatuses": "All statuses",
@@ -52988,12 +53012,14 @@
     "restaurant": "Restaurant {{id}}"
   },
   "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Enter a positive whole-number amount in minor units.",
+    "resolutionQueued": "Resolution queued for a second administrator. No funds have moved.",
     "backToQueue": "Back to support queue",
     "loadFailed": "Failed to load this support case.",
     "empty": "Support case not found.",
     "restaurant": "Restaurant {{id}}",
     "order": "Order {{id}}",
-    "offeredResolution": "Offered resolution: {{resolution}} ({{amount}} cents)",
+    "offeredResolution": "Offered resolution: {{resolution}} ({{amount}} minor units)",
     "replyTitle": "Reply as OxSteed",
     "replyNote": "This reply is sent as OxSteed, not as the restaurant.",
     "sendReply": "Send reply",
@@ -53005,7 +53031,7 @@
     "close": "Close",
     "reopen": "Reopen",
     "approvePlaceholder": "Approve a resolution",
-    "amountPlaceholder": "Amount in cents",
+    "amountPlaceholder": "Amount in minor units",
     "approve": "Approve resolution",
     "approveNote": "Approving a refund resolution still needs the customer to accept it before money moves.",
     "messagesTitle": "Messages",
@@ -53061,6 +53087,14 @@
     "confirmAction": "Are you sure?"
   },
   "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "dismissed": "Dismissed",
+      "resolved": "Resolved",
+      "open": "Open"
+    },
+    "statusLabel": "Status",
     "title": "Restaurant media flags",
     "subtitle": "Community flags on restaurant videos, with audited review and restore.",
     "restaurantIdPlaceholder": "Restaurant id",
@@ -53130,6 +53164,10 @@
     "deadLetter": "Dead-lettered {{when}}. Replay or resolve it."
   },
   "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} minor units; currency not recorded",
+    "customerRequired": "Enter a customer ID or email for the integrity check.",
+    "reconciliationScope": "Reconciliation covers the entire restaurant. Customer filters apply only to customer integrity checks and statements.",
+    "integrityConfirm": "This check may lock the selected customer’s wallet if integrity verification fails. Continue?",
     "title": "Restaurant wallet integrity",
     "subtitle": "Admin integrity and reconciliation reads for restaurant customer wallets, plus CSV statements.",
     "restaurantIdPlaceholder": "Restaurant id",

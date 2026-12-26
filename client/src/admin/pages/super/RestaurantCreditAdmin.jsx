@@ -14,6 +14,11 @@ import {
   Wallet,
   XCircle,
 } from 'lucide-react';
+import { adminMoney as money, adminCurrency, adminStatusTone } from './restaurantAdminMoney';
+import { useRestaurantQueueDialog } from './useRestaurantQueueDialog';
+import '../../../styles/FoodExperience.css';
+import '../../../styles/AdminRestaurantExperience.css';
+import './RestaurantAdminQueues.css';
 import adminApi from '../../../lib/adminApi';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import '../../lib/suggestDropdownAdmin.css';
@@ -32,18 +37,6 @@ function getErrorMessage(error, fallback, t) {
   return error?.response?.data?.message || error?.response?.data?.error || fallback || t('errors.generic');
 }
 
-function money(cents, currency = 'USD') {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'USD',
-      maximumFractionDigits: 2,
-    }).format((Number(cents) || 0) / 100);
-  } catch {
-    return `${((Number(cents) || 0) / 100).toFixed(2)} ${currency || 'USD'}`;
-  }
-}
-
 function dateTime(value, t) {
   return formatCreditDateTime(
     value,
@@ -55,28 +48,6 @@ function shortId(value) {
   if (!value) return '-';
   const text = String(value);
   return text.length > 14 ? `${text.slice(0, 8)}...${text.slice(-4)}` : text;
-}
-
-function statusTone(status) {
-  switch (status) {
-    case 'active':
-      return 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald';
-    case 'suspended':
-      return 'border-line-amber-500/65 bg-amber-500/10 text-fg-amber';
-    case 'closed':
-      return 'border-line-red-500/65 bg-red-500/10 text-fg-red';
-    case 'pending':
-      return 'border-line-sky-500/65 bg-sky-500/10 text-fg-sky';
-    case 'approved':
-      return 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald';
-    case 'revoked':
-      return 'border-line-red-500/65 bg-red-500/10 text-fg-red';
-    case 'cancelled':
-    case 'expired':
-      return 'border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 text-fg-gray dark:text-gray-400';
-    default:
-      return 'border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-fg-gray dark:text-gray-400';
-  }
 }
 
 const STATUS_LABEL_KEYS = {
@@ -95,7 +66,7 @@ function StatusBadge({ status }) {
   const { t } = useTranslation();
   const key = STATUS_LABEL_KEYS[String(status || 'unknown').toLowerCase()];
   return (
-    <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${statusTone(status)}`}>
+    <span className="admin-experience-status" data-tone={adminStatusTone(status)}>
       {key ? t(key) : String(status || 'unknown').replace(/_/g, ' ')}
     </span>
   );
@@ -103,7 +74,7 @@ function StatusBadge({ status }) {
 
 function MetricCard({ icon: Icon, label, value, hint, tone = 'text-fg-white' }) {
   return (
-    <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+    <div className="admin-experience-panel">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
@@ -143,6 +114,7 @@ function SectionHeader({ eyebrow, title, detail, action }) {
 
 function ConfirmDialog({ modal, busy, error, onChange, onClose, onConfirm }) {
   const { t } = useTranslation();
+  const dialogRef=useRestaurantQueueDialog(!!modal,onClose);
   if (!modal) return null;
   const needsReason = ['decline', 'release', 'status'].includes(modal.kind);
   const requiresReason = modal.kind === 'decline' || modal.kind === 'release' || (modal.kind === 'status' && modal.status === 'suspended');
@@ -151,8 +123,8 @@ function ConfirmDialog({ modal, busy, error, onChange, onClose, onConfirm }) {
   const canConfirm = !busy && (!requiresReason || modal.reason?.trim());
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="restaurant-credit-dialog-title">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] p-5 shadow-2xl sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="restaurant-credit-dialog-title" ref={dialogRef} tabIndex={-1}>
+      <div className="admin-experience-panel admin-queue-dialog w-full max-w-lg p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('adminRestaurantCreditConfirmAction')}</p>
@@ -163,6 +135,10 @@ function ConfirmDialog({ modal, busy, error, onChange, onClose, onConfirm }) {
           </button>
         </div>
         <p className="mt-3 text-sm leading-6 text-fg-gray dark:text-gray-400">{t('adminRestaurantCreditConfirmText')}</p>
+        <div className="admin-experience-detail-grid">
+          <div><p className="admin-experience-muted">{t('adminRestaurantCreditRestaurant')}</p><strong>{modal.request?.restaurantName || modal.wallet?.restaurantName || shortId(modal.request?.restaurantId || modal.wallet?.restaurantId)}</strong></div>
+          <div><p className="admin-experience-muted">{t(modal.wallet && !modal.hold ? 'adminRestaurantCreditLedgerBalance' : 'adminRestaurantCreditColAmount')}</p><strong><bdi>{money(modal.request?.amountCents ?? modal.hold?.amountCents ?? modal.wallet?.balanceCents, modal.request?.currencyCode || modal.hold?.currencyCode || modal.wallet?.currencyCode)}</bdi></strong></div>
+        </div>
 
         {isStatus && (
           <label className="mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -246,7 +222,7 @@ function CreditApprovalPanel({ restaurantId, restaurantName }) {
   useEffect(() => { loadApproval(); }, [loadApproval]);
 
   const needsReason = newStatus === 'revoked' || newStatus === 'suspended';
-  const canSubmit = !busy && (!needsReason || reason.trim().length > 0);
+  const canSubmit = !busy && !loading && !loadError && (!needsReason || reason.trim().length > 0);
 
   const submit = async () => {
     if (!canSubmit) {
@@ -288,7 +264,7 @@ function CreditApprovalPanel({ restaurantId, restaurantName }) {
       {loading ? (
         <div className="flex items-center justify-center py-6 text-fg-gray-muted"><Loader2 className="h-5 w-5 animate-spin text-fg-orange-muted" /></div>
       ) : loadError ? (
-        <p className="mt-3 text-sm text-fg-red">{loadError}</p>
+        <p role="alert" className="mt-3 text-sm text-fg-red">{loadError} <button type="button" className="admin-experience-control" onClick={loadApproval}>{t('common.retry')}</button></p>
       ) : approval && (
         <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
           <div><dt className="text-fg-gray-muted">{t('adminCreditApprovalStatusLabel')}</dt><dd className="mt-0.5 font-semibold text-gray-700 dark:text-gray-200">{approval.grandfathered ? t('adminCreditApprovalGrandfathered') : approval.status}</dd></div>
@@ -357,7 +333,7 @@ function WalletDetail({ detail, onStatus, onRelease }) {
         </div>
       </div>
 
-      <CreditApprovalPanel restaurantId={wallet.restaurantId} restaurantName={wallet.restaurantName} />
+      <CreditApprovalPanel key={wallet.restaurantId} restaurantId={wallet.restaurantId} restaurantName={wallet.restaurantName} />
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-3"><p className="text-xs text-fg-gray-muted">{t('adminRestaurantCreditLedgerBalance')}</p><p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{money(wallet.balanceCents, wallet.currencyCode)}</p></div>
@@ -388,7 +364,7 @@ function WalletDetail({ detail, onStatus, onRelease }) {
             {detail.holds.slice(0, 8).map((hold) => (
               <div key={hold.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3">
                 <div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={hold.status} /><span className="text-sm font-semibold text-gray-900 dark:text-white">{money(hold.amountCents, hold.currencyCode)}</span></div><p className="mt-1 text-xs text-fg-gray-muted">{hold.purpose || t('adminRestaurantCreditHoldPurpose')} · {dateTime(hold.createdAt, t)}</p></div>
-                {hold.status === 'active' && <button type="button" onClick={() => onRelease(hold)} className="rounded-lg border border-line-amber-500/75 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10">{t('adminRestaurantCreditReleaseHoldBtn')}</button>}
+                {hold.status === 'active' && <button type="button" onClick={() => onRelease(hold,wallet)} className="rounded-lg border border-line-amber-500/75 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10">{t('adminRestaurantCreditReleaseHoldBtn')}</button>}
               </div>
             ))}
           </div>
@@ -408,8 +384,8 @@ function WalletDetail({ detail, onStatus, onRelease }) {
 
       <HistorySection title={t('adminRestaurantCreditLedgerActivity')} count={detail.ledger?.length}>
         {!detail.ledger?.length ? <p className="text-sm text-fg-gray-muted">{t('adminRestaurantCreditNoLedger')}</p> : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-            <table className="min-w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColEntry')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColAmount')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColBalanceAfter')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColPosted')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+          <div className="admin-experience-table-wrap">
+            <table className="admin-experience-table"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColEntry')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColAmount')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColBalanceAfter')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColPosted')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">
               {detail.ledger.slice(0, 20).map((entry) => <tr key={entry.id} className="text-gray-700 dark:text-gray-300"><td className="px-3 py-2"><span className="font-semibold text-gray-900 dark:text-white">{entry.entryType}</span><span className="ml-2 text-fg-gray">#{entry.id}</span><p className="mt-1 max-w-[220px] truncate text-fg-gray-muted">{entry.description || t('adminRestaurantCreditNoDescription')}</p></td><td className="whitespace-nowrap px-3 py-2">{money(entry.amountCents, entry.currencyCode)}</td><td className="whitespace-nowrap px-3 py-2">{money(entry.balanceAfterCents, entry.currencyCode)}</td><td className="whitespace-nowrap px-3 py-2 text-fg-gray-muted">{dateTime(entry.createdAt, t)}</td></tr>)}
             </tbody></table>
           </div>
@@ -424,7 +400,7 @@ function WalletDetail({ detail, onStatus, onRelease }) {
 
       <HistorySection title={t('adminRestaurantCreditLinkedPayments')} count={detail.payments?.length}>
         {!detail.payments?.length ? <p className="text-sm text-fg-gray-muted">{t('adminRestaurantCreditNoPayments')}</p> : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800"><table className="min-w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColPayment')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColAmount')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColStatus')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColCreated')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{detail.payments.slice(0, 12).map((payment) => <tr key={payment.id} className="text-gray-700 dark:text-gray-300"><td className="px-3 py-2"><span className="font-semibold text-gray-900 dark:text-white">{payment.paymentType || t('adminRestaurantCreditPayment')}</span><p className="mt-1 text-fg-gray-muted">{payment.reference || payment.foodOrderId || `#${payment.id}`}</p></td><td className="whitespace-nowrap px-3 py-2">{money(payment.amountCents, payment.currencyCode || wallet.currencyCode)}</td><td className="px-3 py-2"><StatusBadge status={payment.status} /></td><td className="whitespace-nowrap px-3 py-2 text-fg-gray-muted">{dateTime(payment.createdAt, t)}</td></tr>)}</tbody></table></div>
+          <div className="admin-experience-table-wrap"><table className="admin-experience-table"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColPayment')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColAmount')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColStatus')}</th><th className="px-3 py-2 font-medium">{t('adminRestaurantCreditColCreated')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{detail.payments.slice(0, 12).map((payment) => <tr key={payment.id} className="text-gray-700 dark:text-gray-300"><td className="px-3 py-2"><span className="font-semibold text-gray-900 dark:text-white">{payment.paymentType || t('adminRestaurantCreditPayment')}</span><p className="mt-1 text-fg-gray-muted">{payment.reference || payment.foodOrderId || `#${payment.id}`}</p></td><td className="whitespace-nowrap px-3 py-2">{money(payment.amountCents, payment.currencyCode || wallet.currencyCode)}</td><td className="px-3 py-2"><StatusBadge status={payment.status} /></td><td className="whitespace-nowrap px-3 py-2 text-fg-gray-muted">{dateTime(payment.createdAt, t)}</td></tr>)}</tbody></table></div>
         )}
       </HistorySection>
     </div>
@@ -453,7 +429,8 @@ function ConversionPolicySection({ restaurants }) {
     setError('');
     try {
       const response = await adminApi.get('/admin/super/oxsteed-credit/restaurant-conversion-policies');
-      setPolicies(response.data?.policies || []);
+      if (!Array.isArray(response.data?.policies)) throw new Error(t('adminConversionPolicyLoadFailed'));
+      setPolicies(response.data.policies);
     } catch (err) {
       setError(getErrorMessage(err, t('adminConversionPolicyLoadFailed'), t));
     } finally {
@@ -466,6 +443,7 @@ function ConversionPolicySection({ restaurants }) {
   const policyByRestaurantId = new Map((policies || []).map((policy) => [String(policy.restaurantId), policy]));
 
   const togglePolicy = async (restaurant, allow) => {
+    if (loading || error) return;
     setBusyId(restaurant.id);
     setNotice('');
     setError('');
@@ -503,7 +481,7 @@ function ConversionPolicySection({ restaurants }) {
 
   return (
     <>
-    <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+    <section className="admin-experience-panel">
       <SectionHeader
         eyebrow={t('adminConversionPolicyEyebrow')}
         title={t('adminConversionPolicyTitle')}
@@ -518,12 +496,12 @@ function ConversionPolicySection({ restaurants }) {
       {error && <p className="mt-4 rounded-xl border border-line-red-500/65 bg-red-500/12 px-3 py-2 text-sm text-fg-red">{error}</p>}
       <div className="mt-5">
         {loading ? (
-          <div className="flex items-center justify-center py-12 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
-        ) : !restaurants.length ? (
+          <div role="status" className="flex items-center justify-center py-12 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
+        ) : error ? null : !restaurants.length ? (
           <EmptyState title={t('adminConversionPolicyEmpty')} />
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-            <table className="min-w-[560px] w-full text-left text-xs">
+          <div className="admin-experience-table-wrap">
+            <table className="admin-experience-table">
               <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
                 <tr>
                   <th className="px-3 py-3 font-medium">{t('adminConversionPolicyColRestaurant')}</th>
@@ -575,6 +553,9 @@ export default function RestaurantCreditAdmin() {
   // require a fresh admin step-up; the dialog below collects the code.
   const { dialog, requestDialog, resolveDialog } = useCreditDialog();
   const [data, setData] = useState(null);
+  const overviewSequence = useRef(0);
+  const detailSequence = useRef(0);
+  const [loadedScope,setLoadedScope] = useState(null);
   const [detail, setDetail] = useState(null);
   const [selectedAccountId, setSelectedAccountId] = useState(null);
   const [searchInput, setSearchInput] = useState('');
@@ -588,7 +569,9 @@ export default function RestaurantCreditAdmin() {
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
+  const scopeKey = JSON.stringify([filters.q,filters.status,filters.restaurantId,page]);
   const loadOverview = useCallback(async () => {
+    const sequence = ++overviewSequence.current;
     setLoading(true);
     setError('');
     try {
@@ -600,31 +583,42 @@ export default function RestaurantCreditAdmin() {
         ...(filters.restaurantId ? { restaurantId: filters.restaurantId } : {}),
       };
       const response = await adminApi.get('/admin/super/restaurant-credit/overview', { params });
+      if (sequence !== overviewSequence.current) return;
+      if (!Array.isArray(response.data?.wallets) || !response.data?.summary) throw new Error(t('adminRestaurantCreditLoadFailed'));
       setData(response.data);
+      setLoadedScope(scopeKey);
     } catch (err) {
+      if(sequence!==overviewSequence.current) return;
+      setLoadedScope(null);
       setError(getErrorMessage(err, t('adminRestaurantCreditLoadFailed'), t));
     } finally {
-      setLoading(false);
+      if(sequence===overviewSequence.current) setLoading(false);
     }
-  }, [filters.q, filters.restaurantId, filters.status, page, t]);
+  }, [filters.q, filters.restaurantId, filters.status, page, t, scopeKey]);
 
   const loadDetail = useCallback(async (accountId) => {
     if (!accountId) return;
+    const sequence = ++detailSequence.current;
     setDetailLoading(true);
+    setDetail(null);
     setDetailError('');
     try {
       const response = await adminApi.get(`/admin/super/restaurant-credit/wallets/${accountId}`);
+      if(sequence!==detailSequence.current) return;
+      if(String(response.data?.wallet?.accountId)!==String(accountId)) throw new Error(t('adminRestaurantCreditDetailFailed'));
       setDetail(response.data);
     } catch (err) {
+      if(sequence!==detailSequence.current) return;
       setDetail(null);
       setDetailError(getErrorMessage(err, t('adminRestaurantCreditDetailFailed'), t));
     } finally {
-      setDetailLoading(false);
+      if(sequence===detailSequence.current) setDetailLoading(false);
     }
   }, [t]);
 
-  useEffect(() => { loadOverview(); }, [loadOverview]);
-  useEffect(() => { if (selectedAccountId) loadDetail(selectedAccountId); }, [loadDetail, selectedAccountId]);
+  useEffect(() => { loadOverview(); return ()=>{ overviewSequence.current++; }; }, [loadOverview]);
+  useEffect(() => { if (selectedAccountId) loadDetail(selectedAccountId); return ()=>{ detailSequence.current++; }; }, [loadDetail, selectedAccountId]);
+  useEffect(()=>{detailSequence.current++;setSelectedAccountId(null);setDetail(null);setDetailLoading(false);setDetailError('');},[scopeKey]);
 
   const refresh = async () => {
     await loadOverview();
@@ -698,10 +692,12 @@ export default function RestaurantCreditAdmin() {
     }
   };
 
-  const summary = data?.summary || {};
-  const pagination = data?.pagination || { page: 1, totalPages: 1, total: 0 };
-  const wallets = data?.wallets || [];
-  const pendingRequests = data?.pendingRequests || [];
+  const ready = !loading && !error && loadedScope===scopeKey;
+  const scopedData = ready ? data : null;
+  const summary = scopedData?.summary || {};
+  const pagination = scopedData?.pagination || { page: 1, totalPages: 1, total: 0 };
+  const wallets = scopedData?.wallets || [];
+  const pendingRequests = scopedData?.pendingRequests || [];
 
   // Typeahead suggestions from the latest loaded wallet rows.
   const walletSuggestItems = useMemo(() => {
@@ -716,40 +712,44 @@ export default function RestaurantCreditAdmin() {
     }
     return items;
   }, [wallets]);
-  // The server reports only a distinct currency count, not the single code.
-  // When every wallet shares one currency, any wallet's code is authoritative;
-  // never assume USD for a non-USD book.
-  const singleWalletCurrency = wallets.find((wallet) => wallet.currencyCode)?.currencyCode;
-  const summaryCurrency = Number(summary.currencyCount || 0) > 1 ? 'MULTI' : (singleWalletCurrency || 'USD');
+  // The overview returns native grouped amounts, not an exchange-rate
+  // converted total. Show the scalar only for a genuinely single currency.
+  const breakdown = Array.isArray(summary.currencyBreakdown) ? summary.currencyBreakdown : [];
+  const summaryCurrency = Number(summary.currencyCount) > 1 ? 'MULTI' : Number(summary.currencyCount) === 1
+    ? adminCurrency(breakdown.length === 1 ? breakdown[0].currency : wallets.find(wallet => wallet.currencyCode)?.currencyCode) : null;
   const summaryMoney = (cents) => summaryCurrency === 'MULTI' ? t('adminRestaurantCreditMultiple') : money(cents, summaryCurrency);
 
   return (
-    <main className="mx-auto w-full max-w-[1600px] space-y-6 pb-10">
-      <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
+    <main className="food-experience food-experience--admin admin-restaurant-queues admin-credit-queue admin-experience-stack mx-auto w-full max-w-[1600px] pb-10">
+      <header className="admin-experience-panel admin-credit-header">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-3xl">
             <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-line-orange-500/65 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('adminOneTruthSuperAdmin')}</span><span className="inline-flex items-center gap-1.5 rounded-full border border-line-emerald-500/65 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-emerald"><ShieldCheck className="h-3.5 w-3.5" /> {t('adminRestaurantCreditAuditProtected')}</span></div>
-            <h1 className="mt-4 text-3xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-4xl">{t('adminRestaurantCreditTitle')}</h1>
+            <h1 className="admin-experience-heading mt-4">{t('adminRestaurantCreditTitle')}</h1>
             <p className="mt-3 text-sm leading-6 text-fg-gray dark:text-gray-400 sm:text-base">{t('adminRestaurantCreditSubtitle')}</p>
           </div>
           <button type="button" onClick={refresh} disabled={loading || detailLoading} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('adminRestaurantCreditRefreshData')}</button>
         </div>
       </header>
 
-      {error && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red"><span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4" />{error}</span><button type="button" onClick={loadOverview} className="rounded-lg border border-line-red-500/75 px-3 py-2 font-semibold hover:bg-red-500/10">{t('common.retry')}</button></div>}
+      {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red"><span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4" />{error}</span><button type="button" onClick={loadOverview} className="rounded-lg border border-line-red-500/75 px-3 py-2 font-semibold hover:bg-red-500/10">{t('common.retry')}</button></div>}
 
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <MetricCard icon={Wallet} label={t('adminRestaurantCreditWallets')} value={summary.totalWallets ?? '...'} hint={t('adminRestaurantCreditRestaurantsInScope', { count: summary.totalRestaurants || 0 })} />
-        <MetricCard icon={CreditCard} label={t('adminRestaurantCreditLedgerBalance')} value={summaryMoney(summary.totalBalanceCents)} hint={t('adminRestaurantCreditActiveWallets', { count: summary.activeWallets || 0 })} />
+      {loading && <p role="status" className="admin-experience-muted">{t('common.loading')}</p>}
+      <section className="admin-credit-metrics">
+        <MetricCard icon={Wallet} label={t('adminRestaurantCreditWallets')} value={summary.totalWallets ?? '...'} hint={t('adminRestaurantCreditRestaurantsInScope', { count: summary.totalRestaurants ?? "—" })} />
+        <MetricCard icon={CreditCard} label={t('adminRestaurantCreditLedgerBalance')} value={summaryMoney(summary.totalBalanceCents)} hint={t('adminRestaurantCreditActiveWallets', { count: summary.activeWallets ?? "—" })} />
         <MetricCard icon={CheckCircle2} label={t('adminRestaurantCreditAvailable')} value={summaryMoney(summary.totalAvailableCents)} hint={summaryCurrency === 'MULTI' ? t('adminRestaurantCreditMultipleCurrencies') : t('adminRestaurantCreditReservedAmount', { amount: summaryMoney(summary.totalReservedCents) })} tone="text-fg-emerald" />
         <MetricCard icon={Clock3} label={t('adminRestaurantCreditPendingLoads')} value={summary.pendingLoadRequests ?? '...'} hint={summaryMoney(summary.pendingLoadAmountCents)} tone="text-fg-sky" />
         <MetricCard icon={AlertTriangle} label={t('adminRestaurantCreditActiveHoldsLabel')} value={summary.activeHolds ?? '...'} hint={summaryMoney(summary.activeHoldAmountCents)} tone="text-fg-amber" />
       </section>
-
-      <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+      {ready && breakdown.length > 1 && <section className="admin-experience-panel admin-experience-table-wrap">
+        <h2 className="admin-experience-section-title">{t('adminRestaurantCreditMultipleCurrencies')}</h2>
+        <table className="admin-experience-table"><thead><tr><th>{t('adminRestaurantCreditWallets')}</th><th>{t('adminRestaurantCreditLedgerBalance')}</th><th>{t('adminRestaurantCreditReserved')}</th><th>{t('adminRestaurantCreditAvailable')}</th></tr></thead><tbody>{breakdown.map(row=><tr key={row.currency}><td><bdi>{row.currency}</bdi> · {row.walletCount}</td><td><bdi>{money(row.balanceCents,row.currency)}</bdi></td><td><bdi>{money(row.reservedCents,row.currency)}</bdi></td><td><bdi>{money(row.availableCents,row.currency)}</bdi></td></tr>)}</tbody></table>
+      </section>}
+      <section className="admin-experience-panel">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
           <form className="min-w-0 flex-1" onSubmit={(event) => { event.preventDefault(); setPage(1); setFilters((current) => ({ ...current, q: searchInput.trim() })); }}>
-            <label className="text-xs font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminRestaurantCreditSearchLabel')}</label>
+            <label htmlFor="restaurant-credit-search" className="text-xs font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminRestaurantCreditSearchLabel')}</label>
             <div className="mt-2 flex gap-2"><SuggestDropdown
               id="restaurant-credit-search"
               items={walletSuggestItems}
@@ -765,30 +765,30 @@ export default function RestaurantCreditAdmin() {
           <label className="w-full lg:max-w-[220px]"><span className="text-xs font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminRestaurantCreditWalletStatus')}</span><select value={filters.status} onChange={(event) => { setPage(1); setFilters((current) => ({ ...current, status: event.target.value })); }} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="">{t('adminFranchiseAllStatuses')}</option><option value="active">{t('adminRestaurantCreditStatusActive')}</option><option value="suspended">{t('adminRestaurantCreditStatusSuspended')}</option><option value="closed">{t('adminRestaurantCreditStatusClosed')}</option></select></label>
           <label className="w-full lg:max-w-[260px]"><span className="text-xs font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{t('adminRestaurantCreditRestaurant')}</span><select value={filters.restaurantId} onChange={(event) => { setPage(1); setFilters((current) => ({ ...current, restaurantId: event.target.value })); }} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="">{t('adminRestaurantCreditAllRestaurants')}</option>{(data?.restaurants || []).map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}</select></label>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-gray-muted"><span>{t('adminRestaurantCreditResultsNote', { count: pagination.total || 0 })}</span>{(filters.q || filters.status || filters.restaurantId) && <button type="button" onClick={() => { setSearchInput(''); setPage(1); setFilters({ q: '', status: '', restaurantId: '' }); }} className="font-semibold text-fg-orange hover:text-fg-orange-strong">{t('adminRestaurantCreditClearFilters')}</button>}</div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-fg-gray-muted"><span>{t('adminRestaurantCreditResultsNote', { count: ready ? pagination.total : "—" })}</span>{(filters.q || filters.status || filters.restaurantId) && <button type="button" onClick={() => { setSearchInput(''); setPage(1); setFilters({ q: '', status: '', restaurantId: '' }); }} className="font-semibold text-fg-orange hover:text-fg-orange-strong">{t('adminRestaurantCreditClearFilters')}</button>}</div>
       </section>
 
-      <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1.15fr)_minmax(420px,0.85fr)]">
-        <section className="min-w-0 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+      <div className="admin-credit-workspace">
+        <section className="admin-experience-panel min-w-0">
           <SectionHeader eyebrow={t('adminRestaurantCreditWalletDirectory')} title={t('adminRestaurantCreditWalletDirectoryTitle')} detail={t('adminRestaurantCreditWalletDirectoryText')} />
           <div className="mt-5">
-            {loading && !data ? <div className="flex items-center justify-center py-16 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div> : !wallets.length ? <EmptyState title={t('adminRestaurantCreditNoWallets')} detail={t('adminRestaurantCreditNoWalletsText')} /> : <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800"><table className="min-w-[720px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColCustomer')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColRestaurant')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColBalance')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColAvailable')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColStatus')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColActivity')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{wallets.map((wallet) => <tr key={wallet.accountId} onClick={() => selectWallet(wallet.accountId)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') selectWallet(wallet.accountId); }} tabIndex={0} className={`cursor-pointer text-gray-700 dark:text-gray-300 transition hover:bg-white/70 dark:hover:bg-gray-900/70 focus:bg-white/70 dark:focus:bg-gray-900/70 focus:outline-none ${String(selectedAccountId) === String(wallet.accountId) ? 'bg-orange-500/10' : ''}`}><td className="max-w-[220px] px-3 py-3"><p className="truncate font-semibold text-gray-900 dark:text-white">{wallet.customerName || wallet.customerEmail || shortId(wallet.customerId)}</p><p className="mt-1 truncate text-fg-gray">{wallet.customerEmail || shortId(wallet.customerId)}</p></td><td className="max-w-[170px] truncate px-3 py-3 text-fg-gray dark:text-gray-400">{wallet.restaurantName || shortId(wallet.restaurantId)}</td><td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(wallet.balanceCents, wallet.currencyCode)}</td><td className="whitespace-nowrap px-3 py-3 text-fg-emerald">{money(wallet.availableBalanceCents, wallet.currencyCode)}</td><td className="px-3 py-3"><StatusBadge status={wallet.status} /></td><td className="whitespace-nowrap px-3 py-3 text-fg-gray-muted">{dateTime(wallet.lastActivityAt, t)}</td></tr>)}</tbody></table></div>}
+            {!ready ? (error ? null : <div role="status" className="flex items-center justify-center py-16 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>) : !wallets.length ? <EmptyState title={t('adminRestaurantCreditNoWallets')} detail={t('adminRestaurantCreditNoWalletsText')} /> : <div className="admin-experience-table-wrap"><table className="admin-experience-table admin-credit-wallet-table"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColCustomer')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColRestaurant')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColBalance')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColAvailable')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColStatus')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColActivity')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{wallets.map((wallet) => <tr key={wallet.accountId} aria-selected={String(selectedAccountId) === String(wallet.accountId)} className={`cursor-pointer text-gray-700 dark:text-gray-300 transition hover:bg-white/70 dark:hover:bg-gray-900/70 focus:bg-white/70 dark:focus:bg-gray-900/70 focus:outline-none ${String(selectedAccountId) === String(wallet.accountId) ? 'bg-orange-500/10' : ''}`}><td className="max-w-[220px] px-3 py-3"><button type="button" onClick={()=>selectWallet(wallet.accountId)} className="admin-credit-wallet-select">{wallet.customerName || wallet.customerEmail || shortId(wallet.customerId)}</button><p className="mt-1 truncate text-fg-gray">{wallet.customerEmail || shortId(wallet.customerId)}</p></td><td className="max-w-[170px] truncate px-3 py-3 text-fg-gray dark:text-gray-400">{wallet.restaurantName || shortId(wallet.restaurantId)}</td><td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(wallet.balanceCents, wallet.currencyCode)}</td><td className="whitespace-nowrap px-3 py-3 text-fg-emerald">{money(wallet.availableBalanceCents, wallet.currencyCode)}</td><td className="px-3 py-3"><StatusBadge status={wallet.status} /></td><td className="whitespace-nowrap px-3 py-3 text-fg-gray-muted">{dateTime(wallet.lastActivityAt, t)}</td></tr>)}</tbody></table></div>}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 dark:border-gray-800 pt-4 text-xs text-fg-gray-muted"><span>{t('adminRestaurantCreditPage', { page: pagination.page || page, totalPages: pagination.totalPages || 1 })}</span><div className="flex gap-2"><button type="button" disabled={(pagination.page || page) <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><ChevronLeft className="h-4 w-4" /> {t('common.previous')}</button><button type="button" disabled={(pagination.page || page) >= (pagination.totalPages || 1) || loading} onClick={() => setPage((current) => current + 1)} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('common.next')} <ChevronRight className="h-4 w-4" /></button></div></div>
         </section>
 
-        <aside className="min-w-0 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
-          {detailLoading ? <div className="flex items-center justify-center py-24 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div> : detailError ? <div className="space-y-3 py-16 text-center"><AlertTriangle className="mx-auto h-8 w-8 text-fg-red-muted" /><p className="text-sm text-fg-red">{detailError}</p><button type="button" onClick={() => loadDetail(selectedAccountId)} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">{t('common.retry')}</button></div> : detail ? <WalletDetail detail={detail} onStatus={(wallet) => openModal({ kind: 'status', title: wallet.status === 'active' ? t('adminRestaurantCreditSuspendWallet') : t('adminRestaurantCreditReactivateWallet'), wallet, status: wallet.status === 'active' ? 'suspended' : 'active', reason: '' })} onRelease={(hold) => openModal({ kind: 'release', title: t('adminRestaurantCreditReleaseHold'), hold, reason: '' })} /> : <div className="flex min-h-[360px] flex-col items-center justify-center text-center"><FileText className="h-9 w-9 text-gray-700" /><h2 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">{t('adminRestaurantCreditSelectWallet')}</h2><p className="mt-2 max-w-sm text-sm leading-6 text-fg-gray-muted">{t('adminRestaurantCreditSelectWalletText')}</p></div>}
+        <aside className="admin-experience-panel min-w-0">
+          {detailLoading ? <div role="status" className="flex items-center justify-center py-24 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div> : detailError ? <div role="alert" className="space-y-3 py-16 text-center"><AlertTriangle className="mx-auto h-8 w-8 text-fg-red-muted" /><p className="text-sm text-fg-red">{detailError}</p><button type="button" onClick={() => loadDetail(selectedAccountId)} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">{t('common.retry')}</button></div> : ready && String(detail?.wallet?.accountId)===String(selectedAccountId) && detail ? <WalletDetail detail={detail} onStatus={(wallet) => openModal({ kind: 'status', title: wallet.status === 'active' ? t('adminRestaurantCreditSuspendWallet') : t('adminRestaurantCreditReactivateWallet'), wallet, status: wallet.status === 'active' ? 'suspended' : 'active', reason: '' })} onRelease={(hold,wallet) => openModal({ kind: 'release', title: t('adminRestaurantCreditReleaseHold'), hold, wallet, reason: '' })} /> : <div className="flex min-h-[360px] flex-col items-center justify-center text-center"><FileText className="h-9 w-9 text-gray-700" /><h2 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">{t('adminRestaurantCreditSelectWallet')}</h2><p className="mt-2 max-w-sm text-sm leading-6 text-fg-gray-muted">{t('adminRestaurantCreditSelectWalletText')}</p></div>}
         </aside>
       </div>
 
       <CreditFundingSubmissionsSection />
 
-      <ConversionPolicySection restaurants={data?.restaurants || []} />
+      {ready && <ConversionPolicySection restaurants={scopedData?.restaurants || []} />}
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><SectionHeader eyebrow={t('adminRestaurantCreditMakerChecker')} title={t('adminRestaurantCreditPendingRequests')} detail={t('adminRestaurantCreditPendingRequestsText')} />{!pendingRequests.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoPendingRequests')} detail={t('adminRestaurantCreditNoPendingRequestsText')} /></div> : <div className="mt-5 space-y-3">{pendingRequests.slice(0, 8).map((request) => <div key={request.id} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={request.status} /><span className="text-base font-semibold text-gray-900 dark:text-white">{money(request.amountCents, request.currencyCode)}</span></div><p className="mt-2 text-sm text-gray-700 dark:text-gray-300">{request.customerName || request.customerEmail || shortId(request.customerId)}</p><p className="mt-1 text-xs text-fg-gray-muted">{request.restaurantName || shortId(request.restaurantId)} · requested by {request.requestedByName || shortId(request.requestedByUserId)} · {dateTime(request.createdAt, t)}</p>{request.note && <p className="mt-2 text-xs leading-5 text-fg-gray-muted">{request.note}</p>}</div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => openModal({ kind: 'decline', title: t('adminRestaurantCreditDeclineLoad'), request, reason: '' })} className="rounded-lg border border-line-red-500/65 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10">{t('adminRestaurantCreditDecline')}</button><button type="button" onClick={() => openModal({ kind: 'approve', title: t('adminRestaurantCreditApproveLoad'), request, approvalNote: '' })} className="rounded-lg bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover">{t('common.approve')}</button></div></div></div>)}</div>}</section>
-        <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><SectionHeader eyebrow={t('adminRestaurantCreditAuditStream')} title={t('adminRestaurantCreditRecentActivity')} detail={t('adminRestaurantCreditRecentActivityText')} />{!data?.recentActivity?.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoActivityYet')} detail={t('adminRestaurantCreditNoActivityYetText')} /></div> : <div className="mt-5 space-y-2">{data.recentActivity.slice(0, 10).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-gray-900 dark:text-white">{entry.entryType}</span><span className="text-xs text-fg-gray">{entry.customerName || shortId(entry.customerId)} · {entry.restaurantName || shortId(entry.restaurantId)}</span></div><p className="mt-1 truncate text-xs text-fg-gray-muted">{entry.description || t('adminRestaurantCreditNoDescription')} · {dateTime(entry.createdAt, t)}</p></div><span className="whitespace-nowrap text-sm font-semibold text-gray-700 dark:text-gray-200">{money(entry.amountCents, entry.currencyCode)}</span></div>)}</div>}</section>
+      <div className="admin-credit-subgrid">
+        <section className="admin-experience-panel"><SectionHeader eyebrow={t('adminRestaurantCreditMakerChecker')} title={t('adminRestaurantCreditPendingRequests')} detail={t('adminRestaurantCreditPendingRequestsText')} />{!ready ? null : !pendingRequests.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoPendingRequests')} detail={t('adminRestaurantCreditNoPendingRequestsText')} /></div> : <div className="mt-5 space-y-3">{pendingRequests.slice(0, 8).map((request) => <div key={request.id} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={request.status} /><span className="text-base font-semibold text-gray-900 dark:text-white">{money(request.amountCents, request.currencyCode)}</span></div><p className="mt-2 text-sm text-gray-700 dark:text-gray-300">{request.customerName || request.customerEmail || shortId(request.customerId)}</p><p className="mt-1 text-xs text-fg-gray-muted">{request.restaurantName || shortId(request.restaurantId)} · requested by {request.requestedByName || shortId(request.requestedByUserId)} · {dateTime(request.createdAt, t)}</p>{request.note && <p className="mt-2 text-xs leading-5 text-fg-gray-muted">{request.note}</p>}</div><div className="admin-experience-toolbar"><button type="button" onClick={() => openModal({ kind: 'decline', title: t('adminRestaurantCreditDeclineLoad'), request, reason: '' })} className="rounded-lg border border-line-red-500/65 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10">{t('adminRestaurantCreditDecline')}</button><button type="button" onClick={() => openModal({ kind: 'approve', title: t('adminRestaurantCreditApproveLoad'), request, approvalNote: '' })} className="rounded-lg bg-solid-emerald px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-emerald-hover">{t('common.approve')}</button></div></div></div>)}</div>}</section>
+        <section className="admin-experience-panel"><SectionHeader eyebrow={t('adminRestaurantCreditAuditStream')} title={t('adminRestaurantCreditRecentActivity')} detail={t('adminRestaurantCreditRecentActivityText')} />{!ready ? null : !scopedData?.recentActivity?.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoActivityYet')} detail={t('adminRestaurantCreditNoActivityYetText')} /></div> : <div className="mt-5 space-y-2">{scopedData.recentActivity.slice(0, 10).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-gray-900 dark:text-white">{entry.entryType}</span><span className="text-xs text-fg-gray">{entry.customerName || shortId(entry.customerId)} · {entry.restaurantName || shortId(entry.restaurantId)}</span></div><p className="mt-1 truncate text-xs text-fg-gray-muted">{entry.description || t('adminRestaurantCreditNoDescription')} · {dateTime(entry.createdAt, t)}</p></div><span className="whitespace-nowrap text-sm font-semibold text-gray-700 dark:text-gray-200">{money(entry.amountCents, entry.currencyCode)}</span></div>)}</div>}</section>
       </div>
 
       <div className="flex items-start gap-3 rounded-2xl border border-line-sky-500/55 bg-sky-500/11 p-4 text-sm leading-6 text-fg-sky-strong"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-fg-sky" /><p><span className="font-semibold">{t('adminRestaurantCreditControlBoundary')}:</span> {t('adminRestaurantCreditControlBoundaryText')}</p></div>

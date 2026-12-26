@@ -1,3 +1,6 @@
+import '../../../styles/FoodExperience.css';
+import '../../../styles/AdminRestaurantExperience.css';
+import '../FoodAdminOperations.css';
 // Featured placement review queue: businesses request featured placement
 // for their restaurants from the promote page, and an admin fulfills the
 // request here. Lists requests by status (requested first) with Contact /
@@ -5,7 +8,7 @@
 // Revoke actions, plus a live view of currently featured restaurants.
 // Plain admin route: the server owns authorization on
 // /api/admin/featured-placements.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   AlertTriangle,
@@ -82,6 +85,15 @@ function SectionHeader({ eyebrow, title, detail, action }) {
 
 function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
   const { t } = useTranslation();
+  const dialogRef = useRef(null);
+  useEffect(() => {
+    if (!modal) return;
+    const node = dialogRef.current;
+    const opener = document.activeElement;
+    if (node && !node.open) node.showModal();
+    node?.querySelector('[data-featured-close]')?.focus();
+    return () => { if (node?.open) node.close(); if (opener?.isConnected) opener.focus(); };
+  }, [Boolean(modal)]);
   if (!modal) return null;
   const needsReason = modal.kind === 'decline';
   const needsPick = modal.kind === 'approve';
@@ -93,14 +105,14 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
     && (!needsReason || modal.reason?.trim())
     && (!needsPick || (modal.restaurantId && rankOk && daysOk));
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-labelledby="featured-decision-dialog-title">
-      <div className="w-full max-w-lg rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] p-5 shadow-2xl sm:p-6">
+    <dialog ref={dialogRef} className="food-experience food-experience--admin afood-modal" aria-labelledby="featured-decision-dialog-title" onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }} onClick={(event) => { if (!busy && event.target === dialogRef.current) onClose(); }}>
+      <div className="admin-experience-panel afood-modal-content">
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('featuredPlacements.admin.confirmAction')}</p>
             <h2 id="featured-decision-dialog-title" className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">{modal.title}</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-2 text-fg-gray-muted hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('featuredPlacements.admin.closeDialog')}>
+          <button type="button" data-featured-close disabled={busy} onClick={onClose} className="rounded-lg p-2 text-fg-gray-muted hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('featuredPlacements.admin.closeDialog')}>
             <XCircle className="h-5 w-5" />
           </button>
         </div>
@@ -186,7 +198,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
           </button>
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
 
@@ -218,8 +230,11 @@ export default function FeaturedPlacementReview() {
   const [modal, setModal] = useState(null);
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState(null);
+  const requestRef = useRef(0);
+  const [loadedStatus, setLoadedStatus] = useState(null);
 
   const load = useCallback(async (nextStatus = status) => {
+    const requestId = ++requestRef.current;
     setLoading(true);
     setError('');
     try {
@@ -229,19 +244,24 @@ export default function FeaturedPlacementReview() {
         adminApi.get('/admin/featured-placements/featured'),
         needApproved ? adminApi.get('/admin/featured-placements', { params: { status: 'approved' } }) : null,
       ]);
+      if (requestId !== requestRef.current) return;
+      setLoadedStatus(nextStatus);
       setRequests(listRes.data?.items || []);
       setApprovedLookup(approvedRes?.data?.items || []);
       setFeatured(featuredRes.data?.items || []);
     } catch (err) {
+      if (requestId !== requestRef.current) return;
+      setLoadedStatus(null);
       setError(getErrorMessage(err, t('featuredPlacements.admin.loadFailed'), t));
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current) setLoading(false);
     }
   }, [status, t]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); return () => { requestRef.current += 1; }; }, [load]);
 
   const changeStatus = (next) => {
+    if (next !== status) setLoadedStatus(null);
     setStatus(next);
     setNotice('');
   };
@@ -376,9 +396,9 @@ export default function FeaturedPlacementReview() {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-950 p-4 text-gray-700 dark:text-gray-200 sm:p-6">
+    <div className="food-experience food-experience--admin afood-page afood-featured">
       <div className="mx-auto max-w-6xl space-y-5">
-        <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+        <section className="admin-experience-panel">
           <SectionHeader
             eyebrow={t('featuredPlacements.admin.eyebrow')}
             title={t('featuredPlacements.admin.title')}
@@ -409,22 +429,22 @@ export default function FeaturedPlacementReview() {
               <Star className="h-4 w-4 text-fg-amber" />
               {t('featuredPlacements.admin.featuredNowTitle')}
             </h3>
-            {loading ? (
+            {loading || (loadedStatus !== status && !error) ? (
               <div className="mt-3 flex items-center gap-2 text-sm text-fg-gray-muted" aria-busy="true">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t('featuredPlacements.admin.loading')}
               </div>
-            ) : !featured.length ? (
+            ) : loadedStatus !== status ? null : !featured.length ? (
               <p className="mt-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-4 text-sm text-fg-gray-muted">{t('featuredPlacements.admin.featuredNowEmpty')}</p>
             ) : (
-              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div className="afood-summary-grid mt-3">
                 {featured.map((restaurant) => {
                   const placement = placementForFeatured(restaurant.id);
                   const revoking = busyId === `revoke:${placement?.id}`;
                   return (
                     <div key={restaurant.id} className="flex items-start justify-between gap-3 rounded-xl border border-line-amber-500/55 bg-amber-500/5 p-4">
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-semibold text-gray-900 dark:text-white">{restaurant.name || restaurant.display_name || restaurant.id}</p>
+                        <p className="text-sm font-semibold text-gray-900 dark:text-white">{restaurant.name || restaurant.display_name || restaurant.id}</p>
                         <p className="mt-1 text-xs text-fg-gray-muted">
                           {t('featuredPlacements.admin.featuredRank', { rank: restaurant.featured_rank ?? '—' })}
                           {restaurant.featured_until && ` · ${t('featuredPlacements.admin.featuredUntil', { date: dateTime(restaurant.featured_until, t) })}`}
@@ -452,7 +472,7 @@ export default function FeaturedPlacementReview() {
           </div>
         </section>
 
-        <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+        <section className="admin-experience-panel">
           <SectionHeader
             title={t('featuredPlacements.admin.requestsTitle')}
             detail={t('featuredPlacements.admin.requestsDetail')}
@@ -474,12 +494,12 @@ export default function FeaturedPlacementReview() {
           </div>
 
           <div className="mt-5">
-            {loading ? (
+            {loading || (loadedStatus !== status && !error) ? (
               <div className="flex items-center gap-2 text-sm text-fg-gray-muted" aria-busy="true">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 {t('featuredPlacements.admin.loading')}
               </div>
-            ) : !requests.length ? (
+            ) : loadedStatus !== status ? null : !requests.length ? (
               <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-6 text-center">
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('featuredPlacements.admin.emptyTitle')}</p>
                 <p className="mt-1 text-xs text-fg-gray-muted">{t('featuredPlacements.admin.emptyDetail')}</p>
@@ -490,7 +510,7 @@ export default function FeaturedPlacementReview() {
                   const live = currentlyFeatured(request.restaurants);
                   const actions = actionsFor(request);
                   return (
-                    <div key={request.id} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-4">
+                    <div key={request.id} className="admin-experience-panel afood-featured-record">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">

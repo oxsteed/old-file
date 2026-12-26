@@ -180,8 +180,13 @@ describe('deployment release identity wiring', () => {
     const partnerLedger = fs.readFileSync(path.join(repositoryRoot, 'client/src/admin/pages/super/OxsteedCreditPartnerLedger.jsx'), 'utf8');
 
     expect(partnerLedger).toContain('if (isCurrentCreditRequest(loadRequestRef, requestId)) setLoading(false);');
-    expect(partnerLedger).toContain('if (!partnerId || loading || saving) return;');
-    expect(partnerLedger).toContain('disabled={!ledger || loading || saving || busy}');
+    expect(partnerLedger).toContain('if (!ledgerReady || saving || busy) return;');
+    expect(partnerLedger).toContain('const ledgerReady = Boolean(selectedPartner && loadedPartnerId === String(partnerId)');
+    expect(partnerLedger).toContain('&& !loading');
+    expect(partnerLedger).toContain('selectedPartner.settlementCurrencyCode === ledgerCurrency');
+    expect(partnerLedger).toContain('disabled={!ledgerReady || saving || busy}');
+    expect(partnerLedger).toContain('const currentScope = scopeRef.current;');
+    expect(partnerLedger).toContain('if (!currentScope?.ready || currentScope.partnerId !== String(partnerId) || currentScope.currencyCode !== currencyCode) {');
     expect(partnerLedger).toContain('invalidateCreditRequest(loadRequestRef);');
   });
 

@@ -8099,5 +8099,55 @@
     "wallet": "Revenus disponibles du portefeuille",
     "summary": "Soldes financiers distincts",
     "title": "Finances du restaurant"
+  },
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Saisissez un montant entier compris entre 1 et {{max}} unités mineures.",
+    "refundFullPlaceholder": "Laissez vide pour un remboursement intégral",
+    "refundMinorUnits": "(unités mineures, facultatif)",
+    "refundAmount": "Montant du remboursement partiel"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Masqué",
+      "dismissed": "Rejeté",
+      "resolved": "Résolu",
+      "open": "Ouvert"
+    },
+    "statusLabel": "Statut"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Partagé",
+      "runner": "Livreur",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurant"
+    },
+    "statusLabels": {
+      "escalated": "Transmis",
+      "reopened": "Rouvert",
+      "closed": "Fermé",
+      "resolved": "Résolu",
+      "resolution_offered": "Résolution proposée",
+      "investigating": "En cours d’enquête",
+      "awaiting_oxsteed": "En attente d’OxSteed",
+      "awaiting_customer": "En attente du client",
+      "awaiting_restaurant": "En attente du restaurant",
+      "new": "Nouveau"
+    },
+    "ownerLabel": "Responsable",
+    "statusLabel": "Statut"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Saisissez un montant entier positif en unités mineures.",
+    "amountPlaceholder": "Montant en unités mineures",
+    "offeredResolution": "Résolution proposée : {{resolution}} ({{amount}} unités mineures)",
+    "resolutionQueued": "Résolution en attente d’un deuxième administrateur. Aucun fonds n’a été déplacé."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} unités mineures ; devise non enregistrée",
+    "customerRequired": "Saisissez l’identifiant ou l’adresse e-mail du client pour le contrôle.",
+    "reconciliationScope": "Le rapprochement couvre tout le restaurant. Les filtres client ne concernent que les contrôles d’intégrité et les relevés client.",
+    "integrityConfirm": "Cette vérification peut verrouiller le portefeuille du client sélectionné si le contrôle d’intégrité échoue. Continuer ?"
   }
 }

@@ -51,9 +51,12 @@ const packKeys = Object.keys(english).filter((key) =>
 );
 
 test('media locale pack is present in all five shipped locales', () => {
-  // The audit counted 35 pack keys; if the pack grows or shrinks, the
-  // count below must be updated deliberately, not silently.
-  assert.equal(packKeys.length, 35, `expected 35 media pack keys, found ${packKeys.length}: ${packKeys.join(', ')}`);
+  // The original audit counted 35 keys. Phase 6 adds six explicit
+  // localized labels for the restaurant-media review queue.
+  assert.equal(packKeys.length, 41, `expected 41 media pack keys, found ${packKeys.length}: ${packKeys.join(', ')}`);
+  for (const key of ['statusLabel','statusLabels.open','statusLabels.resolved','statusLabels.dismissed','statusLabels.hidden','statusLabels.visible']) {
+    assert.ok(packKeys.includes(`adminRestaurantMediaFlags.${key}`), key);
+  }
   for (const language of SHIPPED) {
     const values = catalog(language);
     const missing = packKeys.filter(

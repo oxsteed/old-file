@@ -6,6 +6,10 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
 import RsdPager, { serverErrorMessage } from '../lib/RsdPager';
 import { adminDateTime } from '../lib/formatters';
+import { restaurantCaseStatusLabel, restaurantCaseStatusTone, restaurantOwnerLabel } from '../lib/restaurantAdminPresentation';
+import '../../styles/FoodExperience.css';
+import '../../styles/AdminRestaurantExperience.css';
+import './RestaurantAdminOperations.css';
 
 // Admin restaurant support queue (finding 7): list with filters, total, and
 // pager. Detail lives at /admin/restaurants/support/cases/:caseId.
@@ -19,6 +23,7 @@ export default function RestaurantSupport() {
   const [restaurantId, setRestaurantId] = useState(searchParams.get('restaurantId') || '');
   const [offset, setOffset] = useState(0);
 
+  const scopeKey = JSON.stringify([status, ownerType, restaurantId, offset]);
   const { data, loading, error: loadError, reload } = useAbortableFetch(async (signal) => {
     const { data: body } = await adminApi.get('/admin/restaurants/support/cases', {
       signal,
@@ -31,11 +36,14 @@ export default function RestaurantSupport() {
         offset,
       },
     });
-    return { cases: body?.cases || [], total: body?.total ?? 0 };
+    if (!Array.isArray(body?.cases)) throw new Error(t('adminRestaurantSupport.loadFailed'));
+    return { scopeKey, cases: body.cases, total: body.total };
   }, [status, ownerType, restaurantId, offset]);
 
-  const cases = data?.cases || [];
-  const total = data?.total ?? 0;
+  const scoped = data?.scopeKey === scopeKey ? data : null;
+  const cases = scoped?.cases || [];
+  const total = scoped?.total;
+  const awaitingScope = loading || (!scoped && !loadError);
 
   const applyFilter = (setter) => (event) => {
     setter(event.target.value);
@@ -43,24 +51,25 @@ export default function RestaurantSupport() {
   };
 
   return (
-    <div className="p-6">
-      <h1 className="mb-1 text-xl font-bold text-fg-white">{t('adminRestaurantSupport.title')}</h1>
-      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurantSupport.subtitle')}</p>
+    <div className="food-experience food-experience--admin restaurant-admin-operations p-6">
+      <h1 className="admin-experience-heading">{t('adminRestaurantSupport.title')}</h1>
+      <p className="mb-4 admin-experience-muted">{t('adminRestaurantSupport.subtitle')}</p>
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <select value={status} onChange={applyFilter(setStatus)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
+      <div className="mb-4 admin-experience-panel admin-experience-filters">
+        <select aria-label={t('adminRestaurantSupport.statusLabel')} value={status} onChange={applyFilter(setStatus)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
           <option value="">{t('adminRestaurantSupport.allStatuses')}</option>
           {['new', 'awaiting_restaurant', 'awaiting_customer', 'awaiting_oxsteed', 'investigating', 'resolution_offered', 'resolved', 'closed', 'reopened', 'escalated'].map((value) => (
-            <option key={value} value={value}>{value}</option>
+            <option key={value} value={value}>{restaurantCaseStatusLabel(t,value)}</option>
           ))}
         </select>
-        <select value={ownerType} onChange={applyFilter(setOwnerType)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
+        <select aria-label={t('adminRestaurantSupport.ownerLabel')} value={ownerType} onChange={applyFilter(setOwnerType)} className="rounded-lg bg-surf-slate-800 px-3 py-2 text-sm text-fg-white">
           <option value="">{t('adminRestaurantSupport.allOwners')}</option>
           {['restaurant', 'oxsteed', 'runner', 'shared'].map((value) => (
-            <option key={value} value={value}>{value}</option>
+            <option key={value} value={value}>{restaurantOwnerLabel(t,value)}</option>
           ))}
         </select>
         <input
+          aria-label={t('adminRestaurantSupport.restaurantIdPlaceholder')}
           value={restaurantId}
           onChange={applyFilter(setRestaurantId)}
           placeholder={t('adminRestaurantSupport.restaurantIdPlaceholder')}
@@ -69,24 +78,24 @@ export default function RestaurantSupport() {
         />
       </div>
 
-      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
+      {awaitingScope && <p role="status" className="admin-experience-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminRestaurantSupport.loadFailed'))} onRetry={reload} />
       )}
-      {!loading && !loadError && cases.length === 0 && (
+      {!awaitingScope && !loadError && cases.length === 0 && (
         <p className="text-fg-gray-muted">{t('adminRestaurantSupport.empty')}</p>
       )}
-      {!loading && !loadError && cases.length > 0 && (
+      {!awaitingScope && !loadError && cases.length > 0 && (
         <div className="space-y-3">
           {cases.map((supportCase) => (
             <Link
               key={supportCase.id}
               to={`/admin/restaurants/support/cases/${supportCase.id}`}
-              className="block rounded-xl border border-line-slate-800 bg-surf-slate-900 p-4 hover:border-line-orange-500/85"
+              className="admin-experience-panel admin-support-row"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold text-fg-white">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</span>
-                <span className="text-xs text-fg-gray-muted">{supportCase.status} · {supportCase.owner_type}</span>
+                <span className="admin-experience-toolbar"><span className="admin-experience-status" data-tone={restaurantCaseStatusTone(supportCase.status)}>{restaurantCaseStatusLabel(t,supportCase.status)}</span><span className="admin-experience-muted">{restaurantOwnerLabel(t,supportCase.owner_type)}</span></span>
               </div>
               <p className="mt-1 text-sm text-fg-gray-muted">
                 {supportCase.restaurant_name || t('adminRestaurantSupport.restaurant', { id: supportCase.restaurant_id })}
@@ -97,7 +106,7 @@ export default function RestaurantSupport() {
           ))}
         </div>
       )}
-      {!loading && !loadError && (
+      {!awaitingScope && !loadError && total != null && (
         <RsdPager offset={offset} limit={PAGE_LIMIT} total={total} onPage={setOffset} />
       )}
     </div>
