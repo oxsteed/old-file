@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "수동 승인 필요",
       "noLanes": "아직 게시된 레인 위험 데이터가 없습니다.",
       "riskTiers": {
-        "title": "위험 등급"
+        "title": "위험 등급",
+        "prohibited": "이 운송 구간에서는 허용되지 않음",
+        "restricted": "수동 규정 준수 검토",
+        "managed": "강화된 실사",
+        "low": "표준 처리"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "수량",
         "selectLane": "— 레인 선택 —",
         "title": "착지 원가 시뮬레이터",
-        "totalFor": "{{qty}} 단위 총액"
+        "totalFor": "{{qty}} 단위 총액",
+        "splitFulfillment": "분할 처리",
+        "estimateNote": "견적용일 뿐이며, 공식 견적이나 결제 요청이 아닙니다.",
+        "unavailable": "완전한 도착 비용 견적을 사용할 수 없습니다. 다시 시도하세요."
       },
       "simulatorSubtitle": "주문하기 전에 전체 비용 내역을 미리 확인하세요.",
       "unitCost": "단위 제품 비용(USD)",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "지불된 보증금",
         "inTransit": "운송 중",
         "orders": "주문",
-        "totalCommitted": "확약 총액"
+        "totalCommitted": "확약 총액",
+        "landedValue": "로드된 주문의 도착 가치"
       },
       "noSpend": "아직 기록된 주문 지출이 없습니다.",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— 주문 선택 —",
         "submit": "환불 케이스 제출",
         "submitting": "제출 중…",
-        "title": "환불 검토 요청"
-      }
+        "title": "환불 검토 요청",
+        "invalid": "사용 가능한 주문을 선택하고 사유를 입력한 뒤, 소수점 둘째 자리까지의 양의 USD 금액을 입력하세요."
+      },
+      "loadedScopeUnknown": "{{loaded}}개의 주문을 표시합니다. 전체 합계를 사용할 수 없으며, 수치는 로드된 주문에 대한 것입니다.",
+      "loadedScope": "전체 {{total}}개 중 {{loaded}}개의 주문을 표시합니다. 수치는 이 로드된 주문에 대한 것입니다."
     },
     "admin": {
       "title": "물류 운영",
@@ -20189,7 +20200,8 @@
         "title": "창고",
         "warehouse": "창고",
         "activeReceipts": "활성 영수증",
-        "totalUnits": "받은 총 단위"
+        "totalUnits": "받은 총 단위",
+        "totalReceipts": "총 입고"
       },
       "shipmentOps": {
         "title": "배송 작업 작업 공간",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "보험 증서",
           "other": "기타"
         }
-      }
+      },
+      "claimInvalidAmount": "소수점 둘째 자리까지의 0 이상 USD 금액을 입력하세요."
     },
     "status": {
       "pending_review": "검토 중",
@@ -20361,7 +20374,22 @@
       "dispatched": "파견됨",
       "delivered": "배달됨",
       "failed": "실패",
-      "accepted": "수락됨"
+      "accepted": "수락됨",
+      "active": "활성",
+      "private_label": "자체 브랜드",
+      "procurement": "조달",
+      "pooled": "공동",
+      "direct_order": "직접 주문",
+      "converting": "전환 중",
+      "quoting": "견적 중",
+      "distributing": "유통 중",
+      "receiving": "입고 중",
+      "refunding": "환불 중",
+      "allocated": "배정됨",
+      "ready_for_pickup": "픽업 준비 완료",
+      "production_complete": "생산 완료",
+      "deposit_collected": "보증금 수령",
+      "awaiting_deposit": "보증금 대기 중"
     },
     "sections": {
       "sourcing": "소싱",
@@ -21410,7 +21438,8 @@
         "duplicate": "이 결제는 이미 제출되었습니다. 다시 결제하지 말고 결제 상태를 확인하세요.",
         "generic": "문제가 발생했습니다. 다시 시도하세요.",
         "quoteChanged": "결제 중에 견적이 변경되었습니다. 결제하기 전에 새 버전을 검토하세요.",
-        "paymentsDisabled": "온라인 결제가 아직 활성화되지 않았습니다. 나중에 다시 시도하세요."
+        "paymentsDisabled": "온라인 결제가 아직 활성화되지 않았습니다. 나중에 다시 시도하세요.",
+        "cardConfirmation": "카드 확인을 완료할 수 없습니다. 다시 시도하기 전에 이 시도의 상태를 확인하세요."
       },
       "loadError": "이 결제를 불러올 수 없습니다. 다시 시도하세요.",
       "loading": "결제 불러오는 중…",
@@ -21457,7 +21486,8 @@
           "superseded": "중복 청구 검토 필요"
         },
         "subtitle": "모든 결제 시도이며, 정산은 OxSteed가 확인합니다.",
-        "title": "내 물류 결제"
+        "title": "내 물류 결제",
+        "pageCount": "전체 {{total}}건 중 {{from}}–{{to}} 결제 시도를 표시합니다."
       },
       "quote": {
         "acceptedOn": "{{date}} 수락됨",
@@ -21481,7 +21511,8 @@
         "payNow": "{{installment}} 결제하기",
         "processing": "결제 처리 중",
         "settled": "정산 완료",
-        "unpaid": "결제 대기 중"
+        "unpaid": "결제 대기 중",
+        "chooseInstallment": "미납 할부를 명시적으로 선택하세요."
       },
       "sections": {
         "confirm": "결제 확인",
@@ -21539,7 +21570,8 @@
         "saving": "저장 중…",
         "error": "국가를 저장하지 못했습니다. 국가를 선택하고 다시 시도하세요.",
         "required": "계속하려면 국가를 선택하세요."
-      }
+      },
+      "invalidSubject": "계속하기 전에 주문 또는 캠페인 참가자를 정확히 하나 선택하세요."
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "결제 재개",
       "reconciled": "중복 청구 검토 필요",
       "empty": "진행 중 항목 없음",
-      "reviewHint": "검토 기록은 자금을 이동하거나 상품을 출고하지 않습니다."
+      "reviewHint": "검토 기록은 자금을 이동하거나 상품을 출고하지 않습니다.",
+      "poStepup": "이 구매 주문 전환을 승인하려면 새 인증 코드를 입력하세요.",
+      "selfReviewBlocked": "주최자는 자신의 캠페인을 검토할 수 없습니다.",
+      "totalRecords": "총 {{count}}개 기록",
+      "actionRecorded": "작업이 기록되었습니다.",
+      "loadedRecords": "{{count}}개 기록 로드됨",
+      "exceptions": "예외 검토",
+      "reconciliation": "결제 조정",
+      "quoteHistory": "이 기록의 견적 버전"
     },
     "marketplace": {
       "createRoute": "노선 만들기",
@@ -21724,7 +21764,45 @@
       "startReturn": "반품 시작",
       "subtitle": "승인된 공급업체 등록 목록, 검수 후 재입고되는 스테이션 반품, 반복 노선 템플릿.",
       "title": "대량 마켓플레이스, 반품 및 반복 노선",
-      "weekday": "요일 (0-6)"
+      "weekday": "요일 (0-6)",
+      "inactiveRules": "비활성 또는 미확인 규칙",
+      "publishedRulesHint": "게시된 규칙은 제품, 카테고리 및 계정별 검사와 함께 적용될 수 있습니다. 이 목록은 승인이 아닙니다.",
+      "scopeUnavailable": "현재 작업 공간 데이터를 사용할 수 없습니다.",
+      "businessSelectionRequired": "프로그램을 만들기 전에 자격을 갖춘 비즈니스를 선택하세요.",
+      "casesEmptyNote": "기록된 클레임이나 환불 사례가 없습니다.",
+      "casesRecordedNote": "상태와 관계없이 기록된 모든 클레임 및 환불 사례입니다.",
+      "claimsRecorded": "기록된 클레임 {{count}}건",
+      "loadedRecords": "로드된 기록"
+    },
+    "operatorOverview": {
+      "resellerApproval": "리셀러 승인",
+      "reviewScope": "규칙과 운송 구간 스냅샷은 정보 제공용이며 승인이 아닙니다. 대기열 수는 현재 승인된 배송 범위를 반영합니다.",
+      "visibleQueue": "검토 상태의 표시되는 배송",
+      "unknownRisk": "위험 미확인 운송 구간",
+      "adminScope": "플랫폼 전체 관리자 읽기 액세스",
+      "hidden": "표시 안 됨",
+      "purchasable": "구매 가능",
+      "notPurchasable": "구매 불가",
+      "previewCount": "전체 {{total}}개 중 {{shown}}개 기록 표시",
+      "viewAll": "모두 보기"
+    },
+    "fulfillment": {
+      "viewAllocation": "배정 보기",
+      "activeReceipts": "활성 입고",
+      "location": "위치",
+      "tracking": "운송장 번호",
+      "carrier": "운송업체",
+      "deliveryMethod": "배송 방법",
+      "destination": "목적지",
+      "products": "제품",
+      "quality": "품질 점수",
+      "previous": "이전",
+      "pagination": "결과 페이지",
+      "limitedRecords": "이 보기에서 반환된 기록만 표시됩니다.",
+      "loadedRecords": "{{count}}개의 기록이 로드되었습니다.",
+      "listRange": "전체 {{total}}개 중 {{from}}–{{to}} 기록을 표시합니다.",
+      "receiptAccess": "재고 입고는 창고 운영 직원만 이용할 수 있습니다.",
+      "accessUnavailable": "현재 액세스 권한으로는 이 섹션을 사용할 수 없습니다."
     }
   },
   "investorLogin": {
@@ -57827,5 +57905,74 @@
     "loadError": "글쓰기 도우미 데이터를 불러올 수 없습니다.",
     "updated": "글쓰기 도우미 설정이 저장되었습니다.",
     "none": "아직 사용 내역이 없습니다."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "특급",
+      "courier": "택배",
+      "multimodal": "복합 운송 화물",
+      "rail": "철도 화물",
+      "road": "도로 화물",
+      "sea_lcl": "해상 화물 (LCL)",
+      "sea_fcl": "해상 화물 (FCL)",
+      "air": "항공 화물"
+    },
+    "noMatchingListings": "이 검색과 일치하는 승인된 목록이 없습니다.",
+    "volume": "부피 (m³)",
+    "status": {
+      "refund_pending": "환불 대기 중",
+      "restocked": "재입고됨",
+      "inspected": "검사 완료",
+      "in_custody": "보관 중",
+      "dropped_off": "반입 완료",
+      "requested": "요청됨",
+      "archived": "아카이브됨",
+      "paused": "일시 중지",
+      "active": "활성",
+      "distributed": "배포됨",
+      "allocation_ready": "배정 준비 완료",
+      "receiving": "입고 중",
+      "delivered_to_warehouse": "창고 배송 완료",
+      "transshipment": "환적",
+      "consolidating": "통합 중",
+      "origin_received": "출발지 수령 완료"
+    },
+    "cadenceValue": {
+      "monthly": "매월",
+      "biweekly": "2주마다",
+      "weekly": "매주",
+      "daily": "매일"
+    },
+    "dispositionValue": {
+      "return_to_seller": "판매자에게 반품",
+      "dispose": "폐기",
+      "resale": "재판매",
+      "restock": "재입고"
+    },
+    "reason": {
+      "other": "기타",
+      "changed_mind": "마음이 바뀜",
+      "quality": "품질 문제",
+      "wrong_item": "잘못된 상품",
+      "damaged": "손상됨"
+    },
+    "documentError": "이 문서를 열 수 없습니다. 다시 시도하세요.",
+    "downloadDocument": "다운로드",
+    "documents": "문서",
+    "weekday": "요일",
+    "cadence": "빈도",
+    "disposition": "처분",
+    "conditionNotes": "상태 메모 (선택 사항)",
+    "productId": "공급업체 제품 ID (선택 사항)",
+    "orderId": "구매 주문 ID (선택 사항)",
+    "optionalReferences": "주문 및 제품 참조는 선택 사항입니다.",
+    "quantity": "수량",
+    "latest100": "최근 기록 최대 100개까지 표시합니다.",
+    "invalidValues": "필수 필드를 확인하고 유효한 값을 입력하세요.",
+    "saved": "성공적으로 저장되었습니다.",
+    "category": "카테고리",
+    "searchTitle": "제품 제목 검색",
+    "listingCount": "승인된 목록 {{count}}개",
+    "shipmentCount": "배송 {{count}}건"
   }
 }

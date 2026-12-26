@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "需要人工审批",
       "noLanes": "尚未发布线路风险数据。",
       "riskTiers": {
-        "title": "风险等级"
+        "title": "风险等级",
+        "low": "标准处理",
+        "managed": "强化尽职调查",
+        "prohibited": "此线路不允许",
+        "restricted": "人工合规审核"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "数量",
         "selectLane": "— 选择线路 —",
         "title": "到岸成本模拟器",
-        "totalFor": "{{qty}} 件总计"
+        "totalFor": "{{qty}} 件总计",
+        "estimateNote": "仅为估算；不是报价，也不是付款请求。",
+        "splitFulfillment": "拆分履约",
+        "unavailable": "无法提供完整的落地成本估算。请重试。"
       },
       "simulatorSubtitle": "下订单前预览完整的成本明细。",
       "unitCost": "单位产品成本（美元）",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "已付定金",
         "inTransit": "在途",
         "orders": "订单",
-        "totalCommitted": "承诺总额"
+        "totalCommitted": "承诺总额",
+        "landedValue": "已加载订单的落地价值"
       },
       "noSpend": "暂无订单支出记录。",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— 选择订单 —",
         "submit": "提交退款案例",
         "submitting": "提交中…",
-        "title": "申请退款审核"
-      }
+        "title": "申请退款审核",
+        "invalid": "请选择一个可用的订单，输入原因，并输入最多两位小数的正数美元金额。"
+      },
+      "loadedScope": "显示 {{total}} 个订单中的 {{loaded}} 个。数据仅针对这些已加载的订单。",
+      "loadedScopeUnknown": "显示 {{loaded}} 个订单。总数不可用；数据仅针对已加载的订单。"
     },
     "admin": {
       "title": "物流运作",
@@ -20189,7 +20200,8 @@
         "title": "仓库",
         "warehouse": "仓库",
         "activeReceipts": "有效收据",
-        "totalUnits": "收到的总单位数"
+        "totalUnits": "收到的总单位数",
+        "totalReceipts": "收货单总数"
       },
       "shipmentOps": {
         "title": "装运操作工作区",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "保险凭证",
           "other": "其他"
         }
-      }
+      },
+      "claimInvalidAmount": "请输入最多两位小数的非负美元金额。"
     },
     "status": {
       "pending_review": "待审核",
@@ -20361,7 +20374,22 @@
       "dispatched": "已派遣",
       "delivered": "已交付",
       "failed": "失败",
-      "accepted": "已接受"
+      "accepted": "已接受",
+      "active": "有效",
+      "allocated": "已分配",
+      "awaiting_deposit": "待付定金",
+      "converting": "转换中",
+      "deposit_collected": "已收定金",
+      "direct_order": "直接下单",
+      "distributing": "分发中",
+      "pooled": "拼单中",
+      "private_label": "自有品牌",
+      "procurement": "采购",
+      "production_complete": "生产完成",
+      "quoting": "报价中",
+      "ready_for_pickup": "待取货",
+      "receiving": "收货中",
+      "refunding": "退款中"
     },
     "sections": {
       "sourcing": "采购",
@@ -21410,7 +21438,8 @@
         "duplicate": "该笔付款已提交。请查看付款状态，不要重复付款。",
         "generic": "出现错误，请重试。",
         "quoteChanged": "结账期间报价已变更。请先查看新版本再付款。",
-        "paymentsDisabled": "在线支付尚未启用，请稍后再试。"
+        "paymentsDisabled": "在线支付尚未启用，请稍后再试。",
+        "cardConfirmation": "无法完成银行卡确认。重试前请检查此次尝试的状态。"
       },
       "loadError": "无法加载此次结账，请重试。",
       "loading": "正在加载结账…",
@@ -21457,7 +21486,8 @@
           "superseded": "重复扣款需要审核"
         },
         "subtitle": "所有付款记录，结算状态由 OxSteed 确认。",
-        "title": "我的物流付款"
+        "title": "我的物流付款",
+        "pageCount": "显示第 {{from}}–{{to}} 次，共 {{total}} 次付款尝试。"
       },
       "quote": {
         "acceptedOn": "已于 {{date}} 接受",
@@ -21481,7 +21511,8 @@
         "payNow": "支付{{installment}}",
         "processing": "付款处理中",
         "settled": "已结算",
-        "unpaid": "等待付款"
+        "unpaid": "等待付款",
+        "chooseInstallment": "请明确选择一笔未支付的分期款。"
       },
       "sections": {
         "confirm": "确认付款",
@@ -21539,7 +21570,8 @@
         "saving": "正在保存…",
         "error": "无法保存您的国家/地区。请选择国家/地区后重试。",
         "required": "请选择国家/地区以继续。"
-      }
+      },
+      "invalidSubject": "继续前，请选择恰好一个订单或一位活动参与者。"
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "继续付款",
       "reconciled": "重复扣款需要审核",
       "empty": "没有待处理项目",
-      "reviewHint": "记录审核不会转移资金或放行货物。"
+      "reviewHint": "记录审核不会转移资金或放行货物。",
+      "actionRecorded": "操作已记录。",
+      "exceptions": "审核异常",
+      "loadedRecords": "已加载 {{count}} 条记录",
+      "poStepup": "请输入新的身份验证器代码，以授权此采购订单状态变更。",
+      "quoteHistory": "此记录的报价版本",
+      "reconciliation": "付款对账",
+      "selfReviewBlocked": "组织者不能审核自己的活动。",
+      "totalRecords": "共 {{count}} 条记录"
     },
     "marketplace": {
       "createRoute": "创建线路",
@@ -21724,7 +21764,45 @@
       "startReturn": "发起退货",
       "subtitle": "已批准的供应商商品、检查后重新入库的站点退货，以及定期线路模板。",
       "title": "批量市场、退货与定期线路",
-      "weekday": "星期（0-6）"
+      "weekday": "星期（0-6）",
+      "businessSelectionRequired": "创建计划前，请先选择符合条件的企业。",
+      "casesEmptyNote": "暂无索赔或退款案例记录。",
+      "casesRecordedNote": "所有已记录的索赔和退款案例，不论状态。",
+      "claimsRecorded": "已记录 {{count}} 项索赔",
+      "inactiveRules": "未启用或未确认的规则",
+      "loadedRecords": "已加载的记录",
+      "publishedRulesHint": "已发布的规则可能会与产品、类别和账户专属检查同时适用。此列表并非审批。",
+      "scopeUnavailable": "当前工作区数据不可用。"
+    },
+    "fulfillment": {
+      "accessUnavailable": "以您当前的权限无法访问此部分。",
+      "activeReceipts": "有效收货单",
+      "carrier": "承运人",
+      "deliveryMethod": "交付方式",
+      "destination": "目的地",
+      "limitedRecords": "仅显示此视图返回的记录。",
+      "listRange": "显示第 {{from}}–{{to}} 条，共 {{total}} 条记录。",
+      "loadedRecords": "已加载 {{count}} 条记录。",
+      "location": "地点",
+      "pagination": "结果分页",
+      "previous": "上一页",
+      "products": "产品",
+      "quality": "质量评分",
+      "receiptAccess": "库存收货单仅供仓库运营人员查看。",
+      "tracking": "追踪编号",
+      "viewAllocation": "查看分配"
+    },
+    "operatorOverview": {
+      "adminScope": "全平台管理只读权限",
+      "hidden": "不可见",
+      "notPurchasable": "不可购买",
+      "previewCount": "共 {{total}} 条记录，已显示 {{shown}} 条",
+      "purchasable": "可购买",
+      "resellerApproval": "经销商审批",
+      "reviewScope": "规则和线路快照仅供参考，并非审批。队列数量反映当前已授权的货运范围。",
+      "unknownRisk": "风险未知的线路",
+      "viewAll": "查看全部",
+      "visibleQueue": "处于审核状态的可见货运"
     }
   },
   "investorLogin": {
@@ -57827,5 +57905,74 @@
     "updated": "写作助手设置已保存。",
     "users": "用户",
     "window": "最近 30 天"
+  },
+  "logisticsFulfillment": {
+    "cadence": "频率",
+    "cadenceValue": {
+      "biweekly": "每两周",
+      "daily": "每日",
+      "monthly": "每月",
+      "weekly": "每周"
+    },
+    "category": "类别",
+    "conditionNotes": "状况备注 (可选)",
+    "disposition": "处理方式",
+    "dispositionValue": {
+      "dispose": "处置",
+      "resale": "转售",
+      "restock": "重新入库",
+      "return_to_seller": "退回卖家"
+    },
+    "documentError": "无法打开此文档。请重试。",
+    "documents": "文档",
+    "downloadDocument": "下载",
+    "freight": {
+      "air": "空运",
+      "courier": "专人快递",
+      "express": "快递",
+      "multimodal": "多式联运货运",
+      "rail": "铁路货运",
+      "road": "公路货运",
+      "sea_fcl": "海运 (整箱)",
+      "sea_lcl": "海运 (拼箱)"
+    },
+    "invalidValues": "请检查必填字段并输入有效值。",
+    "latest100": "最多显示最近的 100 条记录。",
+    "listingCount": "{{count}} 个已批准商品",
+    "noMatchingListings": "没有符合此搜索的已批准商品。",
+    "optionalReferences": "订单和产品参考信息为可选项。",
+    "orderId": "采购订单 ID (可选)",
+    "productId": "供应商产品 ID (可选)",
+    "quantity": "数量",
+    "reason": {
+      "changed_mind": "改变主意",
+      "damaged": "已损坏",
+      "other": "其他",
+      "quality": "质量问题",
+      "wrong_item": "商品错误"
+    },
+    "saved": "保存成功。",
+    "searchTitle": "搜索产品标题",
+    "shipmentCount": "{{count}} 票货运",
+    "status": {
+      "active": "有效",
+      "allocation_ready": "待分配",
+      "archived": "已归档",
+      "consolidating": "拼箱中",
+      "delivered_to_warehouse": "已送达仓库",
+      "distributed": "已分发",
+      "dropped_off": "已送交",
+      "in_custody": "保管中",
+      "inspected": "已检验",
+      "origin_received": "已在始发地收货",
+      "paused": "已暂停",
+      "receiving": "收货中",
+      "refund_pending": "退款待处理",
+      "requested": "已请求",
+      "restocked": "已重新入库",
+      "transshipment": "转运"
+    },
+    "volume": "体积 (m³)",
+    "weekday": "星期"
   }
 }

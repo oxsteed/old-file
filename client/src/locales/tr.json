@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "Manuel onay gerekli",
       "noLanes": "Henüz yayınlanmış hat risk verisi yok.",
       "riskTiers": {
-        "title": "Risk Kademeleri"
+        "title": "Risk Kademeleri",
+        "prohibited": "Bu hatta izin verilmez",
+        "restricted": "Manuel uyumluluk incelemesi",
+        "managed": "Gelişmiş durum tespiti",
+        "low": "Standart işlem"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "Miktar",
         "selectLane": "— Hat Seç —",
         "title": "Landed Maliyet Simülatörü",
-        "totalFor": "{{qty}} birim için toplam"
+        "totalFor": "{{qty}} birim için toplam",
+        "splitFulfillment": "Bölünmüş karşılama",
+        "estimateNote": "Yalnızca tahmindir; teklif veya ödeme talebi değildir.",
+        "unavailable": "Eksiksiz bir teslim maliyeti tahmini kullanılamıyor. Tekrar deneyin."
       },
       "simulatorSubtitle": "Sipariş vermeden önce tam maliyet dökümünü önizleyin.",
       "unitCost": "Birim Ürün Maliyeti (USD)",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "Ödenen Depozitolar",
         "inTransit": "Transit Halinde",
         "orders": "Siparişler",
-        "totalCommitted": "Toplam Taahhüt"
+        "totalCommitted": "Toplam Taahhüt",
+        "landedValue": "Yüklenen siparişin teslim değeri"
       },
       "noSpend": "Henüz kaydedilmiş sipariş harcaması yok.",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— Sipariş seç —",
         "submit": "İade Davasını Gönder",
         "submitting": "Gönderiliyor…",
-        "title": "İade İncelemesi Talep Et"
-      }
+        "title": "İade İncelemesi Talep Et",
+        "invalid": "Kullanılabilir bir sipariş seçin, bir neden girin ve en fazla iki ondalık basamaklı pozitif bir USD tutarı girin."
+      },
+      "loadedScopeUnknown": "{{loaded}} sipariş gösteriliyor. Toplam kullanılamıyor; rakamlar yalnızca yüklenen siparişlere aittir.",
+      "loadedScope": "{{total}} siparişten {{loaded}} tanesi gösteriliyor. Rakamlar yalnızca bu yüklenen siparişlere aittir."
     },
     "admin": {
       "title": "Lojistik Operasyonları",
@@ -20189,7 +20200,8 @@
         "title": "Depolar",
         "warehouse": "Depo",
         "activeReceipts": "Aktif Girişler",
-        "totalUnits": "Alınan Toplam Birim"
+        "totalUnits": "Alınan Toplam Birim",
+        "totalReceipts": "Toplam Girişler"
       },
       "shipmentOps": {
         "title": "Sevkiyat Operasyonları Çalışma Alanı",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "Sigorta sertifikası",
           "other": "Diğer"
         }
-      }
+      },
+      "claimInvalidAmount": "En fazla iki ondalık basamaklı, negatif olmayan bir USD tutarı girin."
     },
     "status": {
       "pending_review": "İncelemede",
@@ -20361,7 +20374,22 @@
       "dispatched": "Sevk edildi",
       "delivered": "Teslim edildi",
       "failed": "Başarısız",
-      "accepted": "Kabul edildi"
+      "accepted": "Kabul edildi",
+      "active": "Aktif",
+      "private_label": "Özel marka",
+      "procurement": "Tedarik",
+      "pooled": "Havuzlandı",
+      "direct_order": "Doğrudan sipariş",
+      "converting": "Dönüştürülüyor",
+      "quoting": "Teklif veriliyor",
+      "distributing": "Dağıtılıyor",
+      "receiving": "Teslim alınıyor",
+      "refunding": "İade ediliyor",
+      "allocated": "Tahsis edildi",
+      "ready_for_pickup": "Teslim almaya hazır",
+      "production_complete": "Üretim tamamlandı",
+      "deposit_collected": "Depozito alındı",
+      "awaiting_deposit": "Depozito bekleniyor"
     },
     "sections": {
       "sourcing": "Tedarik",
@@ -21410,7 +21438,8 @@
         "duplicate": "Bu ödeme zaten gönderildi. Tekrar ödemek yerine ödeme durumunu kontrol edin.",
         "generic": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
         "quoteChanged": "Ödeme sırasında teklif değişti. Ödemeden önce yeni sürümü inceleyin.",
-        "paymentsDisabled": "Çevrimiçi ödemeler henüz etkin değil. Lütfen daha sonra tekrar deneyin."
+        "paymentsDisabled": "Çevrimiçi ödemeler henüz etkin değil. Lütfen daha sonra tekrar deneyin.",
+        "cardConfirmation": "Kart onayı tamamlanamadı. Tekrar denemeden önce bu girişimin durumunu kontrol edin."
       },
       "loadError": "Bu ödeme yüklenemedi. Lütfen tekrar deneyin.",
       "loading": "Ödeme yükleniyor…",
@@ -21457,7 +21486,8 @@
           "superseded": "Çift tahsilat inceleme gerektiriyor"
         },
         "subtitle": "Her ödeme denemesi; mutabakat OxSteed tarafından onaylanır.",
-        "title": "Lojistik ödemelerim"
+        "title": "Lojistik ödemelerim",
+        "pageCount": "{{total}} ödeme girişiminden {{from}}–{{to}} arası gösteriliyor."
       },
       "quote": {
         "acceptedOn": "{{date}} tarihinde kabul edildi",
@@ -21481,7 +21511,8 @@
         "payNow": "{{installment}} öde",
         "processing": "Ödeme işleniyor",
         "settled": "Mutabakat tamamlandı",
-        "unpaid": "Ödeme bekleniyor"
+        "unpaid": "Ödeme bekleniyor",
+        "chooseInstallment": "Ödenmemiş bir taksiti açıkça seçin."
       },
       "sections": {
         "confirm": "Ödemeyi onayla",
@@ -21539,7 +21570,8 @@
         "saving": "Kaydediliyor…",
         "error": "Ülkeniz kaydedilemedi. Bir ülke seçin ve tekrar deneyin.",
         "required": "Devam etmek için bir ülke seçin."
-      }
+      },
+      "invalidSubject": "Devam etmeden önce tam olarak bir sipariş veya kampanya katılımcısı seçin."
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "Ödemeye devam et",
       "reconciled": "Çift tahsilat inceleme gerektiriyor",
       "empty": "Açık öğe yok",
-      "reviewHint": "İnceleme kaydı para taşımaz veya malları serbest bırakmaz."
+      "reviewHint": "İnceleme kaydı para taşımaz veya malları serbest bırakmaz.",
+      "poStepup": "Bu satın alma siparişi geçişini yetkilendirmek için yeni bir kimlik doğrulama kodu girin.",
+      "selfReviewBlocked": "Organizatör kendi kampanyasını inceleyemez.",
+      "totalRecords": "Toplam {{count}} kayıt",
+      "actionRecorded": "İşlem kaydedildi.",
+      "loadedRecords": "{{count}} kayıt yüklendi",
+      "exceptions": "İnceleme istisnaları",
+      "reconciliation": "Ödeme mutabakatı",
+      "quoteHistory": "Bu kaydın teklif sürümleri"
     },
     "marketplace": {
       "createRoute": "Güzergah oluştur",
@@ -21724,7 +21764,45 @@
       "startReturn": "İade başlat",
       "subtitle": "Onaylanmış tedarikçi ilanları, incelemeden sonra yeniden stoklanan istasyon iadeleri ve tekrarlayan güzergah şablonları.",
       "title": "Toplu pazar yeri, iadeler ve tekrarlayan güzergahlar",
-      "weekday": "Haftanın günü (0-6)"
+      "weekday": "Haftanın günü (0-6)",
+      "inactiveRules": "Etkin olmayan veya onaylanmamış kurallar",
+      "publishedRulesHint": "Yayımlanan kurallar; ürüne, kategoriye ve hesaba özgü kontrollerle birlikte uygulanabilir. Bu liste bir onay değildir.",
+      "scopeUnavailable": "Geçerli çalışma alanı verileri kullanılamıyor.",
+      "businessSelectionRequired": "Program oluşturmadan önce uygun bir işletme seçin.",
+      "casesEmptyNote": "Kaydedilmiş talep veya iade davası yok.",
+      "casesRecordedNote": "Durumuna bakılmaksızın kaydedilmiş tüm talepler ve iade davaları.",
+      "claimsRecorded": "{{count}} kaydedilmiş talep",
+      "loadedRecords": "Yüklenen kayıtlar"
+    },
+    "operatorOverview": {
+      "resellerApproval": "Bayi/distribütör onayı",
+      "reviewScope": "Kurallar ve hat anlık görüntüleri bilgilendirme amaçlıdır, onay değildir. Kuyruk sayıları, geçerli yetkili sevkiyat kapsamını yansıtır.",
+      "visibleQueue": "İnceleme durumundaki görünür sevkiyatlar",
+      "unknownRisk": "Riski bilinmeyen hatlar",
+      "adminScope": "Platform genelinde yönetici okuma erişimi",
+      "hidden": "Görünür değil",
+      "purchasable": "Satın alınabilir",
+      "notPurchasable": "Satın alınamaz",
+      "previewCount": "{{total}} kayıttan {{shown}} tanesi gösteriliyor",
+      "viewAll": "Tümünü gör"
+    },
+    "fulfillment": {
+      "viewAllocation": "Tahsisi görüntüle",
+      "activeReceipts": "Aktif Girişler",
+      "location": "Konum",
+      "tracking": "Takip numarası",
+      "carrier": "Taşıyıcı",
+      "deliveryMethod": "Teslimat yöntemi",
+      "destination": "Varış noktası",
+      "products": "Ürünler",
+      "quality": "Kalite puanı",
+      "previous": "Önceki",
+      "pagination": "Sonuç sayfaları",
+      "limitedRecords": "Yalnızca bu görünümün döndürdüğü kayıtlar gösterilir.",
+      "loadedRecords": "{{count}} kayıt yüklendi.",
+      "listRange": "{{total}} kayıttan {{from}}–{{to}} arası gösteriliyor.",
+      "receiptAccess": "Envanter girişleri, depo operasyon personelinin erişimine açıktır.",
+      "accessUnavailable": "Bu bölüm, mevcut erişiminiz için kullanılamıyor."
     }
   },
   "investorLogin": {
@@ -57852,5 +57930,74 @@
     "loadError": "Yazım Asistanı verileri yüklenemedi.",
     "updated": "Yazım Asistanı ayarı kaydedildi.",
     "none": "Henüz kullanım yok."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Ekspres",
+      "courier": "Kurye",
+      "multimodal": "Çok modlu navlun",
+      "rail": "Demiryolu navlunu",
+      "road": "Karayolu navlunu",
+      "sea_lcl": "Denizyolu navlunu (LCL)",
+      "sea_fcl": "Denizyolu navlunu (FCL)",
+      "air": "Hava navlunu"
+    },
+    "noMatchingListings": "Bu aramayla eşleşen onaylı ilan yok.",
+    "volume": "Hacim (m³)",
+    "status": {
+      "refund_pending": "İade beklemede",
+      "restocked": "Yeniden stoklandı",
+      "inspected": "İncelendi",
+      "in_custody": "Muhafaza altında",
+      "dropped_off": "Bırakıldı",
+      "requested": "Talep edildi",
+      "archived": "Arşivlendi",
+      "paused": "Duraklatıldı",
+      "active": "Aktif",
+      "distributed": "Dağıtıldı",
+      "allocation_ready": "Tahsise hazır",
+      "receiving": "Teslim alınıyor",
+      "delivered_to_warehouse": "Depoya teslim edildi",
+      "transshipment": "Aktarma",
+      "consolidating": "Birleştiriliyor",
+      "origin_received": "Çıkış noktasında teslim alındı"
+    },
+    "cadenceValue": {
+      "monthly": "Aylık",
+      "biweekly": "İki haftada bir",
+      "weekly": "Haftalık",
+      "daily": "Günlük"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Satıcıya iade",
+      "dispose": "İmha",
+      "resale": "Yeniden satış",
+      "restock": "Yeniden stokla"
+    },
+    "reason": {
+      "other": "Diğer",
+      "changed_mind": "Fikrimi değiştirdim",
+      "quality": "Kalite sorunu",
+      "wrong_item": "Yanlış ürün",
+      "damaged": "Hasarlı"
+    },
+    "documentError": "Bu belge açılamadı. Tekrar deneyin.",
+    "downloadDocument": "İndir",
+    "documents": "Belgeler",
+    "weekday": "Haftanın günü",
+    "cadence": "Sıklık",
+    "disposition": "Yönlendirme",
+    "conditionNotes": "Durum notları (isteğe bağlı)",
+    "productId": "Tedarikçi ürün kimliği (isteğe bağlı)",
+    "orderId": "Satın alma siparişi kimliği (isteğe bağlı)",
+    "optionalReferences": "Sipariş ve ürün referansları isteğe bağlıdır.",
+    "quantity": "Miktar",
+    "latest100": "En son 100 kayda kadar gösteriliyor.",
+    "invalidValues": "Zorunlu alanları kontrol edin ve geçerli değerler girin.",
+    "saved": "Başarıyla kaydedildi.",
+    "category": "Kategori",
+    "searchTitle": "Ürün başlıklarında ara",
+    "listingCount": "{{count}} onaylı ilan",
+    "shipmentCount": "{{count}} sevkiyat"
   }
 }

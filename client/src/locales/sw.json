@@ -19944,7 +19944,11 @@
       "manualApprovalRequired": "Idhinisho la mkono linahitajika",
       "noLanes": "Hakuna data ya hatari ya njia iliyochapishwa bado.",
       "riskTiers": {
-        "title": "Viwango vya hatari"
+        "title": "Viwango vya hatari",
+        "prohibited": "Hairuhusiwi kwenye njia hii",
+        "restricted": "Ukaguzi wa mikono wa uzingatiaji",
+        "managed": "Uangalizi wa kina ulioimarishwa",
+        "low": "Usindikaji wa kawaida"
       }
     },
     "finance": {
@@ -19965,7 +19969,10 @@
         "quantity": "Kiasi",
         "selectLane": "— Chagua njia —",
         "title": "Kikokotoo cha gharama ya kufika",
-        "totalFor": "Jumla ya vipimo {{qty}}"
+        "totalFor": "Jumla ya vipimo {{qty}}",
+        "splitFulfillment": "Utekelezaji uliogawanywa",
+        "estimateNote": "Makadirio tu; si nukuu wala ombi la malipo.",
+        "unavailable": "Makadirio kamili ya gharama ya mwisho hayapatikani. Jaribu tena."
       },
       "simulatorSubtitle": "Kagua uchanganuzi kamili wa gharama kabla ya kuagiza.",
       "unitCost": "Gharama ya Kitengo cha Bidhaa (USD)",
@@ -19993,7 +20000,8 @@
         "depositsPaid": "Amana zilizolipwa",
         "inTransit": "Safarini",
         "orders": "Oda",
-        "totalCommitted": "Jumla iliyoahidiwa"
+        "totalCommitted": "Jumla iliyoahidiwa",
+        "landedValue": "Thamani ya mwisho ya oda zilizopakiwa"
       },
       "noSpend": "Hakuna matumizi ya oda yaliyorekodiwa bado.",
       "refund": {
@@ -20011,8 +20019,11 @@
         "selectOrder": "— Chagua oda —",
         "submit": "Wasilisha kesi ya urejeshaji",
         "submitting": "Inawasilisha…",
-        "title": "Omba ukaguzi wa urejeshaji"
-      }
+        "title": "Omba ukaguzi wa urejeshaji",
+        "invalid": "Chagua oda inayopatikana, ingiza sababu, na ingiza kiasi chanya cha USD chenye hadi nafasi mbili za desimali."
+      },
+      "loadedScopeUnknown": "Inaonyesha oda {{loaded}}. Jumla haipatikani; takwimu ni za oda zilizopakiwa pekee.",
+      "loadedScope": "Inaonyesha oda {{loaded}} kati ya {{total}}. Takwimu ni za oda hizi zilizopakiwa pekee."
     },
     "admin": {
       "title": "Uendeshaji wa vifaa",
@@ -20051,7 +20062,8 @@
         "title": "Maghala",
         "warehouse": "Ghala",
         "activeReceipts": "Risiti Zinazotumika",
-        "totalUnits": "Jumla ya Vitengo Vilivyopokelewa"
+        "totalUnits": "Jumla ya Vitengo Vilivyopokelewa",
+        "totalReceipts": "Jumla ya risiti"
       },
       "shipmentOps": {
         "title": "Nafasi ya kazi ya Ops ya usafirishaji",
@@ -20172,7 +20184,8 @@
           "insurance_cert": "Hati ya bima",
           "other": "Nyingine"
         }
-      }
+      },
+      "claimInvalidAmount": "Ingiza kiasi cha USD kisicho hasi chenye hadi nafasi mbili za desimali."
     },
     "status": {
       "pending_review": "Inakaguliwa",
@@ -20223,7 +20236,22 @@
       "dispatched": "Imetumwa",
       "delivered": "Imewasilishwa",
       "failed": "Imeshindwa",
-      "accepted": "Imekubaliwa"
+      "accepted": "Imekubaliwa",
+      "active": "Inaendelea",
+      "private_label": "Lebo ya kibinafsi",
+      "procurement": "Ununuzi",
+      "pooled": "Ya pamoja",
+      "direct_order": "Oda ya moja kwa moja",
+      "converting": "Inabadilisha",
+      "quoting": "Inatoa nukuu",
+      "distributing": "Inasambaza",
+      "receiving": "Inapokea",
+      "refunding": "Inarejesha fedha",
+      "allocated": "Imegawiwa",
+      "ready_for_pickup": "Tayari kwa kuchukuliwa",
+      "production_complete": "Uzalishaji umekamilika",
+      "deposit_collected": "Amana imekusanywa",
+      "awaiting_deposit": "Inasubiri amana"
     },
     "sections": {
       "sourcing": "Utafutaji",
@@ -21272,7 +21300,8 @@
         "duplicate": "Malipo haya yametumwa tayari. Angalia hali ya malipo badala ya kulipa tena.",
         "generic": "Kuna tatizo. Tafadhali jaribu tena.",
         "quoteChanged": "Nukuu ilibadilika ulipokuwa unalipa. Kagua toleo jipya kabla hujalipa.",
-        "paymentsDisabled": "Malipo ya mtandaoni bado hayajawezeshwa. Tafadhali jaribu tena baadaye."
+        "paymentsDisabled": "Malipo ya mtandaoni bado hayajawezeshwa. Tafadhali jaribu tena baadaye.",
+        "cardConfirmation": "Uthibitishaji wa kadi haukuweza kukamilika. Angalia hali ya jaribio hili kabla ya kujaribu tena."
       },
       "loadError": "Hatukuweza kupakia malipo haya. Tafadhali jaribu tena.",
       "loading": "Inapakia malipo…",
@@ -21319,7 +21348,8 @@
           "superseded": "Malipo yaliyorudiwa yanahitaji ukaguzi"
         },
         "subtitle": "Kila jaribio la malipo, na OxSteed imethibitisha ukamilishaji.",
-        "title": "Malipo yangu ya usafirishaji"
+        "title": "Malipo yangu ya usafirishaji",
+        "pageCount": "Inaonyesha majaribio ya malipo {{from}}–{{to}} kati ya {{total}}."
       },
       "quote": {
         "acceptedOn": "Imekubaliwa {{date}}",
@@ -21343,7 +21373,8 @@
         "payNow": "Lipa {{installment}}",
         "processing": "Malipo yanachakatwa",
         "settled": "Imekamilika",
-        "unpaid": "Inasubiri malipo"
+        "unpaid": "Inasubiri malipo",
+        "chooseInstallment": "Chagua waziwazi awamu ambayo haijalipwa."
       },
       "sections": {
         "confirm": "Thibitisha malipo",
@@ -21401,7 +21432,8 @@
         "saving": "Inahifadhi…",
         "error": "Nchi yako haikuweza kuhifadhiwa. Chagua nchi na ujaribu tena.",
         "required": "Chagua nchi ili kuendelea."
-      }
+      },
+      "invalidSubject": "Chagua oda moja tu au mshiriki mmoja wa kampeni kabla ya kuendelea."
     },
     "quotes": {
       "accept": {
@@ -21563,7 +21595,15 @@
       "resume": "Endelea kulipa",
       "reconciled": "Malipo yaliyorudiwa yanahitaji ukaguzi",
       "empty": "Hakuna vipengee wazi",
-      "reviewHint": "Kurekodi ukaguzi hakuhamishi fedha wala kuachilia bidhaa."
+      "reviewHint": "Kurekodi ukaguzi hakuhamishi fedha wala kuachilia bidhaa.",
+      "poStepup": "Ingiza msimbo mpya wa kiuthibitishaji ili kuidhinisha mabadiliko haya ya oda ya ununuzi.",
+      "selfReviewBlocked": "Mratibu hawezi kukagua kampeni yake mwenyewe.",
+      "totalRecords": "Jumla ya rekodi {{count}}",
+      "actionRecorded": "Hatua imerekodiwa.",
+      "loadedRecords": "Rekodi {{count}} zimepakiwa",
+      "exceptions": "Pitia vighairi",
+      "reconciliation": "Upatanishaji wa malipo",
+      "quoteHistory": "Matoleo ya nukuu ya rekodi hii"
     },
     "marketplace": {
       "createRoute": "Unda njia",
@@ -21586,7 +21626,45 @@
       "startReturn": "Anzisha marejesho",
       "subtitle": "Orodha za wasambazaji zilizoidhinishwa, marejesho ya kituoni yenye kujaza hisa baada ya ukaguzi, na violezo vya njia zinazojirudia.",
       "title": "Soko la jumla, marejesho na njia zinazojirudia",
-      "weekday": "Siku ya juma (0-6)"
+      "weekday": "Siku ya juma (0-6)",
+      "inactiveRules": "Kanuni zisizoendelea au ambazo hazijathibitishwa",
+      "publishedRulesHint": "Kanuni zilizochapishwa zinaweza kutumika pamoja na ukaguzi wa bidhaa, kategoria na akaunti mahususi. Orodha hii si idhini.",
+      "scopeUnavailable": "Data ya sasa ya eneo la kazi haipatikani.",
+      "businessSelectionRequired": "Chagua biashara inayostahiki kabla ya kuunda programu.",
+      "casesEmptyNote": "Hakuna madai au kesi za marejesho zilizorekodiwa.",
+      "casesRecordedNote": "Madai yote na kesi za marejesho zilizorekodiwa, bila kujali hali.",
+      "claimsRecorded": "Madai {{count}} yaliyorekodiwa",
+      "loadedRecords": "Rekodi zilizopakiwa"
+    },
+    "operatorOverview": {
+      "resellerApproval": "Idhini ya muuzaji tena",
+      "reviewScope": "Kanuni na muhtasari wa njia ni wa taarifa tu, si idhini. Hesabu za foleni zinaonyesha wigo wa sasa wa shehena ulioidhinishwa.",
+      "visibleQueue": "Shehena zinazoonekana katika hali za ukaguzi",
+      "unknownRisk": "Njia zenye hatari isiyojulikana",
+      "adminScope": "Ufikiaji wa usomaji wa kiutawala katika jukwaa lote",
+      "hidden": "Haionekani",
+      "purchasable": "Inaweza kununuliwa",
+      "notPurchasable": "Haiwezi kununuliwa",
+      "previewCount": "Inaonyesha rekodi {{shown}} kati ya {{total}}",
+      "viewAll": "Tazama zote"
+    },
+    "fulfillment": {
+      "viewAllocation": "Tazama ugawaji",
+      "activeReceipts": "Risiti zinazoendelea",
+      "location": "Mahali",
+      "tracking": "Nambari ya ufuatiliaji",
+      "carrier": "Msafirishaji",
+      "deliveryMethod": "Njia ya uwasilishaji",
+      "destination": "Unakoenda",
+      "products": "Bidhaa",
+      "quality": "Alama ya ubora",
+      "previous": "Iliyotangulia",
+      "pagination": "Kurasa za matokeo",
+      "limitedRecords": "Rekodi zilizorejeshwa na mwonekano huu pekee ndizo zinazoonyeshwa.",
+      "loadedRecords": "Rekodi {{count}} zimepakiwa.",
+      "listRange": "Inaonyesha rekodi {{from}}–{{to}} kati ya {{total}}.",
+      "receiptAccess": "Risiti za hisa zinapatikana kwa wafanyakazi wa uendeshaji wa ghala.",
+      "accessUnavailable": "Sehemu hii haipatikani kwa ufikiaji wako wa sasa."
     }
   },
   "investorLogin": {
@@ -57826,5 +57904,74 @@
     "loadError": "Data ya Msaidizi wa Kuandika haikuweza kupakiwa.",
     "updated": "Mpangilio wa Msaidizi wa Kuandika umehifadhiwa.",
     "none": "Hakuna matumizi bado."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Ya haraka",
+      "courier": "Mtuma vifurushi",
+      "multimodal": "Usafirishaji wa njia nyingi",
+      "rail": "Usafirishaji wa reli",
+      "road": "Usafirishaji wa barabara",
+      "sea_lcl": "Usafirishaji wa bahari (LCL)",
+      "sea_fcl": "Usafirishaji wa bahari (FCL)",
+      "air": "Usafirishaji wa anga"
+    },
+    "noMatchingListings": "Hakuna orodha zilizoidhinishwa zinazolingana na utafutaji huu.",
+    "volume": "Kiasi (m³)",
+    "status": {
+      "refund_pending": "Marejesho yanasubiri",
+      "restocked": "Imejazwa tena",
+      "inspected": "Imekaguliwa",
+      "in_custody": "Imeshikiliwa",
+      "dropped_off": "Imewasilishwa",
+      "requested": "Imeombwa",
+      "archived": "Imewekwa kwenye kumbukumbu",
+      "paused": "Imesitishwa",
+      "active": "Inaendelea",
+      "distributed": "Imesambazwa",
+      "allocation_ready": "Tayari kwa ugawaji",
+      "receiving": "Inapokea",
+      "delivered_to_warehouse": "Imepelekwa ghalani",
+      "transshipment": "Uhamishaji wa shehena",
+      "consolidating": "Inaunganishwa",
+      "origin_received": "Imepokelewa ilipoanzia"
+    },
+    "cadenceValue": {
+      "monthly": "Kila mwezi",
+      "biweekly": "Kila wiki mbili",
+      "weekly": "Kila wiki",
+      "daily": "Kila siku"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Rejesha kwa muuzaji",
+      "dispose": "Tupa",
+      "resale": "Uza tena",
+      "restock": "Jaza tena"
+    },
+    "reason": {
+      "other": "Nyingine",
+      "changed_mind": "Nimebadili mawazo",
+      "quality": "Tatizo la ubora",
+      "wrong_item": "Bidhaa isiyo sahihi",
+      "damaged": "Imeharibika"
+    },
+    "documentError": "Haikuweza kufungua hati hii. Jaribu tena.",
+    "downloadDocument": "Pakua",
+    "documents": "Hati",
+    "weekday": "Siku ya wiki",
+    "cadence": "Marudio",
+    "disposition": "Ushughulikiaji",
+    "conditionNotes": "Maelezo ya hali (hiari)",
+    "productId": "Kitambulisho cha bidhaa ya msambazaji (hiari)",
+    "orderId": "Kitambulisho cha oda ya ununuzi (hiari)",
+    "optionalReferences": "Marejeo ya oda na bidhaa ni ya hiari.",
+    "quantity": "Kiasi",
+    "latest100": "Inaonyesha hadi rekodi 100 za hivi karibuni zaidi.",
+    "invalidValues": "Angalia sehemu zinazohitajika na uingize thamani sahihi.",
+    "saved": "Imehifadhiwa kwa mafanikio.",
+    "category": "Kategoria",
+    "searchTitle": "Tafuta majina ya bidhaa",
+    "listingCount": "Orodha {{count}} zilizoidhinishwa",
+    "shipmentCount": "Shehena {{count}}"
   }
 }

@@ -20082,7 +20082,11 @@
       "manualApprovalRequired": "Manuelle Freigabe erforderlich",
       "noLanes": "Noch keine Korridrorisikodaten veröffentlicht.",
       "riskTiers": {
-        "title": "Risikostufen"
+        "title": "Risikostufen",
+        "low": "Standardbearbeitung",
+        "managed": "Erweiterte Sorgfaltsprüfung",
+        "prohibited": "Auf dieser Route nicht zulässig",
+        "restricted": "Manuelle Compliance-Prüfung"
       }
     },
     "finance": {
@@ -20103,7 +20107,10 @@
         "quantity": "Menge",
         "selectLane": "— Korridor wählen —",
         "title": "Landed-Cost-Simulator",
-        "totalFor": "Gesamt für {{qty}} Einheiten"
+        "totalFor": "Gesamt für {{qty}} Einheiten",
+        "estimateNote": "Nur eine Schätzung; kein Angebot und keine Zahlungsaufforderung.",
+        "splitFulfillment": "Geteilte Abwicklung",
+        "unavailable": "Eine vollständige Schätzung der Gesamtkosten ist nicht verfügbar. Versuchen Sie es erneut."
       },
       "simulatorSubtitle": "Sehen Sie die vollständige Kostenaufschlüsselung vor der Bestellung an.",
       "unitCost": "Stückkosten Produkt (USD)",
@@ -20131,7 +20138,8 @@
         "depositsPaid": "Gezahlte Anzahlungen",
         "inTransit": "In Transit",
         "orders": "Bestellungen",
-        "totalCommitted": "Gesamt zugesagt"
+        "totalCommitted": "Gesamt zugesagt",
+        "landedValue": "Gesamtwert der geladenen Bestellungen"
       },
       "noSpend": "Noch keine Bestellausgaben erfasst.",
       "refund": {
@@ -20149,8 +20157,11 @@
         "selectOrder": "— Bestellung wählen —",
         "submit": "Rückerstattungsfall einreichen",
         "submitting": "Wird eingereicht…",
-        "title": "Rückerstattungsprüfung anfordern"
-      }
+        "title": "Rückerstattungsprüfung anfordern",
+        "invalid": "Wählen Sie eine verfügbare Bestellung, geben Sie einen Grund ein und geben Sie einen positiven USD-Betrag mit bis zu zwei Dezimalstellen ein."
+      },
+      "loadedScope": "{{loaded}} von {{total}} Bestellungen werden angezeigt. Die Werte beziehen sich nur auf diese geladenen Bestellungen.",
+      "loadedScopeUnknown": "{{loaded}} Bestellungen werden angezeigt. Die Gesamtzahl ist nicht verfügbar; die Werte beziehen sich nur auf die geladenen Bestellungen."
     },
     "admin": {
       "title": "Logistik-Betrieb",
@@ -20189,7 +20200,8 @@
         "title": "Lager",
         "warehouse": "Lager",
         "activeReceipts": "Aktive Wareneingänge",
-        "totalUnits": "Empfangene Einheiten gesamt"
+        "totalUnits": "Empfangene Einheiten gesamt",
+        "totalReceipts": "Wareneingänge gesamt"
       },
       "shipmentOps": {
         "title": "Arbeitsbereich Versandbetrieb",
@@ -20310,7 +20322,8 @@
           "insurance_cert": "Versicherungszertifikat",
           "other": "Sonstiges"
         }
-      }
+      },
+      "claimInvalidAmount": "Geben Sie einen nicht negativen USD-Betrag mit bis zu zwei Dezimalstellen ein."
     },
     "status": {
       "pending_review": "In Prüfung",
@@ -20361,7 +20374,22 @@
       "dispatched": "Versandt",
       "delivered": "Geliefert",
       "failed": "Fehlgeschlagen",
-      "accepted": "Angenommen"
+      "accepted": "Angenommen",
+      "active": "Aktiv",
+      "allocated": "Zugeteilt",
+      "awaiting_deposit": "Anzahlung ausstehend",
+      "converting": "Wird umgewandelt",
+      "deposit_collected": "Anzahlung erhalten",
+      "direct_order": "Direktbestellung",
+      "distributing": "Wird verteilt",
+      "pooled": "Gebündelt",
+      "private_label": "Eigenmarke",
+      "procurement": "Beschaffung",
+      "production_complete": "Produktion abgeschlossen",
+      "quoting": "Angebotserstellung",
+      "ready_for_pickup": "Bereit zur Abholung",
+      "receiving": "Wareneingang",
+      "refunding": "Wird erstattet"
     },
     "sections": {
       "sourcing": "Beschaffung",
@@ -21410,7 +21438,8 @@
         "duplicate": "Diese Zahlung wurde bereits übermittelt. Prüfen Sie den Zahlungsstatus, statt erneut zu zahlen.",
         "generic": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
         "quoteChanged": "Das Angebot hat sich während des Checkouts geändert. Prüfen Sie die neue Version vor der Zahlung.",
-        "paymentsDisabled": "Online-Zahlungen sind noch nicht aktiviert. Bitte versuchen Sie es später erneut."
+        "paymentsDisabled": "Online-Zahlungen sind noch nicht aktiviert. Bitte versuchen Sie es später erneut.",
+        "cardConfirmation": "Die Kartenbestätigung konnte nicht abgeschlossen werden. Prüfen Sie den Status dieses Versuchs, bevor Sie es erneut versuchen."
       },
       "loadError": "Dieser Checkout konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
       "loading": "Checkout wird geladen…",
@@ -21457,7 +21486,8 @@
           "superseded": "Doppelte Belastung prüfen"
         },
         "subtitle": "Jeder Zahlungsversuch, mit von OxSteed bestätigter Abwicklung.",
-        "title": "Meine Logistikzahlungen"
+        "title": "Meine Logistikzahlungen",
+        "pageCount": "{{from}}–{{to}} von {{total}} Zahlungsversuchen werden angezeigt."
       },
       "quote": {
         "acceptedOn": "Akzeptiert am {{date}}",
@@ -21481,7 +21511,8 @@
         "payNow": "{{installment}} zahlen",
         "processing": "Zahlung wird verarbeitet",
         "settled": "Abgewickelt",
-        "unpaid": "Zahlung ausstehend"
+        "unpaid": "Zahlung ausstehend",
+        "chooseInstallment": "Wählen Sie ausdrücklich eine unbezahlte Rate aus."
       },
       "sections": {
         "confirm": "Zahlung bestätigen",
@@ -21539,7 +21570,8 @@
         "saving": "Wird gespeichert …",
         "error": "Ihr Land konnte nicht gespeichert werden. Wählen Sie ein Land aus und versuchen Sie es erneut.",
         "required": "Wählen Sie ein Land aus, um fortzufahren."
-      }
+      },
+      "invalidSubject": "Wählen Sie genau eine Bestellung oder einen Kampagnenteilnehmer, bevor Sie fortfahren."
     },
     "quotes": {
       "accept": {
@@ -21701,7 +21733,15 @@
       "resume": "Zahlung fortsetzen",
       "reconciled": "Doppelte Belastung prüfen",
       "empty": "Keine offenen Einträge",
-      "reviewHint": "Eine Prüfung bewegt kein Geld und gibt keine Waren frei."
+      "reviewHint": "Eine Prüfung bewegt kein Geld und gibt keine Waren frei.",
+      "actionRecorded": "Aktion erfasst.",
+      "exceptions": "Prüfausnahmen",
+      "loadedRecords": "{{count}} Datensätze geladen",
+      "poStepup": "Geben Sie einen neuen Authenticator-Code ein, um diesen Bestellübergang zu autorisieren.",
+      "quoteHistory": "Angebotsversionen für diesen Datensatz",
+      "reconciliation": "Zahlungsabstimmung",
+      "selfReviewBlocked": "Der Organisator kann seine eigene Kampagne nicht prüfen.",
+      "totalRecords": "{{count}} Datensätze gesamt"
     },
     "marketplace": {
       "createRoute": "Route erstellen",
@@ -21724,7 +21764,45 @@
       "startReturn": "Rückgabe starten",
       "subtitle": "Genehmigte Lieferantenangebote, Stationsrückgaben mit Wiederauffüllung nach Prüfung und Vorlagen für wiederkehrende Routen.",
       "title": "Sammelmarktplatz, Rückgaben und wiederkehrende Routen",
-      "weekday": "Wochentag (0-6)"
+      "weekday": "Wochentag (0-6)",
+      "businessSelectionRequired": "Wählen Sie ein berechtigtes Unternehmen, bevor Sie ein Programm erstellen.",
+      "casesEmptyNote": "Keine Ansprüche oder Erstattungsfälle erfasst.",
+      "casesRecordedNote": "Alle erfassten Ansprüche und Erstattungsfälle, unabhängig vom Status.",
+      "claimsRecorded": "{{count}} erfasste Ansprüche",
+      "inactiveRules": "Inaktive oder unbestätigte Regeln",
+      "loadedRecords": "Geladene Datensätze",
+      "publishedRulesHint": "Veröffentlichte Regeln können zusammen mit produkt-, kategorie- und kontospezifischen Prüfungen gelten. Diese Liste ist keine Freigabe.",
+      "scopeUnavailable": "Die Daten des aktuellen Arbeitsbereichs sind nicht verfügbar."
+    },
+    "fulfillment": {
+      "accessUnavailable": "Dieser Bereich ist mit Ihrem aktuellen Zugriff nicht verfügbar.",
+      "activeReceipts": "Aktive Wareneingänge",
+      "carrier": "Spediteur",
+      "deliveryMethod": "Zustellmethode",
+      "destination": "Zielort",
+      "limitedRecords": "Es werden nur die von dieser Ansicht zurückgegebenen Datensätze angezeigt.",
+      "listRange": "{{from}}–{{to}} von {{total}} Datensätzen werden angezeigt.",
+      "loadedRecords": "{{count}} geladene Datensätze.",
+      "location": "Standort",
+      "pagination": "Ergebnisseiten",
+      "previous": "Zurück",
+      "products": "Produkte",
+      "quality": "Qualitätsbewertung",
+      "receiptAccess": "Wareneingänge sind für das Lagerpersonal verfügbar.",
+      "tracking": "Sendungsnummer",
+      "viewAllocation": "Zuteilung anzeigen"
+    },
+    "operatorOverview": {
+      "adminScope": "Plattformweiter administrativer Lesezugriff",
+      "hidden": "Nicht sichtbar",
+      "notPurchasable": "Nicht käuflich",
+      "previewCount": "{{shown}} von {{total}} Datensätzen werden angezeigt",
+      "purchasable": "Käuflich",
+      "resellerApproval": "Wiederverkäufer-Freigabe",
+      "reviewScope": "Regeln und Routen-Snapshots dienen nur zur Information und sind keine Freigaben. Die Warteschlangenzahlen spiegeln den aktuell autorisierten Sendungsumfang wider.",
+      "unknownRisk": "Routen mit unbekanntem Risiko",
+      "viewAll": "Alle anzeigen",
+      "visibleQueue": "Sichtbare Sendungen in Prüfstatus"
     }
   },
   "investorLogin": {
@@ -57851,5 +57929,74 @@
     "updated": "Einstellung des Schreibassistenten gespeichert.",
     "users": "Personen",
     "window": "Letzte 30 Tage"
+  },
+  "logisticsFulfillment": {
+    "cadence": "Häufigkeit",
+    "cadenceValue": {
+      "biweekly": "Alle zwei Wochen",
+      "daily": "Täglich",
+      "monthly": "Monatlich",
+      "weekly": "Wöchentlich"
+    },
+    "category": "Kategorie",
+    "conditionNotes": "Zustandsnotizen (optional)",
+    "disposition": "Verbleib",
+    "dispositionValue": {
+      "dispose": "Entsorgen",
+      "resale": "Weiterverkauf",
+      "restock": "Wieder einlagern",
+      "return_to_seller": "An Verkäufer zurücksenden"
+    },
+    "documentError": "Dieses Dokument konnte nicht geöffnet werden. Versuchen Sie es erneut.",
+    "documents": "Dokumente",
+    "downloadDocument": "Herunterladen",
+    "freight": {
+      "air": "Luftfracht",
+      "courier": "Kurier",
+      "express": "Express",
+      "multimodal": "Multimodale Fracht",
+      "rail": "Schienenfracht",
+      "road": "Straßenfracht",
+      "sea_fcl": "Seefracht (FCL)",
+      "sea_lcl": "Seefracht (LCL)"
+    },
+    "invalidValues": "Prüfen Sie die Pflichtfelder und geben Sie gültige Werte ein.",
+    "latest100": "Es werden bis zu 100 der neuesten Datensätze angezeigt.",
+    "listingCount": "{{count}} genehmigte Angebote",
+    "noMatchingListings": "Keine genehmigten Angebote entsprechen dieser Suche.",
+    "optionalReferences": "Bestell- und Produktreferenzen sind optional.",
+    "orderId": "Bestell-ID (optional)",
+    "productId": "Produkt-ID des Lieferanten (optional)",
+    "quantity": "Menge",
+    "reason": {
+      "changed_mind": "Meinung geändert",
+      "damaged": "Beschädigt",
+      "other": "Sonstiges",
+      "quality": "Qualitätsproblem",
+      "wrong_item": "Falscher Artikel"
+    },
+    "saved": "Erfolgreich gespeichert.",
+    "searchTitle": "Produkttitel suchen",
+    "shipmentCount": "{{count}} Sendungen",
+    "status": {
+      "active": "Aktiv",
+      "allocation_ready": "Bereit zur Zuteilung",
+      "archived": "Archiviert",
+      "consolidating": "Wird konsolidiert",
+      "delivered_to_warehouse": "Ans Lager geliefert",
+      "distributed": "Verteilt",
+      "dropped_off": "Abgegeben",
+      "in_custody": "In Verwahrung",
+      "inspected": "Geprüft",
+      "origin_received": "Am Ursprungsort erhalten",
+      "paused": "Pausiert",
+      "receiving": "Wareneingang",
+      "refund_pending": "Erstattung ausstehend",
+      "requested": "Angefordert",
+      "restocked": "Wieder eingelagert",
+      "transshipment": "Umschlag"
+    },
+    "volume": "Volumen (m³)",
+    "weekday": "Wochentag"
   }
 }
