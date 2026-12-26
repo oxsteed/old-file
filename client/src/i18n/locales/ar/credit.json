@@ -3680,7 +3680,7 @@
   "cashback": {
     "noStationsFound": "لا توجد محطات مدرجة حاليًا.",
     "stationSubtitle": "اطلع على Bonus Credit أو ابحث عن محطة أو راجع معاملة محطة. يُستخدم Bonus Credit داخل OxSteed فقط.",
-    "invalidExactAmount": "أدخل مبلغًا صالحًا للعملة المحددة.",
+    "invalidExactAmount": "أدخل مبلغًا موجبًا بالدقة العشرية التي تدعمها العملة المحددة.",
     "title": "الاسترداد النقدي والمحطات",
     "subtitle": "احصل على 5% على كل شيء في OxSteed. رصيد المكافأة يُنفق داخل OxSteed فقط.",
     "bonusBalance": "رصيد المكافأة",
@@ -3930,7 +3930,8 @@
     "adminYes": "نعم",
     "reviewOutcome": "اختر النتيجة",
     "bondLeaveUnchanged": "اترك مبلغ الضمان وعملته فارغين للإبقاء على الضمان الحالي دون تغيير.",
-    "adminStationScope": "إدارة موافقات المحطات والتمويل وسجلات المراجعة."
+    "adminStationScope": "إدارة موافقات المحطات والتمويل وسجلات المراجعة.",
+    "invalidAdminExactAmount": "أدخل مبلغًا صالحًا للعملة المحددة."
   },
   "adminReservePolicyConfirm": "ضع {{scope}} في قائمة الانتظار لعملة {{currency}}: {{ratio}} نقطة أساس وحد أدنى {{floor}}. يجب أن يوافق مسؤول آخر قبل التطبيق.",
   "adminReservePolicyFloorMinorUnits": "الحد الأدنى للاحتياطي (الوحدات الصغرى لعملة {{currency}})",

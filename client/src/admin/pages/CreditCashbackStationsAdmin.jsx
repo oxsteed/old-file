@@ -88,7 +88,7 @@ function StationsAdminBody(){
     if(lock.current||!current())return;
     lock.current=true;setRunning(true);setError('');setNotice('');
     try{await fn();if(current()){setNotice(t('cashback.success'));await load();}}
-    catch(err){if(current())setError(t(err.code==='invalid_amount'?'cashback.invalidExactAmount':'cashback.error'));}
+    catch(err){if(current())setError(t(err.code==='invalid_amount'?'cashback.invalidAdminExactAmount':'cashback.error'));}
     finally{lock.current=false;if(current())setRunning(false);}
   };
   const setEnabled=async enabled=>{
