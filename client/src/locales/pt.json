@@ -12404,7 +12404,28 @@
       "prevPage": "Anterior",
       "nextPage": "Próxima",
       "pageOf": "Página {{page}} de {{pages}}"
-    }
+    },
+    "moderationFlagsAlreadyDecided": "Esta sinalização já foi decidida por outro administrador.",
+    "moderationFlagsCount": "{{count}} sinalizações neste status",
+    "moderationFlagsDismiss": "Dispensar",
+    "moderationFlagsDismissMessage": "Dispensar encerra a sinalização sem nenhuma ação tomada. Um motivo é obrigatório e fica registrado.",
+    "moderationFlagsDismissReasonLabel": "Motivo da dispensa",
+    "moderationFlagsDismissReasonPlaceholder": "Por que nenhuma ação é necessária?",
+    "moderationFlagsDismissTitle": "Dispensar esta sinalização?",
+    "moderationFlagsEmpty": "Nenhuma sinalização neste status.",
+    "moderationFlagsLoading": "Carregando sinalizações…",
+    "moderationFlagsNext": "Próximo",
+    "moderationFlagsPage": "Página {{page}} de {{pages}}",
+    "moderationFlagsPrevious": "Anterior",
+    "moderationFlagsReportedBy": "Denunciado por",
+    "moderationFlagsResolutionLabel": "Nota de resolução",
+    "moderationFlagsResolutionPlaceholder": "O que foi decidido, para registro",
+    "moderationFlagsResolve": "Resolver",
+    "moderationFlagsReviewFailed": "A análise da sinalização falhou. Tente novamente.",
+    "moderationFlagsStatus": "Status",
+    "moderationFlagsTab": "Sinalizações de conteúdo",
+    "moderationFlagsTitle": "Sinalizações de conteúdo",
+    "moderationJobsTab": "Trabalhos"
   },
   "auditLogFilter": {
     "filter": "Filtro",
@@ -58111,5 +58132,27 @@
     "loadFailed": "Falha ao carregar os casos de suporte.",
     "empty": "Nenhum caso de suporte corresponde a esses filtros.",
     "restaurant": "Restaurante {{id}}"
+  },
+  "helperCapacity": {
+    "buffer": "Tempo de intervalo entre atendimentos (minutos, 0–240)",
+    "conflict": "A capacidade foi alterada em outro dispositivo. Recarregue e revise antes de salvar.",
+    "daily": "Máximo de reservas por dia (1–30)",
+    "existing": "As reservas existentes são mantidas. Novas reservas e reagendamentos devem seguir estes limites; reservas concluídas ainda contam para o limite diário.",
+    "help": "Defina o número de reservas que você pode aceitar por dia e o intervalo de deslocamento em torno dos atendimentos.",
+    "helper_daily_capacity": "Este ajudante atingiu o limite diário de reservas. Escolha outro dia.",
+    "helper_travel_conflict": "Este horário não deixa tempo de deslocamento suficiente para o ajudante. Escolha outro horário.",
+    "helper_unavailable": "Este ajudante não está disponível nesse horário. Escolha outro horário.",
+    "limits": "Limites de reservas",
+    "loadError": "Não foi possível carregar a capacidade. Verifique seu acesso e tente novamente.",
+    "loading": "Carregando capacidade…",
+    "reload": "Recarregar capacidade",
+    "reloadHelp": "Recarregar substitui as alterações de capacidade não salvas.",
+    "save": "Salvar capacidade",
+    "saveError": "Não foi possível salvar a capacidade. Verifique os limites e tente novamente.",
+    "saved": "Capacidade salva.",
+    "timezone": "Os limites diários usam o fuso horário do seu perfil, ou UTC quando nenhum fuso horário válido está definido.",
+    "title": "Capacidade de reservas e deslocamento",
+    "travel": "Intervalo de deslocamento antes e depois de cada atendimento (minutos, 0–240)",
+    "unlimited": "Deixe vazio para não ter limite diário. Solicitações que reservam horário contam para a capacidade."
   }
 }

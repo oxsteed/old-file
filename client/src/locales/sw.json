@@ -12266,7 +12266,28 @@
       "pageOf": "Ukurasa {{page}} kati ya {{pages}}"
     },
     "setPasswordReasonPlaceholder": "Sababu ya kuweka upya nenosiri la msimamizi huyu (inahitajika, inarekodiwa kwenye kumbukumbu ya ukaguzi)",
-    "setPasswordReasonRequired": "Sababu inahitajika unapoweka upya nenosiri la msimamizi mwingine."
+    "setPasswordReasonRequired": "Sababu inahitajika unapoweka upya nenosiri la msimamizi mwingine.",
+    "moderationFlagsAlreadyDecided": "Alama hii tayari iliamuliwa na msimamizi mwingine.",
+    "moderationFlagsCount": "Alama {{count}} katika hali hii",
+    "moderationFlagsDismiss": "Ondoa",
+    "moderationFlagsDismissMessage": "Kuondoa hufunga alama bila hatua yoyote kuchukuliwa. Sababu inahitajika na inabaki kwenye rekodi.",
+    "moderationFlagsDismissReasonLabel": "Sababu ya kuondoa",
+    "moderationFlagsDismissReasonPlaceholder": "Kwa nini hakuna hatua inayohitajika?",
+    "moderationFlagsDismissTitle": "Ondoa alama hii?",
+    "moderationFlagsEmpty": "Hakuna alama katika hali hii.",
+    "moderationFlagsLoading": "Inapakia alama…",
+    "moderationFlagsNext": "Inayofuata",
+    "moderationFlagsPage": "Ukurasa {{page}} kati ya {{pages}}",
+    "moderationFlagsPrevious": "Iliyotangulia",
+    "moderationFlagsReportedBy": "Imearifiwa na",
+    "moderationFlagsResolutionLabel": "Dokezo la utatuzi",
+    "moderationFlagsResolutionPlaceholder": "Kilichoamuliwa, kwa rekodi",
+    "moderationFlagsResolve": "Tatua",
+    "moderationFlagsReviewFailed": "Ukaguzi wa alama umeshindwa. Tafadhali jaribu tena.",
+    "moderationFlagsStatus": "Hali",
+    "moderationFlagsTab": "Alama za maudhui",
+    "moderationFlagsTitle": "Alama za maudhui",
+    "moderationJobsTab": "Kazi"
   },
   "auditLogFilter": {
     "filter": "Chuja",
@@ -58110,5 +58131,27 @@
     "loadFailed": "Imeshindwa kupakia kesi za msaada.",
     "empty": "Hakuna kesi za msaada zinazolingana na vichujio hivi.",
     "restaurant": "Mgahawa {{id}}"
+  },
+  "helperCapacity": {
+    "buffer": "Muda wa kubadilishana kati ya miadi (dakika, 0–240)",
+    "conflict": "Uwezo umebadilika kwenye kifaa kingine. Pakia upya na ukague kabla ya kuhifadhi.",
+    "daily": "Uhifadhi wa juu zaidi kwa siku (1–30)",
+    "existing": "Uhifadhi uliopo unabaki. Uhifadhi mpya na kupanga upya lazima ufuate vikomo hivi; uhifadhi uliokamilika bado unahesabika kwenye kikomo cha kila siku.",
+    "help": "Weka idadi ya uhifadhi wa msaidizi unaoweza kuchukua kila siku na muda wa safari karibu na miadi.",
+    "helper_daily_capacity": "Msaidizi huyu amefikia kikomo chake cha uhifadhi wa kila siku. Chagua siku nyingine.",
+    "helper_travel_conflict": "Muda huu haumwachii msaidizi muda wa kutosha wa safari. Chagua nafasi nyingine.",
+    "helper_unavailable": "Msaidizi huyu hayupo kwa muda huo. Chagua nafasi nyingine.",
+    "limits": "Vikomo vya uhifadhi",
+    "loadError": "Uwezo haukuweza kupakiwa. Angalia ufikiaji wako na ujaribu tena.",
+    "loading": "Inapakia uwezo…",
+    "reload": "Pakia upya uwezo",
+    "reloadHelp": "Kupakia upya hubadilisha mabadiliko ya uwezo ambayo hayajahifadhiwa.",
+    "save": "Hifadhi uwezo",
+    "saveError": "Uwezo haukuweza kuhifadhiwa. Angalia vikomo na ujaribu tena.",
+    "saved": "Uwezo umehifadhiwa.",
+    "timezone": "Vikomo vya kila siku hutumia saa za eneo la wasifu wako, au UTC wakati hakuna saa halali za eneo zilizowekwa.",
+    "title": "Uwezo wa uhifadhi na safari",
+    "travel": "Muda wa safari kabla na baada ya kila miadi (dakika, 0–240)",
+    "unlimited": "Acha wazi ikiwa hakuna kikomo cha kila siku. Maombi yanayohifadhi muda yanahesabika kwenye uwezo."
   }
 }

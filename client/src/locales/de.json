@@ -12404,7 +12404,28 @@
       "prevPage": "Zurück",
       "nextPage": "Weiter",
       "pageOf": "Seite {{page}} von {{pages}}"
-    }
+    },
+    "moderationJobsTab": "Aufträge",
+    "moderationFlagsTab": "Inhalts-Flags",
+    "moderationFlagsTitle": "Inhalts-Flags",
+    "moderationFlagsCount": "{{count}} Flags in diesem Status",
+    "moderationFlagsStatus": "Status",
+    "moderationFlagsEmpty": "Keine Flags in diesem Status.",
+    "moderationFlagsLoading": "Flags werden geladen…",
+    "moderationFlagsReportedBy": "Gemeldet von",
+    "moderationFlagsResolve": "Beheben",
+    "moderationFlagsDismiss": "Verwerfen",
+    "moderationFlagsDismissTitle": "Diese Flag verwerfen?",
+    "moderationFlagsDismissMessage": "Beim Verwerfen wird die Flag geschlossen, ohne dass Maßnahmen ergriffen werden. Ein Grund ist erforderlich und bleibt im Datensatz vermerkt.",
+    "moderationFlagsDismissReasonLabel": "Grund für das Verwerfen",
+    "moderationFlagsDismissReasonPlaceholder": "Warum ist keine Maßnahme erforderlich?",
+    "moderationFlagsResolutionLabel": "Notiz zur Entscheidung",
+    "moderationFlagsResolutionPlaceholder": "Was entschieden wurde, für den Datensatz",
+    "moderationFlagsAlreadyDecided": "Über diese Flag wurde bereits von einem anderen Admin entschieden.",
+    "moderationFlagsReviewFailed": "Die Prüfung der Flag ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "moderationFlagsPage": "Seite {{page}} von {{pages}}",
+    "moderationFlagsPrevious": "Zurück",
+    "moderationFlagsNext": "Weiter"
   },
   "auditLogFilter": {
     "filter": "Filter",
@@ -58135,5 +58156,27 @@
     "loadFailed": "Supportfälle konnten nicht geladen werden.",
     "empty": "Keine Supportfälle entsprechen diesen Filtern.",
     "restaurant": "Restaurant {{id}}"
+  },
+  "helperCapacity": {
+    "title": "Buchungskapazität und Fahrzeiten",
+    "help": "Legen Sie fest, wie viele Buchungen Sie pro Tag annehmen können, und wie groß die Fahrzeitlücke um Termine sein soll.",
+    "timezone": "Tageslimits verwenden die Zeitzone Ihres Profils oder UTC, wenn keine gültige Zeitzone eingestellt ist.",
+    "existing": "Bestehende Buchungen bleiben erhalten. Neue Buchungen und Umbuchungen müssen diese Limits einhalten; abgeschlossene Buchungen zählen weiterhin zum Tageslimit.",
+    "limits": "Buchungslimits",
+    "daily": "Maximale Buchungen pro Tag (1–30)",
+    "unlimited": "Leer lassen, wenn es kein Tageslimit geben soll. Anfragen, die Zeit reservieren, zählen zur Kapazität.",
+    "travel": "Fahrzeit vor und nach jedem Termin (Minuten, 0–240)",
+    "save": "Kapazität speichern",
+    "reload": "Kapazität neu laden",
+    "reloadHelp": "Beim Neuladen werden nicht gespeicherte Änderungen an der Kapazität ersetzt.",
+    "loading": "Kapazität wird geladen…",
+    "saved": "Kapazität gespeichert.",
+    "loadError": "Die Kapazität konnte nicht geladen werden. Prüfen Sie Ihren Zugriff und versuchen Sie es erneut.",
+    "saveError": "Die Kapazität konnte nicht gespeichert werden. Prüfen Sie die Limits und versuchen Sie es erneut.",
+    "conflict": "Die Kapazität wurde auf einem anderen Gerät geändert. Laden Sie sie neu und prüfen Sie sie, bevor Sie speichern.",
+    "helper_daily_capacity": "Dieser Helfer hat sein tägliches Buchungslimit erreicht. Wählen Sie einen anderen Tag.",
+    "helper_travel_conflict": "Diese Zeit lässt dem Helfer nicht genügend Fahrzeit. Wählen Sie ein anderes Zeitfenster.",
+    "buffer": "Pufferzeit zwischen Terminen (Minuten, 0–240)",
+    "helper_unavailable": "Dieser Helfer ist zu dieser Zeit nicht verfügbar. Wählen Sie ein anderes Zeitfenster."
   }
 }

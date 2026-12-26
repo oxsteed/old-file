@@ -12404,7 +12404,28 @@
       "prevPage": "前へ",
       "nextPage": "次へ",
       "pageOf": "ページ{{page}} / {{pages}}"
-    }
+    },
+    "moderationJobsTab": "仕事",
+    "moderationFlagsTab": "コンテンツフラグ",
+    "moderationFlagsTitle": "コンテンツフラグ",
+    "moderationFlagsCount": "このステータスのフラグは{{count}}件です",
+    "moderationFlagsStatus": "ステータス",
+    "moderationFlagsEmpty": "このステータスのフラグはありません。",
+    "moderationFlagsLoading": "フラグを読み込んでいます…",
+    "moderationFlagsReportedBy": "報告者",
+    "moderationFlagsResolve": "解決する",
+    "moderationFlagsDismiss": "却下",
+    "moderationFlagsDismissTitle": "このフラグを却下しますか？",
+    "moderationFlagsDismissMessage": "却下すると、対応を行わずにフラグが閉じられます。理由の入力が必須で、記録に残ります。",
+    "moderationFlagsDismissReasonLabel": "却下の理由",
+    "moderationFlagsDismissReasonPlaceholder": "なぜ対応が不要なのですか？",
+    "moderationFlagsResolutionLabel": "解決メモ",
+    "moderationFlagsResolutionPlaceholder": "決定した内容（記録用）",
+    "moderationFlagsAlreadyDecided": "このフラグはすでに別の管理者が判断済みです。",
+    "moderationFlagsReviewFailed": "フラグのレビューに失敗しました。もう一度お試しください。",
+    "moderationFlagsPage": "{{pages}}ページ中{{page}}ページ目",
+    "moderationFlagsPrevious": "前へ",
+    "moderationFlagsNext": "次へ"
   },
   "auditLogFilter": {
     "filter": "フィルター",
@@ -58110,5 +58131,27 @@
     },
     "subtitle": "レストランのお客様から寄せられたケースで、レストランとOxSteedが対応します。",
     "title": "レストランサポートケース"
+  },
+  "helperCapacity": {
+    "title": "予約枠と移動時間",
+    "help": "1日に受けられるヘルパー予約の件数と、予約前後の移動時間を設定します。",
+    "timezone": "1日の上限にはプロフィールのタイムゾーンが使用されます。有効なタイムゾーンが設定されていない場合はUTCが使用されます。",
+    "existing": "既存の予約はそのまま保持されます。新しい予約と日程変更はこれらの上限に従う必要があり、完了した予約も1日の上限にカウントされます。",
+    "limits": "予約の上限",
+    "daily": "1日の最大予約数（1–30）",
+    "unlimited": "空欄のままにすると1日の上限は設定されません。時間を確保するリクエストは予約枠にカウントされます。",
+    "travel": "各予約の前後の移動時間（分、0–240）",
+    "save": "予約枠を保存",
+    "reload": "予約枠を再読み込み",
+    "reloadHelp": "再読み込みすると、保存されていない予約枠の変更は置き換えられます。",
+    "loading": "予約枠を読み込んでいます…",
+    "saved": "予約枠を保存しました。",
+    "loadError": "予約枠を読み込めませんでした。アクセス権限を確認して、もう一度お試しください。",
+    "saveError": "予約枠を保存できませんでした。上限を確認して、もう一度お試しください。",
+    "conflict": "予約枠が別のデバイスで変更されました。再読み込みして内容を確認してから保存してください。",
+    "helper_daily_capacity": "このヘルパーは1日の予約上限に達しています。別の日をお選びください。",
+    "helper_travel_conflict": "この時間ではヘルパーの移動時間が十分に確保できません。別の時間枠をお選びください。",
+    "buffer": "予約と予約の間の切り替え時間（分、0–240）",
+    "helper_unavailable": "このヘルパーはその時間には対応できません。別の時間枠をお選びください。"
   }
 }

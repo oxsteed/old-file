@@ -12404,7 +12404,28 @@
       "prevPage": "上一页",
       "nextPage": "下一页",
       "pageOf": "第 {{page}} 页，共 {{pages}} 页"
-    }
+    },
+    "moderationFlagsAlreadyDecided": "此标记已由另一位管理员处理。",
+    "moderationFlagsCount": "此状态下有 {{count}} 条标记",
+    "moderationFlagsDismiss": "驳回",
+    "moderationFlagsDismissMessage": "驳回后将关闭此标记且不采取任何行动。必须填写原因，原因会保留在记录中。",
+    "moderationFlagsDismissReasonLabel": "驳回原因",
+    "moderationFlagsDismissReasonPlaceholder": "为何无需采取行动？",
+    "moderationFlagsDismissTitle": "驳回此标记？",
+    "moderationFlagsEmpty": "此状态下没有标记。",
+    "moderationFlagsLoading": "正在加载标记…",
+    "moderationFlagsNext": "下一页",
+    "moderationFlagsPage": "第 {{page}} 页，共 {{pages}} 页",
+    "moderationFlagsPrevious": "上一页",
+    "moderationFlagsReportedBy": "举报人",
+    "moderationFlagsResolutionLabel": "处理备注",
+    "moderationFlagsResolutionPlaceholder": "记录所作的决定",
+    "moderationFlagsResolve": "解决",
+    "moderationFlagsReviewFailed": "标记审核失败。请重试。",
+    "moderationFlagsStatus": "状态",
+    "moderationFlagsTab": "内容标记",
+    "moderationFlagsTitle": "内容标记",
+    "moderationJobsTab": "作业"
   },
   "auditLogFilter": {
     "filter": "筛选",
@@ -58111,5 +58132,27 @@
     "loadFailed": "无法加载支持工单。",
     "empty": "没有符合这些筛选条件的支持工单。",
     "restaurant": "餐厅 {{id}}"
+  },
+  "helperCapacity": {
+    "buffer": "预约之间的周转时间（分钟，0–240）",
+    "conflict": "容量已在另一台设备上更改。请重新加载并检查后再保存。",
+    "daily": "每日最多预订数（1–30）",
+    "existing": "现有预订会保留。新预订和改期必须遵守这些上限；已完成的预订仍计入每日上限。",
+    "help": "设置您每天可接受的帮手预订数量，以及预约前后的出行间隔。",
+    "helper_daily_capacity": "该帮手已达到每日预订上限。请选择其他日期。",
+    "helper_travel_conflict": "该时间未给帮手留出足够的出行时间。请选择其他时段。",
+    "helper_unavailable": "该帮手在该时间不可用。请选择其他时段。",
+    "limits": "预订上限",
+    "loadError": "无法加载容量。请检查您的访问权限后重试。",
+    "loading": "正在加载容量…",
+    "reload": "重新加载容量",
+    "reloadHelp": "重新加载将覆盖未保存的容量更改。",
+    "save": "保存容量",
+    "saveError": "无法保存容量。请检查上限设置后重试。",
+    "saved": "容量已保存。",
+    "timezone": "每日上限按您的个人资料时区计算；未设置有效时区时使用 UTC。",
+    "title": "预订容量与出行",
+    "travel": "每次预约前后的出行间隔（分钟，0–240）",
+    "unlimited": "留空表示不设每日上限。占用时间的请求会计入容量。"
   }
 }

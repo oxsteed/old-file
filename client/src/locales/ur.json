@@ -12404,7 +12404,28 @@
       "prevPage": "پچھلا",
       "nextPage": "اگلا",
       "pageOf": "صفحہ {{page}} از {{pages}}"
-    }
+    },
+    "moderationJobsTab": "کام",
+    "moderationFlagsTab": "مواد کے فلیگز",
+    "moderationFlagsTitle": "مواد کے فلیگز",
+    "moderationFlagsCount": "اس حالت میں {{count}} فلیگز",
+    "moderationFlagsStatus": "حالت",
+    "moderationFlagsEmpty": "اس حالت میں کوئی فلیگ نہیں ہے۔",
+    "moderationFlagsLoading": "فلیگز لوڈ ہو رہے ہیں…",
+    "moderationFlagsReportedBy": "رپورٹ کرنے والا",
+    "moderationFlagsResolve": "حل کریں",
+    "moderationFlagsDismiss": "مسترد کریں",
+    "moderationFlagsDismissTitle": "یہ فلیگ مسترد کریں؟",
+    "moderationFlagsDismissMessage": "مسترد کرنے سے فلیگ بغیر کوئی کارروائی کیے بند ہو جاتا ہے۔ وجہ درکار ہے اور ریکارڈ میں رہتی ہے۔",
+    "moderationFlagsDismissReasonLabel": "مسترد کرنے کی وجہ",
+    "moderationFlagsDismissReasonPlaceholder": "کوئی کارروائی کیوں درکار نہیں؟",
+    "moderationFlagsResolutionLabel": "حل کا نوٹ",
+    "moderationFlagsResolutionPlaceholder": "ریکارڈ کے لیے، کیا فیصلہ ہوا",
+    "moderationFlagsAlreadyDecided": "اس فلیگ کا فیصلہ پہلے ہی کسی دوسرے ایڈمن نے کر دیا ہے۔",
+    "moderationFlagsReviewFailed": "فلیگ کا جائزہ ناکام ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+    "moderationFlagsPage": "صفحہ {{page}} از {{pages}}",
+    "moderationFlagsPrevious": "پچھلا",
+    "moderationFlagsNext": "اگلا"
   },
   "auditLogFilter": {
     "filter": "فلٹر",
@@ -58110,5 +58131,27 @@
     "loadFailed": "سپورٹ کیسز لوڈ نہیں ہو سکے۔",
     "empty": "کوئی سپورٹ کیس ان فلٹرز سے مطابقت نہیں رکھتا۔",
     "restaurant": "ریستوران {{id}}"
+  },
+  "helperCapacity": {
+    "title": "بکنگ کی گنجائش اور سفر",
+    "help": "ہر روز آپ جتنی ہیلپر بکنگز لے سکتے ہیں ان کی تعداد اور ملاقاتوں کے ارد گرد سفر کا وقفہ مقرر کریں۔",
+    "timezone": "روزانہ کی حدود آپ کے پروفائل کا ٹائم زون استعمال کرتی ہیں، یا UTC جب کوئی درست ٹائم زون مقرر نہ ہو۔",
+    "existing": "موجودہ بکنگز برقرار رہتی ہیں۔ نئی بکنگز اور ری شیڈولنگ کو ان حدود کی پابندی کرنی ہوگی؛ مکمل شدہ بکنگز بھی روزانہ کی حد میں شمار ہوتی ہیں۔",
+    "limits": "بکنگ کی حدود",
+    "daily": "فی دن زیادہ سے زیادہ بکنگز (1–30)",
+    "unlimited": "روزانہ کی کوئی حد نہ ہو تو خالی چھوڑیں۔ وقت محفوظ کرنے والی درخواستیں گنجائش میں شمار ہوتی ہیں۔",
+    "travel": "ہر ملاقات سے پہلے اور بعد میں سفر کا وقفہ (منٹ، 0–240)",
+    "save": "گنجائش محفوظ کریں",
+    "reload": "گنجائش دوبارہ لوڈ کریں",
+    "reloadHelp": "دوبارہ لوڈ کرنے سے غیر محفوظ شدہ گنجائش کی تبدیلیاں بدل جاتی ہیں۔",
+    "loading": "گنجائش لوڈ ہو رہی ہے…",
+    "saved": "گنجائش محفوظ ہو گئی۔",
+    "loadError": "گنجائش لوڈ نہیں ہو سکی۔ اپنی رسائی چیک کریں اور دوبارہ کوشش کریں۔",
+    "saveError": "گنجائش محفوظ نہیں ہو سکی۔ حدود چیک کریں اور دوبارہ کوشش کریں۔",
+    "conflict": "کسی دوسرے ڈیوائس پر گنجائش بدل گئی ہے۔ محفوظ کرنے سے پہلے دوبارہ لوڈ کریں اور جائزہ لیں۔",
+    "helper_daily_capacity": "یہ ہیلپر اپنی روزانہ کی بکنگ حد کو پہنچ گیا ہے۔ کوئی اور دن منتخب کریں۔",
+    "helper_travel_conflict": "یہ وقت ہیلپر کے لیے کافی سفر کا وقت نہیں چھوڑتا۔ کوئی اور سلاٹ منتخب کریں۔",
+    "buffer": "ملاقاتوں کے درمیان وقفے کا وقت (منٹ، 0–240)",
+    "helper_unavailable": "یہ ہیلپر اس وقت دستیاب نہیں ہے۔ کوئی اور سلاٹ منتخب کریں۔"
   }
 }

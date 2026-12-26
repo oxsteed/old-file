@@ -12404,7 +12404,28 @@
       "prevPage": "Önceki",
       "nextPage": "Sonraki",
       "pageOf": "Sayfa {{page}} / {{pages}}"
-    }
+    },
+    "moderationFlagsAlreadyDecided": "Bu işaret başka bir yönetici tarafından zaten karara bağlandı.",
+    "moderationFlagsCount": "Bu durumda {{count}} işaret",
+    "moderationFlagsDismiss": "Kapat",
+    "moderationFlagsDismissMessage": "Kapatmak, işareti herhangi bir işlem yapılmadan kapatır. Bir gerekçe zorunludur ve kayıtta kalır.",
+    "moderationFlagsDismissReasonLabel": "Kapatma gerekçesi",
+    "moderationFlagsDismissReasonPlaceholder": "Neden işlem gerekmiyor?",
+    "moderationFlagsDismissTitle": "Bu işaret kapatılsın mı?",
+    "moderationFlagsEmpty": "Bu durumda işaret yok.",
+    "moderationFlagsLoading": "İşaretler yükleniyor…",
+    "moderationFlagsNext": "Sonraki",
+    "moderationFlagsPage": "Sayfa {{page}} / {{pages}}",
+    "moderationFlagsPrevious": "Önceki",
+    "moderationFlagsReportedBy": "Bildiren",
+    "moderationFlagsResolutionLabel": "Çözüm notu",
+    "moderationFlagsResolutionPlaceholder": "Kayıt için neye karar verildiği",
+    "moderationFlagsResolve": "Çöz",
+    "moderationFlagsReviewFailed": "İşaret incelemesi başarısız oldu. Lütfen tekrar deneyin.",
+    "moderationFlagsStatus": "Durum",
+    "moderationFlagsTab": "İçerik işaretleri",
+    "moderationFlagsTitle": "İçerik işaretleri",
+    "moderationJobsTab": "İşler"
   },
   "auditLogFilter": {
     "filter": "Filtre",
@@ -58136,5 +58157,27 @@
     "loadFailed": "Destek vakaları yüklenemedi.",
     "empty": "Bu filtrelere uyan destek vakası yok.",
     "restaurant": "Restoran {{id}}"
+  },
+  "helperCapacity": {
+    "buffer": "Randevular arası hazırlık süresi (dakika, 0–240)",
+    "conflict": "Kapasite başka bir cihazda değiştirildi. Kaydetmeden önce yeniden yükleyip gözden geçirin.",
+    "daily": "Günlük maksimum rezervasyon (1–30)",
+    "existing": "Mevcut rezervasyonlar korunur. Yeni rezervasyonlar ve yeniden planlamalar bu limitlere uymalıdır; tamamlanan rezervasyonlar da günlük limite dahil edilir.",
+    "help": "Her gün alabileceğiniz yardımcı rezervasyonu sayısını ve randevular çevresindeki seyahat aralığını ayarlayın.",
+    "helper_daily_capacity": "Bu yardımcı günlük rezervasyon limitine ulaştı. Başka bir gün seçin.",
+    "helper_travel_conflict": "Bu saat, yardımcıya yeterli seyahat süresi bırakmıyor. Başka bir zaman dilimi seçin.",
+    "helper_unavailable": "Bu yardımcı o saatte müsait değil. Başka bir zaman dilimi seçin.",
+    "limits": "Rezervasyon limitleri",
+    "loadError": "Kapasite yüklenemedi. Erişiminizi kontrol edip tekrar deneyin.",
+    "loading": "Kapasite yükleniyor…",
+    "reload": "Kapasiteyi yeniden yükle",
+    "reloadHelp": "Yeniden yükleme, kaydedilmemiş kapasite değişikliklerinin üzerine yazar.",
+    "save": "Kapasiteyi kaydet",
+    "saveError": "Kapasite kaydedilemedi. Limitleri kontrol edip tekrar deneyin.",
+    "saved": "Kapasite kaydedildi.",
+    "timezone": "Günlük limitler profilinizin saat dilimini kullanır; geçerli bir saat dilimi ayarlanmamışsa UTC kullanılır.",
+    "title": "Rezervasyon kapasitesi ve seyahat",
+    "travel": "Her randevudan önce ve sonra seyahat aralığı (dakika, 0–240)",
+    "unlimited": "Günlük limit olmaması için boş bırakın. Süre ayıran talepler kapasiteye dahil edilir."
   }
 }
