@@ -1,0 +1,30 @@
+/* Governance workspace only. Global admin navigation and Credit subnav remain unchanged. */
+.credit-governance { display:grid; gap:var(--ca-gap); }
+.credit-governance .ca-governance-header { border-block-start:3px solid var(--ca-accent-fg); }
+.credit-governance .ca-governance-header p { color:var(--ca-muted); }
+.credit-governance .credit-admin-panel { background:var(--ca-surface);border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);padding:var(--ca-pad);min-width:0;box-sizing:border-box; }
+.credit-governance .credit-admin-panel h2,.credit-governance section h2 { font-size:clamp(1.1rem,2vw,1.4rem);font-weight:700;color:var(--ca-ink); }
+.credit-governance .credit-admin-panel > div:first-child > div:first-child { min-width:0; }
+.credit-governance :is(.ca-governance-header,.credit-admin-panel,section) :is(button,summary) { min-inline-size:44px;min-block-size:44px;border-radius:8px;white-space:normal;overflow-wrap:anywhere; }
+.credit-governance summary { display:flex;align-items:center;min-width:0;gap:.4rem; }
+.credit-governance summary::before { content:'+';font-weight:700; }
+.credit-governance details[open]>summary::before { content:'−'; }
+.credit-governance :is(.credit-admin-panel,section) :is(pre,dd,p,td,span) { overflow-wrap:anywhere;min-width:0; }
+.credit-governance .ca-table td { vertical-align:top; }
+.credit-governance .ca-table td[data-label] { min-width:0; }
+.credit-governance .ca-table td[data-label] > :is(details,div,pre) { min-width:0;max-width:100%; }
+.credit-governance .ca-table td :is(pre,dl) { max-inline-size:100%;white-space:pre-wrap; }
+.credit-governance .ca-tablist { display:flex;flex-wrap:wrap;gap:.5rem; }
+.credit-governance .ca-tablist button[aria-selected=true] { background:var(--ca-accent-bg);color:var(--ca-accent-fg);border-color:var(--ca-accent-fg); }
+.credit-governance :is(.ca-table,.credit-admin-panel) :is(.text-fg-gray,.text-gray-700) { color:var(--ca-muted); }
+.credit-governance .ca-table td[colspan] { text-align:center;padding:1.25rem; }
+@media(max-width:680px){
+ .credit-governance .ca-table-mobile .ca-table td[data-label] { display:block; }
+ .credit-governance .ca-table-mobile .ca-table td[data-label]::before { display:block;margin-block-end:.25rem; }
+ .credit-governance .ca-table-mobile .ca-table td[colspan] { display:block; }
+ .credit-governance .credit-admin-panel > div:first-child > div { min-width:0;max-width:100%; }
+ .credit-governance .credit-admin-panel :is(form,label) { min-width:0;max-width:100%;flex-wrap:wrap; }
+ .credit-governance .ca-tablist button { flex:1 1 42%; }
+}
+.credit-governance .credit-admin-subnav > a { min-block-size:44px;display:inline-flex;align-items:center }
+.credit-governance > :not([hidden]) ~ :not([hidden]) { margin-block-start:0 }

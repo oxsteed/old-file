@@ -17,6 +17,9 @@ import {
 import adminApi from '../../../lib/adminApi';
 import { useTranslation } from 'react-i18next';
 import GovernedKpiPanel from '../../components/GovernedKpiPanel';
+import { useAuth } from '../../../hooks/useAuth';
+import {formatAdminMinor,formatReportedInteger,exactAdminInteger} from '../../lib/creditAdminAmounts';
+import '../../../styles/CreditAdminExperience.css';
 
 const PERIOD_OPTIONS = ['7d', '30d', '90d', '1y'];
 
@@ -66,29 +69,13 @@ const STATUS_META = {
   },
 };
 
-function formatMoneyFromCents(cents) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    maximumFractionDigits: 0,
-  }).format((cents || 0) / 100);
-}
-
-function formatCompactNumber(value) {
-  return new Intl.NumberFormat('en-US', {
-    notation: 'compact',
-    maximumFractionDigits: 1,
-  }).format(value || 0);
-}
-
 function formatPercent(value) {
-  const safe = Number.isFinite(value) ? value : 0;
-  return `${safe >= 0 ? '+' : '-'}${Math.abs(safe).toFixed(1)}%`;
+  if(typeof value!=='number'||!Number.isFinite(value))return '—';
+  return `${value >= 0 ? '+' : '-'}${Math.abs(value).toFixed(1)}%`;
 }
-
 function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-fg-white', trend = null }) {
   return (
-    <div className="rounded-[26px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
+    <div className="ca-card">
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{label}</p>
@@ -100,7 +87,7 @@ function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-fg-white', t
       </div>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm leading-6 text-fg-gray dark:text-gray-400">{hint}</p>
-        {trend ? (
+        {trend!=null&&Number.isFinite(trend) ? (
           <div className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
             trend >= 0
               ? 'border-line-emerald-500/65 bg-emerald-500/10 text-fg-emerald'
@@ -116,11 +103,13 @@ function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-fg-white', t
 }
 
 function ChannelCard({ channel }) {
-  const { t } = useTranslation();
-  const statusMeta = STATUS_META[channel.trackingStatus] || STATUS_META.volume_only;
+  const {t,i18n}=useTranslation();
+  const statusMeta = STATUS_META[channel.trackingStatus] || {labelKey:'superMoney.metricUnknown',className:'ca-muted'};
+  const formatMoneyFromCents=value=>formatAdminMinor(value,'USD',i18n.language);
+  const formatCompactNumber=value=>formatReportedInteger(value,i18n.language);
 
   return (
-    <article className="rounded-[26px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
+    <article className="ca-card">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -157,6 +146,7 @@ function ChannelCard({ channel }) {
         </div>
       </div>
 
+      {Array.isArray(channel.byCurrency)&&channel.byCurrency.length>0&&<div className="ca-money-breakdown"><h4 className="ca-section-heading">{t('superMoney.perCurrency')}</h4>{channel.byCurrency.map(row=><div key={row.currency} className="ca-card"><strong dir="auto">{row.currency||'—'}</strong><dl><div><dt>{t('superMoney.colLifetime')}</dt><dd>{formatReportedInteger(row.signedInitialFeesCents,i18n.language)} {t('superMoney.reportedMinorUnits')}</dd></div><div><dt>{t('superMoney.colPipeline')}</dt><dd>{formatReportedInteger(row.pendingInitialFeesCents,i18n.language)} {t('superMoney.reportedMinorUnits')}</dd></div><div><dt>{t('superMoney.trackedCount',{count:formatReportedInteger(row.signedAgreements,i18n.language)})}</dt><dd/></div></dl></div>)}</div>}
       <div className="mt-4 flex flex-wrap gap-2">
         {(channel.sources || []).map((source) => (
           <span
@@ -173,7 +163,7 @@ function ChannelCard({ channel }) {
 
 function ControlCard({ title, value, hint, icon: Icon }) {
   return (
-    <div className="rounded-[24px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4">
+    <div className="ca-card p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-gray-900 dark:text-white">{title}</p>
         <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white/75 dark:bg-gray-900/75">
@@ -186,12 +176,18 @@ function ControlCard({ title, value, hint, icon: Icon }) {
   );
 }
 
-export default function MoneyPage() {
-  const { t } = useTranslation();
+export default function MoneyPage(){const {user}=useAuth();return <MoneyWorkspace key={JSON.stringify([user?.id,user?.role])}/>;}
+function MoneyWorkspace() {
+  const {t,i18n}=useTranslation();
+  const formatMoneyFromCents=value=>formatAdminMinor(value,'USD',i18n.language);
+  const formatCompactNumber=value=>formatReportedInteger(value,i18n.language);
   const [period, setPeriod] = useState('30d');
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [payload, setPayload] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loaded, setPayload] = useState(null);
+  const scope=JSON.stringify([period,reloadNonce]);
+  const payload=loaded?.scope===scope?loaded.payload:null;
+  const [isLoading, setLoading] = useState(true);
+  const loading=isLoading||loaded?.scope!==scope;
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -200,13 +196,15 @@ export default function MoneyPage() {
     const fetchData = async () => {
       setLoading(true);
       setError('');
+      setPayload({scope:JSON.stringify([period,reloadNonce]),payload:null});
       try {
         const { data } = await adminApi.get('/admin/super/money', { params: { period } });
         if (!active) return;
-        setPayload(data);
+        if(!data||data.period!==period||!data.summary||!Array.isArray(data.channels)||!Array.isArray(data.recentMovements))throw Error('Unavailable money overview');
+        setPayload({scope:JSON.stringify([period,reloadNonce]),payload:data});
       } catch (err) {
         if (!active) return;
-        setError(err.response?.data?.error || t('superMoney.errorLoad'));
+        setError(t('superMoney.errorLoad'));
       } finally {
         if (active) setLoading(false);
       }
@@ -239,7 +237,7 @@ export default function MoneyPage() {
     return Object.entries(settings).map(([channel, rateBps]) => [
       channel,
       `pricingPage.channels.${channel}`,
-      `${(Number(rateBps) / 100).toFixed(2).replace(/\.?0+$/, '')}%`,
+      rateBps!=null&&Number.isFinite(Number(rateBps))?`${(Number(rateBps) / 100).toFixed(2).replace(/\.?0+$/, '')}%`:'—',
     ]);
   }, [payload]);
 
@@ -248,15 +246,15 @@ export default function MoneyPage() {
 
   return (
     <div className="min-h-full bg-surf-hex-07090d px-4 py-6 text-fg-gray-strong sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-        <section className="overflow-hidden rounded-[34px] border border-gray-200 dark:border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.22),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(16,185,129,0.16),_transparent_28%),var(--surf-hex-0d1016)] p-6 lg:p-8">
+      <div className="credit-admin-experience ca-money-overview mx-auto flex w-full max-w-7xl flex-col gap-6">
+        <section className="ca-card ca-money-hero p-6 lg:p-8">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div className="max-w-3xl">
               <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line-orange-500/60 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                 <Sparkles className="h-3.5 w-3.5" />
                 {t('superMoney.badge')}
               </div>
-              <h1 className="text-3xl font-semibold tracking-tight text-gray-900 dark:text-white lg:text-4xl">
+              <h1 className="ca-heading">
                 {t('superMoney.title')}
               </h1>
               <p className="mt-4 max-w-2xl text-sm leading-7 text-gray-700 dark:text-gray-300 lg:text-base">
@@ -268,8 +266,8 @@ export default function MoneyPage() {
               {PERIOD_OPTIONS.map((option) => (
                 <button
                   key={option}
-                  onClick={() => setPeriod(option)}
-                  className={`rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+                  aria-pressed={period===option} onClick={() => setPeriod(option)}
+                  className={`ca-secondary ${
                     period === option
                       ? 'bg-solid-orange text-on-solid'
                       : 'border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-gray-700 dark:text-gray-300 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'
@@ -280,7 +278,7 @@ export default function MoneyPage() {
               ))}
               <button
                 onClick={() => setReloadNonce((current) => current + 1)}
-                className="inline-flex items-center gap-2 rounded-full border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-3.5 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 transition hover:border-gray-500 hover:text-gray-900 dark:hover:text-white"
+                className="ca-secondary"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                 {t('superDashboard.refresh')}
@@ -290,7 +288,7 @@ export default function MoneyPage() {
         </section>
 
         {error ? (
-          <div className="rounded-[26px] border border-line-red-500/65 bg-red-500/10 px-5 py-4 text-sm text-fg-red-strong">
+          <div className="ca-error" role="alert">
             {error}
           </div>
         ) : null}
@@ -300,7 +298,7 @@ export default function MoneyPage() {
           period={period}
         />
 
-        <p className="text-xs text-fg-gray-muted dark:text-gray-400">{t('superMoney.operationalEstimateNote')}</p>
+        <p className="ca-muted">{t('superMoney.operationalEstimateNote')} {t('superMoney.reportingCurrency')}</p>
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <SummaryCard
             icon={DollarSign}
@@ -334,7 +332,7 @@ export default function MoneyPage() {
         </section>
 
         <section className="grid gap-4 xl:grid-cols-[1.8fr_1fr]">
-          <div className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <div className="ca-card p-5 lg:p-6">
             <div className="mb-6 flex items-center justify-between gap-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('superMoney.revenueArchitecture')}</p>
@@ -355,7 +353,7 @@ export default function MoneyPage() {
                 const items = groupedChannels[key] || [];
 
                 return (
-                  <div key={key} className={`rounded-[26px] border p-4 lg:p-5 ${meta.tone}`}>
+                  <div key={key} className={`rounded-xl border p-4 lg:p-5 ${meta.tone}`}>
                     <div className="mb-4 flex items-start gap-3">
                       <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-veil/10 bg-black/20">
                         <Icon className="h-5 w-5 text-gray-900 dark:text-white" />
@@ -382,7 +380,7 @@ export default function MoneyPage() {
           </div>
 
           <div className="space-y-4">
-            <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5">
+            <section className="ca-card p-5">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80">
                   <Globe className="h-5 w-5 text-gray-700 dark:text-gray-300" />
@@ -396,25 +394,25 @@ export default function MoneyPage() {
               <div className="grid gap-3">
                 <ControlCard
                   title={t('superMoney.countryOverrides')}
-                  value={loading ? '...' : String(payload?.controls?.pricingOverrides || 0)}
+                  value={loading ? '...' : formatCompactNumber(payload?.controls?.pricingOverrides)}
                   hint={payload?.controls?.overrideCountries?.length ? t('superMoney.countryOverridesHint', { countries: `${payload.controls.overrideCountries.slice(0, 5).join(', ')}${payload.controls.overrideCountries.length > 5 ? '…' : ''}` }) : t('superMoney.countryOverridesHintNone')}
                   icon={Globe}
                 />
                 <ControlCard
                   title={t('superMoney.franchiseRoyalty')}
-                  value={loading ? '...' : `${payload?.controls?.franchiseRoyaltyBps || 0} bps`}
+                  value={loading ? '...' : (payload?.controls?.franchiseRoyaltyBps==null?'—':`${payload.controls.franchiseRoyaltyBps} bps`)}
                   hint={t('superMoney.franchiseRoyaltyHint')}
                   icon={Building2}
                 />
                 <ControlCard
                   title={t('superMoney.franchiseMarketingFee')}
-                  value={loading ? '...' : `${payload?.controls?.franchiseMarketingFeeBps || 0} bps`}
+                  value={loading ? '...' : (payload?.controls?.franchiseMarketingFeeBps==null?'—':`${payload.controls.franchiseMarketingFeeBps} bps`)}
                   hint={t('superMoney.franchiseMarketingFeeHint')}
                   icon={Sparkles}
                 />
               </div>
 
-              <div className="mt-5 rounded-[24px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4">
+              <div className="mt-5 ca-card p-4">
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{t('superMoney.feeSettingsTitle')}</h3>
                   <span className="rounded-full border border-gray-300 dark:border-gray-700 bg-white/80 dark:bg-gray-900/80 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-gray dark:text-gray-400">
@@ -432,7 +430,7 @@ export default function MoneyPage() {
               </div>
             </section>
 
-            <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5">
+            <section className="ca-card p-5">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-gray-900/80">
                   <CheckCircle2 className="h-5 w-5 text-gray-700 dark:text-gray-300" />
@@ -445,10 +443,10 @@ export default function MoneyPage() {
 
               <div className="grid gap-3">
                 {[
-                  ['subs', 'superMoney.diagSubscriptions', payload?.diagnostics?.activeSubscriptions || 0],
-                  ['api', 'superMoney.diagApiProducts', payload?.diagnostics?.publishedApiProducts || 0],
-                  ['recurring', 'superMoney.diagRecurringApi', payload?.diagnostics?.recurringApiProducts || 0],
-                  ['franchise', 'superMoney.diagFranchiseStores', payload?.diagnostics?.launchedFranchiseStores || 0],
+                  ['subs', 'superMoney.diagSubscriptions', payload?.diagnostics?.activeSubscriptions],
+                  ['api', 'superMoney.diagApiProducts', payload?.diagnostics?.publishedApiProducts],
+                  ['recurring', 'superMoney.diagRecurringApi', payload?.diagnostics?.recurringApiProducts],
+                  ['franchise', 'superMoney.diagFranchiseStores', payload?.diagnostics?.launchedFranchiseStores],
                 ].map(([id, labelKey, value]) => (
                   <div key={id} className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] px-4 py-3">
                     <p className="text-xs uppercase tracking-[0.18em] text-fg-gray-muted">{t(labelKey)}</p>
@@ -460,7 +458,7 @@ export default function MoneyPage() {
           </div>
         </section>
 
-        <section className="rounded-[30px] border border-gray-200 dark:border-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+        <section className="ca-card p-5 lg:p-6">
           <div className="mb-5 flex items-center justify-between gap-4">
             <div>
               <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('superMoney.recentMovement')}</p>
@@ -476,11 +474,13 @@ export default function MoneyPage() {
               <div className="rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] px-4 py-8 text-center text-sm text-fg-gray dark:text-gray-400">
                 {t('superMoney.loadingActivity')}
               </div>
-            ) : recentMovements.length ? (
+            ) : error ? null : recentMovements.length ? (
               recentMovements.map((item) => {
-                const positive = Number(item.amount_cents) >= 0;
+                const raw=exactAdminInteger(item.amount_cents);
+                const positive=raw!==null&&raw>=0n;
+                const currency=item.currency||item.currency_code||(item.source==='consulting'?'USD':null);
                 return (
-                  <div key={`${item.source}-${item.id}`} className="rounded-[24px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] px-4 py-4">
+                  <div key={`${item.source}-${item.id}`} className="ca-card px-4 py-4">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                       <div className="min-w-0">
                         <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -495,13 +495,12 @@ export default function MoneyPage() {
                           {item.description || t('superMoney.movementFallback')}
                         </p>
                         <p className="mt-2 text-xs text-fg-gray-muted">
-                          {new Date(item.created_at).toLocaleString()}
+                          {item.created_at ? new Date(item.created_at).toLocaleString(i18n.language) : '—'}
                         </p>
                       </div>
 
                       <div className={`text-right text-lg font-semibold ${positive ? 'text-fg-emerald' : 'text-fg-red'}`}>
-                        {positive ? '+' : '-'}
-                        {formatMoneyFromCents(Math.abs(Number(item.amount_cents) || 0))}
+                        {raw===null?'—':currency?formatAdminMinor(raw,currency,i18n.language):<span>{formatReportedInteger(raw,i18n.language)} <small>{t('superMoney.currencyNotReported')}</small></span>}
                       </div>
                     </div>
                   </div>

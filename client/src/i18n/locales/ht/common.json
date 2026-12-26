@@ -8476,5 +8476,26 @@
     "creditPaidConfirmed": "Nou resevwa peman ou ak OxSteed Credit.",
     "receiptUnavailable": "Nou pa t kapab verifye resi sa a. Tcheke lyen an oswa eseye ankò.",
     "amountRange": "Antre yon montan ant {{min}} ak {{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Dènye {{count}} dosye yo parèt.",
+    "currencyBreakdown": "Total lòt lajan",
+    "statCompletedPurchases": "Acha ki fini"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Antre yon ID restoran pozitif ki valab."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Demann peman an soumèt; tcheke dènye estati a."
+  },
+  "superPayouts": {
+    "chargeStatus": "Estati peman an"
+  },
+  "superMoney": {
+    "currencyNotReported": "Lajan pa disponib; montan nan pi piti inite ki rapòte",
+    "reportingCurrency": "Lajan pou total prensipal yo: USD. Dosye ki gen lòt lajan pa melanje.",
+    "reportedMinorUnits": "montan nan pi piti inite ki rapòte",
+    "perCurrency": "Done pa lajan",
+    "metricUnknown": "Estati pa disponib"
   }
 }

@@ -1,34 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
 import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
+import { reportMinor, reportCount, recordScope, statusTone } from '../../lib/creditPaymentAdminView';
+import { adminLocale } from '../../lib/formatters';
+import '../../../styles/CreditAdminExperience.css';
+import '../../../styles/CreditAdminPaymentPages.css';
 
 const TABS = ['all', 'pending', 'processing', 'completed', 'failed', 'reversed'];
 const PAGE_SIZE = 20;
 
-function formatMoney(cents) {
-  const n = Number(cents || 0) / 100;
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' }).format(n);
-  } catch {
-    return `${n.toFixed(2)} USD`;
-  }
-}
-
 function formatDate(value) {
   if (!value) return '';
   try {
-    return new Date(value).toLocaleDateString();
+    return new Date(value).toLocaleDateString(undefined, { timeZone: 'UTC' });
   } catch {
     return String(value);
   }
 }
 
 export default function AffiliatePayouts() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const formatMoney = value => reportMinor(value, 'USD', adminLocale(i18n.language));
+  const lock = useRef(false);
   const [tab, setTab] = useState('pending');
   const [offset, setOffset] = useState(0);
   const [confirm, setConfirm] = useState(null);
@@ -36,29 +33,37 @@ export default function AffiliatePayouts() {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
 
-  const { data, loading, error: loadError, reload } = useAbortableFetch(async (signal) => {
+  const { data, loading: fetching, error: loadError, reload } = useAbortableFetch(async (signal) => {
     const { data: body } = await adminApi.get('/affiliate/payouts', {
       signal,
       params: { ...(tab !== 'all' ? { status: tab } : {}), limit: PAGE_SIZE, offset },
     });
+    if (!Array.isArray(body?.payouts)) throw new Error(t('affiliatePayouts.loadFailed'));
     return {
-      payouts: body?.payouts || [],
-      total: Number(body?.pagination?.total || 0),
+      scope: `${tab}:${offset}`,
+      payouts: body.payouts,
+      total: reportCount(body?.pagination?.total),
     };
   }, [tab, offset]);
 
-  const payouts = data?.payouts || [];
-  const total = data?.total || 0;
-
-  useEffect(() => { setOffset(0); }, [tab]);
-
+  const current = data?.scope === `${tab}:${offset}`;
+  const loading = fetching || (!current && !loadError);
+  const payouts = current && !loading && !loadError ? data.payouts : [];
+  const total = current && !loading && !loadError ? data.total : null;
+  const fields = ['id', 'status', 'payable_cents', 'affiliate_program_id', 'period_start', 'period_end'];
+  const confirmed = confirm && payouts.find(p => p.status === 'pending' && recordScope(p, fields) === recordScope(confirm, fields));
   const switchTab = useCallback((next) => {
+    if (lock.current) return;
     setTab(next);
+    setOffset(0);
+    setConfirm(null);
     setNotice('');
     setActionError('');
   }, []);
 
-  const process = useCallback(async (payout) => {
+  const process = async (payout) => {
+    if (lock.current || !confirmed || payout !== confirmed || !payout.id || !/^\d+$/.test(String(payout.payable_cents)) || BigInt(payout.payable_cents) <= 0n) return;
+    lock.current = true;
     setBusyId(payout.id);
     setNotice('');
     setActionError('');
@@ -82,39 +87,44 @@ export default function AffiliatePayouts() {
       // instead of executing immediately.
       if (body?.code === 'money_movement_pending_approval') {
         setNotice(t('affiliatePayouts.queuedNotice'));
-      } else {
+      } else if (body?.success === true && String(body?.data?.id) === String(payout.id) && body.data.status === 'completed') {
         setNotice(t('affiliatePayouts.processedNotice'));
+      } else if (body?.success === true && String(body?.data?.id) === String(payout.id)) {
+        setNotice(t('affiliatePayouts.submittedNotice'));
+      } else {
+        setActionError(t('affiliatePayouts.loadFailed'));
       }
       reload();
     } catch (err) {
       setActionError(err?.response?.data?.error?.message || err?.message || t('affiliatePayouts.loadFailed'));
     } finally {
+      lock.current = false;
       setBusyId(null);
     }
-  }, [reload, t]);
+  };
 
   return (
-    <div className="p-6">
-      <h1 className="text-fg-white text-xl font-bold mb-1">
+    <div className="credit-admin-experience ca-payment-workspace">
+      <h1 className="ca-heading">
         {t('affiliatePayouts.title')}
       </h1>
-      <p className="text-fg-gray-muted text-sm mb-4">
+      <p className="ca-muted">
         {t('affiliatePayouts.subtitle')}
       </p>
 
-      <div className="flex gap-2 mb-4 flex-wrap">
+      <div className="ca-tab-bar">
         {TABS.map((key) => (
           <button
             key={key}
-            onClick={() => switchTab(key)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
+            onClick={() => switchTab(key)} aria-pressed={tab === key} disabled={busyId !== null}
+            className="ca-secondary"
           >
             {t(`affiliatePayouts.tab.${key}`)}
           </button>
         ))}
       </div>
 
-      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
+      {loading && <p className="ca-loading" role="status">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={loadError?.message || t('affiliatePayouts.loadFailed')} onRetry={reload} />
       )}
@@ -129,7 +139,7 @@ export default function AffiliatePayouts() {
         </div>
       )}
       {!loading && !loadError && payouts.length === 0 && (
-        <p className="text-fg-gray-muted">{t('affiliatePayouts.empty')}</p>
+        <p className="ca-card ca-empty ca-muted">{t('affiliatePayouts.empty')}</p>
       )}
 
       {!loading && !loadError && payouts.length > 0 && (
@@ -138,13 +148,13 @@ export default function AffiliatePayouts() {
             const affiliateName = `${p.affiliate_first_name || ''} ${p.affiliate_last_name || ''}`.trim()
               || `#${p.affiliate_program_id}`;
             return (
-              <div key={p.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
+              <div key={p.id} className="ca-card ca-record-head">
                 <div>
-                  <p className="text-fg-white font-semibold">{affiliateName}</p>
+                  <p className="ca-record-title">{affiliateName}</p>
                   <p className="text-fg-gray-muted text-sm">
-                    {formatMoney(p.payable_cents)}
+                    <span className="ca-amount">{formatMoney(p.payable_cents)}</span>
                     {' · '}
-                    {t(`affiliatePayouts.status.${p.status}`)}
+                    <span className="ca-badge" data-tone={statusTone(p.status)}>{t(`affiliatePayouts.status.${p.status}`)}</span>
                     {' · '}
                     {formatDate(p.period_start)}
                     {' – '}
@@ -156,8 +166,8 @@ export default function AffiliatePayouts() {
                 {p.status === 'pending' && (
                   <button
                     onClick={() => setConfirm(p)}
-                    disabled={busyId === p.id}
-                    className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid disabled:opacity-85 shrink-0"
+                    disabled={busyId !== null || !/^\d+$/.test(String(p.payable_cents)) || BigInt(p.payable_cents) <= 0n}
+                    className="ca-primary"
                   >
                     {busyId === p.id ? t('affiliatePayouts.processing') : t('affiliatePayouts.process')}
                   </button>
@@ -171,17 +181,17 @@ export default function AffiliatePayouts() {
       {!loading && !loadError && total > 0 && (
         <div className="flex items-center gap-3 mt-4">
           <button
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            disabled={offset === 0}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray disabled:opacity-85"
+            onClick={() => { setConfirm(null); setOffset(Math.max(0, offset - PAGE_SIZE)); }}
+            disabled={offset === 0 || busyId !== null}
+            className="ca-secondary"
           >
             {t('affiliatePayouts.prev')}
           </button>
           <span className="text-fg-gray-muted text-sm">{t('affiliatePayouts.total', { total })}</span>
           <button
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-            disabled={offset + payouts.length >= total}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray disabled:opacity-85"
+            onClick={() => { setConfirm(null); setOffset(offset + PAGE_SIZE); }}
+            disabled={offset + payouts.length >= total || busyId !== null}
+            className="ca-secondary"
           >
             {t('affiliatePayouts.next')}
           </button>
@@ -189,12 +199,12 @@ export default function AffiliatePayouts() {
       )}
 
       <ConfirmDialog
-        open={!!confirm}
+        open={!!confirmed}
         title={t('affiliatePayouts.confirmTitle')}
-        message={confirm ? t('affiliatePayouts.confirmBody', { amount: formatMoney(confirm.payable_cents) }) : ''}
+        message={confirmed ? <div><p>{t('affiliatePayouts.confirmBody', { amount: formatMoney(confirmed.payable_cents) })}</p><p>{`${confirmed.affiliate_first_name || ''} ${confirmed.affiliate_last_name || ''}`.trim() || `#${confirmed.affiliate_program_id}`} · #{confirmed.id}</p></div> : ''}
         confirmLabel={t('affiliatePayouts.process')}
-        onConfirm={() => process(confirm)}
-        onClose={() => setConfirm(null)}
+        onConfirm={() => process(confirmed)}
+        onClose={() => { if (!lock.current) setConfirm(null); }}
       />
     </div>
   );

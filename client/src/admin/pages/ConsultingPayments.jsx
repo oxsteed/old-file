@@ -1,27 +1,27 @@
-import { useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import axios from '../../api/axios';
 import toast from 'react-hot-toast';
 import i18next from 'i18next';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
-import { moneyMinor } from '../../lib/moneyExact';
+import { reportMinor, reportCount, statusTone } from '../lib/creditPaymentAdminView';
+import { adminLocale } from '../lib/formatters';
+import { getCreditMinorUnits } from '../../lib/creditCurrency';
+import { exactAdminInteger } from '../lib/creditAdminAmounts';
+import PaymentAdminDialog from '../lib/PaymentAdminDialog';
+import '../../styles/CreditAdminExperience.css';
+import '../../styles/CreditAdminPaymentPages.css';
 import AdminErrorState from '../lib/AdminErrorState';
 import './ConsultingPayments.css';
 
-// P3-12-F10: fallback used only when the /consulting/packages rows are not
-// available. Prices match the seed values in migration 109
-// (consulting_packages.price_cents): initial 10000, foundation 50000,
-// implementation 100000, transformation 250000. The tier dropdown in the
-// manual-invoice modal prefers the live DB rows.
-const FALLBACK_PACKAGE_TIERS = [
-  { tier: 'initial', label: 'Initial', price: 10000, description: 'One 60-minute consultation session to assess your needs and map next steps.', sessions: 1 },
-  { tier: 'foundation', label: 'Foundation', price: 50000, description: 'Three sessions plus a written business plan and market analysis.', sessions: 3 },
-  { tier: 'implementation', label: 'Implementation', price: 100000, description: 'Six sessions with full setup of legal, financial, and operational systems.', sessions: 6 },
-  { tier: 'transformation', label: 'Transformation', price: 250000, description: 'Twelve sessions with deep coaching, branding, and growth roadmap.', sessions: 12 },
-];
+// The manual invoice accepts the established tier enum even when no package
+// rows are returned. Never substitute historical catalog prices.
+const FALLBACK_PACKAGE_TIERS = ['initial', 'foundation', 'implementation', 'transformation'].map(tier => ({ tier }));
 
 const NS = 'adminConsultingPayments';
+const ConsultingMutationContext = createContext(null);
+const useMutationLock = () => useContext(ConsultingMutationContext);
 
 // Review P3-1070: reconcile an off-platform payment against an invoice.
 const MARK_PAID_METHODS = ['bank_transfer', 'check', 'cash', 'card_terminal', 'other'];
@@ -32,6 +32,7 @@ const MARK_PAID_METHODS = ['bank_transfer', 'check', 'cash', 'card_terminal', 'o
 // is required: the server refuses a mark-paid without one.
 function MarkInvoicePaid({ invoice, onDone }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState('bank_transfer');
   const [reference, setReference] = useState('');
@@ -40,28 +41,34 @@ function MarkInvoicePaid({ invoice, onDone }) {
   if (!['sent', 'overdue'].includes(invoice.status)) return null;
   const approvals = (invoice.mark_paid_first_approver ? 1 : 0) + (invoice.mark_paid_second_approver ? 1 : 0);
   const approve = async () => {
+    if (!acquire()) return;
     setApproving(true);
     try {
-      await axios.post(`/consulting/admin/invoices/${invoice.id}/approve-mark-paid`, {});
+      const { data: result } = await axios.post(`/consulting/admin/invoices/${invoice.id}/approve-mark-paid`, {});
+      if (String(result?.invoiceId) !== String(invoice.id) || ![1, 2].includes(Number(result?.approvals))) throw new Error(t(`${NS}.markPaidApprovalFailed`));
       toast.success(t(`${NS}.markPaidApproved`));
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.markPaidApprovalFailed`));
     } finally {
+      release();
       setApproving(false);
     }
   };
   const submit = async (e) => {
     e.preventDefault();
+    if (!reference.trim() || !acquire()) return;
     setSaving(true);
     try {
-      await axios.patch(`/consulting/admin/invoices/${invoice.id}/mark-paid`, { method, reference: reference.trim() });
+      const { data: result } = await axios.patch(`/consulting/admin/invoices/${invoice.id}/mark-paid`, { method, reference: reference.trim() });
+      if (String(result?.id) !== String(invoice.id) || result?.status !== 'paid') throw new Error(t(`${NS}.markPaidFailed`));
       toast.success(t(`${NS}.markPaidDone`));
       setOpen(false);
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.markPaidFailed`));
     } finally {
+      release();
       setSaving(false);
     }
   };
@@ -71,11 +78,11 @@ function MarkInvoicePaid({ invoice, onDone }) {
         {t(`${NS}.markPaidApprovals`, { count: approvals })}
       </span>
       {approvals < 2 ? (
-        <button type="button" onClick={approve} disabled={approving} className="consulting-approve-mark-paid">
+        <button type="button" onClick={approve} disabled={busy || approving} className="consulting-approve-mark-paid">
           {t(`${NS}.approveMarkPaid`)}
         </button>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="consulting-mark-paid-button">
+        <button type="button" disabled={busy} onClick={() => setOpen(true)} className="consulting-mark-paid-button">
           {t(`${NS}.markPaid`)}
         </button>
       ) : (
@@ -87,8 +94,8 @@ function MarkInvoicePaid({ invoice, onDone }) {
             </select>
           </label>
           <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
-          <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
-          <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
+          <button type="submit" disabled={busy || saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
+          <button type="button" disabled={busy} onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
         </form>
       )}
     </>
@@ -101,17 +108,21 @@ function MarkInvoicePaid({ invoice, onDone }) {
 // or refuses until the engagement is scheduled.
 function SendDraftInvoice({ invoice, onDone }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [saving, setSaving] = useState(false);
   if (invoice.status !== 'draft') return null;
   const send = async () => {
+    if (!acquire()) return;
     setSaving(true);
     try {
-      await axios.post(`/consulting/admin/invoices/${invoice.id}/send`, {});
+      const { data: result } = await axios.post(`/consulting/admin/invoices/${invoice.id}/send`, {});
+      if (String(result?.id) !== String(invoice.id) || result?.status !== 'sent') throw new Error(t(`${NS}.sendInvoiceFailed`));
       toast.success(t(`${NS}.sendInvoiceDone`));
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.sendInvoiceFailed`));
     } finally {
+      release();
       setSaving(false);
     }
   };
@@ -120,7 +131,7 @@ function SendDraftInvoice({ invoice, onDone }) {
       {invoice.fee_session_id && !invoice.fee_session_scheduled && (
         <span className="consulting-mark-paid-approvals">{t(`${NS}.feeInvoiceAwaitingSchedule`)}</span>
       )}
-      <button type="button" onClick={send} disabled={saving} className="consulting-approve-mark-paid">
+      <button type="button" onClick={send} disabled={busy || saving} className="consulting-approve-mark-paid">
         {t(`${NS}.sendInvoice`)}
       </button>
     </>
@@ -135,6 +146,7 @@ const SESSION_PAYOUT_STATUS_I18N = { pending: 'statusPending', paid: 'statusPaid
 // /session-payouts endpoints. Nothing moves automatically.
 function MarkSessionPayoutPaid({ payout, onDone }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState('bank_transfer');
   const [reference, setReference] = useState('');
@@ -143,28 +155,34 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
   if (payout.status !== 'pending' || payout.refund_review_required_at) return null;
   const approvals = payout.approvals ?? ((payout.mark_paid_first_approver ? 1 : 0) + (payout.mark_paid_second_approver ? 1 : 0));
   const approve = async () => {
+    if (!acquire()) return;
     setApproving(true);
     try {
-      await axios.post(`/consulting/admin/session-payouts/${payout.id}/approve-mark-paid`, {});
+      const { data: result } = await axios.post(`/consulting/admin/session-payouts/${payout.id}/approve-mark-paid`, {});
+      if (String(result?.payoutId) !== String(payout.id) || ![1, 2].includes(Number(result?.approvals))) throw new Error(t(`${NS}.markPaidApprovalFailed`));
       toast.success(t(`${NS}.markPaidApproved`));
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.markPaidApprovalFailed`));
     } finally {
+      release();
       setApproving(false);
     }
   };
   const submit = async (e) => {
     e.preventDefault();
+    if (!reference.trim() || !acquire()) return;
     setSaving(true);
     try {
-      await axios.patch(`/consulting/admin/session-payouts/${payout.id}/mark-paid`, { method, reference: reference.trim() });
+      const { data: result } = await axios.patch(`/consulting/admin/session-payouts/${payout.id}/mark-paid`, { method, reference: reference.trim() });
+      if (String(result?.id) !== String(payout.id) || result?.status !== 'paid') throw new Error(t(`${NS}.markPaidFailed`));
       toast.success(t(`${NS}.markPaidDone`));
       setOpen(false);
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.markPaidFailed`));
     } finally {
+      release();
       setSaving(false);
     }
   };
@@ -174,11 +192,11 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
         {t(`${NS}.markPaidApprovals`, { count: approvals })}
       </span>
       {approvals < 2 ? (
-        <button type="button" onClick={approve} disabled={approving} className="consulting-approve-mark-paid">
+        <button type="button" onClick={approve} disabled={busy || approving} className="consulting-approve-mark-paid">
           {t(`${NS}.approveMarkPaid`)}
         </button>
       ) : !open ? (
-        <button type="button" onClick={() => setOpen(true)} className="consulting-mark-paid-button">
+        <button type="button" disabled={busy} onClick={() => setOpen(true)} className="consulting-mark-paid-button">
           {t(`${NS}.markPaid`)}
         </button>
       ) : (
@@ -190,8 +208,8 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
             </select>
           </label>
           <input aria-label={t(`${NS}.markPaidReference`)} placeholder={t(`${NS}.markPaidReference`)} value={reference} maxLength={200} onChange={(e) => setReference(e.target.value)} required className="consulting-mark-paid-input" />
-          <button type="submit" disabled={saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
-          <button type="button" onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
+          <button type="submit" disabled={busy || saving} className="consulting-mark-paid-small">{t(`${NS}.markPaidConfirm`)}</button>
+          <button type="button" disabled={busy} onClick={() => setOpen(false)} className="consulting-mark-paid-small">{t(`${NS}.cancel`)}</button>
         </form>
       )}
     </>
@@ -205,6 +223,7 @@ function MarkSessionPayoutPaid({ payout, onDone }) {
 // above stay honest: this panel is the way out, never a bypass.
 function SessionPayoutReviewActions({ payout, onDone }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [mode, setMode] = useState(null);
   const [reason, setReason] = useState('');
   const [saving, setSaving] = useState(false);
@@ -212,7 +231,7 @@ function SessionPayoutReviewActions({ payout, onDone }) {
   if (payout.status !== 'pending' && !held && payout.status !== 'void') return null;
   const submit = async (e) => {
     e.preventDefault();
-    if (!reason.trim()) return;
+    if (!reason.trim() || !acquire()) return;
     setSaving(true);
     try {
       const path = mode === 'void'
@@ -226,6 +245,7 @@ function SessionPayoutReviewActions({ payout, onDone }) {
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.${mode === 'void' ? 'voidPayoutFailed' : 'clearRefundReviewFailed'}`));
     } finally {
+      release();
       setSaving(false);
     }
   };
@@ -245,12 +265,12 @@ function SessionPayoutReviewActions({ payout, onDone }) {
       {mode === null ? (
         <>
           {payout.status === 'pending' && (
-            <button type="button" onClick={() => setMode('void')} className="consulting-mark-paid-small">
+            <button type="button" disabled={busy} onClick={() => setMode('void')} className="consulting-mark-paid-small">
               {t(`${NS}.voidPayout`)}
             </button>
           )}
           {held && (
-            <button type="button" onClick={() => setMode('clear')} className="consulting-mark-paid-small">
+            <button type="button" disabled={busy} onClick={() => setMode('clear')} className="consulting-mark-paid-small">
               {t(`${NS}.clearRefundReview`)}
             </button>
           )}
@@ -266,10 +286,10 @@ function SessionPayoutReviewActions({ payout, onDone }) {
             required
             className="consulting-mark-paid-input"
           />
-          <button type="submit" disabled={saving || !reason.trim()} className="consulting-mark-paid-small">
+          <button type="submit" disabled={busy || saving || !reason.trim()} className="consulting-mark-paid-small">
             {t(`${NS}.${mode === 'void' ? 'voidPayoutConfirm' : 'clearRefundReview'}`)}
           </button>
-          <button type="button" onClick={() => setMode(null)} className="consulting-mark-paid-small">
+          <button type="button" disabled={busy} onClick={() => setMode(null)} className="consulting-mark-paid-small">
             {t(`${NS}.cancel`)}
           </button>
         </form>
@@ -296,29 +316,33 @@ const PAYMENT_STATUS_I18N = { completed: 'statusCompleted', refunded: 'statusRef
 // be issued twice or against a payment that never settled.
 function RefundPaymentButton({ payment, onDone }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [refunding, setRefunding] = useState(false);
-  if (payment.status !== 'completed') return null;
+  if (payment.status !== 'completed' || !payment.stripe_payment_intent_id) return null;
   const submit = async (e) => {
     e.preventDefault();
+    if (!reason.trim() || !acquire()) return;
     setRefunding(true);
     try {
       const res = await axios.post('/consulting/refund', { paymentId: payment.id, reason: reason.trim() });
-      if (res.data?.status === 'refund_pending') toast.success(t(`${NS}.refundPending`));
-      else toast.success(t(`${NS}.refundDone`));
+      if (res.data?.status === 'refund_pending' && String(res.data.id) === String(payment.id)) toast.success(t(`${NS}.refundPending`));
+      else if (res.data?.status === 'refunded' && String(res.data.id) === String(payment.id)) toast.success(t(`${NS}.refundDone`));
+      else throw new Error(t(`${NS}.refundFailed`));
       setOpen(false);
       setReason('');
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.refundFailed`));
     } finally {
+      release();
       setRefunding(false);
     }
   };
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="consulting-refund-button">
+      <button type="button" disabled={busy} onClick={() => setOpen(true)} className="consulting-refund-button">
         {t(`${NS}.refund`)}
       </button>
     );
@@ -326,52 +350,42 @@ function RefundPaymentButton({ payment, onDone }) {
   return (
     <form onSubmit={submit} className="consulting-refund-form">
       <input aria-label={t(`${NS}.refundReasonPlaceholder`)} placeholder={t(`${NS}.refundReasonPlaceholder`)} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} required className="consulting-refund-input" />
-      <button type="submit" disabled={refunding} className="consulting-refund-confirm">{t(`${NS}.refundConfirm`)}</button>
-      <button type="button" onClick={() => setOpen(false)} className="consulting-refund-cancel">{t(`${NS}.cancel`)}</button>
+      <button type="submit" disabled={busy || refunding || !reason.trim()} className="consulting-refund-confirm">{t(`${NS}.refundConfirm`)}</button>
+      <button type="button" disabled={busy} onClick={() => setOpen(false)} className="consulting-refund-cancel">{t(`${NS}.cancel`)}</button>
     </form>
   );
 }
 
-const INVOICE_STATUS_COLORS = {
-  sent: '#0EA5E9',
-  paid: '#10B981',
-  overdue: '#EF4444',
-  pending: '#FFA500',
-  cancelled: '#6B7280',
-};
 
 // D-1450: amounts are integer minor units in their own currency (JPY has
 // no decimals, KWD three); formatted in the admin's language, never summed
 // or labelled across currencies.
-function formatMoney(cents, currency = 'USD') {
-  const value = Number(cents || 0);
-  return moneyMinor(Number.isSafeInteger(value) ? value : 0, String(currency || 'USD').toUpperCase(), i18next.language || 'en');
+function formatMoney(cents, currency) {
+  return reportMinor(cents, currency, adminLocale(i18next.language || 'en'));
 }
 
 // Package prices in other currencies (D-1450). Amounts are typed in major
 // units (9.50) and sent as minor units for that currency's precision.
-const CURRENCY_DECIMALS_ZERO = new Set(['BIF', 'CLP', 'DJF', 'GNF', 'JPY', 'KMF', 'KRW', 'PYG', 'RWF', 'VND', 'VUV', 'XAF', 'XOF', 'XPF']);
-const CURRENCY_DECIMALS_THREE = new Set(['BHD', 'JOD', 'KWD', 'OMR', 'TND']);
-function currencyDecimals(code) {
-  if (CURRENCY_DECIMALS_ZERO.has(code)) return 0;
-  if (CURRENCY_DECIMALS_THREE.has(code)) return 3;
-  return 2;
-}
+function currencyDecimals(code) { return getCreditMinorUnits(code); }
 function majorToMinor(text, code) {
   const decimals = currencyDecimals(code);
   const match = new RegExp(`^\\d+(?:[.,]\\d{0,${decimals}})?$`).exec(String(text).trim());
   if (!match || (decimals === 0 && /[.,]/.test(text))) return null;
   const [whole, frac = ''] = String(text).trim().replace(',', '.').split('.');
-  const minor = Number(whole) * 10 ** decimals + Number((frac + '000').slice(0, decimals) || 0);
-  return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
+  const minor = BigInt(whole) * (10n ** BigInt(decimals)) + BigInt(frac.padEnd(decimals, '0') || '0');
+  return minor > 0n && minor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minor) : null;
 }
 function minorToMajor(minor, code) {
   const decimals = currencyDecimals(code);
-  return (Number(minor) / 10 ** decimals).toFixed(decimals);
+  const n = exactAdminInteger(minor);
+  if (n === null || n < 0n) return '';
+  const scale = 10n ** BigInt(decimals);
+  return String(n / scale) + (decimals ? `.${String(n % scale).padStart(decimals, '0')}` : '');
 }
 
 function PackagePricesEditor({ pkg, onSave }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const initial = (pkg.prices || []).map((p) => ({ currency: p.currency, amount: minorToMajor(p.amount_minor, p.currency) }));
   const [rows, setRows] = useState(initial);
   const [saving, setSaving] = useState(false);
@@ -386,10 +400,12 @@ function PackagePricesEditor({ pkg, onSave }) {
       prices[code] = minor;
     }
     for (const old of pkg.prices || []) if (prices[old.currency] === undefined) prices[old.currency] = null;
+    if (!acquire()) return;
     try {
       setSaving(true);
       await onSave(pkg.id, { prices });
-    } finally {
+    } catch { /* parent surfaced the failed save */ } finally {
+      release();
       setSaving(false);
     }
   }
@@ -406,7 +422,7 @@ function PackagePricesEditor({ pkg, onSave }) {
       ))}
       <div className="consulting-package-prices-actions">
         <button type="button" onClick={() => setRows((r) => [...r, { currency: '', amount: '' }])} className="consulting-price-control consulting-price-button">{t(`${NS}.pricesAdd`)}</button>
-        <button type="button" onClick={save} disabled={saving} className="consulting-price-control consulting-price-button is-primary">{saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.pricesSave`)}</button>
+        <button type="button" onClick={save} disabled={busy || saving} className="consulting-price-control consulting-price-button is-primary">{saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.pricesSave`)}</button>
       </div>
     </div>
   );
@@ -417,17 +433,21 @@ function PackagePricesEditor({ pkg, onSave }) {
 // still the two-approver mark-paid.
 function MissingPayoutsPanel({ rows, onDone }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [busyId, setBusyId] = useState(null);
   if (!rows.length) return null;
   async function backfill(sessionId) {
+    if (!acquire()) return;
     setBusyId(sessionId);
     try {
       const res = await axios.post(`/consulting/admin/sessions/${sessionId}/payout-backfill`, {});
-      toast.success(res.data?.created ? t(`${NS}.backfillCreated`) : t(`${NS}.backfillAlreadyExists`));
+      if (typeof res.data?.created !== 'boolean') throw new Error(t(`${NS}.backfillFailed`));
+      toast.success(res.data.created ? t(`${NS}.backfillCreated`) : t(`${NS}.backfillAlreadyExists`));
       onDone?.();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.backfillFailed`));
     } finally {
+      release();
       setBusyId(null);
     }
   }
@@ -435,8 +455,8 @@ function MissingPayoutsPanel({ rows, onDone }) {
     <div className="consulting-missing-payouts">
       <h3 className="consulting-missing-payouts-title">{t(`${NS}.missingPayoutsTitle`)}</h3>
       <p className="consulting-payments-note">{t(`${NS}.missingPayoutsNote`)}</p>
-      <div className="consulting-payments-table-wrap">
-        <table className="consulting-payments-table">
+      <div className="consulting-payments-table-wrap ca-table-wrap ca-table-mobile">
+        <table className="consulting-payments-table ca-table min-w-[720px]">
           <thead>
             <tr>
               {['thClient', 'thGross', 'thLastPayment', 'thActions'].map((h) => (
@@ -447,13 +467,13 @@ function MissingPayoutsPanel({ rows, onDone }) {
           <tbody>
             {rows.map((row) => (
               <tr key={row.session_id}>
-                <td className="consulting-payments-td consulting-payments-td-strong">{row.client_name || row.client_email || '-'}</td>
-                <td className="consulting-payments-td">
+                <td data-label={t(`${NS}.thClient`)} className="consulting-payments-td consulting-payments-td-strong">{row.client_name || row.client_email || '-'}</td>
+                <td data-label={t(`${NS}.thGross`)} className="consulting-payments-td">
                   {row.currency ? formatMoney(row.gross_cents, row.currency) : t(`${NS}.mixedCurrencies`, { currencies: (row.currencies || []).join(', ') })}
                 </td>
-                <td className="consulting-payments-td consulting-payments-td-muted">{row.last_payment_at ? new Date(row.last_payment_at).toLocaleDateString(i18next.language || undefined) : '-'}</td>
-                <td className="consulting-payments-td">
-                  <button type="button" className="consulting-approve-mark-paid" disabled={busyId === row.session_id} onClick={() => backfill(row.session_id)}>
+                <td data-label={t(`${NS}.thLastPayment`)} className="consulting-payments-td consulting-payments-td-muted">{row.last_payment_at ? new Date(row.last_payment_at).toLocaleDateString(i18next.language || undefined) : '-'}</td>
+                <td data-label={t(`${NS}.thActions`)} className="consulting-payments-td">
+                  <button type="button" className="consulting-approve-mark-paid" disabled={busy || busyId === row.session_id} onClick={() => backfill(row.session_id)}>
                     {t(`${NS}.backfillPayout`)}
                   </button>
                 </td>
@@ -470,11 +490,11 @@ function MissingPayoutsPanel({ rows, onDone }) {
 function OtherCurrencyTotals({ revenueStats }) {
   const { t } = useTranslation();
   const others = (revenueStats?.revenue_by_currency || []).filter((r) => r.currency !== 'USD');
-  const payoutOthers = (revenueStats?.session_payouts_by_currency || []).filter((r) => r.currency !== 'USD');
+  const payoutOthers = (revenueStats?.session_payouts_by_currency || []).filter((r) => r.currency !== revenueStats?.session_payout_currency);
   if (!others.length && !payoutOthers.length) return null;
   return (
     <div className="consulting-other-currencies">
-      <p className="consulting-other-currencies-title">{t(`${NS}.otherCurrenciesTitle`)}</p>
+      <p className="consulting-other-currencies-title">{t(`${NS}.currencyBreakdown`)}</p>
       <ul className="consulting-other-currencies-list">
         {others.map((r) => (
           <li key={`rev-${r.currency}`}>
@@ -493,8 +513,9 @@ function OtherCurrencyTotals({ revenueStats }) {
 
 function PackageCard({ pkg, onEdit, onToggle }) {
   const { t } = useTranslation();
+  const { busy, acquire, release } = useMutationLock();
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState({ name: pkg.package_name || pkg.name || pkg.tier, description: pkg.description || '', base_price: pkg.base_price || 0, session_count: pkg.session_count || pkg.duration_hours || 1, is_active: pkg.is_active !== false });
+  const [form, setForm] = useState({ name: pkg.package_name || pkg.name || pkg.tier, description: pkg.description || '', base_price: pkg.base_price ?? '', session_count: pkg.session_count ?? pkg.duration_hours ?? '', is_active: pkg.is_active !== false });
   const [saving, setSaving] = useState(false);
 
   async function saveEdit() {
@@ -502,13 +523,15 @@ function PackageCard({ pkg, onEdit, onToggle }) {
     const price = Number(form.base_price);
     const sessionCount = Number(form.session_count);
     if (!form.name.trim()) { toast.error(t(`${NS}.toastNameRequired`)); return; }
-    if (!Number.isFinite(price) || price <= 0) { toast.error(t(`${NS}.toastPricePositive`)); return; }
+    if (!Number.isSafeInteger(price) || price <= 0) { toast.error(t(`${NS}.toastPricePositive`)); return; }
     if (!Number.isInteger(sessionCount) || sessionCount <= 0) { toast.error(t(`${NS}.toastSessionsWhole`)); return; }
+    if (!acquire()) return;
     try {
       setSaving(true);
       await onEdit(pkg.id, { ...form, name: form.name.trim(), base_price: price, session_count: sessionCount });
       setEditing(false);
-    } finally {
+    } catch { /* parent surfaced the failed save */ } finally {
+      release();
       setSaving(false);
     }
   }
@@ -516,64 +539,64 @@ function PackageCard({ pkg, onEdit, onToggle }) {
   // Optimistic toggle with rollback: if the PATCH fails, revert the card to
   // the real server state instead of showing a stale activation state.
   async function toggleActive() {
+    if (!acquire()) return;
     const next = !form.is_active;
     setForm(f => ({ ...f, is_active: next }));
     try {
       await onToggle(pkg.id, next);
     } catch {
       setForm(f => ({ ...f, is_active: !next }));
-    }
+    } finally { release(); }
   }
 
-  const inputStyle = { width: '100%', padding: '0.5rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.9rem', boxSizing: 'border-box', marginBottom: '0.5rem' };
 
   return (
-    <div style={{ background: 'var(--color-surface)', border: `2px solid ${form.is_active ? 'var(--color-primary)' : 'var(--color-border)'}`, borderRadius: '10px', padding: '1.5rem', position: 'relative', opacity: form.is_active ? 1 : 0.7 }}>
+    <div className="ca-card ca-list-card">
       {!form.is_active && (
-        <span style={{ position: 'absolute', top: '1rem', right: '1rem', background: '#6B7280', color: 'white', fontSize: '0.7rem', fontWeight: 700, padding: '0.2rem 0.5rem', borderRadius: '4px', textTransform: 'uppercase' }}>{t(`${NS}.inactive`)}</span>
+        <span className="ca-badge">{t(`${NS}.inactive`)}</span>
       )}
       {editing ? (
-        <div>
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.25rem' }}>{t(`${NS}.editName`)}</label>
-          <input style={inputStyle} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.25rem' }}>{t(`${NS}.editPrice`)}</label>
-          <input type="number" style={inputStyle} value={form.base_price} onChange={e => setForm({ ...form, base_price: parseInt(e.target.value) || 0 })} />
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.25rem' }}>{t(`${NS}.editSessions`)}</label>
-          <input type="number" style={inputStyle} value={form.session_count} onChange={e => setForm({ ...form, session_count: parseInt(e.target.value) || 1 })} />
-          <label style={{ display: 'block', fontWeight: 600, fontSize: '0.8rem', marginBottom: '0.25rem' }}>{t(`${NS}.editDescription`)}</label>
-          <textarea style={{ ...inputStyle, minHeight: '70px', resize: 'vertical', fontFamily: 'inherit' }} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} />
+        <div className="ca-consulting-form">
+          <label className="ca-muted font-semibold">{t(`${NS}.editName`)}
+          <input className="ca-input" disabled={busy} value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="ca-muted font-semibold">{t(`${NS}.editPrice`)}
+          <input type="number" className="ca-input" disabled={busy} value={form.base_price} onChange={e => setForm({ ...form, base_price: e.target.value })} /></label>
+          <label className="ca-muted font-semibold">{t(`${NS}.editSessions`)}
+          <input type="number" className="ca-input" disabled={busy} value={form.session_count} onChange={e => setForm({ ...form, session_count: e.target.value })} /></label>
+          <label className="ca-muted font-semibold">{t(`${NS}.editDescription`)}
+          <textarea className="ca-input" rows={3} disabled={busy} value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} /></label>
           {pkg.id && <PackagePricesEditor pkg={pkg} onSave={onEdit} />}
-          <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <button onClick={saveEdit} disabled={saving} style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer', flex: 1 }}>
+          <div className="ca-actions">
+            <button onClick={saveEdit} disabled={busy || saving} className="ca-primary">
               {saving ? t(`${NS}.savingEllipsis`) : t(`${NS}.save`)}
             </button>
-            <button onClick={() => setEditing(false)} style={{ padding: '0.5rem 1rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>
+            <button onClick={() => setEditing(false)} disabled={busy} className="ca-secondary">
               {t(`${NS}.cancel`)}
             </button>
           </div>
         </div>
       ) : (
         <div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-            <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>{pkg.package_name || pkg.name || pkg.tier}</h3>
-            <span style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--color-primary)' }}>{formatMoney(pkg.base_price)}</span>
+          <div className="ca-record-head">
+            <h3 className="ca-section-heading">{pkg.package_name || pkg.name || pkg.tier}</h3>
+            <span className="ca-amount">{formatMoney(pkg.base_price, 'USD')}</span>
           </div>
           {(pkg.prices || []).length > 0 && (
             <p className="consulting-package-other-prices">
               {(pkg.prices || []).map((p) => formatMoney(p.amount_minor, p.currency)).join(' · ')}
             </p>
           )}
-          <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.25rem 0 0.75rem' }}>
-            {pkg.duration_hours || pkg.session_count || 1} {((pkg.duration_hours || pkg.session_count) === 1) ? t(`${NS}.sessionSingular`) : t(`${NS}.sessionPlural`)}
+          <p className="ca-muted">
+            {pkg.session_count ?? pkg.duration_hours ?? '—'} {((pkg.duration_hours || pkg.session_count) === 1) ? t(`${NS}.sessionSingular`) : t(`${NS}.sessionPlural`)}
           </p>
-          <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', lineHeight: 1.5 }}>{pkg.description || t(`${NS}.noDescription`)}</p>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <p className="ca-muted">{pkg.description || t(`${NS}.noDescription`)}</p>
+          <div className="ca-actions">
             {pkg.id && (
-              <button onClick={() => setEditing(true)} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+              <button onClick={() => setEditing(true)} disabled={busy} className="ca-secondary">
                 {t(`${NS}.edit`)}
               </button>
             )}
-            <button onClick={toggleActive} style={{ padding: '0.4rem 0.8rem', borderRadius: '6px', border: `1px solid ${form.is_active ? '#EF4444' : '#10B981'}`, background: 'none', color: form.is_active ? '#EF4444' : '#10B981', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer' }}>
+            <button onClick={toggleActive} disabled={busy} className={form.is_active ? "ca-danger" : "ca-secondary"}>
               {form.is_active ? t(`${NS}.disable`) : t(`${NS}.enable`)}
             </button>
           </div>
@@ -585,87 +608,67 @@ function PackageCard({ pkg, onEdit, onToggle }) {
 
 function ManualInvoiceModal({ onClose, onCreated, packages = [] }) {
   const { t } = useTranslation();
-  // P3-12-F10: price the tiers from the fetched /consulting/packages rows
-  // (tier, price_cents/base_price); the hardcoded list is only the fallback.
-  const tiers = packages.length > 0
-    ? packages.map((p) => ({
-        tier: p.tier,
-        label: p.package_name || p.name || p.tier,
-        price: Number(p.price_cents ?? p.base_price) || 0,
-        sessions: p.sessions_count ?? p.duration_hours ?? null,
-        description: p.description || '',
-      }))
-    : FALLBACK_PACKAGE_TIERS;
-  const defaultTier = tiers.find((p) => p.tier === 'initial') || tiers[0] || FALLBACK_PACKAGE_TIERS[0];
-  const [form, setForm] = useState({ client_email: '', client_name: '', package_tier: defaultTier.tier, amount_cents: defaultTier.price, notes: '' });
+  const { busy, acquire, release } = useMutationLock();
+  const tiers = packages.length > 0 ? packages.map(p => ({
+    tier: p.tier, label: p.package_name || p.name || p.tier,
+    price: p.price_cents ?? p.base_price ?? '',
+  })) : FALLBACK_PACKAGE_TIERS.map(p => ({ tier: p.tier, label: t(`${NS}.${TIER_I18N[p.tier].labelKey}`), price: '' }));
+  const first = tiers.find(p => p.tier === 'initial') || tiers[0];
+  const [form, setForm] = useState({ client_email: '', client_name: '', package_tier: first.tier, amount_cents: first.price, notes: '' });
+  const attempts = useRef(new Map());
   const [saving, setSaving] = useState(false);
-
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!form.client_email || !form.client_name) { toast.error(t(`${NS}.toastClientRequired`)); return; }
-    if (!Number.isFinite(Number(form.amount_cents)) || Number(form.amount_cents) <= 0) { toast.error(t(`${NS}.toastAmountPositive`)); return; }
+    if (!form.client_email.trim() || !form.client_name.trim()) { toast.error(t(`${NS}.toastClientRequired`)); return; }
+    const amount = String(form.amount_cents);
+    if (!/^\d+$/.test(amount) || !Number.isSafeInteger(Number(amount)) || Number(amount) <= 0) { toast.error(t(`${NS}.toastAmountPositive`)); return; }
+    if (!acquire()) return;
+    const payload = { ...form, amount_cents: Number(amount), client_name: form.client_name.trim(), client_email: form.client_email.trim(), currency: 'USD' };
+    const fingerprint = JSON.stringify(payload);
     try {
+      if (!attempts.current.has(fingerprint)) attempts.current.set(fingerprint, crypto.randomUUID());
       setSaving(true);
-      await axios.post('/consulting/admin/invoices/generate-manual', form);
+      const { data: body } = await axios.post('/consulting/admin/invoices/generate-manual', { ...payload, idempotency_key: attempts.current.get(fingerprint) });
+      if (!body?.id || body.status !== 'sent') throw new Error(t(`${NS}.toastInvoiceFailed`));
       toast.success(t(`${NS}.toastInvoiceSent`));
       onCreated();
       onClose();
     } catch (err) {
       toast.error(err?.response?.data?.error || t(`${NS}.toastInvoiceFailed`));
     } finally {
+      release();
       setSaving(false);
     }
   }
-
-  const inputStyle = { width: '100%', padding: '0.6rem 0.75rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.9rem', boxSizing: 'border-box' };
-  const labelStyle = { display: 'block', fontWeight: 600, marginBottom: '0.35rem', fontSize: '0.85rem' };
-  const fieldStyle = { marginBottom: '1rem' };
-
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
-      <div style={{ background: 'var(--color-surface)', borderRadius: '10px', padding: '2rem', maxWidth: '500px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <h2 style={{ margin: '0 0 1.5rem', fontSize: '1.3rem', fontWeight: 700 }}>{t(`${NS}.modalTitle`)}</h2>
-        <form onSubmit={handleSubmit}>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t(`${NS}.clientName`)}</label>
-            <input style={inputStyle} value={form.client_name} onChange={e => setForm({ ...form, client_name: e.target.value })} required />
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t(`${NS}.clientEmail`)}</label>
-            <input type="email" style={inputStyle} value={form.client_email} onChange={e => setForm({ ...form, client_email: e.target.value })} required />
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t(`${NS}.package`)}</label>
-            <select style={inputStyle} value={form.package_tier} onChange={e => {
-              const pkg = tiers.find(p => p.tier === e.target.value);
-              setForm({ ...form, package_tier: e.target.value, amount_cents: pkg?.price || form.amount_cents });
-            }}>
-              {tiers.map(p => <option key={p.tier} value={p.tier}>{t(`${NS}.${TIER_I18N[p.tier].labelKey}`)} ({formatMoney(p.price)})</option>)}
-            </select>
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t(`${NS}.amountCents`)}</label>
-            <input type="number" style={inputStyle} value={form.amount_cents} onChange={e => setForm({ ...form, amount_cents: parseInt(e.target.value) || 0 })} />
-            <p style={{ margin: '0.25rem 0 0', fontSize: '0.8rem', color: 'var(--color-text-muted)' }}>= {formatMoney(form.amount_cents)}</p>
-          </div>
-          <div style={fieldStyle}>
-            <label style={labelStyle}>{t(`${NS}.notesOptional`)}</label>
-            <textarea style={{ ...inputStyle, minHeight: '70px', resize: 'vertical', fontFamily: 'inherit' }} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} />
-          </div>
-          <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end' }}>
-            <button type="button" onClick={onClose} style={{ padding: '0.6rem 1.25rem', borderRadius: '6px', border: '1px solid var(--color-border)', background: 'none', cursor: 'pointer', color: 'var(--color-text)' }}>{t(`${NS}.cancel`)}</button>
-            <button type="submit" disabled={saving} style={{ padding: '0.6rem 1.25rem', borderRadius: '6px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
-              {saving ? t(`${NS}.generating`) : t(`${NS}.generateAndSend`)}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <PaymentAdminDialog title={t(`${NS}.modalTitle`)} closeLabel={t(`${NS}.cancel`)} onClose={onClose} busy={busy}>
+      <form className="ca-consulting-form" onSubmit={handleSubmit}>
+        <label>{t(`${NS}.clientName`)}<input className="ca-input" value={form.client_name} onChange={e => setForm({ ...form, client_name: e.target.value })} required disabled={busy} /></label>
+        <label>{t(`${NS}.clientEmail`)}<input type="email" className="ca-input" value={form.client_email} onChange={e => setForm({ ...form, client_email: e.target.value })} required disabled={busy} /></label>
+        <label>{t(`${NS}.package`)}<select className="ca-input" value={form.package_tier} disabled={busy} onChange={e => {
+          const pkg = tiers.find(p => p.tier === e.target.value);
+          setForm({ ...form, package_tier: e.target.value, amount_cents: pkg?.price ?? '' });
+        }}>{tiers.map(p => <option key={p.tier} value={p.tier}>{p.label} ({formatMoney(p.price, 'USD')})</option>)}</select></label>
+        <label>{t(`${NS}.amountCents`)} (USD)<input type="number" min="1" step="1" className="ca-input" value={form.amount_cents} onChange={e => setForm({ ...form, amount_cents: e.target.value })} required disabled={busy} /></label>
+        <p className="ca-amount">{formatMoney(form.amount_cents, 'USD')}</p>
+        <label>{t(`${NS}.notesOptional`)}<textarea className="ca-input" rows={3} value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} disabled={busy} /></label>
+        <div className="ca-actions"><button type="button" className="ca-secondary" disabled={busy} onClick={onClose}>{t(`${NS}.cancel`)}</button><button type="submit" className="ca-primary" disabled={busy || saving}>{saving ? t(`${NS}.generating`) : t(`${NS}.generateAndSend`)}</button></div>
+      </form>
+    </PaymentAdminDialog>
   );
 }
 
 export default function ConsultingPayments() {
   const { t } = useTranslation();
+  const lock = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const acquire = () => {
+    if (lock.current) return false;
+    lock.current = true;
+    setBusy(true);
+    return true;
+  };
+  const release = () => { lock.current = false; setBusy(false); };
   const [activeTab, setActiveTab] = useState('packages');
   const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
@@ -687,8 +690,9 @@ export default function ConsultingPayments() {
       axios.get('/consulting/admin/session-payouts', { signal }),
       axios.get('/consulting/admin/session-payouts/missing', { signal }),
     ]);
+    if (![pkgRes, purchRes, invRes, payRes, sessPayRes, missingRes].every(res => Array.isArray(res.data)) || !dashRes.data || typeof dashRes.data !== 'object') throw new Error(t(`${NS}.loadingData`));
     return {
-      packages: pkgRes.data || [],
+      packages: pkgRes.data,
       revenueStats: dashRes.data,
       purchases: purchRes.data || [],
       invoices: invRes.data || [],
@@ -713,6 +717,7 @@ export default function ConsultingPayments() {
       reload();
     } catch {
       toast.error(t(`${NS}.toastUpdateFailed`));
+      throw new Error(t(`${NS}.toastUpdateFailed`));
     }
   }
 
@@ -720,6 +725,7 @@ export default function ConsultingPayments() {
     try {
       await axios.patch(`/consulting/admin/packages/${id}`, { is_active: isActive });
       toast.success(t(isActive ? `${NS}.toastEnabled` : `${NS}.toastDisabled`));
+      reload();
     } catch {
       toast.error(t(`${NS}.toastToggleFailed`));
       // Rethrow so the PackageCard rolls its optimistic toggle back.
@@ -727,8 +733,6 @@ export default function ConsultingPayments() {
     }
   }
 
-  const thStyle = { background: 'var(--color-bg)', padding: '0.85rem 1rem', textAlign: 'left', borderBottom: '2px solid var(--color-border)', fontWeight: 600, fontSize: '0.85rem' };
-  const tdStyle = { padding: '0.85rem 1rem', borderBottom: '1px solid var(--color-border)', fontSize: '0.9rem' };
 
   const handleDownloadInvoice = async (invoice) => {
     const invoiceId = invoice.id;
@@ -760,7 +764,7 @@ export default function ConsultingPayments() {
 
   if (loading) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem', color: 'var(--color-text-muted)' }}>
+      <div className="credit-admin-experience ca-payment-workspace ca-loading" role="status">
         {t(`${NS}.loadingData`)}
       </div>
     );
@@ -768,37 +772,38 @@ export default function ConsultingPayments() {
 
   if (error) {
     return (
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem' }}>
+      <div className="credit-admin-experience ca-payment-workspace">
         <AdminErrorState onRetry={reload} />
       </div>
     );
   }
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '2rem' }}>
+    <ConsultingMutationContext.Provider value={{ busy, acquire, release }}>
+    <div className="credit-admin-experience ca-payment-workspace ca-consulting-workspace">
       {/* Breadcrumb */}
-      <nav style={{ fontSize: '0.85rem', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
-        <Link to="/admin" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t(`${NS}.crumbAdmin`)}</Link>
+      <nav className="ca-muted ca-breadcrumb">
+        <Link to="/admin" className="ca-link">{t(`${NS}.crumbAdmin`)}</Link>
         {' / '}
-        <Link to="/admin/consulting" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>{t(`${NS}.crumbConsulting`)}</Link>
+        <Link to="/admin/consulting" className="ca-link">{t(`${NS}.crumbConsulting`)}</Link>
         {' / '}
         <span>{t(`${NS}.crumbPayments`)}</span>
       </nav>
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
-        <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700 }}>{t(`${NS}.title`)}</h1>
-        <button onClick={() => setShowInvoiceModal(true)} style={{ padding: '0.65rem 1.25rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
+      <div className="ca-page-header">
+        <h1 className="ca-heading">{t(`${NS}.title`)}</h1>
+        <button onClick={() => setShowInvoiceModal(true)} disabled={busy} className="ca-primary">
           {t(`${NS}.generateInvoice`)}
         </button>
       </div>
 
       {/* Revenue Summary */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem', marginBottom: '2rem' }}>
+      <div className="ca-stat-grid">
         {[
-          { labelKey: 'statTotalRevenue', value: formatMoney(revenueStats?.total_revenue_cents), color: '#10B981' },
-          { labelKey: 'statActivePackages', value: revenueStats?.active_packages || 0, color: 'var(--color-primary)' },
-          { labelKey: 'statPendingPayments', value: formatMoney(revenueStats?.pending_revenue_cents), color: '#FFA500' },
-          { labelKey: 'statRefundsIssued', value: formatMoney(revenueStats?.refunded_cents), color: '#EF4444' },
+          { labelKey: 'statTotalRevenue', value: formatMoney(revenueStats?.total_revenue_cents, revenueStats?.revenue_currency || 'USD'), color: '#10B981' },
+          { labelKey: 'statCompletedPurchases', value: reportCount(revenueStats?.active_packages) ?? '—', color: 'var(--color-primary)' },
+          { labelKey: 'statPendingPayments', value: formatMoney(revenueStats?.pending_revenue_cents, revenueStats?.revenue_currency || 'USD'), color: '#FFA500' },
+          { labelKey: 'statRefundsIssued', value: formatMoney(revenueStats?.refunded_cents, revenueStats?.revenue_currency || 'USD'), color: '#EF4444' },
           // G10-1 manual settlement leg (D-1449): gross client payments are
           // not consultant earnings. Settled is what two admins marked paid;
           // awaiting settlement is computed but not yet settled.
@@ -807,9 +812,9 @@ export default function ConsultingPayments() {
           { labelKey: 'statSettledPayouts', value: revenueStats?.session_payout_currency ? formatMoney(revenueStats?.settled_session_payout_cents, revenueStats.session_payout_currency) : t(`${NS}.seeByCurrency`), color: '#10B981' },
           { labelKey: 'statAwaitingSettlement', value: revenueStats?.session_payout_currency ? formatMoney(revenueStats?.pending_session_payout_cents, revenueStats.session_payout_currency) : t(`${NS}.seeByCurrency`), color: '#FFA500' },
         ].map(s => (
-          <div key={s.labelKey} style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '1.25rem 1.5rem' }}>
-            <p style={{ margin: '0 0 0.25rem', fontSize: '0.78rem', color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{t(`${NS}.${s.labelKey}`)}</p>
-            <div style={{ fontSize: '1.6rem', fontWeight: 700, color: s.color || 'var(--color-text)' }}>{s.value}</div>
+          <div key={s.labelKey} className="ca-card">
+            <p className="ca-muted">{t(`${NS}.${s.labelKey}`)}</p>
+            <div className="ca-amount text-xl">{s.value}</div>
           </div>
         ))}
       </div>
@@ -817,35 +822,21 @@ export default function ConsultingPayments() {
       <OtherCurrencyTotals revenueStats={revenueStats} />
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0.25rem', borderBottom: '1px solid var(--color-border)', marginBottom: '1.75rem' }}>
-        <button className={`consulting-payments-tab${activeTab === 'packages' ? ' is-active' : ''}`} onClick={() => setActiveTab('packages')}>{t(`${NS}.tabPackages`)}</button>
-        <button className={`consulting-payments-tab${activeTab === 'purchases' ? ' is-active' : ''}`} onClick={() => setActiveTab('purchases')}>{t(`${NS}.tabPurchases`)}</button>
-        <button className={`consulting-payments-tab${activeTab === 'payments' ? ' is-active' : ''}`} onClick={() => setActiveTab('payments')}>{t(`${NS}.tabPayments`)}</button>
-        <button className={`consulting-payments-tab${activeTab === 'sessionPayouts' ? ' is-active' : ''}`} onClick={() => setActiveTab('sessionPayouts')}>{t(`${NS}.tabSessionPayouts`)}</button>
-        <button className={`consulting-payments-tab${activeTab === 'invoices' ? ' is-active' : ''}`} onClick={() => setActiveTab('invoices')}>{t(`${NS}.tabInvoices`)}</button>
+      <div className="ca-tab-bar">
+        <button className={`ca-secondary consulting-payments-tab${activeTab === 'packages' ? ' is-active' : ''}`} onClick={() => setActiveTab('packages')} aria-pressed={activeTab === 'packages'} disabled={busy}>{t(`${NS}.tabPackages`)}</button>
+        <button className={`ca-secondary consulting-payments-tab${activeTab === 'purchases' ? ' is-active' : ''}`} onClick={() => setActiveTab('purchases')} aria-pressed={activeTab === 'purchases'} disabled={busy}>{t(`${NS}.tabPurchases`)}</button>
+        <button className={`ca-secondary consulting-payments-tab${activeTab === 'payments' ? ' is-active' : ''}`} onClick={() => setActiveTab('payments')} aria-pressed={activeTab === 'payments'} disabled={busy}>{t(`${NS}.tabPayments`)}</button>
+        <button className={`ca-secondary consulting-payments-tab${activeTab === 'sessionPayouts' ? ' is-active' : ''}`} onClick={() => setActiveTab('sessionPayouts')} aria-pressed={activeTab === 'sessionPayouts'} disabled={busy}>{t(`${NS}.tabSessionPayouts`)}</button>
+        <button className={`ca-secondary consulting-payments-tab${activeTab === 'invoices' ? ' is-active' : ''}`} onClick={() => setActiveTab('invoices')} aria-pressed={activeTab === 'invoices'} disabled={busy}>{t(`${NS}.tabInvoices`)}</button>
       </div>
 
       {/* Packages Tab */}
       {activeTab === 'packages' && (
         <div>
           {packages.length === 0 ? (
-            <div>
-              <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>{t(`${NS}.noPackages`)}</p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
-                {FALLBACK_PACKAGE_TIERS.map(pkg => (
-                  <div key={pkg.tier} style={{ background: 'var(--color-surface)', border: '2px solid var(--color-primary)', borderRadius: '10px', padding: '1.5rem' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.5rem' }}>
-                      <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 700 }}>{t(`${NS}.${TIER_I18N[pkg.tier].labelKey}`)}</h3>
-                      <span style={{ fontSize: '1.6rem', fontWeight: 700, color: 'var(--color-primary)' }}>{formatMoney(pkg.price)}</span>
-                    </div>
-                    <p style={{ color: 'var(--color-text-muted)', fontSize: '0.85rem', margin: '0.25rem 0 0.75rem' }}>{pkg.sessions} {pkg.sessions !== 1 ? t(`${NS}.sessionPlural`) : t(`${NS}.sessionSingular`)}</p>
-                    <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.5 }}>{t(`${NS}.${TIER_I18N[pkg.tier].descKey}`)}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <div className="ca-card ca-empty ca-muted">{t(`${NS}.noPackages`)}</div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+            <div className="ca-consulting-packages">
               {packages.map(pkg => (
                 <PackageCard key={pkg.id} pkg={pkg} onEdit={handleEditPackage} onToggle={handleTogglePackage} />
               ))}
@@ -857,35 +848,36 @@ export default function ConsultingPayments() {
       {/* Purchases Tab */}
       {activeTab === 'purchases' && (
         <div>
+          {purchases.length >= 100 && <p className="ca-muted">{t(`${NS}.latestRecords`, { count: purchases.length })}</p>}
           {purchases.length === 0 ? (
-            <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '3rem', textAlign: 'center' }}>
-              <p style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t(`${NS}.noPurchases`)}</p>
-              <p style={{ color: 'var(--color-text-muted)' }}>{t(`${NS}.noPurchasesSub`)}</p>
+            <div className="ca-card ca-empty">
+              <p className="ca-record-title">{t(`${NS}.noPurchases`)}</p>
+              <p className="ca-muted">{t(`${NS}.noPurchasesSub`)}</p>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', background: 'var(--color-surface)', borderRadius: '10px', overflow: 'hidden' }}>
+            <div className="ca-table-wrap ca-table-mobile">
+              <table className="ca-table min-w-[720px]">
                 <thead>
                   <tr>
                     {['thClient', 'thEmail', 'thPackage', 'thAmount', 'thFulfillment', 'thSessionsLeft', 'thPurchased'].map(h => (
-                      <th key={h} style={thStyle}>{t(`${NS}.${h}`)}</th>
+                      <th key={h} >{t(`${NS}.${h}`)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {purchases.map(p => (
                     <tr key={p.id}>
-                      <td style={{ ...tdStyle, fontWeight: 600 }}>{p.first_name} {p.last_name}</td>
-                      <td style={tdStyle}>{p.email}</td>
-                      <td style={tdStyle}>{p.package_name || p.service_tier}</td>
-                      <td style={tdStyle}>{formatMoney(p.total_cost_cents || p.amount_cents)}</td>
-                      <td style={tdStyle}>
-                        <span style={{ background: p.status === 'completed' ? '#10B981' : p.status === 'active' ? '#0EA5E9' : '#FFA500', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 600 }}>
-                          {statusLabel(PURCHASE_STATUS_I18N, p.status, 'statusActive')}
+                      <td data-label={t(`${NS}.thClient`)} className="font-semibold">{p.first_name} {p.last_name}</td>
+                      <td data-label={t(`${NS}.thEmail`)} >{p.email}</td>
+                      <td data-label={t(`${NS}.thPackage`)} >{p.package_name || p.service_tier}</td>
+                      <td data-label={t(`${NS}.thAmount`)} >{formatMoney(p.total_cost_cents ?? p.amount_cents, 'USD')}</td>
+                      <td data-label={t(`${NS}.thFulfillment`)} >
+                        <span className="ca-badge" data-tone={statusTone(p.status)}>
+                          {statusLabel(PURCHASE_STATUS_I18N, p.status)}
                         </span>
                       </td>
-                      <td style={tdStyle}>{p.sessions_remaining ?? '-'}</td>
-                      <td style={{ ...tdStyle, color: 'var(--color-text-muted)', whiteSpace: 'nowrap' }}>
+                      <td data-label={t(`${NS}.thSessionsLeft`)} >{p.sessions_remaining ?? '-'}</td>
+                      <td data-label={t(`${NS}.thPurchased`)} className="ca-muted">
                         {p.purchase_date || p.created_at ? new Date(p.purchase_date || p.created_at).toLocaleDateString() : '-'}
                       </td>
                     </tr>
@@ -900,14 +892,15 @@ export default function ConsultingPayments() {
       {/* Payments Tab */}
       {activeTab === 'payments' && (
         <div>
+          {payments.length >= 100 && <p className="ca-muted">{t(`${NS}.latestRecords`, { count: payments.length })}</p>}
           {payments.length === 0 ? (
             <div className="consulting-payments-empty">
               <p className="consulting-payments-empty-title">{t(`${NS}.noPayments`)}</p>
               <p className="consulting-payments-empty-sub">{t(`${NS}.noPaymentsSub`)}</p>
             </div>
           ) : (
-            <div className="consulting-payments-table-wrap">
-              <table className="consulting-payments-table">
+            <div className="consulting-payments-table-wrap ca-table-wrap ca-table-mobile">
+              <table className="consulting-payments-table ca-table min-w-[720px]">
                 <thead>
                   <tr>
                     {['thPaymentId', 'thClient', 'thPackage', 'thAmount', 'thStatus', 'thPurchased', 'thActions'].map(h => (
@@ -918,16 +911,16 @@ export default function ConsultingPayments() {
                 <tbody>
                   {payments.map(p => (
                     <tr key={p.id}>
-                      <td className="consulting-payments-td consulting-payments-td-mono">{p.id}</td>
-                      <td className="consulting-payments-td consulting-payments-td-strong">{`${p.payer_first_name || ''} ${p.payer_last_name || ''}`.trim() || p.payer_email || '-'}</td>
-                      <td className="consulting-payments-td">{p.service_tier || '-'}</td>
-                      <td className="consulting-payments-td consulting-payments-td-strong">
+                      <td data-label={t(`${NS}.thPaymentId`)} className="consulting-payments-td consulting-payments-td-mono">{p.id}</td>
+                      <td data-label={t(`${NS}.thClient`)} className="consulting-payments-td consulting-payments-td-strong">{`${p.payer_first_name || ''} ${p.payer_last_name || ''}`.trim() || p.payer_email || '-'}</td>
+                      <td data-label={t(`${NS}.thPackage`)} className="consulting-payments-td">{p.service_tier || '-'}</td>
+                      <td data-label={t(`${NS}.thAmount`)} className="consulting-payments-td consulting-payments-td-strong">
                         {formatMoney(p.amount_cents, p.currency)}
                         {p.charge_currency_fallback && (
                           <span className="consulting-payments-refund-note">{t(`${NS}.chargeFallback_${p.charge_currency_fallback}`)}</span>
                         )}
                       </td>
-                      <td className="consulting-payments-td">
+                      <td data-label={t(`${NS}.thStatus`)} className="consulting-payments-td">
                         <span className={`consulting-payments-status${p.status === 'completed' ? ' is-completed' : p.status === 'refunded' ? ' is-refunded' : ' is-other'}`}>
                           {statusLabel(PAYMENT_STATUS_I18N, p.status)}
                         </span>
@@ -941,10 +934,10 @@ export default function ConsultingPayments() {
                           <span className="consulting-payments-refund-note">{p.refund_reason}</span>
                         )}
                       </td>
-                      <td className="consulting-payments-td consulting-payments-td-muted">
+                      <td data-label={t(`${NS}.thPurchased`)} className="consulting-payments-td consulting-payments-td-muted">
                         {p.created_at ? new Date(p.created_at).toLocaleDateString() : '-'}
                       </td>
-                      <td className="consulting-payments-td">
+                      <td data-label={t(`${NS}.thActions`)} className="consulting-payments-td">
                         <RefundPaymentButton payment={p} onDone={reload} />
                       </td>
                     </tr>
@@ -970,8 +963,8 @@ export default function ConsultingPayments() {
               <p className="consulting-payments-empty-sub">{t(`${NS}.noSessionPayoutsSub`)}</p>
             </div>
           ) : (
-            <div className="consulting-payments-table-wrap">
-              <table className="consulting-payments-table">
+            <div className="consulting-payments-table-wrap ca-table-wrap ca-table-mobile">
+              <table className="consulting-payments-table ca-table min-w-[720px]">
                 <thead>
                   <tr>
                     {['thConsultant', 'thClient', 'thGross', 'thCut', 'thShare', 'thStatus', 'thSettlement', 'thCreated', 'thActions'].map(h => (
@@ -982,12 +975,12 @@ export default function ConsultingPayments() {
                 <tbody>
                   {sessionPayouts.map(p => (
                     <tr key={p.id}>
-                      <td className="consulting-payments-td consulting-payments-td-strong">{p.consultant_name || p.consultant_email || '-'}</td>
-                      <td className="consulting-payments-td">{p.client_name || p.client_email || '-'}</td>
-                      <td className="consulting-payments-td">{formatMoney(p.gross_cents, p.currency_code)}</td>
-                      <td className="consulting-payments-td">{(Number(p.oxsteed_cut_bps) / 100).toFixed(1)}%</td>
-                      <td className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.consultant_share_cents, p.currency_code)}</td>
-                      <td className="consulting-payments-td">
+                      <td data-label={t(`${NS}.thConsultant`)} className="consulting-payments-td consulting-payments-td-strong">{p.consultant_name || p.consultant_email || '-'}</td>
+                      <td data-label={t(`${NS}.thClient`)} className="consulting-payments-td">{p.client_name || p.client_email || '-'}</td>
+                      <td data-label={t(`${NS}.thGross`)} className="consulting-payments-td">{formatMoney(p.gross_cents, p.currency_code)}</td>
+                      <td data-label={t(`${NS}.thCut`)} className="consulting-payments-td">{reportCount(p.oxsteed_cut_bps) === null ? '—' : `${(Number(p.oxsteed_cut_bps) / 100).toFixed(2)}%`}</td>
+                      <td data-label={t(`${NS}.thShare`)} className="consulting-payments-td consulting-payments-td-strong">{formatMoney(p.consultant_share_cents, p.currency_code)}</td>
+                      <td data-label={t(`${NS}.thStatus`)} className="consulting-payments-td">
                         <span className={`consulting-payments-status${p.status === 'paid' ? ' is-completed' : ' is-other'}`}>
                           {statusLabel(SESSION_PAYOUT_STATUS_I18N, p.status)}
                         </span>
@@ -995,13 +988,13 @@ export default function ConsultingPayments() {
                           <span className="consulting-payments-refund-note">{t(`${NS}.markPaidReference`)}: {p.paid_reference}</span>
                         )}
                       </td>
-                      <td className="consulting-payments-td consulting-payments-td-muted">
+                      <td data-label={t(`${NS}.thSettlement`)} className="consulting-payments-td consulting-payments-td-muted">
                         {p.status === 'paid' ? (p.paid_at ? new Date(p.paid_at).toLocaleDateString() : '-') : t(`${NS}.settlementManual`)}
                       </td>
-                      <td className="consulting-payments-td consulting-payments-td-muted">
+                      <td data-label={t(`${NS}.thCreated`)} className="consulting-payments-td consulting-payments-td-muted">
                         {p.created_at ? new Date(p.created_at).toLocaleDateString() : '-'}
                       </td>
-                      <td className="consulting-payments-td">
+                      <td data-label={t(`${NS}.thActions`)} className="consulting-payments-td">
                         <MarkSessionPayoutPaid payout={p} onDone={reload} />
                         <SessionPayoutReviewActions payout={p} onDone={reload} />
                       </td>
@@ -1017,43 +1010,44 @@ export default function ConsultingPayments() {
       {/* Invoices Tab */}
       {activeTab === 'invoices' && (
         <div>
+          {invoices.length >= 200 && <p className="ca-muted">{t(`${NS}.latestRecords`, { count: invoices.length })}</p>}
           {invoices.length === 0 ? (
-            <div style={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '10px', padding: '3rem', textAlign: 'center' }}>
-              <p style={{ fontSize: '1rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t(`${NS}.noInvoices`)}</p>
-              <p style={{ color: 'var(--color-text-muted)', marginBottom: '1.5rem' }}>{t(`${NS}.noInvoicesSub`)}</p>
-              <button onClick={() => setShowInvoiceModal(true)} style={{ padding: '0.65rem 1.5rem', borderRadius: '8px', border: 'none', background: 'var(--color-primary)', color: 'white', fontWeight: 600, cursor: 'pointer' }}>
+            <div className="ca-card ca-empty">
+              <p className="ca-record-title">{t(`${NS}.noInvoices`)}</p>
+              <p className="ca-muted">{t(`${NS}.noInvoicesSub`)}</p>
+              <button onClick={() => setShowInvoiceModal(true)} disabled={busy} className="ca-primary">
                 {t(`${NS}.generateInvoicePlain`)}
               </button>
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', background: 'var(--color-surface)', borderRadius: '10px', overflow: 'hidden' }}>
+            <div className="ca-table-wrap ca-table-mobile">
+              <table className="ca-table min-w-[720px]">
                 <thead>
                   <tr>
                     {['thInvoiceNumber', 'thClient', 'thPackage', 'thAmount', 'thStatus', 'thDueDate', 'thActions'].map(h => (
-                      <th key={h} style={thStyle}>{t(`${NS}.${h}`)}</th>
+                      <th key={h} >{t(`${NS}.${h}`)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {invoices.map(inv => (
                     <tr key={inv.id}>
-                      <td style={{ ...tdStyle, fontFamily: 'monospace', fontSize: '0.85rem' }}>{inv.invoice_number}</td>
-                      <td style={{ ...tdStyle, fontWeight: 600 }}>{inv.client_name || `${inv.first_name || ''} ${inv.last_name || ''}`.trim() || inv.email}</td>
-                      <td style={tdStyle}>{inv.package_name || inv.service_tier || '-'}</td>
-                      <td style={{ ...tdStyle, fontWeight: 600 }}>{formatMoney(inv.amount_cents, inv.currency)}</td>
-                      <td style={tdStyle}>
-                        <span style={{ background: INVOICE_STATUS_COLORS[inv.status] || '#6B7280', color: 'white', padding: '0.2rem 0.6rem', borderRadius: '12px', fontSize: '0.78rem', fontWeight: 600 }}>
+                      <td data-label={t(`${NS}.thInvoiceNumber`)} className="font-mono">{inv.invoice_number}</td>
+                      <td data-label={t(`${NS}.thClient`)} className="font-semibold">{inv.client_name || `${inv.first_name || ''} ${inv.last_name || ''}`.trim() || inv.email}</td>
+                      <td data-label={t(`${NS}.thPackage`)} >{inv.package_name || inv.service_tier || '-'}</td>
+                      <td data-label={t(`${NS}.thAmount`)} className="font-semibold">{formatMoney(inv.amount_cents, inv.currency)}</td>
+                      <td data-label={t(`${NS}.thStatus`)} >
+                        <span className="ca-badge" data-tone={statusTone(inv.status)}>
                           {statusLabel(INVOICE_STATUS_I18N, inv.status)}
                         </span>
                       </td>
-                      <td style={{ ...tdStyle, whiteSpace: 'nowrap', color: 'var(--color-text-muted)' }}>
-                        {inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '-'}
+                      <td data-label={t(`${NS}.thDueDate`)} className="ca-muted">
+                        {inv.due_date ? new Date(inv.due_date).toLocaleDateString(undefined, { timeZone: 'UTC' }) : '-'}
                       </td>
-                      <td style={tdStyle}>
+                      <td data-label={t(`${NS}.thActions`)} >
                         <button
                           onClick={() => handleDownloadInvoice(inv)}
-                          style={{ padding: '0.3rem 0.6rem', borderRadius: '5px', border: '1px solid var(--color-primary)', background: 'none', color: 'var(--color-primary)', fontSize: '0.78rem', cursor: 'pointer', fontWeight: 600 }}
+                          className="ca-secondary"
                         >
                           {t(`${NS}.download`)}
                         </button>
@@ -1073,5 +1067,6 @@ export default function ConsultingPayments() {
         <ManualInvoiceModal onClose={() => setShowInvoiceModal(false)} onCreated={reload} packages={packages} />
       )}
     </div>
+    </ConsultingMutationContext.Provider>
   );
 }

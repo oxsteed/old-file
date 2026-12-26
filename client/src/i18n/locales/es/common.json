@@ -8476,5 +8476,26 @@
     "creditPaidConfirmed": "Se recibió tu pago con OxSteed Credit.",
     "receiptUnavailable": "No se pudo verificar este recibo. Comprueba el enlace o inténtalo de nuevo.",
     "amountRange": "Introduce un importe entre {{min}} y {{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Se muestran los últimos {{count}} registros.",
+    "currencyBreakdown": "Totales de otras monedas",
+    "statCompletedPurchases": "Compras completadas"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Introduzca un ID positivo de restaurante válido."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Solicitud de pago enviada; consulte el estado más reciente."
+  },
+  "superPayouts": {
+    "chargeStatus": "Estado del cobro"
+  },
+  "superMoney": {
+    "currencyNotReported": "Moneda no disponible; importe en unidad mínima informado",
+    "reportingCurrency": "Moneda de los totales principales: USD. No se combinan registros de distintas monedas.",
+    "reportedMinorUnits": "importe en unidad mínima informado",
+    "perCurrency": "Datos por moneda",
+    "metricUnknown": "Estado no disponible"
   }
 }
