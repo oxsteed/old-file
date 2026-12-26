@@ -81,6 +81,27 @@ async function filterBySectorAccess(results, user, previewAs) {
   return (results || []).filter((r) => allowed.get(r.type) !== false);
 }
 
+// Related helper suggestions are public discovery results too. Check both the
+// parent and each nested result against the exact same sector and page rules.
+// A set of the original row references keeps children from becoming top-level
+// results or changing the existing order/count/pagination.
+async function visibleDiscoverResults(results, req) {
+  const top = results || [];
+  const candidates = top.flatMap((row) => [row, ...(Array.isArray(row.related) ? row.related : [])]);
+  const allowed = new Set(await filterHiddenPages(
+    await filterBySectorAccess(candidates, req?.user, req?.get?.('X-OxSteed-Preview-As') ?? null),
+    req,
+  ));
+  return top.filter((row) => allowed.has(row)).map((row) => Array.isArray(row.related)
+    ? { ...row, related: row.related.filter((child) => allowed.has(child)) }
+    : row);
+}
+
+// Scheduled alerts are public customer discovery, without a staff page-hide
+// exemption or an ephemeral browser preview. Use the same identity/scope for
+// creating the baseline and checking later digests.
+const digestRequester = (userId) => ({ user: userId ? { id: userId, role: 'customer' } : null });
+
 const previewAsOf = (req) => (req.get ? req.get('X-OxSteed-Preview-As') : null);
 
 const DEFAULT_RADIUS = 60;
@@ -105,6 +126,25 @@ function businessLocationFilter(query) {
   }
   if (Boolean(city) !== Boolean(state)) throw Object.assign(new Error('Choose a city and state'), { status: 400 });
   return { city, state, locationText: city ? '' : locationText };
+}
+
+// Apply typed locality before each bounded listing query. Filtering the
+// newest/ranked global subset afterward loses valid local matches. All
+// user text stays in bound parameters; column expressions are static.
+function localityWhere(locality, params, cityColumn, stateColumn) {
+  if (locality.city) {
+    params.push(locality.city, locality.state);
+    return `AND LOWER(TRIM(${cityColumn})) = $${params.length - 1} AND LOWER(TRIM(${stateColumn})) = $${params.length}`;
+  }
+  if (locality.locationText) {
+    params.push(locality.locationText);
+    return `AND STRPOS(LOWER(CONCAT_WS(', ', NULLIF(TRIM(${cityColumn}), ''), NULLIF(TRIM(${stateColumn}), ''))), $${params.length}) > 0`;
+  }
+  return '';
+}
+
+function locationMeta(city, state) {
+  return [city, state].map((part) => typeof part === 'string' ? part.trim() : '').filter(Boolean).join(', ') || null;
 }
 
 function daysSinceDate(d) {
@@ -256,7 +296,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
   const terms = expandSearchTerms(query);
   const patterns = buildPatterns(terms.length ? terms : [normalizeQuery(query).toLowerCase()].filter(Boolean));
   if (!patterns.length) {
-    return { results: [], contentSignature: '' };
+    return { results: [] };
   }
 
   const latN = lat != null && !Number.isNaN(parseFloat(lat)) ? parseFloat(lat) : null;
@@ -283,6 +323,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         ) <= $${helperParams.length}
       )`;
     }
+    const helperLocality = localityWhere(locality, helperParams, 'hp.service_city', 'hp.service_state');
     helperParams.push(12);
     const helperLimitIdx = helperParams.length;
     const { rows: helpers } = await pool.query(
@@ -338,6 +379,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
            )
          )
          ${helperGeo}
+         ${helperLocality}
        ORDER BY hp.avg_rating DESC NULLS LAST
        LIMIT $${helperLimitIdx}`,
       helperParams,
@@ -353,7 +395,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         subtitle: (h.subtitle || '').slice(0, 160),
         url: `/helpers/${h.id}`,
         imageUrl: h.image_url || null,
-        meta: [h.service_city, h.service_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(h.service_city, h.service_state),
         distanceMiles: d,
         lat: h.lat ?? null,
         lng: h.lng ?? null,
@@ -385,6 +427,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
           ) <= $${jobParams.length}
         )`;
     }
+    const jobLocality = localityWhere(locality, jobParams, 'j.location_city', 'j.location_state');
     jobParams.push(10);
     const jobLimitIdx = jobParams.length;
     const { rows: jobs } = await pool.query(
@@ -411,6 +454,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
            OR LOWER(COALESCE(j.category_name, '')) LIKE ANY($1::text[])
          )
          ${jobGeo}
+         ${jobLocality}
        ORDER BY j.created_at DESC
        LIMIT $${jobLimitIdx}`,
       jobParams,
@@ -424,7 +468,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         title: j.title,
         subtitle: j.category || '',
         url: `/jobs/public/${j.id}`,
-        meta: [j.location_city, j.location_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(j.location_city, j.location_state),
         distanceMiles: d,
         lat: j.lat ?? null,
         lng: j.lng ?? null,
@@ -451,11 +495,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         ) <= $${bizParams.length}
       )`;
     }
-    let businessCityWhere = '';
-    if (resultType === 'business' && locality.city) {
-      bizParams.push(locality.city, locality.state);
-      businessCityWhere = `AND LOWER(TRIM(${BUSINESS_CITY})) = $${bizParams.length - 1} AND LOWER(TRIM(${BUSINESS_STATE})) = $${bizParams.length}`;
-    }
+    const businessCityWhere = localityWhere(locality, bizParams, BUSINESS_CITY, BUSINESS_STATE);
     bizParams.push(8);
     const bizLimitIdx = bizParams.length;
     const { rows: businesses } = await pool.query(
@@ -504,7 +544,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         subtitle: (b.subtitle || '').slice(0, 160),
         url: b.profile_slug && !b.root_slug_ambiguous ? rootSlugPath(b.profile_slug) : typedProfilePath('business', b.profile_slug, b.id),
         imageUrl: b.image_url || null,
-        meta: [b.service_city, b.service_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(b.service_city, b.service_state),
         distanceMiles: d,
         lat: b.lat ?? null,
         lng: b.lng ?? null,
@@ -516,6 +556,8 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
     }
 
     // ── Tool rentals ────────────────────────────────────────────────────────
+    const toolParams = [patterns];
+    const toolLocality = localityWhere(locality, toolParams, 't.location_city', 't.location_state');
     const { rows: tools } = await pool.query(
       `SELECT t.id, t.name AS title,
               COALESCE(t.category, '') || CASE WHEN t.description IS NOT NULL AND LENGTH(t.description) > 0
@@ -539,9 +581,10 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
            OR LOWER(COALESCE(t.description, '')) LIKE ANY($1::text[])
            OR LOWER(COALESCE(t.category, '')) LIKE ANY($1::text[])
          )
+         ${toolLocality}
        ORDER BY t.created_at DESC
        LIMIT 10`,
-      [patterns],
+      toolParams,
     );
     for (const t of tools) {
       const fd = daysSinceDate(t.freshness_ts);
@@ -551,7 +594,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         title: t.title,
         subtitle: (t.subtitle || '').slice(0, 160),
         url: `/tool-rentals?openTool=${t.id}`,
-        meta: [t.location_city, t.location_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(t.location_city, t.location_state),
         priceHint: Number(t.daily_rate) > 0 ? `${formatRentalMoney(t.daily_rate, t.currency, 'en-US', { fractionDigits: 0 })}/day` : null,
         freshnessDays: fd,
         freshnessKey: relativeFreshnessKey(fd),
@@ -573,7 +616,9 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
        JOIN users u ON u.id = p.helper_id AND u.is_active = TRUE
        JOIN helper_profiles hp ON hp.user_id = p.helper_id
        WHERE p.is_available = TRUE
+         AND u.deleted_at IS NULL
          AND COALESCE(hp.is_listed, TRUE) = TRUE
+         AND COALESCE(hp.is_hidden_by_admin, FALSE) = FALSE
          AND ${publicHelperStandingPredicate('u')}
          AND u.email_verified = TRUE AND u.onboarding_completed = TRUE
          AND (
@@ -624,9 +669,9 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
 
   results.sort((a, b) => scoreRow(b) - scoreRow(a));
   const ranked = results.filter(result => (!resultType || result.type === resultType)
+    && (!(locality.city || locality.locationText) || result.type !== 'product')
     && (!locality.city || String(result.meta || '').toLowerCase() === `${locality.city}, ${locality.state}`)
     && (!locality.locationText || String(result.meta || '').toLowerCase().includes(locality.locationText))).slice(0, MAX_RESULTS);
-  const contentSignature = fingerprintForResults(ranked.slice(0, 60));
 
   // Cross-links: for tool rows, suggest helpers with overlapping skill/category terms
   const toolRows = ranked.filter((r) => r.type === 'tool');
@@ -640,7 +685,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
            JOIN helper_profiles hp ON hp.user_id = u.id
            JOIN helper_skills hs ON hs.user_id = u.id
            LEFT JOIN businesses pb ON pb.user_id = u.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
-           WHERE u.deleted_at IS NULL AND ${publicHelperStandingPredicate('u')}
+           WHERE u.deleted_at IS NULL AND u.is_active = TRUE AND ${publicHelperStandingPredicate('u')}
              AND u.email_verified AND u.onboarding_completed
              AND COALESCE(hp.is_listed, TRUE) = TRUE
              AND COALESCE(hp.is_hidden_by_admin, FALSE) = FALSE
@@ -660,7 +705,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
     }
   }
 
-  return { results: ranked, contentSignature };
+  return { results: ranked };
 }
 
 exports.discoverSearch = async (req, res) => {
@@ -690,7 +735,7 @@ exports.discoverSearch = async (req, res) => {
       });
     }
     const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(req.query.type) ? req.query.type : null;
-    const { results: unfiltered, contentSignature } = await runDiscoverSearch({
+    const { results: unfiltered } = await runDiscoverSearch({
       query: q,
       lat,
       lng,
@@ -698,8 +743,8 @@ exports.discoverSearch = async (req, res) => {
       resultType,
       locality,
     });
-    const ranked = await filterBySectorAccess(unfiltered, req.user, previewAsOf(req));
-    const visible = await filterHiddenPages(ranked, req);
+    const visible = await visibleDiscoverResults(unfiltered, req);
+    const contentSignature = fingerprintForResults(visible.slice(0, 60));
     const page = visible.slice(offset, offset + limit);
     await logDiscoverQuery({
       req,
@@ -755,6 +800,7 @@ exports.discoverPopular = async (req, res) => {
       )`
       : '';
     const hp = hasGeo ? [latN, lngN, radius] : [];
+    const helperLocality = localityWhere(locality, hp, 'hp.service_city', 'hp.service_state');
     const { rows: helpers } = await pool.query(
       `SELECT u.id, u.first_name, u.last_name, u.display_name_preference,
               pb.business_name AS primary_business_name,
@@ -769,6 +815,7 @@ exports.discoverPopular = async (req, res) => {
          AND COALESCE(hp.is_listed, TRUE) = TRUE
          AND COALESCE(hp.is_hidden_by_admin, FALSE) = FALSE
          ${helperGeo}
+         ${helperLocality}
        ORDER BY hp.total_reviews DESC NULLS LAST, hp.avg_rating DESC NULLS LAST
        LIMIT 6`,
       hp,
@@ -788,7 +835,7 @@ exports.discoverPopular = async (req, res) => {
         reviewCount: h.total_reviews || 0,
         verified: !!h.is_identity_verified,
         backgroundChecked: !!h.is_background_checked,
-        meta: [h.service_city, h.service_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(h.service_city, h.service_state),
         primaryAction: 'view',
       });
     }
@@ -806,10 +853,11 @@ exports.discoverPopular = async (req, res) => {
         )`
       : '';
     const jp = hasGeo ? [latN, lngN, radius] : [];
+    const jobLocality = localityWhere(locality, jp, 'j.location_city', 'j.location_state');
     const { rows: jobs } = await pool.query(
       `SELECT j.id, j.title, COALESCE(j.category_name, '') AS subtitle,
               j.location_approx_lat::float8 AS lat, j.location_approx_lng::float8 AS lng,
-              j.created_at
+              j.location_city, j.location_state, j.created_at
        FROM jobs j JOIN users u ON j.client_id = u.id
        WHERE u.is_active
          AND u.deleted_at IS NULL
@@ -819,6 +867,7 @@ exports.discoverPopular = async (req, res) => {
          AND j.status IN ('published', 'matched')
          AND (j.expires_at IS NULL OR j.expires_at > NOW())
          ${jobGeo}
+         ${jobLocality}
        ORDER BY j.created_at DESC LIMIT 5`,
       jp,
     );
@@ -834,13 +883,15 @@ exports.discoverPopular = async (req, res) => {
         lat: j.lat ?? null,
         lng: j.lng ?? null,
         freshnessDays: daysSinceDate(j.created_at),
-        meta: [j.location_city, j.location_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(j.location_city, j.location_state),
         primaryAction: 'bid',
       });
     }
 
+    const toolParams = [];
+    const toolLocality = localityWhere(locality, toolParams, 't.location_city', 't.location_state');
     const { rows: tools } = await pool.query(
-      `SELECT t.id, t.name AS title, t.category AS subtitle, t.created_at
+      `SELECT t.id, t.name AS title, t.category AS subtitle, t.location_city, t.location_state, t.created_at
        FROM tool_rentals t JOIN users u ON u.id = t.user_id
        WHERE t.is_available
          AND NOT t.moderation_hold
@@ -849,7 +900,9 @@ exports.discoverPopular = async (req, res) => {
          AND u.email_verified = TRUE
          AND u.onboarding_completed = TRUE
          ${publicToolGateSql('t')}
+         ${toolLocality}
        ORDER BY t.created_at DESC LIMIT 5`,
+      toolParams,
     );
     for (const t of tools) {
       out.push({
@@ -858,6 +911,7 @@ exports.discoverPopular = async (req, res) => {
         title: t.title,
         subtitle: t.subtitle || '',
         url: `/tool-rentals?openTool=${t.id}`,
+        meta: locationMeta(t.location_city, t.location_state),
         freshnessDays: daysSinceDate(t.created_at),
         primaryAction: 'rent',
       });
@@ -876,11 +930,7 @@ exports.discoverPopular = async (req, res) => {
       )`
       : '';
     const bp = hasGeo ? [latN, lngN, radius] : [];
-    let businessCityWhere = '';
-    if (locality.city) {
-      bp.push(locality.city, locality.state);
-      businessCityWhere = `AND LOWER(TRIM(${BUSINESS_CITY})) = $${bp.length - 1} AND LOWER(TRIM(${BUSINESS_STATE})) = $${bp.length}`;
-    }
+    const businessCityWhere = localityWhere(locality, bp, BUSINESS_CITY, BUSINESS_STATE);
     const { rows: biz } = await pool.query(
       `SELECT b.id, b.business_name AS title,
               LEFT(COALESCE(b.description, ''), 100) AS subtitle,
@@ -918,7 +968,7 @@ exports.discoverPopular = async (req, res) => {
         distanceMiles: d,
         lat: b.lat ?? null,
         lng: b.lng ?? null,
-        meta: [b.service_city, b.service_state].filter(Boolean).join(', ') || null,
+        meta: locationMeta(b.service_city, b.service_state),
         primaryAction: 'view',
       });
     }
@@ -965,12 +1015,14 @@ exports.createDiscoverAlert = async (req, res) => {
     const latN = lat != null && !Number.isNaN(parseFloat(lat)) ? parseFloat(lat) : null;
     const lngN = lng != null && !Number.isNaN(parseFloat(lng)) ? parseFloat(lng) : null;
     const fp = alertFingerprint(req.user.id, qn, r, latN, lngN);
-    const { contentSignature } = await runDiscoverSearch({
+    const { results } = await runDiscoverSearch({
       query: qn,
       lat: latN,
       lng: lngN,
       radiusMiles: r,
     });
+    const visible = await visibleDiscoverResults(results, digestRequester(req.user.id));
+    const contentSignature = fingerprintForResults(visible.slice(0, 60));
 
     const { rows } = await pool.query(
       `INSERT INTO discover_search_alerts (user_id, query, radius_miles, lat, lng, fingerprint, last_signature)
@@ -1054,7 +1106,7 @@ exports.runDiscoverDigestTick = async ({ fence, limit = 100 } = {}) => {
       });
       // Digest emails never list results from sectors this person cannot
       // use, and the change signature covers only what they can see.
-      const results = await filterBySectorAccess(allResults, a.user_id ? { id: a.user_id, role: 'customer' } : null);
+      const results = await visibleDiscoverResults(allResults, digestRequester(a.user_id));
       const contentSignature = fingerprintForResults(results.slice(0, 60));
       if (!a.last_signature) {
         await digestDb.query(
