@@ -51444,5 +51444,191 @@
       "approved": "Taslak onaylandı ve etkin.",
       "rollbackDrafted": "Geri alma taslağı oluşturuldu. İkinci bir süper yöneticinin onaylaması gerekir."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Sözleşmeleri görüntüle"
+    },
+    "analytics": {
+      "view_financial": "Finansal analizleri görüntüle",
+      "view_ops": "Operasyon analizlerini görüntüle",
+      "view_summary": "Özet analizleri görüntüle"
+    },
+    "audit": {
+      "manage": "Denetimleri yönet",
+      "view": "Denetim günlüğünü görüntüle"
+    },
+    "bookings": {
+      "manage": "Rezervasyonları yönet"
+    },
+    "business": {
+      "edit_branding": "Markalaşmayı düzenle",
+      "edit_profile": "İşletme profilini düzenle",
+      "manage_hours": "Çalışma saatlerini yönet",
+      "manage_locations": "Konumları yönet",
+      "view": "İşletme çalışma alanını görüntüle"
+    },
+    "calendar": {
+      "manage_all": "Tüm takvimleri yönet",
+      "manage_self": "Kendi takvimini yönet",
+      "view_all": "Tüm takvimleri görüntüle",
+      "view_self": "Kendi takvimini görüntüle"
+    },
+    "careers": {
+      "approve_above_range": "Aralık üstü teklifleri onayla",
+      "manage_hiring": "İşe alımı yönet"
+    },
+    "credit": {
+      "manage": "Restoran kredisini yönet",
+      "view": "Restoran kredisini görüntüle"
+    },
+    "crew": {
+      "manage": "Ekip görevlerini yönet",
+      "update": "Ekip görevlerinde çalış"
+    },
+    "customers": {
+      "edit_notes": "Müşteri notlarını düzenle",
+      "export": "Müşteri verilerini dışa aktar",
+      "view_all": "Tüm müşterileri görüntüle",
+      "view_assigned": "Atanan müşterileri görüntüle"
+    },
+    "display": {
+      "manage": "Ekranları yönet",
+      "view": "Ekranları görüntüle"
+    },
+    "documents": {
+      "manage": "Belgeleri yönet",
+      "view": "Belgeleri görüntüle"
+    },
+    "inventory": {
+      "manage": "Envanteri yönet",
+      "update": "Envanter sayılarını güncelle",
+      "view": "Envanteri görüntüle"
+    },
+    "invoices": {
+      "create": "Fatura oluştur",
+      "view": "Faturaları görüntüle"
+    },
+    "jobs": {
+      "assign": "İşleri ata",
+      "cancel": "İşleri iptal et",
+      "change_status": "İş durumunu güncelle",
+      "close": "İşleri kapat",
+      "create": "İş oluştur",
+      "edit": "İşleri düzenle",
+      "reassign": "İşleri yeniden ata",
+      "view_all": "Tüm işleri görüntüle",
+      "view_assigned": "Atanan işleri görüntüle"
+    },
+    "kitchen": {
+      "manage": "Mutfağı yönet",
+      "update": "Mutfak siparişlerini güncelle",
+      "view": "Mutfak kuyruğunu görüntüle"
+    },
+    "leads": {
+      "create": "Aday oluştur",
+      "edit": "Adayları düzenle",
+      "view": "Adayları görüntüle"
+    },
+    "menu": {
+      "manage": "Menüyü yönet",
+      "view": "Menüyü görüntüle"
+    },
+    "messages": {
+      "assign_threads": "Konuşmaları ata",
+      "reply": "Konuşmaları yanıtla",
+      "use_ai": "Yapay zeka desteğini kullan",
+      "view_all": "Tüm konuşmaları görüntüle",
+      "view_assigned": "Atanan konuşmaları görüntüle",
+      "view_internal_notes": "Dahili notları görüntüle"
+    },
+    "orders": {
+      "manage": "Siparişleri yönet",
+      "view": "Siparişleri görüntüle"
+    },
+    "owner": {
+      "change_legal_entity": "Yasal kuruluşu değiştir",
+      "delete_business": "İşletmeyi sil",
+      "transfer": "Sahipliği devret"
+    },
+    "payments": {
+      "view": "Ödemeleri görüntüle"
+    },
+    "payouts": {
+      "manage": "Ödemeleri yönet",
+      "view": "Ödemeleri görüntüle"
+    },
+    "payroll": {
+      "manage": "Bordroyu yönet",
+      "view": "Bordroyu görüntüle"
+    },
+    "pos": {
+      "manage": "POS'u yönet",
+      "use": "POS'u kullan"
+    },
+    "products": {
+      "manage": "Ürünleri yönet",
+      "view": "Ürünleri görüntüle"
+    },
+    "quotes": {
+      "approve_discounts": "Teklif indirimlerini onayla",
+      "create": "Teklif oluştur",
+      "edit": "Teklifleri düzenle",
+      "send": "Teklifleri gönder"
+    },
+    "refunds": {
+      "approve": "İadeleri onayla",
+      "request": "İade talep et"
+    },
+    "representative": {
+      "manage_pipeline": "Satış sürecini yönet"
+    },
+    "restaurant": {
+      "manage": "Restoran ayarlarını yönet"
+    },
+    "runner": {
+      "manage": "Kurye görevlerini yönet",
+      "update": "Kurye görevlerinde çalış"
+    },
+    "settings": {
+      "billing": "Faturalandırmayı yönet",
+      "general": "Genel ayarları yönet",
+      "integrations": "Entegrasyonları yönet",
+      "manage": "Ayarları yönet",
+      "notifications": "Bildirimleri yönet",
+      "security": "Güvenliği yönet",
+      "view": "Ayarları görüntüle"
+    },
+    "statements": {
+      "view": "Ekstreleri görüntüle"
+    },
+    "support": {
+      "escalate": "Destek biletlerini yükselt",
+      "manage": "Destek kayıtlarını yönet",
+      "manage_help_center": "Yardım merkezini yönet",
+      "manage_macros": "Kayıtlı yanıtları yönet",
+      "resolve": "Destek biletlerini çöz",
+      "view": "Destek kayıtlarını görüntüle",
+      "view_queue": "Destek kuyruğunu görüntüle"
+    },
+    "team": {
+      "assign_permissions": "İzinleri ata",
+      "assign_roles": "Rolleri ata",
+      "edit_member": "Ekip üyelerini düzenle",
+      "invite": "Ekip üyelerini davet et",
+      "remove_member": "Ekip üyelerini kaldır",
+      "view": "Ekip kadrosunu görüntüle"
+    },
+    "templates": {
+      "apply": "Şablonları uygula",
+      "view": "Şablonları görüntüle"
+    },
+    "tips": {
+      "manage": "Bahşişleri yönet",
+      "view": "Bahşiş raporlarını görüntüle"
+    },
+    "tools": {
+      "manage": "Araçları yönet"
+    }
   }
 }

@@ -51444,5 +51444,191 @@
       "approved": "Draf disetujui dan aktif.",
       "rollbackDrafted": "Rollback didraf. Super admin kedua harus menyetujuinya."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Lihat perjanjian"
+    },
+    "analytics": {
+      "view_financial": "Lihat analitik keuangan",
+      "view_ops": "Lihat analitik operasi",
+      "view_summary": "Lihat analitik ringkasan"
+    },
+    "audit": {
+      "manage": "Kelola audit",
+      "view": "Lihat log audit"
+    },
+    "bookings": {
+      "manage": "Kelola pemesanan"
+    },
+    "business": {
+      "edit_branding": "Edit branding",
+      "edit_profile": "Edit profil bisnis",
+      "manage_hours": "Kelola jam operasional bisnis",
+      "manage_locations": "Kelola lokasi",
+      "view": "Lihat ruang kerja bisnis"
+    },
+    "calendar": {
+      "manage_all": "Kelola semua kalender",
+      "manage_self": "Kelola kalender sendiri",
+      "view_all": "Lihat semua kalender",
+      "view_self": "Lihat kalender sendiri"
+    },
+    "careers": {
+      "approve_above_range": "Setujui penawaran di atas kisaran",
+      "manage_hiring": "Kelola perekrutan"
+    },
+    "credit": {
+      "manage": "Kelola kredit restoran",
+      "view": "Lihat kredit restoran"
+    },
+    "crew": {
+      "manage": "Kelola tugas kru",
+      "update": "Kerjakan tugas kru"
+    },
+    "customers": {
+      "edit_notes": "Edit catatan pelanggan",
+      "export": "Ekspor data pelanggan",
+      "view_all": "Lihat semua pelanggan",
+      "view_assigned": "Lihat pelanggan yang ditugaskan"
+    },
+    "display": {
+      "manage": "Kelola layar tampilan",
+      "view": "Lihat layar tampilan"
+    },
+    "documents": {
+      "manage": "Kelola dokumen",
+      "view": "Lihat dokumen"
+    },
+    "inventory": {
+      "manage": "Kelola inventaris",
+      "update": "Perbarui jumlah inventaris",
+      "view": "Lihat inventaris"
+    },
+    "invoices": {
+      "create": "Buat faktur",
+      "view": "Lihat faktur"
+    },
+    "jobs": {
+      "assign": "Tugaskan pekerjaan",
+      "cancel": "Batalkan pekerjaan",
+      "change_status": "Perbarui status pekerjaan",
+      "close": "Tutup pekerjaan",
+      "create": "Buat pekerjaan",
+      "edit": "Edit pekerjaan",
+      "reassign": "Tugaskan ulang pekerjaan",
+      "view_all": "Lihat semua pekerjaan",
+      "view_assigned": "Lihat pekerjaan yang ditugaskan"
+    },
+    "kitchen": {
+      "manage": "Kelola dapur",
+      "update": "Perbarui pesanan dapur",
+      "view": "Lihat antrean dapur"
+    },
+    "leads": {
+      "create": "Buat prospek",
+      "edit": "Edit prospek",
+      "view": "Lihat prospek"
+    },
+    "menu": {
+      "manage": "Kelola menu",
+      "view": "Lihat menu"
+    },
+    "messages": {
+      "assign_threads": "Tugaskan percakapan",
+      "reply": "Balas percakapan",
+      "use_ai": "Gunakan bantuan AI",
+      "view_all": "Lihat semua percakapan",
+      "view_assigned": "Lihat percakapan yang ditugaskan",
+      "view_internal_notes": "Lihat catatan internal"
+    },
+    "orders": {
+      "manage": "Kelola pesanan",
+      "view": "Lihat pesanan"
+    },
+    "owner": {
+      "change_legal_entity": "Ubah badan hukum",
+      "delete_business": "Hapus bisnis",
+      "transfer": "Alihkan kepemilikan"
+    },
+    "payments": {
+      "view": "Lihat pembayaran"
+    },
+    "payouts": {
+      "manage": "Kelola pencairan dana",
+      "view": "Lihat pencairan dana"
+    },
+    "payroll": {
+      "manage": "Kelola penggajian",
+      "view": "Lihat penggajian"
+    },
+    "pos": {
+      "manage": "Kelola POS",
+      "use": "Gunakan POS"
+    },
+    "products": {
+      "manage": "Kelola produk",
+      "view": "Lihat produk"
+    },
+    "quotes": {
+      "approve_discounts": "Setujui diskon penawaran",
+      "create": "Buat penawaran",
+      "edit": "Edit penawaran",
+      "send": "Kirim penawaran"
+    },
+    "refunds": {
+      "approve": "Setujui pengembalian dana",
+      "request": "Minta pengembalian dana"
+    },
+    "representative": {
+      "manage_pipeline": "Kelola pipeline penjualan"
+    },
+    "restaurant": {
+      "manage": "Kelola pengaturan restoran"
+    },
+    "runner": {
+      "manage": "Kelola tugas runner",
+      "update": "Kerjakan tugas runner"
+    },
+    "settings": {
+      "billing": "Kelola penagihan",
+      "general": "Kelola pengaturan umum",
+      "integrations": "Kelola integrasi",
+      "manage": "Kelola pengaturan",
+      "notifications": "Kelola notifikasi",
+      "security": "Kelola keamanan",
+      "view": "Lihat pengaturan"
+    },
+    "statements": {
+      "view": "Lihat laporan keuangan"
+    },
+    "support": {
+      "escalate": "Eskalasi tiket dukungan",
+      "manage": "Kelola catatan dukungan",
+      "manage_help_center": "Kelola pusat bantuan",
+      "manage_macros": "Kelola balasan tersimpan",
+      "resolve": "Selesaikan tiket dukungan",
+      "view": "Lihat catatan dukungan",
+      "view_queue": "Lihat antrean dukungan"
+    },
+    "team": {
+      "assign_permissions": "Tetapkan izin",
+      "assign_roles": "Tetapkan peran",
+      "edit_member": "Edit anggota tim",
+      "invite": "Undang anggota tim",
+      "remove_member": "Hapus anggota tim",
+      "view": "Lihat daftar tim"
+    },
+    "templates": {
+      "apply": "Terapkan template",
+      "view": "Lihat template"
+    },
+    "tips": {
+      "manage": "Kelola tip",
+      "view": "Lihat laporan tip"
+    },
+    "tools": {
+      "manage": "Kelola peralatan"
+    }
   }
 }

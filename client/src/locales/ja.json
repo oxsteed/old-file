@@ -51414,5 +51414,191 @@
       "approved": "下書きが承認され、有効になりました。",
       "rollbackDrafted": "ロールバックを下書きしました。2人目のスーパー管理者が承認する必要があります。"
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "契約を表示"
+    },
+    "analytics": {
+      "view_financial": "財務分析を表示",
+      "view_ops": "運用分析を表示",
+      "view_summary": "概要分析を表示"
+    },
+    "audit": {
+      "manage": "監査を管理",
+      "view": "監査ログを表示"
+    },
+    "bookings": {
+      "manage": "予約を管理"
+    },
+    "business": {
+      "edit_branding": "ブランディングを編集",
+      "edit_profile": "ビジネスプロフィールを編集",
+      "manage_hours": "営業時間を管理",
+      "manage_locations": "拠点を管理",
+      "view": "ビジネスワークスペースを表示"
+    },
+    "calendar": {
+      "manage_all": "すべてのカレンダーを管理",
+      "manage_self": "自分のカレンダーを管理",
+      "view_all": "すべてのカレンダーを表示",
+      "view_self": "自分のカレンダーを表示"
+    },
+    "careers": {
+      "approve_above_range": "範囲を超えるオファーを承認",
+      "manage_hiring": "採用を管理"
+    },
+    "credit": {
+      "manage": "レストランクレジットを管理",
+      "view": "レストランクレジットを表示"
+    },
+    "crew": {
+      "manage": "クルータスクを管理",
+      "update": "クルータスクを処理"
+    },
+    "customers": {
+      "edit_notes": "顧客メモを編集",
+      "export": "顧客データをエクスポート",
+      "view_all": "すべての顧客を表示",
+      "view_assigned": "担当顧客を表示"
+    },
+    "display": {
+      "manage": "ディスプレイを管理",
+      "view": "ディスプレイを表示"
+    },
+    "documents": {
+      "manage": "ドキュメントを管理",
+      "view": "ドキュメントを表示"
+    },
+    "inventory": {
+      "manage": "在庫を管理",
+      "update": "在庫数を更新",
+      "view": "在庫を表示"
+    },
+    "invoices": {
+      "create": "請求書を作成",
+      "view": "請求書を表示"
+    },
+    "jobs": {
+      "assign": "仕事を割り当て",
+      "cancel": "仕事をキャンセル",
+      "change_status": "仕事のステータスを更新",
+      "close": "仕事をクローズ",
+      "create": "仕事を作成",
+      "edit": "仕事を編集",
+      "reassign": "仕事を再割り当て",
+      "view_all": "すべての仕事を表示",
+      "view_assigned": "割り当て済みの仕事を表示"
+    },
+    "kitchen": {
+      "manage": "キッチンを管理",
+      "update": "キッチン注文を更新",
+      "view": "キッチンキューを表示"
+    },
+    "leads": {
+      "create": "リードを作成",
+      "edit": "リードを編集",
+      "view": "リードを表示"
+    },
+    "menu": {
+      "manage": "メニューを管理",
+      "view": "メニューを表示"
+    },
+    "messages": {
+      "assign_threads": "会話を割り当て",
+      "reply": "会話に返信",
+      "use_ai": "AIアシストを使用",
+      "view_all": "すべての会話を表示",
+      "view_assigned": "割り当て済みの会話を表示",
+      "view_internal_notes": "内部メモを表示"
+    },
+    "orders": {
+      "manage": "注文を管理",
+      "view": "注文を表示"
+    },
+    "owner": {
+      "change_legal_entity": "法人を変更",
+      "delete_business": "ビジネスを削除",
+      "transfer": "所有権を譲渡"
+    },
+    "payments": {
+      "view": "支払いを表示"
+    },
+    "payouts": {
+      "manage": "ペイアウトを管理",
+      "view": "ペイアウトを表示"
+    },
+    "payroll": {
+      "manage": "給与計算を管理",
+      "view": "給与計算を表示"
+    },
+    "pos": {
+      "manage": "POSを管理",
+      "use": "POSを使用"
+    },
+    "products": {
+      "manage": "製品を管理",
+      "view": "製品を表示"
+    },
+    "quotes": {
+      "approve_discounts": "見積もりの割引を承認",
+      "create": "見積もりを作成",
+      "edit": "見積もりを編集",
+      "send": "見積もりを送信"
+    },
+    "refunds": {
+      "approve": "返金を承認",
+      "request": "返金を申請"
+    },
+    "representative": {
+      "manage_pipeline": "営業パイプラインを管理"
+    },
+    "restaurant": {
+      "manage": "レストラン設定を管理"
+    },
+    "runner": {
+      "manage": "ランナータスクを管理",
+      "update": "ランナータスクを処理"
+    },
+    "settings": {
+      "billing": "請求を管理",
+      "general": "一般設定を管理",
+      "integrations": "連携を管理",
+      "manage": "設定を管理",
+      "notifications": "通知を管理",
+      "security": "セキュリティを管理",
+      "view": "設定を表示"
+    },
+    "statements": {
+      "view": "明細書を表示"
+    },
+    "support": {
+      "escalate": "サポートチケットをエスカレーション",
+      "manage": "サポート記録を管理",
+      "manage_help_center": "ヘルプセンターを管理",
+      "manage_macros": "保存済み返信を管理",
+      "resolve": "サポートチケットを解決",
+      "view": "サポート記録を表示",
+      "view_queue": "サポートキューを表示"
+    },
+    "team": {
+      "assign_permissions": "権限を割り当て",
+      "assign_roles": "役割を割り当て",
+      "edit_member": "チームメンバーを編集",
+      "invite": "チームメンバーを招待",
+      "remove_member": "チームメンバーを削除",
+      "view": "チーム名簿を表示"
+    },
+    "templates": {
+      "apply": "テンプレートを適用",
+      "view": "テンプレートを表示"
+    },
+    "tips": {
+      "manage": "チップを管理",
+      "view": "チップレポートを表示"
+    },
+    "tools": {
+      "manage": "ツールを管理"
+    }
   }
 }

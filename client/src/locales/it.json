@@ -51415,5 +51415,191 @@
       "approved": "Bozza approvata e attiva.",
       "rollbackDrafted": "Ripristino in bozza. Un secondo super admin deve approvarlo."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Visualizza accordi"
+    },
+    "analytics": {
+      "view_financial": "Visualizza analisi finanziarie",
+      "view_ops": "Visualizza analisi operative",
+      "view_summary": "Visualizza analisi riepilogative"
+    },
+    "audit": {
+      "manage": "Gestisci audit",
+      "view": "Visualizza registro di audit"
+    },
+    "bookings": {
+      "manage": "Gestisci prenotazioni"
+    },
+    "business": {
+      "edit_branding": "Modifica branding",
+      "edit_profile": "Modifica profilo aziendale",
+      "manage_hours": "Gestisci orari aziendali",
+      "manage_locations": "Gestisci sedi",
+      "view": "Visualizza workspace aziendale"
+    },
+    "calendar": {
+      "manage_all": "Gestisci tutti i calendari",
+      "manage_self": "Gestisci il proprio calendario",
+      "view_all": "Visualizza tutti i calendari",
+      "view_self": "Visualizza il proprio calendario"
+    },
+    "careers": {
+      "approve_above_range": "Approva offerte fuori fascia",
+      "manage_hiring": "Gestisci assunzioni"
+    },
+    "credit": {
+      "manage": "Gestisci credito ristorante",
+      "view": "Visualizza credito ristorante"
+    },
+    "crew": {
+      "manage": "Gestisci attività della squadra",
+      "update": "Lavora alle attività della squadra"
+    },
+    "customers": {
+      "edit_notes": "Modifica note cliente",
+      "export": "Esporta dati cliente",
+      "view_all": "Visualizza tutti i clienti",
+      "view_assigned": "Visualizza clienti assegnati"
+    },
+    "display": {
+      "manage": "Gestisci display",
+      "view": "Visualizza display"
+    },
+    "documents": {
+      "manage": "Gestisci documenti",
+      "view": "Visualizza documenti"
+    },
+    "inventory": {
+      "manage": "Gestisci inventario",
+      "update": "Aggiorna conteggi di inventario",
+      "view": "Visualizza inventario"
+    },
+    "invoices": {
+      "create": "Crea fatture",
+      "view": "Visualizza fatture"
+    },
+    "jobs": {
+      "assign": "Assegna lavori",
+      "cancel": "Annulla lavori",
+      "change_status": "Aggiorna stato lavori",
+      "close": "Chiudi lavori",
+      "create": "Crea lavori",
+      "edit": "Modifica lavori",
+      "reassign": "Riassegna lavori",
+      "view_all": "Visualizza tutti i lavori",
+      "view_assigned": "Visualizza lavori assegnati"
+    },
+    "kitchen": {
+      "manage": "Gestisci cucina",
+      "update": "Aggiorna ordini cucina",
+      "view": "Visualizza coda cucina"
+    },
+    "leads": {
+      "create": "Crea lead",
+      "edit": "Modifica lead",
+      "view": "Visualizza lead"
+    },
+    "menu": {
+      "manage": "Gestisci menu",
+      "view": "Visualizza menu"
+    },
+    "messages": {
+      "assign_threads": "Assegna conversazioni",
+      "reply": "Rispondi alle conversazioni",
+      "use_ai": "Usa assistenza AI",
+      "view_all": "Visualizza tutte le conversazioni",
+      "view_assigned": "Visualizza conversazioni assegnate",
+      "view_internal_notes": "Visualizza note interne"
+    },
+    "orders": {
+      "manage": "Gestisci ordini",
+      "view": "Visualizza ordini"
+    },
+    "owner": {
+      "change_legal_entity": "Cambia entità legale",
+      "delete_business": "Elimina attività",
+      "transfer": "Trasferisci proprietà"
+    },
+    "payments": {
+      "view": "Visualizza pagamenti"
+    },
+    "payouts": {
+      "manage": "Gestisci pagamenti in uscita",
+      "view": "Visualizza pagamenti in uscita"
+    },
+    "payroll": {
+      "manage": "Gestisci paghe",
+      "view": "Visualizza paghe"
+    },
+    "pos": {
+      "manage": "Gestisci POS",
+      "use": "Usa POS"
+    },
+    "products": {
+      "manage": "Gestisci prodotti",
+      "view": "Visualizza prodotti"
+    },
+    "quotes": {
+      "approve_discounts": "Approva sconti sui preventivi",
+      "create": "Crea preventivi",
+      "edit": "Modifica preventivi",
+      "send": "Invia preventivi"
+    },
+    "refunds": {
+      "approve": "Approva rimborsi",
+      "request": "Richiedi rimborsi"
+    },
+    "representative": {
+      "manage_pipeline": "Gestisci pipeline di vendita"
+    },
+    "restaurant": {
+      "manage": "Gestisci impostazioni ristorante"
+    },
+    "runner": {
+      "manage": "Gestisci attività runner",
+      "update": "Lavora alle attività runner"
+    },
+    "settings": {
+      "billing": "Gestisci fatturazione",
+      "general": "Gestisci impostazioni generali",
+      "integrations": "Gestisci integrazioni",
+      "manage": "Gestisci impostazioni",
+      "notifications": "Gestisci notifiche",
+      "security": "Gestisci sicurezza",
+      "view": "Visualizza impostazioni"
+    },
+    "statements": {
+      "view": "Visualizza estratti conto"
+    },
+    "support": {
+      "escalate": "Escala ticket di assistenza",
+      "manage": "Gestisci record di assistenza",
+      "manage_help_center": "Gestisci centro assistenza",
+      "manage_macros": "Gestisci risposte salvate",
+      "resolve": "Risolvi ticket di assistenza",
+      "view": "Visualizza record di assistenza",
+      "view_queue": "Visualizza coda di assistenza"
+    },
+    "team": {
+      "assign_permissions": "Assegna autorizzazioni",
+      "assign_roles": "Assegna ruoli",
+      "edit_member": "Modifica membri del team",
+      "invite": "Invita membri del team",
+      "remove_member": "Rimuovi membri del team",
+      "view": "Visualizza elenco del team"
+    },
+    "templates": {
+      "apply": "Applica modelli",
+      "view": "Visualizza modelli"
+    },
+    "tips": {
+      "manage": "Gestisci mance",
+      "view": "Visualizza report mance"
+    },
+    "tools": {
+      "manage": "Gestisci strumenti"
+    }
   }
 }

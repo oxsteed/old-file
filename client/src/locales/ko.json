@@ -51415,5 +51415,191 @@
       "approved": "초안이 승인되어 활성화되었습니다.",
       "rollbackDrafted": "롤백 초안이 만들어졌습니다. 두 번째 슈퍼 관리자가 승인해야 합니다."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "계약 보기"
+    },
+    "analytics": {
+      "view_financial": "재무 분석 보기",
+      "view_ops": "운영 분석 보기",
+      "view_summary": "요약 분석 보기"
+    },
+    "audit": {
+      "manage": "감사 관리",
+      "view": "감사 로그 보기"
+    },
+    "bookings": {
+      "manage": "예약 관리"
+    },
+    "business": {
+      "edit_branding": "브랜딩 편집",
+      "edit_profile": "사업체 프로필 편집",
+      "manage_hours": "영업시간 관리",
+      "manage_locations": "지점 관리",
+      "view": "사업체 워크스페이스 보기"
+    },
+    "calendar": {
+      "manage_all": "모든 캘린더 관리",
+      "manage_self": "내 캘린더 관리",
+      "view_all": "모든 캘린더 보기",
+      "view_self": "내 캘린더 보기"
+    },
+    "careers": {
+      "approve_above_range": "범위 초과 제안 승인",
+      "manage_hiring": "채용 관리"
+    },
+    "credit": {
+      "manage": "레스토랑 Credit 관리",
+      "view": "레스토랑 Credit 보기"
+    },
+    "crew": {
+      "manage": "크루 작업 관리",
+      "update": "크루 작업 수행"
+    },
+    "customers": {
+      "edit_notes": "고객 메모 편집",
+      "export": "고객 데이터 내보내기",
+      "view_all": "모든 고객 보기",
+      "view_assigned": "배정된 고객 보기"
+    },
+    "display": {
+      "manage": "디스플레이 관리",
+      "view": "디스플레이 보기"
+    },
+    "documents": {
+      "manage": "문서 관리",
+      "view": "문서 보기"
+    },
+    "inventory": {
+      "manage": "재고 관리",
+      "update": "재고 수량 업데이트",
+      "view": "재고 보기"
+    },
+    "invoices": {
+      "create": "송장 만들기",
+      "view": "송장 보기"
+    },
+    "jobs": {
+      "assign": "작업 배정",
+      "cancel": "작업 취소",
+      "change_status": "작업 상태 업데이트",
+      "close": "작업 종료",
+      "create": "작업 만들기",
+      "edit": "작업 편집",
+      "reassign": "작업 재배정",
+      "view_all": "모든 작업 보기",
+      "view_assigned": "배정된 작업 보기"
+    },
+    "kitchen": {
+      "manage": "주방 관리",
+      "update": "주방 주문 업데이트",
+      "view": "주방 대기열 보기"
+    },
+    "leads": {
+      "create": "리드 만들기",
+      "edit": "리드 편집",
+      "view": "리드 보기"
+    },
+    "menu": {
+      "manage": "메뉴 관리",
+      "view": "메뉴 보기"
+    },
+    "messages": {
+      "assign_threads": "대화 배정",
+      "reply": "대화에 답장",
+      "use_ai": "AI 지원 사용",
+      "view_all": "모든 대화 보기",
+      "view_assigned": "배정된 대화 보기",
+      "view_internal_notes": "내부 메모 보기"
+    },
+    "orders": {
+      "manage": "주문 관리",
+      "view": "주문 보기"
+    },
+    "owner": {
+      "change_legal_entity": "법인 변경",
+      "delete_business": "사업체 삭제",
+      "transfer": "소유권 이전"
+    },
+    "payments": {
+      "view": "결제 보기"
+    },
+    "payouts": {
+      "manage": "지급 관리",
+      "view": "지급 보기"
+    },
+    "payroll": {
+      "manage": "급여 관리",
+      "view": "급여 보기"
+    },
+    "pos": {
+      "manage": "POS 관리",
+      "use": "POS 사용"
+    },
+    "products": {
+      "manage": "상품 관리",
+      "view": "상품 보기"
+    },
+    "quotes": {
+      "approve_discounts": "견적 할인 승인",
+      "create": "견적 만들기",
+      "edit": "견적 편집",
+      "send": "견적 보내기"
+    },
+    "refunds": {
+      "approve": "환불 승인",
+      "request": "환불 요청"
+    },
+    "representative": {
+      "manage_pipeline": "영업 파이프라인 관리"
+    },
+    "restaurant": {
+      "manage": "레스토랑 설정 관리"
+    },
+    "runner": {
+      "manage": "러너 작업 관리",
+      "update": "러너 작업 수행"
+    },
+    "settings": {
+      "billing": "청구 관리",
+      "general": "일반 설정 관리",
+      "integrations": "연동 관리",
+      "manage": "설정 관리",
+      "notifications": "알림 관리",
+      "security": "보안 관리",
+      "view": "설정 보기"
+    },
+    "statements": {
+      "view": "명세서 보기"
+    },
+    "support": {
+      "escalate": "지원 티켓 에스컬레이션",
+      "manage": "지원 기록 관리",
+      "manage_help_center": "도움말 센터 관리",
+      "manage_macros": "저장된 답변 관리",
+      "resolve": "지원 티켓 해결",
+      "view": "지원 기록 보기",
+      "view_queue": "지원 대기열 보기"
+    },
+    "team": {
+      "assign_permissions": "권한 배정",
+      "assign_roles": "역할 배정",
+      "edit_member": "팀원 편집",
+      "invite": "팀원 초대",
+      "remove_member": "팀원 제거",
+      "view": "팀 명단 보기"
+    },
+    "templates": {
+      "apply": "템플릿 적용",
+      "view": "템플릿 보기"
+    },
+    "tips": {
+      "manage": "팁 관리",
+      "view": "팁 보고서 보기"
+    },
+    "tools": {
+      "manage": "도구 관리"
+    }
   }
 }
