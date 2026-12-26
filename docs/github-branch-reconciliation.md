@@ -127,3 +127,14 @@ After the second batch, **69 of 78 remote branches were confirmed absent; nine r
 - `old-files-claude`
 
 Outstanding branch releases remain protected until actual merge. The superseded client-only Dependabot PR #1279 must be closed only once the client-and-server Axios remediation lands. The final branch count after those releases is still pending.
+
+## Final release reconciliation (through December 26, 14:08 ET)
+
+The two money-safety branches and logistics scope branch were already integrated before cleanup: [affiliate payout replay scope #1437](https://github.com/oxsteed/old-file/pull/1437), [PO money alias gate #1429](https://github.com/oxsteed/old-file/pull/1429) and [logistics count scope #1426](https://github.com/oxsteed/old-file/pull/1426). Replayed 257 synthetic regression checks across those integrations; no duplicate PRs were necessary.
+
+| Removed remote branch | Exact archived head | Integration proof |
+| --- | --- | --- |
+| `codex/footer-support-redesign` | `f3f711e1ebbbe8f911e675bd94648d976596bd5b` | [#1470](https://github.com/oxsteed/old-file/pull/1470), default ancestor `dd057c3693a2b687e3f16345093f5f6878ca9eb0`; merged 18:14 UTC |
+| `codex/footer-legal-redesign` | `3935156d1fdfbc07de6edcbd4b625c3cd4266be5` | [#1471](https://github.com/oxsteed/old-file/pull/1471), default ancestor `9977d1f33d482c9dcdbb607c133d2a56c9244673`; merged 19:08 UTC |
+
+All required CI and CodeQL completed successfully before each retirement. Exact remote heads, default ancestry, no protection or open PR reference, and local archive refs were verified before conditional atomic deletion. **71 of the original 78 remote refs retired, seven remaining.** The Services branch (#1469) remains intentionally preserved, despite being merged, as explicitly requested by the owner. The last two candidates are the Axios remediation and superseded Dependabot ref, pending actual protected merge of this release. Final verification and count must be recorded after merge, not assumed from this report.
