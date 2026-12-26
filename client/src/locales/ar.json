@@ -194,6 +194,7 @@
     "learn": "تعلّم"
   },
   "blog": {
+    "readStory": "اقرأ القصة",
     "kicker": "قصص OxSteed",
     "metaTitle": "المدونة والقصص المحلية | OxSteed",
     "metaDesc": "ملاحظات من فريق OxSteed عن الجيران والطعام المحلي والتوظيف القريب.",
@@ -57950,6 +57951,7 @@
     "conversation": "محادثة"
   },
   "referrals": {
+    "heroHeadline": "الأشياء الجيدة تنمو عندما نتشاركها.",
     "metaTitle": "برنامج الإحالة | OxSteed",
     "metaDesc": "ادعُ أصدقاءك وجيرانك إلى OxSteed واكسب مكافآت عند انضمامهم.",
     "title": "برنامج الإحالة",

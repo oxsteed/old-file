@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..');
 // no duplicate visible link (same label + destination) shares a page, and
 // primary buttons keep readable contrast. Harmless controls only: nothing
 // here submits, sends, or mutates data.
-const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'common'];
+const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'common', 'footer', 'pricingPage', 'nav', 'homePage'];
 const catalogs = Object.fromEntries(['en', 'es', 'fr', 'ht', 'ar'].map((language) => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
   return [language, { translation: Object.fromEntries(NAMESPACES.map((key) => [key, legacy[key]])) }];
@@ -25,6 +25,7 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
     '../components/PageMeta': 'export default () => null;',
     '../components/ReferralPanel': 'export default () => null;',
     '../hooks/useAuth': 'export const useAuth = () => ({ user: null });',
+    '../../context/AuthContext': 'export const useAuth = () => ({ user: null });',
     '../api/food': `export const listFoodRestaurantsPage = async () => ({
       restaurants: [{ id: 7, display_name: 'Fixture Truck', cuisine_tags: ['grill'], address_city: 'Springfield', avg_rating: 4.5, review_count: 12 }],
       pagination: { total: 1, hasMore: false, nextOffset: null },
@@ -79,9 +80,17 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
   const css = '*{box-sizing:border-box}body{margin:0}button{font:inherit}'
     + fs.readFileSync(path.join(root, 'src/index.css'), 'utf8').replace(/^@(?:import|config).*$/gm, '')
     + fs.readFileSync(path.join(root, 'src/styles/FooterPages.css'), 'utf8')
-    + fs.readFileSync(path.join(root, 'src/pages/FooterMissingPages.css'), 'utf8');
+    + fs.readFileSync(path.join(root, 'src/pages/FooterMissingPages.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/styles/CompanyPages.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/styles/CompanyEditorial.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/pages/ReferralsPage.css'), 'utf8');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle.outputFiles[0].contents); }
+    else if (req.url.startsWith('/company-media/')) {
+      const image = path.join(root, 'public/company-media', path.basename(req.url));
+      if (!fs.existsSync(image)) { res.writeHead(404); res.end(); return; }
+      res.setHeader('Content-Type', 'image/webp'); res.end(fs.readFileSync(image));
+    }
     else if (req.url === '/style.css') { res.setHeader('Content-Type', 'text/css'); res.end(css); }
     else res.end('<html><head><link rel="stylesheet" href="/style.css"></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>');
   });
@@ -104,13 +113,15 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
             await page.setViewportSize({ width, height: 900 });
             const label = `${pageName} ${language} ${theme} ${width}`;
             assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `overflow: ${label}`);
-            // No duplicate visible link: same accessible label + destination.
+            // No duplicate visible link within the page body or within its Company navigation.
+            // A section navigation item may legitimately repeat a destination from a body CTA.
             const duplicates = await page.evaluate(() => {
               const seen = new Map(); const dup = [];
               for (const a of document.querySelectorAll('a[href]')) {
                 const rect = a.getBoundingClientRect();
                 if (!rect.width || !rect.height) continue;
-                const key = `${a.getAttribute('href')}|${a.textContent.trim().replace(/\s+/g, ' ')}`;
+                const region = a.closest('.company-navigation') ? 'company-navigation' : 'content';
+                const key = `${region}|${a.getAttribute('href')}|${a.textContent.trim().replace(/\s+/g, ' ')}`;
                 if (seen.has(key)) dup.push(key); else seen.set(key, true);
               }
               return dup;
@@ -125,7 +136,7 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
                 });
                 return 0.2126 * r + 0.7152 * g + 0.0722 * b;
               };
-              return [...document.querySelectorAll('.ox-info-btn.primary, .fm-btn-primary, .ox-btn-primary')]
+              return [...document.querySelectorAll('.ox-info-btn.primary, .fm-btn-primary, .ox-btn-primary, .company-button--primary')]
                 .filter((el) => el.getBoundingClientRect().height > 0)
                 .map((el) => {
                   const style = getComputedStyle(el);
