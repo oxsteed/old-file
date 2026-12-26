@@ -140,11 +140,11 @@
         {
           "type": "p",
           "segments": [
-            "OxSteed n'est pas destiné à être utilisé par des personnes de moins de 18 ans. Nous ne collectons pas sciemment d'informations personnelles auprès d'enfants de moins de 18 ans. Si nous découvrons que nous avons collecté des informations personnelles auprès d'un enfant de moins de 18 ans, nous les supprimerons immédiatement. Si vous pensez qu'un enfant de moins de 18 ans nous a fourni des informations personnelles, contactez-nous au",
+            "OxSteed n'est pas destiné à être utilisé par des personnes de moins de 18 ans. Nous ne collectons pas sciemment d'informations personnelles auprès d'enfants de moins de 18 ans. Si nous découvrons que nous avons collecté des informations personnelles auprès d'un enfant de moins de 18 ans, nous les supprimerons immédiatement. Si vous pensez qu'un enfant de moins de 18 ans nous a fourni des informations personnelles, contactez-nous au ",
             {
               "mailto": "legal@oxsteed.com"
             },
-            null
+            "."
           ]
         }
       ]
