@@ -53,7 +53,7 @@ function SourcingResults({tab,onPreview}){
           <Fact label={t('logistics.sourcing.headers.lane')}>{row.origin_country&&row.destination_country?<bdi>{row.origin_country} → {row.destination_country}</bdi>:row.lane_name||'—'}</Fact>
           <Fact label={t('logistics.sourcing.headers.qty')}>{numberOrNull(row.target_qty)===null?'—':<bdi>{localNumber(row.target_qty,i18n.language)} {row.target_unit||''}</bdi>}</Fact>
           <Fact label={t('logistics.sourcing.headers.quotes')}><bdi>{localNumber(row.quote_count,i18n.language)}</bdi></Fact></dl>
-        <footer><Link to={'/logistics/requests/'+encodeURIComponent(row.id)} className="lx-btn-secondary" aria-label={t('logistics.sourcing.openRequest',{ref:row.reference||row.id})}>{t('logistics.sourcing.viewRow')}</Link>
+        <footer><Link to={`/logistics/requests/${encodeURIComponent(row.id)}`} className="lx-btn-secondary" aria-label={t('logistics.sourcing.openRequest',{ref:row.reference||row.id})}>{t('logistics.sourcing.viewRow')}</Link>
           <button type="button" className="lx-action-ghost" onClick={()=>onPreview(row.id)} data-track="ui.7e3ec538d9.1">{t('logistics.tables.preview')}</button></footer>
       </article> : <article key={row.id} className="lx-fulfillment-record">
         <header><span className="lx-fulfillment-icon"><Building2 aria-hidden="true" size={22}/></span><div className="lx-fulfillment-title"><p className="logistics-muted">{[row.city,row.country].filter(Boolean).join(', ')||'—'}</p><h2>{row.company_name||'—'}</h2></div></header>
