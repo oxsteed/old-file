@@ -251,7 +251,7 @@ export default function LegalPolicyPage({
         {status !== 'ready' ? (
           <div className="legal-policy-state" role={status === 'error' ? 'alert' : 'status'}>
             <p>{statusMessage || t(status === 'error' ? 'common.errorLoading' : 'common.loading')}</p>
-            {status === 'error' && <button type="button" className="legal-policy-button" onClick={statusOverride && onRetry ? onRetry : (() => setRetryNonce((n) => n + 1))}>{t('common.retry')}</button>}
+            {status === 'error' && <button type="button" className="legal-policy-button" onClick={statusOverride && onRetry ? onRetry : (() => setRetryNonce((n) => n + 1))} data-track="ui.c56180cb05.3">{t('common.retry')}</button>}
           </div>
         ) : (
           <div className="legal-policy-grid">
@@ -284,7 +284,7 @@ export default function LegalPolicyPage({
                       recentsKey={`oxsteed_legal_search_recents_${sectionAnchorPrefix}`}
                       placeholder={t(pk('searchPlaceholder'))} ariaLabel={t(pk('searchLabel'))} />
                   </div>
-                  {searchQuery && <button type="button" className="legal-policy-secondary" onClick={() => setSearchQuery('')}>{t('common.reset')}</button>}
+                  {searchQuery && <button type="button" className="legal-policy-secondary" onClick={() => setSearchQuery('')} data-track="ui.c56180cb05.4">{t('common.reset')}</button>}
                 </div>
                 {visibleSectionIds?.size === 0 && <p className="legal-policy-no-results" role="status">{t('common.noResults')}</p>}
               </div>
