@@ -2229,7 +2229,10 @@
       "released": "Fonlar Serbest Bırakıldı",
       "releasedDesc": "Fonlar, tamamlanmadan 3 iş günü sonra emanetten yardımcının OxSteed hesabına serbest bırakılır.",
       "received": "Fonlar Alındı",
-      "receivedDesc": "Fonlar 5-7 iş günü sonra yardımcının banka hesabına veya ödeme yöntemine ulaşır."
+      "receivedDesc": "Fonlar 5-7 iş günü sonra yardımcının banka hesabına veya ödeme yöntemine ulaşır.",
+      "fiveSevenBusinessDays": "5–7 iş günü",
+      "threeBusinessDays": "3 iş günü",
+      "dayZero": "0. gün"
     },
     "notices": {
       "chargebackTitle": "Ters İbrazlar Emaneti Atlar",
@@ -2268,7 +2271,8 @@
         "submit": "Kabulü Onayla"
       },
       "successMsg": "Kabulünüz kaydedildi.",
-      "successDesc": "Teşekkürler. Emanet politikasını kabulünüz zaman damgasıyla kaydedildi."
+      "successDesc": "Teşekkürler. Emanet politikasını kabulünüz zaman damgasıyla kaydedildi.",
+      "readOnlyNotice": "Bu sayfa yalnızca bilgilendirme amaçlıdır. Bir imza veya kabul kaydı oluşturmaz."
     },
     "contactSupport": {
       "intro": "Emanetin nasıl çalıştığıyla ilgili sorularınız mı var?",
@@ -59856,5 +59860,11 @@
     "summaryLine": "Bonus Credit uygulandı",
     "dueLabel": "Şimdi ödenecek",
     "payoutBoostLine": "Credit ödeme artışı: OxSteed Credit ile ödenen ödemeler, Bonus Credit olarak %2 geri kazandırır. Banka ve kart ödemeleri bu artışı kazandırmaz."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Tutar ({{currency}})",
+    "minimumMinor": "Minimum ara toplam (tam küçük birimler, {{currency}})",
+    "invalid": "Restoranın para birimi hassasiyetini kullanarak geçerli tutarlar girin.",
+    "unavailable": "Para birimi veya tutar doğrulanamadı. Değişiklik yapmadan önce yenileyin."
   }
 }

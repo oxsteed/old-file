@@ -2229,7 +2229,10 @@
       "released": "자금 지급됨",
       "releasedDesc": "완료 후 3영업일 뒤에 자금이 에스크로에서 헬퍼의 OxSteed 계좌로 지급됩니다.",
       "received": "자금 수령됨",
-      "receivedDesc": "5-7영업일 후에 자금이 헬퍼의 은행 계좌 또는 결제 수단에 도착합니다."
+      "receivedDesc": "5-7영업일 후에 자금이 헬퍼의 은행 계좌 또는 결제 수단에 도착합니다.",
+      "fiveSevenBusinessDays": "5-7영업일",
+      "threeBusinessDays": "3영업일",
+      "dayZero": "0일차"
     },
     "notices": {
       "chargebackTitle": "차지백은 에스크로를 우회함",
@@ -2268,7 +2271,8 @@
         "submit": "수락 확인"
       },
       "successMsg": "수락이 기록되었습니다.",
-      "successDesc": "감사합니다. 에스크로 정책에 대한 귀하의 동의가 타임스탬프와 함께 기록되었습니다."
+      "successDesc": "감사합니다. 에스크로 정책에 대한 귀하의 동의가 타임스탬프와 함께 기록되었습니다.",
+      "readOnlyNotice": "이 페이지는 정보 제공 목적으로만 사용됩니다. 서명이나 수락을 기록하지 않습니다."
     },
     "contactSupport": {
       "intro": "에스크로 작동 방식에 대해 궁금하신가요?",
@@ -59831,5 +59835,11 @@
     "summaryLine": "Bonus Credit 적용됨",
     "dueLabel": "지금 결제할 금액",
     "payoutBoostLine": "크레딧 정산 부스트: OxSteed Credit으로 정산된 지급금은 2%를 Bonus Credit으로 돌려받습니다. 은행 및 카드 지급금은 부스트 대상이 아닙니다."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "금액 ({{currency}})",
+    "minimumMinor": "최소 소계 (최소 통화 단위 정수, {{currency}})",
+    "invalid": "레스토랑 통화의 소수점 정밀도에 맞는 유효한 금액을 입력하세요.",
+    "unavailable": "통화 또는 금액을 확인할 수 없습니다. 변경하기 전에 새로고침하세요."
   }
 }

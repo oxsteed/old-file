@@ -2229,7 +2229,10 @@
       "released": "资金已释放",
       "releasedDesc": "完成后 3 个工作日，资金从托管释放到帮手的 OxSteed 账户。",
       "received": "资金已到账",
-      "receivedDesc": "5-7 个工作日后，资金到达帮手的银行账户或付款方式。"
+      "receivedDesc": "5-7 个工作日后，资金到达帮手的银行账户或付款方式。",
+      "fiveSevenBusinessDays": "5–7 个工作日",
+      "threeBusinessDays": "3 个工作日",
+      "dayZero": "第 0 天"
     },
     "notices": {
       "chargebackTitle": "拒付绕过托管",
@@ -2268,7 +2271,8 @@
         "submit": "确认接受"
       },
       "successMsg": "您的接受已记录。",
-      "successDesc": "谢谢。您对托管政策的同意已带时间戳记录。"
+      "successDesc": "谢谢。您对托管政策的同意已带时间戳记录。",
+      "readOnlyNotice": "本页面仅供参考，不会记录签名或接受。"
     },
     "contactSupport": {
       "intro": "对托管运作有疑问？",
@@ -59831,5 +59835,11 @@
     "summaryLine": "已使用 Bonus Credit",
     "dueLabel": "现在应付",
     "payoutBoostLine": "信用结算奖励：以 OxSteed Credit 结算的付款可获得 2% 的 Bonus Credit 返还。银行和银行卡结算不享受此奖励。"
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "金额（{{currency}}）",
+    "minimumMinor": "最低小计（以最小货币单位整数表示，{{currency}}）",
+    "invalid": "请输入符合餐厅货币精度的有效金额。",
+    "unavailable": "无法验证货币或金额。请在修改前刷新页面。"
   }
 }

@@ -2229,7 +2229,10 @@
       "released": "資金が解放されました",
       "releasedDesc": "資金は完了から3営業日後にエスクローからヘルパーの OxSteed アカウントに解放されます。",
       "received": "資金を受け取りました",
-      "receivedDesc": "資金は5～7営業日後にヘルパーの銀行口座または支払方法に届きます。"
+      "receivedDesc": "資金は5～7営業日後にヘルパーの銀行口座または支払方法に届きます。",
+      "fiveSevenBusinessDays": "5～7営業日",
+      "threeBusinessDays": "3営業日",
+      "dayZero": "0日目"
     },
     "notices": {
       "chargebackTitle": "チャージバックはエスクローを回避します",
@@ -2268,7 +2271,8 @@
         "submit": "同意を確認する"
       },
       "successMsg": "あなたの同意が記録されました。",
-      "successDesc": "ありがとうございます。エスクローポリシーへの同意はタイムスタンプ付きで記録されました。"
+      "successDesc": "ありがとうございます。エスクローポリシーへの同意はタイムスタンプ付きで記録されました。",
+      "readOnlyNotice": "このページは情報提供のみを目的としています。署名や同意を記録するものではありません。"
     },
     "contactSupport": {
       "intro": "エスクローの仕組みについて質問がありますか？",
@@ -59830,5 +59834,11 @@
     "summaryLine": "Bonus Credit が適用されました",
     "dueLabel": "現在の支払い額",
     "payoutBoostLine": "クレジット支払いブースト：OxSteed Credit で決済された支払いは、2% が Bonus Credit として還元されます。銀行およびカードへの支払いはブーストの対象外です。"
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "金額（{{currency}}）",
+    "minimumMinor": "最小小計（最小通貨単位の整数、{{currency}}）",
+    "invalid": "レストランの通貨精度に沿った有効な金額を入力してください。",
+    "unavailable": "通貨または金額を確認できませんでした。変更する前に更新してください。"
   }
 }

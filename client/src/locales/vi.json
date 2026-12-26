@@ -2229,7 +2229,10 @@
       "released": "Tiền đã được giải ngân",
       "releasedDesc": "Tiền được giải ngân từ ký quỹ vào tài khoản OxSteed của người giúp việc 3 ngày làm việc sau khi hoàn thành.",
       "received": "Đã nhận tiền",
-      "receivedDesc": "Tiền đến tài khoản ngân hàng hoặc phương thức thanh toán của người giúp việc 5-7 ngày làm việc sau đó."
+      "receivedDesc": "Tiền đến tài khoản ngân hàng hoặc phương thức thanh toán của người giúp việc 5-7 ngày làm việc sau đó.",
+      "fiveSevenBusinessDays": "5–7 ngày làm việc",
+      "threeBusinessDays": "3 ngày làm việc",
+      "dayZero": "Ngày 0"
     },
     "notices": {
       "chargebackTitle": "Tranh chấp thẻ (Chargeback) bỏ qua ký quỹ",
@@ -2268,7 +2271,8 @@
         "submit": "Xác nhận chấp thuận"
       },
       "successMsg": "Sự chấp thuận của quý khách đã được ghi nhận.",
-      "successDesc": "Cảm ơn quý khách. Thỏa thuận của quý khách với chính sách ký quỹ đã được ghi lại kèm dấu thời gian."
+      "successDesc": "Cảm ơn quý khách. Thỏa thuận của quý khách với chính sách ký quỹ đã được ghi lại kèm dấu thời gian.",
+      "readOnlyNotice": "Trang này chỉ mang tính thông tin. Trang không ghi lại chữ ký hay sự chấp nhận."
     },
     "contactSupport": {
       "intro": "Có thắc mắc về cách ký quỹ hoạt động?",
@@ -59831,5 +59835,11 @@
     "summaryLine": "Đã áp dụng Bonus Credit",
     "dueLabel": "Cần thanh toán ngay",
     "payoutBoostLine": "Ưu đãi thanh toán bằng Credit: các khoản thanh toán qua OxSteed Credit nhận lại 2% bằng Bonus Credit. Thanh toán qua ngân hàng và thẻ không được hưởng ưu đãi này."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Số tiền ({{currency}})",
+    "minimumMinor": "Tổng phụ tối thiểu (đơn vị tiền tệ nhỏ nhất, số nguyên, {{currency}})",
+    "invalid": "Nhập số tiền hợp lệ theo độ chính xác tiền tệ của nhà hàng.",
+    "unavailable": "Không thể xác minh tiền tệ hoặc số tiền. Hãy làm mới trước khi thay đổi."
   }
 }

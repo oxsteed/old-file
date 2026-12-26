@@ -2229,7 +2229,10 @@
       "released": "Gelder freigegeben",
       "releasedDesc": "Gelder werden 3 Werktage nach Abschluss aus der Treuhand an das OxSteed-Konto des Helfers freigegeben.",
       "received": "Gelder erhalten",
-      "receivedDesc": "Gelder erreichen das Bankkonto oder die Zahlungsmethode des Helfers 5–7 Werktage später."
+      "receivedDesc": "Gelder erreichen das Bankkonto oder die Zahlungsmethode des Helfers 5–7 Werktage später.",
+      "fiveSevenBusinessDays": "5–7 Werktage",
+      "threeBusinessDays": "3 Werktage",
+      "dayZero": "Tag 0"
     },
     "notices": {
       "chargebackTitle": "Rückbuchungen umgehen die Treuhand",
@@ -2268,7 +2271,8 @@
         "submit": "Annahme bestätigen"
       },
       "successMsg": "Ihre Annahme wurde festgehalten.",
-      "successDesc": "Danke. Ihre Zustimmung zur Treuhandrichtlinie wurde mit Zeitstempel protokolliert."
+      "successDesc": "Danke. Ihre Zustimmung zur Treuhandrichtlinie wurde mit Zeitstempel protokolliert.",
+      "readOnlyNotice": "Diese Seite dient nur zur Information. Sie zeichnet keine Unterschrift oder Zustimmung auf."
     },
     "contactSupport": {
       "intro": "Haben Sie Fragen zur Funktionsweise der Treuhand?",
@@ -59855,5 +59859,11 @@
     "summaryLine": "Bonus Credit angewendet",
     "dueLabel": "Jetzt fällig",
     "payoutBoostLine": "Credit-Auszahlungsbonus: Auszahlungen, die in OxSteed Credit abgewickelt werden, bringen 2% als Bonus Credit zurück. Auszahlungen auf Bankkonto und Karte erhalten diesen Bonus nicht."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Betrag ({{currency}})",
+    "minimumMinor": "Mindestzwischensumme (ganze kleinste Währungseinheiten, {{currency}})",
+    "invalid": "Geben Sie gültige Beträge entsprechend der Währungsgenauigkeit des Restaurants ein.",
+    "unavailable": "Währung oder Betrag konnte nicht verifiziert werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen."
   }
 }

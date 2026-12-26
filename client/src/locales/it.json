@@ -2229,7 +2229,10 @@
       "released": "Fondi svincolati",
       "releasedDesc": "I fondi vengono svincolati dal deposito in garanzia al conto OxSteed dell'assistente 3 giorni lavorativi dopo il completamento.",
       "received": "Fondi ricevuti",
-      "receivedDesc": "I fondi arrivano sul conto bancario o sul metodo di pagamento dell'assistente 5-7 giorni lavorativi dopo."
+      "receivedDesc": "I fondi arrivano sul conto bancario o sul metodo di pagamento dell'assistente 5-7 giorni lavorativi dopo.",
+      "fiveSevenBusinessDays": "5–7 giorni lavorativi",
+      "threeBusinessDays": "3 giorni lavorativi",
+      "dayZero": "Giorno 0"
     },
     "notices": {
       "chargebackTitle": "Gli storni eludono il deposito in garanzia",
@@ -2268,7 +2271,8 @@
         "submit": "Confermare l'accettazione"
       },
       "successMsg": "La tua accettazione è stata registrata.",
-      "successDesc": "Grazie. Il tuo consenso alla politica di deposito in garanzia è stato registrato con marca temporale."
+      "successDesc": "Grazie. Il tuo consenso alla politica di deposito in garanzia è stato registrato con marca temporale.",
+      "readOnlyNotice": "Questa pagina ha solo scopo informativo. Non registra una firma né un'accettazione."
     },
     "contactSupport": {
       "intro": "Hai domande su come funziona il deposito in garanzia?",
@@ -59831,5 +59835,11 @@
     "summaryLine": "Bonus Credit applicato",
     "dueLabel": "Da pagare ora",
     "payoutBoostLine": "Bonus sui pagamenti in Credit: i pagamenti regolati in OxSteed Credit fruttano il 2% in Bonus Credit. I pagamenti su banca e carta non danno diritto al bonus."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Importo ({{currency}})",
+    "minimumMinor": "Subtotale minimo (unità minori intere, {{currency}})",
+    "invalid": "Inserisci importi validi utilizzando la precisione valutaria del ristorante.",
+    "unavailable": "Impossibile verificare la valuta o l'importo. Aggiorna prima di apportare modifiche."
   }
 }

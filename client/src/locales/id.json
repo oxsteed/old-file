@@ -2229,7 +2229,10 @@
       "released": "Dana Dicairkan",
       "releasedDesc": "Dana dicairkan dari escrow ke akun OxSteed helper 3 hari kerja setelah penyelesaian.",
       "received": "Dana Diterima",
-      "receivedDesc": "Dana tiba di rekening bank atau metode pembayaran helper 5-7 hari kerja kemudian."
+      "receivedDesc": "Dana tiba di rekening bank atau metode pembayaran helper 5-7 hari kerja kemudian.",
+      "fiveSevenBusinessDays": "5–7 hari kerja",
+      "threeBusinessDays": "3 hari kerja",
+      "dayZero": "Hari 0"
     },
     "notices": {
       "chargebackTitle": "Chargeback Melewati Escrow",
@@ -2268,7 +2271,8 @@
         "submit": "Konfirmasi Penerimaan"
       },
       "successMsg": "Penerimaan Anda telah dicatat.",
-      "successDesc": "Terima kasih. Persetujuan Anda terhadap kebijakan escrow telah dicatat beserta stempel waktunya."
+      "successDesc": "Terima kasih. Persetujuan Anda terhadap kebijakan escrow telah dicatat beserta stempel waktunya.",
+      "readOnlyNotice": "Halaman ini hanya bersifat informatif. Halaman ini tidak mencatat tanda tangan atau persetujuan."
     },
     "contactSupport": {
       "intro": "Ada pertanyaan tentang cara kerja escrow?",
@@ -59856,5 +59860,11 @@
     "summaryLine": "Bonus Credit diterapkan",
     "dueLabel": "Jatuh tempo sekarang",
     "payoutBoostLine": "Peningkatan pembayaran Credit: pembayaran yang diselesaikan dengan OxSteed Credit mendapatkan kembali 2% dalam Bonus Credit. Pembayaran ke bank dan kartu tidak mendapatkan peningkatan ini."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Jumlah ({{currency}})",
+    "minimumMinor": "Subtotal minimum (satuan minor bulat, {{currency}})",
+    "invalid": "Masukkan jumlah yang valid menggunakan presisi mata uang restoran.",
+    "unavailable": "Mata uang atau jumlah tidak dapat diverifikasi. Segarkan sebelum membuat perubahan."
   }
 }

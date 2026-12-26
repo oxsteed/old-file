@@ -2229,7 +2229,10 @@
       "released": "Fundos liberados",
       "releasedDesc": "Os fundos são liberados da caução para a conta OxSteed do ajudante 3 dias úteis após a conclusão.",
       "received": "Fundos recebidos",
-      "receivedDesc": "Os fundos chegam à conta bancária ou ao método de pagamento do ajudante 5 a 7 dias úteis depois."
+      "receivedDesc": "Os fundos chegam à conta bancária ou ao método de pagamento do ajudante 5 a 7 dias úteis depois.",
+      "fiveSevenBusinessDays": "5 a 7 dias úteis",
+      "threeBusinessDays": "3 dias úteis",
+      "dayZero": "Dia 0"
     },
     "notices": {
       "chargebackTitle": "Chargebacks burlam a caução",
@@ -2268,7 +2271,8 @@
         "submit": "Confirmar aceitação"
       },
       "successMsg": "Sua aceitação foi registrada.",
-      "successDesc": "Obrigado. Seu acordo com a política de caução foi registrado com data e hora."
+      "successDesc": "Obrigado. Seu acordo com a política de caução foi registrado com data e hora.",
+      "readOnlyNotice": "Esta página é apenas informativa. Ela não registra uma assinatura ou aceitação."
     },
     "contactSupport": {
       "intro": "Tem dúvidas sobre como a caução funciona?",
@@ -59831,5 +59835,11 @@
     "summaryLine": "Bonus Credit aplicado",
     "dueLabel": "A pagar agora",
     "payoutBoostLine": "Impulso de repasse em crédito: repasses liquidados em OxSteed Credit rendem 2% de volta em Bonus Credit. Repasses para banco e cartão não rendem o impulso."
+  },
+  "restaurantDiscountCurrency": {
+    "amount": "Valor ({{currency}})",
+    "minimumMinor": "Subtotal mínimo (unidades menores inteiras, {{currency}})",
+    "invalid": "Insira valores válidos usando a precisão da moeda do restaurante.",
+    "unavailable": "Não foi possível verificar a moeda ou o valor. Atualize antes de fazer alterações."
   }
 }
