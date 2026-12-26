@@ -581,7 +581,8 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
   // Restaurant panels: sections named, stale kept, blind actions block.
   assert.match(owned.locations, /sectionErrors\.locations/);
   assert.match(owned.locations, /sectionErrors\.regions/);
-  assert.match(owned.promotions, /disabled=\{saving \|\| loading \|\| loadError\}/);
+  assert.match(owned.promotions, /disabled=\{saving \|\| loading \|\| loadError \|\| !currency\}/);
+  assert.match(owned.discounts, /disabled=\{saving \|\| loading \|\| loadError \|\| !currency\}/);
   assert.match(owned.discounts, /definitions\.length === 0 && !loadError/);
   assert.match(owned.tax, /disabled=\{saving \|\| loading \|\| loadError\}/);
   assert.match(owned.ops, /actionsError/);
