@@ -25683,7 +25683,20 @@
     "appointmentsByStatus": "Termine nach Status",
     "servicesPerformance": "Serviceleistung",
     "keyInsights": "Wichtige Erkenntnisse",
-    "noInsights": "Noch keine Erkenntnisse verfügbar"
+    "noInsights": "Noch keine Erkenntnisse verfügbar",
+    "overview": "Überblick",
+    "invoiceRevenue": "Rechnungsumsatz",
+    "mtdRevenue": "Umsatz (diesen Monat)",
+    "mtdExpenses": "Ausgaben (diesen Monat)",
+    "mtdProfit": "Gewinn (diesen Monat)",
+    "ytdRevenue": "Umsatz (seit Jahresbeginn)",
+    "outstandingInvoices": "Offene Rechnungen",
+    "overdueInvoices": "Überfällige Rechnungen",
+    "jobsCompleted": "Abgeschlossene Aufträge (6 Mon.)",
+    "avgJobValue": "Durchschnittlicher Auftragswert",
+    "expenses": "Ausgaben",
+    "profit": "Gewinn",
+    "month": "Monat"
   },
   "businessMessaging": {
     "title": "Gespräche",
@@ -38291,7 +38304,20 @@
     "slaTitle": "SLA Gesundheit",
     "crmDescription": "Leads und Geschäftskundenbeziehungen, die weiterverfolgt werden müssen.",
     "crmTitle": "CRM",
-    "manageIncidents": "Vorfälle verwalten"
+    "manageIncidents": "Vorfälle verwalten",
+    "sectionsNotGoverned": "Die Bereichskarten unten zeigen operative Live-Zahlen, keine gesteuerten Kennzahlen.",
+    "fleetWorkersDescription": "Live-Ausführungsstatus je Worker von dieser API-Replik: letzter Lauf, letzter Erfolg sowie Überspring- und Fehlerserien. Ein Worker, der in jeder Replik übersprungen wird, löst nach 3 aufeinanderfolgenden Übersprüngen einen Vorfall aus.",
+    "fleetWorkersEmpty": "Noch keine Worker-Heartbeats in diesem Prozess.",
+    "fleetWorkersFailures": "Fehler",
+    "fleetWorkersLastRun": "Letzter Lauf",
+    "fleetWorkersLastSuccess": "Letzter Erfolg",
+    "fleetWorkersNever": "Nie",
+    "fleetWorkersNote": "Status je Prozess: Jede Replik meldet nur ihre eigenen Ticks.",
+    "fleetWorkersOutcome": "Ergebnis",
+    "fleetWorkersSkips": "Übersprünge",
+    "fleetWorkersTitle": "Fleet-Worker-Heartbeats",
+    "fleetWorkersWorker": "Worker",
+    "viewOpsIntegrations": "Integrationen ansehen"
   },
   "adminMessages": {
     "admin": "Admin",

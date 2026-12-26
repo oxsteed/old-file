@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "Appuntamenti per stato",
     "servicesPerformance": "Prestazioni dei servizi",
     "keyInsights": "Approfondimenti chiave",
-    "noInsights": "Nessun approfondimento ancora disponibile"
+    "noInsights": "Nessun approfondimento ancora disponibile",
+    "overview": "Panoramica",
+    "invoiceRevenue": "Ricavi da fatture",
+    "mtdRevenue": "Ricavi (questo mese)",
+    "mtdExpenses": "Spese (questo mese)",
+    "mtdProfit": "Utile (questo mese)",
+    "ytdRevenue": "Ricavi (da inizio anno)",
+    "outstandingInvoices": "Fatture in sospeso",
+    "overdueInvoices": "Fatture scadute",
+    "jobsCompleted": "Lavori completati (6 mesi)",
+    "avgJobValue": "Valore medio del lavoro",
+    "expenses": "Spese",
+    "profit": "Utile",
+    "month": "Mese"
   },
   "businessMessaging": {
     "title": "Conversazioni",
@@ -38292,7 +38305,20 @@
     "slaTitle": "Salute SLA",
     "crmDescription": "Lead e relazioni con clienti business che necessitano follow-up.",
     "crmTitle": "CRM",
-    "manageIncidents": "Gestisci gli incidenti"
+    "manageIncidents": "Gestisci gli incidenti",
+    "sectionsNotGoverned": "Le schede di sezione qui sotto sono conteggi operativi in tempo reale, non metriche governate.",
+    "fleetWorkersDescription": "Stato di esecuzione in tempo reale per worker da questa replica API: ultima esecuzione, ultimo successo e serie di salti ed errori. Un worker saltato in ogni replica genera un incidente dopo 3 salti consecutivi.",
+    "fleetWorkersEmpty": "Nessun heartbeat dei worker ancora in questo processo.",
+    "fleetWorkersFailures": "Errori",
+    "fleetWorkersLastRun": "Ultima esecuzione",
+    "fleetWorkersLastSuccess": "Ultimo successo",
+    "fleetWorkersNever": "Mai",
+    "fleetWorkersNote": "Stato per processo: ogni replica segnala solo i propri tick.",
+    "fleetWorkersOutcome": "Esito",
+    "fleetWorkersSkips": "Salti",
+    "fleetWorkersTitle": "Heartbeat dei worker della flotta",
+    "fleetWorkersWorker": "Worker",
+    "viewOpsIntegrations": "Visualizza integrazioni"
   },
   "adminMessages": {
     "admin": "Admin",

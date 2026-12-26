@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "นัดหมายตามสถานะ",
     "servicesPerformance": "ประสิทธิภาพบริการ",
     "keyInsights": "ข้อมูลเชิงลึกสำคัญ",
-    "noInsights": "ยังไม่มีข้อมูลเชิงลึก"
+    "noInsights": "ยังไม่มีข้อมูลเชิงลึก",
+    "overview": "ภาพรวม",
+    "invoiceRevenue": "รายได้จากใบแจ้งหนี้",
+    "mtdRevenue": "รายได้ (เดือนนี้)",
+    "mtdExpenses": "ค่าใช้จ่าย (เดือนนี้)",
+    "mtdProfit": "กำไร (เดือนนี้)",
+    "ytdRevenue": "รายได้ (ตั้งแต่ต้นปี)",
+    "outstandingInvoices": "ใบแจ้งหนี้ค้างชำระ",
+    "overdueInvoices": "ใบแจ้งหนี้เกินกำหนด",
+    "jobsCompleted": "งานที่เสร็จสมบูรณ์ (6 เดือน)",
+    "avgJobValue": "มูลค่างานเฉลี่ย",
+    "expenses": "ค่าใช้จ่าย",
+    "profit": "กำไร",
+    "month": "เดือน"
   },
   "businessMessaging": {
     "title": "การสนทนา",
@@ -38292,7 +38305,20 @@
     "slaTitle": "สุขภาพ SLA",
     "crmDescription": "ลูกค้าเป้าหมายและความสัมพันธ์ลูกค้าธุรกิจที่ต้องการติดตาม",
     "crmTitle": "CRM",
-    "manageIncidents": "จัดการเหตุการณ์"
+    "manageIncidents": "จัดการเหตุการณ์",
+    "sectionsNotGoverned": "การ์ดส่วนด้านล่างเป็นตัวเลขการดำเนินงานแบบเรียลไทม์ ไม่ใช่ตัวชี้วัดที่อยู่ภายใต้การกำกับดูแล",
+    "fleetWorkersDescription": "สถานะการทำงานล่าสุดของ worker แต่ละตัวจาก API replica นี้: การรันล่าสุด ความสำเร็จล่าสุด และจำนวนการข้ามและความล้มเหลวติดต่อกัน worker ที่ถูกข้ามในทุก replica จะสร้างเหตุการณ์แจ้งเตือนหลังจากข้ามติดต่อกัน 3 ครั้ง",
+    "fleetWorkersEmpty": "ยังไม่มีสัญญาณ heartbeat ของ worker ในโปรเซสนี้",
+    "fleetWorkersFailures": "ความล้มเหลว",
+    "fleetWorkersLastRun": "การรันล่าสุด",
+    "fleetWorkersLastSuccess": "ความสำเร็จล่าสุด",
+    "fleetWorkersNever": "ไม่เคย",
+    "fleetWorkersNote": "สถานะเฉพาะโปรเซส: replica แต่ละตัวรายงานเฉพาะรอบการทำงานของตัวเอง",
+    "fleetWorkersOutcome": "ผลลัพธ์",
+    "fleetWorkersSkips": "การข้าม",
+    "fleetWorkersTitle": "สัญญาณ heartbeat ของ fleet worker",
+    "fleetWorkersWorker": "Worker",
+    "viewOpsIntegrations": "ดูการเชื่อมต่อระบบ"
   },
   "adminMessages": {
     "admin": "ผู้ดูแลระบบ",

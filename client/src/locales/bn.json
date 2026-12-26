@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "স্থিতি অনুসারে নিয়োগ",
     "servicesPerformance": "সেবা কর্মক্ষমতা",
     "keyInsights": "মূল অন্তর্দৃষ্টি",
-    "noInsights": "এখনও কোন অন্তর্দৃষ্টি উপলব্ধ"
+    "noInsights": "এখনও কোন অন্তর্দৃষ্টি উপলব্ধ",
+    "overview": "সারসংক্ষেপ",
+    "invoiceRevenue": "ইনভয়েস রাজস্ব",
+    "mtdRevenue": "রাজস্ব (এই মাস)",
+    "mtdExpenses": "খরচ (এই মাস)",
+    "mtdProfit": "লাভ (এই মাস)",
+    "ytdRevenue": "রাজস্ব (বছরের শুরু থেকে এখন পর্যন্ত)",
+    "outstandingInvoices": "বকেয়া ইনভয়েস",
+    "overdueInvoices": "মেয়াদোত্তীর্ণ ইনভয়েস",
+    "jobsCompleted": "সম্পন্ন কাজ (6 মাস)",
+    "avgJobValue": "গড় কাজের মূল্য",
+    "expenses": "খরচ",
+    "profit": "লাভ",
+    "month": "মাস"
   },
   "businessMessaging": {
     "title": "কথোপকথন",
@@ -38292,7 +38305,20 @@
     "slaTitle": "SLA স্বাস্থ্য",
     "crmDescription": "ফলো-আপ প্রয়োজন এমন লিড ও ব্যবসায়িক ক্লায়েন্ট সম্পর্ক।",
     "crmTitle": "CRM",
-    "manageIncidents": "ঘটনা পরিচালনা করুন"
+    "manageIncidents": "ঘটনা পরিচালনা করুন",
+    "sectionsNotGoverned": "নিচের বিভাগ কার্ডগুলো লাইভ অপারেশনাল গণনা, পরিচালিত মেট্রিক নয়।",
+    "fleetWorkersDescription": "এই API রেপ্লিকা থেকে প্রতি-ওয়ার্কার লাইভ রান অবস্থা: শেষ রান, শেষ সফলতা, এবং স্কিপ ও ব্যর্থতার ধারা। প্রতিটি রেপ্লিকায় স্কিপ হওয়া ওয়ার্কার পরপর 3টি স্কিপের পর একটি ঘটনা তৈরি করে।",
+    "fleetWorkersEmpty": "এই প্রসেসে এখনো কোনো ওয়ার্কার হার্টবিট নেই।",
+    "fleetWorkersFailures": "ব্যর্থতা",
+    "fleetWorkersLastRun": "শেষ রান",
+    "fleetWorkersLastSuccess": "শেষ সফলতা",
+    "fleetWorkersNever": "কখনো নয়",
+    "fleetWorkersNote": "প্রতি-প্রসেস অবস্থা: প্রতিটি রেপ্লিকা শুধুমাত্র নিজের টিক রিপোর্ট করে।",
+    "fleetWorkersOutcome": "ফলাফল",
+    "fleetWorkersSkips": "স্কিপ",
+    "fleetWorkersTitle": "ফ্লিট ওয়ার্কার হার্টবিট",
+    "fleetWorkersWorker": "ওয়ার্কার",
+    "viewOpsIntegrations": "ইন্টিগ্রেশন দেখুন"
   },
   "adminMessages": {
     "admin": "অ্যাডমিন",

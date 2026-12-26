@@ -25683,7 +25683,20 @@
     "appointmentsByStatus": "Встречи по статусу",
     "servicesPerformance": "Эффективность услуг",
     "keyInsights": "Ключевые инсайты",
-    "noInsights": "Инсайтов пока нет"
+    "noInsights": "Инсайтов пока нет",
+    "overview": "Обзор",
+    "invoiceRevenue": "Выручка по счетам",
+    "mtdRevenue": "Выручка (этот месяц)",
+    "mtdExpenses": "Расходы (этот месяц)",
+    "mtdProfit": "Прибыль (этот месяц)",
+    "ytdRevenue": "Выручка (с начала года)",
+    "outstandingInvoices": "Неоплаченные счета",
+    "overdueInvoices": "Просроченные счета",
+    "jobsCompleted": "Завершённые работы (6 мес.)",
+    "avgJobValue": "Средняя стоимость работы",
+    "expenses": "Расходы",
+    "profit": "Прибыль",
+    "month": "Месяц"
   },
   "businessMessaging": {
     "title": "Переписки",
@@ -38291,7 +38304,20 @@
     "slaTitle": "Здоровье SLA",
     "crmDescription": "Лиды и отношения с бизнес-клиентами, требующие follow-up.",
     "crmTitle": "CRM",
-    "manageIncidents": "Управлять инцидентами"
+    "manageIncidents": "Управлять инцидентами",
+    "sectionsNotGoverned": "Карточки разделов ниже — это актуальные операционные счётчики, а не регламентируемые метрики.",
+    "fleetWorkersDescription": "Актуальное состояние запусков каждого воркера в этой реплике API: последний запуск, последний успех, серии пропусков и сбоев. Воркер, пропущенный во всех репликах, создаёт инцидент после 3 пропусков подряд.",
+    "fleetWorkersEmpty": "В этом процессе пока нет сигналов активности воркеров.",
+    "fleetWorkersFailures": "Сбои",
+    "fleetWorkersLastRun": "Последний запуск",
+    "fleetWorkersLastSuccess": "Последний успех",
+    "fleetWorkersNever": "Никогда",
+    "fleetWorkersNote": "Состояние по процессам: каждая реплика сообщает только о своих тиках.",
+    "fleetWorkersOutcome": "Результат",
+    "fleetWorkersSkips": "Пропуски",
+    "fleetWorkersTitle": "Сигналы активности воркеров флота",
+    "fleetWorkersWorker": "Воркер",
+    "viewOpsIntegrations": "Просмотреть интеграции"
   },
   "adminMessages": {
     "admin": "Администратор",

@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "상태별 예약",
     "servicesPerformance": "서비스 실적",
     "keyInsights": "주요 인사이트",
-    "noInsights": "아직 사용할 수 있는 인사이트 없음"
+    "noInsights": "아직 사용할 수 있는 인사이트 없음",
+    "overview": "개요",
+    "invoiceRevenue": "청구서 수익",
+    "mtdRevenue": "수익 (이번 달)",
+    "mtdExpenses": "비용 (이번 달)",
+    "mtdProfit": "이익 (이번 달)",
+    "ytdRevenue": "수익 (올해 누적)",
+    "outstandingInvoices": "미결제 청구서",
+    "overdueInvoices": "연체된 청구서",
+    "jobsCompleted": "완료된 작업 (6개월)",
+    "avgJobValue": "평균 작업 금액",
+    "expenses": "비용",
+    "profit": "이익",
+    "month": "월"
   },
   "businessMessaging": {
     "title": "대화",
@@ -38292,7 +38305,20 @@
     "slaTitle": "SLA 상태",
     "crmDescription": "후속 조치가 필요한 리드 및 비즈니스 고객 관계.",
     "crmTitle": "CRM",
-    "manageIncidents": "인시던트 관리"
+    "manageIncidents": "인시던트 관리",
+    "sectionsNotGoverned": "아래 섹션 카드는 실시간 운영 수치이며, 관리 대상 지표가 아닙니다.",
+    "fleetWorkersDescription": "이 API 레플리카의 워커별 실시간 실행 상태입니다: 마지막 실행, 마지막 성공, 건너뛰기 및 실패 연속 횟수. 모든 레플리카에서 건너뛰어진 워커는 3회 연속 건너뛰면 인시던트가 발생합니다.",
+    "fleetWorkersEmpty": "이 프로세스에는 아직 워커 하트비트가 없습니다.",
+    "fleetWorkersFailures": "실패",
+    "fleetWorkersLastRun": "마지막 실행",
+    "fleetWorkersLastSuccess": "마지막 성공",
+    "fleetWorkersNever": "없음",
+    "fleetWorkersNote": "프로세스별 상태: 각 레플리카는 자체 틱만 보고합니다.",
+    "fleetWorkersOutcome": "결과",
+    "fleetWorkersSkips": "건너뛰기",
+    "fleetWorkersTitle": "플릿 워커 하트비트",
+    "fleetWorkersWorker": "워커",
+    "viewOpsIntegrations": "통합 보기"
   },
   "adminMessages": {
     "admin": "관리자",

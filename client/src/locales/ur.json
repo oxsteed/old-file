@@ -25683,7 +25683,20 @@
     "appointmentsByStatus": "اسٹیٹس کے لحاظ سے اپائنٹمنٹس",
     "servicesPerformance": "سروس کارکردگی",
     "keyInsights": "اہم بصیرتیں",
-    "noInsights": "ابھی کوئی بصیرت دستیاب نہیں"
+    "noInsights": "ابھی کوئی بصیرت دستیاب نہیں",
+    "overview": "جائزہ",
+    "invoiceRevenue": "انوائس آمدنی",
+    "mtdRevenue": "آمدنی (اس مہینے)",
+    "mtdExpenses": "اخراجات (اس مہینے)",
+    "mtdProfit": "منافع (اس مہینے)",
+    "ytdRevenue": "آمدنی (رواں سال)",
+    "outstandingInvoices": "بقایا انوائسز",
+    "overdueInvoices": "تاخیر شدہ انوائسز",
+    "jobsCompleted": "مکمل کام (6 ماہ)",
+    "avgJobValue": "اوسط کام کی قدر",
+    "expenses": "اخراجات",
+    "profit": "منافع",
+    "month": "مہینہ"
   },
   "businessMessaging": {
     "title": "گفتگو",
@@ -38291,7 +38304,20 @@
     "slaTitle": "SLA کی صحت",
     "crmDescription": "لیڈز اور کاروباری کلائنٹ تعلقات جنھیں فالو اپ درکار ہے۔",
     "crmTitle": "CRM",
-    "manageIncidents": "واقعات کا انتظام کریں"
+    "manageIncidents": "واقعات کا انتظام کریں",
+    "sectionsNotGoverned": "نیچے کے سیکشن کارڈز لائیو آپریشنل گنتیاں ہیں، زیرِ انتظام میٹرکس نہیں۔",
+    "fleetWorkersDescription": "اس API ریپلیکا سے ہر ورکر کی لائیو رن حالت: آخری رن، آخری کامیابی، اور چھوڑنے اور ناکامی کے سلسلے۔ ہر ریپلیکا میں چھوڑا جانے والا ورکر 3 مسلسل چھوڑنے کے بعد واقعہ کھڑا کرتا ہے۔",
+    "fleetWorkersEmpty": "اس پروسیس میں ابھی کوئی ورکر ہارٹ بیٹ نہیں۔",
+    "fleetWorkersFailures": "ناکامیاں",
+    "fleetWorkersLastRun": "آخری رن",
+    "fleetWorkersLastSuccess": "آخری کامیابی",
+    "fleetWorkersNever": "کبھی نہیں",
+    "fleetWorkersNote": "فی پروسیس حالت: ہر ریپلیکا صرف اپنی ٹکس رپورٹ کرتا ہے۔",
+    "fleetWorkersOutcome": "نتیجہ",
+    "fleetWorkersSkips": "چھوڑے گئے",
+    "fleetWorkersTitle": "فلیٹ ورکر ہارٹ بیٹس",
+    "fleetWorkersWorker": "ورکر",
+    "viewOpsIntegrations": "انٹیگریشنز دیکھیں"
   },
   "adminMessages": {
     "admin": "ایڈمن",

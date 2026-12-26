@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "स्थिति के अनुसार अपॉइंटमेंट",
     "servicesPerformance": "सेवाओं का प्रदर्शन",
     "keyInsights": "मुख्य जानकारी",
-    "noInsights": "अभी कोई जानकारी उपलब्ध नहीं है"
+    "noInsights": "अभी कोई जानकारी उपलब्ध नहीं है",
+    "overview": "अवलोकन",
+    "invoiceRevenue": "चालान आय",
+    "mtdRevenue": "आय (इस महीने)",
+    "mtdExpenses": "व्यय (इस महीने)",
+    "mtdProfit": "लाभ (इस महीने)",
+    "ytdRevenue": "आय (वर्ष से अब तक)",
+    "outstandingInvoices": "बकाया चालान",
+    "overdueInvoices": "अतिदेय चालान",
+    "jobsCompleted": "पूरे हुए कार्य (6 महीने)",
+    "avgJobValue": "औसत कार्य मूल्य",
+    "expenses": "व्यय",
+    "profit": "लाभ",
+    "month": "महीना"
   },
   "businessMessaging": {
     "title": "वार्तालाप",
@@ -38292,7 +38305,20 @@
     "slaTitle": "SLA स्वास्थ्य",
     "crmDescription": "फ़ॉलो-अप चाहिए वाले लीड और व्यावसायिक क्लाइंट संबंध।",
     "crmTitle": "CRM",
-    "manageIncidents": "घटनाएं प्रबंधित करें"
+    "manageIncidents": "घटनाएं प्रबंधित करें",
+    "sectionsNotGoverned": "नीचे दिए गए अनुभाग कार्ड लाइव परिचालन गिनतियां हैं, नियंत्रित मेट्रिक नहीं।",
+    "fleetWorkersDescription": "इस API रेप्लिका से प्रति-वर्कर लाइव रन स्थिति: अंतिम रन, अंतिम सफलता, और स्किप व विफलता की लगातार श्रृंखलाएं। हर रेप्लिका में स्किप होने वाला वर्कर 3 लगातार स्किप के बाद घटना उठाता है।",
+    "fleetWorkersEmpty": "इस प्रोसेस में अभी तक कोई वर्कर हार्टबीट नहीं है।",
+    "fleetWorkersFailures": "विफलताएं",
+    "fleetWorkersLastRun": "अंतिम रन",
+    "fleetWorkersLastSuccess": "अंतिम सफलता",
+    "fleetWorkersNever": "कभी नहीं",
+    "fleetWorkersNote": "प्रति-प्रोसेस स्थिति: हर रेप्लिका केवल अपने टिक रिपोर्ट करती है।",
+    "fleetWorkersOutcome": "परिणाम",
+    "fleetWorkersSkips": "स्किप",
+    "fleetWorkersTitle": "फ्लीट वर्कर हार्टबीट",
+    "fleetWorkersWorker": "वर्कर",
+    "viewOpsIntegrations": "एकीकरण देखें"
   },
   "adminMessages": {
     "admin": "एडमिन",

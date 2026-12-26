@@ -25683,7 +25683,20 @@
     "appointmentsByStatus": "ステータス別の予約",
     "servicesPerformance": "サービス別の実績",
     "keyInsights": "主なインサイト",
-    "noInsights": "インサイトはまだありません"
+    "noInsights": "インサイトはまだありません",
+    "overview": "概要",
+    "invoiceRevenue": "請求書の売上",
+    "mtdRevenue": "売上（今月）",
+    "mtdExpenses": "経費（今月）",
+    "mtdProfit": "利益（今月）",
+    "ytdRevenue": "売上（年初来）",
+    "outstandingInvoices": "未払いの請求書",
+    "overdueInvoices": "期限超過の請求書",
+    "jobsCompleted": "完了した仕事（6か月）",
+    "avgJobValue": "仕事の平均金額",
+    "expenses": "経費",
+    "profit": "利益",
+    "month": "月"
   },
   "businessMessaging": {
     "title": "会話",
@@ -38291,7 +38304,20 @@
     "slaTitle": "SLA ヘルス",
     "crmDescription": "フォローアップが必要なリードと法人顧客の関係。",
     "crmTitle": "CRM",
-    "manageIncidents": "インシデントの管理"
+    "manageIncidents": "インシデントの管理",
+    "sectionsNotGoverned": "以下のセクションカードはリアルタイムの運用件数であり、管理対象の指標ではありません。",
+    "fleetWorkersDescription": "このAPIレプリカにおけるワーカーごとの実行状態をリアルタイムで表示します：最終実行、最終成功、スキップと失敗の連続回数。すべてのレプリカでスキップされたワーカーは、3回連続でスキップされるとインシデントを発生させます。",
+    "fleetWorkersEmpty": "このプロセスではまだワーカーのハートビートがありません。",
+    "fleetWorkersFailures": "失敗",
+    "fleetWorkersLastRun": "最終実行",
+    "fleetWorkersLastSuccess": "最終成功",
+    "fleetWorkersNever": "なし",
+    "fleetWorkersNote": "プロセスごとの状態：各レプリカは自身のティックのみを報告します。",
+    "fleetWorkersOutcome": "結果",
+    "fleetWorkersSkips": "スキップ",
+    "fleetWorkersTitle": "フリートワーカーのハートビート",
+    "fleetWorkersWorker": "ワーカー",
+    "viewOpsIntegrations": "統合を表示"
   },
   "adminMessages": {
     "admin": "管理者",

@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "约会（按状态）",
     "servicesPerformance": "服务绩效",
     "keyInsights": "关键见解",
-    "noInsights": "无可用见解"
+    "noInsights": "无可用见解",
+    "overview": "概览",
+    "invoiceRevenue": "发票收入",
+    "mtdRevenue": "收入（本月）",
+    "mtdExpenses": "支出（本月）",
+    "mtdProfit": "利润（本月）",
+    "ytdRevenue": "收入（年初至今）",
+    "outstandingInvoices": "未结发票",
+    "overdueInvoices": "逾期发票",
+    "jobsCompleted": "已完成工作（6 个月）",
+    "avgJobValue": "平均工作价值",
+    "expenses": "支出",
+    "profit": "利润",
+    "month": "月份"
   },
   "businessMessaging": {
     "title": "会话",
@@ -38292,7 +38305,20 @@
     "slaTitle": "SLA 健康度",
     "crmDescription": "需要跟进的潜在客户和企业客户关系。",
     "crmTitle": "CRM",
-    "manageIncidents": "管理事件"
+    "manageIncidents": "管理事件",
+    "sectionsNotGoverned": "下方各版块卡片为实时运营计数，并非受治理指标。",
+    "fleetWorkersDescription": "来自此 API 副本的各工作进程实时运行状态：上次运行、上次成功，以及跳过和失败的连续次数。若某工作进程在每个副本中都被跳过，连续跳过 3 次后将触发事件。",
+    "fleetWorkersEmpty": "此进程中尚无工作进程心跳。",
+    "fleetWorkersFailures": "失败",
+    "fleetWorkersLastRun": "上次运行",
+    "fleetWorkersLastSuccess": "上次成功",
+    "fleetWorkersNever": "从未",
+    "fleetWorkersNote": "按进程状态：每个副本仅报告其自身的调度节拍。",
+    "fleetWorkersOutcome": "结果",
+    "fleetWorkersSkips": "跳过",
+    "fleetWorkersTitle": "集群工作进程心跳",
+    "fleetWorkersWorker": "工作进程",
+    "viewOpsIntegrations": "查看集成"
   },
   "adminMessages": {
     "admin": "行政",

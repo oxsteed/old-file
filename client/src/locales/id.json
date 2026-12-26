@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "Janji Temu per Status",
     "servicesPerformance": "Kinerja Layanan",
     "keyInsights": "Wawasan Utama",
-    "noInsights": "Belum ada wawasan"
+    "noInsights": "Belum ada wawasan",
+    "overview": "Gambaran Umum",
+    "invoiceRevenue": "Pendapatan faktur",
+    "mtdRevenue": "Pendapatan (bulan ini)",
+    "mtdExpenses": "Pengeluaran (bulan ini)",
+    "mtdProfit": "Keuntungan (bulan ini)",
+    "ytdRevenue": "Pendapatan (sejak awal tahun)",
+    "outstandingInvoices": "Faktur belum dibayar",
+    "overdueInvoices": "Faktur terlambat",
+    "jobsCompleted": "Pekerjaan selesai (6 bln)",
+    "avgJobValue": "Rata-rata nilai pekerjaan",
+    "expenses": "Pengeluaran",
+    "profit": "Keuntungan",
+    "month": "Bulan"
   },
   "businessMessaging": {
     "title": "Percakapan",
@@ -38292,7 +38305,20 @@
     "slaTitle": "Kesehatan SLA",
     "crmDescription": "Prospek dan hubungan klien bisnis yang membutuhkan tindak lanjut.",
     "crmTitle": "CRM",
-    "manageIncidents": "Kelola insiden"
+    "manageIncidents": "Kelola insiden",
+    "sectionsNotGoverned": "Kartu bagian di bawah ini adalah hitungan operasional langsung, bukan metrik yang diatur.",
+    "fleetWorkersDescription": "Status eksekusi langsung per worker dari replika API ini: eksekusi terakhir, keberhasilan terakhir, serta rentetan lewatan dan kegagalan. Worker yang dilewati di setiap replika akan memicu insiden setelah 3 lewatan berturut-turut.",
+    "fleetWorkersEmpty": "Belum ada heartbeat worker dalam proses ini.",
+    "fleetWorkersFailures": "Kegagalan",
+    "fleetWorkersLastRun": "Eksekusi terakhir",
+    "fleetWorkersLastSuccess": "Keberhasilan terakhir",
+    "fleetWorkersNever": "Tidak pernah",
+    "fleetWorkersNote": "Status per proses: setiap replika hanya melaporkan tick-nya sendiri.",
+    "fleetWorkersOutcome": "Hasil",
+    "fleetWorkersSkips": "Lewatan",
+    "fleetWorkersTitle": "Heartbeat worker armada",
+    "fleetWorkersWorker": "Worker",
+    "viewOpsIntegrations": "Lihat integrasi"
   },
   "adminMessages": {
     "admin": "Admin",

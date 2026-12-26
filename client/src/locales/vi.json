@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "Cuộc hẹn theo trạng thái",
     "servicesPerformance": "Hiệu suất dịch vụ",
     "keyInsights": "Thông tin chính",
-    "noInsights": "Chưa có thông tin nào"
+    "noInsights": "Chưa có thông tin nào",
+    "overview": "Tổng quan",
+    "invoiceRevenue": "Doanh thu hóa đơn",
+    "mtdRevenue": "Doanh thu (tháng này)",
+    "mtdExpenses": "Chi phí (tháng này)",
+    "mtdProfit": "Lợi nhuận (tháng này)",
+    "ytdRevenue": "Doanh thu (từ đầu năm)",
+    "outstandingInvoices": "Hóa đơn chưa thanh toán",
+    "overdueInvoices": "Hóa đơn quá hạn",
+    "jobsCompleted": "Việc đã hoàn thành (6 tháng)",
+    "avgJobValue": "Giá trị việc trung bình",
+    "expenses": "Chi phí",
+    "profit": "Lợi nhuận",
+    "month": "Tháng"
   },
   "businessMessaging": {
     "title": "Cuộc trò chuyện",
@@ -38292,7 +38305,20 @@
     "slaTitle": "Sức khỏe SLA",
     "crmDescription": "Khách hàng tiềm năng và quan hệ khách hàng doanh nghiệp cần theo dõi.",
     "crmTitle": "CRM",
-    "manageIncidents": "Quản lý sự cố"
+    "manageIncidents": "Quản lý sự cố",
+    "sectionsNotGoverned": "Các thẻ mục bên dưới là số liệu vận hành trực tiếp, không phải chỉ số được quản trị.",
+    "fleetWorkersDescription": "Trạng thái chạy trực tiếp theo từng worker từ bản sao API này: lần chạy gần nhất, lần thành công gần nhất, cùng chuỗi bỏ qua và thất bại. Một worker bị bỏ qua ở mọi bản sao sẽ tạo sự cố sau 3 lần bỏ qua liên tiếp.",
+    "fleetWorkersEmpty": "Chưa có tín hiệu nhịp worker nào trong tiến trình này.",
+    "fleetWorkersFailures": "Thất bại",
+    "fleetWorkersLastRun": "Lần chạy gần nhất",
+    "fleetWorkersLastSuccess": "Lần thành công gần nhất",
+    "fleetWorkersNever": "Chưa bao giờ",
+    "fleetWorkersNote": "Trạng thái theo tiến trình: mỗi bản sao chỉ báo cáo các nhịp của chính nó.",
+    "fleetWorkersOutcome": "Kết quả",
+    "fleetWorkersSkips": "Lần bỏ qua",
+    "fleetWorkersTitle": "Tín hiệu nhịp worker trong cụm",
+    "fleetWorkersWorker": "Worker",
+    "viewOpsIntegrations": "Xem tích hợp"
   },
   "adminMessages": {
     "admin": "Quản trị viên",

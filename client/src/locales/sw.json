@@ -25545,7 +25545,20 @@
     "appointmentsByStatus": "Miadi kulingana na Hali",
     "servicesPerformance": "Utendaji wa Huduma",
     "keyInsights": "Ufahamu Muhimu",
-    "noInsights": "Hakuna vidokezi vinavyopatikana bado"
+    "noInsights": "Hakuna vidokezi vinavyopatikana bado",
+    "overview": "Muhtasari",
+    "invoiceRevenue": "Mapato ya ankara",
+    "mtdRevenue": "Mapato (mwezi huu)",
+    "mtdExpenses": "Gharama (mwezi huu)",
+    "mtdProfit": "Faida (mwezi huu)",
+    "ytdRevenue": "Mapato (mwaka hadi sasa)",
+    "outstandingInvoices": "Ankara zinazosubiri malipo",
+    "overdueInvoices": "Ankara zilizochelewa",
+    "jobsCompleted": "Kazi zilizokamilika (miezi 6)",
+    "avgJobValue": "Thamani ya wastani ya kazi",
+    "expenses": "Gharama",
+    "profit": "Faida",
+    "month": "Mwezi"
   },
   "businessMessaging": {
     "title": "Mazungumzo",
@@ -38153,7 +38166,20 @@
     "slaTitle": "Afya ya SLA",
     "crmDescription": "Wateja watarajiwa na uhusiano wa wateja wa biashara unaohitaji ufuatiliaji.",
     "crmTitle": "CRM",
-    "manageIncidents": "Simamia matukio"
+    "manageIncidents": "Simamia matukio",
+    "sectionsNotGoverned": "Kadi za sehemu zilizo hapa chini ni hesabu za uendeshaji za moja kwa moja, si vipimo vinavyodhibitiwa.",
+    "fleetWorkersDescription": "Hali ya uendeshaji wa kila mfanyakazi moja kwa moja kutoka nakala hii ya API: uendeshaji wa mwisho, mafanikio ya mwisho, na mfululizo wa kuruka na kushindwa. Mfanyakazi anayerukwa katika kila nakala husababisha tukio baada ya kuruka mara 3 mfululizo.",
+    "fleetWorkersEmpty": "Bado hakuna mapigo ya moyo ya wafanyakazi katika mchakato huu.",
+    "fleetWorkersFailures": "Kushindwa",
+    "fleetWorkersLastRun": "Uendeshaji wa mwisho",
+    "fleetWorkersLastSuccess": "Mafanikio ya mwisho",
+    "fleetWorkersNever": "Kamwe",
+    "fleetWorkersNote": "Hali ya kila mchakato: kila nakala huripoti mizunguko yake yenyewe tu.",
+    "fleetWorkersOutcome": "Matokeo",
+    "fleetWorkersSkips": "Kuruka",
+    "fleetWorkersTitle": "Mapigo ya moyo ya wafanyakazi wa kundi",
+    "fleetWorkersWorker": "Mfanyakazi",
+    "viewOpsIntegrations": "Ona miunganisho"
   },
   "adminMessages": {
     "admin": "Msimamizi",

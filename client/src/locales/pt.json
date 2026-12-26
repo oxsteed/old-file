@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "Agendamentos por status",
     "servicesPerformance": "Desempenho dos serviços",
     "keyInsights": "Principais insights",
-    "noInsights": "Ainda não há insights disponíveis"
+    "noInsights": "Ainda não há insights disponíveis",
+    "overview": "Visão geral",
+    "invoiceRevenue": "Receita de faturas",
+    "mtdRevenue": "Receita (este mês)",
+    "mtdExpenses": "Despesas (este mês)",
+    "mtdProfit": "Lucro (este mês)",
+    "ytdRevenue": "Receita (no ano)",
+    "outstandingInvoices": "Faturas em aberto",
+    "overdueInvoices": "Faturas vencidas",
+    "jobsCompleted": "Trabalhos concluídos (6 meses)",
+    "avgJobValue": "Valor médio por trabalho",
+    "expenses": "Despesas",
+    "profit": "Lucro",
+    "month": "Mês"
   },
   "businessMessaging": {
     "title": "Conversas",
@@ -38292,7 +38305,20 @@
     "slaTitle": "Saúde do SLA",
     "crmDescription": "Leads e relacionamentos com clientes corporativos precisando de acompanhamento.",
     "crmTitle": "CRM",
-    "manageIncidents": "Gerenciar incidentes"
+    "manageIncidents": "Gerenciar incidentes",
+    "sectionsNotGoverned": "Os cartões de seção abaixo são contagens operacionais em tempo real, não métricas governadas.",
+    "fleetWorkersDescription": "Estado de execução em tempo real por worker nesta réplica da API: última execução, último sucesso e sequências de pulos e falhas. Um worker pulado em todas as réplicas gera um incidente após 3 pulos consecutivos.",
+    "fleetWorkersEmpty": "Ainda não há heartbeats de workers neste processo.",
+    "fleetWorkersFailures": "Falhas",
+    "fleetWorkersLastRun": "Última execução",
+    "fleetWorkersLastSuccess": "Último sucesso",
+    "fleetWorkersNever": "Nunca",
+    "fleetWorkersNote": "Estado por processo: cada réplica relata apenas seus próprios ticks.",
+    "fleetWorkersOutcome": "Resultado",
+    "fleetWorkersSkips": "Pulos",
+    "fleetWorkersTitle": "Heartbeats dos workers da frota",
+    "fleetWorkersWorker": "Worker",
+    "viewOpsIntegrations": "Ver integrações"
   },
   "adminMessages": {
     "admin": "Admin",

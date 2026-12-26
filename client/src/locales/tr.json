@@ -25684,7 +25684,20 @@
     "appointmentsByStatus": "Duruma Göre Randevular",
     "servicesPerformance": "Hizmet Performansı",
     "keyInsights": "Önemli İçgörüler",
-    "noInsights": "Henüz içgörü yok"
+    "noInsights": "Henüz içgörü yok",
+    "overview": "Genel Bakış",
+    "invoiceRevenue": "Fatura Geliri",
+    "mtdRevenue": "Gelir (bu ay)",
+    "mtdExpenses": "Giderler (bu ay)",
+    "mtdProfit": "Kâr (bu ay)",
+    "ytdRevenue": "Gelir (yıl başından beri)",
+    "outstandingInvoices": "Ödenmemiş Faturalar",
+    "overdueInvoices": "Vadesi Geçmiş Faturalar",
+    "jobsCompleted": "Tamamlanan İşler (6 ay)",
+    "avgJobValue": "Ort. İş Değeri",
+    "expenses": "Giderler",
+    "profit": "Kâr",
+    "month": "Ay"
   },
   "businessMessaging": {
     "title": "Sohbetler",
@@ -38292,7 +38305,20 @@
     "slaTitle": "SLA sağlığı",
     "crmDescription": "Takip gerektiren adaylar ve işletme müşteri ilişkileri.",
     "crmTitle": "CRM",
-    "manageIncidents": "Olayları yönet"
+    "manageIncidents": "Olayları yönet",
+    "sectionsNotGoverned": "Aşağıdaki bölüm kartları canlı operasyonel sayılardır, yönetişim metrikleri değildir.",
+    "fleetWorkersDescription": "Bu API replikasından işçi başına canlı çalışma durumu: son çalışma, son başarı ile atlama ve hata serileri. Her replikada atlanan bir işçi, üst üste 3 atlamadan sonra bir olay oluşturur.",
+    "fleetWorkersEmpty": "Bu işlemde henüz işçi kalp atışı yok.",
+    "fleetWorkersFailures": "Hatalar",
+    "fleetWorkersLastRun": "Son çalışma",
+    "fleetWorkersLastSuccess": "Son başarı",
+    "fleetWorkersNever": "Hiçbir zaman",
+    "fleetWorkersNote": "İşlem başına durum: her replika yalnızca kendi tiklerini bildirir.",
+    "fleetWorkersOutcome": "Sonuç",
+    "fleetWorkersSkips": "Atlamalar",
+    "fleetWorkersTitle": "Filo işçi kalp atışları",
+    "fleetWorkersWorker": "İşçi",
+    "viewOpsIntegrations": "Entegrasyonları görüntüle"
   },
   "adminMessages": {
     "admin": "Yönetici",
