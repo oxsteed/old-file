@@ -1,6 +1,7 @@
 const pool = require('../db');
 const crypto = require('crypto');
-const { sendError, sendSuccess } = require('../utils/apiError');
+const { sendError, sendSuccess, AppError } = require('../utils/apiError');
+const { assertCartItemPrice } = require('../services/marketplaceCartItemPrice');
 const logger = require('../utils/logger');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
@@ -307,13 +308,13 @@ const shareCart = async (req, res) => {
  * (no customer) has no by-id reader, only its shown-once token.
  * Returns { row } or { status, error, code }.
  */
-async function findSharedCart(req, columns) {
+async function findSharedCart(req, columns, db = pool, lock = false) {
   const byId = req.params.sharedCartId;
   if (byId) {
     if (!req.user?.id) return { status: 401, error: 'Authentication required' };
-    const { rows } = await pool.query(
+    const { rows } = await db.query(
       `SELECT ${columns} FROM shared_carts sc
-        WHERE sc.id = $1 AND (sc.expires_at IS NULL OR sc.expires_at > NOW())`,
+        WHERE sc.id = $1 AND (sc.expires_at IS NULL OR sc.expires_at > NOW())${lock ? ' FOR SHARE OF sc' : ''}`,
       [byId]
     );
     const row = rows[0];
@@ -324,10 +325,10 @@ async function findSharedCart(req, columns) {
   }
   const candidates = bearerTokenCandidates(req.params.shareToken);
   if (!candidates.length) return { status: 404, error: 'Shared cart not found or link has expired' };
-  const { rows } = await pool.query(
+  const { rows } = await db.query(
     `SELECT ${columns} FROM shared_carts sc
       WHERE sc.share_token = ANY($1::text[])
-        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())`,
+        AND (sc.expires_at IS NULL OR sc.expires_at > NOW())${lock ? ' FOR SHARE OF sc' : ''}`,
     [candidates]
   );
   if (!rows[0]) return { status: 404, error: 'Shared cart not found or link has expired' };
@@ -517,53 +518,58 @@ const addItemToSharedCart = async (req, res) => {
       return sendError(res, 400, `Quantity must be a whole number from 1 to ${MAX_SHARED_CART_QUANTITY}`);
     }
 
-    const found = await findSharedCart(req,
-      'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by');
-    if (!found.row) return sendError(res, found.status, found.error, found.code);
-    const sharedCart = found.row;
+    const result = await withTransaction(pool, async (client) => {
+      // Reuse the same token/by-id access checks, but lock the authorized
+      // share, cart and current catalog snapshot through the insert.
+      // Existing open-link, named-recipient, expiry and can_modify rules
+      // are unchanged; no draft-only or new settlement policy.
+      const found = await findSharedCart(req,
+        'sc.id, sc.cart_id, sc.can_modify, sc.expires_at, sc.customer_id, sc.shared_by', client, true);
+      if (!found.row) return found;
+      const sharedCart = found.row;
 
-    if (!sharedCart.can_modify) {
-      return sendError(res, 403, 'This cart cannot be modified');
-    }
-    // F-18: a cart shared with a named customer can only be changed by that
-    // customer (or the sharer), not by anyone holding the link.
-    if (!mayActOnSharedCart(sharedCart, req.user?.id)) {
-      return sendError(res, 403, 'This cart was shared with a specific customer', 'shared_cart_customer_mismatch');
-    }
+      if (!sharedCart.can_modify) {
+        return { status: 403, error: 'This cart cannot be modified' };
+      }
+      // F-18: a named customer's share cannot be changed by unrelated
+      // holders of the bearer link.
+      if (!mayActOnSharedCart(sharedCart, req.user?.id)) {
+        return { status: 403, error: 'This cart was shared with a specific customer', code: 'shared_cart_customer_mismatch' };
+      }
 
-    // Get product price
-    const productCheck = await pool.query(
-      'SELECT id, price_cents FROM marketplace_products WHERE id = $1 AND is_active = TRUE AND is_available = TRUE',
-      [productId]
-    );
+      const { rows: [cart] } = await client.query(
+        'SELECT id, currency FROM shopping_carts WHERE id = $1 FOR UPDATE',
+        [sharedCart.cart_id]
+      );
+      if (!cart) return { status: 404, error: 'Shared cart not found or link has expired' };
 
-    if (productCheck.rows.length === 0) {
-      return sendError(res, 404, 'Product not found or unavailable');
-    }
+      const { rows: [product] } = await client.query(
+        `SELECT mp.id, mp.price_cents, mp.currency FROM marketplace_products mp
+          WHERE mp.id = $1 AND mp.is_active = TRUE AND mp.is_available = TRUE FOR SHARE`,
+        [productId]
+      );
+      if (!product) return { status: 404, error: 'Product not found or unavailable' };
+      const productPrice = assertCartItemPrice(cart, product);
+      const { rows: [item] } = await client.query(
+        `INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, product_id, quantity, unit_price_cents`,
+        [sharedCart.cart_id, productId, quantity, productPrice]
+      );
 
-    const productPrice = productCheck.rows[0].price_cents;
+      await client.query(
+        `INSERT INTO shared_cart_views (shared_cart_id, viewed_by_id, action)
+         VALUES ($1, $2, 'add_item')`,
+        [sharedCart.id, req.user?.id || null]
+      );
+      return { item, sharedCartId: sharedCart.id };
+    }, 'shared_cart_item_add');
 
-    // Add item
-    const query = `
-      INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents)
-      VALUES ($1, $2, $3, $4)
-      RETURNING id, product_id, quantity, unit_price_cents
-    `;
-
-    const result = await pool.query(query, [sharedCart.cart_id, productId, quantity, productPrice]);
-
-    // Log event
-    const userId = req.user?.id || null;
-    await pool.query(
-      `INSERT INTO shared_cart_views (shared_cart_id, viewed_by_id, action)
-       VALUES ($1, $2, 'add_item')`,
-      [sharedCart.id, userId]
-    );
-
-    logger.info('Item added to shared cart', { sharedCartId: sharedCart.id });
-
-    sendSuccess(res, result.rows[0], 201);
+    if (!result.item) return sendError(res, result.status, result.error, result.code);
+    logger.info('Item added to shared cart', { sharedCartId: result.sharedCartId, productId, quantity });
+    sendSuccess(res, result.item, 201);
   } catch (err) {
+    if (err instanceof AppError) return sendError(res, err.status, err.message, err.code);
     logger.error('Error adding item to shared cart', err);
     sendError(res, 500, 'Failed to add item');
   }
