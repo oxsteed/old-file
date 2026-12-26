@@ -3680,7 +3680,7 @@
   "cashback": {
     "noStationsFound": "No stations are listed right now.",
     "stationSubtitle": "View Bonus Credit, find a station, or review a station transaction. Bonus Credit spends inside OxSteed only.",
-    "invalidExactAmount": "Enter a valid amount for the selected currency.",
+    "invalidExactAmount": "Enter a positive amount using the decimal precision of the selected currency.",
     "title": "Cashback and Stations",
     "subtitle": "Get 5% back on everything on OxSteed. Bonus Credit spends inside OxSteed only.",
     "bonusBalance": "Bonus Credit",
@@ -3930,7 +3930,8 @@
     "adminYes": "Yes",
     "reviewOutcome": "Choose outcome",
     "bondLeaveUnchanged": "Leave bond amount and currency blank to keep the current bond unchanged.",
-    "adminStationScope": "Manage station approvals, funding and review records."
+    "adminStationScope": "Manage station approvals, funding and review records.",
+    "invalidAdminExactAmount": "Enter a valid amount for the selected currency."
   },
   "adminReservePolicyConfirm": "Queue {{scope}} for {{currency}}: {{ratio}} bps and floor {{floor}}. A different admin must approve before it applies.",
   "adminReservePolicyFloorMinorUnits": "Reserve floor ({{currency}} minor units)",
