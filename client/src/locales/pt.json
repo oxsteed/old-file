@@ -51601,5 +51601,163 @@
     "tools": {
       "manage": "Gerenciar ferramentas"
     }
+  },
+  "access": {
+    "title": "Acesso",
+    "kicker": "OxSteed",
+    "lead": "Abra uma área que já está pronta, termine o que você começou ou solicite uma área que precisa de mais alguns detalhes.",
+    "leadGuest": "Entre para ver as áreas que você pode usar e os convites vinculados ao seu e-mail.",
+    "settings": {
+      "identityNotVerified": "Identidade ainda não verificada.",
+      "verifyIdentity": "Verifique sua identidade",
+      "badgeNote_one": "O {{count}} aqui é o mesmo {{count}} do selo no menu da sua conta. Rascunhos e solicitações em análise estão listados abaixo, mas apenas um pedido de revisor ou um convite conta para esse número.",
+      "badgeNote_other": "O {{count}} aqui é o mesmo {{count}} do selo no menu da sua conta. Rascunhos e solicitações em análise estão listados abaixo, mas apenas um pedido de revisor ou um convite conta para esse número.",
+      "attentionEmpty": "Nada precisa da sua atenção no momento.",
+      "almostReadyTitle": "Quase pronto",
+      "partialLoadError": "Alguns detalhes do seu acesso não puderam ser carregados, então algumas seções podem estar faltando. Tente novamente.",
+      "almostReadyLead": "Aprovado, mas uma etapa de configuração está entre você e o uso desta área.",
+      "almostReadyBadge": "Quase pronto",
+      "whatNeeded": "O que é necessário: {{step}}.",
+      "ownershipHolds_one": "Você é dono de {{count}} negócio. A propriedade garante este acesso, sem necessidade de solicitação.",
+      "ownershipHolds_other": "Você é dono de {{count}} negócios. A propriedade garante este acesso, sem necessidade de solicitação.",
+      "approvedOn": "Aprovado em {{date}}. Configuração concluída, nada pendente.",
+      "viewInvitation": "Ver convite",
+      "nextStepOn": "{{step}} Iniciado em {{date}}.",
+      "nextStepDue": "{{step}} Vence em {{date}}.",
+      "nextStep": {
+        "draft": "Continue sua solicitação.",
+        "needsInfo": "Envie o que o revisor pediu.",
+        "invited": "Aceite ou recuse este convite.",
+        "inReview": "Em análise. Enviaremos um e-mail quando houver uma decisão."
+      }
+    },
+    "signIn": "Entrar",
+    "createAccount": "Criar conta",
+    "invitedKicker": "Você foi convidado",
+    "invitedLead": "Este convite está vinculado a {{email}}. Você pode começar a usar esta área agora mesmo.",
+    "invitedLeadPlain": "Você pode começar a usar esta área agora mesmo.",
+    "readyTitle": "Pronto para usar",
+    "applyTitle": "Solicitar acesso",
+    "badge": {
+      "ready": "Pronto para usar",
+      "approved": "Pronto",
+      "inReview": "Em análise",
+      "draft": "Não concluído",
+      "needsInfo": "Precisa de detalhes"
+    },
+    "reviewNote": "Enviaremos um e-mail quando estiver pronto.",
+    "action": {
+      "open": "Abrir",
+      "apply": "Solicitar",
+      "continue": "Continuar",
+      "view": "Ver",
+      "upgrade": "Fazer upgrade",
+      "signIn": "Entrar"
+    },
+    "emptyApply": "Nada mais para solicitar no momento.",
+    "emptyReady": "Nada aqui no momento.",
+    "unavailable": "Não foi possível carregar seu acesso agora. Tente novamente em instantes.",
+    "retry": "Tente novamente",
+    "loading": "Carregando seu acesso…",
+    "welcome": {
+      "kicker": "Você foi convidado",
+      "title": "{{name}} está pronto para você",
+      "lead": "Bem-vindo, {{firstName}}. Você pode ir direto para esta área — sem necessidade de solicitação.",
+      "leadPlain": "Bem-vindo. Você pode ir direto para esta área — sem necessidade de solicitação.",
+      "enter": "Entrar em {{name}}",
+      "back": "Acesso"
+    },
+    "areas": {
+      "helper": {
+        "title": "Ajudante",
+        "body": "Ofereça suas habilidades, pegue trabalhos próximos e receba por trabalhos que você já sabe fazer.",
+        "short": "Ajudante"
+      },
+      "product_marketplace": {
+        "title": "Marketplace de produtos",
+        "body": "Peças, kits e suprimentos para os trabalhos que você está contratando ou fazendo.",
+        "short": "Marketplace"
+      },
+      "media": {
+        "title": "Mídia e criadores",
+        "body": "Compartilhe e descubra histórias e criadores locais.",
+        "short": "Mídia"
+      },
+      "learn": {
+        "title": "Aprender",
+        "body": "Cursos, mentores e programas de capacitação profissional.",
+        "short": "Aprender"
+      },
+      "careers": {
+        "title": "Carreiras",
+        "body": "Encontre um turno ou uma vaga em tempo integral perto de você.",
+        "short": "Carreiras"
+      },
+      "business_owner": {
+        "title": "Dono de negócio",
+        "body": "Anuncie seu negócio, gerencie clientes e cuide das operações do dia a dia.",
+        "short": "Negócio"
+      },
+      "restaurant_owner": {
+        "title": "Dono de restaurante",
+        "body": "Cardápios, horários, locais, equipe e relatórios do seu restaurante.",
+        "short": "Restaurante"
+      },
+      "local_delivery": {
+        "title": "Entrega local",
+        "body": "Entregue pedidos na sua área e receba pelas entregas concluídas.",
+        "short": "Entrega"
+      },
+      "consultant": {
+        "title": "Consultor",
+        "body": "Compartilhe sua experiência com negócios locais e clientes aceitos.",
+        "short": "Consultoria"
+      },
+      "tool_rental": {
+        "title": "Equipamentos para aluguel",
+        "body": "Anuncie suas ferramentas e equipamentos para pessoas próximas alugarem.",
+        "short": "Equipamentos"
+      },
+      "logistics": {
+        "title": "Logística",
+        "body": "Planeje remessas, comprem em conjunto e acompanhem as cargas.",
+        "short": "Logística"
+      },
+      "franchise": {
+        "title": "Franquia",
+        "body": "Explore e administre uma franquia.",
+        "short": "Franquia"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Ofereça OxSteed Credit aos seus clientes.",
+        "short": "Crédito"
+      },
+      "partner_affiliate": {
+        "title": "Parceiro",
+        "body": "Indique pessoas, ganhe recompensas e abasteça a rede.",
+        "short": "Parceiro"
+      },
+      "investor": {
+        "title": "Investidor",
+        "body": "Apoie negócios locais e acompanhe seus compromissos.",
+        "short": "Investidor"
+      },
+      "vortex_network": {
+        "title": "Rede de equipes",
+        "body": "Trabalhe em todos os negócios dos quais você faz parte.",
+        "short": "Rede"
+      },
+      "local_economy": {
+        "title": "Serviços locais",
+        "body": "Serviços essenciais, saúde, farmácia e educação de operadores locais verificados.",
+        "short": "Local"
+      },
+      "restaurant_team": {
+        "title": "Equipe do restaurante",
+        "body": "Ponto de venda, cozinha, registro de ponto e holerites.",
+        "short": "Equipe do restaurante"
+      }
+    }
   }
 }

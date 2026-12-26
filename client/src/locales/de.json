@@ -51629,5 +51629,163 @@
     "tools": {
       "manage": "Werkzeuge verwalten"
     }
+  },
+  "access": {
+    "title": "Zugang",
+    "kicker": "OxSteed",
+    "lead": "Öffnen Sie einen Bereich, der bereit ist, setzen Sie Begonnenes fort oder bewerben Sie sich für einen Bereich, für den noch ein paar Angaben fehlen.",
+    "leadGuest": "Melden Sie sich an, um die Bereiche zu sehen, die Sie nutzen können, sowie Einladungen, die mit Ihrer E-Mail-Adresse verknüpft sind.",
+    "settings": {
+      "identityNotVerified": "Identität noch nicht verifiziert.",
+      "verifyIdentity": "Identität verifizieren",
+      "badgeNote_one": "Die {{count}} hier entspricht der {{count}} auf dem Badge in Ihrem Kontomenü. Entwürfe und Bewerbungen in Prüfung sind unten aufgeführt, aber nur eine Prüferanfrage oder eine Einladung zählt zu dieser Zahl.",
+      "badgeNote_other": "Die {{count}} hier entspricht der {{count}} auf dem Badge in Ihrem Kontomenü. Entwürfe und Bewerbungen in Prüfung sind unten aufgeführt, aber nur eine Prüferanfrage oder eine Einladung zählt zu dieser Zahl.",
+      "attentionEmpty": "Gerade braucht nichts Ihre Aufmerksamkeit.",
+      "almostReadyTitle": "Fast bereit",
+      "partialLoadError": "Einige Ihrer Zugangsdaten konnten nicht geladen werden, daher fehlen möglicherweise ein paar Abschnitte. Bitte versuchen Sie es erneut.",
+      "almostReadyLead": "Genehmigt, aber ein Einrichtungsschritt steht noch zwischen Ihnen und der Nutzung.",
+      "almostReadyBadge": "Fast bereit",
+      "whatNeeded": "Benötigt: {{step}}.",
+      "ownershipHolds_one": "Sie besitzen {{count}} Unternehmen. Das Eigentum sichert diesen Zugang, keine Bewerbung nötig.",
+      "ownershipHolds_other": "Sie besitzen {{count}} Unternehmen. Das Eigentum sichert diesen Zugang, keine Bewerbung nötig.",
+      "approvedOn": "Genehmigt am {{date}}. Einrichtung abgeschlossen, nichts offen.",
+      "viewInvitation": "Einladung ansehen",
+      "nextStepOn": "{{step}} Begonnen am {{date}}.",
+      "nextStepDue": "{{step}} Fällig am {{date}}.",
+      "nextStep": {
+        "draft": "Setzen Sie Ihre Bewerbung fort.",
+        "needsInfo": "Senden Sie, worum der Prüfer gebeten hat.",
+        "invited": "Nehmen Sie diese Einladung an oder lehnen Sie sie ab.",
+        "inReview": "In Prüfung. Wir senden Ihnen eine E-Mail, sobald eine Entscheidung vorliegt."
+      }
+    },
+    "signIn": "Anmelden",
+    "createAccount": "Konto erstellen",
+    "invitedKicker": "Sie sind eingeladen",
+    "invitedLead": "Diese Einladung ist mit {{email}} verknüpft. Sie können diesen Bereich sofort nutzen.",
+    "invitedLeadPlain": "Sie können diesen Bereich sofort nutzen.",
+    "readyTitle": "Bereit zur Nutzung",
+    "applyTitle": "Zugang beantragen",
+    "badge": {
+      "ready": "Bereit zur Nutzung",
+      "approved": "Bereit",
+      "inReview": "In Prüfung",
+      "draft": "Nicht abgeschlossen",
+      "needsInfo": "Angaben fehlen"
+    },
+    "reviewNote": "Wir senden Ihnen eine E-Mail, sobald es bereit ist.",
+    "action": {
+      "open": "Öffnen",
+      "apply": "Bewerben",
+      "continue": "Weiter",
+      "view": "Ansehen",
+      "upgrade": "Upgrade",
+      "signIn": "Anmelden"
+    },
+    "emptyApply": "Gerade gibt es nichts Weiteres, wofür Sie sich bewerben könnten.",
+    "emptyReady": "Gerade ist hier nichts.",
+    "unavailable": "Wir konnten Ihren Zugang gerade nicht laden. Bitte versuchen Sie es in einem Moment erneut.",
+    "retry": "Erneut versuchen",
+    "loading": "Ihr Zugang wird geladen…",
+    "welcome": {
+      "kicker": "Sie sind eingeladen",
+      "title": "{{name}} ist für Sie bereit",
+      "lead": "Willkommen, {{firstName}}. Sie können direkt zu diesem Bereich gehen — keine Bewerbung nötig.",
+      "leadPlain": "Willkommen. Sie können direkt zu diesem Bereich gehen — keine Bewerbung nötig.",
+      "enter": "{{name}} öffnen",
+      "back": "Zugang"
+    },
+    "areas": {
+      "helper": {
+        "title": "Helfer",
+        "body": "Bieten Sie Ihre Fähigkeiten an, übernehmen Sie Aufträge in der Nähe und werden Sie für Arbeit bezahlt, die Sie bereits beherrschen.",
+        "short": "Helfer"
+      },
+      "product_marketplace": {
+        "title": "Produkt-Marktplatz",
+        "body": "Teile, Sets und Materialien für die Aufträge, die Sie vergeben oder ausführen.",
+        "short": "Marktplatz"
+      },
+      "media": {
+        "title": "Medien und Kreative",
+        "body": "Teilen und entdecken Sie lokale Geschichten und Kreative.",
+        "short": "Medien"
+      },
+      "learn": {
+        "title": "Lernen",
+        "body": "Kurse, Mentoren und Programme zur beruflichen Weiterbildung.",
+        "short": "Lernen"
+      },
+      "careers": {
+        "title": "Karriere",
+        "body": "Finden Sie eine Schicht oder eine Vollzeitstelle in Ihrer Nähe.",
+        "short": "Karriere"
+      },
+      "business_owner": {
+        "title": "Unternehmensinhaber",
+        "body": "Tragen Sie Ihr Unternehmen ein, verwalten Sie Kunden und steuern Sie den Tagesbetrieb.",
+        "short": "Unternehmen"
+      },
+      "restaurant_owner": {
+        "title": "Restaurantinhaber",
+        "body": "Speisekarten, Öffnungszeiten, Standorte, Personal und Berichte für Ihr Restaurant.",
+        "short": "Restaurant"
+      },
+      "local_delivery": {
+        "title": "Lokale Lieferung",
+        "body": "Liefern Sie Bestellungen in Ihrer Gegend aus und werden Sie für abgeschlossene Zustellungen bezahlt.",
+        "short": "Lieferung"
+      },
+      "consultant": {
+        "title": "Berater",
+        "body": "Teilen Sie Ihr Fachwissen mit lokalen Unternehmen und angenommenen Kunden.",
+        "short": "Beratung"
+      },
+      "tool_rental": {
+        "title": "Geräte vermieten",
+        "body": "Tragen Sie Ihre Werkzeuge und Geräte ein, damit Menschen in der Nähe sie mieten können.",
+        "short": "Geräte"
+      },
+      "logistics": {
+        "title": "Logistik",
+        "body": "Planen Sie Sendungen, kaufen Sie gemeinsam ein und verfolgen Sie Fracht.",
+        "short": "Logistik"
+      },
+      "franchise": {
+        "title": "Franchise",
+        "body": "Entdecken und betreiben Sie ein Franchise.",
+        "short": "Franchise"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Bieten Sie Ihren Kunden OxSteed Credit an.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "Partner",
+        "body": "Empfehlen Sie Menschen, verdienen Sie Prämien und beliefern Sie das Netzwerk.",
+        "short": "Partner"
+      },
+      "investor": {
+        "title": "Investor",
+        "body": "Unterstützen Sie lokale Unternehmen und verfolgen Sie Ihre Zusagen.",
+        "short": "Investor"
+      },
+      "vortex_network": {
+        "title": "Team-Netzwerk",
+        "body": "Arbeiten Sie über alle Unternehmen hinweg, zu denen Sie gehören.",
+        "short": "Netzwerk"
+      },
+      "local_economy": {
+        "title": "Lokale Dienstleistungen",
+        "body": "Versorgung, Gesundheit, Apotheke und Bildung von verifizierten lokalen Anbietern.",
+        "short": "Lokal"
+      },
+      "restaurant_team": {
+        "title": "Restaurant-Team",
+        "body": "Kassensystem, Küche, Stempeluhr und Lohnabrechnungen.",
+        "short": "Restaurant-Team"
+      }
+    }
   }
 }

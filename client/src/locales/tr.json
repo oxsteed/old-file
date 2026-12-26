@@ -51630,5 +51630,163 @@
     "tools": {
       "manage": "Araçları yönet"
     }
+  },
+  "access": {
+    "title": "Erişim",
+    "kicker": "OxSteed",
+    "lead": "Hazır olan bir alanı açın, başladığınız işi bitirin veya birkaç ayrıntı daha gerektiren bir alan için başvurun.",
+    "leadGuest": "Kullanabileceğiniz alanları ve e-postanıza bağlı davetleri görmek için giriş yapın.",
+    "settings": {
+      "identityNotVerified": "Kimlik henüz doğrulanmadı.",
+      "verifyIdentity": "Kimliğinizi doğrulayın",
+      "badgeNote_one": "Buradaki {{count}}, hesap menünüzdeki rozetteki {{count}} ile aynıdır. Taslaklar ve incelenmekte olan başvurular aşağıda listelenmiştir, ancak yalnızca bir inceleyen talebi veya bir davet bu sayıya dahil edilir.",
+      "badgeNote_other": "Buradaki {{count}}, hesap menünüzdeki rozetteki {{count}} ile aynıdır. Taslaklar ve incelenmekte olan başvurular aşağıda listelenmiştir, ancak yalnızca bir inceleyen talebi veya bir davet bu sayıya dahil edilir.",
+      "attentionEmpty": "Şu anda dikkatinizi gerektiren bir şey yok.",
+      "almostReadyTitle": "Neredeyse hazır",
+      "partialLoadError": "Bazı erişim ayrıntılarınız yüklenemedi, bu nedenle birkaç bölüm eksik olabilir. Lütfen tekrar deneyin.",
+      "almostReadyLead": "Onaylandı, ancak bir kurulum adımı sizi kullanmaktan alıkoyuyor.",
+      "almostReadyBadge": "Neredeyse hazır",
+      "whatNeeded": "Gerekli olan: {{step}}.",
+      "ownershipHolds_one": "{{count}} işletmeye sahipsiniz. Sahiplik bu erişimi sağlar, başvuru gerekmez.",
+      "ownershipHolds_other": "{{count}} işletmeye sahipsiniz. Sahiplik bu erişimi sağlar, başvuru gerekmez.",
+      "approvedOn": "{{date}} tarihinde onaylandı. Kurulum tamamlandı, bekleyen bir şey yok.",
+      "viewInvitation": "Daveti görüntüle",
+      "nextStepOn": "{{step}} {{date}} tarihinde başladı.",
+      "nextStepDue": "{{step}} Son tarih {{date}}.",
+      "nextStep": {
+        "draft": "Başvurunuza devam edin.",
+        "needsInfo": "İnceleyenin istediğini gönderin.",
+        "invited": "Bu daveti kabul edin veya reddedin.",
+        "inReview": "İnceleniyor. Bir karar verildiğinde size e-posta göndereceğiz."
+      }
+    },
+    "signIn": "Giriş yap",
+    "createAccount": "Hesap oluştur",
+    "invitedKicker": "Davetlisiniz",
+    "invitedLead": "Bu davet {{email}} adresine bağlıdır. Bu alanı hemen kullanmaya başlayabilirsiniz.",
+    "invitedLeadPlain": "Bu alanı hemen kullanmaya başlayabilirsiniz.",
+    "readyTitle": "Kullanıma hazır",
+    "applyTitle": "Erişim için başvur",
+    "badge": {
+      "ready": "Kullanıma hazır",
+      "approved": "Hazır",
+      "inReview": "İnceleniyor",
+      "draft": "Bitirilmedi",
+      "needsInfo": "Ayrıntı gerekli"
+    },
+    "reviewNote": "Hazır olduğunda size e-posta göndereceğiz.",
+    "action": {
+      "open": "Aç",
+      "apply": "Başvur",
+      "continue": "Devam et",
+      "view": "Görüntüle",
+      "upgrade": "Yükselt",
+      "signIn": "Giriş yap"
+    },
+    "emptyApply": "Şu anda başvurulacak başka bir şey yok.",
+    "emptyReady": "Şu anda burada bir şey yok.",
+    "unavailable": "Erişiminiz şu anda yüklenemedi. Lütfen kısa bir süre sonra tekrar deneyin.",
+    "retry": "Tekrar dene",
+    "loading": "Erişiminiz yükleniyor…",
+    "welcome": {
+      "kicker": "Davetlisiniz",
+      "title": "{{name}} sizin için hazır",
+      "lead": "Hoş geldiniz, {{firstName}}. Doğrudan bu alana gidebilirsiniz — başvuru gerekmez.",
+      "leadPlain": "Hoş geldiniz. Doğrudan bu alana gidebilirsiniz — başvuru gerekmez.",
+      "enter": "{{name}} alanına gir",
+      "back": "Erişim"
+    },
+    "areas": {
+      "helper": {
+        "title": "Yardımcı",
+        "body": "Becerilerinizi sunun, yakınınızdaki işleri alın ve zaten yapmayı bildiğiniz işler için ödeme alın.",
+        "short": "Yardımcı"
+      },
+      "product_marketplace": {
+        "title": "Ürün pazarı",
+        "body": "İşe aldığınız veya yaptığınız işler için parçalar, kitler ve malzemeler.",
+        "short": "Pazar"
+      },
+      "media": {
+        "title": "Medya ve içerik üreticileri",
+        "body": "Yerel hikayeleri ve içerik üreticilerini paylaşın ve keşfedin.",
+        "short": "Medya"
+      },
+      "learn": {
+        "title": "Öğren",
+        "body": "Kurslar, mentorlar ve iş gücü programları.",
+        "short": "Öğren"
+      },
+      "careers": {
+        "title": "Kariyer",
+        "body": "Yakınınızda bir vardiya veya tam zamanlı bir iş bulun.",
+        "short": "Kariyer"
+      },
+      "business_owner": {
+        "title": "İşletme sahibi",
+        "body": "İşletmenizi listeleyin, müşterileri yönetin ve günlük operasyonları yürütün.",
+        "short": "İşletme"
+      },
+      "restaurant_owner": {
+        "title": "Restoran sahibi",
+        "body": "Restoranınız için menüler, saatler, konumlar, personel ve raporlar.",
+        "short": "Restoran"
+      },
+      "local_delivery": {
+        "title": "Yerel teslimat",
+        "body": "Bölgenizdeki siparişleri teslim edin ve tamamlanan teslimatlar için ödeme alın.",
+        "short": "Teslimat"
+      },
+      "consultant": {
+        "title": "Danışman",
+        "body": "Uzmanlığınızı yerel işletmeler ve kabul edilen müşterilerle paylaşın.",
+        "short": "Danışmanlık"
+      },
+      "tool_rental": {
+        "title": "Ekipman kiralama",
+        "body": "Aletlerinizi ve ekipmanınızı yakınınızdaki kişilerin kiralaması için listeleyin.",
+        "short": "Ekipman"
+      },
+      "logistics": {
+        "title": "Lojistik",
+        "body": "Gönderileri planlayın, birlikte satın alın ve yükleri takip edin.",
+        "short": "Lojistik"
+      },
+      "franchise": {
+        "title": "Franchise",
+        "body": "Bir franchise keşfedin ve işletin.",
+        "short": "Franchise"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Müşterilerinize OxSteed Credit sunun.",
+        "short": "Kredi"
+      },
+      "partner_affiliate": {
+        "title": "Ortak",
+        "body": "İnsanları yönlendirin, ödüller kazanın ve ağa tedarik sağlayın.",
+        "short": "Ortak"
+      },
+      "investor": {
+        "title": "Yatırımcı",
+        "body": "Yerel işletmeleri destekleyin ve taahhütlerinizi takip edin.",
+        "short": "Yatırımcı"
+      },
+      "vortex_network": {
+        "title": "Ekip ağı",
+        "body": "Ait olduğunuz işletmelerde çalışın.",
+        "short": "Ağ"
+      },
+      "local_economy": {
+        "title": "Yerel hizmetler",
+        "body": "Doğrulanmış yerel işletmecilerden kamu hizmetleri, sağlık, eczane ve eğitim.",
+        "short": "Yerel"
+      },
+      "restaurant_team": {
+        "title": "Restoran ekibi",
+        "body": "Satış noktası, mutfak, zaman saati ve maaş bordroları.",
+        "short": "Restoran ekibi"
+      }
+    }
   }
 }

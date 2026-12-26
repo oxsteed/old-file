@@ -51601,5 +51601,163 @@
     "tools": {
       "manage": "도구 관리"
     }
+  },
+  "access": {
+    "title": "접근",
+    "kicker": "OxSteed",
+    "lead": "준비된 영역을 열거나, 시작한 작업을 마저 하거나, 몇 가지 정보가 더 필요한 영역에 신청하세요.",
+    "leadGuest": "로그인하면 이용할 수 있는 영역과 회원님의 이메일에 연결된 초대를 볼 수 있습니다.",
+    "settings": {
+      "identityNotVerified": "아직 본인 인증이 완료되지 않았습니다.",
+      "verifyIdentity": "본인 인증하기",
+      "badgeNote_one": "여기의 {{count}}는 계정 메뉴 배지에 표시되는 {{count}}와 같은 숫자입니다. 초안과 심사 중인 신청서는 아래에 표시되지만, 이 숫자에 포함되는 것은 심사자 요청이나 초대뿐입니다.",
+      "badgeNote_other": "여기의 {{count}}는 계정 메뉴 배지에 표시되는 {{count}}와 같은 숫자입니다. 초안과 심사 중인 신청서는 아래에 표시되지만, 이 숫자에 포함되는 것은 심사자 요청이나 초대뿐입니다.",
+      "attentionEmpty": "지금은 확인하실 내용이 없습니다.",
+      "almostReadyTitle": "거의 준비 완료",
+      "partialLoadError": "일부 접근 정보를 불러오지 못해 몇 개 섹션이 누락되었을 수 있습니다. 다시 시도해 주세요.",
+      "almostReadyLead": "승인되었지만, 사용하려면 설정 단계가 하나 남아 있습니다.",
+      "almostReadyBadge": "거의 준비 완료",
+      "whatNeeded": "필요한 단계: {{step}}.",
+      "ownershipHolds_one": "회원님은 사업체 {{count}}개를 소유하고 있습니다. 소유권으로 이 접근 권한이 유지되므로 신청이 필요 없습니다.",
+      "ownershipHolds_other": "회원님은 사업체 {{count}}개를 소유하고 있습니다. 소유권으로 이 접근 권한이 유지되므로 신청이 필요 없습니다.",
+      "approvedOn": "{{date}}에 승인됨. 설정이 완료되어 남은 항목이 없습니다.",
+      "viewInvitation": "초대 보기",
+      "nextStepOn": "{{step}} {{date}}에 시작됨.",
+      "nextStepDue": "{{step}} 마감일 {{date}}.",
+      "nextStep": {
+        "draft": "신청서를 계속 작성하세요.",
+        "needsInfo": "심사자가 요청한 정보를 보내세요.",
+        "invited": "이 초대를 수락하거나 거절하세요.",
+        "inReview": "심사 중입니다. 결정이 나면 이메일로 알려드리겠습니다."
+      }
+    },
+    "signIn": "로그인",
+    "createAccount": "계정 만들기",
+    "invitedKicker": "초대받으셨습니다",
+    "invitedLead": "이 초대는 {{email}}에 연결되어 있습니다. 이 영역을 바로 사용하실 수 있습니다.",
+    "invitedLeadPlain": "이 영역을 바로 사용하실 수 있습니다.",
+    "readyTitle": "사용 준비 완료",
+    "applyTitle": "접근 신청",
+    "badge": {
+      "ready": "사용 준비 완료",
+      "approved": "준비 완료",
+      "inReview": "심사 중",
+      "draft": "미완성",
+      "needsInfo": "정보 필요"
+    },
+    "reviewNote": "준비가 되면 이메일로 알려드리겠습니다.",
+    "action": {
+      "open": "열기",
+      "apply": "신청",
+      "continue": "계속",
+      "view": "보기",
+      "upgrade": "업그레이드",
+      "signIn": "로그인"
+    },
+    "emptyApply": "지금은 신청할 수 있는 항목이 더 없습니다.",
+    "emptyReady": "지금은 표시할 항목이 없습니다.",
+    "unavailable": "지금은 접근 정보를 불러올 수 없습니다. 잠시 후 다시 시도해 주세요.",
+    "retry": "다시 시도",
+    "loading": "접근 정보를 불러오는 중…",
+    "welcome": {
+      "kicker": "초대받으셨습니다",
+      "title": "{{name}}이(가) 준비되었습니다",
+      "lead": "환영합니다, {{firstName}}님. 신청 없이 이 영역으로 바로 이동하실 수 있습니다.",
+      "leadPlain": "환영합니다. 신청 없이 이 영역으로 바로 이동하실 수 있습니다.",
+      "enter": "{{name}} 들어가기",
+      "back": "접근"
+    },
+    "areas": {
+      "helper": {
+        "title": "헬퍼",
+        "body": "회원님의 기술을 제공하고, 근처 일자리를 맡아, 이미 잘하는 일로 수익을 올리세요.",
+        "short": "헬퍼"
+      },
+      "product_marketplace": {
+        "title": "상품 마켓플레이스",
+        "body": "채용 중이거나 직접 수행 중인 작업에 필요한 부품, 키트, 소모품입니다.",
+        "short": "마켓플레이스"
+      },
+      "media": {
+        "title": "미디어 및 크리에이터",
+        "body": "지역 이야기와 크리에이터를 공유하고 발견하세요.",
+        "short": "미디어"
+      },
+      "learn": {
+        "title": "학습",
+        "body": "강좌, 멘토, 인력 양성 프로그램입니다.",
+        "short": "학습"
+      },
+      "careers": {
+        "title": "채용",
+        "body": "근처에서 근무 교대나 정규직 일자리를 찾아보세요.",
+        "short": "채용"
+      },
+      "business_owner": {
+        "title": "사업자",
+        "body": "사업체를 등록하고, 고객을 관리하고, 일상 운영을 처리하세요.",
+        "short": "비즈니스"
+      },
+      "restaurant_owner": {
+        "title": "레스토랑 소유주",
+        "body": "레스토랑의 메뉴, 영업시간, 지점, 직원, 보고서입니다.",
+        "short": "레스토랑"
+      },
+      "local_delivery": {
+        "title": "지역 배달",
+        "body": "내 지역에서 주문을 배달하고 완료된 배달 건마다 수익을 올리세요.",
+        "short": "배달"
+      },
+      "consultant": {
+        "title": "컨설턴트",
+        "body": "지역 사업체와 수락한 고객에게 전문 지식을 공유하세요.",
+        "short": "컨설팅"
+      },
+      "tool_rental": {
+        "title": "장비 대여하기",
+        "body": "공구와 장비를 등록해 근처 사람들이 빌릴 수 있게 하세요.",
+        "short": "장비"
+      },
+      "logistics": {
+        "title": "물류",
+        "body": "배송을 계획하고, 함께 구매하고, 화물을 추적하세요.",
+        "short": "물류"
+      },
+      "franchise": {
+        "title": "프랜차이즈",
+        "body": "프랜차이즈를 살펴보고 운영하세요.",
+        "short": "프랜차이즈"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "고객에게 OxSteed Credit을 제공하세요.",
+        "short": "Credit"
+      },
+      "partner_affiliate": {
+        "title": "파트너",
+        "body": "사람들을 추천하고, 보상을 받고, 네트워크에 공급하세요.",
+        "short": "파트너"
+      },
+      "investor": {
+        "title": "투자자",
+        "body": "지역 사업체를 후원하고 약정 현황을 추적하세요.",
+        "short": "투자자"
+      },
+      "vortex_network": {
+        "title": "팀 네트워크",
+        "body": "소속된 사업체들을 오가며 일하세요.",
+        "short": "네트워크"
+      },
+      "local_economy": {
+        "title": "지역 서비스",
+        "body": "인증된 지역 운영자가 제공하는 공공요금, 의료, 약국, 교육 서비스입니다.",
+        "short": "지역"
+      },
+      "restaurant_team": {
+        "title": "레스토랑 팀",
+        "body": "POS, 주방, 출퇴근 기록, 급여 명세서입니다.",
+        "short": "레스토랑 팀"
+      }
+    }
   }
 }

@@ -51601,5 +51601,163 @@
     "tools": {
       "manage": "Gestisci strumenti"
     }
+  },
+  "access": {
+    "title": "Accesso",
+    "kicker": "OxSteed",
+    "lead": "Apri un'area pronta all'uso, completa ciò che hai iniziato o richiedi l'accesso a un'area che richiede qualche dettaglio in più.",
+    "leadGuest": "Accedi per vedere le aree che puoi utilizzare e gli inviti collegati alla tua email.",
+    "settings": {
+      "identityNotVerified": "Identità non ancora verificata.",
+      "verifyIdentity": "Verifica la tua identità",
+      "badgeNote_one": "Il numero {{count}} qui è lo stesso {{count}} sul badge nel menu del tuo account. Bozze e richieste in revisione sono elencate di seguito, ma solo una richiesta di un revisore o un invito conta ai fini di quel numero.",
+      "badgeNote_other": "Il numero {{count}} qui è lo stesso {{count}} sul badge nel menu del tuo account. Bozze e richieste in revisione sono elencate di seguito, ma solo una richiesta di un revisore o un invito conta ai fini di quel numero.",
+      "attentionEmpty": "Al momento non c'è nulla che richieda la tua attenzione.",
+      "almostReadyTitle": "Quasi pronto",
+      "partialLoadError": "Alcuni dettagli del tuo accesso non sono stati caricati, quindi alcune sezioni potrebbero mancare. Riprova.",
+      "almostReadyLead": "Approvato, ma manca un passaggio di configurazione prima di poterlo utilizzare.",
+      "almostReadyBadge": "Quasi pronto",
+      "whatNeeded": "Cosa serve: {{step}}.",
+      "ownershipHolds_one": "Possiedi {{count}} attività. La proprietà garantisce questo accesso, nessuna richiesta necessaria.",
+      "ownershipHolds_other": "Possiedi {{count}} attività. La proprietà garantisce questo accesso, nessuna richiesta necessaria.",
+      "approvedOn": "Approvato il {{date}}. Configurazione completata, nulla in sospeso.",
+      "viewInvitation": "Visualizza invito",
+      "nextStepOn": "{{step}} Iniziato il {{date}}.",
+      "nextStepDue": "{{step}} Scadenza {{date}}.",
+      "nextStep": {
+        "draft": "Continua la tua richiesta.",
+        "needsInfo": "Invia ciò che il revisore ha richiesto.",
+        "invited": "Accetta o rifiuta questo invito.",
+        "inReview": "In revisione. Ti invieremo un'email quando ci sarà una decisione."
+      }
+    },
+    "signIn": "Accedi",
+    "createAccount": "Crea un account",
+    "invitedKicker": "Sei stato invitato",
+    "invitedLead": "Questo invito è collegato a {{email}}. Puoi iniziare subito a usare quest'area.",
+    "invitedLeadPlain": "Puoi iniziare subito a usare quest'area.",
+    "readyTitle": "Pronto all'uso",
+    "applyTitle": "Richiedi l'accesso",
+    "badge": {
+      "ready": "Pronto all'uso",
+      "approved": "Pronto",
+      "inReview": "In revisione",
+      "draft": "Non completato",
+      "needsInfo": "Servono dettagli"
+    },
+    "reviewNote": "Ti invieremo un'email quando sarà pronto.",
+    "action": {
+      "open": "Apri",
+      "apply": "Richiedi",
+      "continue": "Continua",
+      "view": "Visualizza",
+      "upgrade": "Passa a un piano superiore",
+      "signIn": "Accedi"
+    },
+    "emptyApply": "Al momento non c'è altro per cui fare richiesta.",
+    "emptyReady": "Al momento non c'è nulla qui.",
+    "unavailable": "Non siamo riusciti a caricare il tuo accesso in questo momento. Riprova tra poco.",
+    "retry": "Riprova",
+    "loading": "Caricamento del tuo accesso…",
+    "welcome": {
+      "kicker": "Sei stato invitato",
+      "title": "{{name}} è pronto per te",
+      "lead": "Benvenuto, {{firstName}}. Puoi andare direttamente in quest'area, senza bisogno di richiesta.",
+      "leadPlain": "Benvenuto. Puoi andare direttamente in quest'area, senza bisogno di richiesta.",
+      "enter": "Entra in {{name}}",
+      "back": "Accesso"
+    },
+    "areas": {
+      "helper": {
+        "title": "Aiutante",
+        "body": "Offri le tue competenze, accetta lavori nelle vicinanze e fatti pagare per lavori che sai già fare.",
+        "short": "Aiutante"
+      },
+      "product_marketplace": {
+        "title": "Marketplace di prodotti",
+        "body": "Ricambi, kit e forniture per i lavori che stai commissionando o svolgendo.",
+        "short": "Marketplace"
+      },
+      "media": {
+        "title": "Media e creatori",
+        "body": "Condividi e scopri storie e creatori locali.",
+        "short": "Media"
+      },
+      "learn": {
+        "title": "Impara",
+        "body": "Corsi, mentori e programmi di formazione professionale.",
+        "short": "Impara"
+      },
+      "careers": {
+        "title": "Carriere",
+        "body": "Trova un turno o un ruolo a tempo pieno vicino a te.",
+        "short": "Carriere"
+      },
+      "business_owner": {
+        "title": "Titolare di attività",
+        "body": "Inserisci la tua attività, gestisci i clienti e le operazioni quotidiane.",
+        "short": "Attività"
+      },
+      "restaurant_owner": {
+        "title": "Titolare di ristorante",
+        "body": "Menu, orari, sedi, personale e report per il tuo ristorante.",
+        "short": "Ristorante"
+      },
+      "local_delivery": {
+        "title": "Consegna locale",
+        "body": "Consegna ordini nella tua zona e fatti pagare per le consegne completate.",
+        "short": "Consegna"
+      },
+      "consultant": {
+        "title": "Consulente",
+        "body": "Condividi la tua esperienza con attività locali e clienti accettati.",
+        "short": "Consulenza"
+      },
+      "tool_rental": {
+        "title": "Noleggia attrezzature",
+        "body": "Metti a noleggio i tuoi attrezzi e le tue attrezzature per le persone nelle vicinanze.",
+        "short": "Attrezzature"
+      },
+      "logistics": {
+        "title": "Logistica",
+        "body": "Pianifica spedizioni, acquista insieme e monitora le merci.",
+        "short": "Logistica"
+      },
+      "franchise": {
+        "title": "Franchising",
+        "body": "Esplora e gestisci un franchising.",
+        "short": "Franchising"
+      },
+      "oxsteed_credit": {
+        "title": "OxSteed Credit",
+        "body": "Offri OxSteed Credit ai tuoi clienti.",
+        "short": "Credito"
+      },
+      "partner_affiliate": {
+        "title": "Partner",
+        "body": "Invita persone, guadagna premi e rifornisci la rete.",
+        "short": "Partner"
+      },
+      "investor": {
+        "title": "Investitore",
+        "body": "Sostieni le attività locali e tieni traccia dei tuoi impegni.",
+        "short": "Investitore"
+      },
+      "vortex_network": {
+        "title": "Rete del team",
+        "body": "Lavora tra le attività di cui fai parte.",
+        "short": "Rete"
+      },
+      "local_economy": {
+        "title": "Servizi locali",
+        "body": "Utenze, salute, farmacia e istruzione da operatori locali verificati.",
+        "short": "Locale"
+      },
+      "restaurant_team": {
+        "title": "Team del ristorante",
+        "body": "Punto vendita, cucina, timbratura e buste paga.",
+        "short": "Team del ristorante"
+      }
+    }
   }
 }
