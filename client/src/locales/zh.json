@@ -59681,5 +59681,29 @@
     "loadFailed": "加载审计日志失败。",
     "emptyPrompt": "输入商家 ID 或餐厅 ID 以查看其审计日志。",
     "empty": "没有符合这些筛选条件的审计记录。"
+  },
+  "quickFranchise": {
+    "country": "国家（2 位字母代码）",
+    "email": "电子邮箱",
+    "firstName": "名",
+    "lastName": "姓",
+    "lead": "还没准备好提交完整申请？发送您的意向，加盟团队将与您跟进。",
+    "note": "这仅记录您的意向。在进行任何区域审核之前，仍需填写下方的完整申请。",
+    "open": "表达意向",
+    "send": "发送我的意向",
+    "sent": "谢谢！您的意向已发送。",
+    "title": "表达意向"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "无法加载审核备注。",
+    "invalidFilter": "某个活动筛选条件无效。请清除或更新筛选条件。",
+    "joinFailed": "无法确认您的承诺。请重试。",
+    "joinInvalid": "请输入正整数数量；如提供国家代码，请输入两位字母代码。",
+    "depositRate": "每单位押金（{{rate}}）",
+    "amountInvalid": "请输入有效的非负 USD 金额，最多两位小数。",
+    "depositInvalid": "请输入 0 到 1 之间的押金比例。",
+    "depositFraction": "请输入 0 到 1 之间的小数（例如，0.30 表示 30%）。",
+    "pricingUnknown": "部分当前价格未返回。请保持这些字段不变，以保留已保存的金额。",
+    "searchPartial": "正在搜索 {{total}} 个活动中的前 {{searched}} 个。请缩小车道或状态范围，以更精确地搜索。"
   }
 }

@@ -59680,5 +59680,29 @@
     "loadFailed": "Imeshindwa kupakia njia ya ukaguzi.",
     "emptyPrompt": "Ingiza kitambulisho cha biashara au kitambulisho cha mgahawa ili kusoma njia yake ya ukaguzi.",
     "empty": "Hakuna maingizo ya ukaguzi yanayolingana na vichujio hivi."
+  },
+  "quickFranchise": {
+    "country": "Nchi (msimbo wa herufi 2)",
+    "email": "Barua pepe",
+    "firstName": "Jina la kwanza",
+    "lastName": "Jina la mwisho",
+    "lead": "Bado hujawa tayari kwa ombi kamili? Tuma nia yako na timu ya frankisi itawasiliana nawe.",
+    "note": "Hii inarekodi nia yako tu. Ombi kamili lililo hapa chini bado linahitajika kabla ya ukaguzi wowote wa eneo.",
+    "open": "Onyesha nia",
+    "send": "Tuma nia yangu",
+    "sent": "Asante! Nia yako imetumwa.",
+    "title": "Onyesha nia"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Dokezo la ukaguzi halikuweza kupakiwa.",
+    "invalidFilter": "Kichujio kimoja cha kampeni si sahihi. Futa au sasisha vichujio.",
+    "joinFailed": "Haikuweza kuthibitisha ahadi yako. Tafadhali jaribu tena.",
+    "joinInvalid": "Ingiza kiasi chanya cha nambari nzima na msimbo wa nchi wa herufi mbili ikiwa umetolewa.",
+    "depositRate": "Amana kwa kila kitengo ({{rate}})",
+    "amountInvalid": "Ingiza kiasi halali cha USD kisicho hasi chenye hadi sehemu mbili za desimali.",
+    "depositInvalid": "Ingiza sehemu ya amana kati ya 0 na 1.",
+    "depositFraction": "Ingiza sehemu kutoka 0 hadi 1 (kwa mfano, 0.30 inamaanisha 30%).",
+    "pricingUnknown": "Baadhi ya bei za sasa hazikurudishwa. Acha sehemu hizo bila kubadilika ili kuhifadhi kiasi kilichohifadhiwa.",
+    "searchPartial": "Inatafuta kampeni {{searched}} za kwanza kati ya {{total}}. Punguza njia au hali ili kutafuta kwa usahihi zaidi."
   }
 }

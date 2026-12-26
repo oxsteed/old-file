@@ -59705,5 +59705,29 @@
     "loadFailed": "Der Audit-Trail konnte nicht geladen werden.",
     "emptyPrompt": "Geben Sie eine Unternehmens-ID oder eine Restaurant-ID ein, um den zugehörigen Audit-Trail zu lesen.",
     "empty": "Keine Audit-Einträge entsprechen diesen Filtern."
+  },
+  "quickFranchise": {
+    "country": "Land (2-stelliger Code)",
+    "email": "E-Mail",
+    "firstName": "Vorname",
+    "lastName": "Nachname",
+    "lead": "Noch nicht bereit für die vollständige Bewerbung? Übermitteln Sie Ihr Interesse, und das Franchise-Team meldet sich bei Ihnen.",
+    "note": "Dies erfasst nur Ihr Interesse. Die vollständige Bewerbung unten ist weiterhin erforderlich, bevor eine Gebietsprüfung stattfindet.",
+    "open": "Interesse bekunden",
+    "send": "Mein Interesse senden",
+    "sent": "Danke! Ihr Interesse wurde gesendet.",
+    "title": "Interesse bekunden"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Die Prüfnotiz konnte nicht geladen werden.",
+    "invalidFilter": "Ein Kampagnenfilter ist ungültig. Löschen oder aktualisieren Sie die Filter.",
+    "joinFailed": "Ihre Zusage konnte nicht bestätigt werden. Bitte versuchen Sie es erneut.",
+    "joinInvalid": "Geben Sie eine positive ganze Menge und, falls angegeben, einen zweistelligen Ländercode ein.",
+    "depositRate": "Anzahlung pro Einheit ({{rate}})",
+    "amountInvalid": "Geben Sie einen gültigen, nicht negativen USD-Betrag mit bis zu zwei Dezimalstellen ein.",
+    "depositInvalid": "Geben Sie einen Anzahlungsanteil zwischen 0 und 1 ein.",
+    "depositFraction": "Geben Sie einen Anteil von 0 bis 1 ein (zum Beispiel bedeutet 0.30 30 %).",
+    "pricingUnknown": "Einige aktuelle Preise wurden nicht zurückgegeben. Lassen Sie diese Felder unverändert, um die gespeicherten Beträge zu behalten.",
+    "searchPartial": "Es werden die ersten {{searched}} von {{total}} Kampagnen durchsucht. Schränken Sie die Route oder den Status ein, um genauer zu suchen."
   }
 }

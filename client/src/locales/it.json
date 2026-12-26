@@ -59681,5 +59681,29 @@
     "loadFailed": "Impossibile caricare il registro di audit.",
     "emptyPrompt": "Inserisci un ID attività o un ID ristorante per leggerne il registro di audit.",
     "empty": "Nessuna voce di audit corrisponde a questi filtri."
+  },
+  "quickFranchise": {
+    "country": "Paese (codice a 2 lettere)",
+    "email": "Email",
+    "firstName": "Nome",
+    "lastName": "Cognome",
+    "lead": "Non sei pronto per la candidatura completa? Invia il tuo interesse e il team franchising ti ricontatterà.",
+    "note": "Questo registra solo il tuo interesse. La candidatura completa qui sotto è comunque necessaria prima di qualsiasi valutazione del territorio.",
+    "open": "Esprimi interesse",
+    "send": "Invia il mio interesse",
+    "sent": "Grazie! Il tuo interesse è stato inviato.",
+    "title": "Esprimi interesse"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Impossibile caricare la nota di revisione.",
+    "invalidFilter": "Un filtro della campagna non è valido. Cancella o aggiorna i filtri.",
+    "joinFailed": "Impossibile confermare il tuo impegno. Riprova.",
+    "joinInvalid": "Inserisci una quantità intera positiva e un codice paese a due lettere, se fornito.",
+    "depositRate": "Deposito per unità ({{rate}})",
+    "amountInvalid": "Inserisci un importo USD valido e non negativo, con al massimo due cifre decimali.",
+    "depositInvalid": "Inserisci una frazione di deposito compresa tra 0 e 1.",
+    "depositFraction": "Inserisci una frazione da 0 a 1 (ad esempio, 0.30 significa 30%).",
+    "pricingUnknown": "Alcuni prezzi attuali non sono stati restituiti. Lascia quei campi invariati per mantenere gli importi salvati.",
+    "searchPartial": "Ricerca tra le prime {{searched}} di {{total}} campagne. Restringi la corsia o lo stato per cercare con maggiore precisione."
   }
 }

@@ -59706,5 +59706,29 @@
     "loadFailed": "Gagal memuat jejak audit.",
     "emptyPrompt": "Masukkan ID bisnis atau ID restoran untuk membaca jejak auditnya.",
     "empty": "Tidak ada entri audit yang cocok dengan filter ini."
+  },
+  "quickFranchise": {
+    "country": "Negara (kode 2 huruf)",
+    "email": "Email",
+    "firstName": "Nama depan",
+    "lastName": "Nama belakang",
+    "lead": "Belum siap untuk aplikasi lengkap? Kirimkan minat Anda dan tim franchise akan menindaklanjutinya.",
+    "note": "Ini hanya mencatat minat Anda. Aplikasi lengkap di bawah ini tetap diperlukan sebelum peninjauan wilayah apa pun.",
+    "open": "Nyatakan minat",
+    "send": "Kirim minat saya",
+    "sent": "Terima kasih! Minat Anda telah terkirim.",
+    "title": "Nyatakan minat"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Catatan peninjauan tidak dapat dimuat.",
+    "invalidFilter": "Filter kampanye tidak valid. Hapus atau perbarui filter.",
+    "joinFailed": "Tidak dapat mengonfirmasi komitmen Anda. Silakan coba lagi.",
+    "joinInvalid": "Masukkan jumlah bulat positif dan kode negara dua huruf jika diisi.",
+    "depositRate": "Jumlah deposit per unit ({{rate}})",
+    "amountInvalid": "Masukkan jumlah USD valid yang tidak negatif dengan maksimal dua angka desimal.",
+    "depositInvalid": "Masukkan pecahan deposit antara 0 dan 1.",
+    "depositFraction": "Masukkan pecahan dari 0 hingga 1 (misalnya, 0.30 berarti 30%).",
+    "pricingUnknown": "Sebagian harga saat ini tidak dikembalikan. Biarkan bidang tersebut tidak berubah untuk mempertahankan jumlah yang tersimpan.",
+    "searchPartial": "Mencari {{searched}} kampanye pertama dari {{total}} kampanye. Persempit jalur atau status untuk mencari lebih tepat."
   }
 }

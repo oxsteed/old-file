@@ -59706,5 +59706,29 @@
     "loadFailed": "Denetim kaydı yüklenemedi.",
     "emptyPrompt": "Denetim kaydını okumak için bir işletme kimliği veya bir restoran kimliği girin.",
     "empty": "Bu filtrelerle eşleşen denetim kaydı yok."
+  },
+  "quickFranchise": {
+    "country": "Ülke (2 harfli kod)",
+    "email": "E-posta",
+    "firstName": "Ad",
+    "lastName": "Soyad",
+    "lead": "Tam başvuruya hazır değil misiniz? İlginizi gönderin, franchise ekibi sizinle iletişime geçsin.",
+    "note": "Bu yalnızca ilginizi kaydeder. Herhangi bir bölge incelemesinden önce aşağıdaki tam başvuru hâlâ gereklidir.",
+    "open": "İlgi bildir",
+    "send": "İlgimi gönder",
+    "sent": "Teşekkürler! İlginiz gönderildi.",
+    "title": "İlgi bildir"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "İnceleme notu yüklenemedi.",
+    "invalidFilter": "Bir kampanya filtresi geçersiz. Filtreleri temizleyin veya güncelleyin.",
+    "joinFailed": "Taahhüdünüz onaylanamadı. Lütfen tekrar deneyin.",
+    "joinInvalid": "Pozitif bir tam sayı miktar ve verilmişse iki harfli bir ülke kodu girin.",
+    "depositRate": "Birim başına depozito ({{rate}})",
+    "amountInvalid": "En fazla iki ondalık basamaklı, geçerli, negatif olmayan bir USD tutarı girin.",
+    "depositInvalid": "0 ile 1 arasında bir depozito oranı girin.",
+    "depositFraction": "0 ile 1 arasında bir oran girin (örneğin, 0.30 %30 anlamına gelir).",
+    "pricingUnknown": "Bazı güncel fiyatlar döndürülmedi. Kayıtlı tutarları korumak için bu alanları değiştirmeden bırakın.",
+    "searchPartial": "{{total}} kampanyanın ilk {{searched}} tanesi aranıyor. Daha hassas arama için hattı veya durumu daraltın."
   }
 }

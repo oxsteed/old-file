@@ -59681,5 +59681,29 @@
     "loadFailed": "Không tải được nhật ký kiểm toán.",
     "emptyPrompt": "Nhập mã doanh nghiệp hoặc mã nhà hàng để đọc nhật ký kiểm toán của nó.",
     "empty": "Không có mục kiểm toán nào khớp với các bộ lọc này."
+  },
+  "quickFranchise": {
+    "country": "Quốc gia (mã 2 ký tự)",
+    "email": "Email",
+    "firstName": "Tên",
+    "lastName": "Họ",
+    "lead": "Chưa sẵn sàng cho đơn đăng ký đầy đủ? Hãy gửi sự quan tâm của bạn và đội ngũ nhượng quyền sẽ liên hệ lại.",
+    "note": "Thao tác này chỉ ghi lại sự quan tâm của bạn. Đơn đăng ký đầy đủ bên dưới vẫn cần thiết trước khi xét duyệt khu vực.",
+    "open": "Bày tỏ quan tâm",
+    "send": "Gửi sự quan tâm của tôi",
+    "sent": "Cảm ơn! Sự quan tâm của bạn đã được gửi.",
+    "title": "Bày tỏ quan tâm"
+  },
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Không thể tải ghi chú xem xét.",
+    "invalidFilter": "Một bộ lọc chiến dịch không hợp lệ. Hãy xóa hoặc cập nhật các bộ lọc.",
+    "joinFailed": "Không thể xác nhận cam kết của bạn. Vui lòng thử lại.",
+    "joinInvalid": "Nhập số lượng nguyên dương và mã quốc gia gồm hai ký tự nếu có cung cấp.",
+    "depositRate": "Tiền đặt cọc mỗi đơn vị ({{rate}})",
+    "amountInvalid": "Nhập số tiền USD hợp lệ, không âm, tối đa hai chữ số thập phân.",
+    "depositInvalid": "Nhập tỷ lệ đặt cọc từ 0 đến 1.",
+    "depositFraction": "Nhập một phân số từ 0 đến 1 (ví dụ: 0.30 nghĩa là 30%).",
+    "pricingUnknown": "Một số giá hiện tại không được trả về. Giữ nguyên các trường đó để bảo toàn số tiền đã lưu.",
+    "searchPartial": "Đang tìm trong {{searched}} chiến dịch đầu tiên trong tổng số {{total}}. Thu hẹp làn đường hoặc trạng thái để tìm chính xác hơn."
   }
 }
