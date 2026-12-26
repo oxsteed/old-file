@@ -23464,6 +23464,18 @@
     "proposedByOxsteed": "Propuesta por OxSteed"
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Aprobación de revendedor",
+      "reviewScope": "Las reglas y rutas son informativas, no aprobaciones. Los recuentos de la cola reflejan el ámbito de envíos autorizado actualmente.",
+      "visibleQueue": "Envíos visibles en estados de revisión",
+      "unknownRisk": "Rutas con riesgo desconocido",
+      "adminScope": "Acceso administrativo de lectura a toda la plataforma",
+      "hidden": "No visible",
+      "purchasable": "Se puede comprar",
+      "notPurchasable": "No se puede comprar",
+      "previewCount": "Mostrando {{shown}} de {{total}} registros",
+      "viewAll": "Ver todo"
+    },
     "fulfillment": {
       "viewAllocation": "Ver asignación",
       "activeReceipts": "Recepciones activas",
@@ -25806,6 +25818,11 @@
       "raised_note": "Vencimiento de fondos incumplido; elevado para resolución del personal. La campaña no avanzó."
     },
     "staff": {
+      "actionRecorded": "Acción registrada.",
+      "loadedRecords": "{{count}} registros cargados",
+      "exceptions": "Excepciones de revisión",
+      "reconciliation": "Conciliación de pagos",
+      "quoteHistory": "Versiones de cotización de este registro",
       "title": "Operaciones logísticas",
       "quoteEditor": "Preparar cotización",
       "subject": "Pedido o participación",
@@ -59411,5 +59428,15 @@
     "searchTitle": "Buscar títulos de productos",
     "listingCount": "{{count}} anuncios aprobados",
     "shipmentCount": "{{count}} envíos"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Usar un código de autenticación",
+    "useBackup": "Usar un código de respaldo",
+    "passwordPrompt": "Inicia sesión con la contraseña de tu cuenta OxSteed vinculada.",
+    "identityPrompt": "Usa el nombre interno y la clave de seguridad que te asignaron.",
+    "additionalVerification": "2FA si es necesaria",
+    "enterPassword": "Introducir contraseña",
+    "verifyIdentity": "Verificar identidad de acceso",
+    "steps": "Pasos de inicio de sesión"
   }
 }
