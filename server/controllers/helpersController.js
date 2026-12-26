@@ -158,7 +158,7 @@ function publicHelperStandingPredicate(alias = 'u') {
 async function fetchOpenRestaurantsNear(lat, lng, radiusMiles, now = new Date()) {
   const { rows } = await pool.query(
     `SELECT fr.id, fr.display_name, fr.cuisine_tags, fr.logo_url, fr.cover_photo_url,
-            fr.address_city, fr.address_state, fr.avg_rating, fr.rating_count,
+            fr.address_city, fr.address_state, fr.avg_rating, fr.rating_count, fr.currency_code,
             fr.status, fr.accepts_online_orders,
             fr.operating_hours, fr.timezone, fr.temporarily_closed_until,
             fr.is_accepting_orders_now, ${onlineChannelPausesSql('fr')}
@@ -213,7 +213,9 @@ async function fetchOpenRestaurantsNear(lat, lng, radiusMiles, now = new Date())
       licenses:         [],
       insurance:        [],
       topServices:      [],
-      startingPrice:    0,
+      startingPrice:     0,
+      startingPriceExact:null, // No menu price is selected for a restaurant discovery card.
+      currencyCode:      r.currency_code || null,
       startingPriceUnit:'flat',
       responseTime:     '',
       responseMinutes:  0,
@@ -438,7 +440,7 @@ async function listHelpers(req, res, next) {
          hp.profile_photo_url,
          hp.service_city, hp.service_state, hp.service_radius_miles,
          hp.service_lat, hp.service_lng,
-         hp.hourly_rate_min, hp.flat_rate_available,
+         hp.hourly_rate_min, hp.hourly_rate_min::text AS starting_price_exact, hp.currency_code, hp.flat_rate_available,
          hp.avg_rating, hp.total_reviews, hp.completed_jobs_count,
          hp.response_time_hours,
          hp.is_identity_verified, hp.is_background_checked,
@@ -468,6 +470,7 @@ async function listHelpers(req, res, next) {
 
     // Skills + categories for the fetched helpers
     const helperIds = helpers.map((h) => h.id);
+    const helperCurrencyById = new Map(helpers.map((h) => [h.id, h.currency_code || null]));
     const { rows: skillRows } = await pool.query(
       `SELECT hs.user_id, hs.skill_name, c.name AS category_name
        FROM helper_skills hs
@@ -507,21 +510,21 @@ async function listHelpers(req, res, next) {
     const topServicesByUser = {};
     if (helperIds.length > 0) {
       const { rows: legacySvcRows } = await pool.query(
-        `SELECT user_id, name, price, price_unit, sort_order, id
+        `SELECT user_id, name, price, price::text AS price_exact, price_unit, sort_order, id
          FROM helper_services
          WHERE user_id = ANY($1) AND is_active = TRUE AND COALESCE(is_legacy, FALSE) = FALSE
          ORDER BY user_id, sort_order NULLS LAST, id`,
         [helperIds],
       );
       const { rows: bizSvcRows } = await pool.query(
-        `SELECT b.user_id, bs.name, bs.price, bs.price_unit, bs.sort_order, bs.id
+        `SELECT b.user_id, bs.name, bs.price, bs.price::text AS price_exact, b.currency_code AS service_currency_code, bs.price_unit, bs.sort_order, bs.id
          FROM business_services bs
          JOIN businesses b ON b.id = bs.business_id AND b.is_active = TRUE
          WHERE b.user_id = ANY($1) AND bs.is_active = TRUE
          ORDER BY b.user_id, bs.sort_order, bs.id`,
         [helperIds],
       );
-      const addSvcRow = (uid, row) => {
+      const addSvcRow = (uid, row, currencyCode) => {
         if (!row?.name || !String(row.name).trim()) return;
         const list = (topServicesByUser[uid] ||= []);
         if (list.length >= 4) return;
@@ -532,11 +535,16 @@ async function listHelpers(req, res, next) {
         list.push({
           name: n,
           price,
+          // Additive exact major-unit value; legacy numeric price is unchanged.
+          priceExact: row.price_exact ?? null,
+          currencyCode: currencyCode || null,
           priceUnit: sanitizeServicePriceUnit(row.price_unit),
         });
       };
-      for (const r of legacySvcRows) addSvcRow(r.user_id, r);
-      for (const r of bizSvcRows) addSvcRow(r.user_id, r);
+      // Service prices belong to their source profile/business, not the
+      // directory card's displayed identity or its primary business.
+      for (const r of legacySvcRows) addSvcRow(r.user_id, r, helperCurrencyById.get(r.user_id));
+      for (const r of bizSvcRows) addSvcRow(r.user_id, r, r.service_currency_code);
     }
 
     // Note: Category & Skills filtering now done server-side in the main query (above)
@@ -563,7 +571,9 @@ async function listHelpers(req, res, next) {
         licenses:         parseJsonList(h.license_details),
         insurance:        parseJsonList(h.insurance_details),
         topServices:      topServicesByUser[h.id] ? [...topServicesByUser[h.id]] : [],
-        startingPrice:    h.hourly_rate_min ? parseFloat(h.hourly_rate_min) : 0,
+        startingPrice:     h.hourly_rate_min ? parseFloat(h.hourly_rate_min) : 0,
+        startingPriceExact:h.starting_price_exact ?? null,
+        currencyCode:      h.currency_code || null,
         startingPriceUnit:h.flat_rate_available ? 'flat' : 'hour',
         responseTime:     formatResponseTime(responseHours),
         responseMinutes,
@@ -646,7 +656,7 @@ async function listHelpers(req, res, next) {
       // verification badge from the businesses row itself (per migration 214).
       const { rows: bizRows } = await pool.query(
         `SELECT
-           b.id, b.business_name, b.business_type, b.industry_category, b.business_mode,
+           b.id, b.business_name, b.business_type, b.industry_category, b.business_mode, b.currency_code,
            b.profile_headline AS tagline,
            b.description       AS about,
            b.logo_url          AS profile_photo_url,
@@ -701,10 +711,11 @@ async function listHelpers(req, res, next) {
       }
 
       const bizIds = bizRows.map((r) => r.id);
+      const businessCurrencyById = new Map(bizRows.map((row) => [row.id, row.currency_code || null]));
       const servicesByBusinessId = {};
       if (bizIds.length > 0) {
         const { rows: bsRows } = await pool.query(
-          `SELECT business_id, name, price, price_unit FROM business_services
+          `SELECT business_id, name, price, price::text AS price_exact, price_unit FROM business_services
            WHERE business_id = ANY($1) AND is_active = TRUE
            ORDER BY business_id, sort_order, id`,
           [bizIds],
@@ -718,6 +729,8 @@ async function listHelpers(req, res, next) {
           list.push({
             name: String(row.name).trim(),
             price,
+            priceExact: row.price_exact ?? null,
+            currencyCode: businessCurrencyById.get(row.business_id) || null,
             priceUnit: sanitizeServicePriceUnit(row.price_unit),
           });
         }
@@ -741,7 +754,9 @@ async function listHelpers(req, res, next) {
         licenses:         [],
         insurance:        [],
         topServices:      servicesByBusinessId[b.id] ? [...servicesByBusinessId[b.id]] : [],
-        startingPrice:    0,
+        startingPrice:     0,
+        startingPriceExact:null, // A business card has no separately stored starting rate.
+        currencyCode:      b.currency_code || null,
         startingPriceUnit:'hour',
         responseTime:     'Varies',
         responseMinutes:  480,
