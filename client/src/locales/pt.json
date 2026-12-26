@@ -55603,5 +55603,97 @@
       "approvedToast": "Transferência de propriedade concluída.",
       "rejectedToast": "Transferência de propriedade rejeitada."
     }
+  },
+  "affiliateQueues": {
+    "title": "Filas de afiliados",
+    "subtitle": "Solicitações de correção, disputas de extrato e escalações de fornecedores em um só lugar. As decisões notificam o solicitante.",
+    "empty": "Nada por aqui.",
+    "loadFailed": "Não foi possível carregar a fila.",
+    "actionFailed": "A ação falhou.",
+    "decidedNotice": "Decisão registrada e o solicitante notificado.",
+    "resolvedNotice": "Resolvido e quem abriu foi notificado.",
+    "notePlaceholder": "Nota da decisão (opcional, máx. 500 caracteres)",
+    "approve": "Aprovar",
+    "decline": "Recusar",
+    "resolve": "Resolver",
+    "release": "Liberar",
+    "void": "Anular",
+    "noteRequired": "É necessária uma nota de decisão para liberar ou anular uma comissão retida.",
+    "confirmTitle": "Confirmar decisão",
+    "confirmBody": "Registrar esta decisão?",
+    "tab": {
+      "corrections": "Correções",
+      "disputes": "Disputas",
+      "escalations": "Escalações",
+      "held": "Comissões retidas"
+    },
+    "filter": {
+      "all": "Todos"
+    },
+    "status": {
+      "pending": "Pendente",
+      "open": "Aberto",
+      "approved": "Aprovado",
+      "declined": "Recusado",
+      "resolved": "Resolvido",
+      "disputed": "Retido para revisão",
+      "released": "Liberado",
+      "voided": "Anulado"
+    },
+    "field": {
+      "referred": "Indicado",
+      "action": "Ação",
+      "reason": "Motivo",
+      "payout": "Repasse",
+      "order": "Pedido",
+      "raisedBy": "Aberto por",
+      "commission": "Comissão",
+      "partner": "Parceiro"
+    },
+    "action": {
+      "reverse": "Reverter",
+      "reassign": "Reatribuir"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "Modelos de funções da equipe",
+    "help": "Salve funções de empresa reutilizáveis e substituições de permissão. Somente o proprietário da empresa pode aplicar um modelo. As atribuições de local permanecem separadas.",
+    "edit": "Editor de modelo",
+    "select": "Modelo salvo",
+    "new": "Novo modelo",
+    "name": "Nome do modelo",
+    "role": "Função base da empresa",
+    "permissions": "Substituições de permissão",
+    "codes": "Os códigos de permissão identificam os controles exatos usados pelo servidor. A opção Herdar usa os padrões da função selecionada.",
+    "default": "Herdar padrão da função",
+    "allow": "Permitir",
+    "deny": "Negar",
+    "create": "Salvar como novo modelo",
+    "update": "Atualizar modelo selecionado",
+    "delete": "Excluir modelo selecionado",
+    "applyTitle": "Aplicar a um membro da equipe",
+    "savedOnly": "A prévia e a aplicação usam o modelo salvo. Salve primeiro as alterações do editor.",
+    "member": "Membro da equipe",
+    "chooseMember": "Escolha um membro",
+    "preview": "Visualizar alterações de permissão",
+    "replace": "Aplicar substitui a função de empresa do membro e todas as substituições de permissão. Revise as permissões efetivas antes de confirmar.",
+    "added": "Permissões adicionadas",
+    "removed": "Permissões removidas",
+    "effective": "Permissões efetivas após a aplicação",
+    "none": "Nenhuma",
+    "reason": "Motivo desta alteração",
+    "confirm": "Revisei as alterações e autorizo a substituição da função e das substituições deste membro.",
+    "apply": "Confirmar e aplicar modelo",
+    "history": "Histórico de aplicações",
+    "reload": "Recarregar modelos",
+    "reloadHelp": "Recarregar substitui a lista de modelos e a prévia. Seu rascunho no editor permanece até você escolher outro modelo.",
+    "loadError": "Não foi possível carregar os modelos de função. É necessário acesso de proprietário.",
+    "saveError": "Não foi possível salvar ou aplicar. Verifique os campos e seu acesso atual de proprietário.",
+    "conflict": "O membro, as permissões ou o modelo mudaram. Recarregue a equipe e visualize suas permissões atuais antes de confirmar.",
+    "saved": "Modelos de funções da equipe atualizados.",
+    "employee": "Funcionário",
+    "support_agent": "Agente de suporte",
+    "representative": "Representante",
+    "manager": "Gerente"
   }
 }

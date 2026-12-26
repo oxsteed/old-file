@@ -55603,5 +55603,97 @@
       "approvedToast": "소유권 이전이 완료되었습니다.",
       "rejectedToast": "소유권 이전이 거절되었습니다."
     }
+  },
+  "affiliateQueues": {
+    "title": "제휴 대기열",
+    "subtitle": "정정 요청, 명세서 분쟁, 공급업체 에스컬레이션을 한곳에서 처리합니다. 결정 사항은 요청자에게 알림이 전송됩니다.",
+    "empty": "표시할 항목이 없습니다.",
+    "loadFailed": "대기열을 불러올 수 없습니다.",
+    "actionFailed": "작업에 실패했습니다.",
+    "decidedNotice": "결정이 기록되었고 요청자에게 알림이 전송되었습니다.",
+    "resolvedNotice": "해결되었고 제기자에게 알림이 전송되었습니다.",
+    "notePlaceholder": "결정 메모 (선택 사항, 최대 500자)",
+    "approve": "승인",
+    "decline": "거절",
+    "resolve": "해결",
+    "release": "해제",
+    "void": "무효화",
+    "noteRequired": "보류된 커미션을 해제하거나 무효화하려면 결정 메모가 필요합니다.",
+    "confirmTitle": "결정 확인",
+    "confirmBody": "이 결정을 기록하시겠습니까?",
+    "tab": {
+      "corrections": "정정",
+      "disputes": "분쟁",
+      "escalations": "에스컬레이션",
+      "held": "보류된 커미션"
+    },
+    "filter": {
+      "all": "전체"
+    },
+    "status": {
+      "pending": "대기 중",
+      "open": "열림",
+      "approved": "승인됨",
+      "declined": "거절됨",
+      "resolved": "해결됨",
+      "disputed": "검토를 위해 보류됨",
+      "released": "해제됨",
+      "voided": "무효화됨"
+    },
+    "field": {
+      "referred": "추천",
+      "action": "작업",
+      "reason": "사유",
+      "payout": "지급",
+      "order": "주문",
+      "raisedBy": "제기자",
+      "commission": "커미션",
+      "partner": "파트너"
+    },
+    "action": {
+      "reverse": "되돌리기",
+      "reassign": "재배정"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "팀 역할 템플릿",
+    "help": "재사용 가능한 비즈니스 역할과 권한 재정의를 저장합니다. 템플릿은 비즈니스 소유자만 적용할 수 있습니다. 위치 배정은 별도로 유지됩니다.",
+    "edit": "템플릿 편집기",
+    "select": "저장된 템플릿",
+    "new": "새 템플릿",
+    "name": "템플릿 이름",
+    "role": "기본 비즈니스 역할",
+    "permissions": "권한 재정의",
+    "codes": "권한 코드는 서버가 사용하는 정확한 제어 항목을 식별합니다. 상속은 선택한 역할의 기본값을 사용합니다.",
+    "default": "역할 기본값 상속",
+    "allow": "허용",
+    "deny": "거부",
+    "create": "새 템플릿으로 저장",
+    "update": "선택한 템플릿 업데이트",
+    "delete": "선택한 템플릿 삭제",
+    "applyTitle": "팀원에게 적용",
+    "savedOnly": "미리보기와 적용에는 저장된 템플릿이 사용됩니다. 먼저 편집기 변경 사항을 저장하세요.",
+    "member": "팀원",
+    "chooseMember": "팀원 선택",
+    "preview": "권한 변경 미리보기",
+    "replace": "적용하면 팀원의 비즈니스 역할과 모든 권한 재정의가 교체됩니다. 확인하기 전에 적용될 권한을 검토하세요.",
+    "added": "추가된 권한",
+    "removed": "제거된 권한",
+    "effective": "적용 후 유효 권한",
+    "none": "없음",
+    "reason": "이 변경의 사유",
+    "confirm": "변경 사항을 검토했으며 이 팀원의 역할과 재정의를 교체하는 것을 승인합니다.",
+    "apply": "확인하고 템플릿 적용",
+    "history": "적용 기록",
+    "reload": "템플릿 새로고침",
+    "reloadHelp": "새로고침하면 템플릿 목록과 미리보기가 교체됩니다. 편집기 초안은 다른 템플릿을 선택할 때까지 유지됩니다.",
+    "loadError": "역할 템플릿을 불러올 수 없습니다. 소유자 접근 권한이 필요합니다.",
+    "saveError": "저장하거나 적용할 수 없습니다. 입력 항목과 현재 소유자 접근 권한을 확인하세요.",
+    "conflict": "팀원, 권한 또는 템플릿이 변경되었습니다. 팀을 다시 불러와 현재 권한을 미리 확인한 후 확정하세요.",
+    "saved": "팀 역할 템플릿이 업데이트되었습니다.",
+    "employee": "직원",
+    "support_agent": "지원 에이전트",
+    "representative": "담당자",
+    "manager": "매니저"
   }
 }

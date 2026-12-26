@@ -55627,5 +55627,97 @@
       "approvedToast": "Eigentumsübertragung abgeschlossen.",
       "rejectedToast": "Eigentumsübertragung abgelehnt."
     }
+  },
+  "affiliateQueues": {
+    "title": "Affiliate-Warteschlangen",
+    "subtitle": "Korrekturanfragen, Abrechnungsstreitigkeiten und Lieferanteneskalationen an einem Ort. Entscheidungen benachrichtigen den Antragsteller.",
+    "empty": "Nichts hier.",
+    "loadFailed": "Die Warteschlange konnte nicht geladen werden.",
+    "actionFailed": "Die Aktion ist fehlgeschlagen.",
+    "decidedNotice": "Entscheidung gespeichert und der Antragsteller benachrichtigt.",
+    "resolvedNotice": "Gelöst und der Meldende benachrichtigt.",
+    "notePlaceholder": "Entscheidungsnotiz (optional, max. 500 Zeichen)",
+    "approve": "Genehmigen",
+    "decline": "Ablehnen",
+    "resolve": "Lösen",
+    "release": "Freigeben",
+    "void": "Annullieren",
+    "noteRequired": "Eine Entscheidungsnotiz ist erforderlich, um eine zurückgehaltene Provision freizugeben oder zu annullieren.",
+    "confirmTitle": "Entscheidung bestätigen",
+    "confirmBody": "Diese Entscheidung speichern?",
+    "tab": {
+      "corrections": "Korrekturen",
+      "disputes": "Streitigkeiten",
+      "escalations": "Eskalationen",
+      "held": "Zurückgehaltene Provisionen"
+    },
+    "filter": {
+      "all": "Alle"
+    },
+    "status": {
+      "pending": "Ausstehend",
+      "open": "Offen",
+      "approved": "Genehmigt",
+      "declined": "Abgelehnt",
+      "resolved": "Gelöst",
+      "disputed": "Zur Prüfung zurückgehalten",
+      "released": "Freigegeben",
+      "voided": "Annulliert"
+    },
+    "field": {
+      "referred": "Empfohlen",
+      "action": "Aktion",
+      "reason": "Grund",
+      "payout": "Auszahlung",
+      "order": "Bestellung",
+      "raisedBy": "Gemeldet von",
+      "commission": "Provision",
+      "partner": "Partner"
+    },
+    "action": {
+      "reverse": "Rückgängig machen",
+      "reassign": "Neu zuweisen"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "Teamrollen-Vorlagen",
+    "help": "Speichern Sie wiederverwendbare Geschäftsrollen und Berechtigungsüberschreibungen. Nur der Geschäftsinhaber kann eine Vorlage anwenden. Standortzuweisungen bleiben getrennt.",
+    "edit": "Vorlagen-Editor",
+    "select": "Gespeicherte Vorlage",
+    "new": "Neue Vorlage",
+    "name": "Vorlagenname",
+    "role": "Basis-Geschäftsrolle",
+    "permissions": "Berechtigungsüberschreibungen",
+    "codes": "Berechtigungscodes bezeichnen die genauen Steuerelemente, die der Server verwendet. Mit „Übernehmen“ gelten die Standardwerte der ausgewählten Rolle.",
+    "default": "Rollenstandard übernehmen",
+    "allow": "Erlauben",
+    "deny": "Verweigern",
+    "create": "Als neue Vorlage speichern",
+    "update": "Ausgewählte Vorlage aktualisieren",
+    "delete": "Ausgewählte Vorlage löschen",
+    "applyTitle": "Auf ein Teammitglied anwenden",
+    "savedOnly": "Vorschau und Anwendung verwenden die gespeicherte Vorlage. Speichern Sie zuerst die Änderungen im Editor.",
+    "member": "Teammitglied",
+    "chooseMember": "Mitglied auswählen",
+    "preview": "Berechtigungsänderungen vorschauen",
+    "replace": "Beim Anwenden werden die Geschäftsrolle des Mitglieds und alle Berechtigungsüberschreibungen ersetzt. Prüfen Sie die wirksamen Berechtigungen vor dem Bestätigen.",
+    "added": "Hinzugefügte Berechtigungen",
+    "removed": "Entfernte Berechtigungen",
+    "effective": "Wirksame Berechtigungen nach dem Anwenden",
+    "none": "Keine",
+    "reason": "Grund für diese Änderung",
+    "confirm": "Ich habe die Änderungen geprüft und autorisiere das Ersetzen der Rolle und der Überschreibungen dieses Mitglieds.",
+    "apply": "Bestätigen und Vorlage anwenden",
+    "history": "Anwendungsverlauf",
+    "reload": "Vorlagen neu laden",
+    "reloadHelp": "Beim Neuladen werden die Vorlagenliste und die Vorschau ersetzt. Ihr Editorentwurf bleibt, bis Sie eine andere Vorlage auswählen.",
+    "loadError": "Rollenvorlagen konnten nicht geladen werden. Inhaberzugriff ist erforderlich.",
+    "saveError": "Speichern oder Anwenden nicht möglich. Prüfen Sie die Felder und Ihren aktuellen Inhaberzugriff.",
+    "conflict": "Das Mitglied, die Berechtigungen oder die Vorlage haben sich geändert. Laden Sie das Team neu und sehen Sie sich die aktuellen Berechtigungen in der Vorschau an, bevor Sie bestätigen.",
+    "saved": "Teamrollen-Vorlagen aktualisiert.",
+    "employee": "Mitarbeiter",
+    "support_agent": "Support-Mitarbeiter",
+    "representative": "Vertreter",
+    "manager": "Manager"
   }
 }

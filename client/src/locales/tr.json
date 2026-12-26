@@ -55628,5 +55628,97 @@
       "approvedToast": "Sahiplik devri tamamlandı.",
       "rejectedToast": "Sahiplik devri reddedildi."
     }
+  },
+  "affiliateQueues": {
+    "title": "Satış ortaklığı kuyrukları",
+    "subtitle": "Düzeltme talepleri, ekstre anlaşmazlıkları ve tedarikçi yükseltmeleri tek bir yerde. Kararlar talep sahibine bildirilir.",
+    "empty": "Burada bir şey yok.",
+    "loadFailed": "Kuyruk yüklenemedi.",
+    "actionFailed": "İşlem başarısız oldu.",
+    "decidedNotice": "Karar kaydedildi ve talep sahibine bildirildi.",
+    "resolvedNotice": "Çözüldü ve bildiren kişiye bildirildi.",
+    "notePlaceholder": "Karar notu (isteğe bağlı, en fazla 500 karakter)",
+    "approve": "Onayla",
+    "decline": "Reddet",
+    "resolve": "Çöz",
+    "release": "Serbest bırak",
+    "void": "İptal et",
+    "noteRequired": "Bekletilen bir komisyonu serbest bırakmak veya iptal etmek için karar notu gereklidir.",
+    "confirmTitle": "Kararı onayla",
+    "confirmBody": "Bu karar kaydedilsin mi?",
+    "tab": {
+      "corrections": "Düzeltmeler",
+      "disputes": "Anlaşmazlıklar",
+      "escalations": "Yükseltmeler",
+      "held": "Bekletilen komisyonlar"
+    },
+    "filter": {
+      "all": "Tümü"
+    },
+    "status": {
+      "pending": "Beklemede",
+      "open": "Açık",
+      "approved": "Onaylandı",
+      "declined": "Reddedildi",
+      "resolved": "Çözüldü",
+      "disputed": "İnceleme için bekletiliyor",
+      "released": "Serbest bırakıldı",
+      "voided": "İptal edildi"
+    },
+    "field": {
+      "referred": "Yönlendirilen",
+      "action": "İşlem",
+      "reason": "Neden",
+      "payout": "Ödeme",
+      "order": "Sipariş",
+      "raisedBy": "Bildiren",
+      "commission": "Komisyon",
+      "partner": "Ortak"
+    },
+    "action": {
+      "reverse": "Geri al",
+      "reassign": "Yeniden ata"
+    }
+  },
+  "businessRoleTemplates": {
+    "title": "Ekip rolü şablonları",
+    "help": "Yeniden kullanılabilir işletme rollerini ve izin geçersiz kılmalarını kaydedin. Şablonu yalnızca işletme sahibi uygulayabilir. Konum atamaları ayrı kalır.",
+    "edit": "Şablon düzenleyici",
+    "select": "Kayıtlı şablon",
+    "new": "Yeni şablon",
+    "name": "Şablon adı",
+    "role": "Temel işletme rolü",
+    "permissions": "İzin geçersiz kılmaları",
+    "codes": "İzin kodları, sunucunun kullandığı tam denetimleri tanımlar. Devral, seçili rolün varsayılanlarını kullanır.",
+    "default": "Rol varsayılanını devral",
+    "allow": "İzin ver",
+    "deny": "Reddet",
+    "create": "Yeni şablon olarak kaydet",
+    "update": "Seçili şablonu güncelle",
+    "delete": "Seçili şablonu sil",
+    "applyTitle": "Bir ekip üyesine uygula",
+    "savedOnly": "Önizleme ve uygulama kayıtlı şablonu kullanır. Önce düzenleyici değişikliklerini kaydedin.",
+    "member": "Ekip üyesi",
+    "chooseMember": "Bir üye seçin",
+    "preview": "İzin değişikliklerini önizle",
+    "replace": "Uygulama, üyenin işletme rolünü ve tüm izin geçersiz kılmalarını değiştirir. Onaylamadan önce geçerli izinleri inceleyin.",
+    "added": "Eklenen izinler",
+    "removed": "Kaldırılan izinler",
+    "effective": "Uygulama sonrası geçerli izinler",
+    "none": "Yok",
+    "reason": "Bu değişikliğin nedeni",
+    "confirm": "Değişiklikleri inceledim ve bu üyenin rolünün ve geçersiz kılmalarının değiştirilmesini onaylıyorum.",
+    "apply": "Onayla ve şablonu uygula",
+    "history": "Uygulama geçmişi",
+    "reload": "Şablonları yeniden yükle",
+    "reloadHelp": "Yeniden yükleme, şablon listesini ve önizlemeyi değiştirir. Düzenleyici taslağınız, başka bir şablon seçene kadar kalır.",
+    "loadError": "Rol şablonları yüklenemedi. Sahip erişimi gereklidir.",
+    "saveError": "Kaydedilemedi veya uygulanamadı. Alanları ve mevcut sahip erişiminizi kontrol edin.",
+    "conflict": "Üye, izinler veya şablon değişti. Onaylamadan önce ekibi yeniden yükleyin ve mevcut izinlerini önizleyin.",
+    "saved": "Ekip rolü şablonları güncellendi.",
+    "employee": "Çalışan",
+    "support_agent": "Destek temsilcisi",
+    "representative": "Temsilci",
+    "manager": "Yönetici"
   }
 }
