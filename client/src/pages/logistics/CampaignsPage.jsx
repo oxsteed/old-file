@@ -6,6 +6,8 @@ import PageMeta from '../../components/PageMeta';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import CampaignBrowser from '../../components/logistics/CampaignBrowser';
 import '../../styles/logistics/LogisticsHomePage.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/CampaignExperience.css';
 
 /**
  * CampaignsPage - the /logistics/campaigns page (Phase 1 refactor).
@@ -26,7 +28,7 @@ export default function CampaignsPage() {
         url="https://oxsteed.com/logistics/campaigns"
         noIndex
       />
-      <LogisticsLayout>
+      <LogisticsLayout className="logistics-experience lx-campaign-experience">
         <div className="lx-hub">
           <p className="lx-hub-eyebrow">{t('logistics.hub.eyebrow')}</p>
           <h1 className="lx-hub-title">{t('logistics.campaigns.title', 'Pooled Campaigns')}</h1>

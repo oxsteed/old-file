@@ -1,0 +1,123 @@
+/* Customer marketplace workspace bodies only. Shared navigation, site
+   header/footer, internal operator panels and unconverted pages untouched. */
+:is(.lxm-dashboard,.lxm-home).logistics-experience .lx-layout-content {
+  min-width:0; color:var(--logistics-ink);
+}
+.lxm-dashboard .lx-layout-header { display:flex; flex-wrap:wrap; align-items:center; gap:18px; padding-block:12px 18px; border-block-end:1px solid var(--logistics-border); }
+.lxm-dashboard .lx-layout-heading { flex:1 1 300px; min-width:0; }
+.lxm-dashboard .lx-layout-title { color:var(--logistics-ink); font-family:var(--font-body,system-ui,sans-serif); font-weight:750; font-size:clamp(1.8rem,3vw,2.55rem); letter-spacing:-.025em; overflow-wrap:anywhere; }
+.lxm-dashboard .lx-layout-sub { color:var(--logistics-muted); font-size:.98rem; line-height:1.5; max-width:52rem; }
+.lxm-dashboard .lx-layout-actions { flex:0 1 auto; gap:8px; min-width:0; }
+.lxm-dashboard .lxm-content { display:grid; gap:var(--logistics-gap); min-width:0; padding:clamp(10px,1.6vw,18px); background:var(--logistics-bg); border-radius:12px; }
+.lxm-dashboard .lxm-content > *, .lxm-dashboard .lxm-two-col > * { min-width:0; }
+.lxm-dashboard :is(.lx-btn-primary,.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost,.lx-next-step-action),
+.lxm-home .lxm-hub-hero :is(.lx-cb-btn-primary,.lx-cb-btn-ghost) { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:44px; min-width:44px; max-width:100%; box-sizing:border-box; border-radius:8px; padding:8px 12px; text-decoration:none; font-size:.9rem; line-height:1.35; font-weight:650; white-space:normal; overflow-wrap:anywhere; }
+.lxm-dashboard :is(.lx-btn-primary,.lx-next-step-action),.lxm-home .lxm-hub-hero .lx-cb-btn-primary { background:var(--logistics-action); border:1px solid var(--logistics-action); color:var(--logistics-on-action); }
+.lxm-dashboard :is(.lx-btn-primary,.lx-next-step-action):hover:not(:disabled),.lxm-home .lxm-hub-hero .lx-cb-btn-primary:hover { background:var(--logistics-action-hover); color:var(--logistics-on-action); }
+.lxm-dashboard :is(.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost),.lxm-home .lxm-hub-hero .lx-cb-btn-ghost { background:var(--logistics-surface); border:1px solid var(--logistics-border); color:var(--logistics-ink); }
+.lxm-dashboard :is(.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost):hover:not(:disabled),.lxm-home .lxm-hub-hero .lx-cb-btn-ghost:hover { background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); }
+.lxm-dashboard button:disabled { opacity:.55; cursor:not-allowed; }
+.lxm-dashboard .lx-link,.lxm-dashboard .lxm-record a { display:inline-flex; align-items:center; min-height:44px; color:var(--logistics-accent-fg); font-weight:650; overflow-wrap:anywhere; }
+.lxm-dashboard :is(a,button,input,select,textarea,summary):focus-visible,
+.lxm-home :is(.lxm-hub-hero,.lx-hub-about) :is(a,summary):focus-visible { outline:2px solid var(--logistics-accent-fg); outline-offset:3px; }
+.lxm-dashboard .lxm-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:12px; }
+.lxm-dashboard .lxm-metric { display:grid; gap:9px; padding:14px; align-content:start; }
+.lxm-dashboard .lxm-metric-top { display:flex; align-items:center; justify-content:space-between; gap:8px; color:var(--logistics-muted); font-weight:650; font-size:.88rem; }
+.lxm-dashboard .lxm-metric-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 auto; border-radius:8px; background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); }
+.lxm-dashboard .lxm-metric-icon[data-tone=pending] { background:var(--logistics-pending-bg); color:var(--logistics-pending-fg); }
+.lxm-dashboard .lxm-metric > strong { font-size:clamp(1.6rem,3vw,2.3rem); line-height:1.15; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.lxm-dashboard .lxm-metric p { margin:0; color:var(--logistics-muted); font-size:.85rem; line-height:1.45; }
+.lxm-dashboard .lxm-metrics-wrap > p { margin:0 0 8px; }
+.lxm-dashboard .lxm-panel { display:grid; align-content:start; gap:12px; }
+.lxm-dashboard .lxm-panel-heading { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px; }
+.lxm-dashboard .lxm-panel-heading h2 { margin:0; letter-spacing:-.015em; }
+.lxm-dashboard .lxm-panel-heading a { font-size:.85rem; }
+.lxm-dashboard .lxm-two-col { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--logistics-gap); align-items:start; }
+.lxm-dashboard .lxm-record-list { display:grid; gap:9px; min-width:0; }
+.lxm-dashboard .lxm-record { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; border:1px solid var(--logistics-border); border-radius:9px; padding:10px 12px; background:var(--logistics-bg); min-width:0; }
+.lxm-dashboard .lxm-record > div:first-child { flex:1 1 170px; min-width:0; }
+.lxm-dashboard .lxm-record > * { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.lxm-dashboard .lxm-record small,.lxm-dashboard .lxm-rule-head small { color:var(--logistics-muted); display:block; font-size:.82rem; line-height:1.5; }
+.lxm-dashboard .lxm-record > div > strong { color:var(--logistics-ink); }
+.lxm-dashboard .lxm-record > div > strong a { min-height:44px; }
+.lxm-dashboard .lxm-record > span > small { color:var(--logistics-muted); }
+.lxm-dashboard .lxm-record b { font-variant-numeric:tabular-nums; }
+.lxm-dashboard .lxm-record .lx-status-pill,.lxm-dashboard .lxm-lane-card .lx-status-pill,.lxm-dashboard .lxm-rule-record .lx-status-pill { white-space:normal; overflow-wrap:anywhere; flex:0 1 auto; align-self:center; }
+.lxm-dashboard .lxm-flow-record > div:first-child { flex:1 1 170px; }
+.lxm-dashboard .lxm-program-row > div:first-child { flex:1 1 200px; }
+.lxm-dashboard .lxm-program-row button { margin-inline-start:auto; }
+.lxm-dashboard .lxm-detail-list { display:grid; gap:9px; min-width:0; }
+.lxm-dashboard .lxm-detail-list > div { padding:10px 0; border-block-end:1px solid var(--logistics-border); }
+.lxm-dashboard .lxm-detail-list > div:last-child { border:0; }
+.lxm-dashboard .lxm-detail-list p { color:var(--logistics-muted); margin:6px 0 0; font-size:.88rem; line-height:1.45; }
+.lxm-dashboard .lxm-summary-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:8px; margin:0; }
+.lxm-dashboard .lxm-summary-grid > div { border:1px solid var(--logistics-border); background:var(--logistics-bg); border-radius:8px; padding:10px; min-width:0; }
+.lxm-dashboard .lxm-summary-grid dt { color:var(--logistics-muted); font-size:.8rem; line-height:1.4; }
+.lxm-dashboard .lxm-summary-grid dd { margin:5px 0 0; font-weight:650; color:var(--logistics-ink); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.lxm-dashboard .lxm-read-state { display:flex; justify-content:center; align-items:center; gap:8px; color:var(--logistics-muted); padding:14px; margin:0; line-height:1.5; }
+.lxm-dashboard .lxm-read-error { display:flex; align-items:center; flex-wrap:wrap; gap:8px; padding:12px; border-radius:8px; background:var(--logistics-error-bg); color:var(--logistics-error-fg); border:1px solid var(--logistics-error-fg); }
+.lxm-dashboard .lxm-read-error > span { flex:1; min-width:min(100%,100px); }
+.lxm-dashboard .lxm-read-error svg { flex:0 0 auto; }
+.lxm-dashboard .lxm-empty { display:grid; justify-items:center; align-content:center; gap:8px; padding:22px 12px; text-align:center; color:var(--logistics-muted); line-height:1.5; }
+.lxm-dashboard .lxm-empty svg { color:var(--logistics-accent-fg); }
+.lxm-dashboard .lxm-empty p { margin:0; }
+.lxm-dashboard .lxm-access-denied { border-color:var(--logistics-pending-fg); background:var(--logistics-pending-bg); color:var(--logistics-pending-fg); display:grid; gap:12px; }
+.lxm-dashboard .lxm-access-denied p,.lxm-dashboard .lxm-guidance p { margin:0; }
+.lxm-dashboard .lx-overview-strip { margin:0; gap:var(--logistics-gap); }
+.lxm-dashboard .lx-overview-strip .lx-card { background:var(--logistics-surface); border:1px solid var(--logistics-border); border-radius:12px; box-shadow:var(--logistics-shadow); padding:var(--logistics-pad); min-width:0; }
+.lxm-dashboard .lx-overview-strip :is(.lx-overview-empty,.lx-next-step-hint,.lx-activity-date) { color:var(--logistics-muted); font-size:.9rem; }
+.lxm-dashboard .lx-overview-strip .lx-activity-item { flex-wrap:wrap; }
+.lxm-dashboard .lxm-planner .lx-form-grid-2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.lxm-dashboard .lxm-full { grid-column:1/-1; }
+.lxm-dashboard :is(.lxm-planner,.lxm-filter) :is(.lx-input,.lx-select,.lx-textarea) { width:100%; min-width:0; max-width:100%; box-sizing:border-box; font-size:max(16px,.9rem); min-height:44px; border:1px solid var(--logistics-border); border-radius:8px; background:var(--logistics-surface); color:var(--logistics-ink); }
+.lxm-dashboard .lxm-planner .lx-label,.lxm-dashboard .lxm-filter .lx-label { color:var(--logistics-muted); font-weight:650; font-size:.88rem; }
+.lxm-dashboard .lxm-form-actions { justify-content:flex-start; padding-block-start:14px; }
+.lxm-dashboard .lxm-planner .lx-form-group { min-width:0; }
+.lxm-dashboard .lxm-filter { background:var(--logistics-bg); border:1px solid var(--logistics-border); border-radius:8px; padding:12px; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; margin:0; }
+.lxm-dashboard .lxm-guidance { display:flex; gap:12px; align-items:flex-start; line-height:1.55; }
+.lxm-dashboard .lxm-guidance svg { flex:0 0 auto; color:var(--logistics-accent-fg); }
+.lxm-dashboard .lxm-guidance > div { display:grid; gap:8px; }
+.lxm-dashboard .lxm-lane-grid,.lxm-dashboard .lxm-rule-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr)); gap:12px; min-width:0; }
+.lxm-dashboard .lxm-lane-card,.lxm-dashboard .lxm-rule-record { display:grid; align-content:start; gap:9px; border:1px solid var(--logistics-border); border-radius:10px; padding:12px; background:var(--logistics-bg); min-width:0; overflow-wrap:anywhere; }
+.lxm-dashboard .lxm-lane-card[data-risk=restricted],.lxm-dashboard .lxm-lane-card[data-risk=prohibited] { border-block-start:3px solid var(--logistics-error-fg); }
+.lxm-dashboard .lxm-lane-card[data-risk=managed] { border-block-start:3px solid var(--logistics-pending-fg); }
+.lxm-dashboard .lxm-lane-card h3 { margin:0; font-size:1.04rem; }
+.lxm-dashboard .lxm-lane-card small { font-size:.82rem; color:var(--logistics-muted); }
+.lxm-dashboard .lxm-lane-warning { display:flex; align-items:center; gap:6px; color:var(--logistics-pending-fg); background:var(--logistics-pending-bg); border-radius:8px; padding:8px; font-size:.82rem; margin:0; }
+.lxm-dashboard .lxm-lane-warning svg { flex:0 0 auto; }
+.lxm-dashboard .lxm-rule-head { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:flex-start; }
+.lxm-dashboard .lxm-rule-head small { display:flex; align-items:center; gap:5px; }
+.lxm-dashboard .lxm-rule-head small svg { flex:0 0 auto; }
+.lxm-dashboard .lxm-rule-record > p { margin:0; font-size:.87rem; }
+.lxm-dashboard .lxm-inactive-rules { border-top:1px solid var(--logistics-border); padding-block-start:8px; }
+.lxm-dashboard .lxm-inactive-rules summary { min-height:44px; cursor:pointer; color:var(--logistics-muted); font-weight:650; display:flex; align-items:center; }
+.lxm-dashboard .lxm-inactive-rules summary::after { content:'+'; margin-inline-start:auto; }
+.lxm-dashboard .lxm-inactive-rules[open] summary::after { content:'−'; }
+.lxm-dashboard .lxm-footnote { margin:0; }
+.lxm-home .lxm-hub-hero { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; padding:clamp(14px,3vw,26px); background:var(--logistics-bg); border:1px solid var(--logistics-border); border-radius:12px; margin-block-end:18px; }
+.lxm-home .lxm-hub-hero > div:first-child { flex:1 1 350px; min-width:0; }
+.lxm-home .lxm-hub-hero .lx-hub-title { font-family:var(--logistics-display); color:var(--logistics-ink); font-size:var(--logistics-heading-size); line-height:1.15; letter-spacing:-.025em; margin:5px 0 8px; }
+.lxm-home .lxm-hub-hero .lx-hub-intro { color:var(--logistics-muted); font-size:1rem; line-height:1.55; margin:0; }
+.lxm-home .lxm-hub-hero .lx-hub-actions { flex:0 1 auto; }
+.lxm-home .lx-hub-about { background:var(--logistics-surface); border:1px solid var(--logistics-border); border-radius:10px; }
+.lxm-home .lx-hub-about-summary { min-height:44px; display:flex; align-items:center; cursor:pointer; }
+@media(max-width:760px) {
+  .lxm-dashboard .lxm-two-col,.lxm-dashboard .lx-overview-strip { grid-template-columns:1fr; }
+  .lxm-dashboard .lx-layout-actions { width:100%; }
+  .lxm-dashboard .lx-layout-actions > * { flex:1 1 120px; }
+  .lxm-dashboard .lxm-content { padding:8px; }
+  .lxm-home .lxm-hub-hero .lx-hub-actions { width:100%; }
+  .lxm-home .lxm-hub-hero .lx-hub-actions > * { flex:1 1 140px; }
+}
+@media(max-width:480px) {
+  .lxm-dashboard .lxm-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .lxm-dashboard .lxm-metric { padding:10px; }
+  .lxm-dashboard .lxm-metric-top { align-items:flex-start; flex-direction:column-reverse; gap:6px; }
+  .lxm-dashboard .lxm-planner .lx-form-grid-2 { grid-template-columns:1fr; }
+  .lxm-dashboard .lxm-record { padding:10px; gap:8px; }
+  .lxm-dashboard .lxm-program-row button { width:100%; }
+  .lxm-dashboard .lxm-form-actions > * { flex:1 1 auto; }
+}
+
+.lxm-dashboard .lxm-planner { scroll-margin-top: 104px; }
+.lxm-dashboard .lxm-planner .lx-form-grid-2 > .lx-form-group { margin:0; padding:0; }

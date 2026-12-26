@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -12,6 +12,9 @@ import {
   isBusinessProcurementEligibleMembership,
 } from '../../utils/logisticsWorkspaces';
 import '../../styles/logistics/LogisticsHomePage.css';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/MarketplaceDashboard.css';
+import { ArrowRight, Building2 } from 'lucide-react';
 
 /**
  * LogisticsHomePage - the /logistics browsing hub (Phase 1 refactor).
@@ -26,8 +29,13 @@ import '../../styles/logistics/LogisticsHomePage.css';
  * public-safe server-side. No simulated campaigns in empty states.
  */
 export default function LogisticsHomePage() {
-  const { t } = useTranslation();
   const { user } = useAuth();
+  return <HomeWorkspace key={`${user?.id || 'guest'}:${user?.role || ''}`} user={user} />;
+}
+function HomeWorkspace({ user }) {
+  const { t } = useTranslation();
+  const readSeq = useRef(0);
+  const live = useRef(false);
   const [businessAccess, setBusinessAccess] = useState({
     eligibleBusinesses: [],
     businesses: [],
@@ -38,18 +46,21 @@ export default function LogisticsHomePage() {
   // business.
   const [businessAccessError, setBusinessAccessError] = useState(false);
   const loadBusinessAccess = useCallback(async () => {
-    if (!user) return;
+    if (!user || !live.current) return;
+    const id = ++readSeq.current;
     try {
       const res = await getBusinessProcurementAccess();
-      const businesses = Array.isArray(res?.businesses) ? res.businesses : [];
+      if (!live.current || id !== readSeq.current) return;
+      if (!Array.isArray(res?.businesses)) throw Error('Unavailable access');
+      const businesses = res.businesses;
       setBusinessAccess({
         businesses,
         eligibleBusinesses: businesses.filter(isBusinessProcurementEligibleMembership),
       });
       setBusinessAccessError(false);
-    } catch { setBusinessAccessError(true); }
-  }, [user]);
-  useEffect(() => { loadBusinessAccess(); }, [loadBusinessAccess]);
+    } catch { if (live.current && id === readSeq.current) setBusinessAccessError(true); }
+  }, [user?.id]);
+  useEffect(() => { live.current = true; loadBusinessAccess(); return () => { live.current = false; readSeq.current += 1; }; }, [loadBusinessAccess]);
 
   return (
     <PageShell>
@@ -59,24 +70,24 @@ export default function LogisticsHomePage() {
         url="https://oxsteed.com/logistics"
         noIndex
       />
-      <LogisticsLayout businessAccess={businessAccess}>
+      <LogisticsLayout className="logistics-experience lxm-home" businessAccess={businessAccessError ? null : businessAccess}>
         <div className="lx-hub">
           {/* ── Compact intro + primary actions ── */}
-          <p className="lx-hub-eyebrow">{t('logistics.hub.eyebrow')}</p>
+          <header className="lxm-hub-hero"><div><p className="lx-hub-eyebrow logistics-kicker">{t('logistics.hub.eyebrow')}</p>
           <h1 className="lx-hub-title">{t('logistics.hub.title')}</h1>
           <p className="lx-hub-intro">{t('logistics.hub.intro')}</p>
-          <div className="lx-hub-actions">
+          </div><div className="lx-hub-actions logistics-toolbar">
 
             <Link
               to={user ? '/logistics/campaigns/new' : '/join'}
               className="lx-cb-btn-primary"
             >
-              {t('logistics.hub.organizeCta')}
+              {t('logistics.hub.organizeCta')} <ArrowRight size={17} aria-hidden="true" />
             </Link>
             <Link to="/logistics/business-procurement" className="lx-cb-btn-ghost">
-              {t('logistics.hub.procurementCta')}
+              <Building2 size={17} aria-hidden="true" /> {t('logistics.hub.procurementCta')}
             </Link>
-          </div>
+          </div></header>
 
           {businessAccessError && <SectionLoadError compact onRetry={loadBusinessAccess} />}
           {/* ── Campaign browsing ── */}
