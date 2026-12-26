@@ -1,4 +1,8 @@
 {
+    "resourcesRedesign": {
+      "trust": "Trust & Verification",
+      "community": "Community"
+    },
   "writingAssistant": {"open": "Writing", "title": "Writing Assistant", "close": "Close writing assistant", "privacy": "Check spelling, grammar, punctuation and capitalization for free. Your text is checked only when you ask, is never stored, and is never used to train anything. Turn it on to start.", "privacyShort": "Text is never stored or used for training.", "enable": "Turn on writing help", "turnOff": "Turn off", "empty": "Write something first, then check it here.", "checking": "Checking your writing", "working": "Working on it", "noIssues": "No issues found. Nice writing.", "apply": "Fix", "applyAll": "Fix all", "rewrite": "Rewrite", "clarity": "Make clearer", "tone": "Tone", "applyTone": "Change tone", "translateTo": "Translate to", "translate": "Translate", "useThis": "Use this", "dismiss": "Dismiss", "error": "Writing help could not finish. Please try again.", "styleGuide": "Style guide", "styleGuideHint": "One term per line: word to avoid = word to use. Applied to every check.", "styleGuidePlaceholder": "cheap = affordable", "saveGuide": "Save style guide", "styleGuidePro": "Style guides with your own preferred terms are part of Pro and business accounts. Basic checking stays free.", "issues": {"spelling": "Spelling: {{original}} should be {{suggestion}}", "grammar": "Grammar: {{original}} should be {{suggestion}}", "punctuation": "Punctuation: fix {{original}}", "capitalization": "Capitalization: {{original}} should be {{suggestion}}", "repeatedWord": "Repeated word: {{original}}", "styleGuide": "Style guide: use {{suggestion}} instead of {{original}}"}, "tones": {"friendly": "Friendly", "professional": "Professional", "concise": "Concise", "confident": "Confident", "warm": "Warm"}, "locales": {"en": "English", "es": "Spanish", "fr": "French", "ht": "Haitian Creole", "ar": "Arabic"}, "surfaces": {"messages": "Messages", "listings": "Listings", "menus": "Menus", "support": "Support", "learn": "Learn", "profiles": "Profiles", "jobs": "Jobs", "other": "Other"}, "actions": {"check": "Check", "rewrite": "Rewrite", "tone": "Tone", "clarity": "Clarity", "translate": "Translation"}},
   "adminWritingAssistant": {"title": "Writing Assistant", "subtitle": "Free basic checking in five languages, with Ollama rewrite, tone, clarity and translation only while the model server is healthy.", "enabled": "Assistant is on", "disabled": "Assistant is off", "turnOn": "Turn on", "turnOff": "Turn off", "aiAvailable": "Ollama writing actions available", "aiUnavailable": "Ollama writing actions hidden (model server not verified healthy)", "window": "Last 30 days", "events": "Uses", "users": "People", "issues": "Issues found", "optedIn": "Opted in", "styleGuides": "Style guides", "bySurface": "By surface", "byAction": "By action", "byLocale": "By language", "privacyNote": "Counts only. Checked and rewritten text is never stored, so there is no user text to review here.", "loadError": "Writing Assistant data could not load.", "updated": "Writing Assistant setting saved.", "none": "No uses yet."},
   "franchiseApplicantDashboard": {"title": "Application status", "territory": "Territory"},
@@ -156,9 +160,37 @@
     "browseFood": "Browse all food"
   },
   "community": {
+    "resources": {
+      "aboutBody": "These resources connect you to features already available on OxSteed. There is no separate community feed or board to join.",
+      "aboutTitle": "Take part in your community",
+      "reportBody": "Let us know if something needs attention.",
+      "reportTitle": "Report a concern",
+      "respectBody": "Our community expectations.",
+      "respectTitle": "Respect",
+      "privacyBody": "How we handle your information.",
+      "privacyTitle": "Privacy",
+      "welcomeTitle": "Keep our community welcoming.",
+      "storiesCta": "Read the blog",
+      "storiesBody": "Real examples and helpful insights from people doing work in their communities.",
+      "storiesTitle": "Local stories",
+      "learnCta": "Explore DIY guides",
+      "learnBody": "Build practical skills with clear, step-by-step guides for real-world work.",
+      "learnTitle": "Learn a skill",
+      "careersCta": "Browse careers",
+      "careersBody": "Explore job openings and ways to get involved with businesses in your area.",
+      "careersTitle": "Find local opportunities",
+      "offerBody": "Post what you need, from short-term projects to ongoing support.",
+      "offerTitle": "Offer or request help",
+      "helpersCta": "Browse helpers",
+      "helpersBody": "Connect with local helpers for everyday work around your home, property or business.",
+      "helpersTitle": "Find local help",
+      "lead": "Find the people, opportunities and stories that make your neighborhood work.",
+      "headline": "Connect with your community.",
+      "kicker": "Local resources"
+    },
     "kicker": "Neighbors",
-    "metaTitle": "Community Board | OxSteed",
-    "metaDesc": "Recommendations, help, hiring, and local news on OxSteed.",
+    "metaTitle": "Community | OxSteed",
+    "metaDesc": "Explore local helpers, jobs, skills, neighborhood stories and community guidance on OxSteed.",
     "title": "Community Board",
     "lead": "The Community Board is where neighbors help neighbors: recommendations, help offered, hiring notices, and local news. Taking part happens on OxSteed's live surfaces, linked below.",
     "sections": {
@@ -21025,6 +21057,11 @@
   },
   "howOxsteedWorks": {
     "experience": {
+      "redesign": {
+        "guidesTitle": "Explore experience guides.",
+        "lead": "Choose how you use OxSteed and follow the steps from start to finish.",
+        "kicker": "A practical guide"
+      },
       "metaTitle": "How OxSteed Works - Your next step, made clear",
       "metaDescription": "See the current OxSteed journey for customers, helpers, and businesses, then take the next step.",
       "kicker": "How OxSteed Works",
@@ -39681,6 +39718,7 @@
       "yes": "Yes"
     },
     "mk": {
+      "resourcesKicker": "Career resources",
       "common": {
         "save": "Save",
         "edit": "Edit"
@@ -40249,6 +40287,15 @@
         "reply": "Reply"
       },
       "salaries": {
+        "locationHint": "Used for the open roles link, not the pay calculation.",
+        "findInsightsBody": "Search a job title and choose a currency or country to see available pay data.",
+        "findInsights": "Find pay insights",
+        "aggregation": "How reports are used",
+        "workerReports": "Anonymous pay reports",
+        "postedRangesBody": "Pay ranges from OxSteed job postings with compensation details.",
+        "postedRanges": "Posted pay ranges",
+        "howInsightsWork": "How pay insights work",
+        "insightTitle": "Understand what work pays.",
         "metaTitle": "Salaries by job title",
         "metaDesc": "See what jobs pay, from posted pay ranges and anonymous reports.",
         "title": "Salaries",
@@ -57888,16 +57935,24 @@
     "wrongBody2": "For money disputes, the signed work agreement is the first stop: file a warranty claim on the agreement, and support can help if it is not resolved there."
   },
   "trust": {
-    "metaTitle": "Trust & Safety | OxSteed",
+    "safetySummary": "Get practical tips on hiring, working with others, and staying safe on OxSteed.",
+    "safetyPrompt": "Need safety advice?",
+    "workLabel": "Reviews and completed work",
+    "identityLabel": "Identity verification",
+    "knowWhatTitle": "Know what to look for",
+    "guestStatus": "Sign in to view your status",
+    "redesignLead": "Understand what verification means, what you can check, and where to get help.",
+    "headline": "Trust is earned, not claimed.",
+    "metaTitle": "Trust & Verification | OxSteed",
     "metaDesc": "How OxSteed verifies identity, checks backgrounds, and keeps hiring trustworthy.",
-    "title": "Trust & Safety",
+    "title": "Trust & Verification",
     "lead": "Trust is earned, not claimed. Here is how OxSteed checks who people are, surfaces real track records, and handles problems.",
-    "yourStatusTitle": "Your verification",
+    "yourStatusTitle": "Your verification status",
     "yourStatusBody": "This is your current verification state on OxSteed. Identity checks and background checks are managed from your upgrade and settings pages.",
     "verifiedBadge": "Identity verified",
     "notVerifiedBadge": "Identity not verified",
     "backgroundPassed": "Background check passed",
-    "backgroundNotPassed": "Background check not passed",
+    "backgroundNotPassed": "No passed background check on record",
     "upgradeCta": "See Pro and verification",
     "pillarIdentityTitle": "Verified identity",
     "pillarIdentityBody": "Helpers can complete a Didit identity check, and Pro members show a verified badge on their profile.",

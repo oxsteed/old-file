@@ -1,4 +1,8 @@
 {
+    "resourcesRedesign": {
+      "trust": "Konfyans ak verifikasyon",
+      "community": "Kominote"
+    },
   "writingAssistant": {"open": "Ekriti", "title": "Asistan ekriti", "close": "Fèmen asistan ekriti a", "privacy": "Tcheke òtograf, gramè, ponktiyasyon ak majiskil gratis. Yo tcheke tèks ou sèlman lè ou mande, yo pa janm sere li, epi yo pa janm itilize li pou antrene anyen. Limen li pou kòmanse.", "privacyShort": "Yo pa janm sere tèks ni itilize li pou antrènman.", "enable": "Limen èd ekriti", "turnOff": "Etenn", "empty": "Ekri yon bagay anvan, apre tcheke li isit la.", "checking": "N ap tcheke ekriti ou", "working": "N ap travay sou li", "noIssues": "Nou pa jwenn pwoblèm. Bèl ekriti.", "apply": "Korije", "applyAll": "Korije tout", "rewrite": "Reekri", "clarity": "Fè li pi klè", "tone": "Ton", "applyTone": "Chanje ton", "translateTo": "Tradui an", "translate": "Tradui", "useThis": "Itilize sa", "dismiss": "Voye jete", "error": "Èd ekriti a pa t ka fini. Tanpri eseye ankò.", "styleGuide": "Gid stil", "styleGuideHint": "Yon tèm pa liy: mo pou evite = mo pou itilize. Li aplike nan chak tchek.", "styleGuidePlaceholder": "bon mache = abòdab", "saveGuide": "Sere gid stil la", "styleGuidePro": "Gid stil ak tèm ou prefere yo fè pati Pro ak kont biznis. Tchek debaz la rete gratis.", "issues": {"spelling": "Òtograf: {{original}} ta dwe {{suggestion}}", "grammar": "Gramè: {{original}} ta dwe {{suggestion}}", "punctuation": "Ponktiyasyon: korije {{original}}", "capitalization": "Majiskil: {{original}} ta dwe {{suggestion}}", "repeatedWord": "Mo repete: {{original}}", "styleGuide": "Gid stil: itilize {{suggestion}} olye {{original}}"}, "tones": {"friendly": "Zanmitay", "professional": "Pwofesyonèl", "concise": "Kout", "confident": "Avèk konfyans", "warm": "Cho"}, "locales": {"en": "Angle", "es": "Panyòl", "fr": "Fransè", "ht": "Kreyòl ayisyen", "ar": "Arab"}, "surfaces": {"messages": "Mesaj", "listings": "Anons", "menus": "Meni", "support": "Sipò", "learn": "Aprann", "profiles": "Pwofil", "jobs": "Travay", "other": "Lòt"}, "actions": {"check": "Tchek", "rewrite": "Reekri", "tone": "Ton", "clarity": "Klate", "translate": "Tradiksyon"}},
   "adminWritingAssistant": {"title": "Asistan ekriti", "subtitle": "Tchek debaz gratis nan senk lang, ak reekri, ton, klate ak tradiksyon Ollama sèlman pandan sèvè modèl la an sante.", "enabled": "Asistan an limen", "disabled": "Asistan an etenn", "turnOn": "Limen", "turnOff": "Etenn", "aiAvailable": "Aksyon ekriti Ollama disponib", "aiUnavailable": "Aksyon ekriti Ollama kache (sèvè modèl la pa verifye)", "window": "30 dènye jou", "events": "Itilizasyon", "users": "Moun", "issues": "Pwoblèm yo jwenn", "optedIn": "Ki dakò", "styleGuides": "Gid stil", "bySurface": "Pa sifas", "byAction": "Pa aksyon", "byLocale": "Pa lang", "privacyNote": "Konte sèlman. Yo pa janm sere tèks yo tcheke oswa reekri, kidonk pa gen tèks itilizatè pou revize isit la.", "loadError": "Done asistan ekriti a pa t ka chaje.", "updated": "Reglaj asistan ekriti a sere.", "none": "Poko gen itilizasyon."},
   "franchiseApplicantDashboard": {"title": "Eta aplikasyon an", "territory": "Teritwa"},
@@ -156,9 +160,37 @@
     "browseFood": "Gade tout manje"
   },
   "community": {
+    "resources": {
+      "aboutBody": "Resous sa yo konekte w ak fonksyon ki deja disponib sou OxSteed. Pa gen yon fil oswa yon tablo kominotè apa pou w antre ladan l.",
+      "aboutTitle": "Patisipe nan kominote w",
+      "reportBody": "Fè nou konnen si yon bagay bezwen atansyon.",
+      "reportTitle": "Rapòte yon pwoblèm",
+      "respectBody": "Règ kominote nou an.",
+      "respectTitle": "Respè",
+      "privacyBody": "Kijan nou jere enfòmasyon w.",
+      "privacyTitle": "Konfidansyalite",
+      "welcomeTitle": "Ann kenbe kominote nou a akeyan.",
+      "storiesCta": "Li blog la",
+      "storiesBody": "Egzanp reyèl ak bon konsèy nan men moun k ap travay nan kominote yo.",
+      "storiesTitle": "Istwa lokal",
+      "learnCta": "Dekouvri gid pou fè bagay ou menm",
+      "learnBody": "Devlope konpetans pratik ak gid klè, etap pa etap, pou travay reyèl.",
+      "learnTitle": "Aprann yon konpetans",
+      "careersCta": "Gade pòs travay yo",
+      "careersBody": "Dekouvri pòs travay ak fason ou ka patisipe nan biznis nan zòn ou.",
+      "careersTitle": "Jwenn opòtinite lokal",
+      "offerBody": "Pibliye sa ou bezwen, soti nan pwojè kout tèm rive nan sipò regilye.",
+      "offerTitle": "Ofri oswa mande èd",
+      "helpersCta": "Gade moun k ap bay sèvis",
+      "helpersBody": "Konekte ak moun k ap bay sèvis nan zòn ou pou travay chak jou lakay ou, sou pwopriyete w oswa nan biznis ou.",
+      "helpersTitle": "Jwenn èd lokal",
+      "lead": "Jwenn moun, opòtinite ak istwa ki fè katye w fonksyone.",
+      "headline": "Konekte ak kominote w.",
+      "kicker": "Resous lokal"
+    },
     "kicker": "Vwazen",
-    "metaTitle": "Tablo kominotè | OxSteed",
-    "metaDesc": "Rekòmandasyon, èd, travay ak nouvèl lokal sou OxSteed.",
+    "metaTitle": "Kominote | OxSteed",
+    "metaDesc": "Dekouvri moun k ap bay sèvis lokal, travay, konpetans, istwa katye ak konsèy kominote sou OxSteed.",
     "title": "Tablo kominotè",
     "lead": "Tablo kominotè a se kote vwazen yo ede youn lòt: rekòmandasyon, èd yo ofri, avi anbochaj, ak nouvèl lokal. Patisipe se sèvi ak fonksyon OxSteed yo, ki lye anba a.",
     "sections": {
@@ -21025,6 +21057,11 @@
   },
   "howOxsteedWorks": {
     "experience": {
+      "redesign": {
+        "guidesTitle": "Dekouvri gid itilizasyon yo.",
+        "lead": "Chwazi kijan ou itilize OxSteed epi swiv etap yo depi nan kòmansman rive nan fen.",
+        "kicker": "Yon gid pratik"
+      },
       "metaTitle": "Kijan OxSteed mache - Pwochen etap ou, byen klè",
       "metaDescription": "Gade fason OxSteed mache kounye a pou kliyan, helpers ak biznis, epi pran pwochen etap la.",
       "kicker": "Kijan OxSteed mache",
@@ -39681,6 +39718,7 @@
       "yes": "Wi"
     },
     "mk": {
+      "resourcesKicker": "Resous karyè",
       "common": {
         "save": "Anrejistre",
         "edit": "Modifye"
@@ -40249,6 +40287,15 @@
         "reply": "Reponn"
       },
       "salaries": {
+        "locationHint": "Yo itilize l pou lyen pòs ki ouvri yo, pa pou kalkil salè.",
+        "findInsightsBody": "Chèche yon tit travay epi chwazi yon lajan oswa yon peyi pou wè done salè ki disponib yo.",
+        "findInsights": "Jwenn enfòmasyon sou salè",
+        "aggregation": "Kijan yo itilize rapò yo",
+        "workerReports": "Rapò salè anonim",
+        "postedRangesBody": "Ranje salè nan òf travay OxSteed ki bay detay sou peman.",
+        "postedRanges": "Ranje salè ki pibliye",
+        "howInsightsWork": "Kijan enfòmasyon sou salè yo fonksyone",
+        "insightTitle": "Konprann konbyen travay peye.",
         "metaTitle": "Salè pa pòs",
         "metaDesc": "Gade konbyen travay yo peye, dapre fouchèt yo pibliye ak rapò anonim.",
         "title": "Salè",
@@ -57888,16 +57935,24 @@
     "wrongBody2": "Pou diskisyon lajan, akò travay siyen an se premye etap la: fè yon reklamasyon garanti sou akò a, epi sipò ka ede si li pa rezoud la."
   },
   "trust": {
-    "metaTitle": "Konfyans ak Sekirite | OxSteed",
+    "safetySummary": "Jwenn konsèy pratik pou anboche, travay ak lòt moun, epi rete an sekirite sou OxSteed.",
+    "safetyPrompt": "Ou bezwen konsèy sou sekirite?",
+    "workLabel": "Revi ak travay ki fini",
+    "identityLabel": "Verifikasyon idantite",
+    "knowWhatTitle": "Konnen sa pou w chèche",
+    "guestStatus": "Konekte pou w wè estati ou",
+    "redesignLead": "Konprann sa verifikasyon vle di, sa ou ka tcheke, ak ki kote pou jwenn èd.",
+    "headline": "Konfyans se yon bagay ou merite, ou pa jis deklare li.",
+    "metaTitle": "Konfyans ak verifikasyon | OxSteed",
     "metaDesc": "Kijan OxSteed verifye idantite, tcheke dosye, epi kenbe anbochman fyab.",
-    "title": "Konfyans ak Sekirite",
+    "title": "Konfyans ak verifikasyon",
     "lead": "Konfyans se yon bagay yo genyen, yo pa deklare l. Men kijan OxSteed tcheke ki moun moun yo ye, montre vrè istwa travay, epi rezoud pwoblèm.",
-    "yourStatusTitle": "Verifikasyon ou",
+    "yourStatusTitle": "Estati verifikasyon ou",
     "yourStatusBody": "Men eta verifikasyon ou kounye a sou OxSteed. Verifikasyon idantite ak dosye yo jere nan paj amelyorasyon ak paramèt ou yo.",
     "verifiedBadge": "Idantite verifye",
     "notVerifiedBadge": "Idantite pa verifye",
     "backgroundPassed": "Verifikasyon dosye pase",
-    "backgroundNotPassed": "Verifikasyon dosye pa pase",
+    "backgroundNotPassed": "Pa gen verifikasyon pase nan dosye a",
     "upgradeCta": "Gade Pro ak verifikasyon",
     "pillarIdentityTitle": "Idantite verifye",
     "pillarIdentityBody": "Asistan yo ka fè yon verifikasyon idantite Didit, epi manm Pro yo montre yon badj verifye sou pwofil yo.",
