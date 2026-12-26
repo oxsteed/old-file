@@ -1,0 +1,50 @@
+/* Legacy pairings keep their own credential API. These are visual and
+   interaction patterns for the manager list and the dedicated pairing entry. */
+.device-fleet { min-width:0; }
+.device-fleet-heading { display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap; }
+.device-fleet-heading h2 { margin:0; }
+.device-fleet-pair {
+  display:grid;grid-template-columns:minmax(135px,1fr) minmax(150px,1.2fr) minmax(135px,1fr) auto;
+  align-items:end;gap:12px;margin-block:16px;padding:16px;border:1px solid var(--food-border,var(--color-border));
+  background:var(--food-surface,var(--color-surface));border-radius:12px;min-width:0;
+}
+.device-fleet-pair .fd-field { margin:0;min-width:0; }
+.device-fleet-pair :is(input,select) { width:100%;min-width:0;min-height:44px;border-radius:8px;font-size:16px; }
+.device-fleet-code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-weight:700;letter-spacing:.12em;text-transform:uppercase; }
+.device-fleet-list { margin-block-start:20px; }
+.device-fleet-grid { list-style:none;margin:0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); }
+.device-fleet-card { min-width:0;background:var(--food-surface,var(--color-surface));border:1px solid var(--food-border,var(--color-border));border-radius:12px;padding:16px; }
+.device-fleet-card-header { display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:start;padding-block-end:12px;border-block-end:1px solid var(--food-border,var(--color-border)); }
+.device-fleet-card-header strong { font-size:1rem;overflow-wrap:anywhere; }
+.device-fleet-status { display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:999px;font-size:.8rem;line-height:1.4;font-weight:700;background:var(--color-surface-2);color:var(--color-text-muted); }
+.device-fleet-status::before { content:"";background:currentColor;width:.5rem;height:.5rem;border-radius:50%; }
+.device-fleet-status[data-online=true] { color:var(--color-success);background:var(--color-success-bg); }
+.device-fleet-meta { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px 12px;margin:12px 0;font-size:.85rem; }
+.device-fleet-meta dt { color:var(--food-muted,var(--color-text-muted)); }
+.device-fleet-meta dd { margin:0;text-align:end;overflow-wrap:anywhere; }
+.device-fleet-actions { display:flex;gap:8px;flex-wrap:wrap;padding-block-start:12px;border-block-start:1px solid var(--food-border,var(--color-border)); }
+.device-fleet-actions button { flex:1 1 auto; }
+.device-fleet :is(button,input,select) { min-height:44px;min-width:44px; }
+.device-fleet-error { padding:12px;border:1px solid var(--color-error);border-radius:8px;background:var(--color-error-bg);color:var(--color-error);margin-block-end:12px; }
+html .kitchen-pairing.fd-screen.food-experience { min-height:100dvh;background:var(--food-bg);color:var(--food-ink);padding:clamp(16px,4vw,40px);display:grid;align-content:center;justify-items:center;gap:20px; }
+.kitchen-pairing-card { width:min(100%,540px);padding:clamp(20px,4vw,32px);display:grid;gap:18px; }
+.kitchen-pairing-card .fd-kds-meta { color:var(--food-muted);font-size:1rem;line-height:1.6;max-width:48ch;margin:0; }
+.kitchen-pairing-actions { margin:0; }
+.kitchen-pairing-actions a { width:100%; }
+.kitchen-pairing-card > button[aria-label] {
+  position:static!important;width:100%!important;height:auto!important;min-height:56px;
+  border-radius:8px!important;opacity:1!important;display:flex!important;gap:10px;
+  background:var(--food-action,var(--color-action))!important;color:var(--food-on-action,var(--color-on-action))!important;
+}
+.kitchen-pairing-card > button[aria-label]::after { content:attr(aria-label);font-size:1rem;font-weight:700; }
+.kitchen-pairing-card > [role=dialog] {
+  position:static!important;width:100%!important;background:var(--food-surface)!important;color:var(--food-ink)!important;
+  border-color:var(--food-border)!important;border-radius:12px!important;box-shadow:none!important;
+}
+.kitchen-pairing-card > [role=dialog] p:not([role=alert]) { color:var(--food-muted)!important; }
+.kitchen-pairing-card > [role=dialog] button { min-height:56px;min-width:56px; }
+.kitchen-pairing-card > [role=dialog] [aria-live=polite] { font-size:clamp(1.5rem,7vw,3rem)!important;letter-spacing:.12em!important;direction:ltr;overflow-wrap:anywhere; }
+.kitchen-pairing-card > [role=dialog] button:not([aria-label]) { background:var(--food-action,var(--color-action))!important;color:var(--food-on-action,var(--color-on-action))!important; }
+.kitchen-pairing-card :is(button,a):focus-visible { outline:3px solid var(--food-accent-text);outline-offset:3px; }
+@media(max-width:980px) { .device-fleet-pair { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:540px) { .device-fleet-pair { grid-template-columns:minmax(0,1fr); } .device-fleet-card { padding:12px; } }

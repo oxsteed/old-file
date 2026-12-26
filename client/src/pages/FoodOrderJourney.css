@@ -122,4 +122,4 @@ html.dark .food-experience.order-details-page .order-details-status.tone-active 
 .food-track-shell .food-track-receipt .food-track-total { border-block-start:1px solid var(--food-border,var(--color-border));padding-block-start:12px;font-size:1.1rem;font-weight:750; }
 .food-track-shell .food-track-payment { display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;border:1px solid var(--food-border,var(--color-border));background:var(--food-accent-bg,var(--color-primary-bg));color:var(--food-ink,var(--color-text));border-radius:12px;margin-block-end:14px; }
 .food-confirmation-device .fd-queue-big { color:var(--food-brand,#e65100); }
-.food-confirmation-device button { min-height:48px;min-width:48px; }
+.food-confirmation-device button { min-height:56px;min-width:56px; }

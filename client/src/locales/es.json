@@ -32612,6 +32612,17 @@
     "changeCountry": "Cambiar país"
   },
   "food": {
+    "posDevice": {
+      "customTable": "Etiqueta de mesa personalizada",
+      "moreQty": "Aumentar cantidad de {{name}}",
+      "lessQty": "Reducir cantidad de {{name}}",
+      "shiftSince": "Desde las {{time}}",
+      "updated": "Menú actualizado a las {{time}}",
+      "degraded": "Requiere atención",
+      "offline": "Sin conexión",
+      "connected": "Red disponible",
+      "activeTicket": "Pedido activo"
+    },
     "catalog": {
       "emptyTaxRules": "No se han configurado reglas fiscales.",
       "emptyPromotions": "Todavía no hay promociones.",
@@ -34069,6 +34080,9 @@
       "pickupCodePrompt": "Ingrese el código de recogida del cliente para completar la entrega:"
     },
     "queue": {
+      "readyHint": "Estos pedidos están listos en el mostrador.",
+      "preparingHint": "Estamos preparando estos pedidos.",
+      "title": "Estado del pedido",
       "preparing": "Preparando",
       "ready": "Ya listos",
       "none": "Ninguno aún",
@@ -34077,6 +34091,7 @@
       "soundOn": "Sonido activado"
     },
     "kiosk": {
+      "orderHere": "Pide aquí",
       "touchToStart": "Toca para empezar tu pedido",
       "whereEating": "¿Dónde vas a comer?",
       "eatIn": "Comer aquí",

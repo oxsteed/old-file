@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
+import { useCatalogDialog } from './RestaurantCatalogDialog';
 
 // S-06: staff identity on the shared POS terminal. The signed-in account
 // owns the device login; the staff member who is actually working unlocks
@@ -36,6 +37,21 @@ function saveStaffSession(restaurantId, session) {
     // sessionStorage unavailable (private mode): the unlock still works
     // for this mount, it just will not survive a reload.
   }
+}
+
+function StaffPinDialog({ t, pin, setPin, submitting, submitPin, onClose }) {
+  const dialogRef = useCatalogDialog(onClose);
+  return <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={e=>{if(e.key==='Escape') onClose();}}>
+    <div className="fd-modal fd-pos-modal" ref={dialogRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={t('food.pos.enterStaffPin')} onClick={e=>e.stopPropagation()}>
+      <h3>{t('food.pos.enterStaffPin')}</h3>
+      <input aria-label={t('food.pos.enterStaffPin')} className="fd-modal-input" type="password" inputMode="numeric" autoComplete="off" value={pin}
+        onChange={e=>setPin(e.target.value.replace(/\D/g,'').slice(0,12))} onKeyDown={e=>{if(e.key==='Enter')submitPin();}} placeholder={t('food.pos.staffPinPlaceholder')} />
+      <div className="fd-pos-modal-actions">
+        <button type="button" className="fd-btn-secondary" onClick={onClose} data-track="ui.c6969eda7b.4">{t('food.common.cancel')}</button>
+        <button type="button" className="fd-btn" onClick={submitPin} disabled={submitting || pin.length < 4} data-track="ui.c6969eda7b.5">{t('food.pos.unlock')}</button>
+      </div>
+    </div>
+  </div>;
 }
 
 export default function PosStaffSessionBar({ restaurantId }) {
@@ -133,47 +149,21 @@ export default function PosStaffSessionBar({ restaurantId }) {
   return (
     <>
       {session ? (
-        <span className="fd-tag">
-          {t('food.pos.actingAs', { name: staffName })}
+        <div className="fd-pos-staff-session">
+          <span>{t('food.pos.actingAs', { name: staffName })}</span>
           <button type="button" className="fd-btn fd-btn-sm" onClick={() => { endSession('switch_user'); setPinOpen(true); }} data-track="ui.c6969eda7b.1">
             {t('food.pos.switchUser')}
           </button>
           <button type="button" className="fd-btn fd-btn-sm" onClick={() => endSession('manual_lock')} data-track="ui.c6969eda7b.2">
             {t('food.pos.lockTerminal')}
           </button>
-        </span>
+        </div>
       ) : (
         <button type="button" className="fd-btn fd-btn-sm" onClick={() => setPinOpen(true)} data-track="ui.c6969eda7b.3">
           {t('food.pos.unlockWithPin')}
         </button>
       )}
-      {pinOpen && (
-        <div className="fd-modal-overlay" role="presentation" onClick={() => setPinOpen(false)} onKeyDown={(e) => { if (e.key === 'Escape') setPinOpen(false); }}>
-          <div className="fd-modal fd-pos-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-            <h3>{t('food.pos.enterStaffPin')}</h3>
-            <input
-              aria-label={t('food.pos.enterStaffPin')}
-              className="fd-modal-input"
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 12))}
-              onKeyDown={(e) => { if (e.key === 'Enter') submitPin(); }}
-              placeholder={t('food.pos.staffPinPlaceholder')}
-              autoFocus
-            />
-            <div className="fd-pos-modal-actions">
-              <button type="button" className="fd-btn-secondary" onClick={() => setPinOpen(false)} data-track="ui.c6969eda7b.4">
-                {t('food.common.cancel')}
-              </button>
-              <button type="button" className="fd-btn" onClick={submitPin} disabled={submitting || pin.length < 4} data-track="ui.c6969eda7b.5">
-                {t('food.pos.unlock')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {pinOpen && <StaffPinDialog t={t} pin={pin} setPin={setPin} submitting={submitting} submitPin={submitPin} onClose={()=>setPinOpen(false)} />}
     </>
   );
 }

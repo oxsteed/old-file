@@ -6083,6 +6083,25 @@
     }
   },
   "food": {
+    "posDevice": {
+      "customTable": "Non tab pèsonalize",
+      "moreQty": "Ogmante kantite {{name}}",
+      "lessQty": "Diminye kantite {{name}}",
+      "shiftSince": "Depi {{time}}",
+      "updated": "Meni mete ajou a {{time}}",
+      "degraded": "Bezwen atansyon",
+      "offline": "Dekonekte",
+      "connected": "Rezo disponib",
+      "activeTicket": "Kòmann aktif"
+    },
+    "kiosk": {
+      "orderHere": "Kòmande isit la"
+    },
+    "queue": {
+      "readyHint": "Kòmand sa yo pare nan kontwa a.",
+      "preparingHint": "N ap prepare kòmand sa yo.",
+      "title": "Estati kòmand"
+    },
     "merchantHome": {
       "todayAt": "Jodi a nan {{name}}"
     },

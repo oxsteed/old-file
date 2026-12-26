@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { UtensilsCrossed } from 'lucide-react';
+import { UtensilsCrossed, ShoppingBag, Truck, LayoutGrid, Clock3, Receipt, Trash2 } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
 import api from '../../api/axios';
 import { getFoodRestaurant, formatFoodMoney, listRestaurantTables, updateFoodMenuItem } from '../../api/food';
@@ -17,15 +17,20 @@ import {subscribeRestaurantDisplay} from '../../api/restaurantDisplaySocket';
 import PageShell from '../../components/PageShell';
 import SectionLoadError from '../../components/SectionLoadError';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
+import './RestaurantPOSExperience.css';
+import { useCatalogDialog } from './RestaurantCatalogDialog';
 
 const FULFILLMENT_TYPES = [
-  { value: 'dine_in', label: 'dine_in' },
-  { value: 'pickup', label: 'takeout' },
-  { value: 'delivery', label: 'delivery' },
+  { value: 'dine_in', label: 'dine_in', icon: UtensilsCrossed },
+  { value: 'pickup', label: 'takeout', icon: ShoppingBag },
+  { value: 'delivery', label: 'delivery', icon: Truck },
 ];
 
 function ModifierModal({ item, currency, onConfirm, onClose }) {
   const { t } = useTranslation();
+  const dialogRef = useCatalogDialog(onClose);
   const [selections, setSelections] = useState({});
   const [qty, setQty] = useState(1);
   const [note, setNote] = useState('');
@@ -61,7 +66,7 @@ function ModifierModal({ item, currency, onConfirm, onClose }) {
 
   return (
     <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="fd-modal fd-pos-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="fd-modal fd-pos-modal" ref={dialogRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={item.name} onClick={(e) => e.stopPropagation()}>
         <h3>{item.name}</h3>
         {item.description && <p className="fd-pos-mod-desc">{item.description}</p>}
 
@@ -90,9 +95,9 @@ function ModifierModal({ item, currency, onConfirm, onClose }) {
         </div>
 
         <div className="fd-qty-row">
-          <button className="fd-qty-btn" onClick={() => setQty((q) => Math.max(1, q - 1))} data-track="ui.c952aceb7c.2">−</button>
+          <button className="fd-qty-btn" aria-label={t('food.posDevice.lessQty',{name:item.name})} onClick={() => setQty((q) => Math.max(1, q - 1))} data-track="ui.c952aceb7c.2">−</button>
           <strong>{qty}</strong>
-          <button className="fd-qty-btn" onClick={() => setQty((q) => q + 1)} data-track="ui.c952aceb7c.3">+</button>
+          <button className="fd-qty-btn" aria-label={t('food.posDevice.moreQty',{name:item.name})} onClick={() => setQty((q) => q + 1)} data-track="ui.c952aceb7c.3">+</button>
           <span className="fd-price">{formatFoodMoney(unitCents * qty, currency)}</span>
         </div>
         <div className="fd-pos-modal-actions">
@@ -106,6 +111,7 @@ function ModifierModal({ item, currency, onConfirm, onClose }) {
 
 function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, onConfirmPayment, onClose }) {
   const { t } = useTranslation();
+  const dialogRef = useCatalogDialog(onClose);
   const [method, setMethod] = useState('cash');
   const [discountId, setDiscountId] = useState('');
   const [amountGiven, setAmountGiven] = useState('');
@@ -172,7 +178,7 @@ function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, 
 
   return (
     <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
-      <div className="fd-modal fd-pos-pay-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+      <div className="fd-modal fd-pos-pay-modal" ref={dialogRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={t('food.pos.payment')} onClick={(e) => e.stopPropagation()}>
         <h3>{t('food.pos.payment')}</h3>
         <div className="fd-pos-pay-total">{formatFoodMoney(serverOrder ? serverTotal : total, currency)}</div>
 
@@ -214,7 +220,7 @@ function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, 
         {!serverOrder && (
           <div className="fd-pos-pay-methods">
             {['cash', 'mobile', 'oxsteed_credit'].map((m) => (
-              <button key={m} className={`fd-pos-pay-method${method === m ? ' fd-active' : ''}`} onClick={() => setMethod(m)} data-track="ui.c952aceb7c.6" data-track-private>
+              <button key={m} className={`fd-pos-pay-method${method === m ? ' fd-active' : ''}`} aria-pressed={method === m} onClick={() => setMethod(m)} data-track="ui.c952aceb7c.6" data-track-private>
                 {t(`food.pos.method_${m}`, { defaultValue: m === 'oxsteed_credit' ? 'OxSteed Credit' : undefined })}
               </button>
             ))}
@@ -318,6 +324,9 @@ export default function RestaurantPOSPage() {
   const [canManage, setCanManage] = useState(false);
   const [canUsePos, setCanUsePos] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [menuLoadFailed, setMenuLoadFailed] = useState(false);
+  const [lastMenuUpdate, setLastMenuUpdate] = useState(null);
+  const [browserOnline, setBrowserOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine);
   // Shared async honest state (D-2980): shifts, bootstrap permissions,
   // tables, and discounts fail named. A failed read never renders as
   // no open shift, no permission, no tables, or no discounts.
@@ -363,6 +372,14 @@ export default function RestaurantPOSPage() {
   } = usePosSync(restaurantId, canManage || canUsePos);
 
   const ticketRef = useRef(null);
+  const [ticketInView, setTicketInView] = useState(false);
+  useEffect(() => {
+    const node = ticketRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(([entry]) => setTicketInView(entry.isIntersecting), { threshold: 0.05 });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loading]);
 
   // F-04: keep an in-progress ticket and its stable retry identity across a
   // browser reload. The two-hour bound prevents an abandoned checkout from
@@ -429,7 +446,7 @@ export default function RestaurantPOSPage() {
       const selectedShift = fetchedOpenShifts[0] || null;
       if (selectedShift?.location_id) r = await getFoodRestaurant(restaurantId, { locationId: selectedShift.location_id });
       const rest = r?.restaurant || r;
-      setRestaurant({ ...rest, location_id: r?.location?.id ?? selectedShift?.location_id ?? null });
+      setRestaurant({ ...rest, location_id: r?.location?.id ?? selectedShift?.location_id ?? null, location_name: r?.location?.name || rest?.location_name || null });
       // F-03: tendering a payment is a pos.use capability exercised
       // inside the cashier's own open drawer shift (the API enforces the
       // permission and the shift ownership). Managers keep their wider
@@ -481,14 +498,22 @@ export default function RestaurantPOSPage() {
       });
       setCategories(cats);
       setItems(Object.values(itemMap));
-      if (cats.length) setActiveCat(cats[0].id);
+      setActiveCat(current => current == null || cats.some(cat => cat.id === current) ? current : null);
+      setMenuLoadFailed(false);
+      setLastMenuUpdate(Date.now());
     } catch {
+      setMenuLoadFailed(true);
       toast.error(t('food.common.loadError'));
     } finally {
       setLoading(false);
     }
   }, [restaurantId, t]);
 
+  useEffect(() => {
+    const update = () => setBrowserOnline(navigator.onLine);
+    window.addEventListener('online', update); window.addEventListener('offline', update);
+    return () => { window.removeEventListener('online', update); window.removeEventListener('offline', update); };
+  }, []);
   useEffect(()=>{return subscribeRestaurantDisplay(restaurantId,load);},[restaurantId,canManage,load]);
   useEffect(() => {
     const stamps = items.map((item) => Date.parse(item.store_override?.available_again_at)).filter((stamp) => stamp > Date.now());
@@ -571,7 +596,7 @@ export default function RestaurantPOSPage() {
 
   const totalCents = ticket.reduce((s, l) => s + l.unitCents * l.qty, 0);
   const currency = restaurant?.currency_code || 'USD';
-  const visibleItems = items.filter((i) => i.category_id === activeCat);
+  const visibleItems = activeCat === null ? items : items.filter((i) => i.category_id === activeCat);
   const serializeTicket = () => ticket.map((l) => ({
     menuItemId: l.item.id,
     quantity: l.qty,
@@ -855,15 +880,17 @@ export default function RestaurantPOSPage() {
   if (loading) {
     return (
       <PageShell hideNav hideFooter>
-        <div className="fd-page fd-empty">{t('food.common.loading')}</div>
+        <div className="food-experience food-experience--device fd-pos-workspace fd-page fd-empty" role="status">{t('food.common.loading')}</div>
       </PageShell>
     );
   }
 
   const rest = restaurant;
+  const localTime = value => value && Number.isFinite(new Date(value).getTime()) ? new Intl.DateTimeFormat(undefined, {hour:'numeric',minute:'2-digit'}).format(new Date(value)) : null;
 
   return (
     <PageShell hideNav hideFooter>
+      <div className="food-experience food-experience--device fd-pos-workspace">
       <div className="fd-pos-shell">
         {(sectionErrors.shifts || sectionErrors.bootstrap || sectionErrors.tables || sectionErrors.discounts) && (
           <SectionLoadError compact onRetry={() => { load(); loadDiscounts(); }} />
@@ -879,21 +906,22 @@ export default function RestaurantPOSPage() {
         )}
         {/* Header */}
         <header className="fd-pos-header">
+          <div className="fd-pos-identity-row">
           <TenantIdentity
             name={rest?.display_name || rest?.name}
             logoUrl={rest?.logo_url}
-            workspaceLabel={t('food.pos.title')}
+            workspaceLabel={rest?.location_name || t('food.pos.title')}
             accentHex={rest?.brand_accent_hex}
             size="sm"
           />
-          <div className="fd-pos-fulfillment">
-            {FULFILLMENT_TYPES.map((f) => (
-              <button key={f.value} className={`fd-pos-ftype${fulfillment === f.value ? ' fd-active' : ''}`} onClick={() => { setFulfillment(f.value); resetCheckout(); }} data-track="ui.c952aceb7c.9">
-                {t(`food.pos.fulfillment_${f.label}`)}
-              </button>
-            ))}
+          <div className="fd-pos-freshness">
+            <span className={`fd-pos-network${!browserOnline || syncDegraded || menuLoadFailed || Object.values(sectionErrors).some(Boolean) ? ' fd-pos-network--warn' : ''}`} role="status">
+              <span aria-hidden="true" />
+              {t(!browserOnline ? 'food.posDevice.offline' : syncDegraded || menuLoadFailed || Object.values(sectionErrors).some(Boolean) ? 'food.posDevice.degraded' : 'food.posDevice.connected')}
+            </span>
+            {lastMenuUpdate && <span>{t('food.posDevice.updated', { time: localTime(lastMenuUpdate) })}</span>}
           </div>
-          <div className="fd-pos-header-meta">
+          <div className="fd-pos-header-meta fd-pos-session-row">
             <PosStaffSessionBar restaurantId={restaurantId} />
             {openShifts.length > 1 && (
               <span className="fd-tag" role="alert">
@@ -902,8 +930,9 @@ export default function RestaurantPOSPage() {
             )}
             {activeShift ? (
               <>
-                <span className="fd-tag">
-                  {t('food.pos.shiftOpen')}
+                <span className="fd-pos-shift-state">
+                  <Clock3 size={22} aria-hidden="true" />
+                  <span><strong>{t('food.pos.shiftOpen')}</strong>{localTime(activeShift.opened_at) && <small>{t('food.posDevice.shiftSince',{time:localTime(activeShift.opened_at)})}</small>}</span>
                 </span>
                 <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" onClick={() => { setClosingCash(''); setCloseResult(null); setShowCloseShift(true); }} disabled={submitting} data-track="ui.c952aceb7c.12">
                   {t('food.pos.closeShift')}
@@ -911,16 +940,30 @@ export default function RestaurantPOSPage() {
               </>
             ) : (
               <>
-                <span className="fd-tag">
-                  {t('food.pos.shiftRequired')}
+                <span className="fd-pos-shift-state fd-pos-shift-state--unknown">
+                  {sectionErrors.shifts ? t('food.common.loadError') : t('food.pos.shiftRequired')}
                 </span>
-                <button type="button" className="fd-btn fd-btn-sm" onClick={handleOpenShift} disabled={submitting} data-track="ui.c952aceb7c.10">
+                <button type="button" className="fd-btn fd-btn-sm" onClick={handleOpenShift} disabled={submitting || sectionErrors.shifts || sectionErrors.bootstrap} data-track="ui.c952aceb7c.10">
                   {submitting ? t('food.common.saving') : t('food.merchant.posOpenShift', 'Open shift')}
                 </button>
               </>
             )}
+          <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
+          </div>
+          </div>
+          <div className="fd-pos-order-controls">
+          <h2>{t('food.pos.title')}</h2>
+          <div className="fd-pos-fulfillment">
+            {FULFILLMENT_TYPES.map((f) => (
+              <button key={f.value} className={`fd-pos-ftype${fulfillment === f.value ? ' fd-active' : ''}`} aria-pressed={fulfillment === f.value} onClick={() => { setFulfillment(f.value); resetCheckout(); }} data-track="ui.c952aceb7c.9">
+                <f.icon size={22} aria-hidden="true" />{t(`food.pos.fulfillment_${f.label}`)}
+              </button>
+            ))}
+          </div>
+
+          <div className="fd-pos-order-fields">
             {fulfillment === 'dine_in' && tables.length > 0 && (
-              <select
+              <label><span>{t('food.pos.table')}</span><select
                 aria-label={t('food.pos.table')}
                 className="fd-pos-meta-input"
                 value={tableId}
@@ -938,11 +981,11 @@ export default function RestaurantPOSPage() {
                     {row.name} · {row.capacity}
                   </option>
                 ))}
-              </select>
+              </select></label>
             )}
-            <input aria-label={t('food.pos.table')} className="fd-pos-meta-input" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder={t('food.pos.table')} />
+            <label><span>{t('food.posDevice.customTable')}</span><input aria-label={t('food.posDevice.customTable')} className="fd-pos-meta-input" value={tableName} onChange={(e) => setTableName(e.target.value)} placeholder={t('food.posDevice.customTable')} /></label>
             {fulfillment === 'dine_in' && tableId && (
-              <input
+              <label><span>{t('food.pos.covers')}</span><input
                 aria-label={t('food.pos.covers')}
                 className="fd-pos-meta-input"
                 type="number"
@@ -951,27 +994,31 @@ export default function RestaurantPOSPage() {
                 value={covers}
                 onChange={(e) => setCovers(e.target.value)}
                 placeholder={t('food.pos.covers')}
-              />
+              /></label>
             )}
-            <input aria-label={t('food.pos.guestName')} className="fd-pos-meta-input" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder={t('food.pos.guestName')} />
+            <label><span>{t('food.pos.guestName')}</span><input aria-label={t('food.pos.guestName')} className="fd-pos-meta-input" value={guestName} onChange={(e) => setGuestName(e.target.value)} placeholder={t('food.pos.guestName')} /></label>
           </div>
-          <Link className="fd-btn-secondary fd-btn-sm" to={`/restaurants/merchant`}>{t('food.common.back')}</Link>
+          </div>
         </header>
 
         <div className="fd-pos-body">
           {/* Left — menu */}
           <aside className="fd-pos-menu">
             {/* Category rail */}
-            <div className="fd-pos-cat-rail">
+            <div className="fd-pos-cat-rail" aria-label={t('food.pos.categories')}>
+              <button type="button" className={`fd-pos-cat${activeCat === null ? ' fd-active' : ''}`} aria-pressed={activeCat === null} onClick={() => setActiveCat(null)} data-track="ui.c952aceb7c.31"><LayoutGrid size={23} aria-hidden="true"/>{t('food.pos.allItems')}</button>
               {categories.map((c) => (
-                <button key={c.id} className={`fd-pos-cat${activeCat === c.id ? ' fd-active' : ''}`} onClick={() => setActiveCat(c.id)} data-track="ui.c952aceb7c.11">
+                <button key={c.id} className={`fd-pos-cat${activeCat === c.id ? ' fd-active' : ''}`} aria-pressed={activeCat === c.id} onClick={() => setActiveCat(c.id)} data-track="ui.c952aceb7c.11">
                   {c.name}
                 </button>
               ))}
             </div>
             {/* Item grid */}
+            <div className="fd-pos-menu-content">
+            <h2>{t('food.merchant.menu')}</h2>
+            {menuLoadFailed && <SectionLoadError compact onRetry={load} />}
             <div className="fd-pos-items">
-              {visibleItems.length === 0 && (
+              {!menuLoadFailed && visibleItems.length === 0 && (
                 <EmptyState icon={UtensilsCrossed} title={t('food.pos.noItems')} />
               )}
               {visibleItems.map((item) => (
@@ -981,7 +1028,7 @@ export default function RestaurantPOSPage() {
                     onClick={() => handleItemClick(item)}
                     disabled={!item.is_available} data-track="ui.c952aceb7c.12"
                   >
-                    {item.image_url && <img src={item.image_url} alt={item.name} className="fd-pos-item-img" />}
+                    {item.image_url ? <img src={item.image_url} alt="" className="fd-pos-item-img" /> : <span className="fd-pos-item-placeholder" aria-hidden="true"><UtensilsCrossed size={36}/></span>}
                     <span className="fd-pos-item-name">{item.name}</span>
                     <span className="fd-price">{formatFoodMoney(item.price_cents, currency)}</span>
                     {!item.is_available && <span className="fd-pos-item-unavail">{t('food.pos.soldOut')}</span>}
@@ -993,16 +1040,18 @@ export default function RestaurantPOSPage() {
                   )}
                 </span>
               ))}
-            </div>
+            </div></div>
           </aside>
 
           {/* Right — active ticket */}
-          <div className="fd-pos-ticket" ref={ticketRef}>
+          <div className="fd-pos-ticket" id="fd-pos-ticket" ref={ticketRef}>
             <div className="fd-pos-ticket-head">
-              <span>{t('food.pos.ticket')}</span>
+              <div><h2>{t('food.posDevice.activeTicket')}</h2>
+                <div className="fd-pos-ticket-scope">{t(`food.pos.fulfillment_${FULFILLMENT_TYPES.find(f=>f.value===fulfillment)?.label || 'dine_in'}`)}{tableName && ` · ${tableName}`}{covers && ` · ${t('food.pos.covers')}: ${covers}`}{guestName && ` · ${guestName}`}</div>
+              </div>
               {ticket.length > 0 && (
                 <button className="fd-pos-clear" onClick={() => { setTicket([]); resetCheckout(); }} data-track="ui.c952aceb7c.13">
-                  {t('food.pos.clear')}
+                  <Trash2 size={17} aria-hidden="true" />{t('food.pos.clear')}
                 </button>
               )}
             </div>
@@ -1020,9 +1069,9 @@ export default function RestaurantPOSPage() {
                     {line.note && <div className="fd-pos-line-note">🗒 {line.note}</div>}
                   </div>
                   <div className="fd-pos-line-qty">
-                    <button className="fd-qty-btn" onClick={() => adjustQty(idx, -1)} data-track="ui.c952aceb7c.14">−</button>
+                    <button className="fd-qty-btn" aria-label={t('food.posDevice.lessQty', {name:line.item.name})} onClick={() => adjustQty(idx, -1)} data-track="ui.c952aceb7c.14">−</button>
                     <span>{line.qty}</span>
-                    <button className="fd-qty-btn" onClick={() => adjustQty(idx, 1)} data-track="ui.c952aceb7c.15">+</button>
+                    <button className="fd-qty-btn" aria-label={t('food.posDevice.moreQty', {name:line.item.name})} onClick={() => adjustQty(idx, 1)} data-track="ui.c952aceb7c.15">+</button>
                   </div>
                   <label className="fd-pos-line-course">
                     <span className="sr-only">{t('food.pos.course')}</span>
@@ -1083,6 +1132,8 @@ export default function RestaurantPOSPage() {
           </div>
         </div>
       </div>
+
+      {ticket.length > 0 && !ticketInView && <button type="button" className="fd-pos-mobile-ticket" onClick={() => ticketRef.current?.scrollIntoView({block:'start',behavior:'auto'})} data-track="ui.c952aceb7c.32"><Receipt size={22} aria-hidden="true"/>{t('food.pos.ticket')} · {ticket.reduce((sum,line)=>sum+line.qty,0)}<strong>{formatFoodMoney(totalCents,currency)}</strong></button>}
 
       {modItem && (
         <ModifierModal
@@ -1178,6 +1229,7 @@ export default function RestaurantPOSPage() {
         </div>
       )}
       <PoweredByOxSteed />
+      </div>
     </PageShell>
   );
 }

@@ -12,17 +12,24 @@ import { useTranslation } from 'react-i18next';
 import DisplayPairingCode from '../../components/DisplayPairingCode';
 import { getFoodRestaurant } from '../../api/food';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
+import './DeviceFleet.css';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 
 export default function KitchenPairingPage() {
   const { restaurantId } = useParams();
   const { t } = useTranslation();
-  const [name, setName] = useState(null);
+  const [tenant, setTenant] = useState(null);
 
   useEffect(() => {
     let alive = true;
     getFoodRestaurant(restaurantId)
-      .then((restaurant) => {
-        if (alive) setName(restaurant?.name || null);
+      .then((result) => {
+        const profile = result?.restaurant;
+        if (alive && profile?.id != null && String(profile.id) === String(restaurantId)) {
+          setTenant({ restaurantId: String(restaurantId), name: profile.display_name || profile.name, logoUrl: profile.logo_url });
+        }
       })
       .catch(() => {
         // The header falls back to the generic title; pairing still works.
@@ -30,23 +37,23 @@ export default function KitchenPairingPage() {
     return () => { alive = false; };
   }, [restaurantId]);
 
+  const currentTenant = tenant?.restaurantId === String(restaurantId) ? tenant : null;
   return (
-    <div className="fd-screen">
-      <div className="fd-screen-header">
-        <h1 className="fd-screen-title">
-          {t('kitchenPairing.title')}
-          {name ? ` · ${name}` : ''}
-        </h1>
-      </div>
-      <p className="fd-kds-meta" style={{ maxWidth: '36rem' }}>
+    <main className="fd-screen food-experience food-experience--device kitchen-pairing">
+      <section className="food-device-panel kitchen-pairing-card">
+        <TenantIdentity name={currentTenant?.name} logoUrl={currentTenant?.logoUrl}
+          workspaceLabel={t('kitchenPairing.title')} size="lg" />
+        <p className="fd-kds-meta">
         {t('kitchenPairing.intro')}
       </p>
-      <p style={{ marginTop: '1rem' }}>
+      <p className="kitchen-pairing-actions">
         <Link className="fd-btn fd-btn-secondary" to={`/restaurants/kitchen/${restaurantId}`}>
           {t('kitchenPairing.backToKitchen')}
         </Link>
       </p>
       <DisplayPairingCode />
-    </div>
+      </section>
+      <PoweredByOxSteed />
+    </main>
   );
 }

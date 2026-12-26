@@ -1,0 +1,185 @@
+/* Dedicated service screen presentation. No global consumer chrome changes. */
+.food-experience--device:is(.fd-kds-experience,.fd-queue-experience,.fd-kiosk-experience) {
+  box-sizing: border-box;
+  min-height: var(--pwa-viewport-height,100dvh);
+  width: 100%; max-width: 100%; min-width: 0;
+  padding: clamp(10px,1.4vw,24px);
+  color: var(--food-ink); background: var(--food-bg);
+  display: flex; flex-direction: column; gap: var(--food-device-gap);
+}
+.food-experience--device :is(.fd-kds-experience,.fd-queue-experience,.fd-kiosk-experience) { min-width: 0; }
+.food-experience--device:is(.fd-kds-experience,.fd-queue-experience,.fd-kiosk-experience) * { box-sizing: border-box; }
+.food-experience--device :is(.fd-kds-a11y,.fd-kds-item-actions,.fd-kds-order-actions,.fd-kds-course-actions,.fd-kds-sync-warning) button,
+.food-experience--device :is(.fd-queue-sound-toggle,.fd-display-sound-blocked,.fd-display-fs-toggle,.fd-display-install-fab,.fd-display-install-close) {
+  min-height: 56px; min-width: 56px; max-width: 100%; border-radius: 8px;
+  touch-action: manipulation; line-height: 1.3; overflow-wrap: anywhere;
+}
+.food-experience--device :is(button,a,input,select,textarea,[role=button]):focus-visible { outline: 3px solid var(--food-accent-text); outline-offset: 3px; }
+.food-experience--device .fd-device-credit { margin: auto 0 0; padding: 10px 0 0; font-size: 13px; color: var(--food-muted); justify-content: end; }
+.food-experience--device .food-device-masthead { margin: 0; border-radius: 12px; border: 1px solid var(--food-border); min-width: 0; padding: clamp(12px,1.4vw,22px); }
+.food-experience--device .food-device-masthead .ti-identity { min-width: 0; flex: 1 1 230px; }
+.food-experience--device .food-device-masthead .ti-name { font-size: clamp(20px,2.3vw,32px); color: inherit; line-height: 1.15; }
+.food-experience--device .food-device-masthead .ti-workspace { font-size: clamp(14px,1.25vw,18px); }
+.food-experience--device .food-device-masthead .ti-mark { border-radius: 12px; }
+.food-experience--device .food-device-masthead .fd-row { flex-wrap: wrap; min-width: 0; }
+
+/* Kitchen: four genuine lifecycle lanes. Dark regardless of marketplace theme. */
+.fd-kds-experience { --food-bg: #081426; --food-surface: #142238; --food-ink: #f8fafc; --food-muted: #cbd5e1; --food-border: #52637b; }
+.fd-kds-experience .fd-kds-live { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; min-width: 0; }
+.fd-kds-experience .fd-kds-live [role=status] { font-size: 14px !important; }
+.fd-kds-experience .fd-kds-meta { color: var(--food-muted); font-size: 13px; overflow-wrap: anywhere; }
+.fd-kds-experience .fd-kds-a11y { gap: 8px; margin: 0; }
+.fd-kds-experience .fd-kds-a11y button { background: var(--food-surface); color: var(--food-ink); font-size: 15px; border: 1px solid var(--food-border); padding: 10px 14px; }
+.fd-kds-experience .fd-kds-a11y button[aria-pressed=true] { background: #593a13; border-color: #fbbf24; color: #fef3c7; }
+.fd-kds-experience .fd-kds-grid-lifecycle {
+  display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); align-items: start; gap: 12px; overflow: visible; flex: 1 1 auto; min-width: 0;
+}
+.fd-kds-experience .fd-kds-col { padding: 0; background: transparent; min-height: 0; min-width: 0; border-radius: 12px; }
+.fd-kds-experience .fd-kds-col-title {
+  display: flex; align-items: center; gap: 9px; padding: 16px 12px;
+  border-radius: 10px; background: #22344f; color: #f8fafc;
+  font-size: clamp(16px,1.7vw,23px); font-weight: 750;
+  letter-spacing: 0; text-transform: none; min-width: 0;
+  margin: 0 0 12px; line-height: 1.25; overflow-wrap: anywhere;
+}
+.fd-kds-experience .fd-kds-col-title svg { flex: 0 0 auto; }
+.fd-kds-experience [data-stage=preparing] .fd-kds-col-title { background: #54361f; color: #ffedd5; }
+.fd-kds-experience [data-stage=quality] .fd-kds-col-title { background: #173b66; color: #dbeafe; }
+.fd-kds-experience [data-stage=ready] .fd-kds-col-title { background: #154734; color: #dcfce7; }
+.fd-kds-experience .fd-kds-column-count { margin-inline-start: auto; padding: 4px 8px; border-radius: 6px; font-size: .8em; background: rgb(255 255 255 / .1); flex: 0 0 auto; }
+.fd-kds-experience .fd-kds-card { border-radius: 12px; border: 1px solid var(--food-border); background: var(--food-surface); margin-block-end: 12px; padding: 14px; min-width: 0; }
+.fd-kds-experience .fd-kds-card[data-urgency=watch] { border-inline-start: 4px solid #fbbf24; }
+.fd-kds-experience .fd-kds-card[data-urgency=late] { border: 3px solid #fb7185; }
+.fd-kds-experience .fd-kds-card.fd-kds-selected { outline: 3px solid #fbbf24; outline-offset: 2px; }
+.fd-kds-experience .fd-kds-num { font-size: clamp(32px,3vw,51px); color: var(--food-ink); margin-block: 5px; line-height: 1.05; gap: 7px; flex-wrap: wrap; }
+.fd-kds-experience .fd-kds-timer { font-size: clamp(13px,1.2vw,17px); color: var(--food-muted); }
+.fd-kds-experience .fd-kds-order-context { padding-block-end: 11px; margin-block-end: 11px; border-block-end: 1px solid var(--food-border); font-size: 15px; line-height: 1.4; }
+.fd-kds-experience .fd-kds-items { font-size: 17px; line-height: 1.4; overflow-wrap: anywhere; }
+.fd-kds-experience .fd-kds-course { border: 1px solid var(--food-border); border-radius: 8px; margin-block-end: 9px; }
+.fd-kds-experience .fd-kds-course-head { padding: 9px; background: #22344f; font-size: 13px; text-transform: none; flex-wrap: wrap; }
+.fd-kds-experience .fd-kds-course-actions { flex-wrap: wrap; }
+.fd-kds-experience .fd-kds-item { display: grid; grid-template-columns: minmax(0,1fr); border-color: var(--food-border); }
+.fd-kds-experience .fd-kds-item strong { font-size: 17px; font-weight: 750; }
+.fd-kds-experience .fd-kds-item-status,.fd-kds-experience .fd-kds-order-status { font-size: 12px; }
+.fd-kds-experience :is(.fd-kds-item-actions,.fd-kds-order-actions,.fd-kds-course-actions) { display: flex; flex-wrap: wrap; gap: 6px; }
+.fd-kds-experience :is(.fd-kds-item-actions,.fd-kds-order-actions,.fd-kds-course-actions) button {
+  flex: 1 1 auto; background: #b9380b; color: #fff; border: 1px solid #fb923c; font-size: 15px; padding: 8px 10px;
+}
+.fd-kds-experience :is(.fd-kds-item-actions,.fd-kds-order-actions,.fd-kds-course-actions) button.fd-kds-secondary-action { background: #263950 !important; color: #f8fafc; border-color: #697a91; }
+.fd-kds-experience [data-stage=quality] .fd-kds-order-actions button:not(.fd-kds-secondary-action) { background: #1d4ed8; border-color: #60a5fa; }
+.fd-kds-experience [data-stage=ready] .fd-kds-order-actions button:not(.fd-kds-secondary-action) { background: #166534; border-color: #86efac; }
+.fd-kds-experience .fd-kds-empty { padding: 16px 12px; color: var(--food-muted); border: 1px dashed var(--food-border); border-radius: 8px; margin: 0; font-size: 16px; text-align: center; }
+.fd-kds-experience.fd-kds-large-text .fd-kds-item strong { font-size: 21px; }
+.fd-kds-experience.fd-kds-large-text .fd-kds-num { font-size: clamp(38px,3.6vw,58px); }
+@media (max-width: 1199px) { .fd-kds-experience .fd-kds-grid-lifecycle { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 650px) { .fd-kds-experience .fd-kds-grid-lifecycle { grid-template-columns: minmax(0,1fr); } }
+
+/* Queue wall: light readable number cells, high contrast header, no guest
+   details, no payment stats. Dark mode preserves the same status semantics. */
+.fd-queue-experience .food-device-masthead { background: #142139; color: #f8fafc; border-color: #40516b; }
+.fd-queue-experience .food-device-masthead .fd-kds-meta { color: #dbe5f3; }
+.fd-queue-experience .fd-queue-live { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; min-width: 0; }
+.fd-queue-experience .fd-queue-live [role=status] { font-size: 15px !important; }
+.fd-queue-experience .fd-queue-sound-toggle { font-size: 15px; color: #f8fafc; background: #1e2f4b; border-color: #5e718b; padding: 10px 16px; }
+.fd-queue-experience .fd-queue-grid { flex: 1 1 auto; min-height: 0; align-items: start; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(10px,1.7vw,24px); }
+.fd-queue-experience .fd-queue-col { background: var(--device-warn-bg); color: var(--food-ink); border: 1px solid var(--device-warn-fg); border-radius: 14px; padding: clamp(14px,2vw,28px); min-width: 0; text-align: start; }
+.fd-queue-experience .fd-queue-col.fd-ready { background: var(--device-ok-bg); border-color: var(--device-ok-fg); }
+.fd-queue-experience .fd-queue-lane-head { display: flex; align-items: center; gap: 14px; margin-block-end: 18px; min-width: 0; }
+.fd-queue-experience .fd-queue-lane-head svg { color: var(--device-warn-fg); flex: 0 0 auto; }
+.fd-queue-experience .fd-ready .fd-queue-lane-head svg { color: var(--device-ok-fg); }
+.fd-queue-experience .fd-queue-col h2 { color: var(--food-ink); font-size: clamp(23px,3vw,44px); font-weight: 800; margin: 0; line-height: 1.12; text-transform: none; letter-spacing: -.015em; overflow-wrap: anywhere; }
+.fd-queue-experience .fd-queue-lane-head p { margin: 6px 0 0; color: var(--food-ink); font-size: clamp(14px,1.4vw,22px); line-height: 1.35; }
+.fd-queue-experience .fd-queue-numbers { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; min-width: 0; }
+.fd-queue-experience .fd-queue-number { display: grid; place-items: center; min-width: 0; min-height: clamp(86px,9vw,130px); text-align: center; font-size: clamp(40px,6vw,94px); font-variant-numeric: tabular-nums; background: var(--food-surface); color: var(--food-ink); border: 1px solid var(--food-border); padding: 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.fd-queue-experience .fd-queue-col.fd-ready .fd-queue-number { background: var(--food-surface); color: var(--device-ok-fg); }
+.fd-queue-experience .fd-queue-col .fd-kds-meta { color: var(--food-ink); font-size: clamp(16px,1.7vw,24px); text-align: center; margin: 10px 0; }
+@media(max-width: 700px) { .fd-queue-experience .fd-queue-grid { grid-template-columns: minmax(0,1fr); } .fd-queue-experience .fd-queue-lane-head svg { width: 32px; height: 32px; } }
+
+/* Kiosk remains light and guest-friendly until dark theme is chosen; real
+   item photos only, native touch buttons and actual saved cart. */
+.fd-kiosk-experience.fd-kiosk-start { cursor: default; align-items: center; justify-content: center; text-align: center; }
+.fd-kiosk-experience .fd-kiosk-start-button { min-height: 72px; padding-inline: 24px; font-size: clamp(1rem, 2.4vw, 1.35rem); }
+.fd-kiosk-experience.fd-kiosk-start p { color: var(--food-muted); }
+.fd-kiosk-experience .fd-kiosk-start { min-height: auto; background: var(--food-surface); color: var(--food-ink); border-radius: 12px; border: 1px solid var(--food-border); cursor: default; margin: auto; width: min(100%,720px); }
+.fd-kiosk-experience .fd-kiosk-start p { color: var(--food-muted); }
+.fd-kiosk-experience .fd-kiosk-mode-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin: auto; width: min(100%,850px); }
+.fd-kiosk-experience .fd-kiosk-choice { min-height: 140px; background: var(--food-surface); color: var(--food-ink); border: 1px solid var(--food-border); border-radius: 12px; font-size: clamp(20px,3vw,30px); overflow-wrap: anywhere; }
+.fd-kiosk-experience .fd-kiosk-choice.fd-selected { border-color: var(--food-action); background: var(--food-accent-bg); color: var(--food-accent-text); }
+.fd-kiosk-experience .fd-kiosk-body { max-width: 1100px; width: 100%; min-width: 0; padding-block-end: 110px; }
+.fd-kiosk-experience .fd-kiosk-categories { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 0 0 18px; }
+.fd-kiosk-experience .fd-kiosk-categories button { min-height: 56px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--food-border); background: var(--food-surface); color: var(--food-ink); font-weight: 700; font-size: 16px; cursor: pointer; overflow-wrap: anywhere; flex: 1 1 105px; }
+.fd-kiosk-experience .fd-kiosk-categories button:hover { background: var(--food-accent-bg); color: var(--food-accent-text); }
+.fd-kiosk-experience .fd-kiosk-category { scroll-margin-block-start: 14px; margin-block: 0 22px; }
+.fd-kiosk-experience .fd-kds-col-title { color: var(--food-ink); text-transform: none; letter-spacing: 0; font-size: clamp(21px,2.5vw,30px); margin-block: 0 12px; }
+.fd-kiosk-experience .fd-kiosk-itemgrid { grid-template-columns: repeat(auto-fit,minmax(min(100%,200px),1fr)); gap: 12px; }
+.fd-kiosk-experience .fd-kiosk-item { display: flex; flex-direction: column; min-width: 0; min-height: 56px; background: var(--food-surface); color: var(--food-ink); border: 1px solid var(--food-border); border-radius: 12px; box-shadow: var(--food-panel-shadow); text-align: start; padding: 8px; overflow: hidden; font: inherit; }
+.fd-kiosk-experience .fd-kiosk-item-photo { display: grid; place-items: center; position: relative; aspect-ratio: 4 / 3; width: 100%; border-radius: 9px; background: var(--food-accent-bg); overflow: hidden; font-size: clamp(28px,4vw,44px); }
+.fd-kiosk-experience .fd-kiosk-item-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fd-kiosk-experience .fd-kiosk-item-info { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 7px; width: 100%; padding: 10px 3px 5px; color: var(--food-ink); font-weight: 750; font-size: clamp(16px,1.8vw,20px); }
+.fd-kiosk-experience .fd-kiosk-item-info strong { min-width: 0; overflow-wrap: anywhere; }
+.fd-kiosk-experience .fd-kiosk-item-info bdi { color: var(--food-accent-text); font-variant-numeric: tabular-nums; font-weight: 800; }
+.fd-kiosk-experience .fd-kiosk-cart-dock { background: var(--food-surface); color: var(--food-ink); border-block-start: 1px solid var(--food-border); padding: 10px clamp(12px,3vw,30px) max(10px,env(safe-area-inset-bottom)); flex-wrap: wrap; gap: 8px; }
+.fd-kiosk-experience .fd-kiosk-cart-dock .fd-btn { background: var(--food-action); color: var(--food-on-action,#fff); min-height: 56px; }
+.fd-kiosk-experience .fd-kiosk-body .fd-cart-line { padding: 12px 0; flex-wrap: wrap; min-width: 0; }
+.fd-kiosk-experience .fd-kiosk-body .fd-field :is(input,select,textarea) { min-height: 56px; font-size: 16px; }
+.fd-kiosk-experience .fd-kiosk-body .fd-pay-note { color: var(--food-muted); }
+.fd-kiosk-experience .fd-kiosk-body .fd-row { flex-wrap: wrap; }
+.fd-kiosk-experience .rp-sheet { background: var(--food-surface); color: var(--food-ink); max-height: min(94dvh,var(--pwa-viewport-height,100dvh)); }
+.fd-kiosk-experience .rp-sheet :is(button,input,textarea,select) { min-height: 56px; min-width: 56px; max-width: 100%; }
+.fd-kiosk-experience .rp-sheet :is(input,textarea,select) { font-size: 16px !important; }
+html.dark .fd-kiosk-experience .rp-sheet [style*="background: rgb(255, 255, 255)"] { background: var(--food-surface) !important; }
+html.dark .fd-kiosk-experience .rp-sheet [style*="background: rgb(248, 250, 252)"], html.dark .fd-kiosk-experience .rp-sheet [style*="background: rgb(241, 245, 249)"] { background: var(--food-bg) !important; }
+html.dark .fd-kiosk-experience .rp-sheet [style*="color: rgb(15, 23, 42)"] { color: var(--food-ink) !important; }
+html.dark .fd-kiosk-experience .rp-sheet [style*="color: rgb(100, 116, 139)"],html.dark .fd-kiosk-experience .rp-sheet [style*="color: rgb(148, 163, 184)"] { color: var(--food-muted) !important; }
+@media(max-width: 700px) {
+  .fd-kiosk-experience .fd-kiosk-itemgrid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .fd-kiosk-experience .fd-kiosk-mode-options { grid-template-columns: minmax(0,1fr); }
+  .fd-kiosk-experience .fd-kiosk-cart-dock .fd-btn { flex: 1 1 100%; }
+  .fd-kiosk-experience .fd-kiosk-body { padding-block-end: 140px; }
+}
+
+/* Runner: mobile-first action cards, direct handoff/dispatch/ledger
+   controls remain in the same scope. */
+.food-experience.fd-runner-experience { color: var(--food-ink); background: var(--food-bg); max-width: 1280px; width: 100%; padding: clamp(12px,2vw,24px); }
+.fd-runner-experience .fd-runner-shell-head { background: var(--food-surface); color: var(--food-ink); border: 1px solid var(--food-border); box-shadow: var(--food-panel-shadow); border-radius: 12px; padding: 18px; margin-block-end: 16px; }
+.fd-runner-experience .fd-runner-shell-head .ti-name { color: var(--food-ink); font-size: clamp(22px,2.7vw,34px); overflow-wrap: anywhere; }
+.fd-runner-experience .fd-runner-home { gap: 12px; }
+.fd-runner-experience :is(.fd-runner-home-card,.fd-runner-card,.fd-runner-offer,.fd-runner-roster-row,.fd-runner-offline) { background: var(--food-surface); border-color: var(--food-border); border-radius: 12px; color: var(--food-ink); box-shadow: var(--food-panel-shadow); min-width: 0; overflow-wrap: anywhere; }
+.fd-runner-experience .fd-runner-home-card strong { display: block; font-weight: 800; font-size: clamp(20px,2.2vw,28px); line-height: 1.25; margin-block-start: 6px; }
+.fd-runner-experience .fd-runner-card-head { flex-wrap: wrap; }
+.fd-runner-experience :is(.fd-card-meta,.fd-runner-address) { color: var(--food-muted); font-size: 14px; line-height: 1.45; }
+.fd-runner-experience .fd-runner-section-title { color: var(--food-ink); font-size: clamp(19px,2.1vw,26px); }
+.fd-runner-experience :is(.fd-runner-actions,.fd-runner-offer-actions) { flex-wrap: wrap; gap: 8px; }
+.fd-runner-experience :is(.fd-runner-actions,.fd-runner-offer-actions,.fd-runner-presence) button, .fd-runner-experience .fd-runner-presence a { min-height: 56px; min-width: 56px; font-size: 16px; padding: 8px 12px; border-radius: 8px; }
+.fd-runner-experience .fd-runner-assign-select { min-height: 56px; }
+.fd-runner-experience .fd-runner-offer { border-color: var(--food-action); }
+@media(max-width: 600px) {
+  .fd-runner-experience .fd-runner-shell-head { padding: 12px; }
+  .fd-runner-experience .fd-runner-home { gap: 8px; }
+  .fd-runner-experience .fd-runner-home-card { padding: 12px; }
+  .fd-runner-experience :is(.fd-runner-actions,.fd-runner-offer-actions) button { flex: 1 1 120px; }
+}
+.fd-queue-experience .fd-queue-number bdi[data-queue-prefix=true]::before { content: "#"; }
+/* Keep dedicated-device utilities visible and away from the ordering dock,
+   without touching shared overlay behavior elsewhere. */
+.food-experience--device:is(.fd-kds-experience,.fd-queue-experience,.fd-kiosk-experience) .fd-device-credit { padding-inline-end: 70px; }
+.food-experience--device:is(.fd-kds-experience,.fd-queue-experience,.fd-kiosk-experience) :is(.fd-display-fs-toggle,.fd-display-install-fab) { opacity: 1; background: #22344f; color: #f8fafc; border-color: #52637b; }
+.fd-kiosk-experience:has(.fd-kiosk-cart-dock) .fd-display-fs-toggle { bottom: calc(108px + env(safe-area-inset-bottom,0px)); }
+.fd-kiosk-experience:has(.fd-kiosk-cart-dock) .fd-display-install-fab { bottom: calc(172px + env(safe-area-inset-bottom,0px)); }
+.fd-kiosk-experience:has(.fd-kiosk-cart-dock) [data-track="ui.ac8f65ba03.1"] { bottom: calc(108px + env(safe-area-inset-bottom,0px)) !important; min-height: 56px !important; min-width: 56px !important; }
+@media(max-width:700px) {
+  .fd-kiosk-experience:has(.fd-kiosk-cart-dock) .fd-display-fs-toggle,
+  .fd-kiosk-experience:has(.fd-kiosk-cart-dock) [data-track="ui.ac8f65ba03.1"] { bottom: calc(144px + env(safe-area-inset-bottom,0px)) !important; }
+  .fd-kiosk-experience:has(.fd-kiosk-cart-dock) .fd-display-install-fab { bottom: calc(208px + env(safe-area-inset-bottom,0px)); }
+}
+/* Supersede the legacy light-mode rule that forced every fd-screen navy.
+   Queue/kiosk follow their own theme; kitchen remains intentionally dark. */
+.food-experience.food-experience--device.fd-kiosk-experience,
+.food-experience.food-experience--device.fd-queue-experience,
+.food-experience.food-experience--device.fd-kds-experience { background: var(--food-bg); color: var(--food-ink); }
+.food-experience.fd-kds-experience .fd-kds-col { background: transparent; }
+.food-experience.fd-kiosk-experience .fd-kiosk-cart-dock > .fd-btn,
+.food-experience.fd-kiosk-experience .fd-kiosk-body .fd-btn:not(.fd-btn-secondary):not(.fd-btn-danger) {
+  background: var(--food-action,#b9380b); color: var(--food-on-action,#fff); border-color: var(--food-action,#b9380b);
+}
+.food-experience.fd-kiosk-experience:has(.fd-kiosk-cart-dock) { padding-block-end: 150px; }
