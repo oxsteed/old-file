@@ -20,6 +20,9 @@ import { apiErrorMessage } from './foodShared';
 import QuickMenuImport from '../../components/quick/QuickMenuImport';
 import { useTranslation } from 'react-i18next';
 import WritingAssistant from '../../components/writing/WritingAssistant';
+import { Search, Package, Utensils } from 'lucide-react';
+import { useCatalogDialog } from './RestaurantCatalogDialog';
+import './RestaurantCatalog.css';
 
 const blankItem = () => ({
   name: '',
@@ -84,6 +87,12 @@ export default function RestaurantMenuManager({ t, restaurant }) {
   const [menuData, setMenuData] = useState({ menu: [], uncategorizedItems: [] });
   const readOnly = menuData?.canEditBrandMenu === false;
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [query, setQuery] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [availabilityFilter, setAvailabilityFilter] = useState('');
+  const [catalogView, setCatalogView] = useState('items');
   const [working, setWorking] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [selectedIds, setSelectedIds] = useState(() => new Set());
@@ -119,7 +128,9 @@ export default function RestaurantMenuManager({ t, restaurant }) {
     setLoading(true);
     try {
       setMenuData(await getManagedFoodMenu(restaurant.id));
+      setLoadError(false);
     } catch (error) {
+      setLoadError(true);
       toast.error(apiErrorMessage(error, t('food.merchant.menuError', 'Could not load the menu')));
     } finally {
       setLoading(false);
@@ -147,6 +158,16 @@ export default function RestaurantMenuManager({ t, restaurant }) {
     [sections]
   );
   const activeItems = allItems.filter((item) => !item.archived_at);
+  const matchesItem = (item) => {
+    const term = query.trim().toLocaleLowerCase();
+    return (!term || [item.name, item.description, ...(item.tags || []), ...(item.modifierGroups || []).map(group => group.name)].some(value => String(value || '').toLocaleLowerCase().includes(term))) &&
+      (!statusFilter || (item.publication_status || 'published') === statusFilter) &&
+      (!availabilityFilter || (availabilityFilter === 'available' ? item.is_available !== false : item.is_available === false)) &&
+      (catalogView !== 'modifiers' || Boolean(item.modifierGroups?.length));
+  };
+  const shownSections = sections.filter(section => !categoryFilter || String(section.id ?? 'none') === categoryFilter);
+  const hasFilter = Boolean(query.trim() || categoryFilter || statusFilter || availabilityFilter || catalogView === 'modifiers');
+  const shownCount = shownSections.reduce((count, section) => count + section.items.filter(matchesItem).length, 0);
   const draftCount = activeItems.filter((item) => item.publication_status === 'draft').length;
   const soldOutCount = activeItems.filter((item) => !item.is_available).length;
 
@@ -346,17 +367,20 @@ export default function RestaurantMenuManager({ t, restaurant }) {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) return <div className="fd-menu-manager-loading">{t('food.common.loading', 'Loading menu…')}</div>;
+  if (loading) return <div className="fd-menu-manager-loading" role="status">{t('food.common.loading', 'Loading menu…')}</div>;
+
+  if (loadError) return <section className="fd-menu-manager fd-catalog-surface" role="alert"><h2>{t('food.merchant.menu')}</h2><p>{t('food.common.loadError')}</p><button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.e0bc80ad9e.52">{t('food.common.retry')}</button></section>;
 
   return (
-    <section className="fd-menu-manager" aria-labelledby="fd-menu-manager-title">
+    <section className="fd-menu-manager fd-catalog-surface" aria-labelledby="fd-menu-manager-title">
       <header className="fd-menu-manager-header">
         <div>
           <p className="fd-menu-manager-kicker">{t('food.menuManager.kicker', 'Menu workspace')}</p>
-          <h2 id="fd-menu-manager-title">{t('food.merchant.menu', 'Menu')}</h2>
+          <h2 id="fd-menu-manager-title">{t('food.catalog.title')}</h2>
           <p>{t('food.menuManager.subtitle', 'Keep prices, availability, photos, options, and publishing in one place.')}</p>
         </div>
         <div className="fd-menu-manager-primary-actions">
+          <Link className="fd-btn fd-btn-secondary" to={`/restaurants/inventory/${restaurant.id}`}><Package size={17} aria-hidden="true" />{t('food.merchant.openInventory')}</Link>
           <Link className="fd-btn fd-btn-secondary" to={`/restaurants/r/${restaurant.id}`} target="_blank" rel="noreferrer">
             {t('food.menuManager.preview', 'Preview customer menu')}
           </Link>
@@ -367,9 +391,10 @@ export default function RestaurantMenuManager({ t, restaurant }) {
           )}
         </div>
       </header>
-      {readOnly && (
-        <p className="fd-menu-manager-readonly" role="status">{accessT('progressiveAccess.menu.storeScoped')}</p>
-      )}
+      <div className="fd-catalog-scope" role="note">
+        <strong>{t('food.catalog.brandScopeTitle')}</strong>
+        <p>{readOnly ? accessT('progressiveAccess.menu.storeScoped') : t('food.catalog.brandScopeBody')}</p>
+      </div>
 
       <div className="fd-menu-manager-stats" aria-label={t('food.menuManager.summary', 'Menu summary')}>
         <span><strong>{activeItems.length}</strong> {t('food.menuManager.items', 'items')}</span>
@@ -469,7 +494,7 @@ export default function RestaurantMenuManager({ t, restaurant }) {
         </section>
       )}
 
-      {selectedIds.size > 0 && (
+      {!readOnly && selectedIds.size > 0 && (
         <div className="fd-menu-bulkbar" role="region" aria-label={t('food.menuManager.bulkActions', 'Bulk actions')}>
           <strong>{t('food.menuManager.selectedCount', '{{count}} selected', { count: selectedIds.size })}</strong>
           <button type="button" onClick={() => applyBulk({ publicationStatus: 'published' }, t('food.menuManager.published', 'Items published'))} data-track="ui.e0bc80ad9e.6">{t('food.menuManager.publish', 'Publish')}</button>
@@ -479,14 +504,29 @@ export default function RestaurantMenuManager({ t, restaurant }) {
         </div>
       )}
 
+      <div className="fd-catalog-filters">
+        <div className="fd-catalog-tabs" aria-label={t('food.merchant.menu')}>
+          {[['categories','food.catalog.categories'], ['items','food.inv.kpi_items'], ['modifiers','food.inv.tab_modifiers']].map(([key, label]) => <button type="button" key={key} aria-pressed={catalogView === key} onClick={() => setCatalogView(key)} data-track="ui.e0bc80ad9e.53">{t(label)}</button>)}
+        </div>
+        {catalogView !== 'categories' && <div className="fd-catalog-filter-grid">
+          <label className="fd-catalog-search"><Search size={18} aria-hidden="true"/><input type="search" aria-label={t('food.inv.searchItems')} placeholder={t('food.inv.searchItems')} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+          <label><span>{t('food.merchant.itemCategory')}</span><select aria-label={t('food.merchant.itemCategory')} value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)}><option value="">{t('common.all')}</option>{sections.map(section => <option key={section.id ?? 'none'} value={String(section.id ?? 'none')}>{section.name}</option>)}</select></label>
+          <label><span>{t('food.merchant.statusLabel')}</span><select aria-label={t('food.merchant.statusLabel')} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="">{t('common.all')}</option><option value="published">{t('food.catalog.published')}</option><option value="draft">{t('food.catalog.draft')}</option></select></label>
+          <label><span>{t('food.storeMenu.availability')}</span><select aria-label={t('food.storeMenu.availability')} value={availabilityFilter} onChange={(e) => setAvailabilityFilter(e.target.value)}><option value="">{t('common.all')}</option><option value="available">{t('food.storeMenu.available')}</option><option value="soldOut">{t('food.restaurant.soldOut')}</option></select></label>
+        </div>}
+      </div>
+      {catalogView !== 'categories' && <p className="fd-catalog-count" role="status">{t('food.menuManager.itemCount','{{count}} items',{count: shownCount})}</p>}
+      {catalogView !== 'categories' && hasFilter && shownCount === 0 && sections.length > 0 && <div className="fd-menu-manager-empty"><h3>{t('common.noResults')}</h3><button type="button" className="fd-btn fd-btn-secondary" onClick={() => {setQuery('');setCategoryFilter('');setStatusFilter('');setAvailabilityFilter('');setCatalogView('items');}} data-track="ui.e0bc80ad9e.54">{t('food.inv.clearFilter')}</button></div>}
       {sections.length === 0 ? (
         <div className="fd-menu-manager-empty">
           <span aria-hidden>🍽️</span>
           <h3>{t('food.menuManager.emptyTitle', 'Build your first menu')}</h3>
           <p>{t('food.menuManager.emptyBody', 'Create a category or add an item. Only the name and price are required.')}</p>
-          <button type="button" className="fd-btn" onClick={() => setItemEditor({ item: null, form: blankItem() })} data-track="ui.e0bc80ad9e.10">{t('food.menuManager.addFirst', 'Add first item')}</button>
+          <button type="button" className="fd-btn" disabled={readOnly} onClick={() => setItemEditor({ item: null, form: blankItem() })} data-track="ui.e0bc80ad9e.10">{t('food.menuManager.addFirst', 'Add first item')}</button>
         </div>
-      ) : sections.map((section, sectionIndex) => (
+      ) : (catalogView === 'categories' ? sections : shownSections).filter(section => catalogView === 'categories' || !hasFilter || section.items.some(matchesItem)).map((section) => {
+        const sectionIndex = sections.indexOf(section);
+        return (
         <article key={section.id ?? 'uncategorized'} className={`fd-menu-category${section.is_active === false ? ' fd-menu-category--archived' : ''}`}>
           <header className="fd-menu-category-header">
             <div>
@@ -502,15 +542,17 @@ export default function RestaurantMenuManager({ t, restaurant }) {
             )}
           </header>
 
-          <div className="fd-menu-owner-items">
+          {catalogView !== 'categories' && <div className="fd-menu-owner-items">
             {section.items.length === 0 && <p className="fd-menu-category-empty">{t('food.menuManager.categoryEmpty', 'No items in this category yet.')}</p>}
-            {section.items.map((item, itemIndex) => (
-              <div key={item.id} className={`fd-menu-owner-item${item.archived_at ? ' fd-menu-owner-item--archived' : ''}`}>
-                <label className="fd-menu-owner-select" aria-label={t('food.menuManager.selectItem', 'Select {{name}}', { name: item.name })}>
+            {section.items.filter(matchesItem).map((item) => {
+              const itemIndex = section.items.indexOf(item);
+              return (
+              <div key={item.id} className={`fd-menu-owner-item${item.archived_at ? ' fd-menu-owner-item--archived' : ''}${readOnly ? ' fd-menu-owner-item--readonly' : ''}${itemEditor?.item?.id === item.id ? ' fd-menu-owner-item--selected' : ''}`}>
+                {!readOnly && <label className="fd-menu-owner-select" aria-label={t('food.menuManager.selectItem', 'Select {{name}}', { name: item.name })}>
                   <input type="checkbox" checked={selectedIds.has(item.id)} onChange={() => toggleSelected(item.id)} data-track="ui.e0bc80ad9e.14" />
-                </label>
+                </label>}
                 <div className="fd-menu-owner-thumb">
-                  {item.image_url ? <img src={item.image_url} alt="" /> : <span aria-hidden>🍴</span>}
+                  {item.image_url ? <img src={item.image_url} alt="" /> : <Utensils size={22} aria-hidden="true" />}
                 </div>
                 <div className="fd-menu-owner-copy">
                   <div className="fd-menu-owner-title-row">
@@ -529,11 +571,12 @@ export default function RestaurantMenuManager({ t, restaurant }) {
                   )}
                   <p>{item.description || t('food.menuManager.noDescription', 'No description')}</p>
                   <div className="fd-menu-owner-badges">
-                    <span className={item.publication_status === 'draft' ? 'fd-state-draft' : 'fd-state-live'}>{item.publication_status === 'draft' ? t('food.menuManager.draft', 'Draft') : t('food.menuManager.live', 'Live')}</span>
-                    {!item.is_available && <span className="fd-state-soldout">{t('food.restaurant.soldOut', 'Sold out')}</span>}
+                    <span className={item.publication_status === 'draft' ? 'fd-state-draft' : 'fd-state-live'}>{item.publication_status === 'draft' ? t('food.catalog.draft') : t('food.catalog.published')}</span>
+                    {item.is_available !== false ? <span className="fd-state-live">{t('food.storeMenu.available')}</span> : <span className="fd-state-soldout">{t('food.restaurant.soldOut', 'Sold out')}</span>}
                     {item.archived_at && <span>{t('food.menuManager.archivedLabel', 'Archived')}</span>}
                     {(item.modifierGroups?.length || 0) > 0 && <span>{t('food.menuManager.optionGroups', '{{count}} option groups', { count: item.modifierGroups.length })}</span>}
                   </div>
+                  {catalogView === 'modifiers' && <ul className="fd-catalog-modifier-list">{(item.modifierGroups || []).map(group => <li key={group.id}>{group.name} · {t('food.menuManager.optionsCount','{{count}} options',{count: group.options?.length || 0})}</li>)}</ul>}
                 </div>
                 {!readOnly && <div className="fd-menu-owner-actions">
                   <button type="button" disabled={working || itemIndex === 0} onClick={() => moveItem(item, section.items, -1)} aria-label={t('food.menuManager.moveItemUp', 'Move item up')} data-track="ui.e0bc80ad9e.15">↑</button>
@@ -545,10 +588,10 @@ export default function RestaurantMenuManager({ t, restaurant }) {
                   </button>
                 </div>}
               </div>
-            ))}
-          </div>
+            );})}
+          </div>}
         </article>
-      ))}
+      );})}
 
       {itemEditor && (
         <ItemEditor
@@ -711,6 +754,7 @@ function modifierToPayload(form) {
 }
 
 function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSave, onModifier, onDeleteModifier }) {
+  const dialogRef = useCatalogDialog(onClose);
   const [form, setForm] = useState(editor.form);
   const [uploading, setUploading] = useState(false);
   // For brand-new items, modifier groups are collected locally and created
@@ -739,7 +783,7 @@ function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSav
   };
   return (<>
     <div className="fd-owner-editor-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <form className="fd-owner-editor" onSubmit={(event) => { event.preventDefault(); if (canSave) onSave({ ...form, modifierGroups: pendingGroups }); }} data-track="ui.e0bc80ad9e.20">
+      <form className="fd-owner-editor" ref={dialogRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={editor.item ? t('food.menuManager.editItem', 'Edit item') : t('food.menuManager.newItem', 'New item')} onSubmit={(event) => { event.preventDefault(); if (canSave) onSave({ ...form, modifierGroups: pendingGroups }); }} data-track="ui.e0bc80ad9e.20">
         <header><div><p>{editor.item ? t('food.menuManager.editItem', 'Edit item') : t('food.menuManager.newItem', 'New item')}</p><h3>{form.name || t('food.menuManager.untitledItem', 'Untitled item')}</h3></div><button type="button" onClick={onClose} aria-label={t('food.common.close', 'Close')} data-track="ui.e0bc80ad9e.21">×</button></header>
         {editor.partialError && <p role="alert" className="fd-card-meta">{editor.partialError}</p>}
         <div className="fd-owner-editor-body">
@@ -758,7 +802,7 @@ function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSav
           <div className="fd-field"><label htmlFor="menu-item-description">{t('food.merchant.itemDescription', 'Description')}</label><textarea id="menu-item-description" value={form.description} onChange={set('description')} rows={3} maxLength={2000} /><WritingAssistant value={form.description} onChange={(description) => setForm((current) => ({ ...current, description }))} surface="menus" /></div>
           <div className="fd-menu-editor-grid">
             <div className="fd-field"><label htmlFor="menu-item-category">{t('food.merchant.itemCategory', 'Category')}</label><select id="menu-item-category" value={form.categoryId} onChange={set('categoryId')}><option value="">{t('food.merchant.noCategory', 'No category')}</option>{categories.filter((category) => category.is_active !== false).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
-            <div className="fd-field"><label htmlFor="menu-item-status">{t('food.menuManager.publishStatus', 'Publishing')}</label><select id="menu-item-status" value={form.publicationStatus} onChange={set('publicationStatus')}><option value="published">{t('food.menuManager.publishedNow', 'Published')}</option><option value="draft">{t('food.menuManager.draftNotVisible', 'Draft: not visible')}</option></select></div>
+            <div className="fd-field"><label htmlFor="menu-item-status">{t('food.menuManager.publishStatus', 'Publishing')}</label><select id="menu-item-status" value={form.publicationStatus} onChange={set('publicationStatus')}><option value="published">{t('food.catalog.published')}</option><option value="draft">{t('food.menuManager.draftNotVisible', 'Draft: not visible')}</option></select></div>
           </div>
           <div className="fd-menu-image-field">
             <div className="fd-menu-image-preview">{form.imageUrl ? <img src={form.imageUrl} alt="" /> : <span aria-hidden>📷</span>}</div>
@@ -810,13 +854,15 @@ function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSav
 }
 
 function CategoryEditor({ t, editor, working, onClose, onSave, onDelete }) {
+  const dialogRef = useCatalogDialog(onClose);
   const [form, setForm] = useState(editor);
-  return <div className="fd-modal-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><form className="fd-modal" onSubmit={(event) => { event.preventDefault(); if (form.name.trim()) onSave(form); }} data-track="ui.e0bc80ad9e.33"><h3>{form.id ? t('food.menuManager.editCategory', 'Edit category') : t('food.menuManager.newCategory', 'New category')}</h3><div className="fd-field"><label htmlFor="menu-category-name">{t('food.menuManager.categoryName', 'Category name')} *</label><input id="menu-category-name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} autoFocus maxLength={120} /></div><div className="fd-field"><label htmlFor="menu-category-description">{t('food.menuManager.categoryDescription', 'Description')}</label><textarea id="menu-category-description" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={2} /></div>{form.id && <label className="fd-owner-switch"><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} data-track="ui.e0bc80ad9e.34" /><span><strong>{t('food.menuManager.categoryVisible', 'Category visible')}</strong><small>{t('food.menuManager.categoryVisibleHint', 'Hidden categories and their items do not appear to customers.')}</small></span></label>}{form.id && form.itemCount > 0 && <p className="fd-helper-text">{t('food.menuManager.categoryDeleteHint', 'This category contains items. Hide it to remove it from the customer menu, or move its items before deleting it.')}</p>}<div className="fd-row" style={{ justifyContent: 'space-between' }}>{form.id && form.itemCount === 0 ? <button type="button" className="fd-btn fd-btn-danger" onClick={() => onDelete(form.id)} data-track="ui.e0bc80ad9e.35">{t('food.menuManager.deleteEmptyCategory', 'Delete empty category')}</button> : <span />}<span className="fd-row"><button type="button" className="fd-btn fd-btn-secondary" onClick={onClose} data-track="ui.e0bc80ad9e.36">{t('food.common.cancel', 'Cancel')}</button><button className="fd-btn" disabled={!form.name.trim() || working} data-track="ui.e0bc80ad9e.37">{t('food.common.save', 'Save')}</button></span></div></form></div>;
+  return <div className="fd-modal-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><form className="fd-modal" ref={dialogRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={form.id ? t('food.menuManager.editCategory', 'Edit category') : t('food.menuManager.newCategory', 'New category')} onSubmit={(event) => { event.preventDefault(); if (form.name.trim()) onSave(form); }} data-track="ui.e0bc80ad9e.33"><h3>{form.id ? t('food.menuManager.editCategory', 'Edit category') : t('food.menuManager.newCategory', 'New category')}</h3><div className="fd-field"><label htmlFor="menu-category-name">{t('food.menuManager.categoryName', 'Category name')} *</label><input id="menu-category-name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} autoFocus maxLength={120} /></div><div className="fd-field"><label htmlFor="menu-category-description">{t('food.menuManager.categoryDescription', 'Description')}</label><textarea id="menu-category-description" value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} rows={2} /></div>{form.id && <label className="fd-owner-switch"><input type="checkbox" checked={form.isActive} onChange={(event) => setForm((current) => ({ ...current, isActive: event.target.checked }))} data-track="ui.e0bc80ad9e.34" /><span><strong>{t('food.menuManager.categoryVisible', 'Category visible')}</strong><small>{t('food.menuManager.categoryVisibleHint', 'Hidden categories and their items do not appear to customers.')}</small></span></label>}{form.id && form.itemCount > 0 && <p className="fd-helper-text">{t('food.menuManager.categoryDeleteHint', 'This category contains items. Hide it to remove it from the customer menu, or move its items before deleting it.')}</p>}<div className="fd-row" style={{ justifyContent: 'space-between' }}>{form.id && form.itemCount === 0 ? <button type="button" className="fd-btn fd-btn-danger" onClick={() => onDelete(form.id)} data-track="ui.e0bc80ad9e.35">{t('food.menuManager.deleteEmptyCategory', 'Delete empty category')}</button> : <span />}<span className="fd-row"><button type="button" className="fd-btn fd-btn-secondary" onClick={onClose} data-track="ui.e0bc80ad9e.36">{t('food.common.cancel', 'Cancel')}</button><button className="fd-btn" disabled={!form.name.trim() || working} data-track="ui.e0bc80ad9e.37">{t('food.common.save', 'Save')}</button></span></div></form></div>;
 }
 
 function ModifierEditor({ t, editor, currency, working, onClose, onSave }) {
+  const dialogRef = useCatalogDialog(onClose);
   const [form, setForm] = useState(editor.form);
   const updateOption = (index, patch) => setForm((current) => ({ ...current, options: current.options.map((option, optionIndex) => optionIndex === index ? { ...option, ...patch } : option) }));
   const valid = form.name.trim() && form.options.some((option) => option.name.trim());
-  return <div className="fd-owner-editor-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><form className="fd-owner-editor fd-modifier-editor" onSubmit={(event) => { event.preventDefault(); if (valid) onSave(form); }} data-track="ui.e0bc80ad9e.38"><header><div><p>{t('food.menuManager.optionGroup', 'Option group')}</p><h3>{form.name || t('food.menuManager.newOptionGroup', 'New option group')}</h3></div><button type="button" onClick={onClose} data-track="ui.e0bc80ad9e.39">×</button></header><div className="fd-owner-editor-body"><div className="fd-field"><label htmlFor="modifier-name">{t('food.menuManager.groupName', 'Group name')} *</label><input id="modifier-name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Choose a size" autoFocus /></div><div className="fd-menu-editor-grid"><label className="fd-owner-switch"><input type="checkbox" checked={form.required} onChange={(event) => setForm((current) => ({ ...current, required: event.target.checked }))} data-track="ui.e0bc80ad9e.40" /><span><strong>{t('food.menuManager.customerMustChoose', 'Customer must choose')}</strong><small>{t('food.menuManager.requiredChoiceHint', 'At least one option will be required.')}</small></span></label><div className="fd-field"><label htmlFor="modifier-max">{t('food.merchant.maxSelect', 'Maximum selections')}</label><input id="modifier-max" type="number" min="1" max="30" value={form.maxSelect} onChange={(event) => setForm((current) => ({ ...current, maxSelect: event.target.value }))} /></div></div><div className="fd-modifier-options-head"><h4>{t('food.menuManager.optionRows', 'Options')}</h4><button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setForm((current) => ({ ...current, options: [...current.options, { name: '', price: '', isAvailable: true }] }))} data-track="ui.e0bc80ad9e.41">+ {t('food.menuManager.addOption', 'Add option')}</button></div><div className="fd-modifier-option-list">{form.options.map((option, index) => <div className="fd-modifier-option-row" key={index}><input aria-label={t('food.menuManager.optionName', 'Option name')} value={option.name} onChange={(event) => updateOption(index, { name: event.target.value })} placeholder="Large" /><div className="fd-modifier-price-input"><span>{currency}</span><input aria-label={t('food.menuManager.extraPrice', 'Extra price')} type="number" step="0.01" value={option.price} onChange={(event) => updateOption(index, { price: event.target.value })} placeholder="0.00" /></div><label title={t('food.menuManager.optionAvailable', 'Available')}><input type="checkbox" checked={option.isAvailable} onChange={(event) => updateOption(index, { isAvailable: event.target.checked })} data-track="ui.e0bc80ad9e.42" /></label><button type="button" aria-label={t('food.common.remove', 'Remove')} onClick={() => setForm((current) => ({ ...current, options: current.options.filter((_, optionIndex) => optionIndex !== index) }))} data-track="ui.e0bc80ad9e.43">×</button></div>)}</div></div><footer><button type="button" className="fd-btn fd-btn-secondary" onClick={onClose} data-track="ui.e0bc80ad9e.44">{t('food.common.cancel', 'Cancel')}</button><button className="fd-btn" disabled={!valid || working} data-track="ui.e0bc80ad9e.45">{working ? t('food.common.saving', 'Saving…') : t('food.common.save', 'Save group')}</button></footer></form></div>;
+  return <div className="fd-owner-editor-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><form className="fd-owner-editor fd-modifier-editor" ref={dialogRef} data-catalog-dialog role="dialog" aria-modal="true" aria-label={t('food.menuManager.optionGroup', 'Option group')} onSubmit={(event) => { event.preventDefault(); if (valid) onSave(form); }} data-track="ui.e0bc80ad9e.38"><header><div><p>{t('food.menuManager.optionGroup', 'Option group')}</p><h3>{form.name || t('food.menuManager.newOptionGroup', 'New option group')}</h3></div><button type="button" onClick={onClose} aria-label={t('food.common.close')} data-track="ui.e0bc80ad9e.39">×</button></header><div className="fd-owner-editor-body"><div className="fd-field"><label htmlFor="modifier-name">{t('food.menuManager.groupName', 'Group name')} *</label><input id="modifier-name" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Choose a size" autoFocus /></div><div className="fd-menu-editor-grid"><label className="fd-owner-switch"><input type="checkbox" checked={form.required} onChange={(event) => setForm((current) => ({ ...current, required: event.target.checked }))} data-track="ui.e0bc80ad9e.40" /><span><strong>{t('food.menuManager.customerMustChoose', 'Customer must choose')}</strong><small>{t('food.menuManager.requiredChoiceHint', 'At least one option will be required.')}</small></span></label><div className="fd-field"><label htmlFor="modifier-max">{t('food.merchant.maxSelect', 'Maximum selections')}</label><input id="modifier-max" type="number" min="1" max="30" value={form.maxSelect} onChange={(event) => setForm((current) => ({ ...current, maxSelect: event.target.value }))} /></div></div><div className="fd-modifier-options-head"><h4>{t('food.menuManager.optionRows', 'Options')}</h4><button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setForm((current) => ({ ...current, options: [...current.options, { name: '', price: '', isAvailable: true }] }))} data-track="ui.e0bc80ad9e.41">+ {t('food.menuManager.addOption', 'Add option')}</button></div><div className="fd-modifier-option-list">{form.options.map((option, index) => <div className="fd-modifier-option-row" key={index}><input aria-label={t('food.menuManager.optionName', 'Option name')} value={option.name} onChange={(event) => updateOption(index, { name: event.target.value })} placeholder="Large" /><div className="fd-modifier-price-input"><span>{currency}</span><input aria-label={t('food.menuManager.extraPrice', 'Extra price')} type="number" step="0.01" value={option.price} onChange={(event) => updateOption(index, { price: event.target.value })} placeholder="0.00" /></div><label title={t('food.menuManager.optionAvailable', 'Available')}><input type="checkbox" checked={option.isAvailable} onChange={(event) => updateOption(index, { isAvailable: event.target.checked })} data-track="ui.e0bc80ad9e.42" /></label><button type="button" aria-label={t('food.common.remove', 'Remove')} onClick={() => setForm((current) => ({ ...current, options: current.options.filter((_, optionIndex) => optionIndex !== index) }))} data-track="ui.e0bc80ad9e.43">×</button></div>)}</div></div><footer><button type="button" className="fd-btn fd-btn-secondary" onClick={onClose} data-track="ui.e0bc80ad9e.44">{t('food.common.cancel', 'Cancel')}</button><button className="fd-btn" disabled={!valid || working} data-track="ui.e0bc80ad9e.45">{working ? t('food.common.saving', 'Saving…') : t('food.common.save', 'Save group')}</button></footer></form></div>;
 }

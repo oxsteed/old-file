@@ -146,7 +146,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
   }
 
   return (
-    <div>
+    <div className="fd-inventory-depth">
       <div className="fd-inv-tabs" role="tablist" aria-label={t('food.inv.tab_depth')}>
         {['counts', 'expiry', 'replenish', 'transfers', 'recipe'].map((key) => (
           <button

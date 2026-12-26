@@ -20,6 +20,7 @@ import { formatFoodMoney, listMyFoodOrders, listMyFoodRestaurantWallets } from '
 import { getOxsteedCreditAccount } from '../api/oxsteedCredit';
 import { formatCreditMinorUnits } from '../lib/creditCurrency';
 import '../styles/Dashboard.css';
+import '../styles/FoodExperience.css';
 import { QuickPostHomeEntry } from '../components/quick/QuickPostFlow';
 import { settleSections } from '../lib/asyncState';
 import SectionLoadError from '../components/SectionLoadError';
@@ -205,17 +206,16 @@ function LaunchCustomerDashboard({
           </div>
         </div>
 
-        <div className="customer-dashboard-hero customer-dashboard-hero--food relative overflow-hidden rounded-3xl border border-line-emerald-400/55 bg-gradient-to-br from-emerald-500/15 via-surf-gray-900 to-surf-gray-950 p-6 sm:p-8">
-          <div className="absolute -bottom-16 -right-10 h-44 w-44 rounded-full bg-emerald-400/10 blur-2xl" />
-          <p className="relative text-[11px] font-bold uppercase tracking-[0.22em] text-fg-emerald">{t('dashboard.customer.foodEyebrow')}</p>
-          <h2 className="customer-dashboard-hero-title relative mt-3 max-w-md text-2xl sm:text-3xl font-black tracking-tight text-fg-white">{t('dashboard.customer.foodTitle')}</h2>
-          <p className="customer-dashboard-hero-copy relative mt-3 max-w-lg text-sm leading-6 text-fg-gray-muted">{t('dashboard.customer.foodText')}</p>
+        <div className="customer-dashboard-hero food-experience food-dashboard-hero food-panel relative overflow-hidden p-6 sm:p-8">
+          <p className="relative text-xs font-bold uppercase tracking-wider food-dashboard-kicker">{t('dashboard.customer.foodEyebrow')}</p>
+          <h2 className="food-section-heading relative mt-3 max-w-md">{t('dashboard.customer.foodTitle')}</h2>
+          <p className="food-muted relative mt-3 max-w-lg text-sm leading-6">{t('dashboard.customer.foodText')}</p>
           <div className="relative mt-6 flex flex-wrap gap-3">
-            <Link to="/restaurants" className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-bold text-gray-950 transition hover:bg-emerald-400">
-              <IcoFork size={16} cls="text-gray-950" /> {t('dashboard.customer.browseRestaurants')}
+            <Link to="/restaurants" className="food-button food-button--primary inline-flex items-center gap-2">
+              <IcoFork size={16} /> {t('dashboard.customer.browseRestaurants')}
             </Link>
-            <Link to="/orders" className="customer-dashboard-hero-secondary inline-flex items-center gap-2 rounded-xl border border-veil/10 bg-veil/5 px-4 py-2.5 text-sm font-semibold text-fg-gray-strong transition hover:bg-veil/10">
-              <IcoClock size={16} cls="text-fg-gray-strong" /> {t('dashboard.customer.viewOrders')}
+            <Link to="/orders" className="food-button food-button--secondary inline-flex items-center gap-2">
+              <IcoClock size={16} /> {t('dashboard.customer.viewOrders')}
             </Link>
           </div>
         </div>

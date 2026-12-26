@@ -7,6 +7,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { Receipt, Monitor, Package, CalendarDays, LayoutDashboard, ShoppingBag, Clock, CheckCircle2, Coins, RefreshCw, AlertCircle } from 'lucide-react';
 import api from '../../api/axios';
 import { formatFoodMoney, updateFoodOrderStatus } from '../../api/food';
 import { apiErrorMessage, FOOD_STATUS_KEYS } from './foodShared';
@@ -432,10 +433,12 @@ export default function MerchantHomeV2({
     }
   };
 
+  const tenantTitle = restaurant.display_name || restaurant.name || t('food.merchantHome.title');
   const header = (
     <div className="mh-header">
       <div>
-        <h2 className="mh-title">{restaurant.name || t('food.merchantHome.title')}</h2>
+        <h2 className="mh-heading-kicker">{t('food.merchantHome.title')}</h2>
+        <h3 className="mh-title">{restaurant.display_name || restaurant.name ? t('food.merchantHome.todayAt', { name: tenantTitle }) : tenantTitle}</h3>
         <p className="mh-subtitle">
           {payload?.generatedAt
             ? t('food.merchantHome.asOf', { time: formatTime(payload.generatedAt) })
@@ -470,7 +473,7 @@ export default function MerchantHomeV2({
           onClick={() => load(true)}
           disabled={refreshing || phase === 'loading'} data-track="ui.fcaf0acc5f.2"
         >
-          {refreshing ? t('food.merchantHome.refreshing') : t('food.merchantHome.refresh')}
+          <RefreshCw size={16} aria-hidden="true" /> {refreshing ? t('food.merchantHome.refreshing') : t('food.merchantHome.refresh')}
         </button>
         <Link
           className="mh-btn mh-btn--ghost"
@@ -534,6 +537,21 @@ export default function MerchantHomeV2({
         : anyAccepting
           ? t('food.merchantHome.truth.accepting')
           : t('food.merchantHome.truth.notAccepting');
+  const channelLabel = (state) => !state
+    ? t('food.merchantHome.unknown')
+    : state.accepting && !state.fullyReady
+      ? t('food.merchantHome.truth.channelAcceptingSetup')
+      : state.accepting
+        ? t('food.merchantHome.truth.channelAccepting')
+        : state.source === 'hours_closed'
+          ? t('food.merchantHome.truth.channelClosed')
+          : state.source === 'channel_disabled'
+            ? t('food.merchantHome.truth.channelDisabled')
+            : ['restaurant_not_active', 'store_inactive'].includes(state.source)
+              ? t('food.merchantHome.truth.channelNotLive')
+              : state.paused
+                ? t('food.merchantHome.truth.channelPaused')
+                : t('food.merchantHome.truth.channelNotAccepting');
   const hoursStore = truthData?.hours?.stores?.find(
     (store) => (locationId ? Number(store.locationId) === Number(locationId) : store.isOpen)
   ) || truthData?.hours?.stores?.[0];
@@ -550,7 +568,7 @@ export default function MerchantHomeV2({
   const renderSection = (name, titleKey, render, destination) => {
     const section = sectionOf(payload, name);
     return (
-      <section className="mh-card" aria-label={t(titleKey)}>
+      <section className={`mh-card mh-section-${name}`} aria-label={t(titleKey)}>
         <div className="mh-card-head">
           <h3>{t(titleKey)}</h3>
           {destination ? destinationButton(destination) : null}
@@ -570,6 +588,21 @@ export default function MerchantHomeV2({
       ))}
     </dl>
   );
+
+  const queueCountKnown = queue.status === 'ok'
+    && LANES.every((lane) => queue.data.lanes?.[lane]?.count != null && Number.isFinite(Number(queue.data.lanes[lane].count)));
+  const readyCount = queueCountKnown ? Number(queue.data.lanes.ready.count) : null;
+  const openCount = queueCountKnown ? LANES.reduce((sum, lane) => sum + Number(queue.data.lanes[lane].count), 0) : null;
+  const permit = (...permissions) => restaurant.effective_role === 'owner' || restaurant.permissions?.includes('*') || permissions.some((permission) => restaurant.permissions?.includes(permission));
+  const quickTools = [
+    ...(permit('pos.use') ? [{ key: 'pos', label: t('screens.openPos'), icon: Receipt, href: `/restaurants/pos/${restaurant.id}`, primary: true }] : []),
+    ...(permit('kitchen.view', 'kitchen.update') ? [{ key: 'kitchen', label: t('food.merchant.openKitchen'), icon: Monitor, href: `/restaurants/kitchen/${restaurant.id}` }] : []),
+    ...(canGo('operations') && permit('restaurant.manage', 'settings.manage') ? [
+      { key: 'inventory', label: t('food.merchantHome.destinations.inventory'), icon: Package, ops: 'inventory' },
+      { key: 'hosting', label: t('restaurants.ops.hosting.title'), icon: CalendarDays, ops: 'hosting' },
+    ] : []),
+    ...(canGo('operations') ? [{ key: 'screens', label: t('food.merchantHome.destinations.devices'), icon: LayoutDashboard, ops: 'screens' }] : []),
+  ];
 
   return (
     <div className="mh-root ox-density-operator">
@@ -600,31 +633,389 @@ export default function MerchantHomeV2({
 
       <section className="mh-pulse" aria-label={t('food.merchantHome.livePulse')}>
         <strong>{t('food.merchantHome.livePulse')}</strong>
-        <span className={`mh-badge${anyAccepting && restaurantStatus === 'active' ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
-          {anyAccepting && restaurantStatus === 'active'
-            ? t('food.merchantHome.truth.accepting')
-            : setupBlockers.length > 0
-              ? t('food.merchantHome.setupMode')
-              : t('food.merchantHome.truth.notAccepting')}
-        </span>
-        <span>{heroHeadline}</span>
+        {truth.status === 'ok' ? (
+          <>
+            <span className={`mh-badge${anyAccepting && restaurantStatus === 'active' ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
+              {anyAccepting && restaurantStatus === 'active'
+                ? t('food.merchantHome.truth.accepting')
+                : setupBlockers.length > 0
+                  ? t('food.merchantHome.setupMode')
+                  : t('food.merchantHome.truth.notAccepting')}
+            </span>
+            <span>{heroHeadline}</span>
+          </>
+        ) : <span>{t('food.merchantHome.unknown')}</span>}
         <span>
-          {queue.status === 'ok'
-            ? t('food.merchantHome.openOrders', {
-              count: LANES.reduce((sum, lane) => sum + (queue.data.lanes?.[lane]?.orders || []).length, 0)
-                + (Number(queue.data.marketplace?.openCount) || 0),
-            })
+          {openCount != null && queue.data.marketplace?.status === 'ok' && queue.data.marketplace.openCount != null
+            ? t('food.merchantHome.openOrders', { count: openCount + Number(queue.data.marketplace.openCount) })
             : t('food.merchantHome.queueUnknown')}
         </span>
         <span>
           {exceptions.status === 'ok'
             ? (exceptions.data.active.length > 0
               ? t('food.merchantHome.exceptionsCount', { count: exceptions.data.active.length })
-              : t('food.merchantHome.noExceptions'))
+              : exceptions.data.allClear !== false && !(exceptions.data.uncheckedDomains || []).length ? t('food.merchantHome.noExceptions') : t('food.merchantHome.unknown'))
             : t('food.merchantHome.unknown')}
         </span>
       </section>
 
+      {truth.status === 'ok' && (
+        <div className="mh-channel-summary">
+          {CHANNELS.map((channel) => {
+            const state = truthData.channels?.[channel];
+            return <div className="mh-channel-summary-item" key={channel}><strong>{t(`food.merchantHome.truth.channels.${channel}`)}</strong><span className={`mh-badge${state?.fullyReady ? ' mh-badge--ok' : state ? ' mh-badge--warn' : ''}`}>{channelLabel(state)}</span></div>;
+          })}
+        </div>
+      )}
+      <div className="mh-command-metrics">
+        <div className="mh-command-metric"><ShoppingBag aria-hidden="true" /><div><span>{t('food.merchantHome.destinations.orders')}</span><strong>{openCount ?? t('food.merchantHome.unknown')}</strong></div></div>
+        <div className="mh-command-metric"><Clock aria-hidden="true" /><div><span>{t('food.merchantHome.queue.lanes.ready')}</span><strong>{readyCount ?? t('food.merchantHome.unknown')}</strong></div></div>
+        <div className="mh-command-metric"><CheckCircle2 aria-hidden="true" /><div><span>{t('food.merchantHome.kpis.orders')}</span><strong>{kpis.status === 'ok' ? kpis.data.orderCount : t('food.merchantHome.unknown')}</strong></div></div>
+        <div className="mh-command-metric"><Coins aria-hidden="true" /><div><span>{t('food.merchantHome.kpis.sales')}</span><strong>{kpis.status === 'ok' ? formatFoodMoney(kpis.data.salesCents, kpis.data.currencyCode) : t('food.merchantHome.unknown')}</strong></div></div>
+      </div>
+      {quickTools.length > 0 && (
+        <nav className="mh-quick-tools" aria-label={t('restaurants.ops.desk.toolsLabel')}>
+          {quickTools.map(({ key, label, icon: Icon, href, ops, primary }) => href ? (
+            <Link key={key} to={href} target="_blank" rel="noreferrer" className={`mh-btn${primary ? '' : ' mh-btn--ghost'}`}><Icon size={19} aria-hidden="true" />{label}</Link>
+          ) : (
+            <button key={key} type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('operations', { ops })} data-track="merchant_home_quick_tool"><Icon size={19} aria-hidden="true" />{label}</button>
+          ))}
+        </nav>
+      )}
+
+      <div className="mh-columns">
+        <section className="mh-card mh-exceptions" aria-label={t('food.merchantHome.exceptions.title')}>
+          <div className="mh-card-head">
+            <h3>{t('food.merchantHome.exceptions.title')}</h3>
+          </div>
+          {exceptions.status !== 'ok' ? (
+            <SectionState t={t} status={exceptions.status} />
+          ) : (
+            <>
+              {exceptions.data.active.length === 0 && exceptions.data.allClear !== false
+                && !(exceptions.data.uncheckedDomains || []).length ? (
+                  <p className="mh-all-clear">{t('food.merchantHome.exceptions.allClear')}</p>
+                ) : exceptions.data.active.length === 0 ? (
+                  <p className="mh-partial-note" role="status">
+                    {t('food.merchantHome.exceptions.partialClear', {
+                      domains: (exceptions.data.uncheckedDomains || [])
+                        .map((domain) => t(`food.merchantHome.exceptions.domains.${domain}`))
+                        .join(', '),
+                    })}
+                  </p>
+                ) : (
+                <ul className="mh-exception-list">
+                  {exceptions.data.active.map((exception) => (
+                    <li key={exception.key} className={`mh-exception mh-exception--${exception.severity}`}>
+                      <div className="mh-exception-description"><span className="mh-exception-icon" aria-hidden="true"><AlertCircle size={20} /></span><div>
+                        <p className="mh-exception-title">
+                          {t(`food.merchantHome.exceptions.kinds.${exception.kind}`)}
+                          <span className="mh-badge">
+                            {t('food.merchantHome.exceptions.countLabel', { count: exception.count })}
+                          </span>
+                        </p>
+                        <p className="mh-exception-meta">
+                          {t(`food.merchantHome.exceptions.severity.${exception.severity}`)}
+                          {exception.locationId != null ? ` · ${storeName(exception.locationId)}` : ''}
+                          {exception.channel ? ` · ${t(`food.merchantHome.truth.channels.${exception.channel}`)}` : ''}
+                        </p>
+                        {exception.params?.reason && (
+                          <p className="mh-exception-meta">
+                            {t('food.merchantHome.truth.pauseReason', { reason: exception.params.reason })}
+                          </p>
+                        )}
+                      </div></div>
+                      <div className="mh-exception-actions">
+                        {destinationButton(exception.destination)}
+                        {exception.snoozable && (
+                          <button type="button" className="mh-btn mh-btn--ghost" onClick={() => openSnooze(exception)} data-track="ui.fcaf0acc5f.10">
+                            {t('food.merchantHome.exceptions.snooze')}
+                          </button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {exceptions.data.truncated && (
+                <p className="mh-card-meta" role="status">
+                  {t('food.merchantHome.exceptions.showingCount', {
+                    shown: exceptions.data.shownCount ?? exceptions.data.active.length,
+                    total: exceptions.data.activeCount,
+                  })}
+                </p>
+              )}
+              {(exceptions.data.uncheckedDomains || []).length > 0
+                && exceptions.data.active.length > 0 && (
+                <p className="mh-partial-note" role="status">
+                  {t('food.merchantHome.exceptions.partialUnchecked', {
+                    domains: (exceptions.data.uncheckedDomains || [])
+                      .map((domain) => t(`food.merchantHome.exceptions.domains.${domain}`))
+                      .join(', '),
+                  })}
+                </p>
+              )}
+              {exceptions.data.snoozedCount > 0 && (
+                <details className="mh-snoozed">
+                  <summary>
+                    {t('food.merchantHome.exceptions.snoozedNote', { count: exceptions.data.snoozedCount })}
+                  </summary>
+                  <ul className="mh-exception-list">
+                    {exceptions.data.snoozed.map((exception) => (
+                      <li key={exception.key} className="mh-exception">
+                        <div>
+                          <p className="mh-exception-title">
+                            {t(`food.merchantHome.exceptions.kinds.${exception.kind}`)}
+                          </p>
+                          <p className="mh-exception-meta">
+                            {t('food.merchantHome.exceptions.snoozedUntil', {
+                              time: formatTime(exception.snooze?.snoozedUntil),
+                            })}
+                          </p>
+                          {exception.snooze?.reason && (
+                            <p className="mh-exception-meta">
+                              {t('food.merchantHome.exceptions.snoozeReasonLabel', { reason: exception.snooze.reason })}
+                            </p>
+                          )}
+                        </div>
+                        {exception.snoozable && (
+                          <button
+                            type="button"
+                            className="mh-btn mh-btn--ghost"
+                            disabled={busy === `unsnooze-${exception.key}`}
+                            onClick={() => unsnooze(exception)} data-track="ui.fcaf0acc5f.11"
+                          >
+                            {t('food.merchantHome.exceptions.unsnooze')}
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </>
+          )}
+        </section>
+        <section className="mh-card mh-queue" aria-label={t('food.merchantHome.queue.title')}>
+          <div className="mh-card-head">
+            <h3>{t('food.merchantHome.queue.title')}</h3>
+            {canGo('orders') && (
+              <button type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('orders')} data-track="ui.fcaf0acc5f.7">
+                {t('food.merchantHome.queue.viewAllOrders')}
+              </button>
+            )}
+          </div>
+          {queue.status !== 'ok' ? (
+            <SectionState t={t} status={queue.status} />
+          ) : (
+            <>
+              {queue.data.scheduledCount > 0 && (
+                <p className="mh-card-meta">
+                  {t('food.merchantHome.queue.scheduled', { count: queue.data.scheduledCount })}
+                </p>
+              )}
+              <div className="mh-lanes">
+                {LANES.map((lane) => {
+                  const laneData = queue.data.lanes?.[lane] || { count: 0, lateCount: 0, orders: [] };
+                  return (
+                    <div key={lane} className="mh-lane">
+                      <h4>
+                        {t(`food.merchantHome.queue.lanes.${lane}`)}
+                        <span className="mh-lane-count">{laneData.count}</span>
+                      </h4>
+                      {laneData.lateCount > 0 && (
+                        <p className="mh-lane-late">{t('food.merchantHome.queue.late', { count: laneData.lateCount })}</p>
+                      )}
+                      {lane === 'ready' && laneData.staleCount > 0 && (
+                        <p className="mh-lane-late">{t('food.merchantHome.queue.staleReady', { count: laneData.staleCount })}</p>
+                      )}
+                      {laneData.orders.length === 0 ? (
+                        <p className="mh-empty">{t('food.merchantHome.queue.emptyLane')}</p>
+                      ) : (
+                        <ul className="mh-orders">
+                          {laneData.orders.map((order) => (
+                            <li key={order.id} className={`mh-order${order.late || order.staleReady ? ' mh-order--late' : ''}`}>
+                              <div className="mh-order-head">
+                                <strong>
+                                  {t('food.merchantHome.queue.orderLabel', { number: order.queueNumber ?? order.id })}
+                                </strong>
+                                <span>{order.currencyCode ? formatFoodMoney(order.totalCents, order.currencyCode) : t('workList.unknown')}</span>
+                              </div>
+                              <p className="mh-order-meta">
+                                {t(`food.merchantHome.truth.channels.${order.channel}`)}
+                                {' · '}
+                                <span className={`mh-badge mh-order-status${lane === 'ready' ? ' mh-badge--ok' : lane === 'new' ? ' mh-badge--warn' : ''}`}>{t(FOOD_STATUS_KEYS[order.status] || 'food.merchantHome.unknown')}</span>
+                                {' · '}
+                                {t('food.merchantHome.queue.ageMinutes', { count: order.ageMinutes })}
+                              </p>
+                              {order.promisedAt && (
+                                <p className="mh-order-meta">
+                                  {t('food.merchantHome.queue.promisedAt', { time: formatTime(order.promisedAt) })}
+                                </p>
+                              )}
+                              {(order.late || order.staleReady) && (
+                                <p className="mh-order-late">
+                                  {order.late
+                                    ? t('food.merchantHome.queue.lateBadge')
+                                    : t('food.merchantHome.queue.staleBadge')}
+                                </p>
+                              )}
+                              <div className="mh-order-actions">
+                                {(order.legalActions || []).map((action) => (
+                                  <button
+                                    key={action.key}
+                                    type="button"
+                                    className={`mh-btn${action.key === 'cancel' ? ' mh-btn--danger' : ''}`}
+                                    disabled={busy === `order-${order.id}-${action.key}`}
+                                    onClick={() => runOrderAction(order, action)} data-track="ui.fcaf0acc5f.8"
+                                  >
+                                    {action.key === 'complete' && order.fulfillmentType === 'pickup'
+                                      ? t('food.merchantHome.queue.completeInOrders')
+                                      : t(`food.merchantHome.queue.actions.${action.key}`)}
+                                  </button>
+                                ))}
+                                {canGo('orders') && (
+                                  <button type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('orders')} data-track="ui.fcaf0acc5f.9">
+                                    {t('food.merchantHome.queue.openInOrders')}
+                                  </button>
+                                )}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mh-marketplace">
+                <h4>{t('food.merchantHome.queue.marketplace')}</h4>
+                {queue.data.marketplace?.status !== 'ok' ? (
+                  <SectionState t={t} status="unavailable" />
+                ) : queue.data.marketplace.openCount > 0 ? (
+                  <>
+                    <p>{t('food.merchantHome.queue.marketplaceOpen', { count: queue.data.marketplace.openCount })}</p>
+                    <ul className="mh-orders">
+                      {queue.data.marketplace.orders.map((order) => (
+                        <li key={order.id} className="mh-order">
+                          <div className="mh-order-head">
+                            <strong>{order.provider}</strong>
+                            <span>{order.currencyCode ? formatFoodMoney(order.totalCents, order.currencyCode) : t('workList.unknown')}</span>
+                          </div>
+                          <p className="mh-order-meta">
+                            {order.externalOrderId}
+                            {' · '}
+                            {t(FOOD_STATUS_KEYS[order.status] || 'food.merchantHome.unknown')}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                ) : (
+                  <p className="mh-empty">{t('food.merchantHome.queue.marketplaceEmpty')}</p>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+
+
+      </div>
+
+      <div className="mh-grid mh-priority-grid">
+        {renderSection('stores', 'food.merchantHome.sections.stores.title', (data) => (
+          <ul className="mh-store-list">
+            {data.stores.map((store) => (
+              <li key={store.locationId} className="mh-store-row">
+                <div>
+                  <p className="mh-store-name">
+                    {store.name}
+                    <span className={`mh-badge${store.isOpen ? ' mh-badge--ok' : ''}`}>
+                      {store.isOpen
+                        ? t('food.merchantHome.sections.stores.open')
+                        : t('food.merchantHome.sections.stores.closed')}
+                    </span>
+                  </p>
+                  <p className="mh-card-meta">
+                    {t('food.merchantHome.sections.stores.sales', {
+                      amount: formatFoodMoney(
+                        store.salesCents, store.currencyCode || data.currencyCode
+                      ),
+                    })}
+                    {' · '}
+                    {t('food.merchantHome.sections.stores.openOrders', { count: store.openOrders })}
+                    {' · '}
+                    {t('food.merchantHome.sections.stores.lateOrders', { count: store.lateOrders })}
+                  </p>
+                  {(store.excludedByCurrency || []).length > 0 && (
+                    <p className="mh-card-meta">
+                      {t('food.merchantHome.sections.stores.excludedCurrency', {
+                        currencies: store.excludedByCurrency
+                          .map((entry) => entry.currencyCode).join(', '),
+                      })}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="mh-btn mh-btn--ghost"
+                  onClick={() => switchStore(String(store.locationId))} data-track="ui.fcaf0acc5f.12"
+                >
+                  {t('food.merchantHome.sections.stores.viewStore')}
+                </button>
+              </li>
+            ))}
+            {data.unassigned && (
+              <li className="mh-store-row">
+                <div>
+                  <p className="mh-store-name">{t('food.merchantHome.sections.stores.unassigned')}</p>
+                  <p className="mh-card-meta">
+                    {t('food.merchantHome.sections.stores.sales', {
+                      amount: formatFoodMoney(
+                        data.unassigned.salesCents,
+                        data.unassigned.currencyCode || data.currencyCode
+                      ),
+                    })}
+                    {' · '}
+                    {t('food.merchantHome.sections.stores.openOrders', { count: data.unassigned.openOrders })}
+                  </p>
+                </div>
+              </li>
+            )}
+          </ul>
+        ), 'stores')}
+        {renderSection('setup', 'food.merchantHome.sections.setup.title', (data) => (
+          <>
+            <p className="mh-card-meta">
+              {t('food.merchantHome.sections.setup.progress', {
+                done: data.completeCount,
+                total: data.totalCount,
+              })}
+            </p>
+            <ul className="mh-plain-list">
+              {data.items.map((item) => (
+                <li key={item.key}>
+                  <span>
+                    {t(`food.merchantHome.sections.setup.items.${item.key}`)}
+                    {item.scope === 'restaurant' && (
+                      <span className="mh-card-meta">
+                        {' · '}
+                        {t('food.merchantHome.sections.setup.restaurantScope')}
+                      </span>
+                    )}
+                  </span>
+                  <span className={`mh-badge${item.done ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
+                    {item.done
+                      ? t('food.merchantHome.sections.setup.done')
+                      : t('food.merchantHome.sections.setup.missing')}
+                  </span>
+                  {!item.done && destinationButton(item.destination)}
+                </li>
+              ))}
+            </ul>
+          </>
+        ), 'setup')}
+      </div>
       <section id="merchant-home-truth" className="mh-card mh-hero" aria-label={t('food.merchantHome.truth.title')}>
         <div className="mh-hero-head">
           <div>
@@ -655,19 +1046,7 @@ export default function MerchantHomeV2({
                   <div className="mh-channel-head">
                     <h4>{t(`food.merchantHome.truth.channels.${channel}`)}</h4>
                     <span className={`mh-badge${state.fullyReady ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
-                      {state.accepting && !state.fullyReady
-                        ? t('food.merchantHome.truth.channelAcceptingSetup')
-                        : state.accepting
-                          ? t('food.merchantHome.truth.channelAccepting')
-                        : state.source === 'hours_closed'
-                          ? t('food.merchantHome.truth.channelClosed')
-                          : state.source === 'channel_disabled'
-                            ? t('food.merchantHome.truth.channelDisabled')
-                            : ['restaurant_not_active', 'store_inactive'].includes(state.source)
-                              ? t('food.merchantHome.truth.channelNotLive')
-                              : state.paused
-                                ? t('food.merchantHome.truth.channelPaused')
-                                : t('food.merchantHome.truth.channelNotAccepting')}
+                      {channelLabel(truthData.channels?.[channel])}
                     </span>
                   </div>
                   {state.accepting && state.partialSource && (
@@ -847,244 +1226,6 @@ export default function MerchantHomeV2({
         )}
       </section>
 
-      <div className="mh-columns">
-        <section className="mh-card mh-queue" aria-label={t('food.merchantHome.queue.title')}>
-          <div className="mh-card-head">
-            <h3>{t('food.merchantHome.queue.title')}</h3>
-            {canGo('orders') && (
-              <button type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('orders')} data-track="ui.fcaf0acc5f.7">
-                {t('food.merchantHome.queue.viewAllOrders')}
-              </button>
-            )}
-          </div>
-          {queue.status !== 'ok' ? (
-            <SectionState t={t} status={queue.status} />
-          ) : (
-            <>
-              {queue.data.scheduledCount > 0 && (
-                <p className="mh-card-meta">
-                  {t('food.merchantHome.queue.scheduled', { count: queue.data.scheduledCount })}
-                </p>
-              )}
-              <div className="mh-lanes">
-                {LANES.map((lane) => {
-                  const laneData = queue.data.lanes?.[lane] || { count: 0, lateCount: 0, orders: [] };
-                  return (
-                    <div key={lane} className="mh-lane">
-                      <h4>
-                        {t(`food.merchantHome.queue.lanes.${lane}`)}
-                        <span className="mh-lane-count">{laneData.count}</span>
-                      </h4>
-                      {laneData.lateCount > 0 && (
-                        <p className="mh-lane-late">{t('food.merchantHome.queue.late', { count: laneData.lateCount })}</p>
-                      )}
-                      {lane === 'ready' && laneData.staleCount > 0 && (
-                        <p className="mh-lane-late">{t('food.merchantHome.queue.staleReady', { count: laneData.staleCount })}</p>
-                      )}
-                      {laneData.orders.length === 0 ? (
-                        <p className="mh-empty">{t('food.merchantHome.queue.emptyLane')}</p>
-                      ) : (
-                        <ul className="mh-orders">
-                          {laneData.orders.map((order) => (
-                            <li key={order.id} className={`mh-order${order.late || order.staleReady ? ' mh-order--late' : ''}`}>
-                              <div className="mh-order-head">
-                                <strong>
-                                  {t('food.merchantHome.queue.orderLabel', { number: order.queueNumber ?? order.id })}
-                                </strong>
-                                <span>{order.currencyCode ? formatFoodMoney(order.totalCents, order.currencyCode) : t('workList.unknown')}</span>
-                              </div>
-                              <p className="mh-order-meta">
-                                {t(`food.merchantHome.truth.channels.${order.channel}`)}
-                                {' · '}
-                                {t(FOOD_STATUS_KEYS[order.status] || 'food.merchantHome.unknown')}
-                                {' · '}
-                                {t('food.merchantHome.queue.ageMinutes', { count: order.ageMinutes })}
-                              </p>
-                              {order.promisedAt && (
-                                <p className="mh-order-meta">
-                                  {t('food.merchantHome.queue.promisedAt', { time: formatTime(order.promisedAt) })}
-                                </p>
-                              )}
-                              {(order.late || order.staleReady) && (
-                                <p className="mh-order-late">
-                                  {order.late
-                                    ? t('food.merchantHome.queue.lateBadge')
-                                    : t('food.merchantHome.queue.staleBadge')}
-                                </p>
-                              )}
-                              <div className="mh-order-actions">
-                                {(order.legalActions || []).map((action) => (
-                                  <button
-                                    key={action.key}
-                                    type="button"
-                                    className={`mh-btn${action.key === 'cancel' ? ' mh-btn--danger' : ''}`}
-                                    disabled={busy === `order-${order.id}-${action.key}`}
-                                    onClick={() => runOrderAction(order, action)} data-track="ui.fcaf0acc5f.8"
-                                  >
-                                    {action.key === 'complete' && order.fulfillmentType === 'pickup'
-                                      ? t('food.merchantHome.queue.completeInOrders')
-                                      : t(`food.merchantHome.queue.actions.${action.key}`)}
-                                  </button>
-                                ))}
-                                {canGo('orders') && (
-                                  <button type="button" className="mh-btn mh-btn--ghost" onClick={() => onGoTab('orders')} data-track="ui.fcaf0acc5f.9">
-                                    {t('food.merchantHome.queue.openInOrders')}
-                                  </button>
-                                )}
-                              </div>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="mh-marketplace">
-                <h4>{t('food.merchantHome.queue.marketplace')}</h4>
-                {queue.data.marketplace?.status !== 'ok' ? (
-                  <SectionState t={t} status="unavailable" />
-                ) : queue.data.marketplace.openCount > 0 ? (
-                  <>
-                    <p>{t('food.merchantHome.queue.marketplaceOpen', { count: queue.data.marketplace.openCount })}</p>
-                    <ul className="mh-orders">
-                      {queue.data.marketplace.orders.map((order) => (
-                        <li key={order.id} className="mh-order">
-                          <div className="mh-order-head">
-                            <strong>{order.provider}</strong>
-                            <span>{order.currencyCode ? formatFoodMoney(order.totalCents, order.currencyCode) : t('workList.unknown')}</span>
-                          </div>
-                          <p className="mh-order-meta">
-                            {order.externalOrderId}
-                            {' · '}
-                            {t(FOOD_STATUS_KEYS[order.status] || 'food.merchantHome.unknown')}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                ) : (
-                  <p className="mh-empty">{t('food.merchantHome.queue.marketplaceEmpty')}</p>
-                )}
-              </div>
-            </>
-          )}
-        </section>
-
-        <section className="mh-card mh-exceptions" aria-label={t('food.merchantHome.exceptions.title')}>
-          <div className="mh-card-head">
-            <h3>{t('food.merchantHome.exceptions.title')}</h3>
-          </div>
-          {exceptions.status !== 'ok' ? (
-            <SectionState t={t} status={exceptions.status} />
-          ) : (
-            <>
-              {exceptions.data.active.length === 0 && exceptions.data.allClear !== false
-                && !(exceptions.data.uncheckedDomains || []).length ? (
-                  <p className="mh-all-clear">{t('food.merchantHome.exceptions.allClear')}</p>
-                ) : exceptions.data.active.length === 0 ? (
-                  <p className="mh-partial-note" role="status">
-                    {t('food.merchantHome.exceptions.partialClear', {
-                      domains: (exceptions.data.uncheckedDomains || [])
-                        .map((domain) => t(`food.merchantHome.exceptions.domains.${domain}`))
-                        .join(', '),
-                    })}
-                  </p>
-                ) : (
-                <ul className="mh-exception-list">
-                  {exceptions.data.active.map((exception) => (
-                    <li key={exception.key} className={`mh-exception mh-exception--${exception.severity}`}>
-                      <div>
-                        <p className="mh-exception-title">
-                          {t(`food.merchantHome.exceptions.kinds.${exception.kind}`)}
-                          <span className="mh-badge">
-                            {t('food.merchantHome.exceptions.countLabel', { count: exception.count })}
-                          </span>
-                        </p>
-                        <p className="mh-exception-meta">
-                          {t(`food.merchantHome.exceptions.severity.${exception.severity}`)}
-                          {exception.locationId != null ? ` · ${storeName(exception.locationId)}` : ''}
-                          {exception.channel ? ` · ${t(`food.merchantHome.truth.channels.${exception.channel}`)}` : ''}
-                        </p>
-                        {exception.params?.reason && (
-                          <p className="mh-exception-meta">
-                            {t('food.merchantHome.truth.pauseReason', { reason: exception.params.reason })}
-                          </p>
-                        )}
-                      </div>
-                      <div className="mh-exception-actions">
-                        {destinationButton(exception.destination)}
-                        {exception.snoozable && (
-                          <button type="button" className="mh-btn mh-btn--ghost" onClick={() => openSnooze(exception)} data-track="ui.fcaf0acc5f.10">
-                            {t('food.merchantHome.exceptions.snooze')}
-                          </button>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {exceptions.data.truncated && (
-                <p className="mh-card-meta" role="status">
-                  {t('food.merchantHome.exceptions.showingCount', {
-                    shown: exceptions.data.shownCount ?? exceptions.data.active.length,
-                    total: exceptions.data.activeCount,
-                  })}
-                </p>
-              )}
-              {(exceptions.data.uncheckedDomains || []).length > 0
-                && exceptions.data.active.length > 0 && (
-                <p className="mh-partial-note" role="status">
-                  {t('food.merchantHome.exceptions.partialUnchecked', {
-                    domains: (exceptions.data.uncheckedDomains || [])
-                      .map((domain) => t(`food.merchantHome.exceptions.domains.${domain}`))
-                      .join(', '),
-                  })}
-                </p>
-              )}
-              {exceptions.data.snoozedCount > 0 && (
-                <details className="mh-snoozed">
-                  <summary>
-                    {t('food.merchantHome.exceptions.snoozedNote', { count: exceptions.data.snoozedCount })}
-                  </summary>
-                  <ul className="mh-exception-list">
-                    {exceptions.data.snoozed.map((exception) => (
-                      <li key={exception.key} className="mh-exception">
-                        <div>
-                          <p className="mh-exception-title">
-                            {t(`food.merchantHome.exceptions.kinds.${exception.kind}`)}
-                          </p>
-                          <p className="mh-exception-meta">
-                            {t('food.merchantHome.exceptions.snoozedUntil', {
-                              time: formatTime(exception.snooze?.snoozedUntil),
-                            })}
-                          </p>
-                          {exception.snooze?.reason && (
-                            <p className="mh-exception-meta">
-                              {t('food.merchantHome.exceptions.snoozeReasonLabel', { reason: exception.snooze.reason })}
-                            </p>
-                          )}
-                        </div>
-                        {exception.snoozable && (
-                          <button
-                            type="button"
-                            className="mh-btn mh-btn--ghost"
-                            disabled={busy === `unsnooze-${exception.key}`}
-                            onClick={() => unsnooze(exception)} data-track="ui.fcaf0acc5f.11"
-                          >
-                            {t('food.merchantHome.exceptions.unsnooze')}
-                          </button>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </>
-          )}
-        </section>
-      </div>
-
       <div className="mh-grid">
         {renderSection('kitchen', 'food.merchantHome.sections.kitchen.title', (data) => (
           <>
@@ -1156,98 +1297,6 @@ export default function MerchantHomeV2({
             )}
           </>
         ), 'money')}
-        {renderSection('stores', 'food.merchantHome.sections.stores.title', (data) => (
-          <ul className="mh-store-list">
-            {data.stores.map((store) => (
-              <li key={store.locationId} className="mh-store-row">
-                <div>
-                  <p className="mh-store-name">
-                    {store.name}
-                    <span className={`mh-badge${store.isOpen ? ' mh-badge--ok' : ''}`}>
-                      {store.isOpen
-                        ? t('food.merchantHome.sections.stores.open')
-                        : t('food.merchantHome.sections.stores.closed')}
-                    </span>
-                  </p>
-                  <p className="mh-card-meta">
-                    {t('food.merchantHome.sections.stores.sales', {
-                      amount: formatFoodMoney(
-                        store.salesCents, store.currencyCode || data.currencyCode
-                      ),
-                    })}
-                    {' · '}
-                    {t('food.merchantHome.sections.stores.openOrders', { count: store.openOrders })}
-                    {' · '}
-                    {t('food.merchantHome.sections.stores.lateOrders', { count: store.lateOrders })}
-                  </p>
-                  {(store.excludedByCurrency || []).length > 0 && (
-                    <p className="mh-card-meta">
-                      {t('food.merchantHome.sections.stores.excludedCurrency', {
-                        currencies: store.excludedByCurrency
-                          .map((entry) => entry.currencyCode).join(', '),
-                      })}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  className="mh-btn mh-btn--ghost"
-                  onClick={() => switchStore(String(store.locationId))} data-track="ui.fcaf0acc5f.12"
-                >
-                  {t('food.merchantHome.sections.stores.viewStore')}
-                </button>
-              </li>
-            ))}
-            {data.unassigned && (
-              <li className="mh-store-row">
-                <div>
-                  <p className="mh-store-name">{t('food.merchantHome.sections.stores.unassigned')}</p>
-                  <p className="mh-card-meta">
-                    {t('food.merchantHome.sections.stores.sales', {
-                      amount: formatFoodMoney(
-                        data.unassigned.salesCents,
-                        data.unassigned.currencyCode || data.currencyCode
-                      ),
-                    })}
-                    {' · '}
-                    {t('food.merchantHome.sections.stores.openOrders', { count: data.unassigned.openOrders })}
-                  </p>
-                </div>
-              </li>
-            )}
-          </ul>
-        ), null)}
-        {renderSection('setup', 'food.merchantHome.sections.setup.title', (data) => (
-          <>
-            <p className="mh-card-meta">
-              {t('food.merchantHome.sections.setup.progress', {
-                done: data.completeCount,
-                total: data.totalCount,
-              })}
-            </p>
-            <ul className="mh-plain-list">
-              {data.items.map((item) => (
-                <li key={item.key}>
-                  <span>
-                    {t(`food.merchantHome.sections.setup.items.${item.key}`)}
-                    {item.scope === 'restaurant' && (
-                      <span className="mh-card-meta">
-                        {' · '}
-                        {t('food.merchantHome.sections.setup.restaurantScope')}
-                      </span>
-                    )}
-                  </span>
-                  <span className={`mh-badge${item.done ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
-                    {item.done
-                      ? t('food.merchantHome.sections.setup.done')
-                      : t('food.merchantHome.sections.setup.missing')}
-                  </span>
-                  {!item.done && destinationButton(item.destination)}
-                </li>
-              ))}
-            </ul>
-          </>
-        ), 'setup')}
         {renderSection('support', 'food.merchantHome.sections.support.title', (data) => statRows([
           [t('food.merchantHome.sections.support.open'), data.openCases],
           [t('food.merchantHome.sections.support.escalated'), data.escalatedCases],

@@ -21,6 +21,8 @@ import api from '../api/axios';
 import { getMyBusinesses } from '../api/vortex';
 import { getAttention } from '../api/businesses';
 import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import '../styles/FoodExperience.css';
+import '../styles/FoodOperatorExperience.css';
 import AttentionModal from '../components/attention/AttentionModal';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
@@ -121,7 +123,7 @@ function BusinessCard({ biz, currency, signals, t }) {
   ].filter(Boolean);
   return (
     <article
-      className="rounded-xl border overflow-hidden flex flex-col"
+      className={`rounded-xl border overflow-hidden flex flex-col ${isRestaurant ? "food-experience food-experience--operator food-owner-card" : ""}`}
       style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
     >
       <header className="px-5 pt-4 pb-3" style={{ borderBottom: '1px solid var(--color-border)' }}>

@@ -1985,7 +1985,7 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
   };
 
   return (
-    <div className="fd-section fd-ops-desk">
+    <div className="fd-section fd-ops-desk fd-merchant-workspace">
       <header className="fd-ops-desk-head">
         <div>
           <h2>{t('restaurants.ops.title', 'Operations')}</h2>
@@ -2408,7 +2408,7 @@ export default function FoodMerchantPage() {
             </div>
           </div>
         </div>
-        <div className="fd-merchant-body">
+        <div className="fd-merchant-body food-experience food-experience--operator">
           {loadError ? (
             <div className="fd-section" role="alert">
               <div className="fd-order-feed-error" style={{ marginBottom: '1rem' }}>

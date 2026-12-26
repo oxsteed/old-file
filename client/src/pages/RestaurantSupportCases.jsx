@@ -1,3 +1,5 @@
+import '../styles/FoodExperience.css';
+import './RestaurantSupportExperience.css';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -87,13 +89,14 @@ export default function RestaurantSupportCases() {
   const to = Math.min(offset + PAGE_LIMIT, total);
 
   return (
-    <div className="min-h-screen bg-surf-slate-950 text-fg-white">
+    <div className="min-h-screen food-experience restaurant-support-experience">
       <PageMeta title={t('restaurantSupport.title')} />
-      <div className="mx-auto max-w-4xl px-4 py-8">
+      <div className="mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-2xl font-bold">{t('restaurantSupport.title')}</h1>
         <p className="mt-1 text-sm text-fg-slate-muted">{t('restaurantSupport.subtitle')}</p>
 
-        <section className="mt-6 rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
+        <div className="restaurant-support-queue-layout">
+        <section className="restaurant-support-panel">
           <h2 className="text-lg font-semibold">{t('restaurantSupport.createTitle')}</h2>
           {createError && <p role="alert" className="mt-3 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{createError}</p>}
           {createdId && <p role="status" className="mt-3 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{t('restaurantSupport.created')}</p>}
@@ -130,7 +133,7 @@ export default function RestaurantSupportCases() {
           </form>
         </section>
 
-        <section className="mt-6 rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5">
+        <section className="restaurant-support-panel">
           <h2 className="text-lg font-semibold">{t('restaurantSupport.myCases')}</h2>
           {loading && <p className="mt-3 text-sm text-fg-slate-muted">{t('common.loading')}</p>}
           {loadError && !loading && (
@@ -143,10 +146,10 @@ export default function RestaurantSupportCases() {
           {!loading && cases.length > 0 && (
             <div className="mt-3 space-y-3">
               {cases.map((supportCase) => (
-                <Link key={supportCase.id} to={`/restaurants/support/cases/${supportCase.id}`} className="block rounded-xl border border-veil/10 bg-surf-slate-900 p-4 hover:border-line-orange-500/85">
+                <Link key={supportCase.id} to={`/restaurants/support/cases/${supportCase.id}`} className="restaurant-support-record block">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-semibold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</span>
-                    <span className="text-xs text-fg-slate-muted">{supportCase.status}</span>
+                    <span className="restaurant-support-status" data-case-status={supportCase.status}>{String(supportCase.status || "").replace(/_/g, " ")}</span>
                   </div>
                   <p className="mt-1 text-sm text-fg-slate-muted">{supportCase.restaurant_name || ''}</p>
                 </Link>
@@ -161,6 +164,7 @@ export default function RestaurantSupportCases() {
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

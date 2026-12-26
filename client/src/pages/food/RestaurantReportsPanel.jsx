@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 // Local Food Directory — Reports panel (franchise reports).
 // Mounted inside FoodMerchantPage's Operations tab. Talks to /api/restaurants.
 //
@@ -588,7 +589,7 @@ export function ReportsPanel({ t, restaurant, bare, onStats }) {
   };
 
   return (
-    <div>
+    <div className="merchant-tool merchant-tool--reports">
       {toolbar(true)}
 
       <section className="fd-card" aria-labelledby="accounting-outbox-title">

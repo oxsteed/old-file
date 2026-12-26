@@ -1,0 +1,12 @@
+.media-upload-overlay.food-experience { min-width:0; z-index:1000!important; }
+.media-upload-overlay .media-upload-dialog { color:var(--food-ink);border:1px solid var(--food-border);max-height:calc(100dvh - 16px)!important;overscroll-behavior:contain;background:var(--food-surface)!important; }
+.media-upload-overlay .media-upload-dialog :is(button,input:not([type="checkbox"]),textarea) { min-height:44px;min-width:44px; }
+.media-upload-overlay .media-upload-dialog :is(button,input,textarea):focus-visible { outline:2px solid var(--food-action);outline-offset:2px; }
+.media-upload-overlay .media-upload-dialog :is(input:not([type="checkbox"]),textarea) { font-size:16px!important;border-radius:8px!important; }
+.media-upload-overlay .media-upload-dialog label:has(input[type="checkbox"]) { min-height:44px; }
+.media-upload-overlay .media-upload-dialog .media-upload-close { width:44px!important;height:44px!important;border-radius:8px!important; }
+.media-upload-overlay .media-upload-tabs button { border-radius:8px!important; }
+.media-upload-overlay .media-upload-dialog .media-upload-submit { background:var(--food-action)!important;color:var(--food-on-action)!important;border-radius:8px!important; }
+.media-upload-overlay .media-upload-dialog .media-upload-cancel { border-radius:8px!important; }
+@media(min-width:768px) { .media-upload-overlay.food-experience { align-items:center!important;padding:16px; } .media-upload-overlay .media-upload-dialog { border-radius:12px!important; } }
+@media(max-width:767px) { .media-upload-overlay .media-upload-dialog { padding-block-end:calc(20px + env(safe-area-inset-bottom,0px))!important; } }

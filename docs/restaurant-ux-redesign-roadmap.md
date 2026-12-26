@@ -75,9 +75,9 @@ The counts below are inventory assignments, not estimates of independent pages o
 |---|---:|---|
 | 0. Foundations | 6 | Shared action/status/surface/state/form/drawer/tenant shells, money formatting presentation, accessibility rules. |
 | 1. Customer | 9 | Discovery, restaurant menu & cart, checkout sheet, reservation, history, detail/tracking/receipt. |
-| 2. Merchant | 31 | Command center, Operations Desk, master/store catalog, inventory, host, locations/HQ, setup, reports, support and restaurant sections of shared business pages. |
+| 2. Merchant | 30 | Command center, Operations Desk, master/store catalog, inventory, host, locations/HQ, setup, reports, support and restaurant sections of shared business pages. |
 | 3. Devices | 14 | POS, kiosk, kitchen/expeditor, queue TV, runner, pairing/fleet, recovery. |
-| 4. Workforce | 12 | Employee shift/home, schedules, availability/swaps, personal pay/tips, training, manager scheduling adapters. |
+| 4. Workforce | 13 | Employee shift/home, schedules, availability/swaps, personal pay/tips, training, manager scheduling adapters. |
 | 5. Money | 29 | Restaurant finance, settlement, bank/topups/payouts, wallet/credit, location reconciliation, payroll, statements and audit. |
 | 6. Admin | 26 | Food-order and restaurant queues, support/moderation, fraud, analytics, wallet integrity, payruns/payouts/topups, shared credit administration. |
 | **Total** | **127** | Tracked in the companion matrix. |
@@ -109,7 +109,7 @@ The counts below are inventory assignments, not estimates of independent pages o
 - Keep the actual RestaurantOperatorShell tenant-first, scoped role tabs and keyboard semantics. Header/rail show selected restaurant/store, role, sync/local time, with a usable mobile selector and safe bottom navigation. MerchantHomeV2 puts exceptions and live order/tool actions first; no invented metrics.
 - Operations Desk: preserve grouped floor/standards/company/help tools, search, deep links, focus return, deferred mounting, and mounted drafts while switching. Do not create more duplicate dashboard home pages.
 - Catalog/inventory: searchable table/detail editor, explicit draft/published/sold out/inherited states, location override versus master catalog, quick stock action and deep inventory ledger. Fix truthful load errors; e.g. quick inventory must not show “no items” on fetch failure, and StoreMenuPanel must distinguish failed initial load from an empty store.
-- HQ/location/fleet/settings: shared scoped table/forms and availability controls. Brand HQ/multi-entity remains separate from restaurant HQ; store hub hardware/offline remains dedicated. Setup live path remains Business Hub → Merchant Setup Guide. Support/cases use a common list/detail timeline.
+- HQ/location/fleet/settings: shared scoped table/forms and availability controls. Brand HQ/multi-entity remains separate from restaurant HQ; store hub hardware/offline remains dedicated. Setup live path remains Business Hub → Merchant Setup Guide; the legacy wizard supplies only its default-hours helper. Availability is mounted by the employee portal, so it is tracked in Phase 4. Support/cases use a common list/detail timeline.
 - Verification: `merchantHome.browser-check.cjs`, `merchantOperationsDesk.test.mjs`, `merchantOperationsDesk.browser-check.cjs`, `restaurantMultiLocation.browser-check.cjs`, `restaurantStoreMenu.browser-check.cjs`, `restaurantLocationHours.browser-check.cjs`, `restaurantPhase6TableFoodCost.browser-check.cjs`, `restaurantPhase7Compliance.browser-check.cjs`. Include draft retention, role-restricted deep links, store switching, no requests to unopened tools, unavailable/paused ordering and loading integrity.
 
 ### Phase 3 — service devices and order operations

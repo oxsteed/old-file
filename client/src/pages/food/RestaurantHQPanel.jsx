@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 import i18nInstance from 'i18next';
 import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -332,9 +333,9 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
   const pendingPayRuns = payRuns.filter((r) => r.status === "finalized" && !r.approved_by);
   const pendingBorrows = borrows.filter((b) => b.status === "requested");
   return (
-    <div className={bare ? "" : "fd-section"}>
+    <div className={bare ? "merchant-tool merchant-tool--hq" : "fd-section merchant-tool merchant-tool--hq"}>
       <h3>{t("restaurants.ops.hq.title")}</h3>
-      <div className="fd-row">
+      <div className="fd-row merchant-tool__datebar">
         <label>
           {shared("from")}
           <input
@@ -741,7 +742,7 @@ export default function RestaurantHQPanel({ t, restaurant, bare = false }) {
           {laborPolicies.length === 0 ? (
             <p className="fd-muted">{t("restaurants.ops.hq.laborPolicies.none")}</p>
           ) : (
-            <div className="fd-scroll-x">
+            <div className="fd-scroll-x merchant-tool__table">
               <table className="fd-table">
                 <thead>
                   <tr>

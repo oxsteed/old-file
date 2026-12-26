@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 import i18nInstance from 'i18next';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -438,8 +439,8 @@ export default function BrandHQPanel({ t, restaurant }) {
   const ranked = comparison?.ranked || [];
 
   return (
-    <div>
-      <div className="fd-row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+    <div className="merchant-tool merchant-tool--brand-hq">
+      <div className="fd-row merchant-tool__header" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
           <h3 className="fd-ops-subhead">{t('restaurants.ops.brandHq.title')}</h3>
           <p className="fd-card-meta">{t('restaurants.ops.brandHq.subtitle')}</p>
@@ -817,7 +818,7 @@ export default function BrandHQPanel({ t, restaurant }) {
               {franchiseReport.isDefaultPolicy ? ` · ${t('restaurants.ops.brandHq.franchise.defaultPolicy')}` : ''}
               {franchiseReport.missingCurrencies?.length > 0 && ` · ${t('restaurants.ops.brandHq.franchise.missingRates', { currencies: franchiseReport.missingCurrencies.join(', ') })}`}
             </p>
-            <div className="fd-scroll-x">
+            <div className="fd-scroll-x merchant-tool__table">
               <table className="fd-table">
                 <thead>
                   <tr>

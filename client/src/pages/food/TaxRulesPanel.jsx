@@ -84,11 +84,13 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
   };
 
   return (
-    <div className="fd-card" style={{ marginTop: '0.75rem' }}>
+    <div className="fd-card fd-catalog-surface fd-catalog-tax" style={{ marginTop: '0.75rem' }}>
       <h4>{t('food.merchant.taxRulesTitle')}</h4>
       <p className="fd-card-meta">{t('food.merchant.taxRulesHint')}</p>
       {loadError && <SectionLoadError compact onRetry={load} />}
-      {loading && rules.length === 0 ? null : (
+      {loading && <p role="status">{t('food.common.loading')}</p>}
+      {!loading && !loadError && rules.length === 0 && <p className="fd-catalog-empty">{t('food.catalog.emptyTaxRules')}</p>}
+      {rules.length > 0 && (
         <ul className="fd-setup-steps">
           {rules.map((rule) => (
             <li key={rule.id} className="fd-setup-step fd-complete">
@@ -110,7 +112,7 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
           ))}
         </ul>
       )}
-      <form onSubmit={submit} style={{ marginTop: '0.5rem' }} data-track="ui.256f7a03cf.3">
+      <form onSubmit={submit} className="fd-catalog-form" data-track="ui.256f7a03cf.3">
         <div className="fd-row" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
           <div className="fd-field" style={{ flex: '1 1 160px' }}>
             <label htmlFor="fd-taxrule-name">{t('food.merchant.taxRuleName')}</label>
@@ -140,7 +142,7 @@ export default function TaxRulesPanel({ restaurant, locationId, t }) {
             </select>
           </div>
           <div className="fd-field" style={{ flex: '0 1 120px', justifyContent: 'flex-end' }}>
-            <button type="submit" className="fd-btn fd-btn-primary fd-btn-sm" disabled={saving || loadError} data-track="ui.256f7a03cf.4">
+            <button type="submit" className="fd-btn fd-btn-primary fd-btn-sm" disabled={saving || loading || loadError} data-track="ui.256f7a03cf.4">
               {t('food.merchant.taxRuleAdd')}
             </button>
           </div>

@@ -1,3 +1,4 @@
+import './MerchantToolPanels.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import {
@@ -87,7 +88,7 @@ export default function RestaurantLocationAccessPanel({ restaurant, t }) {
   };
 
   return (
-    <section className="fd-settings-note" aria-labelledby="fd-location-access-title">
+    <section className="fd-settings-note merchant-tool merchant-tool--location-access" aria-labelledby="fd-location-access-title">
       <h4 id="fd-location-access-title" className="fd-settings-subhead fd-settings-subhead--flush">
         {t('food.merchant.locationAccessTitle')}
       </h4>
@@ -108,7 +109,7 @@ export default function RestaurantLocationAccessPanel({ restaurant, t }) {
               </select>
             </div>
           </div>
-          <fieldset style={{ border: 'none', padding: 0, margin: '0.75rem 0' }}>
+          <fieldset className="merchant-tool__store-scope" style={{ border: 'none', padding: 0, margin: '0.75rem 0' }}>
             <legend className="fd-card-meta">{t('food.merchant.locationAccessStores')}</legend>
             <div className="fd-row" style={{ flexWrap: 'wrap', gap: '0.5rem 1rem' }}>
               {data.locations.map((location) => (
