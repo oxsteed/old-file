@@ -15,7 +15,7 @@
     "wildcardHint": true
   },
   "analytics/regionScope.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": false,
     "wildcardHint": true
   },

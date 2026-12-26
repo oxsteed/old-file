@@ -184,3 +184,11 @@ covered by active-only leg 1 sweeper. Review each admin restore path and
 actual retained contact vs irreversible erasure, under lock; do not silently
 reactivate legacy-only or absent contact, guess erased details, or remove a
 legitimate recovery path. Separate checkpoint required before activation.
+
+Root's independently tested regional analytics minimization integrated as
+`5bc110217` (original `3a0195d6288a610f561df79c06296423ad7d3899`). Dynamic
+users anchor CTE now projects only id/zip_code/city/state/country, no wildcard
+or contact. 51/51 focused Jest and 22/22 exact comparisons in actual disposable
+PostgreSQL WASM incl geography/anchor scopes and geography-only restricted
+SELECT role. No production queries or policy changes. Candidate marked staged:
+now 281 unreviewed, 29 staged, 228 direct-reviewed noncontact, 3 infrastructure.
