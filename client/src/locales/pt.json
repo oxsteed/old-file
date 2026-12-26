@@ -58868,5 +58868,41 @@
     "saveError": "Erro ao salvar o link",
     "loadErrorTitle": "Falha ao carregar os links do site",
     "loadErrorMessage": "Não foi possível carregar os links do site."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Correções de registros de treinamento",
+    "subtitle": "Revise solicitações de alunos para anular uma conclusão de guia registrada por engano. Aprovar exclui a conclusão; os registros derivados se corrigem automaticamente.",
+    "refresh": "Atualizar",
+    "empty": "Nenhuma solicitação de correção corresponde a este filtro.",
+    "noteRequired": "Uma observação é obrigatória ao rejeitar uma correção.",
+    "decideError": "Não foi possível salvar a decisão. Tente novamente.",
+    "approve": "Aprovar",
+    "reject": "Rejeitar",
+    "notePlaceholder": "Observação para o aluno (obrigatória ao rejeitar)",
+    "decisionNote": "Observação da decisão: {{note}}",
+    "status": {
+      "all": "Todas",
+      "open": "Abertas",
+      "approved": "Aprovadas",
+      "rejected": "Rejeitadas",
+      "withdrawn": "Retiradas"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Não foi possível carregar os registros contábeis. Atualize antes de fazer alterações.",
+    "accountingEmpty": "Nenhum registro foi retornado ainda.",
+    "approvalUnavailable": "Não foi possível verificar a aprovação de crédito ou a política de financiamento. Atualize para verificar o estado atual.",
+    "reconciliation": "Conciliação por local",
+    "related": "Operações relacionadas",
+    "notes": "Observações financeiras",
+    "unknown": "Indisponível",
+    "loading": "Carregando",
+    "notApplicable": "Ainda não disponível",
+    "payable": "Saldo a pagar ao parceiro",
+    "exposure": "Crédito de clientes em aberto",
+    "reserve": "Reserva de crédito pré-pago",
+    "wallet": "Ganhos disponíveis na carteira",
+    "summary": "Saldos financeiros separados",
+    "title": "Finanças do restaurante"
   }
 }

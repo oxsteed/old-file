@@ -58868,5 +58868,41 @@
     "saveError": "Lỗi khi lưu liên kết",
     "loadErrorTitle": "Không tải được liên kết trang web",
     "loadErrorMessage": "Không thể tải liên kết trang web."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Sửa hồ sơ đào tạo",
+    "subtitle": "Xem xét các yêu cầu của người học về việc hủy một lần hoàn thành hướng dẫn bị ghi nhận nhầm. Phê duyệt sẽ xóa lần hoàn thành đó; các hồ sơ liên quan sẽ tự điều chỉnh.",
+    "refresh": "Làm mới",
+    "empty": "Không có yêu cầu sửa nào khớp với bộ lọc này.",
+    "noteRequired": "Cần ghi chú khi từ chối một yêu cầu sửa.",
+    "decideError": "Không thể lưu quyết định. Vui lòng thử lại.",
+    "approve": "Phê duyệt",
+    "reject": "Từ chối",
+    "notePlaceholder": "Ghi chú cho người học (bắt buộc khi từ chối)",
+    "decisionNote": "Ghi chú quyết định: {{note}}",
+    "status": {
+      "all": "Tất cả",
+      "open": "Đang mở",
+      "approved": "Đã phê duyệt",
+      "rejected": "Đã từ chối",
+      "withdrawn": "Đã rút"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Không thể tải hồ sơ kế toán. Hãy làm mới trước khi thực hiện thay đổi.",
+    "accountingEmpty": "Chưa có hồ sơ nào được trả về.",
+    "approvalUnavailable": "Không thể xác minh việc phê duyệt tín dụng hoặc chính sách cấp vốn. Hãy làm mới để kiểm tra trạng thái hiện tại.",
+    "reconciliation": "Đối soát địa điểm",
+    "related": "Hoạt động liên quan",
+    "notes": "Ghi chú tài chính",
+    "unknown": "Không khả dụng",
+    "loading": "Đang tải",
+    "notApplicable": "Chưa khả dụng",
+    "payable": "Số dư phải trả cho đối tác",
+    "exposure": "Tín dụng khách hàng còn nợ",
+    "reserve": "Dự trữ tín dụng trả trước",
+    "wallet": "Thu nhập ví khả dụng",
+    "summary": "Các số dư tài chính riêng biệt",
+    "title": "Tài chính nhà hàng"
   }
 }

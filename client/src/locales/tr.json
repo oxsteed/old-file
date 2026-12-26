@@ -58893,5 +58893,41 @@
     "saveError": "Bağlantı kaydedilirken hata oluştu",
     "loadErrorTitle": "Site bağlantıları yüklenemedi",
     "loadErrorMessage": "Site bağlantıları yüklenemedi."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Eğitim kaydı düzeltmeleri",
+    "subtitle": "Yanlışlıkla kaydedilen bir kılavuz tamamlamasının iptali için öğrencilerin taleplerini inceleyin. Onaylamak tamamlamayı siler; türetilen kayıtlar kendini düzeltir.",
+    "refresh": "Yenile",
+    "empty": "Bu filtreyle eşleşen düzeltme talebi yok.",
+    "noteRequired": "Bir düzeltme reddedilirken not gereklidir.",
+    "decideError": "Karar kaydedilemedi. Lütfen tekrar deneyin.",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "notePlaceholder": "Öğrenci için not (reddederken zorunludur)",
+    "decisionNote": "Karar notu: {{note}}",
+    "status": {
+      "all": "Tümü",
+      "open": "Açık",
+      "approved": "Onaylandı",
+      "rejected": "Reddedildi",
+      "withdrawn": "Geri çekildi"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Muhasebe kayıtları yüklenemedi. Değişiklik yapmadan önce yenileyin.",
+    "accountingEmpty": "Henüz kayıt döndürülmedi.",
+    "approvalUnavailable": "Kredi onayı veya finansman politikası doğrulanamadı. Geçerli durumu kontrol etmek için yenileyin.",
+    "reconciliation": "Lokasyon uzlaşması",
+    "related": "İlgili işlemler",
+    "notes": "Finans notları",
+    "unknown": "Kullanılamıyor",
+    "loading": "Yükleniyor",
+    "notApplicable": "Henüz kullanılamıyor",
+    "payable": "Partner'e ödenecek bakiye",
+    "exposure": "Ödenmemiş müşteri kredisi",
+    "reserve": "Ön ödemeli kredi rezervi",
+    "wallet": "Kullanılabilir cüzdan kazançları",
+    "summary": "Ayrı finans bakiyeleri",
+    "title": "Restoran finansı"
   }
 }

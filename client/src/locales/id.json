@@ -58893,5 +58893,41 @@
     "saveError": "Gagal menyimpan tautan",
     "loadErrorTitle": "Gagal memuat tautan situs",
     "loadErrorMessage": "Tidak dapat memuat tautan situs."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Koreksi catatan pelatihan",
+    "subtitle": "Tinjau permintaan peserta untuk membatalkan penyelesaian panduan yang tercatat karena kesalahan. Persetujuan akan menghapus penyelesaian tersebut; catatan turunan akan terkoreksi secara otomatis.",
+    "refresh": "Muat ulang",
+    "empty": "Tidak ada permintaan koreksi yang cocok dengan filter ini.",
+    "noteRequired": "Catatan wajib diisi saat menolak koreksi.",
+    "decideError": "Tidak dapat menyimpan keputusan. Silakan coba lagi.",
+    "approve": "Setujui",
+    "reject": "Tolak",
+    "notePlaceholder": "Catatan untuk peserta (wajib saat menolak)",
+    "decisionNote": "Catatan keputusan: {{note}}",
+    "status": {
+      "all": "Semua",
+      "open": "Terbuka",
+      "approved": "Disetujui",
+      "rejected": "Ditolak",
+      "withdrawn": "Ditarik kembali"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Catatan akuntansi tidak dapat dimuat. Muat ulang sebelum membuat perubahan.",
+    "accountingEmpty": "Belum ada catatan yang dikembalikan.",
+    "approvalUnavailable": "Persetujuan kredit atau kebijakan pendanaan tidak dapat diverifikasi. Muat ulang untuk memeriksa status saat ini.",
+    "reconciliation": "Rekonsiliasi lokasi",
+    "related": "Operasi terkait",
+    "notes": "Catatan keuangan",
+    "unknown": "Tidak tersedia",
+    "loading": "Memuat",
+    "notApplicable": "Belum tersedia",
+    "payable": "Saldo terutang kepada mitra",
+    "exposure": "Kredit pelanggan yang belum lunas",
+    "reserve": "Cadangan kredit prabayar",
+    "wallet": "Penghasilan dompet yang tersedia",
+    "summary": "Saldo keuangan terpisah",
+    "title": "Keuangan restoran"
   }
 }

@@ -58868,5 +58868,41 @@
     "saveError": "保存链接时出错",
     "loadErrorTitle": "站点链接加载失败",
     "loadErrorMessage": "无法加载站点链接。"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "培训记录更正",
+    "subtitle": "审核学员作废误记指南完成记录的申请。批准将删除该完成记录；派生记录会自动更正。",
+    "refresh": "刷新",
+    "empty": "没有更正申请符合此筛选条件。",
+    "noteRequired": "拒绝更正申请时必须填写备注。",
+    "decideError": "无法保存该决定。请重试。",
+    "approve": "批准",
+    "reject": "拒绝",
+    "notePlaceholder": "给学员的备注（拒绝时必填）",
+    "decisionNote": "决定备注：{{note}}",
+    "status": {
+      "all": "全部",
+      "open": "待处理",
+      "approved": "已批准",
+      "rejected": "已拒绝",
+      "withdrawn": "已撤回"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "无法加载会计记录。进行更改前请先刷新。",
+    "accountingEmpty": "尚未返回任何记录。",
+    "approvalUnavailable": "无法验证信用批准或资金政策。刷新以查看当前状态。",
+    "reconciliation": "门店对账",
+    "related": "相关操作",
+    "notes": "财务备注",
+    "unknown": "不可用",
+    "loading": "加载中",
+    "notApplicable": "尚不可用",
+    "payable": "合作伙伴应付余额",
+    "exposure": "未偿客户信用",
+    "reserve": "预付信用储备",
+    "wallet": "可用钱包收入",
+    "summary": "独立财务余额",
+    "title": "餐厅财务"
   }
 }

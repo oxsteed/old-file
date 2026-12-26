@@ -58868,5 +58868,41 @@
     "saveError": "링크 저장 오류",
     "loadErrorTitle": "사이트 링크를 불러오지 못했습니다",
     "loadErrorMessage": "사이트 링크를 불러올 수 없습니다."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "교육 기록 정정",
+    "subtitle": "잘못 기록된 가이드 완료를 취소해 달라는 학습자 요청을 검토하세요. 승인하면 완료 기록이 삭제되며, 파생 기록은 자동으로 정정됩니다.",
+    "refresh": "새로고침",
+    "empty": "이 필터와 일치하는 정정 요청이 없습니다.",
+    "noteRequired": "정정을 거부할 때는 메모가 필요합니다.",
+    "decideError": "결정을 저장할 수 없습니다. 다시 시도해 주세요.",
+    "approve": "승인",
+    "reject": "거부",
+    "notePlaceholder": "학습자에게 남길 메모 (거부 시 필수)",
+    "decisionNote": "결정 메모: {{note}}",
+    "status": {
+      "all": "전체",
+      "open": "열림",
+      "approved": "승인됨",
+      "rejected": "거부됨",
+      "withdrawn": "철회됨"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "회계 기록을 불러올 수 없습니다. 변경하기 전에 새로 고쳐 주세요.",
+    "accountingEmpty": "아직 반환된 기록이 없습니다.",
+    "approvalUnavailable": "신용 승인 또는 자금 조달 정책을 확인할 수 없습니다. 새로 고쳐 현재 상태를 확인해 주세요.",
+    "reconciliation": "지점별 대사",
+    "related": "관련 운영",
+    "notes": "재무 메모",
+    "unknown": "사용 불가",
+    "loading": "로딩 중",
+    "notApplicable": "아직 사용할 수 없음",
+    "payable": "파트너 지급 잔액",
+    "exposure": "미결제 고객 신용",
+    "reserve": "선불 신용 준비금",
+    "wallet": "사용 가능한 지갑 수익",
+    "summary": "별도 재무 잔액",
+    "title": "음식점 재무"
   }
 }

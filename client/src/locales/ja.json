@@ -58867,5 +58867,41 @@
     "saveError": "リンクの保存中にエラーが発生しました",
     "loadErrorTitle": "サイトリンクの読み込みに失敗しました",
     "loadErrorMessage": "サイトリンクを読み込めませんでした。"
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "トレーニング記録の訂正",
+    "subtitle": "誤って記録されたガイド完了の取り消しを求める学習者の申請を審査します。承認すると完了記録が削除され、派生記録は自動的に修正されます。",
+    "refresh": "更新",
+    "empty": "このフィルターに一致する訂正申請はありません。",
+    "noteRequired": "訂正を却下する場合はメモが必要です。",
+    "decideError": "決定を保存できませんでした。もう一度お試しください。",
+    "approve": "承認",
+    "reject": "却下",
+    "notePlaceholder": "学習者へのメモ（却下時は必須）",
+    "decisionNote": "決定メモ：{{note}}",
+    "status": {
+      "all": "すべて",
+      "open": "未対応",
+      "approved": "承認済み",
+      "rejected": "却下済み",
+      "withdrawn": "取り下げ済み"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "会計記録を読み込めませんでした。変更する前に更新してください。",
+    "accountingEmpty": "まだ記録が返ってきていません。",
+    "approvalUnavailable": "クレジット承認または資金調達ポリシーを確認できませんでした。現在の状態を確認するために更新してください。",
+    "reconciliation": "店舗の照合",
+    "related": "関連する操作",
+    "notes": "財務メモ",
+    "unknown": "利用できません",
+    "loading": "読み込み中",
+    "notApplicable": "まだ利用できません",
+    "payable": "パートナーへの支払残高",
+    "exposure": "未回収の顧客クレジット",
+    "reserve": "前払いクレジット準備金",
+    "wallet": "利用可能なウォレット収益",
+    "summary": "個別の財務残高",
+    "title": "レストランの財務"
   }
 }

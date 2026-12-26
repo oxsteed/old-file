@@ -58892,5 +58892,41 @@
     "saveError": "Fehler beim Speichern des Links",
     "loadErrorTitle": "Website-Links konnten nicht geladen werden",
     "loadErrorMessage": "Website-Links konnten nicht geladen werden."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Korrekturen an Schulungsunterlagen",
+    "subtitle": "Prüfen Sie Anträge von Lernenden, einen irrtümlich aufgezeichneten Anleitungsabschluss für ungültig zu erklären. Eine Genehmigung löscht den Abschluss; abgeleitete Datensätze korrigieren sich selbst.",
+    "refresh": "Aktualisieren",
+    "empty": "Keine Korrekturanträge entsprechen diesem Filter.",
+    "noteRequired": "Bei der Ablehnung einer Korrektur ist eine Notiz erforderlich.",
+    "decideError": "Die Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
+    "approve": "Genehmigen",
+    "reject": "Ablehnen",
+    "notePlaceholder": "Notiz für den Lernenden (bei Ablehnung erforderlich)",
+    "decisionNote": "Entscheidungsnotiz: {{note}}",
+    "status": {
+      "all": "Alle",
+      "open": "Offen",
+      "approved": "Genehmigt",
+      "rejected": "Abgelehnt",
+      "withdrawn": "Zurückgezogen"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Buchhaltungsdatensätze konnten nicht geladen werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen.",
+    "accountingEmpty": "Es wurden noch keine Datensätze zurückgegeben.",
+    "approvalUnavailable": "Die Kreditgenehmigung oder Finanzierungsrichtlinie konnte nicht überprüft werden. Aktualisieren Sie die Seite, um den aktuellen Stand zu prüfen.",
+    "reconciliation": "Standortabgleich",
+    "related": "Verwandte Vorgänge",
+    "notes": "Finanznotizen",
+    "unknown": "Nicht verfügbar",
+    "loading": "Wird geladen",
+    "notApplicable": "Noch nicht verfügbar",
+    "payable": "Auszahlbarer Saldo für Partner",
+    "exposure": "Offenes Kundenguthaben",
+    "reserve": "Reserve für vorausbezahltes Guthaben",
+    "wallet": "Verfügbare Wallet-Einnahmen",
+    "summary": "Getrennte Finanzsalden",
+    "title": "Restaurantfinanzen"
   }
 }

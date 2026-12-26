@@ -58867,5 +58867,41 @@
     "saveError": "Hitilafu wakati wa kuhifadhi kiungo",
     "loadErrorTitle": "Imeshindwa kupakia viungo vya tovuti",
     "loadErrorMessage": "Haikuweza kupakia viungo vya tovuti."
+  },
+  "adminLearnCorrectionsPage": {
+    "title": "Marekebisho ya kumbukumbu za mafunzo",
+    "subtitle": "Kagua maombi ya wanafunzi ya kubatilisha ukamilishaji wa mwongozo uliorekodiwa kimakosa. Kuidhinisha hufuta ukamilishaji; kumbukumbu zinazotokana nayo hujirekebisha zenyewe.",
+    "refresh": "Onyesha upya",
+    "empty": "Hakuna maombi ya marekebisho yanayolingana na kichujio hiki.",
+    "noteRequired": "Dokezo linahitajika unapokataa marekebisho.",
+    "decideError": "Imeshindikana kuhifadhi uamuzi. Tafadhali jaribu tena.",
+    "approve": "Idhinisha",
+    "reject": "Kataa",
+    "notePlaceholder": "Dokezo kwa mwanafunzi (linahitajika unapokataa)",
+    "decisionNote": "Dokezo la uamuzi: {{note}}",
+    "status": {
+      "all": "Yote",
+      "open": "Wazi",
+      "approved": "Yameidhinishwa",
+      "rejected": "Yamekataliwa",
+      "withdrawn": "Yameondolewa"
+    }
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Kumbukumbu za uhasibu hazikuweza kupakiwa. Onyesha upya kabla ya kufanya mabadiliko.",
+    "accountingEmpty": "Hakuna kumbukumbu zilizorejeshwa bado.",
+    "approvalUnavailable": "Uidhinishaji wa mkopo au sera ya ufadhili haukuweza kuthibitishwa. Onyesha upya ili kuangalia hali ya sasa.",
+    "reconciliation": "Upatanisho wa eneo",
+    "related": "Shughuli zinazohusiana",
+    "notes": "Maelezo ya fedha",
+    "unknown": "Haipatikani",
+    "loading": "Inapakia",
+    "notApplicable": "Haipatikani bado",
+    "payable": "Salio linalolipwa kwa mshirika",
+    "exposure": "Mkopo wa wateja ambao haujarejeshwa",
+    "reserve": "Akiba ya mkopo uliolipiwa mapema",
+    "wallet": "Mapato ya pochi yanayopatikana",
+    "summary": "Salio tofauti za fedha",
+    "title": "Fedha za mgahawa"
   }
 }
