@@ -39,9 +39,12 @@ test('quote validation binds server DTO to exact current inputs and actual bound
  const input={channel:'job',currency:'USD',country:'US',paymentMethod:'card',amountMinor:10000};
  const quote=registry.quote({...input,at});
  assert.equal(validatePricingQuote(quote,input),quote);
- const withBounds={...quote,minimumFeeMinor:100,minimumFeeCurrency:'USD',maximumFeeMinor:null,maximumFeeCurrency:null};
- assert.equal(validatePricingQuote(withBounds,input),withBounds);
- for(const bad of [{currency:'JPY'},{country:'HT'},{amountMinor:10001},{paymentMethod:'cash'},{feeMinor:null},{sellerReceivesMinor:0},{feeMinor:'710'},{minimumFeeMinor:100},{minimumFeeMinor:100,minimumFeeCurrency:'JPY'},{cashbackIsEstimate:false}]) assert.throws(()=>validatePricingQuote({...quote,...bad},input));
+ assert.equal(quote.minimumFeeMinor,100);
+ assert.equal(quote.minimumFeeCurrency,'USD');
+ const {minimumFeeMinor,minimumFeeCurrency,maximumFeeMinor,maximumFeeCurrency,...legacy}=quote;
+ assert.equal(validatePricingQuote(legacy,input),legacy);
+ assert.throws(()=>validatePricingQuote({...legacy,minimumFeeMinor:100},input));
+ for(const bad of [{currency:'JPY'},{country:'HT'},{amountMinor:10001},{paymentMethod:'cash'},{feeMinor:null},{sellerReceivesMinor:0},{feeMinor:'710'},{minimumFeeMinor:100,minimumFeeCurrency:undefined},{minimumFeeMinor:100,minimumFeeCurrency:'JPY'},{cashbackIsEstimate:false}]) assert.throws(()=>validatePricingQuote({...quote,...bad},input));
 });
 test('all five locale catalogs preserve matching public pricing strings',()=>{
  for(const lang of ['en','es','fr','ht','ar']){
