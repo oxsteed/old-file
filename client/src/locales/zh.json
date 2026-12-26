@@ -11276,7 +11276,8 @@
         "open": "开启",
         "underReview": "正在审核",
         "resolved": "已解決",
-        "closed": "已关闭"
+        "closed": "已关闭",
+        "appealPending": "申诉待审核"
       },
       "resolution": {
         "full_refund": "Refund issued",
@@ -11327,7 +11328,23 @@
       "typeMessage": "输入消息……",
       "failedSend": "发送失败",
       "failedEvidence": "未能提交证据。",
-      "evidenceRequired": "请提供文本或文件作为证据。"
+      "evidenceRequired": "请提供文本或文件作为证据。",
+      "businessReaderNote": "您正在查看与您的企业相关的这起争议。请在下方提交证据进行答辩；消息仅在原始双方与管理员之间往来。",
+      "evidenceDeadlinePassed": "这起争议的证据提交期限已过，因此该证据未被提交。",
+      "appealTitle": "对该决定提出申诉",
+      "appealBody": "如果您认为该决定遗漏了某些情况，请说明事情的经过。另一位管理员将审核您的申诉；申诉获批后，争议将重新开启并作出新的决定。申诉本身不会转移任何资金。",
+      "appealPh": "请说明该决定为何应重新审核（至少 20 个字符）……",
+      "appealReasonRequired": "请说明该决定为何应重新审核（至少 20 个字符）。",
+      "appealFailed": "无法提交申诉。",
+      "submitAppeal": "提交申诉",
+      "appealSubmitted": "您的申诉已提交。另一位管理员将对其进行审核。",
+      "appealAlreadyDecided": "您对该决定提出的申诉已经过审核并被驳回。只有当这起争议再次得到解决后，您才能再次提出申诉。",
+      "appealPending": "您的申诉正等待另一位管理员审核。在作出决定之前，该争议将保持申诉状态。",
+      "evidenceShared": "已共享",
+      "evidenceAdminOnly": "仅管理员可见",
+      "shareEvidence": "共享",
+      "unshareEvidence": "取消共享",
+      "shareWithOtherParty": "将此证据共享给对方"
     }
   },
   "twoFactor": {
@@ -58360,5 +58377,26 @@
     "backgroundChecked": "已通过背景调查",
     "viewProfile": "查看资料",
     "pages": "页面"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "仅限您的区域 · 已确认国家：{{confirmed}} · 未确认：{{unconfirmed}}",
+    "userCountryHelp": "国家尚未确认的用户将按其档案中记录的国家统计，该值默认为 US。",
+    "title": "受治理指标",
+    "help": "{{period}}的注册表指标，计算方式与查询构建器完全一致。选择一张卡片即可查看其底层记录。",
+    "loading": "正在加载受治理指标…",
+    "loadError": "无法加载受治理指标。",
+    "permissionRequired": "需要权限",
+    "unavailable": "不可用",
+    "noData": "暂无数据",
+    "viewEvidence": "查看底层记录",
+    "regional": "仅限您的区域",
+    "ofDenominator": "{{numerator}} / {{denominator}}",
+    "period": {
+      "1d": "过去一天",
+      "7d": "过去 7 天",
+      "30d": "过去 30 天",
+      "90d": "过去 90 天",
+      "1y": "过去 12 个月"
+    }
   }
 }

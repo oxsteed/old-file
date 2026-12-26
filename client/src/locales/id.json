@@ -11276,7 +11276,8 @@
         "open": "Terbuka",
         "underReview": "Sedang ditinjau",
         "resolved": "Terselesaikan",
-        "closed": "Ditutup"
+        "closed": "Ditutup",
+        "appealPending": "Banding tertunda"
       },
       "resolution": {
         "full_refund": "Pengembalian dana penuh diterbitkan",
@@ -11327,7 +11328,23 @@
       "typeMessage": "Ketik pesan...",
       "failedSend": "Gagal mengirim.",
       "failedEvidence": "Gagal mengirim bukti.",
-      "evidenceRequired": "Harap berikan teks atau file sebagai bukti."
+      "evidenceRequired": "Harap berikan teks atau file sebagai bukti.",
+      "businessReaderNote": "Anda melihat sengketa ini untuk bisnis Anda. Tanggapi dengan mengirimkan bukti di bawah; pesan tetap berada di antara pihak asli dan admin.",
+      "evidenceDeadlinePassed": "Batas waktu bukti untuk sengketa ini telah lewat, sehingga bukti ini tidak terkirim.",
+      "appealTitle": "Ajukan banding atas keputusan ini",
+      "appealBody": "Jika Anda merasa ada yang terlewat dari keputusan ini, jelaskan apa yang terjadi. Admin yang berbeda akan meninjau banding Anda, dan banding yang disetujui akan membuka kembali sengketa untuk keputusan baru. Mengajukan banding tidak memindahkan uang dengan sendirinya.",
+      "appealPh": "Jelaskan mengapa keputusan ini harus ditinjau ulang (minimal 20 karakter)...",
+      "appealReasonRequired": "Harap jelaskan mengapa keputusan ini harus ditinjau ulang (minimal 20 karakter).",
+      "appealFailed": "Tidak dapat mengirim banding.",
+      "submitAppeal": "Kirim Banding",
+      "appealSubmitted": "Banding Anda telah dikirim. Admin yang berbeda akan meninjaunya.",
+      "appealAlreadyDecided": "Banding Anda atas keputusan ini sudah ditinjau dan ditolak. Anda hanya dapat mengajukan banding lagi jika sengketa ini diselesaikan kembali.",
+      "appealPending": "Banding Anda sedang menunggu peninjauan oleh admin yang berbeda. Sengketa tetap berstatus banding hingga diputuskan.",
+      "evidenceShared": "Dibagikan",
+      "evidenceAdminOnly": "Khusus admin",
+      "shareEvidence": "Bagikan",
+      "unshareEvidence": "Batalkan Berbagi",
+      "shareWithOtherParty": "Bagikan bukti ini kepada pihak lain"
     }
   },
   "twoFactor": {
@@ -58385,5 +58402,26 @@
     "backgroundChecked": "Latar belakang diperiksa",
     "viewProfile": "Lihat profil",
     "pages": "Halaman"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Hanya wilayah Anda · negara terkonfirmasi: {{confirmed}} · belum terkonfirmasi: {{unconfirmed}}",
+    "userCountryHelp": "Pengguna dengan negara yang belum terkonfirmasi dihitung berdasarkan negara yang tercatat, yang secara default adalah US.",
+    "title": "Metrik Terkelola",
+    "help": "Metrik registri untuk {{period}}, dihitung persis seperti pembuat kueri. Pilih kartu untuk melihat catatan yang mendasarinya.",
+    "loading": "Memuat metrik terkelola…",
+    "loadError": "Metrik terkelola tidak dapat dimuat.",
+    "permissionRequired": "Izin diperlukan",
+    "unavailable": "Tidak tersedia",
+    "noData": "Tidak ada data",
+    "viewEvidence": "Lihat catatan yang mendasarinya",
+    "regional": "Hanya wilayah Anda",
+    "ofDenominator": "{{numerator}} dari {{denominator}}",
+    "period": {
+      "1d": "hari terakhir",
+      "7d": "7 hari terakhir",
+      "30d": "30 hari terakhir",
+      "90d": "90 hari terakhir",
+      "1y": "12 bulan terakhir"
+    }
   }
 }

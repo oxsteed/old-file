@@ -11276,7 +11276,8 @@
         "open": "未解決",
         "underReview": "審査中",
         "resolved": "解決済み",
-        "closed": "終了"
+        "closed": "終了",
+        "appealPending": "異議申立て審査中"
       },
       "resolution": {
         "full_refund": "全額返金済み",
@@ -11327,7 +11328,23 @@
       "typeMessage": "メッセージを入力...",
       "failedSend": "送信に失敗しました。",
       "failedEvidence": "証拠の提出に失敗しました。",
-      "evidenceRequired": "証拠としてテキストまたはファイルを提供してください。"
+      "evidenceRequired": "証拠としてテキストまたはファイルを提供してください。",
+      "businessReaderNote": "この紛争はあなたのビジネスのものとして表示されています。下から証拠を提出して回答してください。メッセージは当初の当事者と管理者の間でのみ共有されます。",
+      "evidenceDeadlinePassed": "この紛争の証拠提出期限が過ぎているため、この証拠は提出されませんでした。",
+      "appealTitle": "この決定に異議を申し立てる",
+      "appealBody": "決定で見落とされた点があると思われる場合は、何が起きたか説明してください。別の管理者があなたの異議申立てを審査し、承認されると紛争が再開され、新たな決定が行われます。異議申立て自体でお金が動くことはありません。",
+      "appealPh": "決定を見直すべき理由を説明してください（20文字以上）...",
+      "appealReasonRequired": "決定を見直すべき理由を説明してください（20文字以上）。",
+      "appealFailed": "異議申立てを提出できませんでした。",
+      "submitAppeal": "異議申立てを提出",
+      "appealSubmitted": "異議申立てが提出されました。別の管理者が審査します。",
+      "appealAlreadyDecided": "この決定に対するあなたの異議申立てはすでに審査され、却下されました。再度異議を申し立てられるのは、この紛争が再び解決された場合のみです。",
+      "appealPending": "あなたの異議申立ては、別の管理者による審査待ちです。決定が出るまで、紛争は異議申立て中のままとなります。",
+      "evidenceShared": "共有済み",
+      "evidenceAdminOnly": "管理者のみ",
+      "shareEvidence": "共有",
+      "unshareEvidence": "共有を解除",
+      "shareWithOtherParty": "この証拠を相手方と共有"
     }
   },
   "twoFactor": {
@@ -58359,5 +58376,26 @@
     "backgroundChecked": "身元調査済み",
     "viewProfile": "プロフィールを表示",
     "pages": "ページ"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "あなたの地域のみ · 国が確認済み: {{confirmed}} · 未確認: {{unconfirmed}}",
+    "userCountryHelp": "国が未確認のユーザーは、登録されている国で集計されます（デフォルトは US です）。",
+    "title": "ガバナンス指標",
+    "help": "{{period}}のレジストリ指標です。クエリビルダーとまったく同じ方法で計算されています。カードを選択すると、基になるレコードが表示されます。",
+    "loading": "ガバナンス指標を読み込み中…",
+    "loadError": "ガバナンス指標を読み込めませんでした。",
+    "permissionRequired": "権限が必要です",
+    "unavailable": "利用できません",
+    "noData": "データがありません",
+    "viewEvidence": "基になるレコードを表示",
+    "regional": "あなたの地域のみ",
+    "ofDenominator": "{{denominator}} のうち {{numerator}}",
+    "period": {
+      "1d": "過去1日",
+      "7d": "過去7日間",
+      "30d": "過去30日間",
+      "90d": "過去90日間",
+      "1y": "過去12か月"
+    }
   }
 }

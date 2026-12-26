@@ -11276,7 +11276,8 @@
         "open": "Aberto",
         "underReview": "Sob revisão",
         "resolved": "Resolvido",
-        "closed": "Fechada"
+        "closed": "Fechada",
+        "appealPending": "Recurso pendente"
       },
       "resolution": {
         "full_refund": "Reembolso total emitido",
@@ -11327,7 +11328,23 @@
       "typeMessage": "Digite uma mensagem...",
       "failedSend": "Não foi possível enviar.",
       "failedEvidence": "Não foi possível enviar as provas.",
-      "evidenceRequired": "Forneça texto ou arquivos como prova."
+      "evidenceRequired": "Forneça texto ou arquivos como prova.",
+      "businessReaderNote": "Você está vendo esta disputa da sua empresa. Responda enviando provas abaixo; as mensagens ficam apenas entre as partes originais e o admin.",
+      "evidenceDeadlinePassed": "O prazo para envio de provas desta disputa já passou, portanto esta prova não foi enviada.",
+      "appealTitle": "Recorrer desta decisão",
+      "appealBody": "Se você acha que a decisão deixou algo passar, explique o que aconteceu. Um admin diferente analisará seu recurso, e um recurso aprovado reabre a disputa para uma nova decisão. Recorrer, por si só, não movimenta dinheiro.",
+      "appealPh": "Explique por que a decisão deve ser revisada (pelo menos 20 caracteres)...",
+      "appealReasonRequired": "Explique por que a decisão deve ser revisada (pelo menos 20 caracteres).",
+      "appealFailed": "Não foi possível enviar o recurso.",
+      "submitAppeal": "Enviar recurso",
+      "appealSubmitted": "Seu recurso foi enviado. Um admin diferente o analisará.",
+      "appealAlreadyDecided": "Seu recurso contra esta decisão já foi analisado e negado. Você só poderá recorrer novamente se esta disputa for resolvida outra vez.",
+      "appealPending": "Seu recurso está pendente de análise por um admin diferente. A disputa permanece em recurso até ser decidida.",
+      "evidenceShared": "Compartilhado",
+      "evidenceAdminOnly": "Somente admin",
+      "shareEvidence": "Compartilhar",
+      "unshareEvidence": "Remover compartilhamento",
+      "shareWithOtherParty": "Compartilhar esta prova com a outra parte"
     }
   },
   "twoFactor": {
@@ -58360,5 +58377,26 @@
     "backgroundChecked": "Antecedentes verificados",
     "viewProfile": "Ver perfil",
     "pages": "Páginas"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Somente suas regiões · país confirmado: {{confirmed}} · não confirmado: {{unconfirmed}}",
+    "userCountryHelp": "Usuários com país não confirmado são contados no país registrado, que por padrão é US.",
+    "title": "Métricas governadas",
+    "help": "Métricas do registro de {{period}}, calculadas exatamente como no construtor de consultas. Selecione um cartão para ver os registros subjacentes.",
+    "loading": "Carregando métricas governadas…",
+    "loadError": "Não foi possível carregar as métricas governadas.",
+    "permissionRequired": "Permissão necessária",
+    "unavailable": "Indisponível",
+    "noData": "Sem dados",
+    "viewEvidence": "Ver registros subjacentes",
+    "regional": "Somente suas regiões",
+    "ofDenominator": "{{numerator}} de {{denominator}}",
+    "period": {
+      "1d": "o último dia",
+      "7d": "os últimos 7 dias",
+      "30d": "os últimos 30 dias",
+      "90d": "os últimos 90 dias",
+      "1y": "os últimos 12 meses"
+    }
   }
 }

@@ -11276,7 +11276,8 @@
         "open": "Offen",
         "underReview": "In Prüfung",
         "resolved": "Gelöst",
-        "closed": "Geschlossen"
+        "closed": "Geschlossen",
+        "appealPending": "Einspruch ausstehend"
       },
       "resolution": {
         "full_refund": "Volle Erstattung ausgestellt",
@@ -11327,7 +11328,23 @@
       "typeMessage": "Nachricht eingeben...",
       "failedSend": "Senden fehlgeschlagen.",
       "failedEvidence": "Beweismittel konnten nicht eingereicht werden.",
-      "evidenceRequired": "Bitte stellen Sie Text oder Dateien als Beweismittel bereit."
+      "evidenceRequired": "Bitte stellen Sie Text oder Dateien als Beweismittel bereit.",
+      "businessReaderNote": "Sie sehen diese Streitigkeit für Ihr Unternehmen. Antworten Sie, indem Sie unten Beweismittel einreichen; Nachrichten bleiben zwischen den ursprünglichen Parteien und dem Admin.",
+      "evidenceDeadlinePassed": "Die Frist für Beweismittel zu dieser Streitigkeit ist abgelaufen, daher wurde dieses Beweismittel nicht eingereicht.",
+      "appealTitle": "Gegen diese Entscheidung Einspruch einlegen",
+      "appealBody": "Wenn Sie der Meinung sind, dass bei der Entscheidung etwas übersehen wurde, schildern Sie, was passiert ist. Ein anderer Admin prüft Ihren Einspruch, und ein genehmigter Einspruch öffnet die Streitigkeit erneut für eine neue Entscheidung. Ein Einspruch allein bewegt kein Geld.",
+      "appealPh": "Erklären Sie, warum die Entscheidung überprüft werden sollte (mindestens 20 Zeichen)...",
+      "appealReasonRequired": "Bitte erklären Sie, warum die Entscheidung überprüft werden sollte (mindestens 20 Zeichen).",
+      "appealFailed": "Der Einspruch konnte nicht eingereicht werden.",
+      "submitAppeal": "Einspruch einreichen",
+      "appealSubmitted": "Ihr Einspruch wurde eingereicht. Ein anderer Admin wird ihn prüfen.",
+      "appealAlreadyDecided": "Ihr Einspruch gegen diese Entscheidung wurde bereits geprüft und abgelehnt. Sie können nur dann erneut Einspruch einlegen, wenn diese Streitigkeit erneut entschieden wird.",
+      "appealPending": "Ihr Einspruch wartet auf die Prüfung durch einen anderen Admin. Die Streitigkeit bleibt bis zur Entscheidung im Einspruchsverfahren.",
+      "evidenceShared": "Geteilt",
+      "evidenceAdminOnly": "Nur Admin",
+      "shareEvidence": "Teilen",
+      "unshareEvidence": "Freigabe aufheben",
+      "shareWithOtherParty": "Dieses Beweismittel mit der anderen Partei teilen"
     }
   },
   "twoFactor": {
@@ -58384,5 +58401,26 @@
     "backgroundChecked": "Hintergrund geprüft",
     "viewProfile": "Profil ansehen",
     "pages": "Seiten"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Nur Ihre Regionen · Land bestätigt: {{confirmed}} · unbestätigt: {{unconfirmed}}",
+    "userCountryHelp": "Benutzer mit unbestätigtem Land werden unter dem hinterlegten Land gezählt, das standardmäßig US ist.",
+    "title": "Verwaltete Kennzahlen",
+    "help": "Register-Kennzahlen für {{period}}, genau wie im Query-Builder berechnet. Wählen Sie eine Karte aus, um die zugrunde liegenden Datensätze zu sehen.",
+    "loading": "Verwaltete Kennzahlen werden geladen…",
+    "loadError": "Die verwalteten Kennzahlen konnten nicht geladen werden.",
+    "permissionRequired": "Berechtigung erforderlich",
+    "unavailable": "Nicht verfügbar",
+    "noData": "Keine Daten",
+    "viewEvidence": "Zugrunde liegende Datensätze ansehen",
+    "regional": "Nur Ihre Regionen",
+    "ofDenominator": "{{numerator}} von {{denominator}}",
+    "period": {
+      "1d": "den letzten Tag",
+      "7d": "die letzten 7 Tage",
+      "30d": "die letzten 30 Tage",
+      "90d": "die letzten 90 Tage",
+      "1y": "die letzten 12 Monate"
+    }
   }
 }

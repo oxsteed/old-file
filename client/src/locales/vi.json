@@ -11276,7 +11276,8 @@
         "open": "Đang mở",
         "underReview": "Đang xem xét",
         "resolved": "Đã giải quyết",
-        "closed": "Đã đóng"
+        "closed": "Đã đóng",
+        "appealPending": "Kháng cáo đang chờ xử lý"
       },
       "resolution": {
         "full_refund": "Đã hoàn tiền đầy đủ",
@@ -11327,7 +11328,23 @@
       "typeMessage": "Nhập tin nhắn...",
       "failedSend": "Không gửi được.",
       "failedEvidence": "Không gửi được bằng chứng.",
-      "evidenceRequired": "Vui lòng cung cấp văn bản hoặc tệp làm bằng chứng."
+      "evidenceRequired": "Vui lòng cung cấp văn bản hoặc tệp làm bằng chứng.",
+      "businessReaderNote": "Bạn đang xem tranh chấp này cho doanh nghiệp của mình. Hãy trả lời bằng cách gửi bằng chứng bên dưới; tin nhắn chỉ ở giữa các bên ban đầu và quản trị viên.",
+      "evidenceDeadlinePassed": "Thời hạn nộp bằng chứng cho tranh chấp này đã qua, vì vậy bằng chứng này đã không được gửi.",
+      "appealTitle": "Kháng cáo quyết định này",
+      "appealBody": "Nếu bạn cho rằng quyết định đã bỏ sót điều gì đó, hãy giải thích chuyện đã xảy ra. Một quản trị viên khác sẽ xem xét kháng cáo của bạn, và kháng cáo được chấp thuận sẽ mở lại tranh chấp để đưa ra quyết định mới. Bản thân việc kháng cáo không làm chuyển bất kỳ khoản tiền nào.",
+      "appealPh": "Giải thích lý do quyết định nên được xem xét lại (ít nhất 20 ký tự)...",
+      "appealReasonRequired": "Vui lòng giải thích lý do quyết định nên được xem xét lại (ít nhất 20 ký tự).",
+      "appealFailed": "Không thể gửi kháng cáo.",
+      "submitAppeal": "Gửi kháng cáo",
+      "appealSubmitted": "Kháng cáo của bạn đã được gửi. Một quản trị viên khác sẽ xem xét.",
+      "appealAlreadyDecided": "Kháng cáo của bạn đối với quyết định này đã được xem xét và bị từ chối. Bạn chỉ có thể kháng cáo lại nếu tranh chấp này được giải quyết lại.",
+      "appealPending": "Kháng cáo của bạn đang chờ một quản trị viên khác xem xét. Tranh chấp vẫn ở trạng thái kháng cáo cho đến khi có quyết định.",
+      "evidenceShared": "Đã chia sẻ",
+      "evidenceAdminOnly": "Chỉ quản trị viên",
+      "shareEvidence": "Chia sẻ",
+      "unshareEvidence": "Hủy chia sẻ",
+      "shareWithOtherParty": "Chia sẻ bằng chứng này với bên còn lại"
     }
   },
   "twoFactor": {
@@ -58360,5 +58377,26 @@
     "backgroundChecked": "Đã kiểm tra lý lịch",
     "viewProfile": "Xem hồ sơ",
     "pages": "Trang"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Chỉ các khu vực của bạn · quốc gia đã xác nhận: {{confirmed}} · chưa xác nhận: {{unconfirmed}}",
+    "userCountryHelp": "Người dùng có quốc gia chưa được xác nhận sẽ được tính theo quốc gia trong hồ sơ, quốc gia này mặc định là US.",
+    "title": "Chỉ số được quản lý",
+    "help": "Các chỉ số đăng ký cho {{period}}, được tính chính xác như trình tạo truy vấn. Chọn một thẻ để xem các bản ghi bên dưới.",
+    "loading": "Đang tải các chỉ số được quản lý…",
+    "loadError": "Không thể tải các chỉ số được quản lý.",
+    "permissionRequired": "Cần có quyền",
+    "unavailable": "Không có sẵn",
+    "noData": "Không có dữ liệu",
+    "viewEvidence": "Xem các bản ghi bên dưới",
+    "regional": "Chỉ các khu vực của bạn",
+    "ofDenominator": "{{numerator}} trong số {{denominator}}",
+    "period": {
+      "1d": "1 ngày qua",
+      "7d": "7 ngày qua",
+      "30d": "30 ngày qua",
+      "90d": "90 ngày qua",
+      "1y": "12 tháng qua"
+    }
   }
 }

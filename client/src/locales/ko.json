@@ -11276,7 +11276,8 @@
         "open": "열기",
         "underReview": "검토",
         "resolved": "해결됨",
-        "closed": "닫기"
+        "closed": "닫기",
+        "appealPending": "이의 제기 대기 중"
       },
       "resolution": {
         "full_refund": "전액 환불됨",
@@ -11327,7 +11328,23 @@
       "typeMessage": "메세지를 입력하세요...",
       "failedSend": "보내지 못했습니다",
       "failedEvidence": "증거를 제출하지 못했습니다.",
-      "evidenceRequired": "텍스트 또는 파일을 증거로 제공하십시오."
+      "evidenceRequired": "텍스트 또는 파일을 증거로 제공하십시오.",
+      "businessReaderNote": "이 분쟁은 귀하의 비즈니스에 대한 것입니다. 아래에 증거를 제출하여 답변하세요. 메시지는 원래 당사자와 관리자 사이에서만 공유됩니다.",
+      "evidenceDeadlinePassed": "이 분쟁의 증거 제출 기한이 지났으므로 이 증거는 제출되지 않았습니다.",
+      "appealTitle": "이 결정에 이의 제기",
+      "appealBody": "결정에서 누락된 부분이 있다고 생각되면 어떤 일이 있었는지 설명해 주세요. 다른 관리자가 이의 제기를 검토하며, 승인되면 분쟁이 재개되어 새로운 결정을 받게 됩니다. 이의 제기 자체만으로는 돈이 이동하지 않습니다.",
+      "appealPh": "결정을 재검토해야 하는 이유를 설명하세요 (최소 20자)...",
+      "appealReasonRequired": "결정을 재검토해야 하는 이유를 설명해 주세요 (최소 20자).",
+      "appealFailed": "이의 제기를 제출하지 못했습니다.",
+      "submitAppeal": "이의 제기 제출",
+      "appealSubmitted": "이의 제기가 제출되었습니다. 다른 관리자가 검토할 것입니다.",
+      "appealAlreadyDecided": "이 결정에 대한 이의 제기는 이미 검토되어 거부되었습니다. 이 분쟁이 다시 해결된 경우에만 다시 이의를 제기할 수 있습니다.",
+      "appealPending": "이의 제기가 다른 관리자의 검토를 기다리고 있습니다. 결정이 내려질 때까지 분쟁은 이의 제기 상태로 유지됩니다.",
+      "evidenceShared": "공유됨",
+      "evidenceAdminOnly": "관리자 전용",
+      "shareEvidence": "공유",
+      "unshareEvidence": "공유 취소",
+      "shareWithOtherParty": "이 증거를 상대방과 공유"
     }
   },
   "twoFactor": {
@@ -58360,5 +58377,26 @@
     "backgroundChecked": "신원 조회 완료",
     "viewProfile": "프로필 보기",
     "pages": "페이지"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "내 지역만 · 국가 확인됨: {{confirmed}} · 미확인: {{unconfirmed}}",
+    "userCountryHelp": "국가가 확인되지 않은 사용자는 파일에 등록된 국가로 집계되며, 기본값은 미국입니다.",
+    "title": "관리 지표",
+    "help": "{{period}}에 대한 레지스트리 지표로, 쿼리 빌더와 정확히 동일하게 계산됩니다. 카드를 선택하면 기본 기록을 볼 수 있습니다.",
+    "loading": "관리 지표 로드 중…",
+    "loadError": "관리 지표를 로드할 수 없습니다.",
+    "permissionRequired": "권한이 필요합니다",
+    "unavailable": "사용할 수 없음",
+    "noData": "데이터 없음",
+    "viewEvidence": "기본 기록 보기",
+    "regional": "내 지역만",
+    "ofDenominator": "{{numerator}} / {{denominator}}",
+    "period": {
+      "1d": "지난 1일",
+      "7d": "지난 7일",
+      "30d": "지난 30일",
+      "90d": "지난 90일",
+      "1y": "지난 12개월"
+    }
   }
 }

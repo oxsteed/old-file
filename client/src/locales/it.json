@@ -11276,7 +11276,8 @@
         "open": "Aperte",
         "underReview": "In revisione",
         "resolved": "Risolte",
-        "closed": "Chiuse"
+        "closed": "Chiuse",
+        "appealPending": "Ricorso in attesa"
       },
       "resolution": {
         "full_refund": "Rimborso completo emesso",
@@ -11327,7 +11328,23 @@
       "typeMessage": "Digitare un messaggio...",
       "failedSend": "Invio non riuscito.",
       "failedEvidence": "Presentazione delle prove non riuscita.",
-      "evidenceRequired": "Fornire testo o file come prova."
+      "evidenceRequired": "Fornire testo o file come prova.",
+      "businessReaderNote": "Stai visualizzando questa controversia per la tua attività. Rispondi presentando le prove qui sotto; i messaggi restano tra le parti originali e l'amministratore.",
+      "evidenceDeadlinePassed": "Il termine per la presentazione delle prove per questa controversia è scaduto, quindi queste prove non sono state presentate.",
+      "appealTitle": "Presenta ricorso contro questa decisione",
+      "appealBody": "Se ritieni che la decisione abbia trascurato qualcosa, spiega cosa è successo. Un amministratore diverso esaminerà il tuo ricorso e, se approvato, la controversia verrà riaperta per una nuova decisione. Il ricorso di per sé non sposta denaro.",
+      "appealPh": "Spiega perché la decisione dovrebbe essere riesaminata (almeno 20 caratteri)...",
+      "appealReasonRequired": "Spiega perché la decisione dovrebbe essere riesaminata (almeno 20 caratteri).",
+      "appealFailed": "Impossibile inviare il ricorso.",
+      "submitAppeal": "Invia ricorso",
+      "appealSubmitted": "Il tuo ricorso è stato inviato. Un amministratore diverso lo esaminerà.",
+      "appealAlreadyDecided": "Il tuo ricorso contro questa decisione è già stato esaminato e respinto. Puoi presentare un nuovo ricorso solo se questa controversia verrà risolta di nuovo.",
+      "appealPending": "Il tuo ricorso è in attesa di esame da parte di un amministratore diverso. La controversia resta in fase di ricorso fino alla decisione.",
+      "evidenceShared": "Condivisa",
+      "evidenceAdminOnly": "Solo amministratore",
+      "shareEvidence": "Condividi",
+      "unshareEvidence": "Annulla condivisione",
+      "shareWithOtherParty": "Condividi queste prove con l'altra parte"
     }
   },
   "twoFactor": {
@@ -58360,5 +58377,26 @@
     "backgroundChecked": "Precedenti verificati",
     "viewProfile": "Visualizza il profilo",
     "pages": "Pagine"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Solo le tue regioni · paese confermato: {{confirmed}} · non confermato: {{unconfirmed}}",
+    "userCountryHelp": "Gli utenti con un paese non confermato vengono conteggiati nel paese registrato, che per impostazione predefinita è US.",
+    "title": "Metriche governate",
+    "help": "Metriche del registro per {{period}}, calcolate esattamente come nel generatore di query. Seleziona una scheda per vedere i record sottostanti.",
+    "loading": "Caricamento delle metriche governate…",
+    "loadError": "Impossibile caricare le metriche governate.",
+    "permissionRequired": "Autorizzazione richiesta",
+    "unavailable": "Non disponibile",
+    "noData": "Nessun dato",
+    "viewEvidence": "Visualizza i record sottostanti",
+    "regional": "Solo le tue regioni",
+    "ofDenominator": "{{numerator}} di {{denominator}}",
+    "period": {
+      "1d": "l'ultimo giorno",
+      "7d": "gli ultimi 7 giorni",
+      "30d": "gli ultimi 30 giorni",
+      "90d": "gli ultimi 90 giorni",
+      "1y": "gli ultimi 12 mesi"
+    }
   }
 }

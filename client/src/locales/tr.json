@@ -11276,7 +11276,8 @@
         "open": "Açık",
         "underReview": "İnceleniyor",
         "resolved": "Çözüldü",
-        "closed": "Kapatıldı"
+        "closed": "Kapatıldı",
+        "appealPending": "İtiraz beklemede"
       },
       "resolution": {
         "full_refund": "Tam iade yapıldı",
@@ -11327,7 +11328,23 @@
       "typeMessage": "Mesaj yazın...",
       "failedSend": "Gönderilemedi.",
       "failedEvidence": "Kanıt sunulamadı.",
-      "evidenceRequired": "Lütfen kanıt olarak metin veya dosya sağlayın."
+      "evidenceRequired": "Lütfen kanıt olarak metin veya dosya sağlayın.",
+      "businessReaderNote": "Bu anlaşmazlığı işletmeniz için görüntülüyorsunuz. Aşağıdan kanıt göndererek yanıtlayın; mesajlar yalnızca asıl taraflar ve yönetici arasında kalır.",
+      "evidenceDeadlinePassed": "Bu anlaşmazlığın kanıt son tarihi geçti, bu nedenle bu kanıt gönderilmedi.",
+      "appealTitle": "Bu karara itiraz edin",
+      "appealBody": "Kararın bir şeyi gözden kaçırdığını düşünüyorsanız, ne olduğunu açıklayın. İtirazınızı farklı bir yönetici inceleyecek ve onaylanan bir itiraz, anlaşmazlığı yeni bir karar için yeniden açar. İtirazın kendisi herhangi bir para hareketine yol açmaz.",
+      "appealPh": "Kararın neden yeniden incelenmesi gerektiğini açıklayın (en az 20 karakter)...",
+      "appealReasonRequired": "Lütfen kararın neden yeniden incelenmesi gerektiğini açıklayın (en az 20 karakter).",
+      "appealFailed": "İtiraz gönderilemedi.",
+      "submitAppeal": "İtirazı gönder",
+      "appealSubmitted": "İtirazınız gönderildi. Farklı bir yönetici inceleyecek.",
+      "appealAlreadyDecided": "Bu karara yaptığınız itiraz zaten incelendi ve reddedildi. Yalnızca bu anlaşmazlık yeniden çözülürse tekrar itiraz edebilirsiniz.",
+      "appealPending": "İtirazınız, farklı bir yöneticinin incelemesini bekliyor. Anlaşmazlık, karar verilene kadar itiraz aşamasında kalır.",
+      "evidenceShared": "Paylaşıldı",
+      "evidenceAdminOnly": "Yalnızca yönetici",
+      "shareEvidence": "Paylaş",
+      "unshareEvidence": "Paylaşımı kaldır",
+      "shareWithOtherParty": "Bu kanıtı diğer tarafla paylaş"
     }
   },
   "twoFactor": {
@@ -58385,5 +58402,26 @@
     "backgroundChecked": "Geçmiş kontrolünden geçti",
     "viewProfile": "Profili görüntüle",
     "pages": "Sayfalar"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Yalnızca bölgeleriniz · onaylanmış ülke: {{confirmed}} · onaylanmamış: {{unconfirmed}}",
+    "userCountryHelp": "Ülkesi onaylanmamış kullanıcılar, kayıttaki ülke altında sayılır; bu varsayılan olarak ABD'dir.",
+    "title": "Yönetilen metrikler",
+    "help": "{{period}} için kayıt defteri metrikleri, sorgu oluşturucuyla birebir aynı şekilde hesaplanır. Dayanak kayıtları görmek için bir kart seçin.",
+    "loading": "Yönetilen metrikler yükleniyor…",
+    "loadError": "Yönetilen metrikler yüklenemedi.",
+    "permissionRequired": "İzin gerekli",
+    "unavailable": "Kullanılamıyor",
+    "noData": "Veri yok",
+    "viewEvidence": "Dayanak kayıtları görüntüle",
+    "regional": "Yalnızca bölgeleriniz",
+    "ofDenominator": "{{numerator}} / {{denominator}}",
+    "period": {
+      "1d": "son gün",
+      "7d": "son 7 gün",
+      "30d": "son 30 gün",
+      "90d": "son 90 gün",
+      "1y": "son 12 ay"
+    }
   }
 }

@@ -11165,7 +11165,8 @@
         "open": "Fungua",
         "underReview": "Mapitio",
         "resolved": "Imetatuliwa",
-        "closed": "Imefungwa"
+        "closed": "Imefungwa",
+        "appealPending": "Rufaa inasubiri"
       },
       "resolution": {
         "full_refund": "Fedha kamili zimerejeshwa",
@@ -11216,7 +11217,23 @@
       "typeMessage": "Andika ujumbe...",
       "failedSend": "IMESHINDWA KUTUMA",
       "failedEvidence": "Imeshindwa kuwasilisha ushahidi.",
-      "evidenceRequired": "Tafadhali toa maandishi au mafaili kama ushahidi."
+      "evidenceRequired": "Tafadhali toa maandishi au mafaili kama ushahidi.",
+      "businessReaderNote": "Unatazama mgogoro huu kwa ajili ya biashara yako. Ujibu kwa kuwasilisha ushahidi hapa chini; ujumbe hubaki kati ya wahusika wa awali na msimamizi.",
+      "evidenceDeadlinePassed": "Tarehe ya mwisho ya ushahidi kwa mgogoro huu imepita, kwa hivyo ushahidi huu haukuwasilishwa.",
+      "appealTitle": "Kata rufaa dhidi ya uamuzi huu",
+      "appealBody": "Ikiwa unafikiri uamuzi ulikosa kitu, eleza kilichotokea. Msimamizi tofauti atakagua rufaa yako, na rufaa iliyoidhinishwa hufungua tena mgogoro kwa uamuzi mpya. Kukata rufaa hakuhamishi fedha zenyewe.",
+      "appealPh": "Eleza kwa nini uamuzi unapaswa kukaguliwa (angalau herufi 20)...",
+      "appealReasonRequired": "Tafadhali eleza kwa nini uamuzi unapaswa kukaguliwa (angalau herufi 20).",
+      "appealFailed": "Haikuweza kuwasilisha rufaa.",
+      "submitAppeal": "Wasilisha rufaa",
+      "appealSubmitted": "Rufaa yako imewasilishwa. Msimamizi tofauti ataikagua.",
+      "appealAlreadyDecided": "Rufaa yako dhidi ya uamuzi huu tayari ilikaguliwa na kukataliwa. Unaweza kukata rufaa tena tu ikiwa mgogoro huu utatatuliwa tena.",
+      "appealPending": "Rufaa yako inasubiri ukaguzi wa msimamizi tofauti. Mgogoro hubaki katika rufaa hadi utakapoamuliwa.",
+      "evidenceShared": "Imeshirikiwa",
+      "evidenceAdminOnly": "Msimamizi tu",
+      "shareEvidence": "Shiriki",
+      "unshareEvidence": "Acha kushiriki",
+      "shareWithOtherParty": "Shiriki ushahidi huu na upande mwingine"
     }
   },
   "twoFactor": {
@@ -58359,5 +58376,26 @@
     "backgroundChecked": "Historia imekaguliwa",
     "viewProfile": "Tazama wasifu",
     "pages": "Kurasa"
+  },
+  "governedKpis": {
+    "regionalUserCountry": "Maeneo yako tu · nchi imethibitishwa: {{confirmed}} · haijathibitishwa: {{unconfirmed}}",
+    "userCountryHelp": "Watumiaji wenye nchi ambayo haijathibitishwa huhesabiwa chini ya nchi iliyo kwenye faili, ambayo kwa kawaida ni US.",
+    "title": "Vipimo vinavyosimamiwa",
+    "help": "Vipimo vya rejista kwa {{period}}, vilivyokokotolewa sawa kabisa na mjenzi wa maswali. Chagua kadi kuona rekodi za msingi.",
+    "loading": "Inapakia vipimo vinavyosimamiwa…",
+    "loadError": "Vipimo vinavyosimamiwa havikuweza kupakiwa.",
+    "permissionRequired": "Ruhusa inahitajika",
+    "unavailable": "Haipatikani",
+    "noData": "Hakuna data",
+    "viewEvidence": "Tazama rekodi za msingi",
+    "regional": "Maeneo yako tu",
+    "ofDenominator": "{{numerator}} kati ya {{denominator}}",
+    "period": {
+      "1d": "siku iliyopita",
+      "7d": "siku 7 zilizopita",
+      "30d": "siku 30 zilizopita",
+      "90d": "siku 90 zilizopita",
+      "1y": "miezi 12 iliyopita"
+    }
   }
 }
