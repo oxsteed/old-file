@@ -57549,5 +57549,66 @@
     "auditLink": "İşletme denetim izi",
     "analyticsLink": "Restoran analitiği",
     "confirmAction": "Emin misiniz?"
+  },
+  "portfolioConsent": {
+    "title": "Portföy izni",
+    "help": "Bu tamamlanmış işten bir görsel ve açıklama için izin isteyin. Müşteri onayı, bu öğeyi yardımcı galerisinde yayınlar.",
+    "privacy": "Önce yüzleri, adresleri ve özel bilgileri kaldırın. Müşteri onayı, diğer kişilerden alınan iznin yerini tutmaz. İznin geri çekilmesi galeri öğesini kaldırır; zaten indirilmiş kopyaları geri alamaz.",
+    "loading": "İzin istekleri yükleniyor…",
+    "loadError": "İzin istekleri yüklenemedi.",
+    "saveError": "İstek kaydedilemedi. Görsel URL'sini ve mevcut erişiminizi kontrol edin.",
+    "conflict": "Bu istek değişti veya şu anda değiştirilemiyor. Güncel durumu yeniden yükleyin; yeni istek taslağınız korunur.",
+    "saved": "İzin isteği güncellendi.",
+    "request": "İzin iste",
+    "url": "Bir portföy görseli seçin",
+    "caption": "Herkese açık açıklama",
+    "preview": "Görseli tam olarak önizleyin",
+    "pending": "Müşteri kararı bekleniyor",
+    "approved": "Onaylandı ve yayınlandı",
+    "declined": "Reddedildi",
+    "revoked": "İzin geri çekildi",
+    "withdrawn": "Geri çekildi",
+    "approve": "Onayla ve yayınla",
+    "decline": "İzni reddet",
+    "revoke": "Geri çek ve kaldır",
+    "withdraw": "Geri çek ve kaldır",
+    "history": "İzin geçmişi",
+    "empty": "Bu iş için portföy izin isteği yok.",
+    "reload": "İstekleri yeniden yükle",
+    "uploaded": "Görsel gizli olarak yüklendi. Müşterinin önizleyebilmesi için isteği gönderin."
+  },
+  "blog": {
+    "readStory": "Hikayeyi oku",
+    "kicker": "OxSteed'den Hikayeler",
+    "metaTitle": "Blog ve Yerel Hikayeler | OxSteed",
+    "metaDesc": "OxSteed ekibinden komşular, yerel lezzetler ve eve yakın işe alımlar hakkında notlar.",
+    "title": "Blog ve Yerel Hikayeler",
+    "lead": "OxSteed ekibinden komşular, yerel lezzetler ve eve yakın işe alımlar hakkında notlar.",
+    "stories": {
+      "neighbors": {
+        "title": "OxSteed'i neden önce komşular için kurduk",
+        "meta": "Aralık 2026 · OxSteed ekibi",
+        "p1": "OxSteed basit bir gözlemle başladı: lavabonuzu tamir edebilecek, yemeğinizi pişirebilecek veya teslimatınızı getirebilecek kişiler genellikle birkaç sokak ötede yaşar. Bu pazar yeri, o mesafeyi ortadan kaldırmak için var; böylece yardım bulmak, bir talep oluşturmak gibi değil, bir komşuya sormak gibi hissettirir.",
+        "p2": "Sitedeki her şey bundan kaynaklanır: doğrulanmış profiller, rezervasyondan önce net fiyatlar ve gerçek tamamlanmış işlerden değerlendirmeler. Bir özellik, bir komşunun başka bir komşuya güvenmesine yardımcı olmuyorsa yayınlanmaz.",
+        "cta": "OxSteed Hakkında"
+      },
+      "trucks": {
+        "title": "Yemek kamyonları: en geniş erişime sahip en küçük restoranlar",
+        "meta": "Aralık 2026 · OxSteed ekibi",
+        "p1": "Bir yemek kamyonu, dört tekerlek üzerinde eksiksiz bir restorandır: bir menü, müdavimler ve insanların olduğu yere giden bir mutfak. Birçok işletme sahibi için bu, bir dükkana kıyasla daha düşük maliyetlerle ve öğle yemeği kalabalığına doğrudan erişimle gıda işine atılan ilk adımdır.",
+        "p2": "Bu yüzden kamyon rehberi, kamyonları OxSteed'deki diğer tüm restoranlarla birlikte listeler. Birini bulun, menüsünü ve saatlerini görün ve çevrimiçi sipariş açıksa önceden sipariş verin; böylece vardığınızda yemeğiniz hazır olur.",
+        "cta": "Yemek kamyonlarına göz atın"
+      },
+      "hiring": {
+        "title": "Yerel işe alım, parayı eve yakın tutar",
+        "meta": "Aralık 2026 · OxSteed ekibi",
+        "p1": "Küçük bir işletme yakınlarda yaşayan birini işe aldığında, ücret mahallede kalır: yardımcı yerel alışveriş yapar, işletme büyür ve bir sonraki iş başka bir komşuya gider. Yerel işe alım, her güçlü ana caddenin arkasındaki sessiz motordur.",
+        "p2": "OxSteed'de işletmeler pozisyonlar yayınlar ve yardımcılar doğrulanmış iş geçmişiyle başvurur; böylece her iki taraf da ilk vardiyadan önce kiminle çalıştığını görebilir. Şeffaf ücret, mülakattan sonra keşfedilmek yerine baştan gösterilir.",
+        "cta": "Kariyer fırsatlarına göz atın"
+      }
+    },
+    "browseFood": "Yemeklere göz atın",
+    "findHelp": "Yardım bulun",
+    "aboutOxsteed": "OxSteed Hakkında"
   }
 }

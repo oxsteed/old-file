@@ -57524,5 +57524,66 @@
     "verifyDone": "Verifica aggiornata.",
     "verifyQueued": "Verifica in coda. Un altro amministratore deve approvarla nella coda delle approvazioni Credit prima che il badge compaia.",
     "walletCounts": "{{count}} wallet dei clienti, saldo totale {{balance}}"
+  },
+  "portfolioConsent": {
+    "approve": "Approva e pubblica",
+    "approved": "Approvata e pubblicata",
+    "caption": "Didascalia pubblica",
+    "conflict": "Questa richiesta è cambiata o non può essere modificata ora. Ricarica lo stato attuale; la bozza della nuova richiesta è conservata.",
+    "decline": "Rifiuta autorizzazione",
+    "declined": "Rifiutata",
+    "empty": "Nessuna richiesta di autorizzazione per il portfolio per questo lavoro.",
+    "help": "Richiedi l'autorizzazione per un'immagine e una didascalia di questo lavoro completato. L'approvazione del cliente pubblica l'elemento nella galleria del professionista.",
+    "history": "Cronologia delle autorizzazioni",
+    "loadError": "Impossibile caricare le richieste di autorizzazione.",
+    "loading": "Caricamento delle richieste di autorizzazione…",
+    "pending": "In attesa della decisione del cliente",
+    "preview": "Anteprima dell'immagine esatta",
+    "privacy": "Rimuovi prima volti, indirizzi e dettagli privati. L'approvazione del cliente non sostituisce l'autorizzazione di altre persone. La revoca rimuove l'elemento dalla galleria; non può recuperare le copie già scaricate.",
+    "reload": "Ricarica le richieste",
+    "request": "Richiedi autorizzazione",
+    "revoke": "Revoca e rimuovi",
+    "revoked": "Autorizzazione revocata",
+    "saveError": "Impossibile salvare la richiesta. Controlla l'URL dell'immagine e il tuo accesso attuale.",
+    "saved": "Richiesta di autorizzazione aggiornata.",
+    "title": "Autorizzazione per il portfolio",
+    "uploaded": "Immagine caricata in privato. Invia la richiesta così il cliente può visualizzarla in anteprima.",
+    "url": "Scegli un'immagine del portfolio",
+    "withdraw": "Ritira e rimuovi",
+    "withdrawn": "Ritirata"
+  },
+  "blog": {
+    "aboutOxsteed": "Informazioni su OxSteed",
+    "browseFood": "Sfoglia il cibo",
+    "findHelp": "Trova aiuto",
+    "kicker": "Storie da OxSteed",
+    "lead": "Note del team di OxSteed su vicini, cibo locale e assunzioni vicino a casa.",
+    "metaDesc": "Note del team di OxSteed su vicini, cibo locale e assunzioni vicino a casa.",
+    "metaTitle": "Blog e storie locali | OxSteed",
+    "readStory": "Leggi la storia",
+    "stories": {
+      "hiring": {
+        "cta": "Sfoglia le posizioni aperte",
+        "meta": "Dicembre 2026 · Team OxSteed",
+        "p1": "Quando una piccola attività assume qualcuno nelle vicinanze, la retribuzione resta nel quartiere: il professionista fa acquisti localmente, l'attività cresce e il prossimo lavoro va a un altro vicino. Le assunzioni locali sono il motore silenzioso dietro ogni via principale fiorente.",
+        "p2": "Su OxSteed, le attività pubblicano ruoli e i professionisti si candidano con la storia lavorativa verificata, così entrambe le parti sanno con chi hanno a che fare prima del primo turno. La retribuzione trasparente è mostrata in anticipo, non scoperta dopo il colloquio.",
+        "title": "Assumere localmente mantiene i soldi vicino a casa"
+      },
+      "neighbors": {
+        "cta": "Informazioni su OxSteed",
+        "meta": "Dicembre 2026 · Team OxSteed",
+        "p1": "OxSteed è nato da una semplice osservazione: le persone che possono ripararti il lavandino, cucinarti la cena o consegnarti un ordine di solito vivono a poche strade di distanza. Il marketplace esiste per far sparire quella distanza, così trovare aiuto sembra chiedere a un vicino, non aprire un ticket.",
+        "p2": "Tutto sul sito nasce da questo: profili verificati, prezzi chiari prima di prenotare e recensioni di lavori realmente completati. Se una funzione non aiuta un vicino a fidarsi di un altro vicino, non viene rilasciata.",
+        "title": "Perché abbiamo creato OxSteed prima di tutto per i vicini"
+      },
+      "trucks": {
+        "cta": "Sfoglia i food truck",
+        "meta": "Dicembre 2026 · Team OxSteed",
+        "p1": "Un food truck è un intero ristorante su quattro ruote: un menu, clienti abituali e una cucina che si sposta dove si trovano le persone. Per molti proprietari è il primo passo per avviare un'attività di ristorazione, con costi inferiori rispetto a un locale e un contatto diretto con la folla dell'ora di pranzo.",
+        "p2": "Per questo l'elenco dei food truck li include accanto a ogni altro ristorante su OxSteed. Trova un food truck, guarda il suo menu e i suoi orari, e ordina in anticipo quando gli ordini online sono attivi, così il cibo è pronto al tuo arrivo.",
+        "title": "Food truck: i ristoranti più piccoli con la portata più grande"
+      }
+    },
+    "title": "Blog e storie locali"
   }
 }

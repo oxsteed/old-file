@@ -57523,5 +57523,66 @@
     "auditLink": "Rekodi ya ukaguzi wa biashara",
     "analyticsLink": "Uchanganuzi wa mgahawa",
     "confirmAction": "Una uhakika?"
+  },
+  "portfolioConsent": {
+    "title": "Ruhusa ya kwingineko",
+    "help": "Omba ruhusa ya picha moja na maelezo yake kutoka kwa kazi hii iliyokamilika. Idhini ya mteja huchapisha kipengee hicho kwenye ghala ya msaidizi.",
+    "privacy": "Ondoa nyuso, anwani, na maelezo ya faragha kwanza. Idhini ya mteja haichukui nafasi ya ruhusa kutoka kwa watu wengine. Kubatilisha huondoa kipengee cha ghala; hakuwezi kurudisha nakala ambazo tayari zimepakuliwa.",
+    "loading": "Inapakia maombi ya ruhusa…",
+    "loadError": "Haikuweza kupakia maombi ya ruhusa.",
+    "saveError": "Haikuweza kuhifadhi ombi. Angalia URL ya picha na ufikiaji wako wa sasa.",
+    "conflict": "Ombi hili limebadilika au haliwezi kubadilishwa sasa. Pakia upya hali ya sasa; rasimu yako mpya ya ombi imehifadhiwa.",
+    "saved": "Ombi la ruhusa limesasishwa.",
+    "request": "Omba ruhusa",
+    "url": "Chagua picha ya kwingineko",
+    "caption": "Maelezo ya hadharani",
+    "preview": "Hakiki picha halisi",
+    "pending": "Inasubiri uamuzi wa mteja",
+    "approved": "Imeidhinishwa na kuchapishwa",
+    "declined": "Imekataliwa",
+    "revoked": "Ruhusa imebatilishwa",
+    "withdrawn": "Imeondolewa",
+    "approve": "Idhinisha na uchapishe",
+    "decline": "Kataa ruhusa",
+    "revoke": "Batilisha na uondoe",
+    "withdraw": "Ondoa ombi",
+    "history": "Historia ya ruhusa",
+    "empty": "Hakuna maombi ya ruhusa ya kwingineko kwa kazi hii.",
+    "reload": "Pakia upya maombi",
+    "uploaded": "Picha imepakiwa kwa faragha. Tuma ombi ili mteja aweze kuihakiki."
+  },
+  "blog": {
+    "readStory": "Soma hadithi",
+    "kicker": "Hadithi kutoka OxSteed",
+    "metaTitle": "Blogu na Hadithi za Karibu | OxSteed",
+    "metaDesc": "Maelezo kutoka kwa timu ya OxSteed kuhusu majirani, chakula cha karibu, na kuajiri karibu na nyumbani.",
+    "title": "Blogu na Hadithi za Karibu",
+    "lead": "Maelezo kutoka kwa timu ya OxSteed kuhusu majirani, chakula cha karibu, na kuajiri karibu na nyumbani.",
+    "stories": {
+      "neighbors": {
+        "title": "Kwa nini tulijenga OxSteed kwa majirani kwanza",
+        "meta": "Desemba 2026 · Timu ya OxSteed",
+        "p1": "OxSteed ilianza na uchunguzi rahisi: watu wanaoweza kurekebisha bomba lako, kupika chakula chako cha jioni, au kuendesha uwasilishaji wako kwa kawaida wanaishi mitaa michache tu. Soko hili lipo ili kuondoa umbali huo, ili kutafuta msaada kuhisi kama kumuuliza jirani, si kuwasilisha tiketi.",
+        "p2": "Kila kitu kwenye tovuti kinatokana na hilo: wasifu uliothibitishwa, bei zilizo wazi kabla ya kuweka nafasi, na maoni kutoka kwa kazi halisi zilizokamilika. Ikiwa kipengele hakisaidii jirani kumwamini jirani mwingine, hakitumwi.",
+        "cta": "Kuhusu OxSteed"
+      },
+      "trucks": {
+        "title": "Malori ya chakula: migahawa midogo zaidi yenye ufikiaji mkubwa zaidi",
+        "meta": "Desemba 2026 · Timu ya OxSteed",
+        "p1": "Lori la chakula ni mgahawa mzima juu ya magurudumu manne: menyu, wateja wa kawaida, na jiko linalohamia mahali watu walipo. Kwa wamiliki wengi ni hatua ya kwanza ya kuendesha biashara ya chakula, yenye gharama za chini kuliko duka na njia ya moja kwa moja ya kufikia umati wa chakula cha mchana.",
+        "p2": "Ndiyo maana orodha ya malori huorodhesha malori pamoja na kila mgahawa mwingine kwenye OxSteed. Tafuta moja, angalia menyu na saa zake, na uagize mapema wakati uagizaji wa mtandaoni umewashwa, ili chakula kiwe tayari unapofika.",
+        "cta": "Vinjari malori ya chakula"
+      },
+      "hiring": {
+        "title": "Kuajiri karibu huweka pesa karibu na nyumbani",
+        "meta": "Desemba 2026 · Timu ya OxSteed",
+        "p1": "Biashara ndogo inapomwajiri mtu wa karibu, malipo hubaki katika mtaa: msaidizi hununua karibu, biashara hukua, na kazi inayofuata huenda kwa jirani mwingine. Kuajiri karibu ndicho injini tulivu nyuma ya kila mtaa mkuu imara.",
+        "p2": "Kwenye OxSteed, biashara hutangaza nafasi na wasaidizi huomba kwa historia ya kazi iliyothibitishwa, ili pande zote mbili ziweze kuona wanashughulika na nani kabla ya zamu ya kwanza. Malipo ya uwazi huonyeshwa mapema, si kugunduliwa baada ya mahojiano.",
+        "cta": "Vinjari kazi"
+      }
+    },
+    "browseFood": "Vinjari chakula",
+    "findHelp": "Tafuta msaada",
+    "aboutOxsteed": "Kuhusu OxSteed"
   }
 }

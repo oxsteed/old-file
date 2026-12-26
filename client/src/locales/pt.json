@@ -57524,5 +57524,66 @@
     "verifyDone": "Verificação atualizada.",
     "verifyQueued": "Verificação em fila. Um administrador diferente deve aprová-la na fila de aprovações de Crédito antes que o selo apareça.",
     "walletCounts": "{{count}} carteiras de clientes, saldo total de {{balance}}"
+  },
+  "portfolioConsent": {
+    "approve": "Aprovar e publicar",
+    "approved": "Aprovado e publicado",
+    "caption": "Legenda pública",
+    "conflict": "Esta solicitação mudou ou não pode ser alterada agora. Recarregue o status atual; seu novo rascunho de solicitação foi preservado.",
+    "decline": "Recusar permissão",
+    "declined": "Recusado",
+    "empty": "Nenhuma solicitação de permissão de portfólio para este trabalho.",
+    "help": "Solicite permissão para uma imagem e uma legenda deste trabalho concluído. A aprovação do cliente publica esse item na galeria do ajudante.",
+    "history": "Histórico de permissões",
+    "loadError": "Não foi possível carregar as solicitações de permissão.",
+    "loading": "Carregando solicitações de permissão…",
+    "pending": "Aguardando decisão do cliente",
+    "preview": "Visualize a imagem exata",
+    "privacy": "Remova rostos, endereços e dados privados primeiro. A aprovação do cliente não substitui a permissão de outras pessoas. Revogar remove o item da galeria; não é possível recuperar cópias já baixadas.",
+    "reload": "Recarregar solicitações",
+    "request": "Solicitar permissão",
+    "revoke": "Revogar e remover",
+    "revoked": "Permissão revogada",
+    "saveError": "Não foi possível salvar a solicitação. Verifique o URL da imagem e seu acesso atual.",
+    "saved": "Solicitação de permissão atualizada.",
+    "title": "Permissão de portfólio",
+    "uploaded": "Imagem enviada de forma privada. Envie a solicitação para que o cliente possa visualizá-la.",
+    "url": "Escolha uma imagem do portfólio",
+    "withdraw": "Retirar e remover",
+    "withdrawn": "Retirado"
+  },
+  "blog": {
+    "aboutOxsteed": "Sobre a OxSteed",
+    "browseFood": "Explorar comida",
+    "findHelp": "Encontrar ajuda",
+    "kicker": "Histórias da OxSteed",
+    "lead": "Notas da equipe da OxSteed sobre vizinhos, comida local e contratações perto de casa.",
+    "metaDesc": "Notas da equipe da OxSteed sobre vizinhos, comida local e contratações perto de casa.",
+    "metaTitle": "Blog e Histórias Locais | OxSteed",
+    "readStory": "Ler história",
+    "stories": {
+      "hiring": {
+        "cta": "Explorar carreiras",
+        "meta": "Dezembro de 2026 · Equipe da OxSteed",
+        "p1": "Quando uma pequena empresa contrata alguém próximo, o pagamento fica no bairro: o ajudante faz compras localmente, a empresa cresce e o próximo trabalho vai para outro vizinho. A contratação local é o motor silencioso por trás de toda rua comercial forte.",
+        "p2": "Na OxSteed, as empresas publicam vagas e os ajudantes se candidatam com histórico de trabalho verificado, para que ambos os lados saibam com quem estão lidando antes do primeiro turno. O pagamento transparente é mostrado desde o início, não descoberto depois da entrevista.",
+        "title": "Contratar localmente mantém o dinheiro perto de casa"
+      },
+      "neighbors": {
+        "cta": "Sobre a OxSteed",
+        "meta": "Dezembro de 2026 · Equipe da OxSteed",
+        "p1": "A OxSteed começou com uma observação simples: as pessoas que podem consertar sua pia, preparar seu jantar ou entregar seu pedido geralmente moram a poucas ruas de distância. O marketplace existe para fazer essa distância desaparecer, para que encontrar ajuda pareça pedir a um vizinho, e não abrir um chamado.",
+        "p2": "Tudo no site decorre disso: perfis verificados, preços claros antes de você reservar e avaliações de trabalhos reais concluídos. Se um recurso não ajuda um vizinho a confiar em outro vizinho, ele não é lançado.",
+        "title": "Por que criamos a OxSteed pensando primeiro nos vizinhos"
+      },
+      "trucks": {
+        "cta": "Explorar food trucks",
+        "meta": "Dezembro de 2026 · Equipe da OxSteed",
+        "p1": "Um food truck é um restaurante inteiro sobre quatro rodas: um cardápio, clientes fiéis e uma cozinha que se move para onde as pessoas estão. Para muitos proprietários, é o primeiro passo para ter um negócio de comida, com custos menores que os de uma loja física e contato direto com o público do almoço.",
+        "p2": "É por isso que o diretório de food trucks lista os trucks ao lado de todos os outros restaurantes na OxSteed. Encontre um, veja seu cardápio e horários e faça seu pedido com antecedência quando o pedido online estiver ativo, para que a comida esteja pronta quando você chegar.",
+        "title": "Food trucks: os menores restaurantes com o maior alcance"
+      }
+    },
+    "title": "Blog e Histórias Locais"
   }
 }
