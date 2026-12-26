@@ -1,4 +1,16 @@
 {
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Impossible de charger la note de révision.",
+    "invalidFilter": "Un filtre de campagne n’est pas valide. Effacez ou modifiez les filtres.",
+    "joinFailed": "Impossible de confirmer votre engagement. Réessayez.",
+    "joinInvalid": "Saisissez une quantité entière positive et, le cas échéant, un code pays de deux lettres.",
+    "depositRate": "Acompte par unité ({{rate}})",
+    "amountInvalid": "Saisissez un montant en USD valide, non négatif et comportant au maximum deux décimales.",
+    "depositInvalid": "Saisissez une fraction d’acompte comprise entre 0 et 1.",
+    "depositFraction": "Saisissez une fraction de 0 à 1 (par exemple, 0,30 correspond à 30 %).",
+    "pricingUnknown": "Certains prix actuels n’ont pas été fournis. Laissez ces champs inchangés pour conserver les montants enregistrés.",
+    "searchPartial": "Recherche parmi les {{searched}} premières campagnes sur {{total}}. Affinez la route ou le statut pour une recherche plus précise."
+  },
   "merchantFinanceRedesign": {
     "accountingUnavailable": "Impossible de charger les données comptables. Actualisez avant toute modification.",
     "accountingEmpty": "Aucun enregistrement reçu pour le moment.",
@@ -23349,6 +23361,14 @@
   },
   "logistics": {
     "marketplace": {
+      "inactiveRules": "Règles inactives ou non confirmées",
+      "publishedRulesHint": "Les règles publiées peuvent s’appliquer en plus des vérifications propres aux produits, aux catégories et aux comptes. Cette liste ne constitue pas une approbation.",
+      "scopeUnavailable": "Les données de cet espace de travail sont indisponibles.",
+      "businessSelectionRequired": "Choisissez une entreprise admissible avant de créer un programme.",
+      "casesEmptyNote": "Aucune réclamation ni demande de remboursement enregistrée.",
+      "casesRecordedNote": "Toutes les réclamations et demandes de remboursement enregistrées, quel que soit leur statut.",
+      "claimsRecorded": "{{count}} réclamations enregistrées",
+      "loadedRecords": "Dossiers chargés",
       "createRoute": "Créer l'itinéraire",
       "destination": "Destination",
       "error": "Une erreur est survenue. Réessayez.",
@@ -24054,6 +24074,10 @@
       "manualApprovalRequired": "Approbation manuelle requise",
       "noLanes": "Aucune donnée de risque de corridor publiée pour le moment.",
       "riskTiers": {
+        "prohibited": "Non autorisé sur cette route",
+        "restricted": "Examen manuel de conformité",
+        "managed": "Diligence raisonnable renforcée",
+        "low": "Traitement standard",
         "title": "Niveaux de risque"
       }
     },
@@ -25364,6 +25388,7 @@
       "preview": "Aperçu"
     },
     "checkout": {
+      "invalidSubject": "Choisissez une seule commande ou participation à une campagne avant de continuer.",
       "backToDashboard": "Retour au tableau de bord acheteur",
       "backToOrder": "Retour à la commande",
       "confirm": {
@@ -25379,6 +25404,7 @@
         "submitting": "Envoi du paiement…"
       },
       "errors": {
+        "cardConfirmation": "La confirmation de la carte a échoué. Vérifiez l’état de cette tentative avant de réessayer.",
         "duplicate": "Ce paiement a déjà été envoyé. Vérifiez son statut plutôt que de payer à nouveau.",
         "generic": "Un problème est survenu. Veuillez réessayer.",
         "quoteChanged": "Le devis a changé pendant votre paiement. Examinez la nouvelle version avant de payer.",
@@ -25444,6 +25470,7 @@
       },
       "returnTo": "Retour à {{label}}",
       "schedule": {
+        "chooseInstallment": "Choisissez explicitement une échéance impayée.",
         "alreadySettled": "Cette échéance est réglée. Rien de plus à payer.",
         "deposit": "Acompte",
         "dueNow": "Échéance immédiate",

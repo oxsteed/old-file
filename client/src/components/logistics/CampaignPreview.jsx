@@ -1,7 +1,10 @@
 import LogisticsStatusPill from './LogisticsStatusPill';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef,useState } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import { getCampaign } from '../../api/logistics';
+import '../../styles/logistics/CampaignExperience.css';
+import {campaignProgress} from './campaignPresentation';
 import LogisticsModal, { LogisticsModalLoading, LogisticsModalError } from './LogisticsModal';
 
 
@@ -15,28 +18,28 @@ export default function CampaignPreview({ id, open, onClose }) {
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const [campaign, setCampaign] = useState(null);
   const [loading, setLoading] = useState(true);
+  const {user}=useAuth();
+  const sequenceRef=useRef(0);
+  const scope=JSON.stringify([user?.id,id]);
+  const [loadedScope,setLoadedScope]=useState(null);
   const [error, setError] = useState(null);
 
-  const load = useCallback(() => {
-    if (!id) return;
-    setLoading(true);
-    setError(null);
-    getCampaign(id)
-      .then((r) => setCampaign(r.data || null))
-      .catch((err) => setError(err.response?.data?.error || tx('logistics.modal.loadError', "Couldn't load this preview.")))
-      .finally(() => setLoading(false));
-  }, [id, t]);
+  const load=useCallback(async()=>{
+    if(!id||!open)return;
+    const sequence=++sequenceRef.current;
+    setLoading(true);setError(null);setCampaign(null);
+    try{
+      const r=await getCampaign(id);
+      if(sequence!==sequenceRef.current)return;
+      if(r?.data&&String(r.data.id)!==String(id))throw new Error('Wrong record scope');
+      setCampaign(r?.data||null);setLoadedScope(scope);
+    }catch(err){if(sequence===sequenceRef.current){setError(t('logistics.modal.loadError'));setLoadedScope(scope);}}
+    finally{if(sequence===sequenceRef.current)setLoading(false);}
+  },[id,open,scope,t]);
+  useEffect(()=>{if(open)load();return()=>{sequenceRef.current++;};},[open,load]);
+  const ready=loadedScope===scope&&!loading&&!error;
 
-  useEffect(() => {
-    if (open) {
-      setCampaign(null);
-      load();
-    }
-  }, [open, load]);
-
-  const moqPct = campaign
-    ? Math.min(100, Math.round(((campaign.current_committed_qty || 0) / Math.max(1, campaign.target_moq || 1)) * 100))
-    : 0;
+  const moqPct=campaignProgress(campaign);
 
   const shareCampaign = async () => {
     if (!campaign?.id || typeof window === 'undefined') return;
@@ -52,15 +55,15 @@ export default function CampaignPreview({ id, open, onClose }) {
     <LogisticsModal
       open={open}
       onClose={onClose}
-      title={campaign?.title || tx('logistics.modal.campaignPreviewTitle', 'Campaign preview')}
+      title={(ready&&campaign?.title) || tx('logistics.modal.campaignPreviewTitle', 'Campaign preview')}
       fullPageHref={id ? `/logistics/campaigns/${id}` : null}
     >
-      {loading && <LogisticsModalLoading />}
-      {!loading && error && <LogisticsModalError message={error} onRetry={load} />}
-      {!loading && !error && !campaign && (
+      {(loading||loadedScope!==scope) && <LogisticsModalLoading />}
+      {!loading && loadedScope===scope && error && <LogisticsModalError message={error} onRetry={load} />}
+      {ready && !campaign && (
         <LogisticsModalError message={tx('logistics.modal.notFound', 'This item could not be found.')} />
       )}
-      {!loading && !error && campaign && (
+      {ready && campaign && (
         <div className="lxm-summary">
           <button type="button" className="lx-btn-ghost" onClick={() => shareCampaign().catch(() => {})} data-track="ui.95ead84c94.1">
             {tx('logistics.modal.share', 'Share')}
@@ -84,15 +87,15 @@ export default function CampaignPreview({ id, open, onClose }) {
           <div>
             <div className="lxm-summary-row">
               <span className="lxm-summary-label">{tx('logistics.modal.campaign.moqProgress', 'MOQ progress')}</span>
-              <span className="lxm-summary-value">{moqPct}%</span>
+              <span className="lxm-summary-value">{moqPct===null?'—':moqPct+'%'}</span>
             </div>
-            <div className="lxm-moq-bar-wrap" role="progressbar" aria-valuenow={moqPct} aria-valuemin={0} aria-valuemax={100}>
+            {moqPct!==null&&<div className="lxm-moq-bar-wrap" role="progressbar" aria-valuenow={moqPct} aria-valuemin={0} aria-valuemax={100}>
               <div className="lxm-moq-bar" style={{ width: `${moqPct}%` }} />
-            </div>
+            </div>}
             <div style={{ fontSize: '.8rem', color: 'var(--color-text-muted)', marginTop: '.35rem' }}>
-              {tx('logistics.modal.campaign.committedUnits', 'Committed')}: {campaign.current_committed_qty || 0}
+              {tx('logistics.modal.campaign.committedUnits', 'Committed')}: {campaign.current_committed_qty ?? '—'}
               {' · '}
-              {tx('logistics.modal.campaign.targetUnits', 'Target')}: {campaign.target_moq || '—'}
+              {tx('logistics.modal.campaign.targetUnits', 'Target')}: {campaign.target_moq ?? '—'}
             </div>
           </div>
         </div>

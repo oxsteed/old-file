@@ -1,4 +1,16 @@
 {
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "The review note could not be loaded.",
+    "invalidFilter": "A campaign filter is invalid. Clear or update the filters.",
+    "joinFailed": "Could not confirm your commitment. Please try again.",
+    "joinInvalid": "Enter a positive whole quantity and a two-letter country code if supplied.",
+    "depositRate": "Deposit per unit ({{rate}})",
+    "amountInvalid": "Enter a valid nonnegative USD amount with up to two decimal places.",
+    "depositInvalid": "Enter a deposit fraction between 0 and 1.",
+    "depositFraction": "Enter a fraction from 0 to 1 (for example, 0.30 means 30%).",
+    "pricingUnknown": "Some current pricing was not returned. Leave those fields unchanged to keep the saved amounts.",
+    "searchPartial": "Searching the first {{searched}} of {{total}} campaigns. Narrow the lane or status to search more precisely."
+  },
   "merchantFinanceRedesign": {
     "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
     "accountingEmpty": "No records have been returned yet.",
@@ -23349,6 +23361,14 @@
   },
   "logistics": {
     "marketplace": {
+      "inactiveRules": "Inactive or unconfirmed rules",
+      "publishedRulesHint": "Published rules may apply alongside product, category and account-specific checks. This list is not an approval.",
+      "scopeUnavailable": "Current workspace data is unavailable.",
+      "businessSelectionRequired": "Choose an eligible business before creating a program.",
+      "casesEmptyNote": "No claims or refund cases recorded.",
+      "casesRecordedNote": "All recorded claims and refund cases, regardless of status.",
+      "claimsRecorded": "{{count}} recorded claims",
+      "loadedRecords": "Loaded records",
       "createRoute": "Create route",
       "destination": "Destination",
       "error": "Something went wrong. Please try again.",
@@ -24054,6 +24074,10 @@
         "body": "Each lane may require: Commercial Invoice, Packing List, Certificate of Origin, Phytosanitary Certificate, FDA clearance, CE markings, customs entry forms, or inspection reports. Requirements are lane- and category-specific."
       },
       "riskTiers": {
+        "prohibited": "Not permitted on this lane",
+        "restricted": "Manual compliance review",
+        "managed": "Enhanced due diligence",
+        "low": "Standard processing",
         "title": "Risk Tiers"
       }
     },
@@ -25364,6 +25388,7 @@
       }
     },
     "checkout": {
+      "invalidSubject": "Choose exactly one order or campaign participant before continuing.",
       "backToDashboard": "Back to buyer dashboard",
       "backToOrder": "Back to order",
       "confirm": {
@@ -25379,6 +25404,7 @@
         "submitting": "Submitting payment…"
       },
       "errors": {
+        "cardConfirmation": "Card confirmation could not be completed. Check this attempt’s status before trying again.",
         "duplicate": "This payment was already submitted. Check the payment status instead of paying again.",
         "generic": "Something went wrong. Please try again.",
         "quoteChanged": "The quote changed while you were checking out. Review the new version before paying.",
@@ -25444,6 +25470,7 @@
       },
       "returnTo": "Return to {{label}}",
       "schedule": {
+        "chooseInstallment": "Choose an unpaid installment explicitly.",
         "alreadySettled": "This installment is settled. Nothing more to pay.",
         "deposit": "Deposit",
         "dueNow": "Due now",

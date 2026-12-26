@@ -1,0 +1,62 @@
+/* Sourcing request, buyer order list/detail and checkout only. Existing
+ * permission-aware LogisticsLayout, modal shell, navbar and footer stay intact. */
+.logistics-buyer-experience .lx-workspaces { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+.logistics-buyer-experience .lx-back-row a,.logistics-buyer-experience .lx-link { display:inline-flex; align-items:center; min-height:44px; color:var(--logistics-accent-fg); }
+.logistics-buyer-experience .lx-detail-head { flex-wrap:wrap; align-items:flex-start; }
+.logistics-buyer-experience .lx-detail-head > div { min-width:0; }
+.logistics-buyer-experience .lx-detail-kicker { color:var(--logistics-accent-fg); font-weight:700; font-size:.82rem; }
+.logistics-buyer-experience .lx-detail-title { margin-block:4px 8px; }
+.logistics-buyer-experience .lx-two-col { align-items:start; gap:var(--logistics-gap); }
+.logistics-buyer-experience .lx-kv-row { min-width:0; gap:12px; border-color:var(--logistics-border); }
+.logistics-buyer-experience .lx-kv-value,.logistics-order-preview .lxm-summary-value { font-variant-numeric:tabular-nums; overflow-wrap:anywhere; min-width:0; }
+.logistics-buyer-experience .lx-kv-divider,.logistics-buyer-experience .lx-review-box { border:1px solid var(--logistics-border); border-radius:10px; background:var(--logistics-bg); padding:12px; }
+.logistics-buyer-experience .lx-kv-total { color:var(--logistics-ink); font-weight:750; }
+.logistics-buyer-experience .lx-item-card { min-width:0; }
+.logistics-buyer-experience .lx-item-card-grid { min-width:0; gap:10px; }
+.logistics-buyer-experience .lx-table-wrap { position:relative; border:1px solid var(--logistics-border); border-radius:12px; overflow-x:auto; max-width:100%; background:var(--logistics-surface); }
+.logistics-buyer-experience .lx-table { min-width:760px; border-collapse:separate; border-spacing:0; font-size:.88rem; }
+.logistics-buyer-experience .lx-table :is(th,td) { text-align:start; padding:10px 12px; border-color:var(--logistics-border); }
+.logistics-buyer-experience .lx-table th { color:var(--logistics-muted); background:var(--logistics-bg); }
+.logistics-buyer-experience .lx-table tbody tr:hover { background:var(--logistics-bg); }
+.logistics-buyer-experience .logistics-order-link { display:inline-flex; align-items:center; min-height:44px; color:var(--logistics-accent-fg); text-underline-offset:3px; text-decoration:underline; font-weight:650; }
+.logistics-buyer-experience .lx-filter-bar { position:relative; background:var(--logistics-surface); border:1px solid var(--logistics-border); border-radius:12px; padding:10px; }
+.logistics-buyer-experience :is(.lx-stepper) { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-block:0 16px; }
+.logistics-buyer-experience .lx-stepper .lx-step { height:auto; min-height:44px; padding:8px 6px; border-radius:8px; border:1px solid var(--logistics-border); background:var(--logistics-surface); color:var(--logistics-muted); font-weight:650; font-size:.82rem; line-height:1.35; text-align:center; display:grid; place-items:center; }
+.logistics-buyer-experience .lx-stepper .lx-step--current { color:var(--logistics-accent-fg); background:var(--logistics-accent-bg); border-color:var(--logistics-accent-fg); opacity:1; box-shadow:inset 0 -2px 0 var(--logistics-action); }
+.logistics-buyer-experience .lx-stepper .lx-step--done { color:var(--logistics-ok-fg); background:var(--logistics-ok-bg); opacity:1; }
+.logistics-buyer-experience .lx-stepper button.lx-step--done:hover { outline:2px solid var(--logistics-accent-fg); outline-offset:2px; }
+.logistics-buyer-experience :is(.lx-method-option,.lx-checkbox-row) { min-height:44px; }
+.logistics-buyer-experience .lx-method-option { color:var(--logistics-ink); background:var(--logistics-surface); border-color:var(--logistics-border); border-radius:10px; }
+.logistics-buyer-experience .lx-method-option--selected { background:var(--logistics-accent-bg); border-color:var(--logistics-accent-fg); }
+.logistics-buyer-experience .lx-method-option:has(input:disabled) { cursor:not-allowed; opacity:.7; }
+.logistics-buyer-experience .lx-method-title { color:var(--logistics-ink); font-weight:700; }
+.logistics-buyer-experience .lx-method-desc { color:var(--logistics-muted); }
+.logistics-buyer-experience .lx-checkout-grid { align-items:start; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); gap:var(--logistics-gap); }
+.logistics-buyer-experience .lx-checkout-grid > div { display:grid; gap:12px; min-width:0; }
+.logistics-buyer-experience .lx-checkout-grid .lx-card { margin-block:0; }
+.logistics-buyer-experience .lx-checkout-total-row { background:var(--logistics-accent-bg); padding:12px; border-radius:8px; border-color:var(--logistics-border); align-items:center; flex-wrap:wrap; }
+.logistics-buyer-experience .lx-checkout-total-amount { font-variant-numeric:tabular-nums; color:var(--logistics-ink); font-size:clamp(1.2rem,2vw,1.7rem); }
+.logistics-buyer-experience .logistics-checkout-original-amount { display:block; font-size:.78rem; color:var(--logistics-muted); }
+.logistics-buyer-experience .logistics-checkout-card-section { min-width:0; }
+.logistics-buyer-experience .logistics-card-input #lx-checkout-card { min-height:44px; padding:12px; width:100%; }
+.logistics-buyer-experience .logistics-card-input p { margin-block:8px 0; }
+.logistics-buyer-experience .lx-confirm-box { border:1px solid var(--logistics-border); background:var(--logistics-bg); border-radius:10px; padding:14px; }
+.logistics-buyer-experience .logistics-checkout-continue { display:grid; gap:8px; }
+.logistics-buyer-experience .logistics-checkout-continue button { justify-self:start; }
+.logistics-order-preview.lxm-summary :is(.lxm-summary-label,.lxm-summary-value) { color:var(--logistics-ink); }
+.logistics-order-preview.lxm-summary .lxm-summary-row { border-color:var(--logistics-border); }
+@media(max-width:960px){ .logistics-buyer-experience .lx-checkout-grid { grid-template-columns:minmax(0,1fr); } }
+@media(max-width:560px){
+ .logistics-buyer-experience .lx-two-col { grid-template-columns:minmax(0,1fr); }
+ .logistics-buyer-experience .lx-kv-row { flex-wrap:wrap; gap:4px; }
+ .logistics-buyer-experience .lx-kv-value { text-align:start; }
+ .logistics-buyer-experience .lx-stepper .lx-step { font-size:.75rem; }
+ .logistics-buyer-experience .logistics-checkout-continue button { width:100%; }
+}
+/* Make disabled confirmation visibly distinct, and keep method notes and
+ * payment-schedule facts on their own readable lines. */
+.logistics-buyer-experience :is(.lx-action-primary,.lx-btn-primary,.lx-action-secondary,.lx-btn-secondary):disabled { opacity:.55; cursor:not-allowed; }
+.logistics-buyer-experience .lx-method-body { display:grid; gap:4px; }
+.logistics-buyer-experience .lx-method-body :is(.lx-method-desc,.lx-method-balance,#lx-credit-method-note) { display:block; }
+.logistics-buyer-experience .lx-checkout-grid > aside { display:grid; min-width:0; gap:12px; }
+.logistics-buyer-experience .lx-checkout-grid .lx-settle-badge { margin-block-start:8px; }

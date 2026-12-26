@@ -532,7 +532,9 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
   assert.doesNotMatch(sourcing, /window\.location\.reload/);
   assert.match(newRequest, /lanesError/);
   assert.match(newRequest, /laneAccessError/);
-  assert.match(newRequest, /disabled=\{laneAccess\?\.allowed === false \|\| laneAccessError\}/);
+  assert.match(newRequest, /checkedLaneKey === currentLaneKey && laneAccess\?\.allowed === true/);
+  assert.match(newRequest, /disabled=\{!laneVerified\}/);
+  assert.match(newRequest, /checkedLaneKey !== accessKey\(source\) \|\| laneAccessError \|\| laneAccess\?\.allowed !== true/);
   // Media communities: both reads named, empty suppresses on error.
   for (const section of ['communities', 'suggestions']) {
     assert.match(media, new RegExp(`markSectionError\\('${section}'\\)`), section);

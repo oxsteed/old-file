@@ -1,4 +1,16 @@
 {
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "No se pudo cargar la nota de revisión.",
+    "invalidFilter": "Un filtro de campaña no es válido. Borra o modifica los filtros.",
+    "joinFailed": "No se pudo confirmar tu compromiso. Inténtalo de nuevo.",
+    "joinInvalid": "Introduce una cantidad entera positiva y, si corresponde, un código de país de dos letras.",
+    "depositRate": "Depósito por unidad ({{rate}})",
+    "amountInvalid": "Introduce un importe válido en USD, no negativo y con hasta dos decimales.",
+    "depositInvalid": "Introduce una fracción de depósito entre 0 y 1.",
+    "depositFraction": "Introduce una fracción de 0 a 1 (por ejemplo, 0,30 equivale al 30 %).",
+    "pricingUnknown": "No se recibieron algunos precios actuales. Deja esos campos sin cambios para conservar los importes guardados.",
+    "searchPartial": "Buscando en las primeras {{searched}} de {{total}} campañas. Limita la ruta o el estado para buscar con más precisión."
+  },
   "delivery": {
     "driverPayoutHistory": {
       "adjustmentsPageEmpty": "No hay ajustes de pagos en esta página.",
@@ -3351,6 +3363,16 @@
     }
   },
   "logistics": {
+    "marketplace": {
+      "inactiveRules": "Reglas inactivas o sin confirmar",
+      "publishedRulesHint": "Las reglas publicadas pueden aplicarse junto con las comprobaciones de productos, categorías y cuentas. Esta lista no constituye una aprobación.",
+      "scopeUnavailable": "Los datos de este espacio de trabajo no están disponibles.",
+      "businessSelectionRequired": "Elige una empresa elegible antes de crear un programa.",
+      "casesEmptyNote": "No hay reclamaciones ni casos de reembolso registrados.",
+      "casesRecordedNote": "Todas las reclamaciones y casos de reembolso registrados, sin importar su estado.",
+      "claimsRecorded": "{{count}} reclamaciones registradas",
+      "loadedRecords": "Registros cargados"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "¿Descartar los cambios sin guardar?",
@@ -4034,6 +4056,10 @@
       "manualApprovalRequired": "Se requiere aprobación manual",
       "noLanes": "Aún no se publicaron datos de riesgo de rutas.",
       "riskTiers": {
+        "prohibited": "No permitido en esta ruta",
+        "restricted": "Revisión manual de cumplimiento",
+        "managed": "Diligencia debida reforzada",
+        "low": "Tramitación estándar",
         "title": "Niveles de riesgo"
       }
     },
@@ -5273,6 +5299,7 @@
       "preview": "Vista previa"
     },
     "checkout": {
+      "invalidSubject": "Elige un solo pedido o participante de campaña antes de continuar.",
       "backToDashboard": "Volver al panel del comprador",
       "backToOrder": "Volver al pedido",
       "confirm": {
@@ -5288,6 +5315,7 @@
         "submitting": "Enviando el pago…"
       },
       "errors": {
+        "cardConfirmation": "No se pudo confirmar la tarjeta. Consulta el estado de este intento antes de volver a intentarlo.",
         "duplicate": "Este pago ya fue enviado. Revisa el estado del pago en lugar de pagar de nuevo.",
         "generic": "Algo salió mal. Inténtalo de nuevo.",
         "quoteChanged": "La cotización cambió mientras pagabas. Revisa la nueva versión antes de pagar.",
@@ -5353,6 +5381,7 @@
       },
       "returnTo": "Volver a {{label}}",
       "schedule": {
+        "chooseInstallment": "Elige explícitamente una cuota pendiente.",
         "alreadySettled": "Esta cuota está liquidada. No hay más que pagar.",
         "deposit": "Depósito",
         "dueNow": "Vence ahora",

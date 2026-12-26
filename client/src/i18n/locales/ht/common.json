@@ -1,4 +1,16 @@
 {
+  "logisticsCampaignRedesign": {
+    "revisionUnavailable": "Nou pa t kapab chaje nòt revizyon an.",
+    "invalidFilter": "Yon filtè kanpay pa valab. Efase oswa modifye filtè yo.",
+    "joinFailed": "Nou pa t kapab konfime angajman w. Tanpri eseye ankò.",
+    "joinInvalid": "Antre yon kantite antye pozitif ak yon kòd peyi de lèt si sa nesesè.",
+    "depositRate": "Depo pou chak inite ({{rate}})",
+    "amountInvalid": "Antre yon montan USD ki valab, ki pa negatif, ak maksimòm de chif desimal.",
+    "depositInvalid": "Antre yon fraksyon depo ant 0 ak 1.",
+    "depositFraction": "Antre yon fraksyon ant 0 ak 1 (pa egzanp, 0.30 vle di 30%).",
+    "pricingUnknown": "Nou pa resevwa kèk pri aktyèl. Pa chanje chan sa yo pou kenbe montan ki te deja anrejistre yo.",
+    "searchPartial": "N ap chèche nan premye {{searched}} kanpay sou {{total}}. Redui chwa w selon wout komès oswa estati pou yon rechèch pi presi."
+  },
   "delivery": {
     "driverPayoutHistory": {
       "adjustmentsPageEmpty": "Pa gen ajisteman peman sou paj sa a.",
@@ -3351,6 +3363,16 @@
     }
   },
   "logistics": {
+    "marketplace": {
+      "inactiveRules": "Règ ki inaktif oswa ki poko konfime",
+      "publishedRulesHint": "Règ pibliye yo ka aplike ansanm ak verifikasyon ki gen rapò ak pwodwi, kategori ak kont. Lis sa a pa yon apwobasyon.",
+      "scopeUnavailable": "Done espas travay aktyèl la pa disponib.",
+      "businessSelectionRequired": "Chwazi yon biznis ki elijib anvan ou kreye yon pwogram.",
+      "casesEmptyNote": "Pa gen reklamasyon oswa dosye ranbousman ki anrejistre.",
+      "casesRecordedNote": "Tout reklamasyon ak dosye ranbousman ki anrejistre, kèlkeswa estati yo.",
+      "claimsRecorded": "{{count}} reklamasyon anrejistre",
+      "loadedRecords": "Dosye ki chaje"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "Voye chanjman ou pa sove yo jete?",
@@ -4034,6 +4056,10 @@
       "manualApprovalRequired": "Apwobasyon manyèl obligatwa",
       "noLanes": "Pa gen done risk koridò pibliye ankò.",
       "riskTiers": {
+        "prohibited": "Pa otorize sou wout sa a",
+        "restricted": "Revizyon konfòmite manyèl",
+        "managed": "Verifikasyon ranfòse",
+        "low": "Pwosesis estanda",
         "title": "Nivo risk"
       }
     },
@@ -5273,6 +5299,7 @@
       }
     },
     "checkout": {
+      "invalidSubject": "Chwazi yon sèl kòmann oswa patisipasyon nan kanpay anvan ou kontinye.",
       "backToDashboard": "Tounen nan tablodbò achtè a",
       "backToOrder": "Tounen nan kòmand lan",
       "confirm": {
@@ -5288,6 +5315,7 @@
         "submitting": "N ap voye peman an…"
       },
       "errors": {
+        "cardConfirmation": "Konfimasyon kat la pa t fini. Tcheke estati tantativ sa a anvan ou eseye ankò.",
         "duplicate": "Peman sa a te deja voye. Tcheke estati peman an olye ou peye ankò.",
         "generic": "Yon pwoblèm pase. Tanpri eseye ankò.",
         "quoteChanged": "Devis la chanje pandan ou t ap peye a. Revize nouvo vèsyon an anvan ou peye.",
@@ -5353,6 +5381,7 @@
       },
       "returnTo": "Tounen nan {{label}}",
       "schedule": {
+        "chooseInstallment": "Chwazi klèman yon vèsman ki poko peye.",
         "alreadySettled": "Tranch sa a regle. Pa gen anyen pou peye ankò.",
         "deposit": "Depo",
         "dueNow": "Pou peye kounye a",
