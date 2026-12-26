@@ -1,4 +1,7 @@
 {
+  "creditApplyManageBusinesses": "Jere biznis yo",
+  "creditApplyNoOwnedBusiness": "Ou pa gen okenn biznis disponib pou chwazi.",
+  "creditApplyLoading": "N ap chaje enfòmasyon aplikasyon w lan…",
   "adminOpsAudit": {
     "fulfillmentTitle": "Konfime livrezon kat la",
     "fulfillmentConfirm": "Make kat sa a kòm {{status}}? Konfime etap fizik sa a fini. Si yo te make li twò bonè, deplase li tounen soti nan ranje kat la anvan kat la aktive.",
@@ -2977,7 +2980,7 @@
   "creditApplyType": "M ap mande kòm",
   "creditApplyBusinessId": "Biznis",
   "creditApplyBusinessChoose": "Chwazi yon biznis ou posede",
-  "creditApplyBusinessLoadFailed": "Nou pa t ka chaje biznis ou yo. Antre ID a manyèlman.",
+  "creditApplyBusinessLoadFailed": "Nou pa t kapab chaje biznis ou yo. Eseye ankò.",
   "creditApplyStatusLoadFailed": "Nou pa t ka chaje estati aplikasyon an. Ou ka toujou voye yon nouvo aplikasyon anba a.",
   "creditApplySurface_food_online": "Manje — lòd sou entènèt",
   "creditApplySurface_food_pos": "Manje — POS an magazen",
@@ -3675,6 +3678,9 @@
   "adminComplianceMatchCountries": "Peyi",
   "adminComplianceMatchBirthDates": "Dat nesans",
   "cashback": {
+    "noStationsFound": "Pa gen estasyon nan lis la kounye a.",
+    "stationSubtitle": "Gade Bonus Credit, jwenn yon estasyon oswa verifye yon tranzaksyon. Bonus Credit depanse sèlman sou OxSteed.",
+    "invalidExactAmount": "Antre yon montan pozitif ak kantite chif desimal lajan ou chwazi a pèmèt.",
     "title": "Cashback ak Estasyon",
     "subtitle": "Resevwa 5% tounen sou tout bagay sou OxSteed. Kredi Bonus depanse anndan OxSteed sèlman.",
     "bonusBalance": "Kredi Bonus",

@@ -17,6 +17,8 @@ import {
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import './QrGeneratorLandingPage.css';
+import '../styles/CreditCustomerExperience.css';
+import './CreditQrSurface.css';
 
 function Step({ index, title, description }) {
   return (
@@ -32,7 +34,7 @@ function Step({ index, title, description }) {
   );
 }
 
-function FaqItem({ question, answer, open, onToggle }) {
+function FaqItem({ question, answer, open, onToggle, id }) {
   return (
     <div className="qr-landing-faq__item">
       <button
@@ -40,6 +42,7 @@ function FaqItem({ question, answer, open, onToggle }) {
         className="qr-landing-faq__question"
         onClick={onToggle}
         aria-expanded={open}
+        aria-controls={id}
       >
         <span>{question}</span>
         <ChevronDown
@@ -48,7 +51,7 @@ function FaqItem({ question, answer, open, onToggle }) {
           className={`qr-landing-faq__chevron${open ? ' is-open' : ''}`}
         />
       </button>
-      {open && <p className="qr-landing-faq__answer">{answer}</p>}
+      {open && <p id={id} className="qr-landing-faq__answer">{answer}</p>}
     </div>
   );
 }
@@ -58,31 +61,31 @@ export default function QrGeneratorLandingPage() {
   const [openFaq, setOpenFaq] = useState(null);
 
   const steps = [
-    { title: t('qrLanding.step1Title'), description: t('qrLanding.step1Desc') },
+    { title: t('qrLanding.step1Title'), description: t('qrLanding.receivingStep1') },
     { title: t('qrLanding.step2Title'), description: t('qrLanding.step2Desc') },
-    { title: t('qrLanding.step3Title'), description: t('qrLanding.step3Desc') },
+    { title: t('qrLanding.step3Title'), description: t('qrLanding.receivingStep3') },
   ];
 
   const faqs = [
     { q: t('qrLanding.faq1Q'), a: t('qrLanding.faq1A') },
-    { q: t('qrLanding.faq2Q'), a: t('qrLanding.faq2A') },
+    { q: t('qrLanding.faq2Q'), a: t('qrLanding.receivingFaq') },
     { q: t('qrLanding.faq3Q'), a: t('qrLanding.faq3A') },
   ];
 
   const audiences = [
     { icon: Wrench, title: t('qrLanding.audience1Title'), desc: t('qrLanding.audience1Desc') },
     { icon: Store, title: t('qrLanding.audience2Title'), desc: t('qrLanding.audience2Desc') },
-    { icon: Smartphone, title: t('qrLanding.audience3Title'), desc: t('qrLanding.audience3Desc') },
+    { icon: Smartphone, title: t('qrLanding.receivingAudienceTitle'), desc: t('qrLanding.receivingAudienceDesc') },
   ];
 
   return (
     <PageShell>
       <PageMeta
         title={t('qrLanding.metaTitle')}
-        description={t('qrLanding.metaDescription')}
+        description={t('qrLanding.receivingSubtitle')}
         url="/qr-generator"
       />
-      <main className="qr-landing">
+      <main className="qr-landing credit-customer-experience credit-qr-surface">
         {/* Hero */}
         <section className="qr-landing-hero">
           <p className="qr-landing-eyebrow">
@@ -90,10 +93,11 @@ export default function QrGeneratorLandingPage() {
             {t('qrLanding.heroEyebrow')}
           </p>
           <h1>{t('qrLanding.heroTitle')}</h1>
-          <p className="qr-landing-hero__subtitle">{t('qrLanding.heroSubtitle')}</p>
+          <p className="qr-landing-hero__subtitle">{t('qrLanding.receivingSubtitle')}</p>
           <div className="qr-landing-hero__ctas">
-            <Link to="/login?next=/qr-generator" className="qr-landing-cta qr-landing-cta--primary">
-              {t('qrLanding.ctaCreate')}
+            <Link to="/login?next=/qr-payments" className="qr-landing-cta qr-landing-cta--primary">{t('qrLanding.receivingCta')}<ArrowRight size={18} aria-hidden="true"/></Link>
+            <Link to="/login?next=/qr-generator" className="qr-landing-cta credit-experience-secondary">
+              {t('qrLanding.studioCta')}
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>
@@ -145,7 +149,7 @@ export default function QrGeneratorLandingPage() {
           <BadgePercent size={28} aria-hidden="true" />
           <div>
             <h2 id="qr-fees">{t('qrLanding.feesTitle')}</h2>
-            <p>{t('qrLanding.feesDesc')}</p>
+            <p>{t('qrLanding.receivingFees')}</p>
           </div>
         </section>
 
@@ -162,6 +166,7 @@ export default function QrGeneratorLandingPage() {
             {faqs.map((faq, i) => (
               <FaqItem
                 key={i}
+                id={`qr-faq-answer-${i}`}
                 question={faq.q}
                 answer={faq.a}
                 open={openFaq === i}
@@ -174,10 +179,10 @@ export default function QrGeneratorLandingPage() {
         {/* Final CTA */}
         <section className="qr-landing-final">
           <CheckCircle2 size={32} aria-hidden="true" />
-          <h2>{t('qrLanding.finalCtaTitle')}</h2>
-          <p>{t('qrLanding.finalCtaSubtitle')}</p>
-          <Link to="/login?next=/qr-generator" className="qr-landing-cta qr-landing-cta--primary">
-            {t('qrLanding.ctaCreate')}
+          <h2>{t('qrLanding.receivingFinalTitle')}</h2>
+          <p>{t('qrLanding.receivingFinalDesc')}</p>
+          <Link to="/login?next=/qr-payments" className="qr-landing-cta qr-landing-cta--primary">
+            {t('qrLanding.receivingCta')}
             <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </section>

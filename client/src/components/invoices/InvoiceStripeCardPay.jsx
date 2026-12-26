@@ -1,17 +1,15 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { CreditCard, Loader2 } from 'lucide-react';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
 import invoicesApi from '../../api/invoices';
+import {createSubmitGuard} from '../../utils/submitGuard';
+import {formatMoney,isMinorAmount} from '../../shared/money.js';
 
 function formatMoneyFromCents(cents, language) {
-  const value = Number(cents || 0) / 100;
-  return new Intl.NumberFormat(language || undefined, {
-    style: 'currency',
-    currency: 'USD',
-  }).format(value);
+  return isMinorAmount(cents)?formatMoney(cents,'USD',language):'—';
 }
 
 function InvoiceCardForm({ clientSecret, amountCents, invoiceId, paymentIntentId, onPaid }) {
@@ -20,55 +18,52 @@ function InvoiceCardForm({ clientSecret, amountCents, invoiceId, paymentIntentId
   const elements = useElements();
   const [submitting, setSubmitting] = useState(false);
   const [cardError, setCardError] = useState('');
+  const [needsConfirm,setNeedsConfirm]=useState(false);
+  const [cardComplete,setCardComplete]=useState(false);
+  const guard=useRef(createSubmitGuard());
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!stripe || !elements || submitting) return;
-    setSubmitting(true);
-    setCardError('');
+    if ((!needsConfirm&&(!stripe||!elements||!cardComplete)) || !guard.current.tryAcquire()) return;
+    setSubmitting(true);setCardError('');
+    let providerSucceeded=needsConfirm;
     try {
-      const { error, paymentIntent } = await stripe.confirmCardPayment(clientSecret, {
-        payment_method: { card: elements.getElement(CardElement) },
-      });
-      if (error) {
-        setCardError(error.message || t('invoices.stripeCardPayError'));
-        return;
+      if(!providerSucceeded){
+        const card=elements.getElement(CardElement);
+        if(!card)throw new Error(t('invoices.stripeCardPayError'));
+        const {error,paymentIntent}=await stripe.confirmCardPayment(clientSecret,{payment_method:{card}});
+        if(error||paymentIntent?.status!=='succeeded'){
+          setCardError(error?.message||t('invoices.stripeCardPayError'));return;
+        }
+        providerSucceeded=true;setNeedsConfirm(true);
       }
-      if (!paymentIntent || paymentIntent.status !== 'succeeded') {
-        setCardError(t('invoices.stripeCardPayError'));
-        return;
-      }
-      await invoicesApi.confirmInvoiceCardPayment(invoiceId, { paymentIntentId });
-      toast.success(t('invoices.stripeCardPaySuccess'));
-      onPaid?.();
-    } catch (err) {
-      const message = err.response?.data?.error
-        || err.response?.data?.message
-        || t('invoices.stripeCardPayError');
-      setCardError(message);
-    } finally {
-      setSubmitting(false);
-    }
+      // After provider success, retry only this exact server confirmation.
+      const response=await invoicesApi.confirmInvoiceCardPayment(invoiceId,{paymentIntentId});
+      if(response?.data?.success!==true||String(response.data?.data?.paymentIntentId)!==String(paymentIntentId)||response.data?.data?.status!=='paid')throw new Error(t('invoices.stripeConfirmRetry'));
+      toast.success(t('invoices.stripeCardPaySuccess'));onPaid?.();
+    }catch(err){
+      setCardError(providerSucceeded?t('invoices.stripeConfirmRetry'):err.response?.data?.error||err.response?.data?.message||t('invoices.stripeCardPayError'));
+    }finally{guard.current.release();setSubmitting(false);}
   };
 
   const amountLabel = formatMoneyFromCents(amountCents, i18n.language);
 
   return (
     <form className="invoice-stripe-card-pay-form" onSubmit={submit} data-track="ui.893f3d0d3e.1">
-      <label className="invoice-stripe-card-label">
+      {!needsConfirm&&<label className="invoice-stripe-card-label">
         <span>{t('invoices.stripeCardDetails')}</span>
         <div className="invoice-stripe-card-element">
-          <CardElement options={{ style: { base: { fontSize: '16px' } } }} />
+          <CardElement onChange={event=>setCardComplete(event.complete===true)} options={{ style: { base: { fontSize: '16px',color:getComputedStyle(document.documentElement).getPropertyValue('--color-text').trim()||'#111827' } } }} />
         </div>
-      </label>
+      </label>}
       {cardError && <p className="invoice-stripe-card-error" role="alert">{cardError}</p>}
-      <button type="submit" className="invoice-stripe-card-cta" disabled={submitting || !stripe} data-track="ui.893f3d0d3e.2">
+      <button type="submit" className="invoice-stripe-card-cta" disabled={submitting || (!needsConfirm&&(!stripe||!elements||!cardComplete))} data-track="ui.893f3d0d3e.2">
         {submitting ? (
           <>
             <Loader2 className="invoice-spin" size={18} aria-hidden="true" />
             {t('invoices.stripeCardPayProcessing')}
           </>
-        ) : (
+        ) : needsConfirm ? t('checkout.cardPayConfirmRetryButton') : (
           t('invoices.stripeCardPayCta', {
             amount: amountLabel,
             defaultValue: 'Pay {{amount}} by card',
@@ -90,27 +85,30 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
   const [eligibility, setEligibility] = useState(null);
   const [intent, setIntent] = useState(null);
   const [intentError, setIntentError] = useState('');
+  const [eligibilityScope,setEligibilityScope]=useState(null);
+  const seq=useRef(0);
 
   const loadEligibility = useCallback(async () => {
     if (!invoiceId) return;
+    const request=++seq.current;
     try {
-      setLoading(true);
+      setLoading(true);setEligibilityScope(null);setIntent(null);
       const { data } = await invoicesApi.getInvoiceCardEligibility(invoiceId);
-      setEligibility(data);
+      if(request===seq.current){setEligibility(data);setEligibilityScope(String(invoiceId));}
     } catch {
-      setEligibility({ eligible: false });
+      if(request===seq.current)setEligibility({ eligible: false });
     } finally {
-      setLoading(false);
+      if(request===seq.current)setLoading(false);
     }
   }, [invoiceId]);
 
   useEffect(() => {
-    loadEligibility();
+    loadEligibility();return()=>{seq.current+=1;};
   }, [loadEligibility, balanceCentsProp]);
 
   const balanceCents = useMemo(() => {
-    if (balanceCentsProp != null) return balanceCentsProp;
     if (eligibility?.balanceCents != null) return eligibility.balanceCents;
+    if (balanceCentsProp != null) return balanceCentsProp;
     return 0;
   }, [balanceCentsProp, eligibility?.balanceCents]);
 
@@ -120,7 +118,7 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
   }, [intent?.publishableKey]);
 
   useEffect(() => {
-    if (!eligibility?.eligible || !invoiceId || balanceCents <= 0) {
+    if (loading||eligibilityScope!==String(invoiceId)||!eligibility?.eligible || !invoiceId || !isMinorAmount(balanceCents)||balanceCents<=0) {
       setIntent(null);
       return undefined;
     }
@@ -131,7 +129,10 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
         setIntentError('');
         const { data } = await invoicesApi.createInvoiceCardPaymentIntent(invoiceId);
         const payload = data?.data || data;
-        if (!cancelled) setIntent(payload);
+        if (!cancelled) {
+          if(String(payload?.invoiceId)!==String(invoiceId)||!payload?.clientSecret||!payload?.paymentIntentId||!isMinorAmount(payload?.amountCents)||payload.amountCents<=0)throw new Error('Invalid payment intent');
+          setIntent(payload);
+        }
       } catch (err) {
         if (!cancelled) {
           setIntentError(
@@ -142,13 +143,13 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
       }
     })();
     return () => { cancelled = true; };
-  }, [eligibility?.eligible, invoiceId, balanceCents, t]);
+  }, [loading, eligibilityScope, eligibility?.eligible, invoiceId, balanceCents]);
 
-  if (loading || !eligibility?.eligible) {
+  if (loading || eligibilityScope!==String(invoiceId) || !eligibility?.eligible) {
     return null;
   }
 
-  const amountLabel = formatMoneyFromCents(balanceCents, i18n.language);
+  const amountLabel = formatMoneyFromCents(intent?.amountCents ?? balanceCents, i18n.language);
 
   return (
     <div className={`invoice-stripe-card-pay ${className}`.trim()}>
@@ -162,12 +163,12 @@ export default function InvoiceStripeCardPay({ invoiceId, balanceCents: balanceC
           defaultValue: 'Pay {{amount}} securely with your card.',
         })}
       </p>
-      {intentError && <p className="invoice-stripe-card-error" role="alert">{intentError}</p>}
+      {(intentError||intent&&!stripePromise)&&<p className="invoice-stripe-card-error" role="alert">{intentError||t('checkout.cardPayUnavailable')}</p>}
       {intent?.clientSecret && stripePromise && (
-        <Elements stripe={stripePromise}>
+        <Elements key={intent.paymentIntentId} stripe={stripePromise}>
           <InvoiceCardForm
             clientSecret={intent.clientSecret}
-            amountCents={intent.amountCents || balanceCents}
+            amountCents={intent.amountCents}
             invoiceId={invoiceId}
             paymentIntentId={intent.paymentIntentId}
             onPaid={onPaid}

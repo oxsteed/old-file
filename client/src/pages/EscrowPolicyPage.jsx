@@ -4,24 +4,21 @@ import { DollarSign, ChevronDown, ChevronUp, AlertCircle, Lock, CheckCircle } fr
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import { SuggestDropdown } from '../components/SuggestDropdown';
+import '../styles/CreditCustomerExperience.css';
 
 
 export default function EscrowPolicyPage() {
   const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const [expandedFAQ, setExpandedFAQ] = useState(null);
-  const [acceptanceChecked, setAcceptanceChecked] = useState(false);
-  const [showSignature, setShowSignature] = useState(false);
-  const [signature, setSignature] = useState('');
-  const [signatureSubmitted, setSignatureSubmitted] = useState(false);
 
   const pk = (suffix) => `escrowPolicy.${suffix}`;
 
   const escrowTimeline = [
-    { stage: 1, label: t(pk('timeline.authorized')), time: 'Day 0', desc: t(pk('timeline.authorizedDesc')) },
-    { stage: 2, label: t(pk('timeline.completed')), time: 'Day 0', desc: t(pk('timeline.completedDesc')) },
-    { stage: 3, label: t(pk('timeline.released')), time: '3 business days', desc: t(pk('timeline.releasedDesc')) },
-    { stage: 4, label: t(pk('timeline.received')), time: '5-7 business days', desc: t(pk('timeline.receivedDesc')) },
+    { stage: 1, label: t(pk('timeline.authorized')), time: t(pk('timeline.dayZero')), desc: t(pk('timeline.authorizedDesc')) },
+    { stage: 2, label: t(pk('timeline.completed')), time: t(pk('timeline.dayZero')), desc: t(pk('timeline.completedDesc')) },
+    { stage: 3, label: t(pk('timeline.released')), time: t(pk('timeline.threeBusinessDays')), desc: t(pk('timeline.releasedDesc')) },
+    { stage: 4, label: t(pk('timeline.received')), time: t(pk('timeline.fiveSevenBusinessDays')), desc: t(pk('timeline.receivedDesc')) },
   ];
 
   const faqs = [
@@ -78,13 +75,15 @@ export default function EscrowPolicyPage() {
   const handleSectionSelect = (item) => {
     setSearchQuery(item.title || '');
     if (item.id) {
-      document.getElementById(item.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      document.getElementById(item.id)?.scrollIntoView({ behavior: reduced?'auto':'smooth', block: 'start' });
     }
   };
 
   const highlightText = (text) => {
     if (!normalizedQuery || !text) return text;
-    const parts = text.split(new RegExp(`(${normalizedQuery})`, 'gi'));
+    const literal = normalizedQuery.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const parts = text.split(new RegExp(`(${literal})`, 'gi'));
     return parts.map((part, i) =>
       part.toLowerCase() === normalizedQuery ? (
         <mark key={i} className="bg-yellow-500/40 text-fg-yellow-strong font-semibold">
@@ -96,17 +95,6 @@ export default function EscrowPolicyPage() {
     );
   };
 
-  const handleSignatureSubmit = async (e) => {
-    e.preventDefault();
-    if (!signature.trim()) return;
-    console.log('E-signature accepted for escrow policy:', { timestamp: new Date().toISOString(), signature });
-    setSignatureSubmitted(true);
-    setTimeout(() => {
-      setShowSignature(false);
-      setSignature('');
-    }, 3000);
-  };
-
   return (
     <PageShell>
       <PageMeta
@@ -114,15 +102,15 @@ export default function EscrowPolicyPage() {
         description={t(pk('description'))}
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-surf-gray-950 via-surf-gray-900 to-surf-gray-950 text-fg-gray flex flex-col">
+      <div className="credit-customer-experience escrow-policy-experience min-h-screen flex flex-col">
         {/* Hero Section */}
-        <div className="bg-gradient-to-r from-emerald-600/20 via-emerald-500/10 to-transparent border-b border-line-gray-800">
-          <div className="max-w-4xl mx-auto px-4 py-12 flex items-start gap-6">
-            <div className="bg-emerald-500/20 p-4 rounded-xl shrink-0">
-              <Lock className="w-10 h-10 text-fg-emerald-muted" />
+        <div className="escrow-policy-hero">
+          <div className="escrow-policy-hero-inner max-w-5xl mx-auto px-4 py-10 flex items-start gap-6">
+            <div className="escrow-policy-icon p-4 rounded-xl shrink-0">
+              <Lock className="w-10 h-10" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-fg-white mb-2">{t(pk('title'))}</h1>
+              <h1 className="credit-experience-heading mb-2">{t(pk('title'))}</h1>
               <p className="text-fg-gray-muted text-lg mb-4">{t(pk('subtitle'))}</p>
               <p className="text-fg-gray-muted text-sm">{t(pk('lastUpdated'))}</p>
             </div>
@@ -130,9 +118,9 @@ export default function EscrowPolicyPage() {
         </div>
 
         <div className="flex-1">
-          <div className="max-w-6xl mx-auto px-4 py-12 flex gap-10 items-start">
+          <div className="escrow-policy-layout max-w-6xl mx-auto px-4 py-10 flex gap-8 items-start">
             {/* Sidebar TOC */}
-            <aside className="sticky top-20 shrink-0 w-52 max-lg:hidden">
+            <aside className="escrow-policy-toc sticky top-20 shrink-0 w-52 max-lg:hidden">
               <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wide mb-4">
                 {t(pk('onThisPage'))}
               </p>
@@ -162,7 +150,7 @@ export default function EscrowPolicyPage() {
             </aside>
 
             {/* Main Content */}
-            <div className="flex-1 min-w-0">
+            <div className="escrow-policy-content flex-1 min-w-0">
               {/* Search */}
               <SuggestDropdown
                 id="escrow-section-search"
@@ -177,7 +165,7 @@ export default function EscrowPolicyPage() {
               />
 
               {/* Section 1: Fund Holding Mechanism */}
-              <section id="mechanism" className="mb-12">
+              <section id="mechanism" className="escrow-policy-section mb-12">
                 <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <DollarSign className="w-8 h-8 text-fg-emerald-muted" />
                   {t(pk('sections.mechanism'))}
@@ -201,7 +189,7 @@ export default function EscrowPolicyPage() {
               </section>
 
               {/* Section 2: Authorization */}
-              <section id="authorization" className="mb-12">
+              <section id="authorization" className="escrow-policy-section mb-12">
                 <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.authorization'))}
                 </h2>
@@ -224,7 +212,7 @@ export default function EscrowPolicyPage() {
               </section>
 
               {/* Section 3: Fund Ownership */}
-              <section id="ownership" className="mb-12">
+              <section id="ownership" className="escrow-policy-section mb-12">
                 <h2 className="text-3xl font-bold text-fg-white mb-6">
                   {t(pk('sections.ownership'))}
                 </h2>
@@ -261,7 +249,7 @@ export default function EscrowPolicyPage() {
               </section>
 
               {/* Section 4: OxSteed Liability */}
-              <section id="liability" className="mb-12">
+              <section id="liability" className="escrow-policy-section mb-12">
                 <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <AlertCircle className="w-8 h-8 text-fg-yellow-muted" />
                   {t(pk('sections.liability'))}
@@ -298,7 +286,7 @@ export default function EscrowPolicyPage() {
               </section>
 
               {/* Section 5: Release & Refunds */}
-              <section id="release" className="mb-12">
+              <section id="release" className="escrow-policy-section mb-12">
                 <h2 className="text-3xl font-bold text-fg-white mb-6 flex items-center gap-3">
                   <CheckCircle className="w-8 h-8 text-fg-emerald-muted" />
                   {t(pk('sections.release'))}
@@ -346,8 +334,8 @@ export default function EscrowPolicyPage() {
               </section>
 
               {/* Section 6: Important Notices */}
-              <section id="timeline" className="mb-12">
-                <h2 className="text-3xl font-bold text-fg-white mb-8">
+              <section id="timeline" className="escrow-policy-section mb-12">
+                <h2 className="credit-experience-section-title mb-6">
                   {t(pk('sections.timeline'))}
                 </h2>
                 <div className="relative">
@@ -402,8 +390,8 @@ export default function EscrowPolicyPage() {
               </section>
 
               {/* Section 7: FAQs */}
-              <section id="faqs" className="mb-12">
-                <h2 className="text-3xl font-bold text-fg-white mb-8">
+              <section id="faqs" className="escrow-policy-section mb-12">
+                <h2 className="credit-experience-section-title mb-6">
                   {t(pk('sections.faqs'))}
                 </h2>
                 <div className="space-y-4">
@@ -413,7 +401,7 @@ export default function EscrowPolicyPage() {
                       className="bg-surf-gray-900/50 border border-line-gray-700 rounded-lg overflow-hidden hover:border-line-gray-600 transition"
                     >
                       <button
-                        onClick={() => setExpandedFAQ(expandedFAQ === index ? null : index)}
+                        type="button" aria-expanded={expandedFAQ===index} aria-controls={`escrow-faq-${index}`} onClick={() => setExpandedFAQ(expandedFAQ === index ? null : index)}
                         className="w-full px-6 py-4 flex items-center justify-between hover:bg-surf-gray-800/50 transition text-left" data-track="ui.83bc429df3.8"
                       >
                         <h4 className="font-semibold text-fg-white">
@@ -426,7 +414,7 @@ export default function EscrowPolicyPage() {
                         )}
                       </button>
                       {expandedFAQ === index && (
-                        <div className="px-6 py-4 bg-surf-gray-950/50 border-t border-line-gray-700 text-fg-gray">
+                        <div id={`escrow-faq-${index}`} className="px-6 py-4 bg-surf-gray-950/50 border-t border-line-gray-700 text-fg-gray">
                           {highlightText(faq.a)}
                         </div>
                       )}
@@ -435,84 +423,13 @@ export default function EscrowPolicyPage() {
                 </div>
               </section>
 
-              {/* Acceptance Section */}
-              <section className="mb-12 bg-emerald-500/5 border border-emerald-900/30 rounded-lg p-8">
-                <h2 className="text-2xl font-bold text-fg-white mb-6">
-                  {t(pk('acceptance.title'))}
-                </h2>
-                <div className="space-y-4">
-                  <p className="text-fg-gray">
-                    {highlightText(t(pk('acceptance.intro')))}
-                  </p>
-
-                  <label className="flex items-start gap-3 p-4 bg-surf-gray-900/50 border border-line-gray-700 rounded-lg hover:bg-surf-gray-900 transition cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={acceptanceChecked}
-                      onChange={(e) => setAcceptanceChecked(e.target.checked)}
-                      className="w-5 h-5 rounded border-line-gray-600 text-emerald-600 focus:ring-2 focus:ring-line-emerald-400 mt-0.5" data-track="ui.83bc429df3.9"
-                    />
-                    <span className="text-fg-gray">
-                      {highlightText(t(pk('acceptance.checkbox')))}
-                    </span>
-                  </label>
-
-                  {acceptanceChecked && !showSignature && (
-                    <button
-                      onClick={() => setShowSignature(true)}
-                      className="px-6 py-3 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded-lg font-semibold transition w-full" data-track="ui.83bc429df3.10"
-                    >
-                      {t(pk('acceptance.signBtn'))}
-                    </button>
-                  )}
-
-                  {showSignature && (
-                    <form onSubmit={handleSignatureSubmit} className="space-y-4 p-6 bg-surf-gray-800/50 rounded-lg border border-line-gray-700" data-track="ui.83bc429df3.11">
-                      <div>
-                        <label className="block text-sm font-medium text-fg-gray mb-2">
-                          {t(pk('acceptance.form.signature'))}
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={signature}
-                          onChange={(e) => setSignature(e.target.value)}
-                          placeholder={t(pk('acceptance.form.signaturePlaceholder'))}
-                          className="w-full px-4 py-3 bg-surf-gray-900 border border-line-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-line-emerald-400 font-serif text-lg"
-                        />
-                      </div>
-                      <p className="text-xs text-fg-gray-muted">
-                        {t(pk('acceptance.form.signatureNote'))}
-                      </p>
-                      <div className="flex gap-3">
-                        <button
-                          type="submit"
-                          className="px-6 py-2 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded font-semibold transition" data-track="ui.83bc429df3.12"
-                        >
-                          {t(pk('acceptance.form.submit'))}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setShowSignature(false)}
-                          className="px-6 py-2 bg-surf-gray-700 hover:bg-surf-gray-600 text-fg-white rounded font-semibold transition" data-track="ui.83bc429df3.13"
-                        >
-                          {t('common.cancel')}
-                        </button>
-                      </div>
-                    </form>
-                  )}
-
-                  {signatureSubmitted && (
-                    <div className="p-4 bg-green-500/10 border border-green-600/30 rounded-lg">
-                      <p className="text-fg-green font-semibold">
-                        {t(pk('acceptance.successMsg'))}
-                      </p>
-                      <p className="text-fg-gray-muted text-sm mt-2">
-                        {highlightText(t(pk('acceptance.successDesc')))}
-                      </p>
-                    </div>
-                  )}
-                </div>
+              {/* Informational page: the previous local-only signature
+                  logged a person's name and falsely said acceptance was
+                  recorded. There is no acceptance endpoint in this route. */}
+              <section className="credit-experience-card escrow-policy-section mb-8">
+                <h2 className="credit-experience-section-title mb-4">{t(pk('acceptance.title'))}</h2>
+                <p className="credit-experience-muted">{highlightText(t(pk('acceptance.intro')))}</p>
+                <p role="note" className="mt-3 credit-experience-muted">{t(pk('acceptance.readOnlyNotice'))}</p>
               </section>
 
               {/* Contact Support */}
@@ -522,7 +439,7 @@ export default function EscrowPolicyPage() {
                 </p>
                 <a
                   href="/support/escalation"
-                  className="inline-block px-6 py-3 bg-solid-emerald hover:bg-solid-emerald-hover text-on-solid rounded-lg font-semibold transition" data-track="ui.83bc429df3.14"
+                  className="credit-experience-primary" data-track="ui.83bc429df3.14" data-track-private
                 >
                   {t(pk('contactSupport.btn'))}
                 </a>
