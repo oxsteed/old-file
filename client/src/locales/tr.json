@@ -59205,5 +59205,39 @@
     "retry": "Tekrar deneyin",
     "browseHelpers": "Yardımcılara göz atın",
     "goHome": "Ana sayfaya gidin"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Tam ekrana geç",
+      "exit": "Tam ekrandan çık"
+    },
+    "offline": {
+      "banner": "Çevrimdışısınız. Kaydedilen son ekran gösteriliyor.",
+      "reconnecting": "Yeniden bağlanılıyor…"
+    },
+    "install": {
+      "title": "Bu ekranı yükleyin",
+      "body": "Temiz, tam ekran bir görünüm için bu sayfayı Ana Ekranınıza ekleyin.",
+      "stepShare": "Tarayıcınızdaki Paylaş düğmesine dokunun",
+      "stepAdd": "Ardından Ana Ekrana Ekle seçeneğine dokunun",
+      "installNow": "Şimdi yükle",
+      "dismiss": "Şimdi değil"
+    },
+    "sound": {
+      "blocked": "Ses engellendi. Hazır zilini yeniden açmak için dokunun."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Fırsat mesafesi",
+    "help": "Yakındaki fırsatlar için arama yarıçapınızı yardımcı Ana Sayfanıza kaydedin. Bu, nerede çalışabileceğinizi sınırlamaz. Koordinatlar olmadan sonuçlar bunun yerine şehrinizi kullanır.",
+    "radius": "Arama yarıçapı (mil)",
+    "save": "Mesafeyi kaydet",
+    "reload": "Kaydedilen mesafeyi yeniden yükle",
+    "reloadHelp": "Yeniden yükleme, kaydedilmemiş mesafenizin yerine geçer.",
+    "loading": "Mesafe yükleniyor…",
+    "loadError": "Mesafeniz yüklenemedi.",
+    "saveError": "Mesafeniz kaydedilemedi. 1–250 mil kullanın.",
+    "conflict": "Kaydedilen mesafeniz başka bir yerde değişti. Taslağınız korundu; kaydetmeden önce yeniden yükleyin.",
+    "saved": "Mesafe kaydedildi. Yakındaki fırsatlar yenilenecek."
   }
 }

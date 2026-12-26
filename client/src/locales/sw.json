@@ -59179,5 +59179,39 @@
     "retry": "Jaribu tena",
     "browseHelpers": "Vinjari wasaidizi",
     "goHome": "Nenda ukurasa mkuu"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Ingia skrini nzima",
+      "exit": "Toka skrini nzima"
+    },
+    "offline": {
+      "banner": "Hauko mtandaoni. Inaonyesha skrini ya mwisho iliyohifadhiwa.",
+      "reconnecting": "Inaunganisha tena…"
+    },
+    "install": {
+      "title": "Sakinisha skrini hii",
+      "body": "Ongeza ukurasa huu kwenye Skrini ya Nyumbani kwa onyesho safi la skrini nzima.",
+      "stepShare": "Gusa kitufe cha Shiriki kwenye kivinjari chako",
+      "stepAdd": "Kisha gusa Ongeza kwenye Skrini ya Nyumbani",
+      "installNow": "Sakinisha sasa",
+      "dismiss": "Si sasa"
+    },
+    "sound": {
+      "blocked": "Sauti imezuiwa. Gusa ili kuwasha tena mlio wa tayari."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Umbali wa fursa",
+    "help": "Hifadhi eneo lako la utafutaji wa fursa za karibu kwenye Nyumbani ya msaidizi wako. Haizuii mahali unapoweza kufanya kazi. Bila viwianishi, matokeo hutumia mji wako badala yake.",
+    "radius": "Eneo la utafutaji (maili)",
+    "save": "Hifadhi umbali",
+    "reload": "Pakia tena umbali uliohifadhiwa",
+    "reloadHelp": "Kupakia tena hubadilisha umbali wako ambao haujahifadhiwa.",
+    "loading": "Inapakia umbali…",
+    "loadError": "Haikuweza kupakia umbali wako.",
+    "saveError": "Haikuweza kuhifadhi umbali wako. Tumia maili 1–250.",
+    "conflict": "Umbali wako uliohifadhiwa umebadilika mahali pengine. Rasimu yako imehifadhiwa; pakia tena kabla ya kuhifadhi.",
+    "saved": "Umbali umehifadhiwa. Fursa za karibu zitasasishwa."
   }
 }

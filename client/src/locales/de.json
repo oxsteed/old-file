@@ -59204,5 +59204,39 @@
     "retry": "Erneut versuchen",
     "browseHelpers": "Helfer durchsuchen",
     "goHome": "Zur Startseite"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Vollbildmodus starten",
+      "exit": "Vollbildmodus beenden"
+    },
+    "offline": {
+      "banner": "Sie sind offline. Der zuletzt gespeicherte Bildschirm wird angezeigt.",
+      "reconnecting": "Verbindung wird wiederhergestellt…"
+    },
+    "install": {
+      "title": "Dieses Display installieren",
+      "body": "Fügen Sie diese Seite zu Ihrem Startbildschirm hinzu, für eine saubere Anzeige im Vollbildmodus.",
+      "stepShare": "Tippen Sie in Ihrem Browser auf die Schaltfläche „Teilen“",
+      "stepAdd": "Tippen Sie dann auf „Zum Startbildschirm hinzufügen“",
+      "installNow": "Jetzt installieren",
+      "dismiss": "Nicht jetzt"
+    },
+    "sound": {
+      "blocked": "Der Ton ist blockiert. Tippen Sie hier, um den Signalton für „Fertig“ wieder einzuschalten."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Entfernung für Chancen",
+    "help": "Speichern Sie Ihren Suchradius für Chancen in Ihrer Nähe auf Ihrer Helfer-Startseite. Er schränkt nicht ein, wo Sie arbeiten dürfen. Ohne Koordinaten verwenden die Ergebnisse stattdessen Ihre Stadt.",
+    "radius": "Suchradius (Meilen)",
+    "save": "Entfernung speichern",
+    "reload": "Gespeicherte Entfernung neu laden",
+    "reloadHelp": "Das Neuladen ersetzt Ihre nicht gespeicherte Entfernung.",
+    "loading": "Entfernung wird geladen…",
+    "loadError": "Ihre Entfernung konnte nicht geladen werden.",
+    "saveError": "Ihre Entfernung konnte nicht gespeichert werden. Verwenden Sie 1–250 Meilen.",
+    "conflict": "Ihre gespeicherte Entfernung wurde anderswo geändert. Ihr Entwurf bleibt erhalten; laden Sie sie vor dem Speichern neu.",
+    "saved": "Entfernung gespeichert. Chancen in Ihrer Nähe werden aktualisiert."
   }
 }

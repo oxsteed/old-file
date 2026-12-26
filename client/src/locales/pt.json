@@ -59180,5 +59180,39 @@
     "retry": "Tentar novamente",
     "browseHelpers": "Explorar prestadores",
     "goHome": "Ir para a página inicial"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Entrar em tela cheia",
+      "exit": "Sair da tela cheia"
+    },
+    "offline": {
+      "banner": "Você está offline. Exibindo a última tela salva.",
+      "reconnecting": "Reconectando…"
+    },
+    "install": {
+      "title": "Instalar esta tela",
+      "body": "Adicione esta página à sua tela inicial para uma exibição limpa em tela cheia.",
+      "stepShare": "Toque no botão Compartilhar no seu navegador",
+      "stepAdd": "Depois toque em Adicionar à tela inicial",
+      "installNow": "Instalar agora",
+      "dismiss": "Agora não"
+    },
+    "sound": {
+      "blocked": "O som está bloqueado. Toque para reativar o sinal sonoro de pronto."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Distância das oportunidades",
+    "help": "Salve seu raio de busca de oportunidades próximas na página inicial do ajudante. Isso não limita onde você pode trabalhar. Sem coordenadas, os resultados usam sua cidade.",
+    "radius": "Raio de busca (milhas)",
+    "save": "Salvar distância",
+    "reload": "Recarregar distância salva",
+    "reloadHelp": "Recarregar substitui sua distância não salva.",
+    "loading": "Carregando distância…",
+    "loadError": "Não foi possível carregar sua distância.",
+    "saveError": "Não foi possível salvar sua distância. Use 1–250 milhas.",
+    "conflict": "Sua distância salva mudou em outro lugar. Seu rascunho foi mantido; recarregue antes de salvar.",
+    "saved": "Distância salva. As oportunidades próximas serão atualizadas."
   }
 }

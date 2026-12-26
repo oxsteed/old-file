@@ -59180,5 +59180,39 @@
     "retry": "Thử lại",
     "browseHelpers": "Duyệt người hỗ trợ",
     "goHome": "Về trang chủ"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Vào chế độ toàn màn hình",
+      "exit": "Thoát chế độ toàn màn hình"
+    },
+    "offline": {
+      "banner": "Bạn đang ngoại tuyến. Đang hiển thị màn hình đã lưu gần nhất.",
+      "reconnecting": "Đang kết nối lại…"
+    },
+    "install": {
+      "title": "Cài đặt màn hình hiển thị này",
+      "body": "Thêm trang này vào Màn hình chính để hiển thị toàn màn hình gọn gàng.",
+      "stepShare": "Nhấn nút Chia sẻ trong trình duyệt của bạn",
+      "stepAdd": "Sau đó nhấn Thêm vào Màn hình chính",
+      "installNow": "Cài đặt ngay",
+      "dismiss": "Để sau"
+    },
+    "sound": {
+      "blocked": "Âm thanh đang bị chặn. Nhấn để bật lại chuông báo sẵn sàng."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Khoảng cách cơ hội",
+    "help": "Lưu bán kính tìm kiếm các cơ hội gần bạn trên Trang chủ người hỗ trợ của bạn. Điều này không giới hạn nơi bạn có thể làm việc. Nếu không có tọa độ, kết quả sẽ dùng thành phố của bạn thay thế.",
+    "radius": "Bán kính tìm kiếm (dặm)",
+    "save": "Lưu khoảng cách",
+    "reload": "Tải lại khoảng cách đã lưu",
+    "reloadHelp": "Tải lại sẽ thay thế khoảng cách chưa lưu của bạn.",
+    "loading": "Đang tải khoảng cách…",
+    "loadError": "Không thể tải khoảng cách của bạn.",
+    "saveError": "Không thể lưu khoảng cách của bạn. Hãy dùng 1–250 dặm.",
+    "conflict": "Khoảng cách đã lưu của bạn đã thay đổi ở nơi khác. Bản nháp của bạn được giữ nguyên; hãy tải lại trước khi lưu.",
+    "saved": "Đã lưu khoảng cách. Các cơ hội gần bạn sẽ được làm mới."
   }
 }

@@ -59205,5 +59205,39 @@
     "retry": "Coba lagi",
     "browseHelpers": "Jelajahi helper",
     "goHome": "Ke beranda"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Masuk layar penuh",
+      "exit": "Keluar layar penuh"
+    },
+    "offline": {
+      "banner": "Anda sedang offline. Menampilkan layar terakhir yang disimpan.",
+      "reconnecting": "Menyambungkan ulang…"
+    },
+    "install": {
+      "title": "Instal layar ini",
+      "body": "Tambahkan halaman ini ke Layar Utama Anda untuk tampilan layar penuh yang bersih.",
+      "stepShare": "Ketuk tombol Bagikan di browser Anda",
+      "stepAdd": "Lalu ketuk Tambahkan ke Layar Utama",
+      "installNow": "Instal sekarang",
+      "dismiss": "Nanti saja"
+    },
+    "sound": {
+      "blocked": "Suara diblokir. Ketuk untuk menyalakan kembali bunyi siap."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Jarak peluang",
+    "help": "Simpan radius pencarian Anda untuk peluang terdekat di Beranda helper Anda. Ini tidak membatasi tempat Anda boleh bekerja. Tanpa koordinat, hasil menggunakan kota Anda.",
+    "radius": "Radius pencarian (mil)",
+    "save": "Simpan jarak",
+    "reload": "Muat ulang jarak tersimpan",
+    "reloadHelp": "Memuat ulang akan mengganti jarak Anda yang belum disimpan.",
+    "loading": "Memuat jarak…",
+    "loadError": "Tidak dapat memuat jarak Anda.",
+    "saveError": "Tidak dapat menyimpan jarak Anda. Gunakan 1–250 mil.",
+    "conflict": "Jarak tersimpan Anda berubah di tempat lain. Draf Anda tetap tersimpan; muat ulang sebelum menyimpan.",
+    "saved": "Jarak tersimpan. Peluang terdekat akan diperbarui."
   }
 }

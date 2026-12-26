@@ -59180,5 +59180,39 @@
     "retry": "Riprova",
     "browseHelpers": "Sfoglia gli assistenti",
     "goHome": "Vai alla home"
+  },
+  "display": {
+    "fullscreen": {
+      "enter": "Passa a schermo intero",
+      "exit": "Esci da schermo intero"
+    },
+    "offline": {
+      "banner": "Sei offline. Viene mostrata l'ultima schermata salvata.",
+      "reconnecting": "Riconnessione…"
+    },
+    "install": {
+      "title": "Installa questo display",
+      "body": "Aggiungi questa pagina alla schermata Home per un display pulito a schermo intero.",
+      "stepShare": "Tocca il pulsante Condividi nel browser",
+      "stepAdd": "Poi tocca Aggiungi a schermata Home",
+      "installNow": "Installa ora",
+      "dismiss": "Non ora"
+    },
+    "sound": {
+      "blocked": "L'audio è bloccato. Tocca per riattivare il segnale acustico di pronto."
+    }
+  },
+  "helperDiscovery": {
+    "title": "Distanza delle opportunità",
+    "help": "Salva il raggio di ricerca per le opportunità vicine nella tua Home helper. Non limita dove puoi lavorare. Senza coordinate, i risultati usano invece la tua città.",
+    "radius": "Raggio di ricerca (miglia)",
+    "save": "Salva distanza",
+    "reload": "Ricarica la distanza salvata",
+    "reloadHelp": "Il ricaricamento sostituisce la distanza non salvata.",
+    "loading": "Caricamento della distanza…",
+    "loadError": "Impossibile caricare la tua distanza.",
+    "saveError": "Impossibile salvare la tua distanza. Usa 1–250 miglia.",
+    "conflict": "La distanza salvata è cambiata altrove. La tua bozza è conservata; ricarica prima di salvare.",
+    "saved": "Distanza salvata. Le opportunità vicine si aggiorneranno."
   }
 }
