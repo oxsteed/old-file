@@ -9446,7 +9446,8 @@
       "testSentToast": "Notifikasi uji terkirim - perhatikan!",
       "deniedToast": "Izin ditolak. Izinkan notifikasi di pengaturan browser Anda.",
       "setupHelp": "Administrator harus mengonfigurasi push browser di server sebelum browser ini dapat diaktifkan.",
-      "checkAgain": "Periksa lagi"
+      "checkAgain": "Periksa lagi",
+      "iosInstallRequired": "Di iPhone, push browser hanya berfungsi dari aplikasi yang terinstal. Tambahkan OxSteed ke Layar Utama Anda terlebih dahulu, lalu aktifkan push di sini."
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "Saklar Utama",
         "description": "Aktifkan atau nonaktifkan seluruh saluran. Ini mengesampingkan tombol individual di bawah."
+      },
+      "sms": {
+        "label": "Pesan Teks",
+        "description": "Peringatan SMS yang dikirim ke ponsel Anda."
+      },
+      "restaurant": {
+        "label": "Peringatan Restoran",
+        "description": "Peringatan pencatatan waktu, suhu, dan laporan terjadwal untuk restoran yang Anda kelola."
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "Notifikasi push",
       "push_notificationsDesc": "Semua peringatan push di setiap perangkat (aplikasi dan browser).",
       "sms_notifications": "Notifikasi SMS",
-      "sms_notificationsDesc": "Pesan teks ke nomor telepon terverifikasi Anda."
+      "sms_notificationsDesc": "Pesan teks ke nomor telepon terverifikasi Anda.",
+      "in_app_staff_time_entry_system_closed": "Absensi yang terlupa ditutup secara otomatis",
+      "in_app_staff_time_entry_missing_punch": "Absensi yang hilang untuk shift terjadwal",
+      "in_app_staff_time_entry_closeout_failed": "Kegagalan penutupan absensi otomatis",
+      "in_app_restaurant_temperature_breach": "Peringatan pelanggaran suhu",
+      "in_app_restaurant_scheduled_report": "Laporan restoran terjadwal",
+      "in_app_restaurant_erasure_requested": "Penghapusan diminta",
+      "in_app_restaurant_erasure_decided": "Penghapusan diputuskan",
+      "in_app_restaurant_erasure_completed": "Penghapusan selesai",
+      "in_app_notifications": "Notifikasi dalam aplikasi",
+      "in_app_notificationsDesc": "Matikan semua notifikasi dalam aplikasi. Push dan email tidak terpengaruh.",
+      "in_app_media_creator_update": "Pembaruan kreator media",
+      "in_app_media_creator_updateDesc": "Pembaruan tentang konten kreator media Anda",
+      "sms_support_replies": "Pesan teks balasan dukungan",
+      "sms_support_repliesDesc": "Pesan teks saat dukungan membalas permintaan Anda"
     },
     "quietHours": {
       "title": "Jam tenang",
@@ -9511,6 +9534,172 @@
       "saved": "Jam tenang diperbarui",
       "failedLoad": "Tidak dapat memuat pengaturan jam tenang",
       "failedSave": "Tidak dapat menyimpan pengaturan jam tenang"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "Tugas baru ditugaskan",
+        "body": "{{taskTitle}} di {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "Pelatihan baru ditugaskan",
+        "body": "{{moduleTitle}} di {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "Sertifikasi ulang pelatihan jatuh tempo",
+        "body": "Sertifikasi Anda untuk {{moduleTitle}} telah kedaluwarsa. Silakan selesaikan pelatihan lagi."
+      },
+      "crew_shift_published": {
+        "title": "Shift baru diposting",
+        "body": "{{shiftLabel}} · {{startsAt}} di {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "Shift Anda berubah",
+        "body": "{{shiftLabel}} · {{startsAt}} di {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "Shift dibatalkan",
+        "body": "{{shiftLabel}} · {{startsAt}} di {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "Pengumuman dari {{restaurantName}}",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "Tugas selesai",
+        "body": "{{taskTitle}} di {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "Pelatihan selesai",
+        "body": "{{moduleTitle}} telah diselesaikan"
+      },
+      "member_invite": {
+        "title": "Anda telah diundang untuk bergabung dengan {{businessName}}",
+        "body": "Anda telah diundang untuk bergabung dengan \"{{businessName}}\" sebagai {{role}}."
+      },
+      "member_invite_resent": {
+        "title": "Undangan dikirim ulang dari {{businessName}}",
+        "body": "Undangan Anda untuk bergabung dengan \"{{businessName}}\" sebagai {{role}} telah dikirim ulang."
+      },
+      "member_invite_withdrawn": {
+        "title": "Undangan ditarik oleh {{businessName}}",
+        "body": "Undangan Anda untuk bergabung dengan \"{{businessName}}\" sebagai {{role}} ditarik sebelum Anda menerimanya."
+      },
+      "member_removed": {
+        "title": "Dihapus dari {{businessName}}",
+        "body": "Anda telah dihapus sebagai {{role}} dari \"{{businessName}}\"."
+      },
+      "member_role_changed": {
+        "title": "Akses berubah di {{businessName}}",
+        "body": "Peran atau izin Anda di \"{{businessName}}\" berubah. Peran Anda sekarang adalah {{role}}."
+      },
+      "membership_expiring": {
+        "title": "Akses ke {{businessName}} segera berakhir",
+        "body": "Akses Anda ke \"{{businessName}}\" sebagai {{role}} berakhir pada {{expiresAt}}."
+      },
+      "member_rehired": {
+        "title": "Selamat datang kembali di {{businessName}}",
+        "body": "Anda telah dipekerjakan kembali di \"{{businessName}}\" sebagai {{role}}."
+      },
+      "career_hired": {
+        "title": "Anda diterima bekerja di {{businessName}}",
+        "body": "Lamaran Anda untuk {{openingTitle}} kini diterima sebagai {{role}}."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "Tugas disetujui",
+          "body": "{{taskTitle}} di {{restaurantName}} telah disetujui"
+        },
+        "rejected": {
+          "title": "Tugas dikembalikan",
+          "body": "{{taskTitle}} di {{restaurantName}} perlu dikerjakan lagi"
+        }
+      },
+      "roles": {
+        "owner": "pemilik",
+        "manager": "manajer",
+        "representative": "perwakilan",
+        "employee": "karyawan",
+        "support_agent": "agen dukungan"
+      }
+    },
+    "emailPrefs": {
+      "title": "Preferensi email",
+      "description": "Pilih email mana yang Anda terima. Email akun dan keamanan selalu dikirim.",
+      "unsubscribedTitle": "Anda berhenti berlangganan dari semua email",
+      "unsubscribedBody": "Anda tidak akan menerima email opsional. Menyimpan preferensi lain tidak akan membuat Anda berlangganan kembali.",
+      "resubscribe": "Berlangganan kembali ke semua email",
+      "resubscribedToast": "Anda telah berlangganan kembali ke semua email",
+      "subscribedTitle": "Anda menerima email opsional",
+      "subscribedBody": "Berhenti berlangganan menghentikan semua email opsional. Email akun dan keamanan tetap dikirim.",
+      "unsubscribeAll": "Berhenti berlangganan dari semua email",
+      "unsubscribedToast": "Anda telah berhenti berlangganan dari semua email",
+      "failedLoad": "Gagal memuat preferensi email",
+      "failedAction": "Itu tidak berhasil. Silakan coba lagi.",
+      "savedToast": "Preferensi email tersimpan.",
+      "marketingTitle": "Email pemasaran",
+      "marketingBody": "Penawaran, fitur baru, dan berita dari OxSteed. Email transaksional tentang pemesanan dan pembayaran Anda tidak terpengaruh.",
+      "frequencyTitle": "Frekuensi email",
+      "frequencyBody": "Seberapa sering email ringkasan tiba. Email pemesanan dan pembayaran selalu tiba segera.",
+      "frequency": {
+        "real-time": "Saat terjadi",
+        "daily": "Harian",
+        "weekly": "Mingguan",
+        "off": "Mati"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "Pekerjaan dan pemesanan",
+        "description": "Pekerjaan yang dipesan, penawaran, shift, dan jadwal."
+      },
+      "payments": {
+        "label": "Pembayaran dan pencairan",
+        "description": "Uang masuk dan keluar, pengembalian dana, dan langganan."
+      },
+      "orders": {
+        "label": "Pesanan dan pengiriman",
+        "description": "Pesanan makanan, pengiriman, dan pengingat keranjang."
+      },
+      "appointments": {
+        "label": "Janji temu",
+        "description": "Konfirmasi dan pengingat janji temu."
+      },
+      "messages": {
+        "label": "Pesan",
+        "description": "Pesan obrolan."
+      },
+      "media": {
+        "label": "Media",
+        "description": "Postingan, pengikut, dan pembaruan kreator."
+      },
+      "restaurant": {
+        "label": "Restoran",
+        "description": "Operasional dan peringatan restoran."
+      },
+      "credit": {
+        "label": "Kredit dan kepatuhan",
+        "description": "Identitas kredit, sanksi, dan pemberitahuan penegakan."
+      },
+      "support": {
+        "label": "Dukungan dan sengketa",
+        "description": "Tiket dukungan, sengketa, ulasan, dan garansi."
+      },
+      "account": {
+        "label": "Akun",
+        "description": "Perubahan akun, pemeriksaan, dan keanggotaan."
+      },
+      "other": {
+        "label": "Lainnya",
+        "description": "Semua hal lainnya."
+      }
+    },
+    "typeOptOuts": {
+      "title": "Jenis notifikasi",
+      "description": "Matikan jenis notifikasi tertentu. Apa pun yang Anda biarkan menyala akan tetap menyala.",
+      "inApp": "Dalam aplikasi",
+      "push": "Push",
+      "email": "Email",
+      "failedLoad": "Tidak dapat memuat jenis notifikasi"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "Dipesan",
       "dayTimeOff": "Libur",
       "dayClosed": "Tutup",
-      "dayNotSet": "Belum diatur"
+      "dayNotSet": "Belum diatur",
+      "statusUnavailable": "Saat ini tidak tersedia",
+      "statusUnavailableSub": "Helper ini sedang tidak menerima pekerjaan baru"
     },
     "faq": {
       "title": "Pertanyaan yang Sering Diajukan"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} telah kembali online.",
       "connectLiveCta": "Hubungkan ke {{name}} secara langsung",
       "connectedLiveToast": "Terhubung. Pesan Anda berikutnya akan dikirim ke {{name}} secara langsung.",
-      "escalationPanelAria": "Opsi eskalasi dukungan"
+      "escalationPanelAria": "Opsi eskalasi dukungan",
+      "helperOfflinePlain": "Luring. Tinggalkan pesan",
+      "oxsteedSupportPlain": "Dukungan OxSteed",
+      "rateCurrencyNotRecorded": "Mata uang tidak tercatat untuk tarif ini. Konfirmasikan dengan helper."
     },
     "messenger": {
       "agreementOpenRecords": "Buka perjanjian kerja yang ditandatangani untuk pekerjaan ini",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "Setujui perjanjian yang diperlukan sebelum menjadwalkan.",
       "agreementRequiredScheduleNamed": "Setujui \"{{title}}\" sebelum menjadwalkan.",
       "bookingCustomerCounterAction": "Terima untuk mengonfirmasi waktu ini, atau tolak dengan catatan opsional.",
-      "bookingVerifyToRespond": "Verifikasi untuk menanggapi"
+      "bookingVerifyToRespond": "Verifikasi untuk menanggapi",
+      "bookingCancel": "Batalkan pemesanan",
+      "guestOfflinePlain": "{{name}} sedang luring saat ini. Tinggalkan pesan dan mereka akan membalas Anda.",
+      "creditPayRemainder": "Kredit mencakup {{credit}} dari {{total}}. {{remainder}} tersisa setelah Kredit.",
+      "creditPayRemainderCovered": "Kredit mencakup seluruh jumlah. Tidak ada sisa yang harus dibayar.",
+      "creditPayRemainderShortfall": "Pembayaran ini hanya menggunakan Kredit, jadi jika ada sisa, pembayaran tidak dapat diselesaikan seperti yang ditampilkan.",
+      "v2AssistantName": "Asisten {{name}}",
+      "v2AssistantGreeting": "Halo! Saya dapat menjawab pertanyaan tentang layanan, ketersediaan, dan harga {{name}}, atau meneruskan pesan Anda langsung kepada mereka.",
+      "v2HelperGreeting": "Halo! Tanyakan apa saja tentang pekerjaan ini, atau kirim foto masalahnya dan saya akan melihatnya.",
+      "v2AssistantFooter": "Anda sedang mengobrol dengan asisten {{name}}. {{name}} dapat membaca dan membalas di sini kapan saja.",
+      "v2ProtectionFooter": "Pesan dikirim ke {{name}} di OxSteed. Lakukan pembayaran tetap di OxSteed agar tetap terlindungi.",
+      "v2StatusOnline": "Online sekarang",
+      "v2StatusAssistant": "Asisten membalas langsung",
+      "v2StatusOffline": "Sedang luring",
+      "v2StatusMessage": "Kirim pesan",
+      "v2QuickAvailability": "Cek ketersediaan",
+      "v2QuickPricing": "Tanyakan harga",
+      "v2QuickQuote": "Minta penawaran",
+      "v2QuickPricingMessage": "Halo {{name}}, berapa kira-kira harga untuk pekerjaan ini?",
+      "v2QuickQuoteMessage": "Halo {{name}}, bisakah saya mendapatkan penawaran untuk pekerjaan ini?",
+      "v2QuickAvailabilityMessage": "Halo {{name}}, apakah Anda tersedia dalam waktu dekat? Jam berapa yang cocok untuk Anda?",
+      "v2Minimize": "Perkecil obrolan",
+      "v2Restore": "Pulihkan obrolan",
+      "v2OpenFullPage": "Buka halaman penuh",
+      "v2Verified": "ID terverifikasi",
+      "v2JobsDone": "{{count}} pekerjaan selesai",
+      "v2YearsOnOxsteed": "{{count}} tahun di OxSteed",
+      "v2JobCardAria": "Buka pemesanan: {{title}}",
+      "v2MoreActions": "Tindakan lainnya",
+      "v2ToolQuote": "Penawaran",
+      "v2ToolSchedule": "Jadwal",
+      "v2ToolAgreement": "Perjanjian",
+      "v2ToolPayment": "Pembayaran",
+      "v2ToolProof": "Bukti pembayaran",
+      "v2ToolContact": "Kontak"
+    },
+    "skillsTitle": "Keahlian",
+    "licensesTitle": "Lisensi & asuransi",
+    "insuranceTitle": "Asuransi",
+    "licenseExpires": "Berakhir {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "Tentang",
+        "services": "Layanan",
+        "availability": "Ketersediaan",
+        "location": "Lokasi",
+        "gallery": "Foto",
+        "trust": "Kepercayaan",
+        "skills": "Keahlian",
+        "reviews": "Ulasan",
+        "reliability": "Keandalan",
+        "faqs": "FAQ",
+        "policies": "Kebijakan"
+      },
+      "about": {
+        "emptySummary": "Belum ada bio",
+        "emptyBody": "{{name}} belum menambahkan perkenalan. Tanyakan tentang pengalaman dan pekerjaan sebelumnya sebelum Anda memesan.",
+        "askExperience": "Tanyakan pengalaman"
+      },
+      "services": {
+        "none": "0 terdaftar",
+        "summary_one": "{{count}} layanan, mulai dari {{price}}",
+        "summary_other": "{{count}} layanan, mulai dari {{price}}",
+        "count_one": "{{count}} layanan",
+        "count_other": "{{count}} layanan",
+        "emptyTitle": "Belum ada layanan terdaftar",
+        "emptyBody": "Kirim pesan ke {{name}} untuk menanyakan apa yang bisa mereka lakukan dan dapatkan penawaran sebelum Anda memesan."
+      },
+      "availability": {
+        "notAvailable": "Tidak tersedia saat ini"
+      },
+      "location": {
+        "notListed": "Tidak terdaftar"
+      },
+      "gallery": {
+        "none": "Belum ada foto",
+        "count_one": "{{count}} foto",
+        "count_other": "{{count}} foto",
+        "emptyTitle": "Belum ada foto",
+        "emptyBody": "Minta {{name}} untuk membagikan foto pekerjaan terbaru."
+      },
+      "trust": {
+        "idVerified": "ID terverifikasi",
+        "idNotVerified": "ID belum terverifikasi",
+        "licensed": "Berlisensi",
+        "insured": "Berasuransi",
+        "idVerifiedBody": "ID pemerintah diperiksa oleh OxSteed.",
+        "idNotVerifiedBody": "Helper ini belum memverifikasi identitas mereka.",
+        "noLicenses": "Tidak ada lisensi yang terdaftar di profil ini.",
+        "noInsurance": "Tidak ada asuransi yang terdaftar di profil ini."
+      },
+      "skills": {
+        "none": "Tidak ada keahlian terdaftar",
+        "count_one": "{{count}} keahlian",
+        "count_other": "{{count}} keahlian",
+        "emptyTitle": "Belum ada keahlian terdaftar",
+        "emptyBody": "Tanyakan kepada {{name}} apa keahlian khusus mereka."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} dari {{count}} ulasan",
+        "summary_other": "{{rating}} dari {{count}} ulasan",
+        "emptyTitle": "Belum ada ulasan",
+        "emptyBody": "Ulasan muncul setelah pekerjaan OxSteed selesai, jadi helper baru mulai tanpa peringkat."
+      },
+      "reliability": {
+        "none": "Belum ada riwayat pemesanan",
+        "emptyTitle": "Belum ada riwayat pemesanan",
+        "emptyBody": "Pekerjaan yang selesai, pembatalan, dan riwayat balasan akan muncul di sini setelah helper ini mulai menerima pekerjaan."
+      },
+      "faqs": {
+        "none": "Belum ada pertanyaan yang dijawab",
+        "count": "{{count}} dijawab",
+        "emptyTitle": "Belum ada pertanyaan yang dijawab",
+        "emptyBody": "Kirim pesan ke {{name}} dengan pertanyaan Anda dan jawabannya mungkin muncul di sini."
+      },
+      "policies": {
+        "count_one": "{{count}} kebijakan",
+        "count_other": "{{count}} kebijakan"
+      },
+      "stats": {
+        "response": "Respons umum",
+        "replyRate": "Tingkat balasan {{rate}}%",
+        "radius": "Radius layanan"
+      },
+      "hero": {
+        "newHelperTagline": "Helper baru di OxSteed. Profil masih dilengkapi."
+      },
+      "rail": {
+        "contactForPricing": "Hubungi untuk harga",
+        "askForQuote": "Minta penawaran",
+        "identityPending": "Identitas belum terverifikasi",
+        "servesWithin": "Melayani dalam radius {{radius}} dari {{place}}",
+        "servesWithinNoPlace": "Melayani dalam radius {{radius}}",
+        "otherWayTitle": "Perlu cara lain untuk menyelesaikannya?",
+        "otherWayBody": "Jelaskan pekerjaan sekali dan biarkan helper mendatangi Anda, atau posting sebagai pekerjaan terbuka."
+      },
+      "report": {
+        "footerLink": "Ada yang salah dengan profil ini? Laporkan profil ini"
+      },
+      "nav": {
+        "aria": "Bagian profil"
+      }
     }
   },
   "disputes": {

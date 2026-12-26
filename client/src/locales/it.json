@@ -9446,7 +9446,8 @@
       "testSentToast": "Notifica di prova inviata: Fai attenzione!",
       "deniedToast": "Autorizzazione negata. Consenta notifiche nelle impostazioni del browser.",
       "setupHelp": "Un amministratore devi configurare il push del browser sul server prima che questo browser possa essere abilitato.",
-      "checkAgain": "Controlla di nuovo"
+      "checkAgain": "Controlla di nuovo",
+      "iosInstallRequired": "Su iPhone, le notifiche push del browser funzionano solo dall'app installata. Aggiungi prima OxSteed alla schermata Home, poi attiva le push qui."
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "Interruttori principali",
         "description": "Attiva o disattiva un intero canale. Questi hanno la precedenza sui singoli interruttori qui sotto."
+      },
+      "sms": {
+        "label": "Messaggi di testo",
+        "description": "Avvisi SMS inviati al tuo telefono."
+      },
+      "restaurant": {
+        "label": "Avvisi ristorante",
+        "description": "Avvisi su timbrature, temperature e report programmati per i ristoranti che gestisci."
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "Notifiche push",
       "push_notificationsDesc": "Tutti gli avvisi push su ogni dispositivo (app e browser).",
       "sms_notifications": "Notifiche SMS",
-      "sms_notificationsDesc": "Messaggi di testo al tuo numero di telefono verificato."
+      "sms_notificationsDesc": "Messaggi di testo al tuo numero di telefono verificato.",
+      "in_app_staff_time_entry_system_closed": "Timbrature dimenticate chiuse automaticamente",
+      "in_app_staff_time_entry_missing_punch": "Timbrature mancanti per i turni programmati",
+      "in_app_staff_time_entry_closeout_failed": "Errori nella chiusura automatica delle timbrature",
+      "in_app_restaurant_temperature_breach": "Avvisi di superamento della temperatura",
+      "in_app_restaurant_scheduled_report": "Report ristorante programmati",
+      "in_app_restaurant_erasure_requested": "Cancellazione richiesta",
+      "in_app_restaurant_erasure_decided": "Cancellazione decisa",
+      "in_app_restaurant_erasure_completed": "Cancellazione completata",
+      "in_app_notifications": "Notifiche in-app",
+      "in_app_notificationsDesc": "Disattiva tutte le notifiche in-app. Le push e le email non sono interessate.",
+      "in_app_media_creator_update": "Aggiornamenti per creatori di contenuti",
+      "in_app_media_creator_updateDesc": "Aggiornamenti sui tuoi contenuti da creatore",
+      "sms_support_replies": "Messaggi di risposta del supporto",
+      "sms_support_repliesDesc": "Messaggi di testo quando il supporto risponde alla tua richiesta"
     },
     "quietHours": {
       "title": "Ore silenziose",
@@ -9511,6 +9534,172 @@
       "saved": "Ore silenziose aggiornate",
       "failedLoad": "Impossibile caricare le impostazioni delle ore silenziose",
       "failedSave": "Impossibile salvare le impostazioni delle ore silenziose"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "Nuova attività assegnata",
+        "body": "{{taskTitle}} presso {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "Nuova formazione assegnata",
+        "body": "{{moduleTitle}} presso {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "Ricertificazione della formazione in scadenza",
+        "body": "La tua certificazione per {{moduleTitle}} è scaduta. Completa di nuovo la formazione."
+      },
+      "crew_shift_published": {
+        "title": "Nuovo turno pubblicato",
+        "body": "{{shiftLabel}} · {{startsAt}} presso {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "Il tuo turno è cambiato",
+        "body": "{{shiftLabel}} · {{startsAt}} presso {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "Turno annullato",
+        "body": "{{shiftLabel}} · {{startsAt}} presso {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "Annuncio da {{restaurantName}}",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "Attività completata",
+        "body": "{{taskTitle}} presso {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "Formazione completata",
+        "body": "{{moduleTitle}} è stato completato"
+      },
+      "member_invite": {
+        "title": "Sei stato invitato a unirti a {{businessName}}",
+        "body": "Sei stato invitato a unirti a \"{{businessName}}\" come {{role}}."
+      },
+      "member_invite_resent": {
+        "title": "Invito reinviato da {{businessName}}",
+        "body": "Il tuo invito a unirti a \"{{businessName}}\" come {{role}} è stato reinviato."
+      },
+      "member_invite_withdrawn": {
+        "title": "Invito ritirato da {{businessName}}",
+        "body": "Il tuo invito a unirti a \"{{businessName}}\" come {{role}} è stato ritirato prima che lo accettassi."
+      },
+      "member_removed": {
+        "title": "Rimosso da {{businessName}}",
+        "body": "Sei stato rimosso come {{role}} da \"{{businessName}}\"."
+      },
+      "member_role_changed": {
+        "title": "Accesso modificato presso {{businessName}}",
+        "body": "Il tuo ruolo o le tue autorizzazioni presso \"{{businessName}}\" sono cambiati. Il tuo ruolo ora è {{role}}."
+      },
+      "membership_expiring": {
+        "title": "L'accesso a {{businessName}} termina presto",
+        "body": "Il tuo accesso a \"{{businessName}}\" come {{role}} termina il {{expiresAt}}."
+      },
+      "member_rehired": {
+        "title": "Bentornato in {{businessName}}",
+        "body": "Sei stato riassunto presso \"{{businessName}}\" come {{role}}."
+      },
+      "career_hired": {
+        "title": "Sei stato assunto presso {{businessName}}",
+        "body": "La tua candidatura per {{openingTitle}} è ora assunta come {{role}}."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "Attività approvata",
+          "body": "{{taskTitle}} presso {{restaurantName}} è stata approvata"
+        },
+        "rejected": {
+          "title": "Attività rimandata indietro",
+          "body": "{{taskTitle}} presso {{restaurantName}} richiede altro lavoro"
+        }
+      },
+      "roles": {
+        "owner": "proprietario",
+        "manager": "responsabile",
+        "representative": "rappresentante",
+        "employee": "dipendente",
+        "support_agent": "agente di supporto"
+      }
+    },
+    "emailPrefs": {
+      "title": "Preferenze email",
+      "description": "Scegli quali email ricevere. Le email relative all'account e alla sicurezza vengono sempre inviate.",
+      "unsubscribedTitle": "Hai annullato l'iscrizione a tutte le email",
+      "unsubscribedBody": "Non riceverai email facoltative. Salvare le altre preferenze non ti reiscriverà.",
+      "resubscribe": "Iscriviti di nuovo a tutte le email",
+      "resubscribedToast": "Ti sei iscritto di nuovo a tutte le email",
+      "subscribedTitle": "Ricevi email facoltative",
+      "subscribedBody": "Annullare l'iscrizione interrompe tutte le email facoltative. Le email relative all'account e alla sicurezza vengono comunque inviate.",
+      "unsubscribeAll": "Annulla l'iscrizione a tutte le email",
+      "unsubscribedToast": "Hai annullato l'iscrizione a tutte le email",
+      "failedLoad": "Impossibile caricare le preferenze email",
+      "failedAction": "Non ha funzionato. Riprova.",
+      "savedToast": "Preferenze email salvate.",
+      "marketingTitle": "Email di marketing",
+      "marketingBody": "Offerte, nuove funzionalità e novità da OxSteed. Le email transazionali relative alle tue prenotazioni e ai pagamenti non sono interessate.",
+      "frequencyTitle": "Frequenza email",
+      "frequencyBody": "Con quale frequenza arrivano le email di riepilogo. Le email di prenotazione e pagamento arrivano sempre subito.",
+      "frequency": {
+        "real-time": "Man mano che accadono",
+        "daily": "Giornaliera",
+        "weekly": "Settimanale",
+        "off": "Disattivata"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "Lavori e prenotazioni",
+        "description": "Lavori prenotati, offerte, turni e orari."
+      },
+      "payments": {
+        "label": "Pagamenti e accrediti",
+        "description": "Denaro in entrata e in uscita, rimborsi e abbonamenti."
+      },
+      "orders": {
+        "label": "Ordini e consegna",
+        "description": "Ordini di cibo, consegne e promemoria del carrello."
+      },
+      "appointments": {
+        "label": "Appuntamenti",
+        "description": "Conferme e promemoria degli appuntamenti."
+      },
+      "messages": {
+        "label": "Messaggi",
+        "description": "Messaggi di chat."
+      },
+      "media": {
+        "label": "Media",
+        "description": "Post, follower e aggiornamenti dei creatori."
+      },
+      "restaurant": {
+        "label": "Ristorante",
+        "description": "Operazioni e avvisi del ristorante."
+      },
+      "credit": {
+        "label": "Credito e conformità",
+        "description": "Identità creditizia, sanzioni e avvisi di applicazione."
+      },
+      "support": {
+        "label": "Supporto e controversie",
+        "description": "Ticket di supporto, controversie, recensioni e garanzie."
+      },
+      "account": {
+        "label": "Account",
+        "description": "Modifiche all'account, verifiche e abbonamento."
+      },
+      "other": {
+        "label": "Altro",
+        "description": "Tutto il resto."
+      }
+    },
+    "typeOptOuts": {
+      "title": "Tipi di notifica",
+      "description": "Disattiva tipi specifici di notifiche. Tutto ciò che lasci attivo resta attivo.",
+      "inApp": "In-app",
+      "push": "Push",
+      "email": "Email",
+      "failedLoad": "Impossibile caricare i tipi di notifica"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "Prenotato",
       "dayTimeOff": "Ferie",
       "dayClosed": "Chiuso",
-      "dayNotSet": "Non impostato"
+      "dayNotSet": "Non impostato",
+      "statusUnavailable": "Attualmente non disponibile",
+      "statusUnavailableSub": "Questo professionista ha sospeso i nuovi lavori"
     },
     "faq": {
       "title": "Domande frequenti"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} è di nuovo online.",
       "connectLiveCta": "Si colleghi con {{name}} in diretta",
       "connectedLiveToast": "Collegamento effettuato. Il tuo prossimo messaggio sarà inviato a {{name}} in diretta.",
-      "escalationPanelAria": "Opzioni di escalation del supporto"
+      "escalationPanelAria": "Opzioni di escalation del supporto",
+      "helperOfflinePlain": "Offline. Lascia un messaggio",
+      "oxsteedSupportPlain": "Supporto OxSteed",
+      "rateCurrencyNotRecorded": "Valuta non registrata per questa tariffa. Confermala con il professionista."
     },
     "messenger": {
       "agreementOpenRecords": "Apri l'accordo di lavoro firmato per questo lavoro",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "Accetta l'accordo richiesto prima di programmare.",
       "agreementRequiredScheduleNamed": "Accetta \"{{title}}\" prima di programmare.",
       "bookingCustomerCounterAction": "Accetta per confermare questo orario, oppure rifiuti con una nota facoltativa.",
-      "bookingVerifyToRespond": "Verifica per rispondere"
+      "bookingVerifyToRespond": "Verifica per rispondere",
+      "bookingCancel": "Annulla prenotazione",
+      "guestOfflinePlain": "{{name}} è offline al momento. Lascia un messaggio e ti risponderà.",
+      "creditPayRemainder": "Il credito copre {{credit}} di {{total}}. Restano {{remainder}} dopo il credito.",
+      "creditPayRemainderCovered": "Il credito copre l'intero importo. Non resta nulla da pagare.",
+      "creditPayRemainderShortfall": "Questo pagamento usa solo il credito, quindi un importo residuo significa che non può essere completato come mostrato.",
+      "v2AssistantName": "Assistente di {{name}}",
+      "v2AssistantGreeting": "Ciao! Posso rispondere a domande sui servizi, la disponibilità e i prezzi di {{name}}, oppure inoltrargli direttamente il tuo messaggio.",
+      "v2HelperGreeting": "Ciao! Chiedimi pure qualsiasi cosa sul lavoro, oppure inviami una foto del problema e darò un'occhiata.",
+      "v2AssistantFooter": "Stai chattando con l'assistente di {{name}}. {{name}} può leggere e rispondere qui in qualsiasi momento.",
+      "v2ProtectionFooter": "I messaggi vanno a {{name}} su OxSteed. Mantieni il pagamento su OxSteed per restare protetto.",
+      "v2StatusOnline": "Online ora",
+      "v2StatusAssistant": "L'assistente risponde subito",
+      "v2StatusOffline": "Offline al momento",
+      "v2StatusMessage": "Invia un messaggio",
+      "v2QuickAvailability": "Controlla disponibilità",
+      "v2QuickPricing": "Chiedi i prezzi",
+      "v2QuickQuote": "Richiedi un preventivo",
+      "v2QuickPricingMessage": "Ciao {{name}}, quanto costerebbe questo lavoro?",
+      "v2QuickQuoteMessage": "Ciao {{name}}, potrei avere un preventivo per questo lavoro?",
+      "v2QuickAvailabilityMessage": "Ciao {{name}}, sei disponibile a breve? Quali orari ti vanno bene?",
+      "v2Minimize": "Riduci la chat",
+      "v2Restore": "Ripristina la chat",
+      "v2OpenFullPage": "Apri pagina intera",
+      "v2Verified": "Identità verificata",
+      "v2JobsDone": "{{count}} lavori completati",
+      "v2YearsOnOxsteed": "{{count}} anni su OxSteed",
+      "v2JobCardAria": "Apri prenotazione: {{title}}",
+      "v2MoreActions": "Altre azioni",
+      "v2ToolQuote": "Preventivo",
+      "v2ToolSchedule": "Programma",
+      "v2ToolAgreement": "Accordo",
+      "v2ToolPayment": "Pagamento",
+      "v2ToolProof": "Prova di pagamento",
+      "v2ToolContact": "Contatto"
+    },
+    "skillsTitle": "Competenze",
+    "licensesTitle": "Licenze e assicurazione",
+    "insuranceTitle": "Assicurazione",
+    "licenseExpires": "Scade il {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "Chi sono",
+        "services": "Servizi",
+        "availability": "Disponibilità",
+        "location": "Posizione",
+        "gallery": "Foto",
+        "trust": "Fiducia",
+        "skills": "Competenze",
+        "reviews": "Recensioni",
+        "reliability": "Affidabilità",
+        "faqs": "Domande frequenti",
+        "policies": "Politiche"
+      },
+      "about": {
+        "emptySummary": "Ancora nessuna biografia",
+        "emptyBody": "{{name}} non ha ancora aggiunto una presentazione. Chiedi informazioni su esperienza e lavori precedenti prima di prenotare.",
+        "askExperience": "Chiedi dell'esperienza"
+      },
+      "services": {
+        "none": "0 elencati",
+        "summary_one": "{{count}} servizio, da {{price}}",
+        "summary_other": "{{count}} servizi, da {{price}}",
+        "count_one": "{{count}} servizio",
+        "count_other": "{{count}} servizi",
+        "emptyTitle": "Ancora nessun servizio elencato",
+        "emptyBody": "Invia un messaggio a {{name}} per chiedere cosa può fare e ottenere un preventivo prima di prenotare."
+      },
+      "availability": {
+        "notAvailable": "Non disponibile al momento"
+      },
+      "location": {
+        "notListed": "Non indicato"
+      },
+      "gallery": {
+        "none": "Ancora nessuna foto",
+        "count_one": "{{count}} foto",
+        "count_other": "{{count}} foto",
+        "emptyTitle": "Ancora nessuna foto",
+        "emptyBody": "Chiedi a {{name}} di condividere foto di lavori recenti."
+      },
+      "trust": {
+        "idVerified": "Identità verificata",
+        "idNotVerified": "Identità non ancora verificata",
+        "licensed": "Con licenza",
+        "insured": "Assicurato",
+        "idVerifiedBody": "Documento d'identità ufficiale verificato da OxSteed.",
+        "idNotVerifiedBody": "Questo professionista non ha ancora verificato la propria identità.",
+        "noLicenses": "Nessuna licenza elencata in questo profilo.",
+        "noInsurance": "Nessuna assicurazione elencata in questo profilo."
+      },
+      "skills": {
+        "none": "Nessuna competenza elencata",
+        "count_one": "{{count}} competenza",
+        "count_other": "{{count}} competenze",
+        "emptyTitle": "Ancora nessuna competenza elencata",
+        "emptyBody": "Chiedi a {{name}} in cosa è specializzato."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} da {{count}} recensione",
+        "summary_other": "{{rating}} da {{count}} recensioni",
+        "emptyTitle": "Ancora nessuna recensione",
+        "emptyBody": "Le recensioni compaiono dopo lavori OxSteed completati, quindi i nuovi professionisti iniziano senza valutazione."
+      },
+      "reliability": {
+        "none": "Ancora nessuno storico di prenotazioni",
+        "emptyTitle": "Ancora nessuno storico di prenotazioni",
+        "emptyBody": "Lavori completati, cancellazioni e storico delle risposte compariranno qui una volta che questo professionista inizierà a lavorare."
+      },
+      "faqs": {
+        "none": "Nessuna domanda con risposta",
+        "count": "{{count}} con risposta",
+        "emptyTitle": "Ancora nessuna domanda con risposta",
+        "emptyBody": "Invia un messaggio a {{name}} con la tua domanda e la risposta potrebbe comparire qui."
+      },
+      "policies": {
+        "count_one": "{{count}} politica",
+        "count_other": "{{count}} politiche"
+      },
+      "stats": {
+        "response": "Risposta tipica",
+        "replyRate": "{{rate}}% di tasso di risposta",
+        "radius": "Raggio di servizio"
+      },
+      "hero": {
+        "newHelperTagline": "Nuovo professionista su OxSteed. Profilo ancora in fase di completamento."
+      },
+      "rail": {
+        "contactForPricing": "Contatta per i prezzi",
+        "askForQuote": "Richiedi un preventivo",
+        "identityPending": "Identità non ancora verificata",
+        "servesWithin": "Opera entro {{radius}} da {{place}}",
+        "servesWithinNoPlace": "Opera entro {{radius}}",
+        "otherWayTitle": "Ti serve in un altro modo?",
+        "otherWayBody": "Descrivi il lavoro una sola volta e lascia che i professionisti vengano da te, oppure pubblicalo come lavoro aperto."
+      },
+      "report": {
+        "footerLink": "Qualcosa non va in questo profilo? Segnala questo profilo"
+      },
+      "nav": {
+        "aria": "Sezioni del profilo"
+      }
     }
   },
   "disputes": {

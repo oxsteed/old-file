@@ -9446,7 +9446,8 @@
       "testSentToast": "Тестовое уведомление отправлено - следите!",
       "deniedToast": "Разрешение отклонено. Разрешите уведомления в настройках браузера.",
       "setupHelp": "Администратор должен настроить push браузера на сервере, прежде чем этот браузер можно будет включить.",
-      "checkAgain": "Проверить снова"
+      "checkAgain": "Проверить снова",
+      "iosInstallRequired": "На iPhone push-уведомления браузера работают только из установленного приложения. Сначала добавьте OxSteed на главный экран, затем включите push здесь."
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "Главные переключатели",
         "description": "Включайте или выключайте канал целиком. Эти настройки имеют приоритет над отдельными переключателями ниже."
+      },
+      "sms": {
+        "label": "Текстовые сообщения",
+        "description": "SMS-оповещения, отправляемые на ваш телефон."
+      },
+      "restaurant": {
+        "label": "Оповещения ресторана",
+        "description": "Оповещения об учёте времени, температуре и запланированных отчётах для ресторанов, которыми вы управляете."
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "Push-уведомления",
       "push_notificationsDesc": "Все push-уведомления на каждом устройстве (приложение и браузер).",
       "sms_notifications": "SMS-уведомления",
-      "sms_notificationsDesc": "Текстовые сообщения на ваш подтверждённый номер телефона."
+      "sms_notificationsDesc": "Текстовые сообщения на ваш подтверждённый номер телефона.",
+      "in_app_staff_time_entry_system_closed": "Забытые отметки закрыты автоматически",
+      "in_app_staff_time_entry_missing_punch": "Отсутствующие отметки для запланированных смен",
+      "in_app_staff_time_entry_closeout_failed": "Сбои автоматического закрытия отметок",
+      "in_app_restaurant_temperature_breach": "Оповещения о нарушении температуры",
+      "in_app_restaurant_scheduled_report": "Запланированные отчёты ресторана",
+      "in_app_restaurant_erasure_requested": "Запрошено удаление данных",
+      "in_app_restaurant_erasure_decided": "Решение по удалению данных принято",
+      "in_app_restaurant_erasure_completed": "Удаление данных завершено",
+      "in_app_notifications": "Уведомления в приложении",
+      "in_app_notificationsDesc": "Отключить все уведомления в приложении. Push и email не затрагиваются.",
+      "in_app_media_creator_update": "Обновления авторов медиа",
+      "in_app_media_creator_updateDesc": "Обновления о вашем контенте автора медиа",
+      "sms_support_replies": "Ответы поддержки по SMS",
+      "sms_support_repliesDesc": "Текстовые сообщения, когда поддержка отвечает на ваш запрос"
     },
     "quietHours": {
       "title": "Тихие часы",
@@ -9511,6 +9534,172 @@
       "saved": "Тихие часы обновлены",
       "failedLoad": "Не удалось загрузить настройки тихих часов",
       "failedSave": "Не удалось сохранить настройки тихих часов"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "Назначена новая задача",
+        "body": "{{taskTitle}} в {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "Назначено новое обучение",
+        "body": "{{moduleTitle}} в {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "Требуется повторная сертификация",
+        "body": "Срок действия вашего сертификата по {{moduleTitle}} истёк. Пожалуйста, пройдите обучение заново."
+      },
+      "crew_shift_published": {
+        "title": "Опубликована новая смена",
+        "body": "{{shiftLabel}} · {{startsAt}} в {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "Ваша смена изменилась",
+        "body": "{{shiftLabel}} · {{startsAt}} в {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "Смена отменена",
+        "body": "{{shiftLabel}} · {{startsAt}} в {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "Объявление от {{restaurantName}}",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "Задача выполнена",
+        "body": "{{taskTitle}} в {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "Обучение завершено",
+        "body": "{{moduleTitle}} завершено"
+      },
+      "member_invite": {
+        "title": "Вас пригласили присоединиться к {{businessName}}",
+        "body": "Вас пригласили присоединиться к \"{{businessName}}\" в роли {{role}}."
+      },
+      "member_invite_resent": {
+        "title": "Приглашение от {{businessName}} отправлено повторно",
+        "body": "Ваше приглашение присоединиться к \"{{businessName}}\" в роли {{role}} отправлено повторно."
+      },
+      "member_invite_withdrawn": {
+        "title": "Приглашение отозвано: {{businessName}}",
+        "body": "Ваше приглашение присоединиться к \"{{businessName}}\" в роли {{role}} было отозвано до того, как вы его приняли."
+      },
+      "member_removed": {
+        "title": "Удалены из {{businessName}}",
+        "body": "Вы были удалены из \"{{businessName}}\" из роли {{role}}."
+      },
+      "member_role_changed": {
+        "title": "Доступ изменён в {{businessName}}",
+        "body": "Ваша роль или разрешения в \"{{businessName}}\" изменились. Теперь ваша роль: {{role}}."
+      },
+      "membership_expiring": {
+        "title": "Доступ к {{businessName}} скоро закончится",
+        "body": "Ваш доступ к \"{{businessName}}\" в роли {{role}} заканчивается {{expiresAt}}."
+      },
+      "member_rehired": {
+        "title": "С возвращением в {{businessName}}",
+        "body": "Вы снова приняты на работу в \"{{businessName}}\" в роли {{role}}."
+      },
+      "career_hired": {
+        "title": "Вы приняты на работу в {{businessName}}",
+        "body": "Ваша заявка на {{openingTitle}} одобрена: вы приняты в роли {{role}}."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "Задача одобрена",
+          "body": "{{taskTitle}} в {{restaurantName}} одобрена"
+        },
+        "rejected": {
+          "title": "Задача возвращена на доработку",
+          "body": "{{taskTitle}} в {{restaurantName}} требует доработки"
+        }
+      },
+      "roles": {
+        "owner": "владелец",
+        "manager": "менеджер",
+        "representative": "представитель",
+        "employee": "сотрудник",
+        "support_agent": "агент поддержки"
+      }
+    },
+    "emailPrefs": {
+      "title": "Настройки email",
+      "description": "Выберите, какие письма вы получаете. Письма об аккаунте и безопасности отправляются всегда.",
+      "unsubscribedTitle": "Вы отписались от всех писем",
+      "unsubscribedBody": "Вы не будете получать необязательные письма. Сохранение других настроек не подпишет вас снова.",
+      "resubscribe": "Подписаться на все письма снова",
+      "resubscribedToast": "Вы снова подписаны на все письма",
+      "subscribedTitle": "Вы получаете необязательные письма",
+      "subscribedBody": "Отписка прекращает все необязательные письма. Письма об аккаунте и безопасности по-прежнему отправляются.",
+      "unsubscribeAll": "Отписаться от всех писем",
+      "unsubscribedToast": "Вы отписаны от всех писем",
+      "failedLoad": "Не удалось загрузить настройки email",
+      "failedAction": "Не получилось. Пожалуйста, попробуйте снова.",
+      "savedToast": "Настройки email сохранены.",
+      "marketingTitle": "Маркетинговые письма",
+      "marketingBody": "Предложения, новые функции и новости от OxSteed. Транзакционные письма о ваших бронированиях и платежах не затрагиваются.",
+      "frequencyTitle": "Частота писем",
+      "frequencyBody": "Как часто приходят сводные письма. Письма о бронированиях и платежах всегда приходят сразу.",
+      "frequency": {
+        "real-time": "По мере поступления",
+        "daily": "Ежедневно",
+        "weekly": "Еженедельно",
+        "off": "Выкл."
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "Работа и бронирования",
+        "description": "Заказанная работа, ставки, смены и расписания."
+      },
+      "payments": {
+        "label": "Платежи и выплаты",
+        "description": "Поступления и списания денег, возвраты и подписки."
+      },
+      "orders": {
+        "label": "Заказы и доставка",
+        "description": "Заказы еды, доставки и напоминания о корзине."
+      },
+      "appointments": {
+        "label": "Встречи",
+        "description": "Подтверждения встреч и напоминания."
+      },
+      "messages": {
+        "label": "Сообщения",
+        "description": "Сообщения чата."
+      },
+      "media": {
+        "label": "Медиа",
+        "description": "Публикации, подписки и обновления авторов."
+      },
+      "restaurant": {
+        "label": "Ресторан",
+        "description": "Работа ресторана и оповещения."
+      },
+      "credit": {
+        "label": "Кредит и соответствие",
+        "description": "Кредитная идентификация, санкции и уведомления о принудительных мерах."
+      },
+      "support": {
+        "label": "Поддержка и споры",
+        "description": "Обращения в поддержку, споры, отзывы и гарантии."
+      },
+      "account": {
+        "label": "Аккаунт",
+        "description": "Изменения аккаунта, проверки и членство."
+      },
+      "other": {
+        "label": "Прочее",
+        "description": "Всё остальное."
+      }
+    },
+    "typeOptOuts": {
+      "title": "Типы уведомлений",
+      "description": "Отключите отдельные виды уведомлений. Всё, что вы оставите включённым, останется включённым.",
+      "inApp": "В приложении",
+      "push": "Push",
+      "email": "Email",
+      "failedLoad": "Не удалось загрузить типы уведомлений"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "Занято",
       "dayTimeOff": "Выходной",
       "dayClosed": "Закрыто",
-      "dayNotSet": "Не задано"
+      "dayNotSet": "Не задано",
+      "statusUnavailable": "Сейчас недоступен",
+      "statusUnavailableSub": "Этот исполнитель временно не берёт новые заказы"
     },
     "faq": {
       "title": "Часто задаваемые вопросы"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} снова в сети.",
       "connectLiveCta": "Связаться с {{name}} вживую",
       "connectedLiveToast": "Соединено. Ваше следующее сообщение уйдёт {{name}} вживую.",
-      "escalationPanelAria": "Варианты обращения в поддержку"
+      "escalationPanelAria": "Варианты обращения в поддержку",
+      "helperOfflinePlain": "Не в сети. Оставьте сообщение",
+      "oxsteedSupportPlain": "Поддержка OxSteed",
+      "rateCurrencyNotRecorded": "Валюта для этой ставки не указана. Уточните её у исполнителя."
     },
     "messenger": {
       "agreementOpenRecords": "Открыть подписанный договор подряда по этому заказу",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "Примите требуемое соглашение перед планированием.",
       "agreementRequiredScheduleNamed": "Примите «{{title}}» перед планированием.",
       "bookingCustomerCounterAction": "Примите, чтобы подтвердить это время, или отклоните с необязательной заметкой.",
-      "bookingVerifyToRespond": "Подтвердите, чтобы ответить"
+      "bookingVerifyToRespond": "Подтвердите, чтобы ответить",
+      "bookingCancel": "Отменить бронирование",
+      "guestOfflinePlain": "{{name}} сейчас не в сети. Оставьте сообщение, и вам ответят позже.",
+      "creditPayRemainder": "Credit покрывает {{credit}} из {{total}}. К доплате после Credit останется {{remainder}}.",
+      "creditPayRemainderCovered": "Credit покрывает всю сумму. Доплачивать ничего не нужно.",
+      "creditPayRemainderShortfall": "Этот платёж выполняется только через Credit, поэтому при остатке к доплате он не может быть завершён в таком виде.",
+      "v2AssistantName": "Ассистент {{name}}",
+      "v2AssistantGreeting": "Здравствуйте! Я могу ответить на вопросы об услугах, доступности и ценах {{name}}, а также передать ваше сообщение напрямую.",
+      "v2HelperGreeting": "Здравствуйте! Спрашивайте что угодно о заказе или пришлите фото проблемы — я посмотрю.",
+      "v2AssistantFooter": "Вы общаетесь с ассистентом {{name}}. {{name}} может читать сообщения и отвечать здесь в любое время.",
+      "v2ProtectionFooter": "Сообщения получает {{name}} в OxSteed. Оплачивайте через OxSteed, чтобы оставаться под защитой.",
+      "v2StatusOnline": "Сейчас в сети",
+      "v2StatusAssistant": "Ассистент отвечает сразу",
+      "v2StatusOffline": "Сейчас не в сети",
+      "v2StatusMessage": "Отправить сообщение",
+      "v2QuickAvailability": "Уточнить доступность",
+      "v2QuickPricing": "Спросить о ценах",
+      "v2QuickQuote": "Запросить смету",
+      "v2QuickPricingMessage": "Здравствуйте, {{name}}! Сколько будет стоить эта работа?",
+      "v2QuickQuoteMessage": "Здравствуйте, {{name}}! Можете составить смету на эту работу?",
+      "v2QuickAvailabilityMessage": "Здравствуйте, {{name}}! Вы свободны в ближайшее время? Какое время вам подходит?",
+      "v2Minimize": "Свернуть чат",
+      "v2Restore": "Развернуть чат",
+      "v2OpenFullPage": "Открыть на отдельной странице",
+      "v2Verified": "Личность подтверждена",
+      "v2JobsDone": "Выполнено заказов: {{count}}",
+      "v2YearsOnOxsteed": "{{count}} г. на OxSteed",
+      "v2JobCardAria": "Открыть бронирование: {{title}}",
+      "v2MoreActions": "Ещё действия",
+      "v2ToolQuote": "Смета",
+      "v2ToolSchedule": "Расписание",
+      "v2ToolAgreement": "Договор",
+      "v2ToolPayment": "Оплата",
+      "v2ToolProof": "Подтверждение оплаты",
+      "v2ToolContact": "Контакт"
+    },
+    "skillsTitle": "Навыки",
+    "licensesTitle": "Лицензии и страхование",
+    "insuranceTitle": "Страхование",
+    "licenseExpires": "Срок действия до {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "О себе",
+        "services": "Услуги",
+        "availability": "Доступность",
+        "location": "Местоположение",
+        "gallery": "Фото",
+        "trust": "Доверие",
+        "skills": "Навыки",
+        "reviews": "Отзывы",
+        "reliability": "Надёжность",
+        "faqs": "Вопросы и ответы",
+        "policies": "Правила"
+      },
+      "about": {
+        "emptySummary": "О себе пока ничего не указано",
+        "emptyBody": "У {{name}} пока нет описания. Перед бронированием спросите об опыте и прошлых работах.",
+        "askExperience": "Спросить об опыте"
+      },
+      "services": {
+        "none": "Ничего не указано",
+        "summary_one": "{{count}} услуга, от {{price}}",
+        "summary_other": "{{count}} услуг, от {{price}}",
+        "count_one": "{{count}} услуга",
+        "count_other": "{{count}} услуг",
+        "emptyTitle": "Услуги пока не указаны",
+        "emptyBody": "Напишите {{name}}, чтобы узнать, какие работы выполняет исполнитель, и запросить смету перед бронированием."
+      },
+      "availability": {
+        "notAvailable": "Сейчас недоступен"
+      },
+      "location": {
+        "notListed": "Не указано"
+      },
+      "gallery": {
+        "none": "Фото пока нет",
+        "count_one": "{{count}} фото",
+        "count_other": "{{count}} фото",
+        "emptyTitle": "Фото пока нет",
+        "emptyBody": "Попросите {{name}} поделиться фотографиями недавних работ."
+      },
+      "trust": {
+        "idVerified": "Личность подтверждена",
+        "idNotVerified": "Личность пока не подтверждена",
+        "licensed": "Есть лицензия",
+        "insured": "Есть страховка",
+        "idVerifiedBody": "Документ, удостоверяющий личность, проверен OxSteed.",
+        "idNotVerifiedBody": "Этот исполнитель пока не подтвердил свою личность.",
+        "noLicenses": "В этом профиле лицензии не указаны.",
+        "noInsurance": "В этом профиле страховка не указана."
+      },
+      "skills": {
+        "none": "Навыки не указаны",
+        "count_one": "{{count}} навык",
+        "count_other": "{{count}} навыков",
+        "emptyTitle": "Навыки пока не указаны",
+        "emptyBody": "Уточните у {{name}} специализацию."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} на основе {{count}} отзыва",
+        "summary_other": "{{rating}} на основе {{count}} отзывов",
+        "emptyTitle": "Отзывов пока нет",
+        "emptyBody": "Отзывы появляются после завершённых заказов на OxSteed, поэтому у новых исполнителей рейтинга пока нет."
+      },
+      "reliability": {
+        "none": "Истории бронирований пока нет",
+        "emptyTitle": "Истории бронирований пока нет",
+        "emptyBody": "Завершённые заказы, отмены и история ответов появятся здесь, когда исполнитель начнёт брать заказы."
+      },
+      "faqs": {
+        "none": "Пока нет отвеченных вопросов",
+        "count": "Отвечено: {{count}}",
+        "emptyTitle": "Отвеченных вопросов пока нет",
+        "emptyBody": "Напишите {{name}} свой вопрос — ответ может появиться здесь."
+      },
+      "policies": {
+        "count_one": "{{count}} правило",
+        "count_other": "{{count}} правил"
+      },
+      "stats": {
+        "response": "Обычно отвечает",
+        "replyRate": "Отвечает на {{rate}}% сообщений",
+        "radius": "Радиус обслуживания"
+      },
+      "hero": {
+        "newHelperTagline": "Новый исполнитель на OxSteed. Профиль ещё заполняется."
+      },
+      "rail": {
+        "contactForPricing": "Уточнить цену",
+        "askForQuote": "Запросить смету",
+        "identityPending": "Личность пока не подтверждена",
+        "servesWithin": "Работает в радиусе {{radius}} от {{place}}",
+        "servesWithinNoPlace": "Работает в радиусе {{radius}}",
+        "otherWayTitle": "Нужно сделать по-другому?",
+        "otherWayBody": "Опишите задачу один раз, и исполнители сами откликнутся, или разместите её как открытый заказ."
+      },
+      "report": {
+        "footerLink": "Что-то не так с этим профилем? Пожаловаться на профиль"
+      },
+      "nav": {
+        "aria": "Разделы профиля"
+      }
     }
   },
   "disputes": {

@@ -9446,7 +9446,8 @@
       "testSentToast": "ٹیسٹ نوٹیفکیشن بھیج دی گئی - اس پر نظر رکھیں!",
       "deniedToast": "اجازت مسترد۔ اپنی براؤزر ترتیبات میں نوٹیفکیشنز کی اجازت دیں۔",
       "setupHelp": "اس براؤزر کے چالو ہونے سے پہلے ایڈمنسٹریٹر کو سرور پر براؤزر پش ترتیب دینا ہوگا۔",
-      "checkAgain": "دوبارہ چیک کریں"
+      "checkAgain": "دوبارہ چیک کریں",
+      "iosInstallRequired": "iPhone پر براؤزر پش صرف انسٹال شدہ ایپ سے کام کرتا ہے۔ پہلے OxSteed کو اپنی ہوم اسکرین میں شامل کریں، پھر یہاں پش آن کریں۔"
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "ماسٹر سوئچز",
         "description": "کسی پورے چینل کو آن یا آف کریں۔ یہ نیچے والے انفرادی ٹوگلز پر غالب آتے ہیں۔"
+      },
+      "sms": {
+        "label": "ٹیکسٹ پیغامات",
+        "description": "آپ کے فون پر بھیجے گئے SMS الرٹس۔"
+      },
+      "restaurant": {
+        "label": "ریستوران الرٹس",
+        "description": "آپ کے زیر انتظام ریستورانوں کے لیے ٹائم کیپنگ، درجہ حرارت، اور شیڈول شدہ رپورٹ الرٹس۔"
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "پش نوٹیفکیشنز",
       "push_notificationsDesc": "ہر ڈیوائس (ایپ اور براؤزر) پر تمام پش الرٹس۔",
       "sms_notifications": "ایس ایم ایس نوٹیفکیشنز",
-      "sms_notificationsDesc": "آپ کے تصدیق شدہ فون نمبر پر ٹیکسٹ پیغامات۔"
+      "sms_notificationsDesc": "آپ کے تصدیق شدہ فون نمبر پر ٹیکسٹ پیغامات۔",
+      "in_app_staff_time_entry_system_closed": "بھولی ہوئی پنچز خودکار طور پر بند ہو گئیں",
+      "in_app_staff_time_entry_missing_punch": "شیڈول شدہ شفٹوں کے لیے غائب پنچز",
+      "in_app_staff_time_entry_closeout_failed": "خودکار پنچ بندش کی ناکامیاں",
+      "in_app_restaurant_temperature_breach": "درجہ حرارت کی خلاف ورزی کے الرٹس",
+      "in_app_restaurant_scheduled_report": "شیڈول شدہ ریستوران رپورٹس",
+      "in_app_restaurant_erasure_requested": "مٹانے کی درخواست موصول ہوئی",
+      "in_app_restaurant_erasure_decided": "مٹانے کا فیصلہ ہو گیا",
+      "in_app_restaurant_erasure_completed": "مٹانا مکمل ہو گیا",
+      "in_app_notifications": "ایپ کے اندر نوٹیفکیشنز",
+      "in_app_notificationsDesc": "تمام ایپ کے اندر نوٹیفکیشنز بند کریں۔ پش اور ای میل متاثر نہیں ہوتے۔",
+      "in_app_media_creator_update": "میڈیا تخلیق کار اپڈیٹس",
+      "in_app_media_creator_updateDesc": "آپ کے میڈیا تخلیق کار مواد کے بارے میں اپڈیٹس",
+      "sms_support_replies": "سپورٹ جوابی ٹیکسٹس",
+      "sms_support_repliesDesc": "جب سپورٹ آپ کی درخواست کا جواب دے تو ٹیکسٹ پیغامات"
     },
     "quietHours": {
       "title": "خاموش اوقات",
@@ -9511,6 +9534,172 @@
       "saved": "خاموش اوقات اپ ڈیٹ ہو گئے",
       "failedLoad": "خاموش اوقات کی ترتیبات لوڈ نہیں ہو سکیں",
       "failedSave": "خاموش اوقات کی ترتیبات محفوظ نہیں ہو سکیں"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "نیا کام تفویض ہوا",
+        "body": "{{taskTitle}} — {{restaurantName}} میں"
+      },
+      "training_assigned": {
+        "title": "نئی تربیت تفویض ہوئی",
+        "body": "{{moduleTitle}} — {{restaurantName}} میں"
+      },
+      "training_recertification_due": {
+        "title": "تربیت کی تجدید سرٹیفکیشن واجب ہے",
+        "body": "{{moduleTitle}} کے لیے آپ کی سرٹیفکیشن ختم ہو گئی ہے۔ براہ کرم تربیت دوبارہ مکمل کریں۔"
+      },
+      "crew_shift_published": {
+        "title": "نئی شفٹ شائع ہوئی",
+        "body": "{{shiftLabel}} · {{startsAt}} — {{restaurantName}} میں"
+      },
+      "crew_shift_changed": {
+        "title": "آپ کی شفٹ بدل گئی",
+        "body": "{{shiftLabel}} · {{startsAt}} — {{businessName}} میں"
+      },
+      "crew_shift_cancelled": {
+        "title": "شفٹ منسوخ ہو گئی",
+        "body": "{{shiftLabel}} · {{startsAt}} — {{restaurantName}} میں"
+      },
+      "restaurant_announcement": {
+        "title": "{{restaurantName}} کی جانب سے اعلان",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "کام مکمل ہو گیا",
+        "body": "{{taskTitle}} — {{restaurantName}} میں"
+      },
+      "training_completed": {
+        "title": "تربیت مکمل ہو گئی",
+        "body": "{{moduleTitle}} مکمل ہو گیا"
+      },
+      "member_invite": {
+        "title": "آپ کو {{businessName}} میں شامل ہونے کی دعوت دی گئی ہے",
+        "body": "آپ کو \"{{businessName}}\" میں بطور {{role}} شامل ہونے کی دعوت دی گئی ہے۔"
+      },
+      "member_invite_resent": {
+        "title": "{{businessName}} کی جانب سے دعوت دوبارہ بھیجی گئی",
+        "body": "\"{{businessName}}\" میں بطور {{role}} شامل ہونے کی آپ کی دعوت دوبارہ بھیج دی گئی ہے۔"
+      },
+      "member_invite_withdrawn": {
+        "title": "{{businessName}} نے دعوت واپس لے لی",
+        "body": "\"{{businessName}}\" میں بطور {{role}} شامل ہونے کی آپ کی دعوت آپ کے قبول کرنے سے پہلے واپس لے لی گئی۔"
+      },
+      "member_removed": {
+        "title": "{{businessName}} سے ہٹا دیا گیا",
+        "body": "آپ کو \"{{businessName}}\" سے بطور {{role}} ہٹا دیا گیا ہے۔"
+      },
+      "member_role_changed": {
+        "title": "{{businessName}} میں رسائی بدل گئی",
+        "body": "\"{{businessName}}\" میں آپ کا کردار یا اجازتیں بدل گئی ہیں۔ اب آپ کا کردار {{role}} ہے۔"
+      },
+      "membership_expiring": {
+        "title": "{{businessName}} تک رسائی جلد ختم ہو رہی ہے",
+        "body": "\"{{businessName}}\" میں بطور {{role}} آپ کی رسائی {{expiresAt}} کو ختم ہو رہی ہے۔"
+      },
+      "member_rehired": {
+        "title": "{{businessName}} میں دوبارہ خوش آمدید",
+        "body": "آپ کو \"{{businessName}}\" میں بطور {{role}} دوبارہ ملازمت دی گئی ہے۔"
+      },
+      "career_hired": {
+        "title": "آپ کو {{businessName}} میں ملازمت مل گئی",
+        "body": "{{openingTitle}} کے لیے آپ کی درخواست اب بطور {{role}} ملازمت میں تبدیل ہو گئی ہے۔"
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "کام منظور ہو گیا",
+          "body": "{{taskTitle}} — {{restaurantName}} میں منظور ہو گیا"
+        },
+        "rejected": {
+          "title": "کام واپس بھیجا گیا",
+          "body": "{{taskTitle}} — {{restaurantName}} میں مزید کام درکار ہے"
+        }
+      },
+      "roles": {
+        "owner": "مالک",
+        "manager": "مینیجر",
+        "representative": "نمائندہ",
+        "employee": "ملازم",
+        "support_agent": "سپورٹ ایجنٹ"
+      }
+    },
+    "emailPrefs": {
+      "title": "ای میل ترجیحات",
+      "description": "منتخب کریں کہ آپ کون سی ای میلز وصول کرتے ہیں۔ اکاؤنٹ اور سیکیورٹی ای میلز ہمیشہ بھیجی جاتی ہیں۔",
+      "unsubscribedTitle": "آپ نے تمام ای میلز سے ان سبسکرائب کر دیا",
+      "unsubscribedBody": "آپ کو اختیاری ای میلز موصول نہیں ہوں گی۔ اپنی دیگر ترجیحات محفوظ کرنے سے آپ دوبارہ سبسکرائب نہیں ہوں گے۔",
+      "resubscribe": "تمام ای میلز کے لیے دوبارہ سبسکرائب کریں",
+      "resubscribedToast": "آپ کو تمام ای میلز کے لیے دوبارہ سبسکرائب کر دیا گیا ہے",
+      "subscribedTitle": "آپ اختیاری ای میلز وصول کرتے ہیں",
+      "subscribedBody": "ان سبسکرائب کرنے سے تمام اختیاری ای میلز بند ہو جاتی ہیں۔ اکاؤنٹ اور سیکیورٹی ای میلز پھر بھی بھیجی جاتی ہیں۔",
+      "unsubscribeAll": "تمام ای میلز سے ان سبسکرائب کریں",
+      "unsubscribedToast": "آپ کو تمام ای میلز سے ان سبسکرائب کر دیا گیا ہے",
+      "failedLoad": "ای میل ترجیحات لوڈ نہیں ہو سکیں",
+      "failedAction": "یہ کام نہیں ہوا۔ براہ کرم دوبارہ کوشش کریں۔",
+      "savedToast": "ای میل ترجیحات محفوظ ہو گئیں۔",
+      "marketingTitle": "مارکیٹنگ ای میلز",
+      "marketingBody": "OxSteed کی جانب سے پیشکشیں، نئی خصوصیات، اور خبریں۔ آپ کی بکنگز اور ادائیگیوں کے بارے میں لین دین ای میلز متاثر نہیں ہوتیں۔",
+      "frequencyTitle": "ای میل کی تعدد",
+      "frequencyBody": "خلاصہ ای میلز کتنی بار آتی ہیں۔ بکنگ اور ادائیگی ای میلز ہمیشہ فوراً آتی ہیں۔",
+      "frequency": {
+        "real-time": "جیسے ہی واقع ہوں",
+        "daily": "روزانہ",
+        "weekly": "ہفتہ وار",
+        "off": "بند"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "ملازمتیں اور بکنگز",
+        "description": "بک شدہ کام، بولیاں، شفٹیں اور شیڈولز۔"
+      },
+      "payments": {
+        "label": "ادائیگیاں اور پے آؤٹس",
+        "description": "رقم کی آمد و رفت، ریفنڈز اور سبسکرپشنز۔"
+      },
+      "orders": {
+        "label": "آرڈرز اور ڈیلیوری",
+        "description": "کھانے کے آرڈرز، ڈیلیوریز اور کارٹ یاددہانیاں۔"
+      },
+      "appointments": {
+        "label": "اپائنٹمنٹس",
+        "description": "اپائنٹمنٹ کی تصدیقیں اور یاددہانیاں۔"
+      },
+      "messages": {
+        "label": "پیغامات",
+        "description": "چیٹ پیغامات۔"
+      },
+      "media": {
+        "label": "میڈیا",
+        "description": "پوسٹس، فالوز اور تخلیق کار اپڈیٹس۔"
+      },
+      "restaurant": {
+        "label": "ریستوران",
+        "description": "ریستوران آپریشنز اور الرٹس۔"
+      },
+      "credit": {
+        "label": "کریڈٹ اور تعمیل",
+        "description": "کریڈٹ شناخت، پابندیاں اور نفاذ کے نوٹسز۔"
+      },
+      "support": {
+        "label": "سپورٹ اور تنازعات",
+        "description": "سپورٹ ٹکٹس، تنازعات، جائزے اور وارنٹیز۔"
+      },
+      "account": {
+        "label": "اکاؤنٹ",
+        "description": "اکاؤنٹ تبدیلیاں، جانچ اور رکنیت۔"
+      },
+      "other": {
+        "label": "دیگر",
+        "description": "باقی سب کچھ۔"
+      }
+    },
+    "typeOptOuts": {
+      "title": "نوٹیفکیشن کی اقسام",
+      "description": "نوٹیفکیشنز کی مخصوص اقسام بند کریں۔ جو آپ آن چھوڑیں گے وہ آن رہے گی۔",
+      "inApp": "ایپ کے اندر",
+      "push": "پش",
+      "email": "ای میل",
+      "failedLoad": "نوٹیفکیشن کی اقسام لوڈ نہیں ہو سکیں"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "بک ہے",
       "dayTimeOff": "چھٹی",
       "dayClosed": "بند",
-      "dayNotSet": "مقرر نہیں"
+      "dayNotSet": "مقرر نہیں",
+      "statusUnavailable": "فی الحال دستیاب نہیں",
+      "statusUnavailableSub": "اس ہیلپر نے نیا کام روکا ہوا ہے"
     },
     "faq": {
       "title": "اکثر پوچھے گئے سوالات"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} دوبارہ آن لائن آ گئے ہیں۔",
       "connectLiveCta": "{{name}} سے لائیو رابطہ کریں",
       "connectedLiveToast": "رابطہ ہو گیا۔ آپ کا اگلا پیغام براہ راست {{name}} کو جائے گا۔",
-      "escalationPanelAria": "سپورٹ ایسکلیشن کے اختیارات"
+      "escalationPanelAria": "سپورٹ ایسکلیشن کے اختیارات",
+      "helperOfflinePlain": "آف لائن۔ پیغام چھوڑیں",
+      "oxsteedSupportPlain": "OxSteed سپورٹ",
+      "rateCurrencyNotRecorded": "اس ریٹ کے لیے کرنسی درج نہیں ہے۔ ہیلپر سے اس کی تصدیق کریں۔"
     },
     "messenger": {
       "agreementOpenRecords": "اس کام کا دستخط شدہ کام کا معاہدہ کھولیں",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "شیڈولنگ سے پہلے مطلوبہ معاہدہ قبول کریں۔",
       "agreementRequiredScheduleNamed": "شیڈولنگ سے پہلے \"{{title}}\" قبول کریں۔",
       "bookingCustomerCounterAction": "اس وقت کی تصدیق کے لیے قبول کریں، یا اختیاری نوٹ کے ساتھ مسترد کریں۔",
-      "bookingVerifyToRespond": "جواب دینے کے لیے تصدیق کریں"
+      "bookingVerifyToRespond": "جواب دینے کے لیے تصدیق کریں",
+      "bookingCancel": "بکنگ منسوخ کریں",
+      "guestOfflinePlain": "{{name}} اس وقت آف لائن ہیں۔ پیغام چھوڑیں اور وہ آپ سے رابطہ کریں گے۔",
+      "creditPayRemainder": "Credit {{credit}} از {{total}} کا احاطہ کرتا ہے۔ Credit کے بعد {{remainder}} باقی رہتا ہے۔",
+      "creditPayRemainderCovered": "Credit پوری رقم کا احاطہ کرتا ہے۔ کچھ بھی واجب الادا نہیں۔",
+      "creditPayRemainderShortfall": "یہ ادائیگی صرف Credit استعمال کرتی ہے، اس لیے بقیہ رقم کا مطلب ہے کہ یہ جیسے دکھایا گیا ہے ویسے مکمل نہیں ہو سکتی۔",
+      "v2AssistantName": "{{name}} کا اسسٹنٹ",
+      "v2AssistantGreeting": "السلام علیکم! میں {{name}} کی خدمات، دستیابی اور قیمتوں کے بارے میں سوالات کے جواب دے سکتا ہوں، یا آپ کا پیغام براہ راست انہیں پہنچا سکتا ہوں۔",
+      "v2HelperGreeting": "السلام علیکم! کام کے بارے میں مجھ سے کچھ بھی پوچھیں، یا مسئلے کی تصویر بھیجیں اور میں دیکھ لوں گا۔",
+      "v2AssistantFooter": "آپ {{name}} کے اسسٹنٹ سے بات کر رہے ہیں۔ {{name}} یہاں کسی بھی وقت پڑھ اور جواب دے سکتے ہیں۔",
+      "v2ProtectionFooter": "پیغامات OxSteed پر {{name}} کو جاتے ہیں۔ محفوظ رہنے کے لیے ادائیگی OxSteed پر ہی رکھیں۔",
+      "v2StatusOnline": "ابھی آن لائن",
+      "v2StatusAssistant": "اسسٹنٹ فوراً جواب دیتا ہے",
+      "v2StatusOffline": "اس وقت آف لائن",
+      "v2StatusMessage": "پیغام بھیجیں",
+      "v2QuickAvailability": "دستیابی چیک کریں",
+      "v2QuickPricing": "قیمت کے بارے میں پوچھیں",
+      "v2QuickQuote": "قیمت معلوم کریں",
+      "v2QuickPricingMessage": "السلام علیکم {{name}}، اس کام کی قیمت کیا ہوگی؟",
+      "v2QuickQuoteMessage": "السلام علیکم {{name}}، کیا مجھے اس کام کی قیمت مل سکتی ہے؟",
+      "v2QuickAvailabilityMessage": "السلام علیکم {{name}}، کیا آپ جلد دستیاب ہیں؟ آپ کے لیے کون سے اوقات مناسب ہیں؟",
+      "v2Minimize": "چیٹ چھوٹی کریں",
+      "v2Restore": "چیٹ بحال کریں",
+      "v2OpenFullPage": "پورا صفحہ کھولیں",
+      "v2Verified": "شناخت تصدیق شدہ",
+      "v2JobsDone": "{{count}} کام مکمل",
+      "v2YearsOnOxsteed": "OxSteed پر {{count}} سال",
+      "v2JobCardAria": "بکنگ کھولیں: {{title}}",
+      "v2MoreActions": "مزید اقدامات",
+      "v2ToolQuote": "قیمت",
+      "v2ToolSchedule": "شیڈول",
+      "v2ToolAgreement": "معاہدہ",
+      "v2ToolPayment": "ادائیگی",
+      "v2ToolProof": "ادائیگی کا ثبوت",
+      "v2ToolContact": "رابطہ"
+    },
+    "skillsTitle": "مہارتیں",
+    "licensesTitle": "لائسنس اور انشورنس",
+    "insuranceTitle": "انشورنس",
+    "licenseExpires": "{{date}} کو ختم ہوگا",
+    "redesign": {
+      "sections": {
+        "about": "تعارف",
+        "services": "خدمات",
+        "availability": "دستیابی",
+        "location": "مقام",
+        "gallery": "تصاویر",
+        "trust": "اعتماد",
+        "skills": "مہارتیں",
+        "reviews": "جائزے",
+        "reliability": "اعتمادیت",
+        "faqs": "اکثر پوچھے گئے سوالات",
+        "policies": "پالیسیاں"
+      },
+      "about": {
+        "emptySummary": "ابھی کوئی تعارف نہیں",
+        "emptyBody": "{{name}} نے ابھی تک تعارف شامل نہیں کیا۔ بکنگ سے پہلے تجربے اور پچھلے کام کے بارے میں پوچھیں۔",
+        "askExperience": "تجربے کے بارے میں پوچھیں"
+      },
+      "services": {
+        "none": "0 درج شدہ",
+        "summary_one": "{{count}} خدمت، {{price}} سے شروع",
+        "summary_other": "{{count}} خدمات، {{price}} سے شروع",
+        "count_one": "{{count}} خدمت",
+        "count_other": "{{count}} خدمات",
+        "emptyTitle": "ابھی کوئی خدمت درج نہیں",
+        "emptyBody": "بکنگ سے پہلے {{name}} کو پیغام بھیج کر پوچھیں کہ وہ کیا کر سکتے ہیں اور قیمت حاصل کریں۔"
+      },
+      "availability": {
+        "notAvailable": "اس وقت دستیاب نہیں"
+      },
+      "location": {
+        "notListed": "درج نہیں"
+      },
+      "gallery": {
+        "none": "ابھی کوئی تصویر نہیں",
+        "count_one": "{{count}} تصویر",
+        "count_other": "{{count}} تصاویر",
+        "emptyTitle": "ابھی کوئی تصویر نہیں",
+        "emptyBody": "{{name}} سے حالیہ کام کی تصاویر شیئر کرنے کو کہیں۔"
+      },
+      "trust": {
+        "idVerified": "شناخت تصدیق شدہ",
+        "idNotVerified": "شناخت ابھی تصدیق شدہ نہیں",
+        "licensed": "لائسنس یافتہ",
+        "insured": "انشورنس یافتہ",
+        "idVerifiedBody": "سرکاری شناخت OxSteed نے جانچی ہے۔",
+        "idNotVerifiedBody": "اس ہیلپر نے ابھی تک اپنی شناخت کی تصدیق نہیں کی۔",
+        "noLicenses": "اس پروفائل پر کوئی لائسنس درج نہیں۔",
+        "noInsurance": "اس پروفائل پر کوئی انشورنس درج نہیں۔"
+      },
+      "skills": {
+        "none": "کوئی مہارت درج نہیں",
+        "count_one": "{{count}} مہارت",
+        "count_other": "{{count}} مہارتیں",
+        "emptyTitle": "ابھی کوئی مہارت درج نہیں",
+        "emptyBody": "{{name}} سے پوچھیں کہ وہ کس چیز میں مہارت رکھتے ہیں۔"
+      },
+      "reviews": {
+        "summary_one": "{{count}} جائزے سے {{rating}}",
+        "summary_other": "{{count}} جائزوں سے {{rating}}",
+        "emptyTitle": "ابھی کوئی جائزہ نہیں",
+        "emptyBody": "جائزے OxSteed کے مکمل شدہ کاموں کے بعد ظاہر ہوتے ہیں، اس لیے نئے ہیلپرز بغیر ریٹنگ کے شروع کرتے ہیں۔"
+      },
+      "reliability": {
+        "none": "ابھی کوئی بکنگ ہسٹری نہیں",
+        "emptyTitle": "ابھی کوئی بکنگ ہسٹری نہیں",
+        "emptyBody": "جب یہ ہیلپر کام شروع کرے گا تو مکمل شدہ کام، منسوخیاں اور جوابات کی ہسٹری یہاں ظاہر ہوگی۔"
+      },
+      "faqs": {
+        "none": "کوئی سوال جواب شدہ نہیں",
+        "count": "{{count}} جواب شدہ",
+        "emptyTitle": "ابھی کوئی سوال جواب شدہ نہیں",
+        "emptyBody": "{{name}} کو اپنا سوال پیغام میں بھیجیں اور جواب یہاں ظاہر ہو سکتا ہے۔"
+      },
+      "policies": {
+        "count_one": "{{count}} پالیسی",
+        "count_other": "{{count}} پالیسیاں"
+      },
+      "stats": {
+        "response": "عام جواب کا وقت",
+        "replyRate": "{{rate}}% جواب کی شرح",
+        "radius": "خدمت کا دائرہ"
+      },
+      "hero": {
+        "newHelperTagline": "OxSteed پر نیا ہیلپر۔ پروفائل ابھی مکمل ہو رہی ہے۔"
+      },
+      "rail": {
+        "contactForPricing": "قیمت کے لیے رابطہ کریں",
+        "askForQuote": "قیمت پوچھیں",
+        "identityPending": "شناخت ابھی تصدیق شدہ نہیں",
+        "servesWithin": "{{place}} کے {{radius}} کے اندر خدمت فراہم کرتا ہے",
+        "servesWithinNoPlace": "{{radius}} کے اندر خدمت فراہم کرتا ہے",
+        "otherWayTitle": "کسی اور طریقے سے کروانا چاہتے ہیں؟",
+        "otherWayBody": "کام کی تفصیل ایک بار لکھیں اور ہیلپرز کو اپنے پاس آنے دیں، یا اسے کھلے کام کے طور پر پوسٹ کریں۔"
+      },
+      "report": {
+        "footerLink": "اس پروفائل میں کچھ غلط ہے؟ اس پروفائل کی رپورٹ کریں"
+      },
+      "nav": {
+        "aria": "پروفائل کے حصے"
+      }
     }
   },
   "disputes": {

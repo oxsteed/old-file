@@ -9446,7 +9446,8 @@
       "testSentToast": "テスト通知を送信しました。届くかご確認ください！",
       "deniedToast": "許可が拒否されました。ブラウザの設定で通知を許可してください。",
       "setupHelp": "このブラウザを有効にする前に、管理者がサーバー側でブラウザプッシュを設定する必要があります。",
-      "checkAgain": "もう一度確認する"
+      "checkAgain": "もう一度確認する",
+      "iosInstallRequired": "iPhoneでは、ブラウザのプッシュ通知はインストール済みアプリからのみ機能します。まずOxSteedをホーム画面に追加してから、ここでプッシュ通知をオンにしてください。"
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "マスタースイッチ",
         "description": "チャンネル全体をオンまたはオフにします。以下の個別トグルより優先されます。"
+      },
+      "sms": {
+        "label": "テキストメッセージ",
+        "description": "お使いの電話に送信されるSMS通知です。"
+      },
+      "restaurant": {
+        "label": "レストラン通知",
+        "description": "管理しているレストランの勤怠、温度、定期レポートに関する通知です。"
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "プッシュ通知",
       "push_notificationsDesc": "すべてのデバイス（アプリとブラウザ）でプッシュアラートを受信する。",
       "sms_notifications": "SMS通知",
-      "sms_notificationsDesc": "確認済みの電話番号へのテキストメッセージ。"
+      "sms_notificationsDesc": "確認済みの電話番号へのテキストメッセージ。",
+      "in_app_staff_time_entry_system_closed": "打刻漏れの自動締め処理",
+      "in_app_staff_time_entry_missing_punch": "予定シフトの打刻漏れ",
+      "in_app_staff_time_entry_closeout_failed": "打刻の自動締め処理の失敗",
+      "in_app_restaurant_temperature_breach": "温度逸脱の通知",
+      "in_app_restaurant_scheduled_report": "レストランの定期レポート",
+      "in_app_restaurant_erasure_requested": "削除リクエスト",
+      "in_app_restaurant_erasure_decided": "削除の決定",
+      "in_app_restaurant_erasure_completed": "削除の完了",
+      "in_app_notifications": "アプリ内通知",
+      "in_app_notificationsDesc": "すべてのアプリ内通知をオフにします。プッシュ通知とメールには影響しません。",
+      "in_app_media_creator_update": "メディアクリエイターの更新",
+      "in_app_media_creator_updateDesc": "あなたのメディアクリエイターコンテンツに関する更新情報",
+      "sms_support_replies": "サポート返信のテキストメッセージ",
+      "sms_support_repliesDesc": "サポートがリクエストに返信したときのテキストメッセージ"
     },
     "quietHours": {
       "title": "静音時間",
@@ -9511,6 +9534,172 @@
       "saved": "静音時間を更新しました",
       "failedLoad": "静音時間の設定を読み込めませんでした",
       "failedSave": "静音時間の設定を保存できませんでした"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "新しいタスクが割り当てられました",
+        "body": "{{restaurantName}}の{{taskTitle}}"
+      },
+      "training_assigned": {
+        "title": "新しいトレーニングが割り当てられました",
+        "body": "{{restaurantName}}の{{moduleTitle}}"
+      },
+      "training_recertification_due": {
+        "title": "トレーニングの再認定が必要です",
+        "body": "{{moduleTitle}}の認定が期限切れになりました。トレーニングを再度受講してください。"
+      },
+      "crew_shift_published": {
+        "title": "新しいシフトが公開されました",
+        "body": "{{shiftLabel}} · {{startsAt}}（{{restaurantName}}）"
+      },
+      "crew_shift_changed": {
+        "title": "シフトが変更されました",
+        "body": "{{shiftLabel}} · {{startsAt}}（{{businessName}}）"
+      },
+      "crew_shift_cancelled": {
+        "title": "シフトがキャンセルされました",
+        "body": "{{shiftLabel}} · {{startsAt}}（{{restaurantName}}）"
+      },
+      "restaurant_announcement": {
+        "title": "{{restaurantName}}からのお知らせ",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "タスクが完了しました",
+        "body": "{{restaurantName}}の{{taskTitle}}"
+      },
+      "training_completed": {
+        "title": "トレーニングが完了しました",
+        "body": "{{moduleTitle}}が完了しました"
+      },
+      "member_invite": {
+        "title": "{{businessName}}への招待が届きました",
+        "body": "「{{businessName}}」に{{role}}として招待されました。"
+      },
+      "member_invite_resent": {
+        "title": "{{businessName}}から招待が再送されました",
+        "body": "「{{businessName}}」への{{role}}としての招待が再送されました。"
+      },
+      "member_invite_withdrawn": {
+        "title": "{{businessName}}が招待を取り下げました",
+        "body": "「{{businessName}}」への{{role}}としての招待は、承諾前に取り下げられました。"
+      },
+      "member_removed": {
+        "title": "{{businessName}}から削除されました",
+        "body": "「{{businessName}}」から{{role}}として削除されました。"
+      },
+      "member_role_changed": {
+        "title": "{{businessName}}でのアクセスが変更されました",
+        "body": "「{{businessName}}」での役割または権限が変更されました。現在の役割は{{role}}です。"
+      },
+      "membership_expiring": {
+        "title": "{{businessName}}へのアクセスがまもなく終了します",
+        "body": "「{{businessName}}」への{{role}}としてのアクセスは{{expiresAt}}に終了します。"
+      },
+      "member_rehired": {
+        "title": "{{businessName}}へおかえりなさい",
+        "body": "「{{businessName}}」に{{role}}として再雇用されました。"
+      },
+      "career_hired": {
+        "title": "{{businessName}}に採用されました",
+        "body": "{{openingTitle}}への応募が採用され、{{role}}として採用されました。"
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "タスクが承認されました",
+          "body": "{{restaurantName}}の{{taskTitle}}が承認されました"
+        },
+        "rejected": {
+          "title": "タスクが差し戻されました",
+          "body": "{{restaurantName}}の{{taskTitle}}には追加の作業が必要です"
+        }
+      },
+      "roles": {
+        "owner": "オーナー",
+        "manager": "マネージャー",
+        "representative": "担当者",
+        "employee": "従業員",
+        "support_agent": "サポート担当者"
+      }
+    },
+    "emailPrefs": {
+      "title": "メール設定",
+      "description": "受信するメールを選択してください。アカウントとセキュリティに関するメールは常時送信されます。",
+      "unsubscribedTitle": "すべてのメールの配信を停止しました",
+      "unsubscribedBody": "任意のメールは届かなくなります。他の設定を保存しても、再度登録されることはありません。",
+      "resubscribe": "すべてのメールを再登録する",
+      "resubscribedToast": "すべてのメールを再登録しました",
+      "subscribedTitle": "任意のメールを受信しています",
+      "subscribedBody": "配信停止すると、すべての任意のメールが止まります。アカウントとセキュリティに関するメールは引き続き送信されます。",
+      "unsubscribeAll": "すべてのメールの配信を停止する",
+      "unsubscribedToast": "すべてのメールの配信を停止しました",
+      "failedLoad": "メール設定の読み込みに失敗しました",
+      "failedAction": "処理に失敗しました。もう一度お試しください。",
+      "savedToast": "メール設定を保存しました。",
+      "marketingTitle": "マーケティングメール",
+      "marketingBody": "OxSteedからのお得な情報、新機能、ニュースです。予約や支払いに関する取引メールには影響しません。",
+      "frequencyTitle": "メールの頻度",
+      "frequencyBody": "要約メールが届く頻度です。予約と支払いに関するメールは常にすぐに届きます。",
+      "frequency": {
+        "real-time": "発生時",
+        "daily": "毎日",
+        "weekly": "毎週",
+        "off": "オフ"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "仕事と予約",
+        "description": "予約済みの仕事、入札、シフト、スケジュール。"
+      },
+      "payments": {
+        "label": "支払いと送金",
+        "description": "入出金、返金、サブスクリプション。"
+      },
+      "orders": {
+        "label": "注文と配達",
+        "description": "料理の注文、配達、カートのリマインダー。"
+      },
+      "appointments": {
+        "label": "予約",
+        "description": "予約の確認とリマインダー。"
+      },
+      "messages": {
+        "label": "メッセージ",
+        "description": "チャットメッセージ。"
+      },
+      "media": {
+        "label": "メディア",
+        "description": "投稿、フォロー、クリエイターの更新情報。"
+      },
+      "restaurant": {
+        "label": "レストラン",
+        "description": "レストランの運営と通知。"
+      },
+      "credit": {
+        "label": "クレジットとコンプライアンス",
+        "description": "クレジット本人確認、制裁、執行に関する通知。"
+      },
+      "support": {
+        "label": "サポートと紛争",
+        "description": "サポートチケット、紛争、レビュー、保証。"
+      },
+      "account": {
+        "label": "アカウント",
+        "description": "アカウントの変更、確認、メンバーシップ。"
+      },
+      "other": {
+        "label": "その他",
+        "description": "その他のすべて。"
+      }
+    },
+    "typeOptOuts": {
+      "title": "通知の種類",
+      "description": "特定の種類の通知をオフにできます。オンのままにしたものはそのままオンになります。",
+      "inApp": "アプリ内",
+      "push": "プッシュ",
+      "email": "メール",
+      "failedLoad": "通知の種類を読み込めませんでした"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "予約済み",
       "dayTimeOff": "休暇",
       "dayClosed": "休業",
-      "dayNotSet": "未設定"
+      "dayNotSet": "未設定",
+      "statusUnavailable": "現在対応できません",
+      "statusUnavailableSub": "このヘルパーは新しい仕事の受付を一時停止しています"
     },
     "faq": {
       "title": "よくある質問"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}}さんがオンラインに復帰しました。",
       "connectLiveCta": "{{name}}さんにライブで接続",
       "connectedLiveToast": "接続しました。次のメッセージは{{name}}さんにライブで届きます。",
-      "escalationPanelAria": "サポートのエスカレーション選択肢"
+      "escalationPanelAria": "サポートのエスカレーション選択肢",
+      "helperOfflinePlain": "オフラインです。メッセージを残してください",
+      "oxsteedSupportPlain": "OxSteed サポート",
+      "rateCurrencyNotRecorded": "この料金の通貨が記録されていません。ヘルパーにご確認ください。"
     },
     "messenger": {
       "agreementOpenRecords": "この仕事の署名済み作業合意書を開く",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "予約前に必要な契約書を承諾してください。",
       "agreementRequiredScheduleNamed": "予約前に「{{title}}」を承諾してください。",
       "bookingCustomerCounterAction": "この時間を確定するには承諾、任意のメモ付きで辞退もできます。",
-      "bookingVerifyToRespond": "返信するには確認"
+      "bookingVerifyToRespond": "返信するには確認",
+      "bookingCancel": "予約をキャンセル",
+      "guestOfflinePlain": "{{name}}さんは現在オフラインです。メッセージを残していただければ、後ほど返信します。",
+      "creditPayRemainder": "Creditで{{total}}のうち{{credit}}をまかないます。Credit適用後、{{remainder}}が残ります。",
+      "creditPayRemainderCovered": "Creditで全額をまかないます。支払い残額はありません。",
+      "creditPayRemainderShortfall": "この支払いはCreditのみを使用するため、残額がある場合は表示どおりに完了できません。",
+      "v2AssistantName": "{{name}}さんのアシスタント",
+      "v2AssistantGreeting": "こんにちは！{{name}}さんのサービス、空き状況、料金についてのご質問にお答えしたり、メッセージをそのままお伝えしたりできます。",
+      "v2HelperGreeting": "こんにちは！仕事について何でもお聞きください。問題の写真を送っていただければ確認します。",
+      "v2AssistantFooter": "{{name}}さんのアシスタントとチャットしています。{{name}}さんはいつでもここで読んで返信できます。",
+      "v2ProtectionFooter": "メッセージはOxSteed上の{{name}}さんに届きます。保護を受けるため、支払いはOxSteed上で行ってください。",
+      "v2StatusOnline": "オンライン中",
+      "v2StatusAssistant": "アシスタントがすぐに返信します",
+      "v2StatusOffline": "現在オフライン",
+      "v2StatusMessage": "メッセージを送信",
+      "v2QuickAvailability": "空き状況を確認",
+      "v2QuickPricing": "料金について聞く",
+      "v2QuickQuote": "見積もりをもらう",
+      "v2QuickPricingMessage": "こんにちは、{{name}}さん。この仕事の料金はどのくらいになりますか？",
+      "v2QuickQuoteMessage": "こんにちは、{{name}}さん。この仕事の見積もりをお願いできますか？",
+      "v2QuickAvailabilityMessage": "こんにちは、{{name}}さん。近々対応可能ですか？都合のよい時間を教えてください。",
+      "v2Minimize": "チャットを最小化",
+      "v2Restore": "チャットを復元",
+      "v2OpenFullPage": "全ページで開く",
+      "v2Verified": "本人確認済み",
+      "v2JobsDone": "{{count}}件の仕事を完了",
+      "v2YearsOnOxsteed": "OxSteed歴{{count}}年",
+      "v2JobCardAria": "予約を開く: {{title}}",
+      "v2MoreActions": "その他のアクション",
+      "v2ToolQuote": "見積もり",
+      "v2ToolSchedule": "スケジュール",
+      "v2ToolAgreement": "合意書",
+      "v2ToolPayment": "支払い",
+      "v2ToolProof": "支払い証明",
+      "v2ToolContact": "連絡先"
+    },
+    "skillsTitle": "スキル",
+    "licensesTitle": "免許と保険",
+    "insuranceTitle": "保険",
+    "licenseExpires": "有効期限 {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "自己紹介",
+        "services": "サービス",
+        "availability": "空き状況",
+        "location": "場所",
+        "gallery": "写真",
+        "trust": "信頼",
+        "skills": "スキル",
+        "reviews": "レビュー",
+        "reliability": "信頼性",
+        "faqs": "よくある質問",
+        "policies": "ポリシー"
+      },
+      "about": {
+        "emptySummary": "自己紹介はまだありません",
+        "emptyBody": "{{name}}さんはまだ自己紹介を追加していません。予約前に経験や過去の仕事についてお聞きください。",
+        "askExperience": "経験について聞く"
+      },
+      "services": {
+        "none": "0件掲載",
+        "summary_one": "{{count}}件のサービス、{{price}}から",
+        "summary_other": "{{count}}件のサービス、{{price}}から",
+        "count_one": "{{count}}件のサービス",
+        "count_other": "{{count}}件のサービス",
+        "emptyTitle": "まだサービスが掲載されていません",
+        "emptyBody": "{{name}}さんにメッセージを送って、できることや見積もりについて予約前に確認しましょう。"
+      },
+      "availability": {
+        "notAvailable": "現在対応できません"
+      },
+      "location": {
+        "notListed": "未掲載"
+      },
+      "gallery": {
+        "none": "写真はまだありません",
+        "count_one": "写真{{count}}枚",
+        "count_other": "写真{{count}}枚",
+        "emptyTitle": "写真はまだありません",
+        "emptyBody": "{{name}}さんに最近の仕事の写真を共有してもらいましょう。"
+      },
+      "trust": {
+        "idVerified": "本人確認済み",
+        "idNotVerified": "本人確認がまだです",
+        "licensed": "免許取得済み",
+        "insured": "保険加入済み",
+        "idVerifiedBody": "政府発行の身分証明書をOxSteedが確認しました。",
+        "idNotVerifiedBody": "このヘルパーはまだ本人確認を完了していません。",
+        "noLicenses": "このプロフィールには免許が掲載されていません。",
+        "noInsurance": "このプロフィールには保険が掲載されていません。"
+      },
+      "skills": {
+        "none": "スキル未掲載",
+        "count_one": "スキル{{count}}件",
+        "count_other": "スキル{{count}}件",
+        "emptyTitle": "まだスキルが掲載されていません",
+        "emptyBody": "{{name}}さんの専門分野を聞いてみましょう。"
+      },
+      "reviews": {
+        "summary_one": "評価{{rating}}（{{count}}件のレビュー）",
+        "summary_other": "評価{{rating}}（{{count}}件のレビュー）",
+        "emptyTitle": "レビューはまだありません",
+        "emptyBody": "レビューはOxSteedでの仕事完了後に表示されるため、新しいヘルパーにはまだ評価がありません。"
+      },
+      "reliability": {
+        "none": "予約履歴はまだありません",
+        "emptyTitle": "予約履歴はまだありません",
+        "emptyBody": "完了した仕事、キャンセル、返信履歴は、このヘルパーが仕事を受け始めるとここに表示されます。"
+      },
+      "faqs": {
+        "none": "回答済みの質問はありません",
+        "count": "{{count}}件回答済み",
+        "emptyTitle": "まだ回答済みの質問がありません",
+        "emptyBody": "{{name}}さんに質問をメッセージで送ると、回答がここに表示されることがあります。"
+      },
+      "policies": {
+        "count_one": "ポリシー{{count}}件",
+        "count_other": "ポリシー{{count}}件"
+      },
+      "stats": {
+        "response": "通常の返信時間",
+        "replyRate": "返信率{{rate}}%",
+        "radius": "サービス提供半径"
+      },
+      "hero": {
+        "newHelperTagline": "OxSteedの新しいヘルパーです。プロフィールはまだ作成中です。"
+      },
+      "rail": {
+        "contactForPricing": "料金についてはお問い合わせください",
+        "askForQuote": "見積もりを依頼",
+        "identityPending": "本人確認がまだ完了していません",
+        "servesWithin": "{{place}}から{{radius}}圏内に対応",
+        "servesWithinNoPlace": "{{radius}}圏内に対応",
+        "otherWayTitle": "別の方法で依頼したいですか？",
+        "otherWayBody": "仕事の内容を一度説明すれば、ヘルパーから連絡が来ます。公開求人として投稿することもできます。"
+      },
+      "report": {
+        "footerLink": "このプロフィールに問題がありますか？このプロフィールを報告"
+      },
+      "nav": {
+        "aria": "プロフィールのセクション"
+      }
     }
   },
   "disputes": {

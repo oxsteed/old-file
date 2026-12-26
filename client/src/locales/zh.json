@@ -9446,7 +9446,8 @@
       "testSentToast": "测试通知已发送 - 请注意！",
       "deniedToast": "没有权限。在浏览器设置中允许通知。",
       "setupHelp": "管理员必须在服务器上配置浏览器推送，然后才能启用此浏览器。",
-      "checkAgain": "再次检查"
+      "checkAgain": "再次检查",
+      "iosInstallRequired": "在 iPhone 上,浏览器推送仅在已安装的应用中可用。请先将 OxSteed 添加到主屏幕,然后在此处开启推送。"
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "总开关",
         "description": "打开或关闭整个通知渠道。这些设置将覆盖下方各单独开关。"
+      },
+      "sms": {
+        "label": "短信",
+        "description": "发送到您手机的短信提醒。"
+      },
+      "restaurant": {
+        "label": "餐厅提醒",
+        "description": "您所管理餐厅的考勤、温度和定期报告提醒。"
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "推送通知",
       "push_notificationsDesc": "所有设备上的全部推送提醒（应用和浏览器）。",
       "sms_notifications": "短信通知",
-      "sms_notificationsDesc": "发送到您已验证手机号码的短信。"
+      "sms_notificationsDesc": "发送到您已验证手机号码的短信。",
+      "in_app_staff_time_entry_system_closed": "忘记打卡已自动关闭",
+      "in_app_staff_time_entry_missing_punch": "排班班次缺少打卡记录",
+      "in_app_staff_time_entry_closeout_failed": "自动打卡关闭失败",
+      "in_app_restaurant_temperature_breach": "温度异常提醒",
+      "in_app_restaurant_scheduled_report": "餐厅定期报告",
+      "in_app_restaurant_erasure_requested": "已请求删除数据",
+      "in_app_restaurant_erasure_decided": "数据删除请求已决定",
+      "in_app_restaurant_erasure_completed": "数据删除已完成",
+      "in_app_notifications": "应用内通知",
+      "in_app_notificationsDesc": "关闭所有应用内通知。推送和电子邮件不受影响。",
+      "in_app_media_creator_update": "媒体创作者动态",
+      "in_app_media_creator_updateDesc": "关于您的媒体创作者内容的动态",
+      "sms_support_replies": "客服回复短信",
+      "sms_support_repliesDesc": "客服回复您的请求时发送短信"
     },
     "quietHours": {
       "title": "免打扰时段",
@@ -9511,6 +9534,172 @@
       "saved": "免打扰时段已更新",
       "failedLoad": "无法加载免打扰时段设置",
       "failedSave": "无法保存免打扰时段设置"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "已分配新任务",
+        "body": "{{restaurantName}} 的 {{taskTitle}}"
+      },
+      "training_assigned": {
+        "title": "已分配新培训",
+        "body": "{{restaurantName}} 的 {{moduleTitle}}"
+      },
+      "training_recertification_due": {
+        "title": "培训需重新认证",
+        "body": "您在 {{moduleTitle}} 的认证已过期,请重新完成培训。"
+      },
+      "crew_shift_published": {
+        "title": "发布了新班次",
+        "body": "{{shiftLabel}} · {{startsAt}},在 {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "您的班次已变更",
+        "body": "{{shiftLabel}} · {{startsAt}},在 {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "班次已取消",
+        "body": "{{shiftLabel}} · {{startsAt}},在 {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "来自 {{restaurantName}} 的公告",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "任务已完成",
+        "body": "{{restaurantName}} 的 {{taskTitle}}"
+      },
+      "training_completed": {
+        "title": "培训已完成",
+        "body": "{{moduleTitle}} 已完成"
+      },
+      "member_invite": {
+        "title": "您受邀加入 {{businessName}}",
+        "body": "您受邀以 {{role}} 身份加入“{{businessName}}”。"
+      },
+      "member_invite_resent": {
+        "title": "来自 {{businessName}} 的邀请已重新发送",
+        "body": "您以 {{role}} 身份加入“{{businessName}}”的邀请已重新发送。"
+      },
+      "member_invite_withdrawn": {
+        "title": "{{businessName}} 已撤回邀请",
+        "body": "您以 {{role}} 身份加入“{{businessName}}”的邀请在您接受之前已被撤回。"
+      },
+      "member_removed": {
+        "title": "您已被移出 {{businessName}}",
+        "body": "您已被移除“{{businessName}}”中 {{role}} 的身份。"
+      },
+      "member_role_changed": {
+        "title": "{{businessName}} 的访问权限已变更",
+        "body": "您在“{{businessName}}”的角色或权限已变更。您现在的角色是 {{role}}。"
+      },
+      "membership_expiring": {
+        "title": "对 {{businessName}} 的访问即将结束",
+        "body": "您以 {{role}} 身份对“{{businessName}}”的访问将于 {{expiresAt}} 结束。"
+      },
+      "member_rehired": {
+        "title": "欢迎回到 {{businessName}}",
+        "body": "您已被“{{businessName}}”重新聘用,担任 {{role}}。"
+      },
+      "career_hired": {
+        "title": "您已被 {{businessName}} 录用",
+        "body": "您对 {{openingTitle}} 的申请已通过,您已被录用为 {{role}}。"
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "任务已通过审核",
+          "body": "{{restaurantName}} 的 {{taskTitle}} 已通过审核"
+        },
+        "rejected": {
+          "title": "任务被退回",
+          "body": "{{restaurantName}} 的 {{taskTitle}} 需要进一步完善"
+        }
+      },
+      "roles": {
+        "owner": "店主",
+        "manager": "经理",
+        "representative": "代表",
+        "employee": "员工",
+        "support_agent": "客服专员"
+      }
+    },
+    "emailPrefs": {
+      "title": "电子邮件偏好",
+      "description": "选择您接收哪些电子邮件。账户和安全电子邮件始终会发送。",
+      "unsubscribedTitle": "您已取消订阅所有电子邮件",
+      "unsubscribedBody": "您将不会收到可选电子邮件。保存其他偏好设置不会让您重新订阅。",
+      "resubscribe": "重新订阅所有电子邮件",
+      "resubscribedToast": "您已重新订阅所有电子邮件",
+      "subscribedTitle": "您会收到可选电子邮件",
+      "subscribedBody": "取消订阅会停止所有可选电子邮件。账户和安全电子邮件仍会发送。",
+      "unsubscribeAll": "取消订阅所有电子邮件",
+      "unsubscribedToast": "您已取消订阅所有电子邮件",
+      "failedLoad": "无法加载电子邮件偏好",
+      "failedAction": "操作失败,请重试。",
+      "savedToast": "电子邮件偏好已保存。",
+      "marketingTitle": "营销电子邮件",
+      "marketingBody": "来自 OxSteed 的优惠、新功能和资讯。关于您的预订和付款的交易电子邮件不受影响。",
+      "frequencyTitle": "电子邮件频率",
+      "frequencyBody": "摘要电子邮件的发送频率。预订和付款电子邮件始终会立即发送。",
+      "frequency": {
+        "real-time": "实时发送",
+        "daily": "每天",
+        "weekly": "每周",
+        "off": "关闭"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "工作与预订",
+        "description": "已预订的工作、竞价、班次和日程。"
+      },
+      "payments": {
+        "label": "付款与支出",
+        "description": "资金进出、退款和订阅。"
+      },
+      "orders": {
+        "label": "订单与配送",
+        "description": "餐饮订单、配送和购物车提醒。"
+      },
+      "appointments": {
+        "label": "预约",
+        "description": "预约确认和提醒。"
+      },
+      "messages": {
+        "label": "消息",
+        "description": "聊天消息。"
+      },
+      "media": {
+        "label": "媒体",
+        "description": "帖子、关注和创作者动态。"
+      },
+      "restaurant": {
+        "label": "餐厅",
+        "description": "餐厅运营和提醒。"
+      },
+      "credit": {
+        "label": "信用与合规",
+        "description": "信用身份、制裁和执法通知。"
+      },
+      "support": {
+        "label": "支持与争议",
+        "description": "支持工单、争议、评价和保修。"
+      },
+      "account": {
+        "label": "账户",
+        "description": "账户变更、审核和会员资格。"
+      },
+      "other": {
+        "label": "其他",
+        "description": "其他所有内容。"
+      }
+    },
+    "typeOptOuts": {
+      "title": "通知类型",
+      "description": "关闭特定类型的通知。保持开启的类型将继续开启。",
+      "inApp": "应用内",
+      "push": "推送",
+      "email": "电子邮件",
+      "failedLoad": "无法加载通知类型"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "已预订",
       "dayTimeOff": "休假",
       "dayClosed": "已关闭",
-      "dayNotSet": "未设置"
+      "dayNotSet": "未设置",
+      "statusUnavailable": "目前不可用",
+      "statusUnavailableSub": "这位帮手已暂停接新工作"
     },
     "faq": {
       "title": "常见问题"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} 已重新上线。",
       "connectLiveCta": "与 {{name}} 实时连线",
       "connectedLiveToast": "已连接。您的下一条消息将实时发送给 {{name}}。",
-      "escalationPanelAria": "支持升级选项"
+      "escalationPanelAria": "支持升级选项",
+      "helperOfflinePlain": "离线。请留言",
+      "oxsteedSupportPlain": "OxSteed 支持",
+      "rateCurrencyNotRecorded": "此费率未记录币种。请与帮手确认。"
     },
     "messenger": {
       "agreementOpenRecords": "打开此工作的已签署工作协议",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "安排前请接受所需的协议。",
       "agreementRequiredScheduleNamed": "安排前请接受\"{{title}}\"。",
       "bookingCustomerCounterAction": "接受以确认此时段，或拒绝并附上可选备注。",
-      "bookingVerifyToRespond": "验证以回复"
+      "bookingVerifyToRespond": "验证以回复",
+      "bookingCancel": "取消预订",
+      "guestOfflinePlain": "{{name}} 目前离线。请留言，对方会回复您。",
+      "creditPayRemainder": "Credit 覆盖 {{total}} 中的 {{credit}}。使用 Credit 后还剩 {{remainder}}。",
+      "creditPayRemainderCovered": "Credit 覆盖全部金额。无需再付。",
+      "creditPayRemainderShortfall": "此付款仅使用 Credit，因此如有剩余金额，将无法按所示方式完成。",
+      "v2AssistantName": "{{name}} 的助手",
+      "v2AssistantGreeting": "您好！我可以回答有关 {{name}} 的服务、可用时间和定价的问题，也可以将您的消息直接转达给对方。",
+      "v2HelperGreeting": "您好！有关这项工作的任何问题都可以问我，或者发一张问题部位的照片，我来看看。",
+      "v2AssistantFooter": "您正在与 {{name}} 的助手聊天。{{name}} 可以随时在此查看并回复。",
+      "v2ProtectionFooter": "消息通过 OxSteed 发送给 {{name}}。请在 OxSteed 内付款，以获得保障。",
+      "v2StatusOnline": "当前在线",
+      "v2StatusAssistant": "助手会立即回复",
+      "v2StatusOffline": "目前离线",
+      "v2StatusMessage": "发送消息",
+      "v2QuickAvailability": "查看可用时间",
+      "v2QuickPricing": "咨询定价",
+      "v2QuickQuote": "获取报价",
+      "v2QuickPricingMessage": "您好 {{name}}，这项工作的价格大概是多少？",
+      "v2QuickQuoteMessage": "您好 {{name}}，可以为这项工作提供报价吗？",
+      "v2QuickAvailabilityMessage": "您好 {{name}}，您近期有空吗？哪些时间适合您？",
+      "v2Minimize": "最小化聊天",
+      "v2Restore": "恢复聊天",
+      "v2OpenFullPage": "打开完整页面",
+      "v2Verified": "身份已验证",
+      "v2JobsDone": "已完成 {{count}} 项工作",
+      "v2YearsOnOxsteed": "在 OxSteed 已 {{count}} 年",
+      "v2JobCardAria": "打开预订：{{title}}",
+      "v2MoreActions": "更多操作",
+      "v2ToolQuote": "报价",
+      "v2ToolSchedule": "安排时间",
+      "v2ToolAgreement": "协议",
+      "v2ToolPayment": "付款",
+      "v2ToolProof": "付款凭证",
+      "v2ToolContact": "联系方式"
+    },
+    "skillsTitle": "技能",
+    "licensesTitle": "执照与保险",
+    "insuranceTitle": "保险",
+    "licenseExpires": "{{date}} 到期",
+    "redesign": {
+      "sections": {
+        "about": "关于",
+        "services": "服务",
+        "availability": "可用时间",
+        "location": "位置",
+        "gallery": "照片",
+        "trust": "信任",
+        "skills": "技能",
+        "reviews": "评价",
+        "reliability": "可靠性",
+        "faqs": "常见问题",
+        "policies": "政策"
+      },
+      "about": {
+        "emptySummary": "暂无简介",
+        "emptyBody": "{{name}} 尚未添加自我介绍。预订前请先询问其经验和过往工作。",
+        "askExperience": "询问经验"
+      },
+      "services": {
+        "none": "已列出 0 项",
+        "summary_one": "{{count}} 项服务，{{price}} 起",
+        "summary_other": "{{count}} 项服务，{{price}} 起",
+        "count_one": "{{count}} 项服务",
+        "count_other": "{{count}} 项服务",
+        "emptyTitle": "尚未列出服务",
+        "emptyBody": "给 {{name}} 发消息，询问其可提供的服务，并在预订前获取报价。"
+      },
+      "availability": {
+        "notAvailable": "目前不可用"
+      },
+      "location": {
+        "notListed": "未列出"
+      },
+      "gallery": {
+        "none": "暂无照片",
+        "count_one": "{{count}} 张照片",
+        "count_other": "{{count}} 张照片",
+        "emptyTitle": "暂无照片",
+        "emptyBody": "请 {{name}} 分享近期工作的照片。"
+      },
+      "trust": {
+        "idVerified": "身份已验证",
+        "idNotVerified": "身份尚未验证",
+        "licensed": "持证",
+        "insured": "已投保",
+        "idVerifiedBody": "政府身份证件已由 OxSteed 核查。",
+        "idNotVerifiedBody": "这位帮手尚未验证其身份。",
+        "noLicenses": "此个人资料未列出执照。",
+        "noInsurance": "此个人资料未列出保险。"
+      },
+      "skills": {
+        "none": "未列出技能",
+        "count_one": "{{count}} 项技能",
+        "count_other": "{{count}} 项技能",
+        "emptyTitle": "尚未列出技能",
+        "emptyBody": "询问 {{name}} 擅长什么。"
+      },
+      "reviews": {
+        "summary_one": "{{rating}} 分，来自 {{count}} 条评价",
+        "summary_other": "{{rating}} 分，来自 {{count}} 条评价",
+        "emptyTitle": "暂无评价",
+        "emptyBody": "评价将在完成 OxSteed 工作后显示，因此新帮手起初没有评分。"
+      },
+      "reliability": {
+        "none": "暂无预订记录",
+        "emptyTitle": "暂无预订记录",
+        "emptyBody": "这位帮手开始接工作后，已完成的工作、取消记录和回复记录将显示在此处。"
+      },
+      "faqs": {
+        "none": "尚未回答问题",
+        "count": "已回答 {{count}} 个",
+        "emptyTitle": "尚未回答任何问题",
+        "emptyBody": "给 {{name}} 发消息提问，答案可能会显示在此处。"
+      },
+      "policies": {
+        "count_one": "{{count}} 项政策",
+        "count_other": "{{count}} 项政策"
+      },
+      "stats": {
+        "response": "通常回复时间",
+        "replyRate": "回复率 {{rate}}%",
+        "radius": "服务半径"
+      },
+      "hero": {
+        "newHelperTagline": "OxSteed 新帮手。个人资料仍在完善中。"
+      },
+      "rail": {
+        "contactForPricing": "联系获取价格",
+        "askForQuote": "索取报价",
+        "identityPending": "身份尚未验证",
+        "servesWithin": "服务范围为 {{place}} 周边 {{radius}} 内",
+        "servesWithinNoPlace": "服务范围为 {{radius}} 内",
+        "otherWayTitle": "想用其他方式完成？",
+        "otherWayBody": "描述一次工作，让帮手主动联系您，或者将其发布为公开工作。"
+      },
+      "report": {
+        "footerLink": "此个人资料有问题？举报此个人资料"
+      },
+      "nav": {
+        "aria": "个人资料板块"
+      }
     }
   },
   "disputes": {

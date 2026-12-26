@@ -9446,7 +9446,8 @@
       "testSentToast": "Test bildirimi gönderildi - dikkat edin!",
       "deniedToast": "İzin reddedildi. Tarayıcı ayarlarınızda bildirimlere izin verin.",
       "setupHelp": "Bu tarayıcı etkinleştirilmeden önce bir yönetici sunucuda tarayıcı push'unu yapılandırmalıdır.",
-      "checkAgain": "Tekrar kontrol edin"
+      "checkAgain": "Tekrar kontrol edin",
+      "iosInstallRequired": "iPhone'da tarayıcı push bildirimleri yalnızca yüklü uygulamadan çalışır. Önce OxSteed'i Ana Ekranınıza ekleyin, ardından push bildirimlerini buradan açın."
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "Ana Anahtarlar",
         "description": "Bir kanalın tamamını açıp kapatın. Bunlar aşağıdaki tek tek düğmelerin üzerinde geçerlidir."
+      },
+      "sms": {
+        "label": "SMS Mesajları",
+        "description": "Telefonunuza gönderilen SMS uyarıları."
+      },
+      "restaurant": {
+        "label": "Restoran Uyarıları",
+        "description": "Yönettiğiniz restoranlar için zaman takibi, sıcaklık ve planlanmış rapor uyarıları."
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "Push bildirimleri",
       "push_notificationsDesc": "Her cihazda tüm push uyarıları (uygulama ve tarayıcı).",
       "sms_notifications": "SMS bildirimleri",
-      "sms_notificationsDesc": "Doğrulanmış telefon numaranıza metin mesajları."
+      "sms_notificationsDesc": "Doğrulanmış telefon numaranıza metin mesajları.",
+      "in_app_staff_time_entry_system_closed": "Unutulan girişler otomatik kapatıldı",
+      "in_app_staff_time_entry_missing_punch": "Planlanmış vardiyalar için eksik girişler",
+      "in_app_staff_time_entry_closeout_failed": "Otomatik giriş kapatma hataları",
+      "in_app_restaurant_temperature_breach": "Sıcaklık aşımı uyarıları",
+      "in_app_restaurant_scheduled_report": "Planlanmış restoran raporları",
+      "in_app_restaurant_erasure_requested": "Silme talep edildi",
+      "in_app_restaurant_erasure_decided": "Silme kararı verildi",
+      "in_app_restaurant_erasure_completed": "Silme tamamlandı",
+      "in_app_notifications": "Uygulama içi bildirimler",
+      "in_app_notificationsDesc": "Tüm uygulama içi bildirimleri kapatın. Push ve e-posta etkilenmez.",
+      "in_app_media_creator_update": "Medya içerik üreticisi güncellemeleri",
+      "in_app_media_creator_updateDesc": "Medya içerik üreticisi içeriğinizle ilgili güncellemeler",
+      "sms_support_replies": "Destek yanıtı kısa mesajları",
+      "sms_support_repliesDesc": "Destek, talebinize yanıt verdiğinde gönderilen kısa mesajlar"
     },
     "quietHours": {
       "title": "Sessiz saatler",
@@ -9511,6 +9534,172 @@
       "saved": "Sessiz saatler güncellendi",
       "failedLoad": "Sessiz saatler ayarları yüklenemedi",
       "failedSave": "Sessiz saatler ayarları kaydedilemedi"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "Yeni görev atandı",
+        "body": "{{taskTitle}} · {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "Yeni eğitim atandı",
+        "body": "{{moduleTitle}} · {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "Eğitim yenileme zamanı geldi",
+        "body": "{{moduleTitle}} sertifikanızın süresi doldu. Lütfen eğitimi tekrar tamamlayın."
+      },
+      "crew_shift_published": {
+        "title": "Yeni vardiya yayınlandı",
+        "body": "{{shiftLabel}} · {{startsAt}} · {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "Vardiyanız değişti",
+        "body": "{{shiftLabel}} · {{startsAt}} · {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "Vardiya iptal edildi",
+        "body": "{{shiftLabel}} · {{startsAt}} · {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "{{restaurantName}} duyurusu",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "Görev tamamlandı",
+        "body": "{{taskTitle}} · {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "Eğitim tamamlandı",
+        "body": "{{moduleTitle}} tamamlandı"
+      },
+      "member_invite": {
+        "title": "{{businessName}} ekibine katılmaya davet edildiniz",
+        "body": "\"{{businessName}}\" işletmesine {{role}} olarak katılmaya davet edildiniz."
+      },
+      "member_invite_resent": {
+        "title": "{{businessName}} daveti yeniden gönderildi",
+        "body": "\"{{businessName}}\" işletmesine {{role}} olarak katılma davetiniz yeniden gönderildi."
+      },
+      "member_invite_withdrawn": {
+        "title": "{{businessName}} tarafından davet geri çekildi",
+        "body": "\"{{businessName}}\" işletmesine {{role}} olarak katılma davetiniz, kabul etmeden önce geri çekildi."
+      },
+      "member_removed": {
+        "title": "{{businessName}} işletmesinden çıkarıldınız",
+        "body": "\"{{businessName}}\" işletmesinden {{role}} olarak çıkarıldınız."
+      },
+      "member_role_changed": {
+        "title": "{{businessName}} işletmesinde erişiminiz değişti",
+        "body": "\"{{businessName}}\" işletmesindeki rolünüz veya izinleriniz değişti. Rolünüz artık {{role}}."
+      },
+      "membership_expiring": {
+        "title": "{{businessName}} erişiminiz yakında sona eriyor",
+        "body": "\"{{businessName}}\" işletmesinde {{role}} olarak erişiminiz {{expiresAt}} tarihinde sona eriyor."
+      },
+      "member_rehired": {
+        "title": "{{businessName}} ekibine tekrar hoş geldiniz",
+        "body": "\"{{businessName}}\" işletmesinde {{role}} olarak yeniden işe alındınız."
+      },
+      "career_hired": {
+        "title": "{{businessName}} işletmesinde işe alındınız",
+        "body": "{{openingTitle}} pozisyonuna başvurunuz sonucunda {{role}} olarak işe alındınız."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "Görev onaylandı",
+          "body": "{{taskTitle}} ({{restaurantName}}) onaylandı"
+        },
+        "rejected": {
+          "title": "Görev geri gönderildi",
+          "body": "{{taskTitle}} ({{restaurantName}}) için daha fazla çalışma gerekiyor"
+        }
+      },
+      "roles": {
+        "owner": "sahip",
+        "manager": "yönetici",
+        "representative": "temsilci",
+        "employee": "çalışan",
+        "support_agent": "destek temsilcisi"
+      }
+    },
+    "emailPrefs": {
+      "title": "E-posta tercihleri",
+      "description": "Hangi e-postaları alacağınızı seçin. Hesap ve güvenlik e-postaları her zaman gönderilir.",
+      "unsubscribedTitle": "Tüm e-postalardan aboneliğinizi iptal ettiniz",
+      "unsubscribedBody": "İsteğe bağlı e-postalar almayacaksınız. Diğer tercihlerinizi kaydetmek aboneliğinizi yeniden etkinleştirmez.",
+      "resubscribe": "Tüm e-postalara yeniden abone olun",
+      "resubscribedToast": "Tüm e-postalara yeniden abone oldunuz",
+      "subscribedTitle": "İsteğe bağlı e-postalar alıyorsunuz",
+      "subscribedBody": "Abonelikten çıkmak tüm isteğe bağlı e-postaları durdurur. Hesap ve güvenlik e-postaları yine de gönderilir.",
+      "unsubscribeAll": "Tüm e-postalardan aboneliğinizi iptal edin",
+      "unsubscribedToast": "Tüm e-postalardan aboneliğiniz iptal edildi",
+      "failedLoad": "E-posta tercihleri yüklenemedi",
+      "failedAction": "Bu işlem olmadı. Lütfen tekrar deneyin.",
+      "savedToast": "E-posta tercihleri kaydedildi.",
+      "marketingTitle": "Pazarlama e-postaları",
+      "marketingBody": "OxSteed'den teklifler, yeni özellikler ve haberler. Rezervasyonlarınız ve ödemelerinizle ilgili işlem e-postaları etkilenmez.",
+      "frequencyTitle": "E-posta sıklığı",
+      "frequencyBody": "Özet e-postalarının ne sıklıkla geleceği. Rezervasyon ve ödeme e-postaları her zaman hemen gelir.",
+      "frequency": {
+        "real-time": "Gerçekleştiği anda",
+        "daily": "Günlük",
+        "weekly": "Haftalık",
+        "off": "Kapalı"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "İşler ve rezervasyonlar",
+        "description": "Rezervasyon yapılan işler, teklifler, vardiyalar ve programlar."
+      },
+      "payments": {
+        "label": "Ödemeler ve hak edişler",
+        "description": "Gelen ve giden para, iadeler ve abonelikler."
+      },
+      "orders": {
+        "label": "Siparişler ve teslimat",
+        "description": "Yemek siparişleri, teslimatlar ve sepet hatırlatmaları."
+      },
+      "appointments": {
+        "label": "Randevular",
+        "description": "Randevu onayları ve hatırlatmaları."
+      },
+      "messages": {
+        "label": "Mesajlar",
+        "description": "Sohbet mesajları."
+      },
+      "media": {
+        "label": "Medya",
+        "description": "Gönderiler, takipler ve içerik üreticisi güncellemeleri."
+      },
+      "restaurant": {
+        "label": "Restoran",
+        "description": "Restoran operasyonları ve uyarıları."
+      },
+      "credit": {
+        "label": "Kredi ve uyumluluk",
+        "description": "Kredi kimliği, yaptırım ve uygulama bildirimleri."
+      },
+      "support": {
+        "label": "Destek ve anlaşmazlıklar",
+        "description": "Destek talepleri, anlaşmazlıklar, yorumlar ve garantiler."
+      },
+      "account": {
+        "label": "Hesap",
+        "description": "Hesap değişiklikleri, kontroller ve üyelik."
+      },
+      "other": {
+        "label": "Diğer",
+        "description": "Diğer her şey."
+      }
+    },
+    "typeOptOuts": {
+      "title": "Bildirim türleri",
+      "description": "Belirli bildirim türlerini kapatın. Açık bıraktıklarınız açık kalır.",
+      "inApp": "Uygulama içi",
+      "push": "Push",
+      "email": "E-posta",
+      "failedLoad": "Bildirim türleri yüklenemedi"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "Dolu",
       "dayTimeOff": "İzinli",
       "dayClosed": "Kapalı",
-      "dayNotSet": "Ayarlanmadı"
+      "dayNotSet": "Ayarlanmadı",
+      "statusUnavailable": "Şu anda müsait değil",
+      "statusUnavailableSub": "Bu yardımcı yeni işleri duraklattı"
     },
     "faq": {
       "title": "Sıkça Sorulan Sorular"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} tekrar çevrimiçi.",
       "connectLiveCta": "{{name}} adlı kişiyle canlı bağlantı kurun",
       "connectedLiveToast": "Bağlantı kuruldu. Sonraki mesajınız {{name}} adlı kişiye canlı iletilir.",
-      "escalationPanelAria": "Destek yükseltme seçenekleri"
+      "escalationPanelAria": "Destek yükseltme seçenekleri",
+      "helperOfflinePlain": "Çevrimdışı. Mesaj bırakın",
+      "oxsteedSupportPlain": "OxSteed Destek",
+      "rateCurrencyNotRecorded": "Bu ücret için para birimi kaydedilmemiş. Yardımcıyla teyit edin."
     },
     "messenger": {
       "agreementOpenRecords": "Bu işin imzalı iş sözleşmesini açın",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "Planlamadan önce gerekli sözleşmeyi kabul edin.",
       "agreementRequiredScheduleNamed": "Planlamadan önce \"{{title}}\" adlı sözleşmeyi kabul edin.",
       "bookingCustomerCounterAction": "Bu saati onaylamak için kabul edin veya isteğe bağlı bir notla reddedin.",
-      "bookingVerifyToRespond": "Yanıtlamak için doğrulayın"
+      "bookingVerifyToRespond": "Yanıtlamak için doğrulayın",
+      "bookingCancel": "Rezervasyonu iptal et",
+      "guestOfflinePlain": "{{name}} şu anda çevrimdışı. Bir mesaj bırakın, size geri dönecektir.",
+      "creditPayRemainder": "Credit, {{total}} tutarının {{credit}} kadarını karşılar. Credit sonrasında {{remainder}} kalır.",
+      "creditPayRemainderCovered": "Credit tutarın tamamını karşılar. Ödenecek bir şey kalmaz.",
+      "creditPayRemainderShortfall": "Bu ödeme yalnızca Credit kullanıyor, bu nedenle kalan bir tutar varsa gösterildiği gibi tamamlanamaz.",
+      "v2AssistantName": "{{name}} adlı kişinin asistanı",
+      "v2AssistantGreeting": "Merhaba! {{name}} adlı kişinin hizmetleri, müsaitliği ve fiyatları hakkındaki sorularınızı yanıtlayabilir veya mesajınızı doğrudan kendisine iletebilirim.",
+      "v2HelperGreeting": "Merhaba! İşle ilgili her şeyi bana sorabilir veya sorunun fotoğrafını gönderebilirsiniz, ben de bir bakayım.",
+      "v2AssistantFooter": "{{name}} adlı kişinin asistanıyla sohbet ediyorsunuz. {{name}} buradan dilediği zaman okuyup yanıt verebilir.",
+      "v2ProtectionFooter": "Mesajlar OxSteed üzerinden {{name}} adlı kişiye gider. Korunmak için ödemeyi OxSteed üzerinden yapın.",
+      "v2StatusOnline": "Şu anda çevrimiçi",
+      "v2StatusAssistant": "Asistan hemen yanıt verir",
+      "v2StatusOffline": "Şu anda çevrimdışı",
+      "v2StatusMessage": "Mesaj gönder",
+      "v2QuickAvailability": "Müsaitliği kontrol et",
+      "v2QuickPricing": "Fiyatları sor",
+      "v2QuickQuote": "Fiyat teklifi al",
+      "v2QuickPricingMessage": "Merhaba {{name}}, bu iş için fiyat nasıl olur?",
+      "v2QuickQuoteMessage": "Merhaba {{name}}, bu iş için fiyat teklifi alabilir miyim?",
+      "v2QuickAvailabilityMessage": "Merhaba {{name}}, yakın zamanda müsait misiniz? Size hangi saatler uygun?",
+      "v2Minimize": "Sohbeti küçült",
+      "v2Restore": "Sohbeti geri yükle",
+      "v2OpenFullPage": "Tam sayfayı aç",
+      "v2Verified": "Kimlik doğrulandı",
+      "v2JobsDone": "{{count}} iş tamamlandı",
+      "v2YearsOnOxsteed": "OxSteed'de {{count}} yıl",
+      "v2JobCardAria": "Rezervasyonu aç: {{title}}",
+      "v2MoreActions": "Diğer işlemler",
+      "v2ToolQuote": "Teklif",
+      "v2ToolSchedule": "Planla",
+      "v2ToolAgreement": "Sözleşme",
+      "v2ToolPayment": "Ödeme",
+      "v2ToolProof": "Ödeme kanıtı",
+      "v2ToolContact": "İletişim"
+    },
+    "skillsTitle": "Beceriler",
+    "licensesTitle": "Lisanslar ve sigorta",
+    "insuranceTitle": "Sigorta",
+    "licenseExpires": "Son geçerlilik: {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "Hakkında",
+        "services": "Hizmetler",
+        "availability": "Müsaitlik",
+        "location": "Konum",
+        "gallery": "Fotoğraflar",
+        "trust": "Güven",
+        "skills": "Beceriler",
+        "reviews": "Yorumlar",
+        "reliability": "Güvenilirlik",
+        "faqs": "SSS",
+        "policies": "Politikalar"
+      },
+      "about": {
+        "emptySummary": "Henüz biyografi yok",
+        "emptyBody": "{{name}} henüz bir tanıtım yazısı eklemedi. Rezervasyon yapmadan önce deneyimi ve geçmiş işleri hakkında soru sorun.",
+        "askExperience": "Deneyimi hakkında sor"
+      },
+      "services": {
+        "none": "0 listelendi",
+        "summary_one": "{{count}} hizmet, {{price}} fiyatından başlayan",
+        "summary_other": "{{count}} hizmet, {{price}} fiyatından başlayan",
+        "count_one": "{{count}} hizmet",
+        "count_other": "{{count}} hizmet",
+        "emptyTitle": "Henüz listelenen hizmet yok",
+        "emptyBody": "Neler yapabileceğini sormak ve rezervasyondan önce fiyat teklifi almak için {{name}} adlı kişiye mesaj gönderin."
+      },
+      "availability": {
+        "notAvailable": "Şu anda müsait değil"
+      },
+      "location": {
+        "notListed": "Listelenmemiş"
+      },
+      "gallery": {
+        "none": "Henüz fotoğraf yok",
+        "count_one": "{{count}} fotoğraf",
+        "count_other": "{{count}} fotoğraf",
+        "emptyTitle": "Henüz fotoğraf yok",
+        "emptyBody": "{{name}} adlı kişiden son işlerinin fotoğraflarını paylaşmasını isteyin."
+      },
+      "trust": {
+        "idVerified": "Kimlik doğrulandı",
+        "idNotVerified": "Kimlik henüz doğrulanmadı",
+        "licensed": "Lisanslı",
+        "insured": "Sigortalı",
+        "idVerifiedBody": "Resmi kimlik OxSteed tarafından kontrol edildi.",
+        "idNotVerifiedBody": "Bu yardımcı henüz kimliğini doğrulamadı.",
+        "noLicenses": "Bu profilde listelenen lisans yok.",
+        "noInsurance": "Bu profilde listelenen sigorta yok."
+      },
+      "skills": {
+        "none": "Listelenen beceri yok",
+        "count_one": "{{count}} beceri",
+        "count_other": "{{count}} beceri",
+        "emptyTitle": "Henüz listelenen beceri yok",
+        "emptyBody": "{{name}} adlı kişiye uzmanlık alanını sorun."
+      },
+      "reviews": {
+        "summary_one": "{{count}} yorumdan {{rating}}",
+        "summary_other": "{{count}} yorumdan {{rating}}",
+        "emptyTitle": "Henüz yorum yok",
+        "emptyBody": "Yorumlar tamamlanan OxSteed işlerinden sonra görünür, bu nedenle yeni yardımcılar puansız başlar."
+      },
+      "reliability": {
+        "none": "Henüz rezervasyon geçmişi yok",
+        "emptyTitle": "Henüz rezervasyon geçmişi yok",
+        "emptyBody": "Bu yardımcı iş almaya başladığında tamamlanan işler, iptaller ve yanıt geçmişi burada görünecek."
+      },
+      "faqs": {
+        "none": "Yanıtlanan soru yok",
+        "count": "{{count}} yanıtlandı",
+        "emptyTitle": "Henüz yanıtlanan soru yok",
+        "emptyBody": "Sorunuzla {{name}} adlı kişiye mesaj gönderin, yanıtı burada görünebilir."
+      },
+      "policies": {
+        "count_one": "{{count}} politika",
+        "count_other": "{{count}} politika"
+      },
+      "stats": {
+        "response": "Tipik yanıt süresi",
+        "replyRate": "%{{rate}} yanıt oranı",
+        "radius": "Hizmet yarıçapı"
+      },
+      "hero": {
+        "newHelperTagline": "OxSteed'de yeni yardımcı. Profil hâlâ dolduruluyor."
+      },
+      "rail": {
+        "contactForPricing": "Fiyat için iletişime geçin",
+        "askForQuote": "Fiyat teklifi isteyin",
+        "identityPending": "Kimlik henüz doğrulanmadı",
+        "servesWithin": "{{place}} çevresinde {{radius}} mesafeye kadar hizmet verir",
+        "servesWithinNoPlace": "{{radius}} mesafeye kadar hizmet verir",
+        "otherWayTitle": "Başka bir şekilde mi yaptırmak istiyorsunuz?",
+        "otherWayBody": "İşi bir kez tanımlayın ve yardımcıların size gelmesini sağlayın ya da açık iş olarak yayınlayın."
+      },
+      "report": {
+        "footerLink": "Bu profilde bir sorun mu var? Bu profili bildirin"
+      },
+      "nav": {
+        "aria": "Profil bölümleri"
+      }
     }
   },
   "disputes": {

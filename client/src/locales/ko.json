@@ -9446,7 +9446,8 @@
       "testSentToast": "테스트 알림이 전송되었습니다. 조심하세요!",
       "deniedToast": "허가가 거부되었습니다. 브라우저 설정에서 알림을 허용하세요.",
       "setupHelp": "이 브라우저를 활성화하려면 먼저 관리자가 서버에서 브라우저 푸시를 구성해야 합니다.",
-      "checkAgain": "다시 확인하세요"
+      "checkAgain": "다시 확인하세요",
+      "iosInstallRequired": "iPhone에서는 설치된 앱에서만 브라우저 푸시가 작동합니다. 먼저 OxSteed를 홈 화면에 추가한 다음 여기에서 푸시를 켜세요."
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "마스터 스위치",
         "description": "채널 전체를 켜거나 끕니다. 아래의 개별 토글보다 우선합니다."
+      },
+      "sms": {
+        "label": "문자 메시지",
+        "description": "휴대폰으로 전송되는 SMS 알림입니다."
+      },
+      "restaurant": {
+        "label": "레스토랑 알림",
+        "description": "관리하는 레스토랑의 근태, 온도 및 예약 보고서 알림입니다."
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "푸시 알림",
       "push_notificationsDesc": "모든 기기(앱 및 브라우저)의 모든 푸시 알림.",
       "sms_notifications": "SMS 알림",
-      "sms_notificationsDesc": "인증된 전화번호로 보내는 문자 메시지."
+      "sms_notificationsDesc": "인증된 전화번호로 보내는 문자 메시지.",
+      "in_app_staff_time_entry_system_closed": "누락된 출퇴근 기록 자동 마감",
+      "in_app_staff_time_entry_missing_punch": "예정된 근무의 출퇴근 기록 누락",
+      "in_app_staff_time_entry_closeout_failed": "출퇴근 기록 자동 마감 실패",
+      "in_app_restaurant_temperature_breach": "온도 이탈 알림",
+      "in_app_restaurant_scheduled_report": "예약된 레스토랑 보고서",
+      "in_app_restaurant_erasure_requested": "삭제 요청됨",
+      "in_app_restaurant_erasure_decided": "삭제 결정됨",
+      "in_app_restaurant_erasure_completed": "삭제 완료됨",
+      "in_app_notifications": "인앱 알림",
+      "in_app_notificationsDesc": "모든 인앱 알림을 끕니다. 푸시와 이메일에는 영향을 주지 않습니다.",
+      "in_app_media_creator_update": "미디어 크리에이터 업데이트",
+      "in_app_media_creator_updateDesc": "미디어 크리에이터 콘텐츠에 대한 업데이트",
+      "sms_support_replies": "지원 답변 문자",
+      "sms_support_repliesDesc": "지원팀이 요청에 답변할 때 받는 문자 메시지"
     },
     "quietHours": {
       "title": "방해 금지 시간",
@@ -9511,6 +9534,172 @@
       "saved": "방해 금지 시간이 업데이트되었습니다",
       "failedLoad": "방해 금지 시간 설정을 불러올 수 없습니다",
       "failedSave": "방해 금지 시간 설정을 저장할 수 없습니다"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "새 작업이 배정되었습니다",
+        "body": "{{taskTitle}} · {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "새 교육이 배정되었습니다",
+        "body": "{{moduleTitle}} · {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "교육 재인증 기한 도래",
+        "body": "{{moduleTitle}} 인증이 만료되었습니다. 교육을 다시 이수해 주세요."
+      },
+      "crew_shift_published": {
+        "title": "새 근무가 게시되었습니다",
+        "body": "{{shiftLabel}} · {{startsAt}} · {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "근무가 변경되었습니다",
+        "body": "{{shiftLabel}} · {{startsAt}} · {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "근무가 취소되었습니다",
+        "body": "{{shiftLabel}} · {{startsAt}} · {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "{{restaurantName}}의 공지",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "작업 완료",
+        "body": "{{taskTitle}} · {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "교육 완료",
+        "body": "완료되었습니다: {{moduleTitle}}"
+      },
+      "member_invite": {
+        "title": "{{businessName}}에 초대되었습니다",
+        "body": "\"{{businessName}}\"에 {{role}}(으)로 초대되었습니다."
+      },
+      "member_invite_resent": {
+        "title": "{{businessName}}에서 초대를 다시 보냈습니다",
+        "body": "\"{{businessName}}\"에 {{role}}(으)로 합류하는 초대가 다시 전송되었습니다."
+      },
+      "member_invite_withdrawn": {
+        "title": "{{businessName}}에서 초대를 철회했습니다",
+        "body": "수락하기 전에 \"{{businessName}}\"에 {{role}}(으)로 합류하는 초대가 철회되었습니다."
+      },
+      "member_removed": {
+        "title": "{{businessName}}에서 제외되었습니다",
+        "body": "\"{{businessName}}\"에서 {{role}} 역할이 해제되었습니다."
+      },
+      "member_role_changed": {
+        "title": "{{businessName}}에서 접근 권한이 변경되었습니다",
+        "body": "\"{{businessName}}\"에서의 역할 또는 권한이 변경되었습니다. 현재 역할은 {{role}}입니다."
+      },
+      "membership_expiring": {
+        "title": "{{businessName}} 접근 권한이 곧 종료됩니다",
+        "body": "\"{{businessName}}\"에 대한 {{role}}(으)로의 접근 권한이 {{expiresAt}}에 종료됩니다."
+      },
+      "member_rehired": {
+        "title": "{{businessName}}에 다시 오신 것을 환영합니다",
+        "body": "\"{{businessName}}\"에 {{role}}(으)로 재고용되었습니다."
+      },
+      "career_hired": {
+        "title": "{{businessName}}에 채용되었습니다",
+        "body": "{{openingTitle}}에 대한 지원이 승인되어 {{role}}(으)로 채용되었습니다."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "작업 승인",
+          "body": "승인되었습니다: {{taskTitle}} · {{restaurantName}}"
+        },
+        "rejected": {
+          "title": "작업 반려",
+          "body": "보완이 필요합니다: {{taskTitle}} · {{restaurantName}}"
+        }
+      },
+      "roles": {
+        "owner": "소유자",
+        "manager": "관리자",
+        "representative": "담당자",
+        "employee": "직원",
+        "support_agent": "지원 상담원"
+      }
+    },
+    "emailPrefs": {
+      "title": "이메일 환경설정",
+      "description": "받을 이메일을 선택하세요. 계정 및 보안 이메일은 항상 전송됩니다.",
+      "unsubscribedTitle": "모든 이메일 수신을 취소했습니다",
+      "unsubscribedBody": "선택적 이메일을 받지 않습니다. 다른 환경설정을 저장해도 다시 구독되지 않습니다.",
+      "resubscribe": "모든 이메일 다시 구독",
+      "resubscribedToast": "모든 이메일을 다시 구독했습니다",
+      "subscribedTitle": "선택적 이메일을 받고 있습니다",
+      "subscribedBody": "수신을 취소하면 모든 선택적 이메일이 중단됩니다. 계정 및 보안 이메일은 계속 전송됩니다.",
+      "unsubscribeAll": "모든 이메일 수신 취소",
+      "unsubscribedToast": "모든 이메일 수신이 취소되었습니다",
+      "failedLoad": "이메일 환경설정을 로드하지 못했습니다",
+      "failedAction": "작동하지 않았습니다. 다시 시도해 주세요.",
+      "savedToast": "이메일 환경설정이 저장되었습니다.",
+      "marketingTitle": "마케팅 이메일",
+      "marketingBody": "OxSteed의 혜택, 새 기능 및 소식입니다. 예약 및 결제에 관한 거래 이메일에는 영향을 주지 않습니다.",
+      "frequencyTitle": "이메일 빈도",
+      "frequencyBody": "요약 이메일이 도착하는 빈도입니다. 예약 및 결제 이메일은 항상 즉시 도착합니다.",
+      "frequency": {
+        "real-time": "발생 즉시",
+        "daily": "매일",
+        "weekly": "매주",
+        "off": "끄기"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "일자리 및 예약",
+        "description": "예약된 작업, 입찰, 근무 및 일정입니다."
+      },
+      "payments": {
+        "label": "결제 및 지급",
+        "description": "입출금, 환불 및 구독입니다."
+      },
+      "orders": {
+        "label": "주문 및 배달",
+        "description": "음식 주문, 배달 및 장바구니 알림입니다."
+      },
+      "appointments": {
+        "label": "약속",
+        "description": "약속 확인 및 알림입니다."
+      },
+      "messages": {
+        "label": "메시지",
+        "description": "채팅 메시지입니다."
+      },
+      "media": {
+        "label": "미디어",
+        "description": "게시물, 팔로우 및 크리에이터 업데이트입니다."
+      },
+      "restaurant": {
+        "label": "레스토랑",
+        "description": "레스토랑 운영 및 알림입니다."
+      },
+      "credit": {
+        "label": "신용 및 규정 준수",
+        "description": "신용 신원, 제재 및 집행 통지입니다."
+      },
+      "support": {
+        "label": "지원 및 분쟁",
+        "description": "지원 티켓, 분쟁, 리뷰 및 보증입니다."
+      },
+      "account": {
+        "label": "계정",
+        "description": "계정 변경, 확인 및 멤버십입니다."
+      },
+      "other": {
+        "label": "기타",
+        "description": "그 밖의 모든 항목입니다."
+      }
+    },
+    "typeOptOuts": {
+      "title": "알림 유형",
+      "description": "특정 종류의 알림을 끕니다. 켜 둔 알림은 그대로 유지됩니다.",
+      "inApp": "인앱",
+      "push": "푸시",
+      "email": "이메일",
+      "failedLoad": "알림 유형을 로드할 수 없습니다"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "예약됨",
       "dayTimeOff": "휴가",
       "dayClosed": "닫힘",
-      "dayNotSet": "설정되지 않음"
+      "dayNotSet": "설정되지 않음",
+      "statusUnavailable": "현재 이용 불가",
+      "statusUnavailableSub": "이 헬퍼는 새 작업을 일시 중단했습니다"
     },
     "faq": {
       "title": "자주 묻는 질문"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}}이(가) 다시 온라인 상태입니다.",
       "connectLiveCta": "{{name}}에게 실시간 연결",
       "connectedLiveToast": "연결되었습니다. 다음 메시지는 {{name}}에게 실시간으로 전송됩니다.",
-      "escalationPanelAria": "지원 에스컬레이션 옵션"
+      "escalationPanelAria": "지원 에스컬레이션 옵션",
+      "helperOfflinePlain": "오프라인입니다. 메시지를 남겨 주세요",
+      "oxsteedSupportPlain": "OxSteed 지원",
+      "rateCurrencyNotRecorded": "이 요금에 대한 통화가 기록되어 있지 않습니다. 헬퍼에게 확인해 주세요."
     },
     "messenger": {
       "agreementOpenRecords": "이 작업의 서명된 작업 계약서 열기",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "일정을 잡기 전에 필수 약관에 동의하세요.",
       "agreementRequiredScheduleNamed": "일정을 잡기 전에 \"{{title}}\"을(를) 수락하세요.",
       "bookingCustomerCounterAction": "이 시간을 확정하려면 수락하고, 선택적 메모와 함께 거절할 수 있습니다.",
-      "bookingVerifyToRespond": "답변하려면 인증하세요"
+      "bookingVerifyToRespond": "답변하려면 인증하세요",
+      "bookingCancel": "예약 취소",
+      "guestOfflinePlain": "{{name}}님은 현재 오프라인 상태입니다. 메시지를 남겨 주시면 나중에 답변해 드릴 것입니다.",
+      "creditPayRemainder": "크레딧으로 {{total}} 중 {{credit}}를 결제합니다. 크레딧 적용 후 {{remainder}}가 남습니다.",
+      "creditPayRemainderCovered": "크레딧으로 전액을 결제합니다. 남은 금액이 없습니다.",
+      "creditPayRemainderShortfall": "이 결제는 크레딧만 사용하므로, 남은 금액이 있으면 표시된 대로 완료할 수 없습니다.",
+      "v2AssistantName": "{{name}}님의 어시스턴트",
+      "v2AssistantGreeting": "안녕하세요! {{name}}님의 서비스, 일정, 가격에 대한 질문에 답해 드리거나 메시지를 바로 전달해 드릴 수 있습니다.",
+      "v2HelperGreeting": "안녕하세요! 작업에 대해 무엇이든 물어보세요. 문제 사진을 보내 주시면 확인해 드리겠습니다.",
+      "v2AssistantFooter": "{{name}}님의 어시스턴트와 채팅 중입니다. {{name}}님은 언제든지 여기서 메시지를 읽고 답할 수 있습니다.",
+      "v2ProtectionFooter": "메시지는 OxSteed에서 {{name}}님에게 전달됩니다. 보호를 받으려면 결제는 OxSteed에서 진행하세요.",
+      "v2StatusOnline": "현재 온라인",
+      "v2StatusAssistant": "어시스턴트가 바로 답합니다",
+      "v2StatusOffline": "현재 오프라인",
+      "v2StatusMessage": "메시지 보내기",
+      "v2QuickAvailability": "가능 일정 확인",
+      "v2QuickPricing": "가격 문의",
+      "v2QuickQuote": "견적 받기",
+      "v2QuickPricingMessage": "안녕하세요 {{name}}님, 이 작업의 가격이 어떻게 되나요?",
+      "v2QuickQuoteMessage": "안녕하세요 {{name}}님, 이 작업에 대한 견적을 받을 수 있을까요?",
+      "v2QuickAvailabilityMessage": "안녕하세요 {{name}}님, 곧 가능하신가요? 가능한 시간을 알려 주세요.",
+      "v2Minimize": "채팅 최소화",
+      "v2Restore": "채팅 복원",
+      "v2OpenFullPage": "전체 페이지로 열기",
+      "v2Verified": "신원 인증 완료",
+      "v2JobsDone": "완료한 작업 {{count}}건",
+      "v2YearsOnOxsteed": "OxSteed 활동 {{count}}년",
+      "v2JobCardAria": "예약 열기: {{title}}",
+      "v2MoreActions": "더 많은 작업",
+      "v2ToolQuote": "견적",
+      "v2ToolSchedule": "일정",
+      "v2ToolAgreement": "계약",
+      "v2ToolPayment": "결제",
+      "v2ToolProof": "결제 증빙",
+      "v2ToolContact": "연락처"
+    },
+    "skillsTitle": "기술",
+    "licensesTitle": "면허 및 보험",
+    "insuranceTitle": "보험",
+    "licenseExpires": "{{date}} 만료",
+    "redesign": {
+      "sections": {
+        "about": "소개",
+        "services": "서비스",
+        "availability": "가능 일정",
+        "location": "위치",
+        "gallery": "사진",
+        "trust": "신뢰",
+        "skills": "기술",
+        "reviews": "리뷰",
+        "reliability": "신뢰도",
+        "faqs": "자주 묻는 질문",
+        "policies": "정책"
+      },
+      "about": {
+        "emptySummary": "아직 소개가 없습니다",
+        "emptyBody": "{{name}}님이 아직 소개글을 추가하지 않았습니다. 예약 전에 경력과 이전 작업에 대해 문의하세요.",
+        "askExperience": "경력 문의하기"
+      },
+      "services": {
+        "none": "0개 등록됨",
+        "summary_one": "서비스 {{count}}개, {{price}}부터",
+        "summary_other": "서비스 {{count}}개, {{price}}부터",
+        "count_one": "서비스 {{count}}개",
+        "count_other": "서비스 {{count}}개",
+        "emptyTitle": "아직 등록된 서비스가 없습니다",
+        "emptyBody": "{{name}}님에게 메시지를 보내 어떤 작업을 할 수 있는지 문의하고 예약 전에 견적을 받아 보세요."
+      },
+      "availability": {
+        "notAvailable": "현재 이용 불가"
+      },
+      "location": {
+        "notListed": "등록되지 않음"
+      },
+      "gallery": {
+        "none": "아직 사진이 없습니다",
+        "count_one": "사진 {{count}}장",
+        "count_other": "사진 {{count}}장",
+        "emptyTitle": "아직 사진이 없습니다",
+        "emptyBody": "{{name}}님에게 최근 작업 사진을 공유해 달라고 요청하세요."
+      },
+      "trust": {
+        "idVerified": "신원 인증 완료",
+        "idNotVerified": "아직 신원이 인증되지 않았습니다",
+        "licensed": "면허 보유",
+        "insured": "보험 가입",
+        "idVerifiedBody": "OxSteed에서 정부 발급 신분증을 확인했습니다.",
+        "idNotVerifiedBody": "이 헬퍼는 아직 신원을 인증하지 않았습니다.",
+        "noLicenses": "이 프로필에 등록된 면허가 없습니다.",
+        "noInsurance": "이 프로필에 등록된 보험이 없습니다."
+      },
+      "skills": {
+        "none": "등록된 기술이 없습니다",
+        "count_one": "기술 {{count}}개",
+        "count_other": "기술 {{count}}개",
+        "emptyTitle": "아직 등록된 기술이 없습니다",
+        "emptyBody": "{{name}}님에게 전문 분야를 문의하세요."
+      },
+      "reviews": {
+        "summary_one": "리뷰 {{count}}개, 평점 {{rating}}",
+        "summary_other": "리뷰 {{count}}개, 평점 {{rating}}",
+        "emptyTitle": "아직 리뷰가 없습니다",
+        "emptyBody": "리뷰는 완료된 OxSteed 작업 후 표시되므로, 새 헬퍼는 평점 없이 시작합니다."
+      },
+      "reliability": {
+        "none": "아직 예약 내역이 없습니다",
+        "emptyTitle": "아직 예약 내역이 없습니다",
+        "emptyBody": "이 헬퍼가 작업을 시작하면 완료한 작업, 취소, 답변 내역이 여기에 표시됩니다."
+      },
+      "faqs": {
+        "none": "답변한 질문이 없습니다",
+        "count": "{{count}}개 답변 완료",
+        "emptyTitle": "아직 답변한 질문이 없습니다",
+        "emptyBody": "{{name}}님에게 질문을 보내면 답변이 여기에 표시될 수 있습니다."
+      },
+      "policies": {
+        "count_one": "정책 {{count}}개",
+        "count_other": "정책 {{count}}개"
+      },
+      "stats": {
+        "response": "평균 응답 시간",
+        "replyRate": "답변률 {{rate}}%",
+        "radius": "서비스 반경"
+      },
+      "hero": {
+        "newHelperTagline": "OxSteed의 새 헬퍼입니다. 프로필이 아직 작성 중입니다."
+      },
+      "rail": {
+        "contactForPricing": "가격 문의",
+        "askForQuote": "견적 요청",
+        "identityPending": "신원이 아직 인증되지 않았습니다",
+        "servesWithin": "{{place}}에서 {{radius}} 이내 서비스 제공",
+        "servesWithinNoPlace": "{{radius}} 이내 서비스 제공",
+        "otherWayTitle": "다른 방식으로 맡기고 싶으신가요?",
+        "otherWayBody": "작업을 한 번 설명하면 헬퍼들이 찾아오거나, 공개 작업으로 게시할 수 있습니다."
+      },
+      "report": {
+        "footerLink": "이 프로필에 문제가 있나요? 이 프로필 신고하기"
+      },
+      "nav": {
+        "aria": "프로필 섹션"
+      }
     }
   },
   "disputes": {

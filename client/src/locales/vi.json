@@ -9446,7 +9446,8 @@
       "testSentToast": "Đã gửi thông báo thử - hãy chú ý!",
       "deniedToast": "Quyền bị từ chối. Cho phép thông báo trong cài đặt trình duyệt của bạn.",
       "setupHelp": "Quản trị viên phải cấu hình push trình duyệt trên máy chủ trước khi trình duyệt này có thể được bật.",
-      "checkAgain": "Kiểm tra lại"
+      "checkAgain": "Kiểm tra lại",
+      "iosInstallRequired": "Trên iPhone, thông báo push trình duyệt chỉ hoạt động từ ứng dụng đã cài đặt. Hãy thêm OxSteed vào Màn hình chính trước, sau đó bật push tại đây."
     },
     "groups": {
       "in_app": {
@@ -9464,6 +9465,14 @@
       "masters": {
         "label": "Công tắc tổng",
         "description": "Bật hoặc tắt toàn bộ một kênh. Các cài đặt này ghi đè lên các nút bật/tắt riêng bên dưới."
+      },
+      "sms": {
+        "label": "Tin nhắn văn bản",
+        "description": "Cảnh báo SMS gửi đến điện thoại của bạn."
+      },
+      "restaurant": {
+        "label": "Cảnh báo nhà hàng",
+        "description": "Cảnh báo chấm công, nhiệt độ và báo cáo theo lịch cho các nhà hàng bạn quản lý."
       }
     },
     "prefs": {
@@ -9496,7 +9505,21 @@
       "push_notifications": "Thông báo đẩy",
       "push_notificationsDesc": "Tất cả thông báo đẩy trên mọi thiết bị (ứng dụng và trình duyệt).",
       "sms_notifications": "Thông báo SMS",
-      "sms_notificationsDesc": "Tin nhắn văn bản gửi tới số điện thoại đã xác minh của bạn."
+      "sms_notificationsDesc": "Tin nhắn văn bản gửi tới số điện thoại đã xác minh của bạn.",
+      "in_app_staff_time_entry_system_closed": "Các lượt chấm công bị quên được tự động đóng",
+      "in_app_staff_time_entry_missing_punch": "Thiếu lượt chấm công cho các ca đã lên lịch",
+      "in_app_staff_time_entry_closeout_failed": "Lỗi đóng chấm công tự động",
+      "in_app_restaurant_temperature_breach": "Cảnh báo vượt ngưỡng nhiệt độ",
+      "in_app_restaurant_scheduled_report": "Báo cáo nhà hàng theo lịch",
+      "in_app_restaurant_erasure_requested": "Đã yêu cầu xóa dữ liệu",
+      "in_app_restaurant_erasure_decided": "Đã quyết định xóa dữ liệu",
+      "in_app_restaurant_erasure_completed": "Đã hoàn tất xóa dữ liệu",
+      "in_app_notifications": "Thông báo trong ứng dụng",
+      "in_app_notificationsDesc": "Tắt tất cả thông báo trong ứng dụng. Push và email không bị ảnh hưởng.",
+      "in_app_media_creator_update": "Cập nhật từ nhà sáng tạo nội dung",
+      "in_app_media_creator_updateDesc": "Cập nhật về nội dung sáng tạo của bạn",
+      "sms_support_replies": "Tin nhắn trả lời từ hỗ trợ",
+      "sms_support_repliesDesc": "Tin nhắn văn bản khi bộ phận hỗ trợ trả lời yêu cầu của bạn"
     },
     "quietHours": {
       "title": "Giờ yên tĩnh",
@@ -9511,6 +9534,172 @@
       "saved": "Đã cập nhật giờ im lặng",
       "failedLoad": "Không thể tải cài đặt giờ yên tĩnh",
       "failedSave": "Không thể lưu cài đặt giờ yên tĩnh"
+    },
+    "staff": {
+      "crew_task_assigned": {
+        "title": "Đã giao nhiệm vụ mới",
+        "body": "{{taskTitle}} tại {{restaurantName}}"
+      },
+      "training_assigned": {
+        "title": "Đã giao khóa đào tạo mới",
+        "body": "{{moduleTitle}} tại {{restaurantName}}"
+      },
+      "training_recertification_due": {
+        "title": "Đến hạn tái chứng nhận đào tạo",
+        "body": "Chứng chỉ của bạn cho {{moduleTitle}} đã hết hạn. Vui lòng hoàn thành lại khóa đào tạo."
+      },
+      "crew_shift_published": {
+        "title": "Đã đăng ca làm việc mới",
+        "body": "{{shiftLabel}} · {{startsAt}} tại {{restaurantName}}"
+      },
+      "crew_shift_changed": {
+        "title": "Ca làm việc của bạn đã thay đổi",
+        "body": "{{shiftLabel}} · {{startsAt}} tại {{businessName}}"
+      },
+      "crew_shift_cancelled": {
+        "title": "Ca làm việc đã bị hủy",
+        "body": "{{shiftLabel}} · {{startsAt}} tại {{restaurantName}}"
+      },
+      "restaurant_announcement": {
+        "title": "Thông báo từ {{restaurantName}}",
+        "body": "{{announcementTitle}}"
+      },
+      "crew_task_completed": {
+        "title": "Đã hoàn thành nhiệm vụ",
+        "body": "{{taskTitle}} tại {{restaurantName}}"
+      },
+      "training_completed": {
+        "title": "Đã hoàn thành đào tạo",
+        "body": "{{moduleTitle}} đã hoàn thành"
+      },
+      "member_invite": {
+        "title": "Bạn đã được mời tham gia {{businessName}}",
+        "body": "Bạn đã được mời tham gia \"{{businessName}}\" với vai trò {{role}}."
+      },
+      "member_invite_resent": {
+        "title": "Đã gửi lại lời mời từ {{businessName}}",
+        "body": "Lời mời tham gia \"{{businessName}}\" với vai trò {{role}} của bạn đã được gửi lại."
+      },
+      "member_invite_withdrawn": {
+        "title": "Lời mời đã bị {{businessName}} rút lại",
+        "body": "Lời mời tham gia \"{{businessName}}\" với vai trò {{role}} của bạn đã bị rút lại trước khi bạn chấp nhận."
+      },
+      "member_removed": {
+        "title": "Đã bị xóa khỏi {{businessName}}",
+        "body": "Bạn đã bị xóa khỏi vai trò {{role}} tại \"{{businessName}}\"."
+      },
+      "member_role_changed": {
+        "title": "Quyền truy cập đã thay đổi tại {{businessName}}",
+        "body": "Vai trò hoặc quyền của bạn tại \"{{businessName}}\" đã thay đổi. Vai trò của bạn hiện là {{role}}."
+      },
+      "membership_expiring": {
+        "title": "Quyền truy cập vào {{businessName}} sắp kết thúc",
+        "body": "Quyền truy cập của bạn vào \"{{businessName}}\" với vai trò {{role}} kết thúc vào {{expiresAt}}."
+      },
+      "member_rehired": {
+        "title": "Chào mừng bạn trở lại {{businessName}}",
+        "body": "Bạn đã được tuyển lại tại \"{{businessName}}\" với vai trò {{role}}."
+      },
+      "career_hired": {
+        "title": "Bạn đã được tuyển tại {{businessName}}",
+        "body": "Đơn ứng tuyển của bạn cho {{openingTitle}} hiện đã được tuyển với vai trò {{role}}."
+      },
+      "crew_task_reviewed": {
+        "approved": {
+          "title": "Nhiệm vụ đã được phê duyệt",
+          "body": "{{taskTitle}} tại {{restaurantName}} đã được phê duyệt"
+        },
+        "rejected": {
+          "title": "Nhiệm vụ đã bị trả lại",
+          "body": "{{taskTitle}} tại {{restaurantName}} cần làm thêm"
+        }
+      },
+      "roles": {
+        "owner": "chủ sở hữu",
+        "manager": "quản lý",
+        "representative": "đại diện",
+        "employee": "nhân viên",
+        "support_agent": "nhân viên hỗ trợ"
+      }
+    },
+    "emailPrefs": {
+      "title": "Tùy chọn email",
+      "description": "Chọn những email bạn nhận. Email tài khoản và bảo mật luôn được gửi.",
+      "unsubscribedTitle": "Bạn đã hủy đăng ký tất cả email",
+      "unsubscribedBody": "Bạn sẽ không nhận email tùy chọn. Việc lưu các tùy chọn khác sẽ không đăng ký lại cho bạn.",
+      "resubscribe": "Đăng ký lại tất cả email",
+      "resubscribedToast": "Bạn đã đăng ký lại tất cả email",
+      "subscribedTitle": "Bạn nhận email tùy chọn",
+      "subscribedBody": "Hủy đăng ký sẽ dừng tất cả email tùy chọn. Email tài khoản và bảo mật vẫn được gửi.",
+      "unsubscribeAll": "Hủy đăng ký tất cả email",
+      "unsubscribedToast": "Bạn đã hủy đăng ký tất cả email",
+      "failedLoad": "Không thể tải tùy chọn email",
+      "failedAction": "Thao tác không thành công. Vui lòng thử lại.",
+      "savedToast": "Đã lưu tùy chọn email.",
+      "marketingTitle": "Email tiếp thị",
+      "marketingBody": "Ưu đãi, tính năng mới và tin tức từ OxSteed. Email giao dịch về đặt chỗ và thanh toán của bạn không bị ảnh hưởng.",
+      "frequencyTitle": "Tần suất email",
+      "frequencyBody": "Tần suất email tóm tắt được gửi đến. Email đặt chỗ và thanh toán luôn được gửi ngay.",
+      "frequency": {
+        "real-time": "Ngay khi xảy ra",
+        "daily": "Hàng ngày",
+        "weekly": "Hàng tuần",
+        "off": "Tắt"
+      }
+    },
+    "typeGroups": {
+      "work": {
+        "label": "Công việc và đặt chỗ",
+        "description": "Công việc đã đặt, đấu thầu, ca làm việc và lịch trình."
+      },
+      "payments": {
+        "label": "Thanh toán và chi trả",
+        "description": "Tiền vào và ra, hoàn tiền và đăng ký."
+      },
+      "orders": {
+        "label": "Đơn hàng và giao hàng",
+        "description": "Đơn đồ ăn, giao hàng và nhắc nhở giỏ hàng."
+      },
+      "appointments": {
+        "label": "Lịch hẹn",
+        "description": "Xác nhận lịch hẹn và nhắc nhở."
+      },
+      "messages": {
+        "label": "Tin nhắn",
+        "description": "Tin nhắn trò chuyện."
+      },
+      "media": {
+        "label": "Nội dung đa phương tiện",
+        "description": "Bài đăng, lượt theo dõi và cập nhật từ nhà sáng tạo."
+      },
+      "restaurant": {
+        "label": "Nhà hàng",
+        "description": "Hoạt động và cảnh báo của nhà hàng."
+      },
+      "credit": {
+        "label": "Tín dụng và tuân thủ",
+        "description": "Danh tính tín dụng, lệnh trừng phạt và thông báo thực thi."
+      },
+      "support": {
+        "label": "Hỗ trợ và tranh chấp",
+        "description": "Phiếu hỗ trợ, tranh chấp, đánh giá và bảo hành."
+      },
+      "account": {
+        "label": "Tài khoản",
+        "description": "Thay đổi tài khoản, kiểm tra và tư cách thành viên."
+      },
+      "other": {
+        "label": "Khác",
+        "description": "Mọi thứ còn lại."
+      }
+    },
+    "typeOptOuts": {
+      "title": "Loại thông báo",
+      "description": "Tắt các loại thông báo cụ thể. Bất cứ loại nào bạn để bật sẽ vẫn bật.",
+      "inApp": "Trong ứng dụng",
+      "push": "Push",
+      "email": "Email",
+      "failedLoad": "Không thể tải loại thông báo"
     }
   },
   "plannedNeeds": {
@@ -10026,7 +10215,9 @@
       "dayBooked": "Đã đặt",
       "dayTimeOff": "Nghỉ",
       "dayClosed": "Đóng cửa",
-      "dayNotSet": "Chưa đặt"
+      "dayNotSet": "Chưa đặt",
+      "statusUnavailable": "Hiện không sẵn sàng",
+      "statusUnavailableSub": "Người hỗ trợ này đã tạm dừng nhận công việc mới"
     },
     "faq": {
       "title": "Câu hỏi thường gặp"
@@ -10145,7 +10336,10 @@
       "providerBackOnline": "{{name}} đã trực tuyến trở lại.",
       "connectLiveCta": "Kết nối trực tiếp với {{name}}",
       "connectedLiveToast": "Đã kết nối. Tin nhắn tiếp theo của quý khách sẽ gửi trực tiếp tới {{name}}.",
-      "escalationPanelAria": "Tùy chọn chuyển lên bộ phận hỗ trợ"
+      "escalationPanelAria": "Tùy chọn chuyển lên bộ phận hỗ trợ",
+      "helperOfflinePlain": "Ngoại tuyến. Hãy để lại tin nhắn",
+      "oxsteedSupportPlain": "Hỗ trợ OxSteed",
+      "rateCurrencyNotRecorded": "Tiền tệ chưa được ghi nhận cho mức giá này. Hãy xác nhận với người hỗ trợ."
     },
     "messenger": {
       "agreementOpenRecords": "Mở hợp đồng lao động đã ký cho công việc này",
@@ -10342,7 +10536,148 @@
       "agreementRequiredSchedule": "Hãy chấp nhận thỏa thuận bắt buộc trước khi lên lịch.",
       "agreementRequiredScheduleNamed": "Hãy chấp nhận \"{{title}}\" trước khi lên lịch.",
       "bookingCustomerCounterAction": "Chấp nhận để xác nhận thời gian này, hoặc từ chối kèm ghi chú không bắt buộc.",
-      "bookingVerifyToRespond": "Xác minh để phản hồi"
+      "bookingVerifyToRespond": "Xác minh để phản hồi",
+      "bookingCancel": "Hủy đặt lịch",
+      "guestOfflinePlain": "{{name}} hiện đang ngoại tuyến. Hãy để lại tin nhắn và họ sẽ phản hồi lại sau.",
+      "creditPayRemainder": "Credit thanh toán {{credit}} trong tổng số {{total}}. Sau khi dùng Credit còn lại {{remainder}}.",
+      "creditPayRemainderCovered": "Credit bao phủ toàn bộ số tiền. Không còn khoản nào phải trả.",
+      "creditPayRemainderShortfall": "Khoản thanh toán này chỉ dùng Credit, vì vậy nếu còn số dư thì không thể hoàn tất như hiển thị.",
+      "v2AssistantName": "Trợ lý của {{name}}",
+      "v2AssistantGreeting": "Xin chào! Tôi có thể trả lời các câu hỏi về dịch vụ, lịch trống và giá cả của {{name}}, hoặc chuyển tin nhắn của quý khách trực tiếp cho họ.",
+      "v2HelperGreeting": "Xin chào! Hãy hỏi tôi bất cứ điều gì về công việc, hoặc gửi ảnh của vấn đề và tôi sẽ xem xét.",
+      "v2AssistantFooter": "Quý khách đang trò chuyện với trợ lý của {{name}}. {{name}} có thể đọc và trả lời tại đây bất cứ lúc nào.",
+      "v2ProtectionFooter": "Tin nhắn được gửi tới {{name}} trên OxSteed. Hãy giữ thanh toán trên OxSteed để được bảo vệ.",
+      "v2StatusOnline": "Đang trực tuyến",
+      "v2StatusAssistant": "Trợ lý trả lời ngay lập tức",
+      "v2StatusOffline": "Hiện đang ngoại tuyến",
+      "v2StatusMessage": "Gửi tin nhắn",
+      "v2QuickAvailability": "Kiểm tra lịch trống",
+      "v2QuickPricing": "Hỏi về giá cả",
+      "v2QuickQuote": "Nhận báo giá",
+      "v2QuickPricingMessage": "Chào {{name}}, giá cho công việc này sẽ như thế nào?",
+      "v2QuickQuoteMessage": "Chào {{name}}, tôi có thể nhận báo giá cho công việc này không?",
+      "v2QuickAvailabilityMessage": "Chào {{name}}, bạn có rảnh trong thời gian tới không? Khung giờ nào phù hợp với bạn?",
+      "v2Minimize": "Thu nhỏ cuộc trò chuyện",
+      "v2Restore": "Khôi phục cuộc trò chuyện",
+      "v2OpenFullPage": "Mở trang đầy đủ",
+      "v2Verified": "Đã xác minh danh tính",
+      "v2JobsDone": "{{count}} công việc đã hoàn thành",
+      "v2YearsOnOxsteed": "{{count}} năm trên OxSteed",
+      "v2JobCardAria": "Mở đặt lịch: {{title}}",
+      "v2MoreActions": "Thao tác khác",
+      "v2ToolQuote": "Báo giá",
+      "v2ToolSchedule": "Lên lịch",
+      "v2ToolAgreement": "Thỏa thuận",
+      "v2ToolPayment": "Thanh toán",
+      "v2ToolProof": "Bằng chứng thanh toán",
+      "v2ToolContact": "Liên hệ"
+    },
+    "skillsTitle": "Kỹ năng",
+    "licensesTitle": "Giấy phép & bảo hiểm",
+    "insuranceTitle": "Bảo hiểm",
+    "licenseExpires": "Hết hạn {{date}}",
+    "redesign": {
+      "sections": {
+        "about": "Giới thiệu",
+        "services": "Dịch vụ",
+        "availability": "Lịch trống",
+        "location": "Vị trí",
+        "gallery": "Ảnh",
+        "trust": "Tin cậy",
+        "skills": "Kỹ năng",
+        "reviews": "Đánh giá",
+        "reliability": "Độ tin cậy",
+        "faqs": "Câu hỏi thường gặp",
+        "policies": "Chính sách"
+      },
+      "about": {
+        "emptySummary": "Chưa có giới thiệu",
+        "emptyBody": "{{name}} chưa thêm phần giới thiệu. Hãy hỏi về kinh nghiệm và các công việc trước đây trước khi đặt lịch.",
+        "askExperience": "Hỏi về kinh nghiệm"
+      },
+      "services": {
+        "none": "0 đã niêm yết",
+        "summary_one": "{{count}} dịch vụ, từ {{price}}",
+        "summary_other": "{{count}} dịch vụ, từ {{price}}",
+        "count_one": "{{count}} dịch vụ",
+        "count_other": "{{count}} dịch vụ",
+        "emptyTitle": "Chưa có dịch vụ nào được niêm yết",
+        "emptyBody": "Hãy nhắn tin cho {{name}} để hỏi họ có thể làm gì và nhận báo giá trước khi đặt lịch."
+      },
+      "availability": {
+        "notAvailable": "Hiện không sẵn sàng"
+      },
+      "location": {
+        "notListed": "Chưa niêm yết"
+      },
+      "gallery": {
+        "none": "Chưa có ảnh",
+        "count_one": "{{count}} ảnh",
+        "count_other": "{{count}} ảnh",
+        "emptyTitle": "Chưa có ảnh",
+        "emptyBody": "Hãy yêu cầu {{name}} chia sẻ ảnh các công việc gần đây."
+      },
+      "trust": {
+        "idVerified": "Đã xác minh danh tính",
+        "idNotVerified": "Chưa xác minh danh tính",
+        "licensed": "Có giấy phép",
+        "insured": "Có bảo hiểm",
+        "idVerifiedBody": "Giấy tờ tùy thân do chính phủ cấp đã được OxSteed kiểm tra.",
+        "idNotVerifiedBody": "Người hỗ trợ này chưa xác minh danh tính.",
+        "noLicenses": "Không có giấy phép nào được liệt kê trong hồ sơ này.",
+        "noInsurance": "Không có bảo hiểm nào được liệt kê trong hồ sơ này."
+      },
+      "skills": {
+        "none": "Không có kỹ năng nào được liệt kê",
+        "count_one": "{{count}} kỹ năng",
+        "count_other": "{{count}} kỹ năng",
+        "emptyTitle": "Chưa có kỹ năng nào được liệt kê",
+        "emptyBody": "Hãy hỏi {{name}} về chuyên môn của họ."
+      },
+      "reviews": {
+        "summary_one": "{{rating}} từ {{count}} đánh giá",
+        "summary_other": "{{rating}} từ {{count}} đánh giá",
+        "emptyTitle": "Chưa có đánh giá",
+        "emptyBody": "Đánh giá xuất hiện sau khi các công việc trên OxSteed hoàn thành, vì vậy người hỗ trợ mới bắt đầu mà chưa có xếp hạng."
+      },
+      "reliability": {
+        "none": "Chưa có lịch sử đặt lịch",
+        "emptyTitle": "Chưa có lịch sử đặt lịch",
+        "emptyBody": "Các công việc đã hoàn thành, việc hủy bỏ và lịch sử phản hồi sẽ xuất hiện tại đây khi người hỗ trợ này bắt đầu nhận việc."
+      },
+      "faqs": {
+        "none": "Chưa có câu trả lời nào",
+        "count": "Đã trả lời {{count}}",
+        "emptyTitle": "Chưa có câu hỏi nào được trả lời",
+        "emptyBody": "Hãy nhắn tin cho {{name}} với câu hỏi của quý khách và câu trả lời có thể xuất hiện tại đây."
+      },
+      "policies": {
+        "count_one": "{{count}} chính sách",
+        "count_other": "{{count}} chính sách"
+      },
+      "stats": {
+        "response": "Thời gian phản hồi thông thường",
+        "replyRate": "Tỷ lệ phản hồi {{rate}}%",
+        "radius": "Bán kính phục vụ"
+      },
+      "hero": {
+        "newHelperTagline": "Người hỗ trợ mới trên OxSteed. Hồ sơ vẫn đang được hoàn thiện."
+      },
+      "rail": {
+        "contactForPricing": "Liên hệ để biết giá",
+        "askForQuote": "Yêu cầu báo giá",
+        "identityPending": "Danh tính chưa được xác minh",
+        "servesWithin": "Phục vụ trong bán kính {{radius}} quanh {{place}}",
+        "servesWithinNoPlace": "Phục vụ trong bán kính {{radius}}",
+        "otherWayTitle": "Cần thực hiện theo cách khác?",
+        "otherWayBody": "Mô tả công việc một lần và để người hỗ trợ tìm đến quý khách, hoặc đăng dưới dạng công việc mở."
+      },
+      "report": {
+        "footerLink": "Hồ sơ này có vấn đề? Báo cáo hồ sơ này"
+      },
+      "nav": {
+        "aria": "Các mục của hồ sơ"
+      }
     }
   },
   "disputes": {
