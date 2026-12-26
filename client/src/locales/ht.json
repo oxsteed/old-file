@@ -194,6 +194,7 @@
     "learn": "Aprann"
   },
   "blog": {
+    "readStory": "Li istwa a",
     "kicker": "Istwa OxSteed",
     "metaTitle": "Blog ak istwa lokal | OxSteed",
     "metaDesc": "Nòt ekip OxSteed la sou vwazen, manje lokal ak anbochaj toupre lakay.",
@@ -57792,6 +57793,7 @@
     "conversation": "Konvèsasyon"
   },
   "referrals": {
+    "heroHeadline": "Bon bagay grandi lè nou pataje yo.",
     "metaTitle": "Pwogram Referans | OxSteed",
     "metaDesc": "Envite zanmi ak vwazen vin sou OxSteed epi genyen rekonpans lè yo enskri.",
     "title": "Pwogram Referans",

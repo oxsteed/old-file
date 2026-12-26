@@ -194,6 +194,7 @@
     "learn": "Apprendre"
   },
   "blog": {
+    "readStory": "Lire l’histoire",
     "kicker": "Histoires d’OxSteed",
     "metaTitle": "Blog et histoires locales | OxSteed",
     "metaDesc": "Notes de l’équipe OxSteed sur les voisins, la cuisine locale et l’embauche de proximité.",
@@ -57792,6 +57793,7 @@
     "conversation": "Conversation"
   },
   "referrals": {
+    "heroHeadline": "Les bonnes choses grandissent lorsqu’on les partage.",
     "metaTitle": "Programme de parrainage | OxSteed",
     "metaDesc": "Invitez vos amis et voisins sur OxSteed et gagnez des récompenses quand ils s’inscrivent.",
     "title": "Programme de parrainage",

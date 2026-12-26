@@ -40,7 +40,7 @@ const api = `
 `;
 
 async function bundle(entry) {
-  const mocks = {...shared, '../api/careers': api, '../../../api/careers': api};
+  const mocks = {...shared, '../../context/AuthContext': shared['../context/AuthContext'], '../api/careers': api, '../../../api/careers': api};
   const result = await build({
     stdin: {contents: entry, resolveDir: path.resolve(__dirname, '..'), loader: 'jsx'},
     bundle: true, write: false, loader: {'.css': 'empty'}, jsx: 'automatic',
@@ -79,7 +79,7 @@ const calls = (page, name) => page.evaluate((n) => window.calls.filter((c) => c.
 test('job search sends filters, sort and page, and saves the search as an alert', async () => {
   const js = await bundle(`import React from 'react'; import {createRoot} from 'react-dom/client'; import {MemoryRouter} from 'react-router-dom';
     import Page from './src/pages/CareersPage.jsx';
-    createRoot(document.getElementById('root')).render(<MemoryRouter><Page /></MemoryRouter>);`);
+    createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/careers']}><Page /></MemoryRouter>);`);
   await withPage(js, async (page) => {
     await page.getByText('Line cook 10').waitFor();
     const first = (await calls(page, 'list'))[0];
@@ -128,7 +128,7 @@ test('job search sends filters, sort and page, and saves the search as an alert'
 test('search batches visible cards and counts a duplicate promoted card once', async () => {
   const js = await bundle(`import React from 'react'; import {createRoot} from 'react-dom/client'; import {MemoryRouter} from 'react-router-dom';
     import Page from './src/pages/CareersPage.jsx';
-    createRoot(document.getElementById('root')).render(<MemoryRouter><style>{
+    createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/careers']}><style>{
       '.ox-careers-card { position: absolute; top: 250px; width: 300px; height: 140px; overflow: hidden; }'
       + '.ox-careers-section .ox-careers-card { top: 50px; }'
       + '[data-career-opening-id="11"] { left: 350px; }'
@@ -146,7 +146,7 @@ test('search batches visible cards and counts a duplicate promoted card once', a
 test('signed-out visitors get a login link instead of saving an alert', async () => {
   const js = await bundle(`import React from 'react'; import {createRoot} from 'react-dom/client'; import {MemoryRouter} from 'react-router-dom';
     import Page from './src/pages/CareersPage.jsx';
-    createRoot(document.getElementById('root')).render(<MemoryRouter><Page /></MemoryRouter>);`);
+    createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/careers']}><Page /></MemoryRouter>);`);
   await withPage(js, async (page) => {
     await page.getByText('Line cook 10').waitFor();
     await page.getByLabel('careers.hub.roleLabel').fill('cook');
