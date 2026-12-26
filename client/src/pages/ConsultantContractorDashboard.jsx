@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -21,7 +21,7 @@ import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 import PlatformApprovalBanner from '../components/PlatformApprovalBanner';
 import { useTranslation } from 'react-i18next';
-import { formatCents, formatNumber } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import ConsultantSessionsSection from '../components/ConsultantSessionsSection';
 import ConsultantEngagementsSection from '../components/ConsultantEngagementsSection';
@@ -30,6 +30,9 @@ import { deliverablesApi } from '../api/consultantDeliverables';
 import i18next from 'i18next';
 import { moneyMinor } from '../lib/moneyExact';
 import { DEFAULT_CREDIT_CURRENCIES, getCreditMinorUnits, parseCreditMajorAmount } from '../lib/creditCurrency';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import '../styles/ConsultingExperience.css';
+import './ConsultantWorkspace.css';
 
 const STATUS_OPTIONS = [
   ['assigned', 'consultantContractorDashboard.referralStatus.assigned', 'Assigned'],
@@ -75,18 +78,40 @@ const PAYOUT_STATUS_LABELS = {
 };
 
 function centsToCurrency(cents) {
-  return formatCents(cents || 0, { maximumFractionDigits: 0 });
+  return moneyMinor(cents, 'USD', i18next.language || 'en');
 }
 
 // D-1450: a session payout is in the currency its client paid; formatted in
 // that currency's precision and never summed across currencies.
 function payoutMoney(cents, currency) {
-  const value = Number(cents || 0);
-  return moneyMinor(Number.isSafeInteger(value) ? value : 0, String(currency || 'USD').toUpperCase(), i18next.language || 'en');
+  return /^[A-Z]{3}$/.test(currency || '') ? moneyMinor(cents, currency, i18next.language || 'en') : '—';
+}
+
+
+function paidBreakdown(rows, amountKey) {
+  const sums=new Map();
+  let incomplete=false;
+  for(const payout of rows) {
+    if(payout.status!=='paid')continue;
+    const code=payout.currency_code, amount=payout[amountKey];
+    if(!/^[A-Z]{3}$/.test(code||'') || amount==null || !/^\d+$/.test(String(amount)) || (typeof amount==='number'&&!Number.isSafeInteger(amount))) {
+      incomplete=true;continue;
+    }
+    sums.set(code,(sums.get(code)||0n)+BigInt(String(amount)));
+  }
+  const values=[...sums.entries()].map(([code,amount])=>payoutMoney(amount.toString(),code));
+  if(incomplete)values.push('—');
+  return values.length ? values.join(' · ') : '—';
+}
+function useRequestScope(){
+  const active=useRef(true),epoch=useRef(currentAuthEpoch());
+  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+  return ()=>active.current&&isCurrentAuthEpoch(epoch.current);
 }
 
 function compactNumber(value) {
-  return formatNumber(Number(value) || 0, {
+  if(value == null || !/^\d+$/.test(String(value))) return '—';
+  return formatNumber(Number(value), {
     notation: 'compact',
     maximumFractionDigits: 1,
   });
@@ -98,7 +123,7 @@ function arrayToText(list) {
 
 function DashboardCard({ icon: Icon, label, value, hint, tone = 'text-fg-white' }) {
   return (
-    <div className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
+    <div className="co-card p-4">
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-gray-muted">{label}</span>
         <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
@@ -143,8 +168,14 @@ const PROFILE_TOGGLES = [
 
 // D-2291: precision-aware in the stored currency (JPY 0dp, KWD 3dp),
 // never a blind divide-by-100 under a currency label.
+function minorToMajorField(value,currency){
+  if(value==null||!/^\d+$/.test(String(value))||!DEFAULT_CREDIT_CURRENCIES.includes(currency))return '';
+  if(typeof value==='number'&&!Number.isSafeInteger(value))return '';
+  const digits=getCreditMinorUnits(currency), minor=BigInt(String(value)), scale=10n**BigInt(digits);
+  return digits?String(minor/scale)+'.'+String(minor%scale).padStart(digits,'0'):String(minor);
+}
 function centsToFriendly(cents, currency) {
-  return moneyMinor(Number(cents || 0), String(currency || 'USD').toUpperCase(), i18next.language || 'en');
+  return payoutMoney(cents, currency);
 }
 
 // Group 10 item 509: portfolio manager on the contractor dashboard. The
@@ -152,6 +183,8 @@ function centsToFriendly(cents, currency) {
 // appear on the public specialty profile (506), hidden ones never leave
 // this workspace.
 function PortfolioManager() {
+  const current=useRequestScope(), actionLock=useRef(false);
+  const [readReady,setReadReady]=useState(false),[readPending,setReadPending]=useState(true);
   const { t } = useTranslation();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -161,14 +194,20 @@ function PortfolioManager() {
   const [editingId, setEditingId] = useState(null);
 
   async function load() {
+    if(!current())return;
+    setReadPending(true);setReadReady(false);
     try {
       setLoading(true);
       const { data } = await api.get('/consulting/contractor/portfolio');
+      if(!current())return;
+      if(!Array.isArray(data?.portfolio))throw Error("Invalid response");
       setItems(data?.portfolio || []);
+      setReadReady(true);
       setError('');
     } catch (err) {
       setError(err.response?.data?.error || t('consultantContractorDashboard.portfolio.loadError'));
     } finally {
+      if(current())setReadPending(false);
       setLoading(false);
     }
   }
@@ -194,9 +233,11 @@ function PortfolioManager() {
 
   async function save(event) {
     event.preventDefault();
+    if(!current()||actionLock.current||!readReady)return;
     if (!form.title.trim()) return;
     setBusy(true);
     setError('');
+    actionLock.current=true;
     try {
       if (editingId) await api.put(`/consulting/contractor/portfolio/${editingId}`, form);
       else await api.post('/consulting/contractor/portfolio', form);
@@ -205,31 +246,35 @@ function PortfolioManager() {
     } catch (err) {
       setError(err.response?.data?.error || t('consultantContractorDashboard.portfolio.saveError'));
     } finally {
+      actionLock.current=false;
       setBusy(false);
     }
   }
 
   async function remove(item) {
+    if(!current()||actionLock.current||!readReady)return;
     setBusy(true);
     setError('');
+    actionLock.current=true;
     try {
       await api.delete(`/consulting/contractor/portfolio/${item.id}`);
       await load();
     } catch (err) {
       setError(err.response?.data?.error || t('consultantContractorDashboard.portfolio.removeError'));
     } finally {
+      actionLock.current=false;
       setBusy(false);
     }
   }
 
-  const inputClass = 'w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500';
+  const inputClass = 'co-input w-full';
 
   return (
     <div>
       {error ? <p role="alert" className="mb-3 text-sm text-fg-red-strong">{error}</p> : null}
       {loading ? (
         <p className="text-sm text-fg-gray-muted">{t('consultantContractorDashboard.portfolio.loading')}</p>
-      ) : items.length ? (
+      ) : !readReady ? <button type="button" className="co-secondary" onClick={load}>{t("common.retry")}</button> : items.length ? (
         <ul className="space-y-3">
           {items.map((item) => (
             <li key={item.id} className="rounded-2xl border border-line-gray-800 bg-surf-hex-111318 px-4 py-3">
@@ -247,7 +292,7 @@ function PortfolioManager() {
                 <button type="button" onClick={() => startEdit(item)} className="text-xs font-semibold text-fg-orange hover:text-fg-orange-strong" data-track="ui.c62ffb2364.7">
                   {t('consultantContractorDashboard.portfolio.edit')}
                 </button>
-                <button type="button" disabled={busy} onClick={() => remove(item)} className="text-xs font-semibold text-fg-red hover:text-fg-red-strong disabled:opacity-85" data-track="ui.c62ffb2364.8">
+                <button type="button" disabled={busy||!readReady} onClick={() => remove(item)} className="text-xs font-semibold text-fg-red hover:text-fg-red-strong disabled:opacity-85" data-track="ui.c62ffb2364.8">
                   {t('consultantContractorDashboard.portfolio.remove')}
                 </button>
               </div>
@@ -279,7 +324,7 @@ function PortfolioManager() {
           </label>
         </div>
         <div className="flex flex-wrap gap-3">
-          <button type="submit" disabled={busy || !form.title.trim()} className="inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.9">
+          <button type="submit" disabled={busy || !readReady || !form.title.trim()} className="inline-flex items-center gap-2 co-primary" data-track="ui.c62ffb2364.9">
             {busy ? t('consultantContractorDashboard.actions.saving') : editingId ? t('consultantContractorDashboard.portfolio.saveChanges') : t('consultantContractorDashboard.portfolio.add')}
           </button>
           {editingId && (
@@ -294,6 +339,8 @@ function PortfolioManager() {
 }
 
 function ReferralAttachments({ referral, userId, tx }) {
+  const current=useRequestScope(), actionLock=useRef(false);
+  const [readReady,setReadReady]=useState(false),[readPending,setReadPending]=useState(true);
   const { t } = useTranslation();
   const [attachments, setAttachments] = useState([]);
   const [visibility, setVisibility] = useState('consultant_only');
@@ -301,13 +348,19 @@ function ReferralAttachments({ referral, userId, tx }) {
   const [error, setError] = useState('');
 
   async function loadAttachments() {
+    if(!current())return;
+    setReadPending(true);setReadReady(false);
     try {
       const { data } = await api.get(`/consulting/business-launch/requests/${encodeURIComponent(referral.id)}/attachments`);
+      if(!current())return;
+      if(!Array.isArray(data?.attachments))throw Error("Invalid response");
       setAttachments(data?.attachments || []);
+      setReadReady(true);
       setError('');
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.attachments.loadError', 'Attachments could not be loaded.'));
     }
+    finally { if(current())setReadPending(false); }
   }
 
   useEffect(() => {
@@ -317,9 +370,10 @@ function ReferralAttachments({ referral, userId, tx }) {
   async function uploadAttachment(event) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (!file || !current() || actionLock.current || !readReady) return;
     setBusy(true);
     setError('');
+    actionLock.current=true;
     try {
       const form = new FormData();
       form.append('file', file);
@@ -329,28 +383,33 @@ function ReferralAttachments({ referral, userId, tx }) {
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.attachments.uploadError', 'Attachment upload failed.'));
     } finally {
+      actionLock.current=false;
       setBusy(false);
     }
   }
 
   async function downloadAttachment(attachment) {
+    if(!current())return;
     try {
       const { data } = await api.get(`/consulting/business-launch/attachments/${encodeURIComponent(attachment.id)}/download`);
-      if (data?.url) window.open(data.url, '_blank', 'noopener,noreferrer');
+      if (data?.url && current()) window.open(data.url, '_blank', 'noopener,noreferrer');
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.attachments.downloadError', 'Attachment download failed.'));
     }
   }
 
   async function removeAttachment(attachment) {
+    if(!current()||actionLock.current||!readReady)return;
     setBusy(true);
     setError('');
+    actionLock.current=true;
     try {
       await api.delete(`/consulting/business-launch/attachments/${encodeURIComponent(attachment.id)}`);
       await loadAttachments();
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.attachments.removeError', 'Attachment removal failed.'));
     } finally {
+      actionLock.current=false;
       setBusy(false);
     }
   }
@@ -376,7 +435,7 @@ function ReferralAttachments({ referral, userId, tx }) {
       </div>
 
       <div className="space-y-2">
-        {attachments.map((attachment) => (
+        {(readReady?attachments:[]).map((attachment) => (
           <div key={attachment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line-gray-800 bg-surf-hex-111318 px-3 py-2 text-xs">
             <span className="min-w-0 truncate text-fg-gray-strong">{attachment.originalName}</span>
             <span className="flex shrink-0 items-center gap-2">
@@ -392,13 +451,13 @@ function ReferralAttachments({ referral, userId, tx }) {
             </span>
           </div>
         ))}
-        {!attachments.length && !error ? <p className="text-xs text-fg-gray-muted">{tx('consultantContractorDashboard.attachments.empty', 'No case attachments yet.')}</p> : null}
-        {error ? <p role="alert" className="text-xs text-fg-orange-strong">{error}</p> : null}
+        {readReady&&!attachments.length&&!error ? <p className="text-xs text-fg-gray-muted">{tx('consultantContractorDashboard.attachments.empty', 'No case attachments yet.')}</p> : null}
+        {readPending?<p role="status">{t("common.loading")}</p>:null}{error ? <p role="alert" className="text-xs text-fg-orange-strong">{error}</p> : null}{!readReady&&!readPending&&<button className="co-secondary" type="button" onClick={loadAttachments}>{t("common.retry")}</button>}
       </div>
 
       <label className="mt-3 inline-flex cursor-pointer items-center rounded-xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2 text-xs font-semibold text-fg-gray-strong transition hover:border-gray-500">
         {busy ? tx('consultantContractorDashboard.attachments.uploading', 'Uploading…') : tx('consultantContractorDashboard.attachments.add', 'Add attachment')}
-        <input type="file" className="sr-only" onChange={uploadAttachment} disabled={busy} accept="image/*,application/pdf,.doc,.docx" />
+        <input type="file" className="sr-only" onChange={uploadAttachment} disabled={busy||!readReady} accept="image/*,application/pdf,.doc,.docx" />
       </label>
     </div>
   );
@@ -408,6 +467,8 @@ function ReferralAttachments({ referral, userId, tx }) {
 // Fit assessment is advisory; a conflict declaration blocks forward
 // moves on the referral until cleared or the referral is declined (D-105).
 function ReferralScreening({ referralId, tx }) {
+  const current=useRequestScope(), actionLock=useRef(false);
+  const [readReady,setReadReady]=useState(false),[readPending,setReadPending]=useState(true);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -426,6 +487,8 @@ function ReferralScreening({ referralId, tx }) {
   const [savedNote, setSavedNote] = useState('');
 
   async function loadScreen() {
+    if(!current())return;
+    setReadPending(true);setReadReady(false);
     try {
       setLoading(true);
       setError('');
@@ -433,6 +496,9 @@ function ReferralScreening({ referralId, tx }) {
         api.get(`/consulting/contractor/referrals/${referralId}/screen`),
         api.get('/consulting/contractor/inquiry-templates'),
       ]);
+      if(!current())return;
+      if(!screen||!Array.isArray(screen.messages)||!Array.isArray(templateList?.templates))throw Error("Invalid response");
+      if (!screen.fit) setFit({budget_fit:'',scope_fit:'',timing_fit:'',overall_fit:'',decision:'fit',notes:''});
       if (screen.fit) {
         setFit({
           budget_fit: screen.fit.budget_fit ?? '',
@@ -453,13 +519,16 @@ function ReferralScreening({ referralId, tx }) {
           description: screen.conflict.description || '',
         });
       } else {
+        setConflict({has_conflict:false,description:''});
         setSavedConflict(null);
       }
       setMessages(screen.messages || []);
       setTemplates(templateList.templates || []);
+      setReadReady(true);
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.screening.loadError', 'Failed to load screening.'));
     } finally {
+      if(current())setReadPending(false);
       setLoading(false);
     }
   }
@@ -472,6 +541,8 @@ function ReferralScreening({ referralId, tx }) {
   const scoreValue = (value) => (value === '' ? null : Number(value));
 
   async function saveFit() {
+    if(!current()||actionLock.current||!readReady)return;
+    actionLock.current=true;
     try {
       setSavingFit(true);
       setSavedNote('');
@@ -488,6 +559,7 @@ function ReferralScreening({ referralId, tx }) {
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.screening.saveError', 'Failed to save.'));
     } finally {
+      actionLock.current=false;
       setSavingFit(false);
     }
   }
@@ -495,6 +567,8 @@ function ReferralScreening({ referralId, tx }) {
   const clearingConflict = savedConflict?.has_conflict === true && conflict.has_conflict === false;
 
   async function saveConflict() {
+    if(!current()||actionLock.current||!readReady)return;
+    actionLock.current=true;
     try {
       setSavingConflict(true);
       setSavedNote('');
@@ -510,6 +584,7 @@ function ReferralScreening({ referralId, tx }) {
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.screening.saveError', 'Failed to save.'));
     } finally {
+      actionLock.current=false;
       setSavingConflict(false);
     }
   }
@@ -524,6 +599,8 @@ function ReferralScreening({ referralId, tx }) {
   }
 
   async function sendReply() {
+    if(!current()||actionLock.current||!readReady)return;
+    actionLock.current=true;
     try {
       setSendingReply(true);
       setSavedNote('');
@@ -540,12 +617,13 @@ function ReferralScreening({ referralId, tx }) {
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantContractorDashboard.screening.saveError', 'Failed to save.'));
     } finally {
+      actionLock.current=false;
       setSendingReply(false);
     }
   }
 
   const scoreOptions = ['', 1, 2, 3, 4, 5];
-  const inputClass = 'w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500';
+  const inputClass = 'co-input w-full';
   const labelClass = 'mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted';
 
   return (
@@ -563,9 +641,9 @@ function ReferralScreening({ referralId, tx }) {
         <div className="mt-4 space-y-5">
           {error && <p role="alert" className="text-sm text-fg-red">{error}</p>}
           {savedNote && <p role="status" className="text-sm text-fg-emerald">{savedNote}</p>}
-          {loading ? (
+          {(loading||readPending) ? (
             <p className="text-sm text-fg-gray-muted">{tx('consultantContractorDashboard.screening.loading', 'Loading…')}</p>
-          ) : (
+          ) : !readReady ? <button type="button" className="co-secondary" onClick={loadScreen}>{tx("common.retry","Retry")}</button> : (
             <>
               <section>
                 <h4 className="mb-3 text-sm font-semibold text-fg-white">{tx('consultantContractorDashboard.screening.fitTitle', 'Fit assessment')}</h4>
@@ -594,7 +672,7 @@ function ReferralScreening({ referralId, tx }) {
                   <label className={labelClass} htmlFor={`${referralId}-fit-notes`}>{tx('consultantContractorDashboard.screening.fitNotes', 'Notes')}</label>
                   <textarea id={`${referralId}-fit-notes`} value={fit.notes} onChange={(event) => setFit((prev) => ({ ...prev, notes: event.target.value }))} className="min-h-[80px] w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-3 text-sm text-fg-white outline-none transition focus:border-line-orange-500" placeholder={tx('consultantContractorDashboard.screening.fitNotesPlaceholder', 'Why this is or is not a fit.')} />
                 </div>
-                <button type="button" onClick={saveFit} disabled={savingFit} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.15">
+                <button type="button" onClick={saveFit} disabled={savingFit} className="mt-3 inline-flex items-center gap-2 co-primary" data-track="ui.c62ffb2364.15">
                   {savingFit ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {tx('consultantContractorDashboard.screening.fitSave', 'Save fit assessment')}
                 </button>
@@ -626,7 +704,7 @@ function ReferralScreening({ referralId, tx }) {
                     <textarea id={`${referralId}-conflict-clearance`} value={clearanceReason} onChange={(event) => setClearanceReason(event.target.value)} className="min-h-[80px] w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-3 text-sm text-fg-white outline-none transition focus:border-line-orange-500" placeholder={tx('consultantContractorDashboard.screening.conflictClearanceReasonPlaceholder', 'For example, the competing engagement ended. This reason is recorded.')} />
                   </div>
                 )}
-                <button type="button" onClick={saveConflict} disabled={savingConflict || (clearingConflict && clearanceReason.trim().length < 10)} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.17">
+                <button type="button" onClick={saveConflict} disabled={savingConflict || (clearingConflict && clearanceReason.trim().length < 10)} className="mt-3 inline-flex items-center gap-2 co-primary" data-track="ui.c62ffb2364.17">
                   {savingConflict ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {tx('consultantContractorDashboard.screening.conflictSave', 'Save declaration')}
                 </button>
@@ -651,7 +729,7 @@ function ReferralScreening({ referralId, tx }) {
                   <label className={labelClass} htmlFor={`${referralId}-reply-body`}>{tx('consultantContractorDashboard.screening.replyBody', 'Message')}</label>
                   <textarea id={`${referralId}-reply-body`} value={replyBody} onChange={(event) => setReplyBody(event.target.value)} className="min-h-[110px] w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-3 text-sm text-fg-white outline-none transition focus:border-line-orange-500" />
                 </div>
-                <button type="button" onClick={sendReply} disabled={sendingReply || !replySubject.trim() || !replyBody.trim()} className="mt-3 inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.18">
+                <button type="button" onClick={sendReply} disabled={sendingReply || !replySubject.trim() || !replyBody.trim()} className="mt-3 inline-flex items-center gap-2 co-primary" data-track="ui.c62ffb2364.18">
                   {sendingReply ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {tx('consultantContractorDashboard.screening.replySend', 'Send reply')}
                 </button>
@@ -702,6 +780,8 @@ function emptyDeliverable() {
 }
 
 function ReferralProposal({ referralId, tx, onProposalChanged }) {
+  const current=useRequestScope(), actionLock=useRef(false);
+  const [readReady,setReadReady]=useState(false),[readPending,setReadPending]=useState(true);
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -716,18 +796,24 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
   const [withdrawingId, setWithdrawingId] = useState(null);
   const [confirmingWithdrawId, setConfirmingWithdrawId] = useState(null);
 
-  const inputClass = 'w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500';
+  const inputClass = 'co-input w-full';
   const labelClass = 'mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted';
 
   async function loadProposals() {
+    if(!current())return;
+    setReadPending(true);setReadReady(false);
     try {
       setLoading(true);
       setError('');
       const { data } = await api.get(`/consulting/contractor/referrals/${referralId}/proposals`);
+      if(!current())return;
+      if(!Array.isArray(data?.proposals))throw Error("Invalid response");
       setProposals(data.proposals || []);
+      setReadReady(true);
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantProposal.loadError', 'Failed to load proposals.'));
     } finally {
+      if(current())setReadPending(false);
       setLoading(false);
     }
   }
@@ -754,7 +840,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
       scope_summary: proposal.scope_summary || '',
       price_amount: proposal.price_cents === null || proposal.price_cents === undefined
         ? ''
-        : String((proposal.price_cents / (10 ** getCreditMinorUnits(proposal.currency || 'USD'))).toFixed(getCreditMinorUnits(proposal.currency || 'USD'))),
+        : minorToMajorField(proposal.price_cents,proposal.currency),
       currency: proposal.currency || 'USD',
       is_free: proposal.is_free === true,
       deliverables: (proposal.deliverables || []).map((item) => ({
@@ -777,8 +863,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
   function formPayload() {
     // D-2291: the price is entered in the chosen currency's major
     // units and parsed at that currency's precision; zero only with
-    // the explicit free flag. An unparseable amount is sent as typed
-    // so the server refuses it with its own message.
+    // the explicit free flag. Never send invalid major units as minor units.
     const price = form.is_free
       ? 0
       : form.price_amount === ''
@@ -787,7 +872,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
     return {
       title: form.title,
       scope_summary: form.scope_summary,
-      price_cents: price === null && form.price_amount !== '' && !form.is_free ? form.price_amount : price,
+      price_cents: price,
       currency: form.currency,
       is_free: form.is_free,
       deliverables: form.deliverables
@@ -803,11 +888,14 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
   }
 
   async function saveDraft() {
+    if(!current()||actionLock.current||!readReady)return;
+    actionLock.current=true;
     try {
       setSaving(true);
       setSavedNote('');
       setError('');
       const payload = formPayload();
+      if(!form.is_free&&form.price_amount!==''&&payload.price_cents===null){setError(tx('consultingWorkspace.invalidProposalPrice','Enter a valid amount for the selected currency.'));return;}
       let saved;
       if (editingId === 'new') {
         ({ data: saved } = await api.post(`/consulting/contractor/referrals/${referralId}/proposals`, payload));
@@ -822,11 +910,14 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
       setError(err.response?.data?.error || tx('consultantProposal.saveError', 'Failed to save the draft.'));
       return null;
     } finally {
+      actionLock.current=false;
       setSaving(false);
     }
   }
 
   async function sendProposal(proposalId) {
+    if(!current()||actionLock.current||!readReady)return;
+    actionLock.current=true;
     try {
       setSendingId(proposalId);
       setSavedNote('');
@@ -838,11 +929,14 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
     } catch (err) {
       setError(err.response?.data?.error || err.response?.data?.message || tx('consultantProposal.saveError', 'Failed to save the draft.'));
     } finally {
+      actionLock.current=false;
       setSendingId(null);
     }
   }
 
   async function withdrawProposal(proposalId) {
+    if(!current()||actionLock.current||!readReady)return;
+    actionLock.current=true;
     try {
       setWithdrawingId(proposalId);
       setSavedNote('');
@@ -855,6 +949,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
     } catch (err) {
       setError(err.response?.data?.error || tx('consultantProposal.saveError', 'Failed to save the draft.'));
     } finally {
+      actionLock.current=false;
       setWithdrawingId(null);
     }
   }
@@ -905,9 +1000,9 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
         <div className="mt-4 space-y-5">
           {error && <p role="alert" className="text-sm text-fg-red">{error}</p>}
           {savedNote && <p role="status" className="text-sm text-fg-emerald">{savedNote}</p>}
-          {loading ? (
+          {(loading||readPending) ? (
             <p className="text-sm text-fg-gray-muted">{tx('consultantProposal.loading', 'Loading…')}</p>
-          ) : (
+          ) : !readReady ? <button type="button" className="co-secondary" onClick={loadProposals}>{tx("common.retry","Retry")}</button> : (
             <>
               {editingId !== null && (
                 <section>
@@ -960,7 +1055,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                               </select>
                             </div>
                             <input type="date" value={item.due_date} onChange={(event) => updateDeliverable(index, { due_date: event.target.value })} className={`${inputClass} mt-2`} aria-label={tx('consultantProposal.deliverableDue', 'Due date')} />
-                            <textarea value={item.description} onChange={(event) => updateDeliverable(index, { description: event.target.value })} className="mt-2 min-h-[60px] w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500" placeholder={tx('consultantProposal.deliverableDescriptionPlaceholder', 'What the client receives.')} aria-label={tx('consultantProposal.deliverableDescriptionPlaceholder', 'What the client receives.')} />
+                            <textarea value={item.description} onChange={(event) => updateDeliverable(index, { description: event.target.value })} className="mt-2 min-h-[60px] co-input w-full" placeholder={tx('consultantProposal.deliverableDescriptionPlaceholder', 'What the client receives.')} aria-label={tx('consultantProposal.deliverableDescriptionPlaceholder', 'What the client receives.')} />
                             {form.deliverables.length > 1 && (
                               <button type="button" onClick={() => setForm((prev) => ({ ...prev, deliverables: prev.deliverables.filter((_, i) => i !== index) }))} className="mt-2 text-xs font-semibold text-fg-red hover:text-fg-red-strong" data-track="ui.c62ffb2364.23">
                                 {tx('consultantProposal.removeDeliverable', 'Remove deliverable')}
@@ -991,7 +1086,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                       </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <button type="button" onClick={saveDraft} disabled={saving} className="inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.27">
+                      <button type="button" onClick={saveDraft} disabled={saving} className="inline-flex items-center gap-2 co-primary" data-track="ui.c62ffb2364.27">
                         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                         {tx('consultantProposal.saveDraft', 'Save draft')}
                       </button>
@@ -1112,11 +1207,14 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
 // referral. The approved proposal seeds the milestone board; a second
 // start 409s with session_exists and the card shows the started state.
 function EngagementStart({ referral, tx, onProposalChanged }) {
+  const current=useRequestScope(), actionLock=useRef(false);
   const [starting, setStarting] = useState(false);
   const [started, setStarted] = useState(false);
   const [error, setError] = useState('');
   if (referral.consultant_assignment_status !== 'engaged') return null;
   const start = async () => {
+    if(!current()||actionLock.current)return;
+    actionLock.current=true;
     try {
       setStarting(true);
       setError('');
@@ -1130,7 +1228,8 @@ function EngagementStart({ referral, tx, onProposalChanged }) {
         setError(err.response?.data?.error || tx('consultantDeliverable.startError', 'Could not start the engagement.'));
       }
     } finally {
-      setStarting(false);
+      actionLock.current=false;
+      if(current())setStarting(false);
     }
   };
   return (
@@ -1159,11 +1258,21 @@ function EngagementStart({ referral, tx, onProposalChanged }) {
   );
 }
 
+function tLocalFollowUp(tx){
+  return tx('consultingWorkspace.followUpTimezone','Follow-up ({{zone}})',{zone:Intl.DateTimeFormat().resolvedOptions().timeZone||'UTC'});
+}
+function toLocalDateTime(value){
+  if(!value)return '';
+  const d=new Date(value);
+  if(!Number.isFinite(d.getTime()))return '';
+  const pad=n=>String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, onProposalChanged, transitions }) {
   const [draft, setDraft] = useState({
     consultant_assignment_status: referral.consultant_assignment_status || 'assigned',
     consultant_status_notes: referral.consultant_status_notes || '',
-    consultant_follow_up_at: referral.consultant_follow_up_at ? referral.consultant_follow_up_at.slice(0, 16) : '',
+    consultant_follow_up_at: toLocalDateTime(referral.consultant_follow_up_at),
   });
   // Group 10 Slice B (514, D-106): declining is a deliberate refusal, so
   // the button asks once more before it fires.
@@ -1173,7 +1282,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
     setDraft({
       consultant_assignment_status: referral.consultant_assignment_status || 'assigned',
       consultant_status_notes: referral.consultant_status_notes || '',
-      consultant_follow_up_at: referral.consultant_follow_up_at ? referral.consultant_follow_up_at.slice(0, 16) : '',
+      consultant_follow_up_at: toLocalDateTime(referral.consultant_follow_up_at),
     });
   }, [referral]);
 
@@ -1190,7 +1299,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
   allowedStatuses.delete('declined');
 
   return (
-    <article className="rounded-[28px] border border-line-gray-800 bg-surf-hex-111318 p-5">
+    <article className="co-card p-5">
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -1219,11 +1328,10 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
         <div className="rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">OxSteed cut</p>
           <p className="mt-1 text-lg font-semibold text-fg-white">
-            {((Number(referral.assigned_oxsteed_cut_bps) || 0) / 100).toFixed(2)}%
+            {referral.assigned_oxsteed_cut_bps==null?'—':(Number(referral.assigned_oxsteed_cut_bps)/100).toFixed(2)+'%'}
           </p>
             <p className="mt-1 text-xs text-fg-gray-muted">
-              {tx('consultantContractorDashboard.referral.retainedByPlatform', {
-                defaultValue: '{{amount}} retained by platform',
+              {tx('consultantContractorDashboard.referral.retainedByPlatform', '{{amount}} retained by platform', {
                 amount: centsToCurrency(referral.estimated_oxsteed_share_cents),
               })}
             </p>
@@ -1235,10 +1343,10 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
           <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
             {tx('consultantContractorDashboard.referral.statusLabel', 'Referral status')}
           </label>
-          <select
+          <select aria-label={tx('consultantContractorDashboard.referral.statusLabel','Referral status')}
             value={draft.consultant_assignment_status}
             onChange={(event) => setDraft((prev) => ({ ...prev, consultant_assignment_status: event.target.value }))}
-            className="w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
+            className="co-input w-full"
           >
             {STATUS_OPTIONS.filter(([optionValue]) => allowedStatuses.has(optionValue)).map(([optionValue, optionLabelKey, optionLabelFallback]) => (
               <option key={optionValue} value={optionValue} disabled={blockPayingStatus(optionValue)}>
@@ -1250,21 +1358,21 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
 
         <div>
           <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
-            {tx('consultantContractorDashboard.referral.followUpLabel', 'Follow-up')}
+            {tLocalFollowUp(tx)}
           </label>
           <input
-            type="datetime-local"
+            type="datetime-local" aria-label={tLocalFollowUp(tx)}
             value={draft.consultant_follow_up_at}
             onChange={(event) => setDraft((prev) => ({ ...prev, consultant_follow_up_at: event.target.value }))}
-            className="w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
+            className="co-input w-full"
           />
         </div>
 
         <div className="flex items-end">
           <button
             onClick={() => onSave(referral.id, draft)}
-            disabled={savingId === referral.id || blockPayingStatus(draft.consultant_assignment_status)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.1"
+            disabled={savingId != null || blockPayingStatus(draft.consultant_assignment_status)}
+            className="inline-flex w-full items-center justify-center gap-2 co-primary" data-track="ui.c62ffb2364.1"
           >
             {savingId === referral.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             {savingId === referral.id ? tx('consultantContractorDashboard.actions.saving', 'Saving') : tx('consultantContractorDashboard.referral.saveUpdate', 'Save update')}
@@ -1276,7 +1384,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
         <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
           {tx('consultantContractorDashboard.referral.notesLabel', 'Notes for this referral')}
         </label>
-        <textarea
+        <textarea aria-label={tx('consultantContractorDashboard.referral.notesLabel','Notes for this referral')}
           value={draft.consultant_status_notes}
           onChange={(event) => setDraft((prev) => ({ ...prev, consultant_status_notes: event.target.value }))}
           className="min-h-[110px] w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-3 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
@@ -1295,7 +1403,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
           <button
             type="button"
             onClick={() => onSave(referral.id, { ...draft, consultant_assignment_status: 'intro_pending' })}
-            disabled={savingId === referral.id}
+            disabled={savingId != null}
             className="inline-flex items-center gap-2 rounded-2xl bg-solid-emerald px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-emerald-hover disabled:opacity-85" data-track="ui.c62ffb2364.19"
           >
             <CheckCircle2 className="h-4 w-4" />
@@ -1311,7 +1419,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
                 setConfirmingDecline(true);
               }
             }}
-            disabled={savingId === referral.id}
+            disabled={savingId != null}
             className="inline-flex items-center gap-2 rounded-2xl border border-line-red-500/75 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-fg-red-strong transition hover:bg-red-500/20 disabled:opacity-85" data-track="ui.c62ffb2364.20"
           >
             {confirmingDecline
@@ -1340,6 +1448,9 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
 
 export default function ConsultantContractorDashboard() {
   const { user } = useAuth();
+  return <ContractorWorkspace key={JSON.stringify([user?.id,user?.role,currentAuthEpoch()])} user={user}/>;
+}
+function ContractorWorkspace({user}) {
   const { t } = useTranslation();
   const tx = (key, fallback, options) => t(key, { defaultValue: fallback, ...options });
   const [loading, setLoading] = useState(true);
@@ -1347,6 +1458,8 @@ export default function ConsultantContractorDashboard() {
   const [savingReferralId, setSavingReferralId] = useState(null);
   const [error, setError] = useState('');
   const [dashboard, setDashboard] = useState(null);
+  const [loadError,setLoadError]=useState('');
+  const current=useRequestScope(), readSequence=useRef(0), mutation=useRef(false);
   const [profileForm, setProfileForm] = useState({
     headline: '',
     bio: '',
@@ -1370,10 +1483,15 @@ export default function ConsultantContractorDashboard() {
   });
 
   async function loadDashboard() {
+    if(!user?.id||!current())return;
+    const ticket=++readSequence.current;
     try {
       setLoading(true);
-      setError('');
+      setLoadError('');
       const { data } = await api.get('/consulting/contractor/dashboard');
+      if(!current()||ticket!==readSequence.current)return;
+      if(!data?.profile||!Array.isArray(data.referrals)||!Array.isArray(data.payouts)||!Array.isArray(data.sessionPayouts))throw new Error('Invalid dashboard response');
+      if(data.profile.user_id!=null&&String(data.profile.user_id)!==String(user.id))throw new Error('Dashboard scope mismatch');
       setDashboard(data);
       const profile = data.profile || {};
       setProfileForm({
@@ -1398,39 +1516,57 @@ export default function ConsultantContractorDashboard() {
         default_meeting_link: profile.default_meeting_link || '',
       });
     } catch (err) {
-      setError(err.response?.data?.error || tx('consultantContractorDashboard.errors.load', 'Failed to load consultant dashboard.'));
+      if(current()&&ticket===readSequence.current){setDashboard(null);setLoadError(tx('consultantContractorDashboard.errors.load', 'Failed to load consultant dashboard.'));}
     } finally {
-      setLoading(false);
+      if(current()&&ticket===readSequence.current)setLoading(false);
     }
   }
 
   useEffect(() => {
-    loadDashboard();
-  }, []);
+    if(user?.id)loadDashboard();
+    return ()=>{readSequence.current++;};
+  }, [user?.id]);
 
   async function saveProfile() {
+    if(!current()||loading||!dashboard||mutation.current)return;
+    mutation.current=true;
     try {
       setSavingProfile(true);
       setError('');
       await api.put('/consulting/contractor/profile', profileForm);
-      await loadDashboard();
+      if(current())await loadDashboard();
     } catch (err) {
-      setError(err.response?.data?.error || tx('consultantContractorDashboard.errors.saveProfile', 'Failed to save profile.'));
+      if(current())setError(err.response?.data?.error || tx('consultantContractorDashboard.errors.saveProfile', 'Failed to save profile.'));
     } finally {
-      setSavingProfile(false);
+      mutation.current=false;
+      if(current())setSavingProfile(false);
     }
   }
 
   async function saveReferral(referralId, draft) {
+    if(!current()||loading||mutation.current||!dashboard?.referrals.some(r=>r.id===referralId))return;
+    const referral=dashboard.referrals.find(r=>r.id===referralId);
+    let followUp=draft.consultant_follow_up_at||null;
+    if(followUp) {
+      if(followUp===toLocalDateTime(referral.consultant_follow_up_at))followUp=referral.consultant_follow_up_at;
+      else {
+        const date=new Date(followUp);
+        if(!Number.isFinite(date.getTime())||toLocalDateTime(date)!==followUp){setError(t('consultingWorkspace.invalidFollowUp'));return;}
+        followUp=date.toISOString();
+      }
+    }
+    mutation.current=true;
     try {
       setSavingReferralId(referralId);
       setError('');
       await api.patch(`/consulting/contractor/referrals/${referralId}`, {
         ...draft,
+        consultant_follow_up_at:followUp,
         mark_contacted: ['intro_sent', 'discovery_scheduled', 'proposal_sent', 'engaged', 'won', 'completed'].includes(draft.consultant_assignment_status),
       });
-      await loadDashboard();
+      if(current())await loadDashboard();
     } catch (err) {
+      if(!current())return;
       if (err.response?.data?.code === 'access_required') {
         const canApply = err.response.data.canApply === true;
         setDashboard((current) => ({
@@ -1441,32 +1577,19 @@ export default function ConsultantContractorDashboard() {
         setError(err.response?.data?.error || tx('consultantContractorDashboard.errors.saveReferral', 'Failed to update referral.'));
       }
     } finally {
-      setSavingReferralId(null);
+      mutation.current=false;
+      if(current())setSavingReferralId(null);
     }
   }
 
   const summary = dashboard?.summary || {};
   const referrals = dashboard?.referrals || [];
   const payouts = dashboard?.payouts || [];
-  const paidPayoutsCents = useMemo(
-    () => payouts.filter((payout) => payout.status === 'paid').reduce((sum, payout) => sum + (Number(payout.amount_cents) || 0), 0),
-    [payouts]
-  );
-  // G10-1 manual settlement leg (D-1449): session payouts settle
-  // manually by an admin after completion; nothing moves automatically.
+  const paidPayoutsLabel = useMemo(()=>paidBreakdown(payouts,'amount_cents'),[payouts]);
+  // Session payouts settle manually; returned records may contain multiple
+  // currencies. Never mix minor units or invent a missing currency.
   const sessionPayouts = dashboard?.sessionPayouts || [];
-  const settledSessionPayoutsByCurrency = useMemo(() => {
-    const totals = new Map();
-    for (const payout of sessionPayouts) {
-      if (payout.status !== 'paid') continue;
-      const code = String(payout.currency_code || 'USD').toUpperCase();
-      totals.set(code, (totals.get(code) || 0) + (Number(payout.consultant_share_cents) || 0));
-    }
-    return [...totals.entries()];
-  }, [sessionPayouts]);
-  const settledSessionPayoutsLabel = settledSessionPayoutsByCurrency.length
-    ? settledSessionPayoutsByCurrency.map(([code, cents]) => payoutMoney(cents, code)).join(' · ')
-    : payoutMoney(0, sessionPayouts[0]?.currency_code || 'USD');
+  const settledSessionPayoutsLabel=useMemo(()=>paidBreakdown(sessionPayouts,'consultant_share_cents'),[sessionPayouts]);
   const payingReferralAccess = dashboard?.payingReferralAccess;
   const profile = dashboard?.profile || {};
   const hasCoverage = (profile.coverage_countries || []).length > 0;
@@ -1479,7 +1602,7 @@ export default function ConsultantContractorDashboard() {
   };
 
   const referralPipelineCount = useMemo(
-    () => referrals.filter((referral) => !['lost', 'completed'].includes(referral.consultant_assignment_status)).length,
+    () => referrals.filter((referral) => !['unassigned','lost', 'completed','declined'].includes(referral.consultant_assignment_status)).length,
     [referrals]
   );
 
@@ -1494,14 +1617,14 @@ export default function ConsultantContractorDashboard() {
         url={`${window.location.origin}/consulting/contractor-dashboard`}
       />
 
-      <div className="min-h-screen bg-surf-hex-06080d text-fg-gray-strong">
+      <div className="consulting-experience co-contractor min-h-screen">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           {dashboard && !payingReferralAccess && (
             <div className="mb-4">
               <PlatformApprovalBanner mode="consultant" />
             </div>
           )}
-          <section className="overflow-hidden rounded-[34px] border border-line-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.22),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(56,189,248,0.14),_transparent_24%),var(--surf-hex-0d1016)] p-6 lg:p-8">
+          <section className="co-card co-header p-5 lg:p-8">
             <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
               <div className="max-w-3xl">
                 <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-line-orange-500/60 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
@@ -1530,7 +1653,19 @@ export default function ConsultantContractorDashboard() {
             </div>
           ) : null}
 
-          <section className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {!dashboard ? <div className="co-state mt-6" role={loadError?'alert':'status'}>
+            {loadError || t('common.loading')}
+            {loadError && <button type="button" className="co-secondary" onClick={loadDashboard}>{t('common.retry')}</button>}
+          </div> : <>
+          <nav aria-label={t('consultingWorkspace.workspaceNavigation')} className="co-dashboard-links mt-5">
+            <a href="#co-profile" className="co-secondary">{t('consultantContractorDashboard.coverageProfile.label')}</a>
+            <a href="#co-referrals" className="co-secondary">{t('consultantContractorDashboard.pipeline.label')}</a>
+            <a href="#co-sessions" className="co-secondary">{t('consultantContractorDashboard.sessions.label')}</a>
+            <a href="#co-engagements" className="co-secondary">{t('consultantContractorDashboard.engagements.label')}</a>
+            <a href="#co-portfolio" className="co-secondary">{t('consultantContractorDashboard.portfolio.label')}</a>
+            <a href="#co-payouts" className="co-secondary">{t('consultantContractorDashboard.payouts.label')}</a>
+          </nav>
+          <section className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <DashboardCard
               icon={Briefcase}
               label={tx('consultantContractorDashboard.summary.activeReferrals', 'Active referrals')}
@@ -1562,7 +1697,7 @@ export default function ConsultantContractorDashboard() {
           {/* Group 10 item 505: engagement readiness checklist, computed
               server-side. Item 504: the approval state is shown here too. */}
           {dashboard?.readiness && (
-            <section className="mt-6 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+            <section className="mt-6 co-card p-5 lg:p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{t('consultantContractorDashboard.readiness.label')}</p>
@@ -1598,7 +1733,7 @@ export default function ConsultantContractorDashboard() {
           )}
 
           <div className="mt-6 grid gap-5 xl:grid-cols-[1.05fr_1.35fr]">
-            <section className="rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+            <section id="co-profile" className="co-card p-5 lg:p-6">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
                   <MapPinned className="h-5 w-5 text-fg-gray" />
@@ -1618,20 +1753,20 @@ export default function ConsultantContractorDashboard() {
               <div className="grid gap-3">
                 {PROFILE_FIELDS.map(([labelFallback, key, labelKey, placeholderKey]) => (
                   <div key={key}>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx(labelKey, labelFallback)}</label>
+                    <label htmlFor={`co-profile-${key}`} className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx(labelKey, labelFallback)}</label>
                     {key === 'bio' ? (
                       <textarea
-                        value={profileForm[key]}
+                        id={`co-profile-${key}`} value={profileForm[key]}
                         onChange={(event) => setProfileForm((prev) => ({ ...prev, [key]: event.target.value }))}
                         placeholder={tx(placeholderKey, '')}
-                        className="min-h-[120px] w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-3 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
+                        className="co-input min-h-[120px] w-full"
                       />
                     ) : (
                       <input
-                        value={profileForm[key]}
+                        id={`co-profile-${key}`} value={profileForm[key]}
                         onChange={(event) => setProfileForm((prev) => ({ ...prev, [key]: event.target.value }))}
                         placeholder={tx(placeholderKey, '')}
-                        className="w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
+                        className="co-input w-full"
                       />
                     )}
                   </div>
@@ -1641,13 +1776,13 @@ export default function ConsultantContractorDashboard() {
               <div className="mt-4 grid gap-3 sm:grid-cols-3">
                 {PROFILE_NUMERIC_FIELDS.map(([labelFallback, key, labelKey]) => (
                   <div key={key}>
-                    <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx(labelKey, labelFallback)}</label>
+                    <label htmlFor={`co-profile-${key}`} className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx(labelKey, labelFallback)}</label>
                     <input
                       type="number"
                       min="0"
-                      value={profileForm[key]}
+                      id={`co-profile-${key}`} value={profileForm[key]}
                       onChange={(event) => setProfileForm((prev) => ({ ...prev, [key]: event.target.value }))}
-                      className="w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
+                      className="co-input w-full"
                     />
                   </div>
                 ))}
@@ -1658,7 +1793,7 @@ export default function ConsultantContractorDashboard() {
                   id="minimum-package-currency"
                   value={profileForm.minimum_package_price_currency}
                   onChange={(event) => setProfileForm((prev) => ({ ...prev, minimum_package_price_currency: event.target.value }))}
-                  className="w-full rounded-2xl border border-line-gray-700 bg-surf-gray-900 px-3 py-2.5 text-sm text-fg-white outline-none transition focus:border-line-orange-500"
+                  className="co-input w-full"
                 >
                   {(dashboard?.pricingSummary?.supported_currencies || DEFAULT_CREDIT_CURRENCIES).map((code) => (
                     <option key={code} value={code}>{code}</option>
@@ -1689,8 +1824,8 @@ export default function ConsultantContractorDashboard() {
               <div className="mt-5 flex flex-wrap gap-3">
                 <button
                   onClick={saveProfile}
-                  disabled={savingProfile}
-                  className="inline-flex items-center gap-2 rounded-2xl bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85" data-track="ui.c62ffb2364.3"
+                  disabled={savingProfile||loading||savingReferralId!=null}
+                  className="inline-flex items-center gap-2 co-primary" data-track="ui.c62ffb2364.3"
                 >
                   {savingProfile ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                   {savingProfile ? tx('consultantContractorDashboard.actions.savingProfile', 'Saving profile') : tx('consultantContractorDashboard.actions.saveProfile', 'Save profile')}
@@ -1745,7 +1880,7 @@ export default function ConsultantContractorDashboard() {
               )}
             </section>
 
-            <section className="rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+            <section id="co-referrals" className="co-card p-5 lg:p-6">
               <div className="mb-5 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{tx('consultantContractorDashboard.pipeline.label', 'Referral Pipeline')}</p>
@@ -1803,7 +1938,7 @@ export default function ConsultantContractorDashboard() {
 
           {/* Group 10 Slice C (518-520): the consultant's appointments:
               reschedule proposals, attendance, and cancellation. */}
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section id="co-sessions" className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
                 <CalendarClock className="h-5 w-5 text-fg-gray" />
@@ -1820,7 +1955,7 @@ export default function ConsultantContractorDashboard() {
           {/* Group 10 Slice E (526-530): the milestone board. Engagements
               started from approved proposals, with deliverable status,
               draft delivery, and document exchange. */}
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section id="co-engagements" className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
                 <ClipboardList className="h-5 w-5 text-fg-gray" />
@@ -1838,7 +1973,7 @@ export default function ConsultantContractorDashboard() {
               inquiry pipeline report, availability utilization,
               outstanding deliverables view, permitted earnings report,
               and practice support intake. */}
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
                 <TrendingUp className="h-5 w-5 text-fg-gray" />
@@ -1853,7 +1988,7 @@ export default function ConsultantContractorDashboard() {
           </section>
 
           {/* Group 10 item 509: portfolio manager. */}
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section id="co-portfolio" className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
                 <Briefcase className="h-5 w-5 text-fg-gray" />
@@ -1871,7 +2006,7 @@ export default function ConsultantContractorDashboard() {
               Credit when an engagement completes; a payout that cannot move
               yet (rail off, legal clearance missing, or a failed attempt)
               stays visible here with its reason until it clears. */}
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section id="co-payouts" className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{tx('consultantContractorDashboard.payouts.label', 'Payouts')}</p>
@@ -1881,8 +2016,8 @@ export default function ConsultantContractorDashboard() {
                 </p>
               </div>
               <div className="shrink-0 rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3 text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx('consultantContractorDashboard.payouts.paidTotal', 'Paid to date')}</p>
-                <p className="mt-1 text-xl font-semibold text-fg-white">{loading ? '...' : centsToCurrency(paidPayoutsCents)}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('consultingWorkspace.paidReturned')}</p>
+                <p className="mt-1 text-xl font-semibold text-fg-white">{loading ? '...' : paidPayoutsLabel}</p>
               </div>
             </div>
 
@@ -1893,7 +2028,7 @@ export default function ConsultantContractorDashboard() {
             ) : payouts.length ? (
               <div className="space-y-3">
                 {payouts.map((payout) => (
-                  <div key={payout.id} className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
+                  <div key={payout.id} className="co-card p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-fg-white">
@@ -1907,7 +2042,7 @@ export default function ConsultantContractorDashboard() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-base font-semibold text-fg-white">{centsToCurrency(payout.amount_cents)}</p>
+                        <p className="text-base font-semibold text-fg-white">{payoutMoney(payout.amount_cents,payout.currency_code)}</p>
                         <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                           payout.status === 'paid'
                             ? 'border-line-green-500/65 bg-green-500/10 text-fg-green-strong'
@@ -1937,7 +2072,7 @@ export default function ConsultantContractorDashboard() {
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-line-gray-800 bg-surf-gray-900/80">
                   <Wallet className="h-6 w-6 text-fg-gray-muted" />
                 </div>
-                <h3 className="text-lg font-semibold text-fg-white">{tx('consultantContractorDashboard.payouts.emptyTitle', 'No payouts yet')}</h3>
+                <h3 className="text-lg font-semibold text-fg-white">{t('consultingWorkspace.noPayoutRecords')}</h3>
                 <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.payouts.emptyDescription', 'Completed engagements pay out here automatically in OxSteed Credit.')}
                 </p>
@@ -1949,7 +2084,7 @@ export default function ConsultantContractorDashboard() {
               nothing moves automatically, and a pending share is computed,
               not settled. Kept separate from the automatic Credit leg
               above so the two are never confused. */}
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section id="co-session-payouts" className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center justify-between gap-4">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-gray-muted">{tx('consultantContractorDashboard.sessionPayouts.label', 'Session payouts')}</p>
@@ -1959,7 +2094,7 @@ export default function ConsultantContractorDashboard() {
                 </p>
               </div>
               <div className="shrink-0 rounded-2xl border border-line-gray-800 bg-surf-gray-900/75 px-4 py-3 text-right">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{tx('consultantContractorDashboard.sessionPayouts.settledTotal', 'Settled to date')}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">{t('consultingWorkspace.paidReturned')}</p>
                 <p className="mt-1 text-xl font-semibold text-fg-white">{loading ? '...' : settledSessionPayoutsLabel}</p>
               </div>
             </div>
@@ -1971,7 +2106,7 @@ export default function ConsultantContractorDashboard() {
             ) : sessionPayouts.length ? (
               <div className="space-y-3">
                 {sessionPayouts.map((payout) => (
-                  <div key={payout.id} className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
+                  <div key={payout.id} className="co-card p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="text-sm font-semibold text-fg-white">
@@ -2009,7 +2144,7 @@ export default function ConsultantContractorDashboard() {
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-line-gray-800 bg-surf-gray-900/80">
                   <Wallet className="h-6 w-6 text-fg-gray-muted" />
                 </div>
-                <h3 className="text-lg font-semibold text-fg-white">{tx('consultantContractorDashboard.sessionPayouts.emptyTitle', 'No session payouts yet')}</h3>
+                <h3 className="text-lg font-semibold text-fg-white">{t('consultingWorkspace.noPayoutRecords')}</h3>
                 <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.sessionPayouts.emptyDescription', 'Completed sessions record your share here, and an admin settles it manually.')}
                 </p>
@@ -2017,7 +2152,7 @@ export default function ConsultantContractorDashboard() {
             )}
           </section>
 
-          <section className="mt-5 rounded-[30px] border border-line-gray-800 bg-surf-hex-0d1016 p-5 lg:p-6">
+          <section className="mt-5 co-card p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-line-gray-800 bg-surf-gray-900/80">
                 <Building2 className="h-5 w-5 text-fg-gray" />
@@ -2029,19 +2164,19 @@ export default function ConsultantContractorDashboard() {
             </div>
 
             <div className="grid gap-3 md:grid-cols-3">
-              <div className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
+              <div className="co-card p-4">
                 <h3 className="text-sm font-semibold text-fg-white">{tx('consultantContractorDashboard.howItWorks.step1Title', '1. Local match')}</h3>
                 <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.howItWorks.step1Body', 'Admins can match a helper or business-launch intake to consultants who cover that country, region, and language.')}
                 </p>
               </div>
-              <div className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
+              <div className="co-card p-4">
                 <h3 className="text-sm font-semibold text-fg-white">{tx('consultantContractorDashboard.howItWorks.step2Title', '2. Negotiated cut')}</h3>
                 <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.howItWorks.step2Body', 'The agreed OxSteed referral cut is copied onto the lead at assignment time, so your share and the platform share stay locked for that referral.')}
                 </p>
               </div>
-              <div className="rounded-[24px] border border-line-gray-800 bg-surf-hex-111318 p-4">
+              <div className="co-card p-4">
                 <h3 className="text-sm font-semibold text-fg-white">{tx('consultantContractorDashboard.howItWorks.step3Title', '3. Pipeline execution')}</h3>
                 <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.howItWorks.step3Body', 'Use your dashboard to move leads from intro to discovery, proposal, engagement, and completion while keeping OxSteed in the loop.')}
@@ -2051,6 +2186,7 @@ export default function ConsultantContractorDashboard() {
           </section>
 
           <DashboardQuickLinks items={DASHBOARD_QUICK_LINKS.consultant} className="mt-6" />
+          </>}
         </div>
       </div>
     </PageShell>

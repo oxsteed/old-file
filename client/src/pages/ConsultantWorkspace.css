@@ -1,0 +1,40 @@
+/* Consultant-specific layout; the shared ConsultingExperience scope does not
+   affect navigation, page shell, or the rest of the application. */
+.co-feedback { min-height:100dvh; padding:clamp(1rem,5vw,3.5rem); display:grid; place-items:start center; background:var(--color-bg); color:var(--color-text); }
+.co-feedback-card { width:min(100%,650px); padding:clamp(1rem,3vw,2rem); min-width:0; }
+.co-feedback-heading { margin-bottom:1.5rem; }
+.co-feedback h1 { font-size:clamp(1.65rem,4vw,2.15rem); line-height:1.2; font-weight:750; margin:.5rem 0 .7rem; }
+.co-kicker { color:var(--color-primary,#E65100); font-size:.8rem; font-weight:700; letter-spacing:.05em; }
+.co-feedback label,.co-rating-field legend { font-weight:650; display:block; margin-bottom:.5rem; }
+.co-feedback .co-input { width:100%; max-width:100%; }
+.co-feedback .co-stack { display:grid; gap:1.2rem; }
+.co-feedback-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.co-feedback-success { text-align:center; padding:2rem 0; }
+.co-feedback-success svg { color:var(--color-primary,#E65100); margin-inline:auto; }
+.co-rating-field { min-width:0; padding:0; border:0; }
+.co-rating-buttons { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:clamp(.25rem,1.2vw,.65rem); }
+.co-rating-buttons button { display:grid; gap:.25rem; justify-items:center; align-content:center; min-height:72px; min-width:44px; padding:.4rem 0; border:1px solid var(--color-border); border-radius:8px; background:var(--color-surface); color:var(--color-text-muted); }
+.co-rating-buttons button.is-selected { color:var(--color-primary,#E65100); border-color:currentColor; }
+.co-rating-value { margin-top:.75rem; min-height:1.5em; text-align:center; }
+.co-feedback-count { text-align:end; font-size:.78rem; }
+.co-feedback-error { color:var(--color-error,#b91c1c); }
+@media (max-width:450px){ .co-feedback-fields { grid-template-columns:minmax(0,1fr); } .co-feedback { padding:.65rem; } .co-feedback-card { padding:.8rem; } }
+.co-availability,.co-contractor { background:var(--color-bg); color:var(--color-text); }
+.co-availability .grid,.co-contractor .grid { min-width:0; }
+.co-availability .grid > *, .co-contractor .grid > *, .co-contractor .flex > * { min-width:0; }
+.co-availability .co-input,.co-contractor .co-input { min-width:0; max-width:100%; width:100%; }
+.co-availability :is(button,a[role=button]),.co-contractor :is(button,a[role=button]) { min-height:44px; border-radius:8px; }
+.co-availability :is(h1,h2,h3),.co-contractor :is(h1,h2,h3),.co-contractor p { overflow-wrap:anywhere; }
+@media(max-width:480px){.co-availability .grid-cols-2,.co-contractor .grid-cols-2,.co-contractor .grid-cols-3 { grid-template-columns:minmax(0,1fr); } }
+.co-dashboard-links { display:flex; flex-wrap:wrap; gap:.55rem; min-width:0; }
+.co-dashboard-links a { flex:1 1 9rem; text-align:center; }
+.co-contractor section[id^="co-"] { scroll-margin-block-start:90px; }
+.co-contractor input:not([type=checkbox]):not([type=radio]):not([type=file]), .co-contractor select, .co-contractor textarea { min-width:0; max-width:100%; min-height:44px; border-radius:8px; font-size:1rem; }
+.co-contractor :is(button,a):not(.sr-only) { overflow-wrap:anywhere; }
+.co-contractor [class*="tracking-["] { letter-spacing:.035em; }
+.co-contractor [class*="rounded-["] { border-radius:12px; }
+.co-contractor [class*="bg-surf-hex-"] { background:var(--co-surface); }
+@media(max-width:480px){ .co-dashboard-links a { flex:1 1 100%; } .co-contractor .px-4 { padding-inline:.75rem; } .co-contractor .p-5 { padding:1rem; } }
+.co-contractor :is(#co-payouts,#co-session-payouts) > .flex { flex-wrap:wrap; align-items:flex-start; }
+.co-contractor :is(#co-payouts,#co-session-payouts) > .flex > div { max-width:100%; min-width:0; }
+.co-contractor :is(#co-payouts,#co-session-payouts) > .flex > div:last-child { flex:0 1 auto; overflow-wrap:anywhere; text-align:start; }
