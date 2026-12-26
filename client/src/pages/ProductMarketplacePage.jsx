@@ -244,7 +244,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
   return <>
     <PageMeta title={t('marketplace.title')} description={t('marketplace.description')} noIndex/>
     <Navbar/>
-    <main className="ox-products-page ox-explore-container">
+    <main id="main-content" tabIndex={-1} className="ox-products-page ox-explore-container">
       <header className="ox-explore-hero ox-products-hero">
         <div><h1 className="ox-explore-title">{t('marketplace.title')}</h1><p className="ox-explore-subtitle">{t('productExplore.subtitle')}</p></div>
         <div className="ox-products-hero-search"><Search size={20} aria-hidden="true"/><SuggestDropdown id="marketplace-search" items={categories.map(c=>({id:c,title:marketplaceCategoryLabel(t,c)}))} value={draftSearch} onQueryChange={q=>{setDraftSearch(q);debounced(q);}} onSelect={item=>{debounced.cancel();setDraftSearch('');change({search:'',category:String(item.id)});}} placeholder={t('marketplace.searchPlaceholder')} ariaLabel={t('marketplace.searchPlaceholder')} inputClassName="ox-explore-control"/></div>

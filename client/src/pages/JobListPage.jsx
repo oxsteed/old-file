@@ -619,9 +619,9 @@ function JobsDirectory() {
       </div>
 
       {/* Page body */}
-      <main
+      <div
         className="ox-directory-results max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
-        id="main-content"
+        id="jobs-results"
       >
         <div className="flex gap-8">
           {/* Desktop sidebar */}
@@ -731,7 +731,7 @@ function JobsDirectory() {
             )}
           </div>
         </div>
-      </main>
+      </div>
 
       {/* Mobile filter drawer */}
       <DirectoryDrawer namespace="jobsDir"
