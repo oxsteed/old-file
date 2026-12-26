@@ -43036,7 +43036,8 @@
         "gig": "Trabalho de criador",
         "sponsorship": "Patrocínio"
       },
-      "declineWork": "Recusar trabalho"
+      "declineWork": "Recusar trabalho",
+      "workReviewQueued": "Liberação na fila — aguardando um segundo administrador aprovar antes de a reserva ser liberada."
     },
     "admin": {
       "csamTakedownTitle": "Remoção de correspondência CSAM do Cloudflare",
@@ -43045,7 +43046,78 @@
       "csamTakedownNote": "Nota interna (opcional)",
       "csamTakedownSubmit": "Quarentenar a partir da URL",
       "csamTakedownSuccess": "Mídia em quarentena e removida da visualização pública.",
-      "csamTakedownError": "Não foi possível colocar essa URL em quarentena. Verifique se o host corresponde a MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Não foi possível colocar essa URL em quarentena. Verifique se o host corresponde a MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Aprovação na fila — um segundo administrador deve aprovar antes de este publicador ser verificado.",
+      "postRestoreQueued": "Restauração solicitada — um segundo administrador deve aprová-la antes de a publicação ser restaurada.",
+      "flags": {
+        "pageTitle": "Sinalizações do Media",
+        "verificationTitle": "Solicitações de verificação de publicadores",
+        "verificationEmpty": "Nenhuma solicitação de verificação de publicador pendente.",
+        "verificationNotePlaceholder": "Adicione uma nota para alterações ou rejeição",
+        "verificationApprove": "Aprovar",
+        "verificationNeedsChanges": "Precisa de alterações",
+        "verificationReject": "Rejeitar",
+        "verificationPermissionError": "As solicitações de verificação exigem a permissão verify_users.",
+        "suggestionsTitle": "Sugestões de Espaços",
+        "suggestionsEmpty": "Nenhuma sugestão de Espaço pendente.",
+        "suggestionReviewNote": "Nota da revisão",
+        "suggestionNotePlaceholder": "Explique a aprovação ou a rejeição",
+        "suggestionApprove": "Aprovar e publicar Espaço",
+        "suggestionReject": "Rejeitar",
+        "pendingTitle": "Aprovação pendente do Media",
+        "pendingEmpty": "Nenhuma publicação do Media pendente.",
+        "pendingApproveReasonPlaceholder": "Por que é seguro publicar isto?",
+        "pendingApprove": "Aprovar e publicar",
+        "tablePost": "Publicação",
+        "tableActor": "Autor",
+        "tableReason": "Motivo",
+        "tableNote": "Nota",
+        "tableCreated": "Criado em",
+        "tableActions": "Ações",
+        "tableSafetyState": "Estado de segurança",
+        "tableApprovalReason": "Motivo da aprovação",
+        "tableAction": "Ação",
+        "tableEntity": "Entidade",
+        "tableRequester": "Solicitante",
+        "tableDetails": "Detalhes",
+        "tableReviewNote": "Nota da revisão",
+        "loading": "Carregando…",
+        "noFlags": "Nenhuma sinalização.",
+        "dismiss": "Dispensar",
+        "remove": "Remover",
+        "dmca": "DMCA",
+        "restore": "Restaurar",
+        "reviewDismissTitle": "Dispensar sinalização",
+        "reviewDismissConfirm": "Dispensar",
+        "reviewRemoveTitle": "Remover publicação",
+        "reviewRemoveConfirm": "Remover publicação",
+        "reviewDmcaTitle": "Remoção por DMCA",
+        "reviewDmcaConfirm": "Emitir remoção por DMCA",
+        "reviewReasonReported": "Motivo denunciado:",
+        "reviewReasonLabel": "Motivo da decisão",
+        "reviewReasonPlaceholderDmca": "Referência do aviso de DMCA e motivo da remoção",
+        "reviewReasonPlaceholderRemove": "Por que esta publicação está sendo removida?",
+        "restoreDmcaTitle": "Restaurar publicação removida por DMCA",
+        "restoreTitle": "Restaurar publicação removida",
+        "restoreReasonLabel": "Motivo da restauração",
+        "restoreReasonPlaceholder": "Por que esta publicação está sendo restaurada?",
+        "restoreCounterNoticeLabel": "Referência da contranotificação de DMCA",
+        "restoreNoticesLoading": "Carregando contranotificações registradas…",
+        "restoreCounterNoticeSelect": "Selecione uma contranotificação registrada…",
+        "restoreNoNotices": "Nenhuma contranotificação foi registrada para esta publicação ainda. Registre uma abaixo primeiro.",
+        "restoreCounterNoticeHint": "Levantar uma remoção por DMCA exige uma contranotificação registrada, e um segundo administrador deve aprovar a restauração.",
+        "recordNoticeTitle": "Registrar uma contranotificação",
+        "recordNoticeRefPlaceholder": "Referência (ex.: CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "O que a contranotificação declara (opcional)",
+        "recordNoticeSubmit": "Registrar contranotificação",
+        "recordNoticeSubmitting": "Registrando…",
+        "restoreCancel": "Cancelar",
+        "restoreSubmit": "Restaurar publicação",
+        "restoreSubmitting": "Restaurando…",
+        "restoreReasonRequired": "Um motivo de restauração é obrigatório.",
+        "restoreCounterNoticeRequired": "Primeiro, escolha uma referência de contranotificação de DMCA registrada.",
+        "recordNoticeRefRequired": "Uma referência de contranotificação é obrigatória."
+      }
     },
     "actor": {
       "follow": "Seguir",
@@ -43192,7 +43264,9 @@
       "reportSubmit": "Denunciar",
       "reportSent": "Denúncia enviada. Obrigado.",
       "reportError": "Não foi possível enviar a denúncia.",
-      "boostPrice": "Confirme {{amount}} por 24 horas de posicionamento patrocinado."
+      "boostPrice": "Confirme {{amount}} por 24 horas de posicionamento patrocinado.",
+      "deleteTitle": "Excluir publicação?",
+      "deleteConfirmLabel": "Excluir publicação"
     },
     "search": {
       "title": "Pesquisar no Media",
@@ -43426,7 +43500,13 @@
       "discardConfirm": "Descartar este rascunho? Isso não pode ser desfeito.",
       "discardFailed": "O rascunho não pôde ser excluído e permanece na sua lista de rascunhos.",
       "switchDraftConfirm": "Suas últimas alterações não foram salvas. Trocar de rascunho mesmo assim?",
-      "draftLoadFailed": "Não foi possível carregar esse rascunho."
+      "draftLoadFailed": "Não foi possível carregar esse rascunho.",
+      "discardTitle": "Descartar rascunho?",
+      "discardConfirmLabel": "Descartar rascunho",
+      "switchDraftTitle": "Trocar de rascunho?",
+      "switchDraftConfirmLabel": "Trocar rascunho",
+      "unsavedChangesTitle": "Alterações não salvas",
+      "leaveWithoutSaving": "Sair sem salvar"
     },
     "verification": {
       "metaTitle": "Verificação do Media",
@@ -52474,6 +52554,114 @@
       "date": "Dia (UTC)",
       "value": "Valor",
       "daysLabel": "Intervalo da tendência"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Verificado",
+    "scam": {
+      "title": "Cuidado com golpes",
+      "body": "Esta mensagem contém um link ou pede um pagamento, e o remetente não verificou sua identidade. Nunca pague fora da OxSteed nem compartilhe códigos e senhas.",
+      "report": "Denunciar",
+      "dismiss": "Dispensar"
+    },
+    "safety": {
+      "title": "Compartilhar dados de contato?",
+      "body": "Manter seu número de telefone ou endereço na OxSteed mantém o histórico de reservas, pagamentos e suporte em um só lugar.",
+      "foundPhone": "Sua mensagem inclui um número de telefone.",
+      "foundAddress": "Sua mensagem inclui um endereço.",
+      "foundBoth": "Sua mensagem inclui um número de telefone e um endereço.",
+      "keepInOxSteed": "Manter na OxSteed",
+      "sendAnyway": "Enviar mesmo assim"
+    },
+    "panel": {
+      "title": "Segurança e confiança"
+    },
+    "block": {
+      "title": "Bloquear esta pessoa",
+      "reason": "Motivo",
+      "duration": "Por quanto tempo",
+      "block": "Bloquear",
+      "unblock": "Desbloquear",
+      "blocked": "Usuário bloqueado",
+      "unblocked": "Usuário desbloqueado",
+      "failed": "Não foi possível atualizar o bloqueio",
+      "current": "Bloqueado: {reason}",
+      "untilJobEnds": "O bloqueio termina quando o trabalho termina.",
+      "expires": "O bloqueio termina em {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Assédio",
+        "fraud": "Fraude",
+        "scam": "Golpe",
+        "inappropriate": "Conteúdo inadequado",
+        "other": "Outro"
+      },
+      "durations": {
+        "job_end": "Até o trabalho terminar",
+        "days_7": "7 dias",
+        "days_30": "30 dias",
+        "permanent": "Permanentemente"
+      }
+    },
+    "report": {
+      "title": "Denunciar esta mensagem",
+      "reason": "Motivo",
+      "details": "O que aconteceu",
+      "submit": "Enviar denúncia",
+      "submitted": "Denúncia enviada. Nossa equipe irá analisá-la.",
+      "failed": "Não foi possível enviar a denúncia",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Assédio",
+        "fraud": "Fraude",
+        "scam": "Golpe",
+        "inappropriate": "Conteúdo inadequado",
+        "other": "Outro"
+      }
+    },
+    "pause": {
+      "title": "Pausar esta conversa",
+      "body": "Suspende o envio por 24 horas enquanto uma disputa é resolvida. Ambas as partes são notificadas.",
+      "pause": "Pausar por 24 horas",
+      "confirm": "Toque novamente para pausar",
+      "resume": "Retomar conversa",
+      "paused": "Conversa pausada por 24 horas",
+      "resumed": "Conversa retomada",
+      "failed": "Não foi possível atualizar a pausa",
+      "active": "Pausada até {date}.",
+      "pausedNotice": "Esta conversa está pausada. O envio está suspenso até o fim da pausa."
+    },
+    "leave": {
+      "title": "Sair da conversa",
+      "body": "Saia desta conversa em equipe. Você perderá o acesso às mensagens dela.",
+      "leave": "Sair da conversa",
+      "confirm": "Toque novamente para sair",
+      "left": "Você saiu da conversa",
+      "failed": "Não foi possível sair da conversa"
+    },
+    "mute": {
+      "title": "Silenciar palavras",
+      "enable": "Ocultar mensagens com minhas palavras silenciadas",
+      "wordsLabel": "Palavras silenciadas (separadas por vírgula)",
+      "placeholder": "exemplo: reembolso, urgente, desconto",
+      "save": "Salvar palavras silenciadas",
+      "saved": "Palavras silenciadas salvas",
+      "failed": "Não foi possível salvar as palavras silenciadas",
+      "hiddenCount": "{count} mensagens ocultadas pelo seu filtro de conteúdo.",
+      "showHidden": "Mostrar ocultas",
+      "showingHidden": "Mostrando mensagens ocultadas pelo seu filtro de conteúdo.",
+      "hideAgain": "Ocultar novamente"
+    },
+    "support": {
+      "title": "Compartilhar com o suporte",
+      "body": "Copie um link de transcrição com dados ocultados para um chamado de suporte. Números de telefone, endereços e dados de pagamento são removidos. O link expira em 7 dias.",
+      "share": "Copiar link da transcrição",
+      "copied": "Link da transcrição copiado",
+      "created": "Link da transcrição criado",
+      "failed": "Não foi possível criar o link da transcrição"
+    },
+    "drawer": {
+      "reportUser": "Denunciar este usuário"
     }
   }
 }

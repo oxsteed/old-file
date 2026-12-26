@@ -43035,7 +43035,8 @@
         "gig": "クリエイター案件",
         "sponsorship": "スポンサーシップ"
       },
-      "declineWork": "仕事を辞退する"
+      "declineWork": "仕事を辞退する",
+      "workReviewQueued": "承認待ちのキューに追加されました — 予約が公開される前に、別の管理者の承認が必要です。"
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare CSAM一致による削除",
@@ -43044,7 +43045,78 @@
       "csamTakedownNote": "内部メモ（任意）",
       "csamTakedownSubmit": "URLから隔離する",
       "csamTakedownSuccess": "メディアを隔離し、公開表示から削除しました。",
-      "csamTakedownError": "そのURLを隔離できませんでした。ホストがMEDIA_CLOUDFLARE_HOSTと一致しているか確認してください。"
+      "csamTakedownError": "そのURLを隔離できませんでした。ホストがMEDIA_CLOUDFLARE_HOSTと一致しているか確認してください。",
+      "verificationApprovalQueued": "承認待ちのキューに追加されました — このパブリッシャーが認証される前に、別の管理者の承認が必要です。",
+      "postRestoreQueued": "復元をリクエストしました — 投稿が復元される前に、別の管理者の承認が必要です。",
+      "flags": {
+        "pageTitle": "メディアフラグ",
+        "verificationTitle": "パブリッシャー認証リクエスト",
+        "verificationEmpty": "保留中のパブリッシャー認証リクエストはありません。",
+        "verificationNotePlaceholder": "変更または却下の理由をメモとして追加",
+        "verificationApprove": "承認",
+        "verificationNeedsChanges": "変更が必要",
+        "verificationReject": "却下",
+        "verificationPermissionError": "認証リクエストにはverify_users権限が必要です。",
+        "suggestionsTitle": "スペースの提案",
+        "suggestionsEmpty": "保留中のスペースの提案はありません。",
+        "suggestionReviewNote": "レビューメモ",
+        "suggestionNotePlaceholder": "承認または却下の理由を記入",
+        "suggestionApprove": "承認してスペースを公開",
+        "suggestionReject": "却下",
+        "pendingTitle": "承認待ちのメディア",
+        "pendingEmpty": "承認待ちのメディア投稿はありません。",
+        "pendingApproveReasonPlaceholder": "この投稿を公開しても安全な理由は？",
+        "pendingApprove": "承認して公開",
+        "tablePost": "投稿",
+        "tableActor": "実行者",
+        "tableReason": "理由",
+        "tableNote": "メモ",
+        "tableCreated": "作成日",
+        "tableActions": "操作",
+        "tableSafetyState": "安全状態",
+        "tableApprovalReason": "承認理由",
+        "tableAction": "操作",
+        "tableEntity": "対象",
+        "tableRequester": "申請者",
+        "tableDetails": "詳細",
+        "tableReviewNote": "レビューメモ",
+        "loading": "読み込み中…",
+        "noFlags": "フラグはありません。",
+        "dismiss": "却下",
+        "remove": "削除",
+        "dmca": "DMCA",
+        "restore": "復元",
+        "reviewDismissTitle": "フラグを却下",
+        "reviewDismissConfirm": "却下",
+        "reviewRemoveTitle": "投稿を削除",
+        "reviewRemoveConfirm": "投稿を削除",
+        "reviewDmcaTitle": "DMCA削除",
+        "reviewDmcaConfirm": "DMCA削除を実行",
+        "reviewReasonReported": "報告された理由：",
+        "reviewReasonLabel": "判断理由",
+        "reviewReasonPlaceholderDmca": "DMCA通知の参照番号と削除の理由",
+        "reviewReasonPlaceholderRemove": "この投稿を削除する理由は？",
+        "restoreDmcaTitle": "DMCAで削除された投稿を復元",
+        "restoreTitle": "削除された投稿を復元",
+        "restoreReasonLabel": "復元理由",
+        "restoreReasonPlaceholder": "この投稿を復元する理由は？",
+        "restoreCounterNoticeLabel": "DMCA異議申立ての参照番号",
+        "restoreNoticesLoading": "記録された異議申立てを読み込み中…",
+        "restoreCounterNoticeSelect": "記録された異議申立てを選択…",
+        "restoreNoNotices": "この投稿にはまだ異議申立てが記録されていません。まず以下から記録してください。",
+        "restoreCounterNoticeHint": "DMCA削除を取り消すには、記録された異議申立てが必要であり、別の管理者が復元を承認する必要があります。",
+        "recordNoticeTitle": "異議申立てを記録",
+        "recordNoticeRefPlaceholder": "参照番号（例：CN-2026-10-14-001）",
+        "recordNoticeStatementPlaceholder": "異議申立ての内容（任意）",
+        "recordNoticeSubmit": "異議申立てを記録",
+        "recordNoticeSubmitting": "記録中…",
+        "restoreCancel": "キャンセル",
+        "restoreSubmit": "投稿を復元",
+        "restoreSubmitting": "復元中…",
+        "restoreReasonRequired": "復元理由は必須です。",
+        "restoreCounterNoticeRequired": "まず記録されたDMCA異議申立ての参照番号を選択してください。",
+        "recordNoticeRefRequired": "異議申立ての参照番号は必須です。"
+      }
     },
     "actor": {
       "follow": "フォローする",
@@ -43191,7 +43263,9 @@
       "reportSubmit": "報告する",
       "reportSent": "報告を送信しました。ありがとうございます。",
       "reportError": "報告を送信できませんでした。",
-      "boostPrice": "24時間のスポンサー枠掲載について{{amount}}を確認してください。"
+      "boostPrice": "24時間のスポンサー枠掲載について{{amount}}を確認してください。",
+      "deleteTitle": "投稿を削除しますか？",
+      "deleteConfirmLabel": "投稿を削除"
     },
     "search": {
       "title": "メディアを検索",
@@ -43425,7 +43499,13 @@
       "discardConfirm": "この下書きを破棄しますか? この操作は元に戻せません。",
       "discardFailed": "下書きを削除できなかったため、下書きリストに残っています。",
       "switchDraftConfirm": "最新の変更は保存されていません。それでも下書きを切り替えますか?",
-      "draftLoadFailed": "その下書きを読み込めませんでした。"
+      "draftLoadFailed": "その下書きを読み込めませんでした。",
+      "discardTitle": "下書きを破棄しますか？",
+      "discardConfirmLabel": "下書きを破棄",
+      "switchDraftTitle": "下書きを切り替えますか？",
+      "switchDraftConfirmLabel": "下書きを切り替え",
+      "unsavedChangesTitle": "保存されていない変更",
+      "leaveWithoutSaving": "保存せずに離れる"
     },
     "verification": {
       "metaTitle": "メディアの本人確認",
@@ -52473,6 +52553,114 @@
       "date": "日付（UTC）",
       "value": "値",
       "daysLabel": "トレンド期間"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "認証済み",
+    "scam": {
+      "title": "詐欺にご注意ください",
+      "body": "このメッセージにはリンクが含まれているか、支払いを求めており、送信者は本人確認が完了していません。OxSteedの外部で支払いをしたり、コードやパスワードを共有したりしないでください。",
+      "report": "報告",
+      "dismiss": "閉じる"
+    },
+    "safety": {
+      "title": "連絡先を共有しますか？",
+      "body": "電話番号や住所をOxSteed内で共有すると、予約、支払い、サポートの履歴を一か所で管理できます。",
+      "foundPhone": "メッセージに電話番号が含まれています。",
+      "foundAddress": "メッセージに住所が含まれています。",
+      "foundBoth": "メッセージに電話番号と住所が含まれています。",
+      "keepInOxSteed": "OxSteed内に留める",
+      "sendAnyway": "それでも送信"
+    },
+    "panel": {
+      "title": "安全と信頼"
+    },
+    "block": {
+      "title": "このユーザーをブロック",
+      "reason": "理由",
+      "duration": "期間",
+      "block": "ブロック",
+      "unblock": "ブロックを解除",
+      "blocked": "ユーザーをブロックしました",
+      "unblocked": "ユーザーのブロックを解除しました",
+      "failed": "ブロックを更新できませんでした",
+      "current": "ブロック中：{reason}",
+      "untilJobEnds": "仕事が終了するとブロックが解除されます。",
+      "expires": "ブロックは{date}に解除されます。",
+      "reasons": {
+        "spam": "スパム",
+        "harassment": "ハラスメント",
+        "fraud": "不正行為",
+        "scam": "詐欺",
+        "inappropriate": "不適切な内容",
+        "other": "その他"
+      },
+      "durations": {
+        "job_end": "仕事が終了するまで",
+        "days_7": "7日間",
+        "days_30": "30日間",
+        "permanent": "永久"
+      }
+    },
+    "report": {
+      "title": "このメッセージを報告",
+      "reason": "理由",
+      "details": "何が起きましたか",
+      "submit": "報告を送信",
+      "submitted": "報告を送信しました。チームが確認します。",
+      "failed": "報告を送信できませんでした",
+      "reasons": {
+        "spam": "スパム",
+        "harassment": "ハラスメント",
+        "fraud": "不正行為",
+        "scam": "詐欺",
+        "inappropriate": "不適切な内容",
+        "other": "その他"
+      }
+    },
+    "pause": {
+      "title": "この会話を一時停止",
+      "body": "紛争が解決されるまで、24時間メッセージの送信が停止されます。両者に通知されます。",
+      "pause": "24時間一時停止",
+      "confirm": "もう一度タップして一時停止",
+      "resume": "会話を再開",
+      "paused": "会話を24時間一時停止しました",
+      "resumed": "会話を再開しました",
+      "failed": "一時停止を更新できませんでした",
+      "active": "{date}まで一時停止中です。",
+      "pausedNotice": "この会話は一時停止中です。一時停止が終わるまでメッセージを送信できません。"
+    },
+    "leave": {
+      "title": "会話を退出",
+      "body": "このチーム会話から退出します。メッセージにアクセスできなくなります。",
+      "leave": "会話を退出",
+      "confirm": "もう一度タップして退出",
+      "left": "会話を退出しました",
+      "failed": "会話を退出できませんでした"
+    },
+    "mute": {
+      "title": "ミュートワード",
+      "enable": "ミュートワードを含むメッセージを非表示にする",
+      "wordsLabel": "ミュートワード（カンマ区切り）",
+      "placeholder": "例：返金、緊急、割引",
+      "save": "ミュートワードを保存",
+      "saved": "ミュートワードを保存しました",
+      "failed": "ミュートワードを保存できませんでした",
+      "hiddenCount": "コンテンツフィルターにより{count}件のメッセージが非表示になっています。",
+      "showHidden": "非表示を表示",
+      "showingHidden": "コンテンツフィルターで非表示になったメッセージを表示しています。",
+      "hideAgain": "再び非表示にする"
+    },
+    "support": {
+      "title": "サポートと共有",
+      "body": "サポートチケット用に、個人情報を除いた会話履歴のリンクをコピーします。電話番号、住所、支払い情報は削除されます。リンクの有効期限は7日間です。",
+      "share": "会話履歴のリンクをコピー",
+      "copied": "会話履歴のリンクをコピーしました",
+      "created": "会話履歴のリンクを作成しました",
+      "failed": "会話履歴のリンクを作成できませんでした"
+    },
+    "drawer": {
+      "reportUser": "このユーザーを報告"
     }
   }
 }

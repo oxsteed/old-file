@@ -43035,7 +43035,8 @@
         "gig": "کریئٹر گگ",
         "sponsorship": "اسپانسر شپ"
       },
-      "declineWork": "کام سے انکار"
+      "declineWork": "کام سے انکار",
+      "workReviewQueued": "ریلیز قطار میں ہے — ریزرویشن جاری ہونے سے پہلے دوسرے ایڈمن کی منظوری کا انتظار ہے۔"
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare CSAM میچ ٹیک ڈاؤن",
@@ -43044,7 +43045,78 @@
       "csamTakedownNote": "اندرونی نوٹ (اختیاری)",
       "csamTakedownSubmit": "یو آر ایل سے قرنطینہ",
       "csamTakedownSuccess": "میڈیا کو قرنطینہ کیا گیا اور عوام کی نظروں سے ہٹا دیا گیا۔",
-      "csamTakedownError": "اس URL کو قرنطینہ نہیں کیا جا سکا۔ چیک کریں کہ ہوسٹ MEDIA_CLOUDFLARE_HOST سے میل کھاتا ہے۔"
+      "csamTakedownError": "اس URL کو قرنطینہ نہیں کیا جا سکا۔ چیک کریں کہ ہوسٹ MEDIA_CLOUDFLARE_HOST سے میل کھاتا ہے۔",
+      "verificationApprovalQueued": "منظوری قطار میں ہے — اس پبلشر کی تصدیق سے پہلے دوسرے ایڈمن کو منظور کرنا ہوگا۔",
+      "postRestoreQueued": "بحالی کی درخواست کی گئی ہے — پوسٹ بحال ہونے سے پہلے دوسرے منتظم کو اسے منظور کرنا ہوگا۔",
+      "flags": {
+        "pageTitle": "میڈیا فلیگز",
+        "verificationTitle": "پبلشر کی تصدیق کی درخواستیں",
+        "verificationEmpty": "کوئی زیر التوا پبلشر تصدیق کی درخواست نہیں ہے۔",
+        "verificationNotePlaceholder": "تبدیلیوں یا مسترد کرنے کے لیے نوٹ شامل کریں",
+        "verificationApprove": "منظور کریں",
+        "verificationNeedsChanges": "تبدیلیاں درکار ہیں",
+        "verificationReject": "مسترد کریں",
+        "verificationPermissionError": "تصدیق کی درخواستوں کے لیے verify_users اجازت درکار ہے۔",
+        "suggestionsTitle": "Space تجاویز",
+        "suggestionsEmpty": "کوئی زیر التوا Space تجاویز نہیں ہیں۔",
+        "suggestionReviewNote": "جائزہ نوٹ",
+        "suggestionNotePlaceholder": "منظوری یا مسترد کرنے کی وضاحت کریں",
+        "suggestionApprove": "منظور کریں اور Space شائع کریں",
+        "suggestionReject": "مسترد کریں",
+        "pendingTitle": "زیر التوا میڈیا منظوری",
+        "pendingEmpty": "کوئی زیر التوا میڈیا پوسٹ نہیں ہے۔",
+        "pendingApproveReasonPlaceholder": "یہ شائع کرنا کیوں محفوظ ہے؟",
+        "pendingApprove": "منظور کریں اور شائع کریں",
+        "tablePost": "پوسٹ",
+        "tableActor": "کارروائی کرنے والا",
+        "tableReason": "وجہ",
+        "tableNote": "نوٹ",
+        "tableCreated": "بنایا گیا",
+        "tableActions": "اقدامات",
+        "tableSafetyState": "حفاظتی حالت",
+        "tableApprovalReason": "منظوری کی وجہ",
+        "tableAction": "اقدام",
+        "tableEntity": "ادارہ",
+        "tableRequester": "درخواست گزار",
+        "tableDetails": "تفصیلات",
+        "tableReviewNote": "جائزہ نوٹ",
+        "loading": "لوڈ ہو رہا ہے…",
+        "noFlags": "کوئی فلیگ نہیں۔",
+        "dismiss": "بند کریں",
+        "remove": "ہٹائیں",
+        "dmca": "DMCA",
+        "restore": "بحال کریں",
+        "reviewDismissTitle": "فلیگ بند کریں",
+        "reviewDismissConfirm": "بند کریں",
+        "reviewRemoveTitle": "پوسٹ ہٹائیں",
+        "reviewRemoveConfirm": "پوسٹ ہٹائیں",
+        "reviewDmcaTitle": "DMCA کے تحت ہٹانا",
+        "reviewDmcaConfirm": "DMCA ٹیک ڈاؤن جاری کریں",
+        "reviewReasonReported": "رپورٹ کردہ وجہ:",
+        "reviewReasonLabel": "فیصلے کی وجہ",
+        "reviewReasonPlaceholderDmca": "DMCA نوٹس کا حوالہ اور ہٹانے کی وجہ",
+        "reviewReasonPlaceholderRemove": "یہ پوسٹ کیوں ہٹائی جا رہی ہے؟",
+        "restoreDmcaTitle": "DMCA کے تحت ہٹائی گئی پوسٹ بحال کریں",
+        "restoreTitle": "ہٹائی گئی پوسٹ بحال کریں",
+        "restoreReasonLabel": "بحالی کی وجہ",
+        "restoreReasonPlaceholder": "یہ پوسٹ کیوں بحال کی جا رہی ہے؟",
+        "restoreCounterNoticeLabel": "DMCA جوابی نوٹس کا حوالہ",
+        "restoreNoticesLoading": "ریکارڈ شدہ جوابی نوٹس لوڈ ہو رہے ہیں…",
+        "restoreCounterNoticeSelect": "ریکارڈ شدہ جوابی نوٹس منتخب کریں…",
+        "restoreNoNotices": "اس پوسٹ کے لیے ابھی تک کوئی جوابی نوٹس ریکارڈ نہیں ہے۔ پہلے نیچے ایک ریکارڈ کریں۔",
+        "restoreCounterNoticeHint": "DMCA ٹیک ڈاؤن ختم کرنے کے لیے ریکارڈ شدہ جوابی نوٹس درکار ہے، اور دوسرے منتظم کو بحالی کی منظوری دینی ہوگی۔",
+        "recordNoticeTitle": "جوابی نوٹس ریکارڈ کریں",
+        "recordNoticeRefPlaceholder": "حوالہ (مثلاً CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "جوابی نوٹس میں کیا کہا گیا ہے (اختیاری)",
+        "recordNoticeSubmit": "جوابی نوٹس ریکارڈ کریں",
+        "recordNoticeSubmitting": "ریکارڈ ہو رہا ہے…",
+        "restoreCancel": "منسوخ کریں",
+        "restoreSubmit": "پوسٹ بحال کریں",
+        "restoreSubmitting": "بحال ہو رہا ہے…",
+        "restoreReasonRequired": "بحالی کی وجہ درکار ہے۔",
+        "restoreCounterNoticeRequired": "پہلے ریکارڈ شدہ DMCA جوابی نوٹس کا حوالہ منتخب کریں۔",
+        "recordNoticeRefRequired": "جوابی نوٹس کا حوالہ درکار ہے۔"
+      }
     },
     "actor": {
       "follow": "پیروی کریں۔",
@@ -43191,7 +43263,9 @@
       "reportSubmit": "رپورٹ",
       "reportSent": "رپورٹ بھیج دی گئی۔ شکریہ",
       "reportError": "رپورٹ نہیں بھیجی جا سکی۔",
-      "boostPrice": "سپانسر شدہ جگہ کے 24 گھنٹے کے لیے {{amount}} کی تصدیق کریں۔"
+      "boostPrice": "سپانسر شدہ جگہ کے 24 گھنٹے کے لیے {{amount}} کی تصدیق کریں۔",
+      "deleteTitle": "پوسٹ حذف کریں؟",
+      "deleteConfirmLabel": "پوسٹ حذف کریں"
     },
     "search": {
       "title": "میڈیا تلاش کریں",
@@ -43425,7 +43499,13 @@
       "discardConfirm": "اس مسودے کو مسترد کریں؟ اسے کالعدم نہیں کیا جا سکتا۔",
       "discardFailed": "مسودہ حذف نہیں کیا جا سکا اور آپ کے مسودے کی فہرست میں موجود ہے۔",
       "switchDraftConfirm": "آپ کی تازہ ترین تبدیلیاں محفوظ نہیں ہیں۔ بہر حال ڈرافٹ سوئچ کریں؟",
-      "draftLoadFailed": "وہ مسودہ لوڈ نہیں ہو سکا۔"
+      "draftLoadFailed": "وہ مسودہ لوڈ نہیں ہو سکا۔",
+      "discardTitle": "مسودہ ضائع کریں؟",
+      "discardConfirmLabel": "مسودہ ضائع کریں",
+      "switchDraftTitle": "مسودہ تبدیل کریں؟",
+      "switchDraftConfirmLabel": "مسودہ تبدیل کریں",
+      "unsavedChangesTitle": "غیر محفوظ تبدیلیاں",
+      "leaveWithoutSaving": "محفوظ کیے بغیر چھوڑیں"
     },
     "verification": {
       "metaTitle": "میڈیا کی تصدیق",
@@ -52473,6 +52553,114 @@
       "date": "دن (UTC)",
       "value": "قدر",
       "daysLabel": "رجحان کی مدت"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "تصدیق شدہ",
+    "scam": {
+      "title": "دھوکے سے ہوشیار رہیں",
+      "body": "اس پیغام میں ایک لنک ہے یا ادائیگی مانگی گئی ہے، اور بھیجنے والے نے اپنی شناخت کی تصدیق نہیں کی ہے۔ OxSteed سے باہر کبھی ادائیگی نہ کریں اور کوڈز اور پاس ورڈز کبھی شیئر نہ کریں۔",
+      "report": "رپورٹ کریں",
+      "dismiss": "بند کریں"
+    },
+    "safety": {
+      "title": "رابطے کی تفصیلات شیئر کر رہے ہیں؟",
+      "body": "اپنا فون نمبر یا پتہ OxSteed میں رکھنے سے بکنگ، ادائیگی اور سپورٹ کی تاریخ ایک ہی جگہ رہتی ہے۔",
+      "foundPhone": "آپ کے پیغام میں فون نمبر شامل ہے۔",
+      "foundAddress": "آپ کے پیغام میں گلی کا پتہ شامل ہے۔",
+      "foundBoth": "آپ کے پیغام میں فون نمبر اور گلی کا پتہ شامل ہے۔",
+      "keepInOxSteed": "OxSteed میں ہی رکھیں",
+      "sendAnyway": "پھر بھی بھیجیں"
+    },
+    "panel": {
+      "title": "حفاظت اور اعتماد"
+    },
+    "block": {
+      "title": "اس شخص کو بلاک کریں",
+      "reason": "وجہ",
+      "duration": "کتنی دیر کے لیے",
+      "block": "بلاک کریں",
+      "unblock": "بلاک ختم کریں",
+      "blocked": "صارف بلاک کر دیا گیا",
+      "unblocked": "صارف کا بلاک ختم کر دیا گیا",
+      "failed": "بلاک اپ ڈیٹ نہیں ہو سکا",
+      "current": "بلاک شدہ: {reason}",
+      "untilJobEnds": "کام ختم ہونے پر بلاک ختم ہو جائے گا۔",
+      "expires": "بلاک {date} کو ختم ہو جائے گا۔",
+      "reasons": {
+        "spam": "اسپام",
+        "harassment": "ہراسانی",
+        "fraud": "دھوکہ دہی",
+        "scam": "دھوکہ",
+        "inappropriate": "نامناسب مواد",
+        "other": "دیگر"
+      },
+      "durations": {
+        "job_end": "کام ختم ہونے تک",
+        "days_7": "7 دن",
+        "days_30": "30 دن",
+        "permanent": "مستقل طور پر"
+      }
+    },
+    "report": {
+      "title": "اس پیغام کی رپورٹ کریں",
+      "reason": "وجہ",
+      "details": "کیا ہوا",
+      "submit": "رپورٹ جمع کرائیں",
+      "submitted": "رپورٹ جمع کرا دی گئی۔ ہماری ٹیم اس کا جائزہ لے گی۔",
+      "failed": "رپورٹ جمع نہیں ہو سکی",
+      "reasons": {
+        "spam": "اسپام",
+        "harassment": "ہراسانی",
+        "fraud": "دھوکہ دہی",
+        "scam": "دھوکہ",
+        "inappropriate": "نامناسب مواد",
+        "other": "دیگر"
+      }
+    },
+    "pause": {
+      "title": "اس گفتگو کو موقوف کریں",
+      "body": "تنازع حل ہونے تک 24 گھنٹے کے لیے بھیجنا روک دیتا ہے۔ دونوں فریقوں کو مطلع کیا جاتا ہے۔",
+      "pause": "24 گھنٹے کے لیے موقوف کریں",
+      "confirm": "موقوف کرنے کے لیے دوبارہ ٹیپ کریں",
+      "resume": "گفتگو دوبارہ شروع کریں",
+      "paused": "گفتگو 24 گھنٹے کے لیے موقوف کر دی گئی",
+      "resumed": "گفتگو دوبارہ شروع ہو گئی",
+      "failed": "وقفہ اپ ڈیٹ نہیں ہو سکا",
+      "active": "{date} تک موقوف ہے۔",
+      "pausedNotice": "یہ گفتگو موقوف ہے۔ وقفہ ختم ہونے تک پیغامات بھیجنا رکا ہوا ہے۔"
+    },
+    "leave": {
+      "title": "گفتگو چھوڑیں",
+      "body": "اس ٹیم گفتگو کو چھوڑ دیں۔ آپ اس کے پیغامات تک رسائی کھو دیں گے۔",
+      "leave": "گفتگو چھوڑیں",
+      "confirm": "چھوڑنے کے لیے دوبارہ ٹیپ کریں",
+      "left": "آپ نے گفتگو چھوڑ دی",
+      "failed": "گفتگو نہیں چھوڑی جا سکی"
+    },
+    "mute": {
+      "title": "الفاظ خاموش کریں",
+      "enable": "میرے خاموش کردہ الفاظ والے پیغامات چھپائیں",
+      "wordsLabel": "خاموش کردہ الفاظ (کوما سے الگ کریں)",
+      "placeholder": "مثال: refund, urgent, discount",
+      "save": "خاموش الفاظ محفوظ کریں",
+      "saved": "خاموش الفاظ محفوظ ہو گئے",
+      "failed": "خاموش الفاظ محفوظ نہیں ہو سکے",
+      "hiddenCount": "آپ کے مواد فلٹر نے {count} پیغامات چھپائے ہیں۔",
+      "showHidden": "چھپے ہوئے دکھائیں",
+      "showingHidden": "آپ کے مواد فلٹر کے چھپائے گئے پیغامات دکھائے جا رہے ہیں۔",
+      "hideAgain": "دوبارہ چھپائیں"
+    },
+    "support": {
+      "title": "سپورٹ کے ساتھ شیئر کریں",
+      "body": "سپورٹ ٹکٹ کے لیے ترمیم شدہ ٹرانسکرپٹ لنک کاپی کریں۔ فون نمبرز، پتے اور ادائیگی کی تفصیلات ہٹا دی جاتی ہیں۔ لنک 7 دن میں ختم ہو جاتا ہے۔",
+      "share": "ٹرانسکرپٹ لنک کاپی کریں",
+      "copied": "ٹرانسکرپٹ لنک کاپی ہو گیا",
+      "created": "ٹرانسکرپٹ لنک بنا دیا گیا",
+      "failed": "ٹرانسکرپٹ لنک نہیں بنایا جا سکا"
+    },
+    "drawer": {
+      "reportUser": "اس صارف کی رپورٹ کریں"
     }
   }
 }

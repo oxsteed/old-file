@@ -43036,7 +43036,8 @@
         "gig": "Incarico da creator",
         "sponsorship": "Sponsorizzazione"
       },
-      "declineWork": "Rifiuti il lavoro"
+      "declineWork": "Rifiuti il lavoro",
+      "workReviewQueued": "Rilascio in coda — in attesa che un secondo amministratore approvi prima che la prenotazione venga rilasciata."
     },
     "admin": {
       "csamTakedownTitle": "Rimozione per corrispondenza CSAM di Cloudflare",
@@ -43045,7 +43046,78 @@
       "csamTakedownNote": "Nota interna (facoltativa)",
       "csamTakedownSubmit": "Metti in quarantena dall’URL",
       "csamTakedownSuccess": "Media messo in quarantena e rimosso dalla vista pubblica.",
-      "csamTakedownError": "Impossibile mettere in quarantena questo URL. Verifica che l’host corrisponda a MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Impossibile mettere in quarantena questo URL. Verifica che l’host corrisponda a MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Approvazione in coda — un secondo amministratore deve approvare prima che questo editore venga verificato.",
+      "postRestoreQueued": "Ripristino richiesto — un secondo amministratore deve approvarlo prima che il post venga ripristinato.",
+      "flags": {
+        "pageTitle": "Segnalazioni media",
+        "verificationTitle": "Richieste di verifica degli editori",
+        "verificationEmpty": "Nessuna richiesta di verifica degli editori in sospeso.",
+        "verificationNotePlaceholder": "Aggiungi una nota per modifiche o rifiuto",
+        "verificationApprove": "Approva",
+        "verificationNeedsChanges": "Richiede modifiche",
+        "verificationReject": "Rifiuta",
+        "verificationPermissionError": "Le richieste di verifica richiedono l’autorizzazione verify_users.",
+        "suggestionsTitle": "Suggerimenti di spazi",
+        "suggestionsEmpty": "Nessun suggerimento di spazio in sospeso.",
+        "suggestionReviewNote": "Nota di revisione",
+        "suggestionNotePlaceholder": "Spiega l’approvazione o il rifiuto",
+        "suggestionApprove": "Approva e pubblica lo spazio",
+        "suggestionReject": "Rifiuta",
+        "pendingTitle": "Approvazione media in sospeso",
+        "pendingEmpty": "Nessun post media in sospeso.",
+        "pendingApproveReasonPlaceholder": "Perché è sicuro pubblicare questo contenuto?",
+        "pendingApprove": "Approva e pubblica",
+        "tablePost": "Post",
+        "tableActor": "Autore",
+        "tableReason": "Motivo",
+        "tableNote": "Nota",
+        "tableCreated": "Creato",
+        "tableActions": "Azioni",
+        "tableSafetyState": "Stato di sicurezza",
+        "tableApprovalReason": "Motivo dell’approvazione",
+        "tableAction": "Azione",
+        "tableEntity": "Entità",
+        "tableRequester": "Richiedente",
+        "tableDetails": "Dettagli",
+        "tableReviewNote": "Nota di revisione",
+        "loading": "Caricamento…",
+        "noFlags": "Nessuna segnalazione.",
+        "dismiss": "Ignora",
+        "remove": "Rimuovi",
+        "dmca": "DMCA",
+        "restore": "Ripristina",
+        "reviewDismissTitle": "Ignora segnalazione",
+        "reviewDismissConfirm": "Ignora",
+        "reviewRemoveTitle": "Rimuovi post",
+        "reviewRemoveConfirm": "Rimuovi post",
+        "reviewDmcaTitle": "Rimozione DMCA",
+        "reviewDmcaConfirm": "Emetti rimozione DMCA",
+        "reviewReasonReported": "Motivo segnalato:",
+        "reviewReasonLabel": "Motivo della decisione",
+        "reviewReasonPlaceholderDmca": "Riferimento dell’avviso DMCA e motivo della rimozione",
+        "reviewReasonPlaceholderRemove": "Perché questo post viene rimosso?",
+        "restoreDmcaTitle": "Ripristina il post rimosso tramite DMCA",
+        "restoreTitle": "Ripristina il post rimosso",
+        "restoreReasonLabel": "Motivo del ripristino",
+        "restoreReasonPlaceholder": "Perché questo post viene ripristinato?",
+        "restoreCounterNoticeLabel": "Riferimento della contronotifica DMCA",
+        "restoreNoticesLoading": "Caricamento delle contronotifiche registrate…",
+        "restoreCounterNoticeSelect": "Seleziona una contronotifica registrata…",
+        "restoreNoNotices": "Nessuna contronotifica è ancora registrata per questo post. Registrane una qui sotto prima.",
+        "restoreCounterNoticeHint": "La revoca di una rimozione DMCA richiede una contronotifica registrata, e un secondo amministratore deve approvare il ripristino.",
+        "recordNoticeTitle": "Registra una contronotifica",
+        "recordNoticeRefPlaceholder": "Riferimento (es. CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "Contenuto della contronotifica (facoltativo)",
+        "recordNoticeSubmit": "Registra contronotifica",
+        "recordNoticeSubmitting": "Registrazione…",
+        "restoreCancel": "Annulla",
+        "restoreSubmit": "Ripristina post",
+        "restoreSubmitting": "Ripristino…",
+        "restoreReasonRequired": "È richiesto un motivo per il ripristino.",
+        "restoreCounterNoticeRequired": "Seleziona prima un riferimento di contronotifica DMCA registrato.",
+        "recordNoticeRefRequired": "È richiesto un riferimento della contronotifica."
+      }
     },
     "actor": {
       "follow": "Segui",
@@ -43192,7 +43264,9 @@
       "reportSubmit": "Segnala",
       "reportSent": "Segnalazione inviata. Grazie.",
       "reportError": "Impossibile inviare la segnalazione.",
-      "boostPrice": "Conferma {{amount}} per 24 ore di posizionamento sponsorizzato."
+      "boostPrice": "Conferma {{amount}} per 24 ore di posizionamento sponsorizzato.",
+      "deleteTitle": "Eliminare il post?",
+      "deleteConfirmLabel": "Elimina post"
     },
     "search": {
       "title": "Cerca in Media",
@@ -43426,7 +43500,13 @@
       "discardConfirm": "Eliminare questa bozza? Non sarà possibile annullare.",
       "discardFailed": "Impossibile eliminare la bozza, che resta nell’elenco delle bozze.",
       "switchDraftConfirm": "Le tue ultime modifiche non sono salvate. Cambiare bozza comunque?",
-      "draftLoadFailed": "Impossibile caricare questa bozza."
+      "draftLoadFailed": "Impossibile caricare questa bozza.",
+      "discardTitle": "Scartare la bozza?",
+      "discardConfirmLabel": "Scarta bozza",
+      "switchDraftTitle": "Passare a un’altra bozza?",
+      "switchDraftConfirmLabel": "Cambia bozza",
+      "unsavedChangesTitle": "Modifiche non salvate",
+      "leaveWithoutSaving": "Esci senza salvare"
     },
     "verification": {
       "metaTitle": "Verifica Media",
@@ -52474,6 +52554,114 @@
       "date": "Giorno (UTC)",
       "value": "Valore",
       "daysLabel": "Intervallo dell'andamento"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Verificato",
+    "scam": {
+      "title": "Attenzione alle truffe",
+      "body": "Questo messaggio contiene un link o chiede un pagamento, e il mittente non ha verificato la propria identità. Non pagare mai fuori da OxSteed e non condividere codici e password.",
+      "report": "Segnala",
+      "dismiss": "Ignora"
+    },
+    "safety": {
+      "title": "Stai condividendo i tuoi dati di contatto?",
+      "body": "Mantenere il tuo numero di telefono o indirizzo in OxSteed tiene la cronologia di prenotazione, pagamento e assistenza in un unico posto.",
+      "foundPhone": "Il tuo messaggio include un numero di telefono.",
+      "foundAddress": "Il tuo messaggio include un indirizzo.",
+      "foundBoth": "Il tuo messaggio include un numero di telefono e un indirizzo.",
+      "keepInOxSteed": "Mantieni in OxSteed",
+      "sendAnyway": "Invia comunque"
+    },
+    "panel": {
+      "title": "Sicurezza e fiducia"
+    },
+    "block": {
+      "title": "Blocca questa persona",
+      "reason": "Motivo",
+      "duration": "Durata",
+      "block": "Blocca",
+      "unblock": "Sblocca",
+      "blocked": "Utente bloccato",
+      "unblocked": "Utente sbloccato",
+      "failed": "Impossibile aggiornare il blocco",
+      "current": "Bloccato: {reason}",
+      "untilJobEnds": "Il blocco termina quando il lavoro finisce.",
+      "expires": "Il blocco termina il {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Molestie",
+        "fraud": "Frode",
+        "scam": "Truffa",
+        "inappropriate": "Contenuti inappropriati",
+        "other": "Altro"
+      },
+      "durations": {
+        "job_end": "Fino alla fine del lavoro",
+        "days_7": "7 giorni",
+        "days_30": "30 giorni",
+        "permanent": "Permanentemente"
+      }
+    },
+    "report": {
+      "title": "Segnala questo messaggio",
+      "reason": "Motivo",
+      "details": "Cosa è successo",
+      "submit": "Invia segnalazione",
+      "submitted": "Segnalazione inviata. Il nostro team la esaminerà.",
+      "failed": "Impossibile inviare la segnalazione",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Molestie",
+        "fraud": "Frode",
+        "scam": "Truffa",
+        "inappropriate": "Contenuti inappropriati",
+        "other": "Altro"
+      }
+    },
+    "pause": {
+      "title": "Metti in pausa questa conversazione",
+      "body": "Blocca l’invio per 24 ore mentre viene risolta una controversia. Entrambe le parti vengono avvisate.",
+      "pause": "Metti in pausa per 24 ore",
+      "confirm": "Tocca di nuovo per mettere in pausa",
+      "resume": "Riprendi la conversazione",
+      "paused": "Conversazione in pausa per 24 ore",
+      "resumed": "Conversazione ripresa",
+      "failed": "Impossibile aggiornare la pausa",
+      "active": "In pausa fino al {date}.",
+      "pausedNotice": "Questa conversazione è in pausa. L’invio è bloccato fino alla fine della pausa."
+    },
+    "leave": {
+      "title": "Lascia la conversazione",
+      "body": "Lascia questa conversazione di gruppo. Perderai l’accesso ai suoi messaggi.",
+      "leave": "Lascia la conversazione",
+      "confirm": "Tocca di nuovo per uscire",
+      "left": "Hai lasciato la conversazione",
+      "failed": "Impossibile lasciare la conversazione"
+    },
+    "mute": {
+      "title": "Silenzia parole",
+      "enable": "Nascondi i messaggi con le mie parole silenziate",
+      "wordsLabel": "Parole silenziate (separate da virgola)",
+      "placeholder": "esempio: rimborso, urgente, sconto",
+      "save": "Salva parole silenziate",
+      "saved": "Parole silenziate salvate",
+      "failed": "Impossibile salvare le parole silenziate",
+      "hiddenCount": "{count} messaggi nascosti dal tuo filtro dei contenuti.",
+      "showHidden": "Mostra nascosti",
+      "showingHidden": "Visualizzazione dei messaggi nascosti dal tuo filtro dei contenuti.",
+      "hideAgain": "Nascondi di nuovo"
+    },
+    "support": {
+      "title": "Condividi con l’assistenza",
+      "body": "Copia un link alla trascrizione con dati oscurati per un ticket di assistenza. Numeri di telefono, indirizzi e dettagli di pagamento vengono rimossi. Il link scade tra 7 giorni.",
+      "share": "Copia il link alla trascrizione",
+      "copied": "Link alla trascrizione copiato",
+      "created": "Link alla trascrizione creato",
+      "failed": "Impossibile creare il link alla trascrizione"
+    },
+    "drawer": {
+      "reportUser": "Segnala questo utente"
     }
   }
 }

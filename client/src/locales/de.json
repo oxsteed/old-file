@@ -43055,7 +43055,8 @@
         "gig": "Creator-Gig",
         "sponsorship": "Sponsoring"
       },
-      "declineWork": "Arbeit ablehnen"
+      "declineWork": "Arbeit ablehnen",
+      "workReviewQueued": "Freigabe vorgemerkt – ein zweiter Administrator muss sie genehmigen, bevor die Reservierung freigegeben wird."
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare-CSAM-Treffer-Entfernung",
@@ -43064,7 +43065,78 @@
       "csamTakedownNote": "Interne Notiz (optional)",
       "csamTakedownSubmit": "Über URL unter Quarantäne stellen",
       "csamTakedownSuccess": "Medium unter Quarantäne gestellt und aus der öffentlichen Ansicht entfernt.",
-      "csamTakedownError": "Diese URL konnte nicht unter Quarantäne gestellt werden. Prüfen Sie, ob der Host mit MEDIA_CLOUDFLARE_HOST übereinstimmt."
+      "csamTakedownError": "Diese URL konnte nicht unter Quarantäne gestellt werden. Prüfen Sie, ob der Host mit MEDIA_CLOUDFLARE_HOST übereinstimmt.",
+      "verificationApprovalQueued": "Genehmigung vorgemerkt – ein zweiter Administrator muss sie genehmigen, bevor dieser Herausgeber verifiziert wird.",
+      "postRestoreQueued": "Wiederherstellung angefordert – ein zweiter Administrator muss sie genehmigen, bevor der Beitrag wiederhergestellt wird.",
+      "flags": {
+        "pageTitle": "Medien-Markierungen",
+        "verificationTitle": "Anfragen zur Herausgeber-Verifizierung",
+        "verificationEmpty": "Keine ausstehenden Anfragen zur Herausgeber-Verifizierung.",
+        "verificationNotePlaceholder": "Notiz für Änderungen oder Ablehnung hinzufügen",
+        "verificationApprove": "Genehmigen",
+        "verificationNeedsChanges": "Änderungen erforderlich",
+        "verificationReject": "Ablehnen",
+        "verificationPermissionError": "Verifizierungsanfragen erfordern die Berechtigung verify_users.",
+        "suggestionsTitle": "Space-Vorschläge",
+        "suggestionsEmpty": "Keine ausstehenden Space-Vorschläge.",
+        "suggestionReviewNote": "Prüfnotiz",
+        "suggestionNotePlaceholder": "Begründen Sie die Genehmigung oder Ablehnung",
+        "suggestionApprove": "Genehmigen und Space veröffentlichen",
+        "suggestionReject": "Ablehnen",
+        "pendingTitle": "Ausstehende Medien-Genehmigung",
+        "pendingEmpty": "Keine ausstehenden Medienbeiträge.",
+        "pendingApproveReasonPlaceholder": "Warum kann dies sicher veröffentlicht werden?",
+        "pendingApprove": "Genehmigen und veröffentlichen",
+        "tablePost": "Beitrag",
+        "tableActor": "Akteur",
+        "tableReason": "Grund",
+        "tableNote": "Notiz",
+        "tableCreated": "Erstellt",
+        "tableActions": "Aktionen",
+        "tableSafetyState": "Sicherheitsstatus",
+        "tableApprovalReason": "Genehmigungsgrund",
+        "tableAction": "Aktion",
+        "tableEntity": "Entität",
+        "tableRequester": "Antragsteller",
+        "tableDetails": "Details",
+        "tableReviewNote": "Prüfnotiz",
+        "loading": "Wird geladen…",
+        "noFlags": "Keine Markierungen.",
+        "dismiss": "Verwerfen",
+        "remove": "Entfernen",
+        "dmca": "DMCA",
+        "restore": "Wiederherstellen",
+        "reviewDismissTitle": "Markierung verwerfen",
+        "reviewDismissConfirm": "Verwerfen",
+        "reviewRemoveTitle": "Beitrag entfernen",
+        "reviewRemoveConfirm": "Beitrag entfernen",
+        "reviewDmcaTitle": "DMCA-Löschung",
+        "reviewDmcaConfirm": "DMCA-Löschung ausführen",
+        "reviewReasonReported": "Gemeldeter Grund:",
+        "reviewReasonLabel": "Entscheidungsgrund",
+        "reviewReasonPlaceholderDmca": "Referenz des DMCA-Hinweises und Grund für die Löschung",
+        "reviewReasonPlaceholderRemove": "Warum wird dieser Beitrag entfernt?",
+        "restoreDmcaTitle": "Per DMCA gelöschten Beitrag wiederherstellen",
+        "restoreTitle": "Entfernten Beitrag wiederherstellen",
+        "restoreReasonLabel": "Grund für die Wiederherstellung",
+        "restoreReasonPlaceholder": "Warum wird dieser Beitrag wiederhergestellt?",
+        "restoreCounterNoticeLabel": "Referenz der DMCA-Gegendarstellung",
+        "restoreNoticesLoading": "Erfasste Gegendarstellungen werden geladen…",
+        "restoreCounterNoticeSelect": "Erfasste Gegendarstellung auswählen…",
+        "restoreNoNotices": "Für diesen Beitrag ist noch keine Gegendarstellung erfasst. Erfassen Sie unten zuerst eine.",
+        "restoreCounterNoticeHint": "Das Aufheben einer DMCA-Löschung erfordert eine erfasste Gegendarstellung, und ein zweiter Administrator muss die Wiederherstellung genehmigen.",
+        "recordNoticeTitle": "Gegendarstellung erfassen",
+        "recordNoticeRefPlaceholder": "Referenz (z. B. CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "Was die Gegendarstellung besagt (optional)",
+        "recordNoticeSubmit": "Gegendarstellung erfassen",
+        "recordNoticeSubmitting": "Wird erfasst…",
+        "restoreCancel": "Abbrechen",
+        "restoreSubmit": "Beitrag wiederherstellen",
+        "restoreSubmitting": "Wird wiederhergestellt…",
+        "restoreReasonRequired": "Ein Grund für die Wiederherstellung ist erforderlich.",
+        "restoreCounterNoticeRequired": "Wählen Sie zuerst eine erfasste DMCA-Gegendarstellungs-Referenz aus.",
+        "recordNoticeRefRequired": "Eine Referenz für die Gegendarstellung ist erforderlich."
+      }
     },
     "actor": {
       "follow": "Folgen",
@@ -43211,7 +43283,9 @@
       "reportSubmit": "Melden",
       "reportSent": "Meldung gesendet. Vielen Dank.",
       "reportError": "Meldung konnte nicht gesendet werden.",
-      "boostPrice": "Bestätigen Sie {{amount}} für 24 Stunden gesponserte Platzierung."
+      "boostPrice": "Bestätigen Sie {{amount}} für 24 Stunden gesponserte Platzierung.",
+      "deleteTitle": "Beitrag löschen?",
+      "deleteConfirmLabel": "Beitrag löschen"
     },
     "search": {
       "title": "Media durchsuchen",
@@ -43445,7 +43519,13 @@
       "discardConfirm": "Diesen Entwurf verwerfen? Dies kann nicht rückgängig gemacht werden.",
       "discardFailed": "Der Entwurf konnte nicht gelöscht werden und bleibt in Ihrer Entwurfsliste.",
       "switchDraftConfirm": "Ihre neuesten Änderungen sind nicht gespeichert. Trotzdem den Entwurf wechseln?",
-      "draftLoadFailed": "Dieser Entwurf konnte nicht geladen werden."
+      "draftLoadFailed": "Dieser Entwurf konnte nicht geladen werden.",
+      "discardTitle": "Entwurf verwerfen?",
+      "discardConfirmLabel": "Entwurf verwerfen",
+      "switchDraftTitle": "Entwurf wechseln?",
+      "switchDraftConfirmLabel": "Entwurf wechseln",
+      "unsavedChangesTitle": "Ungespeicherte Änderungen",
+      "leaveWithoutSaving": "Ohne Speichern verlassen"
     },
     "verification": {
       "metaTitle": "Media-Verifizierung",
@@ -52502,6 +52582,114 @@
       "date": "Tag (UTC)",
       "value": "Wert",
       "daysLabel": "Trendzeitraum"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Verifiziert",
+    "scam": {
+      "title": "Vorsicht vor Betrug",
+      "body": "Diese Nachricht enthält einen Link oder fordert zu einer Zahlung auf, und der Absender hat seine Identität nicht verifiziert. Zahlen Sie niemals außerhalb von OxSteed und geben Sie keine Codes oder Passwörter weiter.",
+      "report": "Melden",
+      "dismiss": "Verwerfen"
+    },
+    "safety": {
+      "title": "Kontaktdaten teilen?",
+      "body": "Wenn Sie Ihre Telefonnummer oder Adresse in OxSteed belassen, bleiben Buchung, Zahlung und Support-Verlauf an einem Ort.",
+      "foundPhone": "Ihre Nachricht enthält eine Telefonnummer.",
+      "foundAddress": "Ihre Nachricht enthält eine Straßenadresse.",
+      "foundBoth": "Ihre Nachricht enthält eine Telefonnummer und eine Straßenadresse.",
+      "keepInOxSteed": "In OxSteed belassen",
+      "sendAnyway": "Trotzdem senden"
+    },
+    "panel": {
+      "title": "Sicherheit und Vertrauen"
+    },
+    "block": {
+      "title": "Diese Person blockieren",
+      "reason": "Grund",
+      "duration": "Dauer",
+      "block": "Blockieren",
+      "unblock": "Blockierung aufheben",
+      "blocked": "Benutzer blockiert",
+      "unblocked": "Blockierung aufgehoben",
+      "failed": "Die Blockierung konnte nicht aktualisiert werden",
+      "current": "Blockiert: {reason}",
+      "untilJobEnds": "Die Blockierung endet, wenn der Auftrag endet.",
+      "expires": "Die Blockierung endet am {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Belästigung",
+        "fraud": "Betrug",
+        "scam": "Betrugsmasche",
+        "inappropriate": "Unangemessene Inhalte",
+        "other": "Andere"
+      },
+      "durations": {
+        "job_end": "Bis der Auftrag endet",
+        "days_7": "7 Tage",
+        "days_30": "30 Tage",
+        "permanent": "Dauerhaft"
+      }
+    },
+    "report": {
+      "title": "Diese Nachricht melden",
+      "reason": "Grund",
+      "details": "Was ist passiert",
+      "submit": "Meldung einreichen",
+      "submitted": "Meldung eingereicht. Unser Team wird sie prüfen.",
+      "failed": "Die Meldung konnte nicht eingereicht werden",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Belästigung",
+        "fraud": "Betrug",
+        "scam": "Betrugsmasche",
+        "inappropriate": "Unangemessene Inhalte",
+        "other": "Andere"
+      }
+    },
+    "pause": {
+      "title": "Diese Unterhaltung pausieren",
+      "body": "Friert das Senden für 24 Stunden ein, während ein Streitfall geklärt wird. Beide Seiten werden benachrichtigt.",
+      "pause": "Für 24 Stunden pausieren",
+      "confirm": "Erneut tippen zum Pausieren",
+      "resume": "Unterhaltung fortsetzen",
+      "paused": "Unterhaltung für 24 Stunden pausiert",
+      "resumed": "Unterhaltung fortgesetzt",
+      "failed": "Die Pausierung konnte nicht aktualisiert werden",
+      "active": "Pausiert bis {date}.",
+      "pausedNotice": "Diese Unterhaltung ist pausiert. Das Senden ist eingefroren, bis die Pause endet."
+    },
+    "leave": {
+      "title": "Unterhaltung verlassen",
+      "body": "Verlassen Sie diese Team-Unterhaltung. Sie verlieren den Zugriff auf ihre Nachrichten.",
+      "leave": "Unterhaltung verlassen",
+      "confirm": "Erneut tippen zum Verlassen",
+      "left": "Sie haben die Unterhaltung verlassen",
+      "failed": "Die Unterhaltung konnte nicht verlassen werden"
+    },
+    "mute": {
+      "title": "Wörter stummschalten",
+      "enable": "Nachrichten mit meinen stummgeschalteten Wörtern ausblenden",
+      "wordsLabel": "Stummgeschaltete Wörter (durch Komma getrennt)",
+      "placeholder": "Beispiel: Rückerstattung, dringend, Rabatt",
+      "save": "Stummgeschaltete Wörter speichern",
+      "saved": "Stummgeschaltete Wörter gespeichert",
+      "failed": "Die stummgeschalteten Wörter konnten nicht gespeichert werden",
+      "hiddenCount": "{count} Nachrichten durch Ihren Inhaltsfilter ausgeblendet.",
+      "showHidden": "Ausgeblendete anzeigen",
+      "showingHidden": "Es werden Nachrichten angezeigt, die durch Ihren Inhaltsfilter ausgeblendet wurden.",
+      "hideAgain": "Erneut ausblenden"
+    },
+    "support": {
+      "title": "Mit dem Support teilen",
+      "body": "Kopieren Sie einen redigierten Transkript-Link für ein Support-Ticket. Telefonnummern, Adressen und Zahlungsdaten werden entfernt. Der Link läuft in 7 Tagen ab.",
+      "share": "Transkript-Link kopieren",
+      "copied": "Transkript-Link kopiert",
+      "created": "Transkript-Link erstellt",
+      "failed": "Der Transkript-Link konnte nicht erstellt werden"
+    },
+    "drawer": {
+      "reportUser": "Diesen Benutzer melden"
     }
   }
 }
