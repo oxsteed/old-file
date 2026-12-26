@@ -4157,6 +4157,7 @@
       }
     },
     "admin": {
+      "claimInvalidAmount": "Enter a nonnegative USD amount with up to two decimal places.",
       "title": "Logistics Operations",
       "subtitle": "Full control over lanes, suppliers, orders, shipments, warehouses, pricing, and compliance.",
       "loading": "Loading stats…",
@@ -4190,6 +4191,7 @@
         "claims": "Claims"
       },
       "warehouseTable": {
+        "totalReceipts": "Total receipts",
         "title": "Warehouses",
         "warehouse": "Warehouse",
         "activeReceipts": "Active Receipts",
@@ -4317,6 +4319,21 @@
       }
     },
     "status": {
+      "active": "Active",
+      "private_label": "Private label",
+      "procurement": "Procurement",
+      "pooled": "Pooled",
+      "direct_order": "Direct order",
+      "converting": "Converting",
+      "quoting": "Quoting",
+      "distributing": "Distributing",
+      "receiving": "Receiving",
+      "refunding": "Refunding",
+      "allocated": "Allocated",
+      "ready_for_pickup": "Ready for pickup",
+      "production_complete": "Production complete",
+      "deposit_collected": "Deposit collected",
+      "awaiting_deposit": "Awaiting deposit",
       "pending_review": "Pending review",
       "revisions_requested": "Revisions requested",
       "draft": "Draft",
@@ -5614,6 +5631,9 @@
       "raised_note": "Funding deadline missed; raised for staff resolution. The campaign was not advanced."
     },
     "staff": {
+      "poStepup": "Enter a fresh authenticator code to authorize this purchase-order transition.",
+      "selfReviewBlocked": "The organizer cannot review their own campaign.",
+      "totalRecords": "{{count}} total records",
       "actionRecorded": "Action recorded.",
       "loadedRecords": "{{count}} records loaded",
       "exceptions": "Review exceptions",
@@ -8217,6 +8237,18 @@
     }
   },
   "oxsteedParcels": {
+    "adminDisable": "Disable",
+    "adminEnable": "Enable",
+    "adminSwitches": "Service switches",
+    "adminBondEvidence": "Custody evidence: {{custodian}}; bond reserved {{reserved}}; slash preview {{slash}}",
+    "adminPoolLine": "Premiums {{premiums}}, payouts {{payouts}}, bond forfeitures {{forfeitures}}, balance {{balance}}, cap {{cap}}, partner refunds owed {{partnerRefunds}}",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Merchant services",
+      "diaspora_enabled": "Diaspora shipments",
+      "last_mile_enabled": "Last-mile delivery",
+      "station_parcels_enabled": "Station parcels",
+      "enabled": "Logistics enabled"
+    },
     "updateDriverBond": "Update driver bond",
     "offersEmpty": "No available parcel runs right now.",
     "driverNotRegistered": "Register as a driver to see available runs.",
@@ -8313,5 +8345,54 @@
     "enterPassword": "Enter password",
     "verifyIdentity": "Verify access identity",
     "steps": "Sign-in steps"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Next",
+    "previousPage": "Previous",
+    "noEligibleAllocation": "No ready or released allocation is available in this loaded list.",
+    "currentStatus": "Current status:",
+    "releaseMessage": "Record this allocation as released to its designated recipient? The server checks the final balance and fulfillment requirements before releasing.",
+    "scheduledDate": "Scheduled date",
+    "receiptRef": "Receipt reference",
+    "receiptsNotClosed": "Receipts not closed",
+    "areaSqft": "Floor area (ft²)",
+    "warehouseCode": "Warehouse code *",
+    "actionUnavailable": "This action is unavailable for the current record or permissions.",
+    "actionFailed": "The action could not be completed. Check the current record and try again.",
+    "actionSaved": "Update saved.",
+    "noApprovalRule": "No approval required by this rule",
+    "purchaseBlocked": "Purchase not permitted by rule",
+    "rulesNotice": "Country rules are policy indicators, not confirmation of shipment clearance.",
+    "readOnly": "Your current role cannot perform these actions. Records may be limited to your authorized scope.",
+    "showing": "Showing {{shown}} of {{total}}",
+    "loaded": "{{count}} records loaded"
+  },
+  "adminSuppliers": {
+    "confirmApproveActivateMessage": "Approve and activate {{name}} for sourcing?",
+    "viewSupplier": "View supplier"
+  },
+  "adminPricing": {
+    "fixedUsdCents": "Fixed amount (USD cents)",
+    "maxUsd": "Maximum (USD)",
+    "fixedUsd": "Fixed (USD)",
+    "invalidAmounts": "Enter a nonnegative decimal rate (up to four decimal places) or whole USD cents within range."
+  },
+  "adminLogisticsLanes": {
+    "invalidPricingFields": "Enter a valid nonnegative markup decimal and customs complexity from 1 to 5.",
+    "noActiveLanes": "No active lanes returned.",
+    "activeOnly": "Only active lanes are returned by this view. Inactive lanes are not listed here."
+  },
+  "adminLogisticsRestrictions": {
+    "noCountryRules": "No country access rules returned.",
+    "allBuyerTypes": "No types selected means all buyer types.",
+    "buyerTypes": "Allowed buyer types",
+    "approvalRequired": "Approval required",
+    "purchasable": "Purchasable",
+    "visible": "Visible",
+    "categoryRequired": "Enter a category.",
+    "category": "Category",
+    "editExisting": "Edit country access rule",
+    "policyExplanation": "These rules apply to a specific country and category. Visibility, purchasing and approval are separate settings; other lane, product and buyer checks may still apply.",
+    "policySubtitle": "Manage category-specific visibility, purchasing and approval rules by country."
   }
 }
