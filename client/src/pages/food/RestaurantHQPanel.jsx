@@ -351,7 +351,7 @@ function RestaurantHQWorkspace({ t, restaurant, bare = false }) {
       {loading && <p role="status">{t("restaurants.ops.hq.loading")}</p>}
       {error && <p role="alert">{error}</p>}
       {!loading && !error && loadedRange===`${from}:${to}` && <>
-      <div className="merchant-hub-lane-errors">{Object.keys(sectionErrors).filter(k=>k!=='rollup'&&k!=='regions').map(key=><div role="alert" className="merchant-hub-error" key={key}>{t(`restaurants.ops.hq.${({labor:'labor.title',payRuns:'payRuns.title',borrows:'borrows.title',roster:'borrows.rosterTitle',fxPolicy:'fx.title',fxRates:'fx.title',laborPolicies:'laborPolicies.title'})[key]}`)}: {t('common.sectionLoadFailed')}<button type="button" className="fd-btn fd-btn-secondary" disabled={busy} onClick={load}>{t('common.retry')}</button></div>)}</div>
+      <div className="merchant-hub-lane-errors">{Object.keys(sectionErrors).filter(k=>k!=='rollup'&&k!=='regions').map(key=><div role="alert" className="merchant-hub-error" key={key}>{t(`restaurants.ops.hq.${({labor:'labor.title',payRuns:'payRuns.title',borrows:'borrows.title',roster:'borrows.rosterTitle',fxPolicy:'fx.title',fxRates:'fx.title',laborPolicies:'laborPolicies.title'})[key]}`)}: {t('common.sectionLoadFailed')}<button type="button" className="fd-btn fd-btn-secondary" disabled={busy} onClick={load} data-track="ui.ec032c849d.18">{t('common.retry')}</button></div>)}</div>
       {stores.length===0 && <p className="fd-empty">{shared('noStores')}</p>}
       <div className="fd-ops-checklists-grid">
         {stores.map((store) => (

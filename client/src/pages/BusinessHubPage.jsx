@@ -388,7 +388,7 @@ export default function BusinessHubPage() {
   // flash, not a steady state.
   if (!hasBusinessHubAccess(projection)) {
     if(!projection||['loading','refreshing'].includes(projection.status))return <PageShell hideNav hideFooter><div className="bh-page"><p className="bh-loading" role="status">{t('businessHub.loadingBusinesses')}</p></div></PageShell>;
-    if(projection.status==='temporary_failure')return <PageShell hideNav hideFooter><div className="bh-page"><div role="alert" className="bh-empty"><p>{t('businessHub.toastLoadBizFail')}</p><button className="bh-btn" onClick={()=>window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))}>{t('businessHub.tryAgain')}</button></div></div></PageShell>;
+    if(projection.status==='temporary_failure')return <PageShell hideNav hideFooter><div className="bh-page"><div role="alert" className="bh-empty"><p>{t('businessHub.toastLoadBizFail')}</p><button className="bh-btn" onClick={()=>window.dispatchEvent(new Event(ACCESS_CHANGED_EVENT))} data-track="ui.83b215c0c9.124">{t('businessHub.tryAgain')}</button></div></div></PageShell>;
     return (
       <PageShell hideNav hideFooter>
         <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
@@ -1994,7 +1994,7 @@ function BusinessHubInner() {
             <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
           </div>
         ) : (ownedListError||managedListError)&&businesses.length===0 ? (
-          <div role="alert" className="bh-empty"><p>{t("businessHub.toastLoadBizFail")}</p><button className="bh-btn" onClick={loadBusinesses}>{t("businessHub.tryAgain")}</button></div>
+          <div role="alert" className="bh-empty"><p>{t("businessHub.toastLoadBizFail")}</p><button className="bh-btn" onClick={loadBusinesses} data-track="ui.83b215c0c9.125">{t("businessHub.tryAgain")}</button></div>
         ) : businesses.length === 0 ? (
           <div className="bh-empty">
             <p style={{ fontWeight: 700 }}>{t('businessHub.noBiz')}</p>

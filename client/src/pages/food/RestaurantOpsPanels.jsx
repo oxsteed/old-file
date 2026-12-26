@@ -126,7 +126,7 @@ function ChecklistWorkspace({ t, restaurant, bare, onStats, staffMode = false,se
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
-  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load}>{t('restaurants.ops.shared.retry')}</button></div>;
+  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.52793f2559.34">{t('restaurants.ops.shared.retry')}</button></div>;
 
   return (
     <div className="merchant-tool merchant-tool--checklists">
@@ -468,7 +468,7 @@ function SopWorkspace({ t, restaurant, bare, onStats, staffMode = false }) {
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
-  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load}>{t('restaurants.ops.shared.retry')}</button></div>;
+  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.52793f2559.35">{t('restaurants.ops.shared.retry')}</button></div>;
 
   if (editing) {
     return <SopForm t={t} sop={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onSave={save} />;
@@ -624,7 +624,7 @@ function InventoryWorkspace({ t, restaurant, bare, onStats }) {
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('food.common.loading', 'Loading…')}</div>;
-  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load}>{t('restaurants.ops.shared.retry')}</button></div>;
+  if(loadError)return <div className="merchant-hub-error" role="alert">{t('restaurants.ops.shared.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.52793f2559.36">{t('restaurants.ops.shared.retry')}</button></div>;
 
   const lowCount = items.filter((i) => i.is_low).length;
 

@@ -118,7 +118,7 @@ function LocationAccessWorkspace({ restaurant, t }) {
         {t('food.merchant.locationAccessTitle')}
       </h4>
       <p className="fd-card-meta">{t('food.merchant.locationAccessHint')}</p>
-      {loading ? <p role="status" className="fd-card-meta">{t('food.common.loading')}</p> : error ? <div role="alert" className="merchant-hub-error">{error}<button type="button" className="fd-btn fd-btn-secondary" onClick={load}>{t('common.retry')}</button></div> : !data?.members.length || !data?.locations.length ? <p className="fd-card-meta">{t('food.merchant.locationAccessEmpty')}</p> : (
+      {loading ? <p role="status" className="fd-card-meta">{t('food.common.loading')}</p> : error ? <div role="alert" className="merchant-hub-error">{error}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.e91989fbe0.1">{t('common.retry')}</button></div> : !data?.members.length || !data?.locations.length ? <p className="fd-card-meta">{t('food.merchant.locationAccessEmpty')}</p> : (
         <>
           <div className="fd-row" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
             <div className="fd-field" style={{ flex: '1 1 220px' }}>

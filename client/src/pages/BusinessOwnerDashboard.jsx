@@ -455,7 +455,7 @@ function BusinessPortfolio({authPending}) {
     );
   }
 
-  if(listError)return <div className="business-owner-experience min-h-screen flex flex-col"><main className="bo-state" role="alert"><TenantIdentity workspaceLabel={t("dashboards.businessOwner.title")} size="lg"/><p>{t("businessHub.toastLoadBizFail")}</p><button type="button" className="bo-primary" onClick={()=>setReload(n=>n+1)}>{t("businessHub.tryAgain")}</button></main><PoweredByOxSteed/></div>;
+  if(listError)return <div className="business-owner-experience min-h-screen flex flex-col"><main className="bo-state" role="alert"><TenantIdentity workspaceLabel={t("dashboards.businessOwner.title")} size="lg"/><p>{t("businessHub.toastLoadBizFail")}</p><button type="button" className="bo-primary" onClick={()=>setReload(n=>n+1)} data-track="ui.5b334e1ca4.2">{t("businessHub.tryAgain")}</button></main><PoweredByOxSteed/></div>;
 
   // Empty state — owner hasn't created their first business yet.
   if (businesses.length === 0) {

@@ -2429,7 +2429,7 @@ function MerchantWorkspace({authPending}) {
           </div>
         </div>
         <div className="fd-merchant-body food-experience food-experience--operator">
-          {requestedUnavailable ? <section className="fd-section" role="alert"><h2>{t("businessHub.workspaceUnavailableTitle")}</h2><p>{t("businessHub.workspaceUnavailableBody")}</p><div className="fd-merchant-recovery"><button type="button" className="fd-btn" onClick={load}>{t("food.common.retry")}</button><Link className="fd-btn fd-btn-secondary" to="/business-hub">{t("businessHub.openBusinessHub")}</Link></div></section> : loadError ? (
+          {requestedUnavailable ? <section className="fd-section" role="alert"><h2>{t("businessHub.workspaceUnavailableTitle")}</h2><p>{t("businessHub.workspaceUnavailableBody")}</p><div className="fd-merchant-recovery"><button type="button" className="fd-btn" onClick={load} data-track="ui.17b0c32a57.72">{t("food.common.retry")}</button><Link className="fd-btn fd-btn-secondary" to="/business-hub">{t("businessHub.openBusinessHub")}</Link></div></section> : loadError ? (
             <div className="fd-section" role="alert">
               <div className="fd-order-feed-error" style={{ marginBottom: '1rem' }}>
                 {t('food.merchant.restaurantListError')}

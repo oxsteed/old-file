@@ -166,7 +166,7 @@ function StoreHubWorkspace({ t, restaurant }) {
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('restaurants.ops.storeHub.loading')}</div>;
-  if(error)return <div className="fd-empty" role="alert">{error}<button type="button" className="fd-btn" onClick={load}>{t("restaurants.ops.storeHub.refresh")}</button></div>;
+  if(error)return <div className="fd-empty" role="alert">{error}<button type="button" className="fd-btn" onClick={load} data-track="ui.a36306f4d3.10">{t("restaurants.ops.storeHub.refresh")}</button></div>;
 
   return (
     <div className="merchant-tool merchant-tool--store-hub">
@@ -283,7 +283,7 @@ function StoreHubWorkspace({ t, restaurant }) {
 
           {salesLoading||salesState.scope!==salesScope||salesState.state==="loading" ? (
             <div className="fd-empty" role="status">{t('restaurants.ops.storeHub.loading')}</div>
-          ) : salesState.state==="error" ? <div className="fd-empty" role="alert">{t("restaurants.ops.storeHub.salesLoadError")} <button type="button" className="fd-btn" onClick={refreshCurrentSales}>{t("restaurants.ops.storeHub.refresh")}</button></div> : sales.length === 0 ? (
+          ) : salesState.state==="error" ? <div className="fd-empty" role="alert">{t("restaurants.ops.storeHub.salesLoadError")} <button type="button" className="fd-btn" onClick={refreshCurrentSales} data-track="ui.a36306f4d3.11">{t("restaurants.ops.storeHub.refresh")}</button></div> : sales.length === 0 ? (
             <div className="fd-empty"><p>{t('restaurants.ops.storeHub.noSales')}</p></div>
           ) : (
             <div className="fd-table-wrap merchant-tool__table" style={{ marginTop: '0.75rem' }}>

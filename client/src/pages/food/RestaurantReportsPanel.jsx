@@ -422,7 +422,7 @@ function ReportsWorkspace({ t, restaurant, bare, onStats }) {
     );
   }
 
-  if(reportRead.state==="error")return <div>{toolbar(true,false)}<div role="alert" className="fd-empty">{t("restaurants.ops.reports.loadError")} <button type="button" className="fd-btn" onClick={load}>{t("food.common.retry")}</button></div></div>;
+  if(reportRead.state==="error")return <div>{toolbar(true,false)}<div role="alert" className="fd-empty">{t("restaurants.ops.reports.loadError")} <button type="button" className="fd-btn" onClick={load} data-track="ui.e7f53817fe.18">{t("food.common.retry")}</button></div></div>;
 
   const currency=isValidCurrencyCode(sales?.currency)?sales.currency:null;
   // F-07: the sales report is per currency; figures are never summed

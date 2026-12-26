@@ -82,7 +82,7 @@ function BrandChooser({t,restaurant}) {
     <header className="fd-row merchant-tool__header">
       <div><h3 className="fd-ops-subhead">{t('restaurants.ops.brandHq.title')}</h3><p className="fd-card-meta">{t('restaurants.ops.brandHq.subtitle')}</p></div>
     </header>
-    {loading ? <p role="status">{t('restaurants.ops.brandHq.loading')}</p> : error ? <div role="alert" className="merchant-hub-error">{t('restaurants.ops.brandHq.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load}>{t('common.retry')}</button></div> : !brands.length ? <p className="fd-empty">{t('restaurants.ops.brandHq.noBrands')}</p> :
+    {loading ? <p role="status">{t('restaurants.ops.brandHq.loading')}</p> : error ? <div role="alert" className="merchant-hub-error">{t('restaurants.ops.brandHq.loadError')}<button type="button" className="fd-btn fd-btn-secondary" onClick={load} data-track="ui.eb078cc8b5.25">{t('common.retry')}</button></div> : !brands.length ? <p className="fd-empty">{t('restaurants.ops.brandHq.noBrands')}</p> :
       <>
         <div className="fd-field merchant-hub-scope"><label htmlFor="brand-hq-brand">{t('restaurants.ops.brandHq.selectBrand')}</label><select id="brand-hq-brand" value={brandId} disabled={busy} onChange={event=>setBrandId(event.target.value)}>{brands.map(brand=><option key={brand.id} value={brand.id}>{brand.name}</option>)}</select></div>
         {brandId && <BrandHQWorkspace key={brandId} brandId={brandId} t={t} restaurant={restaurant} onBusy={setBusy}/>}
@@ -483,11 +483,11 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
   };
 
   if (loading) return <div className="fd-empty" role="status">{t('restaurants.ops.brandHq.loading')}</div>;
-  if (error) return <div className="merchant-hub-error" role="alert">{error}<button type="button" className="fd-btn fd-btn-secondary" onClick={()=>load(brandId)}>{t('common.retry')}</button></div>;
+  if (error) return <div className="merchant-hub-error" role="alert">{error}<button type="button" className="fd-btn fd-btn-secondary" onClick={()=>load(brandId)} data-track="ui.eb078cc8b5.26">{t('common.retry')}</button></div>;
   const allowedStores=new Set(restaurants.flatMap(r=>(r.stores || []).map(store=>`${r.id}:${store.id}`)));
   const ranked=(comparison?.ranked || []).filter(store=>allowedStores.has(`${store.restaurantId}:${store.id}`));
   const retry=()=>load(brandId);
-  const unavailable=(label)=> <div className="merchant-hub-error" role="alert"><span>{label}: {t('common.sectionLoadFailed')}</span><button type="button" className="fd-btn fd-btn-secondary" onClick={retry} disabled={publishing || attaching}>{t('common.retry')}</button></div>;
+  const unavailable=(label)=> <div className="merchant-hub-error" role="alert"><span>{label}: {t('common.sectionLoadFailed')}</span><button type="button" className="fd-btn fd-btn-secondary" onClick={retry} disabled={publishing || attaching} data-track="ui.eb078cc8b5.27">{t('common.retry')}</button></div>;
   return (
     <div className="merchant-hub-brand-body">
       {Object.entries(sectionErrors).filter(([key])=>!['overview','comparison','compliance','franchise'].includes(key)).map(([key])=><React.Fragment key={key}>{unavailable(t(`restaurants.ops.brandHq.${({fxPolicy:'fx.title',fxRates:'fx.title',rollouts:'rollouts.title',payRuns:'consolidations.title',consolidations:'consolidations.title',mappings:'franchise.mappings.title'})[key]}`))}</React.Fragment>)}
