@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { ShieldCheck, KeyRound, Lock, Eye, EyeOff, Check } from 'lucide-react';
+import PageLoadingState from '../../components/PageLoadingState';
+import SessionRecoveryPanel from '../../components/SessionRecoveryPanel';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/OperatorLoginExperience.css';
 import api, { clearStoredSession, persistSessionPayload } from '../../api/auth';
 import { useAuth } from '../../hooks/useAuth';
 import { isLogisticsOperator } from '../../utils/logisticsWorkspaces';
@@ -27,7 +32,19 @@ function getSafeNextPath(rawNext, mode) {
       ? '/logistics/admin-control'
       : '/logistics/operations';
   if (!rawNext || typeof rawNext !== 'string') return fallback;
-  return rawNext.startsWith('/logistics/') ? rawNext : fallback;
+  // Only known same-app return paths; prevent traversal, cross-origin
+  // navigation and login loops. Delivery operator routes share this guard.
+  if (!rawNext.startsWith('/') || rawNext.startsWith('//') || /[\\\u0000-\u001f]/.test(rawNext)) return fallback;
+  try {
+    const rawPath = rawNext.split(/[?#]/,1)[0];
+    if (/%(?:2f|5c|25)/i.test(rawPath) || decodeURIComponent(rawPath).split('/').some(part=>part==='.'||part==='..')) return fallback;
+    const url = new URL(rawNext, 'https://oxsteed.invalid');
+    const decodedPath = decodeURIComponent(url.pathname);
+    if (url.origin !== 'https://oxsteed.invalid' || /[\\\u0000-\u001f]/.test(decodedPath) || decodedPath.split('/').some(part => part === '.' || part === '..')) return fallback;
+    const logistics = url.pathname.startsWith('/logistics/') && !/\/login(?:\/|$)/i.test(decodedPath);
+    const delivery = mode === 'operations' && /^\/delivery\/operations(?:\/tracking\/[^/]+)?\/?$/.test(url.pathname);
+    return logistics || delivery ? url.pathname + url.search + url.hash : fallback;
+  } catch { return fallback; }
 }
 
 function loginCopy(mode) {
@@ -53,16 +70,20 @@ function loginCopy(mode) {
 }
 
 export default function LogisticsOperatorLoginPage() {
-  const { t } = useTranslation();
-  const { login, setUser, user, loading: authLoading } = useAuth();
+  const { login, setUser, user, loading: authLoading, verificationUnavailable } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const mode = useMemo(() => getLoginMode(location.pathname, location.search), [location.pathname, location.search]);
-  const copy = useMemo(() => loginCopy(mode), [mode]);
   const nextPath = useMemo(() => {
     const params = new URLSearchParams(location.search);
     return getSafeNextPath(params.get('next'), mode);
   }, [location.search, mode]);
+  return <OperatorLoginFlow key={mode+':'+nextPath} mode={mode} nextPath={nextPath} navigate={navigate} login={login} setUser={setUser} user={user} authLoading={authLoading} verificationUnavailable={verificationUnavailable}/>;
+}
+
+function OperatorLoginFlow({mode,nextPath,navigate,login,setUser,user,authLoading,verificationUnavailable}) {
+  const {t,i18n}=useTranslation();
+  const copy=loginCopy(mode);
   const requiresInternalKey = mode === 'operations' || mode === 'compliance';
 
   const [email, setEmail] = useState('');
@@ -78,17 +99,54 @@ export default function LogisticsOperatorLoginPage() {
   const [mfaToken, setMfaToken] = useState(null);
   const [internalAccessToken, setInternalAccessToken] = useState(null);
   const [approvedIdentity, setApprovedIdentity] = useState(null);
+  const [clock,setClock]=useState(Date.now);
+  const [backupInput,setBackupInput]=useState(false);
+  const [showPassword,setShowPassword]=useState(false);
+  const [recoveryOpen,setRecoveryOpen]=useState(false);
+  const [recoveryEmail,setRecoveryEmail]=useState('');
+  const [recoverySuccess,setRecoverySuccess]=useState('');
+  const [recoveryError,setRecoveryError]=useState('');
+  const [recoveryBusy,setRecoveryBusy]=useState(false);
+  const submitLock=useRef(false);
+  const recoveryLock=useRef(false);
+  const redirecting=useRef(false);
+  const active=useRef(true);
+  const stepHeading=useRef(null);
+  const previousStep=useRef(null);
 
-  const isLocked = lockedUntil && Date.now() < lockedUntil;
+  const isLocked = Boolean(lockedUntil && clock < lockedUntil);
+  const step=requires2FA?'mfa':requiresInternalKey&&!approvedIdentity?'identity':'password';
+  useEffect(()=>{
+    active.current=true;
+    return()=>{active.current=false;};
+  },[]);
+  useEffect(()=>{
+    setClock(Date.now());
+    if(!lockedUntil)return;
+    const timer=window.setInterval(()=>{
+      const now=Date.now();
+      setClock(now);
+      if(now>=lockedUntil){setLockedUntil(null);setAttempts(0);setError('');setRecoveryOpen(false);}
+    },1000);
+    return()=>window.clearInterval(timer);
+  },[lockedUntil]);
+  useEffect(()=>{
+    if(previousStep.current&&previousStep.current!==step)stepHeading.current?.focus();
+    previousStep.current=step;
+  },[step]);
 
   useEffect(() => {
-    if (!authLoading && user && isLogisticsOperator(user)) {
+    if (!redirecting.current && !submitLock.current && !authLoading && user && isLogisticsOperator(user,mode)) {
       navigate(nextPath, { replace: true });
     }
-  }, [authLoading, user, nextPath, navigate]);
+  }, [authLoading, user, mode, nextPath, navigate]);
 
   const resetToFirstStep = () => {
     setPassword('');
+    setSecurityKey('');
+    setShowPassword(false);
+    setBackupInput(false);
+    setRecoveryOpen(false);
     setError('');
     setRequires2FA(false);
     setTwoFACode('');
@@ -99,6 +157,7 @@ export default function LogisticsOperatorLoginPage() {
 
   async function handleInternalAccessSubmit(e) {
     e.preventDefault();
+    if(submitLock.current||authLoading||recoveryLock.current)return;
     setError('');
 
     if (isLocked) {
@@ -112,6 +171,7 @@ export default function LogisticsOperatorLoginPage() {
       return;
     }
 
+    submitLock.current=true;
     setLoading(true);
     try {
       const { data } = await api.post('/auth/internal-access/verify', {
@@ -119,6 +179,9 @@ export default function LogisticsOperatorLoginPage() {
         internal_name: internalName.trim(),
         security_key: securityKey,
       });
+      if(!active.current)return;
+      if(!data?.internalAccessToken||!data?.user)throw new Error('Invalid identity response');
+      setSecurityKey('');
       setInternalAccessToken(data.internalAccessToken);
       setApprovedIdentity(data.user);
       setAttempts(0);
@@ -129,7 +192,7 @@ export default function LogisticsOperatorLoginPage() {
       const payload = err.response?.data || {};
       if (status === 423 && payload.lockedUntil) {
         setLockedUntil(new Date(payload.lockedUntil).getTime());
-        setError(payload.message || t('logistics.operatorLogin.errors.lockedRecovery'));
+        setError(t('logistics.operatorLogin.errors.lockedRecovery'));
       } else if (status === 401 && payload.lockedUntil) {
         setLockedUntil(new Date(payload.lockedUntil).getTime());
         setError(t('logistics.operatorLogin.errors.tooManyAttemptsLocked'));
@@ -144,27 +207,53 @@ export default function LogisticsOperatorLoginPage() {
         setError(payload.error || t('logistics.operatorLogin.errors.internalAccessFailed'));
       }
     } finally {
+      submitLock.current=false;
       setLoading(false);
     }
   }
 
-  async function handleRequestRecovery() {
-    setError('');
-    const email = (window.prompt(t('logistics.operatorLogin.recoveryPrompt')) || '').trim();
-    if (!email) return;
+  async function handleRequestRecovery(e) {
+    e.preventDefault();
+    if(recoveryLock.current||submitLock.current||!isLocked)return;
+    setRecoveryError('');setRecoverySuccess('');
+    if(!recoveryEmail.trim())return;
+    recoveryLock.current=true;setRecoveryBusy(true);
     try {
       await api.post('/auth/internal-access/recovery/request', {
-        email,
+        email: recoveryEmail.trim(),
         internal_name: internalName.trim() || undefined,
       });
-      setError(t('logistics.operatorLogin.errors.recoveryEmailSent'));
+      if(!active.current)return;
+      setRecoverySuccess(t('logistics.operatorLogin.errors.recoveryEmailSent'));
+      setRecoveryEmail('');
     } catch (err) {
-      setError(err.response?.data?.error || t('logistics.operatorLogin.errors.recoveryEmailFailed'));
+      setRecoveryError(err.response?.data?.error || t('logistics.operatorLogin.errors.recoveryEmailFailed'));
+    } finally {
+      recoveryLock.current=false;setRecoveryBusy(false);
     }
+  }
+  function finishSession(data, persist) {
+    if(!active.current)return;
+    if(!isLogisticsOperator(data?.user,mode)){
+      setError(t('logistics.operatorLogin.errors.operatorPrivilegesRequired'));
+      clearStoredSession();setUser(null);
+      return;
+    }
+    redirecting.current=true;
+    if(persist){persistSessionPayload(data);setUser(data.user);}
+    setAttempts(0);setPassword('');setTwoFACode('');setMfaToken(null);setInternalAccessToken(null);
+    navigate(data.requiresTwoFactorSetup?'/admin/2fa-setup':nextPath,{replace:true});
+  }
+  function startMfa(data) {
+    if(!active.current)return;
+    if(!data.mfaToken)throw new Error('Missing MFA token');
+    setPassword('');setShowPassword(false);setBackupInput(false);setTwoFACode('');
+    setRequires2FA(true);setMfaToken(data.mfaToken);
   }
 
   async function handlePasswordSubmit(e) {
     e.preventDefault();
+    if(submitLock.current||authLoading||recoveryLock.current)return;
     setError('');
 
     if (isLocked) {
@@ -183,6 +272,7 @@ export default function LogisticsOperatorLoginPage() {
         return;
       }
 
+      submitLock.current=true;
       setLoading(true);
       try {
         const { data } = await api.post('/auth/internal-access/login', {
@@ -190,27 +280,8 @@ export default function LogisticsOperatorLoginPage() {
           password,
         });
 
-        if (data.requiresTwoFactor) {
-          setRequires2FA(true);
-          setMfaToken(data.mfaToken);
-          setLoading(false);
-          return;
-        }
-
-        // ADM-037: a TOTP-less admin session cannot reach any admin API until
-        // TOTP is enabled; funnel them straight to enrollment.
-        if (data.requiresTwoFactorSetup) {
-          persistSessionPayload(data);
-          setUser(data.user);
-          setAttempts(0);
-          navigate('/admin/2fa-setup', { replace: true });
-          return;
-        }
-
-        persistSessionPayload(data);
-        setUser(data.user);
-        setAttempts(0);
-        navigate(nextPath, { replace: true });
+        if(data.requiresTwoFactor){startMfa(data);return;}
+        finishSession(data,true);
       } catch (err) {
         const newAttempts = attempts + 1;
         setAttempts(newAttempts);
@@ -222,6 +293,7 @@ export default function LogisticsOperatorLoginPage() {
           setError(err.response?.data?.error || t('logistics.operatorLogin.errors.passwordFailed'));
         }
       } finally {
+        submitLock.current=false;
         setLoading(false);
       }
       return;
@@ -232,36 +304,13 @@ export default function LogisticsOperatorLoginPage() {
       return;
     }
 
+    submitLock.current=true;
     setLoading(true);
     try {
       const data = await login({ email: email.trim().toLowerCase(), password });
 
-      if (data.requiresTwoFactor) {
-        setRequires2FA(true);
-        setMfaToken(data.mfaToken);
-        setLoading(false);
-        return;
-      }
-
-      const loggedInUser = data.user;
-      if (!isLogisticsOperator(loggedInUser)) {
-        setError(t('logistics.operatorLogin.errors.operatorPrivilegesRequired'));
-        clearStoredSession();
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      // ADM-037: a TOTP-less admin session cannot reach any admin API until
-      // TOTP is enabled; funnel them straight to enrollment.
-      if (data.requiresTwoFactorSetup) {
-        setAttempts(0);
-        navigate('/admin/2fa-setup', { replace: true });
-        return;
-      }
-
-      setAttempts(0);
-      navigate(nextPath, { replace: true });
+      if(data.requiresTwoFactor){startMfa(data);return;}
+      finishSession(data,false);
     } catch (err) {
       const newAttempts = attempts + 1;
       setAttempts(newAttempts);
@@ -273,12 +322,14 @@ export default function LogisticsOperatorLoginPage() {
         setError(err.response?.data?.error || t('logistics.operatorLogin.errors.credentialsFailed'));
       }
     } finally {
+      submitLock.current=false;
       setLoading(false);
     }
   }
 
   async function handle2FASubmit(e) {
     e.preventDefault();
+    if(submitLock.current||authLoading||recoveryLock.current)return;
     setError('');
 
     if (!twoFACode || !mfaToken) {
@@ -286,6 +337,7 @@ export default function LogisticsOperatorLoginPage() {
       return;
     }
 
+    submitLock.current=true;
     setLoading(true);
     try {
       const { data } = await api.post('/auth/login/2fa', {
@@ -294,200 +346,96 @@ export default function LogisticsOperatorLoginPage() {
         isBackupCode: twoFACode.length > 6,
       });
 
-      if (!isLogisticsOperator(data.user)) {
-        setError(t('logistics.operatorLogin.errors.operatorPrivilegesRequired'));
-        clearStoredSession();
-        setUser(null);
-        setLoading(false);
-        return;
-      }
-
-      persistSessionPayload(data);
-      setUser(data.user);
-      setAttempts(0);
-      navigate(nextPath, { replace: true });
+      finishSession(data,true);
     } catch (err) {
       setError(err.response?.data?.error || t('logistics.operatorLogin.errors.invalid2Fa'));
     } finally {
+      submitLock.current=false;
       setLoading(false);
     }
   }
 
-  return (
-    <div data-surface="inverse" className="min-h-screen bg-surf-gray-950 flex items-center justify-center p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed Logistics</h1>
-          <p className="text-fg-gray-muted mt-2">{t(copy.titleKey)}</p>
-        </div>
+  const text=(key,opts)=>t('logistics.operatorLogin.'+key,opts);
+  const extra=(key,opts)=>t('logisticsOperatorExperience.'+key,opts);
+  const busy=loading||authLoading||recoveryBusy;
+  const authBlocked=authLoading||(!user&&verificationUnavailable);
+  const stepLabel=step==='mfa'?text('twoFaTitle'):step==='identity'?extra('verifyIdentity'):extra('enterPassword');
+  const steps=requiresInternalKey?['identity','password','mfa']:['password','mfa'];
+  const stepName=k=>k==='identity'?extra('verifyIdentity'):k==='password'?extra('enterPassword'):extra('additionalVerification');
+  const lockMins=isLocked?Math.max(1,Math.ceil((lockedUntil-clock)/60000)):0;
+  const passwordToggle=()=>setShowPassword(v=>!v);
 
-        <div className="bg-surf-gray-900 border border-line-gray-800 rounded-2xl p-8">
-          <h2 className="text-xl font-semibold text-fg-white mb-2">
-            {requires2FA ? t('logistics.operatorLogin.twoFaTitle') : t(copy.titleKey)}
-          </h2>
-          <p className="text-sm text-fg-gray-muted mb-6">{t(copy.subtitleKey)}</p>
+  return <main className="logistics-experience lx-operator-login" dir={i18n.dir()}>
+    <div className="lx-operator-login-layout">
+      <section className="lx-operator-login-intro" aria-labelledby="operator-login-heading">
+        <div className="lx-operator-login-brand"><ShieldCheck aria-hidden="true" size={22}/><span>OxSteed Logistics</span></div>
+        <h1 id="operator-login-heading">{t(copy.titleKey)}</h1>
+        <p>{t(copy.subtitleKey)}</p>
+        <div className="lx-operator-login-guidance"><Lock aria-hidden="true" size={22}/><p>{requiresInternalKey?text('footer.internalKeyRequired'):text('footer.adminOnly')}</p></div>
+        <Link className="lx-operator-login-link" to="/login">{text('footer.standardSignIn')}</Link>
+      </section>
+      <section className="lx-operator-login-card" aria-labelledby={authBlocked?undefined:'operator-step-heading'}>
+        {authBlocked ? (
+          authLoading ? <PageLoadingState/> : <SessionRecoveryPanel/>
+        ) : <>
+          <ol className="lx-operator-login-steps" aria-label={extra('steps')}>
+            {steps.map((k,index)=>{
+              const current=step===k;const done=steps.indexOf(step)>index;
+              return <li key={k} data-current={current} data-done={done} aria-current={current?'step':undefined}><span className="lx-operator-step-number" aria-hidden="true">{done?<Check size={15}/>:index+1}</span><span>{stepName(k)}</span></li>;
+            })}
+          </ol>
+          <header className="lx-operator-login-step-heading">
+            <span className="lx-operator-login-icon" aria-hidden="true">{step==='identity'?<KeyRound size={24}/>:step==='mfa'?<ShieldCheck size={24}/>:<Lock size={24}/>}</span>
+            <h2 id="operator-step-heading" ref={stepHeading} tabIndex={-1}>{stepLabel}</h2>
+            <p id="operator-step-description">{step==='mfa'?text('twoFaPrompt'):step==='identity'?extra('identityPrompt'):extra('passwordPrompt')}</p>
+          </header>
+          {error&&<div id="operator-login-error" className="lx-operator-login-notice" role="alert">{error}</div>}
+          {isLocked&&<p className="lx-operator-login-notice" role="status">{text('errors.tooManyAttempts',{minutes:lockMins})}</p>}
 
-          {error && (
-            <div className="bg-red-500/12 border border-line-red-700 text-fg-red-muted px-4 py-3 rounded-lg mb-4 text-sm">
-              {error}
+          {step==='mfa' ? <form onSubmit={handle2FASubmit} className="lx-operator-login-form" data-track-private aria-busy={loading}>
+            <label htmlFor="operator-mfa">{text('labels.twoFaCode')}</label>
+            <input id="operator-mfa" name="one-time-code" aria-describedby="operator-step-description" className="lx-operator-otp" type="text" value={twoFACode}
+              onChange={e=>setTwoFACode(e.target.value.replace(/[^a-zA-Z0-9]/g,''))} placeholder={backupInput?undefined:'000000'} maxLength={20} autoComplete="one-time-code" inputMode={backupInput?'text':'numeric'} autoCapitalize="none" spellCheck={false} dir="ltr" required disabled={busy}/>
+            <button className="lx-operator-login-secondary" type="button" disabled={busy} onClick={()=>setBackupInput(v=>!v)}>{backupInput?extra('useAuthenticator'):extra('useBackup')}</button>
+            <button className="lx-operator-login-primary" type="submit" disabled={busy}>{loading?text('verifying'):text('verify')}</button>
+            <button type="button" className="lx-operator-login-tertiary" disabled={busy} onClick={()=>{setRequires2FA(false);setTwoFACode('');setMfaToken(null);setBackupInput(false);setError('');}}>{t('common.back')}</button>
+          </form> : step==='identity' ? <>
+            <form onSubmit={handleInternalAccessSubmit} className="lx-operator-login-form" data-track-private aria-busy={loading}>
+              <label htmlFor="operator-internal-name">{text('labels.internalName')}</label>
+              <input id="operator-internal-name" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} value={internalName} onChange={e=>setInternalName(e.target.value)} placeholder={text('placeholders.internalName')} disabled={busy||isLocked} required/>
+              <label htmlFor="operator-key">{text('labels.securityKey')}</label>
+              <input id="operator-key" name="security-key" type="password" autoComplete="off" autoCapitalize="none" spellCheck={false} value={securityKey} onChange={e=>setSecurityKey(e.target.value)} placeholder={text('placeholders.securityKey')} disabled={busy||isLocked} required/>
+              <button className="lx-operator-login-primary" type="submit" disabled={busy||isLocked}>{loading?text('checking'):isLocked?text('locked'):text('continue')}</button>
+            </form>
+            {isLocked&&<div className="lx-operator-login-recovery">
+              <button type="button" className="lx-operator-login-secondary" aria-expanded={recoveryOpen} aria-controls="operator-recovery-form" disabled={busy} onClick={()=>setRecoveryOpen(v=>!v)}>{text('requestRecoveryEmail')}</button>
+              {recoveryOpen&&<form id="operator-recovery-form" className="lx-operator-login-form" onSubmit={handleRequestRecovery} aria-busy={recoveryBusy}>
+                <label htmlFor="operator-recovery-email">{text('recoveryPrompt')}</label>
+                <input id="operator-recovery-email" name="recovery-email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={recoveryEmail} onChange={e=>setRecoveryEmail(e.target.value)} required disabled={busy}/>
+                <button type="submit" className="lx-operator-login-primary" disabled={busy}>{recoveryBusy?text('checking'):text('requestRecoveryEmail')}</button>
+                {recoverySuccess&&<p className="lx-operator-login-notice lx-operator-login-success" role="status">{recoverySuccess}</p>}
+                {recoveryError&&<p className="lx-operator-login-notice" role="alert">{recoveryError}</p>}
+              </form>}
+            </div>}
+          </> : <form onSubmit={handlePasswordSubmit} className="lx-operator-login-form" data-track-private aria-busy={loading}>
+            {requiresInternalKey?<div className="lx-operator-login-identity">
+              <p>{text('approvedAccountLabel')}</p><strong dir="auto">{approvedIdentity?.email_masked||approvedIdentity?.email}</strong>
+              <p>{text('approvedAccountNote')} {approvedIdentity?.internal_name&&<strong dir="auto">{approvedIdentity.internal_name}</strong>}</p>
+              <input type="hidden" name="username" autoComplete="username" value={approvedIdentity?.email||''}/>
+              </div>:<>
+                <label htmlFor="operator-email">{text('labels.email')}</label>
+                <input id="operator-email" name="username" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} dir="ltr" value={email} onChange={e=>setEmail(e.target.value)} placeholder={text('placeholders.email')} disabled={busy||isLocked} required/>
+              </>}
+            <label htmlFor="operator-password">{text('labels.password')}</label>
+            <div className="lx-operator-login-secret">
+              <input id="operator-password" name="password" type={showPassword?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder={text('placeholders.password')} disabled={busy||isLocked} spellCheck={false} autoCapitalize="none" required/>
+              <button type="button" className="lx-operator-login-reveal" data-track-private onClick={passwordToggle} disabled={busy||isLocked} aria-label={t(showPassword?'login.hidePassword':'login.showPassword')} aria-pressed={showPassword}>{showPassword?<EyeOff aria-hidden="true" size={20}/>:<Eye aria-hidden="true" size={20}/>}</button>
             </div>
-          )}
-
-          {requires2FA ? (
-            <form onSubmit={handle2FASubmit} className="space-y-4">
-              <p className="text-sm text-fg-gray-muted mb-2">{t('logistics.operatorLogin.twoFaPrompt')}</p>
-              <div>
-                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.twoFaCode')}</label>
-                <input
-                  type="text"
-                  value={twoFACode}
-                  onChange={(e) => setTwoFACode(e.target.value.replace(/[^a-zA-Z0-9]/g, ''))}
-                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition text-center tracking-widest text-lg"
-                  placeholder="000000"
-                  maxLength={20}
-                  autoComplete="one-time-code"
-                  disabled={loading}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition"
-              >
-                {loading ? t('logistics.operatorLogin.verifying') : t('logistics.operatorLogin.verify')}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setRequires2FA(false);
-                  setTwoFACode('');
-                  setMfaToken(null);
-                }}
-                className="w-full text-fg-gray-muted hover:text-fg-white text-sm py-2 transition"
-              >
-                {t('common.back')}
-              </button>
-            </form>
-          ) : requiresInternalKey && !approvedIdentity ? (
-            <form onSubmit={handleInternalAccessSubmit} className="space-y-4">
-              <div>
-                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.internalName')}</label>
-                <input
-                  type="text"
-                  value={internalName}
-                  onChange={(e) => setInternalName(e.target.value)}
-                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
-                  placeholder={t('logistics.operatorLogin.placeholders.internalName')}
-                  autoComplete="username"
-                  disabled={loading || isLocked}
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.securityKey')}</label>
-                <input
-                  type="password"
-                  value={securityKey}
-                  onChange={(e) => setSecurityKey(e.target.value)}
-                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
-                  placeholder={t('logistics.operatorLogin.placeholders.securityKey')}
-                  autoComplete="one-time-code"
-                  disabled={loading || isLocked}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading || isLocked}
-                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition mt-2"
-              >
-                {loading ? t('logistics.operatorLogin.checking') : isLocked ? t('logistics.operatorLogin.locked') : t('logistics.operatorLogin.continue')}
-              </button>
-              {isLocked && (
-                <button
-                  type="button"
-                  onClick={handleRequestRecovery}
-                  className="w-full mt-2 text-sm text-fg-orange-muted hover:text-fg-orange underline"
-                >
-                  {t('logistics.operatorLogin.requestRecoveryEmail')}
-                </button>
-              )}
-            </form>
-          ) : (
-            <form onSubmit={handlePasswordSubmit} className="space-y-4">
-              {requiresInternalKey ? (
-                <div className="bg-surf-gray-800/60 border border-line-gray-700 rounded-lg px-4 py-3">
-                  <div className="text-xs uppercase tracking-wide text-fg-gray-muted mb-1">{t('logistics.operatorLogin.approvedAccountLabel')}</div>
-                  <div className="text-fg-white font-medium">{approvedIdentity?.email_masked || approvedIdentity?.email}</div>
-                  <div className="text-xs text-fg-gray-muted mt-1">
-                    {t('logistics.operatorLogin.approvedAccountNote')}
-                    {approvedIdentity?.internal_name ? (
-                      <strong> {approvedIdentity.internal_name}</strong>
-                    ) : null}
-                  </div>
-                </div>
-              ) : (
-                <div>
-                  <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.email')}</label>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
-                    placeholder={t('logistics.operatorLogin.placeholders.email')}
-                    autoComplete="email"
-                    disabled={loading || isLocked}
-                    required
-                  />
-                </div>
-              )}
-              <div>
-                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.password')}</label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-4 py-3 text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:border-line-orange-500 transition"
-                  placeholder={t('logistics.operatorLogin.placeholders.password')}
-                  autoComplete="current-password"
-                  disabled={loading || isLocked}
-                  required
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={loading || isLocked}
-                className="w-full bg-solid-orange hover:bg-solid-orange-hover disabled:opacity-85 disabled:cursor-not-allowed text-on-solid font-semibold py-3 rounded-lg transition mt-2"
-              >
-                {loading
-                  ? t('logistics.operatorLogin.signingIn')
-                  : isLocked ? t('logistics.operatorLogin.locked') : t('logistics.operatorLogin.signIn')}
-              </button>
-              {requiresInternalKey && (
-                <button
-                  type="button"
-                  onClick={resetToFirstStep}
-                  className="w-full text-fg-gray-muted hover:text-fg-white text-sm py-2 transition"
-                >
-                  {t('logistics.operatorLogin.resetIdentity')}
-                </button>
-              )}
-            </form>
-          )}
-        </div>
-
-        <div className="mt-6 text-center text-sm text-fg-gray-muted space-y-2">
-          <p>
-            {requiresInternalKey
-              ? t('logistics.operatorLogin.footer.internalKeyRequired')
-              : t('logistics.operatorLogin.footer.adminOnly')}
-          </p>
-          <Link to="/login" className="text-fg-orange-muted hover:text-fg-orange transition-colors">
-            {t('logistics.operatorLogin.footer.standardSignIn')}
-          </Link>
-        </div>
-      </div>
+            <button className="lx-operator-login-primary" type="submit" disabled={busy||isLocked}>{loading?text('signingIn'):isLocked?text('locked'):text('signIn')}</button>
+            {requiresInternalKey&&<button type="button" className="lx-operator-login-tertiary" disabled={busy} onClick={resetToFirstStep}>{text('resetIdentity')}</button>}
+          </form>}
+        </>}
+      </section>
     </div>
-  );
+  </main>;
 }
