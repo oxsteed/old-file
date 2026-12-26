@@ -6872,7 +6872,7 @@ export default function LearnModePage() {
               <X size={16} />
             </button>
           )}
-          <button type="submit" className="company-button company-button--primary lrn-search-submit">{t('common.search')}</button>
+          <button type="submit" className="company-button company-button--primary lrn-search-submit" data-track="ui.97d473d449.175">{t('common.search')}</button>
           {showSuggestions && (
             <ul className="lrn-suggest" id="lrn-suggest-list" role="listbox">
               {suggestions.map((guide, idx) => {

@@ -60,7 +60,7 @@ export default function CareerInterviewTipsPage() {
               <div className="ox-careers-checklist resource-tips-checklist" aria-labelledby="tips-checklist-title">
                 <h3 id="tips-checklist-title">{t('careers.mk.tips.checklist.title')}</h3>
                 <ul>
-                  {CHECKLIST_ITEMS.map((item) => <li key={item}><label><input type="checkbox" checked={Boolean(checked[item])} onChange={(event) => { const next = event.target.checked; setChecked((old) => ({ ...old, [item]: next })); }} /><span>{t(`careers.mk.tips.checklist.${item}`)}</span></label></li>)}
+                  {CHECKLIST_ITEMS.map((item) => <li key={item}><label><input type="checkbox" checked={Boolean(checked[item])} onChange={(event) => { const next = event.target.checked; setChecked((old) => ({ ...old, [item]: next })); }} data-track="ui.335246ab7f.2" /><span>{t(`careers.mk.tips.checklist.${item}`)}</span></label></li>)}
                 </ul>
               </div>
             </section>
