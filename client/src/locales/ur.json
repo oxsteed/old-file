@@ -44861,7 +44861,11 @@
         "restoreSubmitting": "بحال ہو رہا ہے…",
         "restoreReasonRequired": "بحالی کی وجہ درکار ہے۔",
         "restoreCounterNoticeRequired": "پہلے ریکارڈ شدہ DMCA جوابی نوٹس کا حوالہ منتخب کریں۔",
-        "recordNoticeRefRequired": "جوابی نوٹس کا حوالہ درکار ہے۔"
+        "recordNoticeRefRequired": "جوابی نوٹس کا حوالہ درکار ہے۔",
+        "filterOpen": "کھلا",
+        "filterDismissed": "مسترد شدہ",
+        "filterRemoved": "ہٹایا گیا",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45082,7 +45086,25 @@
       "members": "{{count}} اراکین",
       "local": "مقامی کمیونٹی",
       "emptyHeading": "اس اسپیس میں ابھی تک کوئی پوسٹ نہیں ہے۔",
-      "emptyDescription": "اپنی مقامی کمیونٹی کے ساتھ کچھ مفید شئیر کریں۔"
+      "emptyDescription": "اپنی مقامی کمیونٹی کے ساتھ کچھ مفید شئیر کریں۔",
+      "spaceName": "اسپیس کا نام",
+      "spaceRegion": "شہر، علاقہ، یا کاؤنٹی",
+      "spaceDescription": "تفصیل (اختیاری)",
+      "category": "زمرہ",
+      "submitReview": "جائزے کے لیے جمع کرائیں",
+      "submitting": "جمع کرایا جا رہا ہے…",
+      "yourSuggestions": "آپ کی تجاویز",
+      "listEmpty": "ابھی کوئی اسپیس نہیں ملی۔",
+      "categoryGeneral": "عام",
+      "categoryFood": "کھانا اور ڈائننگ",
+      "categoryHelpers": "مقامی مدد",
+      "categoryJobs": "ملازمتیں اور مواقع",
+      "categoryBusinesses": "کاروبار",
+      "categoryEvents": "تقریبات",
+      "categoryMutualAid": "باہمی امداد",
+      "statusPending": "زیر التوا",
+      "statusApproved": "منظور شدہ",
+      "statusRejected": "مسترد شدہ"
     },
     "compose": {
       "uploadStalled": "اپ لوڈ جواب نہیں دے رہا۔ اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
@@ -58595,5 +58617,26 @@
     "privacy": "نام اور ای میل اختیاری ہیں۔ آپ کے تاثرات آپ کے مشاورتی سیشن سے منسلک ہیں۔",
     "submitting": "جمع کرایا جا رہا ہے…",
     "submit": "تاثرات بھیجیں"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "اگلا",
+    "previousPage": "پچھلا",
+    "noEligibleAllocation": "اس لوڈ شدہ فہرست میں کوئی تیار یا جاری شدہ تخصیص دستیاب نہیں ہے۔",
+    "currentStatus": "موجودہ حیثیت:",
+    "releaseMessage": "کیا اس تخصیص کو اس کے نامزد وصول کنندہ کے لیے جاری شدہ کے طور پر درج کریں؟ سرور جاری کرنے سے پہلے حتمی بیلنس اور تکمیل کی شرائط چیک کرتا ہے۔",
+    "scheduledDate": "طے شدہ تاریخ",
+    "receiptRef": "رسید کا حوالہ",
+    "receiptsNotClosed": "رسیدیں بند نہیں ہوئیں",
+    "areaSqft": "فرش کا رقبہ (ft²)",
+    "warehouseCode": "گودام کوڈ *",
+    "actionUnavailable": "یہ کارروائی موجودہ ریکارڈ یا اجازتوں کے لیے دستیاب نہیں ہے۔",
+    "actionFailed": "کارروائی مکمل نہیں ہو سکی۔ موجودہ ریکارڈ چیک کریں اور دوبارہ کوشش کریں۔",
+    "actionSaved": "اپ ڈیٹ محفوظ ہو گئی۔",
+    "noApprovalRule": "اس اصول کے تحت منظوری درکار نہیں",
+    "purchaseBlocked": "اصول کے تحت خریداری کی اجازت نہیں",
+    "rulesNotice": "ملکی اصول پالیسی کے اشارے ہیں، شپمنٹ کلیئرنس کی تصدیق نہیں۔",
+    "readOnly": "آپ کا موجودہ کردار یہ کارروائیاں انجام نہیں دے سکتا۔ ریکارڈز آپ کے مجاز دائرے تک محدود ہو سکتے ہیں۔",
+    "showing": "{{total}} میں سے {{shown}} دکھائے جا رہے ہیں",
+    "loaded": "{{count}} ریکارڈز لوڈ ہو گئے"
   }
 }

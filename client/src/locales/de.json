@@ -44881,7 +44881,11 @@
         "restoreSubmitting": "Wird wiederhergestellt…",
         "restoreReasonRequired": "Ein Grund für die Wiederherstellung ist erforderlich.",
         "restoreCounterNoticeRequired": "Wählen Sie zuerst eine erfasste DMCA-Gegendarstellungs-Referenz aus.",
-        "recordNoticeRefRequired": "Eine Referenz für die Gegendarstellung ist erforderlich."
+        "recordNoticeRefRequired": "Eine Referenz für die Gegendarstellung ist erforderlich.",
+        "filterOpen": "Offen",
+        "filterDismissed": "Verworfen",
+        "filterRemoved": "Entfernt",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45102,7 +45106,25 @@
       "members": "{{count}} Mitglieder",
       "local": "Lokale Community",
       "emptyHeading": "Noch keine Beiträge in diesem Bereich.",
-      "emptyDescription": "Teilen Sie etwas Nützliches mit Ihrer lokalen Community."
+      "emptyDescription": "Teilen Sie etwas Nützliches mit Ihrer lokalen Community.",
+      "spaceName": "Name des Bereichs",
+      "spaceRegion": "Stadt, Region oder Landkreis",
+      "spaceDescription": "Beschreibung (optional)",
+      "category": "Kategorie",
+      "submitReview": "Zur Überprüfung einreichen",
+      "submitting": "Wird eingereicht…",
+      "yourSuggestions": "Ihre Vorschläge",
+      "listEmpty": "Noch keine Bereiche gefunden.",
+      "categoryGeneral": "Allgemein",
+      "categoryFood": "Essen & Gastronomie",
+      "categoryHelpers": "Lokale Hilfe",
+      "categoryJobs": "Jobs & Möglichkeiten",
+      "categoryBusinesses": "Unternehmen",
+      "categoryEvents": "Veranstaltungen",
+      "categoryMutualAid": "Gegenseitige Hilfe",
+      "statusPending": "Ausstehend",
+      "statusApproved": "Genehmigt",
+      "statusRejected": "Abgelehnt"
     },
     "compose": {
       "uploadStalled": "Der Upload reagiert nicht mehr. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
@@ -58620,5 +58642,26 @@
     "privacy": "Name und E-Mail sind optional. Ihr Feedback wird mit Ihrem Beratungstermin verknüpft.",
     "submitting": "Wird übermittelt…",
     "submit": "Feedback absenden"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Weiter",
+    "previousPage": "Zurück",
+    "noEligibleAllocation": "In dieser geladenen Liste ist keine bereite oder freigegebene Zuteilung verfügbar.",
+    "currentStatus": "Aktueller Status:",
+    "releaseMessage": "Diese Zuteilung als an den vorgesehenen Empfänger freigegeben erfassen? Der Server prüft den endgültigen Saldo und die Fulfillment-Anforderungen vor der Freigabe.",
+    "scheduledDate": "Geplantes Datum",
+    "receiptRef": "Belegreferenz",
+    "receiptsNotClosed": "Belege nicht abgeschlossen",
+    "areaSqft": "Grundfläche (ft²)",
+    "warehouseCode": "Lagercode *",
+    "actionUnavailable": "Diese Aktion ist für den aktuellen Datensatz oder die aktuellen Berechtigungen nicht verfügbar.",
+    "actionFailed": "Die Aktion konnte nicht abgeschlossen werden. Prüfen Sie den aktuellen Datensatz und versuchen Sie es erneut.",
+    "actionSaved": "Aktualisierung gespeichert.",
+    "noApprovalRule": "Nach dieser Regel ist keine Genehmigung erforderlich",
+    "purchaseBlocked": "Kauf nach Regel nicht zulässig",
+    "rulesNotice": "Länderregeln dienen als Richtlinienhinweise und sind keine Bestätigung der Versandfreigabe.",
+    "readOnly": "Ihre aktuelle Rolle kann diese Aktionen nicht ausführen. Datensätze können auf Ihren autorisierten Bereich beschränkt sein.",
+    "showing": "{{shown}} von {{total}} werden angezeigt",
+    "loaded": "{{count}} Datensätze geladen"
   }
 }

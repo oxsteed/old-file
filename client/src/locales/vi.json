@@ -44862,7 +44862,11 @@
         "restoreSubmitting": "Đang khôi phục…",
         "restoreReasonRequired": "Cần có lý do khôi phục.",
         "restoreCounterNoticeRequired": "Hãy chọn tham chiếu thông báo phản đối DMCA đã ghi trước.",
-        "recordNoticeRefRequired": "Cần có tham chiếu thông báo phản đối."
+        "recordNoticeRefRequired": "Cần có tham chiếu thông báo phản đối.",
+        "filterOpen": "Mở",
+        "filterDismissed": "Đã bác bỏ",
+        "filterRemoved": "Đã xóa",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45083,7 +45087,25 @@
       "members": "{{count}} thành viên",
       "local": "Cộng đồng địa phương",
       "emptyHeading": "Chưa có bài đăng nào trong không gian này.",
-      "emptyDescription": "Chia sẻ điều gì đó hữu ích với cộng đồng địa phương của bạn."
+      "emptyDescription": "Chia sẻ điều gì đó hữu ích với cộng đồng địa phương của bạn.",
+      "spaceName": "Tên không gian",
+      "spaceRegion": "Thành phố, khu vực hoặc quận",
+      "spaceDescription": "Mô tả (không bắt buộc)",
+      "category": "Danh mục",
+      "submitReview": "Gửi để xem xét",
+      "submitting": "Đang gửi…",
+      "yourSuggestions": "Gợi ý của bạn",
+      "listEmpty": "Chưa tìm thấy không gian nào.",
+      "categoryGeneral": "Chung",
+      "categoryFood": "Ẩm thực & ăn uống",
+      "categoryHelpers": "Trợ giúp địa phương",
+      "categoryJobs": "Việc làm & cơ hội",
+      "categoryBusinesses": "Doanh nghiệp",
+      "categoryEvents": "Sự kiện",
+      "categoryMutualAid": "Tương trợ lẫn nhau",
+      "statusPending": "Đang chờ",
+      "statusApproved": "Đã phê duyệt",
+      "statusRejected": "Bị từ chối"
     },
     "compose": {
       "uploadStalled": "Quá trình tải lên đã ngừng phản hồi. Hãy kiểm tra kết nối và thử lại.",
@@ -58596,5 +58618,26 @@
     "privacy": "Tên và email là tùy chọn. Phản hồi của bạn được liên kết với phiên tư vấn của bạn.",
     "submitting": "Đang gửi…",
     "submit": "Gửi phản hồi"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Tiếp theo",
+    "previousPage": "Trước",
+    "noEligibleAllocation": "Không có phân bổ nào sẵn sàng hoặc đã xuất trong danh sách đã tải này.",
+    "currentStatus": "Trạng thái hiện tại:",
+    "releaseMessage": "Ghi nhận phân bổ này là đã xuất cho người nhận được chỉ định? Máy chủ sẽ kiểm tra số dư cuối cùng và các yêu cầu hoàn tất trước khi xuất.",
+    "scheduledDate": "Ngày đã lên lịch",
+    "receiptRef": "Mã tham chiếu biên nhận",
+    "receiptsNotClosed": "Biên nhận chưa đóng",
+    "areaSqft": "Diện tích sàn (ft²)",
+    "warehouseCode": "Mã kho *",
+    "actionUnavailable": "Hành động này không khả dụng đối với bản ghi hoặc quyền hiện tại.",
+    "actionFailed": "Không thể hoàn thành hành động. Kiểm tra bản ghi hiện tại và thử lại.",
+    "actionSaved": "Đã lưu cập nhật.",
+    "noApprovalRule": "Quy tắc này không yêu cầu phê duyệt",
+    "purchaseBlocked": "Quy tắc không cho phép mua hàng",
+    "rulesNotice": "Quy tắc quốc gia là chỉ báo chính sách, không phải xác nhận thông quan lô hàng.",
+    "readOnly": "Vai trò hiện tại của bạn không thể thực hiện các hành động này. Bản ghi có thể bị giới hạn trong phạm vi được ủy quyền của bạn.",
+    "showing": "Hiển thị {{shown}} trong số {{total}}",
+    "loaded": "Đã tải {{count}} bản ghi"
   }
 }

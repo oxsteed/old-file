@@ -44671,7 +44671,11 @@
         "restoreSubmitting": "Inarejesha…",
         "restoreReasonRequired": "Sababu ya kurejesha inahitajika.",
         "restoreCounterNoticeRequired": "Chagua rejareo la notisi ya kupinga DMCA iliyorekodiwa kwanza.",
-        "recordNoticeRefRequired": "Rejareo la notisi ya kupinga linahitajika."
+        "recordNoticeRefRequired": "Rejareo la notisi ya kupinga linahitajika.",
+        "filterOpen": "Wazi",
+        "filterDismissed": "Imepuuzwa",
+        "filterRemoved": "Imeondolewa",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -44892,7 +44896,25 @@
       "members": "Wanachama {{count}}",
       "local": "Jumuiya ya mtaa",
       "emptyHeading": "Bado hakuna machapisho katika Nafasi hii.",
-      "emptyDescription": "Shiriki kitu muhimu na jumuiya yako ya karibu."
+      "emptyDescription": "Shiriki kitu muhimu na jumuiya yako ya karibu.",
+      "spaceName": "Jina la Space",
+      "spaceRegion": "Jiji, mkoa, au kaunti",
+      "spaceDescription": "Maelezo (hiari)",
+      "category": "Aina",
+      "submitReview": "Tuma kwa ukaguzi",
+      "submitting": "Inatuma…",
+      "yourSuggestions": "Mapendekezo yako",
+      "listEmpty": "Hakuna Spaces zilizopatikana bado.",
+      "categoryGeneral": "Jumla",
+      "categoryFood": "Chakula na migahawa",
+      "categoryHelpers": "Msaada wa ndani",
+      "categoryJobs": "Kazi na fursa",
+      "categoryBusinesses": "Biashara",
+      "categoryEvents": "Matukio",
+      "categoryMutualAid": "Msaada wa pamoja",
+      "statusPending": "Inasubiri",
+      "statusApproved": "Imeidhinishwa",
+      "statusRejected": "Imekataliwa"
     },
     "compose": {
       "verificationRequired": "Uthibitishaji unahitajika",
@@ -58595,5 +58617,26 @@
     "privacy": "Jina na barua pepe ni hiari. Maoni yako yameunganishwa na kipindi chako cha ushauri.",
     "submitting": "Inawasilisha…",
     "submit": "Wasilisha maoni"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Inayofuata",
+    "previousPage": "Iliyotangulia",
+    "noEligibleAllocation": "Hakuna mgao ulio tayari au uliotolewa unaopatikana katika orodha hii iliyopakiwa.",
+    "currentStatus": "Hali ya sasa:",
+    "releaseMessage": "Rekodi mgao huu kama uliotolewa kwa mpokeaji aliyeteuliwa? Seva hukagua salio la mwisho na mahitaji ya utekelezaji kabla ya kutoa.",
+    "scheduledDate": "Tarehe iliyoratibiwa",
+    "receiptRef": "Rejareo ya risiti",
+    "receiptsNotClosed": "Risiti ambazo hazijafungwa",
+    "areaSqft": "Eneo la sakafu (ft²)",
+    "warehouseCode": "Msimbo wa ghala *",
+    "actionUnavailable": "Kitendo hiki hakipatikani kwa rekodi au ruhusa za sasa.",
+    "actionFailed": "Kitendo hakikuweza kukamilika. Angalia rekodi ya sasa na ujaribu tena.",
+    "actionSaved": "Sasisho limehifadhiwa.",
+    "noApprovalRule": "Hakuna idhini inayohitajika kwa kanuni hii",
+    "purchaseBlocked": "Ununuzi hauruhusiwi kwa kanuni",
+    "rulesNotice": "Kanuni za nchi ni viashiria vya sera, si uthibitisho wa kibali cha usafirishaji.",
+    "readOnly": "Jukumu lako la sasa haliwezi kufanya vitendo hivi. Rekodi zinaweza kuwa na kikomo kwa upeo wako ulioidhinishwa.",
+    "showing": "Inaonyesha {{shown}} kati ya {{total}}",
+    "loaded": "Rekodi {{count}} zimepakiwa"
   }
 }

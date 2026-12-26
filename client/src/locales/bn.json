@@ -44882,7 +44882,11 @@
         "restoreSubmitting": "পুনরুদ্ধার করা হচ্ছে…",
         "restoreReasonRequired": "পুনরুদ্ধারের কারণ আবশ্যক।",
         "restoreCounterNoticeRequired": "প্রথমে একটি রেকর্ড করা DMCA পাল্টা-নোটিশের রেফারেন্স বেছে নিন।",
-        "recordNoticeRefRequired": "পাল্টা-নোটিশের রেফারেন্স আবশ্যক।"
+        "recordNoticeRefRequired": "পাল্টা-নোটিশের রেফারেন্স আবশ্যক।",
+        "filterOpen": "খোলা",
+        "filterDismissed": "খারিজ করা",
+        "filterRemoved": "সরানো",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45103,7 +45107,25 @@
       "members": "{{count}} জন সদস্য",
       "local": "স্থানীয় সম্প্রদায়",
       "emptyHeading": "এই স্পেসে এখনও কোনো পোস্ট নেই।",
-      "emptyDescription": "আপনার স্থানীয় সম্প্রদায়ের সাথে কিছু উপকারী শেয়ার করুন।"
+      "emptyDescription": "আপনার স্থানীয় সম্প্রদায়ের সাথে কিছু উপকারী শেয়ার করুন।",
+      "spaceName": "স্পেসের নাম",
+      "spaceRegion": "শহর, অঞ্চল বা কাউন্টি",
+      "spaceDescription": "বিবরণ (ঐচ্ছিক)",
+      "category": "বিভাগ",
+      "submitReview": "পর্যালোচনার জন্য জমা দিন",
+      "submitting": "জমা দেওয়া হচ্ছে…",
+      "yourSuggestions": "আপনার প্রস্তাবসমূহ",
+      "listEmpty": "এখনও কোনো স্পেস পাওয়া যায়নি।",
+      "categoryGeneral": "সাধারণ",
+      "categoryFood": "খাবার ও ডাইনিং",
+      "categoryHelpers": "স্থানীয় সহায়তা",
+      "categoryJobs": "চাকরি ও সুযোগ",
+      "categoryBusinesses": "ব্যবসা",
+      "categoryEvents": "ইভেন্ট",
+      "categoryMutualAid": "পারস্পরিক সহায়তা",
+      "statusPending": "অপেক্ষমাণ",
+      "statusApproved": "অনুমোদিত",
+      "statusRejected": "প্রত্যাখ্যাত"
     },
     "compose": {
       "uploadStalled": "আপলোড সাড়া দেওয়া বন্ধ করেছে। আপনার সংযোগ যাচাই করুন এবং আবার চেষ্টা করুন।",
@@ -58621,5 +58643,26 @@
     "privacy": "নাম ও ইমেইল ঐচ্ছিক। আপনার মতামত আপনার পরামর্শ সেশনের সাথে সংযুক্ত।",
     "submitting": "জমা হচ্ছে…",
     "submit": "মতামত জমা দিন"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "পরবর্তী",
+    "previousPage": "পূর্ববর্তী",
+    "noEligibleAllocation": "এই লোড করা তালিকায় কোনো প্রস্তুত বা ছাড়া বরাদ্দ উপলব্ধ নেই।",
+    "currentStatus": "বর্তমান অবস্থা:",
+    "releaseMessage": "এই বরাদ্দটি তার নির্ধারিত প্রাপকের কাছে ছাড়া হিসেবে রেকর্ড করবেন? ছাড়ার আগে সার্ভার চূড়ান্ত ব্যালেন্স এবং পূরণের প্রয়োজনীয়তা যাচাই করে।",
+    "scheduledDate": "নির্ধারিত তারিখ",
+    "receiptRef": "রসিদের রেফারেন্স",
+    "receiptsNotClosed": "রসিদ বন্ধ হয়নি",
+    "areaSqft": "মেঝের ক্ষেত্রফল (ft²)",
+    "warehouseCode": "গুদামের কোড *",
+    "actionUnavailable": "বর্তমান রেকর্ড বা অনুমতির জন্য এই কাজটি উপলব্ধ নয়।",
+    "actionFailed": "কাজটি সম্পন্ন করা যায়নি। বর্তমান রেকর্ড পরীক্ষা করে আবার চেষ্টা করুন।",
+    "actionSaved": "আপডেট সংরক্ষিত হয়েছে।",
+    "noApprovalRule": "এই নিয়মে কোনো অনুমোদন প্রয়োজন নেই",
+    "purchaseBlocked": "নিয়ম অনুযায়ী ক্রয় অনুমোদিত নয়",
+    "rulesNotice": "দেশের নিয়মগুলো নীতিগত নির্দেশক, চালান ছাড়পত্রের নিশ্চিতকরণ নয়।",
+    "readOnly": "আপনার বর্তমান ভূমিকা এই কাজগুলো করতে পারবে না। রেকর্ডগুলো আপনার অনুমোদিত পরিধির মধ্যে সীমিত থাকতে পারে।",
+    "showing": "{{total}}টির মধ্যে {{shown}}টি দেখানো হচ্ছে",
+    "loaded": "{{count}}টি রেকর্ড লোড হয়েছে"
   }
 }

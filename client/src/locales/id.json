@@ -44882,7 +44882,11 @@
         "restoreSubmitting": "Memulihkan…",
         "restoreReasonRequired": "Alasan pemulihan wajib diisi.",
         "restoreCounterNoticeRequired": "Pilih referensi pemberitahuan balasan DMCA yang tercatat terlebih dahulu.",
-        "recordNoticeRefRequired": "Referensi pemberitahuan balasan wajib diisi."
+        "recordNoticeRefRequired": "Referensi pemberitahuan balasan wajib diisi.",
+        "filterOpen": "Terbuka",
+        "filterDismissed": "Diabaikan",
+        "filterRemoved": "Dihapus",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45103,7 +45107,25 @@
       "members": "{{count}} anggota",
       "local": "Komunitas lokal",
       "emptyHeading": "Belum ada kiriman di Space ini.",
-      "emptyDescription": "Bagikan sesuatu yang bermanfaat dengan komunitas lokal Anda."
+      "emptyDescription": "Bagikan sesuatu yang bermanfaat dengan komunitas lokal Anda.",
+      "spaceName": "Nama Space",
+      "spaceRegion": "Kota, wilayah, atau kabupaten",
+      "spaceDescription": "Deskripsi (opsional)",
+      "category": "Kategori",
+      "submitReview": "Kirim untuk ditinjau",
+      "submitting": "Mengirim…",
+      "yourSuggestions": "Saran Anda",
+      "listEmpty": "Belum ada Space yang ditemukan.",
+      "categoryGeneral": "Umum",
+      "categoryFood": "Makanan & kuliner",
+      "categoryHelpers": "Bantuan lokal",
+      "categoryJobs": "Pekerjaan & peluang",
+      "categoryBusinesses": "Bisnis",
+      "categoryEvents": "Acara",
+      "categoryMutualAid": "Gotong royong",
+      "statusPending": "Tertunda",
+      "statusApproved": "Disetujui",
+      "statusRejected": "Ditolak"
     },
     "compose": {
       "uploadStalled": "Unggahan berhenti merespons. Periksa koneksi Anda dan coba lagi.",
@@ -58621,5 +58643,26 @@
     "privacy": "Nama dan email bersifat opsional. Umpan balik Anda terhubung dengan sesi konsultasi Anda.",
     "submitting": "Mengirim…",
     "submit": "Kirim umpan balik"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Berikutnya",
+    "previousPage": "Sebelumnya",
+    "noEligibleAllocation": "Tidak ada alokasi yang siap atau sudah dilepas dalam daftar yang dimuat ini.",
+    "currentStatus": "Status saat ini:",
+    "releaseMessage": "Catat alokasi ini sebagai sudah dilepas kepada penerima yang ditunjuk? Server memeriksa saldo akhir dan persyaratan pemenuhan sebelum melepasnya.",
+    "scheduledDate": "Tanggal terjadwal",
+    "receiptRef": "Referensi tanda terima",
+    "receiptsNotClosed": "Tanda terima belum ditutup",
+    "areaSqft": "Luas lantai (ft²)",
+    "warehouseCode": "Kode gudang *",
+    "actionUnavailable": "Tindakan ini tidak tersedia untuk catatan atau izin saat ini.",
+    "actionFailed": "Tindakan tidak dapat diselesaikan. Periksa catatan saat ini dan coba lagi.",
+    "actionSaved": "Pembaruan disimpan.",
+    "noApprovalRule": "Tidak perlu persetujuan menurut aturan ini",
+    "purchaseBlocked": "Pembelian tidak diizinkan menurut aturan",
+    "rulesNotice": "Aturan negara adalah indikator kebijakan, bukan konfirmasi izin pengiriman.",
+    "readOnly": "Peran Anda saat ini tidak dapat melakukan tindakan ini. Catatan mungkin terbatas pada cakupan yang Anda miliki izinnya.",
+    "showing": "Menampilkan {{shown}} dari {{total}}",
+    "loaded": "{{count}} catatan dimuat"
   }
 }

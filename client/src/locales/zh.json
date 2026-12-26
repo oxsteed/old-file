@@ -44862,7 +44862,11 @@
         "restoreSubmitting": "正在恢复…",
         "restoreReasonRequired": "必须填写恢复原因。",
         "restoreCounterNoticeRequired": "请先选择一份已记录的 DMCA 反通知参考编号。",
-        "recordNoticeRefRequired": "必须填写反通知参考编号。"
+        "recordNoticeRefRequired": "必须填写反通知参考编号。",
+        "filterOpen": "未处理",
+        "filterDismissed": "已忽略",
+        "filterRemoved": "已删除",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45083,7 +45087,25 @@
       "members": "{{count}} 名成员",
       "local": "当地社区",
       "emptyHeading": "该空间还没有帖子。",
-      "emptyDescription": "与当地社区分享一些有用的东西。"
+      "emptyDescription": "与当地社区分享一些有用的东西。",
+      "spaceName": "空间名称",
+      "spaceRegion": "城市、地区或县",
+      "spaceDescription": "描述（可选）",
+      "category": "类别",
+      "submitReview": "提交审核",
+      "submitting": "正在提交…",
+      "yourSuggestions": "您的建议",
+      "listEmpty": "暂未找到任何空间。",
+      "categoryGeneral": "一般",
+      "categoryFood": "美食与餐饮",
+      "categoryHelpers": "本地帮助",
+      "categoryJobs": "工作与机会",
+      "categoryBusinesses": "企业",
+      "categoryEvents": "活动",
+      "categoryMutualAid": "互助",
+      "statusPending": "待处理",
+      "statusApproved": "已批准",
+      "statusRejected": "已拒绝"
     },
     "compose": {
       "uploadStalled": "上传无响应，请检查网络连接后重试。",
@@ -58596,5 +58618,26 @@
     "privacy": "姓名和电子邮箱为可选项。您的反馈将与您的咨询会议关联。",
     "submitting": "正在提交…",
     "submit": "提交反馈"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "下一页",
+    "previousPage": "上一页",
+    "noEligibleAllocation": "此已加载列表中没有已就绪或已释放的分配。",
+    "currentStatus": "当前状态：",
+    "releaseMessage": "将此分配记录为已释放给其指定接收方？服务器会在释放前检查最终余额和履约要求。",
+    "scheduledDate": "计划日期",
+    "receiptRef": "收据参考编号",
+    "receiptsNotClosed": "收据未关闭",
+    "areaSqft": "楼面面积（ft²）",
+    "warehouseCode": "仓库代码 *",
+    "actionUnavailable": "此操作对当前记录或权限不可用。",
+    "actionFailed": "操作无法完成。请检查当前记录并重试。",
+    "actionSaved": "更新已保存。",
+    "noApprovalRule": "此规则无需批准",
+    "purchaseBlocked": "规则不允许购买",
+    "rulesNotice": "国家规则是政策指标，并不确认发货清关。",
+    "readOnly": "您当前的角色无法执行这些操作。记录可能仅限于您授权的范围。",
+    "showing": "显示 {{shown}} 条，共 {{total}} 条",
+    "loaded": "已加载 {{count}} 条记录"
   }
 }

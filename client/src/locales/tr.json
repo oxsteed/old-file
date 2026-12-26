@@ -44882,7 +44882,11 @@
         "restoreSubmitting": "Geri yükleniyor…",
         "restoreReasonRequired": "Bir geri yükleme nedeni gereklidir.",
         "restoreCounterNoticeRequired": "Önce kaydedilmiş bir DMCA karşı bildirim referansı seçin.",
-        "recordNoticeRefRequired": "Bir karşı bildirim referansı gereklidir."
+        "recordNoticeRefRequired": "Bir karşı bildirim referansı gereklidir.",
+        "filterOpen": "Açık",
+        "filterDismissed": "Kapatıldı",
+        "filterRemoved": "Kaldırıldı",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45103,7 +45107,25 @@
       "members": "{{count}} üye",
       "local": "Yerel topluluk",
       "emptyHeading": "Bu alanda henüz gönderi yok.",
-      "emptyDescription": "Yerel topluluğunuzla faydalı bir şey paylaşın."
+      "emptyDescription": "Yerel topluluğunuzla faydalı bir şey paylaşın.",
+      "spaceName": "Alan adı",
+      "spaceRegion": "Şehir, bölge veya ilçe",
+      "spaceDescription": "Açıklama (isteğe bağlı)",
+      "category": "Kategori",
+      "submitReview": "İncelemeye gönder",
+      "submitting": "Gönderiliyor…",
+      "yourSuggestions": "Önerileriniz",
+      "listEmpty": "Henüz Alan bulunamadı.",
+      "categoryGeneral": "Genel",
+      "categoryFood": "Yemek ve restoranlar",
+      "categoryHelpers": "Yerel yardım",
+      "categoryJobs": "İşler ve fırsatlar",
+      "categoryBusinesses": "İşletmeler",
+      "categoryEvents": "Etkinlikler",
+      "categoryMutualAid": "Dayanışma",
+      "statusPending": "Beklemede",
+      "statusApproved": "Onaylandı",
+      "statusRejected": "Reddedildi"
     },
     "compose": {
       "uploadStalled": "Yükleme yanıt vermeyi bıraktı. Bağlantınızı kontrol edip tekrar deneyin.",
@@ -58621,5 +58643,26 @@
     "privacy": "Ad ve e-posta isteğe bağlıdır. Geri bildiriminiz danışmanlık oturumunuzla ilişkilendirilir.",
     "submitting": "Gönderiliyor…",
     "submit": "Geri bildirimi gönder"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Sonraki",
+    "previousPage": "Önceki",
+    "noEligibleAllocation": "Bu yüklü listede hazır veya serbest bırakılmış tahsis yok.",
+    "currentStatus": "Mevcut durum:",
+    "releaseMessage": "Bu tahsis, belirlenen alıcısına serbest bırakılmış olarak kaydedilsin mi? Sunucu, serbest bırakmadan önce nihai bakiyeyi ve yerine getirme gereksinimlerini kontrol eder.",
+    "scheduledDate": "Planlanan tarih",
+    "receiptRef": "Makbuz referansı",
+    "receiptsNotClosed": "Kapatılmamış makbuzlar",
+    "areaSqft": "Zemin alanı (ft²)",
+    "warehouseCode": "Depo kodu *",
+    "actionUnavailable": "Bu işlem, mevcut kayıt veya izinler için kullanılamıyor.",
+    "actionFailed": "İşlem tamamlanamadı. Mevcut kaydı kontrol edip tekrar deneyin.",
+    "actionSaved": "Güncelleme kaydedildi.",
+    "noApprovalRule": "Bu kural onay gerektirmez",
+    "purchaseBlocked": "Satın almaya kural gereği izin verilmiyor",
+    "rulesNotice": "Ülke kuralları politika göstergeleridir; sevkiyat izninin onayı değildir.",
+    "readOnly": "Mevcut rolünüz bu işlemleri gerçekleştiremez. Kayıtlar, yetkili kapsamınızla sınırlı olabilir.",
+    "showing": "{{shown}} / {{total}} gösteriliyor",
+    "loaded": "{{count}} kayıt yüklendi"
   }
 }

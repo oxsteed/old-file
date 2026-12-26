@@ -44862,7 +44862,11 @@
         "restoreSubmitting": "Restaurando…",
         "restoreReasonRequired": "Um motivo de restauração é obrigatório.",
         "restoreCounterNoticeRequired": "Primeiro, escolha uma referência de contranotificação de DMCA registrada.",
-        "recordNoticeRefRequired": "Uma referência de contranotificação é obrigatória."
+        "recordNoticeRefRequired": "Uma referência de contranotificação é obrigatória.",
+        "filterOpen": "Aberto",
+        "filterDismissed": "Ignorado",
+        "filterRemoved": "Removido",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45083,7 +45087,25 @@
       "members": "{{count}} membros",
       "local": "Comunidade local",
       "emptyHeading": "Ainda não há publicações neste espaço.",
-      "emptyDescription": "Compartilhe algo útil com sua comunidade local."
+      "emptyDescription": "Compartilhe algo útil com sua comunidade local.",
+      "spaceName": "Nome do espaço",
+      "spaceRegion": "Cidade, região ou município",
+      "spaceDescription": "Descrição (opcional)",
+      "category": "Categoria",
+      "submitReview": "Enviar para revisão",
+      "submitting": "Enviando…",
+      "yourSuggestions": "Suas sugestões",
+      "listEmpty": "Nenhum espaço encontrado ainda.",
+      "categoryGeneral": "Geral",
+      "categoryFood": "Comida e restaurantes",
+      "categoryHelpers": "Ajuda local",
+      "categoryJobs": "Empregos e oportunidades",
+      "categoryBusinesses": "Negócios",
+      "categoryEvents": "Eventos",
+      "categoryMutualAid": "Ajuda mútua",
+      "statusPending": "Pendente",
+      "statusApproved": "Aprovado",
+      "statusRejected": "Rejeitado"
     },
     "compose": {
       "uploadStalled": "O upload parou de responder. Verifique sua conexão e tente de novo.",
@@ -58596,5 +58618,26 @@
     "privacy": "Nome e e-mail são opcionais. Seu feedback está vinculado à sua sessão de consultoria.",
     "submitting": "Enviando…",
     "submit": "Enviar feedback"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Próximo",
+    "previousPage": "Anterior",
+    "noEligibleAllocation": "Nenhuma alocação pronta ou liberada está disponível nesta lista carregada.",
+    "currentStatus": "Status atual:",
+    "releaseMessage": "Registrar esta alocação como liberada para o destinatário designado? O servidor verifica o saldo final e os requisitos de atendimento antes da liberação.",
+    "scheduledDate": "Data agendada",
+    "receiptRef": "Referência do recibo",
+    "receiptsNotClosed": "Recibos não fechados",
+    "areaSqft": "Área útil (ft²)",
+    "warehouseCode": "Código do armazém *",
+    "actionUnavailable": "Esta ação não está disponível para o registro ou as permissões atuais.",
+    "actionFailed": "Não foi possível concluir a ação. Verifique o registro atual e tente novamente.",
+    "actionSaved": "Atualização salva.",
+    "noApprovalRule": "Nenhuma aprovação exigida por esta regra",
+    "purchaseBlocked": "Compra não permitida pela regra",
+    "rulesNotice": "As regras do país são indicadores de política, não uma confirmação de liberação do embarque.",
+    "readOnly": "Sua função atual não permite executar estas ações. Os registros podem estar limitados ao seu escopo autorizado.",
+    "showing": "Mostrando {{shown}} de {{total}}",
+    "loaded": "{{count}} registros carregados"
   }
 }

@@ -44861,7 +44861,11 @@
         "restoreSubmitting": "復元中…",
         "restoreReasonRequired": "復元理由は必須です。",
         "restoreCounterNoticeRequired": "まず記録されたDMCA異議申立ての参照番号を選択してください。",
-        "recordNoticeRefRequired": "異議申立ての参照番号は必須です。"
+        "recordNoticeRefRequired": "異議申立ての参照番号は必須です。",
+        "filterOpen": "未対応",
+        "filterDismissed": "却下済み",
+        "filterRemoved": "削除済み",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45082,7 +45086,25 @@
       "members": "メンバー{{count}}人",
       "local": "地域コミュニティ",
       "emptyHeading": "このスペースにはまだ投稿がありません。",
-      "emptyDescription": "地域のコミュニティに役立つことを共有しましょう。"
+      "emptyDescription": "地域のコミュニティに役立つことを共有しましょう。",
+      "spaceName": "スペース名",
+      "spaceRegion": "市区町村、地域、または郡",
+      "spaceDescription": "説明（任意）",
+      "category": "カテゴリー",
+      "submitReview": "審査に送信",
+      "submitting": "送信中…",
+      "yourSuggestions": "あなたの提案",
+      "listEmpty": "スペースはまだ見つかりません。",
+      "categoryGeneral": "一般",
+      "categoryFood": "飲食",
+      "categoryHelpers": "地域のサポート",
+      "categoryJobs": "仕事とチャンス",
+      "categoryBusinesses": "事業者",
+      "categoryEvents": "イベント",
+      "categoryMutualAid": "助け合い",
+      "statusPending": "保留中",
+      "statusApproved": "承認済み",
+      "statusRejected": "却下済み"
     },
     "compose": {
       "uploadStalled": "アップロードが応答しなくなりました。接続を確認して再試行してください。",
@@ -58595,5 +58617,26 @@
     "privacy": "お名前とメールアドレスは任意です。フィードバックはコンサルティングセッションに紐付けられます。",
     "submitting": "送信中…",
     "submit": "フィードバックを送信"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "次へ",
+    "previousPage": "前へ",
+    "noEligibleAllocation": "この読み込み済みリストには、準備完了または出庫済みの割り当てはありません。",
+    "currentStatus": "現在のステータス:",
+    "releaseMessage": "この割り当てを指定された受取人に出庫済みとして記録しますか？サーバーは出庫前に最終残高とフルフィルメント要件を確認します。",
+    "scheduledDate": "予定日",
+    "receiptRef": "受領参照",
+    "receiptsNotClosed": "未完了の受領",
+    "areaSqft": "床面積（ft²）",
+    "warehouseCode": "倉庫コード *",
+    "actionUnavailable": "この操作は、現在のレコードまたは権限では利用できません。",
+    "actionFailed": "操作を完了できませんでした。現在のレコードを確認して、もう一度お試しください。",
+    "actionSaved": "更新を保存しました。",
+    "noApprovalRule": "このルールでは承認は不要です",
+    "purchaseBlocked": "ルールにより購入は許可されていません",
+    "rulesNotice": "国別ルールはポリシーの指標であり、出荷許可の確認ではありません。",
+    "readOnly": "現在のロールではこれらの操作を実行できません。レコードは承認された範囲に限定される場合があります。",
+    "showing": "{{total}}件中{{shown}}件を表示",
+    "loaded": "{{count}}件のレコードを読み込みました"
   }
 }

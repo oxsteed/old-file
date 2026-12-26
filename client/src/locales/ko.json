@@ -44862,7 +44862,11 @@
         "restoreSubmitting": "복원 중…",
         "restoreReasonRequired": "복원 사유가 필요합니다.",
         "restoreCounterNoticeRequired": "먼저 기록된 DMCA 반대 통지 참조를 선택하세요.",
-        "recordNoticeRefRequired": "반대 통지 참조가 필요합니다."
+        "recordNoticeRefRequired": "반대 통지 참조가 필요합니다.",
+        "filterOpen": "열림",
+        "filterDismissed": "무시됨",
+        "filterRemoved": "삭제됨",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45083,7 +45087,25 @@
       "members": "{{count}}명의 회원",
       "local": "지역사회",
       "emptyHeading": "이 공간에는 아직 게시물이 없습니다.",
-      "emptyDescription": "지역 사회와 유용한 정보를 공유하세요."
+      "emptyDescription": "지역 사회와 유용한 정보를 공유하세요.",
+      "spaceName": "스페이스 이름",
+      "spaceRegion": "도시, 지역 또는 카운티",
+      "spaceDescription": "설명 (선택 사항)",
+      "category": "카테고리",
+      "submitReview": "검토 요청",
+      "submitting": "제출 중…",
+      "yourSuggestions": "내 제안",
+      "listEmpty": "아직 스페이스가 없습니다.",
+      "categoryGeneral": "일반",
+      "categoryFood": "음식 및 식사",
+      "categoryHelpers": "지역 도움",
+      "categoryJobs": "일자리 및 기회",
+      "categoryBusinesses": "비즈니스",
+      "categoryEvents": "이벤트",
+      "categoryMutualAid": "상호 부조",
+      "statusPending": "대기 중",
+      "statusApproved": "승인됨",
+      "statusRejected": "거부됨"
     },
     "compose": {
       "uploadStalled": "업로드가 응답하지 않습니다. 연결을 확인하고 다시 시도하세요.",
@@ -58596,5 +58618,26 @@
     "privacy": "이름과 이메일은 선택 사항입니다. 피드백은 컨설팅 세션과 연결됩니다.",
     "submitting": "제출 중…",
     "submit": "피드백 제출"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "다음",
+    "previousPage": "이전",
+    "noEligibleAllocation": "이 불러온 목록에는 준비 완료 또는 출고된 할당이 없습니다.",
+    "currentStatus": "현재 상태:",
+    "releaseMessage": "이 할당을 지정된 수령인에게 출고된 것으로 기록하시겠습니까? 서버는 출고 전에 최종 잔액과 이행 요건을 확인합니다.",
+    "scheduledDate": "예정 날짜",
+    "receiptRef": "영수증 참조",
+    "receiptsNotClosed": "마감되지 않은 영수증",
+    "areaSqft": "바닥 면적 (ft²)",
+    "warehouseCode": "창고 코드 *",
+    "actionUnavailable": "현재 레코드 또는 권한으로는 이 작업을 사용할 수 없습니다.",
+    "actionFailed": "작업을 완료할 수 없습니다. 현재 레코드를 확인하고 다시 시도하세요.",
+    "actionSaved": "업데이트가 저장되었습니다.",
+    "noApprovalRule": "이 규칙에는 승인이 필요하지 않습니다",
+    "purchaseBlocked": "규칙에 따라 구매가 허용되지 않습니다",
+    "rulesNotice": "국가 규칙은 정책 지표일 뿐, 배송 통관을 확인하는 것이 아닙니다.",
+    "readOnly": "현재 역할로는 이러한 작업을 수행할 수 없습니다. 레코드는 승인된 범위로 제한될 수 있습니다.",
+    "showing": "{{total}}개 중 {{shown}}개 표시",
+    "loaded": "{{count}}개의 레코드가 로드되었습니다"
   }
 }

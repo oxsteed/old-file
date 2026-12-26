@@ -44862,7 +44862,11 @@
         "restoreSubmitting": "Ripristino…",
         "restoreReasonRequired": "È richiesto un motivo per il ripristino.",
         "restoreCounterNoticeRequired": "Seleziona prima un riferimento di contronotifica DMCA registrato.",
-        "recordNoticeRefRequired": "È richiesto un riferimento della contronotifica."
+        "recordNoticeRefRequired": "È richiesto un riferimento della contronotifica.",
+        "filterOpen": "Aperte",
+        "filterDismissed": "Ignorate",
+        "filterRemoved": "Rimosse",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45083,7 +45087,25 @@
       "members": "{{count}} membri",
       "local": "Comunità locale",
       "emptyHeading": "Ancora nessun post in questo spazio.",
-      "emptyDescription": "Condividi qualcosa di utile con la tua comunità locale."
+      "emptyDescription": "Condividi qualcosa di utile con la tua comunità locale.",
+      "spaceName": "Nome dello spazio",
+      "spaceRegion": "Città, regione o contea",
+      "spaceDescription": "Descrizione (facoltativa)",
+      "category": "Categoria",
+      "submitReview": "Invia per l’esame",
+      "submitting": "Invio in corso…",
+      "yourSuggestions": "I tuoi suggerimenti",
+      "listEmpty": "Nessuno spazio trovato per ora.",
+      "categoryGeneral": "Generale",
+      "categoryFood": "Cibo e ristorazione",
+      "categoryHelpers": "Aiuto locale",
+      "categoryJobs": "Lavoro e opportunità",
+      "categoryBusinesses": "Attività commerciali",
+      "categoryEvents": "Eventi",
+      "categoryMutualAid": "Mutuo soccorso",
+      "statusPending": "In sospeso",
+      "statusApproved": "Approvato",
+      "statusRejected": "Rifiutato"
     },
     "compose": {
       "uploadStalled": "Il caricamento ha smesso di rispondere. Controlla la connessione e riprova.",
@@ -58596,5 +58618,26 @@
     "privacy": "Nome ed email sono facoltativi. Il suo feedback è collegato alla sua sessione di consulenza.",
     "submitting": "Invio in corso…",
     "submit": "Invia feedback"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "Avanti",
+    "previousPage": "Indietro",
+    "noEligibleAllocation": "Nessuna assegnazione pronta o rilasciata è disponibile in questo elenco caricato.",
+    "currentStatus": "Stato attuale:",
+    "releaseMessage": "Registrare questa assegnazione come rilasciata al destinatario designato? Il server verifica il saldo finale e i requisiti di evasione prima del rilascio.",
+    "scheduledDate": "Data programmata",
+    "receiptRef": "Riferimento della ricevuta",
+    "receiptsNotClosed": "Ricevute non chiuse",
+    "areaSqft": "Superficie (ft²)",
+    "warehouseCode": "Codice magazzino *",
+    "actionUnavailable": "Questa azione non è disponibile per il record o le autorizzazioni correnti.",
+    "actionFailed": "Impossibile completare l’azione. Controlla il record corrente e riprova.",
+    "actionSaved": "Aggiornamento salvato.",
+    "noApprovalRule": "Nessuna approvazione richiesta da questa regola",
+    "purchaseBlocked": "Acquisto non consentito dalla regola",
+    "rulesNotice": "Le regole per paese sono indicatori di policy, non una conferma dell’autorizzazione alla spedizione.",
+    "readOnly": "Il tuo ruolo attuale non può eseguire queste azioni. I record possono essere limitati all’ambito autorizzato.",
+    "showing": "Visualizzazione di {{shown}} su {{total}}",
+    "loaded": "{{count}} record caricati"
   }
 }

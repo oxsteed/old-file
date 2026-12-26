@@ -44862,7 +44862,11 @@
         "restoreSubmitting": "पुनर्स्थापित हो रहा है…",
         "restoreReasonRequired": "पुनर्स्थापना का कारण आवश्यक है।",
         "restoreCounterNoticeRequired": "पहले एक दर्ज DMCA प्रति-सूचना संदर्भ चुनें।",
-        "recordNoticeRefRequired": "प्रति-सूचना संदर्भ आवश्यक है।"
+        "recordNoticeRefRequired": "प्रति-सूचना संदर्भ आवश्यक है।",
+        "filterOpen": "खुला",
+        "filterDismissed": "खारिज किए गए",
+        "filterRemoved": "हटाए गए",
+        "filterDmca": "DMCA"
       }
     },
     "actor": {
@@ -45083,7 +45087,25 @@
       "members": "{{count}} सदस्य",
       "local": "स्थानीय समुदाय",
       "emptyHeading": "इस स्पेस में अभी तक कोई पोस्ट नहीं।",
-      "emptyDescription": "अपने स्थानीय समुदाय के साथ कुछ उपयोगी साझा करें।"
+      "emptyDescription": "अपने स्थानीय समुदाय के साथ कुछ उपयोगी साझा करें।",
+      "spaceName": "स्पेस का नाम",
+      "spaceRegion": "शहर, क्षेत्र या काउंटी",
+      "spaceDescription": "विवरण (वैकल्पिक)",
+      "category": "श्रेणी",
+      "submitReview": "समीक्षा के लिए जमा करें",
+      "submitting": "जमा हो रहा है…",
+      "yourSuggestions": "आपके सुझाव",
+      "listEmpty": "अभी तक कोई स्पेस नहीं मिला।",
+      "categoryGeneral": "सामान्य",
+      "categoryFood": "भोजन और डाइनिंग",
+      "categoryHelpers": "स्थानीय सहायता",
+      "categoryJobs": "नौकरियां और अवसर",
+      "categoryBusinesses": "व्यवसाय",
+      "categoryEvents": "कार्यक्रम",
+      "categoryMutualAid": "पारस्परिक सहायता",
+      "statusPending": "लंबित",
+      "statusApproved": "स्वीकृत",
+      "statusRejected": "अस्वीकृत"
     },
     "compose": {
       "uploadStalled": "अपलोड जवाब देना बंद हो गया। अपना कनेक्शन जांचें और फिर से प्रयास करें।",
@@ -58596,5 +58618,26 @@
     "privacy": "नाम और ईमेल वैकल्पिक हैं। आपकी प्रतिक्रिया आपके परामर्श सत्र से जुड़ी है।",
     "submitting": "सबमिट हो रहा है…",
     "submit": "प्रतिक्रिया सबमिट करें"
+  },
+  "logisticsAdminFulfillment": {
+    "nextPage": "अगला",
+    "previousPage": "पिछला",
+    "noEligibleAllocation": "इस लोड की गई सूची में कोई तैयार या जारी आवंटन उपलब्ध नहीं है।",
+    "currentStatus": "वर्तमान स्थिति:",
+    "releaseMessage": "इस आवंटन को इसके निर्दिष्ट प्राप्तकर्ता के लिए जारी के रूप में दर्ज करें? जारी करने से पहले सर्वर अंतिम शेष और पूर्ति आवश्यकताओं की जांच करता है।",
+    "scheduledDate": "निर्धारित तिथि",
+    "receiptRef": "रसीद संदर्भ",
+    "receiptsNotClosed": "रसीदें बंद नहीं हुईं",
+    "areaSqft": "फ़्लोर क्षेत्र (ft²)",
+    "warehouseCode": "गोदाम कोड *",
+    "actionUnavailable": "यह कार्रवाई वर्तमान रिकॉर्ड या अनुमतियों के लिए उपलब्ध नहीं है।",
+    "actionFailed": "कार्रवाई पूरी नहीं हो सकी। वर्तमान रिकॉर्ड जांचें और फिर से प्रयास करें।",
+    "actionSaved": "अपडेट सहेजा गया।",
+    "noApprovalRule": "इस नियम के तहत कोई स्वीकृति आवश्यक नहीं है",
+    "purchaseBlocked": "नियम के तहत खरीद की अनुमति नहीं है",
+    "rulesNotice": "देश के नियम नीति संकेतक हैं, शिपमेंट मंज़ूरी की पुष्टि नहीं।",
+    "readOnly": "आपकी वर्तमान भूमिका ये कार्रवाइयां नहीं कर सकती। रिकॉर्ड आपके अधिकृत दायरे तक सीमित हो सकते हैं।",
+    "showing": "{{shown}} दिखाए जा रहे हैं, कुल {{total}} में से",
+    "loaded": "{{count}} रिकॉर्ड लोड हुए"
   }
 }
