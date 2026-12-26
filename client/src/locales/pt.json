@@ -14284,7 +14284,24 @@
         "no": "Não, preciso de ajuda para escolher um"
       },
       "packageHelper": "Não sabe qual pacote escolher? Selecione o mais próximo e confirmaremos a melhor opção durante sua reunião inicial. Todos os pacotes incluem uma reunião inicial de 30 minutos.",
-      "servicesPanelHeading": "Veja com o que podemos ajudar você a configurar"
+      "servicesPanelHeading": "Veja com o que podemos ajudar você a configurar",
+      "addressedTo": "Sua consulta vai diretamente para {{name}}. Ele fará a análise e responderá pelo painel dele.",
+      "addressedUnavailable": "O consultor que você selecionou não está disponível no momento. Sua consulta será enviada para a nossa equipe.",
+      "browseConsultants": {
+        "title": "Encontre um consultor",
+        "subtitle": "Veja os consultores aprovados e abra o perfil público deles, ou inicie seu cadastro com um deles.",
+        "viewProfile": "Ver perfil",
+        "startWith": "Começar com {{name}}",
+        "minimumPrice": "A partir de {{amount}}",
+        "notAccepting": "Não está aceitando novas indicações"
+      },
+      "redesign": {
+        "stepOf": "Etapa {{step}} de {{total}}",
+        "loadingConsultant": "Verificando a disponibilidade do consultor…",
+        "retry": "Tentar novamente",
+        "loadingConsultants": "Carregando consultores…",
+        "noConsultants": "Nenhum consultor aprovado está listado no momento. Você ainda pode enviar seu cadastro."
+      }
     },
     "email": "E-mail",
     "firstName": "Nome",
@@ -24483,7 +24500,11 @@
       "timeline": "Prazo previsto"
     },
     "labels": {
-      "territoryAndState": "Região / estado"
+      "territoryAndState": "Região / estado",
+      "capitalCurrency": "Moeda do capital",
+      "capitalCurrencyHint": "Use a moeda do seu capital. Deixe em branco para usar a moeda padrão do programa de franquias.",
+      "availableCapital": "Capital disponível",
+      "liquidCapital": "Capital líquido"
     },
     "leadSources": [
       "Plataforma OxSteed",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "Nome, sobrenome, e-mail e país são obrigatórios.",
-      "missingContext": "Informe seu território, sua experiência e seu prazo de lançamento."
+      "missingContext": "Informe seu território, sua experiência e seu prazo de lançamento.",
+      "invalidAmounts": "Informe valores válidos e não negativos com até duas casas decimais, um código de moeda de três letras (se informado) e um número inteiro positivo de lojas."
     },
     "messages": {
       "success": "Solicitação de franquia recebida.",
-      "submitFailed": "Não foi possível enviar a solicitação de franquia."
+      "submitFailed": "Não foi possível enviar a solicitação de franquia.",
+      "identityBlocked": "Conclua a verificação de identidade antes de enviar uma candidatura de franquia.",
+      "verifyIdentity": "Concluir verificação de identidade",
+      "loading": "Carregando sua conta…",
+      "unknownOutcome": "Não conseguimos confirmar se a candidatura foi criada. Verifique seu status antes de enviar novamente."
     },
     "heroCardsFallback": [
       "Análise focada no território",
       "Preparo financeiro",
       "Checklist de lançamento"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Faça login para se candidatar",
+      "body": "As candidaturas de franquia são vinculadas à sua conta OxSteed, para que você possa acompanhar a análise e cada etapa seguinte na sua página de status. Faça login para iniciar sua candidatura ou crie uma conta se ainda não tiver uma.",
+      "cta": {
+        "signIn": "Fazer login",
+        "createAccount": "Criar uma conta"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

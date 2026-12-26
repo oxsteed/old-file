@@ -14284,7 +14284,24 @@
         "no": "没有，需要帮助选择"
       },
       "packageHelper": "不确定哪个套餐合适？选择最接近的一个，我们将在启动通话中确认为您合适的套餐。所有套餐均包含30分钟的启动通话。",
-      "servicesPanelHeading": "以下是我们可以帮您开办的事项"
+      "servicesPanelHeading": "以下是我们可以帮您开办的事项",
+      "addressedTo": "您的咨询将直接发送给{{name}}。他们将查看并通过其仪表盘回复。",
+      "addressedUnavailable": "您选择的顾问目前无法提供服务。您的咨询将改由我们的团队处理。",
+      "browseConsultants": {
+        "title": "查找顾问",
+        "subtitle": "浏览已获批准的顾问并查看其公开个人资料，或与其中一位开始您的咨询申请。",
+        "viewProfile": "查看个人资料",
+        "startWith": "与{{name}}开始",
+        "minimumPrice": "{{amount}}起",
+        "notAccepting": "不再接受新的转介"
+      },
+      "redesign": {
+        "stepOf": "第{{step}}步，共{{total}}步",
+        "loadingConsultant": "正在确认顾问是否可用…",
+        "retry": "重试",
+        "loadingConsultants": "正在加载顾问…",
+        "noConsultants": "目前没有已获批准的顾问列出。您仍可提交咨询申请。"
+      }
     },
     "email": "邮箱",
     "firstName": "名",
@@ -24483,7 +24500,11 @@
       "timeline": "目标时间表"
     },
     "labels": {
-      "territoryAndState": "地区/州"
+      "territoryAndState": "地区/州",
+      "capitalCurrency": "资本货币",
+      "capitalCurrencyHint": "请使用您资本的货币。留空则使用特许经营计划的默认货币。",
+      "availableCapital": "可用资本",
+      "liquidCapital": "流动资本"
     },
     "leadSources": [
       "OxSteed 平台",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "名字、姓氏、电子邮件和国家/地区均为必填项。",
-      "missingContext": "请告诉我们您的领域、背景和发布时间表。"
+      "missingContext": "请告诉我们您的领域、背景和发布时间表。",
+      "invalidAmounts": "请输入有效的非负金额（最多保留两位小数）、三字母货币代码（如有提供），以及正整数的门店数量。"
     },
     "messages": {
       "success": "已收到特许经营申请。",
-      "submitFailed": "无法提交特许经营申请。"
+      "submitFailed": "无法提交特许经营申请。",
+      "identityBlocked": "请先完成身份验证，再提交特许经营申请。",
+      "verifyIdentity": "完成身份验证",
+      "loading": "正在加载您的账户…",
+      "unknownOutcome": "我们无法确认申请是否已创建。请在再次提交前查看您的状态。"
     },
     "heroCardsFallback": [
       "区域优先审查",
       "资本准备情况",
       "启动清单"
-    ]
+    ],
+    "signInRequired": {
+      "title": "登录以申请",
+      "body": "特许经营申请与您的 OxSteed 账户关联，您可以在状态页面跟踪审核及后续的每一步。登录以开始申请；如果您还没有账户，请先创建账户。",
+      "cta": {
+        "signIn": "登录",
+        "createAccount": "创建账户"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

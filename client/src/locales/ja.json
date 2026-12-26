@@ -14284,7 +14284,24 @@
         "no": "いいえ、選ぶお手伝いが必要です"
       },
       "packageHelper": "どのプランが合うかわからない場合は、近いと思われるプランをお選びください。キックオフ通話で最適なプランを確認します。すべてのプランに30分のキックオフ通話が含まれます。",
-      "servicesPanelHeading": "セットアップをお手伝いできる内容です"
+      "servicesPanelHeading": "セットアップをお手伝いできる内容です",
+      "addressedTo": "お問い合わせは{{name}}に直接送信されます。ダッシュボードから内容を確認し、返信いたします。",
+      "addressedUnavailable": "選択されたコンサルタントは現在対応できません。お問い合わせは代わりに当チームに送信されます。",
+      "browseConsultants": {
+        "title": "コンサルタントを探す",
+        "subtitle": "承認済みコンサルタントをご覧いただき、公開プロフィールを開くか、そのうちの1名で受付を開始してください。",
+        "viewProfile": "プロフィールを見る",
+        "startWith": "{{name}}で開始",
+        "minimumPrice": "{{amount}}から",
+        "notAccepting": "新規紹介を受け付けていません"
+      },
+      "redesign": {
+        "stepOf": "ステップ {{step}} / {{total}}",
+        "loadingConsultant": "コンサルタントの対応可否を確認しています…",
+        "retry": "再試行",
+        "loadingConsultants": "コンサルタントを読み込んでいます…",
+        "noConsultants": "現在、承認済みコンサルタントは掲載されていません。受付はそのまま送信できます。"
+      }
     },
     "email": "メールアドレス",
     "firstName": "名",
@@ -24483,7 +24500,11 @@
       "timeline": "目標のタイムライン"
     },
     "labels": {
-      "territoryAndState": "地域/州"
+      "territoryAndState": "地域/州",
+      "capitalCurrency": "資本の通貨",
+      "capitalCurrencyHint": "資本の通貨を使用してください。空欄の場合はフランチャイズプログラムのデフォルト通貨が使用されます。",
+      "availableCapital": "利用可能な資本",
+      "liquidCapital": "流動資本"
     },
     "leadSources": [
       "OxSteedプラットフォーム",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "名、姓、メール、国は必須です。",
-      "missingContext": "テリトリー、経歴、立ち上げのタイムラインについて教えてください。"
+      "missingContext": "テリトリー、経歴、立ち上げのタイムラインについて教えてください。",
+      "invalidAmounts": "小数点以下2桁までの有効な0以上の金額、3文字の通貨コード（入力する場合）、および正の整数の店舗数を入力してください。"
     },
     "messages": {
       "success": "フランチャイズ応募を受け付けました。",
-      "submitFailed": "フランチャイズ応募を送信できませんでした。"
+      "submitFailed": "フランチャイズ応募を送信できませんでした。",
+      "identityBlocked": "フランチャイズ応募を提出する前に、本人確認を完了してください。",
+      "verifyIdentity": "本人確認を完了",
+      "loading": "アカウントを読み込んでいます…",
+      "unknownOutcome": "応募が作成されたかどうかを確認できませんでした。再度送信する前にステータスをご確認ください。"
     },
     "heroCardsFallback": [
       "テリトリー優先の確認",
       "資本の準備状況",
       "立ち上げチェックリスト"
-    ]
+    ],
+    "signInRequired": {
+      "title": "応募するにはサインインしてください",
+      "body": "フランチャイズ応募はOxSteedアカウントに紐付けられるため、ステータスページから審査やその後の各ステップを確認できます。応募を開始するにはサインインしてください。アカウントをお持ちでない場合は作成してください。",
+      "cta": {
+        "signIn": "サインイン",
+        "createAccount": "アカウントを作成"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

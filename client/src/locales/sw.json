@@ -14146,7 +14146,24 @@
         "no": "Hapana, ninahitaji msaada kuchagua moja"
       },
       "packageHelper": "Huna uhakika ni kifurushi kipi kinafaa? Chagua kinachoonekana karibu zaidi na tutathibitisha kinachokufaa wakati wa simu yako ya kuanza. Vifurushi vyote vinajumuisha simu ya kuanza ya dakika 30.",
-      "servicesPanelHeading": "Hivi ndivyo tunavyoweza kukusaidia kuanzisha"
+      "servicesPanelHeading": "Hivi ndivyo tunavyoweza kukusaidia kuanzisha",
+      "addressedTo": "Swali lako linaenda moja kwa moja kwa {{name}}. Atalikagua na kujibu kutoka kwenye dashibodi yake.",
+      "addressedUnavailable": "Mshauri uliyemchagua hapatikani kwa sasa. Swali lako litaenda kwa timu yetu badala yake.",
+      "browseConsultants": {
+        "title": "Tafuta mshauri",
+        "subtitle": "Vinjari washauri walioidhinishwa na ufungue wasifu wao wa umma, au anza udahili wako na mmoja wao.",
+        "viewProfile": "Tazama wasifu",
+        "startWith": "Anza na {{name}}",
+        "minimumPrice": "Kuanzia {{amount}}",
+        "notAccepting": "Hapokei rufaa mpya"
+      },
+      "redesign": {
+        "stepOf": "Hatua {{step}} kati ya {{total}}",
+        "loadingConsultant": "Inaangalia upatikanaji wa mshauri…",
+        "retry": "Jaribu tena",
+        "loadingConsultants": "Inapakia washauri…",
+        "noConsultants": "Hakuna washauri walioidhinishwa waliowekwa kwenye orodha kwa sasa. Bado unaweza kuwasilisha udahili wako."
+      }
     },
     "email": "Barua pepe",
     "firstName": "Jina la Kwanza",
@@ -24344,7 +24361,11 @@
       "timeline": "Muda uliolengwa"
     },
     "labels": {
-      "territoryAndState": "Mkoa / jimbo"
+      "territoryAndState": "Mkoa / jimbo",
+      "capitalCurrency": "Sarafu ya mtaji",
+      "capitalCurrencyHint": "Tumia sarafu ya mtaji wako. Acha wazi ili kutumia sarafu chaguo-msingi ya programu ya franchise.",
+      "availableCapital": "Mtaji unaopatikana",
+      "liquidCapital": "Mtaji wa fedha taslimu"
     },
     "leadSources": [
       "OxSteed jukwaa",
@@ -24371,17 +24392,30 @@
     },
     "validation": {
       "missingRequired": "Jina la kwanza, jina la mwisho, barua pepe na nchi zinahitajika.",
-      "missingContext": "Tafadhali tuambie kuhusu eneo lako, mandharinyuma na kalenda ya matukio ya uzinduzi."
+      "missingContext": "Tafadhali tuambie kuhusu eneo lako, mandharinyuma na kalenda ya matukio ya uzinduzi.",
+      "invalidAmounts": "Weka kiasi halali kisicho hasi chenye hadi nafasi mbili za desimali, msimbo wa sarafu wa herufi tatu (ikiwa umetolewa), na idadi kamili chanya ya maduka."
     },
     "messages": {
       "success": "Ombi la Franchise limepokelewa.",
-      "submitFailed": "Haikuweza kuwasilisha ombi la franchise."
+      "submitFailed": "Haikuweza kuwasilisha ombi la franchise.",
+      "identityBlocked": "Kamilisha uthibitishaji wa utambulisho kabla ya kuwasilisha ombi la franchise.",
+      "verifyIdentity": "Kamilisha uthibitishaji wa utambulisho",
+      "loading": "Inapakia akaunti yako…",
+      "unknownOutcome": "Hatukuweza kuthibitisha kama ombi limeundwa. Angalia hali yako kabla ya kuwasilisha tena."
     },
     "heroCardsFallback": [
       "Ukaguzi wa kipaumbele cha eneo",
       "Utayari wa mtaji",
       "Zindua orodha hakiki"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Ingia ili kuomba",
+      "body": "Maombi ya franchise yameunganishwa na akaunti yako ya OxSteed, ili uweze kufuatilia ukaguzi na kila hatua inayofuata kutoka kwenye ukurasa wako wa hali. Ingia ili kuanza ombi lako, au unda akaunti ikiwa bado huna.",
+      "cta": {
+        "signIn": "Ingia",
+        "createAccount": "Unda akaunti"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

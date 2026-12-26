@@ -14284,7 +14284,24 @@
         "no": "Chưa, tôi cần giúp chọn một tên"
       },
       "packageHelper": "Không chắc gói nào phù hợp? Chọn gói có vẻ gần nhất và chúng tôi sẽ xác nhận lựa chọn đúng trong cuộc gọi khởi động. Tất cả các gói đều bao gồm cuộc gọi khởi động 30 phút.",
-      "servicesPanelHeading": "Đây là những gì chúng tôi có thể giúp bạn thiết lập"
+      "servicesPanelHeading": "Đây là những gì chúng tôi có thể giúp bạn thiết lập",
+      "addressedTo": "Yêu cầu của bạn sẽ được gửi trực tiếp tới {{name}}. Họ sẽ xem xét và phản hồi từ bảng điều khiển của mình.",
+      "addressedUnavailable": "Chuyên gia tư vấn bạn đã chọn hiện không sẵn sàng. Thay vào đó, yêu cầu của bạn sẽ được gửi tới đội ngũ của chúng tôi.",
+      "browseConsultants": {
+        "title": "Tìm chuyên gia tư vấn",
+        "subtitle": "Xem các chuyên gia tư vấn đã được phê duyệt và mở hồ sơ công khai của họ, hoặc bắt đầu đăng ký với một trong số họ.",
+        "viewProfile": "Xem hồ sơ",
+        "startWith": "Bắt đầu với {{name}}",
+        "minimumPrice": "Từ {{amount}}",
+        "notAccepting": "Không nhận giới thiệu mới"
+      },
+      "redesign": {
+        "stepOf": "Bước {{step}} / {{total}}",
+        "loadingConsultant": "Đang kiểm tra tình trạng sẵn sàng của chuyên gia tư vấn…",
+        "retry": "Thử lại",
+        "loadingConsultants": "Đang tải danh sách chuyên gia tư vấn…",
+        "noConsultants": "Hiện chưa có chuyên gia tư vấn nào được phê duyệt trong danh sách. Bạn vẫn có thể gửi đăng ký của mình."
+      }
     },
     "email": "Email",
     "firstName": "Tên",
@@ -24483,7 +24500,11 @@
       "timeline": "Dòng thời gian mục tiêu"
     },
     "labels": {
-      "territoryAndState": "Vùng/tiểu bang"
+      "territoryAndState": "Vùng/tiểu bang",
+      "capitalCurrency": "Loại tiền của vốn",
+      "capitalCurrencyHint": "Hãy dùng loại tiền của số vốn của bạn. Để trống để dùng loại tiền mặc định của chương trình nhượng quyền.",
+      "availableCapital": "Vốn khả dụng",
+      "liquidCapital": "Vốn thanh khoản"
     },
     "leadSources": [
       "OxSteed nền tảng",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "Bắt buộc phải có tên, họ, email và quốc gia.",
-      "missingContext": "Vui lòng cho chúng tôi biết về lãnh thổ, lý lịch và dòng thời gian ra mắt của bạn."
+      "missingContext": "Vui lòng cho chúng tôi biết về lãnh thổ, lý lịch và dòng thời gian ra mắt của bạn.",
+      "invalidAmounts": "Hãy nhập các số tiền hợp lệ, không âm, tối đa hai chữ số thập phân, mã tiền tệ ba chữ cái (nếu có cung cấp) và số lượng cửa hàng là số nguyên dương."
     },
     "messages": {
       "success": "Đã nhận được đơn xin nhượng quyền.",
-      "submitFailed": "Không thể nộp đơn đăng ký nhượng quyền thương mại."
+      "submitFailed": "Không thể nộp đơn đăng ký nhượng quyền thương mại.",
+      "identityBlocked": "Hãy hoàn tất xác minh danh tính trước khi nộp đơn xin nhượng quyền.",
+      "verifyIdentity": "Hoàn tất xác minh danh tính",
+      "loading": "Đang tải tài khoản của bạn…",
+      "unknownOutcome": "Chúng tôi không thể xác nhận đơn đăng ký đã được tạo hay chưa. Hãy kiểm tra trạng thái của bạn trước khi gửi lại."
     },
     "heroCardsFallback": [
       "Đánh giá đầu tiên theo lãnh thổ",
       "Sẵn sàng về vốn",
       "Khởi chạy danh sách kiểm tra"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Đăng nhập để nộp đơn",
+      "body": "Đơn xin nhượng quyền được gắn với tài khoản OxSteed của bạn, để bạn có thể theo dõi quá trình xét duyệt và mọi bước tiếp theo từ trang trạng thái của mình. Hãy đăng nhập để bắt đầu đơn đăng ký, hoặc tạo tài khoản nếu bạn chưa có.",
+      "cta": {
+        "signIn": "Đăng nhập",
+        "createAccount": "Tạo tài khoản"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

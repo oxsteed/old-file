@@ -14284,7 +14284,24 @@
         "no": "Hayır, seçmek için yardıma ihtiyacım var"
       },
       "packageHelper": "Hangi paketin uygun olduğundan emin değil misiniz? En yakın görüneni seçin, başlangıç görüşmenizde doğru paketi birlikte netleştiririz. Tüm paketlere 30 dakikalık bir başlangıç görüşmesi dahildir.",
-      "servicesPanelHeading": "Kurulumunda yardımcı olabileceklerimiz"
+      "servicesPanelHeading": "Kurulumunda yardımcı olabileceklerimiz",
+      "addressedTo": "Talebiniz doğrudan {{name}} adlı danışmana gider. Talebinizi inceleyip kendi panelinden yanıt verecektir.",
+      "addressedUnavailable": "Seçtiğiniz danışman şu anda müsait değil. Talebiniz bunun yerine ekibimize gidecektir.",
+      "browseConsultants": {
+        "title": "Danışman bulun",
+        "subtitle": "Onaylı danışmanlara göz atıp herkese açık profillerini açın ya da başvurunuzu onlardan biriyle başlatın.",
+        "viewProfile": "Profili görüntüle",
+        "startWith": "{{name}} ile başlayın",
+        "minimumPrice": "{{amount}} tutarından başlayan",
+        "notAccepting": "Yeni yönlendirme kabul etmiyor"
+      },
+      "redesign": {
+        "stepOf": "Adım {{step}} / {{total}}",
+        "loadingConsultant": "Danışmanın müsaitliği kontrol ediliyor…",
+        "retry": "Tekrar deneyin",
+        "loadingConsultants": "Danışmanlar yükleniyor…",
+        "noConsultants": "Şu anda listelenen onaylı danışman yok. Başvurunuzu yine de gönderebilirsiniz."
+      }
     },
     "email": "E-posta",
     "firstName": "Ad",
@@ -24483,7 +24500,11 @@
       "timeline": "Hedef zaman çizelgesi"
     },
     "labels": {
-      "territoryAndState": "Bölge / eyalet"
+      "territoryAndState": "Bölge / eyalet",
+      "capitalCurrency": "Sermaye para birimi",
+      "capitalCurrencyHint": "Sermayenizin para birimini kullanın. Franchise programının varsayılan para birimini kullanmak için boş bırakın.",
+      "availableCapital": "Kullanılabilir sermaye",
+      "liquidCapital": "Likit sermaye"
     },
     "leadSources": [
       "OxSteed platformu",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "Ad, soyad, e-posta ve ülke gereklidir.",
-      "missingContext": "Lütfen bize bölgenizi, geçmişinizi ve lansman zaman çizelgenizi anlatın."
+      "missingContext": "Lütfen bize bölgenizi, geçmişinizi ve lansman zaman çizelgenizi anlatın.",
+      "invalidAmounts": "En fazla iki ondalık basamaklı geçerli negatif olmayan tutarlar, üç harfli bir para birimi kodu (verildiyse) ve pozitif bir tam mağaza sayısı girin."
     },
     "messages": {
       "success": "Franchise başvurusu alındı.",
-      "submitFailed": "Franchise başvurusu gönderilemedi."
+      "submitFailed": "Franchise başvurusu gönderilemedi.",
+      "identityBlocked": "Franchise başvurusu yapmadan önce kimlik doğrulamasını tamamlayın.",
+      "verifyIdentity": "Kimlik doğrulamasını tamamlayın",
+      "loading": "Hesabınız yükleniyor…",
+      "unknownOutcome": "Başvurunun oluşturulup oluşturulmadığını doğrulayamadık. Tekrar göndermeden önce durumunuzu kontrol edin."
     },
     "heroCardsFallback": [
       "Bölge öncelikli inceleme",
       "Sermaye hazırlığı",
       "Lansman kontrol listesi"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Başvurmak için giriş yapın",
+      "body": "Franchise başvuruları OxSteed hesabınıza bağlıdır; böylece incelemeyi ve sonraki her adımı durum sayfanızdan takip edebilirsiniz. Başvurunuzu başlatmak için giriş yapın ya da henüz hesabınız yoksa bir hesap oluşturun.",
+      "cta": {
+        "signIn": "Giriş yapın",
+        "createAccount": "Hesap oluşturun"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

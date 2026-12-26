@@ -14284,7 +14284,24 @@
         "no": "Tidak, saya butuh bantuan memilih"
       },
       "packageHelper": "Tidak yakin paket mana yang cocok? Pilih yang paling mendekati dan kami akan mengonfirmasi pilihan yang tepat selama panggilan kickoff Anda. Semua paket mencakup panggilan kickoff 30 menit.",
-      "servicesPanelHeading": "Inilah yang dapat kami bantu siapkan"
+      "servicesPanelHeading": "Inilah yang dapat kami bantu siapkan",
+      "addressedTo": "Permintaan Anda akan langsung diteruskan ke {{name}}. Mereka akan meninjaunya dan membalas dari dasbor mereka.",
+      "addressedUnavailable": "Konsultan yang Anda pilih saat ini tidak tersedia. Permintaan Anda akan diteruskan ke tim kami.",
+      "browseConsultants": {
+        "title": "Temukan konsultan",
+        "subtitle": "Telusuri konsultan yang disetujui dan buka profil publik mereka, atau mulai formulir intake Anda dengan salah satu dari mereka.",
+        "viewProfile": "Lihat profil",
+        "startWith": "Mulai dengan {{name}}",
+        "minimumPrice": "Mulai dari {{amount}}",
+        "notAccepting": "Tidak menerima rujukan baru"
+      },
+      "redesign": {
+        "stepOf": "Langkah {{step}} dari {{total}}",
+        "loadingConsultant": "Memeriksa ketersediaan konsultan…",
+        "retry": "Coba lagi",
+        "loadingConsultants": "Memuat konsultan…",
+        "noConsultants": "Saat ini tidak ada konsultan yang disetujui yang terdaftar. Anda tetap dapat mengirimkan formulir intake Anda."
+      }
     },
     "email": "Email",
     "firstName": "Nama Depan",
@@ -24483,7 +24500,11 @@
       "timeline": "Linimasa target"
     },
     "labels": {
-      "territoryAndState": "Wilayah / provinsi"
+      "territoryAndState": "Wilayah / provinsi",
+      "capitalCurrency": "Mata uang modal",
+      "capitalCurrencyHint": "Gunakan mata uang modal Anda. Kosongkan untuk menggunakan mata uang default program waralaba.",
+      "availableCapital": "Modal tersedia",
+      "liquidCapital": "Modal likuid"
     },
     "leadSources": [
       "Platform OxSteed",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "Nama depan, nama belakang, email, dan negara wajib diisi.",
-      "missingContext": "Ceritakan tentang wilayah, latar belakang, dan linimasa peluncuran Anda."
+      "missingContext": "Ceritakan tentang wilayah, latar belakang, dan linimasa peluncuran Anda.",
+      "invalidAmounts": "Masukkan jumlah nonnegatif yang valid dengan maksimal dua angka desimal, kode mata uang tiga huruf (jika diisi), dan jumlah toko berupa bilangan bulat positif."
     },
     "messages": {
       "success": "Aplikasi waralaba diterima.",
-      "submitFailed": "Tidak dapat mengirim aplikasi waralaba."
+      "submitFailed": "Tidak dapat mengirim aplikasi waralaba.",
+      "identityBlocked": "Selesaikan verifikasi identitas sebelum mengajukan aplikasi waralaba.",
+      "verifyIdentity": "Selesaikan verifikasi identitas",
+      "loading": "Memuat akun Anda…",
+      "unknownOutcome": "Kami tidak dapat memastikan apakah aplikasi telah dibuat. Periksa status Anda sebelum mengirimkan lagi."
     },
     "heroCardsFallback": [
       "Tinjauan berbasis wilayah",
       "Kesiapan modal",
       "Daftar periksa peluncuran"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Masuk untuk mengajukan aplikasi",
+      "body": "Aplikasi waralaba terhubung ke akun OxSteed Anda, sehingga Anda dapat melacak peninjauan dan setiap langkah berikutnya dari halaman status Anda. Masuk untuk memulai aplikasi Anda, atau buat akun jika Anda belum memilikinya.",
+      "cta": {
+        "signIn": "Masuk",
+        "createAccount": "Buat akun"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

@@ -14284,7 +14284,24 @@
         "no": "아니요, 선택하는 데 도움이 필요합니다"
       },
       "packageHelper": "어떤 패키지가 맞는지 모르시겠나요? 가장 가까워 보이는 것을 선택하시면 킥오프 통화에서 적합한 패키지를 확인해 드립니다. 모든 패키지에는 30분 킥오프 통화가 포함됩니다.",
-      "servicesPanelHeading": "저희가 도와드릴 수 있는 개설 항목입니다"
+      "servicesPanelHeading": "저희가 도와드릴 수 있는 개설 항목입니다",
+      "addressedTo": "문의가 {{name}}님에게 직접 전달됩니다. 대시보드에서 검토한 뒤 답변해 드릴 것입니다.",
+      "addressedUnavailable": "선택하신 컨설턴트는 지금 이용하실 수 없습니다. 대신 문의가 저희 팀으로 전달됩니다.",
+      "browseConsultants": {
+        "title": "컨설턴트 찾기",
+        "subtitle": "승인된 컨설턴트를 둘러보고 공개 프로필을 확인하거나, 한 분과 함께 신청을 시작하세요.",
+        "viewProfile": "프로필 보기",
+        "startWith": "{{name}}님과 시작하기",
+        "minimumPrice": "{{amount}}부터",
+        "notAccepting": "새 의뢰를 받지 않음"
+      },
+      "redesign": {
+        "stepOf": "{{total}}단계 중 {{step}}단계",
+        "loadingConsultant": "컨설턴트 이용 가능 여부 확인 중…",
+        "retry": "다시 시도",
+        "loadingConsultants": "컨설턴트 불러오는 중…",
+        "noConsultants": "지금 등록된 승인 컨설턴트가 없습니다. 그래도 신청을 제출하실 수 있습니다."
+      }
     },
     "email": "이메일",
     "firstName": "이름",
@@ -24483,7 +24500,11 @@
       "timeline": "목표 일정"
     },
     "labels": {
-      "territoryAndState": "지역 / 주"
+      "territoryAndState": "지역 / 주",
+      "capitalCurrency": "자본 통화",
+      "capitalCurrencyHint": "자본의 통화를 사용하세요. 비워 두면 프랜차이즈 프로그램의 기본 통화가 사용됩니다.",
+      "availableCapital": "가용 자본",
+      "liquidCapital": "유동 자본"
     },
     "leadSources": [
       "OxSteed 플랫폼",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "이름, 성, 이메일, 국가가 필요합니다.",
-      "missingContext": "귀하의 영역, 배경 및 출시 일정에 대해 알려주십시오."
+      "missingContext": "귀하의 영역, 배경 및 출시 일정에 대해 알려주십시오.",
+      "invalidAmounts": "소수점 두 자리까지의 유효한 0 이상의 금액, 세 글자 통화 코드(입력한 경우), 그리고 양의 정수인 매장 수를 입력하세요."
     },
     "messages": {
       "success": "프랜차이즈 신청이 접수되었습니다.",
-      "submitFailed": "프랜차이즈 신청서를 제출할 수 없습니다."
+      "submitFailed": "프랜차이즈 신청서를 제출할 수 없습니다.",
+      "identityBlocked": "프랜차이즈 신청을 제출하기 전에 신원 인증을 완료하세요.",
+      "verifyIdentity": "신원 인증 완료",
+      "loading": "계정 불러오는 중…",
+      "unknownOutcome": "신청이 생성되었는지 확인할 수 없습니다. 다시 제출하기 전에 상태를 확인하세요."
     },
     "heroCardsFallback": [
       "지역 우선 검토",
       "자본 준비",
       "체크리스트 출시"
-    ]
+    ],
+    "signInRequired": {
+      "title": "신청하려면 로그인하세요",
+      "body": "프랜차이즈 신청은 OxSteed 계정에 연결되므로, 상태 페이지에서 검토 진행 상황과 이후 모든 단계를 확인하실 수 있습니다. 신청을 시작하려면 로그인하시고, 아직 계정이 없으시면 계정을 만드세요.",
+      "cta": {
+        "signIn": "로그인",
+        "createAccount": "계정 만들기"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

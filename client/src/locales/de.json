@@ -14284,7 +14284,24 @@
         "no": "Nein, ich brauche Hilfe bei der Auswahl"
       },
       "packageHelper": "Sie sind unsicher, welches Paket passt? Wählen Sie das am besten passende aus, wir bestätigen die richtige Wahl in Ihrem Kick-off-Gespräch. Alle Pakete enthalten ein 30-minütiges Kick-off-Gespräch.",
-      "servicesPanelHeading": "Dabei können wir Sie unterstützen"
+      "servicesPanelHeading": "Dabei können wir Sie unterstützen",
+      "addressedTo": "Ihre Anfrage geht direkt an {{name}}. Die Person wird sie prüfen und über ihr Dashboard antworten.",
+      "addressedUnavailable": "Der von Ihnen ausgewählte Berater ist derzeit nicht verfügbar. Ihre Anfrage geht stattdessen an unser Team.",
+      "browseConsultants": {
+        "title": "Einen Berater finden",
+        "subtitle": "Durchsuchen Sie zugelassene Berater und öffnen Sie deren öffentliches Profil oder beginnen Sie Ihre Aufnahme mit einem von ihnen.",
+        "viewProfile": "Profil ansehen",
+        "startWith": "Mit {{name}} beginnen",
+        "minimumPrice": "Ab {{amount}}",
+        "notAccepting": "Nimmt keine neuen Empfehlungen an"
+      },
+      "redesign": {
+        "stepOf": "Schritt {{step}} von {{total}}",
+        "loadingConsultant": "Verfügbarkeit des Beraters wird geprüft…",
+        "retry": "Erneut versuchen",
+        "loadingConsultants": "Berater werden geladen…",
+        "noConsultants": "Derzeit sind keine zugelassenen Berater aufgeführt. Sie können Ihre Aufnahme dennoch absenden."
+      }
     },
     "email": "E-Mail",
     "firstName": "Vorname",
@@ -24483,7 +24500,11 @@
       "timeline": "Zielzeitplan"
     },
     "labels": {
-      "territoryAndState": "Region / Bundesland"
+      "territoryAndState": "Region / Bundesland",
+      "capitalCurrency": "Kapitalwährung",
+      "capitalCurrencyHint": "Verwenden Sie die Währung Ihres Kapitals. Lassen Sie das Feld leer, um die Standardwährung des Franchise-Programms zu verwenden.",
+      "availableCapital": "Verfügbares Kapital",
+      "liquidCapital": "Liquides Kapital"
     },
     "leadSources": [
       "OxSteed-Plattform",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "Vorname, Nachname, E-Mail und Land sind erforderlich.",
-      "missingContext": "Erzählen Sie uns von Ihrem Territorium, Ihrem Hintergrund und Ihrem Startzeitplan."
+      "missingContext": "Erzählen Sie uns von Ihrem Territorium, Ihrem Hintergrund und Ihrem Startzeitplan.",
+      "invalidAmounts": "Geben Sie gültige, nicht negative Beträge mit bis zu zwei Dezimalstellen, einen dreistelligen Währungscode (falls angegeben) und eine positive ganze Anzahl von Filialen ein."
     },
     "messages": {
       "success": "Franchise-Bewerbung erhalten.",
-      "submitFailed": "Franchise-Bewerbung konnte nicht eingereicht werden."
+      "submitFailed": "Franchise-Bewerbung konnte nicht eingereicht werden.",
+      "identityBlocked": "Schließen Sie die Identitätsprüfung ab, bevor Sie eine Franchise-Bewerbung einreichen.",
+      "verifyIdentity": "Identitätsprüfung abschließen",
+      "loading": "Ihr Konto wird geladen…",
+      "unknownOutcome": "Wir konnten nicht bestätigen, ob die Bewerbung erstellt wurde. Prüfen Sie Ihren Status, bevor Sie sie erneut absenden."
     },
     "heroCardsFallback": [
       "Territoriumsorientierte Prüfung",
       "Kapitalbereitschaft",
       "Start-Checkliste"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Anmelden, um sich zu bewerben",
+      "body": "Franchise-Bewerbungen sind mit Ihrem OxSteed-Konto verknüpft, sodass Sie die Prüfung und jeden folgenden Schritt über Ihre Statusseite verfolgen können. Melden Sie sich an, um Ihre Bewerbung zu beginnen, oder erstellen Sie ein Konto, falls Sie noch keines haben.",
+      "cta": {
+        "signIn": "Anmelden",
+        "createAccount": "Konto erstellen"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {

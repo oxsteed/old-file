@@ -14284,7 +14284,24 @@
         "no": "No, ho bisogno di aiuto per sceglierne uno"
       },
       "packageHelper": "Non sa quale pacchetto scegliere? Seleziona quello che sembra più vicino e confermeremo la scelta giusta durante la chiamata di avvio. Tutti i pacchetti includono una chiamata di avvio di 30 minuti.",
-      "servicesPanelHeading": "Ecco cosa possiamo aiutarla a configurare"
+      "servicesPanelHeading": "Ecco cosa possiamo aiutarla a configurare",
+      "addressedTo": "La tua richiesta va direttamente a {{name}}. La esaminerà e risponderà dalla sua dashboard.",
+      "addressedUnavailable": "Il consulente che hai selezionato non è disponibile al momento. La tua richiesta andrà invece al nostro team.",
+      "browseConsultants": {
+        "title": "Trova un consulente",
+        "subtitle": "Esplora i consulenti approvati e apri il loro profilo pubblico, oppure inizia la tua richiesta con uno di loro.",
+        "viewProfile": "Visualizza profilo",
+        "startWith": "Inizia con {{name}}",
+        "minimumPrice": "Da {{amount}}",
+        "notAccepting": "Non accetta nuove richieste"
+      },
+      "redesign": {
+        "stepOf": "Passaggio {{step}} di {{total}}",
+        "loadingConsultant": "Verifica della disponibilità del consulente…",
+        "retry": "Riprova",
+        "loadingConsultants": "Caricamento dei consulenti…",
+        "noConsultants": "Al momento non ci sono consulenti approvati elencati. Puoi comunque inviare la tua richiesta."
+      }
     },
     "email": "Email",
     "firstName": "Nome",
@@ -24483,7 +24500,11 @@
       "timeline": "Tempistica target"
     },
     "labels": {
-      "territoryAndState": "Regione / stato"
+      "territoryAndState": "Regione / stato",
+      "capitalCurrency": "Valuta del capitale",
+      "capitalCurrencyHint": "Usa la valuta del tuo capitale. Lascia vuoto per usare la valuta predefinita del programma di franchise.",
+      "availableCapital": "Capitale disponibile",
+      "liquidCapital": "Capitale liquido"
     },
     "leadSources": [
       "Piattaforma OxSteed",
@@ -24510,17 +24531,30 @@
     },
     "validation": {
       "missingRequired": "Nome, cognome, e-mail e paese sono obbligatori.",
-      "missingContext": "Ci parli del tuo territorio, del tuo background e della tempistica di lancio."
+      "missingContext": "Ci parli del tuo territorio, del tuo background e della tempistica di lancio.",
+      "invalidAmounts": "Inserisci importi validi non negativi con un massimo di due decimali, un codice valuta di tre lettere (se fornito) e un numero intero positivo di punti vendita."
     },
     "messages": {
       "success": "Domanda di franchise ricevuta.",
-      "submitFailed": "Impossibile inviare la domanda di franchise."
+      "submitFailed": "Impossibile inviare la domanda di franchise.",
+      "identityBlocked": "Completa la verifica dell'identità prima di presentare una domanda di franchise.",
+      "verifyIdentity": "Completa la verifica dell'identità",
+      "loading": "Caricamento del tuo account…",
+      "unknownOutcome": "Non è stato possibile confermare se la domanda è stata creata. Controlla il tuo stato prima di inviarla di nuovo."
     },
     "heroCardsFallback": [
       "Revisione incentrata sul territorio",
       "Prontezza del capitale",
       "Lista di controllo del lancio"
-    ]
+    ],
+    "signInRequired": {
+      "title": "Accedi per candidarti",
+      "body": "Le domande di franchise sono collegate al tuo account OxSteed, così puoi seguire la revisione e ogni fase successiva dalla pagina di stato. Accedi per iniziare la tua domanda, oppure crea un account se non ne hai ancora uno.",
+      "cta": {
+        "signIn": "Accedi",
+        "createAccount": "Crea un account"
+      }
+    }
   },
   "franchiseTerritoryPage": {
     "trainingLabels": {
