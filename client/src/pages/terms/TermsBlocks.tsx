@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TermsBlock, TextSeg } from './termsTypes';
@@ -65,7 +65,7 @@ export function TermsBlocks({
                 key={i}
                 className={
                   b.sub
-                    ? 'mb-3'
+                    ? 'legal-policy-subheading mb-3'
                     : 'text-lg font-bold text-fg-orange-muted mb-3'
                 }
               >
@@ -82,7 +82,7 @@ export function TermsBlocks({
               </h3>
             );
           case 'p':
-            return <span key={i}>{renderParagraph(b)}</span>;
+            return <Fragment key={i}>{renderParagraph(b)}</Fragment>;
           case 'ul':
             return (
               <ul
@@ -112,7 +112,7 @@ export function TermsBlocks({
               <> {b.text}</>
             );
             return (
-              <p key={i} className={wrap}>
+              <p key={i} className={`legal-policy-note ${wrap}`}>
                 <strong>{b.strong}</strong>
                 {body}
               </p>
@@ -122,7 +122,7 @@ export function TermsBlocks({
             return (
               <div
                 key={i}
-                className="border border-line-gray-700 rounded-xl p-4"
+                className="legal-policy-tier border border-line-gray-700 rounded-xl p-4"
               >
                 <h3 className="font-bold text-fg-white mb-1">{b.title}</h3>
                 {b.paragraphs.map((para, j) => {
@@ -165,7 +165,7 @@ export function TermsBlocks({
             return (
               <p
                 key={i}
-                className="text-xs bg-yellow-500/12 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
+                className="legal-policy-note text-xs bg-yellow-500/12 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
               >
                 <strong>{b.strong}</strong> {b.text}
               </p>
