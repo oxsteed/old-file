@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { createMediaAppeal, getModerationStatus } from '../../api/media';
 
@@ -11,16 +11,22 @@ export default function MediaModerationPanel({ postId, onUnavailable }) {
   const [reason, setReason] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [retry, setRetry] = useState(0);
+  const lock = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
+    setModeration(null); setError(''); setLoading(true);
     getModerationStatus(postId)
       .then((data) => { if (!cancelled) setModeration(data?.moderation || null); })
-      .catch(() => { if (!cancelled) onUnavailable?.(); });
+      .catch(err => { if (!cancelled) { if (err?.response?.status === 404) onUnavailable?.(); else setError(t('common.errorLoading')); } })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [postId, onUnavailable]);
+  }, [postId, onUnavailable, retry, t]);
 
-  if (!moderation) return null;
+  if (loading) return <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}><div className="skeleton-line" /><div className="skeleton-line" /></div>;
+  if (!moderation) return error ? <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(v => v + 1)}>{t('common.retry')}</button></div> : null;
   const appeal = moderation.appeal;
   const canAppeal = ['report_hold', 'admin_removed'].includes(moderation.moderation_state)
     && !(appeal && ['open', 'under_review'].includes(appeal.status));
@@ -28,15 +34,17 @@ export default function MediaModerationPanel({ postId, onUnavailable }) {
   const submit = async (event) => {
     event.preventDefault();
     if (reason.trim().length < 3) { setError(t('media.moderation.reasonRequired')); return; }
-    setSending(true); setError('');
+    if (lock.current) return;
+    lock.current = true; setSending(true); setError('');
     try {
       const data = await createMediaAppeal(postId, reason.trim());
-      setModeration((m) => ({ ...m, appeal: data?.appeal || { status: 'open' } }));
+      if (!data?.appeal) { setError(t('media.moderation.appealFailed')); return; }
+      setModeration((m) => ({ ...m, appeal: data.appeal }));
       setReason('');
     } catch (err) {
       setError(err?.response?.data?.code === 'media_appeal_exists' ? t('media.moderation.appealExists') : t('media.moderation.appealFailed'));
     } finally {
-      setSending(false);
+      lock.current = false; setSending(false);
     }
   };
 

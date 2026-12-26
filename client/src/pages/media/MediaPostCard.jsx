@@ -24,6 +24,7 @@ function formatCount(n) {
 
 function timeAgo(date, language) {
   const s = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
+  if (!date || !Number.isFinite(s)) return '';
   const formatter = new Intl.RelativeTimeFormat(language || 'en', { numeric: 'always' });
   if (s < 60) return formatter.format(-s, 'second');
   if (s < 3600) return formatter.format(-Math.floor(s / 60), 'minute');
@@ -97,6 +98,9 @@ export default function MediaPostCard({
   const [repostCount, setRepostCount] = useState(post.repost_count);
   const [replyCount, setReplyCount] = useState(post.reply_count);
   const [viewCount, setViewCount] = useState(post.view_count);
+  const actionLock = useRef(false);
+  const boostLock = useRef(false);
+  const reportLock = useRef(false);
   const [actionPending, setActionPending] = useState('');
   const [actionMessage, setActionMessage] = useState('');
   const [reportReason, setReportReason] = useState('spam');
@@ -122,7 +126,7 @@ export default function MediaPostCard({
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setBoostOpen(false);
+      if (event.key === 'Escape' && !boostLock.current) setBoostOpen(false);
       trapMediaDialogFocus(event, boostDialogRef.current);
     };
     document.addEventListener('keydown', closeOnEscape);
@@ -167,7 +171,8 @@ export default function MediaPostCard({
   const handleLike = async (e) => {
     e.preventDefault();
     if (!ensureAuth()) return;
-    if (actionPending) return;
+    if (actionLock.current) return;
+    actionLock.current = true;
     setActionPending('like'); setActionMessage('');
     try {
       const r = await toggleLike(post.id);
@@ -180,13 +185,14 @@ export default function MediaPostCard({
       onUpdate?.(current => ({ ...current, liked: nextLiked, like_count: nextLikeCount }));
     } catch (err) {
       setActionMessage(err.response?.data?.error || t('media.post.actionError'));
-    } finally { setActionPending(''); }
+    } finally { actionLock.current = false; setActionPending(''); }
   };
 
   const handleBookmark = async (e) => {
     e.preventDefault();
     if (!ensureAuth()) return;
-    if (actionPending) return;
+    if (actionLock.current) return;
+    actionLock.current = true;
     setActionPending('bookmark'); setActionMessage('');
     try {
       const r = await toggleBookmark(post.id);
@@ -200,13 +206,14 @@ export default function MediaPostCard({
       onUpdate?.(current => ({ ...current, bookmarked: nextBookmarked, bookmark_count: nextBookmarkCount }));
     } catch (err) {
       setActionMessage(err.response?.data?.error || t('media.post.actionError'));
-    } finally { setActionPending(''); }
+    } finally { actionLock.current = false; setActionPending(''); }
   };
 
   const handleRepost = async (e) => {
     e.preventDefault();
     if (!ensureAuth()) return;
-    if (actionPending) return;
+    if (actionLock.current) return;
+    actionLock.current = true;
     setActionPending('repost'); setActionMessage('');
     try {
       const r = await toggleRepost(post.id);
@@ -219,12 +226,13 @@ export default function MediaPostCard({
       onUpdate?.(current => ({ ...current, reposted: nextReposted, repost_count: nextRepostCount }));
     } catch (err) {
       setActionMessage(err.response?.data?.error || t('media.post.actionError'));
-    } finally { setActionPending(''); }
+    } finally { actionLock.current = false; setActionPending(''); }
   };
 
   const handleShare = async (e) => {
     e.preventDefault();
-    if (actionPending) return;
+    if (actionLock.current) return;
+    actionLock.current = true;
     const url = `${window.location.origin}/media/post/${post.id}`;
     setActionPending('share'); setActionMessage('');
     try {
@@ -246,12 +254,13 @@ export default function MediaPostCard({
       }
     } catch (err) {
       if (err?.name !== 'AbortError') setActionMessage(err.response?.data?.error || t('media.post.actionError'));
-    } finally { setActionPending(''); }
+    } finally { actionLock.current = false; setActionPending(''); }
   };
 
   const handleReport = async () => {
     if (!ensureAuth()) return;
-    setReporting(true);
+    if (reportLock.current) return;
+    reportLock.current = true; setReporting(true);
     setReportMessage('');
     try {
       await flagPost(post.id, { reason: reportReason });
@@ -259,15 +268,15 @@ export default function MediaPostCard({
     } catch (err) {
       setReportMessage(err.response?.data?.error || t('media.post.reportError'));
     } finally {
-      setReporting(false);
+      reportLock.current = false; setReporting(false);
     }
   };
 
   const handleBoost = async (event) => {
     event.preventDefault();
-    if (boosting || boostComplete) return;
+    if (boostLock.current || boostComplete) return;
     if (!ensureAuth()) return;
-    setBoosting(true); setBoostMessage('');
+    boostLock.current = true; setBoosting(true); setBoostMessage('');
     try {
       const amountCents = parseCreditMajorAmount(boostAmount, boostCurrency);
       if (amountCents === null) { setBoostMessage(t('media.creator.invalidAmount')); return; }
@@ -280,7 +289,7 @@ export default function MediaPostCard({
       setBoostMessage(t('media.post.boostSent'));
     } catch (err) {
       setBoostMessage(err.response?.data?.error || t('media.post.boostError'));
-    } finally { setBoosting(false); }
+    } finally { boostLock.current = false; setBoosting(false); }
   };
 
   return (
@@ -451,9 +460,9 @@ export default function MediaPostCard({
         </div>
         {actionMessage && <p className="media-action-status" role="status" aria-live="polite">{actionMessage}</p>}
       </div>
-      {boostOpen && <div className="media-verification-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setBoostOpen(false); }}>
+      {boostOpen && <div className="media-verification-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !boostLock.current) setBoostOpen(false); }}>
         <form ref={boostDialogRef} className="media-verification-form" onSubmit={handleBoost} role="dialog" aria-modal="true" aria-labelledby={`media-boost-title-${post.id}`} data-track="ui.2db63f7c96.10">
-          <button type="button" className="media-dialog-close" onClick={() => setBoostOpen(false)} aria-label={t('media.shell.close')} data-track="ui.2db63f7c96.11"><span aria-hidden="true">×</span></button>
+          <button type="button" className="media-dialog-close" disabled={boosting} onClick={() => setBoostOpen(false)} aria-label={t('media.shell.close')} data-track="ui.2db63f7c96.11"><span aria-hidden="true">×</span></button>
           <h2 id={`media-boost-title-${post.id}`}>{t('media.post.boost')}</h2>
           {boostMessage && <p role="status">{boostMessage}</p>}
           <>

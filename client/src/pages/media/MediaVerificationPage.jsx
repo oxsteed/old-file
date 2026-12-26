@@ -29,6 +29,8 @@ export default function MediaVerificationPage() {
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const lock = useRef(false);
+  const generation = useRef(0);
   const verificationTriggerRef = useRef(null);
   const verificationDialogRef = useRef(null);
 
@@ -41,15 +43,16 @@ export default function MediaVerificationPage() {
   const identityVerified = data?.publishers?.find((publisher) => publisher.actor_type === 'user')?.verified === true;
 
   const load = () => {
-    setLoading(true);
+    const request = ++generation.current;
+    setData(null); setLoading(true);
     setLoadError('');
     getMediaVerification()
-      .then(setData)
-      .catch((err) => setLoadError(err.response?.data?.error || t('media.verification.loadError')))
-      .finally(() => setLoading(false));
+      .then(next => { if (request === generation.current) setData(next); })
+      .catch((err) => { if (request === generation.current) setLoadError(err.response?.data?.error || t('media.verification.loadError')); })
+      .finally(() => { if (request === generation.current) setLoading(false); });
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); return () => { generation.current += 1; }; }, [user?.id]);
 
   useEffect(() => {
     if (!formEntity) return undefined;
@@ -58,7 +61,7 @@ export default function MediaVerificationPage() {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setFormEntity(null);
+      if (event.key === 'Escape' && !lock.current) setFormEntity(null);
       trapMediaDialogFocus(event, verificationDialogRef.current);
     };
     document.addEventListener('keydown', closeOnEscape);
@@ -86,7 +89,8 @@ export default function MediaVerificationPage() {
 
   const submit = async (event) => {
     event.preventDefault();
-    if (!formEntity) return;
+    if (!formEntity || lock.current) return;
+    lock.current = true;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -101,7 +105,7 @@ export default function MediaVerificationPage() {
     } catch (err) {
       setSubmitError(err.response?.data?.error || t('media.verification.requestError'));
     } finally {
-      setSubmitting(false);
+      lock.current = false; setSubmitting(false);
     }
   };
 
@@ -128,7 +132,7 @@ export default function MediaVerificationPage() {
               <p>{t('media.verification.helperDescription')}</p>
               <span className={`media-verification-status ${identityVerified ? 'approved' : ''}`}>
                 {identityVerified ? <CheckCircle2 size={15} aria-hidden="true" /> : null}
-                {t(`media.verification.status.${identityVerified ? 'approved' : data.helper?.didit_status || 'pending'}`, { defaultValue: data.helper?.didit_status || 'pending' })}
+                {t(`media.verification.status.${identityVerified ? 'approved' : data.helper?.didit_status || 'unavailable'}`, { defaultValue: data.helper?.didit_status || 'unavailable' })}
               </span>
             </div>
             {!identityVerified && <Link className="media-primary-button" to={diditHref}>{t('media.verification.verifyIdentity')}</Link>}
@@ -162,14 +166,14 @@ export default function MediaVerificationPage() {
       )}
 
       {formEntity && (
-        <div className="media-verification-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setFormEntity(null); }}>
+        <div className="media-verification-dialog" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !lock.current) setFormEntity(null); }}>
           <form ref={verificationDialogRef} className="media-verification-form" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="media-verification-form-title">
             <h2 id="media-verification-form-title">{t('media.verification.requestTitle')}</h2>
             <p>{t('media.verification.requestDescription', { name: formEntity.business_name || formEntity.display_name })}</p>
             <label htmlFor="media-verification-notes">{t('media.verification.notesLabel')}</label>
             <textarea id="media-verification-notes" value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={4000} rows={5} placeholder={t('media.verification.notesPlaceholder')} />
             {submitError && <p className="media-verification-form-error" role="alert">{submitError}</p>}
-            <div className="media-verification-form-actions"><button type="button" className="media-secondary-button" onClick={() => setFormEntity(null)}>{t('media.shell.close')}</button><button type="submit" className="media-primary-button" disabled={submitting}>{submitting ? t('media.verification.submitting') : t('media.verification.submit')}</button></div>
+            <div className="media-verification-form-actions"><button type="button" className="media-secondary-button" disabled={submitting} onClick={() => setFormEntity(null)}>{t('media.shell.close')}</button><button type="submit" className="media-primary-button" disabled={submitting}>{submitting ? t('media.verification.submitting') : t('media.verification.submit')}</button></div>
           </form>
         </div>
       )}

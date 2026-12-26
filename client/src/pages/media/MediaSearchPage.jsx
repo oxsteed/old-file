@@ -64,8 +64,8 @@ export default function MediaSearchPage() {
         />
         <button type="submit" data-track="ui.1de06bd3a2.2">{t('media.search.submit')}</button>
       </form>
-      {loading && <p role="status">{t('media.search.loading')}</p>}
-      {error && <p className="media-error" role="alert">{error}</p>}
+      {loading && <div className="media-skeleton" role="status" aria-label={t('media.search.loading')}><div className="skeleton-line" /><div className="skeleton-line" /></div>}
+      {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => runSearch(requestedQuery)}>{t('common.retry')}</button></div>}
       {searched && (
         <div className="media-search-results">
           {accounts.length > 0 && (
@@ -83,7 +83,7 @@ export default function MediaSearchPage() {
           )}
           {results.length > 0 && <h2>{t('media.search.posts')}</h2>}
           {results.map(post => <MediaPostCard key={post.id} post={post} />)}
-          {!results.length && !accounts.length && <p>{t('media.search.empty')}</p>}
+          {!results.length && !accounts.length && <p className="media-empty">{t('media.search.empty')}</p>}
         </div>
       )}
     </div>

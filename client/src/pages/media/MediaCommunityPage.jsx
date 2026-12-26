@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Users } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -17,27 +17,37 @@ export default function MediaCommunityPage() {
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState(false);
 
+  const generation = useRef(0);
+  const membershipLock = useRef(false);
+  const [membershipError, setMembershipError] = useState('');
   const load = useCallback(async () => {
+    const request = ++generation.current;
     setLoading(true);
+    setData(null); setError(null); setMembershipError('');
     try {
-      setData(await getCommunity(slug));
+      const next = await getCommunity(slug);
+      if (request !== generation.current) return;
+      setData(next);
       setError(null);
     } catch (err) {
-      setError(err.response?.data?.error || t('media.spaces.loadError'));
+      if (request === generation.current) setError(err.response?.data?.error || t('media.spaces.loadError'));
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
-  }, [slug, t]);
+  }, [slug, t, user?.id]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { generation.current += 1; }; }, [load]);
 
   const toggleMembership = async () => {
-    if (!data?.community || !user) return;
+    if (!data?.community || !user || membershipLock.current) return;
+    membershipLock.current = true; setMembershipError('');
+    const request = generation.current;
     setSaving(true);
     try {
       const result = data.community.joined
         ? await leaveCommunity(data.community.id)
         : await joinCommunity(data.community.id);
+      if (request !== generation.current) return;
       setData((current) => ({
         ...current,
         community: {
@@ -47,9 +57,9 @@ export default function MediaCommunityPage() {
         },
       }));
     } catch (err) {
-      setError(err.response?.data?.error || t('media.spaces.membershipError'));
+      if (request === generation.current) setMembershipError(err.response?.data?.error || t('media.spaces.membershipError'));
     } finally {
-      setSaving(false);
+      membershipLock.current = false; setSaving(false);
     }
   };
 
@@ -72,7 +82,7 @@ export default function MediaCommunityPage() {
           </div>
         </div>
         {user ? (
-          <button type="button" className="media-text-button" onClick={toggleMembership} disabled={saving} data-track="ui.5a48e55b16.2">
+          <button type="button" className={community.joined ? 'media-secondary-button' : 'media-primary-button'} aria-pressed={Boolean(community.joined)} onClick={toggleMembership} disabled={saving} data-track="ui.5a48e55b16.2">
             {community.joined ? t('media.spaces.leave') : t('media.spaces.join')}
           </button>
         ) : (
@@ -81,6 +91,7 @@ export default function MediaCommunityPage() {
           </button>
         )}
       </header>
+      {membershipError && <p className="media-error" role="alert">{membershipError}</p>}
       <div className="media-community-posts">
         {posts?.length ? posts.map((post) => <MediaPostCard key={post.id} post={post} />) : (
           <div className="media-empty-state"><h2>{t('media.spaces.emptyHeading')}</h2><p>{t('media.spaces.emptyDescription')}</p></div>
