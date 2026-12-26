@@ -58154,5 +58154,54 @@
     "helper_travel_conflict": "Questo orario non lascia all'aiutante tempo sufficiente per lo spostamento. Scegli un'altra fascia oraria.",
     "buffer": "Tempo di intervallo tra un appuntamento e l'altro (minuti, 0–240)",
     "helper_unavailable": "Questo aiutante non è disponibile a quell'orario. Scegli un'altra fascia oraria."
+  },
+  "pro": {
+    "billingBody": "Pro è solo su invito. Gli aiutanti invitati vedono il prezzo esatto prima di abbonarsi. Il piano si rinnova finché non lo annulli e le ricevute sono disponibili nella pagina del tuo abbonamento.",
+    "billingBody2": "Puoi passare dalla fatturazione mensile a quella annuale nella pagina di aggiornamento.",
+    "billingTitle": "Come funziona la fatturazione",
+    "billingToggle": "Periodo di fatturazione",
+    "cancelBody": "Sì. Gestisci o annulla il tuo abbonamento da Impostazioni, nella sezione del tuo abbonamento. Mantieni Pro fino alla fine del periodo già pagato.",
+    "cancelBody2": "Se ti eri abbonato in precedenza e hai annullato, puoi iscriverti di nuovo dalla pagina di aggiornamento quando il checkout sarà aperto.",
+    "cancelTitle": "Posso annullare?",
+    "comingSoon": "Il checkout di Pro sarà disponibile a breve. Durante il lancio, le azioni di fatturazione sono solo a scopo informativo.",
+    "featuresTitle": "Tutto ciò che include Pro",
+    "lead": "Pro è il piano per gli aiutanti che si guadagnano da vivere su OxSteed: verificati, visibili e primi in fila per il lavoro.",
+    "metaDesc": "OxSteed Pro per gli aiutanti: badge verificato, posizionamento prioritario, offerte su qualsiasi lavoro e altro ancora.",
+    "metaTitle": "OxSteed Pro per gli aiutanti | OxSteed",
+    "monthlyNote": "Fatturazione mensile. Passa all'annuale per risparmiare.",
+    "pricingTitle": "Prezzi",
+    "title": "OxSteed Pro",
+    "upgradeCta": "Confronta i piani",
+    "whoBody": "Pro è per gli aiutanti che vogliono più lavoro da OxSteed: il badge verificato, il posizionamento prioritario nei risultati di ricerca e le offerte su qualsiasi lavoro.",
+    "whoBody2": "Con Pro, i clienti ottengono anche la Life Dashboard, gli aiutanti salvati e il monitoraggio della manutenzione della casa.",
+    "whoTitle": "Per chi è Pro?",
+    "yearlySavings": "La fatturazione annuale fa risparmiare il {{pct}}%: circa {{monthly}} al mese."
+  },
+  "learnPrograms": {
+    "completed": "Completato",
+    "customer-service-essentials": {
+      "description": "Come assistere bene i clienti, gestire i problemi e ottenere incarichi ripetuti.",
+      "title": "Fondamenti del servizio clienti"
+    },
+    "enroll": "Iscriviti",
+    "enrollFailed": "Impossibile iscriverti. Riprova.",
+    "enrolled": "Iscritto",
+    "exit": "Esci dal programma",
+    "exitConfirm": "Conferma uscita",
+    "exitFailed": "Impossibile uscire dal programma. Riprova.",
+    "exitReasonPlaceholder": "Perché stai lasciando questo programma?",
+    "exited": "Uscito",
+    "helper-foundations": {
+      "description": "Le basi dell'offerta di servizi: sicurezza, comunicazione e lavoro di qualità.",
+      "title": "Fondamenti per aiutanti"
+    },
+    "progress": "{{completed}} di {{total}} guide completate",
+    "reEnroll": "Iscriviti di nuovo",
+    "subtitle": "Iscriviti a un programma per imparare un mestiere passo dopo passo. Completa ogni guida di un programma per terminarlo.",
+    "title": "Programmi per la forza lavoro",
+    "workforce-management": {
+      "description": "Come organizzare team, orari e lavoro di qualità su larga scala.",
+      "title": "Gestione della forza lavoro"
+    }
   }
 }

@@ -58153,5 +58153,54 @@
     "title": "Uwezo wa uhifadhi na safari",
     "travel": "Muda wa safari kabla na baada ya kila miadi (dakika, 0–240)",
     "unlimited": "Acha wazi ikiwa hakuna kikomo cha kila siku. Maombi yanayohifadhi muda yanahesabika kwenye uwezo."
+  },
+  "pro": {
+    "metaTitle": "OxSteed Pro kwa Wasaidizi | OxSteed",
+    "metaDesc": "OxSteed Pro kwa wasaidizi: beji iliyothibitishwa, nafasi ya kipaumbele, zabuni kwa kazi yoyote, na zaidi.",
+    "title": "OxSteed Pro",
+    "lead": "Pro ni mpango wa msaidizi kwa watu wanaopata riziki yao kupitia OxSteed: wamethibitishwa, wanaonekana, na wa kwanza kupata kazi.",
+    "pricingTitle": "Bei",
+    "billingToggle": "Kipindi cha bili",
+    "yearlySavings": "Bili ya kila mwaka huokoa {{pct}}%: takriban {{monthly}} kwa mwezi.",
+    "monthlyNote": "Hutozwa kila mwezi. Badilisha hadi ya kila mwaka ili uokoe.",
+    "comingSoon": "Malipo ya Pro yanakuja hivi karibuni. Vitendo vya bili ni vya taarifa tu wakati wa uzinduzi.",
+    "upgradeCta": "Linganisha mipango",
+    "featuresTitle": "Kila kitu kilichomo Pro",
+    "whoTitle": "Pro ni ya nani?",
+    "whoBody": "Pro ni kwa wasaidizi wanaotaka kazi zaidi kutoka OxSteed: beji iliyothibitishwa, nafasi ya kipaumbele kwenye utafutaji, na zabuni kwa kazi yoyote.",
+    "whoBody2": "Wateja pia hupata Dashibodi ya Maisha, wasaidizi waliohifadhiwa, na ufuatiliaji wa matengenezo ya nyumba kwa kutumia Pro.",
+    "billingTitle": "Jinsi bili inavyofanya kazi",
+    "billingBody": "Pro ni kwa mwaliko tu. Wasaidizi walioalikwa huona bei halisi kabla ya kujisajili. Mpango wako hujihuisha hadi ughairi, na risiti zinapatikana kwenye ukurasa wako wa usajili.",
+    "billingBody2": "Unaweza kubadilisha kati ya bili ya kila mwezi na ya kila mwaka kwenye ukurasa wa uboreshaji.",
+    "cancelTitle": "Je, ninaweza kughairi?",
+    "cancelBody": "Ndiyo. Dhibiti au ghairi usajili wako kupitia Mipangilio, chini ya usajili wako. Unabaki na Pro hadi mwisho wa kipindi ulicholipia.",
+    "cancelBody2": "Ikiwa ulijisajili awali na kughairi, unaweza kujiunga tena kutoka ukurasa wa uboreshaji malipo yatakapofunguliwa."
+  },
+  "learnPrograms": {
+    "completed": "Imekamilika",
+    "customer-service-essentials": {
+      "description": "Jinsi ya kuwahudumia wateja vizuri, kushughulikia matatizo, na kupata kazi za kurudiwa.",
+      "title": "Misingi ya huduma kwa wateja"
+    },
+    "enroll": "Jisajili",
+    "enrollFailed": "Imeshindwa kujisajili. Tafadhali jaribu tena.",
+    "enrolled": "Umejisajili",
+    "exited": "Umetoka",
+    "reEnroll": "Jisajili tena",
+    "exit": "Toka kwenye programu",
+    "exitReasonPlaceholder": "Kwa nini unaondoka kwenye programu hii?",
+    "exitConfirm": "Thibitisha kutoka",
+    "exitFailed": "Imeshindwa kutoka kwenye programu. Tafadhali jaribu tena.",
+    "helper-foundations": {
+      "description": "Misingi ya kutoa huduma: usalama, mawasiliano, na kufanya kazi bora.",
+      "title": "Misingi ya msaidizi"
+    },
+    "progress": "Miongozo {{completed}} kati ya {{total}} imekamilika",
+    "subtitle": "Jisajili kwenye programu ili kujifunza ufundi hatua kwa hatua. Maliza kila mwongozo katika programu ili kuikamilisha.",
+    "title": "Programu za wafanyakazi",
+    "workforce-management": {
+      "description": "Jinsi ya kupanga timu, ratiba, na kazi bora kwa kiwango kikubwa.",
+      "title": "Usimamizi wa wafanyakazi"
+    }
   }
 }

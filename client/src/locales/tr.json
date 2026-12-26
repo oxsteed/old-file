@@ -58179,5 +58179,54 @@
     "title": "Rezervasyon kapasitesi ve seyahat",
     "travel": "Her randevudan önce ve sonra seyahat aralığı (dakika, 0–240)",
     "unlimited": "Günlük limit olmaması için boş bırakın. Süre ayıran talepler kapasiteye dahil edilir."
+  },
+  "pro": {
+    "metaTitle": "Yardımcılar için OxSteed Pro | OxSteed",
+    "metaDesc": "Yardımcılar için OxSteed Pro: doğrulanmış rozet, öncelikli sıralama, her işe teklif verme ve daha fazlası.",
+    "title": "OxSteed Pro",
+    "lead": "Pro, geçimini OxSteed'de sağlayan kişiler için yardımcı planıdır: doğrulanmış, görünür ve işlerde ilk sırada.",
+    "pricingTitle": "Fiyatlandırma",
+    "billingToggle": "Faturalandırma dönemi",
+    "yearlySavings": "Yıllık faturalandırma %{{pct}} tasarruf sağlar: ayda yaklaşık {{monthly}}.",
+    "monthlyNote": "Aylık faturalandırılır. Tasarruf için yıllığa geçin.",
+    "comingSoon": "Pro ödeme sayfası yakında geliyor. Başlangıç döneminde faturalandırma işlemleri yalnızca bilgilendirme amaçlıdır.",
+    "upgradeCta": "Planları karşılaştırın",
+    "featuresTitle": "Pro'daki her şey",
+    "whoTitle": "Pro kimler için?",
+    "whoBody": "Pro, OxSteed'den daha fazla iş isteyen yardımcılar içindir: doğrulanmış rozet, öncelikli arama sıralaması ve her işe teklif verme.",
+    "whoBody2": "Müşteriler de Pro ile Yaşam Paneli'ni, kaydedilmiş yardımcıları ve ev bakımı takibini elde eder.",
+    "billingTitle": "Faturalandırma nasıl çalışır",
+    "billingBody": "Pro yalnızca davetle katılıma açıktır. Davet edilen yardımcılar abone olmadan önce tam fiyatı görür. Planınız siz iptal edene kadar yenilenir ve makbuzlara abonelik sayfanızdan ulaşabilirsiniz.",
+    "billingBody2": "Yükseltme sayfasından aylık ve yıllık faturalandırma arasında geçiş yapabilirsiniz.",
+    "cancelTitle": "İptal edebilir miyim?",
+    "cancelBody": "Evet. Aboneliğinizi Ayarlar'dan, aboneliğiniz bölümünden yönetin veya iptal edin. Ödediğiniz dönemin sonuna kadar Pro'yu kullanmaya devam edersiniz.",
+    "cancelBody2": "Daha önce abone olup iptal ettiyseniz, ödeme açıldığında yükseltme sayfasından yeniden katılabilirsiniz."
+  },
+  "learnPrograms": {
+    "completed": "Tamamlandı",
+    "customer-service-essentials": {
+      "description": "Müşterilere iyi hizmet vermenin, sorunları çözmenin ve tekrar iş kazanmanın yolları.",
+      "title": "Müşteri hizmetlerinin temelleri"
+    },
+    "enroll": "Kaydolun",
+    "enrollFailed": "Kaydedilemedi. Lütfen tekrar deneyin.",
+    "enrolled": "Kaydedildi",
+    "exited": "Çıkış yapıldı",
+    "reEnroll": "Yeniden kaydolun",
+    "exit": "Programdan çıkın",
+    "exitReasonPlaceholder": "Bu programdan neden ayrılıyorsunuz?",
+    "exitConfirm": "Çıkışı onaylayın",
+    "exitFailed": "Programdan çıkılamadı. Lütfen tekrar deneyin.",
+    "helper-foundations": {
+      "description": "Hizmet sunmanın temelleri: güvenlik, iletişim ve harika işler çıkarmak.",
+      "title": "Yardımcı temelleri"
+    },
+    "progress": "{{total}} kılavuzdan {{completed}} tanesi tamamlandı",
+    "subtitle": "Bir mesleği adım adım öğrenmek için bir programa kaydolun. Bir programı tamamlamak için içindeki her kılavuzu bitirin.",
+    "title": "İş gücü programları",
+    "workforce-management": {
+      "description": "Ekipleri, programları ve kaliteli işi büyük ölçekte organize etmenin yolları.",
+      "title": "İş gücü yönetimi"
+    }
   }
 }

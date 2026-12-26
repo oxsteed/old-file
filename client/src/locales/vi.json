@@ -58154,5 +58154,54 @@
     "title": "Sức chứa đặt lịch và di chuyển",
     "travel": "Khoảng thời gian di chuyển trước và sau mỗi cuộc hẹn (phút, 0–240)",
     "unlimited": "Để trống nếu không muốn giới hạn hàng ngày. Các yêu cầu giữ thời gian sẽ tính vào sức chứa."
+  },
+  "pro": {
+    "billingBody": "Pro chỉ dành cho người được mời. Người trợ giúp được mời sẽ thấy giá chính xác trước khi đăng ký. Gói của bạn tự gia hạn cho đến khi bạn hủy, và hóa đơn có sẵn trên trang đăng ký của bạn.",
+    "billingBody2": "Bạn có thể chuyển đổi giữa thanh toán hàng tháng và hàng năm trên trang nâng cấp.",
+    "billingTitle": "Thanh toán hoạt động như thế nào",
+    "billingToggle": "Kỳ thanh toán",
+    "cancelBody": "Có. Quản lý hoặc hủy gói đăng ký của bạn từ Cài đặt, trong mục đăng ký của bạn. Bạn giữ Pro đến hết kỳ đã thanh toán.",
+    "cancelBody2": "Nếu bạn đã đăng ký trước đây và đã hủy, bạn có thể tham gia lại từ trang nâng cấp khi thanh toán mở.",
+    "cancelTitle": "Tôi có thể hủy không?",
+    "comingSoon": "Thanh toán Pro sắp ra mắt. Các thao tác thanh toán chỉ mang tính thông tin trong giai đoạn ra mắt.",
+    "featuresTitle": "Tất cả trong Pro",
+    "lead": "Pro là gói dành cho người trợ giúp kiếm sống trên OxSteed: đã xác minh, nổi bật và được ưu tiên hàng đầu cho công việc.",
+    "metaDesc": "OxSteed Pro cho người trợ giúp: huy hiệu đã xác minh, vị trí ưu tiên, đặt giá cho bất kỳ công việc nào, và hơn nữa.",
+    "metaTitle": "OxSteed Pro cho Người trợ giúp | OxSteed",
+    "monthlyNote": "Thanh toán hàng tháng. Chuyển sang theo năm để tiết kiệm.",
+    "pricingTitle": "Giá",
+    "title": "OxSteed Pro",
+    "upgradeCta": "So sánh các gói",
+    "whoBody": "Pro dành cho những người trợ giúp muốn có thêm việc từ OxSteed: huy hiệu đã xác minh, vị trí ưu tiên trong tìm kiếm và đặt giá cho bất kỳ công việc nào.",
+    "whoBody2": "Khách hàng cũng nhận được Life Dashboard, người trợ giúp đã lưu và theo dõi bảo trì nhà với Pro.",
+    "whoTitle": "Pro dành cho ai?",
+    "yearlySavings": "Thanh toán theo năm tiết kiệm {{pct}}%: khoảng {{monthly}} mỗi tháng."
+  },
+  "learnPrograms": {
+    "completed": "Đã hoàn thành",
+    "customer-service-essentials": {
+      "description": "Cách phục vụ khách hàng tốt, xử lý vấn đề và giành được công việc lặp lại.",
+      "title": "Kiến thức cơ bản về dịch vụ khách hàng"
+    },
+    "enroll": "Ghi danh",
+    "enrollFailed": "Không thể ghi danh. Vui lòng thử lại.",
+    "enrolled": "Đã ghi danh",
+    "exit": "Rời chương trình",
+    "exitConfirm": "Xác nhận rời",
+    "exitFailed": "Không thể rời chương trình. Vui lòng thử lại.",
+    "exitReasonPlaceholder": "Tại sao bạn rời chương trình này?",
+    "exited": "Đã rời",
+    "helper-foundations": {
+      "description": "Những kiến thức cơ bản về cung cấp dịch vụ: an toàn, giao tiếp và làm việc xuất sắc.",
+      "title": "Nền tảng cho người trợ giúp"
+    },
+    "progress": "Đã hoàn thành {{completed}} trên {{total}} hướng dẫn",
+    "reEnroll": "Ghi danh lại",
+    "subtitle": "Ghi danh vào một chương trình để học một nghề từng bước. Hoàn thành mọi hướng dẫn trong chương trình để hoàn tất.",
+    "title": "Chương trình đào tạo nghề",
+    "workforce-management": {
+      "description": "Cách tổ chức đội nhóm, lịch trình và công việc chất lượng ở quy mô lớn.",
+      "title": "Quản lý nhân lực"
+    }
   }
 }

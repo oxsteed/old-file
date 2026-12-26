@@ -58154,5 +58154,54 @@
     "title": "예약 수용량 및 이동",
     "travel": "각 약속 전후 이동 간격 (분, 0–240)",
     "unlimited": "일일 한도를 두지 않으려면 비워 두세요. 시간을 예약하는 요청은 수용량에 포함됩니다."
+  },
+  "pro": {
+    "metaTitle": "헬퍼를 위한 OxSteed Pro | OxSteed",
+    "metaDesc": "헬퍼를 위한 OxSteed Pro: 인증 배지, 우선 노출, 모든 작업에 입찰 등 다양한 혜택을 제공합니다.",
+    "title": "OxSteed Pro",
+    "lead": "Pro는 OxSteed로 생계를 꾸리는 헬퍼를 위한 요금제입니다. 인증받고, 눈에 잘 띄며, 일감에서 가장 먼저 선택받을 수 있습니다.",
+    "pricingTitle": "요금",
+    "billingToggle": "청구 주기",
+    "yearlySavings": "연간 결제 시 {{pct}}% 절약: 월 약 {{monthly}}입니다.",
+    "monthlyNote": "월별로 청구됩니다. 절약하려면 연간 결제로 전환하세요.",
+    "comingSoon": "Pro 결제가 곧 출시됩니다. 출시 기간 동안 청구 관련 작업은 안내용으로만 제공됩니다.",
+    "upgradeCta": "요금제 비교",
+    "featuresTitle": "Pro의 모든 기능",
+    "whoTitle": "Pro는 누구에게 적합한가요?",
+    "whoBody": "Pro는 OxSteed에서 더 많은 일감을 원하는 헬퍼를 위한 것입니다. 인증 배지, 검색 우선 노출, 모든 작업에 입찰할 수 있는 권한을 제공합니다.",
+    "whoBody2": "고객도 Pro를 통해 라이프 대시보드, 저장한 헬퍼, 집 유지보수 추적 기능을 이용할 수 있습니다.",
+    "billingTitle": "청구 방식",
+    "billingBody": "Pro는 초대 전용입니다. 초대받은 헬퍼는 구독 전에 정확한 가격을 확인할 수 있습니다. 요금제는 취소할 때까지 갱신되며, 영수증은 구독 페이지에서 확인할 수 있습니다.",
+    "billingBody2": "업그레이드 페이지에서 월간 결제와 연간 결제를 전환할 수 있습니다.",
+    "cancelTitle": "취소할 수 있나요?",
+    "cancelBody": "네. 설정의 구독 항목에서 구독을 관리하거나 취소할 수 있습니다. 결제한 기간이 끝날 때까지 Pro를 계속 이용할 수 있습니다.",
+    "cancelBody2": "이전에 구독했다가 취소한 경우, 결제가 열리면 업그레이드 페이지에서 다시 가입할 수 있습니다."
+  },
+  "learnPrograms": {
+    "completed": "완료됨",
+    "customer-service-essentials": {
+      "description": "고객을 잘 응대하고, 문제를 처리하며, 재의뢰를 받는 방법입니다.",
+      "title": "고객 서비스 기초"
+    },
+    "enroll": "등록",
+    "enrollFailed": "등록할 수 없습니다. 다시 시도해 주세요.",
+    "enrolled": "등록됨",
+    "exited": "종료됨",
+    "reEnroll": "재등록",
+    "exit": "프로그램 나가기",
+    "exitReasonPlaceholder": "이 프로그램을 나가는 이유는 무엇인가요?",
+    "exitConfirm": "나가기 확인",
+    "exitFailed": "프로그램을 나갈 수 없습니다. 다시 시도해 주세요.",
+    "helper-foundations": {
+      "description": "서비스 제공의 기본: 안전, 소통, 그리고 훌륭한 작업을 수행하는 방법입니다.",
+      "title": "헬퍼 기초"
+    },
+    "progress": "가이드 {{total}}개 중 {{completed}}개 완료",
+    "subtitle": "프로그램에 등록하여 기술을 단계별로 배우세요. 프로그램의 모든 가이드를 마치면 완료됩니다.",
+    "title": "인력 양성 프로그램",
+    "workforce-management": {
+      "description": "팀, 일정, 고품질 작업을 대규모로 조직하는 방법입니다.",
+      "title": "인력 관리"
+    }
   }
 }

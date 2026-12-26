@@ -58179,5 +58179,54 @@
     "title": "Kapasitas pemesanan dan perjalanan",
     "travel": "Jeda perjalanan sebelum dan sesudah setiap janji temu (menit, 0–240)",
     "unlimited": "Kosongkan untuk tanpa batas harian. Permintaan yang memesan waktu dihitung dalam kapasitas."
+  },
+  "pro": {
+    "billingBody": "Pro hanya untuk undangan. Helper yang diundang melihat harga persis sebelum berlangganan. Paket Anda diperbarui hingga Anda membatalkan, dan kuitansi tersedia dari halaman langganan Anda.",
+    "billingBody2": "Anda dapat beralih antara penagihan bulanan dan tahunan di halaman peningkatan.",
+    "billingTitle": "Cara kerja penagihan",
+    "billingToggle": "Periode penagihan",
+    "cancelBody": "Ya. Kelola atau batalkan langganan Anda dari Pengaturan, di bagian langganan Anda. Anda tetap mendapatkan Pro hingga akhir periode yang telah Anda bayar.",
+    "cancelBody2": "Jika Anda pernah berlangganan sebelumnya dan membatalkannya, Anda dapat bergabung kembali dari halaman peningkatan saat pembayaran dibuka.",
+    "cancelTitle": "Bisakah saya membatalkan?",
+    "comingSoon": "Pembayaran Pro segera hadir. Tindakan penagihan hanya bersifat informatif selama peluncuran.",
+    "featuresTitle": "Semua yang ada di Pro",
+    "lead": "Pro adalah paket helper untuk orang-orang yang mencari nafkah di OxSteed: terverifikasi, terlihat, dan yang pertama antre untuk pekerjaan.",
+    "metaDesc": "OxSteed Pro untuk helper: lencana terverifikasi, penempatan prioritas, penawaran untuk pekerjaan apa pun, dan banyak lagi.",
+    "metaTitle": "OxSteed Pro untuk Helper | OxSteed",
+    "monthlyNote": "Ditagih bulanan. Beralih ke tahunan untuk berhemat.",
+    "pricingTitle": "Harga",
+    "title": "OxSteed Pro",
+    "upgradeCta": "Bandingkan Paket",
+    "whoBody": "Pro adalah untuk helper yang ingin lebih banyak pekerjaan dari OxSteed: lencana terverifikasi, penempatan prioritas di pencarian, dan penawaran untuk pekerjaan apa pun.",
+    "whoBody2": "Pelanggan juga mendapatkan Dasbor Hidup, helper tersimpan, dan pelacakan perawatan rumah dengan Pro.",
+    "whoTitle": "Untuk siapa Pro?",
+    "yearlySavings": "Penagihan tahunan menghemat {{pct}}%: sekitar {{monthly}} per bulan."
+  },
+  "learnPrograms": {
+    "completed": "Selesai",
+    "customer-service-essentials": {
+      "description": "Cara melayani pelanggan dengan baik, menangani masalah, dan mendapatkan pekerjaan berulang.",
+      "title": "Dasar-dasar layanan pelanggan"
+    },
+    "enroll": "Daftar",
+    "enrollFailed": "Tidak dapat mendaftar. Silakan coba lagi.",
+    "enrolled": "Terdaftar",
+    "exit": "Keluar dari program",
+    "exitConfirm": "Konfirmasi keluar",
+    "exitFailed": "Tidak dapat keluar dari program. Silakan coba lagi.",
+    "exitReasonPlaceholder": "Mengapa Anda meninggalkan program ini?",
+    "exited": "Keluar",
+    "helper-foundations": {
+      "description": "Dasar-dasar menawarkan layanan: keselamatan, komunikasi, dan melakukan pekerjaan yang hebat.",
+      "title": "Dasar-dasar helper"
+    },
+    "progress": "{{completed}} dari {{total}} panduan selesai",
+    "reEnroll": "Daftar ulang",
+    "subtitle": "Daftar ke program untuk mempelajari keahlian langkah demi langkah. Selesaikan setiap panduan dalam program untuk menyelesaikannya.",
+    "title": "Program tenaga kerja",
+    "workforce-management": {
+      "description": "Cara mengatur tim, jadwal, dan pekerjaan berkualitas dalam skala besar.",
+      "title": "Manajemen tenaga kerja"
+    }
   }
 }
