@@ -11474,7 +11474,8 @@
       "clearLocation": "Konumu temizle",
       "availToday": "Bugün",
       "availTodayTitle": "Yalnızca bugün uygun yardımcıları göster",
-      "search": "Ara"
+      "search": "Ara",
+      "availTodayShort": "Bugün"
     },
     "skills": {
       "sectionTitle": "Beceriye Göre Göz At",
@@ -11583,7 +11584,45 @@
       "listSkills": "Becerilerinizi listeleyin",
       "postJob": "İş yayınla",
       "postJobInstead": "Bunun yerine iş yayınla"
-    }
+    },
+    "how": {
+      "step1Desc": "İşi tanımlayın, fotoğraf ekleyin ve zamanlamanızı belirleyin. Yayınlamak ücretsizdir.",
+      "step1Title": "İşinizi yayınlayın",
+      "step2Desc": "Birini seçmeden önce puanları, yorum sayılarını, mesafeyi ve fiyatı görün.",
+      "step2Title": "Yerel teklifleri karşılaştırın",
+      "step3Desc": "Adresiniz, rezervasyon yapana kadar gizli kalır. İş bittiğinde ödeyin.",
+      "step3Title": "Güvenle rezervasyon yapın ve ödeyin",
+      "sub": "İlandan tamamlanmaya, üç adımda.",
+      "title": "Nasıl çalışır"
+    },
+    "lanes": {
+      "directCheck1": "Hizmet öncelikli alım: neye ihtiyacınız olduğunu söyleyin, fotoğraf ekleyin",
+      "directCheck2": "Planlanmış çağrılar, teslimatlar, nakliye ve temizlik için en uygun",
+      "directCta": "Teklif iste",
+      "directDesc": "Şirket tarafından yürütülen bir hizmet teklifine mi ihtiyacınız var? OxSteed Direct, talepten makbuza kadar tüm işi üstlenir.",
+      "directEyebrow": "OXSTEED DIRECT",
+      "directHeadline": "Tüm işi biz yürütüyoruz",
+      "directPriceLine": "Minimum $100 · Rezervasyondan önce teklifi inceleyin",
+      "directTitle": "OxSteed Direct",
+      "foodCheck1": "Sipariş vermeden önce kimin açık olduğunu görün",
+      "foodCheck2": "Fiyatlar ve ücretler ödemeden önce gösterilir",
+      "foodCta": "Restoranlara göz at",
+      "foodDesc": "Yakınınızdaki restoranlara ve yemek kamyonlarına göz atın, ardından gel al veya teslimat için sipariş verin.",
+      "foodEyebrow": "YEMEK SİPARİŞİ",
+      "foodHeadline": "Yerel restoranlar, şimdi hazır",
+      "foodNote": "Gel al veya teslimat",
+      "foodTitle": "Yemek sipariş et",
+      "sub": "Yerel restoranlardan yemek veya şirket tarafından yürütülen bir hizmet teklifi.",
+      "title": "OxSteed'in size yardımcı olmasının iki yolu daha"
+    },
+    "popularChips": {
+      "handyman": "Tamirci",
+      "houseCleaning": "Ev temizliği",
+      "lawnCare": "Çim bakımı",
+      "movingHelp": "Taşınma yardımı",
+      "plumbing": "Tesisat"
+    },
+    "popularSearches": "Popüler aramalar"
   },
   "preferredHelper": {
     "preferredTitle": "Bu iş için tercih edilen yardımcısınız.",
@@ -56530,5 +56569,43 @@
     "useQuick": "Hızlı ilanı kullan",
     "whatDoYouNeed": "Ne yaptırmanız gerekiyor?",
     "when": "Ne zaman"
+  },
+  "adminServiceAccountCredentials": {
+    "actionFailed": "Bu işlem başarısız oldu. Tekrar deneyin.",
+    "actions": "İşlemler",
+    "allStatuses": "Tüm Durumlar",
+    "allTypes": "Tüm Türler",
+    "business": "İşletme {{id}}",
+    "confirmRevokeMessage": "Parmak izi {{fingerprint}} olan kimlik bilgisi iptal edilsin mi? Bir işletme API anahtarı hemen çalışmayı durdurur.",
+    "confirmRevokeTitle": "Bu kimlik bilgisi iptal edilsin mi?",
+    "empty": "Bu filtrelerle eşleşen kimlik bilgisi yok.",
+    "expires": "Sona erme",
+    "expiryUnknown": "Bilinmiyor",
+    "fingerprint": "Parmak izi",
+    "issued": "Verilme",
+    "lastUsed": "Son kullanım",
+    "loading": "Kimlik bilgileri yükleniyor…",
+    "neverUsed": "Hiç kullanılmadı",
+    "owner": "Sahip",
+    "revoke": "İptal et",
+    "revokeDone": "Kimlik bilgisi iptal edildi.",
+    "revokeReason": "İptal nedeni",
+    "revokeReasonPlaceholder": "Bu kimlik bilgisi neden iptal ediliyor?",
+    "scope": "Kapsam",
+    "status": "Durum",
+    "statusActive": "Aktif",
+    "statusFilter": "Duruma göre filtrele",
+    "statusRevoked": "İptal Edildi",
+    "subtitle": "Verilmiş tüm hizmet hesabı kimlik bilgileri tek bir yerde. Çalışmasını hemen durdurmak için bir kimlik bilgisini iptal edin.",
+    "title": "Hizmet hesabı kimlik bilgileri",
+    "type": "Tür",
+    "typeFilter": "Türe göre filtrele",
+    "types": {
+      "business_api_key": "İşletme API anahtarı",
+      "device": "Cihaz",
+      "partner": "İş ortağı",
+      "service_account": "Hizmet hesabı",
+      "staff_account": "Personel hesabı"
+    }
   }
 }

@@ -11474,7 +11474,8 @@
       "clearLocation": "Cancella la posizione",
       "availToday": "Oggi",
       "availTodayTitle": "Mostra solo gli aiutante disponibili oggi",
-      "search": "Cerca"
+      "search": "Cerca",
+      "availTodayShort": "Oggi"
     },
     "skills": {
       "sectionTitle": "Sfoglia per competenza",
@@ -11583,7 +11584,45 @@
       "listSkills": "Elenchi le sue competenze",
       "postJob": "Pubblica un lavoro",
       "postJobInstead": "Pubblica invece un lavoro"
-    }
+    },
+    "how": {
+      "step1Desc": "Descrivi il lavoro, aggiungi foto e imposta le tempistiche. La pubblicazione è gratuita.",
+      "step1Title": "Pubblica il tuo lavoro",
+      "step2Desc": "Consulta valutazioni, numero di recensioni, distanza e prezzo prima di scegliere chi incaricare.",
+      "step2Title": "Confronta le offerte locali",
+      "step3Desc": "Il tuo indirizzo resta privato finché non prenoti. Paghi quando il lavoro è completato.",
+      "step3Title": "Prenota e paga in sicurezza",
+      "sub": "Dalla pubblicazione alla conclusione, in tre passaggi.",
+      "title": "Come funziona"
+    },
+    "lanes": {
+      "directCheck1": "Acquisizione incentrata sul servizio: dicci di cosa hai bisogno e aggiungi le foto",
+      "directCheck2": "Ideale per chiamate programmate, consegne, trasporti e pulizie",
+      "directCta": "Richiedi un preventivo",
+      "directDesc": "Hai bisogno di un preventivo per un servizio gestito dall'azienda? OxSteed Direct gestisce l'intero lavoro dalla richiesta alla ricevuta.",
+      "directEyebrow": "OXSTEED DIRECT",
+      "directHeadline": "Gestiamo noi l'intero lavoro",
+      "directPriceLine": "Minimo di $100 · Esamina il preventivo prima di prenotare",
+      "directTitle": "OxSteed Direct",
+      "foodCheck1": "Scopri chi è aperto prima di ordinare",
+      "foodCheck2": "Prezzi e commissioni mostrati prima del pagamento",
+      "foodCta": "Sfoglia i ristoranti",
+      "foodDesc": "Sfoglia i ristoranti e i food truck vicino a te, poi ordina per il ritiro o la consegna.",
+      "foodEyebrow": "ORDINA CIBO",
+      "foodHeadline": "Ristoranti locali, pronti subito",
+      "foodNote": "Ritiro o consegna",
+      "foodTitle": "Ordina cibo",
+      "sub": "Cibo dai ristoranti locali, oppure un preventivo per un servizio gestito dall'azienda.",
+      "title": "Altri due modi in cui OxSteed ti aiuta"
+    },
+    "popularChips": {
+      "handyman": "Tuttofare",
+      "houseCleaning": "Pulizia della casa",
+      "lawnCare": "Cura del prato",
+      "movingHelp": "Aiuto per il trasloco",
+      "plumbing": "Idraulica"
+    },
+    "popularSearches": "Ricerche popolari"
   },
   "preferredHelper": {
     "preferredTitle": "Lei è l'aiutante preferito per questo lavoro.",
@@ -56505,5 +56544,43 @@
     "useQuick": "Usa la pubblicazione rapida",
     "whatDoYouNeed": "Di cosa hai bisogno?",
     "when": "Quando"
+  },
+  "adminServiceAccountCredentials": {
+    "actionFailed": "L'operazione non è riuscita. Riprova.",
+    "actions": "Azioni",
+    "allStatuses": "Tutti gli stati",
+    "allTypes": "Tutti i tipi",
+    "business": "Attività {{id}}",
+    "confirmRevokeMessage": "Revocare la credenziale con impronta digitale {{fingerprint}}? Una chiave API aziendale smette di funzionare immediatamente.",
+    "confirmRevokeTitle": "Revocare questa credenziale?",
+    "empty": "Nessuna credenziale corrisponde a questi filtri.",
+    "expires": "Scade",
+    "expiryUnknown": "Sconosciuta",
+    "fingerprint": "Impronta digitale",
+    "issued": "Emessa",
+    "lastUsed": "Ultimo utilizzo",
+    "loading": "Caricamento delle credenziali…",
+    "neverUsed": "Mai",
+    "owner": "Proprietario",
+    "revoke": "Revoca",
+    "revokeDone": "Credenziale revocata.",
+    "revokeReason": "Motivo della revoca",
+    "revokeReasonPlaceholder": "Perché questa credenziale viene revocata?",
+    "scope": "Ambito",
+    "status": "Stato",
+    "statusActive": "Attivo",
+    "statusFilter": "Filtra per stato",
+    "statusRevoked": "Revocato",
+    "subtitle": "Tutte le credenziali per account di servizio emesse, in un unico posto. Revoca una credenziale per interromperne subito il funzionamento.",
+    "title": "Credenziali degli account di servizio",
+    "type": "Tipo",
+    "typeFilter": "Filtra per tipo",
+    "types": {
+      "business_api_key": "Chiave API aziendale",
+      "device": "Dispositivo",
+      "partner": "Partner",
+      "service_account": "Account di servizio",
+      "staff_account": "Account del personale"
+    }
   }
 }

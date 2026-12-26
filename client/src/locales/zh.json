@@ -11474,7 +11474,8 @@
       "clearLocation": "清除位置",
       "availToday": "今天",
       "availTodayTitle": "仅显示今天有空的帮手",
-      "search": "搜索"
+      "search": "搜索",
+      "availTodayShort": "今天"
     },
     "skills": {
       "sectionTitle": "按技能浏览",
@@ -11583,6 +11584,44 @@
       "listSkills": "列出您的技能",
       "postJob": "发布工作",
       "postJobInstead": "改为发布工作"
+    },
+    "popularSearches": "热门搜索",
+    "popularChips": {
+      "plumbing": "管道",
+      "handyman": "杂工",
+      "lawnCare": "草坪护理",
+      "movingHelp": "搬家帮助",
+      "houseCleaning": "房屋清洁"
+    },
+    "lanes": {
+      "title": "另外两种使用 OxSteed 的方式",
+      "sub": "来自本地餐厅的美食，或公司直营的服务报价。",
+      "directPriceLine": "最低 $100 · 预订前查看报价",
+      "directCheck2": "最适合预约服务、配送、搬运、清理",
+      "directCheck1": "服务优先接单：告诉我们您的需求，添加照片",
+      "directHeadline": "我们全程承接整个工作",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "自取或配送",
+      "foodCheck2": "结账前显示价格和费用",
+      "foodCheck1": "下单前查看正在营业的餐厅",
+      "foodHeadline": "本地餐厅，随时可下单",
+      "foodEyebrow": "订餐",
+      "foodTitle": "订餐",
+      "foodDesc": "浏览您附近的餐厅和餐车，然后下单自取或配送。",
+      "foodCta": "浏览餐厅",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "需要公司直营的服务报价？OxSteed Direct 从请求到收据全程承接整个工作。",
+      "directCta": "请求报价"
+    },
+    "how": {
+      "title": "工作原理",
+      "sub": "从发布到完成，只需三步。",
+      "step1Title": "发布您的工作",
+      "step1Desc": "描述工作内容、添加照片，并设定您的时间。发布免费。",
+      "step2Title": "比较本地报价",
+      "step2Desc": "在选择任何人之前，先查看评分、评价数量、距离和价格。",
+      "step3Title": "安全预订和付款",
+      "step3Desc": "在您预订之前，您的地址不会公开。工作完成后再付款。"
     }
   },
   "preferredHelper": {
@@ -56505,5 +56544,43 @@
     "useQuick": "使用快速发布",
     "whatDoYouNeed": "您需要完成什么？",
     "when": "时间"
+  },
+  "adminServiceAccountCredentials": {
+    "title": "服务账户凭证",
+    "subtitle": "所有已签发的服务账户凭证集中在一处。撤销凭证即可立即使其停止工作。",
+    "allStatuses": "所有状态",
+    "statusActive": "活跃",
+    "statusRevoked": "已撤销",
+    "allTypes": "所有类型",
+    "typeFilter": "按类型筛选",
+    "statusFilter": "按状态筛选",
+    "fingerprint": "指纹",
+    "type": "类型",
+    "scope": "范围",
+    "owner": "所有者",
+    "business": "商家 {{id}}",
+    "status": "状态",
+    "expires": "过期时间",
+    "lastUsed": "上次使用",
+    "issued": "签发时间",
+    "actions": "操作",
+    "revoke": "撤销",
+    "revokeDone": "凭证已撤销。",
+    "actionFailed": "操作失败。请重试。",
+    "loading": "正在加载凭证…",
+    "empty": "没有凭证符合这些筛选条件。",
+    "expiryUnknown": "未知",
+    "neverUsed": "从未",
+    "confirmRevokeTitle": "撤销此凭证？",
+    "confirmRevokeMessage": "撤销指纹为 {{fingerprint}} 的凭证？商家 API 密钥将立即停止工作。",
+    "revokeReason": "撤销原因",
+    "revokeReasonPlaceholder": "为何撤销此凭证？",
+    "types": {
+      "service_account": "服务账户",
+      "device": "设备",
+      "partner": "合作伙伴",
+      "staff_account": "员工账户",
+      "business_api_key": "商家 API 密钥"
+    }
   }
 }

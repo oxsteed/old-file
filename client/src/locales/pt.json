@@ -11474,7 +11474,8 @@
       "clearLocation": "Limpar localização",
       "availToday": "Hoje",
       "availTodayTitle": "Mostrar apenas prestadores disponíveis hoje",
-      "search": "Buscar"
+      "search": "Buscar",
+      "availTodayShort": "Hoje"
     },
     "skills": {
       "sectionTitle": "Explorar por Habilidade",
@@ -11583,7 +11584,45 @@
       "listSkills": "Anunciar suas habilidades",
       "postJob": "Publicar um trabalho",
       "postJobInstead": "Publicar um trabalho"
-    }
+    },
+    "how": {
+      "step1Desc": "Descreva o trabalho, adicione fotos e defina o prazo. Publicar é grátis.",
+      "step1Title": "Publique seu serviço",
+      "step2Desc": "Veja avaliações, número de comentários, distância e preço antes de escolher alguém.",
+      "step2Title": "Compare propostas locais",
+      "step3Desc": "Seu endereço permanece privado até você reservar. Pague quando o trabalho estiver concluído.",
+      "step3Title": "Reserve e pague com segurança",
+      "sub": "Da publicação à conclusão, em três passos.",
+      "title": "Como funciona"
+    },
+    "lanes": {
+      "directCheck1": "Atendimento focado no serviço: conte o que você precisa e adicione fotos",
+      "directCheck2": "Ideal para visitas agendadas, entregas, transporte e limpeza",
+      "directCta": "Solicitar orçamento",
+      "directDesc": "Precisa de um orçamento de serviço executado pela empresa? A OxSteed Direct cuida de todo o serviço, da solicitação ao recibo.",
+      "directEyebrow": "OXSTEED DIRECT",
+      "directHeadline": "Nós executamos o serviço inteiro",
+      "directPriceLine": "Mínimo de $100 · Revise o orçamento antes de reservar",
+      "directTitle": "OxSteed Direct",
+      "foodCheck1": "Veja quem está aberto antes de pedir",
+      "foodCheck2": "Preços e taxas mostrados antes de finalizar o pedido",
+      "foodCta": "Ver restaurantes",
+      "foodDesc": "Explore restaurantes e food trucks perto de você e peça para retirada ou entrega.",
+      "foodEyebrow": "PEDIR COMIDA",
+      "foodHeadline": "Restaurantes locais, prontos agora",
+      "foodNote": "Retirada ou entrega",
+      "foodTitle": "Pedir comida",
+      "sub": "Comida de restaurantes locais ou um orçamento de serviço executado pela empresa.",
+      "title": "Mais duas maneiras de a OxSteed ajudar"
+    },
+    "popularChips": {
+      "handyman": "Marido de aluguel",
+      "houseCleaning": "Limpeza de casa",
+      "lawnCare": "Cuidados com o gramado",
+      "movingHelp": "Ajuda com mudança",
+      "plumbing": "Encanamento"
+    },
+    "popularSearches": "Buscas populares"
   },
   "preferredHelper": {
     "preferredTitle": "Você é o prestador preferido para este trabalho.",
@@ -56505,5 +56544,43 @@
     "useQuick": "Usar publicação rápida",
     "whatDoYouNeed": "O que você precisa que seja feito?",
     "when": "Quando"
+  },
+  "adminServiceAccountCredentials": {
+    "actionFailed": "Essa ação falhou. Tente novamente.",
+    "actions": "Ações",
+    "allStatuses": "Todos os status",
+    "allTypes": "Todos os tipos",
+    "business": "Empresa {{id}}",
+    "confirmRevokeMessage": "Revogar a credencial com a impressão digital {{fingerprint}}? Uma chave de API empresarial para de funcionar imediatamente.",
+    "confirmRevokeTitle": "Revogar esta credencial?",
+    "empty": "Nenhuma credencial corresponde a esses filtros.",
+    "expires": "Expira em",
+    "expiryUnknown": "Desconhecido",
+    "fingerprint": "Impressão digital",
+    "issued": "Emitida",
+    "lastUsed": "Último uso",
+    "loading": "Carregando credenciais…",
+    "neverUsed": "Nunca",
+    "owner": "Proprietário",
+    "revoke": "Revogar",
+    "revokeDone": "Credencial revogada.",
+    "revokeReason": "Motivo da revogação",
+    "revokeReasonPlaceholder": "Por que esta credencial está sendo revogada?",
+    "scope": "Escopo",
+    "status": "Status",
+    "statusActive": "Ativa",
+    "statusFilter": "Filtrar por status",
+    "statusRevoked": "Revogada",
+    "subtitle": "Todas as credenciais de conta de serviço emitidas em um só lugar. Revogue uma credencial para que ela pare de funcionar imediatamente.",
+    "title": "Credenciais de conta de serviço",
+    "type": "Tipo",
+    "typeFilter": "Filtrar por tipo",
+    "types": {
+      "business_api_key": "Chave de API empresarial",
+      "device": "Dispositivo",
+      "partner": "Parceiro",
+      "service_account": "Conta de serviço",
+      "staff_account": "Conta da equipe"
+    }
   }
 }

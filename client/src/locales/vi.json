@@ -11474,7 +11474,8 @@
       "clearLocation": "Xóa vị trí",
       "availToday": "Hôm nay",
       "availTodayTitle": "Chỉ hiển thị người giúp việc có sẵn hôm nay",
-      "search": "Tìm kiếm"
+      "search": "Tìm kiếm",
+      "availTodayShort": "Hôm nay"
     },
     "skills": {
       "sectionTitle": "Duyệt theo Kỹ năng",
@@ -11583,6 +11584,44 @@
       "listSkills": "Niêm yết kỹ năng của bạn",
       "postJob": "Đăng việc",
       "postJobInstead": "Đăng việc thay vào đó"
+    },
+    "popularSearches": "Tìm kiếm phổ biến",
+    "popularChips": {
+      "plumbing": "Ống nước",
+      "handyman": "Thợ đa năng",
+      "lawnCare": "Chăm sóc sân vườn",
+      "movingHelp": "Hỗ trợ chuyển nhà",
+      "houseCleaning": "Dọn dẹp nhà"
+    },
+    "lanes": {
+      "title": "Thêm hai cách OxSteed giúp bạn",
+      "sub": "Ẩm thực từ các nhà hàng địa phương, hoặc báo giá dịch vụ do công ty vận hành.",
+      "directPriceLine": "Tối thiểu $100 · Xem báo giá trước khi đặt",
+      "directCheck2": "Phù hợp nhất cho các cuộc gọi đã lên lịch, giao hàng, chở hàng, dọn dẹp",
+      "directCheck1": "Tiếp nhận ưu tiên dịch vụ: cho chúng tôi biết bạn cần gì, thêm ảnh",
+      "directHeadline": "Chúng tôi vận hành toàn bộ công việc",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "Đến lấy hoặc giao hàng",
+      "foodCheck2": "Giá và phí được hiển thị trước khi thanh toán",
+      "foodCheck1": "Xem nơi nào đang mở cửa trước khi đặt",
+      "foodHeadline": "Nhà hàng địa phương, sẵn sàng ngay",
+      "foodEyebrow": "ĐẶT MÓN ĂN",
+      "foodTitle": "Đặt món ăn",
+      "foodDesc": "Duyệt các nhà hàng và xe bán đồ ăn gần bạn, rồi đặt để đến lấy hoặc giao hàng.",
+      "foodCta": "Duyệt nhà hàng",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "Cần báo giá dịch vụ do công ty vận hành? OxSteed Direct xử lý toàn bộ công việc từ yêu cầu đến biên nhận.",
+      "directCta": "Yêu cầu báo giá"
+    },
+    "how": {
+      "title": "Cách thức hoạt động",
+      "sub": "Từ đăng việc đến hoàn thành, trong ba bước.",
+      "step1Title": "Đăng công việc của bạn",
+      "step1Desc": "Mô tả công việc, thêm ảnh và đặt thời gian của bạn. Đăng việc miễn phí.",
+      "step2Title": "So sánh các đấu thầu địa phương",
+      "step2Desc": "Xem đánh giá, số lượt nhận xét, khoảng cách và giá trước khi chọn bất kỳ ai.",
+      "step3Title": "Đặt và thanh toán an toàn",
+      "step3Desc": "Địa chỉ của bạn được giữ riêng tư cho đến khi bạn đặt. Thanh toán khi công việc hoàn thành."
     }
   },
   "preferredHelper": {
@@ -56505,5 +56544,43 @@
     "useQuick": "Dùng đăng nhanh",
     "whatDoYouNeed": "Bạn cần làm việc gì?",
     "when": "Khi nào"
+  },
+  "adminServiceAccountCredentials": {
+    "title": "Thông tin xác thực tài khoản dịch vụ",
+    "subtitle": "Mọi thông tin xác thực tài khoản dịch vụ đã cấp, ở cùng một nơi. Thu hồi một thông tin xác thực để nó ngừng hoạt động ngay lập tức.",
+    "allStatuses": "Tất cả trạng thái",
+    "statusActive": "Đang hoạt động",
+    "statusRevoked": "Đã thu hồi",
+    "allTypes": "Tất cả loại",
+    "typeFilter": "Lọc theo loại",
+    "statusFilter": "Lọc theo trạng thái",
+    "fingerprint": "Dấu vân tay",
+    "type": "Loại",
+    "scope": "Phạm vi",
+    "owner": "Chủ sở hữu",
+    "business": "Doanh nghiệp {{id}}",
+    "status": "Trạng thái",
+    "expires": "Hết hạn",
+    "lastUsed": "Lần dùng gần nhất",
+    "issued": "Đã cấp",
+    "actions": "Thao tác",
+    "revoke": "Thu hồi",
+    "revokeDone": "Đã thu hồi thông tin xác thực.",
+    "actionFailed": "Thao tác đó không thành công. Hãy thử lại.",
+    "loading": "Đang tải thông tin xác thực…",
+    "empty": "Không có thông tin xác thực nào khớp với các bộ lọc này.",
+    "expiryUnknown": "Không xác định",
+    "neverUsed": "Chưa từng",
+    "confirmRevokeTitle": "Thu hồi thông tin xác thực này?",
+    "confirmRevokeMessage": "Thu hồi thông tin xác thực có dấu vân tay {{fingerprint}}? Khóa API doanh nghiệp sẽ ngừng hoạt động ngay lập tức.",
+    "revokeReason": "Lý do thu hồi",
+    "revokeReasonPlaceholder": "Vì sao thông tin xác thực này bị thu hồi?",
+    "types": {
+      "service_account": "Tài khoản dịch vụ",
+      "device": "Thiết bị",
+      "partner": "Đối tác",
+      "staff_account": "Tài khoản nhân viên",
+      "business_api_key": "Khóa API doanh nghiệp"
+    }
   }
 }

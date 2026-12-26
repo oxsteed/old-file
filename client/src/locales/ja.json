@@ -11474,7 +11474,8 @@
       "clearLocation": "場所をクリア",
       "availToday": "今日",
       "availTodayTitle": "今日対応可能なヘルパーのみ表示します",
-      "search": "検索"
+      "search": "検索",
+      "availTodayShort": "今日"
     },
     "skills": {
       "sectionTitle": "スキルから探す",
@@ -11583,6 +11584,44 @@
       "listSkills": "スキルを掲載する",
       "postJob": "仕事を投稿する",
       "postJobInstead": "代わりに仕事を投稿する"
+    },
+    "popularSearches": "人気の検索",
+    "popularChips": {
+      "plumbing": "配管",
+      "handyman": "便利屋",
+      "lawnCare": "芝生の手入れ",
+      "movingHelp": "引っ越しの手伝い",
+      "houseCleaning": "ハウスクリーニング"
+    },
+    "lanes": {
+      "title": "OxSteedがお手伝いできる、もう2つの方法",
+      "sub": "地元のレストランの料理、または会社直営サービスの見積もり。",
+      "directPriceLine": "最低$100 · ご予約前にお見積もりを確認できます",
+      "directCheck2": "予約制の訪問、配送、運搬、清掃に最適です",
+      "directCheck1": "サービス中心の受付：必要な内容を伝えて写真を追加",
+      "directHeadline": "作業のすべてを当社が対応します",
+      "directEyebrow": "OXSTEED DIRECT",
+      "foodNote": "受け取りまたは配達",
+      "foodCheck2": "お支払い前に価格と手数料を表示",
+      "foodCheck1": "注文前に営業中の店舗を確認できます",
+      "foodHeadline": "近くのレストラン、今すぐ注文できます",
+      "foodEyebrow": "フード注文",
+      "foodTitle": "料理を注文",
+      "foodDesc": "近くのレストランやキッチンカーを探して、受け取りまたは配達で注文できます。",
+      "foodCta": "レストランを探す",
+      "directTitle": "OxSteed Direct",
+      "directDesc": "会社直営サービスの見積もりが必要ですか？OxSteed Directがご依頼から領収書の発行まで対応します。",
+      "directCta": "見積もりを依頼する"
+    },
+    "how": {
+      "title": "ご利用の流れ",
+      "sub": "投稿から完了まで、3つのステップ。",
+      "step1Title": "仕事を投稿する",
+      "step1Desc": "作業内容を説明し、写真を追加して、希望日時を設定します。投稿は無料です。",
+      "step2Title": "近くの事業者の見積もりを比較",
+      "step2Desc": "選ぶ前に、評価、レビュー件数、距離、価格を確認できます。",
+      "step3Title": "安全に予約・支払い",
+      "step3Desc": "ご住所は予約するまで非公開です。お支払いは作業完了後です。"
     }
   },
   "preferredHelper": {
@@ -56504,5 +56543,43 @@
     "useQuick": "クイック投稿を使う",
     "whatDoYouNeed": "どのような作業が必要ですか？",
     "when": "いつ"
+  },
+  "adminServiceAccountCredentials": {
+    "title": "サービスアカウントの認証情報",
+    "subtitle": "発行済みのサービスアカウント認証情報をすべてここで管理できます。認証情報を失効させると、直ちに機能しなくなります。",
+    "allStatuses": "すべてのステータス",
+    "statusActive": "有効",
+    "statusRevoked": "失効済み",
+    "allTypes": "すべての種類",
+    "typeFilter": "種類で絞り込む",
+    "statusFilter": "ステータスで絞り込む",
+    "fingerprint": "フィンガープリント",
+    "type": "種類",
+    "scope": "スコープ",
+    "owner": "オーナー",
+    "business": "事業者 {{id}}",
+    "status": "ステータス",
+    "expires": "有効期限",
+    "lastUsed": "最終使用",
+    "issued": "発行日",
+    "actions": "アクション",
+    "revoke": "失効させる",
+    "revokeDone": "認証情報を失効させました。",
+    "actionFailed": "その操作は失敗しました。もう一度お試しください。",
+    "loading": "認証情報を読み込み中…",
+    "empty": "これらのフィルターに一致する認証情報はありません。",
+    "expiryUnknown": "不明",
+    "neverUsed": "なし",
+    "confirmRevokeTitle": "この認証情報を失効させますか？",
+    "confirmRevokeMessage": "フィンガープリント {{fingerprint}} の認証情報を失効させますか？ビジネスAPIキーは直ちに機能しなくなります。",
+    "revokeReason": "失効の理由",
+    "revokeReasonPlaceholder": "この認証情報を失効させる理由は何ですか？",
+    "types": {
+      "service_account": "サービスアカウント",
+      "device": "デバイス",
+      "partner": "パートナー",
+      "staff_account": "スタッフアカウント",
+      "business_api_key": "ビジネスAPIキー"
+    }
   }
 }
