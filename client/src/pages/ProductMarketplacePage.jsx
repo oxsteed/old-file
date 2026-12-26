@@ -197,7 +197,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
     lock.current=true;setBusy(true);setActionError('');
     try{
       const latest=await freshProduct(product);if(!latest||!current())return false;
-      if(!activeCart){setPending(latest,quantity,!!detail);return false;}
+      if(!activeCart||productPrice(latest).currency!=='USD'){setPending(latest,quantity,!!detail);return false;}
       let verified;
       try{verified=await checkedCart(activeCart.id);}catch{if(current()){chooseCart('');cartRead.refetch();setPending(latest,quantity,!!detail);setCartError(t('productExplore.cartUnavailable'));}return false;}
       if(!verified||!current())return false;
@@ -244,7 +244,7 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
   return <>
     <PageMeta title={t('marketplace.title')} description={t('marketplace.description')} noIndex/>
     <Navbar/>
-    <main className="ox-products-page ox-explore-container">
+    <main id="main-content" tabIndex={-1} className="ox-products-page ox-explore-container">
       <header className="ox-explore-hero ox-products-hero">
         <div><h1 className="ox-explore-title">{t('marketplace.title')}</h1><p className="ox-explore-subtitle">{t('productExplore.subtitle')}</p></div>
         <div className="ox-products-hero-search"><Search size={20} aria-hidden="true"/><SuggestDropdown id="marketplace-search" items={categories.map(c=>({id:c,title:marketplaceCategoryLabel(t,c)}))} value={draftSearch} onQueryChange={q=>{setDraftSearch(q);debounced(q);}} onSelect={item=>{debounced.cancel();setDraftSearch('');change({search:'',category:String(item.id)});}} placeholder={t('marketplace.searchPlaceholder')} ariaLabel={t('marketplace.searchPlaceholder')} inputClassName="ox-explore-control"/></div>
@@ -297,7 +297,8 @@ function ProductMarketplaceBody({user,isHelper,isCurrent}){
         {uncertain&&<Link className="ox-explore-action ox-explore-action--secondary" to={`/cart/${uncertain}`}>{t('marketplace.myCart')}</Link>}
         {cartRead.isPending&&<p role="status">{t('common.loading')}</p>}
         {cartRead.isError&&<div className="ox-products-inline-state" role="alert"><p>{t('productExplore.cartReadFailed')}</p><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>cartRead.refetch()} data-track="ui.038c715468.31">{t('common.retry')}</button></div>}
-        {(compatibleCarts.length>0||createdCart)&&<div className="ox-products-cart-choice"><label>{t('productExplore.chooseCart')}<select className="ox-explore-control" value={cartChoice} disabled={busy} onChange={e=>setCartChoice(e.target.value)}><option value="">{t('productExplore.chooseCart')}</option>{[...compatibleCarts,...(createdCart&&!compatibleCarts.some(c=>c.id===createdCart.id)?[createdCart]:[])].map(c=><option key={c.id} value={c.id}>{c.name||t('marketplace.myCart')} · {c.currency}</option>)}</select></label><button type="button" className="ox-explore-action ox-explore-action--primary" disabled={busy||!cartChoice||!!uncertain} onClick={()=>submitCart(false)} data-track="ui.038c715468.32">{t('marketplace.addToCart')}</button></div>}
+        {productPrice(cartDialog.product)?.currency!=='USD'&&<p role="status">{t('productExplore.nonUsdDraftOnly')}</p>}
+        {(compatibleCarts.length>0||createdCart)&&<div className="ox-products-cart-choice"><label>{t('productExplore.chooseCart')}<select className="ox-explore-control" aria-label={t('productExplore.chooseCart')} value={cartChoice} disabled={busy} onChange={e=>setCartChoice(e.target.value)}><option value="">{t('productExplore.chooseCart')}</option>{[...compatibleCarts,...(createdCart&&!compatibleCarts.some(c=>c.id===createdCart.id)?[createdCart]:[])].map(c=><option key={c.id} value={c.id}>{c.name||t('marketplace.myCart')} · {c.currency}</option>)}</select></label><button type="button" className="ox-explore-action ox-explore-action--primary" disabled={busy||!cartChoice||!!uncertain} onClick={()=>submitCart(false)} data-track="ui.038c715468.32">{t('marketplace.addToCart')}</button></div>}
         {!createdCart&&<div className="ox-products-cart-choice"><h3 className="ox-explore-section-title">{t('marketplace.createNewCart')}</h3>{productPrice(cartDialog.product)?.currency!=='USD'?<p>{t('productExplore.newCartUsdOnly')}</p>:<><label>{t('marketplace.cartName')}<input className="ox-explore-control" value={cartName} maxLength={255} placeholder={t('marketplace.cartNamePlaceholder')} disabled={busy} onChange={e=>setCartName(e.target.value)}/></label><button type="button" className="ox-explore-action ox-explore-action--primary" disabled={busy||!cartName.trim()||createUncertain.current||!!uncertain} onClick={()=>submitCart(true)} data-track="ui.038c715468.16">{busy?t('common.loading'):t('productExplore.createAndAdd')}</button></>}</div>}
         <button type="button" className="ox-explore-action ox-explore-action--secondary" disabled={busy} onClick={onCartClose} data-track="ui.038c715468.15">{t('common.cancel')}</button>
       </ProductExploreDialog>}

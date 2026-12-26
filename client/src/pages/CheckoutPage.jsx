@@ -11,6 +11,7 @@ import DirectPaymentRecordModal from '../components/DirectPaymentRecordModal';
 import { createSubmitGuard } from '../utils/submitGuard';
 import { formatMoney } from '../shared/money.js';
 import { resolveCheckoutCurrency } from '../utils/checkoutCurrency';
+import { checkoutErrorMessage, checkoutCurrencyError } from '../utils/checkoutErrors.js';
 import BonusTenderToggle from '../components/BonusTenderToggle.jsx';
 import AddressAutocomplete from '../components/AddressAutocomplete';
 import {
@@ -354,7 +355,7 @@ function CheckoutPageContent() {
           setOrderDetails({ cartId, items: [], subtotal: 0, tax: 0, shipping: 0, total: 0, currency: 'USD' });
           setError(null);
         } else {
-          setError(err.response?.data?.error || err.message || t('checkout.loadFailed'));
+          setError(checkoutErrorMessage(err, t, t('checkout.loadFailed')));
         }
       } finally {
         if (active) setLoading(false);
@@ -442,9 +443,9 @@ function CheckoutPageContent() {
     } catch (err) {
       setSession((current) => ({
         ...current,
-        intentError: err.response?.data?.fields?.discountCode
+        intentError: checkoutCurrencyError(err, t) || (err.response?.data?.fields?.discountCode
           ? t('checkout.promoInvalid')
-          : err.response?.data?.message || err.response?.data?.error || err.message || t('checkout.cardPayIntentFailed'),
+          : checkoutErrorMessage(err, t, t('checkout.cardPayIntentFailed'))),
       }));
     } finally {
       prepareGuard.current.release();
@@ -538,7 +539,7 @@ function CheckoutPageContent() {
       if (!quote || !Number.isSafeInteger(quote.discount)) throw new Error(t('checkout.promoInvalid'));
       if(activeRef.current&&snapshotRef.current===snapshot)setPromoPreview({ code: inputs.promoCode.trim(), discount: quote.discount, snapshotHash: snapshot });
     } catch (err) {
-      if(activeRef.current&&snapshotRef.current===snapshot){setPromoPreview(null);setPromoError(t('checkout.promoInvalid'));}
+      if(activeRef.current&&snapshotRef.current===snapshot){setPromoPreview(null);setPromoError(checkoutCurrencyError(err, t) || t('checkout.promoInvalid'));}
     } finally { promoGuard.current.release();setPromoBusy(false); }
   };
 
@@ -576,9 +577,9 @@ function CheckoutPageContent() {
       }
       if(activeRef.current&&snapshotRef.current===snapshot){setManualQuote({ ...quote, snapshotHash: snapshot });setPaymentRecordOpen(true);}
     } catch (err) {
-      setManualError(err.response?.data?.fields?.discountCode
+      setManualError(checkoutCurrencyError(err, t) || (err.response?.data?.fields?.discountCode
         ? t('checkout.promoInvalid')
-        : err.response?.data?.message || err.message || t('checkout.promoInvalid'));
+        : checkoutErrorMessage(err, t, t('checkout.promoInvalid'))));
     } finally {
       manualGuard.current.release();setManualBusy(false);
     }
@@ -1219,6 +1220,7 @@ function CheckoutPageContent() {
         promoDiscountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
           ? manualQuote.discount : null}
         checkoutCart
+        formatRecordError={(err) => checkoutErrorMessage(err, t, t('payment.directRecordFailed'))}
         requireProof
         checkoutBody={{
           fulfillmentMethod,

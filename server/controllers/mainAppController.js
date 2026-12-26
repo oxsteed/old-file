@@ -2373,6 +2373,10 @@ exports.createPaymentRequest = async (req, res, next) => {
             body: req.body, code: promoCode, amountCents,
           });
       } catch (promoErr) {
+        if (promoErr?.code === 'checkout_currency_unsupported') {
+          return res.status(promoErr.status || 409).json({
+            error: { code: promoErr.code, message: promoErr.message } });
+        }
         if (promoErr && typeof promoErr.code === 'string'
           && (promoErr.code.startsWith('promo_'))) {
           return res.status(promoErr.status || promoErr.statusCode || 409).json({

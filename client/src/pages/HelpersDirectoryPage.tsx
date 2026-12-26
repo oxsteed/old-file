@@ -17,6 +17,7 @@ import { SlidersHorizontal, X, ChevronDown, Sparkles, MapPin } from 'lucide-reac
 
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
+import AccessibleModal from '../components/AccessibleModal';
 
 import SearchBar from '../components/helperDirectory/SearchBar';
 import { businessProfilePath, helperProfilePath } from '../utils/profileUrls';
@@ -487,6 +488,7 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
   const [saveNoteBusy, setSaveNoteBusy] = useState(false);
   const noteLock = useRef(false);
   const [saveNoteError, setSaveNoteError] = useState(false);
+  const closeSaveNote = useCallback(() => { if (!noteLock.current) setSaveNoteTarget(null); }, []);
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [showComparison, setShowComparison] = useState(false);
 
@@ -710,7 +712,7 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
         return { name: helper.businessName || helper.ownerName, url: absolute };
       }))} />
 
-      <div className={isDirect ? "ox-directory-direct" : "ox-directory ox-explore-container"}>
+      <main id="main-content" tabIndex={-1} className={isDirect ? "ox-directory-direct" : "ox-directory ox-explore-container"}>
       {/* Hero + search */}
       <DirectoryHero
         entryPoint={entryPoint}
@@ -778,9 +780,9 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
       </div>
 
       {/* Page body */}
-      <main
+      <div
         className="ox-directory-results max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"
-        id="main-content"
+        id="helper-results"
       >
         <div className="flex gap-8">
 
@@ -986,16 +988,16 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
             )}
           </div>
         </div>
-      </main>
-
       </div>
+
+      </main>
       <Footer />
 
       {/* G1-A5: save-with-note dialog */}
       {saveNoteTarget && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="save-helper-note-title">
-          <div className="w-full max-w-md rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-5">
-            <h2 id="save-helper-note-title" className="text-base font-semibold text-fg-white">
+        <AccessibleModal isOpen={true} onClose={closeSaveNote} labelledBy="save-helper-note-title" closeDisabled={saveNoteBusy} maxWidth={448}>
+          <div className="ox-modal-scroll min-w-0">
+            <h2 id="save-helper-note-title" className="ox-explore-section-title pe-12">
               {t('helpersDir.saveNoteTitle', { name: saveNoteTarget.name })}
             </h2>
             <p className="mt-1 text-sm text-fg-gray-muted">{t('helpersDir.saveNoteHelp')}</p>
@@ -1008,19 +1010,20 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
               onChange={(e) => setSaveNoteDraft(e.target.value)}
               maxLength={255}
               rows={3}
-              autoFocus
+              disabled={saveNoteBusy}
               placeholder={t('dashboard.home.savedHelperNotePlaceholder')}
-              className="mt-1 w-full rounded-lg border border-line-gray-700 bg-surf-gray-800 px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:border-brand-500 focus:outline-none resize-none"
+              className="ox-explore-control mt-1 w-full px-3 py-2 resize-none"
             />
             {saveNoteError && (
               <p role="alert" className="mt-2 text-sm text-fg-red-muted">{t('helpersDir.saveNoteFailed')}</p>
             )}
-            <div className="mt-4 flex flex-wrap justify-end gap-3">
+          </div>
+          <div className="ox-modal-footer">
               <button
                 type="button"
                 disabled={saveNoteBusy}
-                onClick={() => setSaveNoteTarget(null)}
-                className="px-4 py-2 rounded-lg border border-line-gray-700 text-fg-gray text-sm font-medium hover:bg-surf-gray-800 disabled:opacity-85"
+                onClick={closeSaveNote}
+                className="ox-explore-action ox-explore-action--secondary"
                 data-track="ui.184cdf1d7c.12"
               >
                 {t('common.cancel')}
@@ -1029,14 +1032,13 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
                 type="button"
                 disabled={saveNoteBusy}
                 onClick={confirmSaveHelper}
-                className="px-4 py-2 rounded-lg bg-solid-brand hover:bg-solid-brand-hover text-on-solid text-sm font-medium disabled:opacity-85"
+                className="ox-explore-action ox-explore-action--primary"
                 data-track="ui.184cdf1d7c.13"
               >
                 {saveNoteBusy ? t('common.saving') : t('helpersDir.saveHelperConfirm')}
               </button>
-            </div>
           </div>
-        </div>
+        </AccessibleModal>
       )}
 
       {/* Mobile filter drawer */}

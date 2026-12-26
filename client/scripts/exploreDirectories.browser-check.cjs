@@ -40,6 +40,13 @@ test('canonical jobs and helpers directory: append, stale scope, failed retry, m
  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'/tmp/explore-jobs-desktop.png'});
  await search.fill('');await page.locator('.ox-directory-categories').getByRole('button',{name:'Cleaning',exact:true}).click();await page.waitForFunction(()=>window.calls.some(x=>x.path==='/jobs'&&x.q.category==='Cleaning'&&!x.q.q));
  await page.goto(origin+'/helpers');await page.getByText('Fixture Helper 1',{exact:true}).waitFor();assert.match(await page.locator('article').first().innerText(),/1\.234/);
+ const save=page.locator('article').first().getByRole('button',{name:'Save',exact:true});await save.click();
+ const note=page.getByRole('dialog',{name:'Save Fixture Helper 1'});await note.waitFor();
+ await note.getByRole('textbox').fill('Synthetic private note');await page.keyboard.press('Shift+Tab');
+ assert.equal(await page.evaluate(()=>!!document.activeElement.closest('[role=dialog]')),true,'note dialog traps keyboard');
+ await page.keyboard.press('Escape');await note.waitFor({state:'detached'});
+ assert.equal(await save.evaluate(el=>el===document.activeElement),true,'note dialog restores trigger focus');
+
  await page.getByRole('button',{name:/load more/i}).click();await page.getByText('Fixture Helper 2',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture Helper 1',{exact:true}).count(),1);
  await page.getByRole('textbox',{name:'City or state'}).fill('Fixture City');await page.waitForFunction(()=>window.calls.some(x=>x.path==='/helpers'&&x.q.location==='Fixture City'));await page.getByText('Fixture Helper 1',{exact:true}).waitFor();
  await page.evaluate(()=>window.scrollTo(0,0));await page.screenshot({path:'/tmp/explore-helpers-desktop.png'});

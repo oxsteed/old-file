@@ -2,12 +2,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
-const { normalizeCurrencyCode, isValidCurrencyCode } = require('../utils/currencyPrecision');
-
-function knownCurrency(value) {
-  const code = normalizeCurrencyCode(value);
-  return code && isValidCurrencyCode(code) ? code : null;
-}
+const { assertCartItemPrice } = require('../services/marketplaceCartItemPrice');
 
 // MK-08: cart quantities are whole units in the same range the
 // shared-cart paths enforce (sharedCartsController F-18). A
@@ -298,18 +293,7 @@ const addItem = async (req, res, next) => {
       if (productCheck.rows.length === 0) {
         throw new AppError('Product not found or unavailable', 404, 'not_found');
       }
-      const cartCurrency = knownCurrency(cartCheck.rows[0].currency);
-      const productCurrency = knownCurrency(productCheck.rows[0].currency);
-      if (!cartCurrency || !productCurrency) {
-        throw new AppError('Cart or product currency is unavailable', 409, 'cart_currency_unavailable');
-      }
-      if (cartCurrency !== productCurrency) {
-        throw new AppError('Product currency does not match cart currency', 409, 'cart_currency_mismatch');
-      }
-      const productPrice = productCheck.rows[0].price_cents;
-      if (!Number.isSafeInteger(productPrice) || productPrice < 0 || productPrice > 2147483647) {
-        throw new AppError('Product price is unavailable', 409, 'product_price_unavailable');
-      }
+      const productPrice = assertCartItemPrice(cartCheck.rows[0], productCheck.rows[0]);
       const result = await client.query(
         `INSERT INTO shopping_cart_items (cart_id, product_id, quantity, unit_price_cents, notes)
          VALUES ($1, $2, $3, $4, $5)

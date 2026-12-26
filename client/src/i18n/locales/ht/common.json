@@ -9026,6 +9026,7 @@
     "itemAddedUpdatedPrice": "Atik la ajoute pou {{price}}, dènye pri a. Verifye panye ou.",
     "loadMore": "Chaje plis pwodui",
     "newCartUsdOnly": "Nouvo panye yo itilize USD. Chwazi yon panye bouyon nan lajan pwodui a si ou genyen youn.",
+    "nonUsdDraftOnly": "Peman sou entènèt nan mache a sipòte USD sèlman pou kounye a. Ou ka sere atik sa yo nan yon panye bouyon ki gen menm lajan an, men ou pa ka finalize acha panye sa a sou entènèt.",
     "noCategories": "Pa gen kategori disponib.",
     "noRelatedProducts": "Pa gen pwodui ki koresponn pou kounye a.",
     "noSelectedCart": "Pa gen panye bouyon ou chwazi",
@@ -9060,5 +9061,8 @@
     "tryLater": "Twòp tantativ oswa demann. Tanpri eseye pita.",
     "accountLocked": "Kont sa a bloke pou yon ti tan. Eseye pita.",
     "accountUnavailable": "Koneksyon pa disponib pou kont sa a. Kontakte sipò si ou bezwen èd."
+  },
+  "checkout": {
+    "currencyUnsupported": "Peman nan mache a sipòte USD sèlman pou kounye a. Retounen nan panye ou epi sèvi ak yon panye an USD ki gen sèlman atik ak pri an USD anvan ou kòmanse peman. Panye sa a pa ka kòmanse yon nouvo peman."
   }
 }
