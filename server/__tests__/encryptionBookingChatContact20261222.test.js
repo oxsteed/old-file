@@ -47,7 +47,7 @@ describe('booking links (D-2860)', () => {
       expect(c.protection).toBe('hashed');
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
-    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5612); // One Case Phase 1 moved it 5621 -> 5625; Phase 4 dropped the ticket tables, 5625 -> 5612
+    expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5613); // 5612 after One Case Phase 4, plus guest chat attachments
     expect(registry.header.summary.byProtection.hashed).toBe(262); // +1 support_conversations.access_token_hash (One Case Phase 1)
     expect(registry.header.summary.byProtection.encrypted).toBe(47); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100)
   });

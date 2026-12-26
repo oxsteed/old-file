@@ -17,6 +17,7 @@ const {
   getGuestInquiryById,
   getGuestInquiryMessages,
   markGuestInquiryRead,
+  uploadGuestInquiryAttachment,
   replyGuestInquiryMessage,
   getOrCreateConversation,
   getOrCreateJobConversation,
@@ -81,6 +82,7 @@ router.get('/guest-inquiries/:id', getGuestInquiryById);
 // Guest live thread (helper/business inbox)
 router.get('/guest-inquiries/:id/messages', getGuestInquiryMessages);
 router.post('/guest-inquiries/:id/mark-read', userChatLimiter, markGuestInquiryRead);
+router.post('/guest-inquiries/:id/attachments', userUploadLimiter, conversationMessageLimiter, upload.single('file'), validateFileUpload, uploadGuestInquiryAttachment);
 router.post('/guest-inquiries/:id/messages', userChatLimiter, conversationMessageLimiter, replyGuestInquiryMessage);
 
 // GET /api/messages/conversations - Get all conversations

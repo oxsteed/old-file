@@ -10,18 +10,18 @@
   ],
   "summary": {
    "tables": 1678,
-   "columns": 20744,
-   "jsonbColumns": 549,
+   "columns": 20745,
+   "jsonbColumns": 550,
    "byClass": {
     "O1": 14820,
     "S1": 332,
-    "S3": 4499,
+    "S3": 4500,
     "S2": 1093
    },
    "byProtection": {
     "plaintext-justified": 14820,
     "encrypted": 47,
-    "plaintext-debt": 5612,
+    "plaintext-debt": 5613,
     "hashed": 262,
     "never-stored": 3
    }
@@ -2545,6 +2545,7 @@
   "public.guest_profile_chat_intakes.fields",
   "public.guest_profile_chat_intakes.responses",
   "public.guest_profile_chat_intakes.title",
+  "public.guest_profile_chat_messages.attachments",
   "public.guest_profile_chat_messages.message",
   "public.guest_profile_chat_messages.sender_name",
   "public.guest_profile_chat_verifications.email",
@@ -53394,6 +53395,15 @@
    ]
   },
   "public.guest_profile_chat_messages": {
+   "attachments": [
+    "S3",
+    "plaintext-debt",
+    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
    "client_message_id": [
     "O1",
     "plaintext-justified",

@@ -1568,6 +1568,7 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
+  margin-bottom: 0;
 }
 
 .messages-guest-quick-actions::-webkit-scrollbar {
@@ -1587,15 +1588,33 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
 .messages-guest-composer {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   gap: 0.55rem;
   padding: 10px 16px 14px;
   border-top: 1px solid var(--messenger-border);
 }
 
 .messages-guest-composer-row {
-  display: flex;
   align-items: flex-end;
   gap: 8px;
+  width: 100%;
+}
+
+.messages-guest-composer .messages-composer-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+}
+
+.messages-guest-composer .messages-composer-tools button {
+  width: 32px;
+  height: 32px;
+}
+
+.messages-guest-composer .messages-guest-composer-icon {
+  width: 32px;
+  height: 32px;
 }
 
 .messages-guest-emoji {
