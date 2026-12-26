@@ -3275,7 +3275,7 @@
     "resumeCode": "Code à 6 chiffres",
     "resumeFailed": "Cet e-mail et ce code ne correspondent pas. Vérifiez-les et réessayez.",
     "resumeHelp": "Commencé sur un autre appareil ? Saisissez l'e-mail et le code à 6 chiffres de cette inscription pour reprendre où vous vous étiez arrêté.",
-    "resumeRestored": "Vos informations d’inscription ont été restaurées. Saisissez votre mot de passe pour continuer.",
+    "resumeRestored": "Vos données d’inscription ont été restaurées. Saisissez le même code de vérification envoyé par e-mail pour terminer.",
     "resumeSubmit": "Continuer l'inscription",
     "resumeTitle": "Reprendre une inscription commencée",
     "title": "Créez votre compte",
@@ -3368,7 +3368,10 @@
       "claimConflict": "Un autre partenaire détient déjà votre attribution active, rien n’a changé.",
       "claimSelf": "Vous ne pouvez pas attribuer vos achats à votre propre lien partenaire.",
       "claimFailed": "Nous n’avons pas pu confirmer ce partenaire. Rien n’a changé."
-    }
+    },
+    "inviteLoadFailed": "Impossible de vérifier votre invitation. Réessayez.",
+    "inviteActionFailed": "L’action sur l’invitation n’a pas pu être confirmée. Vérifiez à nouveau l’invitation en attente.",
+    "referralPreviewFailed": "Impossible de charger les informations de parrainage. Vous pouvez réessayer ou continuer sans celles-ci."
   },
   "statementCenter": {
     "delegatedReadPermission": "Consulter uniquement les relevés émis",
@@ -4535,7 +4538,17 @@
     "idleSignout": "Vous avez été déconnecté après 30 minutes sans activité. Connectez-vous de nouveau pour continuer.",
     "twoFactorInvalid": "Le code d'authentification n'a pas pu être vérifié",
     "twoFactorSubmit": "Vérifier et se connecter",
-    "twoFactorBack": "Retour à l'e-mail et au mot de passe"
+    "twoFactorBack": "Retour à l'e-mail et au mot de passe",
+    "agreementHeading": "Accord et signature",
+    "rememberPasswordOnly": "S’applique à la connexion par mot de passe. Les clés d’accès utilisent la session standard.",
+    "authenticatorCode": "Code d’authentification",
+    "backupCode": "Code de secours",
+    "authenticatorPlaceholder": "Code à 6 chiffres",
+    "backupCodePlaceholder": "Code de secours à 8 caractères",
+    "passkeyCancelled": "La connexion par clé d’accès a été annulée. Réessayez ou utilisez votre mot de passe.",
+    "tryLater": "Trop de tentatives ou de demandes. Réessayez plus tard.",
+    "accountLocked": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
+    "accountUnavailable": "La connexion à ce compte est indisponible. Contactez l’assistance si nécessaire."
   },
   "forgotPassword": {
     "title": "Réinitialiser votre mot de passe",
@@ -4848,7 +4861,8 @@
     "signInRegister": "Se connecter / S’inscrire",
     "helpCenter": "Centre d’aide",
     "systemStatus": "État du système",
-    "contactSupport": "Contacter l’assistance"
+    "contactSupport": "Contacter l’assistance",
+    "vortexRoleUnavailable": "Indisponible"
   },
   "newsletter": {
     "title": "Restez informé des services et emplois locaux",

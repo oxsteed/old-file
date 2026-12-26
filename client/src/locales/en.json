@@ -3275,7 +3275,7 @@
     "resumeCode": "6-digit code",
     "resumeFailed": "That email and code did not match. Check them and try again.",
     "resumeHelp": "Started on another device? Enter the email and the 6-digit code from that signup to pick up where you left off.",
-    "resumeRestored": "Your signup details were restored. Enter your password to continue.",
+    "resumeRestored": "Your signup details were restored. Enter the same email verification code to finish.",
     "resumeSubmit": "Continue signup",
     "resumeTitle": "Continue a signup you started",
     "title": "Create your account",
@@ -3368,7 +3368,10 @@
       "claimConflict": "Another partner already holds your active attribution, so nothing changed.",
       "claimSelf": "You cannot attribute your purchases to your own partner link.",
       "claimFailed": "We could not confirm this partner. Nothing changed."
-    }
+    },
+    "inviteLoadFailed": "Could not check your invitation. Try again.",
+    "inviteActionFailed": "The invitation action could not be confirmed. Check your pending invitation again.",
+    "referralPreviewFailed": "The referral information could not be loaded. You can retry or continue without it."
   },
   "statementCenter": {
     "delegatedReadPermission": "Read issued statements only",
@@ -4535,7 +4538,17 @@
     "idleSignout": "You were signed out after 30 minutes without activity. Sign in again to continue.",
     "twoFactorInvalid": "The authentication code could not be verified",
     "twoFactorSubmit": "Verify and sign in",
-    "twoFactorBack": "Back to email and password"
+    "twoFactorBack": "Back to email and password",
+    "agreementHeading": "Agreement and signature",
+    "rememberPasswordOnly": "Applies to password sign-in. Passkeys use the standard session.",
+    "authenticatorCode": "Authenticator code",
+    "backupCode": "Backup code",
+    "authenticatorPlaceholder": "6-digit code",
+    "backupCodePlaceholder": "8-character backup code",
+    "passkeyCancelled": "Passkey sign-in was canceled. You can try again or use your password.",
+    "tryLater": "Too many attempts or requests. Please try again later.",
+    "accountLocked": "This account is temporarily locked. Try again later.",
+    "accountUnavailable": "Sign-in is unavailable for this account. Contact support if you need help."
   },
   "forgotPassword": {
     "title": "Reset your password",
@@ -4848,7 +4861,8 @@
     "signInRegister": "Sign In / Register",
     "helpCenter": "Help Center",
     "systemStatus": "System status",
-    "contactSupport": "Contact Support"
+    "contactSupport": "Contact Support",
+    "vortexRoleUnavailable": "Unavailable"
   },
   "newsletter": {
     "title": "Stay updated on local services & jobs",
