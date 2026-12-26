@@ -6008,6 +6008,25 @@
     }
   },
   "food": {
+    "posDevice": {
+      "customTable": "Nom de table personnalisé",
+      "moreQty": "Augmenter la quantité de {{name}}",
+      "lessQty": "Diminuer la quantité de {{name}}",
+      "shiftSince": "Depuis {{time}}",
+      "updated": "Menu mis à jour à {{time}}",
+      "degraded": "Attention requise",
+      "offline": "Hors connexion",
+      "connected": "Réseau disponible",
+      "activeTicket": "Commande active"
+    },
+    "kiosk": {
+      "orderHere": "Commandez ici"
+    },
+    "queue": {
+      "readyHint": "Ces commandes sont prêtes au comptoir.",
+      "preparingHint": "Nous préparons ces commandes.",
+      "title": "État de la commande"
+    },
     "merchantHome": {
       "todayAt": "Aujourd’hui chez {{name}}"
     },

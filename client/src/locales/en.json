@@ -32575,6 +32575,17 @@
     "changeCountry": "Change country"
   },
   "food": {
+    "posDevice": {
+      "customTable": "Custom table label",
+      "moreQty": "Increase quantity of {{name}}",
+      "lessQty": "Decrease quantity of {{name}}",
+      "shiftSince": "Since {{time}}",
+      "updated": "Menu updated {{time}}",
+      "degraded": "Needs attention",
+      "offline": "Offline",
+      "connected": "Network available",
+      "activeTicket": "Active ticket"
+    },
     "catalog": {
       "emptyTaxRules": "No tax rules have been configured.",
       "emptyPromotions": "No promotions yet.",
@@ -34032,6 +34043,9 @@
       "pickupCodePrompt": "Enter the customer pickup code to complete the handoff:"
     },
     "queue": {
+      "readyHint": "These orders are ready at the counter.",
+      "preparingHint": "We’re getting these orders ready.",
+      "title": "Order status",
       "preparing": "Preparing",
       "ready": "Now ready",
       "none": "None yet",
@@ -34040,6 +34054,7 @@
       "soundOn": "Ready sound on"
     },
     "kiosk": {
+      "orderHere": "Order here",
       "touchToStart": "Touch to start your order",
       "whereEating": "Where will you be eating?",
       "eatIn": "Eat in",

@@ -11,8 +11,11 @@ import {
   dismissTicket,
 } from "./api";
 import { subscribeRestaurantDisplay } from "../api/restaurantDisplaySocket";
-import { formatFoodMoney, quoteFoodOrder } from "../api/food";
+import { formatFoodMoney, quoteFoodOrder, getFoodRestaurant } from "../api/food";
+import "../styles/FoodExperience.css";
+import "../styles/FoodDeviceExperience.css";
 import "./screens.css";
+import TenantIdentity, { PoweredByOxSteed } from "../components/TenantIdentity";
 import LocalRecovery from "./LocalRecovery";
 import { useAuth } from "../context/AuthContext";
 const roles = ["pos", "kiosk", "kitchen", "expeditor", "queue"];
@@ -52,6 +55,7 @@ function LegacyLaunchers({ id, f }) {
 export default function ScreenControlCenter({
   restaurantId: prop,
   compact = false,
+  restaurant = null,
 }) {
   const routeParams = useParams();
   const { user } = useAuth(),
@@ -63,6 +67,8 @@ export default function ScreenControlCenter({
     id = prop || params.restaurantId;
   const { t, i18n } = useTranslation("common");
   const f = (key, args) => t(`screens.${key}`, args);
+  const [tenant, setTenant] = useState(null);
+  const tenantAttempt = useRef(null);
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -86,6 +92,18 @@ export default function ScreenControlCenter({
         return;
       setData(next);
       setError("");
+      // The controller omits tenant branding. Standalone authorized control
+      // can use the existing public profile; compact control already sits
+      // inside tenant chrome. Discard any result from a former account/store.
+      if (!compact && !restaurant && tenantAttempt.current !== requestedIdentity) {
+        tenantAttempt.current = requestedIdentity;
+        getFoodRestaurant(id).then((result) => {
+          const profile = result?.restaurant;
+          if (identityRef.current === requestedIdentity && profile?.id != null && String(profile.id) === String(id)) {
+            setTenant({ identity: requestedIdentity, name: profile.display_name || profile.name, logoUrl: profile.logo_url });
+          }
+        }).catch(() => {});
+      }
     } catch {
       if (
         attempt !== sequence.current ||
@@ -95,11 +113,14 @@ export default function ScreenControlCenter({
       setData(null);
       setError("loadFailed");
     }
-  }, [id, identity]);
+  }, [id, identity, compact, restaurant]);
   useEffect(() => {
     let live = true;
     setData(null);
     setReview(null);
+    setPair(null);
+    setShowPair(false);
+    setEdit(null);
     const refresh = () => {
       if (live) load();
     };
@@ -157,7 +178,7 @@ export default function ScreenControlCenter({
         locationId: location || null,
         config: { screenRole: role, stationLabel: station || null },
       });
-      setPair(result);
+      if (identityRef.current === identity) setPair(result);
     });
   const openEdit = (device) => {
     setEdit(device);
@@ -183,7 +204,7 @@ export default function ScreenControlCenter({
         orderSource: "kiosk",
         paymentMode: "pay_at_counter",
       });
-      setReview({ ticket, quote: quote.quote || quote });
+      if (identityRef.current === identity) setReview({ ticket, quote: quote.quote || quote });
     });
   const deviceCount =
       data?.devices?.filter((d) => d.status === "paired").length || 0,
@@ -195,14 +216,17 @@ export default function ScreenControlCenter({
           d.pending_operations > 0 ||
           Number(d.screen_cursor || 0) < Number(data?.revision || 0),
       ).length || 0;
+  const visibleTenant = data && restaurant?.id != null && String(restaurant.id) === String(id)
+    ? { name: restaurant.display_name || restaurant.name, logoUrl: restaurant.logo_url }
+    : data && tenant?.identity === identity ? tenant : null;
   return (
     <section
-      className={`rs-control ${compact ? "rs-control-compact" : ""}`}
+      className={`food-experience food-experience--operator rs-control ${compact ? "rs-control-compact" : ""}`}
       aria-label={f("controlTitle")}
     >
-      <header className="rs-heading">
+      <header className="rs-heading rs-control-masthead">
         <div>
-          <p className="rs-eyebrow">{f("storeOperations")}</p>
+          {visibleTenant?.name ? <TenantIdentity name={visibleTenant.name} logoUrl={visibleTenant.logoUrl} headingLevel={null} size="md" /> : <p className="rs-eyebrow">{f("storeOperations")}</p>}
           <h2>{f("controlTitle")}</h2>
           <p>{f("controlHint")}</p>
         </div>
@@ -229,13 +253,13 @@ export default function ScreenControlCenter({
       {!data && !error && <p role="status">{f("loading")}</p>}
       {data && (
         <>
-          <div className="rs-stats">
+          <div className="rs-stats" aria-label={f("controlTitle")}>
             <div>
               <strong>{deviceCount}</strong>
               <span>{f("pairedDevices")}</span>
             </div>
             <div>
-              <strong>{needsAttention}</strong>
+              <strong className={needsAttention > 0 ? "rs-attention-count" : ""}>{needsAttention}</strong>
               <span>{f("needsAttention")}</span>
             </div>
             <div>
@@ -270,7 +294,7 @@ export default function ScreenControlCenter({
             )
           ) : (
             <>
-              <div className="rs-toolbar">
+              <div className="rs-toolbar rs-control-actions">
                 <button
                   type="button"
                   className="fd-btn"
@@ -310,7 +334,7 @@ export default function ScreenControlCenter({
               )}
               {(showPair || edit) && (
                 <form
-                  className="rs-card rs-form"
+                  className="rs-card rs-form rs-pairing-form" data-track-private
                   onSubmit={(e) => {
                     e.preventDefault();
                     edit ? saveEdit() : makePair();
@@ -389,7 +413,7 @@ export default function ScreenControlCenter({
                     </button>
                   </div>
                   {pair && (
-                    <div className="rs-notice" role="status">
+                    <div className="rs-notice rs-pairing-code-panel" role="status" data-track-private>
                       <p>{f("pairOnDevice")}</p>
                       <strong className="rs-pair-code">
                         {pair.pairingCode}
@@ -409,13 +433,13 @@ export default function ScreenControlCenter({
                   )}
                 </form>
               )}
-              <h3>{f("devices")}</h3>
+              <h3 className="rs-section-title">{f("devices")}</h3>
               <div className="rs-device-grid">
                 {data.devices.map((d) => (
-                  <article key={d.id} className="rs-card">
+                  <article key={d.id} className="rs-card rs-device-card">
                     <header>
                       <h4>{d.device_name}</h4>
-                      <span className={`rs-status rs-${d.connection}`}>
+                      <span className={`rs-status rs-${d.connection}`} data-tone={d.connection === "online" ? "ok" : ["offline", "disabled"].includes(d.connection) ? "danger" : ["degraded", "pending"].includes(d.connection) ? "warn" : "info"}>
                         {f(`states.${d.connection}`)}
                       </span>
                     </header>
@@ -426,7 +450,7 @@ export default function ScreenControlCenter({
                       <dd>
                         {data.locations.find(
                           (l) => String(l.id) === String(d.location_id),
-                        )?.name || f("defaultLocation")}
+                        )?.name || (d.location_id == null ? f("defaultLocation") : `${f("location")} #${d.location_id}`)}
                       </dd>
                       <dt>{f("station")}</dt>
                       <dd>{d.config?.stationLabel || f("allStations")}</dd>
@@ -502,11 +526,11 @@ export default function ScreenControlCenter({
               {!data.devices.length && (
                 <p className="rs-notice">{f("noDevices")}</p>
               )}
-              <h3>{f("unpaidReview")}</h3>
-              <p>{f("offlineRule")}</p>
+              <div className="rs-recovery-heading"><h3 className="rs-section-title">{f("unpaidReview")}</h3>
+              <p>{f("offlineRule")}</p></div>
               <div className="rs-device-grid">
                 {data.tickets.map((ticket) => (
-                  <article className="rs-card" key={ticket.id}>
+                  <article className="rs-card rs-unpaid-card" key={ticket.id}>
                     <h4>
                       {f("provisional", { reference: ticket.id.slice(0, 8) })}
                     </h4>
@@ -517,7 +541,7 @@ export default function ScreenControlCenter({
                           : "pendingAcceptance",
                       )}
                     </p>
-                    <p>
+                    <p className="rs-money">
                       {formatFoodMoney(
                         ticket.expected_total_cents,
                         data.currencyCode || "USD",
@@ -558,7 +582,7 @@ export default function ScreenControlCenter({
               )}
               {review && (
                 <section
-                  className="rs-card"
+                  className="rs-card rs-unpaid-review"
                   role="region"
                   aria-label={f("reviewTicket")}
                 >
@@ -579,7 +603,7 @@ export default function ScreenControlCenter({
                     {f("currentTotal")}:{" "}
                     <strong>
                       {formatFoodMoney(
-                        review.quote.totalCents || review.quote.total_cents,
+                        review.quote.totalCents ?? review.quote.total_cents,
                         review.quote.currencyCode ||
                           review.quote.currency_code ||
                           "USD",
@@ -618,7 +642,7 @@ export default function ScreenControlCenter({
                 </section>
               )}
               <LocalRecovery restaurantId={id} onRecovered={load} />
-              <details className="rs-card">
+              <details className="rs-card rs-reconnect-help">
                 <summary>{f("reconnectHelp")}</summary>
                 <ol>
                   <li>{f("reconnectOne")}</li>
@@ -631,6 +655,7 @@ export default function ScreenControlCenter({
           )}
         </>
       )}
+      {!compact && <PoweredByOxSteed />}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { formatFoodMoney, submitFoodOrderReview } from '../../api/food';
 import '../../styles/FoodExperience.css';
+import '../../styles/FoodDeviceExperience.css';
 import '../FoodOrderJourney.css';
 import { FOOD_STATUS_KEYS } from './foodShared';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
@@ -15,6 +16,8 @@ export default function FoodOrderConfirmation({
   trackingToken,
   currency = 'USD',
   variant = 'page',
+  managedShell = false,
+  managedTenantVisible = false,
   onDismiss,
   dismissLabel,
   children,
@@ -62,7 +65,7 @@ export default function FoodOrderConfirmation({
 
   const content = (
     <>
-      {(order.restaurant_name || order.restaurant_logo_url) && (
+      {!managedTenantVisible && (order.restaurant_name || order.restaurant_logo_url) && (
         <TenantIdentity
           name={order.restaurant_name}
           logoUrl={order.restaurant_logo_url}
@@ -134,7 +137,7 @@ export default function FoodOrderConfirmation({
 
       {children}
 
-      <PoweredByOxSteed />
+      {!managedShell && <PoweredByOxSteed />}
 
       {onDismiss && (
         <p style={{ fontSize: '0.95rem', color: '#94a3b8', marginTop: '1rem' }}>
@@ -150,10 +153,11 @@ export default function FoodOrderConfirmation({
     return (
       <div
         className={wrapperClass}
-        onClick={showReview ? undefined : onDismiss}
-        role={showReview ? undefined : 'button'}
-        tabIndex={showReview ? undefined : 0}
-        onKeyDown={showReview ? undefined : (e) => e.key === 'Enter' && onDismiss?.()}
+        onClick={showReview ? undefined : (event) => {
+          // The dedicated Start over button is keyboard-accessible. Do not
+          // duplicate its click or intercept a nested control's interaction.
+          if (!event.target.closest('button, a, input, textarea, select, [role=button]')) onDismiss?.();
+        }}
       >
         {content}
         {!showReview && (

@@ -6008,6 +6008,25 @@
     }
   },
   "food": {
+    "posDevice": {
+      "customTable": "Custom table label",
+      "moreQty": "Increase quantity of {{name}}",
+      "lessQty": "Decrease quantity of {{name}}",
+      "shiftSince": "Since {{time}}",
+      "updated": "Menu updated {{time}}",
+      "degraded": "Needs attention",
+      "offline": "Offline",
+      "connected": "Network available",
+      "activeTicket": "Active ticket"
+    },
+    "kiosk": {
+      "orderHere": "Order here"
+    },
+    "queue": {
+      "readyHint": "These orders are ready at the counter.",
+      "preparingHint": "We’re getting these orders ready.",
+      "title": "Order status"
+    },
     "merchantHome": {
       "todayAt": "Today at {{name}}"
     },
