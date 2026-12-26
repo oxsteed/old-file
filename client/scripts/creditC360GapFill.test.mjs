@@ -50,7 +50,7 @@ test("gap fill 9: every registered oversight type has a template and a translate
   assert.equal(actionTypeLabel(t, "credit_unknown_type"), "credit_unknown_type");
   const section = read(client, "admin/pages/super/oxsteedCredit/licence/OversightSection.jsx");
   assert.match(section, /<option key=\{type\} value=\{type\}>\{actionTypeLabel\(t, type\)\}<\/option>/);
-  assert.match(section, /key: 'actionType', label: 'type', render: \(v\) => <span title=\{v\}>\{actionTypeLabel\(t, v\)\}/);
+  assert.match(section, /key: 'actionType', label: 'type', render:\(v,row\)=><span className="licence-oversight-type"><span title=\{v\}>\{actionTypeLabel\(t,v\)\}/);
 });
 
 test("gap fill 9: the manual FX template and form send exactly the fields the server validates", () => {
@@ -69,14 +69,17 @@ test("gap fill 9: the manual FX template and form send exactly the fields the se
   assert.equal(manualRateProblem({ ...ok, rateDate: "" }), "fxManualBadDate");
   assert.equal(manualRateProblem({ ...ok, note: "BRH" }), "fxManualBadNote");
   const fx = read(client, "admin/pages/super/oxsteedCredit/licence/FxLimitsSection.jsx");
-  assert.match(fx, /requestOversight\('credit_fx_reference_rate_entry', \{/);
+  assert.match(fx, /const payload = \{\s*quoteCurrency: manual\.quoteCurrency\.trim\(\)\.toUpperCase\(\), unitsPerUsd: manual\.unitsPerUsd\.trim\(\),\s*rateDate: manual\.rateDate, note: manual\.note\.trim\(\),\s*\}/);
+  assert.match(fx, /requestOversight\('credit_fx_reference_rate_entry', payload, keys\.current\.get\(type, payload\)\)/);
+  assert.match(fx, /if \(!confirmed \|\| !action\.guard\(\)\) return;/);
   assert.doesNotMatch(fx, /adminApi\.post\(`\$\{LICENCE_API\}\/fx\/reference-rates/, "manual rates only go through the two-admin oversight queue");
 });
 
 test("gap fill 10: SAR drafts are edited with PATCH and one anchor opens with GET /audit-anchors/:date", () => {
   const c = read(client, "admin/pages/super/oxsteedCredit/licence/ComplianceSection.jsx");
-  assert.match(c, /adminApi\.patch\(`\$\{LICENCE_API\}\/sar\/\$\{encodeURIComponent\(e\.id\)\}`, \{/);
-  assert.match(c, /row\.status === 'draft' && <ActionButton disabled=\{action\.busy\} onClick=\{\(\) => startEdit\(row\)\}>/);
+  assert.match(c, /adminApi\.patch\(.*\/sar\/.*encodeURIComponent\(e\.id\).*payload\)/);
+  assert.match(c, /if \(!e\.isCurrent\(\) \|\| !action\.guard\(\) \|\| editingRef\.current\?\.id !== e\.id\) return null;/);
+  assert.match(c, /row\.status === 'draft' && <ActionButton disabled=\{action\.busy \|\| !action\.canWrite \|\| !sar\.ready\} onClick=\{\(\) => startEdit\(row\)\}>/);
   const r = read(client, "admin/pages/super/oxsteedCredit/licence/ReportsSection.jsx");
   assert.match(r, /adminApi\.get\(`\$\{LICENCE_API\}\/audit-anchors\/\$\{encodeURIComponent\(row\.anchor_date\)\}`\)/);
   assert.match(r, /<pre dir="ltr"/);
