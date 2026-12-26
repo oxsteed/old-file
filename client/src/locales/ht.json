@@ -44098,6 +44098,7 @@
     "viewOpsIntegrations": "Wè entegrasyon yo"
   },
   "adminMessages": {
+    "exactContactSearchPlaceholder": "Non oswa ID, imèl konplè",
     "admin": "Administratè",
     "auditNotice": "Mesaj yo voye la a vizib pou itilizatè a nan bwat resepsyon li epi yo anrejistre nan jounal odit la.",
     "back": "Retounen",

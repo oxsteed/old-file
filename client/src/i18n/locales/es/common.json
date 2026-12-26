@@ -9308,5 +9308,8 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "Espacios de trabajo pendientes",
     "pendingWorkspacesHint": "Estas membresías están pendientes. Abre el Centro de negocios para consultar su estado; aún no conceden acceso al espacio de trabajo."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "Nombre o ID, correo completo"
   }
 }

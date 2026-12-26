@@ -9308,5 +9308,8 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "مساحات العمل المعلّقة",
     "pendingWorkspacesHint": "هذه العضويات قيد الانتظار. افتح مركز الأعمال للتحقق من حالتها؛ لا تمنحك الوصول إلى مساحات العمل بعد."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "الاسم أو المعرّف، البريد الإلكتروني الكامل"
   }
 }

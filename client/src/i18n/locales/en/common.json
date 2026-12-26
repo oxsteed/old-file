@@ -9308,5 +9308,8 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "Pending workspaces",
     "pendingWorkspacesHint": "These memberships are pending. Open Business Hub to check their status; they do not grant workspace access yet."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "Name or ID, full email"
   }
 }

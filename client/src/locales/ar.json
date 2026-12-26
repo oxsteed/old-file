@@ -44213,6 +44213,7 @@
     "viewOpsIntegrations": "عرض التكاملات"
   },
   "adminMessages": {
+    "exactContactSearchPlaceholder": "الاسم أو المعرّف، البريد الإلكتروني الكامل",
     "admin": "مسؤول",
     "auditNotice": "الرسائل المرسلة هنا مرئية للمستخدم في صندوق الوارد الخاص به ومسجلة في سجل التدقيق.",
     "back": "رجوع",

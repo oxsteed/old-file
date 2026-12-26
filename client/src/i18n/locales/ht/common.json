@@ -9308,5 +9308,8 @@
   "businessRoleDashboard": {
     "pendingWorkspaces": "Espas travay annatant",
     "pendingWorkspacesHint": "Afilyasyon sa yo annatant. Louvri Sant Biznis la pou tcheke estati yo; yo poko bay aksè nan espas travay la."
+  },
+  "adminMessages": {
+    "exactContactSearchPlaceholder": "Non oswa ID, imèl konplè"
   }
 }

@@ -44098,6 +44098,7 @@
     "viewOpsIntegrations": "View integrations"
   },
   "adminMessages": {
+    "exactContactSearchPlaceholder": "Name or ID, full email",
     "admin": "Admin",
     "auditNotice": "Messages sent here are visible to the user in their inbox and logged to the audit trail.",
     "back": "Back",

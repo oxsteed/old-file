@@ -55,7 +55,7 @@
     "wildcardHint": false
   },
   "controllers/adminMessageController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },

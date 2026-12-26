@@ -328,3 +328,24 @@ masked export, role/lock/currency unchanged. See
 Inventory after integrations: 543 candidates, 239 unreviewed, 61 staged,
 238 direct-reviewed noncontact, five infrastructure.
 Integrated current exact shared helper plus both root batches: 4/4 focused suites, 25/25 tests pass (inventory, food/delivery, consulting, helper).
+
+## Checkpoint 7: admin messaging contact search and exact counterpart
+
+`adminMessageController` direct canonical contact reads staged. A conversation
+can have either participant as the current admin, so the strict projection
+selects *only* the actual CASE-chosen counterpart's row ID/cipher/index/deleted
+state and hydrates that bound contact; a wrong-owner blob fails before message
+read or receipt update. Historical deleted counterpart contact is null. The
+existing recipient and conversation search authority allowed email, not phone;
+strict search remains full exact email only, partial names/IDs, same owner/
+role/grant/hidden-domain and explicit placeholder policies. List/count use
+same selected-counterpart predicate and exact index with correct offset
+bindings, no post-pagination filtering. Send action uses target ID in strict
+audit instead of reading unneeded contact; message/idempotency logic unchanged.
+AdminMessages client search labels switch only on strict advertised capability,
+select exact user ID where supported, and all five locale pairs verified.
+4 legacy/focused suites 55/55, strict actual routes 3/3 passing; `verify:i18n`
+passed. No real message or email sent. Customer360 previously searches threads
+by potentially masked/empty email; separate approved exact user-ID filter
+review pending. Queue 238 unreviewed of 543, 62 staged, 238 direct-reviewed
+noncontact, 5 infrastructure. Gate off.

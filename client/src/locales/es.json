@@ -44098,6 +44098,7 @@
     "viewOpsIntegrations": "Ver integraciones"
   },
   "adminMessages": {
+    "exactContactSearchPlaceholder": "Nombre o ID, correo completo",
     "admin": "Administrador",
     "auditNotice": "Los mensajes enviados aquí son visibles para el usuario en su bandeja y quedan registrados en el historial de auditoría.",
     "back": "Atrás",
