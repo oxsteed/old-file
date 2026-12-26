@@ -10512,6 +10512,21 @@
       "cancelled": "Đã hủy",
       "published": "Đã đăng",
       "regenerated": "Đã làm mới"
+    },
+    "topUpNote": "Số tiền này được giữ dưới dạng OxSteed Credit cho đến khi việc được thuê hoặc kế hoạch bị hủy. Nó chưa được chi tiêu.",
+    "loadFailed": "Không thể tải các nhu cầu đã lên kế hoạch của bạn.",
+    "pauseFailed": "Không thể thay đổi cài đặt tạm dừng.",
+    "seasonalPacksTitle": "Gói việc theo mùa",
+    "seasonalPacksHint": "Một lần chạm sẽ thêm các việc thường lệ của mùa thành nhu cầu đã lên kế hoạch. Những việc bạn đã lên kế hoạch sẽ được bỏ qua.",
+    "seasonalApplying": "Đang thêm…",
+    "seasonalApply": "Thêm gói này",
+    "seasonalApplied": "Đã thêm {{created}} việc, bỏ qua {{skipped}} việc bạn đã có.",
+    "seasonalApplyFailed": "Không thể thêm gói này. Vui lòng thử lại.",
+    "season": {
+      "spring": "Mùa xuân",
+      "summer": "Mùa hè",
+      "fall": "Mùa thu",
+      "winter": "Mùa đông"
     }
   },
   "helperRegister": {
@@ -58936,5 +58951,20 @@
     "formRequired": "Tóm tắt hiện tại cho thấy có thể cần biểu mẫu 1099-NEC. Hãy xác nhận với chuyên gia thuế.",
     "formNotRequired": "Tóm tắt hiện tại thấp hơn ngưỡng 1099-NEC. Hãy xác nhận yêu cầu khai thuế với chuyên gia thuế.",
     "disclaimer": "Chỉ để tham khảo. Đây không phải là tư vấn thuế."
+  },
+  "confirmEmailChange": {
+    "title": "Xác nhận thay đổi email",
+    "subtitle": "Đang xác nhận thay đổi email của bạn…",
+    "confirming": "Đang xác nhận…",
+    "confirmedTitle": "Đã xác nhận một phía",
+    "confirmedAwaitingNew": "Đã xác nhận từ địa chỉ hiện tại của bạn. Giờ hãy mở liên kết đã gửi đến địa chỉ mới để hoàn tất.",
+    "confirmedAwaitingOld": "Đã xác nhận từ địa chỉ mới của bạn. Giờ hãy mở liên kết đã gửi đến địa chỉ hiện tại để hoàn tất.",
+    "confirmedHint": "Kiểm tra hộp thư còn lại để tìm liên kết xác nhận thứ hai. Cả hai đều có hiệu lực trong 24 giờ.",
+    "changedTitle": "Đã thay đổi email!",
+    "changedSubtitle": "Địa chỉ email của bạn đã được cập nhật. Đang chuyển đến cài đặt...",
+    "successToast": "Đã thay đổi email thành công!",
+    "errorTitle": "Liên kết không hợp lệ hoặc đã hết hạn",
+    "errorInvalidLink": "Liên kết xác nhận này không hợp lệ hoặc đã hết hạn. Hãy yêu cầu thay đổi email mới từ cài đặt.",
+    "goToSettings": "Đến Cài đặt"
   }
 }

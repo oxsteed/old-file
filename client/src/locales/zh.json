@@ -10512,6 +10512,21 @@
       "cancelled": "已取消",
       "published": "已发布",
       "regenerated": "已续订"
+    },
+    "topUpNote": "此金额将以 OxSteed Credit 形式保留，直到工作被雇佣或计划取消。它尚未被花费。",
+    "loadFailed": "无法加载您的计划需求。",
+    "pauseFailed": "无法更改暂停设置。",
+    "seasonalPacksTitle": "季节性任务包",
+    "seasonalPacksHint": "一键即可将某个季节的常见任务添加为计划需求。您已经计划的任务将被跳过。",
+    "seasonalApplying": "添加中…",
+    "seasonalApply": "添加此任务包",
+    "seasonalApplied": "已添加 {{created}} 个任务，跳过您已有的 {{skipped}} 个。",
+    "seasonalApplyFailed": "无法添加此任务包。请重试。",
+    "season": {
+      "spring": "春季",
+      "summer": "夏季",
+      "fall": "秋季",
+      "winter": "冬季"
     }
   },
   "helperRegister": {
@@ -58936,5 +58951,20 @@
     "formRequired": "当前摘要表明可能需要 1099-NEC。请向税务专业人士确认。",
     "formNotRequired": "当前摘要低于 1099-NEC 门槛。请向税务专业人士确认申报要求。",
     "disclaimer": "仅供参考。这不构成税务建议。"
+  },
+  "confirmEmailChange": {
+    "title": "确认邮箱变更",
+    "subtitle": "正在确认您的邮箱变更…",
+    "confirming": "确认中…",
+    "confirmedTitle": "一侧已确认",
+    "confirmedAwaitingNew": "已从您当前的邮箱地址确认。现在请打开发送到新邮箱地址的链接以完成变更。",
+    "confirmedAwaitingOld": "已从您的新邮箱地址确认。现在请打开发送到当前邮箱地址的链接以完成变更。",
+    "confirmedHint": "请查看另一个收件箱中的第二个确认链接。两个链接的有效期均为 24 小时。",
+    "changedTitle": "邮箱已变更！",
+    "changedSubtitle": "您的邮箱地址已更新。正在跳转到设置...",
+    "successToast": "邮箱变更成功！",
+    "errorTitle": "链接无效或已过期",
+    "errorInvalidLink": "此确认链接无效或已过期。请在设置中重新请求变更邮箱。",
+    "goToSettings": "前往设置"
   }
 }

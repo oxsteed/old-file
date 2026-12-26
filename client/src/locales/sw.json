@@ -10401,6 +10401,21 @@
       "cancelled": "Imeghairiwa",
       "published": "Imechapishwa",
       "regenerated": "Imefanywa upya"
+    },
+    "topUpNote": "Kiasi hiki kinashikiliwa kama OxSteed Credit hadi kazi iajiriwe au mpango ughairiwe. Bado hakijatumika.",
+    "loadFailed": "Imeshindwa kupakia mahitaji yako yaliyopangwa.",
+    "pauseFailed": "Imeshindwa kubadilisha mpangilio wa kusitisha.",
+    "seasonalPacksTitle": "Vifurushi vya kazi za msimu",
+    "seasonalPacksHint": "Mguso mmoja huongeza kazi za kawaida za msimu kama mahitaji yaliyopangwa. Kazi ambazo tayari umepanga hurukwa.",
+    "seasonalApplying": "Inaongeza…",
+    "seasonalApply": "Ongeza kifurushi hiki",
+    "seasonalApplied": "Imeongeza kazi {{created}}, imeruka {{skipped}} ambazo tayari ulikuwa nazo.",
+    "seasonalApplyFailed": "Imeshindwa kuongeza kifurushi hiki. Tafadhali jaribu tena.",
+    "season": {
+      "spring": "Majira ya kuchipua",
+      "summer": "Majira ya joto",
+      "fall": "Majira ya kupukutika",
+      "winter": "Majira ya baridi"
     }
   },
   "helperRegister": {
@@ -58935,5 +58950,20 @@
     "formRequired": "Muhtasari wa sasa unaonyesha kuwa 1099-NEC inaweza kuhitajika. Thibitisha na mtaalamu wa kodi.",
     "formNotRequired": "Muhtasari wa sasa uko chini ya kiwango cha 1099-NEC. Thibitisha mahitaji ya kuwasilisha na mtaalamu wa kodi.",
     "disclaimer": "Kwa taarifa tu. Hii si ushauri wa kodi."
+  },
+  "confirmEmailChange": {
+    "title": "Thibitisha Mabadiliko ya Barua Pepe",
+    "subtitle": "Inathibitisha mabadiliko ya barua pepe yako…",
+    "confirming": "Inathibitisha…",
+    "confirmedTitle": "Upande Mmoja Umethibitishwa",
+    "confirmedAwaitingNew": "Imethibitishwa kutoka anwani yako ya sasa. Sasa fungua kiungo kilichotumwa kwenye anwani yako mpya ili kumaliza.",
+    "confirmedAwaitingOld": "Imethibitishwa kutoka anwani yako mpya. Sasa fungua kiungo kilichotumwa kwenye anwani yako ya sasa ili kumaliza.",
+    "confirmedHint": "Angalia kisanduku kingine kwa kiungo cha pili cha uthibitishaji. Vyote viwili ni halali kwa saa 24.",
+    "changedTitle": "Barua Pepe Imebadilishwa!",
+    "changedSubtitle": "Anwani yako ya barua pepe imesasishwa. Inakupeleka kwenye mipangilio...",
+    "successToast": "Barua pepe imebadilishwa kwa mafanikio!",
+    "errorTitle": "Kiungo Si Halali au Kimeisha Muda",
+    "errorInvalidLink": "Kiungo hiki cha uthibitishaji si halali au kimeisha muda. Omba mabadiliko mapya ya barua pepe kutoka mipangilio.",
+    "goToSettings": "Nenda kwenye Mipangilio"
   }
 }

@@ -10512,6 +10512,21 @@
       "cancelled": "취소됨",
       "published": "게시됨",
       "regenerated": "갱신됨"
+    },
+    "topUpNote": "이 금액은 작업이 고용되거나 계획이 취소될 때까지 OxSteed Credit으로 보관됩니다. 아직 지출되지 않았습니다.",
+    "loadFailed": "계획된 니즈를 불러올 수 없습니다.",
+    "pauseFailed": "일시 중지 설정을 변경할 수 없습니다.",
+    "seasonalPacksTitle": "계절별 작업 팩",
+    "seasonalPacksHint": "한 번의 탭으로 해당 계절의 일반적인 작업을 계획된 니즈로 추가합니다. 이미 계획한 작업은 건너뜁니다.",
+    "seasonalApplying": "추가 중…",
+    "seasonalApply": "이 팩 추가",
+    "seasonalApplied": "작업 {{created}}개를 추가했고, 이미 있던 {{skipped}}개는 건너뛰었습니다.",
+    "seasonalApplyFailed": "이 팩을 추가할 수 없습니다. 다시 시도해 주세요.",
+    "season": {
+      "spring": "봄",
+      "summer": "여름",
+      "fall": "가을",
+      "winter": "겨울"
     }
   },
   "helperRegister": {
@@ -58936,5 +58951,20 @@
     "formRequired": "현재 요약에 따르면 1099-NEC가 필요할 수 있습니다. 세무 전문가에게 확인하세요.",
     "formNotRequired": "현재 요약은 1099-NEC 기준액 미만입니다. 신고 요건을 세무 전문가에게 확인하세요.",
     "disclaimer": "정보 제공용입니다. 세무 조언이 아닙니다."
+  },
+  "confirmEmailChange": {
+    "title": "이메일 변경 확인",
+    "subtitle": "이메일 변경을 확인하는 중입니다…",
+    "confirming": "확인 중…",
+    "confirmedTitle": "한쪽 확인 완료",
+    "confirmedAwaitingNew": "현재 주소에서 확인되었습니다. 이제 새 주소로 보낸 링크를 열어 완료하세요.",
+    "confirmedAwaitingOld": "새 주소에서 확인되었습니다. 이제 현재 주소로 보낸 링크를 열어 완료하세요.",
+    "confirmedHint": "다른 받은편지함에서 두 번째 확인 링크를 확인하세요. 두 링크 모두 24시간 동안 유효합니다.",
+    "changedTitle": "이메일이 변경되었습니다!",
+    "changedSubtitle": "이메일 주소가 업데이트되었습니다. 설정으로 이동 중입니다...",
+    "successToast": "이메일이 성공적으로 변경되었습니다!",
+    "errorTitle": "링크가 유효하지 않거나 만료됨",
+    "errorInvalidLink": "이 확인 링크는 유효하지 않거나 만료되었습니다. 설정에서 새 이메일 변경을 요청하세요.",
+    "goToSettings": "설정으로 이동"
   }
 }

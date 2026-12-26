@@ -10512,6 +10512,21 @@
       "cancelled": "İptal edildi",
       "published": "Paylaşıldı",
       "regenerated": "Yenilendi"
+    },
+    "topUpNote": "Bu tutar, iş için birisi tutulana veya plan iptal edilene kadar OxSteed Credit olarak tutulur. Henüz harcanmamıştır.",
+    "loadFailed": "Planlanan ihtiyaçlarınız yüklenemedi.",
+    "pauseFailed": "Duraklatma ayarı değiştirilemedi.",
+    "seasonalPacksTitle": "Mevsimlik görev paketleri",
+    "seasonalPacksHint": "Tek dokunuş, bir mevsimin olağan görevlerini planlanan ihtiyaçlar olarak ekler. Zaten planladığınız görevler atlanır.",
+    "seasonalApplying": "Ekleniyor…",
+    "seasonalApply": "Bu paketi ekle",
+    "seasonalApplied": "{{created}} görev eklendi, zaten sahip olduğunuz {{skipped}} görev atlandı.",
+    "seasonalApplyFailed": "Bu paket eklenemedi. Lütfen tekrar deneyin.",
+    "season": {
+      "spring": "İlkbahar",
+      "summer": "Yaz",
+      "fall": "Sonbahar",
+      "winter": "Kış"
     }
   },
   "helperRegister": {
@@ -58961,5 +58976,20 @@
     "formRequired": "Mevcut özet, bir 1099-NEC gerekebileceğini gösteriyor. Bir vergi uzmanıyla teyit edin.",
     "formNotRequired": "Mevcut özet, 1099-NEC eşiğinin altında. Beyan gerekliliklerini bir vergi uzmanıyla teyit edin.",
     "disclaimer": "Yalnızca bilgilendirme amaçlıdır. Bu, vergi tavsiyesi değildir."
+  },
+  "confirmEmailChange": {
+    "title": "E-posta Değişikliğini Onaylayın",
+    "subtitle": "E-posta değişikliğiniz onaylanıyor…",
+    "confirming": "Onaylanıyor…",
+    "confirmedTitle": "Bir Taraf Onaylandı",
+    "confirmedAwaitingNew": "Mevcut adresinizden onaylandı. Bitirmek için yeni adresinize gönderilen bağlantıyı açın.",
+    "confirmedAwaitingOld": "Yeni adresinizden onaylandı. Bitirmek için mevcut adresinize gönderilen bağlantıyı açın.",
+    "confirmedHint": "İkinci onay bağlantısı için diğer gelen kutusunu kontrol edin. İkisi de 24 saat geçerlidir.",
+    "changedTitle": "E-posta Değiştirildi!",
+    "changedSubtitle": "E-posta adresiniz güncellendi. Ayarlara yönlendiriliyorsunuz...",
+    "successToast": "E-posta başarıyla değiştirildi!",
+    "errorTitle": "Bağlantı Geçersiz veya Süresi Dolmuş",
+    "errorInvalidLink": "Bu onay bağlantısı geçersiz veya süresi dolmuş. Ayarlardan yeni bir e-posta değişikliği isteyin.",
+    "goToSettings": "Ayarlara Git"
   }
 }

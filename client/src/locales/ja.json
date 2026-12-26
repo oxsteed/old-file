@@ -10512,6 +10512,21 @@
       "cancelled": "キャンセル済み",
       "published": "投稿済み",
       "regenerated": "更新済み"
+    },
+    "topUpNote": "この金額は、仕事が依頼されるかプランがキャンセルされるまでOxSteed Creditとして保持されます。まだ支出されていません。",
+    "loadFailed": "予定ニーズを読み込めませんでした。",
+    "pauseFailed": "一時停止の設定を変更できませんでした。",
+    "seasonalPacksTitle": "季節のタスクパック",
+    "seasonalPacksHint": "ワンタップで、その季節の定番タスクを予定ニーズとして追加できます。すでに予定済みのタスクはスキップされます。",
+    "seasonalApplying": "追加中…",
+    "seasonalApply": "このパックを追加",
+    "seasonalApplied": "タスクを{{created}}件追加し、既存の{{skipped}}件をスキップしました。",
+    "seasonalApplyFailed": "このパックを追加できませんでした。もう一度お試しください。",
+    "season": {
+      "spring": "春",
+      "summer": "夏",
+      "fall": "秋",
+      "winter": "冬"
     }
   },
   "helperRegister": {
@@ -58935,5 +58950,20 @@
     "formRequired": "現在のサマリーでは、1099-NECが必要になる可能性があります。税務の専門家に確認してください。",
     "formNotRequired": "現在のサマリーは1099-NECの基準額を下回っています。申告要件については税務の専門家に確認してください。",
     "disclaimer": "情報提供のみを目的としています。税務上の助言ではありません。"
+  },
+  "confirmEmailChange": {
+    "title": "メールアドレス変更の確認",
+    "subtitle": "メールアドレスの変更を確認しています…",
+    "confirming": "確認中…",
+    "confirmedTitle": "片方の確認が完了しました",
+    "confirmedAwaitingNew": "現在のアドレスからの確認が完了しました。完了するには、新しいアドレスに送信されたリンクを開いてください。",
+    "confirmedAwaitingOld": "新しいアドレスからの確認が完了しました。完了するには、現在のアドレスに送信されたリンクを開いてください。",
+    "confirmedHint": "もう一方の受信トレイで2つ目の確認リンクをご確認ください。どちらも24時間有効です。",
+    "changedTitle": "メールアドレスを変更しました!",
+    "changedSubtitle": "メールアドレスが更新されました。設定画面へ移動しています…",
+    "successToast": "メールアドレスを変更しました!",
+    "errorTitle": "リンクが無効または期限切れです",
+    "errorInvalidLink": "この確認リンクは無効か、期限が切れています。設定画面から再度メールアドレスの変更をリクエストしてください。",
+    "goToSettings": "設定へ移動"
   }
 }

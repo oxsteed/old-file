@@ -10512,6 +10512,21 @@
       "cancelled": "Abgebrochen",
       "published": "Gepostet",
       "regenerated": "Erneuert"
+    },
+    "topUpNote": "Dieser Betrag wird als OxSteed Credit gehalten, bis der Job vergeben oder der Plan abgebrochen wird. Er ist noch nicht ausgegeben.",
+    "loadFailed": "Ihre geplanten Bedarfe konnten nicht geladen werden.",
+    "pauseFailed": "Die Pauseneinstellung konnte nicht geändert werden.",
+    "seasonalPacksTitle": "Saisonale Aufgabenpakete",
+    "seasonalPacksHint": "Ein Tippen fügt die üblichen Aufgaben einer Jahreszeit als geplante Bedarfe hinzu. Aufgaben, die Sie bereits geplant haben, werden übersprungen.",
+    "seasonalApplying": "Wird hinzugefügt…",
+    "seasonalApply": "Dieses Paket hinzufügen",
+    "seasonalApplied": "{{created}} Aufgaben hinzugefügt, {{skipped}} übersprungen, die Sie bereits hatten.",
+    "seasonalApplyFailed": "Dieses Paket konnte nicht hinzugefügt werden. Bitte versuchen Sie es erneut.",
+    "season": {
+      "spring": "Frühling",
+      "summer": "Sommer",
+      "fall": "Herbst",
+      "winter": "Winter"
     }
   },
   "helperRegister": {
@@ -58960,5 +58975,20 @@
     "formRequired": "Die aktuelle Übersicht deutet darauf hin, dass ein 1099-NEC erforderlich sein kann. Bestätigen Sie dies mit einem Steuerberater.",
     "formNotRequired": "Die aktuelle Übersicht liegt unter der 1099-NEC-Schwelle. Bestätigen Sie die Einreichungspflichten mit einem Steuerberater.",
     "disclaimer": "Nur zur Information. Dies ist keine Steuerberatung."
+  },
+  "confirmEmailChange": {
+    "title": "E-Mail-Änderung bestätigen",
+    "subtitle": "Ihre E-Mail-Änderung wird bestätigt…",
+    "confirming": "Wird bestätigt…",
+    "confirmedTitle": "Eine Seite bestätigt",
+    "confirmedAwaitingNew": "Von Ihrer aktuellen Adresse bestätigt. Öffnen Sie jetzt den Link, der an Ihre neue Adresse gesendet wurde, um den Vorgang abzuschließen.",
+    "confirmedAwaitingOld": "Von Ihrer neuen Adresse bestätigt. Öffnen Sie jetzt den Link, der an Ihre aktuelle Adresse gesendet wurde, um den Vorgang abzuschließen.",
+    "confirmedHint": "Prüfen Sie das andere Postfach auf den zweiten Bestätigungslink. Beide sind 24 Stunden gültig.",
+    "changedTitle": "E-Mail geändert!",
+    "changedSubtitle": "Ihre E-Mail-Adresse wurde aktualisiert. Weiterleitung zu den Einstellungen...",
+    "successToast": "E-Mail erfolgreich geändert!",
+    "errorTitle": "Link ungültig oder abgelaufen",
+    "errorInvalidLink": "Dieser Bestätigungslink ist ungültig oder abgelaufen. Fordern Sie in den Einstellungen eine neue E-Mail-Änderung an.",
+    "goToSettings": "Zu den Einstellungen"
   }
 }

@@ -10512,6 +10512,21 @@
       "cancelled": "Dibatalkan",
       "published": "Diposting",
       "regenerated": "Diperbarui"
+    },
+    "topUpNote": "Jumlah ini ditahan sebagai OxSteed Credit sampai pekerjaan tersebut direkrut atau rencananya dibatalkan. Jumlah ini belum dibelanjakan.",
+    "loadFailed": "Tidak dapat memuat kebutuhan yang Anda rencanakan.",
+    "pauseFailed": "Tidak dapat mengubah pengaturan jeda.",
+    "seasonalPacksTitle": "Paket tugas musiman",
+    "seasonalPacksHint": "Satu ketukan menambahkan tugas musiman yang biasa sebagai kebutuhan yang direncanakan. Tugas yang sudah Anda rencanakan akan dilewati.",
+    "seasonalApplying": "Menambahkan…",
+    "seasonalApply": "Tambahkan paket ini",
+    "seasonalApplied": "{{created}} tugas ditambahkan, {{skipped}} tugas yang sudah Anda miliki dilewati.",
+    "seasonalApplyFailed": "Tidak dapat menambahkan paket ini. Silakan coba lagi.",
+    "season": {
+      "spring": "Musim Semi",
+      "summer": "Musim Panas",
+      "fall": "Musim Gugur",
+      "winter": "Musim Dingin"
     }
   },
   "helperRegister": {
@@ -58961,5 +58976,20 @@
     "formRequired": "Ringkasan saat ini menunjukkan bahwa formulir 1099-NEC mungkin diperlukan. Konfirmasikan dengan profesional pajak.",
     "formNotRequired": "Ringkasan saat ini berada di bawah ambang batas 1099-NEC. Konfirmasikan persyaratan pelaporan dengan profesional pajak.",
     "disclaimer": "Hanya untuk informasi. Ini bukan nasihat pajak."
+  },
+  "confirmEmailChange": {
+    "title": "Konfirmasi Perubahan Email",
+    "subtitle": "Mengonfirmasi perubahan email Anda…",
+    "confirming": "Mengonfirmasi…",
+    "confirmedTitle": "Satu Sisi Terkonfirmasi",
+    "confirmedAwaitingNew": "Terkonfirmasi dari alamat Anda saat ini. Sekarang buka tautan yang dikirim ke alamat baru Anda untuk menyelesaikan.",
+    "confirmedAwaitingOld": "Terkonfirmasi dari alamat baru Anda. Sekarang buka tautan yang dikirim ke alamat Anda saat ini untuk menyelesaikan.",
+    "confirmedHint": "Periksa kotak masuk lainnya untuk tautan konfirmasi kedua. Keduanya berlaku selama 24 jam.",
+    "changedTitle": "Email Berhasil Diubah!",
+    "changedSubtitle": "Alamat email Anda telah diperbarui. Mengalihkan ke pengaturan...",
+    "successToast": "Email berhasil diubah!",
+    "errorTitle": "Tautan Tidak Valid atau Kedaluwarsa",
+    "errorInvalidLink": "Tautan konfirmasi ini tidak valid atau telah kedaluwarsa. Minta perubahan email baru dari pengaturan.",
+    "goToSettings": "Buka Pengaturan"
   }
 }

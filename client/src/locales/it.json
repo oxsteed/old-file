@@ -10512,6 +10512,21 @@
       "cancelled": "Annullato",
       "published": "Pubblicato",
       "regenerated": "Rinnovato"
+    },
+    "topUpNote": "Questo importo è trattenuto come OxSteed Credit fino all'assunzione per il lavoro o all'annullamento del piano. Non è ancora stato speso.",
+    "loadFailed": "Impossibile caricare le tue esigenze pianificate.",
+    "pauseFailed": "Impossibile modificare l'impostazione di pausa.",
+    "seasonalPacksTitle": "Pacchetti di attività stagionali",
+    "seasonalPacksHint": "Con un tocco aggiungi le attività abituali della stagione come esigenze pianificate. Le attività che hai già pianificato vengono saltate.",
+    "seasonalApplying": "Aggiunta in corso…",
+    "seasonalApply": "Aggiungi questo pacchetto",
+    "seasonalApplied": "Aggiunte {{created}} attività, saltate {{skipped}} che avevi già.",
+    "seasonalApplyFailed": "Impossibile aggiungere questo pacchetto. Riprova.",
+    "season": {
+      "spring": "Primavera",
+      "summer": "Estate",
+      "fall": "Autunno",
+      "winter": "Inverno"
     }
   },
   "helperRegister": {
@@ -58936,5 +58951,20 @@
     "formRequired": "Il riepilogo attuale indica che potrebbe essere richiesto un modulo 1099-NEC. Confermalo con un professionista fiscale.",
     "formNotRequired": "Il riepilogo attuale è inferiore alla soglia 1099-NEC. Conferma gli obblighi di dichiarazione con un professionista fiscale.",
     "disclaimer": "Solo a scopo informativo. Non è consulenza fiscale."
+  },
+  "confirmEmailChange": {
+    "title": "Conferma modifica email",
+    "subtitle": "Conferma della modifica della tua email in corso…",
+    "confirming": "Conferma in corso…",
+    "confirmedTitle": "Una conferma ricevuta",
+    "confirmedAwaitingNew": "Confermato dal tuo indirizzo attuale. Ora apri il link inviato al tuo nuovo indirizzo per completare.",
+    "confirmedAwaitingOld": "Confermato dal tuo nuovo indirizzo. Ora apri il link inviato al tuo indirizzo attuale per completare.",
+    "confirmedHint": "Controlla l'altra casella di posta per il secondo link di conferma. Entrambi sono validi per 24 ore.",
+    "changedTitle": "Email modificata!",
+    "changedSubtitle": "Il tuo indirizzo email è stato aggiornato. Reindirizzamento alle impostazioni...",
+    "successToast": "Email modificata con successo!",
+    "errorTitle": "Link non valido o scaduto",
+    "errorInvalidLink": "Questo link di conferma non è valido o è scaduto. Richiedi una nuova modifica dell'email dalle impostazioni.",
+    "goToSettings": "Vai alle impostazioni"
   }
 }

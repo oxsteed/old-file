@@ -10512,6 +10512,21 @@
       "cancelled": "Cancelada",
       "published": "Publicada",
       "regenerated": "Renovada"
+    },
+    "topUpNote": "Este valor fica retido como OxSteed Credit até que o trabalho seja contratado ou o plano seja cancelado. Ainda não foi gasto.",
+    "loadFailed": "Não foi possível carregar suas necessidades planejadas.",
+    "pauseFailed": "Não foi possível alterar a configuração de pausa.",
+    "seasonalPacksTitle": "Pacotes de tarefas sazonais",
+    "seasonalPacksHint": "Um toque adiciona as tarefas habituais de uma estação como necessidades planejadas. As tarefas que você já tem planejadas são ignoradas.",
+    "seasonalApplying": "Adicionando…",
+    "seasonalApply": "Adicionar este pacote",
+    "seasonalApplied": "{{created}} tarefas adicionadas, {{skipped}} que você já tinha foram ignoradas.",
+    "seasonalApplyFailed": "Não foi possível adicionar este pacote. Tente novamente.",
+    "season": {
+      "spring": "Primavera",
+      "summer": "Verão",
+      "fall": "Outono",
+      "winter": "Inverno"
     }
   },
   "helperRegister": {
@@ -58936,5 +58951,20 @@
     "formRequired": "O resumo atual indica que um 1099-NEC pode ser necessário. Confirme com um profissional fiscal.",
     "formNotRequired": "O resumo atual está abaixo do limite do 1099-NEC. Confirme os requisitos de declaração com um profissional fiscal.",
     "disclaimer": "Apenas para informação. Isto não é orientação fiscal."
+  },
+  "confirmEmailChange": {
+    "title": "Confirmar alteração de e-mail",
+    "subtitle": "Confirmando a alteração do seu e-mail…",
+    "confirming": "Confirmando…",
+    "confirmedTitle": "Um lado confirmado",
+    "confirmedAwaitingNew": "Confirmado a partir do seu endereço atual. Agora abra o link enviado para o seu novo endereço para concluir.",
+    "confirmedAwaitingOld": "Confirmado a partir do seu novo endereço. Agora abra o link enviado para o seu endereço atual para concluir.",
+    "confirmedHint": "Verifique a outra caixa de entrada para encontrar o segundo link de confirmação. Ambos são válidos por 24 horas.",
+    "changedTitle": "E-mail alterado!",
+    "changedSubtitle": "Seu endereço de e-mail foi atualizado. Redirecionando para as configurações...",
+    "successToast": "E-mail alterado com sucesso!",
+    "errorTitle": "Link inválido ou expirado",
+    "errorInvalidLink": "Este link de confirmação é inválido ou expirou. Solicite uma nova alteração de e-mail nas configurações.",
+    "goToSettings": "Ir para Configurações"
   }
 }
