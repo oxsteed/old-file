@@ -17,7 +17,7 @@ const source = fs.readFileSync(
 test('ComplianceSection surfaces the custom sanctions fetch failure in Notices', () => {
   assert.match(
     source,
-    /const custom = useLicenceGet\('\/sanctions\/custom'\)/,
+    /const custom = useLicenceGet\('\/sanctions\/custom', undefined, data => Array\.isArray\(data\.entries\)\)/,
     'custom sanctions list must still be fetched',
   );
   const notices = source.match(/<Notices[^/]*\/>/s);
