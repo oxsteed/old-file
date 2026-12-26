@@ -46522,7 +46522,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "{{year}} ekstresini önizle",
+      "loadingTax": "Yükleniyor…",
+      "principalLabel": "iade edilen anapara"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46535,7 +46538,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Diliminizi etkinleştirmek için aşağıdaki ödemeyi tamamlayın.",
+      "proofNext": "Yönetici incelemesine girmek için ödeme kanıtını yükleyin."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46557,6 +46562,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: hedef {{goal}} · fonlanan {{funded}} · rezerve {{reserved}}",
+      "createRaiseTitle": "Sermaye toplama oluştur",
+      "goalUsdPlaceholder": "Hedef (USD)",
+      "rateBpsPlaceholder": "Yıllık oran (baz puan)",
+      "termMonthsPlaceholder": "Vade (ay)",
+      "raiseOpenLine": "{{goal}} hedef · {{status}}",
+      "expiresAt": "{{date}} tarihinde sona erer",
+      "firstApprovalFor": "Sermaye toplama {{id}} için ilk onay",
+      "secondApprovalFor": "Sermaye toplama {{id}} için ikinci onay",
+      "createRaiseBtn": "Taslak sermaye toplama oluştur",
+      "submitOpenBtn": "Açılışa gönder",
+      "closeRaiseBtn": "Sermaye toplamayı erken kapat",
+      "duePayouts": "Vadesi gelen planlanmış ödemeler",
+      "queuePayoutBtn": "Serbest bırakmayı kuyruğa al",
+      "viewProof": "Kanıtı görüntüle",
+      "ov": {
+        "intro": "Davetler, sermaye toplamalar, fonlama onayları, ödemeler ve para çekme işlemleri için maker-checker kuyrukları. Her iki kişilik onayı, ikinci ve farklı bir yönetici tamamlamalıdır.",
+        "kpi": {
+          "label": "Temel rakamlar",
+          "funded": "Fonlanan sermaye",
+          "fundedSub": "Tüm sermaye toplamalarında",
+          "reserved": "Rezerve edilen",
+          "reservedSub": "Henüz fonlanmamış taahhütler",
+          "goal": "Sermaye toplama hedefi",
+          "goalSub": "%{{pct}} fonlandı · {{count}} açık veya fonlanmış sermaye toplama",
+          "pending": "Bekleyen onaylar",
+          "pendingSub": "Vadesi gelen ödemeler dahil her kuyruk öğesi",
+          "overdue": "Vadesi gelen ödemeler",
+          "overdueSub": "Planlanmış ve vadesi gelmiş, henüz kuyruğa alınmamış",
+          "lenders": "Aktif borç verenler",
+          "lendersSub": "{{total}} profil · {{pending}} beklemede · {{suspended}} askıya alınmış"
+        },
+        "alert": {
+          "label": "Uyarılar",
+          "overdue": "{{count}} planlanmış ödemenin vadesi geldi. Maker-checker sürecinin başlaması için bir serbest bırakmayı kuyruğa alın.",
+          "notice": "{{count}} para çekme işlemi hâlâ bildirim süresinde. Onay, süre dolduğunda açılır.",
+          "second": "{{count}} öğe ikinci bir yöneticiyi bekliyor. Sizin veya talep edenin zaten yaptığı bir adımı tamamlayamazsınız."
+        },
+        "queueTitle": "Onay kuyruğu",
+        "queueHint": "Her maker-checker öğesi için tek liste. Yalnızca geçerli aşamaya ait işlem sunulur.",
+        "tabAll": "Tümü",
+        "tab": {
+          "invite": "Davetler",
+          "raiseOpen": "Sermaye toplama açılışı",
+          "proof": "Kanıt fonlaması",
+          "duePayout": "Vadesi gelen ödemeler",
+          "payout": "Ödeme serbest bırakmaları",
+          "withdrawal": "Para çekmeler"
+        },
+        "type": {
+          "invite": "Davet",
+          "raiseOpen": "Sermaye toplama açılışı",
+          "proof": "Kanıt",
+          "duePayout": "Vadesi gelen ödeme",
+          "payout": "Ödeme",
+          "withdrawal": "Para çekme"
+        },
+        "colType": "Tür",
+        "colItem": "Öğe",
+        "colAmount": "Tutar",
+        "colChecker": "Maker-checker",
+        "colAction": "İşlem",
+        "colStatus": "Durum",
+        "colGoal": "Hedef",
+        "colFunded": "Fonlanan",
+        "colReserved": "Rezerve",
+        "colLender": "Borç veren",
+        "colBank": "Banka",
+        "colDidit": "Didit",
+        "colBook": "Aktif portföy",
+        "approveSend": "Gönderimi onayla",
+        "revoke": "Geri al",
+        "reject": "Reddet",
+        "rejectReason": "Ret nedeni (zorunlu)",
+        "rejectConfirm": "Reddi onayla",
+        "cancel": "İptal",
+        "you": "(siz)",
+        "firstBy": "İlk onay: {{name}}",
+        "firstNeeded": "İlk onay gerekli",
+        "secondNeeded": "İkinci yönetici gerekli",
+        "sendApprovalNeeded": "Gönderim onayı gerekli",
+        "waitingOther": "Farklı bir yönetici bekleniyor",
+        "notQueued": "Kuyruğa alınmadı",
+        "proposedBy": "Öneren: {{name}}",
+        "dueOn": "Vade: {{date}}",
+        "overdue": "vadesi geçmiş",
+        "earliest": "En erken serbest bırakma: {{date}}",
+        "noticeActiveHint": "Bildirim süresi henüz dolmadı.",
+        "blocked": {
+          "maker": "Bu öğeyi siz talep ettiniz veya borç verensiniz; bu nedenle farklı bir yönetici işlem yapmalıdır.",
+          "firstApprover": "İlk onayı siz verdiniz; bu nedenle farklı bir yönetici işlem yapmalıdır."
+        },
+        "detail": {
+          "title": "Öğe ayrıntıları",
+          "empty": "Ayrıntıları, onaylayanları ve denetim geçmişini görmek için bir kuyruk öğesi veya bir borç veren seçin.",
+          "item": "Öğe",
+          "lender": "Borç veren",
+          "raise": "Sermaye toplama",
+          "reference": "Referans",
+          "submitted": "Gönderilme",
+          "proof": "Kanıt dosyası",
+          "kind": "Tür",
+          "approvals": "Onaylar",
+          "youCanComplete": "Bu adımı tamamlayabilirsiniz.",
+          "audit": "Bu öğe için son denetim kayıtları",
+          "diditAt": "Didit doğruladı",
+          "agreement": "Sözleşme imzalandı",
+          "commitments": "{{count}} aktif taahhüt",
+          "joined": "Katılım",
+          "close": "Kapat"
+        },
+        "auditTitle": "Son denetim kayıtları",
+        "auditEmpty": "Henüz denetim olayı yok.",
+        "raisesTitle": "Sermaye toplamalar",
+        "raiseTitleLabel": "Sermaye toplama başlığı",
+        "progressLabel": "%{{funded}} fonlandı, %{{reserved}} rezerve edildi",
+        "lendersTitle": "Borç verenler",
+        "lenderSearch": "Ad veya e-posta arayın",
+        "lendersEmpty": "Eşleşen borç veren yok.",
+        "notLinked": "Bağlı değil",
+        "lenderFilter": {
+          "all": "Tümü",
+          "active": "Aktif",
+          "pending_activation": "Beklemede",
+          "suspended": "Askıya alınmış"
+        },
+        "sweepFailures": {
+          "title": "Ödeme taraması hataları",
+          "empty": "Açık tarama hatası yok. Vadesi gelen her ödeme sorunsuz kuyruğa alındı.",
+          "notConfigured": "Hiçbir ödeme talep edeni yapılandırılmadı; bu nedenle vadesi gelen faiz ödemeleri kuyruğa alınmıyor. LENDER_PAYOUT_WORKER_REQUESTER_ID değerini ayarlayın.",
+          "dueOn": "Vade: {{date}}",
+          "attempts": "{{count}} deneme"
+        }
       }
     },
     "invite": {
@@ -46584,7 +46723,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Davet edilen e-posta adresi",
+      "codeLabel": "Davet kodu",
+      "verificationLabel": "E-posta doğrulama kodu",
+      "passwordLabel": "Müşteri parolası"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46648,6 +46791,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Ödemeyi onayla",
+      "success": "Ödeme gönderildi. Fonlar, Stripe onayı sonrasında etkinleşir.",
+      "failed": "Ödeme tamamlanamadı.",
+      "stripeUnavailable": "Kart ve ACH ödemeleri bu ortamda yapılandırılmadı."
+    },
+    "proof": {
+      "fileLabel": "Kanıt dosyası (PDF veya görsel)",
+      "fileHint": "En fazla 10 MB. Yalnızca JPEG, PNG, WebP veya PDF.",
+      "referenceLabel": "İsteğe bağlı transfer referansı",
+      "referencePlaceholder": "Havale veya çek referansı",
+      "submit": "Kanıtı gönder",
+      "submitted": "Kanıt gönderildi. Yöneticiler diliminizi inceleyecek."
+    },
+    "setup": {
+      "agreementTitle": "Borç veren sözleşmesi",
+      "agreementIntro": "Etkinleştirmeyi tamamlamak için borç veren katılım sözleşmesini imzalayın.",
+      "agreementSign": "Sözleşmeyi imzala",
+      "bankTitle": "Ödeme banka hesabı",
+      "bankIntro": "Ödemelerin ve para çekme işlemlerinin gönderileceği banka hesabını bağlayın.",
+      "bankLabel": "Hesap etiketi",
+      "bankLastFour": "Son dört hane",
+      "bankLink": "Banka hesabını kaydet",
+      "bankStripeLink": "Bankayı güvenli bağlayın (Stripe)",
+      "withdrawalTitle": "Para çekme talebi",
+      "withdrawalIntro": "Erken para çekme işlemleri, yönetici serbest bırakmasından önce 30 günlük bir bildirim süresi başlatır.",
+      "withdrawalPosition": "Pozisyon",
+      "withdrawalPick": "Bir pozisyon seçin",
+      "withdrawalKind": "Tür",
+      "withdrawalEarly": "Erken",
+      "withdrawalMaturity": "Vadede",
+      "withdrawalAmount": "Tutar (USD)",
+      "withdrawalSubmit": "Para çekme talebinde bulunun",
+      "saved": "Kaydedildi."
     }
   },
   "accessControl": {

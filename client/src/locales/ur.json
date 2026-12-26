@@ -46492,7 +46492,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "{{year}} کی اسٹیٹمنٹ کا پیش نظارہ کریں",
+      "loadingTax": "لوڈ ہو رہا ہے…",
+      "principalLabel": "واپس شدہ اصل رقم"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46505,7 +46508,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "اپنا حصہ فعال کرنے کے لیے نیچے ادائیگی مکمل کریں۔",
+      "proofNext": "منتظم کے جائزے میں شامل ہونے کے لیے ادائیگی کا ثبوت اپ لوڈ کریں۔"
     },
     "admin": {
       "title": "Lender oversight",
@@ -46527,6 +46532,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: ہدف {{goal}} · فنڈ شدہ {{funded}} · محفوظ {{reserved}}",
+      "createRaiseTitle": "ریز بنائیں",
+      "goalUsdPlaceholder": "ہدف (USD)",
+      "rateBpsPlaceholder": "سالانہ شرح (بیسس پوائنٹس)",
+      "termMonthsPlaceholder": "مدت (مہینے)",
+      "raiseOpenLine": "{{goal}} ہدف · {{status}}",
+      "expiresAt": "ختم ہونے کی تاریخ {{date}}",
+      "firstApprovalFor": "ریز {{id}} کے لیے پہلی منظوری",
+      "secondApprovalFor": "ریز {{id}} کے لیے دوسری منظوری",
+      "createRaiseBtn": "ڈرافٹ ریز بنائیں",
+      "submitOpenBtn": "کھولنے کے لیے جمع کریں",
+      "closeRaiseBtn": "ریز قبل از وقت بند کریں",
+      "duePayouts": "واجب الادا طے شدہ ادائیگیاں",
+      "queuePayoutBtn": "جاری کرنے کے لیے قطار میں لگائیں",
+      "viewProof": "ثبوت دیکھیں",
+      "ov": {
+        "intro": "دعوتوں، ریزز، فنڈنگ کی تصدیقوں، ادائیگیوں اور رقوم نکلوانے کے لیے میکر چیکر قطاریں۔ ہر دو افراد کی منظوری ایک دوسرے، مختلف منتظم کو مکمل کرنی ہوگی۔",
+        "kpi": {
+          "label": "اہم اعداد",
+          "funded": "فنڈ شدہ سرمایہ",
+          "fundedSub": "تمام ریزز میں",
+          "reserved": "محفوظ",
+          "reservedSub": "وعدے جو ابھی فنڈ نہیں ہوئے",
+          "goal": "ریز کا ہدف",
+          "goalSub": "{{pct}}% فنڈ شدہ · {{count}} کھلی یا فنڈ شدہ ریزز",
+          "pending": "زیر التواء منظوریاں",
+          "pendingSub": "قطار کی ہر آئٹم، بشمول واجب الادا ادائیگیاں",
+          "overdue": "واجب الادا ادائیگیاں",
+          "overdueSub": "طے شدہ اور واجب الادا، ابھی قطار میں نہیں",
+          "lenders": "فعال قرض دہندگان",
+          "lendersSub": "{{total}} پروفائلز · {{pending}} زیر التواء · {{suspended}} معطل"
+        },
+        "alert": {
+          "label": "الرٹس",
+          "overdue": "{{count}} طے شدہ ادائیگی(اں) واجب الادا ہیں۔ اجرا کو قطار میں لگائیں تاکہ میکر چیکر شروع ہو سکے۔",
+          "notice": "{{count}} رقم نکلوانے کی درخواست(یں) ابھی اپنے نوٹس پیریڈ میں ہیں۔ اس کے ختم ہونے پر منظوری کھل جائے گی۔",
+          "second": "{{count}} آئٹم(ز) دوسرے ایڈمن کے منتظر ہیں۔ آپ وہ مرحلہ مکمل نہیں کر سکتے جو آپ نے یا درخواست گزار نے پہلے ہی کر دیا ہو۔"
+        },
+        "queueTitle": "منظوری کی قطار",
+        "queueHint": "ہر میکر چیکر آئٹم کے لیے ایک فہرست۔ صرف موجودہ مرحلے کی کارروائی پیش کی جاتی ہے۔",
+        "tabAll": "تمام",
+        "tab": {
+          "invite": "دعوتیں",
+          "raiseOpen": "ریز کھولنا",
+          "proof": "ثبوت فنڈنگ",
+          "duePayout": "واجب الادا ادائیگیاں",
+          "payout": "ادائیگیوں کا اجرا",
+          "withdrawal": "رقوم نکلوانا"
+        },
+        "type": {
+          "invite": "دعوت",
+          "raiseOpen": "ریز کھولنا",
+          "proof": "ثبوت",
+          "duePayout": "واجب الادا ادائیگی",
+          "payout": "ادائیگی",
+          "withdrawal": "رقم نکلوانا"
+        },
+        "colType": "قسم",
+        "colItem": "آئٹم",
+        "colAmount": "رقم",
+        "colChecker": "میکر چیکر",
+        "colAction": "کارروائی",
+        "colStatus": "حیثیت",
+        "colGoal": "ہدف",
+        "colFunded": "فنڈ شدہ",
+        "colReserved": "محفوظ",
+        "colLender": "قرض دہندہ",
+        "colBank": "بینک",
+        "colDidit": "Didit",
+        "colBook": "فعال بک",
+        "approveSend": "بھیجنے کی منظوری دیں",
+        "revoke": "منسوخ کریں",
+        "reject": "مسترد کریں",
+        "rejectReason": "مسترد کرنے کی وجہ (لازمی)",
+        "rejectConfirm": "مسترد کرنے کی تصدیق کریں",
+        "cancel": "منسوخ کریں",
+        "you": "(آپ)",
+        "firstBy": "پہلی: {{name}}",
+        "firstNeeded": "پہلی منظوری درکار ہے",
+        "secondNeeded": "دوسرا ایڈمن درکار ہے",
+        "sendApprovalNeeded": "بھیجنے کی منظوری درکار ہے",
+        "waitingOther": "کسی دوسرے منتظم کا انتظار ہے",
+        "notQueued": "قطار میں نہیں",
+        "proposedBy": "تجویز کنندہ {{name}}",
+        "dueOn": "واجب الادا {{date}}",
+        "overdue": "مدت گزر چکی",
+        "earliest": "جلد ترین اجرا {{date}}",
+        "noticeActiveHint": "نوٹس پیریڈ ابھی ختم نہیں ہوا۔",
+        "blocked": {
+          "maker": "آپ نے اس آئٹم کی درخواست کی ہے یا آپ قرض دہندہ ہیں، لہٰذا کسی دوسرے ایڈمن کو کارروائی کرنی ہوگی۔",
+          "firstApprover": "آپ نے پہلی منظوری دی ہے، لہٰذا کسی دوسرے ایڈمن کو کارروائی کرنی ہوگی۔"
+        },
+        "detail": {
+          "title": "آئٹم کی تفصیلات",
+          "empty": "تفصیلات، منظور کنندگان اور آڈٹ ہسٹری دیکھنے کے لیے قطار کی آئٹم یا قرض دہندہ منتخب کریں۔",
+          "item": "آئٹم",
+          "lender": "قرض دہندہ",
+          "raise": "ریز",
+          "reference": "حوالہ",
+          "submitted": "جمع شدہ",
+          "proof": "ثبوت فائل",
+          "kind": "قسم",
+          "approvals": "منظوریاں",
+          "youCanComplete": "آپ یہ مرحلہ مکمل کر سکتے ہیں۔",
+          "audit": "اس آئٹم کے لیے حالیہ آڈٹ",
+          "diditAt": "Didit سے تصدیق شدہ",
+          "agreement": "معاہدے پر دستخط ہو گئے",
+          "commitments": "{{count}} فعال وعدہ(ے)",
+          "joined": "شامل ہوئے",
+          "close": "بند کریں"
+        },
+        "auditTitle": "حالیہ آڈٹ",
+        "auditEmpty": "ابھی کوئی آڈٹ واقعات نہیں۔",
+        "raisesTitle": "ریزز",
+        "raiseTitleLabel": "ریز کا عنوان",
+        "progressLabel": "{{funded}}% فنڈ شدہ، {{reserved}}% محفوظ",
+        "lendersTitle": "قرض دہندگان",
+        "lenderSearch": "نام یا ای میل تلاش کریں",
+        "lendersEmpty": "کوئی قرض دہندہ مماثل نہیں۔",
+        "notLinked": "منسلک نہیں",
+        "lenderFilter": {
+          "all": "تمام",
+          "active": "فعال",
+          "pending_activation": "زیر التواء",
+          "suspended": "معطل"
+        },
+        "sweepFailures": {
+          "title": "ادائیگی سویپ کی ناکامیاں",
+          "empty": "کوئی کھلی سویپ ناکامی نہیں۔ ہر واجب الادا ادائیگی صاف طور پر قطار میں لگ گئی۔",
+          "notConfigured": "کوئی ادائیگی درخواست گزار ترتیب نہیں دیا گیا، لہٰذا واجب الادا سود کی ادائیگیاں قطار میں نہیں لگ رہیں۔ LENDER_PAYOUT_WORKER_REQUESTER_ID مقرر کریں۔",
+          "dueOn": "واجب الادا {{date}}",
+          "attempts": "{{count}} کوشش(یں)"
+        }
       }
     },
     "invite": {
@@ -46554,7 +46693,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "مدعو ای میل پتہ",
+      "codeLabel": "دعوتی کوڈ",
+      "verificationLabel": "ای میل تصدیقی کوڈ",
+      "passwordLabel": "کسٹمر پاس ورڈ"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46618,6 +46761,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "ادائیگی کی تصدیق کریں",
+      "success": "ادائیگی جمع ہو گئی۔ Stripe کی تصدیق کے بعد رقوم فعال ہو جائیں گی۔",
+      "failed": "ادائیگی مکمل نہیں ہو سکی۔",
+      "stripeUnavailable": "اس ماحول میں کارڈ اور ACH ادائیگیاں ترتیب نہیں دی گئیں۔"
+    },
+    "proof": {
+      "fileLabel": "ثبوت فائل (PDF یا تصویر)",
+      "fileHint": "زیادہ سے زیادہ 10 MB۔ صرف JPEG، PNG، WebP، یا PDF۔",
+      "referenceLabel": "اختیاری ٹرانسفر حوالہ",
+      "referencePlaceholder": "وائر یا چیک حوالہ",
+      "submit": "ثبوت جمع کریں",
+      "submitted": "ثبوت جمع ہو گیا۔ منتظمین آپ کے حصے کا جائزہ لیں گے۔"
+    },
+    "setup": {
+      "agreementTitle": "قرض دہندہ معاہدہ",
+      "agreementIntro": "فعالیّت مکمل کرنے کے لیے قرض دہندہ شرکت کے معاہدے پر دستخط کریں۔",
+      "agreementSign": "معاہدے پر دستخط کریں",
+      "bankTitle": "ادائیگی بینک اکاؤنٹ",
+      "bankIntro": "وہ بینک اکاؤنٹ منسلک کریں جسے ادائیگیاں اور رقوم کی واپسی وصول کرنی چاہئیں۔",
+      "bankLabel": "اکاؤنٹ لیبل",
+      "bankLastFour": "آخری چار ہندسے",
+      "bankLink": "بینک اکاؤنٹ محفوظ کریں",
+      "bankStripeLink": "بینک کو محفوظ طریقے سے منسلک کریں (Stripe)",
+      "withdrawalTitle": "رقم نکلوانے کی درخواست",
+      "withdrawalIntro": "قبل از وقت رقم نکلوانے پر منتظم کی جانب سے جاری کرنے سے پہلے 30 دن کا نوٹس پیریڈ شروع ہوتا ہے۔",
+      "withdrawalPosition": "پوزیشن",
+      "withdrawalPick": "پوزیشن منتخب کریں",
+      "withdrawalKind": "قسم",
+      "withdrawalEarly": "قبل از وقت",
+      "withdrawalMaturity": "میچورٹی پر",
+      "withdrawalAmount": "رقم (USD)",
+      "withdrawalSubmit": "رقم نکلوانے کی درخواست کریں",
+      "saved": "محفوظ ہو گیا۔"
     }
   },
   "accessControl": {

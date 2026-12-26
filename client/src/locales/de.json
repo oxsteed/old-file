@@ -46521,7 +46521,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Vorschau der Abrechnung {{year}}",
+      "loadingTax": "Wird geladen…",
+      "principalLabel": "zurückgezahltes Kapital"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46534,7 +46537,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Schließen Sie die Zahlung unten ab, um Ihren Anteil zu aktivieren.",
+      "proofNext": "Laden Sie einen Zahlungsnachweis hoch, um die Prüfung durch einen Administrator zu starten."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46556,6 +46561,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: Ziel {{goal}} · finanziert {{funded}} · reserviert {{reserved}}",
+      "createRaiseTitle": "Finanzierungsrunde erstellen",
+      "goalUsdPlaceholder": "Ziel (USD)",
+      "rateBpsPlaceholder": "Jahreszinssatz (Basispunkte)",
+      "termMonthsPlaceholder": "Laufzeit (Monate)",
+      "raiseOpenLine": "Ziel {{goal}} · {{status}}",
+      "expiresAt": "Läuft ab am {{date}}",
+      "firstApprovalFor": "Erste Genehmigung für Finanzierungsrunde {{id}}",
+      "secondApprovalFor": "Zweite Genehmigung für Finanzierungsrunde {{id}}",
+      "createRaiseBtn": "Finanzierungsrunde als Entwurf erstellen",
+      "submitOpenBtn": "Zur Öffnung einreichen",
+      "closeRaiseBtn": "Finanzierungsrunde vorzeitig schließen",
+      "duePayouts": "Fällige geplante Auszahlungen",
+      "queuePayoutBtn": "Freigabe einreihen",
+      "viewProof": "Nachweis ansehen",
+      "ov": {
+        "intro": "Vier-Augen-Warteschlangen für Einladungen, Finanzierungsrunden, Finanzierungsbestätigungen, Auszahlungen und Abhebungen. Ein zweiter, anderer Administrator muss jede Genehmigung durch zwei Personen abschließen.",
+        "kpi": {
+          "label": "Kennzahlen",
+          "funded": "Finanziertes Kapital",
+          "fundedSub": "Über alle Finanzierungsrunden",
+          "reserved": "Reserviert",
+          "reservedSub": "Zusagen, die noch nicht finanziert sind",
+          "goal": "Ziel der Finanzierungsrunde",
+          "goalSub": "{{pct}}% finanziert · {{count}} offene oder finanzierte Finanzierungsrunden",
+          "pending": "Ausstehende Genehmigungen",
+          "pendingSub": "Jeder Eintrag in der Warteschlange, einschließlich fälliger Auszahlungen",
+          "overdue": "Fällige Auszahlungen",
+          "overdueSub": "Geplant und fällig, noch nicht eingereiht",
+          "lenders": "Aktive Lender",
+          "lendersSub": "{{total}} Profile · {{pending}} ausstehend · {{suspended}} gesperrt"
+        },
+        "alert": {
+          "label": "Hinweise",
+          "overdue": "{{count}} geplante Auszahlung(en) sind fällig. Reihen Sie eine Freigabe ein, damit das Vier-Augen-Prinzip beginnen kann.",
+          "notice": "{{count}} Abhebung(en) befinden sich noch in der Kündigungsfrist. Die Genehmigung wird möglich, sobald sie endet.",
+          "second": "{{count}} Eintrag/Einträge warten auf einen zweiten Administrator. Sie können einen Schritt nicht abschließen, den Sie oder der Antragsteller bereits ausgeführt haben."
+        },
+        "queueTitle": "Genehmigungswarteschlange",
+        "queueHint": "Eine Liste für alle Einträge mit Vier-Augen-Prinzip. Es wird nur die Aktion für die aktuelle Stufe angeboten.",
+        "tabAll": "Alle",
+        "tab": {
+          "invite": "Einladungen",
+          "raiseOpen": "Rundenöffnung",
+          "proof": "Finanzierungsnachweise",
+          "duePayout": "Fällige Auszahlungen",
+          "payout": "Auszahlungsfreigaben",
+          "withdrawal": "Abhebungen"
+        },
+        "type": {
+          "invite": "Einladung",
+          "raiseOpen": "Rundenöffnung",
+          "proof": "Nachweis",
+          "duePayout": "Fällige Auszahlung",
+          "payout": "Auszahlung",
+          "withdrawal": "Abhebung"
+        },
+        "colType": "Typ",
+        "colItem": "Eintrag",
+        "colAmount": "Betrag",
+        "colChecker": "Vier-Augen-Prinzip",
+        "colAction": "Aktion",
+        "colStatus": "Status",
+        "colGoal": "Ziel",
+        "colFunded": "Finanziert",
+        "colReserved": "Reserviert",
+        "colLender": "Lender",
+        "colBank": "Bank",
+        "colDidit": "Didit",
+        "colBook": "Aktiver Bestand",
+        "approveSend": "Versand genehmigen",
+        "revoke": "Widerrufen",
+        "reject": "Ablehnen",
+        "rejectReason": "Grund für die Ablehnung (erforderlich)",
+        "rejectConfirm": "Ablehnung bestätigen",
+        "cancel": "Abbrechen",
+        "you": "(Sie)",
+        "firstBy": "Erste Genehmigung: {{name}}",
+        "firstNeeded": "Erste Genehmigung erforderlich",
+        "secondNeeded": "Zweiter Administrator erforderlich",
+        "sendApprovalNeeded": "Genehmigung zum Versand erforderlich",
+        "waitingOther": "Warten auf einen anderen Administrator",
+        "notQueued": "Nicht eingereiht",
+        "proposedBy": "Vorgeschlagen von {{name}}",
+        "dueOn": "Fällig am {{date}}",
+        "overdue": "überfällig",
+        "earliest": "Früheste Freigabe {{date}}",
+        "noticeActiveHint": "Die Kündigungsfrist ist noch nicht abgelaufen.",
+        "blocked": {
+          "maker": "Sie haben diesen Eintrag angefordert oder sind der Lender, daher muss ein anderer Administrator handeln.",
+          "firstApprover": "Sie haben die erste Genehmigung erteilt, daher muss ein anderer Administrator handeln."
+        },
+        "detail": {
+          "title": "Details zum Eintrag",
+          "empty": "Wählen Sie einen Eintrag aus der Warteschlange oder einen Lender, um Details, Genehmigende und den Prüfverlauf zu sehen.",
+          "item": "Eintrag",
+          "lender": "Lender",
+          "raise": "Finanzierungsrunde",
+          "reference": "Referenz",
+          "submitted": "Eingereicht",
+          "proof": "Nachweisdatei",
+          "kind": "Art",
+          "approvals": "Genehmigungen",
+          "youCanComplete": "Sie können diesen Schritt abschließen.",
+          "audit": "Aktueller Prüfverlauf für diesen Eintrag",
+          "diditAt": "Durch Didit verifiziert",
+          "agreement": "Vereinbarung unterschrieben",
+          "commitments": "{{count}} aktive Zusage(n)",
+          "joined": "Beigetreten",
+          "close": "Schließen"
+        },
+        "auditTitle": "Aktueller Prüfverlauf",
+        "auditEmpty": "Noch keine Prüfereignisse.",
+        "raisesTitle": "Finanzierungsrunden",
+        "raiseTitleLabel": "Titel der Finanzierungsrunde",
+        "progressLabel": "{{funded}}% finanziert, {{reserved}}% reserviert",
+        "lendersTitle": "Lender",
+        "lenderSearch": "Nach Name oder E-Mail suchen",
+        "lendersEmpty": "Keine Lender gefunden.",
+        "notLinked": "Nicht verknüpft",
+        "lenderFilter": {
+          "all": "Alle",
+          "active": "Aktiv",
+          "pending_activation": "Ausstehend",
+          "suspended": "Gesperrt"
+        },
+        "sweepFailures": {
+          "title": "Fehler beim Auszahlungslauf",
+          "empty": "Keine offenen Fehler beim Auszahlungslauf. Jede fällige Auszahlung wurde fehlerfrei eingereiht.",
+          "notConfigured": "Es ist kein Auszahlungs-Antragsteller konfiguriert, daher werden fällige Zinsauszahlungen nicht eingereiht. Setzen Sie LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Fällig am {{date}}",
+          "attempts": "{{count}} Versuch(e)"
+        }
       }
     },
     "invite": {
@@ -46583,7 +46722,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Eingeladene E-Mail-Adresse",
+      "codeLabel": "Einladungscode",
+      "verificationLabel": "Code zur E-Mail-Bestätigung",
+      "passwordLabel": "Kundenpasswort"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46647,6 +46790,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Zahlung bestätigen",
+      "success": "Zahlung übermittelt. Die Mittel werden nach der Bestätigung durch Stripe aktiviert.",
+      "failed": "Die Zahlung konnte nicht abgeschlossen werden.",
+      "stripeUnavailable": "Karten- und ACH-Zahlungen sind in dieser Umgebung nicht konfiguriert."
+    },
+    "proof": {
+      "fileLabel": "Nachweisdatei (PDF oder Bild)",
+      "fileHint": "Maximal 10 MB. Nur JPEG, PNG, WebP oder PDF.",
+      "referenceLabel": "Optionale Überweisungsreferenz",
+      "referencePlaceholder": "Referenz der Überweisung oder des Schecks",
+      "submit": "Nachweis einreichen",
+      "submitted": "Nachweis eingereicht. Administratoren werden Ihren Anteil prüfen."
+    },
+    "setup": {
+      "agreementTitle": "Lender-Vereinbarung",
+      "agreementIntro": "Unterschreiben Sie die Teilnahmevereinbarung für Lender, um die Aktivierung abzuschließen.",
+      "agreementSign": "Vereinbarung unterschreiben",
+      "bankTitle": "Bankkonto für Auszahlungen",
+      "bankIntro": "Verknüpfen Sie das Bankkonto, auf das Auszahlungen und Abhebungen überwiesen werden sollen.",
+      "bankLabel": "Kontobezeichnung",
+      "bankLastFour": "Letzte vier Ziffern",
+      "bankLink": "Bankkonto speichern",
+      "bankStripeLink": "Bank sicher verknüpfen (Stripe)",
+      "withdrawalTitle": "Abhebung anfordern",
+      "withdrawalIntro": "Bei vorzeitigen Abhebungen beginnt eine 30-tägige Kündigungsfrist, bevor ein Administrator die Freigabe erteilt.",
+      "withdrawalPosition": "Position",
+      "withdrawalPick": "Position auswählen",
+      "withdrawalKind": "Art",
+      "withdrawalEarly": "Vorzeitig",
+      "withdrawalMaturity": "Bei Fälligkeit",
+      "withdrawalAmount": "Betrag (USD)",
+      "withdrawalSubmit": "Abhebung anfordern",
+      "saved": "Gespeichert."
     }
   },
   "accessControl": {

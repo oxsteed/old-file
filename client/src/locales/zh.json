@@ -46493,7 +46493,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "预览 {{year}} 年对账单",
+      "loadingTax": "加载中…",
+      "principalLabel": "已返还本金"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46506,7 +46509,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "完成下方付款以激活您的份额。",
+      "proofNext": "上传付款凭证以进入管理员审核。"
     },
     "admin": {
       "title": "Lender oversight",
@@ -46528,6 +46533,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}：目标 {{goal}} · 已出资 {{funded}} · 已预留 {{reserved}}",
+      "createRaiseTitle": "创建募资",
+      "goalUsdPlaceholder": "目标（USD）",
+      "rateBpsPlaceholder": "年利率（基点）",
+      "termMonthsPlaceholder": "期限（月）",
+      "raiseOpenLine": "目标 {{goal}} · {{status}}",
+      "expiresAt": "于 {{date}} 到期",
+      "firstApprovalFor": "募资 {{id}} 的第一道审批",
+      "secondApprovalFor": "募资 {{id}} 的第二道审批",
+      "createRaiseBtn": "创建募资草稿",
+      "submitOpenBtn": "提交开启",
+      "closeRaiseBtn": "提前关闭募资",
+      "duePayouts": "到期的计划付款",
+      "queuePayoutBtn": "排队放款",
+      "viewProof": "查看凭证",
+      "ov": {
+        "intro": "邀请、募资、出资确认、付款和取款的双人复核队列。每项双人审批必须由另一位不同的管理员完成。",
+        "kpi": {
+          "label": "关键数据",
+          "funded": "已出资资本",
+          "fundedSub": "涵盖所有募资",
+          "reserved": "已预留",
+          "reservedSub": "尚未出资的承诺",
+          "goal": "募资目标",
+          "goalSub": "已出资 {{pct}}% · {{count}} 项开启或已出资的募资",
+          "pending": "待审批",
+          "pendingSub": "所有队列事项，包括到期付款",
+          "overdue": "到期付款",
+          "overdueSub": "已计划且到期，尚未排队",
+          "lenders": "活跃出借人",
+          "lendersSub": "{{total}} 个档案 · {{pending}} 个待处理 · {{suspended}} 个已暂停"
+        },
+        "alert": {
+          "label": "提醒",
+          "overdue": "{{count}} 笔计划付款已到期。请排队放款以启动双人复核。",
+          "notice": "{{count}} 笔取款仍在通知期内。通知期结束后即可审批。",
+          "second": "{{count}} 个事项正在等待第二位管理员。您不能完成您或申请人已执行的步骤。"
+        },
+        "queueTitle": "审批队列",
+        "queueHint": "一个列表涵盖所有双人复核事项。仅提供当前阶段的操作。",
+        "tabAll": "全部",
+        "tab": {
+          "invite": "邀请",
+          "raiseOpen": "募资开启",
+          "proof": "凭证出资",
+          "duePayout": "到期付款",
+          "payout": "付款放款",
+          "withdrawal": "取款"
+        },
+        "type": {
+          "invite": "邀请",
+          "raiseOpen": "募资开启",
+          "proof": "凭证",
+          "duePayout": "到期付款",
+          "payout": "付款",
+          "withdrawal": "取款"
+        },
+        "colType": "类型",
+        "colItem": "事项",
+        "colAmount": "金额",
+        "colChecker": "双人复核",
+        "colAction": "操作",
+        "colStatus": "状态",
+        "colGoal": "目标",
+        "colFunded": "已出资",
+        "colReserved": "已预留",
+        "colLender": "出借人",
+        "colBank": "银行",
+        "colDidit": "Didit",
+        "colBook": "活跃账簿",
+        "approveSend": "批准发送",
+        "revoke": "撤销",
+        "reject": "拒绝",
+        "rejectReason": "拒绝原因（必填）",
+        "rejectConfirm": "确认拒绝",
+        "cancel": "取消",
+        "you": "（您）",
+        "firstBy": "第一道：{{name}}",
+        "firstNeeded": "需要第一道审批",
+        "secondNeeded": "需要第二位管理员",
+        "sendApprovalNeeded": "需要发送审批",
+        "waitingOther": "等待另一位管理员",
+        "notQueued": "未排队",
+        "proposedBy": "由 {{name}} 提议",
+        "dueOn": "{{date}} 到期",
+        "overdue": "已逾期",
+        "earliest": "最早放款日期 {{date}}",
+        "noticeActiveHint": "通知期尚未结束。",
+        "blocked": {
+          "maker": "您申请了此事项或是出借人，因此必须由另一位管理员处理。",
+          "firstApprover": "您已给出第一道审批，因此必须由另一位管理员处理。"
+        },
+        "detail": {
+          "title": "事项详情",
+          "empty": "选择一个队列事项或一位出借人，查看详情、审批人和审计历史。",
+          "item": "事项",
+          "lender": "出借人",
+          "raise": "募资",
+          "reference": "参考号",
+          "submitted": "已提交",
+          "proof": "凭证文件",
+          "kind": "类型",
+          "approvals": "审批",
+          "youCanComplete": "您可以完成此步骤。",
+          "audit": "此事项的近期审计",
+          "diditAt": "Didit 已验证",
+          "agreement": "协议已签署",
+          "commitments": "{{count}} 项活跃承诺",
+          "joined": "加入时间",
+          "close": "关闭"
+        },
+        "auditTitle": "近期审计",
+        "auditEmpty": "暂无审计事件。",
+        "raisesTitle": "募资",
+        "raiseTitleLabel": "募资标题",
+        "progressLabel": "已出资 {{funded}}%，已预留 {{reserved}}%",
+        "lendersTitle": "出借人",
+        "lenderSearch": "搜索姓名或邮箱",
+        "lendersEmpty": "没有匹配的出借人。",
+        "notLinked": "未关联",
+        "lenderFilter": {
+          "all": "全部",
+          "active": "活跃",
+          "pending_activation": "待处理",
+          "suspended": "已暂停"
+        },
+        "sweepFailures": {
+          "title": "付款扫描失败",
+          "empty": "没有未解决的扫描失败。所有到期付款均已顺利排队。",
+          "notConfigured": "未配置付款申请人，因此到期利息付款未在排队。请设置 LENDER_PAYOUT_WORKER_REQUESTER_ID。",
+          "dueOn": "{{date}} 到期",
+          "attempts": "{{count}} 次尝试"
+        }
       }
     },
     "invite": {
@@ -46555,7 +46694,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "受邀邮箱地址",
+      "codeLabel": "邀请码",
+      "verificationLabel": "邮箱验证码",
+      "passwordLabel": "客户密码"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46619,6 +46762,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "确认付款",
+      "success": "付款已提交。资金将在 Stripe 确认后激活。",
+      "failed": "付款未能完成。",
+      "stripeUnavailable": "此环境未配置银行卡和 ACH 付款。"
+    },
+    "proof": {
+      "fileLabel": "凭证文件（PDF 或图片）",
+      "fileHint": "最大 10 MB。仅限 JPEG、PNG、WebP 或 PDF。",
+      "referenceLabel": "转账参考号（可选）",
+      "referencePlaceholder": "电汇或支票参考号",
+      "submit": "提交凭证",
+      "submitted": "凭证已提交。管理员将审核您的份额。"
+    },
+    "setup": {
+      "agreementTitle": "出借人协议",
+      "agreementIntro": "签署出借人参与协议以完成激活。",
+      "agreementSign": "签署协议",
+      "bankTitle": "付款银行账户",
+      "bankIntro": "关联用于接收付款和取款的银行账户。",
+      "bankLabel": "账户名称",
+      "bankLastFour": "末四位数字",
+      "bankLink": "保存银行账户",
+      "bankStripeLink": "安全关联银行账户（Stripe）",
+      "withdrawalTitle": "申请取款",
+      "withdrawalIntro": "提前取款在管理员放款前需经过 30 天通知期。",
+      "withdrawalPosition": "头寸",
+      "withdrawalPick": "选择一个头寸",
+      "withdrawalKind": "类型",
+      "withdrawalEarly": "提前",
+      "withdrawalMaturity": "到期时",
+      "withdrawalAmount": "金额（USD）",
+      "withdrawalSubmit": "申请取款",
+      "saved": "已保存。"
     }
   },
   "accessControl": {

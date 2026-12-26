@@ -46493,7 +46493,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "{{year}} विवरण का पूर्वावलोकन",
+      "loadingTax": "लोड हो रहा है…",
+      "principalLabel": "मूलधन वापस किया गया"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46506,7 +46509,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "अपना हिस्सा सक्रिय करने के लिए नीचे भुगतान पूरा करें।",
+      "proofNext": "प्रशासक समीक्षा में प्रवेश के लिए भुगतान का प्रमाण अपलोड करें।"
     },
     "admin": {
       "title": "Lender oversight",
@@ -46528,6 +46533,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: लक्ष्य {{goal}} · वित्तपोषित {{funded}} · आरक्षित {{reserved}}",
+      "createRaiseTitle": "रेज़ बनाएं",
+      "goalUsdPlaceholder": "लक्ष्य (USD)",
+      "rateBpsPlaceholder": "वार्षिक दर (आधार अंक)",
+      "termMonthsPlaceholder": "अवधि (महीने)",
+      "raiseOpenLine": "{{goal}} लक्ष्य · {{status}}",
+      "expiresAt": "समाप्ति {{date}}",
+      "firstApprovalFor": "रेज़ {{id}} के लिए पहला अनुमोदन",
+      "secondApprovalFor": "रेज़ {{id}} के लिए दूसरा अनुमोदन",
+      "createRaiseBtn": "ड्राफ़्ट रेज़ बनाएं",
+      "submitOpenBtn": "खोलने के लिए जमा करें",
+      "closeRaiseBtn": "रेज़ समय से पहले बंद करें",
+      "duePayouts": "देय निर्धारित भुगतान",
+      "queuePayoutBtn": "रिलीज़ कतार में लगाएं",
+      "viewProof": "प्रमाण देखें",
+      "ov": {
+        "intro": "आमंत्रण, रेज़, वित्तपोषण पुष्टियों, भुगतानों और निकासियों के लिए मेकर-चेकर कतारें। प्रत्येक दो-व्यक्ति अनुमोदन एक दूसरे, भिन्न प्रशासक को पूरा करना होगा।",
+        "kpi": {
+          "label": "मुख्य आंकड़े",
+          "funded": "वित्तपोषित पूंजी",
+          "fundedSub": "सभी रेज़ में",
+          "reserved": "आरक्षित",
+          "reservedSub": "प्रतिबद्धताएं जो अभी वित्तपोषित नहीं हैं",
+          "goal": "रेज़ लक्ष्य",
+          "goalSub": "{{pct}}% वित्तपोषित · {{count}} खुले या वित्तपोषित रेज़",
+          "pending": "लंबित अनुमोदन",
+          "pendingSub": "प्रत्येक कतार आइटम, देय भुगतानों सहित",
+          "overdue": "देय भुगतान",
+          "overdueSub": "निर्धारित और देय, अभी कतार में नहीं",
+          "lenders": "सक्रिय ऋणदाता",
+          "lendersSub": "{{total}} प्रोफ़ाइल · {{pending}} लंबित · {{suspended}} निलंबित"
+        },
+        "alert": {
+          "label": "अलर्ट",
+          "overdue": "{{count}} निर्धारित भुगतान देय हैं। मेकर-चेकर शुरू करने के लिए रिलीज़ कतार में लगाएं।",
+          "notice": "{{count}} निकासी अभी भी अपनी सूचना अवधि में हैं। इसके समाप्त होने पर अनुमोदन खुलेगा।",
+          "second": "{{count}} आइटम दूसरे प्रशासक की प्रतीक्षा कर रहे हैं। आप वह चरण पूरा नहीं कर सकते जो आपने या अनुरोधकर्ता ने पहले ही किया है।"
+        },
+        "queueTitle": "अनुमोदन कतार",
+        "queueHint": "प्रत्येक मेकर-चेकर आइटम के लिए एक सूची। केवल वर्तमान चरण की क्रिया ही प्रस्तुत की जाती है।",
+        "tabAll": "सभी",
+        "tab": {
+          "invite": "आमंत्रण",
+          "raiseOpen": "रेज़ खोलें",
+          "proof": "प्रमाण वित्तपोषण",
+          "duePayout": "देय भुगतान",
+          "payout": "भुगतान रिलीज़",
+          "withdrawal": "निकासियां"
+        },
+        "type": {
+          "invite": "आमंत्रण",
+          "raiseOpen": "रेज़ खोलें",
+          "proof": "प्रमाण",
+          "duePayout": "देय भुगतान",
+          "payout": "भुगतान",
+          "withdrawal": "निकासी"
+        },
+        "colType": "प्रकार",
+        "colItem": "आइटम",
+        "colAmount": "राशि",
+        "colChecker": "मेकर-चेकर",
+        "colAction": "क्रिया",
+        "colStatus": "स्थिति",
+        "colGoal": "लक्ष्य",
+        "colFunded": "वित्तपोषित",
+        "colReserved": "आरक्षित",
+        "colLender": "ऋणदाता",
+        "colBank": "बैंक",
+        "colDidit": "Didit",
+        "colBook": "सक्रिय बुक",
+        "approveSend": "भेजना अनुमोदित करें",
+        "revoke": "रद्द करें",
+        "reject": "अस्वीकार करें",
+        "rejectReason": "अस्वीकृति का कारण (आवश्यक)",
+        "rejectConfirm": "अस्वीकृति की पुष्टि करें",
+        "cancel": "रद्द करें",
+        "you": "(आप)",
+        "firstBy": "पहला: {{name}}",
+        "firstNeeded": "पहला अनुमोदन आवश्यक",
+        "secondNeeded": "दूसरा प्रशासक आवश्यक",
+        "sendApprovalNeeded": "भेजने का अनुमोदन आवश्यक",
+        "waitingOther": "किसी अन्य प्रशासक की प्रतीक्षा है",
+        "notQueued": "कतार में नहीं",
+        "proposedBy": "{{name}} द्वारा प्रस्तावित",
+        "dueOn": "देय {{date}}",
+        "overdue": "अतिदेय",
+        "earliest": "सबसे शीघ्र रिलीज़ {{date}}",
+        "noticeActiveHint": "सूचना अवधि अभी समाप्त नहीं हुई है।",
+        "blocked": {
+          "maker": "आपने इस आइटम का अनुरोध किया है या आप ऋणदाता हैं, इसलिए किसी अन्य प्रशासक को कार्य करना होगा।",
+          "firstApprover": "आपने पहला अनुमोदन दिया है, इसलिए किसी अन्य प्रशासक को कार्य करना होगा।"
+        },
+        "detail": {
+          "title": "आइटम विवरण",
+          "empty": "विवरण, अनुमोदक और ऑडिट इतिहास देखने के लिए कोई कतार आइटम या ऋणदाता चुनें।",
+          "item": "आइटम",
+          "lender": "ऋणदाता",
+          "raise": "रेज़",
+          "reference": "संदर्भ",
+          "submitted": "जमा किया गया",
+          "proof": "प्रमाण फ़ाइल",
+          "kind": "प्रकार",
+          "approvals": "अनुमोदन",
+          "youCanComplete": "आप यह चरण पूरा कर सकते हैं।",
+          "audit": "इस आइटम के लिए हालिया ऑडिट",
+          "diditAt": "Didit सत्यापित",
+          "agreement": "समझौते पर हस्ताक्षर किए गए",
+          "commitments": "{{count}} सक्रिय प्रतिबद्धता(एं)",
+          "joined": "शामिल हुए",
+          "close": "बंद करें"
+        },
+        "auditTitle": "हालिया ऑडिट",
+        "auditEmpty": "अभी तक कोई ऑडिट इवेंट नहीं।",
+        "raisesTitle": "रेज़",
+        "raiseTitleLabel": "रेज़ शीर्षक",
+        "progressLabel": "{{funded}}% वित्तपोषित, {{reserved}}% आरक्षित",
+        "lendersTitle": "ऋणदाता",
+        "lenderSearch": "नाम या ईमेल खोजें",
+        "lendersEmpty": "कोई ऋणदाता मेल नहीं खाता।",
+        "notLinked": "जुड़ा नहीं है",
+        "lenderFilter": {
+          "all": "सभी",
+          "active": "सक्रिय",
+          "pending_activation": "लंबित",
+          "suspended": "निलंबित"
+        },
+        "sweepFailures": {
+          "title": "भुगतान स्वीप विफलताएं",
+          "empty": "कोई खुली स्वीप विफलता नहीं। प्रत्येक देय भुगतान साफ़-सुथरे ढंग से कतार में लगा।",
+          "notConfigured": "कोई भुगतान अनुरोधकर्ता कॉन्फ़िगर नहीं है, इसलिए देय ब्याज भुगतान कतार में नहीं लग रहे हैं। LENDER_PAYOUT_WORKER_REQUESTER_ID सेट करें।",
+          "dueOn": "देय {{date}}",
+          "attempts": "{{count}} प्रयास"
+        }
       }
     },
     "invite": {
@@ -46555,7 +46694,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "आमंत्रित ईमेल पता",
+      "codeLabel": "आमंत्रण कोड",
+      "verificationLabel": "ईमेल सत्यापन कोड",
+      "passwordLabel": "ग्राहक पासवर्ड"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46619,6 +46762,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "भुगतान की पुष्टि करें",
+      "success": "भुगतान जमा किया गया। Stripe पुष्टि के बाद धन सक्रिय होगा।",
+      "failed": "भुगतान पूरा नहीं हो सका।",
+      "stripeUnavailable": "इस परिवेश में कार्ड और ACH भुगतान कॉन्फ़िगर नहीं हैं।"
+    },
+    "proof": {
+      "fileLabel": "प्रमाण फ़ाइल (PDF या छवि)",
+      "fileHint": "अधिकतम 10 MB. केवल JPEG, PNG, WebP, या PDF.",
+      "referenceLabel": "वैकल्पिक स्थानांतरण संदर्भ",
+      "referencePlaceholder": "वायर या चेक संदर्भ",
+      "submit": "प्रमाण जमा करें",
+      "submitted": "प्रमाण जमा किया गया। प्रशासक आपके हिस्से की समीक्षा करेंगे।"
+    },
+    "setup": {
+      "agreementTitle": "ऋणदाता समझौता",
+      "agreementIntro": "सक्रियण पूरा करने के लिए ऋणदाता भागीदारी समझौते पर हस्ताक्षर करें।",
+      "agreementSign": "समझौते पर हस्ताक्षर करें",
+      "bankTitle": "भुगतान बैंक खाता",
+      "bankIntro": "वह बैंक खाता जोड़ें जिसमें भुगतान और निकासी प्राप्त होनी चाहिए।",
+      "bankLabel": "खाता लेबल",
+      "bankLastFour": "अंतिम चार अंक",
+      "bankLink": "बैंक खाता सहेजें",
+      "bankStripeLink": "बैंक को सुरक्षित रूप से जोड़ें (Stripe)",
+      "withdrawalTitle": "निकासी का अनुरोध करें",
+      "withdrawalIntro": "शीघ्र निकासी पर प्रशासक रिलीज़ से पहले 30-दिन की सूचना अवधि शुरू होती है।",
+      "withdrawalPosition": "स्थिति",
+      "withdrawalPick": "एक स्थिति चुनें",
+      "withdrawalKind": "प्रकार",
+      "withdrawalEarly": "शीघ्र",
+      "withdrawalMaturity": "परिपक्वता पर",
+      "withdrawalAmount": "राशि (USD)",
+      "withdrawalSubmit": "निकासी का अनुरोध करें",
+      "saved": "सहेजा गया।"
     }
   },
   "accessControl": {

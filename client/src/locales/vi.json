@@ -46493,7 +46493,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Xem trước bản sao kê {{year}}",
+      "loadingTax": "Đang tải…",
+      "principalLabel": "gốc đã hoàn trả"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46506,7 +46509,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Hoàn tất thanh toán bên dưới để kích hoạt phần của bạn.",
+      "proofNext": "Tải lên bằng chứng thanh toán để vào bước xét duyệt của quản trị viên."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46528,6 +46533,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: mục tiêu {{goal}} · đã cấp vốn {{funded}} · đã đặt trước {{reserved}}",
+      "createRaiseTitle": "Tạo đợt huy động",
+      "goalUsdPlaceholder": "Mục tiêu (USD)",
+      "rateBpsPlaceholder": "Lãi suất năm (điểm cơ bản)",
+      "termMonthsPlaceholder": "Kỳ hạn (tháng)",
+      "raiseOpenLine": "Mục tiêu {{goal}} · {{status}}",
+      "expiresAt": "Hết hạn {{date}}",
+      "firstApprovalFor": "Phê duyệt lần đầu cho đợt huy động {{id}}",
+      "secondApprovalFor": "Phê duyệt lần hai cho đợt huy động {{id}}",
+      "createRaiseBtn": "Tạo bản nháp đợt huy động",
+      "submitOpenBtn": "Gửi để mở",
+      "closeRaiseBtn": "Đóng đợt huy động sớm",
+      "duePayouts": "Các khoản chi trả theo lịch đã đến hạn",
+      "queuePayoutBtn": "Đưa vào hàng đợi giải ngân",
+      "viewProof": "Xem bằng chứng",
+      "ov": {
+        "intro": "Hàng đợi maker-checker cho lời mời, đợt huy động, xác nhận cấp vốn, chi trả và rút tiền. Một quản trị viên thứ hai, khác người, phải hoàn tất mọi phê duyệt hai người.",
+        "kpi": {
+          "label": "Số liệu chính",
+          "funded": "Vốn đã cấp",
+          "fundedSub": "Trên tất cả các đợt huy động",
+          "reserved": "Đã đặt trước",
+          "reservedSub": "Các cam kết chưa được cấp vốn",
+          "goal": "Mục tiêu huy động",
+          "goalSub": "Đã cấp vốn {{pct}}% · {{count}} đợt huy động đang mở hoặc đã cấp vốn",
+          "pending": "Phê duyệt đang chờ",
+          "pendingSub": "Mọi mục trong hàng đợi, bao gồm các khoản chi trả đến hạn",
+          "overdue": "Chi trả đến hạn",
+          "overdueSub": "Đã lên lịch và đến hạn, chưa được đưa vào hàng đợi",
+          "lenders": "Người cho vay đang hoạt động",
+          "lendersSub": "{{total}} hồ sơ · {{pending}} đang chờ · {{suspended}} bị tạm ngưng"
+        },
+        "alert": {
+          "label": "Cảnh báo",
+          "overdue": "{{count}} khoản chi trả theo lịch đã đến hạn. Hãy đưa một khoản vào hàng đợi giải ngân để maker-checker có thể bắt đầu.",
+          "notice": "{{count}} khoản rút tiền vẫn đang trong thời gian thông báo. Phê duyệt sẽ mở khi thời gian này kết thúc.",
+          "second": "{{count}} mục đang chờ quản trị viên thứ hai. Bạn không thể hoàn tất một bước mà bạn hoặc người yêu cầu đã thực hiện."
+        },
+        "queueTitle": "Hàng đợi phê duyệt",
+        "queueHint": "Một danh sách cho mọi mục maker-checker. Chỉ hành động cho giai đoạn hiện tại mới được cung cấp.",
+        "tabAll": "Tất cả",
+        "tab": {
+          "invite": "Lời mời",
+          "raiseOpen": "Mở đợt huy động",
+          "proof": "Bằng chứng cấp vốn",
+          "duePayout": "Chi trả đến hạn",
+          "payout": "Giải ngân chi trả",
+          "withdrawal": "Rút tiền"
+        },
+        "type": {
+          "invite": "Lời mời",
+          "raiseOpen": "Mở đợt huy động",
+          "proof": "Bằng chứng",
+          "duePayout": "Chi trả đến hạn",
+          "payout": "Chi trả",
+          "withdrawal": "Rút tiền"
+        },
+        "colType": "Loại",
+        "colItem": "Mục",
+        "colAmount": "Số tiền",
+        "colChecker": "Maker-checker",
+        "colAction": "Hành động",
+        "colStatus": "Trạng thái",
+        "colGoal": "Mục tiêu",
+        "colFunded": "Đã cấp vốn",
+        "colReserved": "Đã đặt trước",
+        "colLender": "Người cho vay",
+        "colBank": "Ngân hàng",
+        "colDidit": "Didit",
+        "colBook": "Sổ cho vay đang hoạt động",
+        "approveSend": "Phê duyệt gửi",
+        "revoke": "Thu hồi",
+        "reject": "Từ chối",
+        "rejectReason": "Lý do từ chối (bắt buộc)",
+        "rejectConfirm": "Xác nhận từ chối",
+        "cancel": "Hủy",
+        "you": "(bạn)",
+        "firstBy": "Lần đầu: {{name}}",
+        "firstNeeded": "Cần phê duyệt lần đầu",
+        "secondNeeded": "Cần quản trị viên thứ hai",
+        "sendApprovalNeeded": "Cần phê duyệt gửi",
+        "waitingOther": "Đang chờ một quản trị viên khác",
+        "notQueued": "Chưa vào hàng đợi",
+        "proposedBy": "Do {{name}} đề xuất",
+        "dueOn": "Đến hạn {{date}}",
+        "overdue": "quá hạn",
+        "earliest": "Giải ngân sớm nhất {{date}}",
+        "noticeActiveHint": "Thời gian thông báo vẫn chưa kết thúc.",
+        "blocked": {
+          "maker": "Bạn đã yêu cầu mục này hoặc là người cho vay, vì vậy một quản trị viên khác phải xử lý.",
+          "firstApprover": "Bạn đã phê duyệt lần đầu, vì vậy một quản trị viên khác phải xử lý."
+        },
+        "detail": {
+          "title": "Chi tiết mục",
+          "empty": "Chọn một mục trong hàng đợi hoặc một người cho vay để xem chi tiết, người phê duyệt và lịch sử kiểm toán.",
+          "item": "Mục",
+          "lender": "Người cho vay",
+          "raise": "Đợt huy động",
+          "reference": "Mã tham chiếu",
+          "submitted": "Đã gửi",
+          "proof": "Tệp bằng chứng",
+          "kind": "Loại",
+          "approvals": "Các phê duyệt",
+          "youCanComplete": "Bạn có thể hoàn tất bước này.",
+          "audit": "Kiểm toán gần đây cho mục này",
+          "diditAt": "Đã xác minh qua Didit",
+          "agreement": "Đã ký thỏa thuận",
+          "commitments": "{{count}} cam kết đang hoạt động",
+          "joined": "Đã tham gia",
+          "close": "Đóng"
+        },
+        "auditTitle": "Kiểm toán gần đây",
+        "auditEmpty": "Chưa có sự kiện kiểm toán nào.",
+        "raisesTitle": "Các đợt huy động",
+        "raiseTitleLabel": "Tiêu đề đợt huy động",
+        "progressLabel": "Đã cấp vốn {{funded}}%, đã đặt trước {{reserved}}%",
+        "lendersTitle": "Người cho vay",
+        "lenderSearch": "Tìm theo tên hoặc email",
+        "lendersEmpty": "Không có người cho vay nào phù hợp.",
+        "notLinked": "Chưa liên kết",
+        "lenderFilter": {
+          "all": "Tất cả",
+          "active": "Đang hoạt động",
+          "pending_activation": "Đang chờ",
+          "suspended": "Đã tạm ngưng"
+        },
+        "sweepFailures": {
+          "title": "Lỗi quét chi trả",
+          "empty": "Không có lỗi quét nào đang mở. Mọi khoản chi trả đến hạn đều được đưa vào hàng đợi suôn sẻ.",
+          "notConfigured": "Chưa cấu hình người yêu cầu chi trả, vì vậy các khoản chi trả lãi đến hạn không được đưa vào hàng đợi. Hãy đặt LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Đến hạn {{date}}",
+          "attempts": "{{count}} lần thử"
+        }
       }
     },
     "invite": {
@@ -46555,7 +46694,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Địa chỉ email được mời",
+      "codeLabel": "Mã mời",
+      "verificationLabel": "Mã xác minh email",
+      "passwordLabel": "Mật khẩu khách hàng"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46619,6 +46762,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Xác nhận thanh toán",
+      "success": "Đã gửi thanh toán. Số tiền sẽ được kích hoạt sau khi Stripe xác nhận.",
+      "failed": "Không thể hoàn tất thanh toán.",
+      "stripeUnavailable": "Thanh toán bằng thẻ và ACH chưa được cấu hình trong môi trường này."
+    },
+    "proof": {
+      "fileLabel": "Tệp bằng chứng (PDF hoặc hình ảnh)",
+      "fileHint": "Tối đa 10 MB. Chỉ JPEG, PNG, WebP hoặc PDF.",
+      "referenceLabel": "Mã tham chiếu chuyển khoản (tùy chọn)",
+      "referencePlaceholder": "Mã tham chiếu chuyển khoản hoặc séc",
+      "submit": "Gửi bằng chứng",
+      "submitted": "Đã gửi bằng chứng. Quản trị viên sẽ xem xét phần của bạn."
+    },
+    "setup": {
+      "agreementTitle": "Thỏa thuận người cho vay",
+      "agreementIntro": "Ký thỏa thuận tham gia cho vay để hoàn tất kích hoạt.",
+      "agreementSign": "Ký thỏa thuận",
+      "bankTitle": "Tài khoản ngân hàng nhận thanh toán",
+      "bankIntro": "Liên kết tài khoản ngân hàng sẽ nhận các khoản thanh toán và rút tiền.",
+      "bankLabel": "Nhãn tài khoản",
+      "bankLastFour": "Bốn chữ số cuối",
+      "bankLink": "Lưu tài khoản ngân hàng",
+      "bankStripeLink": "Liên kết ngân hàng an toàn (Stripe)",
+      "withdrawalTitle": "Yêu cầu rút tiền",
+      "withdrawalIntro": "Rút tiền sớm sẽ bắt đầu thời gian thông báo 30 ngày trước khi quản trị viên giải ngân.",
+      "withdrawalPosition": "Vị thế",
+      "withdrawalPick": "Chọn một vị thế",
+      "withdrawalKind": "Loại",
+      "withdrawalEarly": "Sớm",
+      "withdrawalMaturity": "Khi đáo hạn",
+      "withdrawalAmount": "Số tiền (USD)",
+      "withdrawalSubmit": "Yêu cầu rút tiền",
+      "saved": "Đã lưu."
     }
   },
   "accessControl": {

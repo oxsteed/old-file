@@ -280,6 +280,7 @@ const localeLoaders = {
     import('../locales/generated/th-4.json'),
     import('../locales/generated/th-5.json'),
     import('../locales/generated/th-6.json'),
+    import('../locales/generated/th-7.json'),
     // The 15-language parity work (2026-12-25) grew the Thai catalog
     // back over the 6-shard threshold; the splitter emits th-0..th-5.
     optionalLocaleModule(import('./locales/th/common.json')),
@@ -290,7 +291,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 7, vi: 5, ru: 6, ja: 5, ur: 6, bn: 8, th: 7, de: 5, it: 4, ko: 5, pt: 4, tr: 4, sw: 4, id: 4, zh: 4 };
+const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 7, vi: 5, ru: 6, ja: 5, ur: 6, bn: 8, th: 8, de: 5, it: 4, ko: 5, pt: 4, tr: 4, sw: 4, id: 4, zh: 4 };
 
 // Only the separate admin entry needs these catalogs. Keep this mapping
 // out of the public startup graph, including on later language switches.
