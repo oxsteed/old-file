@@ -28,7 +28,7 @@ test('food admin queue currencies, scoped detail race, denied refund and fraud r
    if(url==='/admin/restaurants')return {data:{restaurants:[{id:11,display_name:'Alpha Bistro',currency_code:'USD',business_name:'Alpha LLC',status:'active',open_support_cases:2}],total:1}};
    throw Error('Unexpected fixture read '+url);
  };
- const post=async()=>{window.writes++;throw Error('No fixture writes allowed')};
+ const post=async(url,body)=>{window.writes++;window.writeLog.push({url,body});if(window.allowVerify && url==='/admin/restaurants/11/verify')return {status:202,data:{}};throw Error('No fixture writes allowed')};
  export default {get,post};
  `;
  const mocks={
@@ -39,13 +39,12 @@ test('food admin queue currencies, scoped detail race, denied refund and fraud r
   '../lib/formatters':"export const adminDateTime=(v)=>v||'—';export const adminMoney=(v,c)=>new Intl.NumberFormat('en',{style:'currency',currency:c}).format(v);",
   '../lib/AdminErrorState':"export default function ErrorState({message,onRetry}){return <div role='alert'>{message}<button onClick={onRetry}>Retry</button></div>}",
   '../lib/RsdPager':"export default ()=>null;export const serverErrorMessage=(e,f)=>e?.message||f;",
-  '../lib/ConfirmDialog':"export default ()=>null;",
   'react-i18next':`const t=(key,o={},third={})=>{let v=key.split('.').reduce((a,b)=>a?.[b],window.catalog);let opt=typeof o==='string'?third:o;return String(v??(typeof o==='string'?o:opt.defaultValue??key)).replace(/{{(.*?)}}/g,(_,x)=>opt[x.trim()]??'');};export const useTranslation=()=>({t,i18n:{language:'en'}});`,
  };
  const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:`import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter,Routes,Route,Link} from 'react-router-dom';import Orders from './src/admin/pages/AdminFoodOrders';import Detail from './src/admin/pages/AdminFoodOrderDetail';import Fraud from './src/admin/pages/FoodFraudSignals';import Analytics from './src/admin/pages/RestaurantAnalytics';import Restaurants from './src/admin/pages/AdminRestaurants';import Restaurant from './src/admin/pages/AdminRestaurantDetail';import Featured from './src/admin/pages/super/FeaturedPlacementReview';import Business360 from './src/admin/pages/Business360';createRoot(document.getElementById('root')).render(<BrowserRouter><nav><Link to="/admin/food-orders/1">Fixture A</Link> <Link to="/admin/food-orders/2">Fixture B</Link> <Link to="/admin/food-orders/3">Fixture C</Link></nav><Routes><Route path="/admin/food-orders" element={<Orders/>}/><Route path="/admin/food-orders/:id" element={<Detail/>}/><Route path="/fraud" element={<Fraud/>}/><Route path="/analytics" element={<Analytics/>}/><Route path="/admin/restaurants" element={<Restaurants/>}/><Route path="/admin/restaurants/:id" element={<Restaurant/>}/><Route path="/featured" element={<Featured/>}/><Route path="/business/:businessId" element={<Business360/>}/></Routes></BrowserRouter>);`},bundle:true,write:false,format:'esm',jsx:'automatic',plugins:[{name:'fixture',setup(b){b.onResolve({filter:/.*/},a=>mocks[a.path]?{path:a.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},a=>({contents:mocks[a.path],loader:'jsx',resolveDir:root}));b.onLoad({filter:/\.css$/},()=>({contents:'',loader:'js'}));}}]});
  const css=['src/index.css','src/styles/FoodExperience.css','src/styles/AdminRestaurantExperience.css','src/admin/pages/FoodAdminOperations.css'].map(f=>fs.readFileSync(path.join(root,f),'utf8')).join('\n');
  const catalog=JSON.parse(fs.readFileSync(path.join(root,'src/locales/en.json'),'utf8'));
- const server=http.createServer((req,res)=>{if(req.url==='/app.js'){res.setHeader('Content-Type','text/javascript');res.end(bundle.outputFiles[0].contents);return;}const params=new URL(req.url,'http://localhost').searchParams;res.setHeader('Content-Type','text/html');res.end(`<html class="${params.get('theme')==='dark'?'dark':''}" data-theme="${params.get('theme')||'light'}" dir="${params.has('rtl')?'rtl':'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.grants=${JSON.stringify(params.has('write')?['manage_financials','issue_refunds']:[])};window.writes=0;window.reads=[];window.failB=false;</script><script type="module" src="/app.js"></script></body></html>`);});
+ const server=http.createServer((req,res)=>{if(req.url==='/app.js'){res.setHeader('Content-Type','text/javascript');res.end(bundle.outputFiles[0].contents);return;}const params=new URL(req.url,'http://localhost').searchParams;res.setHeader('Content-Type','text/html');res.end(`<html class="${params.get('theme')==='dark'?'dark':''}" data-theme="${params.get('theme')||'light'}" dir="${params.has('rtl')?'rtl':'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>${css}</style></head><body><div id="root"></div><script>window.catalog=${JSON.stringify(catalog).replace(/</g,'\\u003c')};window.grants=${JSON.stringify(params.has('write')?['manage_financials','issue_refunds']:[])};window.writes=0;window.writeLog=[];window.allowVerify=false;window.reads=[];window.failB=false;</script><script type="module" src="/app.js"></script></body></html>`);});
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  let browser;
  try {
@@ -119,5 +118,23 @@ test('food admin queue currencies, scoped detail race, denied refund and fraud r
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   assert.equal(await page.locator('.afood-page').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(10, 15, 26)');
   await page.screenshot({path:'/tmp/admin-food-queue-dark-rtl.png',fullPage:true});
+  // Exercise the actual confirmation dialog with synthetic API only. Cancel
+  // and first click do not mutate; explicit confirmation carries exact id/body.
+  await page.goto(base+'/admin/restaurants/11');
+  await page.getByRole('heading',{name:'Alpha Bistro'}).waitFor();
+  const verifyLabel=catalog.adminRestaurantDetail.verify;
+  const verify=page.getByRole('button',{name:verifyLabel,exact:true});
+  await verify.click();
+  await page.getByRole('dialog').waitFor();
+  assert.equal(await page.evaluate(()=>window.writes),0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('dialog').waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>window.writes),0);
+  await page.evaluate(()=>window.allowVerify=true);
+  await verify.click();
+  await page.getByRole('dialog').getByRole('button',{name:verifyLabel,exact:true}).click();
+  await page.waitForFunction(()=>window.writes===1);
+  assert.deepEqual(await page.evaluate(()=>window.writeLog),[{url:'/admin/restaurants/11/verify',body:{verified:true}}]);
+
  } finally { await browser?.close();await new Promise(r=>server.close(r)); }
 });
