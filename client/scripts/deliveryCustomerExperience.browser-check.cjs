@@ -5,6 +5,7 @@ const fs=require('node:fs');
 const http=require('node:http');
 const {build}=require('esbuild');
 const {chromium}=require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root=path.resolve(__dirname,'..');
 const catalogs=Object.fromEntries(['en','ar'].map(l=>[l,{translation:JSON.parse(fs.readFileSync(path.join(root,`src/locales/${l}.json`)))}]));
 const source=fs.readFileSync(path.join(root,'src/api/delivery.js'),'utf8');
@@ -85,9 +86,11 @@ test('delivery guest estimate, own request and job detail, scoped driver earning
  const t=(key)=>key.split('.').reduce((o,k)=>o?.[k],catalogs.en.translation);
  async function show(kind,fx,id){await page.evaluate(({kind,fx,key,id})=>{window.calls=[];window.writes=[];window.fx=fx;window.render(kind,key,id);},{kind,fx,key:++rev,id});}
  async function layout(kind){
+   if(kind==='landing')await verifyLayout(page,'delivery-landing-desktop');
    await page.setViewportSize({width:390,height:1000});await page.evaluate(async()=>{document.documentElement.className='dark';document.documentElement.dir='rtl';await window.i18n.changeLanguage('ar');});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,kind);
    await page.screenshot({path:`/tmp/delivery-customer-${kind}-390-rtl.png`,fullPage:true});
+   if(kind==='landing'){await page.setViewportSize({width:320,height:844});await page.evaluate(()=>{document.documentElement.style.fontSize='20px';document.body.style.fontSize='20px';});await verifyLayout(page,'delivery-landing-320-ar');await page.evaluate(()=>{document.documentElement.style.fontSize='';document.body.style.fontSize='';});}
    await page.evaluate(async()=>{document.documentElement.className='';document.documentElement.dir='ltr';await window.i18n.changeLanguage('en');});await page.setViewportSize({width:1280,height:900});
  }
  const job={id:21,reference:'FIXTURE-OWN',customer_user_id:'viewer',origin_city:'Boston',origin_state:'MA',origin_address:'Fixture pickup',origin_lat:42.3,origin_lng:-71.05,destination_city:'Cambridge',destination_state:'MA',destination_address:'Fixture dropoff',destination_lat:42.4,destination_lng:-71.1,status:'assigned',currency:'USD',customer_total_cents:1700,distance_miles:4,weight_lbs:5,pieces:1,package_type:'small',service_level:'standard',proof_preference:'recipient_confirmation'};

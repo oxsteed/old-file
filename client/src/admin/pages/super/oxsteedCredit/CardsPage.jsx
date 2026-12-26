@@ -52,7 +52,6 @@ function CardsWorkspace() {
           <div className="max-w-3xl">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminSuperAdmin')}</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{t('adminCreditSubnavCards')}</h1>
-            <p className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">{t('cards.adminDescription')}</p>
           </div>
           <button type="button" onClick={() => {setRefreshVersion(v=>v+1);load({quiet:true});}} disabled={loading || busy} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('adminRefresh')}</button>
         </div>
