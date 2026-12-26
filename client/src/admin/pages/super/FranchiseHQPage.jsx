@@ -1753,17 +1753,17 @@ function FranchiseHQWorkspace() {
                 className="sd-admin-adaptive"
               />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 }}>
-                <select style={fieldStyle} value={filters.status} onChange={(e) => setFilters((v) => ({ ...v, status: e.target.value }))}>
+                <select style={fieldStyle} aria-label={t('adminFranchiseAllStatuses')} value={filters.status} onChange={(e) => setFilters((v) => ({ ...v, status: e.target.value }))}>
                   <option value="">{t('adminFranchiseAllStatuses')}</option>
                   {STATUS_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                 </select>
                 <input style={fieldStyle} placeholder={t('adminFranchiseCountry')} aria-label={t('adminFranchiseCountry')} value={filters.country} onChange={(e) => setFilters((v) => ({ ...v, country: e.target.value.toUpperCase() }))} />
-                <select style={fieldStyle} value={filters.agreement_status} onChange={(e) => setFilters((v) => ({ ...v, agreement_status: e.target.value }))}>
+                <select style={fieldStyle} aria-label={t('adminFranchiseAllAgreements')} value={filters.agreement_status} onChange={(e) => setFilters((v) => ({ ...v, agreement_status: e.target.value }))}>
                   <option value="">{t('adminFranchiseAllAgreements')}</option>
                   {AGREEMENT_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                 </select>
               </div>
-              <button type="button" disabled={saving || loading} onClick={() => loadApplications(undefined, 1, true)} style={{ border: 'none', borderRadius: 8, background: 'rgba(59, 130, 246, 0.16)', color: 'var(--frhq-info)', padding: '11px 14px', fontWeight: 700, cursor: 'pointer' }}>
+              <button type="button" className="frhq-secondary" disabled={saving || loading} onClick={() => loadApplications(undefined, 1, true)}>
                 {t('adminFranchiseApplyFilters')}
               </button>
             </div>
