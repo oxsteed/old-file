@@ -235,7 +235,8 @@ export function countActiveFilters(f: DirectoryFilters): number {
   if (f.insurance.length)   n++;
   if (f.minRating > 0)      n++;
   if (f.priceRange)         n++;
-  if (f.maxDistance > 0 && f.maxDistance !== 60) n++;
+  if (f.lat != null && f.lng != null) n++;
+  if (f.locationText) n++;
   if (f.availableToday)     n++;
   if (f.backgroundChecked)  n++;
   if (f.verified)           n++;
@@ -247,6 +248,8 @@ export function countActiveFilters(f: DirectoryFilters): number {
 export interface HelperServiceSummary {
   name: string;
   price: number;
+  priceExact?: string | number | null;
+  currencyCode?: string | null;
   priceUnit: PriceUnit;
 }
 
@@ -275,6 +278,9 @@ export interface HelperCardData {
   topServices: HelperServiceSummary[];
   /** Lowest flat or hourly rate shown on card */
   startingPrice: number;
+  startingPriceExact?: string | number | null;
+  startingPriceExactUnit?: PriceUnit | null;
+  currencyCode?: string | null;
   startingPriceUnit: PriceUnit;
   /** e.g. "< 1 hour" */
   responseTime: string;

@@ -46,7 +46,7 @@ function popupContent(place, t) {
   } else if (place.href) {
     const link = document.createElement('a');
     link.href = place.href;
-    link.textContent = t('food.home.viewMenu');
+    link.textContent = place.linkLabel || t('food.home.viewMenu');
     link.className = 'aws-location-popup-link';
     wrapper.appendChild(link);
   }

@@ -24,7 +24,7 @@ import {
   translateJobInsurance,
 } from '../../utils/jobsTaxonomy';
 import StarRating from '../helperProfile/ui/StarRating';
-import { formatMoney } from '../../lib/format';
+import { formatMajorExact, currencyCode } from '../../lib/creditCustomerRead';
 import { helperProfilePath, businessProfilePath } from '../../utils/profileUrls';
 
 interface HelperCardProps {
@@ -45,18 +45,21 @@ function memberYear(iso: string): string {
 }
 
 const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCategory, saved, onToggleSave, comparing, onToggleCompare }) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const [avatarFailed, setAvatarFailed] = React.useState(false);
+  React.useEffect(() => setAvatarFailed(false), [helper.avatar]);
   const isBusiness    = helper.type === 'business';
   const isExactMatch  = !!(highlightCategory && helper.categories.includes(highlightCategory));
   const profileLink   = helper.profileUrl ?? (isBusiness
     ? businessProfilePath({ businessId: (helper as any).businessId ?? helper.id, profileSlug: (helper as any).profileSlug || (helper as any).profile_slug })
     : helperProfilePath({ id: helper.id, profileSlug: (helper as any).profileSlug || (helper as any).profile_slug }));
 
-  const formatPrice = (price: number | undefined | null, unit: string): string => {
+  const formatPrice = (price: number | string | undefined | null, unit: string, currency: string | null | undefined): string => {
     const u = unit || 'hour';
     if (u === 'quote') return t('helpersDir.getQuote');
-    const n = typeof price === 'number' && Number.isFinite(price) ? price : 0;
-    const f = formatMoney(n, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    if (!currencyCode(currency) || price == null) return t('helpersDir.getQuote');
+    const f = formatMajorExact(price, currency, i18n.language);
+    if (f === '—') return t('helpersDir.getQuote');
     if (u === 'hour') return `${f}${t('helpersDir.perHour')}`;
     if (u === 'starting_at') return t('helpersDir.priceStartingAt', { amount: f });
     return f;
@@ -78,7 +81,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
       })}
     >
       {/* ── Top colour band + avatar ─────────────────────── */}
-      <div className={`relative h-20 overflow-hidden flex-shrink-0 ${isBusiness ? 'bg-gradient-to-r from-surf-indigo-950 to-surf-gray-900' : 'bg-gradient-to-r from-surf-gray-800 to-gray-750'}`}>
+      <div className={`ox-directory-helper-band relative h-20 overflow-hidden flex-shrink-0 ${isBusiness ? 'bg-gradient-to-r from-surf-indigo-950 to-surf-gray-900' : 'bg-gradient-to-r from-surf-gray-800 to-gray-750'}`}>
         {/* Subtle geometric bg */}
         <svg className="absolute inset-0 w-full h-full opacity-10" aria-hidden="true">
           <defs>
@@ -120,15 +123,16 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
       </div>
 
       {/* Avatar - overlaps band */}
-      <div className="px-4 -mt-8 flex items-end justify-between mb-3 flex-shrink-0">
+      <div className="ox-directory-helper-header px-4 -mt-8 flex items-end justify-between mb-3 flex-shrink-0">
         <div className="relative">
           <div className="w-16 h-16 rounded-2xl border-4 border-line-gray-900 overflow-hidden bg-surf-gray-800 shadow-lg">
-            <img
+            {helper.avatar && !avatarFailed ? <img
+              onError={() => setAvatarFailed(true)}
               src={helper.avatar}
               alt={helper.ownerName}
               className="w-full h-full object-cover"
-              loading="lazy"
-            />
+            loading="lazy"
+            /> : <span className="flex h-full w-full items-center justify-center font-bold text-fg-gray" aria-hidden="true">{(helper.businessName || helper.ownerName || '?').trim().slice(0, 2).toUpperCase()}</span>}
           </div>
           {helper.verified && (
             <span
@@ -145,7 +149,7 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
         <div className="text-end pb-1">
           <p className="text-xs text-fg-gray-muted leading-none">{t('helpersDir.startingFrom')}</p>
           <p className="text-lg font-bold text-fg-white leading-tight">
-            {formatPrice(helper.startingPrice, helper.startingPriceUnit)}
+            {formatPrice(helper.startingPriceExact, helper.startingPriceExactUnit || "quote", helper.currencyCode)}
           </p>
         </div>
       </div>
@@ -241,16 +245,16 @@ const HelperCard: React.FC<HelperCardProps> = ({ helper, onMessage, highlightCat
           {helper.topServices.slice(0, 3).map((svc, idx) => {
             const row =
               typeof svc === 'string'
-                ? { name: svc, price: helper.startingPrice, priceUnit: helper.startingPriceUnit }
+                ? { name: svc, priceExact: null, priceUnit: helper.startingPriceUnit, currencyCode: null }
                 : svc;
             const name = row?.name || '';
-            const price = row?.price ?? helper.startingPrice;
+            const price = row?.priceExact;
             const priceUnit = row?.priceUnit ?? helper.startingPriceUnit;
             return (
               <li key={`${name}-${idx}`} className="flex items-center justify-between text-xs">
                 <span className="text-fg-gray-muted truncate pe-2">{name}</span>
                 <span className="font-medium text-fg-white whitespace-nowrap flex-shrink-0">
-                  {formatPrice(price, priceUnit)}
+                  {formatPrice(price, priceUnit, row?.currencyCode)}
                 </span>
               </li>
             );

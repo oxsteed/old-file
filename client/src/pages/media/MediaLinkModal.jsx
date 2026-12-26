@@ -19,7 +19,7 @@ const EMBEDDED_PAGES = {
   // D-2948: /support is the hub everywhere, including the media
   // modal; it never renders the escalation form under the hub path.
   '/support': lazy(() => import('../SupportHubPage')),
-  '/discover': lazy(() => import('../DiscoverPage')),
+  '/discover': lazy(() => import('../DiscoverPage.jsx')),
 };
 
 // Returns true if the modal can render this path directly (no iframe needed).

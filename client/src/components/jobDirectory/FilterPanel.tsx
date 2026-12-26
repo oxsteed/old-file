@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useId } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -266,6 +266,7 @@ const LocationSection: React.FC<{
 
 // ── Main FilterPanel ──────────────────────────────────────────────────────────
 const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset }) => {
+  const radioName = useId();
   const { t } = useTranslation();
   const activeCount = countActiveJobFilters(filters);
 
@@ -308,6 +309,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </span>
             <button
               role="switch"
+              aria-label={t('jobsDir.urgentOnly')}
               aria-checked={filters.urgentOnly}
               onClick={() => onChange({ urgentOnly: !filters.urgentOnly })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
@@ -329,6 +331,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </span>
             <button
               role="switch"
+              aria-label={t('jobsDir.noBidsYet')}
               aria-checked={filters.noBidsYet}
               onClick={() => onChange({
                 noBidsYet: !filters.noBidsYet,
@@ -353,6 +356,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </span>
             <button
               role="switch"
+              aria-label={t('jobsDir.hasBids')}
               aria-checked={filters.hasBids}
               onClick={() => onChange({
                 hasBids: !filters.hasBids,
@@ -382,7 +386,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         >
           <div className="space-y-1.5">
             <RadioRow
-              name="job-cat"
+              name={radioName}
               label={t('jobsDir.allCategories')}
               checked={!filters.category}
               onChange={() => onChange({ category: '' })}
@@ -390,7 +394,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             {CATEGORIES.map((cat) => (
               <RadioRow
                 key={cat}
-                name="job-cat"
+                name={radioName}
                 label={translateJobCategory(t, cat)}
                 checked={filters.category === cat}
                 onChange={() => onChange({ category: cat })}
