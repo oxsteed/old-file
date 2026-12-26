@@ -70,3 +70,18 @@ test('integrity count detects corrupt and transplanted v2, non-null stale HMAC a
   expect(JSON.stringify(report)).not.toContain(row.email);
   expect(JSON.stringify(report)).not.toContain(row.email_blind_index);
 });
+
+test('joined owners have explicit distinct AAD binding, LEFT JOIN null, deleted redaction and no alias leakage', () => {
+  const customer = makeRow();
+  const helper = makeRow({ email: 'helper@example.test' });
+  const specs = [{ alias: 'c', prefix: 'customer', fields: { email: 'customer_email' } }, { alias: 'h', prefix: 'helper', fields: { email: 'helper_email', phone: 'helper_phone' }, deleted: 'null' }];
+  expect(strict.projectJoined(specs)).toContain('c.id AS __uc_customer_id, c.deleted_at AS __uc_customer_deleted_at, c.email_encrypted AS __uc_customer_email_encrypted');
+  expect(strict.projectJoined(specs)).toContain('h.phone_blind_index AS __uc_helper_phone_blind_index');
+  expect(userContactRead.projectJoined(specs)).toBe('c.email AS customer_email, h.email AS helper_email, h.phone AS helper_phone');
+  const fixture = { id: 'job-fixture', __uc_customer_id: customer.id, __uc_customer_deleted_at: null, __uc_customer_email_encrypted: customer.email_encrypted, __uc_customer_email_blind_index: customer.email_blind_index, __uc_helper_id: helper.id, __uc_helper_deleted_at: null, __uc_helper_email_encrypted: helper.email_encrypted, __uc_helper_email_blind_index: helper.email_blind_index, __uc_helper_phone_encrypted: helper.phone_encrypted, __uc_helper_phone_blind_index: helper.phone_blind_index };
+  expect(strict.hydrateJoined(fixture, specs)).toEqual({ id: 'job-fixture', customer_email: customer.email, helper_email: helper.email, helper_phone: helper.phone });
+  expect(() => strict.hydrateJoined({ ...fixture, __uc_helper_id: customer.id }, specs)).toThrow('User contact read unavailable');
+  expect(() => strict.hydrateJoined(fixture, specs.slice(0, 1))).toThrow('User contact read unavailable');
+  expect(strict.hydrateJoined({ ...fixture, __uc_helper_id:null, __uc_helper_email_encrypted:null, __uc_helper_email_blind_index:null, __uc_helper_phone_encrypted:null, __uc_helper_phone_blind_index:null }, specs)).toEqual({ id: 'job-fixture', customer_email: customer.email, helper_email:null, helper_phone:null });
+  expect(strict.hydrateJoined({ ...fixture, __uc_helper_deleted_at:'2026-12-01' }, specs)).toEqual({ id: 'job-fixture', customer_email: customer.email, helper_email:null, helper_phone:null });
+});

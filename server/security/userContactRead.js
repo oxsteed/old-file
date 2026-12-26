@@ -55,6 +55,26 @@ function stripUserContactMetadata(row) {
   return safe;
 }
 
+// Multiple owners in a join have explicitly named AAD bindings and a local
+// projection alias namespace. This makes same-named columns from different
+// users impossible to confuse. Only static SQL identifier literals allowed.
+function joinedSpec(spec) {
+  if (!spec || typeof spec.alias !== 'string' || typeof spec.prefix !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(spec.alias) || !/^[a-z][a-z0-9_]*$/.test(spec.prefix)) throw readError();
+  const pairs = Object.entries(spec.fields || {});
+  fieldsList(pairs.map(([field]) => field));
+  if (pairs.some(([, output]) => typeof output !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(output) || output.startsWith('__uc_') || CONTACT_METADATA.includes(output))) throw readError();
+  if (new Set(pairs.map(([, output]) => output)).size !== pairs.length) throw readError();
+  if (!['reject', 'null'].includes(spec.deleted || 'reject')) throw readError();
+  return { ...spec, pairs, stem: `__uc_${spec.prefix}_` };
+}
+function joinedSpecs(specs) {
+  if (!Array.isArray(specs) || !specs.length) throw readError();
+  const checked = specs.map(joinedSpec);
+  const outputs = checked.flatMap(s => s.pairs.map(([, output]) => output));
+  if (new Set(checked.map(s => s.stem)).size !== checked.length || new Set(outputs).size !== outputs.length) throw readError();
+  return checked;
+}
+
 // Factory is only used by the frozen production instance and isolated tests.
 // The activated mode must never be selected from a request or environment.
 function createUserContactReader({ encrypted, env = process.env }) {
@@ -74,14 +94,58 @@ function createUserContactReader({ encrypted, env = process.env }) {
       if (matchedEmail !== undefined && normalizeEmail(safe.email) !== normalizeEmail(matchedEmail)) throw readError();
       return safe;
     },
+    projectJoined(specs) {
+      return joinedSpecs(specs).flatMap(({ alias, stem, pairs }) => encrypted
+        ? [
+          `${column(alias, 'id')} AS ${stem}id`,
+          `${column(alias, 'deleted_at')} AS ${stem}deleted_at`,
+          ...pairs.flatMap(([field]) => ['encrypted', 'blind_index'].map(suffix => `${column(alias, `${field}_${suffix}`)} AS ${stem}${field}_${suffix}`)),
+        ]
+        : pairs.map(([field, output]) => `${column(alias, field)} AS ${output}`)).join(', ');
+    },
+    hydrateJoined(row, specs) {
+      if (!row) return row;
+      const safe = stripUserContactMetadata(row);
+      const checked = joinedSpecs(specs);
+      for (const { stem, pairs, deleted = 'reject' } of checked) {
+        if (!encrypted) continue;
+        if (!own(row, `${stem}id`) || !own(row, `${stem}deleted_at`)) throw readError();
+        const ownerId = row[`${stem}id`];
+        const deletedAt = row[`${stem}deleted_at`];
+        delete safe[`${stem}id`];
+        delete safe[`${stem}deleted_at`];
+        for (const [field, output] of pairs) {
+          const cipher = `${stem}${field}_encrypted`;
+          const index = `${stem}${field}_blind_index`;
+          if (!own(row, cipher) || !own(row, index)) throw readError();
+          delete safe[cipher];
+          delete safe[index];
+          if (ownerId === null) {
+            // A missing row from a LEFT JOIN is not an active null email.
+            if (row[cipher] !== null || row[index] !== null || deletedAt !== null) throw readError();
+            safe[output] = null;
+          } else if (deletedAt !== null) {
+            if (deleted !== 'null' || !ownerId || deletedAt === undefined) throw readError();
+            safe[output] = null;
+          } else {
+            safe[output] = decryptStrictField({ [`${field}_encrypted`]: row[cipher], [`${field}_blind_index`]: row[index] }, field, ownerId, env);
+          }
+        }
+      }
+      // A caller must process every projected owner before returning data.
+      if (Object.keys(safe).some(key => key.startsWith('__uc_'))) throw readError();
+      return safe;
+    },
     // Legacy query shape preserved, including original normalization. The
     // strict predicate uses only the current blind-index key and active rows.
-    emailLookup(value, { alias = '', legacyDual = false, legacyLower = false } = {}) {
+    emailLookup(value, { alias = '', legacyDual = false, legacyLower = false, legacyLowerValue = false, param = 1 } = {}) {
+      if (!Number.isSafeInteger(param) || param < 1 || (legacyDual && param !== 1)) throw readError();
+      const placeholder = `$${param}`;
       const email = column(alias, 'email');
       const index = column(alias, 'email_blind_index');
-      if (encrypted) return { where: `${index} = $1 AND ${column(alias, 'deleted_at')} IS NULL`, params: [indexOf('email', value, env)] };
+      if (encrypted) return { where: `${index} = ${placeholder} AND ${column(alias, 'deleted_at')} IS NULL`, params: [indexOf('email', value, env)] };
       if (legacyDual) return { where: `(${index} = $2 OR ${email} = $1)`, params: [value, indexOf('email', value, env)] };
-      return { where: `${legacyLower ? `LOWER(${email})` : email} = $1`, params: [value] };
+      return { where: `${legacyLower ? `LOWER(${email})` : email} = ${legacyLowerValue ? `LOWER(${placeholder})` : placeholder}`, params: [value] };
     },
     emailPresent(alias = '') {
       return `${column(alias, encrypted ? 'email_encrypted' : 'email')} IS NOT NULL`;

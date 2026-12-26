@@ -142,3 +142,45 @@ Existing 10 suites 144/144 pass; final additional mixed six suites 36/36 pass
 incident, notification and order lifecycle tests, and inventory). Actual
 synthetic WASM integrity/binding test as above. No production query, real
 notification, erasure, invoice data, deployment or activation.
+
+## Checkpoint 4: invitation identity, legacy model, explicit multi-owner joins
+
+Staged six more files: helper registration, connector admin identity,
+legacy userModel, identity summary first-seen email flag, investor invitation
+and lender invitation. Strict indexed invitation lookup checks authenticated
+contact before any grant or new-account branch; real owner/session and
+invitation proof policies remain in place. Strict userModel exact lookup has
+explicit password-auth-only projection, no full user wildcard, and wraps
+contact-returning reset/verification mutations in a transaction to roll back
+on corrupt contact. Current production caller of userModel is consent only;
+retained former auth helpers are still secured rather than ignored. Strict
+first-seen email aggregation separates the user's blind-index binding from
+plaintext invitation records; the approved external WHOIS check was not
+called by tests. Strict helper registration keeps duplicate prevention and
+actual bound contact before session issuance. Connector retains admin role
+and TOTP gate, never exposes stored contact metadata.
+
+New `projectJoined` / `hydrateJoined` explicit join-owner API supports multiple
+users by named static alias/prefix and field/output names, validates per-owner
+AAD and index, distinguishes truly null LEFT JOIN from an active row with
+missing contact, and rejects deleted identity unless that surface explicitly
+opts to display null instead. No scoped metadata survives, incomplete
+hydration fails closed. Offset-aware equality can bind `$2`/`$3` without
+rewriting SQL or using request-derived identifiers.
+
+Root independently reviewed 156 exact additional files with wildcard hints
+but no canonical contact reader (unchanged since checkpoint 2), examining
+source SQL via TS AST and manually determining other-table/CTE wildcard,
+explicit noncontact user projection, aggregate COUNT(*), and dynamic fragments.
+Marked direct `not-contact-reader` only; indirect service and database-view
+inventory still required. Current queue pre-region integration: 541
+candidates, 282 unreviewed, 28 staged, 228 direct-reviewed noncontact,
+3 infrastructure. Nine legacy/focused suites 68/68 pass, strict invites and
+connector/model/summary 6/6 pass, shared multi-owner helper 6/6 pass.
+No real invitations, registrations, login account, reset token send or WHOIS.
+
+**Activation blocker:** restoration/reactivation of soft-deleted users is not
+covered by active-only leg 1 sweeper. Review each admin restore path and
+actual retained contact vs irreversible erasure, under lock; do not silently
+reactivate legacy-only or absent contact, guess erased details, or remove a
+legitimate recovery path. Separate checkpoint required before activation.
