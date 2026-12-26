@@ -13662,7 +13662,10 @@
     "noNearby": "お近くでは現在ライブ中のヘルパーはいません。",
     "noNearbyDesc": "仕事を投稿していただければ、ぴったりのヘルパーをご紹介します。",
     "loadingError": "ヘルパーの読み込みに失敗しました。",
-    "usingFallbackLocation": "デフォルトの位置情報を使用しています。より正確な結果のため、位置情報サービスを有効にしてください。"
+    "usingFallbackLocation": "デフォルトの位置情報を使用しています。より正確な結果のため、位置情報サービスを有効にしてください。",
+    "noReviews": "レビューはまだありません",
+    "viewEveryone": "近くの人をすべて表示",
+    "reviewsCount": "{{count}}件のレビュー"
   },
   "recentlyViewed": {
     "title": "最近見たもの"
@@ -14951,7 +14954,10 @@
     "addCountry": "国を追加する",
     "centerLatitude": "中心の緯度",
     "centerLongitude": "中心の経度",
-    "radiusMiles": "半径（マイル）"
+    "radiusMiles": "半径（マイル）",
+    "country": "国",
+    "countryGlobalOption": "グローバル — どの国でも使用可能",
+    "countryHint": "この地域に国をタグ付けすると、その国の割り当てにのみ表示されます。グローバルのままにすると、どこでも提供できます。"
   },
   "templateBehavior": {
     "bestSetup": "このモードに最適な設定",

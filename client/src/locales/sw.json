@@ -13524,7 +13524,10 @@
     "noNearby": "Hakuna kinachoendelea karibu",
     "noNearbyDesc": "Chapisha kazi na tutakuunganisha na msaidizi sahihi",
     "loadingError": "Imeshindwa kupakia wasaidizi",
-    "usingFallbackLocation": "Inatumia eneo chaguo-msingi. Washa huduma za eneo kwa matokeo sahihi zaidi."
+    "usingFallbackLocation": "Inatumia eneo chaguo-msingi. Washa huduma za eneo kwa matokeo sahihi zaidi.",
+    "noReviews": "Bado hakuna hakiki",
+    "viewEveryone": "Tazama kila mtu aliye karibu nawe",
+    "reviewsCount": "Hakiki {{count}}"
   },
   "recentlyViewed": {
     "title": "Imetazamwa hivi karibuni"
@@ -14813,7 +14816,10 @@
     "addCountry": "Ongeza nchi",
     "centerLatitude": "Latitudo ya katikati",
     "centerLongitude": "Longitudo ya katikati",
-    "radiusMiles": "Radius (maili)"
+    "radiusMiles": "Radius (maili)",
+    "country": "Nchi",
+    "countryGlobalOption": "Ulimwenguni — inaweza kutumika na nchi yoyote",
+    "countryHint": "Weka lebo ya nchi kwenye eneo hili ili lionekane tu kwa kazi katika nchi hiyo. Liache kama Ulimwenguni ili ulitoe kila mahali."
   },
   "templateBehavior": {
     "bestSetup": "Mipangilio bora zaidi ya hali hii",

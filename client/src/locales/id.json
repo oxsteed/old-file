@@ -13662,7 +13662,10 @@
     "noNearby": "Tidak ada yang aktif di sekitar",
     "noNearbyDesc": "Posting pekerjaan dan kami akan menghubungkan Anda dengan helper yang tepat",
     "loadingError": "Gagal memuat helper",
-    "usingFallbackLocation": "Menggunakan lokasi default. Aktifkan layanan lokasi untuk hasil yang lebih akurat."
+    "usingFallbackLocation": "Menggunakan lokasi default. Aktifkan layanan lokasi untuk hasil yang lebih akurat.",
+    "noReviews": "Belum ada ulasan",
+    "viewEveryone": "Lihat semua orang di dekat Anda",
+    "reviewsCount": "{{count}} ulasan"
   },
   "recentlyViewed": {
     "title": "Baru dilihat"
@@ -14951,7 +14954,10 @@
     "addCountry": "Tambah negara",
     "centerLatitude": "Lintang pusat",
     "centerLongitude": "Bujur pusat",
-    "radiusMiles": "Radius (mil)"
+    "radiusMiles": "Radius (mil)",
+    "country": "Negara",
+    "countryGlobalOption": "Global — dapat digunakan dengan negara mana pun",
+    "countryHint": "Tandai wilayah ini dengan sebuah negara agar hanya muncul untuk penugasan di negara tersebut. Biarkan sebagai Global untuk menawarkannya di mana saja."
   },
   "templateBehavior": {
     "bestSetup": "Penyiapan terbaik untuk mode ini",

@@ -13662,7 +13662,10 @@
     "noNearby": "附近暂无直播",
     "noNearbyDesc": "发布工作，我们将为您匹配合适的帮手",
     "loadingError": "加载帮手失败",
-    "usingFallbackLocation": "使用默认位置。启用定位服务以获得更准确的结果。"
+    "usingFallbackLocation": "使用默认位置。启用定位服务以获得更准确的结果。",
+    "noReviews": "暂无评价",
+    "viewEveryone": "查看您附近的所有人",
+    "reviewsCount": "{{count}} 条评价"
   },
   "recentlyViewed": {
     "title": "最近查看"
@@ -14951,7 +14954,10 @@
     "addCountry": "添加国家/地区",
     "centerLatitude": "中心纬度",
     "centerLongitude": "中心经度",
-    "radiusMiles": "半径（英里）"
+    "radiusMiles": "半径（英里）",
+    "country": "国家",
+    "countryGlobalOption": "全球 — 适用于任何国家",
+    "countryHint": "为此区域标记一个国家，使其仅出现在该国家的任务中。保持为全球则随处提供。"
   },
   "templateBehavior": {
     "bestSetup": "此模式的最佳设置",

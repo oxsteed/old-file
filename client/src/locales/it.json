@@ -13662,7 +13662,10 @@
     "noNearby": "Niente vive nelle vicinanze",
     "noNearbyDesc": "Pubblica un lavoro e Le metteremo in contatto con l'aiutante giusto",
     "loadingError": "Impossibile caricare gli aiutante",
-    "usingFallbackLocation": "Utilizzo della posizione predefinita. Abiliti i servizi di localizzazione per risultati più accurati."
+    "usingFallbackLocation": "Utilizzo della posizione predefinita. Abiliti i servizi di localizzazione per risultati più accurati.",
+    "noReviews": "Nessuna recensione ancora",
+    "viewEveryone": "Visualizza tutti vicino a te",
+    "reviewsCount": "{{count}} recensioni"
   },
   "recentlyViewed": {
     "title": "Visti di recente"
@@ -14951,7 +14954,10 @@
     "addCountry": "Aggiungere un paese",
     "centerLatitude": "Latitudine del centro",
     "centerLongitude": "Longitudine del centro",
-    "radiusMiles": "Raggio (miglia)"
+    "radiusMiles": "Raggio (miglia)",
+    "country": "Paese",
+    "countryGlobalOption": "Globale — utilizzabile con qualsiasi Paese",
+    "countryHint": "Assegna un Paese a questa regione in modo che compaia solo per gli incarichi in quel Paese. Lascia Globale per offrirla ovunque."
   },
   "templateBehavior": {
     "bestSetup": "Migliore configurazione per questa modalità",

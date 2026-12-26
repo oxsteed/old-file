@@ -13662,7 +13662,10 @@
     "noNearby": "Yakında canlı kimse yok",
     "noNearbyDesc": "İşinizi yayınlayın, sizi doğru yardımcıyla buluşturalım",
     "loadingError": "Yardımcılar yüklenemedi",
-    "usingFallbackLocation": "Varsayılan konum kullanılıyor. Daha doğru sonuçlar için konum hizmetlerini etkinleştirin."
+    "usingFallbackLocation": "Varsayılan konum kullanılıyor. Daha doğru sonuçlar için konum hizmetlerini etkinleştirin.",
+    "noReviews": "Henüz değerlendirme yok",
+    "viewEveryone": "Yakınınızdaki herkesi görüntüleyin",
+    "reviewsCount": "{{count}} değerlendirme"
   },
   "recentlyViewed": {
     "title": "Son görüntülenenler"
@@ -14951,7 +14954,10 @@
     "addCountry": "Ülke ekle",
     "centerLatitude": "Merkez enlemi",
     "centerLongitude": "Merkez boylamı",
-    "radiusMiles": "Yarıçap (mil)"
+    "radiusMiles": "Yarıçap (mil)",
+    "country": "Ülke",
+    "countryGlobalOption": "Küresel — her ülkeyle kullanılabilir",
+    "countryHint": "Bu bölgeyi bir ülkeyle etiketleyin, böylece yalnızca o ülkedeki görevlerde görünür. Her yerde sunmak için Küresel olarak bırakın."
   },
   "templateBehavior": {
     "bestSetup": "Bu mod için en iyi kurulum",

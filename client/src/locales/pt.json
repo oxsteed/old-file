@@ -13662,7 +13662,10 @@
     "noNearby": "Nada ao vivo por perto",
     "noNearbyDesc": "Publique uma vaga e conectaremos você ao prestador ideal",
     "loadingError": "Não foi possível carregar os prestadores",
-    "usingFallbackLocation": "Usando localização padrão. Ative os serviços de localização para resultados mais precisos."
+    "usingFallbackLocation": "Usando localização padrão. Ative os serviços de localização para resultados mais precisos.",
+    "noReviews": "Ainda sem avaliações",
+    "viewEveryone": "Ver todos perto de você",
+    "reviewsCount": "{{count}} avaliações"
   },
   "recentlyViewed": {
     "title": "Visualizados recentemente"
@@ -14951,7 +14954,10 @@
     "addCountry": "Adicionar país",
     "centerLatitude": "Latitude central",
     "centerLongitude": "Longitude central",
-    "radiusMiles": "Raio (milhas)"
+    "radiusMiles": "Raio (milhas)",
+    "country": "País",
+    "countryGlobalOption": "Global — utilizável com qualquer país",
+    "countryHint": "Marque esta região com um país para que ela apareça apenas em atribuições nesse país. Deixe como Global para oferecê-la em todos os lugares."
   },
   "templateBehavior": {
     "bestSetup": "Melhor configuração para este modo",

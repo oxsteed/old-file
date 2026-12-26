@@ -13662,7 +13662,10 @@
     "noNearby": "Không có ai trực tiếp gần đây",
     "noNearbyDesc": "Đăng việc và chúng tôi sẽ kết nối bạn với người giúp việc phù hợp",
     "loadingError": "Không thể tải người giúp việc",
-    "usingFallbackLocation": "Đang dùng vị trí mặc định. Bật dịch vụ vị trí để có kết quả chính xác hơn."
+    "usingFallbackLocation": "Đang dùng vị trí mặc định. Bật dịch vụ vị trí để có kết quả chính xác hơn.",
+    "noReviews": "Chưa có đánh giá nào",
+    "viewEveryone": "Xem mọi người ở gần bạn",
+    "reviewsCount": "{{count}} đánh giá"
   },
   "recentlyViewed": {
     "title": "Đã xem gần đây"
@@ -14951,7 +14954,10 @@
     "addCountry": "Thêm quốc gia",
     "centerLatitude": "Vĩ độ trung tâm",
     "centerLongitude": "Kinh độ trung tâm",
-    "radiusMiles": "Bán kính (dặm)"
+    "radiusMiles": "Bán kính (dặm)",
+    "country": "Quốc gia",
+    "countryGlobalOption": "Toàn cầu — dùng được với mọi quốc gia",
+    "countryHint": "Gắn thẻ khu vực này với một quốc gia để nó chỉ xuất hiện cho các công việc tại quốc gia đó. Để ở chế độ Toàn cầu để cung cấp ở mọi nơi."
   },
   "templateBehavior": {
     "bestSetup": "Thiết lập tốt nhất cho chế độ này",

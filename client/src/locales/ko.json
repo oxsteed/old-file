@@ -13662,7 +13662,10 @@
     "noNearby": "근처에 실시간 없음",
     "noNearbyDesc": "작업을 게시하면 적합한 헬퍼와 연결해 드립니다",
     "loadingError": "헬퍼를 불러오지 못했습니다",
-    "usingFallbackLocation": "기본 위치를 사용하고 있습니다. 더 정확한 결과를 위해 위치 서비스를 활성화하세요."
+    "usingFallbackLocation": "기본 위치를 사용하고 있습니다. 더 정확한 결과를 위해 위치 서비스를 활성화하세요.",
+    "noReviews": "아직 리뷰가 없습니다",
+    "viewEveryone": "내 주변의 모든 사람 보기",
+    "reviewsCount": "리뷰 {{count}}개"
   },
   "recentlyViewed": {
     "title": "최근 본 항목"
@@ -14951,7 +14954,10 @@
     "addCountry": "국가 추가",
     "centerLatitude": "중심 위도",
     "centerLongitude": "중심 경도",
-    "radiusMiles": "반경(마일)"
+    "radiusMiles": "반경(마일)",
+    "country": "국가",
+    "countryGlobalOption": "전 세계 — 모든 국가에서 사용 가능",
+    "countryHint": "이 지역에 국가를 지정하면 해당 국가의 배정에만 표시됩니다. 전 세계로 두면 어디에서나 제공할 수 있습니다."
   },
   "templateBehavior": {
     "bestSetup": "이 모드에 가장 적합한 설정",

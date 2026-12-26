@@ -13662,7 +13662,10 @@
     "noNearby": "Nichts live in der Nähe",
     "noNearbyDesc": "Posten Sie einen Auftrag und wir verbinden Sie mit dem passenden Helfer",
     "loadingError": "Helfer konnten nicht geladen werden",
-    "usingFallbackLocation": "Standardstandort wird verwendet. Aktivieren Sie die Standortdienste für genauere Ergebnisse."
+    "usingFallbackLocation": "Standardstandort wird verwendet. Aktivieren Sie die Standortdienste für genauere Ergebnisse.",
+    "noReviews": "Noch keine Bewertungen",
+    "viewEveryone": "Alle in Ihrer Nähe ansehen",
+    "reviewsCount": "{{count}} Bewertungen"
   },
   "recentlyViewed": {
     "title": "Zuletzt angesehen"
@@ -14951,7 +14954,10 @@
     "addCountry": "Land hinzufügen",
     "centerLatitude": "Breitengrad des Zentrums",
     "centerLongitude": "Längengrad des Zentrums",
-    "radiusMiles": "Radius (Meilen)"
+    "radiusMiles": "Radius (Meilen)",
+    "country": "Land",
+    "countryGlobalOption": "Global — mit jedem Land verwendbar",
+    "countryHint": "Kennzeichnen Sie diese Region mit einem Land, damit sie nur für Einsätze in diesem Land erscheint. Als Global belassen, um sie überall anzubieten."
   },
   "templateBehavior": {
     "bestSetup": "Optimale Einrichtung für diesen Modus",
