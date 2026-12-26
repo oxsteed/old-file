@@ -39313,6 +39313,52 @@
     "tickets.view": "Görüntüle",
     "activity": {
       "ip": "IP: {{ip}}"
+    },
+    "delete": {
+      "forceJobsConfirmLead": "Bu kullanıcının {{count}} aktif işi var:",
+      "forceJobsConfirmTail": "Yine de silmeye zorlansın mı? Karşı taraflar bu iş kayıtlarına erişimini kaybedecek. Hesap şimdilik yalnızca kilitlenir ve 30 gün içinde kalıcı olarak silinmek üzere planlanır; bu süre içinde geri yüklenebilir.",
+      "stepupBody": "Bu hesabı silmeye zorlamak, aktif işlerini veya bekleyen ödemelerini geçersiz kılar. Onaylamak için mevcut kimlik doğrulayıcı kodunuzu girin.",
+      "stepupCancel": "İptal",
+      "stepupCode": "Kimlik doğrulayıcı kodu",
+      "stepupFailed": "Bu kod doğrulanmadı. Hesap silinmedi.",
+      "stepupTitle": "Siz olduğunuzu doğrulayın",
+      "stepupVerify": "Doğrula ve devam et"
+    },
+    "impersonate": {
+      "stepupTitle": "Siz olduğunuzu doğrulayın",
+      "stepupBody": "Bu kullanıcının kimliğine bürünmeye başlamak için mevcut kimlik doğrulayıcı kodunuzu girin. Doğrulama 15 dakika geçerli kalır.",
+      "stepupCode": "Kimlik doğrulayıcı kodu",
+      "stepupVerify": "Doğrula ve devam et",
+      "stepupFailed": "Bu kod doğrulanmadı. Kimliğe bürünme başlatılmadı.",
+      "stepupCancel": "İptal",
+      "purposePrompt": "Bu kullanıcının kimliğine neden bürünüyorsunuz? (zorunlu, denetim kaydına işlenir)",
+      "ticketPrompt": "Destek bileti referansı (isteğe bağlı, yoksa boş bırakın)",
+      "purposeRequired": "Kimliğe bürünme oturumu başlatmak için bir amaç gereklidir."
+    },
+    "piiMaskedNotice": "İletişim tanımlayıcıları maskelenmiştir. Tam e-posta, telefon, IP ve posta kodu yalnızca bu kullanıcı için aktif bir inceleme izni kapsamında gösterilir.",
+    "password": {
+      "stepupTitle": "Siz olduğunuzu doğrulayın",
+      "stepupBody": "Bu kullanıcının şifresini ayarlamak yeni bir kimlik doğrulaması gerektirir. Mevcut kimlik doğrulayıcı kodunuzu girin. Doğrulama kısa bir süre geçerli kalır.",
+      "stepupCode": "Kimlik doğrulayıcı kodu",
+      "stepupVerify": "Doğrula ve devam et",
+      "stepupFailed": "Bu kod doğrulanmadı. Şifre değiştirilmedi.",
+      "stepupCancel": "İptal"
+    },
+    "adminAccountRequest": {
+      "stepupTitle": "Siz olduğunuzu doğrulayın",
+      "stepupBody": "Bu yönetici hesabı değişikliği iki süper yönetici gerektirir. Talebi oluşturmak için mevcut kimlik doğrulayıcı kodunuzu girin.",
+      "stepupCode": "Kimlik doğrulayıcı kodu",
+      "stepupCancel": "İptal",
+      "stepupVerify": "Doğrula ve devam et",
+      "stepupFailed": "Bu kod doğrulanmadı. Talep oluşturulmadı."
+    },
+    "adminAccountChange": {
+      "stepupTitle": "Siz olduğunuzu doğrulayın",
+      "stepupBody": "Bu personel hesabı değişikliği yeni bir kimlik doğrulayıcı kodu gerektirir. Devam etmek için mevcut kodunuzu girin.",
+      "stepupCode": "Kimlik doğrulayıcı kodu",
+      "stepupCancel": "İptal",
+      "stepupVerify": "Doğrula ve devam et",
+      "stepupFailed": "Bu kod doğrulanmadı. Değişiklik yapılmadı."
     }
   },
   "adminSupportSettings": {
@@ -56221,5 +56267,43 @@
       "food": "Yemek",
       "marketplace": "Pazar yeri"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "Fotoğraf ekle",
+    "back": "Geri",
+    "change": "Değiştir",
+    "checkSuggestion": "Bazı ayrıntılardan emin olamadık. Lütfen kontrol edin.",
+    "city": "Şehir",
+    "continue": "İncelemeye devam et",
+    "countdown": "{{count}} karakter daha gerekli",
+    "country": "Ülke",
+    "detailed": "Detaylı",
+    "dictate": "Dikte et",
+    "done": "Tamam",
+    "fromProfile": "Profilinizden",
+    "listening": "Dinleniyor… durdurmak için dokunun",
+    "loading": "Yükleniyor…",
+    "locationMissing": "Devam etmek için şehrinizi ve ülkenizi ekleyin.",
+    "locationNotSet": "Konum ayarlanmadı",
+    "looksGood": "İyi görünüyor ({{count}} karakter)",
+    "modeLabel": "Bunu nasıl doldurmak istersiniz?",
+    "notSet": "Ayarlanmadı",
+    "photoLimit": "En fazla {{max}} fotoğraf ekleyebilirsiniz.",
+    "photoTooLarge": "{{name}}, {{mb}} MB sınırından büyük.",
+    "photoType": "Buraya yalnızca fotoğraf (JPG, PNG, WebP veya GIF) eklenebilir.",
+    "quick": "Hızlı",
+    "removePhoto": "{{n}}. fotoğrafı kaldır",
+    "required": "Zorunlu",
+    "reviewHeading": "Göndermeden önce inceleyin",
+    "reviewing": "Ayrıntılar dolduruluyor…",
+    "send": "Gönder",
+    "sending": "Gönderiliyor…",
+    "state": "Eyalet veya bölge",
+    "submitFailed": "Gönderilemedi. Ayrıntıları kontrol edip tekrar deneyin.",
+    "suggested": "Bunları sözlerinizden doldurduk. Yanlış olanları düzenleyin.",
+    "switchDetailed": "Detaylı formu kullan",
+    "voiceDenied": "Mikrofon erişimi engellendi. Yazmaya devam edebilirsiniz.",
+    "voiceFailed": "Bu metne dönüştürülemedi. Lütfen yazarak girin.",
+    "zip": "ZIP veya posta kodu"
   }
 }

@@ -39154,7 +39154,53 @@
     "tickets.load": "Pakia tiketi",
     "tickets.loading": "Inapakia…",
     "tickets.title": "Tiketi za Usaidizi",
-    "tickets.view": "Tazama"
+    "tickets.view": "Tazama",
+    "adminAccountChange": {
+      "stepupBody": "Mabadiliko haya ya akaunti ya mfanyakazi yanahitaji msimbo mpya wa uthibitishaji. Ingiza msimbo wako wa sasa ili kuendelea.",
+      "stepupCancel": "Ghairi",
+      "stepupCode": "Msimbo wa uthibitishaji",
+      "stepupFailed": "Msimbo huo haukuthibitishwa. Mabadiliko hayakufanywa.",
+      "stepupTitle": "Thibitisha kuwa ni wewe",
+      "stepupVerify": "Thibitisha na uendelee"
+    },
+    "adminAccountRequest": {
+      "stepupBody": "Mabadiliko haya ya akaunti ya msimamizi yanahitaji wasimamizi wakuu wawili. Ingiza msimbo wako wa sasa wa uthibitishaji ili kuwasilisha ombi.",
+      "stepupCancel": "Ghairi",
+      "stepupCode": "Msimbo wa uthibitishaji",
+      "stepupFailed": "Msimbo huo haukuthibitishwa. Ombi halikuwasilishwa.",
+      "stepupTitle": "Thibitisha kuwa ni wewe",
+      "stepupVerify": "Thibitisha na uendelee"
+    },
+    "delete": {
+      "forceJobsConfirmLead": "Mtumiaji huyu ana kazi {{count}} zinazoendelea:",
+      "forceJobsConfirmTail": "Lazimisha ufutaji hata hivyo? Wahusika wenzake watapoteza ufikiaji wa rekodi hizi za kazi. Akaunti bado imefungwa tu na imepangwa kufutwa kabisa baada ya siku 30; inaweza kurejeshwa ndani ya kipindi hicho.",
+      "stepupBody": "Kulazimisha kufuta akaunti hii kunabatilisha kazi zake zinazoendelea au malipo yanayosubiri. Ingiza msimbo wako wa sasa wa uthibitishaji ili kuthibitisha.",
+      "stepupCancel": "Ghairi",
+      "stepupCode": "Msimbo wa uthibitishaji",
+      "stepupFailed": "Msimbo huo haukuthibitishwa. Akaunti haikufutwa.",
+      "stepupTitle": "Thibitisha kuwa ni wewe",
+      "stepupVerify": "Thibitisha na uendelee"
+    },
+    "impersonate": {
+      "purposePrompt": "Kwa nini unajifanya mtumiaji huyu? (inahitajika, imerekodiwa katika kumbukumbu ya ukaguzi)",
+      "purposeRequired": "Sababu inahitajika ili kuanza kipindi cha kujifanya mtumiaji.",
+      "stepupBody": "Ingiza msimbo wako wa sasa wa uthibitishaji ili kuanza kujifanya mtumiaji huyu. Uthibitishaji utabaki kuwa halali kwa dakika 15.",
+      "stepupCancel": "Ghairi",
+      "stepupCode": "Msimbo wa uthibitishaji",
+      "stepupFailed": "Msimbo huo haukuthibitishwa. Ujifanyaji haukuanzishwa.",
+      "stepupTitle": "Thibitisha kuwa ni wewe",
+      "stepupVerify": "Thibitisha na uendelee",
+      "ticketPrompt": "Rejareo ya tiketi ya usaidizi (si lazima, acha tupu ikiwa hakuna)"
+    },
+    "password": {
+      "stepupBody": "Kuweka nenosiri la mtumiaji huyu kunahitaji uthibitishaji mpya. Ingiza msimbo wako wa sasa wa uthibitishaji. Uthibitishaji utabaki kuwa halali kwa muda mfupi.",
+      "stepupCancel": "Ghairi",
+      "stepupCode": "Msimbo wa uthibitishaji",
+      "stepupFailed": "Msimbo huo haukuthibitishwa. Nenosiri halikubadilishwa.",
+      "stepupTitle": "Thibitisha kuwa ni wewe",
+      "stepupVerify": "Thibitisha na uendelee"
+    },
+    "piiMaskedNotice": "Vitambulisho vya mawasiliano vimefichwa. Barua pepe kamili, simu, IP, na msimbo wa posta huonyeshwa tu chini ya ruzuku inayoendelea ya uchunguzi kwa mtumiaji huyu."
   },
   "adminSupportSettings": {
     "pageTitle": "Mipangilio",
@@ -56195,5 +56241,43 @@
       "food": "Chakula",
       "marketplace": "Soko"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "Ongeza picha",
+    "back": "Nyuma",
+    "change": "Badilisha",
+    "checkSuggestion": "Hatukuwa na uhakika kuhusu baadhi ya maelezo. Tafadhali yachunguze.",
+    "city": "Jiji",
+    "continue": "Endelea kukagua",
+    "countdown": "Herufi {{count}} zaidi zinahitajika",
+    "country": "Nchi",
+    "detailed": "Ya kina",
+    "dictate": "Tumia sauti",
+    "done": "Imekamilika",
+    "fromProfile": "Kutoka kwenye wasifu wako",
+    "listening": "Inasikiliza… gusa kusimamisha",
+    "loading": "Inapakia…",
+    "locationMissing": "Ongeza jiji na nchi yako ili kuendelea.",
+    "locationNotSet": "Eneo halijawekwa",
+    "looksGood": "Inaonekana vizuri (herufi {{count}})",
+    "modeLabel": "Unataka kujaza hili kwa njia gani?",
+    "notSet": "Haijawekwa",
+    "photoLimit": "Unaweza kuongeza hadi picha {{max}}.",
+    "photoTooLarge": "{{name}} ni kubwa kuliko MB {{mb}}.",
+    "photoType": "Picha tu (JPG, PNG, WebP au GIF) zinaweza kuongezwa hapa.",
+    "quick": "Haraka",
+    "removePhoto": "Ondoa picha {{n}}",
+    "required": "Inahitajika",
+    "reviewHeading": "Kagua kabla ya kutuma",
+    "reviewing": "Inajaza maelezo…",
+    "send": "Tuma",
+    "sending": "Inatuma…",
+    "state": "Jimbo au eneo",
+    "submitFailed": "Imeshindwa kutuma. Angalia maelezo na ujaribu tena.",
+    "suggested": "Tumejaza haya kutoka kwa maneno yako. Hariri chochote kisicho sahihi.",
+    "switchDetailed": "Tumia fomu ya kina",
+    "voiceDenied": "Ufikiaji wa kipaza sauti ulizuiwa. Unaweza kuendelea kuandika.",
+    "voiceFailed": "Imeshindwa kuibadilisha kuwa maandishi. Tafadhali andika badala yake.",
+    "zip": "ZIP au msimbo wa posta"
   }
 }

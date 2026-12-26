@@ -39293,7 +39293,53 @@
     "tickets.load": "Carica i biglietti",
     "tickets.loading": "Caricamento…",
     "tickets.title": "Ticket di supporto",
-    "tickets.view": "Visualizzazione"
+    "tickets.view": "Visualizzazione",
+    "delete": {
+      "forceJobsConfirmLead": "Questo utente ha {{count}} lavori attivi:",
+      "forceJobsConfirmTail": "Forzare comunque l'eliminazione? Le sue controparti perderanno l'accesso a questi record di lavoro. L'account viene comunque solo bloccato e programmato per l'eliminazione permanente tra 30 giorni; può essere ripristinato entro tale periodo.",
+      "stepupBody": "L'eliminazione forzata di questo account prevale sui suoi lavori attivi o pagamenti in sospeso. Inserisci il codice attuale del tuo autenticatore per confermare.",
+      "stepupCancel": "Annulla",
+      "stepupCode": "Codice di autenticazione",
+      "stepupFailed": "Il codice non è stato verificato. L'account non è stato eliminato.",
+      "stepupTitle": "Verifica la tua identità",
+      "stepupVerify": "Verifica e continua"
+    },
+    "impersonate": {
+      "stepupTitle": "Verifica la tua identità",
+      "stepupBody": "Inserisci il codice attuale del tuo autenticatore per iniziare a rappresentare questo utente. La verifica resta valida per 15 minuti.",
+      "stepupCode": "Codice di autenticazione",
+      "stepupVerify": "Verifica e continua",
+      "stepupFailed": "Il codice non è stato verificato. La rappresentazione non è stata avviata.",
+      "stepupCancel": "Annulla",
+      "purposePrompt": "Perché stai rappresentando questo utente? (obbligatorio, registrato nella traccia di controllo)",
+      "ticketPrompt": "Riferimento del ticket di supporto (facoltativo, lascia vuoto se non ce n'è)",
+      "purposeRequired": "È necessario indicare un motivo per avviare una sessione di rappresentazione."
+    },
+    "piiMaskedNotice": "Gli identificativi di contatto sono mascherati. Email completa, telefono, IP e codice postale vengono mostrati solo con un'autorizzazione di indagine attiva per questo utente.",
+    "password": {
+      "stepupTitle": "Verifica la tua identità",
+      "stepupBody": "L'impostazione della password di questo utente richiede una nuova autenticazione. Inserisci il codice attuale del tuo autenticatore. La verifica resta valida per un breve periodo.",
+      "stepupCode": "Codice di autenticazione",
+      "stepupVerify": "Verifica e continua",
+      "stepupFailed": "Il codice non è stato verificato. La password non è stata modificata.",
+      "stepupCancel": "Annulla"
+    },
+    "adminAccountRequest": {
+      "stepupTitle": "Verifica la tua identità",
+      "stepupBody": "Questa modifica dell'account amministratore richiede due super-amministratori. Inserisci il codice attuale del tuo autenticatore per presentare la richiesta.",
+      "stepupCode": "Codice di autenticazione",
+      "stepupCancel": "Annulla",
+      "stepupVerify": "Verifica e continua",
+      "stepupFailed": "Il codice non è stato verificato. La richiesta non è stata presentata."
+    },
+    "adminAccountChange": {
+      "stepupTitle": "Verifica la tua identità",
+      "stepupBody": "Questa modifica dell'account del personale richiede un nuovo codice autenticatore. Inserisci il codice attuale per continuare.",
+      "stepupCode": "Codice di autenticazione",
+      "stepupCancel": "Annulla",
+      "stepupVerify": "Verifica e continua",
+      "stepupFailed": "Il codice non è stato verificato. La modifica non è stata apportata."
+    }
   },
   "adminSupportSettings": {
     "pageTitle": "Impostazioni",
@@ -56196,5 +56242,43 @@
     },
     "title": "Ciclo di vita promo",
     "when": "Quando"
+  },
+  "quickCompose": {
+    "addPhoto": "Aggiungi una foto",
+    "back": "Indietro",
+    "change": "Modifica",
+    "checkSuggestion": "Non eravamo sicuri di alcuni dettagli. Controllali.",
+    "city": "Città",
+    "continue": "Continua alla revisione",
+    "countdown": "Servono ancora {{count}} caratteri",
+    "country": "Paese",
+    "detailed": "Dettagliato",
+    "dictate": "Detta",
+    "done": "Fatto",
+    "fromProfile": "Dal tuo profilo",
+    "listening": "In ascolto… tocca per interrompere",
+    "loading": "Caricamento…",
+    "locationMissing": "Aggiungi la tua città e il tuo paese per continuare.",
+    "locationNotSet": "Posizione non impostata",
+    "looksGood": "Va bene ({{count}} caratteri)",
+    "modeLabel": "Come vuoi compilarlo?",
+    "notSet": "Non impostato",
+    "photoLimit": "Puoi aggiungere fino a {{max}} foto.",
+    "photoTooLarge": "{{name}} supera i {{mb}} MB.",
+    "photoType": "Qui puoi aggiungere solo foto (JPG, PNG, WebP o GIF).",
+    "quick": "Rapido",
+    "removePhoto": "Rimuovi la foto {{n}}",
+    "required": "Obbligatorio",
+    "reviewHeading": "Controlla prima di inviare",
+    "reviewing": "Compilazione dei dettagli…",
+    "send": "Invia",
+    "sending": "Invio in corso…",
+    "state": "Stato o regione",
+    "submitFailed": "Impossibile inviare. Controlla i dettagli e riprova.",
+    "suggested": "Li abbiamo compilati dalle tue parole. Modifica tutto ciò che non va.",
+    "switchDetailed": "Usa il modulo dettagliato",
+    "voiceDenied": "L'accesso al microfono è stato bloccato. Puoi continuare a scrivere.",
+    "voiceFailed": "Impossibile convertirlo in testo. Scrivilo invece.",
+    "zip": "CAP o codice postale"
   }
 }
