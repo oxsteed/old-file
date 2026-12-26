@@ -364,6 +364,27 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
       OR COALESCE(s.description_i18n ->> $1, s.description_i18n ->> 'en', '') ILIKE $${searchParam}
     )`);
   }
+  // Category metadata is independent of the page window. The same localized
+  // search/category predicate counts matching rows before rank bounds; the
+  // separate inventory count preserves the category's lifecycle on empty
+  // search pages and on the tools-only view.
+  const categoryParams = view === 'tools' ? [] : [...serviceParams];
+  const categoryMatch = view === 'tools' ? 'TRUE' : serviceWhere.join(' AND ');
+  const categoryQuery = `
+    SELECT c.*, inventory.inventory_count, inventory.category_service_count,
+      inventory.category_available_service_count, inventory.category_visible_service_count
+    FROM direct_catalog_categories c
+    CROSS JOIN LATERAL (
+      SELECT COUNT(*) AS inventory_count,
+        COUNT(*) FILTER (WHERE ${categoryMatch}) AS category_service_count,
+        COUNT(*) FILTER (WHERE (${categoryMatch}) AND s.lifecycle_status = 'live'
+          AND s.is_operationally_available = TRUE) AS category_available_service_count,
+        COUNT(*) FILTER (WHERE (${categoryMatch}) AND s.lifecycle_status IN ('live', 'paused')) AS category_visible_service_count
+      FROM direct_catalog_services s
+      WHERE s.category_id = c.id${visibility}
+    ) inventory
+    ${includeUnpublished ? '' : `WHERE c.is_active = TRUE AND c.lifecycle_status IN (${PUBLIC_CATEGORY_STATUSES.map((status) => `'${status}'`).join(', ')})`}
+    ORDER BY COALESCE(c.display_order, c.sort_order), c.created_at`;
   const bounded = safeLimit !== null;
   if (bounded) serviceParams.push(safeOffset, safeOffset + safeLimit);
   const serviceQuery = view === 'tools' ? 'SELECT NULL::text AS id WHERE FALSE' : `
@@ -372,14 +393,6 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
       SELECT s.*, c.slug AS category_slug,
         c.lifecycle_status AS category_lifecycle_status,
         c.is_active AS category_is_active,
-        COUNT(*) OVER (PARTITION BY s.category_id) AS category_service_count,
-        COUNT(*) FILTER (
-          WHERE s.lifecycle_status = 'live'
-            AND s.is_operationally_available = TRUE
-        ) OVER (PARTITION BY s.category_id) AS category_available_service_count,
-        COUNT(*) FILTER (
-          WHERE s.lifecycle_status IN ('live', 'paused')
-        ) OVER (PARTITION BY s.category_id) AS category_visible_service_count,
         ROW_NUMBER() OVER (
           ${view === 'services' && !safeCategorySlug ? '' : 'PARTITION BY s.category_id'}
           ORDER BY COALESCE(s.display_order, s.sort_order), s.created_at, s.id
@@ -391,28 +404,36 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
     ${bounded ? `WHERE service_rank >= $${serviceParams.length - 1} AND service_rank < $${serviceParams.length}` : ''}
     ORDER BY category_id, COALESCE(display_order, sort_order), created_at, id`;
   const toolQuery = view === 'services' ? 'SELECT NULL::text AS id WHERE FALSE' : `
-    SELECT tool_rows.*
-    FROM (
+    WITH tool_rows AS (
       SELECT t.*, c.lifecycle_status AS category_lifecycle_status, c.is_active AS category_is_active,
-        COUNT(*) OVER () AS tool_total_count,
         ROW_NUMBER() OVER (ORDER BY COALESCE(t.display_order, t.sort_order), t.created_at, t.id) - 1 AS tool_rank
       FROM direct_catalog_tools t
       LEFT JOIN direct_catalog_categories c ON c.slug = t.category_slug
       WHERE ${toolWhere.join(' AND ')}
-    ) AS tool_rows
-    ${toolBounded ? `WHERE tool_rank >= $${toolParams.length - 1} AND tool_rank < $${toolParams.length}` : ''}
+    ), tool_page AS (
+      SELECT * FROM tool_rows
+      ${toolBounded ? `WHERE tool_rank >= $${toolParams.length - 1} AND tool_rank < $${toolParams.length}` : ''}
+    )
+    SELECT tool_page.*, totals.tool_total_count
+    FROM (SELECT COUNT(*) AS tool_total_count FROM tool_rows) totals
+    LEFT JOIN tool_page ON TRUE
     ORDER BY COALESCE(display_order, sort_order), created_at, id`;
   // The per-view placeholder query ('SELECT NULL::text AS id WHERE FALSE') binds
   // no parameters. Passing the other view's params (category slug, search, or
   // pagination bounds) makes PostgreSQL reject the bind and the whole catalog
   // request 500s, so the placeholder query always runs with an empty array.
   const [{ rows: categories }, { rows: services }, { rows: tools }] = await Promise.all([
-    db.query(`SELECT * FROM direct_catalog_categories c ${includeUnpublished ? '' : `WHERE c.is_active = TRUE AND c.lifecycle_status IN (${PUBLIC_CATEGORY_STATUSES.map((status) => `'${status}'`).join(', ')})`} ORDER BY COALESCE(c.display_order, c.sort_order), c.created_at`),
+    db.query(categoryQuery, categoryParams),
     db.query(serviceQuery, view === 'tools' ? [] : serviceParams),
     db.query(toolQuery, view === 'services' ? [] : toolParams),
   ]);
   const categoryMap = new Map(categories.map((row) => [String(row.id), {
-    ...adminCategory(row), name: localized(row.name_i18n, safeLocale), services: [], liveServiceCount: 0, availableServiceCount: 0, visibleServiceCount: 0, bookableServiceCount: 0,
+    ...adminCategory(row), name: localized(row.name_i18n, safeLocale), services: [],
+    inventoryCount: Number(row.inventory_count),
+    liveServiceCount: Number(row.category_service_count),
+    availableServiceCount: Number(row.category_available_service_count),
+    visibleServiceCount: Number(row.category_visible_service_count),
+    bookableServiceCount: 0,
   }]));
 
   // Enrich capabilities. Prefer bookable services get pool + slot hints.
@@ -513,10 +534,6 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
     if (category) {
       const service = publicService(row, safeLocale, capabilityByService.get(String(row.id)) || {});
       category.services.push(service);
-      category.liveServiceCount = Math.max(category.liveServiceCount, Number(row.category_service_count || 0), category.services.length);
-      category.availableServiceCount = Math.max(category.availableServiceCount, Number(row.category_available_service_count || 0));
-      category.visibleServiceCount = Math.max(category.visibleServiceCount, Number(row.category_visible_service_count || 0), category.services.length);
-      if (!row.category_service_count && service.requestable) category.availableServiceCount += 1;
       if (service.bookable) category.bookableServiceCount += 1;
     }
   }
@@ -528,17 +545,18 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
       name: category.name,
       iconKey: category.iconKey,
       services: category.services,
-      lifecycleStatus: category.liveServiceCount || category.lifecycleStatus === 'paused'
+      lifecycleStatus: category.inventoryCount || category.lifecycleStatus === 'paused'
         ? category.lifecycleStatus
         : 'coming_soon',
       configuredLifecycleStatus: category.lifecycleStatus,
       liveServiceCount: category.liveServiceCount,
       availableServiceCount: category.availableServiceCount,
-      visibleServiceCount: category.visibleServiceCount || category.liveServiceCount,
+      visibleServiceCount: category.visibleServiceCount,
       bookableServiceCount: category.bookableServiceCount,
       requestableServiceCount: category.availableServiceCount,
     })),
-    tools: tools.map((row) => publicTool(row, safeLocale)),
+    // A null id is the metadata-only SQL row when the requested tool page is empty.
+    tools: tools.filter((row) => row.id != null).map((row) => publicTool(row, safeLocale)),
   };
   if (bounded || safeCategorySlug || safeSearch) {
     catalog.servicePagination = {
@@ -547,7 +565,7 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
       limit: safeLimit,
       offset: safeOffset,
       ...(view === 'services' ? {
-        total: [...categoryMap.values()].reduce((sum, category) => sum + Number(category.visibleServiceCount || 0), 0),
+        total: [...categoryMap.values()].reduce((sum, category) => sum + category.liveServiceCount, 0),
       } : {}),
     };
   }
@@ -557,7 +575,7 @@ async function getCatalog({ locale = 'en', includeUnpublished = false, view = nu
       search: safeToolSearch || null,
       limit: safeToolLimit,
       offset: safeToolOffset,
-      total: tools.length ? Number(tools[0].tool_total_count || tools.length) : 0,
+      total: tools.length ? Number(tools[0].tool_total_count) : 0,
     };
   }
   return catalog;

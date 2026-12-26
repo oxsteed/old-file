@@ -11,7 +11,7 @@ const { notifyRental, notifyRentalCounterparty } = require('../utils/toolRentalN
 const {
   validateBookingDates, expireStalePendingBookings, notifyExpiredBookings,
   checkoutWindowOpen, cancelBlockReason, returnAllowed,
-  maintenanceOverlapSql, unresolvedDamageHoldSql, validateRescheduleDate, validTimezone, deriveAppointment,
+  maintenanceOverlapSql, overdueUnreturnedSql, unresolvedDamageHoldSql, validateRescheduleDate, validTimezone, deriveAppointment,
 } = require('../utils/toolRentalRules');
 
 // G11R-A1: pickup coordinates are revealed only to the owner and to a
@@ -1405,7 +1405,7 @@ const checkAvailability = async (req, res, next) => {
     // booked dates to the public.
     const grantEnforced = toolOwnerGrantEnforced();
     const visible = await db.query(
-      `SELECT t.id FROM tool_rentals t
+      `SELECT t.id, ${overdueUnreturnedSql('t.id')} AS overdue_unreturned FROM tool_rentals t
          JOIN users u ON u.id = t.user_id
         WHERE t.id = $1
           AND t.is_available = TRUE
@@ -1426,7 +1426,8 @@ const checkAvailability = async (req, res, next) => {
       throw new AppError('Tool not found', 404, 'not_found');
     }
     const result = await db.query(
-      `SELECT start_date, end_date, status
+      `SELECT to_char(start_date, 'YYYY-MM-DD') AS start_date,
+              to_char(end_date, 'YYYY-MM-DD') AS end_date, status
        FROM tool_rentals_bookings
        WHERE tool_id = $1 AND status IN ('pending', 'invoice_sent', 'payment_confirmed')
        ORDER BY start_date ASC`,
@@ -1435,13 +1436,21 @@ const checkAvailability = async (req, res, next) => {
     // G11R-B6: scheduled maintenance days ride the calendar as blocked
     // dates so the picker cannot offer them.
     const maintenance = await db.query(
-      `SELECT scheduled_date AS start_date, scheduled_date AS end_date, 'maintenance' AS status
+      `SELECT to_char(scheduled_date, 'YYYY-MM-DD') AS start_date,
+              to_char(scheduled_date, 'YYYY-MM-DD') AS end_date, 'maintenance' AS status
          FROM tool_rental_maintenance_events
         WHERE tool_id = $1 AND status = 'scheduled' AND scheduled_date >= CURRENT_DATE
         ORDER BY scheduled_date ASC`,
       [toolId],
-    ).catch(() => ({ rows: [] }));
-    res.json({ booked_dates: [...result.rows, ...maintenance.rows], maintenance_dates: maintenance.rows });
+    );
+    // DATE columns are calendar days, not instants. Format in SQL to avoid
+    // pg converting a DATE to a timezone-dependent JS Date. A failed
+    // maintenance read is an unavailable calendar, not an empty one.
+    res.json({
+      booked_dates: [...result.rows, ...maintenance.rows],
+      maintenance_dates: maintenance.rows,
+      overdue_unreturned: visible.rows[0].overdue_unreturned === true,
+    });
   } catch (err) {
     next(err);
   }

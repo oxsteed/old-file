@@ -13,7 +13,7 @@ const { authenticate } = require('../middleware/auth');
 const { toolOwnerCapabilityGate } = require('../middleware/requireAccess');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
+const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, overdueUnreturnedSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
 const { parseExplicitCurrency, resolveListingCurrency } = require('../utils/toolRentalCurrency');
 const { ownerGrantFilterSql, ownerGrantFilterApplies, ownerPaymentFilterSql, damageHoldFilterSql } = require('../utils/toolRentalVisibility');
 const upload = require('../middleware/upload');
@@ -119,6 +119,8 @@ async function getToolFields() {
     _resolvedFields = {
       toolFields: `${TOOL_FIELDS_BASE},\n  ${toolExtras}`,
       ownerRatingExpr: tr.has('avg_rating') ? 'COALESCE(t.avg_rating, 0)' : '0',
+      hasRatingColumn: tr.has('avg_rating'),
+      hasReviewCountColumn: tr.has('review_count'),
       hasAvatarUrl: uc.has('avatar_url'),
       hasResponseTime: uc.has('avg_response_time_hours'),
       hasImageGallery: tr.has('image_gallery'),
@@ -131,6 +133,8 @@ async function getToolFields() {
     _resolvedFields = {
       toolFields: `${TOOL_FIELDS_BASE},\n  0 AS avg_rating, 0 AS review_count, NULL AS image_url, NULL::text[] AS image_gallery, NULL::numeric AS location_lat, NULL::numeric AS location_lng, NULL::numeric AS capacity_value, NULL AS capacity_unit, NULL::numeric AS weight_kg, NULL::numeric AS size_length_cm, NULL::numeric AS size_width_cm, NULL::numeric AS size_height_cm, NULL::time AS pickup_window_start, NULL::time AS pickup_window_end, NULL::time AS return_window_start, NULL::time AS return_window_end, NULL AS cleaning_instructions, NULL AS currency, NULL AS timezone`,
       ownerRatingExpr: '0',
+      hasRatingColumn: false,
+      hasReviewCountColumn: false,
       hasAvatarUrl: false,
       hasResponseTime: false,
       hasImageGallery: false,
@@ -180,18 +184,6 @@ function attachPublicOwnerNames(rows) {
 // browse, alternatives or public detail, and booking creation refuses
 // it. The owner sees the missing step in readiness/activation (GET /me)
 // with a prompt to Settings payment methods.
-// G11-B4 (D-611): a previous rental that is paid, past its return date,
-// and not yet marked returned. The tool is physically out, so no new
-// booking for it can proceed until the return is recorded.
-function overdueUnreturnedSql() {
-  return `EXISTS (
-    SELECT 1 FROM tool_rentals_bookings b
-     WHERE b.tool_id = t.id
-       AND b.status = 'payment_confirmed'
-       AND b.end_date < CURRENT_DATE
-  )`;
-}
-
 // G11R-B12: auto-hold. A tool with an open damage claim or unresolved
 // missing accessories is not bookable and not shown as bookable, even
 // if the owner never toggled it off (the 595 checklist only gates the
@@ -703,7 +695,7 @@ router.get('/categories', async (req, res) => {
   }
 });
 
-// GET /api/tool-rentals/browse?category=&city=&name=&priceMin=&priceMax=&subTypes=&sort=&limit=30&startDate=&endDate=
+// GET /api/tool-rentals/browse?category=&city=&name=&priceMin=&priceMax=&subTypes=&sort=&limit=30&startDate=&endDate=&availableNow=true
 // Group 11 item 562: a browse-level date filter. When startDate+endDate are
 // given, listings with an overlapping live booking (pending / invoice_sent /
 // payment_confirmed, same overlap rule as createBooking) are excluded, so
@@ -715,7 +707,18 @@ async function browseTools(req, res) {
   try {
     const { category, city, name, priceMin, priceMax, currency, subTypes, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
       capacityMin, capacityUnit, weightMax, lengthMax, widthMax, heightMax,
-      lat, lng, radius, ids, conditions, deliveryAvailable, requiresDeposit } = req.query;
+      lat, lng, radius, ids, conditions, deliveryAvailable, requiresDeposit, availableNow } = req.query;
+    // Optional immediate-availability search. The listing flag alone does
+    // not describe the calendar. Use the same date-only CURRENT_DATE and
+    // inclusive booking/maintenance rules as the existing booking guard.
+    let todayAvailable = false;
+    if (availableNow !== undefined && availableNow !== '') {
+      const normalized = String(availableNow).trim().toLowerCase();
+      if (typeof availableNow !== 'string' || !['true', 'false', '1', '0'].includes(normalized)) {
+        return res.status(400).json({ error: 'Invalid filter', code: 'validation_failed', fields: { availableNow: 'availableNow must be true or false' } });
+      }
+      todayAvailable = normalized === 'true' || normalized === '1';
+    }
     // 562: both dates together, valid calendar dates, end after start.
     // A single date is not a rental range, so it is rejected rather than
     // silently treated as open-ended.
@@ -760,7 +763,13 @@ async function browseTools(req, res) {
       idsFilter = parsed.map(Number);
     }
 
-    const { toolFields, ownerRatingExpr, hasAvatarUrl, hasResponseTime, hasModerationHold, hasCapacityColumns, hasLocationColumns } = await getToolFields();
+    const { toolFields, ownerRatingExpr, hasAvatarUrl, hasResponseTime, hasModerationHold, hasCapacityColumns, hasLocationColumns,
+      hasRatingColumn, hasReviewCountColumn } = await getToolFields();
+    // Older schemas may not have the persisted review aggregates. Do not
+    // silently return a newest-first page under a rating/popularity sort.
+    if (!idsFilter && ((sort === 'highest-rated' && !hasRatingColumn) || (sort === 'most-popular' && !hasReviewCountColumn))) {
+      return res.status(400).json({ error: 'Requested sort is unavailable', code: 'unavailable' });
+    }
     // An admin moderation hold (e.g. safety recall) keeps the tool out of the
     // public listing even if the owner flips is_available back on.
     if (hasModerationHold) where += ' AND NOT t.moderation_hold';
@@ -913,10 +922,23 @@ async function browseTools(req, res) {
     if (sort === 'distance' && !distanceFilter) {
       return res.status(400).json({ error: 'Invalid sort', code: 'validation_failed', fields: { sort: 'distance sort requires lat, lng and radius' } });
     }
-    if (dateRange) {
-      // G11R-A5: a stale pending request no longer blocks the calendar.
-      // Expire lazily on this calendar read and tell both parties.
+    if (dateRange || todayAvailable) {
+      // Keep the same lazy stale-request expiry as booking/date search;
+      // even non-overlapping future dates must exclude a paid, overdue
+      // unreturned tool (booking creation rejects all such requests).
       await notifyExpiredBookings(await expireStalePendingBookings(pool).catch(() => []));
+      where += ` AND NOT ${overdueUnreturnedSql('t.id')}`;
+    }
+    if (todayAvailable) {
+      where += ` AND NOT EXISTS (
+        SELECT 1 FROM tool_rentals_bookings b
+         WHERE b.tool_id = t.id
+           AND b.status IN ('pending', 'invoice_sent', 'payment_confirmed')
+           AND b.start_date <= CURRENT_DATE
+           AND b.end_date >= CURRENT_DATE
+      ) AND NOT ${maintenanceOverlapSql('t.id', 'CURRENT_DATE', 'CURRENT_DATE')}`;
+    }
+    if (dateRange) {
       where += ` AND NOT EXISTS (
         SELECT 1 FROM tool_rentals_bookings b
          WHERE b.tool_id = t.id
@@ -938,6 +960,11 @@ async function browseTools(req, res) {
     // only ever compared inside one currency.
     if (sort === 'price-asc') orderBy = 't.currency ASC NULLS LAST, t.daily_rate ASC';
     if (sort === 'price-desc') orderBy = 't.currency ASC NULLS LAST, t.daily_rate DESC';
+    // The existing frontend calls review count "most popular", and the
+    // review writer maintains avg_rating/review_count on each listing.
+    // Order the complete matching set before LIMIT/OFFSET, not each page.
+    if (sort === 'most-popular') orderBy = 'COALESCE(t.review_count, 0) DESC, t.created_at DESC, t.id DESC';
+    if (sort === 'highest-rated') orderBy = 'COALESCE(t.avg_rating, 0) DESC, t.created_at DESC, t.id DESC';
     // 564: an explicit distance sort orders nearest first; with a distance
     // filter and no explicit sort, nearest first is the default too.
     if (sort === 'distance' || (distanceFilter && req.query.sort === undefined)) orderBy = 'distance_miles ASC';
@@ -1022,7 +1049,7 @@ async function getToolAlternatives(req, res) {
     // overdue-held tool (its next booking hard-blocks), no scheduled
     // maintenance inside the range ($4 start, $3 end), no open damage
     // claim or unresolved missing accessories.
-    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}\n            AND NOT ${overdueUnreturnedSql()}\n            AND NOT ${maintenanceOverlapSql('t.id', '$4', '$3')}\n            AND ${damageHoldFilterSql()}`;
+    const grantFilter = `${ownerGrantFilterApplies() ? `\n            AND ${ownerGrantFilterSql()}` : ''}\n            AND ${ownerPaymentFilterSql()}\n            AND NOT ${overdueUnreturnedSql('t.id')}\n            AND NOT ${maintenanceOverlapSql('t.id', '$4', '$3')}\n            AND ${damageHoldFilterSql()}`;
 
     // 564: optional distance filter/ordering. lat+lng+radius arrive
     // together; a partial set is a 400, like browse.
@@ -1139,7 +1166,7 @@ router.get('/public/:id', async (req, res) => {
               ${buildUserFields(hasAvatarUrl, hasResponseTime)},
               t.user_id AS owner_id,
               ${ownerRatingExpr} AS owner_rating,
-              ${overdueUnreturnedSql()} AS overdue_unreturned
+              ${overdueUnreturnedSql('t.id')} AS overdue_unreturned
          FROM tool_rentals t
          JOIN users u ON u.id = t.user_id
          LEFT JOIN businesses pb ON pb.user_id = u.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
