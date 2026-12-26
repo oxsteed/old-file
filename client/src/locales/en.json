@@ -10419,6 +10419,7 @@
       "exportCsv": "Export CSV",
       "tryAgain": "Try again",
       "searchPlaceholder": "Search name, email, phone...",
+      "exactContactSearchPlaceholder": "Name or ID, full email or phone",
       "locationPlaceholder": "City, state, zip...",
       "allRoles": "All Roles",
       "allStatus": "All Status",

@@ -85,3 +85,10 @@ test('joined owners have explicit distinct AAD binding, LEFT JOIN null, deleted 
   expect(strict.hydrateJoined({ ...fixture, __uc_helper_id:null, __uc_helper_email_encrypted:null, __uc_helper_email_blind_index:null, __uc_helper_phone_encrypted:null, __uc_helper_phone_blind_index:null }, specs)).toEqual({ id: 'job-fixture', customer_email: customer.email, helper_email:null, helper_phone:null });
   expect(strict.hydrateJoined({ ...fixture, __uc_helper_deleted_at:'2026-12-01' }, specs)).toEqual({ id: 'job-fixture', customer_email: customer.email, helper_email:null, helper_phone:null });
 });
+
+test('approved strict contact search accepts complete email or phone only, never partial substrings, offset bindings exact', () => {
+  const row = makeRow();
+  expect(strict.exactSearch(' CONTACT@example.test ', { alias:'u', param:4 })).toEqual({ clauses:['(u.email_blind_index = $4 AND u.deleted_at IS NULL)'],params:[row.email_blind_index] });
+  expect(strict.exactSearch('+1 555 0100', { alias:'u',param:2 })).toEqual({clauses:['(u.phone_blind_index = $2 AND u.deleted_at IS NULL)'],params:[row.phone_blind_index]});
+  for(const input of ['contact','@example.test','contact@','555','Alice 123','abc']) expect(strict.exactSearch(input)).toEqual({clauses:[],params:[]});
+});

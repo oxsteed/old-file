@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1679,
-   "columns": 20752,
+   "columns": 20753,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14826,
+    "O1": 14827,
     "S1": 332,
     "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14826,
+    "plaintext-justified": 14827,
     "encrypted": 47,
     "plaintext-debt": 5613,
     "hashed": 263,
@@ -112400,6 +112400,11 @@
     "O1",
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
+   ],
+   "is_internal_contact_domain": [
+    "O1",
+    "plaintext-justified",
+    "Server-derived operational boolean for the existing internal contact-domain exclusion; caller-specific placeholder ID predicates remain separate; contains no contact identifier. NULL means unclassified pending verified backfill."
    ],
    "is_restricted": [
     "O1",

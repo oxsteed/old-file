@@ -62,7 +62,7 @@ function joinedSpec(spec) {
   if (!spec || typeof spec.alias !== 'string' || typeof spec.prefix !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(spec.alias) || !/^[a-z][a-z0-9_]*$/.test(spec.prefix)) throw readError();
   const pairs = Object.entries(spec.fields || {});
   fieldsList(pairs.map(([field]) => field));
-  if (pairs.some(([, output]) => typeof output !== 'string' || !/^[a-z_][a-z0-9_]*$/.test(output) || output.startsWith('__uc_') || CONTACT_METADATA.includes(output))) throw readError();
+  if (pairs.some(([, output]) => typeof output !== 'string' || !/^[a-z_][a-z0-9_]*$/i.test(output) || output.startsWith('__uc_') || CONTACT_METADATA.includes(output))) throw readError();
   if (new Set(pairs.map(([, output]) => output)).size !== pairs.length) throw readError();
   if (!['reject', 'null'].includes(spec.deleted || 'reject')) throw readError();
   return { ...spec, pairs, stem: `__uc_${spec.prefix}_` };
@@ -101,7 +101,7 @@ function createUserContactReader({ encrypted, env = process.env }) {
           `${column(alias, 'deleted_at')} AS ${stem}deleted_at`,
           ...pairs.flatMap(([field]) => ['encrypted', 'blind_index'].map(suffix => `${column(alias, `${field}_${suffix}`)} AS ${stem}${field}_${suffix}`)),
         ]
-        : pairs.map(([field, output]) => `${column(alias, field)} AS ${output}`)).join(', ');
+        : pairs.map(([field, output]) => `${column(alias, field)} AS ${/[A-Z]/.test(output) ? `"${output}"` : output}`)).join(', ');
     },
     hydrateJoined(row, specs) {
       if (!row) return row;
@@ -146,6 +146,22 @@ function createUserContactReader({ encrypted, env = process.env }) {
       if (encrypted) return { where: `${index} = ${placeholder} AND ${column(alias, 'deleted_at')} IS NULL`, params: [indexOf('email', value, env)] };
       if (legacyDual) return { where: `(${index} = $2 OR ${email} = $1)`, params: [value, indexOf('email', value, env)] };
       return { where: `${legacyLower ? `LOWER(${email})` : email} = ${legacyLowerValue ? `LOWER(${placeholder})` : placeholder}`, params: [value] };
+    },
+    exactSearch(value, { alias = '', param = 1, fields = ['email', 'phone'] } = {}) {
+      if (!encrypted || !Number.isSafeInteger(param) || param < 1 || typeof value !== 'string') return { clauses: [], params: [] };
+      const selected = fieldsList(fields);
+      const input = value.trim();
+      const clauses = [];
+      const params = [];
+      if (selected.includes('email') && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input)) {
+        clauses.push(`(${column(alias, 'email_blind_index')} = $${param + params.length} AND ${column(alias, 'deleted_at')} IS NULL)`);
+        params.push(indexOf('email', input, env));
+      }
+      if (selected.includes('phone') && /^\+?[0-9(). -]+$/.test(input) && input.replace(/\D/g, '').length >= 7 && input.replace(/\D/g, '').length <= 15) {
+        clauses.push(`(${column(alias, 'phone_blind_index')} = $${param + params.length} AND ${column(alias, 'deleted_at')} IS NULL)`);
+        params.push(indexOf('phone', input, env));
+      }
+      return { clauses, params };
     },
     emailPresent(alias = '') {
       return `${column(alias, encrypted ? 'email_encrypted' : 'email')} IS NOT NULL`;

@@ -247,3 +247,67 @@ approved admin success, and trigger-suppressed final update rolls back real
 contact repair (no partial writes). No real user, admin, restoration or
 financial operation. Current queue: 542 candidates, 279 unreviewed, one
 in-progress, 30 staged, 228 direct-reviewed noncontact, four infrastructure.
+
+## Checkpoint 6: exact contact search, internal-domain classification, admin reads
+
+Owner chose full exact email/phone lookup with partial names/IDs (not partial
+contact or blind-index prefix tokens); strict search uses a purpose-bound
+HMAC only for a complete email or plausible full phone canonicalized by the
+existing phone normalizer (no guessed country), with a separate partial
+escaped name/ID query. A surface may restrict `exactSearch` fields to its
+existing authority (e.g. email-only recipient search). List and count use
+identical query predicates and params; strict stable sort uses name/ID rather
+than sorting email/ciphertext. Strict export honors list role/status, location,
+plan/verification (where available), search and order, and uses the same hidden
+system-account exclusion. Existing legacy search and export behavior remain.
+Historical deleted report rows carry null contact, not tombstone or guessed
+addresses. Actual admin DTOs, ledger currency/math, payout and authorization
+scope unchanged. Joined metadata stripped before reports/CSV, explicit user
+CSV columns preserved. Admin account security actions that never need contact
+(e.g. force logout, credential reset label, warn/suspend, direct messages)
+use the existing target user ID for strict labels/queries rather than requiring
+a usable address to perform an authorized safety action. Impersonation's
+existing contact token claim is read from the encrypted bound identity; still
+rechecks role/active/suspension. Canonical phone and last verified phone remain
+separate, and new strict profile audit phone logs are redacted like email logs.
+`superAdminController` fully staged (direct canonical contact SQL; historical
+stored audit values remain their own separate classification scope), plus
+`customer360Workspace` and `customer360Alerts` domain predicate reads.
+
+Migration `20261226201500_user_internal_system_classification.sql` adds nullable
+O1 `users.is_internal_contact_domain`, no automatic backfill. Trigger derives
+case-insensitive suffix from legacy canonical email on every insert/contact
+change (including erasure) and flag-write attempts; no self-service flag forgery.
+This is domain-only, not global placeholder: SuperAdmin/controller UUID and
+other workspace/recipient UUID differ; preserving each existing explicit
+placeholder exclusion avoids unauthorized scope widening. Record the discrepancy
+for later independent audit. Strict unknown classification fails closed on
+sensitive management list/export/detail/workspace predicates; activation proof
+must show every row classified and matches existing suffix policy. Bounded
+`backfillInternalClassificationBatch` / `auditInternalClassification` are
+explicit maintenance helpers only, return counts, no automatic startup/request
+or sweep route; **not executed against production**. Leg3 depends on replacing
+the plaintext-email-derived trigger with writer-complete protected derivation.
+Registry regenerated and gate verified: 1,679 tables, 20,753 columns, 550 JSONB,
+47 encrypted, 5,613 named plaintext debt unchanged, one justified O1 boolean.
+
+Strict user list advertises capability `contact_search` for UI mode. Admin
+UsersList search copy changes only on advertised capability, exact selection
+uses user ID, language-specific label includes full email/phone and partial
+name/ID, existing five legacy/common catalogs updated and parity verified.
+No globals, no full client build/browser claimed. Strict exported CSV filter
+and contact order tests use synthetic route data only.
+
+Verification: 9 legacy/focused suites 137/137 and additional 6 legacy suites
+58/58; final 8 mixed suites 58/58 incl real strict admin list/count/CSV,
+masked deleted detail, exact shared search, workspace/alerts and writer gate.
+Actual disposable PostgreSQL WASM migration/backfill test passed: no automatic
+backfill, unknown excludes, bounded convergent backfill, exact domain +
+caller-specific placeholder parity, forged flag refused, contact change and
+erasure classification, count-only proof. No real DB, production deployment,
+activation, admin change or export. Queue before root batch integration: 543
+candidates, 277 unreviewed, 33 staged, 228 direct-reviewed noncontact,
+5 infrastructure (no unfinished superadmin file).
+Final checkpoint inventory/strict helper/admin tests 3/3 suites 11/11;
+`client npm run verify:i18n` passed (strict label capability and five locale
+pairs also checked directly). No full client build performed.

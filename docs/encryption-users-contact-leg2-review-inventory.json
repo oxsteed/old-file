@@ -920,7 +920,7 @@
     "wildcardHint": true
   },
   "controllers/superAdminController.js": {
-    "status": "in-progress",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1100,7 +1100,7 @@
     "wildcardHint": false
   },
   "jobs/customer360Alerts.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1413,6 +1413,11 @@
     "status": "writer-or-audit-only",
     "contactHint": true,
     "wildcardHint": false
+  },
+  "security/userInternalClassification.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": true
   },
   "services/access/accessAreas.js": {
     "status": "unreviewed",
@@ -1980,7 +1985,7 @@
     "wildcardHint": true
   },
   "services/customer360Workspace.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },

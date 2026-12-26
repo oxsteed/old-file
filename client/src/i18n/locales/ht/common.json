@@ -5966,6 +5966,7 @@
   },
   "adminUsers": {
     "list": {
+      "exactContactSearchPlaceholder": "Non oswa ID, imèl oswa telefòn konplè",
       "allVerified": "Tout verifye"
     }
   },

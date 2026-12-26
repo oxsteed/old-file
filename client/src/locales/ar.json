@@ -10322,6 +10322,7 @@
       }
     },
     "list": {
+      "exactContactSearchPlaceholder": "الاسم أو المعرّف، البريد الإلكتروني أو الهاتف الكامل",
       "createFailed": "تعذر إنشاء المستخدم.",
       "createTitle": "إنشاء حساب مستخدم",
       "createRequestFiledTitle": "تم إرسال طلب حساب المسؤول",

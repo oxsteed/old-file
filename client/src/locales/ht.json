@@ -10623,6 +10623,7 @@
       }
     },
     "list": {
+      "exactContactSearchPlaceholder": "Non oswa ID, imèl oswa telefòn konplè",
       "createFailed": "Nou pa t kapab kreye itilizatè a.",
       "createTitle": "Kreye kont itilizatè",
       "createRequestFiledTitle": "Demann kont admin voye",

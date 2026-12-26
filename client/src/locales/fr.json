@@ -10322,6 +10322,7 @@
       }
     },
     "list": {
+      "exactContactSearchPlaceholder": "Nom ou ID, e-mail ou téléphone complet",
       "createFailed": "Impossible de créer l’utilisateur.",
       "createTitle": "Créer un compte utilisateur",
       "createRequestFiledTitle": "Demande de compte administrateur envoyée",

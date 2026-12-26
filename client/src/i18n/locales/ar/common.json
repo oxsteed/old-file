@@ -5966,6 +5966,7 @@
   },
   "adminUsers": {
     "list": {
+      "exactContactSearchPlaceholder": "الاسم أو المعرّف، البريد الإلكتروني أو الهاتف الكامل",
       "allVerified": "كل التحقق"
     }
   },

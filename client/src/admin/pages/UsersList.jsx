@@ -663,6 +663,8 @@ export default function UsersList() {
     return data;
   }, [filters]);
   const users = usersData?.users || [];
+  const exactContactSearch = usersData?.contact_search?.mode === 'exact_email_phone';
+  const searchLabel = t(exactContactSearch ? 'adminUsers.list.exactContactSearchPlaceholder' : 'adminUsers.list.searchPlaceholder');
   // Typeahead items for the user search, fed by the most recent server results.
   const userSuggestItems = useMemo(() => users
     .map((user) => {
@@ -949,10 +951,10 @@ export default function UsersList() {
           items={userSuggestItems}
           value={searchInput}
           onQueryChange={setSearchInput}
-          onSelect={(item) => { const v = item.title || ''; setSearchInput(v); update('search', v); }}
+          onSelect={(item) => { const v = exactContactSearch && String(item.id || '').startsWith('user:') ? String(item.id).slice(5) : item.title || ''; setSearchInput(v); update('search', v); }}
           recentsKey="oxsteed_admin_user_recents"
-          placeholder={t('adminUsers.list.searchPlaceholder')}
-          ariaLabel={t('adminUsers.list.searchPlaceholder')}
+          placeholder={searchLabel}
+          ariaLabel={searchLabel}
           className="sd-admin-dark flex-1 min-w-[13rem]"
         />
 
