@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "Mô tả cách sự cố này đã được giải quyết. Ghi chú này là bắt buộc.",
     "resolveIncidentReasonLabel": "Ghi chú giải quyết",
     "resolveIncidentReasonPlaceholder": "Đã làm gì để giải quyết sự cố này?",
-    "resolveIncidentTitle": "Giải quyết sự cố"
+    "resolveIncidentTitle": "Giải quyết sự cố",
+    "errorSessionExpired": "Phiên của bạn đã hết hạn. Vui lòng đăng nhập lại.",
+    "signInAgain": "Đăng nhập lại"
   },
   "superFeeConfig": {
     "colChangedBy": "Thay đổi bởi",
@@ -42531,7 +42533,9 @@
     "paginationShowing": "Hiển thị {{from}} đến {{to}} của {{total}}",
     "previous": "Trước",
     "pageOf": "Trang {{current}} / {{total}}",
-    "next": "Tiếp"
+    "next": "Tiếp",
+    "ordersTab": "Đơn hàng",
+    "returnsTab": "Yêu cầu trả hàng"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Buộc hủy nhu cầu đã lên kế hoạch",

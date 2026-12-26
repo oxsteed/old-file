@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "이 인시던트가 어떻게 해결되었는지 설명하세요. 이 메모는 필수입니다.",
     "resolveIncidentReasonLabel": "해결 메모",
     "resolveIncidentReasonPlaceholder": "이 인시던트를 해결하기 위해 어떤 조치를 취했나요?",
-    "resolveIncidentTitle": "인시던트 해결"
+    "resolveIncidentTitle": "인시던트 해결",
+    "errorSessionExpired": "세션이 만료되었습니다. 다시 로그인해 주세요.",
+    "signInAgain": "다시 로그인"
   },
   "superFeeConfig": {
     "colChangedBy": "변경자",
@@ -42531,7 +42533,9 @@
     "paginationShowing": "{{total}} 중 {{from}} ~ {{to}} 표시",
     "previous": "이전",
     "pageOf": "전체 {{total}} 중 {{current}} 페이지",
-    "next": "다음"
+    "next": "다음",
+    "ordersTab": "주문",
+    "returnsTab": "반품 요청"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "계획된 니즈 강제 취소",

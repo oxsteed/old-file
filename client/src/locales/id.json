@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "Jelaskan bagaimana insiden ini diselesaikan. Catatan ini wajib diisi.",
     "resolveIncidentReasonLabel": "Catatan penyelesaian",
     "resolveIncidentReasonPlaceholder": "Apa yang dilakukan untuk menyelesaikan insiden ini?",
-    "resolveIncidentTitle": "Selesaikan insiden"
+    "resolveIncidentTitle": "Selesaikan insiden",
+    "errorSessionExpired": "Sesi Anda telah berakhir. Silakan masuk kembali.",
+    "signInAgain": "Masuk kembali"
   },
   "superFeeConfig": {
     "colChangedBy": "Diubah Oleh",
@@ -42551,7 +42553,9 @@
     "paginationShowing": "Menampilkan {{from}} hingga {{to}} dari {{total}}",
     "previous": "Sebelumnya",
     "pageOf": "Halaman {{current}} dari {{total}}",
-    "next": "Berikutnya"
+    "next": "Berikutnya",
+    "ordersTab": "Pesanan",
+    "returnsTab": "Permintaan pengembalian"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Batalkan Paksa Kebutuhan Terencana",

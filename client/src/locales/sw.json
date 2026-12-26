@@ -38670,7 +38670,9 @@
     "resolveIncidentMessage": "Eleza jinsi tukio hili lilivyotatuliwa. Kumbukumbu hii inahitajika.",
     "resolveIncidentReasonLabel": "Kumbukumbu ya suluhisho",
     "resolveIncidentReasonPlaceholder": "Kilichofanywa kutatua tukio hili ni nini?",
-    "resolveIncidentTitle": "Tatua tukio"
+    "resolveIncidentTitle": "Tatua tukio",
+    "errorSessionExpired": "Kipindi chako kimeisha. Tafadhali ingia tena.",
+    "signInAgain": "Ingia tena"
   },
   "superFeeConfig": {
     "colChangedBy": "Imebadilishwa na",
@@ -42349,7 +42351,9 @@
     "paginationShowing": "Inaonyesha {{from}} hadi {{to}} kati ya {{total}}",
     "previous": "Iliyotangulia",
     "pageOf": "Ukurasa {{current}} kati ya {{total}}",
-    "next": "Inayofuata"
+    "next": "Inayofuata",
+    "ordersTab": "Oda",
+    "returnsTab": "Maombi ya kurejesha"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Lazimisha Kughairi Hitaji Lililopangwa",

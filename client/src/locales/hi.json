@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "वर्णन करें कि यह घटना कैसे हल की गई। यह नोट आवश्यक है।",
     "resolveIncidentReasonLabel": "समाधान नोट",
     "resolveIncidentReasonPlaceholder": "इस घटना को हल करने के लिए क्या किया गया?",
-    "resolveIncidentTitle": "घटना हल करें"
+    "resolveIncidentTitle": "घटना हल करें",
+    "errorSessionExpired": "आपका सत्र समाप्त हो गया है। कृपया फिर से साइन इन करें।",
+    "signInAgain": "फिर से साइन इन करें"
   },
   "superFeeConfig": {
     "colChangedBy": "परिवर्तनकर्ता",
@@ -42531,7 +42533,9 @@
     "paginationShowing": "{{total}} में से {{from}} से {{to}} दिखा रहे हैं",
     "previous": "पिछला",
     "pageOf": "पेज {{current}} / {{total}}",
-    "next": "अगला"
+    "next": "अगला",
+    "ordersTab": "ऑर्डर",
+    "returnsTab": "वापसी अनुरोध"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "नियोजित आवश्यकता जबरन रद्द करें",

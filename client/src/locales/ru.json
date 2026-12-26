@@ -38808,7 +38808,9 @@
     "resolveIncidentMessage": "Опишите, как этот инцидент был разрешён. Эта заметка обязательна.",
     "resolveIncidentReasonLabel": "Заметка о разрешении",
     "resolveIncidentReasonPlaceholder": "Что было сделано для разрешения этого инцидента?",
-    "resolveIncidentTitle": "Разрешить инцидент"
+    "resolveIncidentTitle": "Разрешить инцидент",
+    "errorSessionExpired": "Ваша сессия истекла. Пожалуйста, войдите снова.",
+    "signInAgain": "Войти снова"
   },
   "superFeeConfig": {
     "colChangedBy": "Изменено кем",
@@ -42550,7 +42552,9 @@
     "paginationShowing": "Показано с {{from}} по {{to}} из {{total}}",
     "previous": "Назад",
     "pageOf": "Страница {{current}} из {{total}}",
-    "next": "Вперёд"
+    "next": "Вперёд",
+    "ordersTab": "Заказы",
+    "returnsTab": "Запросы на возврат"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Принудительно отменить запланированную потребность",

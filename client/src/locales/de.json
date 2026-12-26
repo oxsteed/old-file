@@ -38808,7 +38808,9 @@
     "resolveIncidentMessage": "an. Beschreiben Sie, wie dieser Vorfall gelöst wurde. Dieser Hinweis ist erforderlich.",
     "resolveIncidentReasonLabel": "Lösungshinweis",
     "resolveIncidentReasonPlaceholder": "Was wurde getan, um diesen Vorfall zu beheben?",
-    "resolveIncidentTitle": "Vorfall klären"
+    "resolveIncidentTitle": "Vorfall klären",
+    "errorSessionExpired": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+    "signInAgain": "Erneut anmelden"
   },
   "superFeeConfig": {
     "colChangedBy": "Geändert von",
@@ -42550,7 +42552,9 @@
     "paginationShowing": "{{from}} bis {{to}} von {{total}} werden angezeigt",
     "previous": "Zurück",
     "pageOf": "Seite {{current}} von {{total}}",
-    "next": "Weiter"
+    "next": "Weiter",
+    "ordersTab": "Bestellungen",
+    "returnsTab": "Retourenanfragen"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Geplanten Bedarf zwangsweise stornieren",

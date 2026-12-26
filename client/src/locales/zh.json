@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "请描述此事件是如何解决的，此备注为必填项。",
     "resolveIncidentReasonLabel": "解决备注",
     "resolveIncidentReasonPlaceholder": "为解决此事件采取了哪些措施？",
-    "resolveIncidentTitle": "解决事件"
+    "resolveIncidentTitle": "解决事件",
+    "errorSessionExpired": "您的会话已过期。请重新登录。",
+    "signInAgain": "重新登录"
   },
   "superFeeConfig": {
     "colChangedBy": "更改者",
@@ -42531,7 +42533,9 @@
     "paginationShowing": "显示{{from}}到{{to}} ，共{{total}}",
     "previous": "曾任职务",
     "pageOf": "第 {{current}} 页，共 {{total}} 页",
-    "next": "下一頁"
+    "next": "下一頁",
+    "ordersTab": "订单",
+    "returnsTab": "退货申请"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "强制取消计划需求",

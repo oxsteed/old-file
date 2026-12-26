@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "อธิบายว่าเหตุการณ์นี้ได้รับการแก้ไขอย่างไร บันทึกนี้จำเป็นต้องมี",
     "resolveIncidentReasonLabel": "บันทึกการแก้ไข",
     "resolveIncidentReasonPlaceholder": "ทำอะไรไปบ้างเพื่อแก้ไขเหตุการณ์นี้?",
-    "resolveIncidentTitle": "แก้ไขเหตุการณ์"
+    "resolveIncidentTitle": "แก้ไขเหตุการณ์",
+    "errorSessionExpired": "เซสชันของคุณหมดอายุแล้ว โปรดเข้าสู่ระบบอีกครั้ง",
+    "signInAgain": "เข้าสู่ระบบอีกครั้ง"
   },
   "superFeeConfig": {
     "colChangedBy": "เปลี่ยนโดย",
@@ -42551,7 +42553,9 @@
     "paginationShowing": "แสดง {{from}} ถึง {{to}} จาก {{total}}",
     "previous": "ก่อนหน้า",
     "pageOf": "หน้า {{current}} จาก {{total}}",
-    "next": "ถัดไป"
+    "next": "ถัดไป",
+    "ordersTab": "คำสั่งซื้อ",
+    "returnsTab": "คำขอคืนสินค้า"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "บังคับยกเลิกความต้องการที่วางแผนไว้",

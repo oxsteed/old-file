@@ -38808,7 +38808,9 @@
     "resolveIncidentMessage": "このインシデントの解決内容を記入してください。このメモは必須です。",
     "resolveIncidentReasonLabel": "解決メモ",
     "resolveIncidentReasonPlaceholder": "このインシデントの解決のために行ったことを記入してください。",
-    "resolveIncidentTitle": "インシデントを解決する"
+    "resolveIncidentTitle": "インシデントを解決する",
+    "errorSessionExpired": "セッションの有効期限が切れました。再度サインインしてください。",
+    "signInAgain": "再度サインイン"
   },
   "superFeeConfig": {
     "colChangedBy": "変更者",
@@ -42530,7 +42532,9 @@
     "paginationShowing": "{{total}}件中{{from}}〜{{to}}件を表示",
     "previous": "前へ",
     "pageOf": "ページ{{current}} / {{total}}",
-    "next": "次へ"
+    "next": "次へ",
+    "ordersTab": "注文",
+    "returnsTab": "返品リクエスト"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "予定ニーズの強制キャンセル",

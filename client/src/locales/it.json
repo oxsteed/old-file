@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "Descrivi come è stato risolto questo incidente. Questa nota è obbligatoria.",
     "resolveIncidentReasonLabel": "Nota di risoluzione",
     "resolveIncidentReasonPlaceholder": "Cosa è stato fatto per risolvere questo incidente?",
-    "resolveIncidentTitle": "Risolva l'incidente"
+    "resolveIncidentTitle": "Risolva l'incidente",
+    "errorSessionExpired": "La tua sessione è scaduta. Accedi di nuovo.",
+    "signInAgain": "Accedi di nuovo"
   },
   "superFeeConfig": {
     "colChangedBy": "Modificato da",
@@ -42531,7 +42533,9 @@
     "paginationShowing": "Visualizzati da {{from}} a {{to}} di {{total}}",
     "previous": "Precedente",
     "pageOf": "Pagina {{current}} di {{total}}",
-    "next": "Successiva"
+    "next": "Successiva",
+    "ordersTab": "Ordini",
+    "returnsTab": "Richieste di reso"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Forza l'annullamento della necessità pianificata",

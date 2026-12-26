@@ -38808,7 +38808,9 @@
     "resolveIncidentMessage": "بیان کریں کہ یہ واقعہ کیسے حل ہوا۔ یہ نوٹ درکار ہے۔",
     "resolveIncidentReasonLabel": "حل کا نوٹ",
     "resolveIncidentReasonPlaceholder": "اس واقعے کو حل کرنے کے لیے کیا کیا گیا؟",
-    "resolveIncidentTitle": "واقعہ حل کریں"
+    "resolveIncidentTitle": "واقعہ حل کریں",
+    "errorSessionExpired": "آپ کا سیشن ختم ہو گیا ہے۔ براہ کرم دوبارہ سائن ان کریں۔",
+    "signInAgain": "دوبارہ سائن ان کریں"
   },
   "superFeeConfig": {
     "colChangedBy": "کس نے تبدیل کیا",
@@ -42530,7 +42532,9 @@
     "paginationShowing": "{{from}} سے {{to}} از {{total}} دکھایا جا رہا ہے",
     "previous": "پچھلا",
     "pageOf": "صفحہ {{current}} از {{total}}",
-    "next": "اگلا"
+    "next": "اگلا",
+    "ordersTab": "آرڈرز",
+    "returnsTab": "واپسی کی درخواستیں"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "منصوبہ بند ضرورت زبردستی منسوخ کریں",

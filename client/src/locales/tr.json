@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "Bu olayın nasıl çözüldüğünü açıklayın. Bu not zorunludur.",
     "resolveIncidentReasonLabel": "Çözüm notu",
     "resolveIncidentReasonPlaceholder": "Bu olayı çözmek için ne yapıldı?",
-    "resolveIncidentTitle": "Olayı çöz"
+    "resolveIncidentTitle": "Olayı çöz",
+    "errorSessionExpired": "Oturumunuzun süresi doldu. Lütfen tekrar giriş yapın.",
+    "signInAgain": "Tekrar giriş yap"
   },
   "superFeeConfig": {
     "colChangedBy": "Değiştiren",
@@ -42551,7 +42553,9 @@
     "paginationShowing": "{{total}} kayıttan {{from}} ile {{to}} arası gösteriliyor",
     "previous": "Önceki",
     "pageOf": "Sayfa {{current}} / {{total}}",
-    "next": "Sonraki"
+    "next": "Sonraki",
+    "ordersTab": "Siparişler",
+    "returnsTab": "İade talepleri"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "Planlanan İhtiyacı Zorla İptal Et",

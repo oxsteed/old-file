@@ -38809,7 +38809,9 @@
     "resolveIncidentMessage": "এই ঘটনাটি কীভাবে সমাধান করা হয়েছে তা বর্ণনা করুন। এই নোট আবশ্যক।",
     "resolveIncidentReasonLabel": "সমাধানের নোট",
     "resolveIncidentReasonPlaceholder": "এই ঘটনা সমাধানে কী করা হয়েছে?",
-    "resolveIncidentTitle": "ঘটনা সমাধান করুন"
+    "resolveIncidentTitle": "ঘটনা সমাধান করুন",
+    "errorSessionExpired": "আপনার সেশনের মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে আবার সাইন ইন করুন।",
+    "signInAgain": "আবার সাইন ইন করুন"
   },
   "superFeeConfig": {
     "colChangedBy": "পরিবর্তন করেছেন",
@@ -42551,7 +42553,9 @@
     "paginationShowing": "{{total}}-এর মধ্যে {{from}} থেকে {{to}} দেখানো হচ্ছে",
     "previous": "আগের",
     "pageOf": "পৃষ্ঠা {{total}}-এর {{current}}",
-    "next": "পরের"
+    "next": "পরের",
+    "ordersTab": "অর্ডারসমূহ",
+    "returnsTab": "ফেরতের অনুরোধ"
   },
   "adminPlannedNeeds": {
     "modalTitleForceCancel": "ফোর্স বাতিল পরিকল্পিত প্রয়োজন",
