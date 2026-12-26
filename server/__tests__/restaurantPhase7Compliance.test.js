@@ -122,6 +122,205 @@ describe('Phase 7: temperature thresholds (gap 11)', () => {
   });
 });
 
+describe('Temperature log access and reading validation', () => {
+  const controller = require('../controllers/restaurantComplianceController');
+  const { resolveRestaurantAccess } = require('../services/scopeModel');
+  const { hasRestaurantPermission } = require('../services/permissionsService');
+  const assigned = { id: 3, business_id: 42, effective_role: 'manager', effective_membership_id: 12, timezone: 'UTC' };
+  const assignedRows = [{ location_id: 7 }, { location_id: 8 }];
+
+  async function list(query = {}, restaurant = assigned, assignments = assignedRows) {
+    resolveRestaurantAccess.mockResolvedValueOnce(restaurant);
+    if (restaurant.effective_role !== 'owner') mockQuery.mockResolvedValueOnce({ rows: assignments });
+    // Isolated DB stand-in: enforce the actual predicates the service sends.
+    const fixture = [
+      { id: 1, location_id: 7, reading_celsius: '0.00', breach: false },
+      { id: 2, location_id: 8, reading_celsius: '9.00', breach: true },
+      { id: 3, location_id: 9, reading_celsius: '9.00', breach: true },
+      { id: 4, location_id: null, reading_celsius: '9.00', breach: true },
+    ];
+    const scoped = (sql, params) => {
+      const any = sql.match(/location_id = ANY\(\$(\d+)::bigint\[\]\)/);
+      if (any) return fixture.filter((r) => params[Number(any[1]) - 1].includes(r.location_id));
+      const exact = sql.match(/location_id = \$(\d+)/);
+      if (exact) return fixture.filter((r) => r.location_id === params[Number(exact[1]) - 1]);
+      return fixture;
+    };
+    mockQuery.mockImplementationOnce(async (sql, params) => ({ rows: scoped(sql, params) }));
+    mockQuery.mockImplementationOnce(async (sql, params) => {
+      const rows = scoped(sql, params);
+      return { rows: [{ readings: rows.length, breaches: rows.filter((r) => r.breach).length }] };
+    });
+    const res = { json: jest.fn() };
+    const next = jest.fn();
+    await controller.listTemperatureLogs({ params: { restaurantId: '3' }, query: { date: '2026-11-06', ...query }, user: { id: USER_ID } }, res, next);
+    return { res, next };
+  }
+
+  test('omitted store limits both records and aggregate to assigned store ids', async () => {
+    const { res, next } = await list();
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      logs: expect.arrayContaining([expect.objectContaining({ id: 1 }), expect.objectContaining({ id: 2 })]),
+      summary: expect.objectContaining({ readings: 2, breaches: 1 }),
+    }));
+    expect(res.json.mock.calls[0][0].logs.map((r) => r.id)).toEqual([1, 2]);
+    expect(mockQuery.mock.calls[1][1]).toEqual([3, [7, 8], 100, 0]);
+    expect(mockQuery.mock.calls[2][1]).toEqual([3, '2026-11-06', [7, 8]]);
+  });
+
+  test('assigned scope cannot be overridden by caller-supplied ids; existing date/breach/paging clauses remain', async () => {
+    const { res, next } = await list({ locationIds: [9], from: '2026-11-01', to: '2026-11-06', breachOnly: 'true', limit: '5', offset: '2' });
+    expect(next).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls[1][0]).toContain('location_id = ANY($2::bigint[])');
+    expect(mockQuery.mock.calls[1][0]).toContain('business_date >= $3::date AND business_date <= $4::date AND breach = TRUE');
+    expect(mockQuery.mock.calls[1][0]).toContain('LIMIT $5 OFFSET $6');
+    expect(mockQuery.mock.calls[1][1]).toEqual([3, [7, 8], '2026-11-01', '2026-11-06', 5, 2]);
+    expect(mockQuery.mock.calls[2][1]).toEqual([3, '2026-11-06', [7, 8]]);
+    expect(res.json.mock.calls[0][0].summary.readings).toBe(2);
+  });
+
+  test('empty normalized assigned scope is empty, never unrestricted', async () => {
+    const { res, next } = await list({}, assigned, [{ location_id: null }]);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ logs: [], summary: expect.objectContaining({ readings: 0 }) }));
+  });
+
+  test('explicit assigned store remains restricted to that store', async () => {
+    const { res, next } = await list({ locationId: '8' });
+    expect(next).not.toHaveBeenCalled();
+    expect(res.json.mock.calls[0][0].logs.map((r) => r.id)).toEqual([2]);
+    expect(res.json.mock.calls[0][0].summary.readings).toBe(1);
+  });
+
+  test('unassigned store denied before reading temperatures', async () => {
+    const { res, next } = await list({ locationId: '9' });
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  test('all-store owner and unassigned legacy manager retain all-store results', async () => {
+    const owner = await list({}, { ...assigned, effective_role: 'owner' });
+    expect(owner.next).not.toHaveBeenCalled();
+    expect(owner.res.json.mock.calls[0][0].summary.readings).toBe(4);
+    const unassigned = await list({}, assigned, []);
+    expect(unassigned.next).not.toHaveBeenCalled();
+    expect(unassigned.res.json.mock.calls[0][0].logs).toHaveLength(4);
+  });
+
+  test('missing financial read permission denies before store lookup', async () => {
+    hasRestaurantPermission.mockResolvedValueOnce(false);
+    const res = { json: jest.fn() };
+    const next = jest.fn();
+    await controller.listTemperatureLogs({ params: { restaurantId: '3' }, query: {}, user: { id: USER_ID } }, res, next);
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
+    expect(mockQuery).not.toHaveBeenCalled();
+  });
+
+  async function record(body, assignments = assignedRows, restaurant = assigned) {
+    resolveRestaurantAccess.mockResolvedValueOnce(restaurant);
+    if (restaurant.effective_role !== 'owner') mockQuery.mockResolvedValueOnce({ rows: assignments });
+    mockQuery.mockImplementationOnce(async (_sql, params) => ({ rows: [{ id: 1, location_id: params[1], reading_celsius: params[5] }] }));
+    const res = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+    const next = jest.fn();
+    await controller.recordTemperatureLog({ params: { restaurantId: '3' }, body: { areaName: 'Cooler', readingCelsius: 0, ...body }, user: { id: USER_ID } }, res, next);
+    return { res, next };
+  }
+
+  test('assigned multi-store member must select a store before recording', async () => {
+    const { res, next } = await record({});
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 400 }));
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  test('single assignment defaults to that authorized store when omitted', async () => {
+    const { res, next } = await record({}, [{ location_id: 7 }]);
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(201);
+    expect(res.json.mock.calls[0][0].log.location_id).toBe(7);
+  });
+
+  test('assigned member cannot record in a foreign store', async () => {
+    const { res, next } = await record({ locationId: 9 });
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 403 }));
+    expect(mockQuery).toHaveBeenCalledTimes(1);
+  });
+
+  test('allowed explicit store and all-store omission retain write behavior', async () => {
+    const explicit = await record({ locationId: 8 });
+    expect(explicit.next).not.toHaveBeenCalled();
+    expect(explicit.res.json.mock.calls[0][0].log.location_id).toBe(8);
+    const all = await record({}, [], { ...assigned, effective_role: 'owner' });
+    expect(all.next).not.toHaveBeenCalled();
+    expect(all.res.json.mock.calls[0][0].log.location_id).toBeNull();
+  });
+
+  async function link(actionStore, logStore, restaurant = assigned) {
+    resolveRestaurantAccess.mockResolvedValueOnce(restaurant);
+    if (restaurant.effective_role !== 'owner') mockQuery.mockResolvedValueOnce({ rows: assignedRows });
+    mockQuery.mockImplementationOnce(async (sql, params) => {
+      const allowed = !sql.includes('a.location_id = ANY') || params[2].includes(actionStore);
+      return { rows: allowed ? [{ id: 77 }] : [] };
+    });
+    mockQuery.mockImplementationOnce(async (sql, params) => {
+      const allowed = !sql.includes('location_id = ANY') || params[3].includes(logStore);
+      return { rows: allowed ? [{ id: 11, corrective_action_id: 77, location_id: logStore }] : [] };
+    });
+    const res = { json: jest.fn() };
+    const next = jest.fn();
+    await controller.linkTemperatureCorrectiveAction({ params: { restaurantId: '3', logId: '11' }, body: { correctiveActionId: 77 }, user: { id: USER_ID } }, res, next);
+    return { res, next };
+  }
+
+  test('assigned manager cannot link a corrective action from an unassigned store', async () => {
+    const { res, next } = await link(9, 7);
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 404, code: 'corrective_action_not_found' }));
+    expect(mockQuery).toHaveBeenCalledTimes(2);
+  });
+
+  test.each([9, null])('assigned manager cannot modify a log outside assigned scope (%p)', async (logStore) => {
+    const { res, next } = await link(7, logStore);
+    expect(res.json).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({ status: 404, code: 'temperature_log_not_found' }));
+    expect(mockQuery).toHaveBeenCalledTimes(3);
+  });
+
+  test('both authorized stores and all-mode legacy records may be linked', async () => {
+    const scoped = await link(8, 7);
+    expect(scoped.next).not.toHaveBeenCalled();
+    expect(scoped.res.json.mock.calls[0][0].log.corrective_action_id).toBe(77);
+    expect(mockQuery.mock.calls[1][1]).toEqual([77, 3, [7, 8]]);
+    expect(mockQuery.mock.calls[2][1]).toEqual([77, 11, 3, [7, 8]]);
+    const all = await link(9, null, { ...assigned, effective_role: 'owner' });
+    expect(all.next).not.toHaveBeenCalled();
+    expect(all.res.json.mock.calls[0][0].log.corrective_action_id).toBe(77);
+  });
+
+  test.each([null, undefined, '', '  ', false, true, [], [0], {}, 'hot', '0x12', Infinity, NaN, -61, 201])(
+    'rejects invalid reading %p before any DB query',
+    async (value) => {
+      await expect(recordTemperatureLog(client, { restaurantId: 3, areaName: 'Cooler', readingCelsius: value }))
+        .rejects.toMatchObject({ status: 400, code: 'validation_failed' });
+      expect(mockQuery).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each([[0, 0], ['0', 0], [-60, -60], [' -1.25 ', -1.25], [200, 200], ['1e1', 10]])(
+    'preserves explicit valid reading %p as %p',
+    async (value, expected) => {
+      mockQuery.mockResolvedValueOnce({ rows: [{ id: 1, reading_celsius: String(expected) }] });
+      const result = await recordTemperatureLog(client, { restaurantId: 3, areaName: 'Cooler', readingCelsius: value });
+      expect(mockQuery.mock.calls[0][1][5]).toBe(expected);
+      expect(result.log.reading_celsius).toBe(expected);
+    }
+  );
+});
+
 describe('Phase 7: punch-time minor check (gap 17)', () => {
   const ca = resolveRules({ jurisdiction_code: 'US-CA' });
 
