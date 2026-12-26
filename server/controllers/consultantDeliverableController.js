@@ -1,5 +1,7 @@
 'use strict';
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const CONSULTANT_CONTACT = [{ alias: 'users', prefix: 'contact', fields: { email: 'email' }, deleted: 'null' }];
 const crypto = require('node:crypto');
 const db = require('../db');
 const logger = require('../utils/logger');
@@ -839,9 +841,9 @@ async function acceptDeliverable(req, res) {
         actionUrl: '/consulting/contractor-dashboard',
       });
       const { rows: [consultant] } = await db.query(
-        'SELECT email FROM users WHERE id = $1', [session.consultant_assigned_id],
+        `SELECT ${contactRead.encrypted ? contactRead.projectJoined(CONSULTANT_CONTACT) : 'email'} FROM users WHERE id = $1`, [session.consultant_assigned_id],
       );
-      await emailParty(consultant?.email, 'A milestone was accepted',
+      await emailParty(contactRead.hydrateJoined(consultant, CONSULTANT_CONTACT)?.email, 'A milestone was accepted',
         'A milestone was accepted',
         `Your client accepted "${deliverable.name}" on the engagement.`);
       result.body.deliverable = await presentDeliverable(db, deliverable, 'client', req.user.id);
