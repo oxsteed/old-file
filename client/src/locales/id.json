@@ -24247,7 +24247,9 @@
       "title": "Belum ada waralaba aktif",
       "description": "Pusat komando wilayah waralaba Anda akan terbuka setelah pengajuan Anda disetujui dan toko Anda diaktifkan.",
       "viewApplication": "Lihat pengajuan",
-      "applyNow": "Ajukan sekarang"
+      "applyNow": "Ajukan sekarang",
+      "offeredDescription": "Wilayah Anda menunggu Anda menerima penugasannya. Setelah Anda menerima, pusat komando Anda akan terbuka.",
+      "reviewOffer": "Tinjau penawaran Anda"
     },
     "header": {
       "territoryFallback": "Wilayah Anda",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "Perjanjian",
-      "trainingLabel": "Pelatihan"
+      "trainingLabel": "Pelatihan",
+      "agreementValues": {
+        "draft": "Draf",
+        "sent": "Terkirim",
+        "signed": "Ditandatangani",
+        "waived": "Dibebaskan"
+      }
     },
     "kpis": {
       "helpers": "Helper di wilayah",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} terverifikasi",
       "jobsActive": "{{count}} aktif",
       "completedJobs": "{{count}} selesai",
-      "revenueTotal": "Total: {{amount}}"
+      "revenueTotal": "Total: {{amount}}",
+      "completedJobs30d": "{{count}} selesai dalam 30 hari",
+      "dataUnavailable": "Data tidak tersedia"
     },
     "compliance": {
       "title": "Kesiapan kepatuhan",
@@ -24314,6 +24324,34 @@
         "available": "Tersedia"
       },
       "showingTop": "Menampilkan 20 teratas dari {{count}}"
+    },
+    "currency": {
+      "label": "Mata uang pendapatan"
+    },
+    "royalties": {
+      "title": "Royalti dan biaya",
+      "royalty30d": "Royalti terakumulasi (30 hari)",
+      "royaltyTotal": "Total terakumulasi: {{amount}}",
+      "marketingFee30d": "Biaya pemasaran terakumulasi (30 hari)",
+      "marketingFeeTotal": "Total terakumulasi: {{amount}}",
+      "terms": "Royalti {{royaltyRate}}% · Biaya pemasaran {{marketingRate}}% · {{currency}}",
+      "noTerms": "Belum ada ketentuan royalti yang tercatat untuk wilayah ini.",
+      "unavailable": "Data royalti tidak tersedia saat ini."
+    },
+    "locations": {
+      "title": "Kinerja per lokasi",
+      "location": "Lokasi",
+      "jobsPosted": "Pekerjaan diposting (30 hari)",
+      "completed": "Selesai (30 hari)",
+      "active": "Aktif",
+      "completion": "Penyelesaian",
+      "noLocations": "Belum ada lokasi.",
+      "unavailable": "Data lokasi tidak tersedia saat ini.",
+      "jobsUnavailable": "Angka pekerjaan tidak tersedia saat ini."
+    },
+    "territory": {
+      "label": "Wilayah",
+      "newest": "Terbaru"
     }
   },
   "professionalIntakePage": {
@@ -57093,5 +57131,36 @@
     "decideFailed": "Tidak dapat memutuskan permintaan pengembalian.",
     "loadFailed": "Tidak dapat memuat permintaan pengembalian.",
     "viewOrder": "Lihat pesanan"
+  },
+  "displayFleet": {
+    "title": "Tampilan",
+    "intro": "Pasangkan layar dinding untuk restoran ini. Di TV, buka papan antrean, kios, atau halaman dapur, ketuk tombol pasangkan untuk menampilkan kodenya, lalu masukkan kode di bawah ini.",
+    "codeLabel": "Kode pemasangan",
+    "codePlaceholder": "Kode 6 karakter",
+    "nameLabel": "Nama tampilan",
+    "namePlaceholder": "TV ruang makan",
+    "pairButton": "Pasangkan tampilan",
+    "pairing": "Memasangkan…",
+    "pairedOk": "Tampilan terpasang.",
+    "unpairedOk": "Pemasangan tampilan dibatalkan.",
+    "refreshSent": "Penyegaran diminta. Tampilan akan segera dimuat ulang.",
+    "loadError": "Tidak dapat memuat tampilan.",
+    "pairError": "Tidak dapat memasangkan tampilan ini. Periksa kode dan coba lagi.",
+    "refreshError": "Tidak dapat meminta penyegaran.",
+    "unpairError": "Tidak dapat membatalkan pemasangan tampilan ini.",
+    "unpairConfirm": "Batalkan pemasangan tampilan ini? Tampilan akan berhenti melaporkan ke dasbor.",
+    "refreshButton": "Muat ulang",
+    "unpairButton": "Batalkan pemasangan",
+    "online": "Daring",
+    "offline": "Luring",
+    "lastSeen": "Terakhir terlihat",
+    "neverSeen": "Belum pernah terhubung",
+    "noDisplays": "Belum ada tampilan yang dipasangkan. Gunakan kode yang ditampilkan di layar TV untuk memasangkan tampilan pertama Anda.",
+    "justNow": "baru saja",
+    "minutesAgo": "{count} mnt yang lalu",
+    "roleLabel": "Peran tampilan",
+    "roleKiosk": "Kios pelanggan",
+    "roleKitchen": "Tampilan dapur",
+    "roleQueueBoard": "Papan antrean"
   }
 }

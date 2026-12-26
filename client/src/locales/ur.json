@@ -24247,7 +24247,9 @@
       "title": "ابھی کوئی فعال فرنچائز نہیں ہے",
       "description": "آپ کی درخواست منظور ہونے اور آپ کا اسٹور فعال ہونے کے بعد آپ کا فرنچائز ٹیریٹری کمانڈ سینٹر کھل جائے گا۔",
       "viewApplication": "درخواست دیکھیں",
-      "applyNow": "ابھی درخواست دیں"
+      "applyNow": "ابھی درخواست دیں",
+      "offeredDescription": "آپ کا علاقہ آپ کے اسائنمنٹ قبول کرنے کا منتظر ہے۔ قبول کرنے کے بعد آپ کا کمانڈ سینٹر کھل جائے گا۔",
+      "reviewOffer": "اپنی پیشکش کا جائزہ لیں"
     },
     "header": {
       "territoryFallback": "آپ کی ٹیریٹری",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "معاہدہ",
-      "trainingLabel": "تربیت"
+      "trainingLabel": "تربیت",
+      "agreementValues": {
+        "draft": "مسودہ",
+        "sent": "بھیجا گیا",
+        "signed": "دستخط شدہ",
+        "waived": "معاف"
+      }
     },
     "kpis": {
       "helpers": "ٹیریٹری میں ہیلپرز",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} تصدیق شدہ",
       "jobsActive": "{{count}} فعال",
       "completedJobs": "{{count}} مکمل شدہ",
-      "revenueTotal": "کل: {{amount}}"
+      "revenueTotal": "کل: {{amount}}",
+      "completedJobs30d": "{{count}} 30 دنوں میں مکمل",
+      "dataUnavailable": "ڈیٹا دستیاب نہیں"
     },
     "compliance": {
       "title": "تعمیل کی تیاری",
@@ -24314,6 +24324,34 @@
         "available": "دستیاب"
       },
       "showingTop": "{{count}} میں سے ٹاپ 20 دکھائے جا رہے ہیں"
+    },
+    "currency": {
+      "label": "آمدنی کی کرنسی"
+    },
+    "royalties": {
+      "title": "رائلٹیز اور فیسیں",
+      "royalty30d": "جمع شدہ رائلٹی (30 دن)",
+      "royaltyTotal": "کل جمع شدہ: {{amount}}",
+      "marketingFee30d": "جمع شدہ مارکیٹنگ فیس (30 دن)",
+      "marketingFeeTotal": "کل جمع شدہ: {{amount}}",
+      "terms": "رائلٹی {{royaltyRate}}% · مارکیٹنگ فیس {{marketingRate}}% · {{currency}}",
+      "noTerms": "اس علاقے کے لیے ابھی تک کوئی رائلٹی شرائط فائل میں موجود نہیں ہیں۔",
+      "unavailable": "رائلٹی کا ڈیٹا اس وقت دستیاب نہیں ہے۔"
+    },
+    "locations": {
+      "title": "مقام کے لحاظ سے کارکردگی",
+      "location": "مقام",
+      "jobsPosted": "پوسٹ کی گئی نوکریاں (30 دن)",
+      "completed": "مکمل (30 دن)",
+      "active": "فعال",
+      "completion": "تکمیل",
+      "noLocations": "ابھی تک کوئی مقام نہیں۔",
+      "unavailable": "مقامات کا ڈیٹا اس وقت دستیاب نہیں ہے۔",
+      "jobsUnavailable": "نوکریوں کے اعداد اس وقت دستیاب نہیں ہیں۔"
+    },
+    "territory": {
+      "label": "علاقہ",
+      "newest": "تازہ ترین"
     }
   },
   "professionalIntakePage": {
@@ -57067,5 +57105,36 @@
     "decideFailed": "واپسی کی درخواست کا فیصلہ نہیں ہو سکا۔",
     "loadFailed": "واپسی کی درخواستیں لوڈ نہیں ہو سکیں۔",
     "viewOrder": "آرڈر دیکھیں"
+  },
+  "displayFleet": {
+    "title": "ڈسپلے",
+    "intro": "اس ریستوران کے لیے وال ڈسپلے جوڑیں۔ ٹی وی پر کیو بورڈ، کیوسک یا کچن صفحہ کھولیں، اس کا کوڈ دکھانے کے لیے پیئر بٹن دبائیں، پھر نیچے کوڈ درج کریں۔",
+    "codeLabel": "پیئرنگ کوڈ",
+    "codePlaceholder": "6 حروف کا کوڈ",
+    "nameLabel": "ڈسپلے نام",
+    "namePlaceholder": "ڈائننگ روم ٹی وی",
+    "pairButton": "ڈسپلے جوڑیں",
+    "pairing": "جوڑا جا رہا ہے…",
+    "pairedOk": "ڈسپلے جوڑ دیا گیا۔",
+    "unpairedOk": "ڈسپلے الگ کر دیا گیا۔",
+    "refreshSent": "ریفریش کی درخواست بھیج دی گئی۔ ڈسپلے جلد دوبارہ لوڈ ہو جائے گا۔",
+    "loadError": "ڈسپلے لوڈ نہیں ہو سکے۔",
+    "pairError": "یہ ڈسپلے جوڑا نہیں جا سکا۔ کوڈ چیک کریں اور دوبارہ کوشش کریں۔",
+    "refreshError": "ریفریش کی درخواست نہیں بھیجی جا سکی۔",
+    "unpairError": "یہ ڈسپلے الگ نہیں کیا جا سکا۔",
+    "unpairConfirm": "اس ڈسپلے کو الگ کریں؟ یہ ڈیش بورڈ کو رپورٹ کرنا بند کر دے گا۔",
+    "refreshButton": "ریفریش",
+    "unpairButton": "الگ کریں",
+    "online": "آن لائن",
+    "offline": "آف لائن",
+    "lastSeen": "آخری بار دیکھا گیا",
+    "neverSeen": "کبھی منسلک نہیں ہوا",
+    "noDisplays": "ابھی تک کوئی ڈسپلے نہیں جوڑا گیا۔ اپنا پہلا ڈسپلے جوڑنے کے لیے ٹی وی اسکرین پر دکھایا گیا کوڈ استعمال کریں۔",
+    "justNow": "ابھی ابھی",
+    "minutesAgo": "{count} منٹ پہلے",
+    "roleLabel": "ڈسپلے کا کردار",
+    "roleKiosk": "کسٹمر کیوسک",
+    "roleKitchen": "کچن ڈسپلے",
+    "roleQueueBoard": "کیو بورڈ"
   }
 }

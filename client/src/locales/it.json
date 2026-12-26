@@ -24247,7 +24247,9 @@
       "title": "Ancora nessun franchising attivo",
       "description": "Il tuo centro di comando del territorio in franchising verrà sbloccato una volta approvata la tua candidatura e attivato il tuo negozio.",
       "viewApplication": "Visualizza la candidatura",
-      "applyNow": "Candidi ora"
+      "applyNow": "Candidi ora",
+      "offeredDescription": "Il tuo territorio è in attesa che tu accetti l'assegnazione. Una volta accettata, il tuo centro di comando si sbloccherà.",
+      "reviewOffer": "Rivedi la tua offerta"
     },
     "header": {
       "territoryFallback": "Il tuo territorio",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "Accordo",
-      "trainingLabel": "Formazione"
+      "trainingLabel": "Formazione",
+      "agreementValues": {
+        "draft": "Bozza",
+        "sent": "Inviato",
+        "signed": "Firmato",
+        "waived": "Derogato"
+      }
     },
     "kpis": {
       "helpers": "Collaboratori nel territorio",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} verificati",
       "jobsActive": "{{count}} attivi",
       "completedJobs": "{{count}} completati",
-      "revenueTotal": "Totale: {{amount}}"
+      "revenueTotal": "Totale: {{amount}}",
+      "completedJobs30d": "{{count}} completati in 30 giorni",
+      "dataUnavailable": "Dati non disponibili"
     },
     "compliance": {
       "title": "Preparazione alla conformità",
@@ -24314,6 +24324,34 @@
         "available": "Disponibile"
       },
       "showingTop": "Visualizzazione dei primi 20 di {{count}}"
+    },
+    "currency": {
+      "label": "Valuta dei ricavi"
+    },
+    "locations": {
+      "active": "Attive",
+      "completed": "Completati (30g)",
+      "completion": "Completamento",
+      "jobsPosted": "Lavori pubblicati (30g)",
+      "jobsUnavailable": "I dati sui lavori non sono disponibili al momento.",
+      "location": "Sede",
+      "noLocations": "Nessuna sede ancora.",
+      "title": "Prestazioni per sede",
+      "unavailable": "I dati sulle sedi non sono disponibili al momento."
+    },
+    "royalties": {
+      "marketingFee30d": "Commissione marketing maturata (30g)",
+      "marketingFeeTotal": "Totale maturato: {{amount}}",
+      "noTerms": "Nessuna condizione di royalty registrata per questo territorio.",
+      "royalty30d": "Royalty maturate (30g)",
+      "royaltyTotal": "Totale maturato: {{amount}}",
+      "terms": "Royalty {{royaltyRate}}% · Commissione marketing {{marketingRate}}% · {{currency}}",
+      "title": "Royalty e commissioni",
+      "unavailable": "I dati sulle royalty non sono disponibili al momento."
+    },
+    "territory": {
+      "label": "Territorio",
+      "newest": "Più recente"
     }
   },
   "professionalIntakePage": {
@@ -57068,5 +57106,36 @@
     "decideFailed": "Impossibile decidere la richiesta di reso.",
     "loadFailed": "Impossibile caricare le richieste di reso.",
     "viewOrder": "Visualizza ordine"
+  },
+  "displayFleet": {
+    "codeLabel": "Codice di associazione",
+    "codePlaceholder": "Codice di 6 caratteri",
+    "intro": "Associa i display a parete per questo ristorante. Sulla TV, apri la pagina del tabellone della coda, del chiosco o della cucina, tocca il pulsante di associazione per mostrare il codice, quindi inserisci il codice qui sotto.",
+    "justNow": "adesso",
+    "lastSeen": "Ultima attività",
+    "loadError": "Impossibile caricare i display.",
+    "minutesAgo": "{count} min fa",
+    "nameLabel": "Nome del display",
+    "namePlaceholder": "TV della sala",
+    "neverSeen": "Mai connesso",
+    "noDisplays": "Nessun display associato. Usa il codice mostrato sullo schermo della TV per associare il primo display.",
+    "offline": "Offline",
+    "online": "Online",
+    "pairButton": "Associa display",
+    "pairError": "Impossibile associare questo display. Controlla il codice e riprova.",
+    "pairedOk": "Display associato.",
+    "pairing": "Associazione in corso…",
+    "refreshButton": "Aggiorna",
+    "refreshError": "Impossibile richiedere l'aggiornamento.",
+    "refreshSent": "Aggiornamento richiesto. Il display si ricaricherà a breve.",
+    "roleKiosk": "Chiosco per clienti",
+    "roleKitchen": "Display della cucina",
+    "roleLabel": "Ruolo del display",
+    "roleQueueBoard": "Tabellone della coda",
+    "title": "Display",
+    "unpairButton": "Disassocia",
+    "unpairConfirm": "Disassociare questo display? Non invierà più dati alla dashboard.",
+    "unpairError": "Impossibile disassociare questo display.",
+    "unpairedOk": "Display disassociato."
   }
 }

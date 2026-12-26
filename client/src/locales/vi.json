@@ -24247,7 +24247,9 @@
       "title": "Chưa có nhượng quyền nào đang hoạt động",
       "description": "Trung tâm điều hành khu vực nhượng quyền của quý khách sẽ mở khóa khi đơn đăng ký được phê duyệt và cửa hàng được kích hoạt.",
       "viewApplication": "Xem đơn đăng ký",
-      "applyNow": "Đăng ký ngay"
+      "applyNow": "Đăng ký ngay",
+      "offeredDescription": "Khu vực của bạn đang chờ bạn chấp nhận việc phân công. Khi bạn chấp nhận, trung tâm điều hành của bạn sẽ được mở khóa.",
+      "reviewOffer": "Xem lại đề nghị của bạn"
     },
     "header": {
       "territoryFallback": "Khu vực của quý khách",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "Thỏa thuận",
-      "trainingLabel": "Đào tạo"
+      "trainingLabel": "Đào tạo",
+      "agreementValues": {
+        "draft": "Bản nháp",
+        "sent": "Đã gửi",
+        "signed": "Đã ký",
+        "waived": "Đã miễn"
+      }
     },
     "kpis": {
       "helpers": "Người hỗ trợ trong khu vực",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} đã xác minh",
       "jobsActive": "{{count}} đang hoạt động",
       "completedJobs": "{{count}} đã hoàn thành",
-      "revenueTotal": "Tổng cộng: {{amount}}"
+      "revenueTotal": "Tổng cộng: {{amount}}",
+      "completedJobs30d": "{{count}} đã hoàn thành trong 30 ngày",
+      "dataUnavailable": "Dữ liệu không khả dụng"
     },
     "compliance": {
       "title": "Mức độ sẵn sàng tuân thủ",
@@ -24314,6 +24324,34 @@
         "available": "Còn trống"
       },
       "showingTop": "Hiển thị 20 / {{count}} hàng đầu"
+    },
+    "currency": {
+      "label": "Tiền tệ doanh thu"
+    },
+    "locations": {
+      "active": "Đang hoạt động",
+      "completed": "Đã hoàn thành (30 ngày)",
+      "completion": "Hoàn thành",
+      "jobsPosted": "Công việc đã đăng (30 ngày)",
+      "jobsUnavailable": "Số liệu công việc hiện không khả dụng.",
+      "location": "Địa điểm",
+      "noLocations": "Chưa có địa điểm nào.",
+      "title": "Hiệu quả theo địa điểm",
+      "unavailable": "Dữ liệu địa điểm hiện không khả dụng."
+    },
+    "royalties": {
+      "marketingFee30d": "Phí tiếp thị tích lũy (30 ngày)",
+      "marketingFeeTotal": "Tổng tích lũy: {{amount}}",
+      "noTerms": "Chưa có điều khoản phí bản quyền nào trong hồ sơ cho khu vực này.",
+      "royalty30d": "Phí bản quyền tích lũy (30 ngày)",
+      "royaltyTotal": "Tổng tích lũy: {{amount}}",
+      "terms": "Phí bản quyền {{royaltyRate}}% · Phí tiếp thị {{marketingRate}}% · {{currency}}",
+      "title": "Phí bản quyền và các khoản phí",
+      "unavailable": "Dữ liệu phí bản quyền hiện không khả dụng."
+    },
+    "territory": {
+      "label": "Khu vực",
+      "newest": "Mới nhất"
     }
   },
   "professionalIntakePage": {
@@ -57068,5 +57106,36 @@
     "decideFailed": "Không thể quyết định yêu cầu trả hàng.",
     "loadFailed": "Không thể tải yêu cầu trả hàng.",
     "viewOrder": "Xem đơn hàng"
+  },
+  "displayFleet": {
+    "codeLabel": "Mã ghép nối",
+    "codePlaceholder": "Mã 6 ký tự",
+    "intro": "Ghép nối các màn hình treo tường cho nhà hàng này. Trên TV, mở trang bảng hàng đợi, ki-ốt hoặc bếp, chạm vào nút ghép nối để hiển thị mã, rồi nhập mã bên dưới.",
+    "justNow": "vừa xong",
+    "lastSeen": "Lần cuối hoạt động",
+    "loadError": "Không thể tải danh sách màn hình.",
+    "minutesAgo": "{count} phút trước",
+    "nameLabel": "Tên màn hình",
+    "namePlaceholder": "TV phòng ăn",
+    "neverSeen": "Chưa từng kết nối",
+    "noDisplays": "Chưa có màn hình nào được ghép nối. Dùng mã hiển thị trên màn hình TV để ghép nối màn hình đầu tiên của bạn.",
+    "offline": "Ngoại tuyến",
+    "online": "Trực tuyến",
+    "pairButton": "Ghép nối màn hình",
+    "pairError": "Không thể ghép nối màn hình này. Kiểm tra mã và thử lại.",
+    "pairedOk": "Đã ghép nối màn hình.",
+    "pairing": "Đang ghép nối…",
+    "refreshButton": "Làm mới",
+    "refreshError": "Không thể yêu cầu làm mới.",
+    "refreshSent": "Đã yêu cầu làm mới. Màn hình sẽ tải lại trong giây lát.",
+    "roleKiosk": "Ki-ốt khách hàng",
+    "roleKitchen": "Màn hình bếp",
+    "roleLabel": "Vai trò màn hình",
+    "roleQueueBoard": "Bảng hàng đợi",
+    "title": "Màn hình hiển thị",
+    "unpairButton": "Hủy ghép nối",
+    "unpairConfirm": "Hủy ghép nối màn hình này? Màn hình sẽ ngừng gửi dữ liệu về bảng điều khiển.",
+    "unpairError": "Không thể hủy ghép nối màn hình này.",
+    "unpairedOk": "Đã hủy ghép nối màn hình."
   }
 }

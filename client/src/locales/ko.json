@@ -24247,7 +24247,9 @@
       "title": "아직 활성 프랜차이즈가 없습니다",
       "description": "신청이 승인되고 매장이 활성화되면 프랜차이즈 지역 커맨드 센터가 열립니다.",
       "viewApplication": "신청 보기",
-      "applyNow": "지금 신청"
+      "applyNow": "지금 신청",
+      "offeredDescription": "귀하의 지역이 배정 수락을 기다리고 있습니다. 수락하면 커맨드 센터가 열립니다.",
+      "reviewOffer": "제안 검토"
     },
     "header": {
       "territoryFallback": "귀하의 지역",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "계약",
-      "trainingLabel": "교육"
+      "trainingLabel": "교육",
+      "agreementValues": {
+        "draft": "초안",
+        "sent": "발송됨",
+        "signed": "서명됨",
+        "waived": "면제됨"
+      }
     },
     "kpis": {
       "helpers": "지역 내 도우미",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}}개 인증됨",
       "jobsActive": "{{count}}개 활성",
       "completedJobs": "{{count}}개 완료됨",
-      "revenueTotal": "합계: {{amount}}"
+      "revenueTotal": "합계: {{amount}}",
+      "completedJobs30d": "30일 동안 {{count}}건 완료",
+      "dataUnavailable": "데이터를 사용할 수 없음"
     },
     "compliance": {
       "title": "규정 준수 준비도",
@@ -24314,6 +24324,34 @@
         "available": "가능"
       },
       "showingTop": "{{count}}개 중 상위 20개 표시"
+    },
+    "currency": {
+      "label": "수익 통화"
+    },
+    "royalties": {
+      "title": "로열티 및 수수료",
+      "royalty30d": "발생 로열티 (30일)",
+      "royaltyTotal": "총 발생액: {{amount}}",
+      "marketingFee30d": "발생 마케팅 수수료 (30일)",
+      "marketingFeeTotal": "총 발생액: {{amount}}",
+      "terms": "로열티 {{royaltyRate}}% · 마케팅 수수료 {{marketingRate}}% · {{currency}}",
+      "noTerms": "이 지역에 대한 로열티 조건이 아직 등록되어 있지 않습니다.",
+      "unavailable": "현재 로열티 데이터를 사용할 수 없습니다."
+    },
+    "locations": {
+      "title": "매장별 실적",
+      "location": "매장",
+      "jobsPosted": "게시된 작업 (30일)",
+      "completed": "완료 (30일)",
+      "active": "활성",
+      "completion": "완료율",
+      "noLocations": "아직 매장이 없습니다.",
+      "unavailable": "현재 매장 데이터를 사용할 수 없습니다.",
+      "jobsUnavailable": "현재 작업 수치를 사용할 수 없습니다."
+    },
+    "territory": {
+      "label": "지역",
+      "newest": "최신순"
     }
   },
   "professionalIntakePage": {
@@ -57068,5 +57106,36 @@
     "subheading": "마켓플레이스 주문에 대해 고객이 요청한 반품",
     "subheadingMerchant": "내 장바구니 주문에 대해 고객이 요청한 반품",
     "viewOrder": "주문 보기"
+  },
+  "displayFleet": {
+    "title": "디스플레이",
+    "intro": "이 레스토랑의 벽면 디스플레이를 페어링하세요. TV에서 대기열 보드, 키오스크 또는 주방 페이지를 열고 페어링 버튼을 눌러 코드를 표시한 다음, 아래에 코드를 입력하세요.",
+    "codeLabel": "페어링 코드",
+    "codePlaceholder": "6자리 코드",
+    "nameLabel": "디스플레이 이름",
+    "namePlaceholder": "식당 홀 TV",
+    "pairButton": "디스플레이 페어링",
+    "pairing": "페어링 중…",
+    "pairedOk": "디스플레이가 페어링되었습니다.",
+    "unpairedOk": "디스플레이 페어링이 해제되었습니다.",
+    "refreshSent": "새로고침을 요청했습니다. 디스플레이가 곧 다시 로드됩니다.",
+    "loadError": "디스플레이를 불러올 수 없습니다.",
+    "pairError": "이 디스플레이를 페어링할 수 없습니다. 코드를 확인하고 다시 시도하세요.",
+    "refreshError": "새로고침을 요청할 수 없습니다.",
+    "unpairError": "이 디스플레이의 페어링을 해제할 수 없습니다.",
+    "unpairConfirm": "이 디스플레이의 페어링을 해제하시겠습니까? 대시보드에 더 이상 보고되지 않습니다.",
+    "refreshButton": "새로고침",
+    "unpairButton": "페어링 해제",
+    "online": "온라인",
+    "offline": "오프라인",
+    "lastSeen": "마지막 연결",
+    "neverSeen": "연결된 적 없음",
+    "noDisplays": "아직 페어링된 디스플레이가 없습니다. TV 화면에 표시된 코드를 사용해 첫 번째 디스플레이를 페어링하세요.",
+    "justNow": "방금",
+    "minutesAgo": "{count}분 전",
+    "roleLabel": "디스플레이 역할",
+    "roleKiosk": "고객 키오스크",
+    "roleKitchen": "주방 디스플레이",
+    "roleQueueBoard": "대기열 보드"
   }
 }
