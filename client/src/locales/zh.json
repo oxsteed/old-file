@@ -41199,7 +41199,10 @@
     "freightMultimodal": "多式联运",
     "freightCourier": "快递",
     "freightExpress": "快递",
-    "emptyLanes": "尚未配置线路。"
+    "emptyLanes": "尚未配置线路。",
+    "invalidPricingFields": "请输入有效的非负加价小数，以及 1 到 5 之间的海关复杂度。",
+    "noActiveLanes": "未返回任何活跃线路。",
+    "activeOnly": "此视图仅返回活跃线路。非活跃线路不会在此列出。"
   },
   "adminReconciliation": {
     "actions": {
@@ -59943,5 +59946,10 @@
     "title": "页面未找到",
     "message": "此管理页面不存在或已被移动。请检查地址或返回仪表盘。",
     "backToDashboard": "返回仪表盘"
+  },
+  "kitchenPairing": {
+    "title": "配对厨房显示屏",
+    "intro": "在平板电脑上，打开配对对话框获取代码，然后在控制台中输入该代码以关联此显示屏。",
+    "backToKitchen": "返回厨房显示屏"
   }
 }

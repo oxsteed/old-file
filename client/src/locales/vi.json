@@ -41199,7 +41199,10 @@
     "freightMultimodal": "đa phương thức",
     "freightCourier": "chuyển phát",
     "freightExpress": "tốc hành",
-    "emptyLanes": "Chưa cấu hình làn nào."
+    "emptyLanes": "Chưa cấu hình làn nào.",
+    "invalidPricingFields": "Nhập số thập phân tăng giá không âm hợp lệ và độ phức tạp hải quan từ 1 đến 5.",
+    "noActiveLanes": "Không có làn đang hoạt động nào được trả về.",
+    "activeOnly": "Chế độ xem này chỉ trả về các làn đang hoạt động. Các làn không hoạt động không được liệt kê ở đây."
   },
   "adminReconciliation": {
     "actions": {
@@ -59943,5 +59946,10 @@
     "title": "Không tìm thấy trang",
     "message": "Trang quản trị này không tồn tại hoặc đã bị di chuyển. Kiểm tra địa chỉ hoặc quay lại bảng điều khiển.",
     "backToDashboard": "Quay lại bảng điều khiển"
+  },
+  "kitchenPairing": {
+    "title": "Ghép nối màn hình bếp",
+    "intro": "Trên máy tính bảng, mở hộp thoại ghép nối để lấy mã, sau đó nhập mã trong bảng điều khiển để liên kết màn hình này.",
+    "backToKitchen": "Quay lại màn hình bếp"
   }
 }

@@ -41060,7 +41060,10 @@
     "freightMultimodal": "njia nyingi",
     "freightCourier": "msafirishaji",
     "freightExpress": "haraka",
-    "emptyLanes": "Hakuna njia zilizosanidiwa bado."
+    "emptyLanes": "Hakuna njia zilizosanidiwa bado.",
+    "invalidPricingFields": "Weka desimali halali ya ongezeko isiyo hasi na ugumu wa forodha kutoka 1 hadi 5.",
+    "noActiveLanes": "Hakuna njia zinazofanya kazi zilizorudishwa.",
+    "activeOnly": "Njia zinazofanya kazi pekee ndizo zinazorudishwa na mwonekano huu. Njia zisizofanya kazi hazijaorodheshwa hapa."
   },
   "adminReconciliation": {
     "actions": {
@@ -59942,5 +59945,10 @@
     "title": "Ukurasa haukupatikana",
     "message": "Ukurasa huu wa msimamizi haupo au ulihamishwa. Angalia anwani au rudi kwenye dashibodi.",
     "backToDashboard": "Rudi kwenye dashibodi"
+  },
+  "kitchenPairing": {
+    "title": "Oanisha onyesho la jikoni",
+    "intro": "Kwenye tableti, fungua kisanduku cha kuoanisha ili kupata msimbo, kisha dai msimbo huo kwenye dashibodi ili kuunganisha onyesho hili.",
+    "backToKitchen": "Rudi kwenye onyesho la jikoni"
   }
 }

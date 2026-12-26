@@ -41199,7 +41199,10 @@
     "freightMultimodal": "복합운송",
     "freightCourier": "택배",
     "freightExpress": "특송",
-    "emptyLanes": "아직 구성된 레인이 없습니다."
+    "emptyLanes": "아직 구성된 레인이 없습니다.",
+    "invalidPricingFields": "유효한 음수가 아닌 마크업 소수와 1에서 5 사이의 통관 복잡도를 입력하세요.",
+    "noActiveLanes": "반환된 활성 레인이 없습니다.",
+    "activeOnly": "이 보기에서는 활성 레인만 반환됩니다. 비활성 레인은 여기에 표시되지 않습니다."
   },
   "adminReconciliation": {
     "actions": {
@@ -59943,5 +59946,10 @@
     "title": "페이지를 찾을 수 없음",
     "message": "이 관리자 페이지는 존재하지 않거나 이동되었습니다. 주소를 확인하거나 대시보드로 돌아가세요.",
     "backToDashboard": "대시보드로 돌아가기"
+  },
+  "kitchenPairing": {
+    "title": "주방 디스플레이 페어링",
+    "intro": "태블릿에서 페어링 대화 상자를 열어 코드를 받은 다음, 대시보드에서 코드를 등록하여 이 디스플레이를 연결하세요.",
+    "backToKitchen": "주방 디스플레이로 돌아가기"
   }
 }

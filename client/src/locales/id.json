@@ -41219,7 +41219,10 @@
     "freightMultimodal": "multimodal",
     "freightCourier": "kurir",
     "freightExpress": "ekspres",
-    "emptyLanes": "Belum ada jalur yang dikonfigurasi."
+    "emptyLanes": "Belum ada jalur yang dikonfigurasi.",
+    "invalidPricingFields": "Masukkan desimal markup nonnegatif yang valid dan kompleksitas bea cukai dari 1 hingga 5.",
+    "noActiveLanes": "Tidak ada jalur aktif yang dikembalikan.",
+    "activeOnly": "Hanya jalur aktif yang ditampilkan oleh tampilan ini. Jalur tidak aktif tidak tercantum di sini."
   },
   "adminReconciliation": {
     "actions": {
@@ -59968,5 +59971,10 @@
     "title": "Halaman tidak ditemukan",
     "message": "Halaman admin ini tidak ada atau telah dipindahkan. Periksa alamatnya atau kembali ke dasbor.",
     "backToDashboard": "Kembali ke Dasbor"
+  },
+  "kitchenPairing": {
+    "title": "Pasangkan layar dapur",
+    "intro": "Di tablet, buka dialog pemasangan untuk mendapatkan kode, lalu klaim kode tersebut di dasbor untuk menautkan layar ini.",
+    "backToKitchen": "Kembali ke layar dapur"
   }
 }

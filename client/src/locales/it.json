@@ -41199,7 +41199,10 @@
     "freightMultimodal": "multimodale",
     "freightCourier": "corriere",
     "freightExpress": "espresso",
-    "emptyLanes": "Nessuna corsia configurata al momento."
+    "emptyLanes": "Nessuna corsia configurata al momento.",
+    "invalidPricingFields": "Inserisci un margine decimale valido non negativo e una complessità doganale da 1 a 5.",
+    "noActiveLanes": "Nessuna corsia attiva restituita.",
+    "activeOnly": "Questa vista restituisce solo le corsie attive. Le corsie inattive non sono elencate qui."
   },
   "adminReconciliation": {
     "actions": {
@@ -59943,5 +59946,10 @@
     "title": "Pagina non trovata",
     "message": "Questa pagina di amministrazione non esiste o è stata spostata. Controlla l'indirizzo o torna alla dashboard.",
     "backToDashboard": "Torna alla dashboard"
+  },
+  "kitchenPairing": {
+    "title": "Abbina il display da cucina",
+    "intro": "Sul tablet, apri la finestra di abbinamento per ottenere un codice, poi inserisci il codice nella dashboard per collegare questo display.",
+    "backToKitchen": "Torna al display da cucina"
   }
 }

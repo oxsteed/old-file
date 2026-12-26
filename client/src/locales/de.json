@@ -41218,7 +41218,10 @@
     "freightMultimodal": "multimodal",
     "freightCourier": "Kurier",
     "freightExpress": "Express",
-    "emptyLanes": "Noch keine Routen konfiguriert."
+    "emptyLanes": "Noch keine Routen konfiguriert.",
+    "invalidPricingFields": "Geben Sie eine gültige nichtnegative Aufschlagsdezimalzahl und eine Zollkomplexität von 1 bis 5 ein.",
+    "noActiveLanes": "Keine aktiven Routen zurückgegeben.",
+    "activeOnly": "Diese Ansicht gibt nur aktive Routen zurück. Inaktive Routen werden hier nicht aufgeführt."
   },
   "adminReconciliation": {
     "actions": {
@@ -59967,5 +59970,10 @@
     "title": "Seite nicht gefunden",
     "message": "Diese Admin-Seite existiert nicht oder wurde verschoben. Überprüfen Sie die Adresse oder kehren Sie zum Dashboard zurück.",
     "backToDashboard": "Zurück zum Dashboard"
+  },
+  "kitchenPairing": {
+    "title": "Küchendisplay koppeln",
+    "intro": "Öffnen Sie auf dem Tablet den Kopplungsdialog, um einen Code zu erhalten, und lösen Sie den Code dann im Dashboard ein, um dieses Display zu verknüpfen.",
+    "backToKitchen": "Zurück zum Küchendisplay"
   }
 }

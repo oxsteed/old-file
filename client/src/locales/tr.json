@@ -41219,7 +41219,10 @@
     "freightMultimodal": "çok modlu",
     "freightCourier": "kurye",
     "freightExpress": "ekspres",
-    "emptyLanes": "Henüz yapılandırılmış hat yok."
+    "emptyLanes": "Henüz yapılandırılmış hat yok.",
+    "invalidPricingFields": "Geçerli, negatif olmayan bir kâr marjı ondalığı ve 1 ile 5 arasında bir gümrük karmaşıklığı girin.",
+    "noActiveLanes": "Aktif hat döndürülmedi.",
+    "activeOnly": "Bu görünüm yalnızca aktif hatları döndürür. Pasif hatlar burada listelenmez."
   },
   "adminReconciliation": {
     "actions": {
@@ -59968,5 +59971,10 @@
     "title": "Sayfa bulunamadı",
     "message": "Bu yönetici sayfası mevcut değil veya taşındı. Adresi kontrol edin ya da panele dönün.",
     "backToDashboard": "Panele Dön"
+  },
+  "kitchenPairing": {
+    "title": "Mutfak ekranını eşleştirin",
+    "intro": "Tablette, bir kod almak için eşleştirme penceresini açın, ardından bu ekranı bağlamak için kodu kontrol panelinde kullanın.",
+    "backToKitchen": "Mutfak ekranına geri dön"
   }
 }

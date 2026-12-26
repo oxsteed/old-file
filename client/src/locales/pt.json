@@ -41199,7 +41199,10 @@
     "freightMultimodal": "multimodal",
     "freightCourier": "courier",
     "freightExpress": "expresso",
-    "emptyLanes": "Nenhuma rota configurada ainda."
+    "emptyLanes": "Nenhuma rota configurada ainda.",
+    "invalidPricingFields": "Insira um markup decimal válido e não negativo e uma complexidade aduaneira de 1 a 5.",
+    "noActiveLanes": "Nenhuma rota ativa retornada.",
+    "activeOnly": "Somente rotas ativas são retornadas nesta visualização. Rotas inativas não são listadas aqui."
   },
   "adminReconciliation": {
     "actions": {
@@ -59943,5 +59946,10 @@
     "title": "Página não encontrada",
     "message": "Esta página de administração não existe ou foi movida. Verifique o endereço ou volte ao painel.",
     "backToDashboard": "Voltar ao painel"
+  },
+  "kitchenPairing": {
+    "title": "Parear display de cozinha",
+    "intro": "No tablet, abra a caixa de diálogo de pareamento para obter um código e, em seguida, resgate o código no painel para vincular este display.",
+    "backToKitchen": "Voltar para o display de cozinha"
   }
 }
