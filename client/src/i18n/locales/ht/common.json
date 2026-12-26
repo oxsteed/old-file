@@ -3388,7 +3388,9 @@
     "successTitle": "Demann resevwa",
     "successMessage": "Demann ou anrejistre pou egzamen. Maketing dezaktive nan navigatè sa a. Kontakte privacy@oxsteed.com pou swivi.",
     "errorRequired": "Tanpri antre adrès imèl ou.",
-    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita."
+    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita.",
+    "localOptOutApplied": "Maketing dezaktive nan navigatè sa a.",
+    "accountOptOutApplied": "Yo anrejistre tou refi vant oswa pataj done pou kont ou."
   },
   "accessibilityPage": {
     "title": "Deklarasyon sou aksesibilite",
@@ -3431,6 +3433,15 @@
     "cookiePolicy": "Politik Cookie",
     "gpc": "Global Privacy Control aktive. Maketing rete dezaktive."
   },
+  "legalPage": {
+    "home": "Akèy",
+    "effectiveDate": "Dat efektif: {{date}}",
+    "goBack": "← Retounen",
+    "backToTop": "↑ Tounen anlè",
+    "goBackAria": "Retounen nan paj anvan an",
+    "backToTopAria": "Ale nan tèt paj la",
+    "sectionsAria": "Seksyon {{title}}"
+  },
   "termsPage": {
     "title": "Kondisyon Sèvis",
     "loading": "Ap chaje kondisyon sèvis…",
@@ -3468,6 +3479,19 @@
       "19": "19. Konsantman ak Akseptasyon",
       "20": "20. Modifye Kondisyon Sa Yo"
     }
+  },
+  "privacyDataDownload": {
+    "downloadFailed": "Telechajman an pa t kapab fini. Yo ka deja itilize lyen an. Mande sipò pou yon nouvo ekspò.",
+    "downloadStartedBody": "Nou mande navigatè ou a pou l anrejistre fichye done konfidansyalite a. Kenbe l yon kote ki an sekirite.",
+    "downloadingTitle": "Ap telechaje done ou yo…",
+    "downloadingBody": "Ekspò ou a ap telechaje kounye a.",
+    "downloadedTitle": "Telechajman an kòmanse",
+    "downloadedBody": "Fichye done konfidansyalite ou a telechaje. Kenbe l yon kote ki an sekirite: lyen an mache yon sèl fwa epi li ekspire 24 èdtan apre yo te voye l.",
+    "successToast": "Done konfidansyalite ou yo ap telechaje.",
+    "errorTitle": "Lyen an pa valid oswa li ekspire",
+    "errorInvalidLink": "Lyen telechajman sa a pa valid. Mande sipò pou yon nouvo ekspò.",
+    "errorExpired": "Lyen telechajman sa a ekspire oswa yo deja itilize l (lyen yo mache yon sèl fwa epi yo dire 24 èdtan). Mande sipò pou yon nouvo ekspò.",
+    "backToPrivacy": "Retounen nan paramèt konfidansyalite"
   },
   "privacyPage": {
     "title": "Politik Konfidansyalite",

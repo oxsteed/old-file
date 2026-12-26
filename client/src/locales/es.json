@@ -4662,6 +4662,8 @@
     "goToSettings": "Ir a Configuración"
   },
   "privacyDataDownload": {
+    "downloadFailed": "No se pudo completar la descarga. Es posible que el enlace ya se haya utilizado. Solicita a soporte una nueva exportación.",
+    "downloadStartedBody": "Se solicitó a tu navegador que guardara el archivo de datos de privacidad. Guárdalo en un lugar seguro.",
     "downloadingTitle": "Descargando tus datos…",
     "downloadingBody": "Tu exportación se está descargando ahora.",
     "downloadedTitle": "Descarga iniciada",
@@ -28148,7 +28150,9 @@
     "successTitle": "Solicitud recibida",
     "successMessage": "Su solicitud se registró para revisión. El marketing está desactivado en este navegador. Contacte privacy@oxsteed.com para seguimiento.",
     "errorRequired": "Ingresa tu correo electrónico.",
-    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde."
+    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde.",
+    "localOptOutApplied": "El marketing está desactivado en este navegador.",
+    "accountOptOutApplied": "También se registró la exclusión de venta o intercambio de datos de tu cuenta."
   },
   "cookiePolicyPage": {
     "title": "Política de cookies",

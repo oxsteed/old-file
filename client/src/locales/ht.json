@@ -4963,6 +4963,8 @@
     "goToSettings": "Ale nan Paramèt"
   },
   "privacyDataDownload": {
+    "downloadFailed": "Telechajman an pa t kapab fini. Yo ka deja itilize lyen an. Mande sipò pou yon nouvo ekspò.",
+    "downloadStartedBody": "Nou mande navigatè ou a pou l anrejistre fichye done konfidansyalite a. Kenbe l yon kote ki an sekirite.",
     "downloadingTitle": "Ap telechaje done ou yo…",
     "downloadingBody": "Ekspò ou a ap telechaje kounye a.",
     "downloadedTitle": "Telechajman an kòmanse",
@@ -28148,7 +28150,9 @@
     "successTitle": "Demann resevwa",
     "successMessage": "Demann ou anrejistre pou egzamen. Maketing dezaktive nan navigatè sa a. Kontakte privacy@oxsteed.com pou swivi.",
     "errorRequired": "Tanpri antre adrès imèl ou.",
-    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita."
+    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita.",
+    "localOptOutApplied": "Maketing dezaktive nan navigatè sa a.",
+    "accountOptOutApplied": "Yo anrejistre tou refi vant oswa pataj done pou kont ou."
   },
   "cookiePolicyPage": {
     "title": "Politik sou Cookies",

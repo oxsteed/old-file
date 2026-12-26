@@ -3388,7 +3388,9 @@
     "successTitle": "Request received",
     "successMessage": "Your request was recorded for review. Marketing is disabled in this browser. Contact privacy@oxsteed.com for follow-up.",
     "errorRequired": "Please enter your email address.",
-    "errorFailed": "We could not submit your request. Please try again later."
+    "errorFailed": "We could not submit your request. Please try again later.",
+    "localOptOutApplied": "Marketing is disabled in this browser.",
+    "accountOptOutApplied": "Your account's sale/sharing opt-out was also recorded."
   },
   "accessibilityPage": {
     "title": "Accessibility Statement",
@@ -3431,6 +3433,15 @@
     "cookiePolicy": "Cookie Policy",
     "gpc": "Global Privacy Control is on. Marketing stays off."
   },
+  "legalPage": {
+    "home": "Home",
+    "effectiveDate": "Last updated: {{date}}",
+    "sectionsAria": "Sections in {{title}}",
+    "goBack": "Go Back",
+    "goBackAria": "Go back to previous page",
+    "backToTop": "Back to top",
+    "backToTopAria": "Return to top of page"
+  },
   "termsPage": {
     "title": "Terms of Service",
     "loading": "Loading terms of service...",
@@ -3468,6 +3479,19 @@
       "19": "19. Consent and Acceptance",
       "20": "20. Modifications to These Terms"
     }
+  },
+  "privacyDataDownload": {
+    "downloadFailed": "The download could not be completed. The link may already have been used. Ask support for a new export.",
+    "downloadStartedBody": "Your browser was asked to save the privacy data file. Keep it somewhere safe.",
+    "downloadingTitle": "Downloading your data…",
+    "downloadingBody": "Your export is downloading now.",
+    "downloadedTitle": "Download started",
+    "downloadedBody": "Your privacy data file has been downloaded. Keep it somewhere safe. The link works once and expires 24 hours after it was sent.",
+    "successToast": "Your privacy data is downloading.",
+    "errorTitle": "Link Invalid or Expired",
+    "errorInvalidLink": "This download link is invalid. Ask support for a new export.",
+    "errorExpired": "This download link has expired or was already used (links work once and last 24 hours). Ask support for a new export.",
+    "backToPrivacy": "Back to privacy settings"
   },
   "privacyPage": {
     "title": "Privacy Policy",

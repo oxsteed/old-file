@@ -1,5 +1,6 @@
-/** Segment: plain string, bold, mailto, or in-app route link */
+/** Legacy legal documents can contain a null placeholder. Preserve the signed source bytes. */
 export type TextSeg =
+  | null
   | string
   | { strong: string }
   | { mailto: string }

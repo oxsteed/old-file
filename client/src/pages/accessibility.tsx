@@ -18,8 +18,9 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
       description={t('accessibilityPage.overview')}
       effectiveDate="2026-10-13"
       embedded={embedded}
+      sections={[{ id: 'accessibility-1', label: t('accessibilityPage.sections.commitment') }, { id: 'accessibility-2', label: t('accessibilityPage.sections.conformance') }, { id: 'accessibility-3', label: t('accessibilityPage.sections.measures') }, { id: 'accessibility-4', label: t('accessibilityPage.sections.feedback') }]}
     >
-      <section className="mb-8">
+      <section id="accessibility-1" tabIndex={-1} className="mb-8">
         <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.commitment')}
         </h2>
@@ -28,7 +29,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
         </p>
       </section>
 
-      <section className="mb-8">
+      <section id="accessibility-2" tabIndex={-1} className="mb-8">
         <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.conformance')}
         </h2>
@@ -37,7 +38,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
         </p>
       </section>
 
-      <section className="mb-8">
+      <section id="accessibility-3" tabIndex={-1} className="mb-8">
         <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.measures')}
         </h2>
@@ -48,7 +49,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
         </ul>
       </section>
 
-      <section className="mb-8">
+      <section id="accessibility-4" tabIndex={-1} className="mb-8">
         <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.feedback')}
         </h2>
