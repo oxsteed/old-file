@@ -1,0 +1,94 @@
+/* Opt-in Post Job contents only; no page chrome, footer or unrelated quick composers. */
+.pjw-root.ox-post-job-experience,html:not(.dark) .pjw-root.ox-post-job-experience {
+  --pjw-bg:var(--color-bg);--pjw-surface:var(--color-surface);--pjw-surface-2:var(--color-surface-2);
+  --pjw-surface-offset:var(--color-surface-2);--pjw-surface-dynamic:var(--color-surface-2);
+  --pjw-divider:var(--color-border);--pjw-border:var(--color-border-strong);
+  --pjw-text:var(--color-text);--pjw-text-muted:var(--color-text-muted);--pjw-text-faint:var(--color-text-muted);
+  --pjw-primary:var(--color-action);--pjw-primary-hover:var(--color-action-hover);--pjw-primary-bg:var(--tone-primary-bg);--pjw-text-inverse:var(--color-on-action);
+  --pjw-radius-md:var(--radius-md);--pjw-radius-lg:var(--radius-lg);--pjw-radius-xl:var(--radius-xl);
+  --pjw-font-display:inherit;--pjw-font-body:system-ui,sans-serif;
+}
+.ox-post-job-experience {min-width:0;color:var(--color-text);overflow-wrap:anywhere}
+.ox-post-job-experience .pjw-main-wrap {padding-block:1.25rem 3rem;max-width:80rem;min-width:0}
+.ox-post-job-experience .pjw-hero,html:not(.dark) .ox-post-job-experience .pjw-hero {border:1px solid var(--color-border);background:var(--color-surface);box-shadow:none;border-radius:var(--radius-2xl);padding:clamp(1rem,3vw,1.75rem)}
+.ox-post-job-experience .pjw-page-title,.ox-post-job-experience .qc-h1 {font:750 clamp(1.75rem,2.6vw,2.25rem)/1.15 system-ui,sans-serif;color:var(--color-text);letter-spacing:-.025em}
+.ox-post-job-experience .pjw-page-sub,.ox-post-job-experience .qc-lead {font-size:1rem;color:var(--color-text-muted);line-height:1.6}
+.ox-post-job-experience .pjw-hero-kicker,.ox-post-job-experience .pjw-step-intro-eyebrow {color:var(--tone-primary-fg);background:var(--tone-primary-bg)}
+.ox-post-job-experience .pjw-hero-panel-card {background:var(--color-surface-2);border:1px solid var(--color-border)}
+.ox-post-job-experience .pjw-breadcrumb {flex-wrap:wrap;margin-bottom:.75rem}
+.ox-post-job-experience .pjw-breadcrumb a,.ox-post-job-experience .qc-crumb a {min-height:44px;display:inline-flex;align-items:center}
+.ox-post-job-experience .pjw-card,.ox-post-job-experience .pjw-summary-card,.ox-post-job-experience .pjw-side-note-card,.ox-post-job-experience .qc-card,.ox-post-job-experience .qc-composer {border:1px solid var(--color-border);border-radius:var(--radius-xl);background:var(--color-surface);box-shadow:var(--shadow-sm);min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ox-post-job-experience .pjw-card {padding:clamp(1rem,2vw,1.5rem)}
+.ox-post-job-experience .pjw-two-col {grid-template-columns:minmax(0,1fr) minmax(15rem,20rem);gap:1.25rem;min-width:0}
+.ox-post-job-experience .pjw-two-col > *, .ox-post-job-experience :is(.pjw-field,.pjw-review-value,.pjw-field-row>*),.ox-post-job-experience .qc-row-actions>* {min-width:0;max-width:100%}
+.ox-post-job-experience .pjw-step-intro-copy h2,.ox-post-job-experience .pjw-summary-header h3,.ox-post-job-experience .qc-section-title {font:700 clamp(1.125rem,1.6vw,1.375rem)/1.35 system-ui,sans-serif;color:var(--color-text)}
+.ox-post-job-experience .pjw-step-intro {gap:1rem}
+.ox-post-job-experience .pjw-step-intro-copy,.ox-post-job-experience .pjw-step-intro-stats {background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);min-width:0}
+.ox-post-job-experience .pjw-step-stat {min-width:0;overflow-wrap:anywhere;padding:.75rem}
+.ox-post-job-experience .pjw-step-dot {border-radius:var(--radius-md)}
+.ox-post-job-experience .pjw-step.is-active .pjw-step-dot,.ox-post-job-experience .pjw-step.is-done .pjw-step-dot {background:var(--color-action);color:var(--color-on-action);border-color:var(--color-action)}
+.ox-post-job-experience :is(button,.pjw-btn,.qc-btn,.qc-linkish,.pjw-cat-trigger) {min-height:44px;min-width:44px;max-width:100%;overflow-wrap:anywhere;border-radius:var(--radius-md)}
+.ox-post-job-experience :is(.pjw-btn-primary,.qc-btn-primary) {background:var(--color-action);color:var(--color-on-action);font-weight:650}
+.ox-post-job-experience :is(.pjw-btn-primary,.qc-btn-primary):hover:not(:disabled) {background:var(--color-action-hover)}
+.ox-post-job-experience :is(.pjw-btn-secondary,.qc-btn-secondary) {border-color:var(--color-border-strong);background:var(--color-surface);color:var(--color-text)}
+.ox-post-job-experience :is(.pjw-btn-ghost,.qc-linkish) {color:var(--color-primary)}
+.ox-post-job-experience :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea,select) {min-height:44px;min-width:0;max-width:100%;font-size:1rem;border-radius:var(--radius-md);overflow-wrap:anywhere}
+.ox-post-job-experience :is(button,input,textarea,select,a):focus-visible {outline:2px solid var(--color-primary);outline-offset:2px}
+.ox-post-job-experience label:has(input[type=checkbox]),.ox-post-job-experience label:has(input[type=radio]) {min-height:44px;cursor:pointer}
+.ox-post-job-experience :is(.pjw-budget-tabs,.pjw-media-tabs,.pjw-pill-group,.pjw-form-actions,.pjw-form-actions-right,.qc-row-actions) {flex-wrap:wrap;min-width:0;max-width:100%;gap:.5rem}
+.ox-post-job-experience :is(.pjw-tab-btn,.pjw-media-tab,.pjw-pill).is-active {background:var(--tone-primary-bg);border-color:var(--tone-primary-border);color:var(--tone-primary-fg)}
+.ox-post-job-experience input.pjw-slider {height:44px;background:transparent;accent-color:var(--color-action);appearance:auto}
+.ox-post-job-experience .pjw-budget-display {font:700 1.375rem/1.3 system-ui,sans-serif;color:var(--color-text);min-width:0}
+.ox-post-job-experience .pjw-budget-row,.ox-post-job-experience .pjw-budget-range-labels {flex-wrap:wrap;min-width:0}
+.ox-post-job-experience .pjw-preview-remove {inset-inline-end:.25rem;right:auto;min-width:44px;min-height:44px}
+.ox-post-job-experience .pjw-preview-item audio,.ox-post-job-experience .pjw-preview-item video {max-width:100%}
+.ox-post-job-experience .pjw-review-row {flex-wrap:wrap}
+.ox-post-job-experience .pjw-review-value {overflow-wrap:anywhere}
+.ox-post-job-experience .pjw-overlay {position:fixed;inset:0;background:rgb(0 0 0/.6);overflow:auto;padding:1rem;max-height:100dvh}
+.ox-post-job-experience .pjw-success-card {padding:clamp(1rem,3vw,2rem);max-height:100%;overflow:auto;border:1px solid var(--color-border);border-radius:var(--radius-xl)}
+.ox-post-job-experience .pjw-sidebar {position:static;min-width:0}
+.ox-post-job-experience .pjw-summary-card{margin-bottom:1rem}
+.ox-post-job-experience .pjw-summary-body {overflow-wrap:anywhere}
+.ox-post-job-experience :is(.pjw-btn,.pjw-cat-option,.qc-btn) svg {flex-shrink:0}
+@media(max-width: 800px){
+  .ox-post-job-experience .pjw-two-col{grid-template-columns:minmax(0,1fr)}
+  .ox-post-job-experience .pjw-hero-grid{grid-template-columns:minmax(0,1fr)}
+  .ox-post-job-experience .pjw-step-intro{grid-template-columns:minmax(0,1fr)}
+  .ox-post-job-experience .pjw-step-intro-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .ox-post-job-experience .pjw-form-actions-right{flex:1 1 auto;justify-content:flex-end}
+  .ox-post-job-experience .pjw-hero-panel{display:none}
+  .ox-post-job-experience .pjw-step-bar{margin-block:1rem;min-width:0}
+}
+@media(max-width: 480px){
+  .ox-post-job-experience .pjw-step-intro-stats{grid-template-columns:minmax(0,1fr)}
+  .ox-post-job-experience .pjw-step-stat{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+  .ox-post-job-experience .pjw-field-row{grid-template-columns:minmax(0,1fr)}
+  .ox-post-job-experience .pjw-form-actions{align-items:stretch}
+  .ox-post-job-experience .pjw-form-actions-right{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr)}
+  .ox-post-job-experience .pjw-form-actions-right button{width:100%}
+  .ox-post-job-experience .pjw-review-row > .pjw-review-value{flex:1 1 100%}
+  .ox-post-job-experience .qc-row-actions{flex-direction:column;align-items:stretch}
+}
+@media(min-width:801px){
+ .ox-post-job-experience .pjw-step-intro{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start}
+ .ox-post-job-experience .pjw-step-intro-stats{grid-template-columns:repeat(3,minmax(0,1fr));padding:.5rem;gap:.5rem}
+ .ox-post-job-experience .pjw-step-stat{flex-direction:column;justify-content:flex-start;align-items:flex-start}
+}
+.ox-post-job-experience :is(.pjw-side-note-kicker,.pjw-hero-panel-label){color:var(--color-primary)}
+@media(max-width:480px){
+ .ox-post-job-experience .pjw-hero-trust{gap:.375rem}
+ .ox-post-job-experience .pjw-hero-pill{padding:.25rem .5rem;font-size:.7rem}
+ .ox-post-job-experience .pjw-step-intro-stats{grid-template-columns:repeat(3,minmax(0,1fr));gap:.375rem;padding:.375rem}
+ .ox-post-job-experience .pjw-step-stat{flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:.25rem;padding:.375rem}
+}
+.ox-post-job-experience .pjw-capture-overlay {overflow:auto;max-height:100dvh}
+.ox-post-job-experience .pjw-capture-overlay > div {max-height:100%;overflow:auto!important;color:#fff}
+.ox-post-job-experience .pjw-capture-overlay > div > div {flex-wrap:wrap;min-width:0}
+@media(max-width:480px){
+ .ox-post-job-experience .pjw-hero{padding:.75rem}
+ .ox-post-job-experience .pjw-hero-kicker{padding:.25rem .5rem;margin-bottom:.5rem}
+ .ox-post-job-experience .pjw-hero-trust{display:none}
+ .ox-post-job-experience .pjw-step-intro-copy{padding:.75rem}
+ .ox-post-job-experience .pjw-step-intro-copy p{font-size:.875rem;line-height:1.45}
+ .ox-post-job-experience .pjw-step-intro{margin-bottom:1rem;gap:.5rem}
+}

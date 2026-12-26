@@ -207,8 +207,10 @@ test('learn and post job: secondary reads fail named, never false-empty (D-3020.
   // Pulled-from-booking banner only after a prefill actually applied,
   // and server autosave stays off while draft state is unknown: the
   // failure path never sets serverDraftReady.
-  assert.match(postJob, /fromBookingId && prefillApplied && !prefillError/);
-  assert.match(postJob, /catch \{\n\s*\/\/ D-3022: unknown server draft state\.[\s\S]*?if\(active\)setDraftLoadError\(true\);/);
+  assert.match(postJob, /prefillApplied && !prefillError/);
+  assert.match(postJob, /if \(cancelled \|\| !activeSession\(\)\) return;/);
+  assert.match(postJob, /catch \{\n\s*\/\/ D-3022: unknown server draft state\.[\s\S]*?if\(active\)\{setDraftLoadError\(true\);setServerDraftChecked\(true\);\}/);
+  assert.match(postJob, /!serverDraftReady \|\| isolatedEntry \|\| existingOtherDraft \|\| form\.submitted/);
 });
 
 test('career, credit apply, direct admin sections fail named (D-3010..D-3012)', () => {
