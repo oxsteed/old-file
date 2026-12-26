@@ -40620,7 +40620,18 @@
     "dirBothShort": "双向",
     "requiresLicense": "需要进出口许可证",
     "requiresCertificate": "需要原产地证书",
-    "requiresBusinessOnly": "仅限企业买家"
+    "requiresBusinessOnly": "仅限企业买家",
+    "noCountryRules": "未返回任何国家访问规则。",
+    "allBuyerTypes": "未选择类型表示适用于所有买家类型。",
+    "buyerTypes": "允许的买家类型",
+    "approvalRequired": "需要审批",
+    "purchasable": "可购买",
+    "visible": "可见",
+    "categoryRequired": "请输入类别。",
+    "category": "类别",
+    "editExisting": "编辑国家访问规则",
+    "policyExplanation": "这些规则适用于特定国家和类别。可见性、购买和审批是相互独立的设置；其他通道、产品和买家检查仍可能适用。",
+    "policySubtitle": "按国家管理特定类别的可见性、购买和审批规则。"
   },
   "adminConsultingPayments": {
     "markPaid": "标记为已付款",
@@ -44531,7 +44542,18 @@
     "faq3Q": "有限额吗？",
     "faq3A": "二维码适用于日常金额。大额付款可能需要额外验证。",
     "finalCtaTitle": "你的第一个二维码只需 30 秒",
-    "finalCtaSubtitle": "免费创建。分享到任何地方，今天就开始收款。"
+    "finalCtaSubtitle": "免费创建。分享到任何地方，今天就开始收款。",
+    "receivingFinalDesc": "查看你已获批的收款权限和支付设置，然后创建一个可分享的付款码。",
+    "receivingFinalTitle": "准备好设置付款码了吗？",
+    "receivingFees": "客户刷卡支付时，适用的平台费和支付处理费将适用。收款前请查看定价和支付详情。",
+    "receivingAudienceDesc": "当你的收款权限和提现设置就绪后，即可为你的产品或服务创建付款链接。",
+    "receivingAudienceTitle": "符合条件的商家",
+    "receivingFaq": "银行卡支付通过你已连接的支付账户处理。收款前请完成设置并查看你的提现状态。",
+    "receivingStep3": "客户扫码并在浏览器中支付。支付处理和提现到账时间取决于支付服务商。",
+    "receivingStep1": "在获得帮手或商家权限批准且收费功能已启用后，设置固定金额，或让客户自行输入。",
+    "receivingCta": "设置付款二维码",
+    "studioCta": "打开 QR Studio",
+    "receivingSubtitle": "当你的专业收款权限和提现设置就绪后，即可创建付款链接。也可以在 QR Studio 中为链接或标签制作二维码。"
   },
   "workAgreement": {
     "completeError": "无法确认完成。",

@@ -40640,7 +40640,18 @@
     "dirBothShort": "keduanya",
     "requiresLicense": "Memerlukan Lisensi Impor/Ekspor",
     "requiresCertificate": "Memerlukan Sertifikat Asal",
-    "requiresBusinessOnly": "Hanya Pembeli Bisnis"
+    "requiresBusinessOnly": "Hanya Pembeli Bisnis",
+    "noCountryRules": "Tidak ada aturan akses negara yang dikembalikan.",
+    "allBuyerTypes": "Jika tidak ada jenis yang dipilih, berarti semua jenis pembeli.",
+    "buyerTypes": "Jenis pembeli yang diizinkan",
+    "approvalRequired": "Persetujuan diperlukan",
+    "purchasable": "Dapat dibeli",
+    "visible": "Terlihat",
+    "categoryRequired": "Masukkan kategori.",
+    "category": "Kategori",
+    "editExisting": "Edit aturan akses negara",
+    "policyExplanation": "Aturan ini berlaku untuk negara dan kategori tertentu. Visibilitas, pembelian, dan persetujuan adalah pengaturan terpisah; pemeriksaan jalur, produk, dan pembeli lainnya mungkin tetap berlaku.",
+    "policySubtitle": "Kelola aturan visibilitas, pembelian, dan persetujuan khusus kategori berdasarkan negara."
   },
   "adminConsultingPayments": {
     "markPaid": "Tandai lunas",
@@ -44551,7 +44562,18 @@
     "faq3Q": "Apakah ada batasnya?",
     "faq3A": "Kode berfungsi untuk nominal sehari-hari. Pembayaran besar mungkin memerlukan verifikasi tambahan.",
     "finalCtaTitle": "Kode pertama Anda hanya butuh 30 detik",
-    "finalCtaSubtitle": "Gratis untuk dibuat. Bagikan di mana saja dan mulai terima pembayaran hari ini."
+    "finalCtaSubtitle": "Gratis untuk dibuat. Bagikan di mana saja dan mulai terima pembayaran hari ini.",
+    "receivingFinalDesc": "Periksa akses penerimaan yang disetujui dan penyiapan pembayaran Anda. Lalu buat kode untuk dibagikan.",
+    "receivingFinalTitle": "Siap menyiapkan kode pembayaran?",
+    "receivingFees": "Biaya platform dan pemrosesan pembayaran yang berlaku dikenakan saat pelanggan membayar dengan kartu. Periksa detail harga dan pembayaran sebelum menerima pembayaran.",
+    "receivingAudienceDesc": "Buat tautan pembayaran untuk produk atau layanan Anda setelah akses penerimaan dan penyiapan pencairan Anda siap.",
+    "receivingAudienceTitle": "Pemilik bisnis yang memenuhi syarat",
+    "receivingFaq": "Pembayaran kartu diproses melalui akun pembayaran yang terhubung. Selesaikan penyiapan dan periksa status pencairan Anda sebelum menerima pembayaran.",
+    "receivingStep3": "Pelanggan memindai dan membayar di browser mereka. Pemrosesan pembayaran dan waktu pencairan bergantung pada penyedia pembayaran.",
+    "receivingStep1": "Dengan akses helper atau bisnis yang disetujui dan penagihan aktif, tetapkan jumlah tetap atau biarkan pelanggan memasukkannya.",
+    "receivingCta": "Siapkan QR pembayaran",
+    "studioCta": "Buka QR Studio",
+    "receivingSubtitle": "Buat tautan pembayaran setelah akses penerimaan profesional dan penyiapan pencairan Anda siap. Atau buat kode QR untuk tautan atau label di QR Studio."
   },
   "workAgreement": {
     "completeError": "Tidak dapat mengonfirmasi penyelesaian.",

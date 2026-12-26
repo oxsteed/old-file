@@ -40620,7 +40620,18 @@
     "dirBothShort": "entrambi",
     "requiresLicense": "Richiede licenza di importazione/esportazione",
     "requiresCertificate": "Richiede certificato di origine",
-    "requiresBusinessOnly": "Solo acquirenti aziendali"
+    "requiresBusinessOnly": "Solo acquirenti aziendali",
+    "noCountryRules": "Nessuna regola di accesso paese restituita.",
+    "allBuyerTypes": "Nessun tipo selezionato significa tutti i tipi di acquirente.",
+    "buyerTypes": "Tipi di acquirente consentiti",
+    "approvalRequired": "Approvazione richiesta",
+    "purchasable": "Acquistabile",
+    "visible": "Visibile",
+    "categoryRequired": "Inserisci una categoria.",
+    "category": "Categoria",
+    "editExisting": "Modifica regola di accesso paese",
+    "policyExplanation": "Queste regole si applicano a un paese e a una categoria specifici. Visibilità, acquisto e approvazione sono impostazioni separate; possono comunque applicarsi altri controlli su tratta, prodotto e acquirente.",
+    "policySubtitle": "Gestisci le regole di visibilità, acquisto e approvazione per categoria, suddivise per paese."
   },
   "adminConsultingPayments": {
     "markPaid": "Segna come pagato",
@@ -44531,7 +44542,18 @@
     "faq3Q": "C'è un limite?",
     "faq3A": "I codici funzionano per importi di tutti i giorni. I pagamenti di importo elevato potrebbero richiedere una verifica aggiuntiva.",
     "finalCtaTitle": "Il tuo primo codice richiede 30 secondi",
-    "finalCtaSubtitle": "Crearlo è gratuito. Lo condivida ovunque e inizi a ricevere pagamenti oggi."
+    "finalCtaSubtitle": "Crearlo è gratuito. Lo condivida ovunque e inizi a ricevere pagamenti oggi.",
+    "receivingFinalDesc": "Verifica il tuo accesso approvato alla ricezione e la configurazione dei pagamenti. Poi crea un codice da condividere.",
+    "receivingFinalTitle": "Pronto a configurare un codice di pagamento?",
+    "receivingFees": "Quando i clienti pagano con carta si applicano le commissioni applicabili della piattaforma e di elaborazione dei pagamenti. Controlla i dettagli su prezzi e pagamenti prima di riscuotere il pagamento.",
+    "receivingAudienceDesc": "Crea link di pagamento per i tuoi prodotti o servizi una volta pronti il tuo accesso alla ricezione e la configurazione dei pagamenti in uscita.",
+    "receivingAudienceTitle": "Titolari di attività idonei",
+    "receivingFaq": "I pagamenti con carta vengono elaborati tramite il tuo account di pagamento collegato. Completa la configurazione e controlla lo stato dei pagamenti in uscita prima di ricevere pagamenti.",
+    "receivingStep3": "I clienti scansionano e pagano nel loro browser. L'elaborazione dei pagamenti e i tempi di pagamento in uscita dipendono dal fornitore di servizi di pagamento.",
+    "receivingStep1": "Con accesso approvato come aiutante o attività e addebiti abilitati, imposta un importo fisso o lascia che lo inserisca il cliente.",
+    "receivingCta": "Configura QR di pagamento",
+    "studioCta": "Apri QR Studio",
+    "receivingSubtitle": "Crea un link di pagamento una volta pronti il tuo accesso professionale alla ricezione e la configurazione dei pagamenti in uscita. Oppure crea un codice QR per un link o un'etichetta in QR Studio."
   },
   "workAgreement": {
     "completeError": "Non è stato possibile confermare il completamento.",

@@ -40620,7 +40620,18 @@
     "dirBothShort": "cả hai",
     "requiresLicense": "Yêu cầu giấy phép nhập/xuất khẩu",
     "requiresCertificate": "Yêu cầu giấy chứng nhận xuất xứ",
-    "requiresBusinessOnly": "Chỉ dành cho người mua doanh nghiệp"
+    "requiresBusinessOnly": "Chỉ dành cho người mua doanh nghiệp",
+    "noCountryRules": "Không có quy tắc truy cập quốc gia nào được trả về.",
+    "allBuyerTypes": "Không chọn loại nào nghĩa là tất cả các loại người mua.",
+    "buyerTypes": "Loại người mua được phép",
+    "approvalRequired": "Cần phê duyệt",
+    "purchasable": "Có thể mua",
+    "visible": "Hiển thị",
+    "categoryRequired": "Nhập một danh mục.",
+    "category": "Danh mục",
+    "editExisting": "Chỉnh sửa quy tắc truy cập quốc gia",
+    "policyExplanation": "Các quy tắc này áp dụng cho một quốc gia và danh mục cụ thể. Hiển thị, mua hàng và phê duyệt là các cài đặt riêng biệt; các kiểm tra khác về tuyến, sản phẩm và người mua vẫn có thể áp dụng.",
+    "policySubtitle": "Quản lý các quy tắc hiển thị, mua hàng và phê duyệt theo danh mục cho từng quốc gia."
   },
   "adminConsultingPayments": {
     "markPaid": "Đánh dấu đã thanh toán",
@@ -44531,7 +44542,18 @@
     "faq3Q": "Có giới hạn không?",
     "faq3A": "Mã dùng cho các khoản tiền hằng ngày. Khoản thanh toán lớn có thể cần xác minh bổ sung.",
     "finalCtaTitle": "Mã đầu tiên của quý khách chỉ mất 30 giây",
-    "finalCtaSubtitle": "Tạo miễn phí. Chia sẻ ở bất cứ đâu và bắt đầu nhận tiền ngay hôm nay."
+    "finalCtaSubtitle": "Tạo miễn phí. Chia sẻ ở bất cứ đâu và bắt đầu nhận tiền ngay hôm nay.",
+    "receivingFinalDesc": "Kiểm tra quyền nhận tiền đã được phê duyệt và thiết lập thanh toán của quý khách. Sau đó tạo mã để chia sẻ.",
+    "receivingFinalTitle": "Sẵn sàng thiết lập mã thanh toán?",
+    "receivingFees": "Phí nền tảng và phí xử lý thanh toán áp dụng khi khách hàng thanh toán bằng thẻ. Kiểm tra giá và chi tiết thanh toán trước khi thu tiền.",
+    "receivingAudienceDesc": "Tạo liên kết thanh toán cho sản phẩm hoặc dịch vụ của quý khách khi quyền nhận tiền và thiết lập chi trả đã sẵn sàng.",
+    "receivingAudienceTitle": "Chủ doanh nghiệp đủ điều kiện",
+    "receivingFaq": "Thanh toán bằng thẻ được xử lý qua tài khoản thanh toán đã kết nối của quý khách. Hoàn tất thiết lập và kiểm tra trạng thái chi trả trước khi nhận thanh toán.",
+    "receivingStep3": "Khách hàng quét và thanh toán trong trình duyệt. Việc xử lý thanh toán và thời gian chi trả phụ thuộc vào nhà cung cấp thanh toán.",
+    "receivingStep1": "Với quyền người hỗ trợ hoặc doanh nghiệp đã được phê duyệt và tính năng thu tiền đã bật, hãy đặt số tiền cố định hoặc để khách hàng tự nhập.",
+    "receivingCta": "Thiết lập mã QR thanh toán",
+    "studioCta": "Mở QR Studio",
+    "receivingSubtitle": "Tạo liên kết thanh toán sau khi quyền nhận tiền chuyên nghiệp và thiết lập chi trả của quý khách đã sẵn sàng. Hoặc tạo mã QR cho liên kết hoặc nhãn trong QR Studio."
   },
   "workAgreement": {
     "completeError": "Không thể xác nhận hoàn thành.",

@@ -40619,7 +40619,18 @@
     "dirBothShort": "両方",
     "requiresLicense": "輸出入ライセンスが必要",
     "requiresCertificate": "原産地証明書が必要",
-    "requiresBusinessOnly": "事業者の購入者のみ"
+    "requiresBusinessOnly": "事業者の購入者のみ",
+    "noCountryRules": "国アクセスルールが返されませんでした。",
+    "allBuyerTypes": "種別を選択しない場合は、すべての購入者種別が対象です。",
+    "buyerTypes": "許可する購入者種別",
+    "approvalRequired": "承認が必要",
+    "purchasable": "購入可能",
+    "visible": "表示",
+    "categoryRequired": "カテゴリーを入力してください。",
+    "category": "カテゴリー",
+    "editExisting": "国アクセスルールを編集",
+    "policyExplanation": "これらのルールは特定の国とカテゴリーに適用されます。表示、購入、承認は個別の設定です。その他のレーン、商品、購入者の確認も適用される場合があります。",
+    "policySubtitle": "国ごとにカテゴリー別の表示、購入、承認ルールを管理します。"
   },
   "adminConsultingPayments": {
     "markPaid": "支払い済みにする",
@@ -44530,7 +44541,18 @@
     "faq3Q": "上限はありますか？",
     "faq3A": "コードは日常的な金額に対応しています。高額の支払いには追加の確認が必要な場合があります。",
     "finalCtaTitle": "最初のコードは30秒で作成",
-    "finalCtaSubtitle": "作成は無料。どこでも共有して、今日から支払いを受け始めましょう。"
+    "finalCtaSubtitle": "作成は無料。どこでも共有して、今日から支払いを受け始めましょう。",
+    "receivingFinalDesc": "承認済みの受け取りアクセスと支払い設定を確認してください。その後、共有用のコードを作成します。",
+    "receivingFinalTitle": "支払いコードを設定する準備はできましたか？",
+    "receivingFees": "お客様がカードで支払う際、該当するプラットフォーム手数料と決済処理手数料が適用されます。支払いを受け取る前に、料金と支払いの詳細をご確認ください。",
+    "receivingAudienceDesc": "受け取りアクセスと入金の設定が完了したら、商品やサービスの支払いリンクを作成できます。",
+    "receivingAudienceTitle": "対象の事業者",
+    "receivingFaq": "カード決済は、連携済みの決済アカウントを通じて処理されます。支払いを受け取る前に、設定を完了し、入金状況をご確認ください。",
+    "receivingStep3": "お客様がスキャンしてブラウザで支払います。決済処理と入金のタイミングは決済事業者によって異なります。",
+    "receivingStep1": "承認済みのヘルパーまたは事業者アクセスがあり、請求が有効な場合、固定金額を設定するか、お客様に入力してもらうことができます。",
+    "receivingCta": "支払いQRを設定",
+    "studioCta": "QR Studioを開く",
+    "receivingSubtitle": "プロフェッショナルな受け取りアクセスと入金設定が完了したら、支払いリンクを作成してください。または、QR Studioでリンクやラベル用のQRコードを作成できます。"
   },
   "workAgreement": {
     "completeError": "完了を確認できませんでした。",

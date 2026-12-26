@@ -40620,7 +40620,18 @@
     "dirBothShort": "ambos",
     "requiresLicense": "Requer licença de importação/exportação",
     "requiresCertificate": "Requer Certificado de Origem",
-    "requiresBusinessOnly": "Somente compradores empresariais"
+    "requiresBusinessOnly": "Somente compradores empresariais",
+    "noCountryRules": "Nenhuma regra de acesso ao país retornada.",
+    "allBuyerTypes": "Nenhum tipo selecionado significa todos os tipos de comprador.",
+    "buyerTypes": "Tipos de comprador permitidos",
+    "approvalRequired": "Aprovação necessária",
+    "purchasable": "Comprável",
+    "visible": "Visível",
+    "categoryRequired": "Informe uma categoria.",
+    "category": "Categoria",
+    "editExisting": "Editar regra de acesso ao país",
+    "policyExplanation": "Estas regras se aplicam a um país e a uma categoria específicos. Visibilidade, compra e aprovação são configurações separadas; outras verificações de rota, produto e comprador ainda podem se aplicar.",
+    "policySubtitle": "Gerencie regras de visibilidade, compra e aprovação por categoria e por país."
   },
   "adminConsultingPayments": {
     "markPaid": "Marcar como pago",
@@ -44531,7 +44542,18 @@
     "faq3Q": "Há um limite?",
     "faq3A": "Os códigos funcionam para valores do dia a dia. Pagamentos grandes podem precisar de verificação extra.",
     "finalCtaTitle": "Seu primeiro código leva 30 segundos",
-    "finalCtaSubtitle": "Grátis para criar. Compartilhe em qualquer lugar e comece a receber hoje."
+    "finalCtaSubtitle": "Grátis para criar. Compartilhe em qualquer lugar e comece a receber hoje.",
+    "receivingFinalDesc": "Verifique seu acesso de recebimento aprovado e a configuração de pagamento. Depois crie um código para compartilhar.",
+    "receivingFinalTitle": "Pronto para configurar um código de pagamento?",
+    "receivingFees": "As taxas de plataforma e de processamento de pagamento aplicáveis incidem quando os clientes pagam com cartão. Verifique os preços e os detalhes de pagamento antes de cobrar.",
+    "receivingAudienceDesc": "Crie links de pagamento para seus produtos ou serviços assim que seu acesso de recebimento e a configuração de repasse estiverem prontos.",
+    "receivingAudienceTitle": "Donos de negócios elegíveis",
+    "receivingFaq": "Os pagamentos com cartão são processados pela sua conta de pagamento conectada. Conclua a configuração e verifique o status do seu repasse antes de receber pagamentos.",
+    "receivingStep3": "Os clientes escaneiam e pagam no navegador. O processamento do pagamento e o prazo de repasse dependem do provedor de pagamento.",
+    "receivingStep1": "Com acesso aprovado de prestador ou negócio e cobranças ativadas, defina um valor fixo ou deixe o cliente informar.",
+    "receivingCta": "Configurar QR de pagamento",
+    "studioCta": "Abrir o QR Studio",
+    "receivingSubtitle": "Crie um link de pagamento depois que seu acesso profissional de recebimento e a configuração de repasse estiverem prontos. Ou faça um código QR para um link ou etiqueta no QR Studio."
   },
   "workAgreement": {
     "completeError": "Não foi possível confirmar a conclusão.",

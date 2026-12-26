@@ -40481,7 +40481,18 @@
     "dirBothShort": "zote mbili",
     "requiresLicense": "Inahitaji Leseni ya Uagizaji/Uhamishaji",
     "requiresCertificate": "Inahitaji Cheti cha Asili",
-    "requiresBusinessOnly": "Wanunuzi wa Biashara Pekee"
+    "requiresBusinessOnly": "Wanunuzi wa Biashara Pekee",
+    "noCountryRules": "Hakuna kanuni za ufikiaji wa nchi zilizorudishwa.",
+    "allBuyerTypes": "Kutokuchagua aina yoyote kunamaanisha aina zote za wanunuzi.",
+    "buyerTypes": "Aina za wanunuzi zinazoruhusiwa",
+    "approvalRequired": "Idhini inahitajika",
+    "purchasable": "Inaweza kununuliwa",
+    "visible": "Inaonekana",
+    "categoryRequired": "Weka kategoria.",
+    "category": "Kategoria",
+    "editExisting": "Hariri kanuni ya ufikiaji wa nchi",
+    "policyExplanation": "Kanuni hizi zinatumika kwa nchi na kategoria mahususi. Uonekanaji, ununuzi na idhini ni mipangilio tofauti; ukaguzi mwingine wa njia, bidhaa na mnunuzi bado unaweza kutumika.",
+    "policySubtitle": "Simamia kanuni za uonekanaji, ununuzi na idhini za kategoria mahususi kwa nchi."
   },
   "adminConsultingPayments": {
     "toastNameRequired": "Jina la kifurushi linahitajika",
@@ -44359,7 +44370,18 @@
     "faq3Q": "Kuna kikomo?",
     "faq3A": "Misimbo inafanya kazi kwa kiasi cha kila siku. Malipo makubwa yanaweza kuhitaji uthibitisho wa ziada.",
     "finalCtaTitle": "Msimbo wako wa kwanza unachukua sekunde 30",
-    "finalCtaSubtitle": "Bure kuunda. Shiriki popote na anza kulipwa leo."
+    "finalCtaSubtitle": "Bure kuunda. Shiriki popote na anza kulipwa leo.",
+    "receivingFinalDesc": "Kagua ufikiaji wako ulioidhinishwa wa kupokea malipo na usanidi wa malipo. Kisha unda msimbo wa kushiriki.",
+    "receivingFinalTitle": "Uko tayari kusanidi msimbo wa malipo?",
+    "receivingFees": "Ada zinazotumika za jukwaa na usindikaji wa malipo hutumika wateja wanapolipa kwa kadi. Kagua maelezo ya bei na malipo kabla ya kukusanya malipo.",
+    "receivingAudienceDesc": "Unda viungo vya malipo kwa bidhaa au huduma zako baada ya ufikiaji wako wa kupokea malipo na usanidi wa malipo ya kutoa kuwa tayari.",
+    "receivingAudienceTitle": "Wamiliki wa biashara wanaostahiki",
+    "receivingFaq": "Malipo ya kadi husindikwa kupitia akaunti yako ya malipo iliyounganishwa. Kamilisha usanidi na kagua hali yako ya malipo ya kutoa kabla ya kupokea malipo.",
+    "receivingStep3": "Wateja huchanganua na kulipa kwenye kivinjari chao. Usindikaji wa malipo na muda wa malipo ya kutoa hutegemea mtoa huduma wa malipo.",
+    "receivingStep1": "Ukiwa na ufikiaji ulioidhinishwa wa msaidizi au biashara na malipo yamewashwa, weka kiasi maalum au mruhusu mteja akiingize.",
+    "receivingCta": "Sanidi QR ya malipo",
+    "studioCta": "Fungua QR Studio",
+    "receivingSubtitle": "Unda kiungo cha malipo baada ya ufikiaji wako wa kitaalamu wa kupokea malipo na usanidi wa malipo ya kutoa kuwa tayari. Au tengeneza msimbo wa QR kwa kiungo au lebo katika QR Studio."
   },
   "workAgreement": {
     "signHere": "Chora sahihi yako hapa",

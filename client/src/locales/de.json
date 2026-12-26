@@ -40639,7 +40639,18 @@
     "dirBothShort": "beide",
     "requiresLicense": "Import-/Exportlizenz erforderlich",
     "requiresCertificate": "Ursprungszeugnis erforderlich",
-    "requiresBusinessOnly": "Nur Unternehmenskäufer"
+    "requiresBusinessOnly": "Nur Unternehmenskäufer",
+    "noCountryRules": "Es wurden keine Länderzugriffsregeln zurückgegeben.",
+    "allBuyerTypes": "Keine Auswahl bedeutet alle Käufertypen.",
+    "buyerTypes": "Zulässige Käufertypen",
+    "approvalRequired": "Genehmigung erforderlich",
+    "purchasable": "Kaufbar",
+    "visible": "Sichtbar",
+    "categoryRequired": "Geben Sie eine Kategorie ein.",
+    "category": "Kategorie",
+    "editExisting": "Länderzugriffsregel bearbeiten",
+    "policyExplanation": "Diese Regeln gelten für ein bestimmtes Land und eine bestimmte Kategorie. Sichtbarkeit, Kauf und Genehmigung sind separate Einstellungen; andere Prüfungen zu Route, Produkt und Käufer können weiterhin gelten.",
+    "policySubtitle": "Verwalten Sie kategoriespezifische Regeln für Sichtbarkeit, Kauf und Genehmigung pro Land."
   },
   "adminConsultingPayments": {
     "markPaid": "Als bezahlt markieren",
@@ -44550,7 +44561,18 @@
     "faq3Q": "Gibt es ein Limit?",
     "faq3A": "Codes funktionieren für alltägliche Beträge. Große Zahlungen erfordern möglicherweise eine zusätzliche Verifizierung.",
     "finalCtaTitle": "Ihr erster Code dauert 30 Sekunden",
-    "finalCtaSubtitle": "Kostenlos zu erstellen. Teilen Sie ihn überall und lassen Sie sich noch heute bezahlen."
+    "finalCtaSubtitle": "Kostenlos zu erstellen. Teilen Sie ihn überall und lassen Sie sich noch heute bezahlen.",
+    "receivingFinalDesc": "Prüfen Sie Ihren genehmigten Zahlungsempfang und Ihre Zahlungseinrichtung. Erstellen Sie dann einen Code zum Teilen.",
+    "receivingFinalTitle": "Bereit, einen Zahlungscode einzurichten?",
+    "receivingFees": "Bei Kartenzahlungen der Kunden fallen die geltenden Plattform- und Zahlungsabwicklungsgebühren an. Prüfen Sie die Preis- und Zahlungsdetails, bevor Sie Zahlungen entgegennehmen.",
+    "receivingAudienceDesc": "Erstellen Sie Zahlungslinks für Ihre Produkte oder Dienstleistungen, sobald Ihr Zahlungsempfang und Ihre Auszahlungseinrichtung bereit sind.",
+    "receivingAudienceTitle": "Berechtigte Geschäftsinhaber",
+    "receivingFaq": "Kartenzahlungen werden über Ihr verbundenes Zahlungskonto abgewickelt. Schließen Sie die Einrichtung ab und prüfen Sie Ihren Auszahlungsstatus, bevor Sie Zahlungen empfangen.",
+    "receivingStep3": "Kunden scannen und zahlen in ihrem Browser. Zahlungsabwicklung und Auszahlungszeitpunkt hängen vom Zahlungsanbieter ab.",
+    "receivingStep1": "Mit genehmigtem Helfer- oder Geschäftszugang und aktivierten Abbuchungen legen Sie einen festen Betrag fest oder lassen den Kunden ihn eingeben.",
+    "receivingCta": "Zahlungs-QR einrichten",
+    "studioCta": "QR Studio öffnen",
+    "receivingSubtitle": "Erstellen Sie einen Zahlungslink, sobald Ihr professioneller Zahlungsempfang und Ihre Auszahlungseinrichtung bereit sind. Oder erstellen Sie in QR Studio einen QR-Code für einen Link oder ein Etikett."
   },
   "workAgreement": {
     "completeError": "Fertigstellung konnte nicht bestätigt werden.",

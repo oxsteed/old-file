@@ -40640,7 +40640,18 @@
     "dirBothShort": "ikisi de",
     "requiresLicense": "İthalat/İhracat Lisansı Gerekir",
     "requiresCertificate": "Menşe Şahadetnamesi Gerekir",
-    "requiresBusinessOnly": "Yalnızca İşletme Alıcıları"
+    "requiresBusinessOnly": "Yalnızca İşletme Alıcıları",
+    "noCountryRules": "Ülke erişim kuralı döndürülmedi.",
+    "allBuyerTypes": "Tür seçilmemesi, tüm alıcı türleri anlamına gelir.",
+    "buyerTypes": "İzin verilen alıcı türleri",
+    "approvalRequired": "Onay gerekli",
+    "purchasable": "Satın alınabilir",
+    "visible": "Görünür",
+    "categoryRequired": "Bir kategori girin.",
+    "category": "Kategori",
+    "editExisting": "Ülke erişim kuralını düzenle",
+    "policyExplanation": "Bu kurallar belirli bir ülke ve kategoriye uygulanır. Görünürlük, satın alma ve onay ayrı ayarlardır; diğer hat, ürün ve alıcı kontrolleri yine de uygulanabilir.",
+    "policySubtitle": "Ülkeye göre kategoriye özel görünürlük, satın alma ve onay kurallarını yönetin."
   },
   "adminConsultingPayments": {
     "markPaid": "Ödendi olarak işaretle",
@@ -44551,7 +44562,18 @@
     "faq3Q": "Limit var mı?",
     "faq3A": "Kodlar günlük tutarlar için çalışır. Büyük ödemeler ek doğrulama gerektirebilir.",
     "finalCtaTitle": "İlk kodunuz 30 saniye sürer",
-    "finalCtaSubtitle": "Oluşturması ücretsiz. Her yerde paylaşın ve bugün ödeme almaya başlayın."
+    "finalCtaSubtitle": "Oluşturması ücretsiz. Her yerde paylaşın ve bugün ödeme almaya başlayın.",
+    "receivingFinalDesc": "Onaylanmış ödeme alma erişiminizi ve ödeme kurulumunuzu kontrol edin. Ardından paylaşmak için bir kod oluşturun.",
+    "receivingFinalTitle": "Ödeme kodu kurmaya hazır mısınız?",
+    "receivingFees": "Müşteriler kartla ödeme yaptığında geçerli platform ve ödeme işleme ücretleri uygulanır. Ödeme almadan önce fiyatlandırma ve ödeme ayrıntılarını kontrol edin.",
+    "receivingAudienceDesc": "Ödeme alma erişiminiz ve ödeme (payout) kurulumunuz hazır olduğunda ürünleriniz veya hizmetleriniz için ödeme bağlantıları oluşturun.",
+    "receivingAudienceTitle": "Uygun işletme sahipleri",
+    "receivingFaq": "Kart ödemeleri bağlı ödeme hesabınız üzerinden işlenir. Ödeme almadan önce kurulumu tamamlayın ve ödeme durumunuzu kontrol edin.",
+    "receivingStep3": "Müşteriler tarar ve tarayıcılarında ödeme yapar. Ödeme işleme ve ödeme (payout) zamanlaması ödeme sağlayıcısına bağlıdır.",
+    "receivingStep1": "Onaylanmış yardımcı veya işletme erişimi ve ücretlendirme etkinleştirildiğinde sabit bir tutar belirleyin veya müşterinin girmesine izin verin.",
+    "receivingCta": "Ödeme QR'ı kurun",
+    "studioCta": "QR Studio'yu açın",
+    "receivingSubtitle": "Profesyonel ödeme alma erişiminiz ve ödeme (payout) kurulumunuz hazır olduğunda bir ödeme bağlantısı oluşturun. Veya QR Studio'da bir bağlantı ya da etiket için QR kodu oluşturun."
   },
   "workAgreement": {
     "completeError": "Tamamlanma onaylanamadı.",
