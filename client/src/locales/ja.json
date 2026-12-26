@@ -48057,5 +48057,364 @@
     "operatorReferrals": "当方への紹介",
     "operatorWithdrawals": "引き出しリクエスト",
     "operatorSettlement": "精算"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "管理セクション",
+      "dashboard": "ダッシュボード",
+      "admin": "管理",
+      "footnote": "1つのダッシュボードで64個のタブを置き換えます。すべてのセクションはこのフレーム内で開きます。"
+    },
+    "search": {
+      "label": "管理ダッシュボードを検索",
+      "placeholder": "人、ビジネス、仕事、管理セクションを検索（Ctrl K）",
+      "sectionKind": "管理セクション",
+      "liveUnavailable": "現在、ライブ検索は利用できません。セクションの一致結果を以下に表示しています。",
+      "noResults": "「{{query}}」に一致する結果はありません。名前、メール、仕事、セクションでお試しください。"
+    },
+    "home": {
+      "title": "こんにちは",
+      "subtitle": "対応が必要な項目が {{count}} 件あります。古い順に表示しています。",
+      "subtitleEmpty": "現在、対応が必要な項目はありません。",
+      "needsYou": "あなたの対応が必要です",
+      "severityBreakdown": "緊急 {{critical}} 件、高 {{high}} 件、中 {{medium}} 件",
+      "accessApprovals": "アクセス承認",
+      "accessSplit": "{{first}} 件が1人目の管理者を待機中、{{second}} 件が2人目の管理者を待機中",
+      "openTickets": "未対応のサポートチケット",
+      "openDisputes": "未解決の紛争 {{count}} 件",
+      "openJobs": "公開中の仕事",
+      "jobsNote": "割り当てまたは確認を待っている仕事",
+      "queueTitle": "対応が必要な項目（古い順）",
+      "queueHint": "承認、インシデント、フラグ、支払いを1つのキューにまとめ、緊急度順に並べています。定型アクションはその場で実行できます。",
+      "queueEmpty": "キューに項目はありません。",
+      "queueMore": "キューにあと {{count}} 件あります。グループページを開いて確認してください。",
+      "review": "確認",
+      "legalHoldTitle": "法的クリアランス保留中",
+      "legalHoldHint": "これらの機能は構築済みで動作しますが、法務のクリアランスが下りるまで招待限定に保留されています。理由は各機能に表示されます。",
+      "legalHoldNone": "法的クリアランスで保留中の機能はありません。",
+      "legalHoldReason": "保留理由：{{reason}}",
+      "legalHoldOpen": "アクセス制御を開いて全リストを見る",
+      "healthTitle": "システムヘルス",
+      "healthHint": "このダッシュボードが依存するサービスのライブステータスです。",
+      "metricSignups": "今週の新規登録",
+      "metricVolume": "今週の取引量",
+      "metricDiditPass": "初回で通過した Didit 承認",
+      "metricPayments": "記録された支払い",
+      "accessSummaryTitle": "アクセス制御の概要",
+      "accessSummaryHint": "コントロールステート画面の要約です。キューの全体は「アクセス」にあります。",
+      "pendingApprovals": "保留中の承認",
+      "legalHolds": "法的クリアランス保留中",
+      "inviteOnlyFeatures": "招待限定の機能",
+      "pendingTierChanges": "2人目の管理者を待っているティア変更",
+      "openAccess": "アクセス制御を開く",
+      "activityTitle": "最近のアクティビティ",
+      "activityHint": "全セクションにおける最新の管理アクションです。",
+      "activityEmpty": "最近の管理アクティビティはありません。",
+      "activityWhen": "日時",
+      "activityWho": "担当者",
+      "activityWhat": "内容",
+      "slaBreaches": "SLAを超過したサポート会話 {{count}} 件",
+      "slaBreachesMeta": "初回応答または解決の目標を過ぎた未対応の会話"
+    },
+    "severity": {
+      "critical": "緊急",
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "health": {
+      "api": "API",
+      "workers": "ワーカー",
+      "webhooks": "Webhook",
+      "media": "メディアパイプライン",
+      "payments": "支払い",
+      "database": "データベース",
+      "incidents": "インシデント"
+    },
+    "healthStatus": {
+      "ok": "正常",
+      "warn": "要注意",
+      "unavailable": "利用不可"
+    },
+    "notAvailable": "利用不可",
+    "unknownGroup": {
+      "title": "不明なグループ",
+      "body": "そのダッシュボードグループは存在しません。",
+      "back": "ダッシュボードに戻る"
+    },
+    "groups": {
+      "access": {
+        "title": "アクセス",
+        "subtitle": "機密性の高い機能は、2人の管理者が昇格に同意するまで招待限定のままです。1人の承認だけでアクセスが許可されることはありません。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "accessControl": "アクセス制御",
+          "accessRequests": "アクセスリクエスト",
+          "investReviewQueue": "投資家審査キュー",
+          "lenderOversight": "貸し手の監督",
+          "serviceAccounts": "サービスアカウント"
+        }
+      },
+      "people": {
+        "title": "人",
+        "subtitle": "ユーザー、ヘルパー、顧客、サポート担当者。名前、メール、IDで誰でも検索できます。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "users": "ユーザー",
+          "customer360": "カスタマー360",
+          "supportAgents": "サポート担当者",
+          "consultants": "コンサルタント",
+          "adminAccounts": "管理者アカウント"
+        }
+      },
+      "businesses": {
+        "title": "ビジネス",
+        "subtitle": "ビジネス、レストラン、フランチャイズ、新規開業。所有権の変更には管理者の確認が必要です。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "businesses": "ビジネス",
+          "restaurants": "レストラン",
+          "businessLaunch": "ビジネス開業",
+          "franchises": "フランチャイズ",
+          "corporate": "法人",
+          "businessReviews": "ビジネスレビュー"
+        }
+      },
+      "jobs": {
+        "title": "仕事と注文",
+        "subtitle": "仕事、紛争、フード注文、ツールレンタル、見積もりリクエスト。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "jobs": "仕事",
+          "disputes": "紛争",
+          "foodOrders": "フード注文",
+          "toolRentals": "ツールレンタル",
+          "quoteRequests": "見積もりリクエスト",
+          "plannedNeeds": "計画中のニーズ",
+          "direct": "直接サービス"
+        }
+      },
+      "money": {
+        "title": "お金",
+        "subtitle": "支払い、送金、OxSteed Credit、照合、紛争。資金を動かすアクションには2人の異なる管理者が必要です。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "money": "お金",
+          "payments": "支払い",
+          "moneyApprovals": "資金承認",
+          "payouts": "送金",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "照合",
+          "treasury": "トレジャリー",
+          "subscriptions": "サブスクリプション"
+        }
+      },
+      "safety": {
+        "title": "安全",
+        "subtitle": "インシデント、モデレーション、不正シグナル、執行。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "incidents": "インシデント",
+          "moderation": "モデレーション",
+          "mediaFlags": "メディアフラグ",
+          "fraudSignals": "不正シグナル",
+          "enforcement": "執行",
+          "contentRemovals": "コンテンツ削除",
+          "webhookReceipts": "Webhook受信記録"
+        }
+      },
+      "support": {
+        "title": "サポート",
+        "subtitle": "チケット、ライブチャット、SLA、満足度、ナレッジベース。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "tickets": "チケット",
+          "liveChat": "ライブチャット",
+          "sla": "SLAと指標",
+          "knowledgeBase": "ナレッジベース",
+          "messages": "メッセージ",
+          "callbacks": "コールバックリクエスト",
+          "queueOversight": "キュー監督"
+        }
+      },
+      "content": {
+        "title": "コンテンツとLearn",
+        "subtitle": "Learnの投稿、テンプレート、スキル、ライセンス、メッセージ。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "learn": "Learn",
+          "templates": "テンプレート",
+          "skills": "スキル",
+          "licenses": "ライセンス",
+          "reports": "レポート"
+        }
+      },
+      "growth": {
+        "title": "成長と分析",
+        "subtitle": "需要、セグメント、キャンペーン、市場、レポート。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "promoLifecycle": "プロモーションライフサイクル",
+          "growth": "成長",
+          "campaigns": "キャンペーン",
+          "markets": "市場",
+          "reportsDashboard": "レポートダッシュボード",
+          "complianceMetrics": "コンプライアンス指標",
+          "visitors": "訪問者",
+          "logistics": "物流"
+        }
+      },
+      "settings": {
+        "title": "設定",
+        "subtitle": "プラットフォーム設定、権限、法務、監査。ここでの変更は記録され、ルールで必要な場合は2人の管理者が必要です。",
+        "openSection": "セクションを開く",
+        "sections": {
+          "settings": "設定",
+          "permissions": "権限",
+          "auditLog": "監査ログ",
+          "legal": "法務",
+          "governance": "ガバナンス",
+          "modePolicies": "モードポリシー",
+          "countryAccess": "国別アクセス",
+          "writingAssistant": "ライティングアシスタント"
+        },
+        "guardrailsTitle": "このダッシュボードのガードレール",
+        "guardrailsBody": "資金の移動とスーパー管理者の変更には2人の異なる管理者が必要です。機能ティアの変更にも2人の異なる管理者が必要です。最後の有効なスーパー管理者を無効化することはできません。このダッシュボードでのすべての決定は、実行者と日時とともに監査ログに記録されます。"
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "保留中の承認",
+        "pendingInvites": "保留中の招待",
+        "featuresByTier": "ティア別の機能",
+        "tierNote": "招待限定 {{inviteOnly}} 件、pro {{pro}} 件、公開 {{public}} 件、オフ {{off}} 件",
+        "legalHolds": "法的クリアランス保留中",
+        "legalHoldsNote": "法務のクリアランスが下りるまで招待限定に保留されています"
+      },
+      "legalHold": {
+        "title": "法的クリアランス保留中",
+        "hint": "これらの機能は構築済みで動作しますが、法務のクリアランスが下りるまで保留されています。保留中の機能はより開かれたティアへ移動できません。",
+        "none": "法的クリアランスで保留中の機能はありません。",
+        "reason": "保留理由：{{reason}}",
+        "pendingClear": "解除リクエスト：承認 {{count}} / {{total}} 件",
+        "approve": "承認",
+        "reject": "却下",
+        "requestClear": "解除をリクエスト",
+        "clearTitle": "{{name}} の法的保留を解除しますか？",
+        "clearBody": "保留の解除には、理由とともに2人目の異なる管理者による承認が必要です。",
+        "setTitle": "{{name}} を法的クリアランスのために保留しますか？",
+        "setBody": "法務のクリアランスが下りるまで、この機能を招待限定に保留します。保留の設定には理由が必要です。",
+        "set": "法的クリアランスで保留"
+      },
+      "queue": {
+        "title": "承認キュー",
+        "hint": "各リクエストには2人の異なる管理者が必要です。1回目の承認は実行者と日時とともに記録されます。異なる管理者による2回目の承認でアクセスが許可されます。自己承認はできません。",
+        "none": "保留中のアクセスリクエストはありません。",
+        "approvals": "承認 {{count}} / 2 件",
+        "awaitingFirst": "1人目の管理者を待機中",
+        "awaitingSecond": "2人目の管理者を待機中",
+        "firstApprovalBy": "1回目の承認：{{name}}（{{date}}）",
+        "secondApprovalBy": "2回目の承認：{{name}}（{{date}}）",
+        "identityBlocked": "本人確認が必要です",
+        "retryActivation": "有効化を再試行",
+        "approve": "承認",
+        "deny": "拒否",
+        "denyTitle": "このアクセスリクエストを拒否しますか？",
+        "denyBody": "拒否には理由が必要で、その理由は監査ログに記録されます。",
+        "alreadyApproved": "このリクエストはすでに承認済みです",
+        "ownRequest": "自分のリクエストは承認できません",
+        "noInvite": "まだ招待がありません",
+        "reverifyCallout": "この人はこの機能の権限をすでに持っていますが、本人確認が未完了か古くなっています。別の招待を送るのではなく、本人確認を再度完了してもらってください。",
+        "reverifyLink": "本人確認を確認する",
+        "errorGeneric": "うまくいきませんでした。もう一度お試しください。"
+      },
+      "didit": {
+        "title": "Didit 本人確認の概要",
+        "loading": "本人確認の概要を読み込み中...",
+        "verified": "確認済み",
+        "stale": "確認済み（古い）",
+        "notVerified": "未確認",
+        "nameMatches": "名前がアカウントと一致",
+        "documentType": "書類の種類",
+        "verifiedAt": "確認日時",
+        "warnings": "警告",
+        "duplicate": "重複フラグ",
+        "warningsUnavailable": "利用不可",
+        "warningsNone": "なし",
+        "duplicateYes": "別のアカウントと一致する可能性があります",
+        "duplicateNo": "重複は見つかりませんでした",
+        "notAvailable": "利用不可",
+        "minimalVisibility": "最小限の表示：書類番号、国民ID、住所、書類画像はこの確認画面に表示されることはありません。"
+      },
+      "invites": {
+        "title": "招待",
+        "hint": "招待は登録前に確認済みのメールアドレスに紐付けられます。招待だけでは何も許可されません。Didit チェックと2人の管理者のサインオフは引き続き必要です。",
+        "email": "メール",
+        "feature": "機能",
+        "expiry": "有効期限",
+        "days": "{{count}} 日",
+        "send": "招待を送信",
+        "none": "保留中の招待はありません。",
+        "expires": "有効期限",
+        "expiringSoon": "まもなく期限切れ：{{date}}",
+        "revoke": "取り消し",
+        "revokeTitle": "この招待を取り消しますか？",
+        "revokeBody": "取り消しには理由が必要で、その理由は監査ログに記録されます。",
+        "revokeNote": "招待の取り消しには理由が必要で、その理由は監査ログに記録されます。",
+        "invalidEmail": "まず有効なメールアドレスを入力してください。"
+      },
+      "tiers": {
+        "title": "機能ティア",
+        "hint": "昇格は招待限定から pro、公開へと進み、逆方向も同じです。すべてのティア変更には、アクセス承認と同様に2人の異なる管理者が必要です。",
+        "feature": "機能",
+        "tier": "現在のティア",
+        "change": "変更",
+        "pendingRequests": "保留中のリクエスト {{count}} 件",
+        "pendingChange": "承認 {{count}} / {{total}} 件",
+        "pendingChangeDetail": "{{from}} から {{to}} へ",
+        "approve": "承認",
+        "reject": "却下",
+        "rejectTitle": "このティア変更を却下しますか？",
+        "rejectBody": "却下には理由が必要で、その理由は監査ログに記録されます。",
+        "proposeTitle": "{{name}} のティア変更を提案しますか？",
+        "proposeBody": "ティアを {{from}} から {{to}} に変更しますか？反映されるには2人目の異なる管理者の承認が必要です。",
+        "propose": "変更を提案",
+        "graduateTo": "{{level}} へ昇格",
+        "demoteTo": "{{level}} へ降格",
+        "heldBlocksGraduation": "法的クリアランス保留中：保留が解除されるまで昇格はブロックされます",
+        "footnote": "ティアの表記と色はアクセス制御と一致しています：公開（緑）、pro（紫）、招待限定（オレンジ）、オフ（グレー）。ティア変更は同じ2人の管理者の手順で元に戻せます。"
+      },
+      "audit": {
+        "title": "監査ログ",
+        "hint": "すべての承認、拒否、ティア変更、取り消しは、実行者と日時とともに記録されます。このログには書類の詳細は表示されません。",
+        "none": "監査エントリはまだありません。",
+        "when": "日時",
+        "admin": "担当者",
+        "feature": "機能",
+        "action": "内容"
+      },
+      "toast": {
+        "requestFirstApproved": "1回目の承認を記録しました。2人目の異なる管理者の承認が必要です。",
+        "requestIdentityBlocked": "2回目の承認を記録しましたが、アクセスが有効になるには本人確認が必要です。",
+        "requestApproved": "アクセスが許可されました。",
+        "requestDenied": "アクセスリクエストが拒否されました。",
+        "inviteSent": "招待を送信しました。",
+        "inviteRevoked": "招待を取り消しました。",
+        "tierApproved": "ティア変更が承認され、適用されました。",
+        "tierRejected": "ティア変更が却下されました。",
+        "tierProposed": "ティア変更を提案しました。2人目の管理者の承認が必要です。",
+        "legalHoldCleared": "法的保留が解除されました。",
+        "legalHoldClearRejected": "法的保留の解除が却下されました。",
+        "legalHoldClearRequested": "解除をリクエストしました。2人目の管理者の承認が必要です。",
+        "legalHoldSet": "法的保留を設定しました。"
+      },
+      "errorGeneric": "うまくいきませんでした。もう一度お試しください。",
+      "provisioning": {
+        "title": "スタッフとデバイスの登録リクエスト",
+        "hint": "プロビジョニングの判断が必要な、スタッフおよびデバイスアカウントの登録希望です。アクセスリクエストページで判断してください。",
+        "none": "保留中のスタッフまたはデバイスの登録リクエストはありません。",
+        "review": "アクセスリクエストページで確認"
+      }
+    }
   }
 }

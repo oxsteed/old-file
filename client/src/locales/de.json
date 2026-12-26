@@ -48086,5 +48086,364 @@
     "operatorReferrals": "Überweisungen an uns",
     "operatorWithdrawals": "Abhebungsanfragen",
     "operatorSettlement": "Abrechnung"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Admin-Bereiche",
+      "dashboard": "Dashboard",
+      "admin": "Admin",
+      "footnote": "Ein Dashboard ersetzt 64 Tabs. Jeder Bereich öffnet hier, innerhalb dieses Rahmens."
+    },
+    "search": {
+      "label": "Admin-Dashboard durchsuchen",
+      "placeholder": "Personen, Unternehmen, Aufträge oder einen Admin-Bereich suchen (Ctrl K)",
+      "sectionKind": "Admin-Bereich",
+      "liveUnavailable": "Die Live-Suche ist derzeit nicht verfügbar. Übereinstimmende Bereiche werden unten angezeigt.",
+      "noResults": "Keine Treffer für \"{{query}}\". Versuchen Sie es mit einem Namen, einer E-Mail, einem Auftrag oder einem Bereich."
+    },
+    "home": {
+      "title": "Guten Tag",
+      "subtitle": "{{count}} Elemente benötigen Aufmerksamkeit, älteste zuerst.",
+      "subtitleEmpty": "Derzeit benötigt nichts Ihre Aufmerksamkeit.",
+      "needsYou": "Braucht Sie jetzt",
+      "severityBreakdown": "{{critical}} kritisch, {{high}} hoch, {{medium}} mittel",
+      "accessApprovals": "Zugriffsgenehmigungen",
+      "accessSplit": "{{first}} warten auf einen ersten Admin, {{second}} auf einen zweiten Admin",
+      "openTickets": "Offene Support-Tickets",
+      "openDisputes": "{{count}} offene Streitfälle",
+      "openJobs": "Offene Aufträge",
+      "jobsNote": "Aufträge, die auf Zuweisung oder Prüfung warten",
+      "queueTitle": "Benötigt Aufmerksamkeit, älteste zuerst",
+      "queueHint": "Genehmigungen, Vorfälle, Markierungen und Auszahlungen in einer Warteschlange, nach Dringlichkeit sortiert. Routineaktionen erfolgen direkt hier.",
+      "queueEmpty": "Die Warteschlange ist leer.",
+      "queueMore": "{{count}} weitere Elemente in der Warteschlange. Öffnen Sie die Gruppenseiten, um sie zu sehen.",
+      "review": "Prüfen",
+      "legalHoldTitle": "Zur rechtlichen Freigabe zurückgestellt",
+      "legalHoldHint": "Diese Funktionen sind fertig und funktionsfähig, bleiben aber nur mit Einladung zugänglich, bis die Rechtsabteilung sie freigibt. Der Grund wird bei jeder Funktion angezeigt.",
+      "legalHoldNone": "Keine Funktion ist zur rechtlichen Freigabe zurückgestellt.",
+      "legalHoldReason": "Zurückgestellt: {{reason}}",
+      "legalHoldOpen": "Zugriffssteuerung für die vollständige Liste öffnen",
+      "healthTitle": "Systemzustand",
+      "healthHint": "Live-Status der Dienste, von denen dieses Dashboard abhängt.",
+      "metricSignups": "Registrierungen diese Woche",
+      "metricVolume": "Volumen diese Woche",
+      "metricDiditPass": "Didit-Prüfungen beim ersten Versuch bestanden",
+      "metricPayments": "erfasste Zahlungen",
+      "accessSummaryTitle": "Zugriffssteuerung auf einen Blick",
+      "accessSummaryHint": "Die Steuerungsansicht, hier zusammengefasst. Die vollständige Warteschlange finden Sie unter Zugriff.",
+      "pendingApprovals": "ausstehende Genehmigungen",
+      "legalHolds": "zur rechtlichen Freigabe zurückgestellt",
+      "inviteOnlyFeatures": "Funktionen nur mit Einladung",
+      "pendingTierChanges": "Stufenänderungen, die auf einen zweiten Admin warten",
+      "openAccess": "Zugriffssteuerung öffnen",
+      "activityTitle": "Aktuelle Aktivitäten",
+      "activityHint": "Die neuesten Admin-Aktionen in allen Bereichen.",
+      "activityEmpty": "Keine aktuellen Admin-Aktivitäten.",
+      "activityWhen": "Wann",
+      "activityWho": "Wer",
+      "activityWhat": "Was",
+      "slaBreaches": "{{count}} Support-Konversationen über der SLA",
+      "slaBreachesMeta": "Offene Konversationen, die das Ziel für die erste Antwort oder die Lösung verfehlt haben"
+    },
+    "severity": {
+      "critical": "Kritisch",
+      "high": "Hoch",
+      "medium": "Mittel",
+      "low": "Niedrig"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Worker",
+      "webhooks": "Webhooks",
+      "media": "Medien-Pipeline",
+      "payments": "Zahlungen",
+      "database": "Datenbank",
+      "incidents": "Vorfälle"
+    },
+    "healthStatus": {
+      "ok": "gesund",
+      "warn": "benötigt Aufmerksamkeit",
+      "unavailable": "nicht verfügbar"
+    },
+    "notAvailable": "Nicht verfügbar",
+    "unknownGroup": {
+      "title": "Unbekannte Gruppe",
+      "body": "Diese Dashboard-Gruppe existiert nicht.",
+      "back": "Zurück zum Dashboard"
+    },
+    "groups": {
+      "access": {
+        "title": "Zugriff",
+        "subtitle": "Sensible Funktionen bleiben nur mit Einladung zugänglich, bis zwei Admins ihrer Freigabe zustimmen. Eine Genehmigung allein gewährt niemals Zugriff.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "accessControl": "Zugriffssteuerung",
+          "accessRequests": "Zugriffsanfragen",
+          "investReviewQueue": "Warteschlange für Investorenprüfungen",
+          "lenderOversight": "Kreditgeber-Aufsicht",
+          "serviceAccounts": "Dienstkonten"
+        }
+      },
+      "people": {
+        "title": "Personen",
+        "subtitle": "Nutzer, Helfer, Kunden und Support-Mitarbeiter. Die Suche findet jede Person nach Name, E-Mail oder ID.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "users": "Nutzer",
+          "customer360": "Customer 360",
+          "supportAgents": "Support-Mitarbeiter",
+          "consultants": "Berater",
+          "adminAccounts": "Admin-Konten"
+        }
+      },
+      "businesses": {
+        "title": "Unternehmen",
+        "subtitle": "Unternehmen, Restaurants, Franchises und Markteinführungen. Eigentümerwechsel erfordern eine Admin-Prüfung.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "businesses": "Unternehmen",
+          "restaurants": "Restaurants",
+          "businessLaunch": "Unternehmensstart",
+          "franchises": "Franchises",
+          "corporate": "Corporate",
+          "businessReviews": "Unternehmensbewertungen"
+        }
+      },
+      "jobs": {
+        "title": "Aufträge und Bestellungen",
+        "subtitle": "Aufträge, Streitfälle, Essensbestellungen, Werkzeugvermietungen und Angebotsanfragen.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "jobs": "Aufträge",
+          "disputes": "Streitfälle",
+          "foodOrders": "Essensbestellungen",
+          "toolRentals": "Werkzeugvermietung",
+          "quoteRequests": "Angebotsanfragen",
+          "plannedNeeds": "Geplante Bedarfe",
+          "direct": "Direkte Dienste"
+        }
+      },
+      "money": {
+        "title": "Geld",
+        "subtitle": "Zahlungen, Auszahlungen, OxSteed Credit, Abgleich und Streitfälle. Geldaktionen, die Gelder bewegen, erfordern zwei verschiedene Admins.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "money": "Geld",
+          "payments": "Zahlungen",
+          "moneyApprovals": "Geldgenehmigungen",
+          "payouts": "Auszahlungen",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Abgleich",
+          "treasury": "Treasury",
+          "subscriptions": "Abonnements"
+        }
+      },
+      "safety": {
+        "title": "Sicherheit",
+        "subtitle": "Vorfälle, Moderation, Betrugssignale und Durchsetzung.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "incidents": "Vorfälle",
+          "moderation": "Moderation",
+          "mediaFlags": "Medien-Markierungen",
+          "fraudSignals": "Betrugssignale",
+          "enforcement": "Durchsetzung",
+          "contentRemovals": "Inhaltsentfernungen",
+          "webhookReceipts": "Webhook-Belege"
+        }
+      },
+      "support": {
+        "title": "Support",
+        "subtitle": "Tickets, Live-Chat, SLA, Zufriedenheit und die Wissensdatenbank.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "tickets": "Tickets",
+          "liveChat": "Live-Chat",
+          "sla": "SLA und Kennzahlen",
+          "knowledgeBase": "Wissensdatenbank",
+          "messages": "Nachrichten",
+          "callbacks": "Rückrufanfragen",
+          "queueOversight": "Warteschlangen-Aufsicht"
+        }
+      },
+      "content": {
+        "title": "Inhalte und Learn",
+        "subtitle": "Learn-Einreichungen, Vorlagen, Fähigkeiten, Lizenzen und Nachrichten.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Vorlagen",
+          "skills": "Fähigkeiten",
+          "licenses": "Lizenzen",
+          "reports": "Berichte"
+        }
+      },
+      "growth": {
+        "title": "Wachstum und Analysen",
+        "subtitle": "Nachfrage, Segmente, Kampagnen, Märkte und Berichte.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "promoLifecycle": "Promo-Lebenszyklus",
+          "growth": "Wachstum",
+          "campaigns": "Kampagnen",
+          "markets": "Märkte",
+          "reportsDashboard": "Berichte-Dashboard",
+          "complianceMetrics": "Compliance-Kennzahlen",
+          "visitors": "Besucher",
+          "logistics": "Logistik"
+        }
+      },
+      "settings": {
+        "title": "Einstellungen",
+        "subtitle": "Plattform-Einstellungen, Berechtigungen, Rechtliches und Audit. Änderungen hier werden protokolliert und erfordern, wo die Regeln es verlangen, zwei Admins.",
+        "openSection": "Bereich öffnen",
+        "sections": {
+          "settings": "Einstellungen",
+          "permissions": "Berechtigungen",
+          "auditLog": "Auditprotokoll",
+          "legal": "Rechtliches",
+          "governance": "Governance",
+          "modePolicies": "Modus-Richtlinien",
+          "countryAccess": "Länderzugriff",
+          "writingAssistant": "Writing Assistant"
+        },
+        "guardrailsTitle": "Schutzregeln in diesem Dashboard",
+        "guardrailsBody": "Geldtransfers und Super-Admin-Änderungen erfordern zwei verschiedene Admins. Änderungen der Funktionsstufen erfordern zwei verschiedene Admins. Der letzte aktive Super-Admin kann niemals deaktiviert werden. Jede Entscheidung in diesem Dashboard wird mit Ausführendem und Zeitpunkt im Auditprotokoll festgehalten."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Ausstehende Genehmigungen",
+        "pendingInvites": "Ausstehende Einladungen",
+        "featuresByTier": "Funktionen nach Stufe",
+        "tierNote": "{{inviteOnly}} nur mit Einladung, {{pro}} Pro, {{public}} öffentlich, {{off}} aus",
+        "legalHolds": "Zur rechtlichen Freigabe zurückgestellt",
+        "legalHoldsNote": "Bis zur rechtlichen Freigabe nur mit Einladung zugänglich"
+      },
+      "legalHold": {
+        "title": "Zur rechtlichen Freigabe zurückgestellt",
+        "hint": "Diese Funktionen sind fertig und funktionsfähig, aber zurückgestellt, bis die Rechtsabteilung sie freigibt. Eine zurückgestellte Funktion kann nicht in eine offenere Stufe wechseln.",
+        "none": "Keine Funktion ist zur rechtlichen Freigabe zurückgestellt.",
+        "reason": "Grund für die Rückstellung: {{reason}}",
+        "pendingClear": "Freigabe beantragt: {{count}} von {{total}} Genehmigungen",
+        "approve": "Genehmigen",
+        "reject": "Ablehnen",
+        "requestClear": "Freigabe beantragen",
+        "clearTitle": "Rechtliche Rückstellung für {{name}} aufheben?",
+        "clearBody": "Zum Aufheben der Rückstellung muss ein zweiter, anderer Admin mit Begründung genehmigen.",
+        "setTitle": "{{name}} zur rechtlichen Freigabe zurückstellen?",
+        "setBody": "Diese Funktion bleibt nur mit Einladung zugänglich, bis die Rechtsabteilung sie freigibt. Eine Rückstellung erfordert eine Begründung.",
+        "set": "Zur rechtlichen Freigabe zurückstellen"
+      },
+      "queue": {
+        "title": "Genehmigungswarteschlange",
+        "hint": "Jede Anfrage erfordert zwei verschiedene Admins. Die erste Genehmigung wird mit Ausführendem und Zeitpunkt festgehalten. Die zweite Genehmigung durch einen anderen Admin gewährt den Zugriff. Selbstgenehmigung ist nicht erlaubt.",
+        "none": "Keine ausstehenden Zugriffsanfragen.",
+        "approvals": "{{count}} von 2 Genehmigungen",
+        "awaitingFirst": "wartet auf ersten Admin",
+        "awaitingSecond": "wartet auf zweiten Admin",
+        "firstApprovalBy": "Erste Genehmigung: {{name}}, {{date}}",
+        "secondApprovalBy": "Zweite Genehmigung: {{name}}, {{date}}",
+        "identityBlocked": "Identitätsprüfung erforderlich",
+        "retryActivation": "Aktivierung erneut versuchen",
+        "approve": "Genehmigen",
+        "deny": "Ablehnen",
+        "denyTitle": "Diese Zugriffsanfrage ablehnen?",
+        "denyBody": "Eine Ablehnung erfordert eine Begründung, und die Begründung wird im Auditprotokoll festgehalten.",
+        "alreadyApproved": "Sie haben diese Anfrage bereits genehmigt",
+        "ownRequest": "Sie können Ihre eigene Anfrage nicht genehmigen",
+        "noInvite": "Noch keine Einladung",
+        "reverifyCallout": "Diese Person besitzt bereits eine Freigabe für diese Funktion, aber ihre Identitätsprüfung fehlt oder ist veraltet. Bitten Sie sie, die Identitätsprüfung erneut abzuschließen, statt eine weitere Einladung zu senden.",
+        "reverifyLink": "Ihre Identität prüfen",
+        "errorGeneric": "Das hat nicht funktioniert. Bitte versuchen Sie es erneut."
+      },
+      "didit": {
+        "title": "Didit-Identitätsübersicht",
+        "loading": "Identitätsübersicht wird geladen …",
+        "verified": "Verifiziert",
+        "stale": "Verifiziert, veraltet",
+        "notVerified": "Nicht verifiziert",
+        "nameMatches": "Name stimmt mit dem Konto überein",
+        "documentType": "Dokumenttyp",
+        "verifiedAt": "Verifiziert",
+        "warnings": "Warnungen",
+        "duplicate": "Duplikat-Markierung",
+        "warningsUnavailable": "Nicht verfügbar",
+        "warningsNone": "Keine",
+        "duplicateYes": "Mögliche Übereinstimmung mit einem anderen Konto",
+        "duplicateNo": "Kein Duplikat gefunden",
+        "notAvailable": "Nicht verfügbar",
+        "minimalVisibility": "Minimale Sichtbarkeit: Dokumentnummern, nationale IDs, Adressen und Dokumentbilder werden in dieser Prüfung niemals angezeigt."
+      },
+      "invites": {
+        "title": "Einladungen",
+        "hint": "Einladungen sind vor der Registrierung an eine verifizierte E-Mail gebunden. Eine Einladung allein gewährt nichts: Die Didit-Prüfung und die Freigabe durch zwei Admins gelten weiterhin.",
+        "email": "E-Mail",
+        "feature": "Funktion",
+        "expiry": "Ablauf",
+        "days": "{{count}} Tage",
+        "send": "Einladung senden",
+        "none": "Keine ausstehenden Einladungen.",
+        "expires": "Läuft ab",
+        "expiringSoon": "Läuft bald ab: {{date}}",
+        "revoke": "Widerrufen",
+        "revokeTitle": "Diese Einladung widerrufen?",
+        "revokeBody": "Ein Widerruf erfordert eine Begründung, und die Begründung wird im Auditprotokoll festgehalten.",
+        "revokeNote": "Der Widerruf einer Einladung erfordert eine Begründung, und die Begründung wird im Auditprotokoll festgehalten.",
+        "invalidEmail": "Geben Sie zuerst eine gültige E-Mail-Adresse ein."
+      },
+      "tiers": {
+        "title": "Funktionsstufen",
+        "hint": "Die Freigabe verläuft von nur mit Einladung über Pro zu öffentlich, und auf demselben Weg zurück. Jede Stufenänderung erfordert zwei verschiedene Admins, genau wie eine Zugriffsgenehmigung.",
+        "feature": "Funktion",
+        "tier": "Aktuelle Stufe",
+        "change": "Ändern",
+        "pendingRequests": "{{count}} ausstehende Anfragen",
+        "pendingChange": "{{count}} von {{total}} Genehmigungen",
+        "pendingChangeDetail": "{{from}} zu {{to}}",
+        "approve": "Genehmigen",
+        "reject": "Ablehnen",
+        "rejectTitle": "Diese Stufenänderung ablehnen?",
+        "rejectBody": "Eine Ablehnung erfordert eine Begründung, und die Begründung wird im Auditprotokoll festgehalten.",
+        "proposeTitle": "Eine Stufenänderung für {{name}} vorschlagen?",
+        "proposeBody": "Die Stufe von {{from}} zu {{to}} ändern? Ein zweiter, anderer Admin muss genehmigen, bevor die Änderung wirksam wird.",
+        "propose": "Änderung vorschlagen",
+        "graduateTo": "Auf {{level}} hochstufen",
+        "demoteTo": "Auf {{level}} herabstufen",
+        "heldBlocksGraduation": "Zur rechtlichen Freigabe zurückgestellt: Hochstufung ist blockiert, bis die Rückstellung aufgehoben wird",
+        "footnote": "Stufenbezeichnungen und -farben entsprechen der Zugriffssteuerung: öffentlich (grün), Pro (violett), nur mit Einladung (orange), aus (grau). Eine Stufenänderung kann über denselben Zwei-Admin-Weg rückgängig gemacht werden."
+      },
+      "audit": {
+        "title": "Auditprotokoll",
+        "hint": "Jede Genehmigung, Ablehnung, Stufenänderung und jeder Widerruf wird mit Ausführendem und Zeitpunkt festgehalten. Dieses Protokoll zeigt keine Dokumentdetails.",
+        "none": "Noch keine Audit-Einträge.",
+        "when": "Wann",
+        "admin": "Wer",
+        "feature": "Funktion",
+        "action": "Was"
+      },
+      "toast": {
+        "requestFirstApproved": "Erste Genehmigung festgehalten. Ein zweiter, anderer Admin muss genehmigen.",
+        "requestIdentityBlocked": "Zweite Genehmigung festgehalten, aber vor der Aktivierung des Zugriffs ist eine Identitätsprüfung erforderlich.",
+        "requestApproved": "Zugriff gewährt.",
+        "requestDenied": "Zugriffsanfrage abgelehnt.",
+        "inviteSent": "Einladung gesendet.",
+        "inviteRevoked": "Einladung widerrufen.",
+        "tierApproved": "Stufenänderung genehmigt und angewendet.",
+        "tierRejected": "Stufenänderung abgelehnt.",
+        "tierProposed": "Stufenänderung vorgeschlagen. Ein zweiter Admin muss genehmigen.",
+        "legalHoldCleared": "Rechtliche Rückstellung aufgehoben.",
+        "legalHoldClearRejected": "Aufhebung der rechtlichen Rückstellung abgelehnt.",
+        "legalHoldClearRequested": "Freigabe beantragt. Ein zweiter Admin muss genehmigen.",
+        "legalHoldSet": "Rechtliche Rückstellung gesetzt."
+      },
+      "errorGeneric": "Das hat nicht funktioniert. Bitte versuchen Sie es erneut.",
+      "provisioning": {
+        "title": "Registrierungsanfragen für Mitarbeiter und Geräte",
+        "hint": "Registrierungsabsichten für Mitarbeiter- und Gerätekonten, die eine Bereitstellungsentscheidung erfordern. Entscheiden Sie sie auf der Seite für Zugriffsanfragen.",
+        "none": "Keine ausstehenden Registrierungsanfragen für Mitarbeiter oder Geräte.",
+        "review": "Auf der Seite für Zugriffsanfragen prüfen"
+      }
+    }
   }
 }

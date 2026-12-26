@@ -48058,5 +48058,364 @@
     "operatorReferrals": "转介给我们的请求",
     "operatorWithdrawals": "取款申请",
     "operatorSettlement": "结算"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "管理板块",
+      "dashboard": "仪表板",
+      "admin": "管理",
+      "footnote": "一个仪表板取代了 64 个标签页。每个板块都在此处打开，就在这个框架内。"
+    },
+    "search": {
+      "label": "搜索管理仪表板",
+      "placeholder": "搜索人员、企业、工作或任何管理板块 (Ctrl K)",
+      "sectionKind": "管理板块",
+      "liveUnavailable": "实时搜索目前不可用。下方显示的是板块匹配结果。",
+      "noResults": "没有与 \"{{query}}\" 匹配的结果。试试姓名、电子邮件、工作或板块。"
+    },
+    "home": {
+      "title": "您好",
+      "subtitle": "{{count}} 个项目需要处理，最早的优先。",
+      "subtitleEmpty": "目前没有需要处理的事项。",
+      "needsYou": "现在需要您处理",
+      "severityBreakdown": "{{critical}} 个严重，{{high}} 个高，{{medium}} 个中",
+      "accessApprovals": "访问审批",
+      "accessSplit": "{{first}} 个等待第一位管理员，{{second}} 个等待第二位管理员",
+      "openTickets": "未关闭的支持工单",
+      "openDisputes": "{{count}} 个未解决的争议",
+      "openJobs": "未关闭的工作",
+      "jobsNote": "等待分配或审核的工作",
+      "queueTitle": "需要处理，最早的优先",
+      "queueHint": "审批、事件、标记和打款都在一个队列中，按紧急程度排序。常规操作可直接在此完成。",
+      "queueEmpty": "队列中没有事项。",
+      "queueMore": "队列中还有 {{count}} 个项目。打开分组页面查看。",
+      "review": "审核",
+      "legalHoldTitle": "因法律审查被冻结",
+      "legalHoldHint": "这些功能已构建且可正常运行，但在法律部门批准之前保持仅限邀请状态。每个功能都显示了冻结原因。",
+      "legalHoldNone": "没有功能因法律审查被冻结。",
+      "legalHoldReason": "冻结原因：{{reason}}",
+      "legalHoldOpen": "打开访问控制查看完整列表",
+      "healthTitle": "系统健康状况",
+      "healthHint": "本仪表板所依赖服务的实时状态。",
+      "metricSignups": "本周注册数",
+      "metricVolume": "本周交易量",
+      "metricDiditPass": "Didit 首次即通过的审批",
+      "metricPayments": "已记录的付款",
+      "accessSummaryTitle": "访问控制概览",
+      "accessSummaryHint": "控制状态界面在此汇总。完整队列位于“访问”下。",
+      "pendingApprovals": "待审批",
+      "legalHolds": "因法律审查被冻结",
+      "inviteOnlyFeatures": "仅限邀请的功能",
+      "pendingTierChanges": "等待第二位管理员的层级变更",
+      "openAccess": "打开访问控制",
+      "activityTitle": "最近活动",
+      "activityHint": "所有板块中最新的管理员操作。",
+      "activityEmpty": "没有最近的管理员活动。",
+      "activityWhen": "时间",
+      "activityWho": "操作人",
+      "activityWhat": "内容",
+      "slaBreaches": "{{count}} 个支持对话已超出 SLA",
+      "slaBreachesMeta": "未达到首次响应或解决目标的未关闭对话"
+    },
+    "severity": {
+      "critical": "严重",
+      "high": "高",
+      "medium": "中",
+      "low": "低"
+    },
+    "health": {
+      "api": "API",
+      "workers": "后台任务",
+      "webhooks": "Webhooks",
+      "media": "媒体管道",
+      "payments": "支付",
+      "database": "数据库",
+      "incidents": "事件"
+    },
+    "healthStatus": {
+      "ok": "健康",
+      "warn": "需要关注",
+      "unavailable": "不可用"
+    },
+    "notAvailable": "不可用",
+    "unknownGroup": {
+      "title": "未知分组",
+      "body": "该仪表板分组不存在。",
+      "back": "返回仪表板"
+    },
+    "groups": {
+      "access": {
+        "title": "访问",
+        "subtitle": "敏感功能保持仅限邀请状态，直到两位管理员同意将其升级。仅凭一次审批永远不会授予访问权限。",
+        "openSection": "打开板块",
+        "sections": {
+          "accessControl": "访问控制",
+          "accessRequests": "访问请求",
+          "investReviewQueue": "投资者审核队列",
+          "lenderOversight": "贷款方监督",
+          "serviceAccounts": "服务帐户"
+        }
+      },
+      "people": {
+        "title": "人员",
+        "subtitle": "用户、帮手、客户和支持客服。可通过姓名、电子邮件或 ID 搜索任何人。",
+        "openSection": "打开板块",
+        "sections": {
+          "users": "用户",
+          "customer360": "客户 360",
+          "supportAgents": "支持客服",
+          "consultants": "顾问",
+          "adminAccounts": "管理员帐户"
+        }
+      },
+      "businesses": {
+        "title": "企业",
+        "subtitle": "企业、餐厅、特许经营和上线。所有权变更需要管理员审核。",
+        "openSection": "打开板块",
+        "sections": {
+          "businesses": "企业",
+          "restaurants": "餐厅",
+          "businessLaunch": "企业上线",
+          "franchises": "特许经营",
+          "corporate": "公司",
+          "businessReviews": "企业评价"
+        }
+      },
+      "jobs": {
+        "title": "工作和订单",
+        "subtitle": "工作、争议、餐饮订单、工具租赁和报价请求。",
+        "openSection": "打开板块",
+        "sections": {
+          "jobs": "工作",
+          "disputes": "争议",
+          "foodOrders": "餐饮订单",
+          "toolRentals": "工具租赁",
+          "quoteRequests": "报价请求",
+          "plannedNeeds": "计划需求",
+          "direct": "直接服务"
+        }
+      },
+      "money": {
+        "title": "资金",
+        "subtitle": "付款、打款、OxSteed Credit、对账和争议。涉及资金转移的资金操作需要两位不同的管理员。",
+        "openSection": "打开板块",
+        "sections": {
+          "money": "资金",
+          "payments": "付款",
+          "moneyApprovals": "资金审批",
+          "payouts": "打款",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "对账",
+          "treasury": "资金库",
+          "subscriptions": "订阅"
+        }
+      },
+      "safety": {
+        "title": "安全",
+        "subtitle": "事件、内容审核、欺诈信号和执法。",
+        "openSection": "打开板块",
+        "sections": {
+          "incidents": "事件",
+          "moderation": "内容审核",
+          "mediaFlags": "媒体标记",
+          "fraudSignals": "欺诈信号",
+          "enforcement": "执法",
+          "contentRemovals": "内容删除",
+          "webhookReceipts": "Webhook 回执"
+        }
+      },
+      "support": {
+        "title": "支持",
+        "subtitle": "工单、在线聊天、SLA、满意度和知识库。",
+        "openSection": "打开板块",
+        "sections": {
+          "tickets": "工单",
+          "liveChat": "在线聊天",
+          "sla": "SLA 和指标",
+          "knowledgeBase": "知识库",
+          "messages": "消息",
+          "callbacks": "回电请求",
+          "queueOversight": "队列监督"
+        }
+      },
+      "content": {
+        "title": "内容与 Learn",
+        "subtitle": "Learn 提交内容、模板、技能、许可证和消息。",
+        "openSection": "打开板块",
+        "sections": {
+          "learn": "Learn",
+          "templates": "模板",
+          "skills": "技能",
+          "licenses": "许可证",
+          "reports": "报告"
+        }
+      },
+      "growth": {
+        "title": "增长与分析",
+        "subtitle": "需求、细分、活动、市场和报告。",
+        "openSection": "打开板块",
+        "sections": {
+          "promoLifecycle": "促销生命周期",
+          "growth": "增长",
+          "campaigns": "营销活动",
+          "markets": "市场",
+          "reportsDashboard": "报告仪表板",
+          "complianceMetrics": "合规指标",
+          "visitors": "访客",
+          "logistics": "物流"
+        }
+      },
+      "settings": {
+        "title": "设置",
+        "subtitle": "平台设置、权限、法律和审计。此处的变更会被记录，并且在规则要求时需要两位管理员。",
+        "openSection": "打开板块",
+        "sections": {
+          "settings": "设置",
+          "permissions": "权限",
+          "auditLog": "审计日志",
+          "legal": "法律",
+          "governance": "治理",
+          "modePolicies": "模式政策",
+          "countryAccess": "国家访问权限",
+          "writingAssistant": "写作助手"
+        },
+        "guardrailsTitle": "本仪表板中的防护规则",
+        "guardrailsBody": "资金转移和超级管理员变更需要两位不同的管理员。功能层级变更需要两位不同的管理员。最后一个活跃的超级管理员永远不能被禁用。本仪表板中的每个决定都会连同操作人和时间一起写入审计日志。"
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "待审批",
+        "pendingInvites": "待处理的邀请",
+        "featuresByTier": "按层级划分的功能",
+        "tierNote": "{{inviteOnly}} 个仅限邀请，{{pro}} 个 Pro，{{public}} 个公开，{{off}} 个关闭",
+        "legalHolds": "因法律审查被冻结",
+        "legalHoldsNote": "在法律部门批准之前保持仅限邀请状态"
+      },
+      "legalHold": {
+        "title": "因法律审查被冻结",
+        "hint": "这些功能已构建且可正常运行，但在法律部门批准之前被冻结。被冻结的功能不能移动到更开放的层级。",
+        "none": "没有功能因法律审查被冻结。",
+        "reason": "冻结原因：{{reason}}",
+        "pendingClear": "已请求解除：已获得 {{count}}/{{total}} 个审批",
+        "approve": "批准",
+        "reject": "拒绝",
+        "requestClear": "请求解除冻结",
+        "clearTitle": "解除 {{name}} 的法律冻结？",
+        "clearBody": "解除冻结需要第二位不同的管理员附理由批准。",
+        "setTitle": "因法律审查冻结 {{name}}？",
+        "setBody": "将此功能保持在仅限邀请状态，直到法律部门批准。设置冻结需要提供理由。",
+        "set": "因法律审查冻结"
+      },
+      "queue": {
+        "title": "审批队列",
+        "hint": "每个请求都需要两位不同的管理员。第一次审批会记录操作人和时间。由另一位管理员进行的第二次审批将授予访问权限。不允许自批。",
+        "none": "没有待处理的访问请求。",
+        "approvals": "已获得 {{count}}/2 个审批",
+        "awaitingFirst": "等待第一位管理员",
+        "awaitingSecond": "等待第二位管理员",
+        "firstApprovalBy": "第一次审批：{{name}}，{{date}}",
+        "secondApprovalBy": "第二次审批：{{name}}，{{date}}",
+        "identityBlocked": "需要身份验证",
+        "retryActivation": "重试激活",
+        "approve": "批准",
+        "deny": "拒绝",
+        "denyTitle": "拒绝此访问请求？",
+        "denyBody": "拒绝需要提供理由，理由会写入审计日志。",
+        "alreadyApproved": "您已批准此请求",
+        "ownRequest": "您不能批准自己的请求",
+        "noInvite": "尚未发出邀请",
+        "reverifyCallout": "此人已拥有此功能的授权，但其身份验证缺失或已过期。请让他们重新完成身份验证，而不是再发送一份邀请。",
+        "reverifyLink": "查看其身份",
+        "errorGeneric": "操作失败。请重试。"
+      },
+      "didit": {
+        "title": "Didit 身份摘要",
+        "loading": "正在加载身份摘要...",
+        "verified": "已验证",
+        "stale": "已验证，但已过期",
+        "notVerified": "未验证",
+        "nameMatches": "姓名与帐户一致",
+        "documentType": "证件类型",
+        "verifiedAt": "已验证",
+        "warnings": "警告",
+        "duplicate": "重复标记",
+        "warningsUnavailable": "不可用",
+        "warningsNone": "无",
+        "duplicateYes": "可能与另一个帐户匹配",
+        "duplicateNo": "未发现重复",
+        "notAvailable": "不可用",
+        "minimalVisibility": "最小可见性：证件号码、国家身份证号、地址和证件图片在此审核中永不显示。"
+      },
+      "invites": {
+        "title": "邀请",
+        "hint": "邀请在注册前与已验证的电子邮件绑定。仅凭邀请不会授予任何权限：仍需通过 Didit 检查和两位管理员的批准。",
+        "email": "电子邮件",
+        "feature": "功能",
+        "expiry": "到期时间",
+        "days": "{{count}} 天",
+        "send": "发送邀请",
+        "none": "没有待处理的邀请。",
+        "expires": "到期",
+        "expiringSoon": "即将到期：{{date}}",
+        "revoke": "撤销",
+        "revokeTitle": "撤销此邀请？",
+        "revokeBody": "撤销需要提供理由，理由会写入审计日志。",
+        "revokeNote": "撤销邀请需要提供理由，理由会写入审计日志。",
+        "invalidEmail": "请先输入有效的电子邮件地址。"
+      },
+      "tiers": {
+        "title": "功能层级",
+        "hint": "升级路径为仅限邀请到 Pro 再到公开，反向亦然。每次层级变更都需要两位不同的管理员，与访问审批相同。",
+        "feature": "功能",
+        "tier": "当前层级",
+        "change": "变更",
+        "pendingRequests": "{{count}} 个待处理请求",
+        "pendingChange": "已获得 {{count}}/{{total}} 个审批",
+        "pendingChangeDetail": "{{from}} 到 {{to}}",
+        "approve": "批准",
+        "reject": "拒绝",
+        "rejectTitle": "拒绝此次层级变更？",
+        "rejectBody": "拒绝需要提供理由，理由会写入审计日志。",
+        "proposeTitle": "提议更改 {{name}} 的层级？",
+        "proposeBody": "将层级从 {{from}} 更改为 {{to}}？需要第二位不同的管理员批准后才能生效。",
+        "propose": "提议变更",
+        "graduateTo": "升级到 {{level}}",
+        "demoteTo": "降级到 {{level}}",
+        "heldBlocksGraduation": "因法律审查被冻结：在冻结解除之前无法升级",
+        "footnote": "层级的文案和颜色与访问控制一致：公开（绿色）、Pro（紫色）、仅限邀请（橙色）、关闭（灰色）。层级变更可通过相同的双管理员路径撤销。"
+      },
+      "audit": {
+        "title": "审计日志",
+        "hint": "每次批准、拒绝、层级变更和撤销都会连同操作人和时间一起记录。此日志不显示任何证件详情。",
+        "none": "暂无审计记录。",
+        "when": "时间",
+        "admin": "操作人",
+        "feature": "功能",
+        "action": "操作"
+      },
+      "toast": {
+        "requestFirstApproved": "已记录第一次审批。需要第二位不同的管理员批准。",
+        "requestIdentityBlocked": "已记录第二次审批，但在访问权限激活之前需要完成身份验证。",
+        "requestApproved": "已授予访问权限。",
+        "requestDenied": "访问请求已被拒绝。",
+        "inviteSent": "邀请已发送。",
+        "inviteRevoked": "邀请已撤销。",
+        "tierApproved": "层级变更已批准并生效。",
+        "tierRejected": "层级变更已被拒绝。",
+        "tierProposed": "已提议层级变更。需要第二位管理员批准。",
+        "legalHoldCleared": "法律冻结已解除。",
+        "legalHoldClearRejected": "法律冻结解除请求已被拒绝。",
+        "legalHoldClearRequested": "已请求解除冻结。需要第二位管理员批准。",
+        "legalHoldSet": "法律冻结已设置。"
+      },
+      "errorGeneric": "操作失败。请重试。",
+      "provisioning": {
+        "title": "员工和设备注册请求",
+        "hint": "需要开通决定的员工和设备帐户注册意向。请在访问请求页面上处理。",
+        "none": "没有待处理的员工或设备注册请求。",
+        "review": "在访问请求页面上审核"
+      }
+    }
   }
 }
