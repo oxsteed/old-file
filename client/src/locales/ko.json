@@ -25474,6 +25474,22 @@
       "noOpenItems": "확인된 열려 있는 항목이 없습니다.",
       "handoffs": "인계",
       "retiredLinks": "종료된 링크"
+    },
+    "workspace": {
+      "periodPreview": "UTC 기간: {{from}}부터 {{to}}까지(종료 시점은 제외, 이번 달은 현재 시간 기준).",
+      "grossCommission": "총 수수료",
+      "recentPayouts": "최근 지급 · 모든 프로그램",
+      "invalidPeriod": "유효한 과거 또는 현재 월을 선택하세요.",
+      "pendingNotGuaranteed": "청구 자격 요건에 따름",
+      "allPrograms": "계정 개요 · 모든 프로그램",
+      "selectProgram": "프로그램 선택",
+      "settings": "프로그램 종료",
+      "catalog": "키트 및 카탈로그",
+      "fulfillment": "주문 및 반품",
+      "earnings": "수익 및 명세서",
+      "referrals": "추천 링크 및 성과",
+      "overview": "개요",
+      "sections": "파트너 작업 공간"
     }
   },
   "businessServices": {
@@ -58904,5 +58920,21 @@
     "wallet": "사용 가능한 지갑 수익",
     "summary": "별도 재무 잔액",
     "title": "음식점 재무"
+  },
+  "taxReports": {
+    "title": "연간 세금 요약",
+    "description": "계정에서 이미 이용 가능한 연간 수익 및 지출 요약을 검토하세요.",
+    "backToStatements": "명세서로 돌아가기",
+    "year": "과세 연도",
+    "summary": "연간 요약",
+    "helperEarnings": "헬퍼 수익",
+    "businessRevenue": "사업 수익",
+    "expenses": "사업 지출",
+    "netIncome": "순소득",
+    "loading": "연간 세금 요약 로드 중…",
+    "error": "연간 세금 요약을 로드하지 못했습니다.",
+    "formRequired": "현재 요약에 따르면 1099-NEC가 필요할 수 있습니다. 세무 전문가에게 확인하세요.",
+    "formNotRequired": "현재 요약은 1099-NEC 기준액 미만입니다. 신고 요건을 세무 전문가에게 확인하세요.",
+    "disclaimer": "정보 제공용입니다. 세무 조언이 아닙니다."
   }
 }

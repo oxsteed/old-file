@@ -25474,6 +25474,22 @@
       "noOpenItems": "Es wurden keine offenen Punkte bestätigt.",
       "handoffs": "Übergaben",
       "retiredLinks": "Stillgelegte Links"
+    },
+    "workspace": {
+      "periodPreview": "UTC-Zeitraum: {{from}} bis {{to}} (Ende exklusiv, oder aktuelle Uhrzeit für diesen Monat).",
+      "grossCommission": "Bruttoprovision",
+      "recentPayouts": "Letzte Auszahlungen · alle Programme",
+      "invalidPeriod": "Wählen Sie einen gültigen vergangenen oder aktuellen Monat.",
+      "pendingNotGuaranteed": "Vorbehaltlich der Anspruchsberechtigung",
+      "allPrograms": "Kontoübersicht · alle Programme",
+      "selectProgram": "Programm auswählen",
+      "settings": "Programmschließung",
+      "catalog": "Kits & Katalog",
+      "fulfillment": "Bestellungen & Retouren",
+      "earnings": "Einnahmen & Abrechnungen",
+      "referrals": "Empfehlungslinks & Ergebnisse",
+      "overview": "Übersicht",
+      "sections": "Partner-Arbeitsbereich"
     }
   },
   "businessServices": {
@@ -58928,5 +58944,21 @@
     "wallet": "Verfügbare Wallet-Einnahmen",
     "summary": "Getrennte Finanzsalden",
     "title": "Restaurantfinanzen"
+  },
+  "taxReports": {
+    "title": "Jährliche Steuerübersicht",
+    "description": "Prüfen Sie die jährliche Übersicht über Einnahmen und Ausgaben, die für Ihr Konto bereits verfügbar ist.",
+    "backToStatements": "Zurück zu den Abrechnungen",
+    "year": "Steuerjahr",
+    "summary": "Jahresübersicht",
+    "helperEarnings": "Helper-Verdienste",
+    "businessRevenue": "Geschäftseinnahmen",
+    "expenses": "Geschäftsausgaben",
+    "netIncome": "Nettoeinkommen",
+    "loading": "Jährliche Steuerübersicht wird geladen…",
+    "error": "Die jährliche Steuerübersicht konnte nicht geladen werden.",
+    "formRequired": "Die aktuelle Übersicht deutet darauf hin, dass ein 1099-NEC erforderlich sein kann. Bestätigen Sie dies mit einem Steuerberater.",
+    "formNotRequired": "Die aktuelle Übersicht liegt unter der 1099-NEC-Schwelle. Bestätigen Sie die Einreichungspflichten mit einem Steuerberater.",
+    "disclaimer": "Nur zur Information. Dies ist keine Steuerberatung."
   }
 }

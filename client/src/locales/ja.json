@@ -25474,6 +25474,22 @@
       "noOpenItems": "確認された未解決項目はありませんでした。",
       "handoffs": "引き継ぎ",
       "retiredLinks": "終了したリンク"
+    },
+    "workspace": {
+      "periodPreview": "UTC期間：{{from}} から {{to}} まで（終了日時は含まれません。今月の場合は現在時刻まで）。",
+      "grossCommission": "コミッション総額",
+      "recentPayouts": "最近の支払い · すべてのプログラム",
+      "invalidPeriod": "過去または現在の有効な月を選択してください。",
+      "pendingNotGuaranteed": "請求資格の確認が条件となります",
+      "allPrograms": "アカウント概要 · すべてのプログラム",
+      "selectProgram": "プログラムを選択",
+      "settings": "プログラムの終了",
+      "catalog": "キット & カタログ",
+      "fulfillment": "注文 & 返品",
+      "earnings": "収益 & 明細書",
+      "referrals": "紹介リンク & 成果",
+      "overview": "概要",
+      "sections": "パートナーワークスペース"
     }
   },
   "businessServices": {
@@ -58903,5 +58919,21 @@
     "wallet": "利用可能なウォレット収益",
     "summary": "個別の財務残高",
     "title": "レストランの財務"
+  },
+  "taxReports": {
+    "title": "年次税務サマリー",
+    "description": "アカウントで利用可能な年間の収益と経費のサマリーを確認します。",
+    "backToStatements": "明細書に戻る",
+    "year": "課税年度",
+    "summary": "年次サマリー",
+    "helperEarnings": "ヘルパーの収益",
+    "businessRevenue": "ビジネスの売上",
+    "expenses": "ビジネスの経費",
+    "netIncome": "純所得",
+    "loading": "年次税務サマリーを読み込み中…",
+    "error": "年次税務サマリーを読み込めませんでした。",
+    "formRequired": "現在のサマリーでは、1099-NECが必要になる可能性があります。税務の専門家に確認してください。",
+    "formNotRequired": "現在のサマリーは1099-NECの基準額を下回っています。申告要件については税務の専門家に確認してください。",
+    "disclaimer": "情報提供のみを目的としています。税務上の助言ではありません。"
   }
 }

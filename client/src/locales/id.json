@@ -25474,6 +25474,22 @@
       "noOpenItems": "Tidak ada item terbuka yang diakui.",
       "handoffs": "Penyerahan",
       "retiredLinks": "Tautan dinonaktifkan"
+    },
+    "workspace": {
+      "periodPreview": "Periode UTC: {{from}} hingga {{to}} (akhir tidak termasuk, atau waktu saat ini untuk bulan ini).",
+      "grossCommission": "Komisi kotor",
+      "recentPayouts": "Pembayaran terbaru · semua program",
+      "invalidPeriod": "Pilih bulan lalu atau bulan ini yang valid.",
+      "pendingNotGuaranteed": "Tergantung pada kelayakan klaim",
+      "allPrograms": "Ikhtisar akun · semua program",
+      "selectProgram": "Pilih program",
+      "settings": "Penutupan program",
+      "catalog": "Kit & katalog",
+      "fulfillment": "Pesanan & pengembalian",
+      "earnings": "Penghasilan & pernyataan",
+      "referrals": "Tautan referral & hasil",
+      "overview": "Ikhtisar",
+      "sections": "Ruang kerja mitra"
     }
   },
   "businessServices": {
@@ -58929,5 +58945,21 @@
     "wallet": "Penghasilan dompet yang tersedia",
     "summary": "Saldo keuangan terpisah",
     "title": "Keuangan restoran"
+  },
+  "taxReports": {
+    "title": "Ringkasan pajak tahunan",
+    "description": "Tinjau ringkasan penghasilan dan pengeluaran tahunan yang sudah tersedia untuk akun Anda.",
+    "backToStatements": "Kembali ke Pernyataan",
+    "year": "Tahun pajak",
+    "summary": "Ringkasan tahunan",
+    "helperEarnings": "Penghasilan helper",
+    "businessRevenue": "Pendapatan bisnis",
+    "expenses": "Pengeluaran bisnis",
+    "netIncome": "Pendapatan bersih",
+    "loading": "Memuat ringkasan pajak tahunan…",
+    "error": "Ringkasan pajak tahunan tidak dapat dimuat.",
+    "formRequired": "Ringkasan saat ini menunjukkan bahwa formulir 1099-NEC mungkin diperlukan. Konfirmasikan dengan profesional pajak.",
+    "formNotRequired": "Ringkasan saat ini berada di bawah ambang batas 1099-NEC. Konfirmasikan persyaratan pelaporan dengan profesional pajak.",
+    "disclaimer": "Hanya untuk informasi. Ini bukan nasihat pajak."
   }
 }

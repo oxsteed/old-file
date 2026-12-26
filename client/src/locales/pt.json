@@ -25474,6 +25474,22 @@
       "noOpenItems": "Nenhum item aberto foi reconhecido.",
       "handoffs": "Transferências",
       "retiredLinks": "Links desativados"
+    },
+    "workspace": {
+      "periodPreview": "Período UTC: {{from}} a {{to}} (fim exclusivo, ou horário atual para este mês).",
+      "grossCommission": "Comissão bruta",
+      "recentPayouts": "Pagamentos recentes · todos os programas",
+      "invalidPeriod": "Escolha um mês válido, passado ou atual.",
+      "pendingNotGuaranteed": "Sujeito à elegibilidade de solicitação",
+      "allPrograms": "Visão geral da conta · todos os programas",
+      "selectProgram": "Selecione um programa",
+      "settings": "Encerramento do programa",
+      "catalog": "Kits e catálogo",
+      "fulfillment": "Pedidos e devoluções",
+      "earnings": "Ganhos e extratos",
+      "referrals": "Links de indicação e resultados",
+      "overview": "Visão geral",
+      "sections": "Espaço de trabalho do parceiro"
     }
   },
   "businessServices": {
@@ -58904,5 +58920,21 @@
     "wallet": "Ganhos disponíveis na carteira",
     "summary": "Saldos financeiros separados",
     "title": "Finanças do restaurante"
+  },
+  "taxReports": {
+    "title": "Resumo fiscal anual",
+    "description": "Revise o resumo anual de ganhos e despesas já disponível para sua conta.",
+    "backToStatements": "Voltar aos extratos",
+    "year": "Ano fiscal",
+    "summary": "Resumo anual",
+    "helperEarnings": "Ganhos do prestador",
+    "businessRevenue": "Receita da empresa",
+    "expenses": "Despesas da empresa",
+    "netIncome": "Receita líquida",
+    "loading": "Carregando resumo fiscal anual…",
+    "error": "Não foi possível carregar o resumo fiscal anual.",
+    "formRequired": "O resumo atual indica que um 1099-NEC pode ser necessário. Confirme com um profissional fiscal.",
+    "formNotRequired": "O resumo atual está abaixo do limite do 1099-NEC. Confirme os requisitos de declaração com um profissional fiscal.",
+    "disclaimer": "Apenas para informação. Isto não é orientação fiscal."
   }
 }

@@ -25474,6 +25474,22 @@
       "noOpenItems": "Nessun elemento aperto è stato confermato.",
       "handoffs": "Passaggi",
       "retiredLinks": "Link ritirati"
+    },
+    "workspace": {
+      "periodPreview": "Periodo UTC: da {{from}} a {{to}} (fine esclusa, oppure ora attuale per questo mese).",
+      "grossCommission": "Commissione lorda",
+      "recentPayouts": "Pagamenti recenti · tutti i programmi",
+      "invalidPeriod": "Scegli un mese passato o corrente valido.",
+      "pendingNotGuaranteed": "Soggetto all’idoneità alla richiesta",
+      "allPrograms": "Panoramica account · tutti i programmi",
+      "selectProgram": "Seleziona un programma",
+      "settings": "Chiusura programma",
+      "catalog": "Kit e catalogo",
+      "fulfillment": "Ordini e resi",
+      "earnings": "Guadagni ed estratti conto",
+      "referrals": "Link referral ed esiti",
+      "overview": "Panoramica",
+      "sections": "Area di lavoro partner"
     }
   },
   "businessServices": {
@@ -58904,5 +58920,21 @@
     "wallet": "Guadagni del wallet disponibili",
     "summary": "Saldi finanziari separati",
     "title": "Finanze del ristorante"
+  },
+  "taxReports": {
+    "title": "Riepilogo fiscale annuale",
+    "description": "Consulta il riepilogo annuale di guadagni e spese già disponibile per il tuo account.",
+    "backToStatements": "Torna agli estratti conto",
+    "year": "Anno fiscale",
+    "summary": "Riepilogo annuale",
+    "helperEarnings": "Guadagni del collaboratore",
+    "businessRevenue": "Ricavi dell’attività",
+    "expenses": "Spese dell’attività",
+    "netIncome": "Reddito netto",
+    "loading": "Caricamento del riepilogo fiscale annuale…",
+    "error": "Impossibile caricare il riepilogo fiscale annuale.",
+    "formRequired": "Il riepilogo attuale indica che potrebbe essere richiesto un modulo 1099-NEC. Confermalo con un professionista fiscale.",
+    "formNotRequired": "Il riepilogo attuale è inferiore alla soglia 1099-NEC. Conferma gli obblighi di dichiarazione con un professionista fiscale.",
+    "disclaimer": "Solo a scopo informativo. Non è consulenza fiscale."
   }
 }

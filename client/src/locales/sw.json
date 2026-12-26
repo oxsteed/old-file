@@ -25335,6 +25335,22 @@
       "noOpenItems": "Hakuna vipengee vilivyo wazi vilivyothibitishwa.",
       "handoffs": "Ukabidhi",
       "retiredLinks": "Viungo Vilivyostaafu"
+    },
+    "workspace": {
+      "periodPreview": "Kipindi cha UTC: {{from}} hadi {{to}} (mwisho haujahusishwa, au wakati wa sasa kwa mwezi huu).",
+      "grossCommission": "Kamisheni ghafi",
+      "recentPayouts": "Malipo ya hivi karibuni · mipango yote",
+      "invalidPeriod": "Chagua mwezi halali uliopita au wa sasa.",
+      "pendingNotGuaranteed": "Kulingana na ustahiki wa kudai",
+      "allPrograms": "Muhtasari wa akaunti · mipango yote",
+      "selectProgram": "Chagua mpango",
+      "settings": "Kufunga mpango",
+      "catalog": "Seti & katalogi",
+      "fulfillment": "Maagizo & marejesho",
+      "earnings": "Mapato & taarifa",
+      "referrals": "Viungo vya rufaa & matokeo",
+      "overview": "Muhtasari",
+      "sections": "Eneo la kazi la mshirika"
     }
   },
   "businessServices": {
@@ -58903,5 +58919,21 @@
     "wallet": "Mapato ya pochi yanayopatikana",
     "summary": "Salio tofauti za fedha",
     "title": "Fedha za mgahawa"
+  },
+  "taxReports": {
+    "title": "Muhtasari wa kodi wa mwaka",
+    "description": "Pitia muhtasari wa mapato na matumizi wa mwaka ambao tayari unapatikana kwa akaunti yako.",
+    "backToStatements": "Rudi kwenye Taarifa",
+    "year": "Mwaka wa kodi",
+    "summary": "Muhtasari wa mwaka",
+    "helperEarnings": "Mapato ya msaidizi",
+    "businessRevenue": "Mapato ya biashara",
+    "expenses": "Matumizi ya biashara",
+    "netIncome": "Mapato halisi",
+    "loading": "Inapakia muhtasari wa kodi wa mwaka…",
+    "error": "Muhtasari wa kodi wa mwaka haukuweza kupakiwa.",
+    "formRequired": "Muhtasari wa sasa unaonyesha kuwa 1099-NEC inaweza kuhitajika. Thibitisha na mtaalamu wa kodi.",
+    "formNotRequired": "Muhtasari wa sasa uko chini ya kiwango cha 1099-NEC. Thibitisha mahitaji ya kuwasilisha na mtaalamu wa kodi.",
+    "disclaimer": "Kwa taarifa tu. Hii si ushauri wa kodi."
   }
 }

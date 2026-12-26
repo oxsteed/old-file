@@ -25474,6 +25474,22 @@
       "noOpenItems": "没有确认任何未结事项。",
       "handoffs": "移交",
       "retiredLinks": "已停用链接"
+    },
+    "workspace": {
+      "periodPreview": "UTC 期间：{{from}} 至 {{to}}（不含结束时间，本月则为当前时间）。",
+      "grossCommission": "佣金总额",
+      "recentPayouts": "近期付款 · 所有计划",
+      "invalidPeriod": "请选择有效的过去或当前月份。",
+      "pendingNotGuaranteed": "须符合申领资格",
+      "allPrograms": "账户概览 · 所有计划",
+      "selectProgram": "选择一个计划",
+      "settings": "计划关闭",
+      "catalog": "套装与目录",
+      "fulfillment": "订单与退货",
+      "earnings": "收入与对账单",
+      "referrals": "推荐链接与结果",
+      "overview": "概览",
+      "sections": "合作伙伴工作区"
     }
   },
   "businessServices": {
@@ -58904,5 +58920,21 @@
     "wallet": "可用钱包收入",
     "summary": "独立财务余额",
     "title": "餐厅财务"
+  },
+  "taxReports": {
+    "title": "年度税务摘要",
+    "description": "查看您账户已有的年度收入和支出摘要。",
+    "backToStatements": "返回对账单",
+    "year": "纳税年度",
+    "summary": "年度摘要",
+    "helperEarnings": "帮手收入",
+    "businessRevenue": "企业收入",
+    "expenses": "企业支出",
+    "netIncome": "净收入",
+    "loading": "正在加载年度税务摘要…",
+    "error": "无法加载年度税务摘要。",
+    "formRequired": "当前摘要表明可能需要 1099-NEC。请向税务专业人士确认。",
+    "formNotRequired": "当前摘要低于 1099-NEC 门槛。请向税务专业人士确认申报要求。",
+    "disclaimer": "仅供参考。这不构成税务建议。"
   }
 }

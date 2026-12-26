@@ -25474,6 +25474,22 @@
       "noOpenItems": "Không có mục đang mở nào được xác nhận.",
       "handoffs": "Bàn giao",
       "retiredLinks": "Liên kết đã ngừng sử dụng"
+    },
+    "workspace": {
+      "periodPreview": "Kỳ UTC: {{from}} đến {{to}} (không bao gồm thời điểm kết thúc, hoặc thời gian hiện tại đối với tháng này).",
+      "grossCommission": "Hoa hồng gộp",
+      "recentPayouts": "Các khoản chi trả gần đây · tất cả chương trình",
+      "invalidPeriod": "Hãy chọn một tháng hợp lệ trong quá khứ hoặc tháng hiện tại.",
+      "pendingNotGuaranteed": "Tùy thuộc vào điều kiện đủ để yêu cầu",
+      "allPrograms": "Tổng quan tài khoản · tất cả chương trình",
+      "selectProgram": "Chọn một chương trình",
+      "settings": "Đóng chương trình",
+      "catalog": "Bộ sản phẩm & danh mục",
+      "fulfillment": "Đơn hàng & đổi trả",
+      "earnings": "Thu nhập & sao kê",
+      "referrals": "Liên kết giới thiệu & kết quả",
+      "overview": "Tổng quan",
+      "sections": "Không gian làm việc của đối tác"
     }
   },
   "businessServices": {
@@ -58904,5 +58920,21 @@
     "wallet": "Thu nhập ví khả dụng",
     "summary": "Các số dư tài chính riêng biệt",
     "title": "Tài chính nhà hàng"
+  },
+  "taxReports": {
+    "title": "Tóm tắt thuế hàng năm",
+    "description": "Xem lại tóm tắt thu nhập và chi phí hàng năm đã có sẵn cho tài khoản của bạn.",
+    "backToStatements": "Quay lại Sao kê",
+    "year": "Năm tính thuế",
+    "summary": "Tóm tắt hàng năm",
+    "helperEarnings": "Thu nhập của người hỗ trợ",
+    "businessRevenue": "Doanh thu kinh doanh",
+    "expenses": "Chi phí kinh doanh",
+    "netIncome": "Thu nhập ròng",
+    "loading": "Đang tải tóm tắt thuế hàng năm…",
+    "error": "Không thể tải tóm tắt thuế hàng năm.",
+    "formRequired": "Tóm tắt hiện tại cho thấy có thể cần biểu mẫu 1099-NEC. Hãy xác nhận với chuyên gia thuế.",
+    "formNotRequired": "Tóm tắt hiện tại thấp hơn ngưỡng 1099-NEC. Hãy xác nhận yêu cầu khai thuế với chuyên gia thuế.",
+    "disclaimer": "Chỉ để tham khảo. Đây không phải là tư vấn thuế."
   }
 }

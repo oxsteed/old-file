@@ -25474,6 +25474,22 @@
       "noOpenItems": "Hiçbir açık öğe onaylanmadı.",
       "handoffs": "Devirler",
       "retiredLinks": "Kullanımdan kaldırılan bağlantılar"
+    },
+    "workspace": {
+      "periodPreview": "UTC dönemi: {{from}} - {{to}} (bitiş hariç veya bu ay için geçerli zaman).",
+      "grossCommission": "Brüt komisyon",
+      "recentPayouts": "Son ödemeler · tüm programlar",
+      "invalidPeriod": "Geçerli bir geçmiş veya geçerli ay seçin.",
+      "pendingNotGuaranteed": "Talep uygunluğuna bağlıdır",
+      "allPrograms": "Hesap özeti · tüm programlar",
+      "selectProgram": "Bir program seçin",
+      "settings": "Program kapatma",
+      "catalog": "Kitler ve katalog",
+      "fulfillment": "Siparişler ve iadeler",
+      "earnings": "Kazançlar ve ekstreler",
+      "referrals": "Yönlendirme bağlantıları ve sonuçları",
+      "overview": "Genel bakış",
+      "sections": "İş ortağı çalışma alanı"
     }
   },
   "businessServices": {
@@ -58929,5 +58945,21 @@
     "wallet": "Kullanılabilir cüzdan kazançları",
     "summary": "Ayrı finans bakiyeleri",
     "title": "Restoran finansı"
+  },
+  "taxReports": {
+    "title": "Yıllık vergi özeti",
+    "description": "Hesabınız için zaten kullanılabilir olan yıllık kazanç ve gider özetini inceleyin.",
+    "backToStatements": "Ekstrelere geri dön",
+    "year": "Vergi yılı",
+    "summary": "Yıllık özet",
+    "helperEarnings": "Yardımcı kazançları",
+    "businessRevenue": "İşletme geliri",
+    "expenses": "İşletme giderleri",
+    "netIncome": "Net gelir",
+    "loading": "Yıllık vergi özeti yükleniyor…",
+    "error": "Yıllık vergi özeti yüklenemedi.",
+    "formRequired": "Mevcut özet, bir 1099-NEC gerekebileceğini gösteriyor. Bir vergi uzmanıyla teyit edin.",
+    "formNotRequired": "Mevcut özet, 1099-NEC eşiğinin altında. Beyan gerekliliklerini bir vergi uzmanıyla teyit edin.",
+    "disclaimer": "Yalnızca bilgilendirme amaçlıdır. Bu, vergi tavsiyesi değildir."
   }
 }
