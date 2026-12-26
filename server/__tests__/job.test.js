@@ -233,6 +233,52 @@ describe('POST /api/jobs', () => {
     expect(res.body.location_approx_lat).toBe(30.12);
   });
 
+  test.each([
+    [0, -73.5, 0, -73.5],
+    [51.5, 0, 51.5, 0],
+    [0, 0, 0, 0],
+    ['0', '-73.5', 0, -73.5],
+    ['51.5', '0', 51.5, 0],
+  ])('valid paired coordinates %p/%p keep exact zero and fuzzed public pair', async (lat, lng, expectedLat, expectedLng) => {
+    const calls = mockCreate({ id: 94, title: validBody.title, status: 'published', client_id: 1, location_lat: expectedLat, location_lng: expectedLng, location_point: 'POINT' });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, location_lat: lat, location_lng: lng }));
+    expect(res.status).toBe(201);
+    const insert = calls.find((c) => /INSERT INTO jobs/.test(c.sql));
+    expect(insert.sql).toContain('ST_MakePoint($20::float,$19::float)');
+    expect(insert.params.slice(18, 20)).toEqual([expectedLat, expectedLng]);
+    expect(Number.isFinite(insert.params[20])).toBe(true);
+    expect(Number.isFinite(insert.params[21])).toBe(true);
+    expect(Math.abs(insert.params[20] - expectedLat)).toBeLessThan(0.03);
+    expect(Math.abs(insert.params[21] - expectedLng)).toBeLessThan(0.03);
+    expect(res.body.location_lat).toBeUndefined();
+    expect(res.body.location_lng).toBeUndefined();
+  });
+
+  test.each([{}, { location_lat: null, location_lng: null }, { location_lat: '', location_lng: ' ' }])(
+    'missing paired coordinates %p stay absent without inventing a point or fuzzed location', async (coords) => {
+      const calls = mockCreate({ id: 95, title: validBody.title, status: 'published', client_id: 1 });
+      const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, ...coords }));
+      expect(res.status).toBe(201);
+      const insert = calls.find((c) => /INSERT INTO jobs/.test(c.sql));
+      expect(insert.sql).not.toContain('ST_MakePoint');
+      expect(insert.params.slice(18, 22)).toEqual([null, null, null, null]);
+    }
+  );
+
+  test.each([
+    { location_lat: 0 },
+    { location_lng: 0 },
+    { location_lat: 91, location_lng: 0 },
+    { location_lat: 0, location_lng: 'bad' },
+    { location_lat: false, location_lng: 0 },
+    { location_lat: 0, location_lng: null },
+  ])('invalid or lone coordinates %p fail schema before insert', async (coords) => {
+    mockAuth(MOCK_USER_CUSTOMER, { rows: currentConsentRows() });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, ...coords }));
+    expect(res.status).toBe(422);
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO jobs/.test(sql))).toBe(false);
+  });
+
   test('stores app budget payload with currency and canonical cents', async () => {
     const newJob = {
       id: 45,
@@ -257,6 +303,69 @@ describe('POST /api/jobs', () => {
     expect(insertParams(calls)[32]).toBe('GHS');
     expect(insertParams(calls)[33]).toBe(8500);
     expect(insertParams(calls)[34]).toBe(8500);
+  });
+
+  test.each([
+    ['JPY', { budget: '1234' }, 1234, 1234],
+    ['KWD', { budget: '1.234' }, 1234, 1.234],
+    ['JPY', { budget_type: 'fixed', budget_min_cents: '1234', budget_max_cents: '1234' }, 1234, 1234],
+    ['KWD', { budget_type: 'hourly', budget_min_cents: '1234' }, 1234, 1.234],
+    ['CAD', { budget_type: 'fixed', budget_min_cents: '1234', budget_max: '12.34' }, 1234, 12.34],
+  ])('explicit %s creation stores native minor units and mirrored native major value', async (currency, money, expectedMinor, expectedMajor) => {
+    const calls = mockCreate({ id: 90, title: validBody.title, status: 'published', client_id: 1, currency_code: currency, budget_min_cents: expectedMinor });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, currency_code: currency, ...money }));
+    expect(res.status).toBe(201);
+    const inserted = insertParams(calls);
+    expect(inserted[32]).toBe(currency);
+    expect(inserted[33]).toBe(expectedMinor);
+    expect(inserted[6]).toBe(expectedMajor);
+    if (money.budget_type === 'hourly') expect(inserted[34]).toBeNull();
+    else expect(inserted[34]).toBe(expectedMinor);
+  });
+
+  test.each([
+    [{ currency_code: 'USDxxx', budget: '10' }, 'currency_code'],
+    [{ currency_code: 'ZZZ', budget: '10' }, 'currency_code'],
+    [{ currency_code: 'JPY', budget: '1.5' }, 'budget_min_cents'],
+    [{ currency_code: 'KWD', budget: '1.2345' }, 'budget_min_cents'],
+    [{ currency_code: 'USD', budget: '1e2' }, 'budget_min_cents'],
+    [{ currency_code: 'JPY', budget_type: 'fixed', budget_min_cents: '1e2' }, 'budget_min_cents'],
+    [{ currency_code: 'USD', budget_type: 'fixed', budget_min_cents: 1500, budget_min: '16' }, 'budget_min_cents'],
+    [{ currency_code: 'JPY', budget_type: 'fixed', budget_min_cents: 100000000 }, 'budget_min_cents'],
+  ])('rejects invalid explicit budget %p before upload or insert', async (money, field) => {
+    mockAuth(MOCK_USER_CUSTOMER, { rows: currentConsentRows() });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, ...money }));
+    expect([400, 422]).toContain(res.status);
+    expect(res.body.fields[field]).toBeTruthy();
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO jobs/.test(sql))).toBe(false);
+    expect(storage.uploadFile).not.toHaveBeenCalled();
+  });
+
+  test('omitted currency preserves two-decimal legacy default, rejects ambiguous country-derived JPY budget', async () => {
+    const saved = process.env.FEATURE_PAYMENT_RAILS;
+    try {
+      process.env.FEATURE_PAYMENT_RAILS = 'true';
+      const calls = mockCreate({ id: 91, title: validBody.title, status: 'published', client_id: 1, currency_code: 'CAD' });
+      const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, location_country: 'CA', budget: '12.34' }));
+      expect(res.status).toBe(201);
+      expect(insertParams(calls).slice(32, 35)).toEqual(['CAD', 1234, 1234]);
+      resetMocks();
+      mockAuth(MOCK_USER_CUSTOMER, { rows: currentConsentRows() });
+      const rejected = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, location_country: 'JP', budget: '1234' }));
+      expect(rejected.status).toBe(422);
+      expect(rejected.body.fields.currency_code).toBeTruthy();
+      expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO jobs/.test(sql))).toBe(false);
+    } finally {
+      if (saved === undefined) delete process.env.FEATURE_PAYMENT_RAILS;
+      else process.env.FEATURE_PAYMENT_RAILS = saved;
+    }
+  });
+
+  test('open-to-bids accepts explicit supported non-two-decimal currency without budget', async () => {
+    const calls = mockCreate({ id: 92, title: validBody.title, status: 'published', client_id: 1, currency_code: 'JPY' });
+    const res = await auth(request(buildApp()).post('/api/jobs').send({ ...validBody, budget_type: 'open', currency_code: 'JPY' }));
+    expect(res.status).toBe(201);
+    expect(insertParams(calls).slice(32, 35)).toEqual(['JPY', null, null]);
   });
 
   test('creates job with uploaded media urls from the iOS payload', async () => {

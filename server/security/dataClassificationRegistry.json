@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1678,
-   "columns": 20745,
+   "tables": 1679,
+   "columns": 20752,
    "jsonbColumns": 550,
    "byClass": {
-    "O1": 14820,
+    "O1": 14826,
     "S1": 332,
-    "S3": 4500,
+    "S3": 4501,
     "S2": 1093
    },
    "byProtection": {
-    "plaintext-justified": 14820,
+    "plaintext-justified": 14826,
     "encrypted": 47,
     "plaintext-debt": 5613,
-    "hashed": 262,
+    "hashed": 263,
     "never-stored": 3
    }
   }
@@ -58112,6 +58112,43 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.job_creation_requests": {
+   "client_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "client_request_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "job_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "match_count": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "notify_count": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "request_hash": [
+    "S3",
+    "hashed",
+    "SHA-256 of job-create intent and attachment digests, used only for actor-scoped replay conflict checking; no raw content or bearer secret stored."
    ]
   },
   "public.job_credit_payments": {

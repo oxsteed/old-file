@@ -1,5 +1,5 @@
 "use strict";
-// These stores predate Growth. Account-derived Promote keys retain their existing
+// The site-visit, search and Promote stores predate Growth. Account-derived Promote keys retain their existing
 // seven-day attribution semantics; no export or deletion extends that window.
 // Export sections are capped explicitly: exceeding the cap fails the export
 // instead of silently truncating a subject's archive.
@@ -42,7 +42,21 @@ async function exportData(conn, userId) {
       )
     ).rows,
   );
-  return { site_visits, discover_search_log, promotion_link_events };
+  // Job posting is already exported as account activity and job history.
+  // Include the creation result envelope only; internal replay UUIDs,
+  // intent hashes and attachment/body material are not portability data.
+  const job_creation_requests = capped(
+    "job_creation_requests",
+    (
+      await conn.query(
+        `SELECT job_id,created_at,match_count,notify_count FROM job_creation_requests WHERE client_id=$1 ORDER BY created_at,job_id LIMIT ${EXPORT_ROW_CAP + 1}`,
+        [userId],
+      )
+    ).rows,
+  ).map(({ job_id, created_at, match_count, notify_count }) => ({
+    job_id, created_at, match_count, notify_count,
+  }));
+  return { site_visits, discover_search_log, promotion_link_events, job_creation_requests };
 }
 async function erase(conn, userId) {
   const summary = {};
@@ -53,6 +67,17 @@ async function erase(conn, userId) {
   summary.promotion_link_events = (
     await conn.query(
       `DELETE FROM promotion_link_events WHERE ${ownVisit} OR (event_type='share' AND owner_user_id=$1::uuid)`,
+      [userId],
+    )
+  ).rowCount;
+  // Shared erasure callers are the final self-service delete, executed
+  // erasure, and due/approved hard-deletion or anonymization worker. A
+  // pseudonymized users row is intentionally retained, so the FK cascade
+  // alone cannot erase this non-financial intent digest. No replay is
+  // needed after the actor's irrevocable deletion.
+  summary.job_creation_requests = (
+    await conn.query(
+      'DELETE FROM job_creation_requests WHERE client_id=$1',
       [userId],
     )
   ).rowCount;
