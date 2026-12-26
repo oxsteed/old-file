@@ -1,11 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
 import { collectAdminActionStepup } from '../../lib/adminActionStepup';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
-import { adminDateTime, adminMoney } from '../../lib/formatters';
+import { adminDateTime, adminLocale } from '../../lib/formatters';
+import { reportMinor, reportCount, recordScope, statusTone } from '../../lib/creditPaymentAdminView';
+import '../../../styles/CreditAdminExperience.css';
+import '../../../styles/CreditAdminPaymentPages.css';
 
 // Payment-dispute queue (main-app refund/payment disputes). This is NOT the
 // service-disputes page: that page calls /disputes/admin/all, while this one
@@ -29,7 +32,9 @@ function serverErrorMessage(err, fallback) {
 }
 
 export default function PaymentDisputes() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = adminLocale(i18n.language);
+  const lock = useRef(false);
   const [status, setStatus] = useState('open');
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(null);
@@ -42,25 +47,27 @@ export default function PaymentDisputes() {
   const [notice, setNotice] = useState('');
   const [actionError, setActionError] = useState('');
 
-  const { data, loading, error: loadError, reload } = useAbortableFetch(async (signal) => {
+  const { data, loading: fetching, error: loadError, reload } = useAbortableFetch(async (signal) => {
     const { data: body } = await adminApi.get('/admin/payment-disputes', {
       signal,
       params: { ...(status !== 'all' ? { status } : {}), limit: PAGE_SIZE, offset },
     });
-    return { disputes: body?.disputes || [], total: body?.total || 0 };
+    if (!Array.isArray(body?.disputes)) throw new Error(t('adminMoneyDisputes.loadFailed'));
+    return { disputes: body.disputes, total: reportCount(body.total), scope: `${status}:${offset}` };
   }, [status, offset]);
 
-  const disputes = data?.disputes || [];
-  const total = data?.total || 0;
-  // Domain 7 #20: when the server reports a total, Next is enabled only
-  // while rows remain past this page, so an exact multiple of PAGE_SIZE
-  // no longer strands the operator on an empty page. Without a total
-  // (older server), fall back to the full-page heuristic.
-  const hasMore = total > 0 ? offset + disputes.length < total : disputes.length === PAGE_SIZE;
+  const current = data?.scope === `${status}:${offset}`;
+  const loading = fetching || (!current && !loadError);
+  const disputes = current && !loading && !loadError ? data.disputes : [];
+  const total = current && !loading && !loadError ? data.total : null;
+  const fields = ['id', 'status', 'currency_code', 'requested_refund_cents', 'updated_at'];
+  const currentSelection = selected && disputes.find(row => recordScope(row, fields) === recordScope(selected, fields));
+  const hasMore = total !== null ? offset + disputes.length < total : disputes.length === PAGE_SIZE;
 
-  useEffect(() => { setOffset(0); }, [status]);
-
+  const clearSelection = () => { setSelected(null); setConfirmOpen(false); };
   const startDecide = (dispute) => {
+    if (lock.current || !disputes.includes(dispute)) return;
+    setConfirmOpen(false);
     const allowed = TRANSITIONS[dispute.status] || [];
     setSelected(dispute);
     setDecisionStatus(allowed[0] || '');
@@ -78,7 +85,8 @@ export default function PaymentDisputes() {
     && !refundReference.trim() && !noRefundReason.trim();
 
   const submitDecision = async () => {
-    if (!selected || !decisionStatus || !note.trim()) {
+    if (lock.current) return;
+    if (!currentSelection || !(TRANSITIONS[currentSelection.status] || []).includes(decisionStatus) || !note.trim()) {
       setActionError(t('adminMoneyDisputes.noteRequired'));
       return;
     }
@@ -89,6 +97,7 @@ export default function PaymentDisputes() {
       setActionError(t('adminMoneyDisputes.closureNeedsRefundOrReason'));
       return;
     }
+    lock.current = true;
     setBusyId(selected.id);
     setNotice('');
     setActionError('');
@@ -100,13 +109,14 @@ export default function PaymentDisputes() {
       if (decisionStatus === 'approved' || decisionStatus === 'resolved') {
         stepup = await collectAdminActionStepup(adminApi, '/admin/payment-disputes/stepup-challenges', t, { disputeId: selected.id });
       }
-      await adminApi.post(`/admin/payment-disputes/${selected.id}/decision`, {
+      const { data: body } = await adminApi.post(`/admin/payment-disputes/${selected.id}/decision`, {
         status: decisionStatus,
         note: note.trim(),
         ...(refundReference.trim() ? { refundReference: refundReference.trim() } : {}),
         ...(noRefundReason.trim() ? { noRefundReason: noRefundReason.trim() } : {}),
         ...stepup,
       });
+      if (String(body?.dispute?.id) !== String(selected.id) || body?.dispute?.status !== decisionStatus) throw new Error(t('adminMoneyDisputes.decideFailed'));
       setConfirmOpen(false);
       setSelected(null);
       setNotice(t('adminMoneyDisputes.decidedNotice', { id: selected.id }));
@@ -114,11 +124,13 @@ export default function PaymentDisputes() {
     } catch (err) {
       setActionError(serverErrorMessage(err, t('adminMoneyDisputes.decideFailed')));
     } finally {
+      lock.current = false;
       setBusyId(null);
     }
   };
 
   const openConfirm = () => {
+    if (lock.current || !currentSelection || !(TRANSITIONS[currentSelection.status] || []).includes(decisionStatus)) return;
     if (closingNeedsRefundOrReason) {
       setActionError(t('adminMoneyDisputes.closureNeedsRefundOrReason'));
       return;
@@ -127,28 +139,29 @@ export default function PaymentDisputes() {
   };
 
   return (
-    <div className="p-6">
-      <h1 className="text-fg-white text-xl font-bold mb-1">
+    <div className="credit-admin-experience ca-payment-workspace">
+      <h1 className="ca-heading">
         {t('adminMoneyDisputes.title')}
       </h1>
-      <p className="text-fg-gray-muted text-sm mb-4">
+      <p className="ca-muted">
         {t('adminMoneyDisputes.subtitle')}
       </p>
 
-      <div className="flex gap-2 mb-4 flex-wrap">
+      <div className="ca-tab-bar">
         {STATUSES.map((key) => (
           <button
             key={key}
             type="button"
-            onClick={() => { setStatus(key); setSelected(null); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-solid-orange text-on-solid' : 'bg-surf-slate-800 text-fg-gray hover:bg-surf-slate-700'}`}
+            onClick={() => { if (!lock.current) { setStatus(key); setOffset(0); clearSelection(); } }}
+            aria-pressed={status === key} disabled={busyId !== null}
+            className="ca-secondary"
           >
             {t(`adminMoneyDisputes.status.${key}`)}
           </button>
         ))}
       </div>
 
-      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
+      {loading && <p className="ca-loading" role="status">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminMoneyDisputes.loadFailed'))} onRetry={reload} />
       )}
@@ -163,7 +176,7 @@ export default function PaymentDisputes() {
         </div>
       )}
       {!loading && !loadError && disputes.length === 0 && (
-        <p className="text-fg-gray-muted">{t('adminMoneyDisputes.empty')}</p>
+        <p className="ca-card ca-empty ca-muted">{t('adminMoneyDisputes.empty')}</p>
       )}
 
       {!loading && !loadError && disputes.length > 0 && (
@@ -172,15 +185,15 @@ export default function PaymentDisputes() {
             const allowed = TRANSITIONS[dispute.status] || [];
             const decisions = Array.isArray(dispute.metadata?.decisions) ? dispute.metadata.decisions : [];
             const lastDecision = decisions[decisions.length - 1];
-            const isSelected = selected?.id === dispute.id;
+            const isSelected = currentSelection?.id === dispute.id;
             return (
-              <div key={dispute.id} className="bg-surf-slate-900 border border-line-slate-700 rounded-xl p-4">
-                <div className="flex items-start justify-between gap-4 flex-wrap">
+              <div key={dispute.id} className="ca-card ca-list-card">
+                <div className="ca-record-head">
                   <div>
-                    <p className="text-fg-white font-semibold">
+                    <p className="ca-record-title">
                       {t('adminMoneyDisputes.dispute', { id: dispute.id })}
                       {' · '}
-                      {t(`adminMoneyDisputes.status.${dispute.status}`)}
+                      <span className="ca-badge" data-tone={statusTone(dispute.status)}>{t(`adminMoneyDisputes.status.${dispute.status}`)}</span>
                     </p>
                     <p className="text-fg-gray-muted text-sm mt-1">
                       {dispute.user_name || dispute.user_email || t('adminMoneyDisputes.unknownFiler')}
@@ -194,7 +207,7 @@ export default function PaymentDisputes() {
                       {t('adminMoneyDisputes.reason', { reason: dispute.reason })}
                       {' · '}
                       {t('adminMoneyDisputes.requested', {
-                        amount: adminMoney(Number(dispute.requested_refund_cents || 0) / 100, dispute.currency_code || 'USD'),
+                        amount: reportMinor(dispute.requested_refund_cents, dispute.currency_code, locale),
                       })}
                       {' · '}
                       {t('adminMoneyDisputes.opened', { date: adminDateTime(dispute.opened_at) })}
@@ -214,8 +227,8 @@ export default function PaymentDisputes() {
                   {allowed.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => (isSelected ? setSelected(null) : startDecide(dispute))}
-                      className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid shrink-0"
+                      onClick={() => (isSelected ? clearSelection() : startDecide(dispute))} disabled={busyId !== null}
+                      className="ca-primary"
                     >
                       {isSelected ? t('adminMoneyDisputes.cancelDecision') : t('adminMoneyDisputes.decide')}
                     </button>
@@ -230,7 +243,7 @@ export default function PaymentDisputes() {
                       <select
                         value={decisionStatus}
                         onChange={(event) => setDecisionStatus(event.target.value)}
-                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
+                        className="ca-input mt-1" disabled={busyId !== null}
                       >
                         {allowed.map((next) => (
                           <option key={next} value={next}>{t(`adminMoneyDisputes.status.${next}`)}</option>
@@ -244,7 +257,7 @@ export default function PaymentDisputes() {
                         onChange={(event) => setNote(event.target.value)}
                         placeholder={t('adminMoneyDisputes.notePlaceholder')}
                         rows={3}
-                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
+                        className="ca-input mt-1" disabled={busyId !== null}
                       />
                     </label>
                     <label className="block text-sm text-fg-gray">
@@ -254,7 +267,7 @@ export default function PaymentDisputes() {
                         value={refundReference}
                         onChange={(event) => setRefundReference(event.target.value)}
                         placeholder={t('adminMoneyDisputes.refundReferencePlaceholder')}
-                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
+                        className="ca-input mt-1" disabled={busyId !== null}
                       />
                     </label>
                     <label className="block text-sm text-fg-gray">
@@ -264,7 +277,7 @@ export default function PaymentDisputes() {
                         value={noRefundReason}
                         onChange={(event) => setNoRefundReason(event.target.value)}
                         placeholder={t('adminMoneyDisputes.noRefundReasonPlaceholder')}
-                        className="mt-1 block w-full rounded-lg bg-surf-slate-800 border border-line-slate-700 px-3 py-2 text-fg-white"
+                        className="ca-input mt-1" disabled={busyId !== null}
                       />
                     </label>
                     {closingNeedsRefundOrReason && (
@@ -272,9 +285,9 @@ export default function PaymentDisputes() {
                     )}
                     <button
                       type="button"
-                      disabled={!decisionStatus || !note.trim() || busyId === dispute.id}
+                      disabled={!decisionStatus || !note.trim() || busyId !== null || closingNeedsRefundOrReason}
                       onClick={openConfirm}
-                      className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-solid-orange text-on-solid disabled:opacity-85"
+                      className="ca-primary"
                     >
                       {busyId === dispute.id ? t('adminMoneyDisputes.deciding') : t('adminMoneyDisputes.reviewDecision')}
                     </button>
@@ -290,18 +303,18 @@ export default function PaymentDisputes() {
         <div className="flex items-center gap-3 mt-4">
           <button
             type="button"
-            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-            disabled={offset === 0}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray disabled:opacity-85"
+            onClick={() => { clearSelection(); setOffset(Math.max(0, offset - PAGE_SIZE)); }}
+            disabled={offset === 0 || busyId !== null}
+            className="ca-secondary"
           >
             {t('adminMoneyDisputes.prev')}
           </button>
-          <span className="text-fg-gray-muted text-sm">{t('adminMoneyDisputes.pageInfo', { count: disputes.length, total })}</span>
+          <span className="text-fg-gray-muted text-sm">{t('adminMoneyDisputes.pageInfo', { count: disputes.length, total: total ?? '—' })}</span>
           <button
             type="button"
-            onClick={() => setOffset(offset + PAGE_SIZE)}
-            disabled={!hasMore}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-surf-slate-800 text-fg-gray disabled:opacity-85"
+            onClick={() => { clearSelection(); setOffset(offset + PAGE_SIZE); }}
+            disabled={!hasMore || busyId !== null}
+            className="ca-secondary"
           >
             {t('adminMoneyDisputes.next')}
           </button>
@@ -309,16 +322,17 @@ export default function PaymentDisputes() {
       )}
 
       <ConfirmDialog
-        open={confirmOpen && !!selected}
+        open={confirmOpen && !!currentSelection}
         title={t('adminMoneyDisputes.decideConfirmTitle')}
-        message={selected ? t('adminMoneyDisputes.decideConfirmBody', {
+        message={selected ? <div><p>{t('adminMoneyDisputes.decideConfirmBody', {
           id: selected.id,
           status: decisionStatus ? t(`adminMoneyDisputes.status.${decisionStatus}`) : '',
-          amount: adminMoney(Number(selected.requested_refund_cents || 0) / 100, selected.currency_code || 'USD'),
-        }) : ''}
+          amount: reportMinor(selected.requested_refund_cents, selected.currency_code, locale),
+        })}</p><p>{t('adminMoneyDisputes.noteLabel')}: {note}</p>{refundReference.trim() && <p>{t('adminMoneyDisputes.refundReferenceLabel')}: {refundReference}</p>}{noRefundReason.trim() && <p>{t('adminMoneyDisputes.noRefundReasonLabel')}: {noRefundReason}</p>}</div> : ''}
         confirmLabel={t('adminMoneyDisputes.decide')}
+        confirmDisabled={!currentSelection || closingNeedsRefundOrReason || busyId !== null}
         onConfirm={submitDecision}
-        onClose={() => setConfirmOpen(false)}
+        onClose={() => { if (!lock.current) setConfirmOpen(false); }}
       />
     </div>
   );

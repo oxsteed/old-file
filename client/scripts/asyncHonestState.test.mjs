@@ -888,8 +888,8 @@ test('admin secondary reads: notices, operations, warehouse, credit stations, le
     assert.match(owned.creditAdmin, new RegExp(`markSectionError\\('${section}'\\)`), section);
     assert.match(owned.creditAdmin, new RegExp(`sectionErrors\\.${section}`), section);
   }
-  assert.match(owned.creditAdmin, /disabled=\{!report \|\| sectionErrors\.primary\}/);
-  assert.match(owned.creditAdmin, /disabled=\{sectionErrors\.mystery\}/);
+  assert.match(owned.creditAdmin, /disabled=\{running \|\| !sectionReady\.report \|\| sectionErrors\.report \|\| typeof report\?\.config\?\.enabled!==\x27boolean\x27\}/);
+  assert.match(owned.creditAdmin, /disabled=\{running\|\|!sectionReady\.mystery\|\|sectionErrors\.mystery\|\|!outcomeReady\}/);
   // D-3132 lender oversight: directory, audit, sweep named; empty and
   // all-clear copy suppresses on error; stale snapshot stays.
   for (const section of ['lenders', 'audit', 'sweep', 'primary']) {

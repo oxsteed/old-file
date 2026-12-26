@@ -44197,6 +44197,11 @@
     "unknownActions": "Unknown: {{actions}}"
   },
   "superMoney": {
+    "currencyNotReported": "Currency unavailable; reported smallest-unit amount",
+    "reportingCurrency": "Headline reporting currency: USD. Separate currency records are not combined.",
+    "reportedMinorUnits": "reported smallest-unit amount",
+    "perCurrency": "Reported by currency",
+    "metricUnknown": "Status unavailable",
     "operationalEstimateNote": "The cards below are operational estimates across sources and currencies. They are not governed metrics; use the governed cards above for reported figures.",
     "channelsNotGoverned": "Channel tiles are operational estimates, not governed metrics.",
     "badge": "Super-admin money",
@@ -44266,6 +44271,7 @@
     "trackedCount": "{{count}} tracked"
   },
   "superPayouts": {
+    "chargeStatus": "Charge status",
     "close": "Close",
     "colAmount": "AMOUNT",
     "colHelper": "HELPER",
@@ -46230,6 +46236,9 @@
     "requiresBusinessOnly": "Business Buyers Only"
   },
   "adminConsultingPayments": {
+    "latestRecords": "Showing latest {{count}} records.",
+    "currencyBreakdown": "Additional currency totals",
+    "statCompletedPurchases": "Completed purchases",
     "markPaid": "Mark paid",
     "markPaidMethod": "Method",
     "markPaidReference": "Reference",
@@ -50282,6 +50291,7 @@
     }
   },
   "affiliatePayouts": {
+    "submittedNotice": "Payout request submitted; check the latest status.",
     "title": "Affiliate payouts",
     "subtitle": "Process affiliate payouts. Processing moves funds immediately unless the payout is above the dual-approval threshold, in which case it queues for a second admin.",
     "empty": "No payouts in this state.",
@@ -53267,6 +53277,7 @@
     "confirmReview": "Mark this signal reviewed with the note above?"
   },
   "adminWebhookReceipts": {
+    "invalidRestaurant": "Enter a valid positive restaurant ID.",
     "title": "Webhook receipts",
     "subtitle": "Queued, failed, dead-lettered, or stuck webhook receipts, recovered by replay or manual resolution.",
     "resolveWarning": "Resolve closes a receipt without replaying it. The event is not processed by resolving; use replay when the event still needs to run.",

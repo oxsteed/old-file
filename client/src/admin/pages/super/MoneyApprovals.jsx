@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from 'lucide-react';
 import AuditQueuePager from '../../lib/AuditQueuePager';
 import adminApi from '../../../lib/adminApi';
 import { useAuth } from '../../../hooks/useAuth';
 import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
+import ConfirmDialog from '../../lib/ConfirmDialog';
+import { formatAdminMinor,exactAdminInteger } from '../../lib/creditAdminAmounts';
+import '../../../styles/CreditAdminExperience.css';
 
 /**
  * MoneyApprovals — dual-approval (maker-checker) queue for money movements.
@@ -44,36 +47,19 @@ const NO_AMOUNT_MOVEMENT_TYPES = new Set([
   'restaurant_payout_disconnect',
 ]);
 
-function formatMoney(cents, currency) {
-  const n = Number(cents);
-  if (!Number.isFinite(n)) return '—';
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'USD',
-    }).format(n / 100);
-  } catch {
-    return `${(n / 100).toFixed(2)} ${currency || 'USD'}`;
-  }
+function formatDateTime(value,locale) {
+  if(!value)return '—';const d=new Date(value);
+  return Number.isNaN(d.getTime())?'—':new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(d);
 }
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  try {
-    return new Date(value).toLocaleString(undefined, {
-      year: 'numeric', month: 'short', day: 'numeric',
-      hour: '2-digit', minute: '2-digit',
-    });
-  } catch {
-    return String(value);
-  }
-}
-
-export default function MoneyApprovals() {
-  const { t } = useTranslation();
-  const { user } = useAuth();
+export default function MoneyApprovals(){const {user}=useAuth();return <MoneyApprovalsWorkspace key={JSON.stringify([user?.id,user?.role])} user={user}/>;}
+function MoneyApprovalsWorkspace({user}) {
+  const {t,i18n}=useTranslation();
+  const epoch=useRef(0),live=useRef(true),lock=useRef(false),currentRows=useRef(null);
+  const [actionError,setActionError]=useState(''),[rejectTarget,setRejectTarget]=useState(null);
+  useEffect(()=>{live.current=true;return()=>{live.current=false;epoch.current++;currentRows.current=null;}},[]);
   const [offset, setOffset] = useState(0);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState(null);
   const [approvals, setApprovals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -81,79 +67,57 @@ export default function MoneyApprovals() {
   const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
+    if(!live.current)return;
+    const token=++epoch.current;currentRows.current=null;setLoading(true);setLoadError('');setApprovals([]);setTotal(null);
     try {
       const { data } = await adminApi.get('/admin/money-approvals', { params: { limit: 50, offset } });
-      setApprovals(data?.approvals || []);
-      setTotal(Number(data?.total || 0));
-      if (offset && !data?.approvals?.length) setOffset(Math.max(0, offset - 50));
-    } catch (err) {
-      setLoadError(err.response?.data?.error || err.message || t('adminMoneyApprovals.loadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t, offset]);
-
-  useEffect(() => { load(); }, [load]);
-
-  const handleApprove = async (approval) => {
-    setNotice('');
-    setBusyId(approval.id);
-    try {
-      // The checker re-authenticates at the moment money moves.
-      let challengeId;
-      try {
-        const { data } = await adminApi.post('/admin/stepup-challenges/money-approval', {
-          approvalId: approval.id,
-        });
-        challengeId = data?.challenge?.id;
-      } catch (err) {
+      if(!live.current||token!==epoch.current)return;
+      if(!Array.isArray(data?.approvals))throw Error('Unavailable approvals');
+      const count=data.total==null||String(data.total).trim()===''?null:Number(data.total);
+      setTotal(Number.isSafeInteger(count)&&count>=0?count:null);
+      setApprovals(data.approvals);currentRows.current=data.approvals;
+      if(offset&&!data.approvals.length)setOffset(Math.max(0,offset-50));
+    } catch {if(live.current&&token===epoch.current)setLoadError(t('adminMoneyApprovals.loadFailed'));}
+    finally {if(live.current&&token===epoch.current)setLoading(false);}
+  }, [t,offset]);
+  useEffect(()=>{load();return()=>{epoch.current++;currentRows.current=null;};},[load]);
+  const isOwn=approval=>user?.id!=null&&approval.requestedBy!=null&&String(approval.requestedBy)===String(user.id);
+  const canDecide=approval=>Boolean(user?.id&&approval?.requestedBy&&!isOwn(approval)&&approval.status==='pending'&&currentRows.current?.some(r=>r===approval));
+  const acquire=approval=>{if(lock.current||!canDecide(approval))return false;lock.current=true;setBusyId(approval.id);setNotice('');setActionError('');return true;};
+  const release=()=>{lock.current=false;if(live.current)setBusyId(null);};
+  const handleApprove=async approval=>{
+    if(!acquire(approval))return;
+    const token=epoch.current;
+    try{
+      const {data}=await adminApi.post('/admin/stepup-challenges/money-approval',{approvalId:approval.id});
+      const challenge=data?.challenge;
+      if(!live.current||token!==epoch.current||!canDecide(approval))return;
+      if(!challenge?.id||challenge.actionType!=='money_movement_approve'||challenge.subjectType!=='money_movement_approval'||String(challenge.subjectId)!==String(approval.id)
+        ||exactAdminInteger(approval.amountCents)===null||exactAdminInteger(approval.amountCents)<=0n||exactAdminInteger(challenge.amountCents)!==exactAdminInteger(approval.amountCents)||challenge.currencyCode!==approval.currencyCode){
         throw new Error(t('adminMoneyApprovals.stepupFailed'));
       }
-      if (!challengeId) throw new Error(t('adminMoneyApprovals.stepupFailed'));
-      const code = await requestStepUpCode({ body: t('adminMoneyApprovals.stepupPrompt') });
-      if (!code || !code.trim()) throw new Error(t('adminMoneyApprovals.stepupRequired'));
-      await adminApi.post(`/admin/money-approvals/${approval.id}/approve`, {
-        stepupChallengeId: challengeId,
-        stepupCode: code.trim(),
-      });
-      setNotice(t('adminMoneyApprovals.approved'));
-      await load();
-    } catch (err) {
-      setLoadError(err.response?.data?.error || err.message || t('adminMoneyApprovals.approveFailed'));
-    } finally {
-      setBusyId(null);
-    }
+      const code=await requestStepUpCode({body:t('adminMoneyApprovals.stepupPrompt')});
+      if(!live.current||token!==epoch.current||!canDecide(approval))return;
+      if(!code||!code.trim())throw new Error(t('adminMoneyApprovals.stepupRequired'));
+      await adminApi.post(`/admin/money-approvals/${approval.id}/approve`,{stepupChallengeId:challenge.id,stepupCode:code.trim()});
+      if(live.current){setNotice(t('adminMoneyApprovals.approved'));await load();}
+    }catch(err){if(live.current){setActionError([t('adminMoneyApprovals.stepupFailed'),t('adminMoneyApprovals.stepupRequired')].includes(err.message)?err.message:t('adminMoneyApprovals.approveFailed'));await load();}}
+    finally{release();}
   };
-
-  const handleReject = async (approval) => {
-    setNotice('');
-    const reason = window.prompt(t('adminMoneyApprovals.rejectReasonPrompt'));
-    if (reason === null) return;
-    if (!reason.trim()) {
-      setLoadError(t('adminMoneyApprovals.rejectReasonRequired'));
-      return;
-    }
-    setBusyId(approval.id);
-    try {
-      await adminApi.post(`/admin/money-approvals/${approval.id}/reject`, { reason: reason.trim() });
-      setNotice(t('adminMoneyApprovals.rejected'));
-      await load();
-    } catch (err) {
-      setLoadError(err.response?.data?.error || err.message || t('adminMoneyApprovals.rejectFailed'));
-    } finally {
-      setBusyId(null);
-    }
+  const handleReject=async reason=>{
+    const approval=rejectTarget;
+    if(!approval||!reason?.trim()||!acquire(approval))throw Error(t('adminMoneyApprovals.rejectReasonRequired'));
+    try{
+      await adminApi.post(`/admin/money-approvals/${approval.id}/reject`,{reason:reason.trim()});
+      if(live.current){setNotice(t('adminMoneyApprovals.rejected'));setRejectTarget(null);await load();}
+    }catch {if(live.current){setActionError(t('adminMoneyApprovals.rejectFailed'));await load();}throw Error(t('adminMoneyApprovals.rejectFailed'));}
+    finally{release();}
   };
-
-  const isOwn = (approval) => user?.id && String(approval.requestedBy) === String(user.id);
-
   return (
-    <div className="p-8 max-w-6xl">
+    <div className="credit-admin-experience p-4 sm:p-8 max-w-6xl ca-money-approvals">
       <div className="flex items-start justify-between mb-2">
         <div>
-          <h1 className="text-2xl font-bold text-fg-white flex items-center gap-2">
+          <h1 className="ca-heading flex items-center gap-2">
             <ShieldCheck className="text-fg-emerald-muted" size={24} />
             {t('adminMoneyApprovals.title')}
           </h1>
@@ -161,8 +125,8 @@ export default function MoneyApprovals() {
         </div>
         <button
           onClick={load}
-          disabled={loading}
-          className="flex items-center gap-2 rounded border border-line-gray-600 px-3 py-2 text-sm text-fg-gray hover:bg-surf-gray-700 disabled:opacity-85"
+          disabled={loading||busyId!==null||!!rejectTarget}
+          className="ca-secondary"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
           {t('adminMoneyApprovals.refresh')}
@@ -170,57 +134,57 @@ export default function MoneyApprovals() {
       </div>
 
       {notice && (
-        <div className="mb-4 flex items-center gap-2 rounded border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">
+        <div className="ca-success mb-4" role="status">
           <CheckCircle2 size={16} /> {notice}
         </div>
       )}
-      {loadError && (
-        <div className="mb-4 flex items-center gap-2 rounded border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
-          <AlertTriangle size={16} /> {loadError}
+      {(loadError||actionError) && (
+        <div className="ca-error mb-4" role="alert">
+          <AlertTriangle size={16} /> {loadError||actionError}
         </div>
       )}
 
       {loading ? (
-        <p className="text-fg-gray-muted py-8 text-center">{t('adminMoneyApprovals.loading')}</p>
-      ) : approvals.length === 0 ? (
-        <div className="rounded border border-line-gray-700 bg-surf-gray-800/50 px-6 py-10 text-center text-fg-gray-muted">
+        <p className="ca-loading" role="status">{t('adminMoneyApprovals.loading')}</p>
+      ) : loadError ? null : approvals.length === 0 ? (
+        <div className="ca-card ca-muted text-center">
           {t('adminMoneyApprovals.empty')}
         </div>
       ) : (
-        <div className="overflow-x-auto rounded border border-line-gray-700">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-surf-gray-800/80 text-left text-fg-gray">
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.type')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.subject')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.reason')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.reference')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.amount')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.requestedBy')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.requestedAt')}</th>
-                <th className="px-4 py-3 font-medium">{t('adminMoneyApprovals.actions')}</th>
+        <div className="ca-table-wrap ca-table-mobile">
+          <table className="ca-table" role="table">
+            <thead role="rowgroup">
+              <tr role="row" className="bg-surf-gray-800/80 text-left text-fg-gray">
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.type')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.subject')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.reason')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.reference')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.amount')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.requestedBy')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.requestedAt')}</th>
+                <th scope="col" role="columnheader" className="px-4 py-3 font-medium">{t('adminMoneyApprovals.actions')}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {approvals.map((approval) => {
                 const own = isOwn(approval);
-                const busy = busyId === approval.id;
+                const busy = busyId!==null;
                 return (
-                  <tr key={approval.id} className="border-t border-line-gray-700/86 text-fg-gray-strong">
-                    <td className="px-4 py-3">
+                  <tr role="row" key={approval.id} className="border-t border-line-gray-700/86 text-fg-gray-strong">
+                    <td role="cell" data-label={t('adminMoneyApprovals.type')} className="px-4 py-3">
                       {MOVEMENT_TYPE_LABELS[approval.movementType]
                         ? t(MOVEMENT_TYPE_LABELS[approval.movementType])
                         : approval.movementType}
                     </td>
-                    <td className="px-4 py-3 text-sm">{approval.resolvedSubject || t('adminMoneyApprovals.subjectUnknown')}{approval.subjectStatus ? ` (${approval.subjectStatus})` : ''}</td>
-                    <td className="px-4 py-3 text-sm text-fg-gray">{approval.movementReason || '—'}</td>
-                    <td className="px-4 py-3 font-mono text-xs">{approval.referenceKey}</td>
-                    <td className="px-4 py-3 font-semibold text-fg-white">
+                    <td role="cell" data-label={t('adminMoneyApprovals.subject')} className="px-4 py-3 text-sm">{approval.resolvedSubject || t('adminMoneyApprovals.subjectUnknown')}{approval.subjectStatus ? ` (${approval.subjectStatus})` : ''}</td>
+                    <td role="cell" data-label={t('adminMoneyApprovals.reason')} className="px-4 py-3 text-sm text-fg-gray">{approval.movementReason || '—'}</td>
+                    <td role="cell" data-label={t('adminMoneyApprovals.reference')} className="px-4 py-3 font-mono text-xs">{approval.referenceKey}</td>
+                    <td role="cell" data-label={t('adminMoneyApprovals.amount')} className="px-4 py-3 font-semibold text-fg-white">
                       {NO_AMOUNT_MOVEMENT_TYPES.has(approval.movementType)
                         ? '—'
-                        : formatMoney(approval.amountCents, approval.currencyCode)}
+                        : formatAdminMinor(approval.amountCents,approval.currencyCode,i18n.language)}
                     </td>
-                    <td className="px-4 py-3">
+                    <td role="cell" data-label={t('adminMoneyApprovals.requestedBy')} className="px-4 py-3">
                       <span className="font-mono text-xs">{approval.requestedBy}</span>
                       {own && (
                         <span className="ml-2 rounded bg-amber-500/20 px-2 py-0.5 text-xs text-fg-amber">
@@ -228,21 +192,21 @@ export default function MoneyApprovals() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-fg-gray-muted">{formatDateTime(approval.requestedAt)}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
+                    <td role="cell" data-label={t('adminMoneyApprovals.requestedAt')} className="px-4 py-3 text-fg-gray-muted">{formatDateTime(approval.requestedAt,i18n.language)}</td>
+                    <td role="cell" className="px-4 py-3" data-action-cell="true">
+                      <div className="ca-actions">
                         <button
                           onClick={() => handleApprove(approval)}
-                          disabled={busy || own}
+                          disabled={busy||!canDecide(approval)}
                           title={own ? t('adminMoneyApprovals.cannotApproveOwn') : undefined}
-                          className="flex items-center gap-1 rounded bg-solid-emerald px-3 py-1.5 text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85"
+                          className="ca-primary"
                         >
                           <CheckCircle2 size={14} /> {t('adminMoneyApprovals.approve')}
                         </button>
                         <button
-                          onClick={() => handleReject(approval)}
-                          disabled={busy}
-                          className="flex items-center gap-1 rounded border border-line-red-500/85 px-3 py-1.5 text-fg-red hover:bg-red-500/10 disabled:opacity-85"
+                          onClick={() => setRejectTarget(approval)}
+                          disabled={busy||!canDecide(approval)}
+                          className="ca-danger"
                         >
                           <XCircle size={14} /> {t('adminMoneyApprovals.reject')}
                         </button>
@@ -256,7 +220,8 @@ export default function MoneyApprovals() {
         </div>
       )}
       <p className="mt-4 text-xs text-fg-gray-muted">{t('adminMoneyApprovals.thresholdNote')}</p>
-      <AuditQueuePager offset={offset} limit={50} total={total} busy={loading || !!busyId} onChange={setOffset} />
+      <AuditQueuePager offset={offset} limit={50} total={total??0} busy={loading||!!busyId||!!rejectTarget||total==null||!!loadError} onChange={(next)=>{currentRows.current=null;epoch.current++;setLoading(true);setOffset(next);}} />
+      <ConfirmDialog open={!!rejectTarget} title={t('adminMoneyApprovals.reject')} message={rejectTarget?.resolvedSubject||rejectTarget?.referenceKey||''} confirmLabel={t('adminMoneyApprovals.reject')} requireReason reasonLabel={t('adminMoneyApprovals.rejectReasonPrompt')} danger onConfirm={handleReject} onClose={()=>{if(!lock.current)setRejectTarget(null);}}/>
     </div>
   );
 }
