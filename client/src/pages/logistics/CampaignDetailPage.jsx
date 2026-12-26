@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback,useEffect,useRef,useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -6,6 +6,10 @@ import { getCampaign, joinCampaign, checkLaneAccess, submitCampaignForReview, wi
 import PageShell from '../../components/PageShell';
 import PageMeta from '../../components/PageMeta';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
+import { campaignNumber,campaignUsd,campaignPercent,campaignDepositRate,campaignProgress,campaignDate } from '../../components/logistics/campaignPresentation';
+import SectionLoadError from '../../components/SectionLoadError';
+import '../../styles/LogisticsExperience.css';
+import '../../styles/logistics/CampaignExperience.css';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
 import { APPROVAL_BLOCKER_KEYS, APPROVAL_DECISION_KEYS, REVIEW_OPS_LOGISTICS_ROLES } from '../../components/logistics/approvalLabels';
 import toast from 'react-hot-toast';
@@ -20,14 +24,23 @@ import '../../styles/logistics/LogisticsWorkspaces.css';
  * unit economics, and the join form use token-based classes and pills.
  */
 export default function CampaignDetailPage() {
+  const {id}=useParams(); const {user}=useAuth();
+  return <CampaignDetailRecord key={`${user?.id||'guest'}:${id}`}/>;
+}
+function CampaignDetailRecord() {
   const { id }       = useParams();
-  const { t }        = useTranslation();
+  const { t,i18n }        = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const { user }     = useAuth();
   const navigate     = useNavigate();
 
   const [campaign, setCampaign]     = useState(null);
   const [loading, setLoading]       = useState(true);
+  const fetchSequence=useRef(0);
+  const [loadError,setLoadError]=useState(false);
+  const [laneState,setLaneState]=useState(null);
+  const [laneRetry,setLaneRetry]=useState(0);
+  const [joinError,setJoinError]=useState('');
   const [laneAccess, setLaneAccess] = useState(null);
   const [joining, setJoining]       = useState(false);
   const [showJoinForm, setShowJoinForm] = useState(false);
@@ -39,55 +52,70 @@ export default function CampaignDetailPage() {
   const [reviewReason, setReviewReason] = useState('');
   const [reviewError, setReviewError] = useState(null);
 
-  const reload = () => getCampaign(id).then((r) => setCampaign(r.data));
-
-  const load = () => {
-    setLoading(true);
-    getCampaign(id)
-      .then((r) => setCampaign(r.data))
-      .catch(() => toast.error(tx('logistics.campaignDetail.loadError', 'Failed to load campaign')))
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => { load(); }, [id]);
-
-  useEffect(() => {
-    if (!campaign?.lane_id || !user) {
-      setLaneAccess(null);
-      return;
-    }
-    checkLaneAccess(campaign.lane_id, {
-      role: user.role,
-      country: joinData.destination_country || user.country_code || campaign.destination_country,
-      business_verified: String(Boolean(user.business_verified || user.is_business_verified)),
-    }).then((res) => setLaneAccess(res.data || null)).catch(() => setLaneAccess(null));
-  }, [campaign?.lane_id, joinData.destination_country, user]);
-
+  const load=useCallback(async()=>{
+    const sequence=++fetchSequence.current;
+    setLoading(true);setLoadError(false);
+    try{
+      const r=await getCampaign(id);
+      if(sequence!==fetchSequence.current)return;
+      if(r?.data && String(r.data.id)!==String(id))throw new Error('Wrong campaign scope');
+      setCampaign(r?.data||null);
+    }catch(err){
+      if(sequence!==fetchSequence.current)return;
+      setCampaign(null);setLoadError(err?.response?.status!==404);
+    }finally{if(sequence===fetchSequence.current)setLoading(false);}
+  },[id]);
+  const reload=load;
+  useEffect(()=>{load();return()=>{fetchSequence.current++;};},[load]);
+  const laneCountry=String(joinData.destination_country||user?.country_code||user?.country||campaign?.destination_country||'').trim().toUpperCase();
+  const laneRole=user?.logistics_role||user?.role;
+  const verified=String(Boolean(user?.business_verified||user?.is_business_verified));
+  const laneScope=JSON.stringify([id,user?.id,campaign?.lane_id,laneCountry,laneRole,verified]);
+  const countryInvalid=!!joinData.destination_country&&!/^[A-Z]{2}$/.test(joinData.destination_country);
+  useEffect(()=>{
+    if(!campaign?.lane_id||!user?.id||countryInvalid){setLaneAccess(null);setLaneState(null);return;}
+    let cancelled=false;
+    setLaneAccess(null);setLaneState({scope:laneScope,status:'loading'});
+    checkLaneAccess(campaign.lane_id,{role:laneRole,country:laneCountry,business_verified:verified})
+      .then(res=>{
+        if(cancelled)return;
+        if(typeof res?.data?.allowed!=='boolean'){setLaneState({scope:laneScope,status:'error'});return;}
+        setLaneAccess(res.data);setLaneState({scope:laneScope,status:'ready'});
+      }).catch(()=>{if(!cancelled)setLaneState({scope:laneScope,status:'error'});});
+    return()=>{cancelled=true;};
+  },[laneScope,laneRetry,countryInvalid]);
+  const laneReady=laneState?.scope===laneScope&&laneState.status==='ready';
+  const laneFailed=!!user&&(!campaign?.lane_id||(laneState?.scope===laneScope&&laneState.status==='error'));
+  const laneAllowed=laneReady&&laneAccess?.allowed===true;
+  const qty=Number(joinData.committed_qty);
+  const qtyValid=Number.isSafeInteger(qty)&&qty>=1;
   const handleJoin = async () => {
     if (!user) { navigate('/login'); return; }
-    setJoining(true);
+    if(!canConfirmJoin)return;
+    setJoining(true);setJoinError('');
     try {
-      await joinCampaign(id, joinData);
+      await joinCampaign(id, {...joinData,committed_qty:qty});
       toast.success(tx('logistics.campaigns.joinSuccess', "You've joined the campaign!"));
-      const r = await getCampaign(id);
-      setCampaign(r.data);
+      await reload();
       setShowJoinForm(false);
     } catch (err) {
-      const msg = err.response?.data?.message || err.message;
-      toast.error(msg);
+      const msg=t('logisticsCampaignRedesign.joinFailed');
+      setJoinError(msg);toast.error(msg);
     } finally {
       setJoining(false);
     }
   };
 
   const myParticipation = campaign?.my_participation || null;
-  const moqPct = campaign ? Math.min(
-    Math.round((campaign.current_committed_qty / campaign.target_moq) * 100), 100
-  ) : 0;
-  const canJoin = campaign && ['open', 'pledging'].includes(campaign.status) && !myParticipation && laneAccess?.allowed !== false;
+  const moqPct=campaignProgress(campaign);
+  const canJoin=campaign&&campaign.approval_state==='approved'&&['open','pledging'].includes(campaign.status)&&!myParticipation;
+  const canConfirmJoin=canJoin&&!joining&&qtyValid&&!countryInvalid&&(!user||laneAllowed);
+  const depositRate=campaignDepositRate(campaign?.deposit_pct);
+  const landed=campaignNumber(campaign?.unit_landed_cost_usd);
+  const deposit=landed!==null&&depositRate!==null?landed*depositRate:null;
 
   // Phase 2 approval lifecycle (approval state is separate from fulfillment status)
-  const approvalState = campaign?.approval_state || 'draft';
+  const approvalState = campaign?.approval_state || 'unknown';
   const isOwner = Boolean(user && campaign && String(campaign.organizer_user_id) === String(user.id));
   const isOpsReviewer = Boolean(user && !isOwner && (
     ['admin', 'super_admin'].includes(user.role) ||
@@ -176,6 +204,7 @@ export default function CampaignDetailPage() {
         </div>
       );
     }
+    if(loadError){return <SectionLoadError onRetry={load}/>;}
     if (!campaign) {
       return (
         <div className="lx-empty" role="alert">
@@ -191,8 +220,8 @@ export default function CampaignDetailPage() {
       [tx('logistics.campaignDetail.economics.markup', 'OxSteed Markup'), campaign.unit_markup_usd],
       [tx('logistics.campaignDetail.economics.fees', 'Fees'), campaign.unit_fees_usd],
       [tx('logistics.campaignDetail.economics.landedCost', 'Landed Cost / unit'), campaign.unit_landed_cost_usd, true],
-      [tx('logistics.campaignDetail.economics.deposit', 'Deposit (30%)'), campaign.unit_landed_cost_usd ? (parseFloat(campaign.unit_landed_cost_usd) * parseFloat(campaign.deposit_pct || 0.3)).toFixed(4) : null],
-    ].filter(([, val]) => val);
+      [t('logisticsCampaignRedesign.depositRate',{rate:campaignPercent(depositRate,i18n.language)}), deposit],
+    ].filter(([,val],index)=>index>=4 || campaignNumber(val)!==null);
 
     const timeline = [
       [tx('logistics.campaignDetail.timeline.openDate', 'Open Date'), campaign.open_date],
@@ -210,7 +239,7 @@ export default function CampaignDetailPage() {
               <p className="lx-detail-kicker">
                 {campaign.origin_country} → {campaign.destination_country} · {campaign.lane_name}
               </p>
-              <h2 className="lx-detail-title" style={{ fontSize: 'var(--text-2xl)' }}>{campaign.title}</h2>
+              <h1 className="lx-detail-title logistics-heading">{campaign.title}</h1>
               <div className="lx-btn-row" style={{ marginBlock: 'var(--space-2)' }}>
                 <LogisticsStatusPill status={campaign.status} />
                 {/* Approval state stays separate from the fulfillment status */}
@@ -235,12 +264,12 @@ export default function CampaignDetailPage() {
           {/* MOQ progress */}
           <div className="lx-mt-6">
             <div className="lx-kv-row lx-t-small lx-t-bold lx-mb-4">
-              <span>{tx('logistics.campaignDetail.moq.units', '{{committed}} / {{target}} units committed', { committed: campaign.current_committed_qty || 0, target: campaign.target_moq })}</span>
-              <span className="lx-kv-total">{moqPct}%</span>
+              <span>{tx('logistics.campaignDetail.moq.units', '{{committed}} / {{target}} units committed', { committed: campaign.current_committed_qty ?? '—', target: campaign.target_moq ?? '—' })}</span>
+              <span className="lx-kv-total">{moqPct===null?'—':moqPct+'%'}</span>
             </div>
-            <div className="lx-progress-wrap" role="img" aria-label={tx('logistics.campaignDetail.moq.progressLabel', 'MOQ progress: {{pct}} percent', { pct: moqPct })}>
+            {moqPct!==null&&<div className="lx-progress-wrap" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={moqPct} aria-label={tx('logistics.campaignDetail.moq.progressLabel', 'MOQ progress: {{pct}} percent', { pct: moqPct })}>
               <div className="lx-progress-bar" style={{ width: `${moqPct}%` }} />
-            </div>
+            </div>}
             {moqPct >= 100 && (
               <div className="lx-t-small lx-t-bold lx-mt-6" style={{ color: 'var(--color-success)' }}>
                 ✓ {tx('logistics.campaigns.moqReached', 'MOQ Reached!')}
@@ -248,14 +277,15 @@ export default function CampaignDetailPage() {
             )}
           </div>
 
-          {(campaign.requires_business_verification || campaign.requires_manual_approval || campaign.requires_reseller_approval || laneAccess?.allowed === false) && (
+          {canJoin&&user&&laneFailed&&<SectionLoadError compact onRetry={()=>setLaneRetry(n=>n+1)}/>}
+          {(campaign.requires_business_verification || campaign.requires_manual_approval || campaign.requires_reseller_approval || (laneReady && laneAccess?.allowed === false)) && (
             <div className="lx-callout lx-mt-6">
               <strong>{tx('logistics.campaignDetail.laneGating.title', 'Lane gating')}</strong>
               <div className="lx-callout-row">
                 {campaign.requires_business_verification && <div style={{ color: 'var(--color-warning)' }}>{tx('logistics.campaignDetail.laneGating.businessVerification', 'Verified business context is required for this campaign lane.')}</div>}
                 {campaign.requires_reseller_approval && <div style={{ color: 'var(--color-info)' }}>{tx('logistics.campaignDetail.laneGating.resellerApproval', 'Reseller/distributor approval is required for resale participation on this lane.')}</div>}
                 {(campaign.requires_manual_approval || laneAccess?.requiresManualApproval) && <div style={{ color: 'var(--color-error)' }}>{tx('logistics.campaignDetail.laneGating.manualApproval', 'Manual compliance approval is required before the campaign can move through all downstream logistics steps.')}</div>}
-                {laneAccess?.allowed === false && <div style={{ color: 'var(--color-error)', fontWeight: 700 }}>{tx('logistics.campaignDetail.laneGating.blocked', 'Your current role or destination context is blocked for this lane: {{reason}}', { reason: laneAccess.reason })}</div>}
+                {laneReady && laneAccess?.allowed === false && <div style={{ color: 'var(--color-error)', fontWeight: 700 }}>{tx('logistics.campaignDetail.laneGating.blocked', 'Your current role or destination context is blocked for this lane: {{reason}}', { reason: laneAccess.reason })}</div>}
               </div>
             </div>
           )}
@@ -324,7 +354,7 @@ export default function CampaignDetailPage() {
             )}
 
             {/* Operations: approve, request revisions, or reject */}
-            {isOpsReviewer && approvalState === 'pending_review' && (
+            {isOpsReviewer && approvalState === 'pending_review' && availableActions.some(action=>['approve_campaign','request_revisions','reject_campaign'].includes(action)) && (
               <div className="lx-mt-6">
                 <div className="lx-form-group">
                   <label className="lx-label" htmlFor="lx-review-reason">{tx('logistics.campaigns.approval.reasonLabel', 'Review note')}</label>
@@ -338,15 +368,15 @@ export default function CampaignDetailPage() {
                   </div>
                 )}
                 <div className="lx-btn-row">
-                  <button type="button" className="lx-btn-primary" onClick={() => handleReview('approve')} disabled={reviewing} data-track="ui.6a7fa3bbd0.4">
+                  <button type="button" className="lx-btn-primary" onClick={() => handleReview('approve')} disabled={reviewing||!availableActions.includes('approve_campaign')} data-track="ui.6a7fa3bbd0.4">
                     {reviewing
                       ? tx('logistics.campaigns.approval.reviewing', 'Reviewing…')
                       : tx('logistics.campaigns.approval.approve', 'Approve and publish')}
                   </button>
-                  <button type="button" className="lx-btn-secondary" onClick={() => handleReview('request_changes')} disabled={reviewing} data-track="ui.6a7fa3bbd0.5">
+                  <button type="button" className="lx-btn-secondary" onClick={() => handleReview('request_changes')} disabled={reviewing||!availableActions.includes('request_revisions')} data-track="ui.6a7fa3bbd0.5">
                     {tx('logistics.campaigns.approval.requestRevisions', 'Request revisions')}
                   </button>
-                  <button type="button" className="lx-btn-secondary" style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }} onClick={() => handleReview('reject')} disabled={reviewing} data-track="ui.6a7fa3bbd0.6">
+                  <button type="button" className="lx-btn-secondary" style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }} onClick={() => handleReview('reject')} disabled={reviewing||!availableActions.includes('reject_campaign')} data-track="ui.6a7fa3bbd0.6">
                     {tx('logistics.campaigns.approval.reject', 'Reject')}
                   </button>
                 </div>
@@ -389,7 +419,7 @@ export default function CampaignDetailPage() {
                 <div key={label} className="lx-kv-row">
                   <span className="lx-kv-label">{label}</span>
                   <span className={highlight ? 'lx-kv-value lx-kv-total' : 'lx-kv-value'}>
-                    ${parseFloat(val).toFixed(2)}
+                    <bdi>{campaignUsd(val,i18n.language)}</bdi>
                   </span>
                 </div>
               ))}
@@ -403,7 +433,7 @@ export default function CampaignDetailPage() {
               {timeline.map(([label, val]) => (
                 <div key={label} className="lx-kv-row">
                   <span className="lx-kv-label">{label}</span>
-                  <span className="lx-kv-value">{new Date(val).toLocaleDateString()}</span>
+                  <span className="lx-kv-value">{campaignDate(val,i18n.language)}</span>
                 </div>
               ))}
               <div className="lx-kv-row">
@@ -415,7 +445,7 @@ export default function CampaignDetailPage() {
         </div>
 
         {/* Join form */}
-        {showJoinForm && (
+        {showJoinForm && canJoin && (
           <div className="lx-card lx-login-accent lx-mb-6">
             <h3 className="lx-card-title lx-mb-4">{tx('logistics.campaignDetail.join.title', 'Join This Campaign')}</h3>
             <div className="lx-form-grid-2">
@@ -423,12 +453,12 @@ export default function CampaignDetailPage() {
                 <label className="lx-label" htmlFor="lx-join-qty">{tx('logistics.campaignDetail.join.committedQty', 'Quantity to commit')}</label>
                 <input id="lx-join-qty" type="number" min="1" className="lx-input"
                   value={joinData.committed_qty}
-                  onChange={(e) => setJoinData((d) => ({ ...d, committed_qty: parseInt(e.target.value) || 1 }))}
+                  onChange={(e) => setJoinData((d) => ({ ...d, committed_qty: e.target.value }))}
                 />
-                {campaign.unit_landed_cost_usd && (
-                  <div className="lx-t-xs lx-t-bold lx-mt-6" style={{ color: 'var(--color-primary)' }}>
-                    {tx('logistics.campaignDetail.join.subtotal', 'Subtotal')}: ${(joinData.committed_qty * parseFloat(campaign.unit_landed_cost_usd)).toFixed(2)}
-                    {' '}· {tx('logistics.campaignDetail.join.deposit', 'Deposit')}: ${(joinData.committed_qty * parseFloat(campaign.unit_landed_cost_usd) * parseFloat(campaign.deposit_pct || 0.3)).toFixed(2)}
+                {qtyValid&&landed!==null&&(
+                  <div className="lx-t-small lx-t-bold lx-mt-6">
+                    {tx('logistics.campaignDetail.join.subtotal','Subtotal')}: <bdi>{campaignUsd(qty*landed,i18n.language)}</bdi>
+                    {' · '}{tx('logistics.campaignDetail.join.deposit','Deposit')}: <bdi>{campaignUsd(deposit===null?null:qty*deposit,i18n.language)}</bdi>
                   </div>
                 )}
               </div>
@@ -444,7 +474,7 @@ export default function CampaignDetailPage() {
               <div className="lx-form-group lx-form-group--full">
                 <label className="lx-label" htmlFor="lx-join-country">{tx('logistics.campaignDetail.join.destCountry', 'Destination country')}</label>
                 <input id="lx-join-country" className="lx-input" maxLength={2} value={joinData.destination_country || ''}
-                  onChange={(e) => setJoinData((d) => ({ ...d, destination_country: e.target.value.toUpperCase() }))} placeholder={campaign.destination_country || tx('logistics.campaignDetail.join.countryCode', 'Country code')} />
+                  onChange={(e) => setJoinData((d) => ({ ...d, destination_country: e.target.value.toUpperCase() }))} aria-invalid={countryInvalid} placeholder={campaign.destination_country || tx('logistics.campaignDetail.join.countryCode', 'Country code')} />
               </div>
             </div>
             {campaign.cancellation_policy && (
@@ -452,8 +482,13 @@ export default function CampaignDetailPage() {
                 <strong>{tx('logistics.campaignDetail.join.cancellationPolicy', 'Cancellation Policy')}:</strong> {campaign.cancellation_policy}
               </div>
             )}
+            {joinError&&<p role="alert">{joinError}</p>}
+            {user&&!countryInvalid&&!laneReady&&!laneFailed&&<p role="status">{t('logistics.modal.loading')}</p>}
+            {user&&laneFailed&&<SectionLoadError compact onRetry={()=>setLaneRetry(n=>n+1)}/>}
+            {user&&laneReady&&!laneAllowed&&<p role="alert">{tx('logistics.campaignDetail.laneGating.blocked','Your current role or destination context is blocked for this lane: {{reason}}',{reason:laneAccess?.reason||'—'})}</p>}
+            {(!qtyValid||countryInvalid)&&<p role="alert">{t('logisticsCampaignRedesign.joinInvalid')}</p>}
             <div className="lx-btn-row">
-              <button type="button" className="lx-btn-primary" onClick={handleJoin} disabled={joining} data-track="ui.6a7fa3bbd0.7">
+              <button type="button" className="lx-btn-primary" onClick={handleJoin} disabled={!canConfirmJoin} data-track="ui.6a7fa3bbd0.7">
                 {joining ? tx('common.loading', 'Loading…') : tx('logistics.campaignDetail.join.confirm', 'Confirm Commitment')}
               </button>
               <button type="button" className="lx-btn-secondary" onClick={() => setShowJoinForm(false)} data-track="ui.6a7fa3bbd0.8">
@@ -506,7 +541,7 @@ export default function CampaignDetailPage() {
         description={campaign?.description || tx('logistics.campaignDetail.meta.fallbackDescription', 'Pooled buying campaign on OxSteed Logistics.')}
         url={`https://oxsteed.com/logistics/campaigns/${id}`}
       />
-      <LogisticsLayout showNav={false}>
+      <LogisticsLayout showNav={false} className="logistics-experience lx-campaign-experience lx-campaign-detail">
         <div className="lx-workspaces">
           <div className="lx-back-row">
             <Link to="/logistics/campaigns" className="lx-link">← {tx('logistics.campaigns.allCampaigns', 'All Campaigns')}</Link>

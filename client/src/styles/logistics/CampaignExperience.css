@@ -1,0 +1,60 @@
+/* Campaign, organizer and embedded allocation surfaces. Shared cards in
+ * the hub opt in using the enclosing logistics-experience; admin callers
+ * retain the existing modal shell and permissions. */
+.logistics-experience.lx-campaign-experience { color:var(--logistics-ink); max-width:1280px; min-width:0; }
+.logistics-experience.lx-campaign-draft { max-width:850px; padding:clamp(1rem,3vw,2rem); margin-inline:auto; }
+.logistics-experience :is(.lx-cb-card,.lx-cb-controls,.lx-cb-empty),.lx-campaign-experience :is(.lx-card,.lx-campaign-card,.lx-key-metric-card),.lx-campaign-draft .lx-card {
+  min-width:0; border:1px solid var(--logistics-border); border-radius:var(--logistics-panel-radius); background:var(--logistics-surface); color:var(--logistics-ink); box-shadow:var(--logistics-shadow); padding:var(--logistics-pad); overflow-wrap:anywhere;
+}
+.logistics-experience .lx-cb-controls { gap:.65rem; margin-block-end:var(--logistics-gap); }
+.logistics-experience .lx-cb-search { min-width:0; }
+.logistics-experience .lx-cb-field { min-width:0; }
+.logistics-experience .lx-cb-check { min-height:44px; }
+.logistics-experience .lx-cb-grid,.lx-campaign-experience .lx-campaign-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr)); gap:var(--logistics-gap); }
+.logistics-experience .lx-cb-card { gap:.6rem; }
+.logistics-experience .lx-cb-card:hover,.lx-campaign-experience .lx-campaign-card:hover { transform:none; box-shadow:var(--logistics-shadow); border-color:var(--logistics-brand); }
+.logistics-experience .lx-cb-card-title-link { min-height:44px; display:flex; align-items:center; color:var(--logistics-ink); text-decoration:underline; }
+.logistics-experience :is(.lx-cb-card-title,.lx-cb-card-qty,.lx-cb-empty-title),.lx-campaign-experience :is(.lx-campaign-title,.lx-kv-value,.lx-card-title,.lx-section-title,.lx-dashboard-panel-title,.lx-key-metric-value),.lx-campaign-draft :is(.lx-page-title,.lx-label) { color:var(--logistics-ink); }
+.logistics-experience :is(.lx-cb-card-lane,.lx-cb-card-product,.lx-cb-card-close,.lx-cb-card-participants,.lx-cb-count,.lx-cb-empty-body,.lx-campaign-search-scope),.lx-campaign-experience :is(.lx-layout-sub,.lx-hub-intro,.lx-campaign-lane,.lx-campaign-meta,.lx-detail-sub,.lx-kv-label,.lx-dashboard-panel-copy,.lx-key-metric-note),.lx-campaign-draft .lx-page-sub { color:var(--logistics-muted); }
+.logistics-experience .lx-cb-card-price { color:var(--logistics-ink); font-weight:750; font-variant-numeric:tabular-nums; }
+.logistics-experience :is(.lx-cb-progress,.lx-progress-wrap) { background:var(--logistics-border); }
+.logistics-experience :is(.lx-cb-progress-bar,.lx-progress-bar) { background:var(--logistics-action); }
+.logistics-experience .lx-cb-pill,.lx-campaign-experience .lx-status-pill { border:1px solid transparent; border-radius:999px; font-size:.8rem; white-space:normal; line-height:1.35; }
+.logistics-experience :is(.lx-cb-pill-open,.lx-cb-pill-completed),.lx-campaign-experience .lx-status-pill--success { background:var(--logistics-ok-bg);color:var(--logistics-ok-fg); }
+.logistics-experience :is(.lx-cb-pill-pledging,.lx-cb-pill-deposit),.lx-campaign-experience .lx-status-pill--warning { background:var(--logistics-pending-bg);color:var(--logistics-pending-fg); }
+.logistics-experience :is(.lx-cb-pill-locked,.lx-cb-pill-placed,.lx-cb-pill-transit),.lx-campaign-experience .lx-status-pill--info { background:var(--logistics-info-bg);color:var(--logistics-info-fg); }
+.logistics-experience .lx-cb-pill-cancelled,.lx-campaign-experience .lx-status-pill--danger { background:var(--logistics-error-bg);color:var(--logistics-error-fg); }
+.logistics-experience .lx-cb-pill-default,.lx-campaign-experience .lx-status-pill--neutral { background:var(--logistics-bg);color:var(--logistics-muted); }
+.logistics-experience :is(.lx-cb-input,.lx-cb-select),.lx-campaign-experience :is(.lx-input,.lx-select,.lx-textarea),.lx-campaign-draft :is(.lx-input,.lx-select,.lx-textarea) {
+  min-height:44px; min-width:0; max-width:100%; font-size:16px; color:var(--logistics-ink); background-color:var(--logistics-surface); border:1px solid var(--logistics-border); border-radius:var(--logistics-radius);
+}
+.logistics-experience :is(.lx-cb-btn-primary,.lx-cb-btn-secondary,.lx-cb-btn-ghost),.lx-campaign-experience :is(.lx-btn-primary,.lx-btn-secondary,.lx-action-secondary,.lx-action-ghost),.lx-campaign-draft :is(.lx-btn-primary,.lx-btn-secondary) { display:inline-flex; align-items:center; justify-content:center; min-height:44px; min-width:44px; border-radius:var(--logistics-radius); font-size:.9rem; font-weight:650; padding:.65rem .9rem; white-space:normal; text-align:center; max-width:100%; overflow-wrap:anywhere; }
+.logistics-experience .lx-cb-btn-primary,.lx-campaign-experience .lx-btn-primary,.lx-campaign-draft .lx-btn-primary { background:var(--logistics-action); color:var(--logistics-on-action); border:1px solid var(--logistics-action); }
+.logistics-experience .lx-cb-btn-primary:hover:not(:disabled),.lx-campaign-experience .lx-btn-primary:hover:not(:disabled),.lx-campaign-draft .lx-btn-primary:hover:not(:disabled) { background:var(--logistics-action-hover); color:var(--logistics-on-action); }
+.logistics-experience :is(.lx-cb-btn-secondary,.lx-cb-btn-ghost),.lx-campaign-experience :is(.lx-btn-secondary,.lx-action-ghost,.lx-action-secondary),.lx-campaign-draft .lx-btn-secondary { background:var(--logistics-surface);border:1px solid var(--logistics-border);color:var(--logistics-ink); }
+.logistics-experience :is(.lx-cb-btn-secondary,.lx-cb-btn-ghost):hover:not(:disabled),.lx-campaign-experience :is(.lx-btn-secondary,.lx-action-ghost,.lx-action-secondary):hover:not(:disabled) { background:var(--logistics-accent-bg);color:var(--logistics-accent-fg); }
+.lx-campaign-experience :is(.lx-link,.lx-campaign-title a),.lx-campaign-draft .lx-link { display:inline-flex;align-items:center; min-height:44px; color:var(--logistics-accent-fg); text-decoration:underline; white-space:normal; overflow-wrap:anywhere; }
+.lx-campaign-experience :is(.lx-section-header,.lx-campaign-meta,.lx-detail-head,.lx-btn-row) { flex-wrap:wrap; gap:.55rem; min-width:0; }
+.lx-campaign-experience .lx-hub-title,.lx-campaign-draft .lx-page-title,.lx-campaign-experience .lx-layout-title { font-family:var(--logistics-display); font-size:var(--logistics-heading-size); line-height:1.15; color:var(--logistics-ink); }
+.lx-campaign-experience .lx-card-title,.lx-campaign-experience .lx-section-title,.lx-campaign-experience .lx-dashboard-panel-title { font-size:var(--logistics-section-size); line-height:1.3; }
+.lx-campaign-experience .lx-kv-row { border-block-end:1px solid var(--logistics-border); padding-block:.55rem; }
+.lx-campaign-form-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--logistics-gap); }
+.lx-campaign-form-grid>* { min-width:0; }
+.lx-campaign-draft .lx-form-group{margin-block-end:1rem;}
+.lx-campaign-draft .lx-campaign-form-actions { margin-block-start:1rem; }
+.lx-campaign-draft :is(.lx-campaign-error,[aria-invalid=true]) { border-color:var(--logistics-error-fg); }
+.lx-campaign-draft .lx-campaign-error { background:var(--logistics-error-bg);color:var(--logistics-error-fg);padding:.6rem;border-radius:var(--logistics-radius); }
+.lx-campaign-experience .lx-campaign-revision-note { background:var(--logistics-error-bg);color:var(--logistics-error-fg);margin-block-start:.65rem;padding:.8rem;border-radius:var(--logistics-radius);overflow-wrap:anywhere; }
+.lx-campaign-experience .lx-campaign-pressure-items { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--logistics-gap); }
+.lx-organizer-experience .lx-key-metrics { grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:var(--logistics-gap); }
+.lx-organizer-experience .lx-key-metric-icon { color:var(--logistics-brand); }
+.lx-organizer-experience .lx-campaign-pager { justify-content:space-between;margin-block-start:var(--logistics-gap); }
+.lx-campaign-experience .lx-table-wrap { overflow-x:auto;max-width:100%;min-width:0;border-color:var(--logistics-border); }
+.lx-campaign-experience .lx-table :is(th,td) { border-color:var(--logistics-border); }
+.lx-campaign-experience .lx-allocation-record{max-width:780px;}
+@media(max-width:700px) {
+ .lx-campaign-form-grid,.lx-campaign-experience .lx-campaign-pressure-items,.lx-campaign-experience .lx-two-col,.lx-organizer-experience .lx-dashboard-grid { grid-template-columns:minmax(0,1fr); }
+ .logistics-experience .lx-cb-field { flex:1 1 130px; }
+ .lx-campaign-experience .lx-kv-row{flex-wrap:wrap;}
+}
+@media(prefers-reduced-motion:reduce){.logistics-experience .lx-cb-card,.lx-campaign-experience .lx-campaign-card{transition:none;}}

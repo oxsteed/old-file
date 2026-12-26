@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
 import PageShell from '../../components/PageShell';
+import { useAuth } from '../../context/AuthContext';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
 import QuoteAcceptanceGate from '../../components/logistics/QuoteAcceptanceGate';
@@ -13,6 +14,7 @@ import { createPaymentAttempt, getCheckoutContext, cancelLogisticsPayment } from
 import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/logistics/LogisticsBuyerExperience.css';
 import '../../styles/logistics/LogisticsCheckout.css';
 
 /**
@@ -51,7 +53,7 @@ function sanitizeReturnPath(value) {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   // Only same-origin relative paths; reject protocol-relative and absolute URLs.
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return null;
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) return null;
   return trimmed;
 }
 
@@ -60,55 +62,78 @@ function newIdempotencyKey() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-function CardDetailsField({ disabled }) {
+function CardDetailsField({ disabled, onReady, onChange }) {
   const { t } = useTranslation();
-  const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
+  const readTheme = () => document.documentElement.classList.contains('dark') || document.documentElement.dataset.theme === 'dark';
+  const [dark, setDark] = useState(readTheme);
+  useEffect(() => { const observer = new MutationObserver(() => setDark(readTheme()));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    return () => observer.disconnect(); }, []);
   return (
-    <div className="lx-form-group lx-mt-6">
-      <label className="lx-label" htmlFor="lx-checkout-card">
-        {tx('logistics.checkout.method.cardDetails', 'Card details')}
-      </label>
-      <div
-        id="lx-checkout-card"
-        className="lx-input"
-        style={{ paddingBlock: 'var(--space-3)', opacity: disabled ? 0.6 : 1 }}
-      >
-        <CardElement options={{ style: { base: { fontSize: '16px' } }, disabled }} />
+    <div className="lx-form-group logistics-card-input">
+      <span id="lx-checkout-card-label" className="lx-label">{t('logistics.checkout.method.cardDetails')}</span>
+      <div id="lx-checkout-card" className="lx-input" role="group" aria-labelledby="lx-checkout-card-label">
+        <CardElement onReady={onReady} onChange={onChange} options={{ style: { base: { fontSize: '16px', color: dark ? '#f1f5f9' : '#16213e', '::placeholder': { color: dark ? '#c0cedd' : '#64748b' } } }, disabled }} />
       </div>
-      <p className="lx-t-xs lx-t-faint lx-mt-6" style={{ lineHeight: 1.6 }}>
-        {tx(
-          'logistics.checkout.method.cardNote',
-          'Card details are handled by Stripe. OxSteed never sees or stores your card number.'
-        )}
-      </p>
+      <p className="lx-t-xs lx-t-faint">{t('logistics.checkout.method.cardNote')}</p>
     </div>
   );
 }
 
-function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
+function checkoutSubject(search) {
+  const po = ['purchase_order_id', 'po_id', 'orderId'].flatMap(key => search.getAll(key));
+  const participant = search.getAll('participant_id');
+  const ids = [...po, ...participant];
+  const validId = value => /^[1-9]\d*$/.test(value) && Number.isSafeInteger(Number(value));
+  if (!ids.length || ids.some(value => !validId(value)) || (po.length && participant.length)
+    || new Set(ids).size !== 1) return null;
+  return { kind: po.length ? 'purchase_order' : 'pooled_participant', id: ids[0] };
+}
+
+function matchesAttempt(attempt, { subject, installment, method, amountCents, userId, activeAttempt }) {
+  return Boolean(attempt?.id && attempt.subject_type === subject.kind
+    && String(subject.kind === 'purchase_order' ? attempt.purchase_order_id : attempt.participant_id) === String(subject.id)
+    && attempt.installment === installment && attempt.method === method
+    && Number(attempt.amount_cents) === amountCents && attempt.currency === 'USD'
+    && userId != null && String(attempt.buyer_user_id) === String(userId)
+    && (!activeAttempt || String(attempt.id) === String(activeAttempt.id)));
+}
+
+function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted, selectedByBuyer, onSelectInstallment }) {
   const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
 
+  const { user } = useAuth();
   const { subject, quote, credit } = context;
   const schedule = quote.schedule || [];
-  const money = (minor) => formatCreditMinorUnits(minor ?? 0, 'USD');
+  const money = (minor) => minor == null || minor === '' || !Number.isSafeInteger(Number(minor)) ? '—' : formatCreditMinorUnits(Number(minor), 'USD');
 
   // Which installment is being paid: explicit param wins, else first unpaid.
   const [searchParams] = useSearchParams();
   const requestedInstallment = searchParams.get('installment');
   const initialInstallment = useMemo(() => {
     const valid = ['deposit', 'final'];
-    if (valid.includes(requestedInstallment)) {
-      const row = schedule.find((s) => s.installment === requestedInstallment);
-      if (row && row.status !== 'settled') return requestedInstallment;
+    if (selectedByBuyer) {
+      return schedule.some(row => row.installment === selectedByBuyer && row.status !== 'settled') ? selectedByBuyer : '';
     }
-    const firstUnpaid = schedule.find((s) => s.status !== 'settled');
-    return firstUnpaid ? firstUnpaid.installment : 'deposit';
-  }, [requestedInstallment, schedule]);
+    if (searchParams.has('installment')) {
+      // A stale/deep link never selects a different payable installment.
+      if (searchParams.getAll('installment').length !== 1 || !valid.includes(requestedInstallment)) return '';
+      const row = schedule.find(s => s.installment === requestedInstallment);
+      return row && row.status !== 'settled' ? requestedInstallment : '';
+    }
+    return schedule.find(s => valid.includes(s.installment) && s.status !== 'settled')?.installment || '';
+  }, [requestedInstallment, schedule, searchParams, selectedByBuyer]);
   const [installment, setInstallment] = useState(initialInstallment);
-  const activeRow = schedule.find((s) => s.installment === installment) || schedule[0] || {};
-  const activeAttempt=context.active_attempts?.find(a=>a.installment===installment);
-  const amountCents = Number(activeAttempt?.amount_cents ?? activeRow.outstanding_cents ?? activeRow.amount_cents ?? 0);
+  const activeRow = schedule.find(s => s.installment === installment && s.status !== 'settled');
+  const activeAttempt = activeRow && context.active_attempts?.find(a => a.installment === installment);
+  const ownsAttempt = !activeAttempt || (user?.id != null && String(activeAttempt.buyer_user_id) === String(user.id));
+  const activeAttemptScoped = !activeAttempt || (activeAttempt.subject_type === subject.kind
+    && String(subject.kind === 'purchase_order' ? activeAttempt.purchase_order_id : activeAttempt.participant_id) === String(subject.id)
+    && activeAttempt.currency === 'USD' && Boolean(activeAttempt.idempotency_key));
+  const rawAmount = activeAttempt?.amount_cents ?? activeRow?.outstanding_cents;
+  const amountCents = rawAmount == null || rawAmount === '' ? null : Number(rawAmount);
+  const validAmount = Number.isSafeInteger(amountCents) && amountCents > 0;
 
   const [method, setMethod] = useState(activeAttempt?.method || null); // 'stripe' | 'credit'
   const [step, setStep] = useState('method'); // method | confirm | status
@@ -117,6 +142,12 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
   const [attempt, setAttempt] = useState(null);
+  const [cardReady, setCardReady] = useState(false);
+  const [cardComplete, setCardComplete] = useState(false);
+  const [cardError, setCardError] = useState(false);
+  const submitLock = useRef(false);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const stripe = useStripe();
   const elements = useElements();
@@ -126,21 +157,26 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
   const idempotencyKeyRef = useRef(activeAttempt?.idempotency_key || newIdempotencyKey());
 
   const creditRailOn = credit?.rail_enabled === true;
-  const creditEligible = credit?.eligible !== false;
+  const creditEligible = credit?.eligible === true;
   // balance_cents is null when the server cannot report a balance (no
   // per-user balance probe exists yet); null means "unknown", never zero.
   // The client only warns/blocks on a KNOWN shortfall; the server enforces
   // the balance at execution time either way.
-  const balanceKnown = credit?.balance_cents !== null && credit?.balance_cents !== undefined;
+  const balanceKnown = credit?.balance_cents !== null && credit?.balance_cents !== undefined && Number.isSafeInteger(Number(credit.balance_cents));
   const balanceCents = balanceKnown ? Number(credit.balance_cents) : 0;
   const creditBlocked = !creditRailOn || !creditEligible;
-  const shortfallCents = balanceKnown ? Math.max(0, amountCents - balanceCents) : 0; // integer math only
+  const shortfallCents = balanceKnown && validAmount ? Math.max(0, amountCents - balanceCents) : 0; // integer math only
 
   useEffect(()=>{
     idempotencyKeyRef.current=activeAttempt?.idempotency_key||newIdempotencyKey();
-    setMethod(activeAttempt?.method||null);setStep('method');setConfirmed(false);setAttempt(null);
+    setMethod(activeAttempt?.method||null);setStep('method');setConfirmed(false);setAttempt(null);setSubmitError(null);
   },[installment,activeAttempt?.id]);
   const stripeKeyConfigured = Boolean(import.meta.env?.VITE_STRIPE_PUBLISHABLE_KEY);
+  const stripeAvailable = Boolean(stripeKeyConfigured && stripe && elements && context.methods?.stripe?.enabled === true);
+  const methodReady = method === 'stripe' ? stripeAvailable && cardReady && cardComplete && !cardError
+    : method === 'credit' && !creditBlocked && shortfallCents === 0;
+  const canConfirm = Boolean(activeRow && validAmount && ownsAttempt && methodReady && activeAttemptScoped
+    && (!activeAttempt || activeAttempt.method === method));
 
   const installmentLabel = (name) => (name === 'final'
     ? tx('logistics.checkout.schedule.final', 'Final balance')
@@ -149,8 +185,13 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
     ? tx('logistics.checkout.method.credit', 'OxSteed Credit')
     : tx('logistics.checkout.method.stripe', 'Card via Stripe'));
 
+  const chooseMethod = (next) => {
+    if (next !== method) { setCardReady(false); setCardComplete(false); setCardError(false); }
+    setMethod(next);
+  };
+
   const startConfirm = () => {
-    if (!method || amountCents<=0 || (activeAttempt && activeAttempt.method!==method)) return;
+    if (!canConfirm) return;
     setMustCheckError(false);
     setConfirmed(false);
     setStep('confirm');
@@ -162,15 +203,25 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
     setSubmitError(null);
     setConfirmed(false);
     setStep('method');
+    // A terminal server result releases the reservation; refetch the actual
+    // current schedule before offering a new, explicitly confirmed attempt.
+    onQuoteAccepted(null, true);
   };
 
   const submitPayment = async () => {
-    if (submitting) return;
+    if (submitting || submitLock.current || !canConfirm) return;
     if (!confirmed) {
       setMustCheckError(true);
       return;
     }
-    if (method === 'credit' && shortfallCents > 0) return; // fail closed client-side; server enforces too
+    // A Stripe-hosted card must actually be mounted and complete before
+    // reserving this installment with a server payment attempt.
+    const cardElement = method === 'stripe' ? elements?.getElement(CardElement) : null;
+    if (method === 'stripe' && !cardElement) {
+      setSubmitError(tx('logistics.checkout.method.stripeUnavailable', 'Card payments are unavailable.'));
+      return;
+    }
+    submitLock.current = true;
     setMustCheckError(false);
     setSubmitting(true);
     setSubmitError(null);
@@ -188,47 +239,42 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
       };
       const res = await createPaymentAttempt(payload, idempotencyKeyRef.current);
       const created = res?.data?.attempt || res?.attempt;
-      if (!created?.id) throw new Error(tx('logistics.checkout.errors.generic', 'Something went wrong. Please try again.'));
-
-      if (res?.idempotent_replay) {
-        // Same key raced us: converge on the existing attempt and poll it.
-        setAttempt(created);
-        setStep('status');
-        return;
+      if (!mounted.current) return;
+      if (!matchesAttempt(created, { subject, installment, method, amountCents, userId: user?.id, activeAttempt })) {
+        throw new Error(tx('logistics.checkout.errors.generic', 'Something went wrong. Please try again.'));
       }
 
-      if (method === 'stripe') {
+      // Replays of terminal attempts converge on the server status. A Stripe
+      // replay with a current nonterminal intent and its returned secret can
+      // resume that SAME attempt; never mint a different key or create another.
+      if (method === 'stripe' && ['pending', 'processing'].includes(created.status)) {
         const clientSecret = res?.data?.client_secret;
-        if (!clientSecret) throw new Error(tx('logistics.checkout.errors.generic', 'Something went wrong. Please try again.'));
-        if (!stripeKeyConfigured || !stripe || !elements) {
-          throw new Error(tx(
-            'logistics.checkout.method.stripeUnavailable',
-            'Card payments are not available right now. Please try again later or use OxSteed Credit.'
-          ));
-        }
-        const cardEl = elements.getElement(CardElement);
-        const { error: stripeError } = await stripe.confirmCardPayment(clientSecret, {
-          payment_method: { card: cardEl },
-        });
-        if (stripeError) {
-          // Card declined / 3DS failed: the attempt stays server-side and
-          // will poll to failed/canceled; offer a retry with a new key.
-          // (The public attempt view never exposes processor failure
-          // detail, so we show our generic failed copy.)
-          setAttempt({ ...created, status: 'failed' });
-          setStep('status');
+        if (!clientSecret || typeof clientSecret !== 'string' || !stripeAvailable || !cardElement) {
+          setSubmitError(tx('logistics.checkout.errors.cardConfirmation', 'Card confirmation could not be completed. Check this attempt’s status before trying again.'));
+          setAttempt(created); setStep('status');
           return;
         }
-        // Card confirmed by Stripe: funds are NOT settled yet. The attempt
-        // moves to status and polls until the server confirms via webhook.
-        setAttempt({ ...created, status: 'processing' });
-        setStep('status');
+        try {
+          const result = await stripe.confirmCardPayment(clientSecret, { payment_method: { card: cardElement } });
+          if (!mounted.current) return;
+          if (result?.error) setSubmitError(tx('logistics.checkout.errors.cardConfirmation', 'Card confirmation could not be completed. Check this attempt’s status before trying again.'));
+        } catch {
+          if (!mounted.current) return;
+          setSubmitError(tx('logistics.checkout.errors.cardConfirmation', 'Card confirmation could not be completed. Check this attempt’s status before trying again.'));
+        }
+        // Only the actual server status is rendered; the processor result
+        // cannot establish settlement or failure. Poll the exact attempt.
+        setAttempt(created); setStep('status');
+        return;
+      }
+      if (res?.idempotent_replay || method === 'stripe') {
+        setAttempt(created); setStep('status');
         return;
       }
 
       // Credit: server records the attempt as pending_execution; the Credit
       // workstream settles it. Poll until settled.
-      setAttempt({ ...created, status: created.status || 'processing' });
+      setAttempt(created);
       setStep('status');
     } catch (err) {
       const code = err.response?.data?.code;
@@ -263,7 +309,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
         );
       }
     } finally {
-      setSubmitting(false);
+      submitLock.current = false; setSubmitting(false);
     }
   };
 
@@ -288,7 +334,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
               aria-current={idx === stepIndex ? 'step' : undefined}
               className={`lx-step${idx < stepIndex ? ' lx-step--done' : ''}${idx === stepIndex ? ' lx-step--current' : ''}`}
               title={label}
-            />
+            >{label}</div>
           ))}
         </div>
 
@@ -307,7 +353,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
             </p>
 
             {/* Installment picker when both are payable */}
-            {schedule.length > 1 && (
+            {(schedule.length > 1 || !activeRow) && (
               <div className="lx-form-group">
                 <label className="lx-label" htmlFor="lx-checkout-installment">
                   {tx('logistics.checkout.status.installment', 'Installment')}
@@ -316,11 +362,12 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                   id="lx-checkout-installment"
                   className="lx-select"
                   value={installment}
-                  onChange={(e) => { setInstallment(e.target.value); setMethod(null); }}
+                  onChange={(e) => { setInstallment(e.target.value); onSelectInstallment?.(e.target.value); chooseMethod(null); }}
                 >
+                  {!activeRow && <option value="" disabled>{t('logistics.checkout.schedule.chooseInstallment')}</option>}
                   {schedule.map((row) => (
                     <option key={row.installment} value={row.installment} disabled={row.status === 'settled'}>
-                      {installmentLabel(row.installment)} — {money(row.amount_cents)}
+                      {installmentLabel(row.installment)} — {money(row.outstanding_cents)}
                       {row.status === 'settled' ? ` (${tx('logistics.checkout.schedule.settled', 'Settled')})` : ''}
                     </option>
                   ))}
@@ -328,6 +375,8 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
               </div>
             )}
 
+            {!activeRow && <p role="alert">{t('logistics.checkout.schedule.chooseInstallment')}</p>}
+            {!ownsAttempt && <p role="status">{t('logistics.checkout.schedule.processing')}</p>}
             <div className="lx-method-list" role="radiogroup" aria-label={tx('logistics.checkout.sections.method', 'Payment method')}>
               {/* Stripe card */}
               <label className={`lx-method-option${method === 'stripe' ? ' lx-method-option--selected' : ''}`}>
@@ -336,7 +385,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                   name="lx-checkout-method"
                   value="stripe"
                   checked={method === 'stripe'}
-                  disabled={Boolean(activeAttempt && activeAttempt.method!=='stripe')} onChange={() => setMethod('stripe')} data-track="ui.09102903a3.2" data-track-private
+                  disabled={!activeRow || !ownsAttempt || !stripeAvailable || Boolean(activeAttempt && activeAttempt.method!=='stripe')} onChange={() => chooseMethod('stripe')} data-track="ui.09102903a3.2" data-track-private
                 />
                 <span className="lx-method-body">
                   <span className="lx-method-title">{tx('logistics.checkout.method.stripe', 'Card via Stripe')}</span>
@@ -346,6 +395,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                       'Pay with a debit or credit card. You enter card details each time; nothing is saved or auto-charged.'
                     )}
                   </span>
+                  {!stripeAvailable && <span className="lx-method-desc" role="note">{t('logistics.checkout.method.stripeUnavailable')}</span>}
                 </span>
               </label>
 
@@ -356,8 +406,8 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                   name="lx-checkout-method"
                   value="credit"
                   checked={method === 'credit'}
-                  disabled={creditBlocked || (activeAttempt && activeAttempt.method!=='credit')}
-                  onChange={() => setMethod('credit')}
+                  disabled={!activeRow || !ownsAttempt || creditBlocked || (activeAttempt && activeAttempt.method!=='credit')}
+                  onChange={() => chooseMethod('credit')}
                   aria-describedby="lx-credit-method-note" data-track="ui.09102903a3.3" data-track-private
                 />
                 <span className="lx-method-body">
@@ -417,30 +467,27 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                   {tx('logistics.checkout.method.creditTopUpHint', 'Top up your Credit balance or continue with a card instead.')}
                 </p>
                 <div className="lx-btn-row lx-mt-6">
-                  <button type="button" className="lx-action-secondary" onClick={() => setMethod('stripe')} data-track="ui.09102903a3.4">
+                  <button type="button" className="lx-action-secondary" disabled={!stripeAvailable || Boolean(activeAttempt && activeAttempt.method !== 'stripe')} onClick={() => chooseMethod('stripe')} data-track="ui.09102903a3.4">
                     {tx('logistics.checkout.method.payWithCardInstead', 'Pay with card instead')}
                   </button>
                 </div>
               </div>
             )}
 
-            {method === 'stripe' && <CardDetailsField disabled={false} />}
-
-            <div className="lx-btn-row lx-mt-6">
-              <button
-                type="button"
-                className="lx-action-primary"
-                onClick={startConfirm}
-                disabled={!method || (method === 'credit' && shortfallCents > 0)} data-track="ui.09102903a3.5" data-track-private
-              >
-                {tx('logistics.checkout.confirm.continue', 'Continue to confirmation')}
-              </button>
-            </div>
-            <p className="lx-t-xs lx-t-faint lx-mt-6">
-              {tx('logistics.checkout.confirm.noAutoCharge', 'No saved cards. Every charge needs your explicit confirmation here.')}
-            </p>
           </section>
         )}
+        {method === 'stripe' && stripeAvailable && (step === 'method' || step === 'confirm') && (
+          <section className="lx-card logistics-checkout-card-section">
+            <CardDetailsField disabled={step === 'confirm' || submitting} onReady={() => { setCardReady(true); setCardComplete(false); setCardError(false); }}
+              onChange={(event) => { setCardComplete(event.complete === true); setCardError(Boolean(event.error)); }} />
+            {cardError && <p role="alert" className="lx-callout lx-callout--danger">{t('logistics.checkout.errors.generic')}</p>}
+          </section>
+        )}
+        {step === 'method' && <section className="lx-card logistics-checkout-continue">
+          <button type="button" className="lx-action-primary" onClick={startConfirm}
+            disabled={!canConfirm} data-track="ui.09102903a3.5" data-track-private>{tx('logistics.checkout.confirm.continue', 'Continue to confirmation')}</button>
+          <p className="lx-t-xs lx-t-faint">{tx('logistics.checkout.confirm.noAutoCharge', 'No saved cards. Every charge needs your explicit confirmation here.')}</p>
+        </section>}
 
         {step === 'confirm' && (
           <section className="lx-card" aria-labelledby="lx-confirm-title">
@@ -495,7 +542,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                   type="button"
                   className="lx-action-primary"
                   onClick={submitPayment}
-                  disabled={submitting || (method === 'credit' && shortfallCents > 0)}
+                  disabled={submitting || !canConfirm}
                   aria-busy={submitting} data-track="ui.09102903a3.7" data-track-private
                 >
                   {submitting
@@ -517,7 +564,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
 
         {step === 'status' && attempt && (
           <>
-            <PaymentStatusPanel attempt={attempt} onRetry={retryWithNewKey} showViewAll />
+            <PaymentStatusPanel attempt={attempt} onRetry={retryWithNewKey} showViewAll confirmationError={submitError} />
             {returnPath && (
               <div className="lx-btn-row lx-mt-6">
                 <Link to={returnPath} className="lx-action-primary">
@@ -601,7 +648,7 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
             {tx(
               'logistics.checkout.quote.depositPercent',
               'Deposit is {{percent}}% of the quote total, set in the approved quote.',
-              { percent: Math.round(Number(quote.deposit_pct ?? 0.3) * 100) }
+              { percent: quote.deposit_pct == null || !Number.isFinite(Number(quote.deposit_pct)) ? '—' : new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(Number(quote.deposit_pct) * 100) }
             )}
             <br />
             {tx('logistics.checkout.usdOnly', 'All amounts are in USD.')}
@@ -623,7 +670,8 @@ function CheckoutFlow({ context, returnPath, returnLabel, onQuoteAccepted }) {
                   </span>
                 </span>
                 <span className="lx-kv-value" style={{ textAlign: 'end' }}>
-                  <strong>{money(row.amount_cents)}</strong>
+                  <strong>{money(row.outstanding_cents)}</strong>
+                  <span className="lx-t-xs lx-t-faint logistics-checkout-original-amount">{t('logistics.checkout.schedule.paid')}: {money(row.paid_cents)} · {t('logistics.checkout.status.amount')}: {money(row.amount_cents)}</span>
                   <br />
                   <span className={`lx-settle-badge ${row.status === 'settled' ? 'lx-settle-badge--settled' : 'lx-settle-badge--awaiting'} lx-mt-6`}>
                     {row.status === 'settled'
@@ -661,43 +709,42 @@ function CheckoutPageInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [quoteRefreshKey, setQuoteRefreshKey] = useState(0);
+  const [selectedByBuyer, setSelectedByBuyer] = useState(null);
+  const loadSequence = useRef(0);
 
-  const poId = searchParams.get('purchase_order_id') || searchParams.get('po_id') || searchParams.get('orderId');
-  const participantId = searchParams.get('participant_id');
+  const selectedSubject = checkoutSubject(searchParams);
+  const poId = selectedSubject?.kind === 'purchase_order' ? selectedSubject.id : null;
+  const participantId = selectedSubject?.kind === 'pooled_participant' ? selectedSubject.id : null;
   const returnPath = sanitizeReturnPath(searchParams.get('return'));
 
   const load = useCallback(() => {
+    const sequence = ++loadSequence.current;
     if (!poId && !participantId) {
-      setLoading(false);
-      setError(tx('logistics.checkout.missingSubject', 'No order or campaign was selected for checkout.'));
+      setContext(null); setLoading(false);
+      setError(tx('logistics.checkout.invalidSubject', 'Choose exactly one order or campaign participant before continuing.'));
       return;
     }
     setLoading(true);
-    setError(null);
+    setContext(null); setError(null);
     getCheckoutContext(poId ? { orderId: poId } : { participant_id: participantId })
-      .then((res) => setContext(res?.data || null))
-      .catch((err) => setError(
+      .then((res) => { if (sequence !== loadSequence.current) return; const data = res?.data;
+        if (data?.subject?.kind !== (poId ? 'purchase_order' : 'pooled_participant') || String(data?.subject?.id) !== String(poId || participantId)) throw new Error('Checkout subject unavailable');
+        setContext(data);
+      })
+      .catch((err) => { if (sequence === loadSequence.current) setError(
         err.response?.data?.error
         || err.response?.data?.message
         || tx('logistics.checkout.loadError', 'We could not load this checkout. Please try again.')
-      ))
-      .finally(() => setLoading(false));
+      ); })
+      .finally(() => { if (sequence === loadSequence.current) setLoading(false); });
   }, [poId, participantId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => { load(); }, [load, quoteRefreshKey]);
+  useEffect(() => { load(); return () => { loadSequence.current += 1; }; }, [load, quoteRefreshKey]);
 
   // Called by the quote gate (accepted quote) or on a quote_changed 409
   // during payment (null quote + refetch => gate reappears if still pending).
   const handleQuoteAccepted = useCallback((nextQuote, refetchOnly = false) => {
-    if (nextQuote) {
-      // Clear pending_version explicitly: the gate shows whenever it is
-      // non-null, and a shallow merge would keep the stale one.
-      setContext((ctx) => (ctx
-        ? { ...ctx, quote: { ...ctx.quote, ...nextQuote, status: 'accepted', pending_version: nextQuote.pending_version ?? null } }
-        : ctx));
-    } else if (refetchOnly) {
-      setQuoteRefreshKey((k) => k + 1);
-    }
+    if (nextQuote || refetchOnly) setQuoteRefreshKey(k => k + 1);
   }, []);
 
   const renderBody = () => {
@@ -760,7 +807,8 @@ function CheckoutPageInner() {
         </div>
       );
     }
-    if(quote.status==='accepted' && quote.schedule?.length && quote.schedule.every(row=>row.status==='settled'))
+    if (quote.currency !== 'USD') return <p role="alert">{t('logistics.checkout.loadError')}</p>;
+    if(quote.status==='accepted' && quote.pending_version == null && quote.schedule?.length && quote.schedule.every(row=>row.status==='settled'))
       return <section className="lx-card" role="status"><h2>{t('logistics.checkout.schedule.alreadySettled')}</h2><Link className="lx-btn-secondary" to="/logistics/payments">{t('logistics.checkout.status.viewAll')}</Link></section>;
     // A non-null pending_version means a newer quote needs acceptance
     // before any payment (never pay against a superseded quote).
@@ -777,6 +825,7 @@ function CheckoutPageInner() {
             />
           </div>
         )}
+        {!needsAcceptance && !expired && quote.status !== 'accepted' && <p role="status">{t('logistics.checkout.noQuote.body')}</p>}
         {expired && (
           <div className="lx-callout lx-callout--danger lx-mb-6" role="alert">
             <p>
@@ -790,12 +839,14 @@ function CheckoutPageInner() {
             </p>
           </div>
         )}
-        {!needsAcceptance && !expired && (
+        {!needsAcceptance && !expired && quote.status === 'accepted' && (
           <CheckoutFlow
             context={context}
             returnPath={returnPath}
             returnLabel={context.return_label || tx('logistics.checkout.backToOrder', 'Back to order')}
             onQuoteAccepted={handleQuoteAccepted}
+            selectedByBuyer={selectedByBuyer}
+            onSelectInstallment={setSelectedByBuyer}
           />
         )}
       </>
@@ -805,6 +856,7 @@ function CheckoutPageInner() {
   return (
     <PageShell>
       <LogisticsLayout
+        className="logistics-experience logistics-buyer-experience logistics-checkout-experience"
         showNav={false}
         title={tx('logistics.checkout.title', 'Secure checkout')}
         subtitle={tx('logistics.checkout.subtitle', 'Review your quote and confirm each installment separately.')}

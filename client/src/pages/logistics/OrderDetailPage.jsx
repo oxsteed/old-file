@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { displayUsd, displayDate, outstandingUsd } from './logisticsOrderDisplay';
 import { getOrder } from '../../api/logistics';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/PageShell';
@@ -7,6 +8,7 @@ import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/logistics/LogisticsBuyerExperience.css';
 
 /**
  * OrderDetailPage - purchase order detail (Phase 2 refactor).
@@ -16,23 +18,25 @@ import '../../styles/logistics/LogisticsWorkspaces.css';
  * token-based key/value rows; the status pill uses theme tokens.
  */
 export default function OrderDetailPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const sequence = useRef(0);
 
   const load = () => {
-    setLoading(true);
+    const requestId = ++sequence.current;
+    setLoading(true); setOrder(null);
     setError(null);
     getOrder(id)
-      .then((r) => setOrder(r.data))
-      .catch((err) => setError(err.response?.data?.error || tx('logistics.orderDetail.loadError', 'Failed to load order.')))
-      .finally(() => setLoading(false));
+      .then((r) => { if (requestId === sequence.current) setOrder(r.data); })
+      .catch(() => { if (requestId === sequence.current) setError(tx('logistics.orderDetail.loadError', 'Failed to load order.')); })
+      .finally(() => { if (requestId === sequence.current) setLoading(false); });
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { load(); return () => { sequence.current += 1; }; }, [id]);
 
   const renderBody = () => {
     if (loading) {
@@ -62,12 +66,11 @@ export default function OrderDetailPage() {
       );
     }
 
-    const remaining = Math.max(0, parseFloat(order.final_due_usd || 0) - parseFloat(order.final_paid_usd || 0));
     // Outstanding per installment (same > $0.01 epsilon the finance
     // controller uses). Drives the Phase 3 checkout entry point.
-    const depositOutstanding = parseFloat(order.deposit_due_usd || 0) - parseFloat(order.deposit_paid_usd || 0);
-    const finalOutstanding = parseFloat(order.final_due_usd || 0) - parseFloat(order.final_paid_usd || 0);
-    const payInstallment = depositOutstanding > 0.01 ? 'deposit' : finalOutstanding > 0.01 ? 'final' : null;
+    const depositOutstanding = outstandingUsd(order.deposit_due_usd, order.deposit_paid_usd);
+    const finalOutstanding = outstandingUsd(order.final_due_usd, order.final_paid_usd);
+    const payInstallment = depositOutstanding != null && depositOutstanding > 0.01 ? 'deposit' : finalOutstanding != null && finalOutstanding > 0.01 ? 'final' : null;
     const checkoutHref = payInstallment
       ? `/logistics/checkout?po_id=${order.id}&installment=${payInstallment}&return=${encodeURIComponent(`/logistics/orders/${order.id}`)}`
       : null;
@@ -89,9 +92,9 @@ export default function OrderDetailPage() {
           <div className="lx-detail-head">
             <div>
               <p className="lx-detail-kicker">{order.reference}</p>
-              <h2 className="lx-detail-title" style={{ fontSize: 'var(--text-2xl)' }}>
+              <h1 className="lx-detail-title">
                 {order.product_title || tx('logistics.orderDetail.defaults.purchaseOrder', 'Purchase Order')}
-              </h2>
+              </h1>
               <p className="lx-detail-sub">{order.lane_name} · {order.origin_country} → {order.destination_country}</p>
             </div>
             <LogisticsStatusPill status={order.status} />
@@ -107,9 +110,9 @@ export default function OrderDetailPage() {
               <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.quantity', 'Quantity')}</span><span className="lx-kv-value">{order.qty_ordered}</span></div>
               <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.freightOption', 'Freight option')}</span><span className="lx-kv-value">{order.freight_option?.replace(/_/g, ' ') || '—'}</span></div>
               <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.incoterms', 'Incoterms')}</span><span className="lx-kv-value">{order.incoterms || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.expectedProductionComplete', 'Expected production complete')}</span><span className="lx-kv-value">{order.expected_production_complete ? new Date(order.expected_production_complete).toLocaleDateString() : '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.expectedShipDate', 'Expected ship date')}</span><span className="lx-kv-value">{order.expected_ship_date ? new Date(order.expected_ship_date).toLocaleDateString() : '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.expectedArrival', 'Expected arrival')}</span><span className="lx-kv-value">{order.expected_arrival_date ? new Date(order.expected_arrival_date).toLocaleDateString() : '—'}</span></div>
+              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.expectedProductionComplete', 'Expected production complete')}</span><span className="lx-kv-value">{displayDate(order.expected_production_complete, i18n.language)}</span></div>
+              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.expectedShipDate', 'Expected ship date')}</span><span className="lx-kv-value">{displayDate(order.expected_ship_date, i18n.language)}</span></div>
+              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.expectedArrival', 'Expected arrival')}</span><span className="lx-kv-value">{displayDate(order.expected_arrival_date, i18n.language)}</span></div>
               <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.orderDetail.labels.destination', 'Destination')}</span><span className="lx-kv-value">{order.destination_address || order.destination_country || '—'}</span></div>
             </div>
           </div>
@@ -120,26 +123,28 @@ export default function OrderDetailPage() {
               {financeRows.map(([label, value]) => (
                 <div key={label} className="lx-kv-row">
                   <span className="lx-kv-label">{label}</span>
-                  <span className="lx-kv-value">{value ? `$${parseFloat(value).toFixed(2)}` : '—'}</span>
+                  <span className="lx-kv-value">{displayUsd(value, i18n.language)}</span>
                 </div>
               ))}
             </div>
             <div className="lx-kv-divider">
               <div className="lx-kv-row">
                 <span className="lx-kv-label lx-t-semibold lx-t-muted">{tx('logistics.orderDetail.totals.totalLanded', 'Total landed')}</span>
-                <span className="lx-kv-value lx-kv-total">${parseFloat(order.total_landed_usd || 0).toFixed(2)}</span>
+                <span className="lx-kv-value lx-kv-total">{displayUsd(order.total_landed_usd, i18n.language)}</span>
               </div>
               <div className="lx-kv-row">
                 <span className="lx-kv-label">{tx('logistics.orderDetail.totals.depositDue', 'Deposit due')}</span>
-                <span className="lx-kv-value">${parseFloat(order.deposit_due_usd || 0).toFixed(2)}</span>
+                <span className="lx-kv-value">{displayUsd(order.deposit_due_usd, i18n.language)}</span>
               </div>
               <div className="lx-kv-row">
                 <span className="lx-kv-label">{tx('logistics.orderDetail.totals.finalDue', 'Final due')}</span>
-                <span className="lx-kv-value">${parseFloat(order.final_due_usd || 0).toFixed(2)}</span>
+                <span className="lx-kv-value">{displayUsd(order.final_due_usd, i18n.language)}</span>
               </div>
               <div className="lx-kv-row">
-                <span className="lx-kv-label">{tx('logistics.orderDetail.totals.remaining', 'Remaining')}</span>
-                <span className="lx-kv-value">{remaining ? `$${remaining.toFixed(2)}` : '$0.00'}</span>
+                <span className="lx-kv-label">{tx('logistics.checkout.schedule.deposit', 'Deposit')} · {tx('logistics.orderDetail.totals.remaining', 'Remaining')}</span>
+                <span className="lx-kv-value">{displayUsd(depositOutstanding, i18n.language)}</span>
+              </div>
+              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.checkout.schedule.final', 'Final balance')} · {tx('logistics.orderDetail.totals.remaining', 'Remaining')}</span><span className="lx-kv-value">{displayUsd(finalOutstanding, i18n.language)}</span>
               </div>
             </div>
             {checkoutHref && (
@@ -164,7 +169,7 @@ export default function OrderDetailPage() {
 
   return (
     <PageShell>
-      <LogisticsLayout showNav={false}>
+      <LogisticsLayout className="logistics-experience logistics-buyer-experience logistics-order-detail" showNav={false}>
         <div className="lx-workspaces">
           <div className="lx-back-row">
             <Link to="/logistics/orders" className="lx-link">

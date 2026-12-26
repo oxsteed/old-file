@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
@@ -12,6 +12,9 @@ import toast from 'react-hot-toast';
 import QuickCompose, { QuickModeToggle } from '../../components/quick/QuickCompose';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/logistics/LogisticsBuyerExperience.css';
+
+const countryCode = value => /^[a-z]{2}$/i.test(String(value || '').trim()) ? String(value).trim().toUpperCase() : '';
 
 const CATEGORIES = [
   ['Electronics', 'electronics'],
@@ -70,6 +73,8 @@ export default function NewRequestPage() {
   const navigate = useNavigate();
   const [lanes, setLanes]     = useState([]);
   const [laneAccess, setLaneAccess] = useState(null);
+  const [checkedLaneKey, setCheckedLaneKey] = useState(null);
+  const submitLock = useRef(false);
   const [submitting, setSubmitting] = useState(false);
   const [step, setStep]       = useState(1);
   const [form, setForm]       = useState({
@@ -92,7 +97,12 @@ export default function NewRequestPage() {
   }, []);
   useEffect(() => { loadLanes(); }, [loadLanes]);
 
+  const accessKey = (values) => JSON.stringify([String(values.lane_id || ''), countryCode(values.destination_country) || user?.country_code || '', user?.id ?? '', user?.role || '', Boolean(user?.business_verified || user?.is_business_verified), laneAccessRetry]);
+  const currentLaneKey = accessKey(form);
+  const laneVerified = !form.lane_id || ((!form.destination_country || countryCode(form.destination_country)) && !laneAccessError && checkedLaneKey === currentLaneKey && laneAccess?.allowed === true);
+  const currentLaneAccess = checkedLaneKey === currentLaneKey ? laneAccess : null;
   useEffect(() => {
+    setLaneAccess(null); setCheckedLaneKey(null); setLaneAccessError(false);
     if (!form.lane_id || !user) {
       setLaneAccess(null);
       setLaneAccessError(false);
@@ -101,12 +111,12 @@ export default function NewRequestPage() {
     let cancelled = false;
     checkLaneAccess(form.lane_id, {
       role: user.role,
-      country: form.destination_country || user.country_code || '',
+      country: countryCode(form.destination_country) || user.country_code || '',
       business_verified: String(Boolean(user.business_verified || user.is_business_verified)),
-    }).then((res) => { if (!cancelled) { setLaneAccess(res.data || null); setLaneAccessError(false); } })
+    }).then((res) => { if (!cancelled) { setLaneAccess(res.data || null); setCheckedLaneKey(currentLaneKey); setLaneAccessError(false); } })
       .catch(() => { if (!cancelled) setLaneAccessError(true); });
     return () => { cancelled = true; };
-  }, [form.lane_id, form.destination_country, user, laneAccessRetry]);
+  }, [currentLaneKey, user]);
 
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
@@ -120,13 +130,30 @@ export default function NewRequestPage() {
 
   const handleSubmit = async (override) => {
     const source = override && typeof override === 'object' && !override.nativeEvent ? override : form;
-    if (!source.title || !source.category) {
+    if (submitLock.current) return;
+    if (!source.title?.trim() || !source.category) {
       toast.error(tx('logistics.requests.requiredFields', 'Title and category are required'));
       return;
     }
+    if (source.destination_country && !countryCode(source.destination_country)) {
+      toast.error(`${tx('logistics.requests.destCountry', 'Destination country')}: ${tx('logistics.requests.destCountryPlaceholder', 'e.g. US, HT, CA')}`);
+      return;
+    }
+    // A quick draft can change destination after detailed lane selection;
+    // never borrow the previously visible lane-access result for that source.
+    if (source.lane_id && (checkedLaneKey !== accessKey(source) || laneAccessError || laneAccess?.allowed !== true)) {
+      toast.error(tx('logistics.requests.laneChecks', 'Lane access and approval checks'));
+      return;
+    }
+    submitLock.current = true;
     setSubmitting(true);
     try {
-      const data = { ...source };
+      const data = { ...source, destination_country: countryCode(source.destination_country) || null };
+      // Nullable SQL types cannot receive empty input strings. Keep every
+      // supplied value, including numeric zero, and omit only blank fields.
+      for (const field of ['lane_id', 'target_qty', 'target_price_usd', 'budget_max_usd', 'preferred_freight', 'deadline']) {
+        if (data[field] === '') data[field] = null;
+      }
       if (data.specs) { try { data.specs = JSON.parse(data.specs); } catch { data.specs = { notes: data.specs }; } }
       const r = await createSourcingRequest(data);
       toast.success(tx('logistics.requests.created', 'Sourcing request submitted!'));
@@ -134,7 +161,7 @@ export default function NewRequestPage() {
     } catch {
       toast.error(t('logistics.marketplace.error'));
     } finally {
-      setSubmitting(false);
+      submitLock.current = false; setSubmitting(false);
     }
   };
 
@@ -153,7 +180,7 @@ export default function NewRequestPage() {
     placeholder: t('quickLogistics.placeholder'),
     minLength: 10,
     composeFields: [
-      { name: 'destination_country', label: tx('logistics.requests.destCountry', 'Destination country'), maxLength: 100, autoComplete: 'country' },
+      { name: 'destination_country', label: tx('logistics.requests.destCountry', 'Destination country'), maxLength: 2, autoComplete: 'country' },
       { name: 'destination_city', label: tx('logistics.requests.destCity', 'Destination city'), maxLength: 100, autoComplete: 'address-level2' },
     ],
     suggestOptions: { allowed: CATEGORIES.map(([value]) => value) },
@@ -182,6 +209,7 @@ export default function NewRequestPage() {
   return (
     <PageShell>
       <LogisticsLayout
+        className="logistics-experience logistics-buyer-experience logistics-request-experience"
         title={tx('logistics.requests.newTitle', 'New Sourcing Request')}
         subtitle={tx('logistics.requests.newSub', 'Tell us what you need. OxSteed will find suppliers and return quotes.')}
         showNav={false}
@@ -193,7 +221,7 @@ export default function NewRequestPage() {
           </div>
 
           {/* Step indicator: completed steps are buttons (keyboard-operable). */}
-          <div className="lx-stepper" role="group" aria-label={tx('logistics.requests.stepsLabel', 'Request progress')}>
+          {quickMode === 'detailed' && <div className="lx-stepper" role="group" aria-label={tx('logistics.requests.stepsLabel', 'Request progress')}>
             {[1, 2, 3].map((s) => {
               const done = s < step;
               const current = s === step;
@@ -206,7 +234,7 @@ export default function NewRequestPage() {
                   onClick={() => setStep(s)}
                   aria-label={tx('logistics.requests.goToStep', 'Go to {{label}}', { label })} data-track="ui.7c5201362b.1"
                 >
-                  <span className="lx-visually-hidden">{label}</span>
+                  <span>{label}</span>
                 </button>
               ) : (
                 <div
@@ -214,16 +242,16 @@ export default function NewRequestPage() {
                   className={`lx-step${current ? ' lx-step--current' : ''}`}
                   aria-current={current ? 'step' : undefined}
                   aria-label={label}
-                />
+                >{label}</div>
               );
             })}
-          </div>
+          </div>}
 
           <QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" />
           {quickMode === 'quick' ? (
             <QuickCompose
               config={quickConfig}
-              initialValues={{ ...form, destination_country: form.destination_country || user?.country || '', destination_city: form.destination_city || user?.city || '' }}
+              initialValues={{ ...form, destination_country: form.destination_country || countryCode(user?.country_code) || countryCode(user?.country), destination_city: form.destination_city || user?.city || '' }}
               onSwitchDetailed={(values) => { setForm((f) => ({ ...f, ...pickRequestFields(values), description: values.text || f.description })); setQuickMode('detailed'); }}
               onSubmit={async (values) => {
                 const next = { ...form, ...pickRequestFields(values), description: values.text };
@@ -282,7 +310,7 @@ export default function NewRequestPage() {
                   </div>
                 </div>
                 <div className="lx-btn-row lx-mt-6">
-                  <button type="button" className="lx-btn-primary" onClick={() => setStep(2)} data-track="ui.7c5201362b.2">
+                  <button type="button" className="lx-btn-primary" disabled={!form.title.trim() || !form.category} onClick={() => setStep(2)} data-track="ui.7c5201362b.2">
                     {tx('common.next', 'Next')} →
                   </button>
                 </div>
@@ -318,14 +346,15 @@ export default function NewRequestPage() {
                   </select>
                   {lanesError && <SectionLoadError compact onRetry={loadLanes} />}
                 </div>
+                {form.lane_id && !laneAccessError && !currentLaneAccess && <p role="status">{tx('common.loading', 'Loading…')}</p>}
                 {laneAccessError && <SectionLoadError compact onRetry={() => setLaneAccessRetry((n) => n + 1)} />}
                 {lane && (
                   <div className="lx-callout lx-mb-4">
                     <strong>{tx('logistics.requests.laneChecks', 'Lane access and approval checks')}</strong>
                     <div className="lx-callout-row">
                       <div>{tx('logistics.requests.riskTier', 'Risk tier')}: <strong>{lane.risk_tier}</strong> · {tx('logistics.requests.customsComplexity', 'Customs complexity')}: <strong>{lane.customs_complexity}/5</strong></div>
-                      {laneAccess?.allowed === false && (
-                        <div style={{ color: 'var(--color-error)', fontWeight: 700 }}>{tx('logistics.requests.laneBlocked', 'This lane is currently blocked for your role or destination context: {{reason}}', { reason: laneAccess.reason })}</div>
+                      {currentLaneAccess?.allowed === false && (
+                        <div style={{ color: 'var(--color-error)', fontWeight: 700 }}>{tx('logistics.requests.laneBlocked', 'This lane is currently blocked for your role or destination context: {{reason}}', { reason: currentLaneAccess.reason })}</div>
                       )}
                       {lane.requires_business_verification && (
                         <div style={{ color: 'var(--color-warning)' }}>{tx('logistics.requests.laneBusinessVerification', 'Business verification is required to run this lane as a verified buyer.')}</div>
@@ -333,7 +362,7 @@ export default function NewRequestPage() {
                       {lane.requires_reseller_approval && (
                         <div style={{ color: 'var(--color-info)' }}>{tx('logistics.requests.laneResellerApproval', 'Reseller/distributor approval is required before this lane can be used for resale flows.')}</div>
                       )}
-                      {(lane.requires_manual_approval || laneAccess?.requiresManualApproval) && (
+                      {(lane.requires_manual_approval || currentLaneAccess?.requiresManualApproval) && (
                         <div style={{ color: 'var(--color-error)' }}>{tx('logistics.requests.laneManualApproval', 'Manual compliance approval is required before this request can move into quoting or procurement.')}</div>
                       )}
                     </div>
@@ -362,7 +391,7 @@ export default function NewRequestPage() {
                 </div>
                 <div className="lx-btn-row lx-mt-6">
                   <button type="button" className="lx-btn-secondary" onClick={() => setStep(1)} data-track="ui.7c5201362b.5">← {tx('common.back', 'Back')}</button>
-                  <button type="button" className="lx-btn-primary" disabled={laneAccess?.allowed === false || laneAccessError} onClick={() => setStep(3)} data-track="ui.7c5201362b.6">{tx('common.next', 'Next')} →</button>
+                  <button type="button" className="lx-btn-primary" disabled={!laneVerified} onClick={() => setStep(3)} data-track="ui.7c5201362b.6">{tx('common.next', 'Next')} →</button>
                 </div>
               </>
             )}
@@ -395,8 +424,9 @@ export default function NewRequestPage() {
                     onChange={(e) => set('notes', e.target.value)} />
                 </div>
                 <div className="lx-btn-row lx-mt-6">
+                  {!laneVerified && <p role="status">{tx('logistics.requests.laneChecks', 'Lane access and approval checks')}</p>}
                   <button type="button" className="lx-btn-secondary" onClick={() => setStep(2)} data-track="ui.7c5201362b.7">← {tx('common.back', 'Back')}</button>
-                  <button type="button" className="lx-btn-primary" onClick={handleSubmit} disabled={submitting} data-track="ui.7c5201362b.8">
+                  <button type="button" className="lx-btn-primary" onClick={handleSubmit} disabled={submitting || !laneVerified} data-track="ui.7c5201362b.8">
                     {submitting ? tx('common.loading', 'Submitting…') : tx('logistics.requests.submit', 'Submit Request')}
                   </button>
                 </div>
