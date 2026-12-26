@@ -8149,5 +8149,18 @@
     "customerRequired": "Introduce el ID o correo electrónico del cliente para la comprobación.",
     "reconciliationScope": "La conciliación abarca todo el restaurante. Los filtros de cliente solo se aplican a comprobaciones de integridad y estados de cuenta del cliente.",
     "integrityConfirm": "Esta comprobación puede bloquear la billetera del cliente seleccionado si falla la verificación de integridad. ¿Continuar?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No hay ajustes de pagos en esta página.",
+      "adjustmentsPageOnly": "Ajustes en esta página"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Actualizar la fianza del conductor",
+    "offersEmpty": "No hay recorridos de paquetes disponibles ahora.",
+    "driverNotRegistered": "Regístrate como conductor para ver los recorridos disponibles.",
+    "quoteRequired": "Obtén un precio actualizado antes de enviar. Elige ambas estaciones y confirma la declaración del contenido.",
+    "quoteEstimate": "Total estimado: {{total}}. El servidor vuelve a calcular el precio cuando envías el paquete."
   }
 }

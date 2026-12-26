@@ -26284,6 +26284,8 @@
       "unavailable": "No se pudo cargar la verificación de seguridad. Actualiza la página e inténtalo de nuevo."
     },
     "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No hay ajustes de pagos en esta página.",
+      "adjustmentsPageOnly": "Ajustes en esta página",
       "title": "Mi historial de pagos",
       "subtitle": "Pagos acumulados por las entregas que completaste. Operaciones aprueba los pagos y registra la referencia de pago; los pagos pagados y anulados no pueden cambiar.",
       "totalPaid": "Total pagado",
@@ -58306,6 +58308,11 @@
     "payoutBoostLine": "Impulso de pago en Crédito: los pagos liquidados en Crédito OxSteed ganan 2% en Crédito Bonus. Los pagos por banco o tarjeta no ganan el impulso."
   },
   "oxsteedParcels": {
+    "updateDriverBond": "Actualizar la fianza del conductor",
+    "offersEmpty": "No hay recorridos de paquetes disponibles ahora.",
+    "driverNotRegistered": "Regístrate como conductor para ver los recorridos disponibles.",
+    "quoteRequired": "Obtén un precio actualizado antes de enviar. Elige ambas estaciones y confirma la declaración del contenido.",
+    "quoteEstimate": "Total estimado: {{total}}. El servidor vuelve a calcular el precio cuando envías el paquete.",
     "title": "Paquetes OxSteed",
     "subtitle": "Envíalo a casa. Síguelo. Lo recogen con su identificación y código.",
     "noCash": "Los conductores nunca llevan efectivo. Paga con Crédito OxSteed o prepago, nunca en efectivo en la puerta.",

@@ -1,0 +1,123 @@
+/* Driver own-data and authenticated parcels only; no site chrome, shared
+   DeliveryPage or Verify styles altered. */
+.dpx-page.logistics-experience { width: min(100%,1200px); max-width: 1200px; margin-inline: auto; padding: clamp(14px,3vw,32px); min-height: min(70vh,720px); box-sizing: border-box; background: var(--logistics-bg); color: var(--logistics-ink); }
+.dpx-page .delivery-hero { display:flex; flex-wrap:wrap; justify-content: space-between; align-items:flex-end; gap: 18px; margin-block-end: 18px; }
+.dpx-page .delivery-hero > div:first-child { flex: 1 1 320px; min-width:0; }
+.dpx-page .delivery-hero h1 { font-weight: 750; }
+.dpx-page .delivery-hero nav { flex:0 1 auto; }
+.dpx-page .dpx-back { margin-block-end: 8px; }
+.dpx-page :is(a.delivery-button,.delivery-back-link,.dpx-record-link,.dpx-facts a,.dpx-parcel-nav a) { min-height: 44px; display: inline-flex; align-items:center; gap:6px; }
+.dpx-page :is(a.delivery-button,.dpx-parcel-nav a) { text-decoration: none; }
+.dpx-page :is(a,button,input,select,textarea,summary):focus-visible { outline:2px solid var(--logistics-accent-fg); outline-offset: 3px; }
+.dpx-page .logistics-section { display: flex; align-items:center; gap:8px; margin-block:0 12px; }
+.dpx-page .logistics-section > svg { flex:0 0 auto; color:var(--logistics-accent-fg); }
+.dpx-page .dpx-icon { width: 44px; height: 44px; flex:0 0 auto; display:grid; place-items:center; border-radius: 10px; background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); }
+.dpx-page .dpx-loading,.dpx-page .dpx-empty { padding: 22px 12px; color:var(--logistics-muted); text-align:center; }
+.dpx-page .dpx-error { background:var(--logistics-error-bg); color:var(--logistics-error-fg); border:1px solid var(--logistics-error-fg); border-radius:10px; padding:14px; }
+.dpx-page .dpx-error button { margin-block-start:10px; }
+.dpx-page .dpx-detail-columns { display:grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:var(--logistics-gap); }
+.dpx-page .dpx-payout-amount { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-block-end:18px; }
+.dpx-page .dpx-payout-amount > div { flex:1; min-width: min(100%,130px); }
+.dpx-page .dpx-payout-amount p { color:var(--logistics-muted); margin:0; }
+.dpx-page .dpx-payout-amount strong { color:var(--logistics-ink); font-variant-numeric:tabular-nums; font-size:clamp(1.8rem,4vw,2.65rem); overflow-wrap:anywhere; line-height:1.2; display:block; }
+.dpx-page :is(.dpx-payout-amount,.dpx-metric,.dpx-row-amount) strong small { font-size:.8rem; font-weight:650; color:var(--logistics-muted); }
+.dpx-page .dpx-facts { display:grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap:10px; margin:0; }
+.dpx-page .dpx-facts > div { padding:10px 12px; border-radius:8px; background:var(--logistics-bg); border:1px solid var(--logistics-border); min-width:0; }
+.dpx-page .dpx-facts dt { color:var(--logistics-muted); font-size:.8rem; }
+.dpx-page .dpx-facts dd { margin:5px 0 0; color:var(--logistics-ink); font-weight:650; overflow-wrap:anywhere; }
+.dpx-page .dpx-facts a,.dpx-page .dpx-record-link { color:var(--logistics-accent-fg); font-weight:700; overflow-wrap:anywhere; }
+.dpx-page .dpx-note { grid-column:1/-1; }
+.dpx-page .dpx-timeline,.dpx-page .dpx-event-list { list-style:none; margin:0; padding:0; }
+.dpx-page .dpx-timeline li { display:flex; gap:12px; padding:12px 0; align-items:flex-start; position:relative; }
+.dpx-page .dpx-timeline li + li { border-block-start:1px solid var(--logistics-border); }
+.dpx-page .dpx-timeline-mark { width:34px;height:34px; border-radius:50%; display:grid; place-items:center; color:var(--logistics-info-fg); background:var(--logistics-info-bg); flex-shrink:0; }
+.dpx-page .dpx-timeline-mark[data-tone=ok] { color:var(--logistics-ok-fg); background:var(--logistics-ok-bg); }
+.dpx-page .dpx-timeline-mark[data-tone=error] { color:var(--logistics-error-fg); background:var(--logistics-error-bg); }
+.dpx-page .dpx-timeline p,.dpx-page .dpx-event-list small { color:var(--logistics-muted); font-size:.86rem; margin:4px 0 0; }
+.dpx-page .dpx-event-list li { display:grid; gap:5px; padding:10px 0; overflow-wrap:anywhere; }
+.dpx-page .dpx-event-list li + li { border-block-start:1px solid var(--logistics-border); }
+.dpx-page .dpx-metric-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:10px; margin-block:0 14px; }
+.dpx-page .dpx-metric { display:grid; gap:7px; }
+.dpx-page .dpx-metric > svg { color:var(--logistics-accent-fg); }
+.dpx-page .dpx-metric > span { font-size:.85rem; color:var(--logistics-muted); }
+.dpx-page .dpx-metric > strong { font-size:clamp(1.5rem,3vw,2rem); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.dpx-page .dpx-filter { justify-content:flex-start; border-block-end:1px solid var(--logistics-border); padding-block-end:12px; }
+.dpx-page .dpx-filter button { white-space:normal; }
+.dpx-page .dpx-payout-list { display:grid; gap:12px; padding-block-start:14px; }
+.dpx-page .dpx-payout-row { display:grid; gap:12px; padding:14px; border:1px solid var(--logistics-border); border-radius:10px; background:var(--logistics-surface); min-width:0; }
+.dpx-page .dpx-payout-row-main { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:12px; }
+.dpx-page .dpx-row-job { display:flex; gap:10px; align-items:center; min-width:0; flex:1 1 180px; }
+.dpx-page .dpx-row-job > div { min-width:0; }
+.dpx-page .dpx-row-job small { color:var(--logistics-muted); display:block; }
+.dpx-page .dpx-row-amount { display:grid; justify-items:end; text-align:end; gap:6px; min-width:0; }
+.dpx-page .dpx-row-amount strong { color:var(--logistics-ink); font-size:1.3rem; font-variant-numeric:tabular-nums; white-space:normal; overflow-wrap:anywhere; }
+.dpx-page .dpx-payout-evidence { border-block:1px solid var(--logistics-border); padding-block:4px; }
+.dpx-page .dpx-payout-evidence summary { min-height:44px; display:flex; align-items:center; color:var(--logistics-muted); font-weight:600; cursor:pointer; }
+.dpx-page .dpx-payout-evidence summary::after { content:'+'; margin-inline-start:auto; font-size:1.2rem; color:var(--logistics-accent-fg); }
+.dpx-page .dpx-payout-evidence[open] summary::after { content:'−'; }
+.dpx-page .dpx-payout-evidence > div { padding:8px 0; overflow-wrap:anywhere; }
+.dpx-page .dpx-row-actions { justify-content:flex-end; }
+.dpx-page .dpx-check { display:flex!important; flex-direction:row; align-items:center; gap:10px; min-height:44px; color:var(--logistics-ink); font-size:inherit; }
+.dpx-page .dpx-check input { min-width:20px; min-height:20px; accent-color:var(--logistics-action); flex:0 0 auto; }
+.dpx-page .dpx-shift-action { display:grid; gap:12px; }
+.dpx-page .dpx-shift-action > button { width:min(100%,400px); min-height:52px; justify-self:start; }
+.dpx-page .delivery-breakdown.dpx-metric-grid > div { padding:12px; border:1px solid var(--logistics-border); border-radius:9px; background:var(--logistics-bg); min-width:0; }
+.dpx-page .delivery-breakdown.dpx-metric-grid dt { color:var(--logistics-muted); font-size:.85rem; overflow-wrap:anywhere; }
+.dpx-page .delivery-breakdown.dpx-metric-grid dd { color:var(--logistics-ink); margin-inline-start:0; font-weight:750; font-variant-numeric:tabular-nums; font-size:1.2rem; overflow-wrap:anywhere; }
+.dpx-page .delivery-breakdown.dpx-metric-grid dd small { font-size:.82rem; font-weight:650; color:var(--logistics-muted); }
+.dpx-page .delivery-extra-list > div { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--logistics-border); border-radius:9px; padding:12px; background:var(--logistics-bg); }
+.dpx-page .delivery-extra-list > div > span { display:flex; align-items:center; gap:7px; color:var(--logistics-muted); }
+.dpx-page .delivery-extra-list > div > strong { overflow-wrap:anywhere; color:var(--logistics-ink); }
+.dpx-parcels .dpx-parcels-hero { display:grid; grid-template-columns:minmax(0,1.2fr) minmax(220px,.8fr); gap:16px; margin-block-end:14px; }
+.dpx-parcels .dpx-parcel-trust { padding:14px; border:1px solid var(--logistics-border); border-radius:10px; background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); line-height:1.55; }
+.dpx-parcels .dpx-parcel-trust p { margin-block:6px; }
+.dpx-parcels .dpx-parcel-nav { gap:8px; border-block-end:1px solid var(--logistics-border); padding-block-end:10px; }
+.dpx-parcels .dpx-parcel-nav a { padding:8px 12px; border:1px solid var(--logistics-border); border-radius:8px; background:var(--logistics-surface); color:var(--logistics-ink); font-weight:650; }
+.dpx-parcels .dpx-parcel-layout { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(0,.75fr); align-items:start; gap:var(--logistics-gap); margin-block-start:14px; }
+.dpx-parcels.logistics-experience .verify-card { border-radius:12px; background:var(--logistics-surface); color:var(--logistics-ink); border:1px solid var(--logistics-border); box-shadow:var(--logistics-shadow); padding:var(--logistics-pad); min-width:0; scroll-margin-top:100px; }
+.dpx-parcels .dpx-parcel-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:0; border:0; padding:0; min-width:0; }
+.dpx-parcels .verify-form label { color:var(--logistics-muted); min-width:0; font-weight:650; }
+.dpx-parcels .dpx-span-two { grid-column:1/-1; }
+.dpx-parcels .dpx-inner-fieldset { min-width:0; border:1px solid var(--logistics-border); border-radius:8px; padding:10px; }
+.dpx-parcels :is(input:not([type=checkbox]),select) { width:100%; min-width:0; max-width:100%; box-sizing:border-box; min-height:44px; border-radius:8px; color:var(--logistics-ink); background:var(--logistics-surface); border:1px solid var(--logistics-border); font-size:max(16px,1em); }
+.dpx-parcels button { min-height:44px; min-width:44px; border-radius:8px; font-weight:650; color:var(--logistics-ink); background:var(--logistics-surface); border:1px solid var(--logistics-border); white-space:normal; overflow-wrap:anywhere; }
+.dpx-parcels button.logistics-button--primary { background:var(--logistics-action); color:var(--logistics-on-action); border-color:var(--logistics-action); }
+.dpx-parcels button:disabled { opacity:.5; cursor:not-allowed; }
+.dpx-parcels .dpx-quote-summary { border-radius:10px; background:var(--logistics-bg); border:1px solid var(--logistics-border); padding:12px; margin-block-start:12px; }
+.dpx-parcels .dpx-quote-total { color:var(--logistics-ink); font-weight:650; line-height:1.55; }
+.dpx-parcels .dpx-quote-hint { color:var(--logistics-muted); font-size:.9rem; }
+.dpx-parcels .dpx-send-actions button { width:100%; min-height:52px; }
+.dpx-parcels .dpx-created { padding:12px; border-radius:8px; background:var(--logistics-ok-bg); color:var(--logistics-ok-fg); overflow-wrap:anywhere; }
+.dpx-parcels .verify-list { margin-block:12px; padding:0; list-style:none; }
+.dpx-parcels .verify-list li { min-width:0; overflow-wrap:anywhere; padding:10px; border-block-end:1px solid var(--logistics-border); }
+.dpx-parcels .verify-list .dpx-parcel-record { display:grid; gap:10px; border:1px solid var(--logistics-border); border-radius:10px; margin-block-end:10px; background:var(--logistics-bg); }
+.dpx-parcels .dpx-parcel-record-summary { display:flex; flex-wrap:wrap; align-items:center; gap:8px; line-height:1.5; min-width:0; }
+.dpx-parcels .dpx-parcel-record-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.dpx-parcels .dpx-parcel-record-actions input { width:auto; flex:1 1 170px; }
+.dpx-parcels.assisted :is(input,select,button,a,.logistics-status) { font-size:1em; }
+@media(max-width:760px) {
+  .dpx-page .dpx-detail-columns,.dpx-parcels .dpx-parcel-layout,.dpx-parcels .dpx-parcels-hero { grid-template-columns:1fr; }
+  .dpx-page .delivery-hero { align-items:flex-start; }
+  .dpx-page .dpx-row-actions { justify-content:stretch; }
+  .dpx-page .dpx-row-actions > * { flex:1 1 auto; justify-content:center; }
+  .dpx-page .dpx-row-amount { justify-items:start; text-align:start; }
+  .dpx-page .dpx-shift-action > button { width:100%; }
+}
+@media(max-width:480px) {
+  .dpx-parcels .dpx-parcel-form { grid-template-columns:1fr; }
+  .dpx-page .dpx-metric-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dpx-page .delivery-extra-list > div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .dpx-page .delivery-extra-list > div > :is(span,strong) { grid-column:1/-1; }
+  .dpx-page .delivery-extra-list > div button { width:100%; }
+}
+
+.dpx-page :is(a.delivery-button,button.delivery-button,.logistics-button,.dpx-parcel-nav a) { box-sizing:border-box; }
+@media(max-width:800px){.dpx-page .delivery-hero > div:first-child{flex:0 1 auto;width:100%;}.dpx-page .delivery-hero nav{flex:0 1 auto;width:100%;}}
+
+.dpx-page .dpx-shift-action > :is(h2,p) { margin:0; }
+.dpx-page .dpx-shift-action > .logistics-status { justify-self:start; }
+.dpx-page .delivery-breakdown.dpx-metric-grid > div { display:grid; gap:6px; align-content:start; }
+
+.dpx-page :is(.delivery-alert a,.delivery-panel p > a,.dpx-event-list a) { display:inline-flex; align-items:center; min-height:44px; }
+.dpx-parcels .dpx-driver-heading { justify-content:space-between; margin-block-end:10px; }
+.dpx-parcels .dpx-driver-heading h2 { margin:0; }
