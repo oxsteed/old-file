@@ -48087,5 +48087,364 @@
     "operatorReferrals": "Bize gelen sevkler",
     "operatorWithdrawals": "Çekim istekleri",
     "operatorSettlement": "Mutabakat"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Yönetici bölümleri",
+      "dashboard": "Panel",
+      "admin": "Yönetici",
+      "footnote": "Tek bir panel 64 sekmenin yerini alır. Her bölüm burada, bu çerçevenin içinde açılır."
+    },
+    "search": {
+      "label": "Yönetici panelinde ara",
+      "placeholder": "Kişileri, işletmeleri, işleri veya herhangi bir yönetici bölümünü arayın (Ctrl K)",
+      "sectionKind": "Yönetici bölümü",
+      "liveUnavailable": "Canlı arama şu anda kullanılamıyor. Bölüm eşleşmeleri aşağıda gösteriliyor.",
+      "noResults": "\"{{query}}\" için eşleşme bulunamadı. Bir ad, e-posta, iş veya bölüm deneyin."
+    },
+    "home": {
+      "title": "İyi günler",
+      "subtitle": "{{count}} öğe dikkat bekliyor, en eskiden başlayarak.",
+      "subtitleEmpty": "Şu anda dikkat gerektiren bir şey yok.",
+      "needsYou": "Şimdi sizi bekliyor",
+      "severityBreakdown": "{{critical}} kritik, {{high}} yüksek, {{medium}} orta",
+      "accessApprovals": "Erişim onayları",
+      "accessSplit": "{{first}} ilk yöneticiyi bekliyor, {{second}} ikinci yöneticiyi bekliyor",
+      "openTickets": "Açık destek talepleri",
+      "openDisputes": "{{count}} açık anlaşmazlık",
+      "openJobs": "Açık işler",
+      "jobsNote": "Atama veya inceleme bekleyen işler",
+      "queueTitle": "Dikkat bekleyenler, en eskiden başlayarak",
+      "queueHint": "Onaylar, olaylar, işaretler ve ödemeler tek bir kuyrukta, aciliyete göre sıralanır. Rutin işlemler satır içinde yapılır.",
+      "queueEmpty": "Kuyrukta bir şey yok.",
+      "queueMore": "Kuyrukta {{count}} öğe daha var. Bunları görmek için grup sayfalarını açın.",
+      "review": "İncele",
+      "legalHoldTitle": "Yasal onay için bekletiliyor",
+      "legalHoldHint": "Bu özellikler hazır ve çalışır durumda, ancak yasal birim onaylayana kadar yalnızca davetle erişilebilir durumda tutulur. Her biri için gerekçe gösterilir.",
+      "legalHoldNone": "Hiçbir özellik yasal onay için bekletilmiyor.",
+      "legalHoldReason": "Bekletme: {{reason}}",
+      "legalHoldOpen": "Tam liste için Erişim denetimini açın",
+      "healthTitle": "Sistem durumu",
+      "healthHint": "Bu panelin bağlı olduğu hizmetlerin canlı durumu.",
+      "metricSignups": "bu hafta kayıtlar",
+      "metricVolume": "bu hafta hacim",
+      "metricDiditPass": "Didit onaylarının ilk denemede geçmesi",
+      "metricPayments": "kaydedilen ödemeler",
+      "accessSummaryTitle": "Erişim denetimi, bir bakışta",
+      "accessSummaryHint": "Denetim durumu yüzeyi, burada özetlendi. Tam kuyruk Erişim altında yer alır.",
+      "pendingApprovals": "bekleyen onaylar",
+      "legalHolds": "yasal onay için bekletilenler",
+      "inviteOnlyFeatures": "yalnızca davetle erişilen özellikler",
+      "pendingTierChanges": "ikinci bir yöneticiyi bekleyen kademe değişiklikleri",
+      "openAccess": "Erişim denetimini aç",
+      "activityTitle": "Son aktiviteler",
+      "activityHint": "Tüm bölümlerdeki en son yönetici işlemleri.",
+      "activityEmpty": "Son zamanlarda yönetici aktivitesi yok.",
+      "activityWhen": "Ne zaman",
+      "activityWho": "Kim",
+      "activityWhat": "Ne",
+      "slaBreaches": "{{count}} destek görüşmesi SLA süresini aştı",
+      "slaBreachesMeta": "İlk yanıt veya çözüm hedefini kaçıran açık görüşmeler"
+    },
+    "severity": {
+      "critical": "Kritik",
+      "high": "Yüksek",
+      "medium": "Orta",
+      "low": "Düşük"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Çalışan süreçler",
+      "webhooks": "Webhook'lar",
+      "media": "Medya hattı",
+      "payments": "Ödemeler",
+      "database": "Veritabanı",
+      "incidents": "Olaylar"
+    },
+    "healthStatus": {
+      "ok": "sağlıklı",
+      "warn": "dikkat gerekiyor",
+      "unavailable": "kullanılamıyor"
+    },
+    "notAvailable": "Kullanılamıyor",
+    "unknownGroup": {
+      "title": "Bilinmeyen grup",
+      "body": "Bu panel grubu mevcut değil.",
+      "back": "Panele geri dön"
+    },
+    "groups": {
+      "access": {
+        "title": "Erişim",
+        "subtitle": "Hassas özellikler, iki yönetici kullanıma açılmasını kabul edene kadar yalnızca davetle erişilebilir kalır. Tek bir onay tek başına asla erişim vermez.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "accessControl": "Erişim denetimi",
+          "accessRequests": "Erişim istekleri",
+          "investReviewQueue": "Yatırımcı inceleme kuyruğu",
+          "lenderOversight": "Borç veren gözetimi",
+          "serviceAccounts": "Hizmet hesapları"
+        }
+      },
+      "people": {
+        "title": "Kişiler",
+        "subtitle": "Kullanıcılar, yardımcılar, müşteriler ve destek temsilcileri. Arama, herhangi bir kişiyi ad, e-posta veya kimlik numarasıyla bulur.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "users": "Kullanıcılar",
+          "customer360": "Müşteri 360",
+          "supportAgents": "Destek temsilcileri",
+          "consultants": "Danışmanlar",
+          "adminAccounts": "Yönetici hesapları"
+        }
+      },
+      "businesses": {
+        "title": "İşletmeler",
+        "subtitle": "İşletmeler, restoranlar, franchise'lar ve lansmanlar. Sahiplik değişiklikleri yönetici incelemesi gerektirir.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "businesses": "İşletmeler",
+          "restaurants": "Restoranlar",
+          "businessLaunch": "İşletme lansmanı",
+          "franchises": "Franchise'lar",
+          "corporate": "Kurumsal",
+          "businessReviews": "İşletme değerlendirmeleri"
+        }
+      },
+      "jobs": {
+        "title": "İşler ve siparişler",
+        "subtitle": "İşler, anlaşmazlıklar, yemek siparişleri, alet kiralamaları ve fiyat teklifi istekleri.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "jobs": "İşler",
+          "disputes": "Anlaşmazlıklar",
+          "foodOrders": "Yemek siparişleri",
+          "toolRentals": "Alet kiralamaları",
+          "quoteRequests": "Fiyat teklifi istekleri",
+          "plannedNeeds": "Planlanan ihtiyaçlar",
+          "direct": "Doğrudan hizmetler"
+        }
+      },
+      "money": {
+        "title": "Para",
+        "subtitle": "Ödemeler, payout'lar, OxSteed Credit, mutabakat ve anlaşmazlıklar. Para taşıyan işlemler iki farklı yönetici gerektirir.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "money": "Para",
+          "payments": "Ödemeler",
+          "moneyApprovals": "Para onayları",
+          "payouts": "Payout'lar",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Mutabakat",
+          "treasury": "Hazine",
+          "subscriptions": "Abonelikler"
+        }
+      },
+      "safety": {
+        "title": "Güvenlik",
+        "subtitle": "Olaylar, moderasyon, dolandırıcılık sinyalleri ve yaptırımlar.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "incidents": "Olaylar",
+          "moderation": "Moderasyon",
+          "mediaFlags": "Medya işaretleri",
+          "fraudSignals": "Dolandırıcılık sinyalleri",
+          "enforcement": "Yaptırımlar",
+          "contentRemovals": "İçerik kaldırmalar",
+          "webhookReceipts": "Webhook makbuzları"
+        }
+      },
+      "support": {
+        "title": "Destek",
+        "subtitle": "Talepler, canlı sohbet, SLA, memnuniyet ve bilgi tabanı.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "tickets": "Talepler",
+          "liveChat": "Canlı sohbet",
+          "sla": "SLA ve metrikler",
+          "knowledgeBase": "Bilgi tabanı",
+          "messages": "Mesajlar",
+          "callbacks": "Geri arama istekleri",
+          "queueOversight": "Kuyruk gözetimi"
+        }
+      },
+      "content": {
+        "title": "İçerik ve Learn",
+        "subtitle": "Learn gönderimleri, şablonlar, beceriler, lisanslar ve mesajlar.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Şablonlar",
+          "skills": "Beceriler",
+          "licenses": "Lisanslar",
+          "reports": "Raporlar"
+        }
+      },
+      "growth": {
+        "title": "Büyüme ve analitik",
+        "subtitle": "Talep, segmentler, kampanyalar, pazarlar ve raporlar.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "promoLifecycle": "Promosyon yaşam döngüsü",
+          "growth": "Büyüme",
+          "campaigns": "Kampanyalar",
+          "markets": "Pazarlar",
+          "reportsDashboard": "Raporlar paneli",
+          "complianceMetrics": "Uyumluluk metrikleri",
+          "visitors": "Ziyaretçiler",
+          "logistics": "Lojistik"
+        }
+      },
+      "settings": {
+        "title": "Ayarlar",
+        "subtitle": "Platform ayarları, izinler, yasal ve denetim. Buradaki değişiklikler kaydedilir ve kurallar gerektirdiğinde iki yönetici gerekir.",
+        "openSection": "Bölümü aç",
+        "sections": {
+          "settings": "Ayarlar",
+          "permissions": "İzinler",
+          "auditLog": "Denetim günlüğü",
+          "legal": "Yasal",
+          "governance": "Yönetişim",
+          "modePolicies": "Mod politikaları",
+          "countryAccess": "Ülke erişimi",
+          "writingAssistant": "Yazma Asistanı"
+        },
+        "guardrailsTitle": "Bu paneldeki güvenlik önlemleri",
+        "guardrailsBody": "Para hareketi ve süper yönetici değişiklikleri iki farklı yönetici gerektirir. Özellik kademe değişiklikleri iki farklı yönetici gerektirir. Son aktif süper yönetici asla devre dışı bırakılamaz. Bu paneldeki her karar, kimin ve ne zaman yaptığıyla birlikte denetim günlüğüne yazılır."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Bekleyen onaylar",
+        "pendingInvites": "Bekleyen davetler",
+        "featuresByTier": "Kademeye göre özellikler",
+        "tierNote": "{{inviteOnly}} yalnızca davet, {{pro}} pro, {{public}} herkese açık, {{off}} kapalı",
+        "legalHolds": "Yasal onay için bekletiliyor",
+        "legalHoldsNote": "Yasal birim onaylayana kadar yalnızca davet durumunda tutulur"
+      },
+      "legalHold": {
+        "title": "Yasal onay için bekletiliyor",
+        "hint": "Bu özellikler hazır ve çalışır durumda, ancak yasal birim onaylayana kadar bekletilir. Bekletilen bir özellik daha açık bir kademeye geçemez.",
+        "none": "Hiçbir özellik yasal onay için bekletilmiyor.",
+        "reason": "Bekletme gerekçesi: {{reason}}",
+        "pendingClear": "Kaldırma istendi: {{total}} onaydan {{count}} tanesi",
+        "approve": "Onayla",
+        "reject": "Reddet",
+        "requestClear": "Kaldırma iste",
+        "clearTitle": "{{name}} üzerindeki yasal bekletme kaldırılsın mı?",
+        "clearBody": "Bekletmeyi kaldırmak, gerekçeyle birlikte ikinci ve farklı bir yöneticinin onayını gerektirir.",
+        "setTitle": "{{name}}, yasal onay için bekletilsin mi?",
+        "setBody": "Bu özelliği yasal birim onaylayana kadar yalnızca davet durumunda tutun. Bekletme koymak bir gerekçe gerektirir.",
+        "set": "Yasal onay için beklet"
+      },
+      "queue": {
+        "title": "Onay kuyruğu",
+        "hint": "Her istek iki farklı yönetici gerektirir. İlk onay, kimin ve ne zaman onayladığıyla kaydedilir. Farklı bir yönetici tarafından verilen ikinci onay erişimi verir. Kendi isteğini onaylama yapılamaz.",
+        "none": "Bekleyen erişim isteği yok.",
+        "approvals": "2 onaydan {{count}} tanesi",
+        "awaitingFirst": "ilk yöneticiyi bekliyor",
+        "awaitingSecond": "ikinci yöneticiyi bekliyor",
+        "firstApprovalBy": "İlk onay: {{name}}, {{date}}",
+        "secondApprovalBy": "İkinci onay: {{name}}, {{date}}",
+        "identityBlocked": "Kimlik doğrulama gerekli",
+        "retryActivation": "Etkinleştirmeyi tekrar dene",
+        "approve": "Onayla",
+        "deny": "Reddet",
+        "denyTitle": "Bu erişim isteği reddedilsin mi?",
+        "denyBody": "Reddetmek bir gerekçe gerektirir ve gerekçe denetim günlüğüne yazılır.",
+        "alreadyApproved": "Bu isteği zaten onayladınız",
+        "ownRequest": "Kendi isteğinizi onaylayamazsınız",
+        "noInvite": "Henüz davet yok",
+        "reverifyCallout": "Bu kişi bu özellik için zaten bir yetkiye sahip, ancak kimlik doğrulaması eksik veya güncelliğini yitirmiş. Başka bir davet göndermek yerine kimlik doğrulamasını tekrar tamamlamasını isteyin.",
+        "reverifyLink": "Kimliğini incele",
+        "errorGeneric": "Bu işe yaramadı. Lütfen tekrar deneyin."
+      },
+      "didit": {
+        "title": "Didit kimlik özeti",
+        "loading": "Kimlik özeti yükleniyor...",
+        "verified": "Doğrulandı",
+        "stale": "Doğrulandı, güncelliğini yitirmiş",
+        "notVerified": "Doğrulanmadı",
+        "nameMatches": "Ad hesapla eşleşiyor",
+        "documentType": "Belge türü",
+        "verifiedAt": "Doğrulandı",
+        "warnings": "Uyarılar",
+        "duplicate": "Yinelenen işareti",
+        "warningsUnavailable": "Kullanılamıyor",
+        "warningsNone": "Yok",
+        "duplicateYes": "Başka bir hesapla olası eşleşme",
+        "duplicateNo": "Yinelenen bulunamadı",
+        "notAvailable": "Kullanılamıyor",
+        "minimalVisibility": "Sınırlı görünürlük: belge numaraları, ulusal kimlikler, adresler ve belge görselleri bu incelemede asla gösterilmez."
+      },
+      "invites": {
+        "title": "Davetler",
+        "hint": "Davetler, kayıttan önce doğrulanmış bir e-postaya bağlanır. Davet tek başına hiçbir şey vermez: Didit kontrolü ve iki yönetici onayı yine de geçerlidir.",
+        "email": "E-posta",
+        "feature": "Özellik",
+        "expiry": "Son kullanma",
+        "days": "{{count}} gün",
+        "send": "Davet gönder",
+        "none": "Bekleyen davet yok.",
+        "expires": "Bitiş",
+        "expiringSoon": "Yakında bitiyor: {{date}}",
+        "revoke": "İptal et",
+        "revokeTitle": "Bu davet iptal edilsin mi?",
+        "revokeBody": "İptal etmek bir gerekçe gerektirir ve gerekçe denetim günlüğüne yazılır.",
+        "revokeNote": "Bir daveti iptal etmek bir gerekçe gerektirir ve gerekçe denetim günlüğüne yazılır.",
+        "invalidEmail": "Önce geçerli bir e-posta adresi girin."
+      },
+      "tiers": {
+        "title": "Özellik kademeleri",
+        "hint": "Kullanıma açılma yalnızca davetten pro'ya, oradan herkese açık duruma ilerler ve aynı yoldan geri alınır. Her kademe değişikliği, tıpkı bir erişim onayı gibi iki farklı yönetici gerektirir.",
+        "feature": "Özellik",
+        "tier": "Mevcut kademe",
+        "change": "Değiştir",
+        "pendingRequests": "{{count}} bekleyen istek",
+        "pendingChange": "{{total}} onaydan {{count}} tanesi",
+        "pendingChangeDetail": "{{from}} konumundan {{to}} konumuna",
+        "approve": "Onayla",
+        "reject": "Reddet",
+        "rejectTitle": "Bu kademe değişikliği reddedilsin mi?",
+        "rejectBody": "Reddetmek bir gerekçe gerektirir ve gerekçe denetim günlüğüne yazılır.",
+        "proposeTitle": "{{name}} için bir kademe değişikliği önerilsin mi?",
+        "proposeBody": "Kademe {{from}} konumundan {{to}} konumuna değiştirilsin mi? Yürürlüğe girmeden önce ikinci ve farklı bir yöneticinin onaylaması gerekir.",
+        "propose": "Değişiklik öner",
+        "graduateTo": "{{level}} kademesine yükselt",
+        "demoteTo": "{{level}} kademesine düşür",
+        "heldBlocksGraduation": "Yasal onay için bekletiliyor: bekletme kalkana kadar yükseltme engellenir",
+        "footnote": "Kademe dili ve renkleri Erişim Denetimi ile eşleşir: herkese açık (yeşil), pro (mor), yalnızca davet (turuncu), kapalı (gri). Bir kademe değişikliği aynı iki yönetici yoluyla geri alınabilir."
+      },
+      "audit": {
+        "title": "Denetim günlüğü",
+        "hint": "Her onay, ret, kademe değişikliği ve iptal, kimin ve ne zaman yaptığıyla kaydedilir. Bu günlükte hiçbir şey belge ayrıntılarını göstermez.",
+        "none": "Henüz denetim kaydı yok.",
+        "when": "Ne zaman",
+        "admin": "Kim",
+        "feature": "Özellik",
+        "action": "Ne"
+      },
+      "toast": {
+        "requestFirstApproved": "İlk onay kaydedildi. İkinci ve farklı bir yöneticinin onaylaması gerekir.",
+        "requestIdentityBlocked": "İkinci onay kaydedildi, ancak erişim etkinleşmeden önce kimlik doğrulaması gerekli.",
+        "requestApproved": "Erişim verildi.",
+        "requestDenied": "Erişim isteği reddedildi.",
+        "inviteSent": "Davet gönderildi.",
+        "inviteRevoked": "Davet iptal edildi.",
+        "tierApproved": "Kademe değişikliği onaylandı ve uygulandı.",
+        "tierRejected": "Kademe değişikliği reddedildi.",
+        "tierProposed": "Kademe değişikliği önerildi. İkinci bir yöneticinin onaylaması gerekir.",
+        "legalHoldCleared": "Yasal bekletme kaldırıldı.",
+        "legalHoldClearRejected": "Yasal bekletme kaldırma reddedildi.",
+        "legalHoldClearRequested": "Kaldırma istendi. İkinci bir yöneticinin onaylaması gerekir.",
+        "legalHoldSet": "Yasal bekletme konuldu."
+      },
+      "errorGeneric": "Bu işe yaramadı. Lütfen tekrar deneyin.",
+      "provisioning": {
+        "title": "Personel ve cihaz kayıt istekleri",
+        "hint": "Bir sağlama kararı gerektiren personel ve cihaz hesaplarına yönelik kayıt niyetleri. Bunlara erişim istekleri sayfasında karar verin.",
+        "none": "Bekleyen personel veya cihaz kayıt isteği yok.",
+        "review": "Erişim istekleri sayfasında incele"
+      }
+    }
   }
 }

@@ -48057,5 +48057,364 @@
     "operatorReferrals": "Rufaa kwetu",
     "operatorWithdrawals": "Maombi ya kutoa",
     "operatorSettlement": "Ulipaji"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Sehemu za msimamizi",
+      "dashboard": "Dashibodi",
+      "admin": "Msimamizi",
+      "footnote": "Dashibodi moja inachukua nafasi ya vichupo 64. Kila sehemu inafunguka hapa, ndani ya fremu hii."
+    },
+    "search": {
+      "label": "Tafuta dashibodi ya msimamizi",
+      "placeholder": "Tafuta watu, biashara, kazi, au sehemu yoyote ya msimamizi (Ctrl K)",
+      "sectionKind": "Sehemu ya msimamizi",
+      "liveUnavailable": "Utafutaji wa moja kwa moja haupatikani kwa sasa. Mechi za sehemu zinaonyeshwa hapa chini.",
+      "noResults": "Hakuna mechi za \"{{query}}\". Jaribu jina, barua pepe, kazi, au sehemu."
+    },
+    "home": {
+      "title": "Siku njema",
+      "subtitle": "Vipengee {{count}} vinahitaji uangalizi, vilivyokuwa vya zamani kwanza.",
+      "subtitleEmpty": "Hakuna kinachohitaji uangalizi kwa sasa.",
+      "needsYou": "Inakuhitaji sasa",
+      "severityBreakdown": "{{critical}} muhimu sana, {{high}} juu, {{medium}} wastani",
+      "accessApprovals": "Idhini za ufikiaji",
+      "accessSplit": "{{first}} wanasubiri msimamizi wa kwanza, {{second}} wanasubiri msimamizi wa pili",
+      "openTickets": "Tiketi za usaidizi zilizo wazi",
+      "openDisputes": "Migogoro {{count}} iliyo wazi",
+      "openJobs": "Kazi zilizo wazi",
+      "jobsNote": "Kazi zinazosubiri kukabidhiwa au kukaguliwa",
+      "queueTitle": "Inahitaji uangalizi, iliyo ya zamani kwanza",
+      "queueHint": "Idhini, matukio, bendera na malipo katika foleni moja, zimepangwa kwa uharaka. Vitendo vya kawaida hufanyika papo hapo.",
+      "queueEmpty": "Hakuna kitu kwenye foleni.",
+      "queueMore": "Vipengee vingine {{count}} kwenye foleni. Fungua kurasa za vikundi ili kuviona.",
+      "review": "Kagua",
+      "legalHoldTitle": "Imeshikiliwa kwa idhini ya kisheria",
+      "legalHoldHint": "Vipengele hivi vimejengwa na vinafanya kazi, lakini vimeshikiliwa kwa mwaliko pekee hadi idara ya sheria iviruhusu. Sababu inaonyeshwa kwa kila kimoja.",
+      "legalHoldNone": "Hakuna kipengele kilichoshikiliwa kwa idhini ya kisheria.",
+      "legalHoldReason": "Imeshikiliwa: {{reason}}",
+      "legalHoldOpen": "Fungua Udhibiti wa ufikiaji kwa orodha kamili",
+      "healthTitle": "Afya ya mfumo",
+      "healthHint": "Hali ya moja kwa moja ya huduma ambazo dashibodi hii inategemea.",
+      "metricSignups": "usajili wiki hii",
+      "metricVolume": "kiasi wiki hii",
+      "metricDiditPass": "Idhini za Didit zinazopita mara ya kwanza",
+      "metricPayments": "malipo yaliyorekodiwa",
+      "accessSummaryTitle": "Udhibiti wa ufikiaji, kwa muhtasari",
+      "accessSummaryHint": "Uso wa hali ya udhibiti, umefupishwa hapa. Foleni kamili iko chini ya Ufikiaji.",
+      "pendingApprovals": "idhini zinazosubiri",
+      "legalHolds": "zimeshikiliwa kwa idhini ya kisheria",
+      "inviteOnlyFeatures": "vipengele vya mwaliko pekee",
+      "pendingTierChanges": "mabadiliko ya kiwango yanayosubiri msimamizi wa pili",
+      "openAccess": "Fungua Udhibiti wa ufikiaji",
+      "activityTitle": "Shughuli za hivi karibuni",
+      "activityHint": "Vitendo vya hivi karibuni vya wasimamizi katika sehemu zote.",
+      "activityEmpty": "Hakuna shughuli za hivi karibuni za wasimamizi.",
+      "activityWhen": "Wakati",
+      "activityWho": "Nani",
+      "activityWhat": "Nini",
+      "slaBreaches": "Mazungumzo ya usaidizi {{count}} yamepita SLA",
+      "slaBreachesMeta": "Mazungumzo yaliyo wazi yaliyokosa lengo la jibu la kwanza au la utatuzi"
+    },
+    "severity": {
+      "critical": "Muhimu sana",
+      "high": "Juu",
+      "medium": "Wastani",
+      "low": "Chini"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Wafanyakazi wa nyuma",
+      "webhooks": "Webhooks",
+      "media": "Mchakato wa media",
+      "payments": "Malipo",
+      "database": "Hifadhidata",
+      "incidents": "Matukio"
+    },
+    "healthStatus": {
+      "ok": "nzima",
+      "warn": "inahitaji uangalizi",
+      "unavailable": "haipatikani"
+    },
+    "notAvailable": "Haipatikani",
+    "unknownGroup": {
+      "title": "Kikundi kisichojulikana",
+      "body": "Kikundi hicho cha dashibodi hakipo.",
+      "back": "Rudi kwenye dashibodi"
+    },
+    "groups": {
+      "access": {
+        "title": "Ufikiaji",
+        "subtitle": "Vipengele nyeti hubaki kwa mwaliko pekee hadi wasimamizi wawili wakubali kuvipandisha. Idhini moja pekee haitoi ufikiaji kamwe.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "accessControl": "Udhibiti wa ufikiaji",
+          "accessRequests": "Maombi ya ufikiaji",
+          "investReviewQueue": "Foleni ya ukaguzi wa wawekezaji",
+          "lenderOversight": "Usimamizi wa wakopeshaji",
+          "serviceAccounts": "Akaunti za huduma"
+        }
+      },
+      "people": {
+        "title": "Watu",
+        "subtitle": "Watumiaji, wasaidizi, wateja na mawakala wa usaidizi. Utafutaji hupata mtu yeyote kwa jina, barua pepe au kitambulisho.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "users": "Watumiaji",
+          "customer360": "Mteja 360",
+          "supportAgents": "Mawakala wa usaidizi",
+          "consultants": "Washauri",
+          "adminAccounts": "Akaunti za wasimamizi"
+        }
+      },
+      "businesses": {
+        "title": "Biashara",
+        "subtitle": "Biashara, mikahawa, franchise na uzinduzi. Mabadiliko ya umiliki yanahitaji ukaguzi wa msimamizi.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "businesses": "Biashara",
+          "restaurants": "Mikahawa",
+          "businessLaunch": "Uzinduzi wa biashara",
+          "franchises": "Franchise",
+          "corporate": "Kampuni",
+          "businessReviews": "Maoni ya biashara"
+        }
+      },
+      "jobs": {
+        "title": "Kazi na maagizo",
+        "subtitle": "Kazi, migogoro, maagizo ya chakula, ukodishaji wa zana na maombi ya nukuu.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "jobs": "Kazi",
+          "disputes": "Migogoro",
+          "foodOrders": "Maagizo ya chakula",
+          "toolRentals": "Ukodishaji wa zana",
+          "quoteRequests": "Maombi ya nukuu",
+          "plannedNeeds": "Mahitaji yaliyopangwa",
+          "direct": "Huduma za moja kwa moja"
+        }
+      },
+      "money": {
+        "title": "Fedha",
+        "subtitle": "Malipo, malipo ya nje, OxSteed Credit, upatanishi na migogoro. Vitendo vya fedha vinavyohamisha pesa vinahitaji wasimamizi wawili tofauti.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "money": "Fedha",
+          "payments": "Malipo",
+          "moneyApprovals": "Idhini za fedha",
+          "payouts": "Malipo ya nje",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Upatanishi",
+          "treasury": "Hazina",
+          "subscriptions": "Usajili"
+        }
+      },
+      "safety": {
+        "title": "Usalama",
+        "subtitle": "Matukio, usimamizi wa maudhui, ishara za ulaghai na utekelezaji.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "incidents": "Matukio",
+          "moderation": "Usimamizi wa maudhui",
+          "mediaFlags": "Bendera za media",
+          "fraudSignals": "Ishara za ulaghai",
+          "enforcement": "Utekelezaji",
+          "contentRemovals": "Uondoaji wa maudhui",
+          "webhookReceipts": "Risiti za webhook"
+        }
+      },
+      "support": {
+        "title": "Usaidizi",
+        "subtitle": "Tiketi, gumzo la moja kwa moja, SLA, kuridhika na hazina ya maarifa.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "tickets": "Tiketi",
+          "liveChat": "Gumzo la moja kwa moja",
+          "sla": "SLA na vipimo",
+          "knowledgeBase": "Hazina ya maarifa",
+          "messages": "Ujumbe",
+          "callbacks": "Maombi ya kupigiwa simu",
+          "queueOversight": "Usimamizi wa foleni"
+        }
+      },
+      "content": {
+        "title": "Maudhui na Learn",
+        "subtitle": "Mawasilisho ya Learn, violezo, ujuzi, leseni na ujumbe.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Violezo",
+          "skills": "Ujuzi",
+          "licenses": "Leseni",
+          "reports": "Ripoti"
+        }
+      },
+      "growth": {
+        "title": "Ukuaji na uchanganuzi",
+        "subtitle": "Mahitaji, makundi, kampeni, masoko na ripoti.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "promoLifecycle": "Mzunguko wa maisha wa promosheni",
+          "growth": "Ukuaji",
+          "campaigns": "Kampeni",
+          "markets": "Masoko",
+          "reportsDashboard": "Dashibodi ya ripoti",
+          "complianceMetrics": "Vipimo vya uzingatiaji",
+          "visitors": "Wageni",
+          "logistics": "Usafirishaji"
+        }
+      },
+      "settings": {
+        "title": "Mipangilio",
+        "subtitle": "Mipangilio ya jukwaa, ruhusa, sheria na ukaguzi. Mabadiliko hapa hurekodiwa na, pale sheria zinapohitaji, yanahitaji wasimamizi wawili.",
+        "openSection": "Fungua sehemu",
+        "sections": {
+          "settings": "Mipangilio",
+          "permissions": "Ruhusa",
+          "auditLog": "Rekodi ya ukaguzi",
+          "legal": "Sheria",
+          "governance": "Utawala",
+          "modePolicies": "Sera za hali",
+          "countryAccess": "Ufikiaji wa nchi",
+          "writingAssistant": "Msaidizi wa Kuandika"
+        },
+        "guardrailsTitle": "Mipaka ya usalama katika dashibodi hii",
+        "guardrailsBody": "Uhamishaji wa fedha na mabadiliko ya msimamizi mkuu yanahitaji wasimamizi wawili tofauti. Mabadiliko ya kiwango cha kipengele yanahitaji wasimamizi wawili tofauti. Msimamizi mkuu wa mwisho aliye hai hawezi kuzimwa kamwe. Kila uamuzi katika dashibodi hii huandikwa kwenye rekodi ya ukaguzi pamoja na aliyeufanya na wakati gani."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Idhini zinazosubiri",
+        "pendingInvites": "Mialiko inayosubiri",
+        "featuresByTier": "Vipengele kwa kiwango",
+        "tierNote": "{{inviteOnly}} mwaliko pekee, {{pro}} pro, {{public}} hadharani, {{off}} imezimwa",
+        "legalHolds": "Imeshikiliwa kwa idhini ya kisheria",
+        "legalHoldsNote": "Imeshikiliwa kwa mwaliko pekee hadi idara ya sheria iiruhusu"
+      },
+      "legalHold": {
+        "title": "Imeshikiliwa kwa idhini ya kisheria",
+        "hint": "Vipengele hivi vimejengwa na vinafanya kazi, lakini vimeshikiliwa hadi idara ya sheria iviruhusu. Kipengele kilichoshikiliwa hakiwezi kuhamia kiwango kilicho wazi zaidi.",
+        "none": "Hakuna kipengele kilichoshikiliwa kwa idhini ya kisheria.",
+        "reason": "Sababu ya kushikilia: {{reason}}",
+        "pendingClear": "Uruhusu umeombwa: idhini {{count}} kati ya {{total}}",
+        "approve": "Idhinisha",
+        "reject": "Kataa",
+        "requestClear": "Omba uruhusu",
+        "clearTitle": "Uondoe shikilio la kisheria kwenye {{name}}?",
+        "clearBody": "Kuondoa shikilio kunahitaji msimamizi wa pili, tofauti, kuidhinisha kwa sababu.",
+        "setTitle": "Ushikilie {{name}} kwa idhini ya kisheria?",
+        "setBody": "Shikilia kipengele hiki kwa mwaliko pekee hadi idara ya sheria ikiruhusu. Kuweka shikilio kunahitaji sababu.",
+        "set": "Shikilia kwa idhini ya kisheria"
+      },
+      "queue": {
+        "title": "Foleni ya idhini",
+        "hint": "Kila ombi linahitaji wasimamizi wawili tofauti. Idhini ya kwanza hurekodiwa pamoja na nani na wakati gani. Idhini ya pili, kutoka kwa msimamizi tofauti, hutoa ufikiaji. Kujidhinisha hairuhusiwi.",
+        "none": "Hakuna maombi ya ufikiaji yanayosubiri.",
+        "approvals": "Idhini {{count}} kati ya 2",
+        "awaitingFirst": "inasubiri msimamizi wa kwanza",
+        "awaitingSecond": "inasubiri msimamizi wa pili",
+        "firstApprovalBy": "Idhini ya kwanza: {{name}}, {{date}}",
+        "secondApprovalBy": "Idhini ya pili: {{name}}, {{date}}",
+        "identityBlocked": "Ukaguzi wa utambulisho unahitajika",
+        "retryActivation": "Jaribu tena uanzishaji",
+        "approve": "Idhinisha",
+        "deny": "Kataa",
+        "denyTitle": "Ukatae ombi hili la ufikiaji?",
+        "denyBody": "Kukataa kunahitaji sababu, na sababu hiyo huandikwa kwenye rekodi ya ukaguzi.",
+        "alreadyApproved": "Tayari umeidhinisha ombi hili",
+        "ownRequest": "Huwezi kuidhinisha ombi lako mwenyewe",
+        "noInvite": "Hakuna mwaliko bado",
+        "reverifyCallout": "Mtu huyu tayari ana ruhusa ya kipengele hiki, lakini ukaguzi wake wa utambulisho haupo au umepitwa na wakati. Mwombe akamilishe uthibitishaji wa utambulisho tena badala ya kutuma mwaliko mwingine.",
+        "reverifyLink": "Kagua utambulisho wake",
+        "errorGeneric": "Hiyo haikufanikiwa. Tafadhali jaribu tena."
+      },
+      "didit": {
+        "title": "Muhtasari wa utambulisho wa Didit",
+        "loading": "Inapakia muhtasari wa utambulisho...",
+        "verified": "Imethibitishwa",
+        "stale": "Imethibitishwa, imepitwa na wakati",
+        "notVerified": "Haijathibitishwa",
+        "nameMatches": "Jina linalingana na akaunti",
+        "documentType": "Aina ya hati",
+        "verifiedAt": "Imethibitishwa",
+        "warnings": "Maonyo",
+        "duplicate": "Bendera ya nakala",
+        "warningsUnavailable": "Haipatikani",
+        "warningsNone": "Hakuna",
+        "duplicateYes": "Inaweza kulingana na akaunti nyingine",
+        "duplicateNo": "Hakuna nakala iliyopatikana",
+        "notAvailable": "Haipatikani",
+        "minimalVisibility": "Mwonekano mdogo: nambari za hati, vitambulisho vya taifa, anwani na picha za hati hazionyeshwi kamwe katika ukaguzi huu."
+      },
+      "invites": {
+        "title": "Mialiko",
+        "hint": "Mialiko hufungwa kwa barua pepe iliyothibitishwa kabla ya kujisajili. Mwaliko pekee hautoi chochote: ukaguzi wa Didit na idhini ya wasimamizi wawili bado vinatumika.",
+        "email": "Barua pepe",
+        "feature": "Kipengele",
+        "expiry": "Mwisho wa muda",
+        "days": "Siku {{count}}",
+        "send": "Tuma mwaliko",
+        "none": "Hakuna mialiko inayosubiri.",
+        "expires": "Inaisha muda",
+        "expiringSoon": "Inaisha muda hivi karibuni: {{date}}",
+        "revoke": "Batilia",
+        "revokeTitle": "Ubatilishe mwaliko huu?",
+        "revokeBody": "Kubatilisha kunahitaji sababu, na sababu hiyo huandikwa kwenye rekodi ya ukaguzi.",
+        "revokeNote": "Kubatilisha mwaliko kunahitaji sababu, na sababu hiyo huandikwa kwenye rekodi ya ukaguzi.",
+        "invalidEmail": "Weka anwani sahihi ya barua pepe kwanza."
+      },
+      "tiers": {
+        "title": "Viwango vya vipengele",
+        "hint": "Upandishaji huenda kutoka mwaliko pekee hadi pro hadi hadharani, na kurudi kwa njia hiyo hiyo. Kila mabadiliko ya kiwango yanahitaji wasimamizi wawili tofauti, kama idhini ya ufikiaji.",
+        "feature": "Kipengele",
+        "tier": "Kiwango cha sasa",
+        "change": "Badilisha",
+        "pendingRequests": "Maombi {{count}} yanayosubiri",
+        "pendingChange": "Idhini {{count}} kati ya {{total}}",
+        "pendingChangeDetail": "Kutoka {{from}} hadi {{to}}",
+        "approve": "Idhinisha",
+        "reject": "Kataa",
+        "rejectTitle": "Ukatae mabadiliko haya ya kiwango?",
+        "rejectBody": "Kukataa kunahitaji sababu, na sababu hiyo huandikwa kwenye rekodi ya ukaguzi.",
+        "proposeTitle": "Upendekeze mabadiliko ya kiwango kwa {{name}}?",
+        "proposeBody": "Ubadilishe kiwango kutoka {{from}} hadi {{to}}? Msimamizi wa pili, tofauti, lazima aidhinishe kabla halijaanza kutumika.",
+        "propose": "Pendekeza mabadiliko",
+        "graduateTo": "Pandisha hadi {{level}}",
+        "demoteTo": "Shusha hadi {{level}}",
+        "heldBlocksGraduation": "Imeshikiliwa kwa idhini ya kisheria: upandishaji umezuiwa hadi shikilio liondolewe",
+        "footnote": "Lugha na rangi za viwango zinalingana na Udhibiti wa Ufikiaji: hadharani (kijani), pro (zambarau), mwaliko pekee (machungwa), imezimwa (kijivu). Mabadiliko ya kiwango yanaweza kubatilishwa kwa njia hiyo hiyo ya wasimamizi wawili."
+      },
+      "audit": {
+        "title": "Rekodi ya ukaguzi",
+        "hint": "Kila idhini, kukataliwa, mabadiliko ya kiwango na ubatilishaji hurekodiwa pamoja na aliyefanya na wakati gani. Hakuna kitu katika rekodi hii kinachoonyesha maelezo ya hati.",
+        "none": "Hakuna maingizo ya ukaguzi bado.",
+        "when": "Wakati",
+        "admin": "Nani",
+        "feature": "Kipengele",
+        "action": "Nini"
+      },
+      "toast": {
+        "requestFirstApproved": "Idhini ya kwanza imerekodiwa. Msimamizi wa pili, tofauti, lazima aidhinishe.",
+        "requestIdentityBlocked": "Idhini ya pili imerekodiwa, lakini uthibitishaji wa utambulisho unahitajika kabla ya ufikiaji kuanzishwa.",
+        "requestApproved": "Ufikiaji umetolewa.",
+        "requestDenied": "Ombi la ufikiaji limekataliwa.",
+        "inviteSent": "Mwaliko umetumwa.",
+        "inviteRevoked": "Mwaliko umebatilishwa.",
+        "tierApproved": "Mabadiliko ya kiwango yameidhinishwa na kutumika.",
+        "tierRejected": "Mabadiliko ya kiwango yamekataliwa.",
+        "tierProposed": "Mabadiliko ya kiwango yamependekezwa. Msimamizi wa pili lazima aidhinishe.",
+        "legalHoldCleared": "Shikilio la kisheria limeondolewa.",
+        "legalHoldClearRejected": "Uondoaji wa shikilio la kisheria umekataliwa.",
+        "legalHoldClearRequested": "Uruhusu umeombwa. Msimamizi wa pili lazima aidhinishe.",
+        "legalHoldSet": "Shikilio la kisheria limewekwa."
+      },
+      "errorGeneric": "Hiyo haikufanikiwa. Tafadhali jaribu tena.",
+      "provisioning": {
+        "title": "Maombi ya usajili wa wafanyakazi na vifaa",
+        "hint": "Nia za usajili za akaunti za wafanyakazi na vifaa zinazohitaji uamuzi wa utoaji. Ziamue kwenye ukurasa wa maombi ya ufikiaji.",
+        "none": "Hakuna maombi ya usajili wa wafanyakazi au vifaa yanayosubiri.",
+        "review": "Kagua kwenye ukurasa wa maombi ya ufikiaji"
+      }
+    }
   }
 }

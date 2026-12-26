@@ -48087,5 +48087,364 @@
     "operatorReferrals": "Rujukan kepada kami",
     "operatorWithdrawals": "Permintaan penarikan",
     "operatorSettlement": "Penyelesaian"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Bagian admin",
+      "dashboard": "Dasbor",
+      "admin": "Admin",
+      "footnote": "Satu dasbor menggantikan 64 tab. Setiap bagian terbuka di sini, di dalam bingkai ini."
+    },
+    "search": {
+      "label": "Cari di dasbor admin",
+      "placeholder": "Cari orang, bisnis, pekerjaan, atau bagian admin mana pun (Ctrl K)",
+      "sectionKind": "Bagian admin",
+      "liveUnavailable": "Pencarian langsung tidak tersedia saat ini. Kecocokan bagian ditampilkan di bawah.",
+      "noResults": "Tidak ada kecocokan untuk \"{{query}}\". Coba nama, email, pekerjaan, atau bagian."
+    },
+    "home": {
+      "title": "Selamat beraktivitas",
+      "subtitle": "{{count}} item memerlukan perhatian, yang terlama dulu.",
+      "subtitleEmpty": "Tidak ada yang memerlukan perhatian saat ini.",
+      "needsYou": "Membutuhkan Anda sekarang",
+      "severityBreakdown": "{{critical}} kritis, {{high}} tinggi, {{medium}} sedang",
+      "accessApprovals": "Persetujuan akses",
+      "accessSplit": "{{first}} menunggu admin pertama, {{second}} menunggu admin kedua",
+      "openTickets": "Tiket dukungan terbuka",
+      "openDisputes": "{{count}} sengketa terbuka",
+      "openJobs": "Pekerjaan terbuka",
+      "jobsNote": "Pekerjaan yang menunggu penugasan atau peninjauan",
+      "queueTitle": "Memerlukan perhatian, yang terlama dulu",
+      "queueHint": "Persetujuan, insiden, tanda, dan pembayaran dalam satu antrean, diurutkan berdasarkan urgensi. Tindakan rutin dilakukan langsung di tempat.",
+      "queueEmpty": "Tidak ada apa pun dalam antrean.",
+      "queueMore": "{{count}} item lagi dalam antrean. Buka halaman grup untuk melihatnya.",
+      "review": "Tinjau",
+      "legalHoldTitle": "Ditahan untuk izin hukum",
+      "legalHoldHint": "Fitur-fitur ini sudah dibuat dan berfungsi, tetapi ditahan pada khusus undangan hingga tim hukum mengizinkannya. Alasannya ditampilkan untuk masing-masing fitur.",
+      "legalHoldNone": "Tidak ada fitur yang ditahan untuk izin hukum.",
+      "legalHoldReason": "Ditahan: {{reason}}",
+      "legalHoldOpen": "Buka Kontrol akses untuk daftar lengkap",
+      "healthTitle": "Kesehatan sistem",
+      "healthHint": "Status langsung layanan yang diandalkan dasbor ini.",
+      "metricSignups": "pendaftaran minggu ini",
+      "metricVolume": "volume minggu ini",
+      "metricDiditPass": "Persetujuan Didit yang lolos pada percobaan pertama",
+      "metricPayments": "pembayaran tercatat",
+      "accessSummaryTitle": "Kontrol akses, sekilas",
+      "accessSummaryHint": "Permukaan status kontrol, diringkas di sini. Antrean lengkap ada di bagian Akses.",
+      "pendingApprovals": "persetujuan tertunda",
+      "legalHolds": "ditahan untuk izin hukum",
+      "inviteOnlyFeatures": "fitur khusus undangan",
+      "pendingTierChanges": "perubahan tingkatan yang menunggu admin kedua",
+      "openAccess": "Buka Kontrol akses",
+      "activityTitle": "Aktivitas terkini",
+      "activityHint": "Tindakan admin terbaru di semua bagian.",
+      "activityEmpty": "Tidak ada aktivitas admin terkini.",
+      "activityWhen": "Kapan",
+      "activityWho": "Siapa",
+      "activityWhat": "Apa",
+      "slaBreaches": "{{count}} percakapan dukungan melewati SLA",
+      "slaBreachesMeta": "Percakapan terbuka yang melewati target respons pertama atau penyelesaian"
+    },
+    "severity": {
+      "critical": "Kritis",
+      "high": "Tinggi",
+      "medium": "Sedang",
+      "low": "Rendah"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Worker",
+      "webhooks": "Webhook",
+      "media": "Pipeline media",
+      "payments": "Pembayaran",
+      "database": "Basis data",
+      "incidents": "Insiden"
+    },
+    "healthStatus": {
+      "ok": "sehat",
+      "warn": "memerlukan perhatian",
+      "unavailable": "tidak tersedia"
+    },
+    "notAvailable": "Tidak tersedia",
+    "unknownGroup": {
+      "title": "Grup tidak dikenal",
+      "body": "Grup dasbor tersebut tidak ada.",
+      "back": "Kembali ke dasbor"
+    },
+    "groups": {
+      "access": {
+        "title": "Akses",
+        "subtitle": "Fitur sensitif tetap khusus undangan hingga dua admin sepakat untuk menaikkannya. Satu persetujuan saja tidak pernah memberikan akses.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "accessControl": "Kontrol akses",
+          "accessRequests": "Permintaan akses",
+          "investReviewQueue": "Antrean peninjauan investor",
+          "lenderOversight": "Pengawasan pemberi pinjaman",
+          "serviceAccounts": "Akun layanan"
+        }
+      },
+      "people": {
+        "title": "Orang",
+        "subtitle": "Pengguna, helper, pelanggan, dan agen dukungan. Pencarian menemukan siapa pun berdasarkan nama, email, atau ID.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "users": "Pengguna",
+          "customer360": "Customer 360",
+          "supportAgents": "Agen dukungan",
+          "consultants": "Konsultan",
+          "adminAccounts": "Akun admin"
+        }
+      },
+      "businesses": {
+        "title": "Bisnis",
+        "subtitle": "Bisnis, restoran, waralaba, dan peluncuran. Perubahan kepemilikan memerlukan peninjauan admin.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "businesses": "Bisnis",
+          "restaurants": "Restoran",
+          "businessLaunch": "Peluncuran bisnis",
+          "franchises": "Waralaba",
+          "corporate": "Korporat",
+          "businessReviews": "Ulasan bisnis"
+        }
+      },
+      "jobs": {
+        "title": "Pekerjaan dan pesanan",
+        "subtitle": "Pekerjaan, sengketa, pesanan makanan, sewa alat, dan permintaan penawaran.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "jobs": "Pekerjaan",
+          "disputes": "Sengketa",
+          "foodOrders": "Pesanan makanan",
+          "toolRentals": "Sewa alat",
+          "quoteRequests": "Permintaan penawaran",
+          "plannedNeeds": "Kebutuhan terencana",
+          "direct": "Layanan langsung"
+        }
+      },
+      "money": {
+        "title": "Uang",
+        "subtitle": "Pembayaran, pencairan, OxSteed Credit, rekonsiliasi, dan sengketa. Tindakan uang yang memindahkan dana memerlukan dua admin yang berbeda.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "money": "Uang",
+          "payments": "Pembayaran",
+          "moneyApprovals": "Persetujuan uang",
+          "payouts": "Pencairan",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Rekonsiliasi",
+          "treasury": "Perbendaharaan",
+          "subscriptions": "Langganan"
+        }
+      },
+      "safety": {
+        "title": "Keselamatan",
+        "subtitle": "Insiden, moderasi, sinyal penipuan, dan penegakan.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "incidents": "Insiden",
+          "moderation": "Moderasi",
+          "mediaFlags": "Tanda media",
+          "fraudSignals": "Sinyal penipuan",
+          "enforcement": "Penegakan",
+          "contentRemovals": "Penghapusan konten",
+          "webhookReceipts": "Tanda terima webhook"
+        }
+      },
+      "support": {
+        "title": "Dukungan",
+        "subtitle": "Tiket, obrolan langsung, SLA, kepuasan, dan basis pengetahuan.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "tickets": "Tiket",
+          "liveChat": "Obrolan langsung",
+          "sla": "SLA dan metrik",
+          "knowledgeBase": "Basis pengetahuan",
+          "messages": "Pesan",
+          "callbacks": "Permintaan telepon balik",
+          "queueOversight": "Pengawasan antrean"
+        }
+      },
+      "content": {
+        "title": "Konten dan Learn",
+        "subtitle": "Pengiriman Learn, template, keterampilan, lisensi, dan pesan.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Template",
+          "skills": "Keterampilan",
+          "licenses": "Lisensi",
+          "reports": "Laporan"
+        }
+      },
+      "growth": {
+        "title": "Pertumbuhan dan analitik",
+        "subtitle": "Permintaan, segmen, kampanye, pasar, dan laporan.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "promoLifecycle": "Siklus hidup promo",
+          "growth": "Pertumbuhan",
+          "campaigns": "Kampanye",
+          "markets": "Pasar",
+          "reportsDashboard": "Dasbor laporan",
+          "complianceMetrics": "Metrik kepatuhan",
+          "visitors": "Pengunjung",
+          "logistics": "Logistik"
+        }
+      },
+      "settings": {
+        "title": "Pengaturan",
+        "subtitle": "Pengaturan platform, izin, hukum, dan audit. Perubahan di sini dicatat dan, bila aturan mengharuskannya, memerlukan dua admin.",
+        "openSection": "Buka bagian",
+        "sections": {
+          "settings": "Pengaturan",
+          "permissions": "Izin",
+          "auditLog": "Log audit",
+          "legal": "Hukum",
+          "governance": "Tata kelola",
+          "modePolicies": "Kebijakan mode",
+          "countryAccess": "Akses negara",
+          "writingAssistant": "Writing Assistant"
+        },
+        "guardrailsTitle": "Pengaman di dasbor ini",
+        "guardrailsBody": "Pergerakan uang dan perubahan super-admin memerlukan dua admin yang berbeda. Perubahan tingkatan fitur memerlukan dua admin yang berbeda. Super-admin aktif terakhir tidak pernah dapat dinonaktifkan. Setiap keputusan di dasbor ini ditulis ke log audit beserta siapa yang melakukannya dan kapan."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Persetujuan tertunda",
+        "pendingInvites": "Undangan tertunda",
+        "featuresByTier": "Fitur berdasarkan tingkatan",
+        "tierNote": "{{inviteOnly}} khusus undangan, {{pro}} pro, {{public}} publik, {{off}} nonaktif",
+        "legalHolds": "Ditahan untuk izin hukum",
+        "legalHoldsNote": "Ditahan pada khusus undangan hingga tim hukum mengizinkannya"
+      },
+      "legalHold": {
+        "title": "Ditahan untuk izin hukum",
+        "hint": "Fitur-fitur ini sudah dibuat dan berfungsi, tetapi ditahan hingga tim hukum mengizinkannya. Fitur yang ditahan tidak dapat pindah ke tingkatan yang lebih terbuka.",
+        "none": "Tidak ada fitur yang ditahan untuk izin hukum.",
+        "reason": "Alasan penahanan: {{reason}}",
+        "pendingClear": "Pelepasan diminta: {{count}} dari {{total}} persetujuan",
+        "approve": "Setujui",
+        "reject": "Tolak",
+        "requestClear": "Minta pelepasan",
+        "clearTitle": "Lepaskan penahanan hukum pada {{name}}?",
+        "clearBody": "Melepaskan penahanan memerlukan admin kedua yang berbeda untuk menyetujui dengan alasan.",
+        "setTitle": "Tahan {{name}} untuk izin hukum?",
+        "setBody": "Tahan fitur ini pada khusus undangan hingga tim hukum mengizinkannya. Menetapkan penahanan memerlukan alasan.",
+        "set": "Tahan untuk izin hukum"
+      },
+      "queue": {
+        "title": "Antrean persetujuan",
+        "hint": "Setiap permintaan memerlukan dua admin yang berbeda. Persetujuan pertama dicatat beserta siapa dan kapan. Persetujuan kedua, oleh admin yang berbeda, memberikan akses. Menyetujui permintaan sendiri tidak diperbolehkan.",
+        "none": "Tidak ada permintaan akses yang tertunda.",
+        "approvals": "{{count}} dari 2 persetujuan",
+        "awaitingFirst": "menunggu admin pertama",
+        "awaitingSecond": "menunggu admin kedua",
+        "firstApprovalBy": "Persetujuan pertama: {{name}}, {{date}}",
+        "secondApprovalBy": "Persetujuan kedua: {{name}}, {{date}}",
+        "identityBlocked": "Pemeriksaan identitas diperlukan",
+        "retryActivation": "Coba lagi aktivasi",
+        "approve": "Setujui",
+        "deny": "Tolak",
+        "denyTitle": "Tolak permintaan akses ini?",
+        "denyBody": "Penolakan memerlukan alasan, dan alasan tersebut ditulis ke log audit.",
+        "alreadyApproved": "Anda sudah menyetujui permintaan ini",
+        "ownRequest": "Anda tidak dapat menyetujui permintaan Anda sendiri",
+        "noInvite": "Belum ada undangan",
+        "reverifyCallout": "Orang ini sudah memiliki pemberian akses untuk fitur ini, tetapi pemeriksaan identitasnya hilang atau kedaluwarsa. Minta mereka menyelesaikan verifikasi identitas lagi alih-alih mengirim undangan lain.",
+        "reverifyLink": "Tinjau identitas mereka",
+        "errorGeneric": "Itu tidak berhasil. Silakan coba lagi."
+      },
+      "didit": {
+        "title": "Ringkasan identitas Didit",
+        "loading": "Memuat ringkasan identitas...",
+        "verified": "Terverifikasi",
+        "stale": "Terverifikasi, kedaluwarsa",
+        "notVerified": "Belum terverifikasi",
+        "nameMatches": "Nama cocok dengan akun",
+        "documentType": "Jenis dokumen",
+        "verifiedAt": "Terverifikasi",
+        "warnings": "Peringatan",
+        "duplicate": "Tanda duplikat",
+        "warningsUnavailable": "Tidak tersedia",
+        "warningsNone": "Tidak ada",
+        "duplicateYes": "Kemungkinan cocok dengan akun lain",
+        "duplicateNo": "Tidak ditemukan duplikat",
+        "notAvailable": "Tidak tersedia",
+        "minimalVisibility": "Visibilitas minimal: nomor dokumen, ID nasional, alamat, dan gambar dokumen tidak pernah ditampilkan dalam peninjauan ini."
+      },
+      "invites": {
+        "title": "Undangan",
+        "hint": "Undangan terikat pada email terverifikasi sebelum pendaftaran. Undangan saja tidak memberikan apa pun: pemeriksaan Didit dan persetujuan dua admin tetap berlaku.",
+        "email": "Email",
+        "feature": "Fitur",
+        "expiry": "Kedaluwarsa",
+        "days": "{{count}} hari",
+        "send": "Kirim undangan",
+        "none": "Tidak ada undangan tertunda.",
+        "expires": "Kedaluwarsa",
+        "expiringSoon": "Segera kedaluwarsa: {{date}}",
+        "revoke": "Cabut",
+        "revokeTitle": "Cabut undangan ini?",
+        "revokeBody": "Pencabutan memerlukan alasan, dan alasan tersebut ditulis ke log audit.",
+        "revokeNote": "Mencabut undangan memerlukan alasan, dan alasan tersebut ditulis ke log audit.",
+        "invalidEmail": "Masukkan alamat email yang valid terlebih dahulu."
+      },
+      "tiers": {
+        "title": "Tingkatan fitur",
+        "hint": "Kenaikan tingkatan berjalan dari khusus undangan ke pro ke publik, dan kembali dengan cara yang sama. Setiap perubahan tingkatan memerlukan dua admin yang berbeda, sama seperti persetujuan akses.",
+        "feature": "Fitur",
+        "tier": "Tingkatan saat ini",
+        "change": "Ubah",
+        "pendingRequests": "{{count}} permintaan tertunda",
+        "pendingChange": "{{count}} dari {{total}} persetujuan",
+        "pendingChangeDetail": "{{from}} ke {{to}}",
+        "approve": "Setujui",
+        "reject": "Tolak",
+        "rejectTitle": "Tolak perubahan tingkatan ini?",
+        "rejectBody": "Penolakan memerlukan alasan, dan alasan tersebut ditulis ke log audit.",
+        "proposeTitle": "Usulkan perubahan tingkatan untuk {{name}}?",
+        "proposeBody": "Ubah tingkatan dari {{from}} menjadi {{to}}? Admin kedua yang berbeda harus menyetujui sebelum berlaku.",
+        "propose": "Usulkan perubahan",
+        "graduateTo": "Naikkan ke {{level}}",
+        "demoteTo": "Turunkan ke {{level}}",
+        "heldBlocksGraduation": "Ditahan untuk izin hukum: kenaikan tingkatan diblokir hingga penahanan dilepaskan",
+        "footnote": "Bahasa dan warna tingkatan sesuai dengan Kontrol Akses: publik (hijau), pro (ungu), khusus undangan (oranye), nonaktif (abu-abu). Perubahan tingkatan dapat dibatalkan melalui jalur dua admin yang sama."
+      },
+      "audit": {
+        "title": "Log audit",
+        "hint": "Setiap persetujuan, penolakan, perubahan tingkatan, dan pencabutan dicatat beserta siapa yang melakukannya dan kapan. Tidak ada dalam log ini yang menampilkan detail dokumen.",
+        "none": "Belum ada entri audit.",
+        "when": "Kapan",
+        "admin": "Siapa",
+        "feature": "Fitur",
+        "action": "Apa"
+      },
+      "toast": {
+        "requestFirstApproved": "Persetujuan pertama dicatat. Admin kedua yang berbeda harus menyetujui.",
+        "requestIdentityBlocked": "Persetujuan kedua dicatat, tetapi verifikasi identitas diperlukan sebelum akses aktif.",
+        "requestApproved": "Akses diberikan.",
+        "requestDenied": "Permintaan akses ditolak.",
+        "inviteSent": "Undangan terkirim.",
+        "inviteRevoked": "Undangan dicabut.",
+        "tierApproved": "Perubahan tingkatan disetujui dan diterapkan.",
+        "tierRejected": "Perubahan tingkatan ditolak.",
+        "tierProposed": "Perubahan tingkatan diusulkan. Admin kedua harus menyetujui.",
+        "legalHoldCleared": "Penahanan hukum dilepaskan.",
+        "legalHoldClearRejected": "Pelepasan penahanan hukum ditolak.",
+        "legalHoldClearRequested": "Pelepasan diminta. Admin kedua harus menyetujui.",
+        "legalHoldSet": "Penahanan hukum ditetapkan."
+      },
+      "errorGeneric": "Itu tidak berhasil. Silakan coba lagi.",
+      "provisioning": {
+        "title": "Permintaan pendaftaran staf dan perangkat",
+        "hint": "Maksud pendaftaran untuk akun staf dan perangkat yang memerlukan keputusan penyediaan. Putuskan di halaman permintaan akses.",
+        "none": "Tidak ada permintaan pendaftaran staf atau perangkat yang tertunda.",
+        "review": "Tinjau di halaman permintaan akses"
+      }
+    }
   }
 }

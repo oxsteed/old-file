@@ -48058,5 +48058,364 @@
     "operatorReferrals": "Encaminhamentos para nós",
     "operatorWithdrawals": "Solicitações de saque",
     "operatorSettlement": "Liquidação"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Seções de administração",
+      "dashboard": "Painel",
+      "admin": "Administração",
+      "footnote": "Um único painel substitui 64 abas. Todas as seções abrem aqui, dentro deste quadro."
+    },
+    "search": {
+      "label": "Pesquisar no painel de administração",
+      "placeholder": "Pesquise pessoas, negócios, trabalhos ou qualquer seção de administração (Ctrl K)",
+      "sectionKind": "Seção de administração",
+      "liveUnavailable": "A pesquisa ao vivo está indisponível no momento. As seções correspondentes são mostradas abaixo.",
+      "noResults": "Nenhum resultado para \"{{query}}\". Tente um nome, email, trabalho ou seção."
+    },
+    "home": {
+      "title": "Olá",
+      "subtitle": "{{count}} itens precisam de atenção, os mais antigos primeiro.",
+      "subtitleEmpty": "Nada precisa de atenção no momento.",
+      "needsYou": "Precisa de você agora",
+      "severityBreakdown": "{{critical}} críticos, {{high}} altos, {{medium}} médios",
+      "accessApprovals": "Aprovações de acesso",
+      "accessSplit": "{{first}} aguardam um primeiro administrador, {{second}} aguardam um segundo administrador",
+      "openTickets": "Tickets de suporte abertos",
+      "openDisputes": "{{count}} disputas abertas",
+      "openJobs": "Trabalhos abertos",
+      "jobsNote": "Trabalhos aguardando atribuição ou revisão",
+      "queueTitle": "Precisa de atenção, os mais antigos primeiro",
+      "queueHint": "Aprovações, incidentes, sinalizações e repasses em uma única fila, ordenados por urgência. Ações rotineiras são feitas diretamente na fila.",
+      "queueEmpty": "Nada na fila.",
+      "queueMore": "Mais {{count}} itens na fila. Abra as páginas dos grupos para vê-los.",
+      "review": "Revisar",
+      "legalHoldTitle": "Retidos para liberação legal",
+      "legalHoldHint": "Esses recursos estão prontos e funcionais, mas retidos somente com convite até a liberação legal. O motivo é mostrado para cada um.",
+      "legalHoldNone": "Nenhum recurso está retido para liberação legal.",
+      "legalHoldReason": "Retido: {{reason}}",
+      "legalHoldOpen": "Abrir o Controle de acesso para a lista completa",
+      "healthTitle": "Saúde do sistema",
+      "healthHint": "Status ao vivo dos serviços dos quais este painel depende.",
+      "metricSignups": "cadastros esta semana",
+      "metricVolume": "volume esta semana",
+      "metricDiditPass": "aprovações do Didit na primeira tentativa",
+      "metricPayments": "pagamentos registrados",
+      "accessSummaryTitle": "Controle de acesso, em resumo",
+      "accessSummaryHint": "A superfície de estado de controle, resumida aqui. A fila completa fica em Acesso.",
+      "pendingApprovals": "aprovações pendentes",
+      "legalHolds": "retidos para liberação legal",
+      "inviteOnlyFeatures": "recursos somente com convite",
+      "pendingTierChanges": "mudanças de nível aguardando um segundo administrador",
+      "openAccess": "Abrir o Controle de acesso",
+      "activityTitle": "Atividade recente",
+      "activityHint": "Ações de administração mais recentes em todas as seções.",
+      "activityEmpty": "Nenhuma atividade de administração recente.",
+      "activityWhen": "Quando",
+      "activityWho": "Quem",
+      "activityWhat": "O quê",
+      "slaBreaches": "{{count}} conversas de suporte além do SLA",
+      "slaBreachesMeta": "Conversas abertas que perderam a meta de primeira resposta ou de resolução"
+    },
+    "severity": {
+      "critical": "Crítico",
+      "high": "Alto",
+      "medium": "Médio",
+      "low": "Baixo"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Workers",
+      "webhooks": "Webhooks",
+      "media": "Pipeline de mídia",
+      "payments": "Pagamentos",
+      "database": "Banco de dados",
+      "incidents": "Incidentes"
+    },
+    "healthStatus": {
+      "ok": "saudável",
+      "warn": "precisa de atenção",
+      "unavailable": "não disponível"
+    },
+    "notAvailable": "Não disponível",
+    "unknownGroup": {
+      "title": "Grupo desconhecido",
+      "body": "Esse grupo do painel não existe.",
+      "back": "Voltar ao painel"
+    },
+    "groups": {
+      "access": {
+        "title": "Acesso",
+        "subtitle": "Recursos sensíveis permanecem somente com convite até que dois administradores concordem em avançá-los. Uma aprovação sozinha nunca concede acesso.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "accessControl": "Controle de acesso",
+          "accessRequests": "Solicitações de acesso",
+          "investReviewQueue": "Fila de revisão de investidores",
+          "lenderOversight": "Supervisão de credores",
+          "serviceAccounts": "Contas de serviço"
+        }
+      },
+      "people": {
+        "title": "Pessoas",
+        "subtitle": "Usuários, ajudantes, clientes e agentes de suporte. A pesquisa encontra qualquer pessoa por nome, email ou ID.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "users": "Usuários",
+          "customer360": "Cliente 360",
+          "supportAgents": "Agentes de suporte",
+          "consultants": "Consultores",
+          "adminAccounts": "Contas de administrador"
+        }
+      },
+      "businesses": {
+        "title": "Negócios",
+        "subtitle": "Negócios, restaurantes, franquias e lançamentos. Mudanças de propriedade precisam de revisão de um administrador.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "businesses": "Negócios",
+          "restaurants": "Restaurantes",
+          "businessLaunch": "Lançamento de negócios",
+          "franchises": "Franquias",
+          "corporate": "Corporativo",
+          "businessReviews": "Avaliações de negócios"
+        }
+      },
+      "jobs": {
+        "title": "Trabalhos e pedidos",
+        "subtitle": "Trabalhos, disputas, pedidos de comida, aluguéis de ferramentas e solicitações de orçamento.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "jobs": "Trabalhos",
+          "disputes": "Disputas",
+          "foodOrders": "Pedidos de comida",
+          "toolRentals": "Aluguéis de ferramentas",
+          "quoteRequests": "Solicitações de orçamento",
+          "plannedNeeds": "Necessidades planejadas",
+          "direct": "Serviços diretos"
+        }
+      },
+      "money": {
+        "title": "Dinheiro",
+        "subtitle": "Pagamentos, repasses, OxSteed Credit, reconciliação e disputas. Ações financeiras que movimentam fundos precisam de dois administradores diferentes.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "money": "Dinheiro",
+          "payments": "Pagamentos",
+          "moneyApprovals": "Aprovações de valores",
+          "payouts": "Repasses",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Reconciliação",
+          "treasury": "Tesouraria",
+          "subscriptions": "Assinaturas"
+        }
+      },
+      "safety": {
+        "title": "Segurança",
+        "subtitle": "Incidentes, moderação, sinais de fraude e fiscalização.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "incidents": "Incidentes",
+          "moderation": "Moderação",
+          "mediaFlags": "Sinalizações de mídia",
+          "fraudSignals": "Sinais de fraude",
+          "enforcement": "Fiscalização",
+          "contentRemovals": "Remoções de conteúdo",
+          "webhookReceipts": "Recibos de webhook"
+        }
+      },
+      "support": {
+        "title": "Suporte",
+        "subtitle": "Tickets, chat ao vivo, SLA, satisfação e a base de conhecimento.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "tickets": "Tickets",
+          "liveChat": "Chat ao vivo",
+          "sla": "SLA e métricas",
+          "knowledgeBase": "Base de conhecimento",
+          "messages": "Mensagens",
+          "callbacks": "Solicitações de retorno",
+          "queueOversight": "Supervisão da fila"
+        }
+      },
+      "content": {
+        "title": "Conteúdo e Learn",
+        "subtitle": "Envios do Learn, modelos, habilidades, licenças e mensagens.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "learn": "Learn",
+          "templates": "Modelos",
+          "skills": "Habilidades",
+          "licenses": "Licenças",
+          "reports": "Relatórios"
+        }
+      },
+      "growth": {
+        "title": "Crescimento e análises",
+        "subtitle": "Demanda, segmentos, campanhas, mercados e relatórios.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "promoLifecycle": "Ciclo de vida de promoções",
+          "growth": "Crescimento",
+          "campaigns": "Campanhas",
+          "markets": "Mercados",
+          "reportsDashboard": "Painel de relatórios",
+          "complianceMetrics": "Métricas de conformidade",
+          "visitors": "Visitantes",
+          "logistics": "Logística"
+        }
+      },
+      "settings": {
+        "title": "Configurações",
+        "subtitle": "Configurações da plataforma, permissões, jurídico e auditoria. As mudanças aqui são registradas e, quando as regras exigem, precisam de dois administradores.",
+        "openSection": "Abrir seção",
+        "sections": {
+          "settings": "Configurações",
+          "permissions": "Permissões",
+          "auditLog": "Registro de auditoria",
+          "legal": "Jurídico",
+          "governance": "Governança",
+          "modePolicies": "Políticas de modo",
+          "countryAccess": "Acesso por país",
+          "writingAssistant": "Writing Assistant"
+        },
+        "guardrailsTitle": "Proteções neste painel",
+        "guardrailsBody": "A movimentação de dinheiro e as mudanças de superadministrador precisam de dois administradores diferentes. Mudanças de nível de recursos precisam de dois administradores diferentes. O último superadministrador ativo nunca pode ser desativado. Todas as decisões neste painel são registradas no registro de auditoria, com quem as tomou e quando."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Aprovações pendentes",
+        "pendingInvites": "Convites pendentes",
+        "featuresByTier": "Recursos por nível",
+        "tierNote": "{{inviteOnly}} somente com convite, {{pro}} pro, {{public}} público, {{off}} desativado",
+        "legalHolds": "Retidos para liberação legal",
+        "legalHoldsNote": "Retidos somente com convite até a liberação legal"
+      },
+      "legalHold": {
+        "title": "Retidos para liberação legal",
+        "hint": "Esses recursos estão prontos e funcionais, mas retidos até a liberação legal. Um recurso retido não pode avançar para um nível mais aberto.",
+        "none": "Nenhum recurso está retido para liberação legal.",
+        "reason": "Motivo da retenção: {{reason}}",
+        "pendingClear": "Liberação solicitada: {{count}} de {{total}} aprovações",
+        "approve": "Aprovar",
+        "reject": "Rejeitar",
+        "requestClear": "Solicitar liberação",
+        "clearTitle": "Remover a retenção legal de {{name}}?",
+        "clearBody": "Remover a retenção exige que um segundo administrador diferente aprove, com um motivo.",
+        "setTitle": "Reter {{name}} para liberação legal?",
+        "setBody": "Mantenha este recurso somente com convite até a liberação legal. Definir uma retenção exige um motivo.",
+        "set": "Reter para liberação legal"
+      },
+      "queue": {
+        "title": "Fila de aprovações",
+        "hint": "Cada solicitação precisa de dois administradores diferentes. A primeira aprovação é registrada com quem aprovou e quando. A segunda aprovação, de um administrador diferente, concede o acesso. Autoaprovação não é permitida.",
+        "none": "Nenhuma solicitação de acesso pendente.",
+        "approvals": "{{count}} de 2 aprovações",
+        "awaitingFirst": "aguardando o primeiro administrador",
+        "awaitingSecond": "aguardando o segundo administrador",
+        "firstApprovalBy": "Primeira aprovação: {{name}}, {{date}}",
+        "secondApprovalBy": "Segunda aprovação: {{name}}, {{date}}",
+        "identityBlocked": "Verificação de identidade necessária",
+        "retryActivation": "Tentar a ativação novamente",
+        "approve": "Aprovar",
+        "deny": "Negar",
+        "denyTitle": "Negar esta solicitação de acesso?",
+        "denyBody": "Negar exige um motivo, e o motivo é registrado no registro de auditoria.",
+        "alreadyApproved": "Você já aprovou esta solicitação",
+        "ownRequest": "Você não pode aprovar a sua própria solicitação",
+        "noInvite": "Ainda sem convite",
+        "reverifyCallout": "Esta pessoa já tem uma concessão para este recurso, mas a verificação de identidade dela está ausente ou expirada. Peça que ela conclua a verificação de identidade novamente, em vez de enviar outro convite.",
+        "reverifyLink": "Revisar a identidade dela",
+        "errorGeneric": "Não funcionou. Tente novamente."
+      },
+      "didit": {
+        "title": "Resumo de identidade do Didit",
+        "loading": "Carregando o resumo de identidade...",
+        "verified": "Verificado",
+        "stale": "Verificado, expirado",
+        "notVerified": "Não verificado",
+        "nameMatches": "O nome corresponde à conta",
+        "documentType": "Tipo de documento",
+        "verifiedAt": "Verificado",
+        "warnings": "Alertas",
+        "duplicate": "Sinalização de duplicidade",
+        "warningsUnavailable": "Não disponível",
+        "warningsNone": "Nenhum",
+        "duplicateYes": "Possível correspondência com outra conta",
+        "duplicateNo": "Nenhuma duplicidade encontrada",
+        "notAvailable": "Não disponível",
+        "minimalVisibility": "Visibilidade mínima: números de documentos, documentos de identidade nacionais, endereços e imagens de documentos nunca são exibidos nesta revisão."
+      },
+      "invites": {
+        "title": "Convites",
+        "hint": "Os convites são vinculados a um email verificado antes do cadastro. Um convite sozinho não concede nada: a verificação do Didit e a aprovação de dois administradores ainda se aplicam.",
+        "email": "Email",
+        "feature": "Recurso",
+        "expiry": "Validade",
+        "days": "{{count}} dias",
+        "send": "Enviar convite",
+        "none": "Nenhum convite pendente.",
+        "expires": "Expira",
+        "expiringSoon": "Expira em breve: {{date}}",
+        "revoke": "Revogar",
+        "revokeTitle": "Revogar este convite?",
+        "revokeBody": "Revogar exige um motivo, e o motivo é registrado no registro de auditoria.",
+        "revokeNote": "Revogar um convite exige um motivo, e o motivo é registrado no registro de auditoria.",
+        "invalidEmail": "Digite primeiro um endereço de email válido."
+      },
+      "tiers": {
+        "title": "Níveis dos recursos",
+        "hint": "O avanço vai de somente com convite para pro e depois público, e volta pelo mesmo caminho. Toda mudança de nível precisa de dois administradores diferentes, assim como uma aprovação de acesso.",
+        "feature": "Recurso",
+        "tier": "Nível atual",
+        "change": "Alterar",
+        "pendingRequests": "{{count}} solicitações pendentes",
+        "pendingChange": "{{count}} de {{total}} aprovações",
+        "pendingChangeDetail": "De {{from}} para {{to}}",
+        "approve": "Aprovar",
+        "reject": "Rejeitar",
+        "rejectTitle": "Rejeitar esta mudança de nível?",
+        "rejectBody": "Rejeitar exige um motivo, e o motivo é registrado no registro de auditoria.",
+        "proposeTitle": "Propor uma mudança de nível para {{name}}?",
+        "proposeBody": "Alterar o nível de {{from}} para {{to}}? Um segundo administrador diferente deve aprovar antes que a mudança entre em vigor.",
+        "propose": "Propor mudança",
+        "graduateTo": "Avançar para {{level}}",
+        "demoteTo": "Rebaixar para {{level}}",
+        "heldBlocksGraduation": "Retido para liberação legal: o avanço fica bloqueado até a remoção da retenção",
+        "footnote": "Os nomes e as cores dos níveis correspondem ao Controle de acesso: público (verde), pro (roxo), somente com convite (laranja), desativado (cinza). Uma mudança de nível pode ser revertida pelo mesmo caminho de dois administradores."
+      },
+      "audit": {
+        "title": "Registro de auditoria",
+        "hint": "Toda aprovação, negação, mudança de nível e revogação é registrada com quem fez e quando. Nada neste registro mostra detalhes de documentos.",
+        "none": "Nenhum registro de auditoria ainda.",
+        "when": "Quando",
+        "admin": "Quem",
+        "feature": "Recurso",
+        "action": "O quê"
+      },
+      "toast": {
+        "requestFirstApproved": "Primeira aprovação registrada. Um segundo administrador diferente deve aprovar.",
+        "requestIdentityBlocked": "Segunda aprovação registrada, mas é necessária a verificação de identidade antes de o acesso ser ativado.",
+        "requestApproved": "Acesso concedido.",
+        "requestDenied": "Solicitação de acesso negada.",
+        "inviteSent": "Convite enviado.",
+        "inviteRevoked": "Convite revogado.",
+        "tierApproved": "Mudança de nível aprovada e aplicada.",
+        "tierRejected": "Mudança de nível rejeitada.",
+        "tierProposed": "Mudança de nível proposta. Um segundo administrador deve aprovar.",
+        "legalHoldCleared": "Retenção legal removida.",
+        "legalHoldClearRejected": "Remoção da retenção legal rejeitada.",
+        "legalHoldClearRequested": "Liberação solicitada. Um segundo administrador deve aprovar.",
+        "legalHoldSet": "Retenção legal definida."
+      },
+      "errorGeneric": "Não funcionou. Tente novamente.",
+      "provisioning": {
+        "title": "Solicitações de cadastro de equipe e dispositivos",
+        "hint": "Intenções de cadastro para contas de equipe e de dispositivos que precisam de uma decisão de provisionamento. Decida-as na página de solicitações de acesso.",
+        "none": "Nenhuma solicitação de cadastro de equipe ou dispositivo pendente.",
+        "review": "Revisar na página de solicitações de acesso"
+      }
+    }
   }
 }

@@ -48058,5 +48058,364 @@
     "operatorReferrals": "Lượt giới thiệu đến chúng tôi",
     "operatorWithdrawals": "Yêu cầu rút tiền",
     "operatorSettlement": "Quyết toán"
+  },
+  "unifiedDashboard": {
+    "nav": {
+      "label": "Các mục quản trị",
+      "dashboard": "Bảng điều khiển",
+      "admin": "Quản trị",
+      "footnote": "Một bảng điều khiển thay thế 64 tab. Mọi mục đều mở tại đây, trong khung này."
+    },
+    "search": {
+      "label": "Tìm kiếm trong bảng điều khiển quản trị",
+      "placeholder": "Tìm người, doanh nghiệp, công việc hoặc bất kỳ mục quản trị nào (Ctrl K)",
+      "sectionKind": "Mục quản trị",
+      "liveUnavailable": "Tìm kiếm trực tiếp hiện không khả dụng. Các mục khớp được hiển thị bên dưới.",
+      "noResults": "Không có kết quả cho \"{{query}}\". Hãy thử tên, email, công việc hoặc một mục."
+    },
+    "home": {
+      "title": "Chào bạn",
+      "subtitle": "{{count}} mục cần chú ý, mục cũ nhất trước.",
+      "subtitleEmpty": "Hiện không có gì cần chú ý.",
+      "needsYou": "Cần bạn ngay",
+      "severityBreakdown": "{{critical}} nghiêm trọng, {{high}} cao, {{medium}} trung bình",
+      "accessApprovals": "Phê duyệt quyền truy cập",
+      "accessSplit": "{{first}} đang chờ quản trị viên đầu tiên, {{second}} đang chờ quản trị viên thứ hai",
+      "openTickets": "Phiếu hỗ trợ đang mở",
+      "openDisputes": "{{count}} tranh chấp đang mở",
+      "openJobs": "Công việc đang mở",
+      "jobsNote": "Công việc đang chờ phân công hoặc xem xét",
+      "queueTitle": "Cần chú ý, mục cũ nhất trước",
+      "queueHint": "Phê duyệt, sự cố, cảnh báo và chi trả trong một hàng đợi, sắp xếp theo mức khẩn cấp. Các thao tác thường ngày diễn ra ngay tại đây.",
+      "queueEmpty": "Không có gì trong hàng đợi.",
+      "queueMore": "Còn {{count}} mục nữa trong hàng đợi. Mở các trang nhóm để xem.",
+      "review": "Xem xét",
+      "legalHoldTitle": "Đang giữ chờ phê duyệt pháp lý",
+      "legalHoldHint": "Các tính năng này đã được xây dựng và hoạt động, nhưng bị giữ ở chế độ chỉ theo lời mời cho đến khi bộ phận pháp lý phê duyệt. Lý do được hiển thị cho từng tính năng.",
+      "legalHoldNone": "Không có tính năng nào bị giữ chờ phê duyệt pháp lý.",
+      "legalHoldReason": "Đang giữ: {{reason}}",
+      "legalHoldOpen": "Mở Kiểm soát truy cập để xem danh sách đầy đủ",
+      "healthTitle": "Tình trạng hệ thống",
+      "healthHint": "Trạng thái trực tiếp của các dịch vụ mà bảng điều khiển này phụ thuộc.",
+      "metricSignups": "lượt đăng ký tuần này",
+      "metricVolume": "khối lượng tuần này",
+      "metricDiditPass": "phê duyệt Didit đạt ngay lần đầu",
+      "metricPayments": "giao dịch thanh toán đã ghi nhận",
+      "accessSummaryTitle": "Kiểm soát truy cập, tổng quan",
+      "accessSummaryHint": "Bề mặt trạng thái kiểm soát, được tóm tắt tại đây. Hàng đợi đầy đủ nằm trong mục Truy cập.",
+      "pendingApprovals": "phê duyệt đang chờ",
+      "legalHolds": "đang giữ chờ phê duyệt pháp lý",
+      "inviteOnlyFeatures": "tính năng chỉ theo lời mời",
+      "pendingTierChanges": "thay đổi cấp đang chờ quản trị viên thứ hai",
+      "openAccess": "Mở Kiểm soát truy cập",
+      "activityTitle": "Hoạt động gần đây",
+      "activityHint": "Các hành động quản trị mới nhất trên mọi mục.",
+      "activityEmpty": "Không có hoạt động quản trị gần đây.",
+      "activityWhen": "Thời gian",
+      "activityWho": "Ai",
+      "activityWhat": "Nội dung",
+      "slaBreaches": "{{count}} cuộc trò chuyện hỗ trợ đã quá SLA",
+      "slaBreachesMeta": "Các cuộc trò chuyện đang mở đã lỡ mục tiêu phản hồi đầu tiên hoặc mục tiêu giải quyết"
+    },
+    "severity": {
+      "critical": "Nghiêm trọng",
+      "high": "Cao",
+      "medium": "Trung bình",
+      "low": "Thấp"
+    },
+    "health": {
+      "api": "API",
+      "workers": "Workers",
+      "webhooks": "Webhooks",
+      "media": "Quy trình xử lý media",
+      "payments": "Thanh toán",
+      "database": "Cơ sở dữ liệu",
+      "incidents": "Sự cố"
+    },
+    "healthStatus": {
+      "ok": "khỏe mạnh",
+      "warn": "cần chú ý",
+      "unavailable": "không khả dụng"
+    },
+    "notAvailable": "Không khả dụng",
+    "unknownGroup": {
+      "title": "Nhóm không xác định",
+      "body": "Nhóm bảng điều khiển đó không tồn tại.",
+      "back": "Quay lại bảng điều khiển"
+    },
+    "groups": {
+      "access": {
+        "title": "Truy cập",
+        "subtitle": "Các tính năng nhạy cảm vẫn ở chế độ chỉ theo lời mời cho đến khi hai quản trị viên đồng ý nâng cấp chúng. Một phê duyệt đơn lẻ không bao giờ cấp quyền truy cập.",
+        "openSection": "Mở mục",
+        "sections": {
+          "accessControl": "Kiểm soát truy cập",
+          "accessRequests": "Yêu cầu truy cập",
+          "investReviewQueue": "Hàng đợi xem xét nhà đầu tư",
+          "lenderOversight": "Giám sát bên cho vay",
+          "serviceAccounts": "Tài khoản dịch vụ"
+        }
+      },
+      "people": {
+        "title": "Mọi người",
+        "subtitle": "Người dùng, người giúp việc, khách hàng và nhân viên hỗ trợ. Tìm kiếm tìm thấy bất kỳ ai theo tên, email hoặc ID.",
+        "openSection": "Mở mục",
+        "sections": {
+          "users": "Người dùng",
+          "customer360": "Khách hàng 360",
+          "supportAgents": "Nhân viên hỗ trợ",
+          "consultants": "Tư vấn viên",
+          "adminAccounts": "Tài khoản quản trị"
+        }
+      },
+      "businesses": {
+        "title": "Doanh nghiệp",
+        "subtitle": "Doanh nghiệp, nhà hàng, nhượng quyền và ra mắt. Thay đổi quyền sở hữu cần quản trị viên xem xét.",
+        "openSection": "Mở mục",
+        "sections": {
+          "businesses": "Doanh nghiệp",
+          "restaurants": "Nhà hàng",
+          "businessLaunch": "Ra mắt doanh nghiệp",
+          "franchises": "Nhượng quyền",
+          "corporate": "Doanh nghiệp lớn",
+          "businessReviews": "Đánh giá doanh nghiệp"
+        }
+      },
+      "jobs": {
+        "title": "Công việc và đơn hàng",
+        "subtitle": "Công việc, tranh chấp, đơn đặt món ăn, cho thuê dụng cụ và yêu cầu báo giá.",
+        "openSection": "Mở mục",
+        "sections": {
+          "jobs": "Công việc",
+          "disputes": "Tranh chấp",
+          "foodOrders": "Đơn đặt món ăn",
+          "toolRentals": "Cho thuê dụng cụ",
+          "quoteRequests": "Yêu cầu báo giá",
+          "plannedNeeds": "Nhu cầu đã lên kế hoạch",
+          "direct": "Dịch vụ trực tiếp"
+        }
+      },
+      "money": {
+        "title": "Tiền",
+        "subtitle": "Thanh toán, chi trả, OxSteed Credit, đối soát và tranh chấp. Các thao tác tiền di chuyển tiền cần hai quản trị viên khác nhau.",
+        "openSection": "Mở mục",
+        "sections": {
+          "money": "Tiền",
+          "payments": "Thanh toán",
+          "moneyApprovals": "Phê duyệt tiền",
+          "payouts": "Chi trả",
+          "oxsteedCredit": "OxSteed Credit",
+          "reconciliation": "Đối soát",
+          "treasury": "Ngân quỹ",
+          "subscriptions": "Gói đăng ký"
+        }
+      },
+      "safety": {
+        "title": "An toàn",
+        "subtitle": "Sự cố, kiểm duyệt, tín hiệu gian lận và thực thi.",
+        "openSection": "Mở mục",
+        "sections": {
+          "incidents": "Sự cố",
+          "moderation": "Kiểm duyệt",
+          "mediaFlags": "Cờ gắn trên media",
+          "fraudSignals": "Tín hiệu gian lận",
+          "enforcement": "Thực thi",
+          "contentRemovals": "Gỡ bỏ nội dung",
+          "webhookReceipts": "Biên nhận webhook"
+        }
+      },
+      "support": {
+        "title": "Hỗ trợ",
+        "subtitle": "Phiếu, trò chuyện trực tiếp, SLA, mức độ hài lòng và cơ sở kiến thức.",
+        "openSection": "Mở mục",
+        "sections": {
+          "tickets": "Phiếu",
+          "liveChat": "Trò chuyện trực tiếp",
+          "sla": "SLA và chỉ số",
+          "knowledgeBase": "Cơ sở kiến thức",
+          "messages": "Tin nhắn",
+          "callbacks": "Yêu cầu gọi lại",
+          "queueOversight": "Giám sát hàng đợi"
+        }
+      },
+      "content": {
+        "title": "Nội dung và Học tập",
+        "subtitle": "Bài nộp Học tập, mẫu, kỹ năng, giấy phép và tin nhắn.",
+        "openSection": "Mở mục",
+        "sections": {
+          "learn": "Học tập",
+          "templates": "Mẫu",
+          "skills": "Kỹ năng",
+          "licenses": "Giấy phép",
+          "reports": "Báo cáo"
+        }
+      },
+      "growth": {
+        "title": "Tăng trưởng và phân tích",
+        "subtitle": "Nhu cầu, phân khúc, chiến dịch, thị trường và báo cáo.",
+        "openSection": "Mở mục",
+        "sections": {
+          "promoLifecycle": "Vòng đời khuyến mãi",
+          "growth": "Tăng trưởng",
+          "campaigns": "Chiến dịch",
+          "markets": "Thị trường",
+          "reportsDashboard": "Bảng điều khiển báo cáo",
+          "complianceMetrics": "Chỉ số tuân thủ",
+          "visitors": "Khách truy cập",
+          "logistics": "Hậu cần"
+        }
+      },
+      "settings": {
+        "title": "Cài đặt",
+        "subtitle": "Cài đặt nền tảng, quyền, pháp lý và kiểm tra. Các thay đổi tại đây được ghi lại và, khi quy định yêu cầu, cần hai quản trị viên.",
+        "openSection": "Mở mục",
+        "sections": {
+          "settings": "Cài đặt",
+          "permissions": "Quyền",
+          "auditLog": "Nhật ký kiểm tra",
+          "legal": "Pháp lý",
+          "governance": "Quản trị hệ thống",
+          "modePolicies": "Chính sách chế độ",
+          "countryAccess": "Truy cập theo quốc gia",
+          "writingAssistant": "Trợ lý viết"
+        },
+        "guardrailsTitle": "Các rào chắn trong bảng điều khiển này",
+        "guardrailsBody": "Di chuyển tiền và thay đổi quản trị viên cấp cao nhất cần hai quản trị viên khác nhau. Thay đổi cấp tính năng cần hai quản trị viên khác nhau. Quản trị viên cấp cao nhất đang hoạt động cuối cùng không bao giờ có thể bị vô hiệu hóa. Mọi quyết định trong bảng điều khiển này đều được ghi vào nhật ký kiểm tra cùng với người thực hiện và thời gian."
+      }
+    },
+    "access": {
+      "stats": {
+        "pendingApprovals": "Phê duyệt đang chờ",
+        "pendingInvites": "Lời mời đang chờ",
+        "featuresByTier": "Tính năng theo cấp",
+        "tierNote": "{{inviteOnly}} chỉ theo lời mời, {{pro}} pro, {{public}} công khai, {{off}} tắt",
+        "legalHolds": "Đang giữ chờ phê duyệt pháp lý",
+        "legalHoldsNote": "Bị giữ ở chế độ chỉ theo lời mời cho đến khi bộ phận pháp lý phê duyệt"
+      },
+      "legalHold": {
+        "title": "Đang giữ chờ phê duyệt pháp lý",
+        "hint": "Các tính năng này đã được xây dựng và hoạt động, nhưng bị giữ cho đến khi bộ phận pháp lý phê duyệt. Một tính năng đang bị giữ không thể chuyển sang cấp mở hơn.",
+        "none": "Không có tính năng nào bị giữ chờ phê duyệt pháp lý.",
+        "reason": "Lý do giữ: {{reason}}",
+        "pendingClear": "Đã yêu cầu gỡ giữ: {{count}} trên {{total}} phê duyệt",
+        "approve": "Phê duyệt",
+        "reject": "Từ chối",
+        "requestClear": "Yêu cầu gỡ giữ",
+        "clearTitle": "Gỡ giữ pháp lý đối với {{name}}?",
+        "clearBody": "Gỡ giữ cần một quản trị viên thứ hai, khác người, phê duyệt kèm lý do.",
+        "setTitle": "Giữ {{name}} chờ phê duyệt pháp lý?",
+        "setBody": "Giữ tính năng này ở chế độ chỉ theo lời mời cho đến khi bộ phận pháp lý phê duyệt. Đặt lệnh giữ cần có lý do.",
+        "set": "Giữ chờ phê duyệt pháp lý"
+      },
+      "queue": {
+        "title": "Hàng đợi phê duyệt",
+        "hint": "Mỗi yêu cầu cần hai quản trị viên khác nhau. Phê duyệt đầu tiên được ghi lại cùng người thực hiện và thời gian. Phê duyệt thứ hai, bởi một quản trị viên khác, sẽ cấp quyền truy cập. Tự phê duyệt không được phép.",
+        "none": "Không có yêu cầu truy cập đang chờ.",
+        "approvals": "{{count}} trên 2 phê duyệt",
+        "awaitingFirst": "đang chờ quản trị viên đầu tiên",
+        "awaitingSecond": "đang chờ quản trị viên thứ hai",
+        "firstApprovalBy": "Phê duyệt đầu tiên: {{name}}, {{date}}",
+        "secondApprovalBy": "Phê duyệt thứ hai: {{name}}, {{date}}",
+        "identityBlocked": "Cần kiểm tra danh tính",
+        "retryActivation": "Thử kích hoạt lại",
+        "approve": "Phê duyệt",
+        "deny": "Từ chối",
+        "denyTitle": "Từ chối yêu cầu truy cập này?",
+        "denyBody": "Việc từ chối cần có lý do, và lý do được ghi vào nhật ký kiểm tra.",
+        "alreadyApproved": "Bạn đã phê duyệt yêu cầu này",
+        "ownRequest": "Bạn không thể phê duyệt yêu cầu của chính mình",
+        "noInvite": "Chưa có lời mời",
+        "reverifyCallout": "Người này đã có quyền cho tính năng này, nhưng kiểm tra danh tính của họ bị thiếu hoặc đã cũ. Hãy yêu cầu họ hoàn thành xác minh danh tính lại thay vì gửi thêm một lời mời khác.",
+        "reverifyLink": "Xem xét danh tính của họ",
+        "errorGeneric": "Thao tác không thành công. Vui lòng thử lại."
+      },
+      "didit": {
+        "title": "Tóm tắt danh tính Didit",
+        "loading": "Đang tải tóm tắt danh tính...",
+        "verified": "Đã xác minh",
+        "stale": "Đã xác minh, đã cũ",
+        "notVerified": "Chưa xác minh",
+        "nameMatches": "Tên khớp với tài khoản",
+        "documentType": "Loại giấy tờ",
+        "verifiedAt": "Đã xác minh",
+        "warnings": "Cảnh báo",
+        "duplicate": "Cờ trùng lặp",
+        "warningsUnavailable": "Không khả dụng",
+        "warningsNone": "Không có",
+        "duplicateYes": "Có thể trùng với một tài khoản khác",
+        "duplicateNo": "Không tìm thấy trùng lặp",
+        "notAvailable": "Không khả dụng",
+        "minimalVisibility": "Hiển thị tối thiểu: số giấy tờ, ID quốc gia, địa chỉ và hình ảnh giấy tờ không bao giờ được hiển thị trong phần xem xét này."
+      },
+      "invites": {
+        "title": "Lời mời",
+        "hint": "Lời mời được gắn với một email đã xác minh trước khi đăng ký. Lời mời đơn thuần không cấp bất cứ quyền gì: kiểm tra Didit và phê duyệt của hai quản trị viên vẫn áp dụng.",
+        "email": "Email",
+        "feature": "Tính năng",
+        "expiry": "Ngày hết hạn",
+        "days": "{{count}} ngày",
+        "send": "Gửi lời mời",
+        "none": "Không có lời mời đang chờ.",
+        "expires": "Hết hạn",
+        "expiringSoon": "Sắp hết hạn: {{date}}",
+        "revoke": "Thu hồi",
+        "revokeTitle": "Thu hồi lời mời này?",
+        "revokeBody": "Thu hồi cần có lý do, và lý do được ghi vào nhật ký kiểm tra.",
+        "revokeNote": "Thu hồi lời mời cần có lý do, và lý do được ghi vào nhật ký kiểm tra.",
+        "invalidEmail": "Hãy nhập địa chỉ email hợp lệ trước."
+      },
+      "tiers": {
+        "title": "Cấp tính năng",
+        "hint": "Nâng cấp diễn ra từ chỉ theo lời mời sang pro rồi công khai, và ngược lại theo cùng thứ tự. Mọi thay đổi cấp đều cần hai quản trị viên khác nhau, giống như một phê duyệt truy cập.",
+        "feature": "Tính năng",
+        "tier": "Cấp hiện tại",
+        "change": "Thay đổi",
+        "pendingRequests": "{{count}} yêu cầu đang chờ",
+        "pendingChange": "{{count}} trên {{total}} phê duyệt",
+        "pendingChangeDetail": "{{from}} sang {{to}}",
+        "approve": "Phê duyệt",
+        "reject": "Từ chối",
+        "rejectTitle": "Từ chối thay đổi cấp này?",
+        "rejectBody": "Việc từ chối cần có lý do, và lý do được ghi vào nhật ký kiểm tra.",
+        "proposeTitle": "Đề xuất thay đổi cấp cho {{name}}?",
+        "proposeBody": "Thay đổi cấp từ {{from}} sang {{to}}? Một quản trị viên thứ hai, khác người, phải phê duyệt trước khi thay đổi có hiệu lực.",
+        "propose": "Đề xuất thay đổi",
+        "graduateTo": "Nâng cấp lên {{level}}",
+        "demoteTo": "Hạ cấp xuống {{level}}",
+        "heldBlocksGraduation": "Đang giữ chờ phê duyệt pháp lý: việc nâng cấp bị chặn cho đến khi lệnh giữ được gỡ",
+        "footnote": "Ngôn ngữ và màu sắc của cấp khớp với Kiểm soát truy cập: công khai (xanh lá), pro (tím), chỉ theo lời mời (cam), tắt (xám). Thay đổi cấp có thể đảo ngược bằng cùng quy trình hai quản trị viên."
+      },
+      "audit": {
+        "title": "Nhật ký kiểm tra",
+        "hint": "Mọi phê duyệt, từ chối, thay đổi cấp và thu hồi đều được ghi lại cùng người thực hiện và thời gian. Không có chi tiết giấy tờ nào xuất hiện trong nhật ký này.",
+        "none": "Chưa có mục nhật ký kiểm tra nào.",
+        "when": "Thời gian",
+        "admin": "Ai",
+        "feature": "Tính năng",
+        "action": "Nội dung"
+      },
+      "toast": {
+        "requestFirstApproved": "Đã ghi nhận phê duyệt đầu tiên. Một quản trị viên thứ hai, khác người, phải phê duyệt.",
+        "requestIdentityBlocked": "Đã ghi nhận phê duyệt thứ hai, nhưng cần xác minh danh tính trước khi quyền truy cập được kích hoạt.",
+        "requestApproved": "Đã cấp quyền truy cập.",
+        "requestDenied": "Yêu cầu truy cập đã bị từ chối.",
+        "inviteSent": "Đã gửi lời mời.",
+        "inviteRevoked": "Đã thu hồi lời mời.",
+        "tierApproved": "Thay đổi cấp đã được phê duyệt và áp dụng.",
+        "tierRejected": "Thay đổi cấp đã bị từ chối.",
+        "tierProposed": "Đã đề xuất thay đổi cấp. Một quản trị viên thứ hai phải phê duyệt.",
+        "legalHoldCleared": "Đã gỡ giữ pháp lý.",
+        "legalHoldClearRejected": "Yêu cầu gỡ giữ pháp lý đã bị từ chối.",
+        "legalHoldClearRequested": "Đã yêu cầu gỡ giữ. Một quản trị viên thứ hai phải phê duyệt.",
+        "legalHoldSet": "Đã đặt giữ pháp lý."
+      },
+      "errorGeneric": "Thao tác không thành công. Vui lòng thử lại.",
+      "provisioning": {
+        "title": "Yêu cầu đăng ký nhân viên và thiết bị",
+        "hint": "Các ý định đăng ký cho tài khoản nhân viên và thiết bị cần quyết định cấp phép. Hãy quyết định chúng trên trang yêu cầu truy cập.",
+        "none": "Không có yêu cầu đăng ký nhân viên hoặc thiết bị đang chờ.",
+        "review": "Xem xét trên trang yêu cầu truy cập"
+      }
+    }
   }
 }
