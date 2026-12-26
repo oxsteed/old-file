@@ -6312,6 +6312,7 @@
       "multipleOpenShifts": "{{count}} shifts are open. Orders are using the first shift shown. Close the extra shifts before taking new orders."
     },
     "restaurant": {
+      "customizeItem": "Customize",
       "promoErrors": {
         "generic": "This promo code can't be used on this order.",
         "promo_sign_in_required": "Sign in to use a promo code.",

@@ -7,12 +7,19 @@ import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
 import { deleteFoodOrderReview, submitFoodOrderReview, updateFoodOrderReview } from '../../api/food';
-import { formatTrackedMoney, trackedItemDisplay } from './foodOrderingHelpers';
+import { trackedItemDisplay } from './foodOrderingHelpers';
+import { formatMinorUnits } from './foodShared';
 import PageShell from '../../components/PageShell';
 import PageMeta from '../../components/PageMeta';
 import '../../styles/FoodPages.css';
+import '../../styles/FoodExperience.css';
+import '../FoodOrderJourney.css';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
+import { Check, CircleDot } from 'lucide-react';
 
 const STATUS_STEPS = ['received', 'accepted', 'preparing', 'ready', 'completed'];
+const STEP_TIMES = { received: 'created_at', accepted: 'accepted_at', ready: 'ready_at', completed: 'completed_at' };
+const PAYMENT_LABELS = { paid: 'food.payment.paid', unpaid: 'directPortal.paymentStatus.unpaid', refunded: 'food.merchant.orderCenter.paymentRefunded', failed: 'food.merchant.orderCenter.paymentFailed', requires_payment: 'food.merchant.orderCenter.paymentPending', partially_refunded: 'msgMoney.refund.partially_refunded' };
 
 export default function FoodTrackPage() {
   const { t, i18n } = useTranslation();
@@ -138,7 +145,7 @@ export default function FoodTrackPage() {
   return (
     <PageShell>
       <PageMeta title={t('food.track.title', 'Track Order')} />
-      <div className="food-track-page">
+      <div className="food-experience food-track-shell"><div className="food-track-page">
         {loading && (
           <div className="food-track-skeleton">
             <div className="skeleton-line" />
@@ -154,19 +161,18 @@ export default function FoodTrackPage() {
         )}
         {order && !loading && (
           <>
-            <h1>{t('food.track.order', 'Order')} #{order.queue_number || order.id}</h1>
-            {order.restaurant_name && (
-              <p className="food-track-restaurant">{order.restaurant_name}</p>
-            )}
-            <div className="food-track-timeline">
+            <h1>{t('food.track.title', 'Track Order')}</h1>
+            <p className="food-track-restaurant">{t('food.track.order', 'Order')} #{order.queue_number || order.id}</p>
+            {currentIdx >= 0 && <ol className="food-track-timeline" aria-label={t('food.track.status', 'Status')}>
               {STATUS_STEPS.map((step, i) => (
-                <div key={step} className={`food-track-step ${i <= currentIdx ? 'done' : ''} ${i === currentIdx ? 'current' : ''}`}>
-                  <div className="food-track-dot" />
+                <li key={step} aria-current={i === currentIdx ? 'step' : undefined} className={`food-track-step ${i <= currentIdx ? 'done' : ''} ${i === currentIdx ? 'current' : ''}`}>
+                  <span className="food-track-dot" aria-hidden="true">{i < currentIdx ? <Check size={13} /> : i === currentIdx ? <CircleDot size={13} /> : null}</span>
                   <span>{t(`food.status.${step}`, step)}</span>
-                </div>
+                  {i <= currentIdx && STEP_TIMES[step] && order[STEP_TIMES[step]] && Number.isFinite(new Date(order[STEP_TIMES[step]]).getTime()) && <time dateTime={order[STEP_TIMES[step]]}>{new Date(order[STEP_TIMES[step]]).toLocaleTimeString(i18n.resolvedLanguage, { hour: 'numeric', minute: '2-digit' })}</time>}
+                </li>
               ))}
-            </div>
-            <div className="food-track-status">
+            </ol>}
+            <div className="food-track-status" role="status">
               <p><strong>{t('food.track.status', 'Status')}:</strong> {t(`food.status.${order.status}`, order.status)}</p>
               {order.estimated_ready_at && (
                 <p><strong>{t('food.track.readyAround', 'Ready around')}:</strong> {new Date(order.estimated_ready_at).toLocaleTimeString()}</p>
@@ -178,9 +184,6 @@ export default function FoodTrackPage() {
                   {' '}{t('food.track.pickupCodeHint')}
                 </p>
               )}
-              {order.payment_status && (
-                <p><strong>{t('food.track.payment', 'Payment')}:</strong> {order.payment_status}</p>
-              )}
               {order.runner_location && (
                 <p className="food-track-runner">
                   <strong>{t('food.track.runnerNearby', 'Runner nearby')}:</strong>{' '}
@@ -190,6 +193,7 @@ export default function FoodTrackPage() {
                 </p>
               )}
             </div>
+            {(order.restaurant_name || order.restaurant_logo_url) && <div className="food-track-tenant"><TenantIdentity name={order.restaurant_name} logoUrl={order.restaurant_logo_url} headingLevel={null} /></div>}
             {(order.pending_substitution_questions || []).length > 0 && (
               <div className="food-track-substitution" role="alert">
                 <h2>{t('food.track.substitutionTitle')}</h2>
@@ -217,17 +221,27 @@ export default function FoodTrackPage() {
                   return (
                     <div key={i} className="food-track-item">
                       <span>{shown.quantity}x {shown.name}</span>
-                      <span>{formatTrackedMoney(shown.lineTotalCents, order.currency_code, i18n.resolvedLanguage)}</span>
+                      <span>{formatMinorUnits(shown.lineTotalCents, order.currency_code, i18n.resolvedLanguage)}</span>
                     </div>
                   );
                 })}
-                <div className="food-track-total">
-                  <strong>{t('food.track.total', 'Total')}: {formatTrackedMoney(order.total_cents, order.currency_code, i18n.resolvedLanguage)}</strong>
-                </div>
+                <dl className="food-track-receipt">
+                  {[
+                    ['subtotal_cents', 'checkout.subtotal'],
+                    ['tax_cents', 'checkout.tax'],
+                    ['delivery_fee_cents', 'orders.shipping'],
+                    ['service_fee_cents', 'orders.serviceFee'],
+                    ['tip_cents', 'orders.tip'],
+                    ['discount_cents', 'orders.discount'],
+                  ].filter(([key]) => order[key] != null && (key === 'subtotal_cents' || Number(order[key]) > 0)).map(([key, label]) => (
+                    <div key={key}><dt>{t(label)}</dt><dd>{key === 'discount_cents' ? '−' : ''}{formatMinorUnits(order[key], order.currency_code, i18n.resolvedLanguage)}</dd></div>
+                  ))}
+                  <div className="food-track-total"><dt>{t('food.track.total', 'Total')}</dt><dd>{formatMinorUnits(order.total_cents, order.currency_code, i18n.resolvedLanguage)}</dd></div>
+                </dl>
                 {cashback?.pending_minor > 0 && (
                   <p className="food-track-cashback">
                     {t('paymentRail.cashbackOrderPending', {
-                      amount: formatTrackedMoney(cashback.pending_minor, cashback.currency_code || order.currency_code, i18n.resolvedLanguage),
+                      amount: formatMinorUnits(cashback.pending_minor, cashback.currency_code || order.currency_code, i18n.resolvedLanguage),
                       date: cashback.vest_at ? new Date(cashback.vest_at).toLocaleDateString(i18n.resolvedLanguage) : '',
                     })}
                   </p>
@@ -235,10 +249,16 @@ export default function FoodTrackPage() {
                 {cashback?.vested_minor > 0 && (
                   <p className="food-track-cashback">
                     {t('paymentRail.cashbackOrderVested', {
-                      amount: formatTrackedMoney(cashback.vested_minor, cashback.currency_code || order.currency_code, i18n.resolvedLanguage),
+                      amount: formatMinorUnits(cashback.vested_minor, cashback.currency_code || order.currency_code, i18n.resolvedLanguage),
                     })}
                   </p>
                 )}
+              </div>
+            )}
+            {order.payment_status && (
+              <div className="food-track-payment">
+                <strong>{t('food.track.payment', 'Payment')}</strong>
+                <span>{PAYMENT_LABELS[order.payment_status] ? t(PAYMENT_LABELS[order.payment_status]) : order.payment_status.replace(/_/g, ' ')}</span>
               </div>
             )}
             {order.status === 'completed' && (
@@ -270,6 +290,7 @@ export default function FoodTrackPage() {
                     <textarea
                       value={reviewBody}
                       onChange={(e) => setReviewBody(e.target.value)}
+                      aria-label={t('food.track.reviewPlaceholder')}
                       placeholder={t('food.track.reviewPlaceholder')}
                       rows={3}
                       maxLength={2000}
@@ -284,9 +305,10 @@ export default function FoodTrackPage() {
             <button onClick={handlePrint} className="food-track-print" data-track="ui.225e02a1a4.2">
               {t('food.track.printReceipt', 'Print Receipt')}
             </button>
+            <PoweredByOxSteed />
           </>
         )}
-      </div>
+      </div></div>
     </PageShell>
   );
 }

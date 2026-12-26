@@ -6312,6 +6312,7 @@
       "multipleOpenShifts": "{{count}} services sont ouverts. Les commandes utilisent le premier service affiché. Clôturez les services supplémentaires avant de prendre de nouvelles commandes."
     },
     "restaurant": {
+      "customizeItem": "Personnaliser",
       "promoErrors": {
         "generic": "Ce code promo ne peut pas être utilisé pour cette commande.",
         "promo_sign_in_required": "Connectez-vous pour utiliser un code promo.",

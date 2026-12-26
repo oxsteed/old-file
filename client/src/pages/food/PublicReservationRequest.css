@@ -43,3 +43,13 @@
 
 /* Quick create Q19: "booking as" change link */
 .reservation-request__link{background:none;border:0;padding:0;color:var(--reservation-accent);font-weight:700;text-decoration:underline;cursor:pointer;font-size:inherit}
+
+/* Shared storefront look, scoped to this reservation card. */
+.reservation-request.food-experience{background:var(--food-surface,var(--color-surface));color:var(--food-ink,var(--color-text));border-color:var(--food-border,var(--color-border));border-radius:12px;box-shadow:none}
+.reservation-request.food-experience .reservation-request__header h3{font-family:var(--food-display,inherit);font-weight:700}
+.reservation-request.food-experience .reservation-request__icon,.reservation-request.food-experience .reservation-request__summary{background:var(--food-accent-bg,var(--color-primary-bg));color:var(--food-accent-text,var(--color-primary));border-color:var(--food-border,var(--color-border));border-radius:8px}
+.reservation-request.food-experience .reservation-request__steps [aria-current=step]>span,.reservation-request.food-experience .reservation-request__button:not(.reservation-request__button--secondary){background:var(--food-action,var(--color-action));color:var(--food-on-action,var(--color-on-action))}
+.reservation-request.food-experience .reservation-request__button:not(.reservation-request__button--secondary):hover:not(:disabled){background:var(--food-action-hover,var(--color-action-hover))}
+.reservation-request.food-experience :is(input,select,textarea){background:var(--food-bg,var(--color-bg));border-color:var(--food-border,var(--color-border));border-radius:8px}
+.reservation-request.food-experience .reservation-request__button{border-radius:8px}
+.reservation-request.food-experience .reservation-request__link{display:inline-flex;align-items:center;min-height:44px;min-width:44px;color:var(--food-accent-text,var(--color-primary))}

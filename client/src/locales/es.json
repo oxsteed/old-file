@@ -32867,6 +32867,7 @@
       "externalPlaceExplore": "Buscar restaurantes OxSteed cercanos"
     },
     "restaurant": {
+      "customizeItem": "Personalizar",
       "messageUnreachable": "Este restaurante no puede recibir mensajes en este momento. Inténtalo de nuevo más tarde.",
       "messageOwnRestaurant": "Este es tu restaurante. Los mensajes de clientes llegan a la bandeja de entrada de tu negocio.",
       "notFound": "No encontramos ese restaurante.",

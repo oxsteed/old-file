@@ -6312,6 +6312,7 @@
       "multipleOpenShifts": "{{count}} chif ouvè. Kòmann yo ap itilize premye chif ki parèt la. Fèmen chif anplis yo anvan w pran nouvo kòmann."
     },
     "restaurant": {
+      "customizeItem": "Pèsonalize",
       "promoErrors": {
         "generic": "Ou pa ka itilize kòd pwomo sa a sou kòmand sa a.",
         "promo_sign_in_required": "Konekte pou itilize yon kòd pwomo.",

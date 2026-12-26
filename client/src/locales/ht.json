@@ -32867,6 +32867,7 @@
       "externalPlaceExplore": "Jwenn restoran OxSteed toupre"
     },
     "restaurant": {
+      "customizeItem": "Pèsonalize",
       "messageUnreachable": "Restoran sa a pa ka resevwa mesaj kounye a. Tanpri eseye ankò pita.",
       "messageOwnRestaurant": "Se restoran pa w. Mesaj kliyan yo rive nan bwat resepsyon biznis ou.",
       "notFound": "Nou pa t jwenn restoran sa a.",

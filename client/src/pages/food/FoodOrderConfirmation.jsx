@@ -3,6 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { formatFoodMoney, submitFoodOrderReview } from '../../api/food';
+import '../../styles/FoodExperience.css';
+import '../FoodOrderJourney.css';
 import { FOOD_STATUS_KEYS } from './foodShared';
 import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import { useLiveFoodOrder } from './useLiveFoodOrder';
@@ -35,9 +37,9 @@ export default function FoodOrderConfirmation({
 
   if (!order) return null;
 
-  const statusKey = FOOD_STATUS_KEYS[order.status] || FOOD_STATUS_KEYS.received;
+  const statusKey = FOOD_STATUS_KEYS[order.status];
   const showReview = order.status === 'completed' && !reviewed;
-  const wrapperClass = variant === 'kiosk' ? 'fd-kiosk-start' : 'fd-page fd-confirm';
+  const wrapperClass = variant === 'kiosk' ? 'fd-kiosk-start food-experience food-experience--device food-confirmation-device' : 'fd-page fd-confirm food-experience food-confirmation';
   const isReady = order.status === 'ready';
 
   const submitReview = async () => {
@@ -72,9 +74,9 @@ export default function FoodOrderConfirmation({
       <p>{t('food.order.yourNumber')}</p>
       <div className="fd-queue-big">#{order.queue_number}</div>
 
-      <div className={`fd-live-status fd-live-status-${order.status}`}>
+      <div className={`fd-live-status fd-live-status-${order.status}`} role="status">
         <span className="fd-live-dot" aria-hidden="true" />
-        <span>{t('food.order.liveStatus')}: {t(statusKey)}</span>
+        <span>{t('food.order.liveStatus')}: {statusKey ? t(statusKey) : order.status}</span>
       </div>
 
       {isReady && (
@@ -88,9 +90,10 @@ export default function FoodOrderConfirmation({
         </p>
       )}
 
-      <p className="fd-pay-note">{t('food.order.payInStoreNote')}</p>
+      {(variant === 'kiosk' || ['pay_at_counter', 'pay_at_restaurant'].includes(order.payment_mode)) && order.payment_status === 'unpaid' && !['cancelled', 'refunded'].includes(order.status) && <p className="fd-pay-note">{t('food.order.payInStoreNote')}</p>}
+      {order.payment_status === 'paid' && <p className="fd-pay-note">{t('food.payment.paid')}</p>}
       <p>
-        {t('food.order.total')}: <strong>{formatFoodMoney(order.total_cents, currency)}</strong>
+        {t('food.order.total')}: <strong>{formatFoodMoney(order.total_cents, order.currency_code || currency)}</strong>
       </p>
 
       {showReview && (

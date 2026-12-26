@@ -6312,6 +6312,7 @@
       "multipleOpenShifts": "{{count}} turnos están abiertos. Los pedidos usan el primer turno mostrado. Cierra los turnos extra antes de tomar pedidos nuevos."
     },
     "restaurant": {
+      "customizeItem": "Personalizar",
       "promoErrors": {
         "generic": "Este código promocional no se puede usar en este pedido.",
         "promo_sign_in_required": "Inicia sesión para usar un código promocional.",

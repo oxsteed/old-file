@@ -32878,6 +32878,7 @@
       "externalPlaceExplore": "البحث عن مطاعم OxSteed القريبة"
     },
     "restaurant": {
+      "customizeItem": "تخصيص",
       "messageUnreachable": "لا يمكن لهذا المطعم استقبال الرسائل الآن. يرجى المحاولة لاحقًا.",
       "messageOwnRestaurant": "هذا مطعمك. تصل رسائل العملاء إلى صندوق الوارد الخاص بنشاطك التجاري.",
       "notFound": "لم نعثر على هذا المطعم.",

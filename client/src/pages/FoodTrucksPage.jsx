@@ -4,8 +4,8 @@ import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import { listFoodRestaurantsPage } from '../api/food';
-import { isRestaurantAcceptingOnline } from './food/restaurantDiscovery';
-import '../styles/FooterPages.css';
+import { RestaurantCard, SkeletonCard } from './food/FoodHomePage';
+import { Truck, Search, ArrowRight } from 'lucide-react';
 
 const PAGE_SIZE = 30;
 const FOOD_TRUCK_SUBTYPE = 'Food Truck';
@@ -13,7 +13,7 @@ const FOOD_TRUCK_SUBTYPE = 'Food Truck';
 /** Food Truck Directory: every listed restaurant whose business subtype is
     'Food Truck', via the public restaurant list's subtype filter (D-1779). */
 export default function FoodTrucksPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [query, setQuery] = useState('');
   const [submittedQuery, setSubmittedQuery] = useState('');
   const [trucks, setTrucks] = useState([]);
@@ -66,113 +66,58 @@ export default function FoodTrucksPage() {
   return (
     <PageShell>
       <PageMeta title={t('foodTrucks.metaTitle')} description={t('foodTrucks.metaDesc')} />
-      <div className="ox-info">
-        <p className="ox-info-eyebrow">{t('foodTrucks.kicker')}</p>
-        <h1>{t('foodTrucks.title')}</h1>
-        <p className="ox-info-lead">{t('foodTrucks.lead')}</p>
-
-        <form className="ox-info-search" onSubmit={onSearch} role="search">
-          <input
-            id="food-trucks-search"
-            type="search"
-            aria-label={t('foodTrucks.searchLabel')}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('foodTrucks.searchPlaceholder')}
-          />
-          <button type="submit">{t('foodTrucks.searchButton')}</button>
-        </form>
-
-        {loading ? (
-          <p className="ox-info-status" role="status">{t('foodTrucks.loading')}</p>
-        ) : error ? (
-          <div className="ox-info-empty" role="alert">
-            <h2>{t('foodTrucks.errorTitle')}</h2>
-            <p>{t('foodTrucks.errorBody')}</p>
-            <div className="ox-info-actions center">
-              <button type="button" className="ox-info-btn primary" onClick={() => load({ q: submittedQuery })}>
-                {t('foodTrucks.errorRetry')}
-              </button>
-            </div>
+      <div className="food-experience rd-page rd-trucks">
+        <div className="rd-truck-hero">
+          <div>
+            <p className="rd-eyebrow"><Truck size={18} aria-hidden="true" />{t('foodTrucks.kicker')}</p>
+            <h1>{t('foodTrucks.title')}</h1>
+            <p>{t('foodTrucks.lead')}</p>
+            <Link className="fd-btn fd-btn-secondary" to="/restaurants">{t('foodTrucks.emptyBrowseFood')}<ArrowRight size={17} aria-hidden="true" /></Link>
           </div>
-        ) : trucks.length === 0 ? (
-          <div className="ox-info-empty">
-            <h2>{t('foodTrucks.emptyTitle')}</h2>
-            <p>{t('foodTrucks.emptyBody')}</p>
-            <div className="ox-info-actions center">
-              <Link className="ox-info-btn primary" to="/food">{t('foodTrucks.emptyBrowseFood')}</Link>
-            </div>
-          </div>
-        ) : (
-          <>
-            <p className="ox-info-count">
-              {t('foodTrucks.resultsCount', { count: pagination.total })}
-            </p>
-            <div className="ox-info-grid">
-              {trucks.map((r) => {
-                const cityLine = [r.address_city, r.address_state, r.address_country].filter(Boolean).join(', ');
-                const cover = r.cover_photo_url || r.image_url;
-                const notOrderable = !isRestaurantAcceptingOnline(r);
-                return (
-                  <Link key={r.id} to={`/restaurants/r/${r.id}`} className="ox-info-card">
-                    {cover ? (
-                      <img src={cover} alt="" className="ox-info-card-cover" loading="lazy" />
-                    ) : (
-                      <div className="ox-info-card-cover ox-info-card-cover-placeholder" aria-hidden="true">
-                        <span>🚚</span>
-                      </div>
-                    )}
-                    <div className="ox-info-card-body">
-                      <h3>{r.display_name}</h3>
-                      {r.is_verified && (
-                        <span className="ox-info-tag">{t('foodTrucks.card.verified')}</span>
-                      )}
-                      {(r.cuisine_tags || []).length > 0 && (
-                        <div className="ox-info-chips">
-                          {(r.cuisine_tags || []).slice(0, 3).map((tag) => (
-                            <span key={tag} className="ox-info-chip">{tag}</span>
-                          ))}
-                        </div>
-                      )}
-                      {Number(r.review_count) > 0 && (
-                        <span className="ox-info-card-meta">
-                          ★ {Number(r.avg_rating || 0).toFixed(1)} ({Number(r.review_count)})
-                        </span>
-                      )}
-                      {cityLine && <span className="ox-info-card-meta">{cityLine}</span>}
-                      {notOrderable && (
-                        <span className="ox-info-tag">{t('foodTrucks.card.notAcceptingOrders')}</span>
-                      )}
-                      <span className="ox-info-card-cta">{t('foodTrucks.card.viewMenu')} <span aria-hidden="true" className="ox-info-arrow">→</span></span>
-                    </div>
-                  </Link>
-                );
-              })}
-            </div>
-            {loadMoreError && (
-              <p className="ox-info-status" role="alert">{t('foodTrucks.loadMoreError')}</p>
-            )}
-            {pagination.hasMore && (
-              <button
-                type="button"
-                className="ox-info-load-more"
-                disabled={loadingMore}
-                onClick={() => load({ q: submittedQuery, offset: pagination.nextOffset }, { reset: false })}
-              >
-                {loadingMore ? t('foodTrucks.loadingMore') : t('foodTrucks.loadMore')}
-              </button>
-            )}
-          </>
-        )}
-
-        <div className="ox-info-panel ox-info-section">
-          <h2>{t('foodTrucks.ownerTitle')}</h2>
-          <p>{t('foodTrucks.ownerBody')}</p>
-          <div className="ox-info-actions">
-            <Link className="ox-info-btn primary" to="/business-hub">{t('foodTrucks.ownerCta')}</Link>
-            <Link className="ox-info-btn" to="/food">{t('foodTrucks.browseFood')}</Link>
-          </div>
+          <div className="rd-truck-art" aria-hidden="true"><Truck size={92} strokeWidth={1.2} /></div>
         </div>
+        <div className="rd-truck-content">
+          <form className="fd-home-searchbar rd-truck-search" onSubmit={onSearch} role="search">
+            <Search size={20} aria-hidden="true" />
+            <input id="food-trucks-search" type="search" aria-label={t('foodTrucks.searchLabel')} value={query}
+              onChange={(event) => setQuery(event.target.value)} placeholder={t('foodTrucks.searchPlaceholder')} />
+            <button type="submit" className="fd-btn">{t('foodTrucks.searchButton')}</button>
+          </form>
+          {loading ? (
+            <><p className="sr-only" role="status">{t('foodTrucks.loading')}</p><div className="fd-grid" aria-hidden="true">{Array.from({length: 4}).map((_, i) => <SkeletonCard key={i} />)}</div></>
+          ) : error ? (
+            <div className="fd-home-empty" role="alert">
+              <h2 className="fd-home-empty-title">{t('foodTrucks.errorTitle')}</h2>
+              <p className="fd-home-empty-sub">{t('foodTrucks.errorBody')}</p>
+              <button type="button" className="fd-btn" onClick={() => load({q: submittedQuery})}>{t('foodTrucks.errorRetry')}</button>
+            </div>
+          ) : trucks.length === 0 ? (
+            <div className="fd-home-empty rd-empty">
+              <div className="rd-empty-symbol"><Truck size={32} aria-hidden="true" /></div>
+              <div><h2 className="fd-home-empty-title">{submittedQuery ? t('food.home.noResultsSearchTitle', {query: submittedQuery}) : t('foodTrucks.emptyTitle')}</h2>
+              <p className="fd-home-empty-sub">{submittedQuery ? t('food.home.noResultsSearchHint') : t('foodTrucks.emptyBody')}</p>
+              <div className="fd-home-empty-actions">
+                {submittedQuery && <button type="button" className="fd-btn fd-btn-secondary" onClick={() => {setQuery(''); setSubmittedQuery('');}}>{t('food.home.clearSearch')}</button>}
+                <Link className="fd-btn" to="/food">{t('foodTrucks.emptyBrowseFood')}</Link>
+              </div></div>
+            </div>
+          ) : (
+            <>
+              <h2 className="rd-result-count" aria-live="polite">{t('foodTrucks.resultsCount', {count: pagination.total})}</h2>
+              <div className="fd-grid">{trucks.map(r => <RestaurantCard key={r.id} r={r} t={t} locale={i18n.resolvedLanguage || i18n.language} truck />)}</div>
+              <div className="fd-discovery-pagination">
+                {loadMoreError && <p role="alert">{t('foodTrucks.loadMoreError')}</p>}
+                {pagination.hasMore && <button type="button" className="fd-btn fd-btn-secondary" disabled={loadingMore} onClick={() => load({q: submittedQuery, offset: pagination.nextOffset}, {reset:false})}>{loadingMore ? t('foodTrucks.loadingMore') : t('foodTrucks.loadMore')}</button>}
+              </div>
+            </>
+          )}
+        </div>
+        <section className="rd-owner-panel">
+          <Truck size={32} aria-hidden="true" />
+          <div><h2>{t('foodTrucks.ownerTitle')}</h2><p>{t('foodTrucks.ownerBody')}</p></div>
+          <Link className="fd-btn" to="/business-hub">{t('foodTrucks.ownerCta')}</Link>
+          <Link className="fd-btn fd-btn-secondary" to="/food">{t('foodTrucks.browseFood')}</Link>
+        </section>
       </div>
     </PageShell>
   );
