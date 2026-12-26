@@ -59969,5 +59969,13 @@
   "resourcesRedesign": {
     "trust": "Imani na Uthibitishaji",
     "community": "Jamii"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Hali ya maombi",
+    "territory": "Eneo"
+  },
+  "pwaShell": {
+    "sharedReady": "Picha zilizoshirikiwa zimeambatishwa. Kagua maelezo kabla ya kuchapisha.",
+    "shareError": "Picha zilizoshirikiwa hazikuweza kufunguliwa. Chagua hadi picha tano zinazotumika na ujaribu tena."
   }
 }

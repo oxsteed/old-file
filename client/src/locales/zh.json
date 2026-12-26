@@ -59970,5 +59970,13 @@
   "resourcesRedesign": {
     "trust": "信任与验证",
     "community": "社区"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "申请状态",
+    "territory": "区域"
+  },
+  "pwaShell": {
+    "sharedReady": "共享的照片已附加。发布前请检查详情。",
+    "shareError": "无法打开共享的照片。请选择最多五张受支持的图片，然后重试。"
   }
 }

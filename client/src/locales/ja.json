@@ -59969,5 +59969,13 @@
   "resourcesRedesign": {
     "trust": "信頼と本人確認",
     "community": "コミュニティ"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "申請状況",
+    "territory": "担当エリア"
+  },
+  "pwaShell": {
+    "sharedReady": "共有された写真が添付されています。投稿する前に詳細をご確認ください。",
+    "shareError": "共有された写真を開けませんでした。対応している画像を最大5枚まで選択して、もう一度お試しください。"
   }
 }

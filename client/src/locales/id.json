@@ -59995,5 +59995,13 @@
   "resourcesRedesign": {
     "trust": "Kepercayaan & Verifikasi",
     "community": "Komunitas"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Status permohonan",
+    "territory": "Wilayah"
+  },
+  "pwaShell": {
+    "sharedReady": "Foto yang dibagikan sudah terlampir. Tinjau detailnya sebelum memposting.",
+    "shareError": "Foto yang dibagikan tidak dapat dibuka. Pilih hingga lima gambar yang didukung dan coba lagi."
   }
 }

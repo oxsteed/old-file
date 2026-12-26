@@ -59970,5 +59970,13 @@
   "resourcesRedesign": {
     "trust": "Tin cậy & Xác minh",
     "community": "Cộng đồng"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Trạng thái đơn đăng ký",
+    "territory": "Khu vực"
+  },
+  "pwaShell": {
+    "sharedReady": "Ảnh đã chia sẻ đã được đính kèm. Hãy xem lại chi tiết trước khi đăng.",
+    "shareError": "Không thể mở các ảnh đã chia sẻ. Hãy chọn tối đa năm hình ảnh được hỗ trợ và thử lại."
   }
 }

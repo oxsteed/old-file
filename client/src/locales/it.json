@@ -59970,5 +59970,13 @@
   "resourcesRedesign": {
     "trust": "Fiducia e verifica",
     "community": "Comunità"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Stato della candidatura",
+    "territory": "Territorio"
+  },
+  "pwaShell": {
+    "sharedReady": "Le foto condivise sono allegate. Controlla i dettagli prima di pubblicare.",
+    "shareError": "Non è stato possibile aprire le foto condivise. Scegli fino a cinque immagini supportate e riprova."
   }
 }

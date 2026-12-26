@@ -59994,5 +59994,13 @@
   "resourcesRedesign": {
     "trust": "Vertrauen & Verifizierung",
     "community": "Community"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Antragsstatus",
+    "territory": "Gebiet"
+  },
+  "pwaShell": {
+    "sharedReady": "Die geteilten Fotos sind angehängt. Überprüfen Sie die Details vor dem Posten.",
+    "shareError": "Die geteilten Fotos konnten nicht geöffnet werden. Wählen Sie bis zu fünf unterstützte Bilder aus und versuchen Sie es erneut."
   }
 }

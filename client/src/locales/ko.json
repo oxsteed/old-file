@@ -59970,5 +59970,13 @@
   "resourcesRedesign": {
     "trust": "신뢰 및 인증",
     "community": "커뮤니티"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "신청 상태",
+    "territory": "구역"
+  },
+  "pwaShell": {
+    "sharedReady": "공유한 사진이 첨부되었습니다. 게시하기 전에 세부 내용을 확인하세요.",
+    "shareError": "공유한 사진을 열 수 없습니다. 지원되는 이미지를 최대 다섯 개까지 선택하고 다시 시도하세요."
   }
 }

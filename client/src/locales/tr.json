@@ -59995,5 +59995,13 @@
   "resourcesRedesign": {
     "trust": "Güven ve Doğrulama",
     "community": "Topluluk"
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Başvuru durumu",
+    "territory": "Bölge"
+  },
+  "pwaShell": {
+    "sharedReady": "Paylaşılan fotoğraflar eklendi. Göndermeden önce ayrıntıları gözden geçirin.",
+    "shareError": "Paylaşılan fotoğraflar açılamadı. Desteklenen en fazla beş görsel seçin ve tekrar deneyin."
   }
 }
