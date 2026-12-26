@@ -56,3 +56,13 @@ test('owner-scoped territory helper discovery hydrates canonical email but not m
   expect(mockQuery.mock.calls[0][1]).toEqual([owner,app]);expect(mockQuery.mock.calls[0][0]).toContain('owner_user_id = $1');expect(mockQuery.mock.calls[2][1]).toEqual(['Austin','TX']);expect(mockQuery.mock.calls[2][0]).not.toMatch(/\bu\.email\b/);
   resetMocks();mockQuery.mockResolvedValueOnce({rows:[]});const forbidden=response();await territory.getTerritoryHelpers({user:{id:generateUserId()},query:{application_id:app}},forbidden);expect(forbidden.json).toHaveBeenCalledWith({helpers:[]});expect(mockQuery).toHaveBeenCalledTimes(1);
 });
+
+test('admin franchise application list decrypts two explicitly bound owners without changing application search/pagination', async () => {
+  const franchise=require('../controllers/franchiseController');const owner=userContactColumns(generateUserId(),{email:'owner@example.test',phone:null});const launch=userContactColumns(generateUserId(),{email:'launch@example.test',phone:null});
+  const bound=(u,prefix)=>({[`__uc_${prefix}_id`]:u.id,[`__uc_${prefix}_deleted_at`]:null,[`__uc_${prefix}_email_encrypted`]:u.email_encrypted,[`__uc_${prefix}_email_blind_index`]:u.email_blind_index});
+  const response=()=>({status:jest.fn().mockReturnThis(),json:jest.fn().mockReturnThis()});
+  mockQuery.mockResolvedValueOnce({rows:[{total:31}]}).mockResolvedValueOnce({rows:[{id:app,email:'application-intake@example.test',...bound(owner,'owner'),...bound(launch,'launch')}]});
+  const res=response();await franchise.listFranchiseApplications({query:{status:'approved',search:'fixture',page:2,limit:20}},res);
+  const body=res.json.mock.calls[0][0];expect(body.data[0]).toMatchObject({id:app,email:'application-intake@example.test',owner_email:'owner@example.test',launch_requested_by_email:'launch@example.test'});expect(body.pagination).toMatchObject({page:2,total:31,pages:2});expect(JSON.stringify(body)).not.toMatch(/__uc_|email_encrypted|email_blind_index/);expect(mockQuery.mock.calls[1][1]).toEqual([...mockQuery.mock.calls[0][1],20,20]);expect(mockQuery.mock.calls[1][0]).not.toMatch(/\b(owner|launch_requester)\.email\b/);
+  resetMocks();mockQuery.mockResolvedValueOnce({rows:[{total:1}]}).mockResolvedValueOnce({rows:[{id:app,...bound(owner,'owner'),...bound(launch,'launch'),__uc_owner_email_encrypted:launch.email_encrypted}]});const err=response();await franchise.listFranchiseApplications({query:{}},err);expect(err.status).toHaveBeenCalledWith(500);expect(JSON.stringify(err.json.mock.calls)).not.toContain(launch.email_encrypted);
+});
