@@ -22480,7 +22480,9 @@
       "scheduled": "Dijadwalkan",
       "completed": "Selesai",
       "cancelled": "Dibatalkan",
-      "noShow": "Tidak Hadir"
+      "noShow": "Tidak Hadir",
+      "contacted": "Dihubungi",
+      "inProgress": "Sedang Berlangsung"
     },
     "tiers": {
       "initial": "Awal ($100)",
@@ -22540,7 +22542,8 @@
       "createRequired": "Email dan tingkat layanan wajib diisi",
       "created": "Sesi dibuat",
       "createFailed": "Gagal membuat sesi",
-      "scheduleDateTimeBoth": "Tanggal dan waktu harus keduanya diatur, atau keduanya dikosongkan."
+      "scheduleDateTimeBoth": "Tanggal dan waktu harus keduanya diatur, atau keduanya dikosongkan.",
+      "deliverablesIncomplete": "Semua milestone harus diserahkan dan diterima sebelum sesi ini dapat ditandai selesai."
     },
     "newSession": {
       "title": "Sesi Konsultasi Baru",
@@ -28892,7 +28895,10 @@
       "pickupOverridePrompt": "Pengesampingan manajer: mengapa pengambilan ini diselesaikan tanpa kode?",
       "refundHintCurrency": "Total pesanan: {{total}}. Kosongkan jumlah untuk me-refund seluruh sisa jumlah.",
       "refundAmountInvalid": "Masukkan jumlah refund yang valid dan lebih dari nol, menggunakan jumlah desimal mata uang.",
-      "refundExceedsTotal": "Jumlah refund melebihi total pesanan. Masukkan jumlah yang lebih kecil."
+      "refundExceedsTotal": "Jumlah refund melebihi total pesanan. Masukkan jumlah yang lebih kecil.",
+      "locationAccessEmpty": "Tidak ada anggota tim atau toko yang tersedia untuk ditugaskan.",
+      "locationAccessMixedRoles": "Peran toko beragam; pilih peran untuk menggantikannya.",
+      "locationWorkspaceEmpty": "Belum ada lokasi. Tambahkan toko untuk memulai."
     },
     "onboarding": {
       "eyebrow": "Malam Pembukaan",

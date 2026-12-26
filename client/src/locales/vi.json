@@ -22480,7 +22480,9 @@
       "scheduled": "Đã lên lịch",
       "completed": "Hoàn tất",
       "cancelled": "Đã hủy",
-      "noShow": "Không đến"
+      "noShow": "Không đến",
+      "contacted": "Đã liên hệ",
+      "inProgress": "Đang tiến hành"
     },
     "tiers": {
       "initial": "Ban đầu ($100)",
@@ -22540,7 +22542,8 @@
       "createRequired": "Cần có email và gói dịch vụ",
       "created": "Đã tạo buổi",
       "createFailed": "Không thể tạo buổi",
-      "scheduleDateTimeBoth": "Ngày và giờ phải cùng được đặt, hoặc cùng để trống."
+      "scheduleDateTimeBoth": "Ngày và giờ phải cùng được đặt, hoặc cùng để trống.",
+      "deliverablesIncomplete": "Tất cả các cột mốc phải được bàn giao và chấp nhận trước khi buổi này có thể được đánh dấu là hoàn tất."
     },
     "newSession": {
       "title": "Buổi tư vấn mới",
@@ -28892,7 +28895,10 @@
       "pickupOverridePrompt": "Quản lý ghi đè: vì sao lần lấy món này hoàn tất mà không có mã?",
       "refundHintCurrency": "Tổng đơn: {{total}}. Để trống số tiền để hoàn toàn bộ số còn lại.",
       "refundAmountInvalid": "Nhập số tiền hoàn hợp lệ lớn hơn 0, dùng số chữ số thập phân của tiền tệ.",
-      "refundExceedsTotal": "Số tiền hoàn lớn hơn tổng đơn. Nhập số tiền nhỏ hơn."
+      "refundExceedsTotal": "Số tiền hoàn lớn hơn tổng đơn. Nhập số tiền nhỏ hơn.",
+      "locationAccessEmpty": "Không có thành viên nhóm hoặc cửa hàng nào để phân công.",
+      "locationAccessMixedRoles": "Các vai trò cửa hàng bị trộn lẫn; hãy chọn một vai trò để thay thế chúng.",
+      "locationWorkspaceEmpty": "Chưa có địa điểm nào. Thêm một cửa hàng để bắt đầu."
     },
     "onboarding": {
       "eyebrow": "Đêm khai trương",

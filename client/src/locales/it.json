@@ -22480,7 +22480,9 @@
       "scheduled": "Programmato",
       "completed": "Completato",
       "cancelled": "Annullato",
-      "noShow": "Nessuno spettacolo"
+      "noShow": "Nessuno spettacolo",
+      "contacted": "Contattato",
+      "inProgress": "In corso"
     },
     "tiers": {
       "initial": "Iniziale ($ 100)",
@@ -22540,7 +22542,8 @@
       "createRequired": "L'e-mail e il livello di servizio sono obbligatori",
       "created": "Sessione creata",
       "createFailed": "Impossibile creare la sessione",
-      "scheduleDateTimeBoth": "La data e l'ora devono essere impostate entrambe oppure lasciate vuote."
+      "scheduleDateTimeBoth": "La data e l'ora devono essere impostate entrambe oppure lasciate vuote.",
+      "deliverablesIncomplete": "Tutte le tappe devono essere consegnate e accettate prima che questa sessione possa essere contrassegnata come completata."
     },
     "newSession": {
       "title": "Nuova sessione di consulenza",
@@ -28892,7 +28895,10 @@
       "pickupOverridePrompt": "Forzatura del responsabile: perché questo ritiro si completa senza il codice?",
       "refundHintCurrency": "Totale dell'ordine: {{total}}. Lasci l'importo vuoto per rimborsare l'intero importo rimanente.",
       "refundAmountInvalid": "Inserisca un importo di rimborso valido maggiore di zero, usando i decimali della valuta.",
-      "refundExceedsTotal": "L'importo del rimborso supera il totale dell'ordine. Inserisca un importo minore."
+      "refundExceedsTotal": "L'importo del rimborso supera il totale dell'ordine. Inserisca un importo minore.",
+      "locationAccessEmpty": "Nessun membro del team o negozio disponibile da assegnare.",
+      "locationAccessMixedRoles": "Ruoli del negozio misti; scegli un ruolo per sostituirli.",
+      "locationWorkspaceEmpty": "Nessuna sede ancora. Aggiungi un negozio per iniziare."
     },
     "onboarding": {
       "eyebrow": "Serata di apertura",

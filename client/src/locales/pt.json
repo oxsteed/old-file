@@ -22480,7 +22480,9 @@
       "scheduled": "Agendado",
       "completed": "Concluído",
       "cancelled": "Cancelado",
-      "noShow": "Não compareceu"
+      "noShow": "Não compareceu",
+      "contacted": "Contatado",
+      "inProgress": "Em andamento"
     },
     "tiers": {
       "initial": "Inicial ($100)",
@@ -22540,7 +22542,8 @@
       "createRequired": "E-mail e nível de serviço são obrigatórios",
       "created": "Sessão criada",
       "createFailed": "Não foi possível criar a sessão",
-      "scheduleDateTimeBoth": "A data e a hora devem ser definidas juntas ou deixadas em branco."
+      "scheduleDateTimeBoth": "A data e a hora devem ser definidas juntas ou deixadas em branco.",
+      "deliverablesIncomplete": "Todos os marcos devem ser entregues e aceitos antes que esta sessão possa ser marcada como concluída."
     },
     "newSession": {
       "title": "Nova sessão de consultoria",
@@ -28892,7 +28895,10 @@
       "pickupOverridePrompt": "Autorização do gerente: por que esta retirada está sendo concluída sem o código?",
       "refundHintCurrency": "Total do pedido: {{total}}. Deixe o valor em branco para reembolsar o valor total restante.",
       "refundAmountInvalid": "Informe um valor de reembolso válido, maior que zero, usando as casas decimais da moeda.",
-      "refundExceedsTotal": "O valor do reembolso é maior que o total do pedido. Informe um valor menor."
+      "refundExceedsTotal": "O valor do reembolso é maior que o total do pedido. Informe um valor menor.",
+      "locationAccessEmpty": "Nenhum membro da equipe ou loja está disponível para atribuição.",
+      "locationAccessMixedRoles": "Funções de loja misturadas; escolha uma função para substituí-las.",
+      "locationWorkspaceEmpty": "Nenhum local ainda. Adicione uma loja para começar."
     },
     "onboarding": {
       "eyebrow": "Noite de abertura",

@@ -22480,7 +22480,9 @@
       "scheduled": "Geplant",
       "completed": "Abgeschlossen",
       "cancelled": "Storniert",
-      "noShow": "Nicht erschienen"
+      "noShow": "Nicht erschienen",
+      "contacted": "Kontaktiert",
+      "inProgress": "In Bearbeitung"
     },
     "tiers": {
       "initial": "Erstgespräch ($100)",
@@ -22540,7 +22542,8 @@
       "createRequired": "E-Mail und Servicestufe sind erforderlich",
       "created": "Sitzung erstellt",
       "createFailed": "Sitzung konnte nicht erstellt werden",
-      "scheduleDateTimeBoth": "Datum und Uhrzeit müssen beide festgelegt oder beide leer gelassen werden."
+      "scheduleDateTimeBoth": "Datum und Uhrzeit müssen beide festgelegt oder beide leer gelassen werden.",
+      "deliverablesIncomplete": "Alle Meilensteine müssen geliefert und akzeptiert sein, bevor diese Sitzung als abgeschlossen markiert werden kann."
     },
     "newSession": {
       "title": "Neue Beratungssitzung",
@@ -28891,7 +28894,10 @@
       "pickupOverridePrompt": "Manager-Überschreibung: Warum wird diese Abholung ohne den Code abgeschlossen?",
       "refundHintCurrency": "Bestellbetrag: {{total}}. Lassen Sie den Betrag leer, um den vollen Restbetrag zu erstatten.",
       "refundAmountInvalid": "Geben Sie einen gültigen Erstattungsbetrag größer als null ein, mit den Dezimalstellen der Währung.",
-      "refundExceedsTotal": "Der Erstattungsbetrag ist höher als der Bestellbetrag. Geben Sie einen kleineren Betrag ein."
+      "refundExceedsTotal": "Der Erstattungsbetrag ist höher als der Bestellbetrag. Geben Sie einen kleineren Betrag ein.",
+      "locationAccessEmpty": "Es sind keine Teammitglieder oder Filialen zur Zuweisung verfügbar.",
+      "locationAccessMixedRoles": "Unterschiedliche Filialrollen; wählen Sie eine Rolle, um sie zu ersetzen.",
+      "locationWorkspaceEmpty": "Noch keine Standorte. Fügen Sie eine Filiale hinzu, um zu beginnen."
     },
     "onboarding": {
       "eyebrow": "Eröffnungsabend",

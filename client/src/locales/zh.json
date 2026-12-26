@@ -22480,7 +22480,9 @@
       "scheduled": "预定",
       "completed": "已完成",
       "cancelled": "取消",
-      "noShow": "缺席"
+      "noShow": "缺席",
+      "contacted": "已联系",
+      "inProgress": "进行中"
     },
     "tiers": {
       "initial": "初始（100 美元）",
@@ -22540,7 +22542,8 @@
       "createRequired": "需要电子邮件和服务级别",
       "created": "会话已创建",
       "createFailed": "创建会话失败",
-      "scheduleDateTimeBoth": "日期和时间必须都设置，或者都留空。"
+      "scheduleDateTimeBoth": "日期和时间必须都设置，或者都留空。",
+      "deliverablesIncomplete": "所有里程碑必须交付并被接受后，此会话才能标记为已完成。"
     },
     "newSession": {
       "title": "新咨询会",
@@ -28892,7 +28895,10 @@
       "pickupOverridePrompt": "经理强制处理：为什么在没有取餐码的情况下完成此次取餐？",
       "refundHintCurrency": "订单总计：{{total}}。金额留空将退还全部剩余金额。",
       "refundAmountInvalid": "请输入大于零的有效退款金额，并使用该货币的小数位数。",
-      "refundExceedsTotal": "退款金额超过订单总计。请输入较小的金额。"
+      "refundExceedsTotal": "退款金额超过订单总计。请输入较小的金额。",
+      "locationAccessEmpty": "没有可分配的团队成员或门店。",
+      "locationAccessMixedRoles": "门店角色混合；请选择一个角色来替换它们。",
+      "locationWorkspaceEmpty": "尚无地点。添加一家门店即可开始。"
     },
     "onboarding": {
       "eyebrow": "开业之夜",

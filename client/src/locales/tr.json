@@ -22480,7 +22480,9 @@
       "scheduled": "Planlandı",
       "completed": "Tamamlandı",
       "cancelled": "İptal edildi",
-      "noShow": "Gelmedi"
+      "noShow": "Gelmedi",
+      "contacted": "İletişime Geçildi",
+      "inProgress": "Devam Ediyor"
     },
     "tiers": {
       "initial": "Başlangıç (100 $)",
@@ -22540,7 +22542,8 @@
       "createRequired": "E-posta ve hizmet katmanı zorunludur",
       "created": "Oturum oluşturuldu",
       "createFailed": "Oturum oluşturulamadı",
-      "scheduleDateTimeBoth": "Tarih ve saatin ikisi de ayarlanmalı veya ikisi de boş bırakılmalı."
+      "scheduleDateTimeBoth": "Tarih ve saatin ikisi de ayarlanmalı veya ikisi de boş bırakılmalı.",
+      "deliverablesIncomplete": "Tüm kilometre taşları teslim edilip kabul edilmeden bu oturum tamamlandı olarak işaretlenemez."
     },
     "newSession": {
       "title": "Yeni Danışmanlık Oturumu",
@@ -28892,7 +28895,10 @@
       "pickupOverridePrompt": "Yönetici geçersiz kılımı: bu gel-al neden kod olmadan tamamlanıyor?",
       "refundHintCurrency": "Sipariş toplamı: {{total}}. Tam kalan tutarı iade etmek için tutarı boş bırakın.",
       "refundAmountInvalid": "Sıfırdan büyük, para biriminin ondalık basamaklarını kullanan geçerli bir iade tutarı girin.",
-      "refundExceedsTotal": "İade tutarı sipariş toplamından fazla. Daha küçük bir tutar girin."
+      "refundExceedsTotal": "İade tutarı sipariş toplamından fazla. Daha küçük bir tutar girin.",
+      "locationAccessEmpty": "Atanabilecek ekip üyesi veya mağaza bulunmuyor.",
+      "locationAccessMixedRoles": "Karışık mağaza rolleri; bunların yerine geçecek bir rol seçin.",
+      "locationWorkspaceEmpty": "Henüz konum yok. Başlamak için bir mağaza ekleyin."
     },
     "onboarding": {
       "eyebrow": "Açılış Gecesi",

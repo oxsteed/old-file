@@ -22342,7 +22342,9 @@
       "scheduled": "Imepangwa",
       "completed": "Imekamilika",
       "cancelled": "Imeghairiwa",
-      "noShow": "Hakujitokeza"
+      "noShow": "Hakujitokeza",
+      "contacted": "Imewasilishwa",
+      "inProgress": "Inaendelea"
     },
     "tiers": {
       "initial": "Awali ($100)",
@@ -22402,7 +22404,8 @@
       "createRequired": "Barua pepe na daraja la huduma zinahitajika",
       "created": "Kipindi kimeundwa",
       "createFailed": "Imeshindwa kuunda kipindi",
-      "scheduleDateTimeBoth": "Tarehe na saa lazima zote ziwekwe, au zote ziachwe tupu."
+      "scheduleDateTimeBoth": "Tarehe na saa lazima zote ziwekwe, au zote ziachwe tupu.",
+      "deliverablesIncomplete": "Hatua zote muhimu lazima zikabidhiwe na kukubaliwa kabla ya kipindi hiki kuwekwa alama kuwa kimekamilika."
     },
     "newSession": {
       "title": "Kikao Kipya cha Ushauri",
@@ -28753,7 +28756,10 @@
       "pickupOverridePrompt": "Ubatilishaji wa meneja: kwa nini uchukuaji huu unakamilika bila msimbo?",
       "refundHintCurrency": "Jumla ya oda: {{total}}. Acha kiasi wazi ili kurejesha kiasi kamili kilichobaki.",
       "refundAmountInvalid": "Weka kiasi halali cha marejesho kikubwa kuliko sifuri, ukitumia nafasi za desimali za sarafu.",
-      "refundExceedsTotal": "Kiasi cha marejesho ni kikubwa kuliko jumla ya oda. Weka kiasi kidogo zaidi."
+      "refundExceedsTotal": "Kiasi cha marejesho ni kikubwa kuliko jumla ya oda. Weka kiasi kidogo zaidi.",
+      "locationAccessEmpty": "Hakuna wanachama wa timu au maduka yanayopatikana ya kukabidhi.",
+      "locationAccessMixedRoles": "Majukumu ya duka yamechanganyika; chagua jukumu la kuyabadilisha.",
+      "locationWorkspaceEmpty": "Hakuna maeneo bado. Ongeza duka ili kuanza."
     },
     "onboarding": {
       "eyebrow": "Usiku wa Ufunguzi",

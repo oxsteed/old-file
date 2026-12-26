@@ -22480,7 +22480,9 @@
       "scheduled": "予定済み",
       "completed": "完了済み",
       "cancelled": "キャンセル済み",
-      "noShow": "無断欠席"
+      "noShow": "無断欠席",
+      "contacted": "連絡済み",
+      "inProgress": "進行中"
     },
     "tiers": {
       "initial": "初回 ($100)",
@@ -22540,7 +22542,8 @@
       "createRequired": "メールアドレスとサービスプランは必須です",
       "created": "セッションを作成しました",
       "createFailed": "セッションの作成に失敗しました",
-      "scheduleDateTimeBoth": "日付と時刻は両方設定するか、両方とも空にしてください。"
+      "scheduleDateTimeBoth": "日付と時刻は両方設定するか、両方とも空にしてください。",
+      "deliverablesIncomplete": "このセッションを完了としてマークする前に、すべてのマイルストーンを納品し、承認してもらう必要があります。"
     },
     "newSession": {
       "title": "新しいコンサルティングセッション",
@@ -28891,7 +28894,10 @@
       "pickupOverridePrompt": "マネージャーの上書き：コードなしでこの受け取りを完了する理由は？",
       "refundHintCurrency": "注文合計：{{total}}。全額（残額）を返金する場合は金額を空欄にしてください。",
       "refundAmountInvalid": "通貨の小数位に合わせ、0より大きい有効な返金額を入力してください。",
-      "refundExceedsTotal": "返金額が注文合計を超えています。より小さい金額を入力してください。"
+      "refundExceedsTotal": "返金額が注文合計を超えています。より小さい金額を入力してください。",
+      "locationAccessEmpty": "割り当て可能なチームメンバーまたは店舗がありません。",
+      "locationAccessMixedRoles": "店舗での役割が混在しています。置き換える役割を選択してください。",
+      "locationWorkspaceEmpty": "まだ拠点がありません。店舗を追加して始めましょう。"
     },
     "onboarding": {
       "eyebrow": "オープニングナイト",
