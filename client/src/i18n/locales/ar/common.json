@@ -8823,5 +8823,16 @@
     "thStatus": "الحالة"
   },
   "adminFranchiseMetricScope": "تعكس أعداد الحالات السجلات في هذه الصفحة. ويشمل الإجمالي جميع النتائج المطابقة للفلاتر المطبقة.",
-  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة."
+  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة.",
+  "foodAcceptance": {
+    "quoteUnavailable": "تعذر التحقق من المجموع. عدّل طلبك أو حاول مجددًا.",
+    "modifierRange": "اختر من {{min}} إلى {{max}}",
+    "modifierExact": "اختر {{count}}",
+    "cancelPreviewUnavailable": "تعذر التحقق من تفاصيل الإلغاء. أغلق النافذة وحاول مجددًا.",
+    "cancelConsentRequired": "يجب أن يوافق المطعم على الإلغاء بعد قبول الطلب. تواصل مع الدعم للمساعدة.",
+    "cancelBonusPreview": "المكافأة التي ستُعاد: {{amount}}",
+    "cancelFeePreview": "رسوم إلغاء التحضير: {{amount}}",
+    "cancelChanged": "تغير الطلب. أغلق النافذة وراجع تقدير الإلغاء الجديد.",
+    "paidDraftChanged": "نجح الدفع للطلب السابق. استعد ذلك الطلب أو تواصل مع الدعم؛ لا تدفع مرة أخرى."
+  }
 }

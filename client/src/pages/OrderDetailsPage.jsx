@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
@@ -118,9 +119,11 @@ function SummaryCard({ icon: Icon, label, value, detail, tone = '' }) {
 }
 
 export default function OrderDetailsPage() {
+  const {user}=useAuth();const params=useParams(),location=useLocation();
+  const food=location.pathname.startsWith('/food/orders/');
   return (
     <OrderErrorBoundary componentNameKey="orderErrorBoundary.componentNames.orderDetails">
-      <OrderDetailsPageContent />
+      <OrderDetailsPageContent key={food?JSON.stringify([user?.id||null,params.orderId||params.id]):'marketplace'} />
     </OrderErrorBoundary>
   );
 }
@@ -132,6 +135,9 @@ function OrderDetailsPageContent() {
   const navigate = useNavigate();
   const location = useLocation();
   const isFoodOrder = location.pathname.startsWith('/food/orders/');
+  const {user}=useAuth();
+  const foodAlive=useRef(true),foodReadSeq=useRef(0),previewSeq=useRef(0),cancelLock=useRef(false),cancelKey=useRef(null),cancelDialog=useRef(null);
+  useEffect(()=>{foodAlive.current=true;return()=>{foodAlive.current=false;++foodReadSeq.current;++previewSeq.current;};},[]);
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -167,19 +173,21 @@ function OrderDetailsPageContent() {
   const [disputeError, setDisputeError] = useState(null);
 
   const loadOrder = async () => {
+    const seq=++foodReadSeq.current;
+    const current=()=>!isFoodOrder||(foodAlive.current&&seq===foodReadSeq.current);
     try {
       setLoading(true);
       setError(null);
       if (isFoodOrder) {
-        setOrder(await getFoodOrder(orderId));
+        const next=await getFoodOrder(orderId);if(!current())return;if(!next||String(next.id)!==String(orderId))throw Error('Order unavailable');setOrder(next);
       } else {
         const response = await api.get(`/orders/${orderId}`);
         setOrder(response.data.data);
       }
     } catch (err) {
-      setError(err.response?.data?.error || t('orders.loadError'));
+      if(current())setError(err.response?.data?.error || t('orders.loadError'));
     } finally {
-      setLoading(false);
+      if(current())setLoading(false);
     }
   };
 
@@ -191,7 +199,13 @@ function OrderDetailsPageContent() {
   const FOOD_CANCELLABLE_STATUSES = ['received', 'accepted', 'preparing', 'ready'];
   const canCancelFood = isFoodOrder && order && FOOD_CANCELLABLE_STATUSES.includes(String(order.status || '').toLowerCase());
 
+  const closeFoodCancel=()=>{
+    if(cancelLock.current)return;
+    ++previewSeq.current;setCancelOpen(false);
+  };
   const openFoodCancel = async () => {
+    if(!canCancelFood||cancelLock.current||!foodAlive.current)return;
+    const seq=++previewSeq.current;
     setCancelOpen(true);
     setCancelPreview(null);
     setCancelPreviewError(null);
@@ -199,29 +213,60 @@ function OrderDetailsPageContent() {
     setCancelError(null);
     setCancelPreviewLoading(true);
     try {
-      setCancelPreview(await getFoodCancelPreview(orderId));
+      const preview=await getFoodCancelPreview(orderId);
+      if(!foodAlive.current||seq!==previewSeq.current)return;
+      const minor=value=>(typeof value==='number'||(typeof value==='string'&&/^\d+$/.test(value)))&&Number.isSafeInteger(Number(value))&&Number(value)>=0;
+      if(String(preview?.orderId)!==String(orderId)||preview?.currencyCode!==order.currency_code||
+        typeof preview?.cancellable!=='boolean'||typeof preview?.requiresRestaurantConsent!=='boolean'||
+        !['totalCents','refundCents','bonusRefundCents','prepCancelFeeCents'].every(key=>minor(preview[key])))throw Error(t('foodAcceptance.cancelPreviewUnavailable'));
+      setCancelPreview(preview);
     } catch (err) {
-      setCancelPreviewError(err.response?.data?.error || err.message || t('orders.cancelError'));
+      if(foodAlive.current&&seq===previewSeq.current)setCancelPreviewError(typeof err.response?.data?.error==='string'?err.response.data.error:err.response?.data?.error?.message||err.message||t('orders.cancelError'));
     } finally {
-      setCancelPreviewLoading(false);
+      if(foodAlive.current&&seq===previewSeq.current)setCancelPreviewLoading(false);
     }
   };
 
   const confirmFoodCancel = async () => {
-    if (cancelLoading) return;
-    setCancelLoading(true);
-    setCancelError(null);
+    if(cancelLock.current||!foodAlive.current||!canCancelFood||!cancelPreview?.cancellable||
+      cancelPreview.requiresRestaurantConsent||String(cancelPreview.orderId)!==String(orderId)||
+      cancelPreview.currencyCode!==order.currency_code||cancelPreview.status!==order.status)return;
+    cancelLock.current=true;setCancelLoading(true);setCancelError(null);
+    const storageKey='oxs:food-cancel-intent:'+JSON.stringify([user?.id||null,String(orderId)]);
     try {
-      const idempotencyKey = globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const result = await cancelFoodOrder(orderId, {}, idempotencyKey);
+      // An ambiguous response must retry the identical unchanged cancel
+      // action; the tab-scoped key never authorizes a different actor/order.
+      if(!cancelKey.current){try{cancelKey.current=sessionStorage.getItem(storageKey);}catch{}}
+      if(!cancelKey.current){cancelKey.current=globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`;try{sessionStorage.setItem(storageKey,cancelKey.current);}catch{}}
+      const result=await cancelFoodOrder(orderId,{},cancelKey.current);
+      if(!foodAlive.current)return;
+      if(!result?.order||String(result.order.id)!==String(orderId)||result.order.status!=='cancelled')throw Error(t('orders.cancelError'));
       setCancelResult(result);
+      cancelKey.current=null;try{sessionStorage.removeItem(storageKey);}catch{}
       await loadOrder();
     } catch (err) {
-      setCancelError(err.response?.data?.error || err.message || t('orders.cancelError'));
+      if(foodAlive.current)setCancelError(typeof err.response?.data?.error==='string'?err.response.data.error:err.response?.data?.error?.message||err.message||t('orders.cancelError'));
     } finally {
-      setCancelLoading(false);
+      cancelLock.current=false;if(foodAlive.current)setCancelLoading(false);
     }
   };
+  useEffect(()=>{
+    if(!cancelOpen||!isFoodOrder||loading)return;
+    const panel=cancelDialog.current,opener=document.activeElement;if(!panel)return;
+    panel.focus({preventScroll:true});
+    const listener=e=>{
+      if(e.key==='Escape'){e.preventDefault();if(!cancelLock.current)closeFoodCancel();return;}
+      if(e.key!=='Tab')return;
+      const nodes=[...panel.querySelectorAll('button:not([disabled]),a[href]')].filter(el=>el.getClientRects().length>0);
+      const first=nodes[0],last=nodes.at(-1),active=document.activeElement;
+      if(!nodes.length){e.preventDefault();return;}
+      if(active===panel||!panel.contains(active)){e.preventDefault();(e.shiftKey?last:first).focus();}
+      else if(e.shiftKey&&active===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&active===last){e.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',listener);
+    return()=>{document.removeEventListener('keydown',listener);if(opener?.isConnected)opener.focus({preventScroll:true});};
+  },[cancelOpen,isFoodOrder,loading]);
 
   useEffect(() => {
     if (order?.review) {
@@ -357,17 +402,19 @@ function OrderDetailsPageContent() {
 
   useEffect(() => {
     if (!isFoodOrder || !orderId || ['completed','delivered','cancelled','canceled','refunded','picked_up'].includes(order?.status)) return undefined;
+    let active=true;
     const interval = setInterval(async () => {
       if (document.visibilityState === 'hidden') return;
       try {
         const updated = await getFoodOrder(orderId);
+        if(!active||!foodAlive.current||String(updated?.id)!==String(orderId)||cancelLock.current)return;
         setLiveStatus(updated.status);
         if (updated.status !== order?.status) setOrder(updated);
       } catch {
         // The page keeps the last known state when a background refresh fails.
       }
     }, 30000);
-    return () => clearInterval(interval);
+    return () => {active=false;clearInterval(interval);};
   }, [isFoodOrder, orderId, order?.status]);
 
   if (loading) {
@@ -709,11 +756,11 @@ function OrderDetailsPageContent() {
       )}
 
       {cancelOpen && (
-        <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={() => !cancelLoading && setCancelOpen(false)}>
-          <div className="order-help-panel" onClick={e => e.stopPropagation()}>
+        <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={closeFoodCancel}>
+          <div className="order-help-panel" role="dialog" aria-modal="true" aria-label={t('orders.cancelOrder')} tabIndex={-1} ref={cancelDialog} onClick={e => e.stopPropagation()}>
             <div className="order-help-head">
               <h3>{t('orders.cancelOrder')}</h3>
-              <button type="button" className="order-help-close" onClick={() => !cancelLoading && setCancelOpen(false)} aria-label={t('common.close')} data-track="ui.74ee342991.23">×</button>
+              <button type="button" className="order-help-close" onClick={closeFoodCancel} aria-label={t('common.close')} data-track="ui.74ee342991.23">×</button>
             </div>
             {cancelResult ? (
               <div className="order-help-sent">
@@ -746,20 +793,28 @@ function OrderDetailsPageContent() {
                   </button>
                 </div>
               </>
+            ) : cancelPreview?.requiresRestaurantConsent ? (
+              <>
+                <p role="status">{t('foodAcceptance.cancelConsentRequired')}</p>
+                <Link to={supportUrl} className="orders-btn orders-btn-primary">{t('orders.getHelp')}</Link>
+              </>
             ) : cancelPreview ? (
               <>
                 <p>{t('orders.cancelConfirm', { total: displayOrderMoney(cancelPreview.totalCents, currencyOptions) })}</p>
                 {cancelPreview.refundCents > 0 ? (
                   <p>{t('orders.cancelRefundPreview', { amount: displayOrderMoney(cancelPreview.refundCents, currencyOptions) })}</p>
                 ) : (
-                  <p>{t('orders.cancelNoRefund')}</p>
+                  Number(cancelPreview.bonusRefundCents)===0&&<p>{t('orders.cancelNoRefund')}</p>
                 )}
+                {cancelPreview.bonusRefundCents>0&&<p>{t('foodAcceptance.cancelBonusPreview',{amount:displayOrderMoney(cancelPreview.bonusRefundCents,currencyOptions)})}</p>}
+                {cancelPreview.prepCancelFeeCents>0&&<p>{t('foodAcceptance.cancelFeePreview',{amount:displayOrderMoney(cancelPreview.prepCancelFeeCents,currencyOptions)})}</p>}
+                {cancelPreview.status!==order?.status&&<p role="status">{t('foodAcceptance.cancelChanged')}</p>}
                 {cancelError && <p role="alert">{cancelError}</p>}
                 <div className="order-help-actions">
                   <button type="button" className="orders-btn" onClick={() => setCancelOpen(false)} disabled={cancelLoading} data-track="ui.74ee342991.26">
                     {t('common.cancel')}
                   </button>
-                  <button type="button" className="orders-btn orders-btn-danger" onClick={confirmFoodCancel} disabled={cancelLoading} data-track="ui.74ee342991.27">
+                  <button type="button" className="orders-btn orders-btn-danger" onClick={confirmFoodCancel} disabled={cancelLoading||cancelPreview.status!==order?.status} data-track="ui.74ee342991.27">
                     {cancelLoading ? t('common.processing') : t('orders.cancelOrder')}
                   </button>
                 </div>
