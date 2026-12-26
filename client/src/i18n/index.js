@@ -157,6 +157,7 @@ const localeLoaders = {
     import('../locales/generated/hi-4.json'),
     import('../locales/generated/hi-5.json'),
     import('../locales/generated/hi-6.json'),
+    import('../locales/generated/hi-7.json'),
     optionalLocaleModule(import('./locales/hi/common.json')),
     optionalLocaleModule(import('./locales/hi/translator.json')),
     optionalLocaleModule(import('./locales/hi/credit.json')),
@@ -293,7 +294,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 7, vi: 5, ru: 6, ja: 5, ur: 6, bn: 8, th: 8, de: 5, it: 5, ko: 5, pt: 5, tr: 4, sw: 4, id: 4, zh: 4 };
+const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 8, vi: 5, ru: 6, ja: 5, ur: 6, bn: 8, th: 8, de: 5, it: 5, ko: 5, pt: 5, tr: 4, sw: 4, id: 4, zh: 4 };
 
 // Only the separate admin entry needs these catalogs. Keep this mapping
 // out of the public startup graph, including on later language switches.
