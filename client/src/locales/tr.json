@@ -38524,7 +38524,11 @@
     "superAdmin": "Süper yönetici",
     "title": "Yönetici mesajları",
     "yesterday": "Dün",
-    "sendFailed": "Mesaj gönderilemedi. Lütfen tekrar deneyin."
+    "sendFailed": "Mesaj gönderilemedi. Lütfen tekrar deneyin.",
+    "loadMore": "Daha fazla yükle",
+    "searchFailed": "Arama başarısız oldu. Lütfen tekrar deneyin.",
+    "showingCount": "{{total}} kayıttan {{count}} tanesi gösteriliyor",
+    "recipientIneligible": "Bu yönetici, yönetici gelen kutusunu açamadığı için yönetici mesajları alamaz."
   },
   "superAuditLog": {
     "allTypes": "Tüm Türler",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "Değer {{min}} ile {{max}} arasında olmalıdır.",
     "valueOutsideRange": "Değer izin verilen aralığın dışında.",
     "stripeSyncFailed": "Ücret kaydedildi ancak Stripe fiyat senkronizasyonu başarısız oldu. Stripe fiyatı güncellenmedi.",
-    "stripeSyncFailedReset": "Ücretler varsayılanlara sıfırlandı ancak Stripe fiyat senkronizasyonu başarısız oldu. Bazı Stripe fiyatları güncellenmedi."
+    "stripeSyncFailedReset": "Ücretler varsayılanlara sıfırlandı ancak Stripe fiyat senkronizasyonu başarısız oldu. Bazı Stripe fiyatları güncellenmedi.",
+    "pendingHint": "Bu ücret değişiklikleri henüz yürürlükte değil. Farklı bir yöneticinin bunları Para onayları kuyruğunda onaylaması veya reddetmesi gerekir.",
+    "pendingTitle": "Onay bekleyen değişiklikler",
+    "queued": "Ücret değişikliği ikinci yönetici onayı için kuyruğa alındı.",
+    "reviewQueue": "Para onaylarında incele"
   },
   "superFinancials": {
     "colAmount": "Tutar",

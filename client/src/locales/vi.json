@@ -38524,7 +38524,11 @@
     "superAdmin": "Siêu quản trị viên",
     "title": "Tin nhắn quản trị",
     "yesterday": "Hôm qua",
-    "sendFailed": "Không gửi được tin nhắn. Vui lòng thử lại."
+    "sendFailed": "Không gửi được tin nhắn. Vui lòng thử lại.",
+    "loadMore": "Tải thêm",
+    "searchFailed": "Tìm kiếm thất bại. Vui lòng thử lại.",
+    "showingCount": "Đang hiển thị {{count}} trong tổng số {{total}}",
+    "recipientIneligible": "Quản trị viên này không thể mở hộp thư quản trị, vì vậy họ không thể nhận tin nhắn quản trị."
   },
   "superAuditLog": {
     "allTypes": "Mọi loại",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "Giá trị phải nằm trong khoảng {{min}} và {{max}}.",
     "valueOutsideRange": "Giá trị nằm ngoài phạm vi cho phép.",
     "stripeSyncFailed": "Đã lưu phí, nhưng đồng bộ giá Stripe thất bại. Giá trên Stripe chưa được cập nhật.",
-    "stripeSyncFailedReset": "Phí đã được đặt lại về mặc định, nhưng đồng bộ giá với Stripe không thành công. Một số giá Stripe chưa được cập nhật."
+    "stripeSyncFailedReset": "Phí đã được đặt lại về mặc định, nhưng đồng bộ giá với Stripe không thành công. Một số giá Stripe chưa được cập nhật.",
+    "pendingHint": "Những thay đổi phí này chưa có hiệu lực. Một quản trị viên khác phải phê duyệt hoặc từ chối chúng trong hàng đợi Phê duyệt tiền.",
+    "pendingTitle": "Thay đổi đang chờ phê duyệt",
+    "queued": "Thay đổi phí đã được xếp hàng chờ quản trị viên thứ hai phê duyệt.",
+    "reviewQueue": "Xem xét trong Phê duyệt tiền"
   },
   "superFinancials": {
     "colAmount": "Số tiền",

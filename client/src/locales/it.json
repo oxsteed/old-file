@@ -38524,7 +38524,11 @@
     "superAdmin": "Super Admin",
     "title": "Messaggi admin",
     "yesterday": "Ieri",
-    "sendFailed": "Invio del messaggio non riuscito. Riprova."
+    "sendFailed": "Invio del messaggio non riuscito. Riprova.",
+    "loadMore": "Carica altri",
+    "searchFailed": "Ricerca non riuscita. Riprova.",
+    "showingCount": "Visualizzati {{count}} di {{total}}",
+    "recipientIneligible": "Questo admin non può aprire la inbox admin, quindi non può ricevere messaggi admin."
   },
   "superAuditLog": {
     "allTypes": "Tutti i tipi",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "Il valore deve essere tra {{min}} e {{max}}.",
     "valueOutsideRange": "Il valore è fuori dall'intervallo consentito.",
     "stripeSyncFailed": "Tariffa salvata, ma la sincronizzazione del prezzo Stripe non è riuscita. Il prezzo Stripe non è stato aggiornato.",
-    "stripeSyncFailedReset": "Tariffe reimpostate ai valori predefiniti, ma la sincronizzazione del prezzo Stripe non è riuscita. Alcuni prezzi Stripe non sono stati aggiornati."
+    "stripeSyncFailedReset": "Tariffe reimpostate ai valori predefiniti, ma la sincronizzazione del prezzo Stripe non è riuscita. Alcuni prezzi Stripe non sono stati aggiornati.",
+    "pendingHint": "Queste modifiche alle commissioni non sono ancora in vigore. Un altro admin deve approvarle o rifiutarle nella coda Approvazioni denaro.",
+    "pendingTitle": "Modifiche in attesa di approvazione",
+    "queued": "Modifica di commissione accodata per l'approvazione di un secondo admin.",
+    "reviewQueue": "Rivedi in Approvazioni denaro"
   },
   "superFinancials": {
     "colAmount": "Importo",

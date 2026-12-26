@@ -38524,7 +38524,11 @@
     "superAdmin": "Super Admin",
     "title": "Pesan Admin",
     "yesterday": "Kemarin",
-    "sendFailed": "Pesan gagal dikirim. Silakan coba lagi."
+    "sendFailed": "Pesan gagal dikirim. Silakan coba lagi.",
+    "loadMore": "Muat lebih banyak",
+    "searchFailed": "Pencarian gagal. Silakan coba lagi.",
+    "showingCount": "Menampilkan {{count}} dari {{total}}",
+    "recipientIneligible": "Admin ini tidak dapat membuka kotak masuk admin, jadi mereka tidak dapat menerima pesan admin."
   },
   "superAuditLog": {
     "allTypes": "Semua Jenis",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "Nilai harus antara {{min}} dan {{max}}.",
     "valueOutsideRange": "Nilai berada di luar rentang yang diizinkan.",
     "stripeSyncFailed": "Biaya disimpan, tetapi sinkronisasi harga Stripe gagal. Harga Stripe tidak diperbarui.",
-    "stripeSyncFailedReset": "Biaya direset ke default, tetapi sinkronisasi harga Stripe gagal. Beberapa harga Stripe tidak diperbarui."
+    "stripeSyncFailedReset": "Biaya direset ke default, tetapi sinkronisasi harga Stripe gagal. Beberapa harga Stripe tidak diperbarui.",
+    "pendingHint": "Perubahan biaya ini belum berlaku. Admin lain harus menyetujui atau menolaknya di antrean Persetujuan dana.",
+    "pendingTitle": "Perubahan menunggu persetujuan",
+    "queued": "Perubahan biaya diantrekan untuk persetujuan admin kedua.",
+    "reviewQueue": "Tinjau di Persetujuan dana"
   },
   "superFinancials": {
     "colAmount": "Jumlah",

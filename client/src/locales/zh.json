@@ -38524,7 +38524,11 @@
     "superAdmin": "超级管理员",
     "title": "管理员消息",
     "yesterday": "昨天",
-    "sendFailed": "消息发送失败。请再试一次。"
+    "sendFailed": "消息发送失败。请再试一次。",
+    "loadMore": "加载更多",
+    "searchFailed": "搜索失败。请再试一次。",
+    "showingCount": "显示 {{count}} 条，共 {{total}} 条",
+    "recipientIneligible": "该管理员无法打开管理员收件箱，因此无法接收管理员消息。"
   },
   "superAuditLog": {
     "allTypes": "所有类型",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "值必须在{{min}}和{{max}}之间。",
     "valueOutsideRange": "值超出允许范围。",
     "stripeSyncFailed": "费用已保存，但 Stripe 价格同步失败。Stripe 价格未更新。",
-    "stripeSyncFailedReset": "费用已重置为默认值，但 Stripe 价格同步失败。部分 Stripe 价格未更新。"
+    "stripeSyncFailedReset": "费用已重置为默认值，但 Stripe 价格同步失败。部分 Stripe 价格未更新。",
+    "pendingHint": "这些费用更改尚未生效。必须由另一位管理员在资金审批队列中批准或拒绝。",
+    "pendingTitle": "等待审批的更改",
+    "queued": "费用更改已排队，等待第二位管理员审批。",
+    "reviewQueue": "在资金审批中审核"
   },
   "superFinancials": {
     "colAmount": "❹额",

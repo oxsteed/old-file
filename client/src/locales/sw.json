@@ -38385,7 +38385,11 @@
     "superAdmin": "Msimamizi Mkuu",
     "title": "Ujumbe wa Msimamizi",
     "yesterday": "Jana",
-    "sendFailed": "Ujumbe umeshindwa kutumwa. Tafadhali jaribu tena."
+    "sendFailed": "Ujumbe umeshindwa kutumwa. Tafadhali jaribu tena.",
+    "loadMore": "Pakia Zaidi",
+    "searchFailed": "Utafutaji umeshindwa. Tafadhali jaribu tena.",
+    "showingCount": "Inaonyesha {{count}} kati ya {{total}}",
+    "recipientIneligible": "Msimamizi huyu hawezi kufungua kikasha cha msimamizi, kwa hivyo hawezi kupokea ujumbe wa msimamizi."
   },
   "superAuditLog": {
     "allTypes": "Aina Zote",
@@ -38646,7 +38650,11 @@
     "valueOutOfRange": "Thamani lazima iwe kati ya {{min}} na {{max}}.",
     "valueOutsideRange": "Thamani iko nje ya kiwango kinachoruhusiwa.",
     "stripeSyncFailed": "Ada imehifadhiwa, lakini usawazishaji wa bei ya Stripe umeshindwa. Bei ya Stripe haikusasishwa.",
-    "stripeSyncFailedReset": "Ada zimerudishwa chaguomsingi, lakini usawazishaji wa bei ya Stripe umeshindwa. Baadhi ya bei za Stripe hazikusasishwa."
+    "stripeSyncFailedReset": "Ada zimerudishwa chaguomsingi, lakini usawazishaji wa bei ya Stripe umeshindwa. Baadhi ya bei za Stripe hazikusasishwa.",
+    "pendingHint": "Mabadiliko haya ya ada bado hayajaanza kutumika. Msimamizi mwingine lazima aidhinishe au akatae katika foleni ya Idhini za Fedha.",
+    "pendingTitle": "Mabadiliko yanayosubiri idhini",
+    "queued": "Mabadiliko ya ada yamepangwa kwa idhini ya msimamizi wa pili.",
+    "reviewQueue": "Kagua katika Idhini za Fedha"
   },
   "superFinancials": {
     "colAmount": "Kiasi",

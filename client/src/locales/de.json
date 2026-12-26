@@ -38523,7 +38523,11 @@
     "superAdmin": "Super Admin",
     "title": "Admin-Nachrichten",
     "yesterday": "Gestern",
-    "sendFailed": "Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut."
+    "sendFailed": "Nachricht konnte nicht gesendet werden. Bitte versuchen Sie es erneut.",
+    "loadMore": "Mehr laden",
+    "searchFailed": "Suche fehlgeschlagen. Bitte versuchen Sie es erneut.",
+    "showingCount": "{{count}} von {{total}} angezeigt",
+    "recipientIneligible": "Dieser Admin kann den Admin-Posteingang nicht öffnen und daher keine Admin-Nachrichten empfangen."
   },
   "superAuditLog": {
     "allTypes": "Alle Typen",
@@ -38784,7 +38788,11 @@
     "valueOutOfRange": "Der Wert muss zwischen {{min}} und {{max}} liegen.",
     "valueOutsideRange": "Wert liegt außerhalb des zulässigen Bereichs.",
     "stripeSyncFailed": "Gebühr gespeichert, aber die Stripe-Preissynchronisierung ist fehlgeschlagen. Der Stripe-Preis wurde nicht aktualisiert.",
-    "stripeSyncFailedReset": "Gebühren auf Standard zurückgesetzt, aber die Stripe-Preissynchronisierung ist fehlgeschlagen. Einige Stripe-Preise wurden nicht aktualisiert."
+    "stripeSyncFailedReset": "Gebühren auf Standard zurückgesetzt, aber die Stripe-Preissynchronisierung ist fehlgeschlagen. Einige Stripe-Preise wurden nicht aktualisiert.",
+    "pendingHint": "Diese Gebührenänderungen sind noch nicht in Kraft. Ein anderer Admin muss sie in der Warteschlange der Geldgenehmigungen genehmigen oder ablehnen.",
+    "pendingTitle": "Änderungen warten auf Genehmigung",
+    "queued": "Gebührenänderung zur Genehmigung durch einen zweiten Admin in die Warteschlange gestellt.",
+    "reviewQueue": "In den Geldgenehmigungen prüfen"
   },
   "superFinancials": {
     "colAmount": "Betrag",

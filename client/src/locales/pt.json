@@ -38524,7 +38524,11 @@
     "superAdmin": "Superadministrador",
     "title": "Mensagens do admin",
     "yesterday": "Ontem",
-    "sendFailed": "Falha ao enviar a mensagem. Tente novamente."
+    "sendFailed": "Falha ao enviar a mensagem. Tente novamente.",
+    "loadMore": "Carregar mais",
+    "searchFailed": "A pesquisa falhou. Tente novamente.",
+    "showingCount": "Mostrando {{count}} de {{total}}",
+    "recipientIneligible": "Este admin não pode abrir a caixa de entrada do admin, portanto não pode receber mensagens do admin."
   },
   "superAuditLog": {
     "allTypes": "Todos os tipos",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "O valor deve estar entre {{min}} e {{max}}.",
     "valueOutsideRange": "O valor está fora do intervalo permitido.",
     "stripeSyncFailed": "Taxa salva, mas a sincronização de preço do Stripe falhou. O preço no Stripe não foi atualizado.",
-    "stripeSyncFailedReset": "Taxas redefinidas para o padrão, mas a sincronização de preço do Stripe falhou. Alguns preços no Stripe não foram atualizados."
+    "stripeSyncFailedReset": "Taxas redefinidas para o padrão, mas a sincronização de preço do Stripe falhou. Alguns preços no Stripe não foram atualizados.",
+    "pendingHint": "Estas alterações de taxas ainda não estão em vigor. Um admin diferente deve aprová-las ou rejeitá-las na fila de aprovações de dinheiro.",
+    "pendingTitle": "Alterações aguardando aprovação",
+    "queued": "Alteração de taxa colocada na fila para aprovação de um segundo admin.",
+    "reviewQueue": "Revisar em aprovações de dinheiro"
   },
   "superFinancials": {
     "colAmount": "Valor",

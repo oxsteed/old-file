@@ -38524,7 +38524,11 @@
     "superAdmin": "최고 관리자",
     "title": "관리자 메시지",
     "yesterday": "어제",
-    "sendFailed": "메시지를 보내지 못했습니다. 다시 시도해 주세요."
+    "sendFailed": "메시지를 보내지 못했습니다. 다시 시도해 주세요.",
+    "loadMore": "더 보기",
+    "searchFailed": "검색에 실패했습니다. 다시 시도해 주세요.",
+    "showingCount": "{{total}}개 중 {{count}}개 표시 중",
+    "recipientIneligible": "이 관리자는 관리자 받은 편지함을 열 수 없어 관리자 메시지를 받을 수 없습니다."
   },
   "superAuditLog": {
     "allTypes": "모든 유형",
@@ -38785,7 +38789,11 @@
     "valueOutOfRange": "값은 {{min}}에서 {{max}} 사이여야 합니다.",
     "valueOutsideRange": "값이 허용 범위를 벗어났습니다.",
     "stripeSyncFailed": "수수료는 저장되었으나 Stripe 가격 동기화에 실패했습니다. Stripe 가격은 업데이트되지 않았습니다.",
-    "stripeSyncFailedReset": "수수료가 기본값으로 초기화되었으나 Stripe 가격 동기화에 실패했습니다. 일부 Stripe 가격은 업데이트되지 않았습니다."
+    "stripeSyncFailedReset": "수수료가 기본값으로 초기화되었으나 Stripe 가격 동기화에 실패했습니다. 일부 Stripe 가격은 업데이트되지 않았습니다.",
+    "pendingHint": "이 요금 변경 사항은 아직 적용되지 않았습니다. 다른 관리자가 자금 승인 대기열에서 승인하거나 거부해야 합니다.",
+    "pendingTitle": "승인 대기 중인 변경 사항",
+    "queued": "요금 변경이 두 번째 관리자 승인을 위해 대기열에 추가되었습니다.",
+    "reviewQueue": "자금 승인에서 검토"
   },
   "superFinancials": {
     "colAmount": "숫",
