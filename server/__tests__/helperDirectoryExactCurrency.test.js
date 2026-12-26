@@ -84,11 +84,11 @@ test('directory returns exact persisted rates and the matching helper or busines
   const byId = Object.fromEntries(body.helpers.map((row) => [row.id, row]));
   expect(body.total).toBe(5);
   expect(body.page).toBe(1);
-  expect(byId['helper-usd']).toMatchObject({ startingPrice: 10.2, startingPriceExact: '10.20', currencyCode: 'USD', startingPriceUnit: 'hour' });
-  expect(byId['helper-jpy']).toMatchObject({ startingPrice: 1250, startingPriceExact: '1250.00', currencyCode: 'JPY', startingPriceUnit: 'flat' });
-  expect(byId['helper-kwd']).toMatchObject({ startingPrice: 1.23, startingPriceExact: '1.23', currencyCode: 'KWD', startingPriceUnit: 'hour' });
-  expect(byId['helper-zero']).toMatchObject({ startingPrice: 0, startingPriceExact: '0.00', currencyCode: null });
-  expect(byId['helper-unknown']).toMatchObject({ startingPrice: 0, startingPriceExact: null, currencyCode: null });
+  expect(byId['helper-usd']).toMatchObject({ startingPrice: 10.2, startingPriceExact: '10.20', startingPriceExactUnit: 'hour', currencyCode: 'USD', startingPriceUnit: 'hour' });
+  expect(byId['helper-jpy']).toMatchObject({ startingPrice: 1250, startingPriceExact: '1250.00', startingPriceExactUnit: 'hour', currencyCode: 'JPY', startingPriceUnit: 'flat' });
+  expect(byId['helper-kwd']).toMatchObject({ startingPrice: 1.23, startingPriceExact: '1.23', startingPriceExactUnit: 'hour', currencyCode: 'KWD', startingPriceUnit: 'hour' });
+  expect(byId['helper-zero']).toMatchObject({ startingPrice: 0, startingPriceExact: '0.00', startingPriceExactUnit: 'hour', currencyCode: null });
+  expect(byId['helper-unknown']).toMatchObject({ startingPrice: 0, startingPriceExact: null, startingPriceExactUnit: null, currencyCode: null });
 
   expect(byId['helper-usd'].topServices).toEqual([
     { name: 'Own service', price: 12.3, priceExact: '12.30', currencyCode: 'USD', priceUnit: 'hour' },
@@ -105,11 +105,11 @@ test('directory returns exact persisted rates and the matching helper or busines
   ]);
 
   const cards = Object.fromEntries(body.businesses.map((row) => [row.businessId, row]));
-  expect(cards[21]).toMatchObject({ startingPrice: 0, startingPriceExact: null, currencyCode: 'JPY', startingPriceUnit: 'hour' });
+  expect(cards[21]).toMatchObject({ startingPrice: 0, startingPriceExact: null, startingPriceExactUnit: null, currencyCode: 'JPY', startingPriceUnit: 'hour' });
   expect(cards[21].topServices[0]).toMatchObject({ price: 2000, priceExact: '2000.00', currencyCode: 'JPY' });
-  expect(cards[22]).toMatchObject({ startingPrice: 0, startingPriceExact: null, currencyCode: 'KWD' });
+  expect(cards[22]).toMatchObject({ startingPrice: 0, startingPriceExact: null, startingPriceExactUnit: null, currencyCode: 'KWD' });
   expect(cards[22].topServices[0]).toMatchObject({ price: 4.5, priceExact: '4.50', currencyCode: 'KWD' });
-  expect(cards[23]).toMatchObject({ startingPrice: 0, startingPriceExact: null, currencyCode: null });
+  expect(cards[23]).toMatchObject({ startingPrice: 0, startingPriceExact: null, startingPriceExactUnit: null, currencyCode: null });
   expect(cards[23].topServices).toEqual([
     { name: 'Unknown price service', price: 0, priceExact: null, currencyCode: null, priceUnit: 'quote' },
     { name: 'Zero with unknown currency', price: 0, priceExact: '0.00', currencyCode: null, priceUnit: 'hour' },
@@ -131,10 +131,10 @@ test('restaurant directory cards keep manufactured legacy zero but expose no exa
     { id: 2, display_name: 'Fixture unknown currency restaurant', currency_code: null, operating_hours: null, timezone: 'UTC', status: 'active', is_accepting_orders_now: true },
   ] });
   const cards = await fetchOpenRestaurantsNear(40, -73, 30);
-  expect(cards.map(({ startingPrice, startingPriceExact, currencyCode, startingPriceUnit }) =>
-    ({ startingPrice, startingPriceExact, currencyCode, startingPriceUnit }))).toEqual([
-    { startingPrice: 0, startingPriceExact: null, currencyCode: 'JPY', startingPriceUnit: 'flat' },
-    { startingPrice: 0, startingPriceExact: null, currencyCode: null, startingPriceUnit: 'flat' },
+  expect(cards.map(({ startingPrice, startingPriceExact, startingPriceExactUnit, currencyCode, startingPriceUnit }) =>
+    ({ startingPrice, startingPriceExact, startingPriceExactUnit, currencyCode, startingPriceUnit }))).toEqual([
+    { startingPrice: 0, startingPriceExact: null, startingPriceExactUnit: null, currencyCode: 'JPY', startingPriceUnit: 'flat' },
+    { startingPrice: 0, startingPriceExact: null, startingPriceExactUnit: null, currencyCode: null, startingPriceUnit: 'flat' },
   ]);
   expect(mockQuery.mock.calls[0][0]).toContain('fr.currency_code');
 });

@@ -215,6 +215,7 @@ async function fetchOpenRestaurantsNear(lat, lng, radiusMiles, now = new Date())
       topServices:      [],
       startingPrice:     0,
       startingPriceExact:null, // No menu price is selected for a restaurant discovery card.
+      startingPriceExactUnit:null,
       currencyCode:      r.currency_code || null,
       startingPriceUnit:'flat',
       responseTime:     '',
@@ -573,6 +574,9 @@ async function listHelpers(req, res, next) {
         topServices:      topServicesByUser[h.id] ? [...topServicesByUser[h.id]] : [],
         startingPrice:     h.hourly_rate_min ? parseFloat(h.hourly_rate_min) : 0,
         startingPriceExact:h.starting_price_exact ?? null,
+        // The exact value is the persisted hourly-rate minimum, even when
+        // the helper also offers flat-rate work (the legacy unit stays intact).
+        startingPriceExactUnit:h.starting_price_exact == null ? null : 'hour',
         currencyCode:      h.currency_code || null,
         startingPriceUnit:h.flat_rate_available ? 'flat' : 'hour',
         responseTime:     formatResponseTime(responseHours),
@@ -756,6 +760,7 @@ async function listHelpers(req, res, next) {
         topServices:      servicesByBusinessId[b.id] ? [...servicesByBusinessId[b.id]] : [],
         startingPrice:     0,
         startingPriceExact:null, // A business card has no separately stored starting rate.
+        startingPriceExactUnit:null,
         currencyCode:      b.currency_code || null,
         startingPriceUnit:'hour',
         responseTime:     'Varies',
