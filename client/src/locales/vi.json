@@ -57257,5 +57257,69 @@
       "failed": "Thất bại",
       "reversed": "Đã đảo ngược"
     }
+  },
+  "adminChargebacks": {
+    "title": "Bồi hoàn thẻ",
+    "subtitle": "Các khoản bồi hoàn thẻ Stripe đang chờ bằng chứng. Gửi bằng chứng thủ công cho khoản bồi hoàn thẻ cần phản hồi.",
+    "autoSubmitNote": "Một tác vụ tự động đã gửi bằng chứng trước thời hạn. Dùng trang này để xem các khoản bồi hoàn thẻ đang mở và gửi thủ công khi cần.",
+    "empty": "Không có khoản bồi hoàn thẻ nào trong chế độ xem này.",
+    "loadFailed": "Không thể tải danh sách bồi hoàn thẻ.",
+    "showOpen": "Đang mở",
+    "showAll": "Tất cả",
+    "submit": "Gửi bằng chứng",
+    "submitTitle": "Gửi bằng chứng",
+    "noteLabel": "Ghi chú (không bắt buộc)",
+    "notePlaceholder": "Văn bản bổ sung để kèm theo bằng chứng, nếu có",
+    "reviewSubmit": "Xem lại nội dung gửi",
+    "cancelSubmit": "Hủy",
+    "submitConfirmTitle": "Gửi bằng chứng?",
+    "submitConfirmBody": "Thao tác này sẽ gửi bằng chứng đã chuẩn bị cho {{id}} tới Stripe. Bằng chứng đã gửi rồi không thể gửi lại.",
+    "submittedNotice": "Đã gửi bằng chứng cho {{id}}.",
+    "submitFailed": "Không thể gửi bằng chứng.",
+    "submitting": "Đang gửi...",
+    "dispute": "Bồi hoàn thẻ {{id}}",
+    "amount": "Số tiền: {{amount}}",
+    "reason": "Lý do: {{reason}}",
+    "dueBy": "Hạn nộp bằng chứng: {{date}}",
+    "submittedAt": "Đã gửi: {{date}}",
+    "notSubmitted": "Chưa gửi",
+    "submissions": "Số lần gửi: {{count}}",
+    "autoSubmitted": "Đã gửi tự động",
+    "lastError": "Lỗi gần nhất: {{error}}"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Hiển thị hồ sơ",
+    "hiddenNotice": "OxSteed đã ẩn hồ sơ này khỏi danh sách công khai. Bạn có thể kháng nghị việc tạm ẩn bên dưới.",
+    "hiddenReason": "Lý do được đưa ra: {{reason}}.",
+    "notHiddenNotice": "Hồ sơ này không còn bị quản trị viên tạm ẩn nữa.",
+    "appealButton": "Kháng nghị việc tạm ẩn",
+    "messageLabel": "Vì sao cần gỡ bỏ việc tạm ẩn?",
+    "messagePlaceholder": "Giải thích điều gì đã thay đổi hoặc vì sao việc tạm ẩn không nên áp dụng. Hãy cụ thể và trung thực.",
+    "submitButton": "Gửi kháng nghị",
+    "submitting": "Đang gửi...",
+    "cancelButton": "Hủy",
+    "submitted": "Kháng nghị của bạn đã được gửi. Một quản trị viên không phải người đã ẩn hồ sơ của bạn sẽ xem xét.",
+    "messageTooShort": "Vui lòng viết ít nhất 10 ký tự để người xem xét hiểu kháng nghị của bạn.",
+    "alreadyPending": "Kháng nghị cho hồ sơ này đã đang chờ xem xét.",
+    "notHidden": "Hồ sơ này không bị quản trị viên tạm ẩn, vì vậy không có gì để kháng nghị.",
+    "submitFailed": "Không thể gửi kháng nghị của bạn. Vui lòng thử lại.",
+    "reviewNote": "Ghi chú của người xem xét: {{note}}",
+    "type": {
+      "helper": "Hồ sơ người giúp việc",
+      "business": "Hồ sơ doanh nghiệp",
+      "restaurant": "Hồ sơ nhà hàng"
+    },
+    "reason": {
+      "incomplete_profile": "Hồ sơ chưa hoàn chỉnh",
+      "non_compliance": "Không tuân thủ",
+      "admin_decision": "Quyết định của quản trị viên",
+      "other": "Khác"
+    },
+    "status": {
+      "pending": "Kháng nghị đang chờ xem xét.",
+      "approved": "Kháng nghị đã được chấp thuận. Việc tạm ẩn đã được gỡ bỏ.",
+      "denied": "Kháng nghị đã bị từ chối. Việc tạm ẩn vẫn còn hiệu lực."
+    },
+    "blockersNote": "Trang của bạn đã được đăng, nhưng khách hàng chưa thể đặt lịch cho đến khi các mục bên dưới được sửa. Tạm dừng một dịch vụ không gỡ đăng trang của bạn."
   }
 }

@@ -57257,5 +57257,69 @@
       "failed": "Falhou",
       "reversed": "Estornado"
     }
+  },
+  "adminChargebacks": {
+    "amount": "Valor: {{amount}}",
+    "autoSubmitNote": "Um processo automático já envia as evidências antes do prazo. Use esta página para revisar os chargebacks em aberto e enviar manualmente quando necessário.",
+    "autoSubmitted": "Enviado automaticamente",
+    "cancelSubmit": "Cancelar",
+    "dispute": "Chargeback {{id}}",
+    "dueBy": "Prazo para evidências: {{date}}",
+    "empty": "Nenhum chargeback nesta exibição.",
+    "lastError": "Último erro: {{error}}",
+    "loadFailed": "Não foi possível carregar os chargebacks.",
+    "notSubmitted": "Não enviado",
+    "noteLabel": "Nota (Opcional)",
+    "notePlaceholder": "Texto extra para incluir com as evidências, se houver",
+    "reason": "Motivo: {{reason}}",
+    "reviewSubmit": "Revisar envio",
+    "showAll": "Todos",
+    "showOpen": "Abertos",
+    "submissions": "Envios: {{count}}",
+    "submit": "Enviar evidências",
+    "submitConfirmBody": "Isso enviará as evidências preparadas de {{id}} ao Stripe. Evidências já enviadas não podem ser enviadas novamente.",
+    "submitConfirmTitle": "Enviar evidências?",
+    "submitFailed": "Não foi possível enviar as evidências.",
+    "submitTitle": "Enviar evidências",
+    "submittedAt": "Enviado em: {{date}}",
+    "submittedNotice": "Evidências enviadas para {{id}}.",
+    "submitting": "Enviando…",
+    "subtitle": "Chargebacks do Stripe aguardando evidências. Envie evidências manualmente para um chargeback que precise de resposta.",
+    "title": "Chargebacks"
+  },
+  "profileVisibilityAppeal": {
+    "alreadyPending": "Um recurso para este perfil já está aguardando análise.",
+    "appealButton": "Recorrer desta restrição",
+    "blockersNote": "Sua página está publicada, mas os clientes não podem fazer reservas até que os itens abaixo sejam corrigidos. Pausar um serviço não despublica sua página.",
+    "cancelButton": "Cancelar",
+    "hiddenNotice": "A OxSteed ocultou este perfil das listagens públicas. Você pode recorrer da restrição abaixo.",
+    "hiddenReason": "Motivo informado: {{reason}}.",
+    "messageLabel": "Por que a restrição deve ser removida?",
+    "messagePlaceholder": "Explique o que mudou ou por que a restrição não deveria se aplicar. Seja específico e honesto.",
+    "messageTooShort": "Escreva pelo menos 10 caracteres para que o revisor entenda seu recurso.",
+    "notHidden": "Este perfil não está sob uma restrição de visibilidade de administrador, portanto não há nada para recorrer.",
+    "notHiddenNotice": "Este perfil não está mais sob uma restrição de visibilidade de administrador.",
+    "reason": {
+      "admin_decision": "Decisão do administrador",
+      "incomplete_profile": "Perfil incompleto",
+      "non_compliance": "Não conformidade",
+      "other": "Outro"
+    },
+    "reviewNote": "Nota do revisor: {{note}}",
+    "status": {
+      "approved": "Recurso aprovado. A restrição foi removida.",
+      "denied": "Recurso negado. A restrição permanece em vigor.",
+      "pending": "Recurso aguardando análise."
+    },
+    "submitButton": "Enviar recurso",
+    "submitFailed": "Não foi possível enviar seu recurso. Tente novamente.",
+    "submitted": "Seu recurso foi enviado. Um administrador que não ocultou seu perfil irá analisá-lo.",
+    "submitting": "Enviando…",
+    "title": "Visibilidade do perfil",
+    "type": {
+      "business": "Perfil de empresa",
+      "helper": "Perfil de ajudante",
+      "restaurant": "Perfil de restaurante"
+    }
   }
 }

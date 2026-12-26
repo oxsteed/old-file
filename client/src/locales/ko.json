@@ -57257,5 +57257,69 @@
     },
     "title": "제휴 지급",
     "total": "지급 {{total}}건"
+  },
+  "adminChargebacks": {
+    "amount": "금액: {{amount}}",
+    "autoSubmitNote": "자동 작업이 마감 기한 전에 이미 증거를 제출합니다. 이 페이지에서 열린 지불 거절을 검토하고 필요할 때 수동으로 제출하세요.",
+    "autoSubmitted": "자동 제출됨",
+    "cancelSubmit": "취소",
+    "dispute": "지불 거절 {{id}}",
+    "dueBy": "증거 제출 기한: {{date}}",
+    "empty": "이 보기에는 지불 거절이 없습니다.",
+    "lastError": "마지막 오류: {{error}}",
+    "loadFailed": "지불 거절을 로드할 수 없습니다.",
+    "notSubmitted": "미제출",
+    "noteLabel": "메모 (선택 사항)",
+    "notePlaceholder": "증거와 함께 포함할 추가 텍스트(있는 경우)",
+    "reason": "사유: {{reason}}",
+    "reviewSubmit": "제출 검토",
+    "showAll": "전체",
+    "showOpen": "열림",
+    "submissions": "제출 횟수: {{count}}",
+    "submit": "증거 제출",
+    "submitConfirmBody": "준비된 {{id}}의 증거를 Stripe에 제출합니다. 이미 제출된 증거는 다시 제출할 수 없습니다.",
+    "submitConfirmTitle": "증거를 제출하시겠습니까?",
+    "submitFailed": "증거를 제출할 수 없습니다.",
+    "submitTitle": "증거 제출",
+    "submittedAt": "제출일: {{date}}",
+    "submittedNotice": "{{id}}에 대한 증거가 제출되었습니다.",
+    "submitting": "제출 중…",
+    "subtitle": "증거 제출을 기다리는 Stripe 지불 거절입니다. 응답이 필요한 지불 거절에 대해 증거를 수동으로 제출하세요.",
+    "title": "지불 거절"
+  },
+  "profileVisibilityAppeal": {
+    "alreadyPending": "이 프로필에 대한 이의 제기가 이미 검토 대기 중입니다.",
+    "appealButton": "이 보류에 이의 제기",
+    "blockersNote": "페이지는 게시되어 있지만 아래 항목이 수정될 때까지 고객이 예약할 수 없습니다. 서비스를 일시 중지해도 페이지 게시는 취소되지 않습니다.",
+    "cancelButton": "취소",
+    "hiddenNotice": "OxSteed가 이 프로필을 공개 목록에서 숨겼습니다. 아래에서 보류에 대해 이의를 제기할 수 있습니다.",
+    "hiddenReason": "제시된 사유: {{reason}}.",
+    "messageLabel": "보류를 해제해야 하는 이유는 무엇입니까?",
+    "messagePlaceholder": "무엇이 변경되었는지 또는 보류가 적용되어서는 안 되는 이유를 설명하세요. 구체적이고 솔직하게 작성하세요.",
+    "messageTooShort": "검토자가 이의 제기를 이해할 수 있도록 최소 10자 이상 작성하세요.",
+    "notHidden": "이 프로필은 관리자 공개 보류 상태가 아니므로 이의를 제기할 사항이 없습니다.",
+    "notHiddenNotice": "이 프로필은 더 이상 관리자 공개 보류 상태가 아닙니다.",
+    "reason": {
+      "admin_decision": "관리자 결정",
+      "incomplete_profile": "불완전한 프로필",
+      "non_compliance": "규정 미준수",
+      "other": "기타"
+    },
+    "reviewNote": "검토자 메모: {{note}}",
+    "status": {
+      "approved": "이의 제기가 승인되었습니다. 보류가 해제되었습니다.",
+      "denied": "이의 제기가 거부되었습니다. 보류는 계속 유지됩니다.",
+      "pending": "이의 제기 검토 대기 중입니다."
+    },
+    "submitButton": "이의 제기 제출",
+    "submitFailed": "이의 제기를 제출할 수 없습니다. 다시 시도하세요.",
+    "submitted": "이의 제기가 제출되었습니다. 프로필을 숨기지 않은 관리자가 검토할 것입니다.",
+    "submitting": "제출 중…",
+    "title": "프로필 공개 설정",
+    "type": {
+      "business": "비즈니스 프로필",
+      "helper": "헬퍼 프로필",
+      "restaurant": "레스토랑 프로필"
+    }
   }
 }

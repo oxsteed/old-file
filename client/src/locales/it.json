@@ -57257,5 +57257,69 @@
     },
     "title": "Pagamenti affiliati",
     "total": "{{total}} pagamenti"
+  },
+  "adminChargebacks": {
+    "amount": "Importo: {{amount}}",
+    "autoSubmitNote": "Un processo automatico invia già le prove prima della scadenza. Usa questa pagina per esaminare i chargeback aperti e inviarle manualmente quando necessario.",
+    "autoSubmitted": "Inviato automaticamente",
+    "cancelSubmit": "Annulla",
+    "dispute": "Chargeback {{id}}",
+    "dueBy": "Scadenza delle prove: {{date}}",
+    "empty": "Nessun chargeback in questa vista.",
+    "lastError": "Ultimo errore: {{error}}",
+    "loadFailed": "Impossibile caricare i chargeback.",
+    "notSubmitted": "Non inviato",
+    "noteLabel": "Nota (facoltativo)",
+    "notePlaceholder": "Testo aggiuntivo da includere con le prove, se presente",
+    "reason": "Motivo: {{reason}}",
+    "reviewSubmit": "Rivedi l'invio",
+    "showAll": "Tutti",
+    "showOpen": "Aperti",
+    "submissions": "Invii: {{count}}",
+    "submit": "Invia prove",
+    "submitConfirmBody": "Questo invierà a Stripe le prove preparate per {{id}}. Le prove già inviate non possono essere inviate di nuovo.",
+    "submitConfirmTitle": "Inviare le prove?",
+    "submitFailed": "Impossibile inviare le prove.",
+    "submitTitle": "Invia prove",
+    "submittedAt": "Inviato: {{date}}",
+    "submittedNotice": "Prove inviate per {{id}}.",
+    "submitting": "Invio...",
+    "subtitle": "Chargeback Stripe in attesa di prove. Invia le prove manualmente per un chargeback che richiede una risposta.",
+    "title": "Chargeback"
+  },
+  "profileVisibilityAppeal": {
+    "alreadyPending": "Un ricorso per questo profilo è già in attesa di revisione.",
+    "appealButton": "Presenta ricorso contro questo blocco",
+    "blockersNote": "La tua pagina è pubblicata, ma i clienti non possono prenotare finché gli elementi qui sotto non vengono risolti. Mettere in pausa un servizio non annulla la pubblicazione della pagina.",
+    "cancelButton": "Annulla",
+    "hiddenNotice": "OxSteed ha nascosto questo profilo dagli elenchi pubblici. Puoi presentare ricorso contro il blocco qui sotto.",
+    "hiddenReason": "Motivo indicato: {{reason}}.",
+    "messageLabel": "Perché il blocco dovrebbe essere rimosso?",
+    "messagePlaceholder": "Spiega cosa è cambiato o perché il blocco non dovrebbe applicarsi. Sii specifico e onesto.",
+    "messageTooShort": "Scrivi almeno 10 caratteri in modo che il revisore possa comprendere il tuo ricorso.",
+    "notHidden": "Questo profilo non è soggetto a un blocco di visibilità da parte dell'amministrazione, quindi non c'è nulla da contestare.",
+    "notHiddenNotice": "Questo profilo non è più soggetto a un blocco di visibilità da parte dell'amministrazione.",
+    "reason": {
+      "admin_decision": "Decisione dell'amministratore",
+      "incomplete_profile": "Profilo incompleto",
+      "non_compliance": "Non conformità",
+      "other": "Altro"
+    },
+    "reviewNote": "Nota del revisore: {{note}}",
+    "status": {
+      "approved": "Ricorso accolto. Il blocco è stato rimosso.",
+      "denied": "Ricorso respinto. Il blocco resta in vigore.",
+      "pending": "Ricorso in attesa di revisione."
+    },
+    "submitButton": "Invia ricorso",
+    "submitFailed": "Impossibile inviare il ricorso. Riprova.",
+    "submitted": "Il tuo ricorso è stato inviato. Lo esaminerà un amministratore diverso da quello che ha nascosto il tuo profilo.",
+    "submitting": "Invio...",
+    "title": "Visibilità del profilo",
+    "type": {
+      "business": "Profilo aziendale",
+      "helper": "Profilo assistente",
+      "restaurant": "Profilo ristorante"
+    }
   }
 }

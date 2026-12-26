@@ -57282,5 +57282,69 @@
       "failed": "Başarısız",
       "reversed": "Geri alındı"
     }
+  },
+  "adminChargebacks": {
+    "title": "Ters ibrazlar",
+    "subtitle": "Kanıt bekleyen Stripe ters ibrazları. Yanıt gerektiren bir ters ibraz için kanıtı manuel olarak gönderin.",
+    "autoSubmitNote": "Otomatik bir görev, kanıtı son tarihten önce zaten gönderiyor. Açık ters ibrazları incelemek ve gerektiğinde manuel olarak göndermek için bu sayfayı kullanın.",
+    "empty": "Bu görünümde ters ibraz yok.",
+    "loadFailed": "Ters ibrazlar yüklenemedi.",
+    "showOpen": "Açık",
+    "showAll": "Tümü",
+    "submit": "Kanıt sun",
+    "submitTitle": "Kanıt sun",
+    "noteLabel": "Not (isteğe bağlı)",
+    "notePlaceholder": "Varsa kanıta eklenecek ek metin",
+    "reviewSubmit": "Gönderimi incele",
+    "cancelSubmit": "İptal",
+    "submitConfirmTitle": "Kanıt gönderilsin mi?",
+    "submitConfirmBody": "Bu, {{id}} için hazırlanan kanıtı Stripe'a gönderir. Zaten gönderilmiş kanıt tekrar gönderilemez.",
+    "submittedNotice": "{{id}} için kanıt gönderildi.",
+    "submitFailed": "Kanıt gönderilemedi.",
+    "submitting": "Gönderiliyor...",
+    "dispute": "Ters ibraz {{id}}",
+    "amount": "Tutar: {{amount}}",
+    "reason": "Neden: {{reason}}",
+    "dueBy": "Kanıt son tarihi: {{date}}",
+    "submittedAt": "Gönderildi: {{date}}",
+    "notSubmitted": "Gönderilmedi",
+    "submissions": "Gönderimler: {{count}}",
+    "autoSubmitted": "Otomatik gönderildi",
+    "lastError": "Son hata: {{error}}"
+  },
+  "profileVisibilityAppeal": {
+    "title": "Profil görünürlüğü",
+    "hiddenNotice": "OxSteed bu profili herkese açık listelerden gizledi. Aşağıdan engele itiraz edebilirsiniz.",
+    "hiddenReason": "Belirtilen neden: {{reason}}.",
+    "notHiddenNotice": "Bu profil artık yönetici görünürlük engeli altında değil.",
+    "appealButton": "Bu engele itiraz et",
+    "messageLabel": "Engel neden kaldırılmalı?",
+    "messagePlaceholder": "Neyin değiştiğini veya engelin neden uygulanmaması gerektiğini açıklayın. Açık ve dürüst olun.",
+    "submitButton": "İtirazı gönder",
+    "submitting": "Gönderiliyor...",
+    "cancelButton": "İptal",
+    "submitted": "İtirazınız gönderildi. Profilinizi gizlemeyen bir yönetici itirazınızı inceleyecek.",
+    "messageTooShort": "İnceleyen kişinin itirazınızı anlayabilmesi için lütfen en az 10 karakter yazın.",
+    "alreadyPending": "Bu profil için bir itiraz zaten inceleme bekliyor.",
+    "notHidden": "Bu profil yönetici görünürlük engeli altında değil, bu yüzden itiraz edilecek bir şey yok.",
+    "submitFailed": "İtirazınız gönderilemedi. Lütfen tekrar deneyin.",
+    "reviewNote": "İnceleyen notu: {{note}}",
+    "type": {
+      "helper": "Yardımcı profili",
+      "business": "İşletme profili",
+      "restaurant": "Restoran profili"
+    },
+    "reason": {
+      "incomplete_profile": "Eksik profil",
+      "non_compliance": "Kurallara uymama",
+      "admin_decision": "Yönetici kararı",
+      "other": "Diğer"
+    },
+    "status": {
+      "pending": "İtiraz inceleme bekliyor.",
+      "approved": "İtiraz onaylandı. Engel kaldırıldı.",
+      "denied": "İtiraz reddedildi. Engel yürürlükte kalmaya devam ediyor."
+    },
+    "blockersNote": "Sayfanız yayında, ancak aşağıdaki öğeler düzeltilene kadar müşteriler rezervasyon yapamaz. Bir hizmeti duraklatmak sayfanızı yayından kaldırmaz."
   }
 }
