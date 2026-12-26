@@ -46151,7 +46151,8 @@
       "scheduleTime": "Waktu (opsional)",
       "requirements": "Persyaratan",
       "requiredSkills": "Keahlian yang diperlukan",
-      "other": "Detail lainnya"
+      "other": "Detail lainnya",
+      "assignedHelper": "Helper yang ditugaskan"
     },
     "sources": {
       "owner": "Edit pelanggan",
@@ -60046,5 +60047,14 @@
   "pwaShell": {
     "sharedReady": "Foto yang dibagikan sudah terlampir. Tinjau detailnya sebelum memposting.",
     "shareError": "Foto yang dibagikan tidak dapat dibuka. Pilih hingga lima gambar yang didukung dan coba lagi."
+  },
+  "helperProfileEdit": {
+    "title": "Edit profil"
+  },
+  "cards": {
+    "moveBack": "Pindahkan kembali ke {{status}}"
+  },
+  "adminRsd": {
+    "showing": "Menampilkan {{from}} sampai {{to}} dari {{total}}"
   }
 }

@@ -46131,7 +46131,8 @@
       "scheduleTime": "時間（任意）",
       "requirements": "要件",
       "requiredSkills": "必要なスキル",
-      "other": "その他の詳細"
+      "other": "その他の詳細",
+      "assignedHelper": "担当ヘルパー"
     },
     "sources": {
       "owner": "顧客編集",
@@ -60021,5 +60022,14 @@
   "pwaShell": {
     "sharedReady": "共有された写真が添付されています。投稿する前に詳細をご確認ください。",
     "shareError": "共有された写真を開けませんでした。対応している画像を最大5枚まで選択して、もう一度お試しください。"
+  },
+  "helperProfileEdit": {
+    "title": "プロフィールを編集"
+  },
+  "cards": {
+    "moveBack": "{{status}}に戻す"
+  },
+  "adminRsd": {
+    "showing": "{{total}}件中{{from}}〜{{to}}件を表示"
   }
 }

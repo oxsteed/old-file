@@ -46131,7 +46131,8 @@
       "scheduleTime": "时间（可选）",
       "requirements": "要求",
       "requiredSkills": "所需技能",
-      "other": "其他详情"
+      "other": "其他详情",
+      "assignedHelper": "指派的帮手"
     },
     "sources": {
       "owner": "客户编辑",
@@ -60021,5 +60022,14 @@
   "pwaShell": {
     "sharedReady": "共享的照片已附加。发布前请检查详情。",
     "shareError": "无法打开共享的照片。请选择最多五张受支持的图片，然后重试。"
+  },
+  "helperProfileEdit": {
+    "title": "编辑个人资料"
+  },
+  "cards": {
+    "moveBack": "移回{{status}}"
+  },
+  "adminRsd": {
+    "showing": "显示第 {{from}} 至 {{to}} 项，共 {{total}} 项"
   }
 }

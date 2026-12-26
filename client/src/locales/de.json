@@ -46151,7 +46151,8 @@
       "scheduleTime": "Uhrzeit (optional)",
       "requirements": "Anforderungen",
       "requiredSkills": "Erforderliche Fähigkeiten",
-      "other": "Weitere Details"
+      "other": "Weitere Details",
+      "assignedHelper": "Zugewiesener Helfer"
     },
     "sources": {
       "owner": "Änderung durch Kunden",
@@ -60046,5 +60047,14 @@
   "pwaShell": {
     "sharedReady": "Die geteilten Fotos sind angehängt. Überprüfen Sie die Details vor dem Posten.",
     "shareError": "Die geteilten Fotos konnten nicht geöffnet werden. Wählen Sie bis zu fünf unterstützte Bilder aus und versuchen Sie es erneut."
+  },
+  "helperProfileEdit": {
+    "title": "Profil bearbeiten"
+  },
+  "cards": {
+    "moveBack": "Zurück zu {{status}} verschieben"
+  },
+  "adminRsd": {
+    "showing": "Anzeige von {{from}}–{{to}} von {{total}}"
   }
 }

@@ -46131,7 +46131,8 @@
       "scheduleTime": "Thời gian (tùy chọn)",
       "requirements": "Yêu cầu",
       "requiredSkills": "Kỹ năng yêu cầu",
-      "other": "Chi tiết khác"
+      "other": "Chi tiết khác",
+      "assignedHelper": "Người giúp việc được chỉ định"
     },
     "sources": {
       "owner": "Khách hàng chỉnh sửa",
@@ -60021,5 +60022,14 @@
   "pwaShell": {
     "sharedReady": "Ảnh đã chia sẻ đã được đính kèm. Hãy xem lại chi tiết trước khi đăng.",
     "shareError": "Không thể mở các ảnh đã chia sẻ. Hãy chọn tối đa năm hình ảnh được hỗ trợ và thử lại."
+  },
+  "helperProfileEdit": {
+    "title": "Chỉnh sửa hồ sơ"
+  },
+  "cards": {
+    "moveBack": "Di chuyển trở lại {{status}}"
+  },
+  "adminRsd": {
+    "showing": "Hiển thị {{from}} đến {{to}} trong tổng số {{total}}"
   }
 }

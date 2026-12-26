@@ -46151,7 +46151,8 @@
       "scheduleTime": "Saat (isteğe bağlı)",
       "requirements": "Gereksinimler",
       "requiredSkills": "Gerekli beceriler",
-      "other": "Diğer ayrıntılar"
+      "other": "Diğer ayrıntılar",
+      "assignedHelper": "Atanan Yardımcı"
     },
     "sources": {
       "owner": "Müşteri düzenlemesi",
@@ -60046,5 +60047,14 @@
   "pwaShell": {
     "sharedReady": "Paylaşılan fotoğraflar eklendi. Göndermeden önce ayrıntıları gözden geçirin.",
     "shareError": "Paylaşılan fotoğraflar açılamadı. Desteklenen en fazla beş görsel seçin ve tekrar deneyin."
+  },
+  "helperProfileEdit": {
+    "title": "Profili düzenle"
+  },
+  "cards": {
+    "moveBack": "{{status}} durumuna geri taşı"
+  },
+  "adminRsd": {
+    "showing": "{{total}} kayıttan {{from}}–{{to}} arası gösteriliyor"
   }
 }

@@ -46131,7 +46131,8 @@
       "scheduleTime": "시간(선택 사항)",
       "requirements": "요구 사항",
       "requiredSkills": "필요한 기술",
-      "other": "기타 세부 정보"
+      "other": "기타 세부 정보",
+      "assignedHelper": "배정된 헬퍼"
     },
     "sources": {
       "owner": "고객 수정",
@@ -60021,5 +60022,14 @@
   "pwaShell": {
     "sharedReady": "공유한 사진이 첨부되었습니다. 게시하기 전에 세부 내용을 확인하세요.",
     "shareError": "공유한 사진을 열 수 없습니다. 지원되는 이미지를 최대 다섯 개까지 선택하고 다시 시도하세요."
+  },
+  "helperProfileEdit": {
+    "title": "프로필 편집"
+  },
+  "cards": {
+    "moveBack": "{{status}}(으)로 되돌리기"
+  },
+  "adminRsd": {
+    "showing": "{{total}}개 중 {{from}}–{{to}} 표시 중"
   }
 }

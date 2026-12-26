@@ -46130,7 +46130,8 @@
       "scheduleTime": "Muda (hiari)",
       "requirements": "Mahitaji",
       "requiredSkills": "Ujuzi unaohitajika",
-      "other": "Maelezo mengine"
+      "other": "Maelezo mengine",
+      "assignedHelper": "Msaidizi aliyekabidhiwa"
     },
     "sources": {
       "owner": "Marekebisho ya mteja",
@@ -60020,5 +60021,14 @@
   "pwaShell": {
     "sharedReady": "Picha zilizoshirikiwa zimeambatishwa. Kagua maelezo kabla ya kuchapisha.",
     "shareError": "Picha zilizoshirikiwa hazikuweza kufunguliwa. Chagua hadi picha tano zinazotumika na ujaribu tena."
+  },
+  "helperProfileEdit": {
+    "title": "Hariri wasifu"
+  },
+  "cards": {
+    "moveBack": "Rudisha kwenye {{status}}"
+  },
+  "adminRsd": {
+    "showing": "Inaonyesha {{from}} hadi {{to}} kati ya {{total}}"
   }
 }
