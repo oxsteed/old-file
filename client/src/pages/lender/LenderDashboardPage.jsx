@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
@@ -7,14 +7,16 @@ import PageShell from '../../components/PageShell';
 import { lenderAccessFromProjection } from '../../utils/lender';
 import NotFoundPage from '../NotFoundPage';
 import { getLenderDashboard, getLenderTaxStatement } from '../../api/lender';
-import { formatUsdCents, lenderButtonClassName } from './LenderShared';
+import { formatUsdCents, exactLenderMinor, lenderButtonClassName,LenderHeader,LenderNav,LenderReadState,lenderScopeKey,useLenderCurrent } from './LenderShared';
 import LenderSetupPanel from '../../components/lender/LenderSetupPanel';
 
-export default function LenderDashboardPage() {
-  const { user } = useAuth();
+export default function LenderDashboardPage(){const {user}=useAuth();return <DashboardBody key={lenderScopeKey(user)} user={user}/>;}
+function DashboardBody({user}) {
   const { t } = useTranslation();
   const projection = useAccessProjection(user);
   const access = lenderAccessFromProjection(projection);
+  const allowed=access.lenderEnabled&&access.canParticipate,current=useLenderCurrent(allowed),seq=useRef(0),taxSeq=useRef(0),taxLock=useRef(false);
+  const [taxError,setTaxError]=useState('');
   const [dashboard, setDashboard] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -22,99 +24,104 @@ export default function LenderDashboardPage() {
   const [taxBusy, setTaxBusy] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
+    if(!allowed)return;const mine=++seq.current;setLoading(true);
     setError(null);
     try {
       const data = await getLenderDashboard();
+      if(!current()||mine!==seq.current)return;
+      if(!data||!Array.isArray(data.positions)||!Array.isArray(data.withdrawals)||!Array.isArray(data.taxStatements))throw Error('invalid dashboard');
       setDashboard(data);
     } catch (e) {
-      setError(e?.response?.data?.error || e.message);
+      if(current()&&mine===seq.current)setError(t('lender.common.loadFailed'));
     } finally {
-      setLoading(false);
+      if(current()&&mine===seq.current)setLoading(false);
     }
-  }, []);
+  }, [allowed,t]);
 
   useEffect(() => {
     if (access.lenderEnabled && access.canParticipate) load();
-    else setLoading(false);
+    else{seq.current++;taxSeq.current++;setDashboard(null);setTaxPreview(null);setTaxBusy(false);setTaxError('');setLoading(true);}
+    return()=>{seq.current++;taxSeq.current++;};
   }, [access.lenderEnabled, access.canParticipate, load]);
 
+  const principalAmounts=dashboard?.positions?.filter(p=>p.status==='active').map(p=>exactLenderMinor(p.amount_cents));
+  const activePrincipal=principalAmounts&&principalAmounts.every(v=>v!==null)?principalAmounts.reduce((a,b)=>a+b,0n):null;
   // #69 (D-1560): a closed Lender page is absent, not explained.
   if (access.settled && !(access.lenderEnabled && access.canParticipate)) return <NotFoundPage />;
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-6xl px-4 py-8">
-        <h1 className="text-2xl font-bold text-fg-white">{t('lender.dashboard.title')}</h1>
-        <p className="mt-2 text-sm text-fg-gray-muted">{t('lender.dashboard.intro')}</p>
-
-        {error ? <p className="mt-4 text-sm text-fg-red" role="alert">{error}</p> : null}
-        {loading ? <p className="mt-4 text-sm text-fg-gray-muted">{t('lender.common.loading')}</p> : null}
+      <main className="lender-experience"><div className="lender-shell">
+        {allowed&&<><LenderNav/><LenderHeader title={t('lender.dashboard.title')} detail={t('lender.dashboard.intro')}/></>}
+        <LenderReadState loading={!allowed||loading} error={error} onRetry={load}>
 
         {dashboard ? (
-          <div className="mt-6 grid gap-6">
-            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.balanceTitle')}</h2>
-              <p className="mt-2 text-2xl font-bold text-fg-orange-muted">{formatUsdCents(dashboard.activeBalanceCents)}</p>
+          <div className="lender-stack">
+            <section className="lender-card">
+              <h2 className="">{t('lender.dashboard.balanceTitle')}</h2>
+              <p className="lender-amount mt-2">{formatUsdCents(activePrincipal)}</p>
               <Link className={`${lenderButtonClassName} mt-4 inline-block`} to="/lender/raises">{t('lender.dashboard.viewRaises')}</Link>
             </section>
 
-            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.positionsTitle')}</h2>
+            <section className="lender-card">
+              <h2 className="">{t('lender.dashboard.positionsTitle')}</h2>
               <ul className="mt-3 space-y-3">
+                {dashboard.positions.length===0&&<li className="lender-meta">{t('lender.dashboard.noPositions')}</li>}
                 {(dashboard.positions || []).map((p) => (
-                  <li key={p.commitment_id} className="rounded-lg border border-line-gray-800 p-3 text-sm text-fg-gray">
-                    <div className="font-medium text-fg-white">{p.raise_title}</div>
+                  <li key={p.commitment_id} className="lender-row">
+                    <div className="font-medium">{p.raise_title}</div>
                     <div>{formatUsdCents(p.amount_cents)} · {t(`lender.dashboard.status.${p.status}`, { defaultValue: p.status })}</div>
-                    <Link className="mt-2 inline-block text-fg-orange" to={`/lender/raises/${p.raise_id}`}>{t('lender.dashboard.openRaise')}</Link>
+                    <Link className="lender-button lender-button--secondary w-fit" to={`/lender/raises/${p.raise_id}`}>{t('lender.dashboard.openRaise')}</Link>
                   </li>
                 ))}
               </ul>
             </section>
 
             {dashboard.nextPayout ? (
-              <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-                <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.nextPayoutTitle')}</h2>
+              <section className="lender-card">
+                <h2 className="">{t('lender.dashboard.nextPayoutTitle')}</h2>
                 <p className="mt-2 text-sm text-fg-gray">
                   {dashboard.nextPayout.due_date} · {formatUsdCents(dashboard.nextPayout.amount_cents)} · {t(`lender.calculator.kind.${dashboard.nextPayout.kind}`)}
                 </p>
               </section>
-            ) : null}
+            ) : <section className="lender-card"><h2>{t('lender.dashboard.nextPayoutTitle')}</h2><p className="lender-meta">{t('lender.dashboard.noPayout')}</p></section>}
 
-            <LenderSetupPanel positions={dashboard.positions || []} onRefresh={load} />
+            <LenderSetupPanel positions={dashboard.positions || []} profile={dashboard.profile} onRefresh={load} allowed={allowed&&!loading&&!error} />
 
-            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.withdrawalsTitle')}</h2>
+            <section className="lender-card">
+              <h2 className="">{t('lender.dashboard.withdrawalsTitle')}</h2>
               <ul className="mt-3 space-y-2 text-sm text-fg-gray">
+                {dashboard.withdrawals.length===0&&<li className="lender-meta">{t('lender.dashboard.noWithdrawals')}</li>}
                 {(dashboard.withdrawals || []).map((w) => (
                   <li key={w.id}>
-                    {formatUsdCents(w.amount_cents)} · {w.status} · {t('lender.dashboard.earliestRelease', { date: new Date(w.earliest_release_at).toLocaleDateString() })}
+                    {formatUsdCents(w.amount_cents)} · {t('lender.setup.withdrawalStatus.'+w.status,{defaultValue:w.status})} · {t('lender.dashboard.earliestRelease', { date: new Date(w.earliest_release_at).toLocaleDateString() })}
                   </li>
                 ))}
               </ul>
             </section>
 
-            <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-              <h2 className="text-base font-semibold text-fg-white">{t('lender.dashboard.taxTitle')}</h2>
+            <section className="lender-card">
+              <h2 className="">{t('lender.dashboard.taxTitle')}</h2>
               <button
                 type="button"
                 className={`${lenderButtonClassName} mt-3`}
                 disabled={taxBusy}
                 onClick={async () => {
-                  setTaxBusy(true);
+                  if(taxLock.current||!current())return;taxLock.current=true;const mine=++taxSeq.current;setTaxBusy(true);setTaxError('');setTaxPreview(null);
                   try {
                     const year = new Date().getFullYear() - 1;
                     const { statement } = await getLenderTaxStatement(year);
-                    setTaxPreview(statement);
+                    if(current()&&mine===taxSeq.current){if(!statement||Number(statement.tax_year)!==year)throw Error('invalid statement');setTaxPreview(statement);}
                   } catch (e) {
-                    setError(e?.response?.data?.error || e.message);
+                    if(current()&&mine===taxSeq.current)setTaxError(t('lender.common.loadFailed'));
                   } finally {
-                    setTaxBusy(false);
+                    taxLock.current=false;if(current()&&mine===taxSeq.current)setTaxBusy(false);
                   }
                 }}
               >
                 {taxBusy ? t('lender.dashboard.loadingTax') : t('lender.dashboard.loadTax', { year: new Date().getFullYear() - 1 })}
               </button>
+              {taxError&&<p role="alert">{taxError}</p>}
               {taxPreview ? (
                 <p className="mt-3 text-sm text-fg-gray">
                   {taxPreview.tax_year}: {formatUsdCents(taxPreview.total_interest_cents)} {t('lender.dashboard.interestLabel')},{' '}
@@ -122,6 +129,7 @@ export default function LenderDashboardPage() {
                 </p>
               ) : null}
               <ul className="mt-3 space-y-2 text-sm text-fg-gray">
+                {dashboard.taxStatements.length===0&&<li className="lender-meta">{t('lender.dashboard.noTax')}</li>}
                 {(dashboard.taxStatements || []).map((s) => (
                   <li key={s.id}>{s.tax_year}: {formatUsdCents(s.total_interest_cents)} {t('lender.dashboard.interestLabel')}</li>
                 ))}
@@ -129,7 +137,8 @@ export default function LenderDashboardPage() {
             </section>
           </div>
         ) : null}
-      </div>
+        </LenderReadState>
+      </div></main>
     </PageShell>
   );
 }

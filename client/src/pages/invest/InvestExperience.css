@@ -1,0 +1,42 @@
+/* Invest's body only. PageShell and global navigation remain untouched. */
+.invest-experience {
+ --iv-bg: #f7f7f3; --iv-card:#fff; --iv-ink:#18243a; --iv-muted:#526074;
+ --iv-border:#d6dadf; --iv-primary:#b83d00; --iv-primary-hover:#963400;
+ --iv-primary-ink:white; --iv-accent:#9a3412; --iv-accent-bg:#fff0df;
+ color:var(--iv-ink); min-width:0; box-sizing:border-box; max-width:100%;
+}
+html.dark .invest-experience,html[data-theme=dark] .invest-experience {
+ --iv-bg:#101827; --iv-card:#1b2637; --iv-ink:#f3f6fc; --iv-muted:#bdc9d9;
+ --iv-border:#4b596b; --iv-accent:#fed7aa; --iv-accent-bg:#493020;
+}
+.invest-experience h1 { font-size:clamp(1.9rem,4vw,2.8rem);font-weight:750;line-height:1.17;letter-spacing:-.025em;color:var(--iv-ink); }
+.invest-experience>h1 + p { font-size:1rem;max-width:70ch;line-height:1.6;color:var(--iv-muted); }
+.invest-experience .invest-card,.invest-experience :is(.bg-surf-gray-900,.bg-surf-gray-800\/50) { background:var(--iv-card);border:1px solid var(--iv-border);border-radius:14px; }
+.invest-experience .invest-section { padding:clamp(1rem,2.25vw,1.5rem);min-width:0; }
+.invest-experience .invest-section-title { font-size:clamp(1.12rem,2vw,1.4rem);font-weight:700;color:var(--iv-ink); }
+.invest-experience :is(.invest-primary,.invest-secondary) {
+ display:inline-flex;align-items:center;justify-content:center;gap:.45rem;
+ min-height:44px;min-width:44px;padding:.65rem 1rem;border-radius:8px;border:1px solid transparent;
+ font-size:.875rem;font-weight:670;line-height:1.3;text-decoration:none;box-sizing:border-box;white-space:normal;text-align:center;
+}
+.invest-experience .invest-primary {color:var(--iv-primary-ink);background:var(--iv-primary);border-color:var(--iv-primary)}
+.invest-experience .invest-primary:hover:not(:disabled){background:var(--iv-primary-hover)}
+.invest-experience .invest-secondary {color:var(--iv-ink);background:var(--iv-card);border-color:var(--iv-border)}
+.invest-experience .invest-secondary:hover:not(:disabled){background:var(--iv-accent-bg);color:var(--iv-accent)}
+.invest-experience button:disabled{cursor:not-allowed;opacity:.5}
+.invest-experience .invest-input { display:block;width:100%;max-width:100%;color:var(--iv-ink);background:var(--iv-card);border:1px solid var(--iv-border);border-radius:8px;min-height:44px;font-size:16px;line-height:1.45;padding:.65rem .8rem;box-sizing:border-box; }
+.invest-experience .invest-input::placeholder {color:var(--iv-muted)}
+.invest-experience :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--iv-accent);outline-offset:3px}
+.invest-experience :is(button,select,input:not([type=checkbox]):not([type=radio])) {min-height:44px;min-width:0;max-width:100%}
+.invest-experience :is(label):has(input[type=checkbox]) {min-height:44px;align-items:center;cursor:pointer;gap:.7rem}
+.invest-experience input[type=checkbox]{min-width:20px;min-height:20px;flex:0 0 auto;accent-color:var(--iv-primary)}
+.invest-experience :is(a[href]:not(.invest-primary):not(.invest-secondary)){min-height:44px;display:inline-flex;align-items:center}
+.invest-experience :is(p,li,dd,dt,code,bdi,span){min-width:0;overflow-wrap:anywhere}
+.invest-experience :is(.text-fg-white,.text-fg-gray-strong){color:var(--iv-ink)}
+.invest-experience :is(.text-fg-gray,.text-fg-gray-muted){color:var(--iv-muted)}
+.invest-experience dd{font-variant-numeric:tabular-nums}
+.invest-experience :is(form,section,fieldset,div){min-width:0}
+@media(max-width:680px){.invest-experience :is(.invest-primary,.invest-secondary){flex:1 1 auto}.invest-experience .invest-card{min-width:0}.invest-experience :is(form,section) > div.flex.flex-wrap{gap:.6rem}.invest-experience .invest-input{min-width:0}}
+
+.invest-experience button { min-inline-size:44px; }
+.invest-experience summary { min-height:44px;cursor:pointer; }

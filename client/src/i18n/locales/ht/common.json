@@ -1,4 +1,136 @@
 {
+  "investorDashboard": {
+    "freshness": {
+      "sources": {
+        "franchise_applications": "Demann franchiz"
+      },
+      "recordsUnverified": "Pa gen dosye ki retounen. Nou poko konfime done yo konplè."
+    }
+  },
+  "affiliateQueues": {
+    "loadedRecords": "{{count}} dosye chaje",
+    "ownCommission": "Yon lòt administratè dwe pran desizyon sou pwòp komisyon ou."
+  },
+  "affiliateDashboard": {
+    "workspace": {
+      "periodPreview": "Peryòd UTC: {{from}} rive {{to}} (fen an pa ladan, oswa lè aktyèl pou mwa sa a).",
+      "grossCommission": "Komisyon brit",
+      "recentPayouts": "Peman resan · tout pwogram",
+      "invalidPeriod": "Chwazi yon mwa pase oswa mwa aktyèl ki valab.",
+      "pendingNotGuaranteed": "Sijè a kondisyon pou reklame",
+      "allPrograms": "Apèsi sou kont lan · tout pwogram",
+      "selectProgram": "Chwazi yon pwogram",
+      "settings": "Fèmen pwogram nan",
+      "catalog": "Twous ak katalòg",
+      "fulfillment": "Kòmann ak retou",
+      "earnings": "Revni ak relve",
+      "referrals": "Lyen ak rezilta referans",
+      "overview": "Apèsi",
+      "sections": "Espas patnè"
+    }
+  },
+  "lender": {
+    "admin": {
+      "ov": {
+        "identityStatus": {
+          "required": "Obligatwa",
+          "pending": "Annatant",
+          "verified": "Verifye"
+        },
+        "noLoadedSweepFailures": "Pa gen echèk pwosesis ouvè ki retounen.",
+        "directoryScope": "{{count}} pwofil pretè chaje; jiska 500 pwofil resan.",
+        "queueScope": "{{count}} dosye chaje; jiska 100 pa lis datant.",
+        "loadedDue": "Peman ki dwe ki chaje epi poko nan lis datant",
+        "loadedPending": "Eleman lis datant ki chaje, pa yon total global",
+        "permissionRequired": "Ou pa gen pèmisyon ki nesesè pou aksyon oswa lekti sa a.",
+        "closeCheck": "Mande fèmti bonè levant {{id}}? Sèvè a verifye estati aktyèl li anvan li pèmèt fèmti.",
+        "invalidRaise": "Antre yon tit, objektif pozitif egzak an USD, to ak dire valid.",
+        "confirmRaise": "Kreye bouyon {{title}} ak objektif {{goal}}, to anyèl {{rate}} pwen baz ak dire {{term}} mwa?",
+        "confirmInvite": "Pwopoze yon envitasyon pou {{email}}? Yon lòt administratè dwe apwouve voye l la.",
+        "confirmAction": "{{action}} pou {{record}}. Montan: {{amount}}.",
+        "confirmTitle": "Konfime aksyon administrasyon an"
+      }
+    },
+    "setup": {
+      "withdrawalStatus": {
+        "cancelled": "Anile",
+        "rejected": "Rejte",
+        "released": "Lage",
+        "pending_second_approval": "Ap tann dezyèm apwobasyon",
+        "pending_first_approval": "Ap tann premye apwobasyon",
+        "notice_period": "Peryòd avi"
+      },
+      "retryWithdrawal": "Eseye menm retrè a ankò",
+      "withdrawalUnknown": "Yo pa t kapab konfime rezilta demann retrè a. Eseye menm demann lan ankò olye ou kreye yon lòt.",
+      "withdrawalConfirm": "Konfime demann retrè a",
+      "withdrawalReviewDetails": "Mande {{amount}} nan {{position}} ({{kind}}).",
+      "withdrawalReview": "Revize demann retrè a",
+      "withdrawalInvalid": "Antre yon montan valid an USD nan limit pozisyon ou chwazi a.",
+      "noActivePosition": "Pa gen pozisyon aktif ki disponib pou retrè.",
+      "bankLinked": "Kont labank lye · fini ak {{lastFour}}",
+      "reviewAgreement": "Revize akò a",
+      "agreementVersion": "Vèsyon aktyèl akò a {{version}}",
+      "agreementSigned": "Vèsyon {{version}} siyen"
+    },
+    "invite": {
+      "restart": "Rekòmanse verifikasyon envitasyon an",
+      "steps": {
+        "done": "Fini",
+        "email": "Verifye epi kreye",
+        "invite": "Envitasyon"
+      }
+    },
+    "dashboard": {
+      "noTax": "Pa gen deklarasyon taks anrejistre ankò.",
+      "noWithdrawals": "Pa gen demann retrè anrejistre.",
+      "noPayout": "Pa gen pwochen peman anrejistre.",
+      "noPositions": "Pa gen pozisyon anrejistre ankò."
+    },
+    "calculator": {
+      "invalidTerms": "Kondisyon yo oswa kapasite ki rete a pa ka kalkile egzakteman.",
+      "illustrationNotice": "Se yon ilistrasyon sèlman. Retou ak dat yo sipoze kondisyon yo deklare ak ranbousman konplè; yo pa garanti."
+    },
+    "raise": {
+      "status": {
+        "pending_open_approval": "Ap tann apwobasyon",
+        "draft": "Bouyon",
+        "closed": "Fèmen",
+        "fully_funded": "Finanse nèt",
+        "open": "Ouvè"
+      },
+      "paymentSubmitted": "Peman soumèt. Tcheke pozisyon ou pou konfimasyon; enterè yo kòmanse sèlman apre yo konfime lajan an.",
+      "retryReservation": "Eseye menm rezèvasyon an ankò",
+      "fundingUnknown": "Nou pa t kapab konfime rezilta rezèvasyon an. Eseye menm demann lan ankò oswa tcheke tablodbò ou anvan ou kreye yon lòt.",
+      "confirmReservation": "Konfime rezèvasyon an",
+      "reviewDetails": "Rezève {{amount}} ak yon entèval peman {{interval}} mwa atravè {{method}}.",
+      "reviewTitle": "Revize rezèvasyon an",
+      "reserved": "Rezève",
+      "funded": "Deja finanse",
+      "remaining": "Kapasite ki rete"
+    },
+    "raises": {
+      "empty": "Pa gen levant ki ouvè kounye a.",
+      "intro": "Revize levant disponib yo ak kondisyon yo anvan ou estime retou yo."
+    },
+    "common": {
+      "actionFailed": "Yo pa t kapab konfime aksyon an.",
+      "loadFailed": "Enfòmasyon sa yo pa t kapab chaje.",
+      "cancel": "Anile",
+      "retry": "Eseye ankò"
+    }
+  },
+  "invest": {
+    "application": {
+      "reapply": "Kòmanse yon nouvo aplikasyon"
+    },
+    "common": {
+      "draftOutcomeUnknown": "Nou pa t ka konfime si bouyon an te kreye. Tcheke kanpay finansman ou yo anvan ou eseye kreye li ankò.",
+      "agreementReapply": "Yon aplikasyon ki deja apwouve pa ka aksepte yon nouvo akò isit la. Si ou pa gen yon angajman aktif, ou ka retire li epi kòmanse yon nouvo aplikasyon.",
+      "agreementRead": "Mwen li akò ki aplikab ki parèt pi wo a.",
+      "agreementUnavailable": "Ou pa ka revize ni verifye akò aktyèl la isit la. Akseptasyon ak aksyon envestisman ki mande li pa disponib jiskaske ou ka jwenn akò ki aplikab la.",
+      "sectionLoadFailed": "Enfòmasyon sa yo pa t ka chaje. Eseye ankò anvan ou kontinye."
+    }
+  },
   "creditRecords": {
     "payoutMethodStatus": {
       "no_available_balance": "Pa gen balans disponib",

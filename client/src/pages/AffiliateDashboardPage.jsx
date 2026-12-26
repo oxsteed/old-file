@@ -14,7 +14,7 @@
  *  6. Referral link generator per program
  */
 
-import { useState, useEffect, useCallback, useRef, Fragment } from 'react';
+import { useState, useEffect, useCallback, useRef, useId, Fragment, Children, cloneElement, isValidElement } from 'react';
 import { Link } from 'react-router-dom';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
@@ -22,7 +22,9 @@ import api from '../api/axios';
 import { marketplaceApi } from '../api/marketplaceApi';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { formatCents, formatNumber } from '../lib/format';
+import { affiliateMinor, affiliateNumber, affiliateSum, usdMajorToMinor, kitEstimate, payoutClaimPeriod, createAffiliateReadScope } from '../lib/affiliateDashboardScope';
+import { createStableIdempotencyKeyStore } from '../lib/idempotency';
+import './AffiliateExperience.css';
 import { useAuth } from '../context/AuthContext';
 import useAccessProjection, { ACCESS_PROJECTION_STATES } from '../hooks/useAccessProjection';
 import { listMyProvisioningRequests, createPartnerApplicationRequest } from '../api/signupProvisioning';
@@ -52,14 +54,40 @@ const IcoX         = (p) => <Ico {...p}><line x1="18" y1="6" x2="6" y2="18"/><li
 const IcoPlus      = (p) => <Ico {...p}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></Ico>;
 
 // ── Shared UI ─────────────────────────────────────────────────────────────
-const Card = ({ children, className = '' }) => (
-  <div className={`bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl p-5 ${className}`}>{children}</div>
+// Turn existing data tables into labeled mobile cards without losing their
+// native table semantics, row keys, expanded record contents or actions.
+function AffiliateTable({ children, className = '', ...props }) {
+  const parts = Children.toArray(children);
+  const head = parts.find(node => isValidElement(node) && node.type === 'thead');
+  const headRow = head && Children.toArray(head.props.children).find(node=>isValidElement(node) && node.type === 'tr');
+  const labels = headRow ? Children.toArray(headRow.props.children).map(node => {
+    const value = node.props?.children;
+    return typeof value === 'string' || typeof value === 'number' ? String(value) : '';
+  }) : [];
+  const row = node => {
+    if (!isValidElement(node)) return node;
+    if (node.type === Fragment) return cloneElement(node, {}, Children.map(node.props.children,row));
+    if (node.type !== 'tr') return node;
+    let idx=0;
+    return cloneElement(node,{role:'row'},Children.map(node.props.children,cell=>{
+      if (!isValidElement(cell)||cell.type!=='td') return cell;
+      const label=labels[idx++] || '';
+      const expanded=Number(cell.props.colSpan)>1;
+      return cloneElement(cell,{role:'cell', 'data-label':expanded?undefined:label,
+        className:[cell.props.className||'',expanded?'affiliate-expanded-cell':label?'':'affiliate-row-actions'].join(' ')});
+    }));
+  };
+  return <table {...props} role="table" className={['affiliate-table',className].join(' ')}>{parts.map(node=>isValidElement(node)&&node.type==='tbody'
+    ? cloneElement(node,{role:'rowgroup'},Children.map(node.props.children,row)):node)}</table>;
+}
+const Card = ({ children, className = '', header }) => (
+  <div className={['affiliate-card', className].join(' ')}>{header}{children}</div>
 );
 const CardHeader = ({ icon: IconComp, title, right }) => (
-  <div className="flex items-center justify-between mb-4">
+  <div className="affiliate-card-header">
     <div className="flex items-center gap-2.5">
       {IconComp && <IconComp size={16} cls="text-fg-orange-muted" />}
-      <h3 className="font-semibold text-fg-white text-sm">{title}</h3>
+      <h3 className="affiliate-card-title">{title}</h3>
     </div>
     {right}
   </div>
@@ -71,26 +99,22 @@ const StatTile = ({ label, value, sub, icon: IconComp, color = 'text-fg-orange-m
         {IconComp && <IconComp size={16} cls={color} />}
       </div>
     </div>
-    <p className={`text-2xl font-black ${color} mb-0.5`}>{value}</p>
+    <p className="affiliate-stat-amount">{value}</p>
     <p className="text-xs text-fg-gray-muted font-medium">{label}</p>
     {sub && <p className="text-[11px] text-fg-gray mt-0.5">{sub}</p>}
   </Card>
 );
 const Btn = ({ children, onClick, variant = 'primary', className = '', disabled = false, ...rest }) => {
-  const v = {
-    primary: 'bg-solid-orange hover:bg-solid-orange-hover text-on-solid',
-    secondary: 'bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray',
-    ghost: 'bg-transparent hover:bg-surf-gray-800 text-fg-gray-muted border border-line-gray-700',
-  };
+  const v = { primary: 'affiliate-button-primary', secondary: 'affiliate-button-secondary', ghost: 'affiliate-button-secondary' };
   return (
     <button onClick={onClick} disabled={disabled}
-      className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-85 disabled:cursor-not-allowed ${v[variant]} ${className}`}
+      className={['affiliate-button', v[variant], className].join(' ')}
       {...rest} data-track="ui.911eb77e84.1">{children}</button>
   );
 };
 const Badge = ({ text, color = 'orange' }) => {
   const m = { orange: 'bg-orange-500/15 text-fg-orange-muted', green: 'bg-emerald-500/15 text-fg-emerald-muted', gray: 'bg-surf-gray-700/40 text-fg-gray-muted', yellow: 'bg-yellow-500/15 text-fg-yellow-muted', red: 'bg-red-500/15 text-fg-red-muted', blue: 'bg-blue-500/15 text-fg-blue-muted' };
-  return <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${m[color] || m.gray}`}>{text}</span>;
+  return <span className={['affiliate-badge',m[color] || m.gray].join(' ')}>{text}</span>;
 };
 
 // G14-B4 repeat (D-909): a failed card load renders this instead of
@@ -104,33 +128,35 @@ const LoadErrorState = ({ message, retryLabel, onRetry }) => (
 );
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-const fmt$ = (cents) => {
-  return formatCents(cents || 0);
-};
-const fmtPct = (v) => `${parseFloat(v || 0).toFixed(1)}%`;
-const fmtNum = (v) => formatNumber(parseInt(v || 0));
+const fmt$ = value => affiliateMinor(value, 'USD');
+const fmtProduct = (value, currency) => affiliateMinor(value, currency || null);
+const fmtPct = value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value))
+  ? Number(value).toFixed(1) + '%' : '—';
+const fmtNum = affiliateNumber;
 
 const payoutStatusColor = (s) => ({ pending: 'yellow', processing: 'blue', completed: 'green', failed: 'red' }[s] || 'gray');
 
 // ── Sparkline ─────────────────────────────────────────────────────────────
 function Sparkline({ data, valueKey, color = '#f97316', height = 48, noDataText = 'No data yet' }) {
-  if (!data?.length) return <div className="h-12 flex items-center justify-center text-gray-700 text-xs">{noDataText}</div>;
-  const vals = data.map((d) => parseFloat(d[valueKey] || 0));
+  const fillId = useId().replace(/:/g, '');
+  if (!data?.length || data.some(d => d[valueKey] == null || !Number.isFinite(Number(d[valueKey])))) return <div className="h-12 flex items-center justify-center text-gray-700 text-xs">{noDataText}</div>;
+  const vals = data.map(d => Number(d[valueKey]));
   const max = Math.max(...vals, 0.01);
+  if (vals.length === 1) return <svg viewBox={"0 0 300 "+height} className="w-full" aria-hidden="true"><circle cx="150" cy={height/2} r="3.5" fill={color} /></svg>;
   const pts = vals.map((v, i) => {
-    const x = (i / (vals.length - 1)) * 300;
+    const x = (vals.length === 1 ? 0.5 : i / (vals.length - 1)) * 300;
     const y = height - (v / max) * (height - 4) - 2;
     return `${x},${y}`;
   }).join(' ');
   return (
     <svg viewBox={`0 0 300 ${height}`} className="w-full" preserveAspectRatio="none">
       <defs>
-        <linearGradient id="spark-fill" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.3" />
           <stop offset="100%" stopColor={color} stopOpacity="0" />
         </linearGradient>
       </defs>
-      <polygon points={`0,${height} ${pts} 300,${height}`} fill="url(#spark-fill)" />
+      <polygon points={`0,${height} ${pts} 300,${height}`} fill={'url(#'+fillId+')'} />
       <polyline points={pts} fill="none" stroke={color} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
@@ -142,7 +168,7 @@ function FunnelBar({ label, count, pct, color }) {
     <div className="flex items-center gap-3">
       <span className="w-28 text-xs text-fg-gray-muted shrink-0 capitalize">{label.replace(/_/g, ' ')}</span>
       <div className="flex-1 h-5 bg-surf-gray-800 rounded-full overflow-hidden">
-        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 1)}%`, backgroundColor: color }} />
+        <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.min(100, Math.max(Number(pct) || 0, 0))}%`, backgroundColor: color }} />
       </div>
       <span className="w-14 text-xs text-fg-white text-end shrink-0">{fmtNum(count)}</span>
       <span className="w-12 text-[10px] text-fg-gray-muted text-end shrink-0">{fmtPct(pct)}</span>
@@ -151,35 +177,74 @@ function FunnelBar({ label, count, pct, color }) {
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────
-function Modal({ open, onClose, title, children }) {
+function Modal({ open, onClose, title, children, busy = false }) {
   const { t } = useTranslation();
+  const ref = useRef(null);
+  const titleId = useId();
   useEffect(() => {
-    if (!open) return;
+    const element = ref.current;
+    if (!open || !element) return undefined;
+    const previous = document.activeElement;
+    const priorOverflow = document.body.style.overflow;
+    element.showModal();
     document.body.style.overflow = 'hidden';
-    const h = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', h);
-    return () => { document.body.style.overflow = ''; document.removeEventListener('keydown', h); };
-  }, [open, onClose]);
+    return () => {
+      if (element.open) element.close();
+      document.body.style.overflow = priorOverflow;
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [open]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-      <div className="relative bg-surf-gray-900 border border-line-gray-700 rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="font-bold text-fg-white">{title}</h3>
-          <button onClick={onClose} aria-label={t('common.close')} className="p-2 text-fg-gray-muted hover:text-fg-white transition rounded-lg hover:bg-surf-gray-800" data-track="ui.911eb77e84.2"><IcoX size={16} aria-hidden="true" /></button>
-        </div>
-        {children}
+    <dialog ref={ref} className="affiliate-modal" aria-labelledby={titleId}
+      onCancel={e => { e.preventDefault(); if (!busy) onClose(); }}
+      onClick={e => { if (e.target === ref.current && !busy) {
+        const rect = ref.current.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) onClose();
+      } }}>
+      <div className="affiliate-card-header">
+        <h2 className="affiliate-card-title" id={titleId}>{title}</h2>
+        <button type="button" disabled={busy} onClick={onClose} aria-label={t('common.close')} className="affiliate-button affiliate-button-secondary" data-track="ui.911eb77e84.2"><IcoX size={16} aria-hidden="true" /></button>
       </div>
-    </div>
+      {children}
+    </dialog>
   );
 }
 
 // ── Main page ─────────────────────────────────────────────────────────────
 export default function AffiliateDashboardPage() {
+  const { user } = useAuth();
+  return <AffiliateSession key={JSON.stringify([user?.id, user?.role])} />;
+}
+function AffiliateSession() {
+  const [programPreference, setProgramPreference] = useState(null);
+  const [view,setView] = useState('overview');
+  const payoutAttempts=useRef(new Map());
+  const payoutKeys=useRef(createStableIdempotencyKeyStore());
+  return <AffiliateWorkspace key={programPreference ?? 'default'} programPreference={programPreference} onProgramChange={setProgramPreference}
+    view={view} setView={setView} payoutAttempts={payoutAttempts} payoutKeys={payoutKeys} />;
+}
+function AffiliateWorkspace({ programPreference, onProgramChange, view, setView, payoutAttempts, payoutKeys }) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const accessProjection = useAccessProjection(user);
+  const [programRevision, setProgramRevision] = useState(0);
+  const [mutationBusy, setMutationBusy] = useState(false);
+  const mutationLock = useRef(false);
+  const mounted = useRef(false);
+  const reads = useRef(createAffiliateReadScope());
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; reads.current.invalidateAll(); }; }, []);
+  const acquireMutation = useCallback(() => {
+    if (!mounted.current || mutationLock.current) return false;
+    mutationLock.current = true; setMutationBusy(true); return true;
+  }, []);
+  const releaseMutation = useCallback(() => {
+    mutationLock.current = false; if (mounted.current) setMutationBusy(false);
+  }, []);
+  const beginRead = useCallback(key => {
+    const current = reads.current.begin(key);
+    return () => mounted.current && current();
+  }, []);
   const [stats, setStats]             = useState(null);
   const [programs, setPrograms]       = useState([]);
   const [selectedProgram, setSelected] = useState(null);
@@ -195,10 +260,11 @@ export default function AffiliateDashboardPage() {
   // data so a card never shows another program's stale rows; the card
   // renders a distinct error with a retry instead of an empty state.
   const [loadErrors, setLoadErrors]   = useState({});
-  const [analyticsLoading, setALoad]  = useState(false);
+  const [analyticsLoading, setALoad]  = useState(true);
   const [days, setDays]               = useState(30);
   const [showCreateModal, setCreate]  = useState(false);
   const [showPayoutModal, setPayout]  = useState(false);
+  const [showTermsModal, setShowTerms] = useState(false);
   const [createForm, setCreateForm]   = useState({ program_type: 'custom' });
   const [creating, setCreating]       = useState(false);
   const [requestingPayout, setReqPayout] = useState(false);
@@ -207,17 +273,21 @@ export default function AffiliateDashboardPage() {
   // instead of only the current month's.
   const [payoutMonth, setPayoutMonth] = useState(() => {
     const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
   });
   const [payoutClaimAll, setPayoutClaimAll] = useState(false);
   const [partnerRequest, setPartnerRequest] = useState(null);
   const [partnerRequestBusy, setPartnerRequestBusy] = useState(false);
   const [partnerRequestError, setPartnerRequestError] = useState(false);
+  const [partnerRequestLoading, setPartnerRequestLoading] = useState(true);
+  const [overviewRestricted, setOverviewRestricted] = useState(false);
+  const [attributionLoading, setAttributionLoading] = useState(true);
   const [partnerRequestRetry, setPartnerRequestRetry] = useState(0);
   // Slice 6a (D-812..D-816): enrollment terms + eligibility, and the
   // readiness checklist actions for the selected program.
   const [eligibility, setEligibility] = useState(null);
   const [eligibilityLoading, setEligibilityLoading] = useState(false);
+  const [eligibilityRetry,setEligibilityRetry] = useState(0);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [affiliateIdDraft, setAffiliateIdDraft] = useState('');
   const [savingAffiliateId, setSavingAffiliateId] = useState(false);
@@ -225,7 +295,7 @@ export default function AffiliateDashboardPage() {
   // Slice 6b (D-817..D-822): managed referral links for the selected
   // program, with campaign labels, archive, and attribution preview.
   const [referralLinks, setReferralLinks] = useState([]);
-  const [linksLoading, setLinksLoading] = useState(false);
+  const [linksLoading, setLinksLoading] = useState(true);
   const [newLinkLabel, setNewLinkLabel] = useState('');
   const [creatingLink, setCreatingLink] = useState(false);
   const [renamingLinkId, setRenamingLinkId] = useState(null);
@@ -247,7 +317,7 @@ export default function AffiliateDashboardPage() {
   const [correctionDraft, setCorrectionDraft] = useState({});
   // Slice 6d (D-828..D-829): earnings statements for the selected program.
   const [statements, setStatements] = useState([]);
-  const [statementsLoading, setStatementsLoading] = useState(false);
+  const [statementsLoading, setStatementsLoading] = useState(true);
   const [statementsStatus, setStatementsStatus] = useState('');
   const [expandedStatementId, setExpandedStatementId] = useState(null);
   const [statementDetail, setStatementDetail] = useState(null);
@@ -257,7 +327,7 @@ export default function AffiliateDashboardPage() {
   // program. Orders attributable to the program via the commission
   // rule, with the program's own lines only.
   const [supplierOrders, setSupplierOrders] = useState([]);
-  const [supplierOrdersLoading, setSupplierOrdersLoading] = useState(false);
+  const [supplierOrdersLoading, setSupplierOrdersLoading] = useState(true);
   const [supplierOrdersStatus, setSupplierOrdersStatus] = useState('');
   const [expandedSupplierOrderId, setExpandedSupplierOrderId] = useState(null);
   const [supplierOrderDetail, setSupplierOrderDetail] = useState(null);
@@ -295,7 +365,7 @@ export default function AffiliateDashboardPage() {
   // eligibility facts (order state, delivered/shipped stamps, line
   // quantities against fulfilled units) and the event timeline.
   const [supplierReturns, setSupplierReturns] = useState([]);
-  const [supplierReturnsLoading, setSupplierReturnsLoading] = useState(false);
+  const [supplierReturnsLoading, setSupplierReturnsLoading] = useState(true);
   const [supplierReturnsStatus, setSupplierReturnsStatus] = useState('');
   const [expandedSupplierReturnId, setExpandedSupplierReturnId] = useState(null);
   const [supplierReturnDetail, setSupplierReturnDetail] = useState(null);
@@ -334,7 +404,7 @@ export default function AffiliateDashboardPage() {
   // program. Kits are bundles of live marketplace products; prices
   // re-resolve on every read, so the list never shows a stored price.
   const [supplierKits, setSupplierKits] = useState([]);
-  const [supplierKitsLoading, setSupplierKitsLoading] = useState(false);
+  const [supplierKitsLoading, setSupplierKitsLoading] = useState(true);
   const [expandedKitId, setExpandedKitId] = useState(null);
   const [kitDetail, setKitDetail] = useState(null);
   const [kitDetailLoading, setKitDetailLoading] = useState(false);
@@ -399,16 +469,16 @@ export default function AffiliateDashboardPage() {
   // pause live on the program row and are edited from the profile.
   const [catalogItems, setCatalogItems] = useState([]);
   const [catalogTotal, setCatalogTotal] = useState(0);
-  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogQuality, setCatalogQuality] = useState(null);
-  const [catalogQualityLoading, setCatalogQualityLoading] = useState(false);
+  const [catalogQualityLoading, setCatalogQualityLoading] = useState(true);
 
   // Slice 7b (796-800, D-878..D-882): partner offboarding. The
   // checklist derives live on the server on every read; the close is
   // an explicit, confirmed, irreversible action with a reason and a
   // stored receipt that stays readable on the program afterward.
   const [offboarding, setOffboarding] = useState(null);
-  const [offboardingLoading, setOffboardingLoading] = useState(false);
+  const [offboardingLoading, setOffboardingLoading] = useState(true);
   const [offboardingError, setOffboardingError] = useState(false);
   const [closeReason, setCloseReason] = useState('');
   const [closeAck, setCloseAck] = useState(false);
@@ -417,6 +487,7 @@ export default function AffiliateDashboardPage() {
   const [closeError, setCloseError] = useState('');
   const [selectedCatalogItem, setSelectedCatalogItem] = useState(null);
   const [catalogProfileLoading, setCatalogProfileLoading] = useState(false);
+  const [catalogProfileId, setCatalogProfileId] = useState(null);
   const [catalogError, setCatalogError] = useState('');
   const [stockDraft, setStockDraft] = useState('');
   const [leadTimeDraft, setLeadTimeDraft] = useState('');
@@ -435,7 +506,7 @@ export default function AffiliateDashboardPage() {
   // Read-only union over stored records (refund voids, payout failures,
   // attribution reversals, decided correction requests); no new writes.
   const [adjustments, setAdjustments] = useState([]);
-  const [adjustmentsLoading, setAdjustmentsLoading] = useState(false);
+  const [adjustmentsLoading, setAdjustmentsLoading] = useState(true);
   const [adjustmentsKind, setAdjustmentsKind] = useState('');
 
   // Slice 6d (D-830): a stored reason code reads as a sentence; a stored
@@ -468,16 +539,17 @@ export default function AffiliateDashboardPage() {
   );
 
   useEffect(() => {
+    const current = beginRead('partnerRequest');
+    setPartnerRequestLoading(true);
     listMyProvisioningRequests()
-      .then((d) => {
-        setPartnerRequest((d.requests || []).find((r) => r.kind === 'partner_application' && r.status === 'pending') || null);
-        setPartnerRequestError(false);
-      })
-      .catch(() => setPartnerRequestError(true));
-  }, [partnerRequestRetry]);
+      .then(d => { if (current()) { setPartnerRequest((d.requests || []).find(r => r.kind === 'partner_application' && r.status === 'pending') || null); setPartnerRequestError(false); } })
+      .catch(() => { if (current()) { setPartnerRequest(null); setPartnerRequestError(true); } })
+      .finally(() => { if (current()) setPartnerRequestLoading(false); });
+  }, [partnerRequestRetry, beginRead]);
 
   const requestPartnerAccess = async () => {
-    if (partnerRequestBusy) return;
+    if (partnerRequestBusy || partnerRequestLoading || partnerRequestError || partnerRequest) return;
+    if (!acquireMutation()) return;
     setPartnerRequestBusy(true);
     try {
       const { request } = await createPartnerApplicationRequest();
@@ -486,141 +558,176 @@ export default function AffiliateDashboardPage() {
     } catch {
       toast.error(t('affiliateDashboard.errors.createProgram'));
     } finally {
+      releaseMutation();
       setPartnerRequestBusy(false);
     }
   };
 
   // ── Load overview ──────────────────────────────────────────────────────
   const loadOverview = useCallback(async () => {
-    setLoading(true);
+    reads.current.invalidateAll(['partnerRequest','eligibility']);
+    const current = beginRead('overview');
+    setLoading(true); setOverviewRestricted(false);
+    setExpandedStatementId(null);setStatementDetail(null);setExpandedSupplierOrderId(null);setSupplierOrderDetail(null);setExpandedSupplierReturnId(null);setSupplierReturnDetail(null);setExpandedKitId(null);setKitDetail(null);setKitInventory(null);setSelectedCatalogItem(null);setLinkPreview(null);
+    setLinksLoading(true); setAttributionLoading(true); setALoad(true); setStatementsLoading(true); setSupplierOrdersLoading(true); setSupplierReturnsLoading(true); setSupplierKitsLoading(true); setCatalogLoading(true); setCatalogQualityLoading(true); setOffboardingLoading(true); setAdjustmentsLoading(true); setDisputesLoading(true);
     try {
-      const [statsRes, progsRes, payoutsRes] = await Promise.all([
-        api.get('/affiliate/stats/all'),
-        api.get('/affiliate'),
-        api.get('/affiliate/schedule'),
+      const outcomes = await Promise.allSettled([
+        api.get('/affiliate/stats/all'), api.get('/affiliate'), api.get('/affiliate/schedule'),
       ]);
-      setStats(statsRes.data.data);
-      setPrograms(progsRes.data.data || []);
-      setPayouts(payoutsRes.data.data || []);
+      if (!current()) return;
+      if (outcomes.every(result => result.status === 'rejected' && result.reason?.response?.status === 403)) {
+        setOverviewRestricted(true); setLoadErrors(prev=>({...prev, overview:false}));
+        setStats(null); setPrograms([]); setPayouts([]); setSelected(null); return;
+      }
+      if (outcomes.some(result => result.status !== 'fulfilled')) throw new Error('overview');
+      const [statsRes, progsRes, payoutsRes] = outcomes.map(result=>result.value);
+      if (!statsRes.data?.data || !Array.isArray(progsRes.data?.data) || !Array.isArray(payoutsRes.data?.data)) throw new Error('overview');
+      setStats(statsRes.data.data); setPrograms(progsRes.data.data); setPayouts(payoutsRes.data.data);
       setLoadErrors((prev) => ({ ...prev, overview: false }));
-      // Slice 6a (D-816): keep the selected program (and its fresh
-      // provisioning steps) across reloads instead of jumping to the
-      // first program after every inline checklist action.
-      if (progsRes.data.data?.length) {
-        setSelected((prev) => {
-          const kept = prev && progsRes.data.data.find((p) => String(p.id) === String(prev.id));
-          return kept || progsRes.data.data[0];
-        });
-      }
-    } catch (err) {
-      // A non-helper 403s on every affiliate read: that is the invite-only
-      // state, not a load failure, so no error toast.
-      if (err?.response?.status !== 403) {
-        toast.error(t('affiliateDashboard.errors.loadAffiliateData'));
-        setLoadErrors((prev) => ({ ...prev, overview: true }));
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      setProgramRevision(n=>n+1);
+      setSelected(prev => {
+        const wanted = prev?.id ?? programPreference;
+        return wanted == null ? progsRes.data.data[0] || null : progsRes.data.data.find(p => String(p.id) === String(wanted)) || null;
+      });
+    } catch {
+      if (!current()) return;
+      setStats(null); setPrograms([]); setPayouts([]); setSelected(null);
+      setLoadErrors(prev=>({...prev,overview:true}));
+    } finally { if (current()) setLoading(false); }
+  }, [beginRead, programPreference]);
 
   useEffect(() => { loadOverview(); }, [loadOverview]);
 
   // ── Load program analytics when selection or days changes ──────────────
-  useEffect(() => {
-    if (!selectedProgram) return;
-    const id = selectedProgram.id;
-    setALoad(true);
-    Promise.all([
-      api.get(`/affiliate/${id}/analytics/metrics`, { params: { days } }),
-      api.get(`/affiliate/${id}/analytics/funnel`, { params: { days } }),
-      api.get(`/affiliate/${id}/analytics/products`, { params: { days, limit: 8 } }),
-      api.get(`/affiliate/${id}/analytics/sources`, { params: { days } }),
-    ]).then(([m, f, p, s]) => {
-      setMetrics(m.data.metrics || []);
-      setFunnel(f.data);
-      setTopProducts(p.data.top_products || []);
-      setSources(s.data);
-    }).catch(() => {
-      toast.error(t('affiliateDashboard.errors.loadAnalytics'));
-    }).finally(() => setALoad(false));
-  }, [selectedProgram, days]);
+  const loadAnalytics = useCallback(async (id, period) => {
+    const current = beginRead('analytics');
+    setALoad(true); setLoadErrors(prev=>({...prev, analytics:false}));
+    setMetrics([]); setFunnel(null); setTopProducts([]); setSources(null);
+    try {
+      const base = '/affiliate/' + id + '/analytics/';
+      const [m, f, p, src] = await Promise.all([
+        api.get(base+'metrics', { params: { days: period } }),
+        api.get(base+'funnel', { params: { days: period } }),
+        api.get(base+'products', { params: { days: period, limit: 8 } }),
+        api.get(base+'sources', { params: { days: period } }),
+      ]);
+      if (!current()) return;
+      if (!Array.isArray(m.data?.metrics) || !Array.isArray(p.data?.top_products) || !f.data || !src.data) throw new Error('analytics');
+      setMetrics(m.data.metrics); setFunnel(f.data); setTopProducts(p.data.top_products); setSources(src.data);
+    } catch { if (current()) setLoadErrors(prev=>({...prev,analytics:true})); }
+    finally { if (current()) setALoad(false); }
+  }, [beginRead]);
+  useEffect(() => { if (selectedProgram?.id) loadAnalytics(selectedProgram.id, days); }, [selectedProgram?.id, programRevision, days, loadAnalytics]);
 
   // ── Load referral links when the selection changes ───────────────────
   const loadReferralLinks = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('links');
+    setReferralLinks([]);
+    setLoadErrors(prev=>({...prev,links:false}));
     setLinksLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/referral-links`, { params: { includeArchived: 1 } });
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setReferralLinks(r.data.data || []);
       setLoadErrors((prev) => ({ ...prev, links: false }));
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,links:true}));
       setReferralLinks([]);
       setLoadErrors((prev) => ({ ...prev, links: true }));
     } finally {
-      setLinksLoading(false);
+      if (current()) setLinksLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   // Slice 6c (D-823..D-826): outcomes + performance ride the same
   // selection change as the links. A failed load clears to empty rather
   // than showing stale numbers from another program.
   const loadReferralAttributionData = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('attribution');
+    setReferralPerformance(null); setReferralAttributions([]);
+    setLoadErrors(prev=>({...prev,attribution:false}));
+    setAttributionLoading(true);
     try {
       const [perf, attrs] = await Promise.all([
         api.get(`/affiliate/${programId}/referral-performance`),
         api.get(`/affiliate/${programId}/referral-attributions`),
       ]);
-      setReferralPerformance(perf.data.data || null);
+      if (!current()) return;
+      if (!Array.isArray(perf.data?.data?.links) || !perf.data.data.totals || !Array.isArray(attrs.data?.data)) throw new Error("attribution");
+      setReferralPerformance(perf.data.data);
       setReferralAttributions(attrs.data.data || []);
       setLoadErrors((prev) => ({ ...prev, attribution: false }));
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,attribution:true}));
       setReferralPerformance(null);
       setReferralAttributions([]);
       setLoadErrors((prev) => ({ ...prev, attribution: true }));
+    } finally {
+      if (current()) setAttributionLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   // Slice 6d (D-828..D-829): statements ride the same selection change
   // as the links. A failed load clears to empty rather than showing stale
   // rows from another program.
   const loadStatements = useCallback(async (programId, status = '') => {
     if (!programId) return;
+    const current = beginRead('statements');
+    setStatements([]);
+    setLoadErrors(prev=>({...prev,statements:false}));
     setStatementsLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/statements`, { params: status ? { status } : {} });
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setStatements(r.data.data || []);
       setLoadErrors((prev) => ({ ...prev, statements: false }));
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,statements:true}));
       setStatements([]);
       setLoadErrors((prev) => ({ ...prev, statements: true }));
     } finally {
-      setStatementsLoading(false);
+      if (current()) setStatementsLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const loadStatementDetail = useCallback(async (programId, payoutId) => {
+    const current = beginRead('statementDetail');
+    setStatementDetail(null);
+    setLoadErrors(prev=>({...prev,statementDetail:false}));
     setStatementDetailLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/statements/${payoutId}`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setStatementDetail(r.data.data || null);
       setLoadErrors((prev) => ({ ...prev, statementDetail: false }));
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,statementDetail:true}));
       setStatementDetail(null);
       setLoadErrors((prev) => ({ ...prev, statementDetail: true }));
     } finally {
-      setStatementDetailLoading(false);
+      if (current()) setStatementDetailLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const toggleStatementDetail = useCallback(async (programId, payoutId) => {
+    reads.current.invalidate('statementDetail');
+    setDisputeReason('wrong_total'); setDisputeDescription('');
     if (expandedStatementId === String(payoutId)) {
       setExpandedStatementId(null);
       setStatementDetail(null);
       return;
     }
     setExpandedStatementId(String(payoutId));
+    setStatementDetail(null);
     await loadStatementDetail(programId, payoutId);
   }, [expandedStatementId, loadStatementDetail]);
 
@@ -629,40 +736,56 @@ export default function AffiliateDashboardPage() {
   // than showing stale rows from another program.
   const loadSupplierOrders = useCallback(async (programId, status = '') => {
     if (!programId) return;
+    const current = beginRead('supplierOrders');
+    setSupplierOrders([]);
+    setLoadErrors(prev=>({...prev,supplierOrders:false}));
     setSupplierOrdersLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders`, { params: status ? { status } : {} });
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setSupplierOrders(r.data.data || []);
       setLoadErrors((prev) => ({ ...prev, supplierOrders: false }));
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,supplierOrders:true}));
       setSupplierOrders([]);
       setLoadErrors((prev) => ({ ...prev, supplierOrders: true }));
     } finally {
-      setSupplierOrdersLoading(false);
+      if (current()) setSupplierOrdersLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const loadSupplierOrderDetail = useCallback(async (programId, orderId) => {
+    const current = beginRead('supplierOrderDetail');
+    setSupplierOrderDetail(null);
+    setLoadErrors(prev=>({...prev,supplierOrderDetail:false}));
     setSupplierOrderDetailLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-orders/${orderId}`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setSupplierOrderDetail(r.data.data || null);
       setLoadErrors((prev) => ({ ...prev, supplierOrderDetail: false }));
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,supplierOrderDetail:true}));
       setSupplierOrderDetail(null);
       setLoadErrors((prev) => ({ ...prev, supplierOrderDetail: true }));
     } finally {
-      setSupplierOrderDetailLoading(false);
+      if (current()) setSupplierOrderDetailLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const toggleSupplierOrderDetail = useCallback(async (programId, orderId) => {
+    reads.current.invalidate('supplierOrderDetail');
     if (expandedSupplierOrderId === String(orderId)) {
       setExpandedSupplierOrderId(null);
       setSupplierOrderDetail(null);
       return;
     }
     setExpandedSupplierOrderId(String(orderId));
+    setSupplierOrderDetail(null);
     await loadSupplierOrderDetail(programId, orderId);
   }, [expandedSupplierOrderId, loadSupplierOrderDetail]);
 
@@ -675,6 +798,7 @@ export default function AffiliateDashboardPage() {
       setDecideError(t('affiliateDashboard.supplierOrders.declineReasonRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setDecidingOrder(true);
     setDecideError('');
     try {
@@ -686,6 +810,7 @@ export default function AffiliateDashboardPage() {
     } catch {
       setDecideError(t('affiliateDashboard.supplierOrders.decideFailed'));
     } finally {
+      releaseMutation();
       setDecidingOrder(false);
     }
   }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
@@ -695,36 +820,52 @@ export default function AffiliateDashboardPage() {
   // rather than showing stale rows from another program.
   const loadSupplierReturns = useCallback(async (programId, status = '') => {
     if (!programId) return;
+    const current = beginRead('supplierReturns');
+    setSupplierReturns([]);
+    setLoadErrors(prev=>({...prev,supplierReturns:false}));
     setSupplierReturnsLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-returns`, { params: status ? { status } : {} });
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setSupplierReturns(r.data.data || []);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,supplierReturns:true}));
       setSupplierReturns([]);
     } finally {
-      setSupplierReturnsLoading(false);
+      if (current()) setSupplierReturnsLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const loadSupplierReturnDetail = useCallback(async (programId, returnId) => {
+    const current = beginRead('supplierReturnDetail');
+    setSupplierReturnDetail(null);
+    setLoadErrors(prev=>({...prev,supplierReturnDetail:false}));
     setSupplierReturnDetailLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/supplier-returns/${returnId}`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setSupplierReturnDetail(r.data.data || null);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,supplierReturnDetail:true}));
       setSupplierReturnDetail(null);
     } finally {
-      setSupplierReturnDetailLoading(false);
+      if (current()) setSupplierReturnDetailLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const toggleSupplierReturnDetail = useCallback(async (programId, returnId) => {
+    reads.current.invalidate('supplierReturnDetail');
     if (expandedSupplierReturnId === String(returnId)) {
       setExpandedSupplierReturnId(null);
       setSupplierReturnDetail(null);
       return;
     }
     setExpandedSupplierReturnId(String(returnId));
+    setSupplierReturnDetail(null);
     await loadSupplierReturnDetail(programId, returnId);
   }, [expandedSupplierReturnId, loadSupplierReturnDetail]);
 
@@ -738,6 +879,7 @@ export default function AffiliateDashboardPage() {
       setReturnDecideError(t('affiliateDashboard.supplierReturns.declineNoteRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setDecidingReturn(true);
     setReturnDecideError('');
     try {
@@ -751,6 +893,7 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierReturns.decideConflict')
         : t('affiliateDashboard.supplierReturns.decideFailed'));
     } finally {
+      releaseMutation();
       setDecidingReturn(false);
     }
   }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
@@ -761,18 +904,22 @@ export default function AffiliateDashboardPage() {
   // the server. A 409 means the return is not received, the quantity
   // exceeds what was returned, or a replacement is already active.
   const searchReplacementProducts = useCallback(async (returnId, query) => {
+    const current = beginRead('replacementSearch:' + returnId);
+    setReplacementResults(prev => ({ ...prev, [returnId]: [] }));
     if (!(query || '').trim()) {
       setReplacementResults((r) => ({ ...r, [returnId]: [] }));
       return;
     }
     try {
       const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      if (!current()) return;
       const products = r.data?.data?.products || r.data?.products || [];
       setReplacementResults((prev) => ({ ...prev, [returnId]: products }));
     } catch {
+      if (!current()) return;
       setReplacementResults((prev) => ({ ...prev, [returnId]: [] }));
     }
-  }, []);
+  }, [beginRead]);
 
   const recordSupplierReturnReplacement = useCallback(async (programId, returnId) => {
     const draft = replacementDraft[returnId] || {};
@@ -792,6 +939,7 @@ export default function AffiliateDashboardPage() {
       setReplacementError(t('affiliateDashboard.supplierReturns.replacement.quantityRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setRecordingReplacement(true);
     setReplacementError('');
     try {
@@ -810,12 +958,14 @@ export default function AffiliateDashboardPage() {
           ? t('affiliateDashboard.supplierReturns.replacement.recordNotFound')
           : t('affiliateDashboard.supplierReturns.replacement.recordFailed'));
     } finally {
+      releaseMutation();
       setRecordingReplacement(false);
     }
   }, [replacementDraft, replacementPicked, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
 
   const shipSupplierReturnReplacement = useCallback(async (programId, returnId, replacementId) => {
     const draft = replacementShipDraft[returnId] || {};
+    if (!acquireMutation()) return;
     setShippingReplacement(true);
     setReplacementShipError('');
     try {
@@ -830,11 +980,13 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierReturns.replacement.shipConflict')
         : t('affiliateDashboard.supplierReturns.replacement.shipFailed'));
     } finally {
+      releaseMutation();
       setShippingReplacement(false);
     }
   }, [replacementShipDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
 
   const deliverSupplierReturnReplacement = useCallback(async (programId, returnId, replacementId) => {
+    if (!acquireMutation()) return;
     setDeliveringReplacement(true);
     setReplacementShipError('');
     try {
@@ -846,6 +998,7 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierReturns.replacement.shipConflict')
         : t('affiliateDashboard.supplierReturns.replacement.shipFailed'));
     } finally {
+      releaseMutation();
       setDeliveringReplacement(false);
     }
   }, [loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
@@ -856,6 +1009,7 @@ export default function AffiliateDashboardPage() {
   // shipped back (or was already received).
   const receiveSupplierReturn = useCallback(async (programId, returnId) => {
     const draft = receiveDraft[returnId] || {};
+    if (!acquireMutation()) return;
     setReceivingReturn(true);
     setReceiveError('');
     try {
@@ -870,6 +1024,7 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierReturns.receiveConflict')
         : t('affiliateDashboard.supplierReturns.receiveFailed'));
     } finally {
+      releaseMutation();
       setReceivingReturn(false);
     }
   }, [receiveDraft, loadSupplierReturnDetail, loadSupplierReturns, supplierReturnsStatus, t]);
@@ -881,6 +1036,7 @@ export default function AffiliateDashboardPage() {
   // state; the form stays open with that message.
   const shipSupplierOrder = useCallback(async (programId, orderId) => {
     const draft = shipDraft[orderId] || {};
+    if (!acquireMutation()) return;
     setShippingOrder(true);
     setShipError('');
     try {
@@ -896,6 +1052,7 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierOrders.shipConflict')
         : t('affiliateDashboard.supplierOrders.shipFailed'));
     } finally {
+      releaseMutation();
       setShippingOrder(false);
     }
   }, [shipDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
@@ -905,71 +1062,106 @@ export default function AffiliateDashboardPage() {
   // showing stale kits from another program.
   const loadSupplierKits = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('supplierKits');
+    setSupplierKits([]);
+    setLoadErrors(prev=>({...prev,supplierKits:false}));
     setSupplierKitsLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/kits`);
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setSupplierKits(r.data.data || []);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,supplierKits:true}));
       setSupplierKits([]);
     } finally {
-      setSupplierKitsLoading(false);
+      if (current()) setSupplierKitsLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const loadSupplierKitDetail = useCallback(async (programId, kitId) => {
+    const current = beginRead('kitDetail');
+    setKitDetail(null);
+    setLoadErrors(prev=>({...prev,kitDetail:false}));
     setKitDetailLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/kits/${kitId}`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setKitDetail(r.data.data || null);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,kitDetail:true}));
       setKitDetail(null);
     } finally {
-      setKitDetailLoading(false);
+      if (current()) setKitDetailLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const loadSupplierKitInventory = useCallback(async (programId, kitId) => {
+    const current = beginRead('kitInventory');
+    setKitInventory(null);
+    setLoadErrors(prev=>({...prev,kitInventory:false}));
     setKitInventoryLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/kits/${kitId}/inventory`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setKitInventory(r.data.data || null);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,kitInventory:true}));
       setKitInventory(null);
     } finally {
-      setKitInventoryLoading(false);
+      if (current()) setKitInventoryLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   // Slice 7a (D-872): the catalog list and the quality checklist ride
   // the same selection change as the kits. A failed load clears to
   // empty rather than showing another program's catalog.
   const loadCatalogItems = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('catalog');
+    setCatalogItems([]); setCatalogTotal(null);
+    setLoadErrors(prev=>({...prev,catalog:false}));
     setCatalogLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/catalog/items`);
-      setCatalogItems(r.data.data?.items || []);
-      setCatalogTotal(r.data.data?.total || 0);
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data?.items) || r.data.data.items.some(item=>!item?.program)) throw new Error("catalog");
+      setCatalogItems(r.data.data.items);
+      setCatalogTotal(r.data.data?.total ?? null);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,catalog:true}));
       setCatalogItems([]);
       setCatalogTotal(0);
     } finally {
-      setCatalogLoading(false);
+      if (current()) setCatalogLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const loadCatalogQuality = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('catalogQuality');
+    setCatalogQuality(null);
+    setLoadErrors(prev=>({...prev,catalogQuality:false}));
     setCatalogQualityLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/catalog/quality`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setCatalogQuality(r.data.data || null);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,catalogQuality:true}));
       setCatalogQuality(null);
     } finally {
-      setCatalogQualityLoading(false);
+      if (current()) setCatalogQualityLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   // Slice 7b (796, 800, D-878/D-882): the offboarding checklist rides
   // the same selection change as the catalog. A failed load clears to
@@ -977,18 +1169,25 @@ export default function AffiliateDashboardPage() {
   // a flag so the translated message renders at read time.
   const loadOffboarding = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('offboarding');
+    setOffboarding(null);
+    setLoadErrors(prev=>({...prev,offboarding:false}));
     setOffboardingLoading(true);
     setOffboardingError(false);
     try {
       const r = await api.get(`/affiliate/${programId}/offboarding`);
+      if (!current()) return;
+      if (!r.data?.data) throw new Error("detail");
       setOffboarding(r.data.data || null);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,offboarding:true}));
       setOffboarding(null);
       setOffboardingError(true);
     } finally {
-      setOffboardingLoading(false);
+      if (current()) setOffboardingLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   // Slice 7b (800, D-882): close the selected program. The server
   // requires a reason and, when open attention items exist, the
@@ -1005,6 +1204,7 @@ export default function AffiliateDashboardPage() {
       setCloseError(t('affiliateDashboard.offboarding.acknowledgementRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setClosingProgram(true);
     setCloseError('');
     try {
@@ -1021,28 +1221,39 @@ export default function AffiliateDashboardPage() {
     } catch (err) {
       setCloseError(err?.response?.data?.error || t('affiliateDashboard.offboarding.closeFailed'));
     } finally {
+      releaseMutation();
       setClosingProgram(false);
     }
   }, [closeReason, closeAck, offboarding, loadOverview, loadOffboarding, t]);
 
   const loadCatalogProfile = useCallback(async (programId, productId) => {
+    const current = beginRead('catalogProfile');
+    setCatalogProfileId(productId);
+    setSelectedCatalogItem(null);
+    setLoadErrors(prev=>({...prev,catalogProfile:false}));
     setCatalogProfileLoading(true);
     setCatalogError('');
     try {
       const r = await api.get(`/affiliate/${programId}/catalog/items/${productId}`);
+      if (!current()) return;
       const profile = r.data.data || null;
+      if (!r.data?.data) throw new Error("detail");
       setSelectedCatalogItem(profile);
       setStockDraft(profile?.program?.stockQuantity == null ? '' : String(profile.program.stockQuantity));
       setLeadTimeDraft(profile?.program?.leadTimeDays == null ? '' : String(profile.program.leadTimeDays));
       setPauseReasonDraft('');
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,catalogProfile:true}));
       setSelectedCatalogItem(null);
     } finally {
-      setCatalogProfileLoading(false);
+      if (current()) setCatalogProfileLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
   const toggleSupplierKitDetail = useCallback(async (programId, kitId) => {
+    reads.current.invalidate('kitDetail');
+    reads.current.invalidate('kitInventory');
     if (expandedKitId === String(kitId)) {
       setExpandedKitId(null);
       setKitDetail(null);
@@ -1050,8 +1261,9 @@ export default function AffiliateDashboardPage() {
       return;
     }
     setExpandedKitId(String(kitId));
-    await loadSupplierKitDetail(programId, kitId);
-    await loadSupplierKitInventory(programId, kitId);
+    setKitDetail(null);
+    setKitInventory(null);
+    await Promise.all([loadSupplierKitDetail(programId, kitId), loadSupplierKitInventory(programId, kitId)]);
   }, [expandedKitId, loadSupplierKitDetail, loadSupplierKitInventory]);
 
   const createSupplierKit = useCallback(async (programId) => {
@@ -1059,6 +1271,7 @@ export default function AffiliateDashboardPage() {
       setKitError(t('affiliateDashboard.kits.nameRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setCreatingKit(true);
     setKitError('');
     try {
@@ -1087,23 +1300,28 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.kits.duplicateName')
         : t('affiliateDashboard.kits.createFailed'));
     } finally {
+      releaseMutation();
       setCreatingKit(false);
     }
   }, [newKitName, newKitDescription, newKitSkillPicked, newKitFallbackLabel, newKitFallbackProgramId, loadSupplierKits, t]);
 
   const searchKitProducts = useCallback(async (kitId, query) => {
+    const current = beginRead('kitProductSearch:' + kitId);
+    setKitItemResults(prev => ({ ...prev, [kitId]: [] }));
     if (!(query || '').trim()) {
       setKitItemResults((r) => ({ ...r, [kitId]: [] }));
       return;
     }
     try {
       const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      if (!current()) return;
       const products = r.data?.data?.products || r.data?.products || [];
       setKitItemResults((prev) => ({ ...prev, [kitId]: products }));
     } catch {
+      if (!current()) return;
       setKitItemResults((prev) => ({ ...prev, [kitId]: [] }));
     }
-  }, []);
+  }, [beginRead]);
 
   // G15-781 (D-1931): skill search for the kit pickers, over the same
   // public GET /helpers/skills the home skill autocomplete uses.
@@ -1171,6 +1389,7 @@ export default function AffiliateDashboardPage() {
       setKitItemError(t('affiliateDashboard.kits.pickProductFirst'));
       return;
     }
+    if (!acquireMutation()) return;
     setAddingKitItem(true);
     setKitItemError('');
     try {
@@ -1190,11 +1409,13 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.kits.duplicateItem')
         : t('affiliateDashboard.kits.addItemFailed'));
     } finally {
+      releaseMutation();
       setAddingKitItem(false);
     }
   }, [kitItemPicked, kitItemQuantity, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
 
   const setSupplierKitArchived = useCallback(async (programId, kitId, archive) => {
+    if (!acquireMutation()) return;
     setKitError('');
     try {
       await api.post(`/affiliate/${programId}/kits/${kitId}/${archive ? 'archive' : 'restore'}`);
@@ -1202,7 +1423,7 @@ export default function AffiliateDashboardPage() {
       await loadSupplierKits(programId);
     } catch {
       setKitError(t('affiliateDashboard.kits.statusFailed'));
-    }
+    } finally { releaseMutation(); }
   }, [loadSupplierKitDetail, loadSupplierKits, t]);
 
   // Slice 7a (D-874..D-877): catalog item writes. Each save refreshes
@@ -1222,6 +1443,7 @@ export default function AffiliateDashboardPage() {
       setCatalogError(t('affiliateDashboard.catalog.stockInvalid'));
       return;
     }
+    if (!acquireMutation()) return;
     setSavingCatalogItem(true);
     setCatalogError('');
     try {
@@ -1231,11 +1453,13 @@ export default function AffiliateDashboardPage() {
     } catch {
       setCatalogError(t('affiliateDashboard.catalog.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingCatalogItem(false);
     }
   }, [stockDraft, refreshCatalogAfterWrite, loadSupplierKits, t]);
 
   const clearCatalogStock = useCallback(async (programId, productId) => {
+    if (!acquireMutation()) return;
     setSavingCatalogItem(true);
     setCatalogError('');
     try {
@@ -1245,6 +1469,7 @@ export default function AffiliateDashboardPage() {
     } catch {
       setCatalogError(t('affiliateDashboard.catalog.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingCatalogItem(false);
     }
   }, [refreshCatalogAfterWrite, loadSupplierKits, t]);
@@ -1256,6 +1481,7 @@ export default function AffiliateDashboardPage() {
       setCatalogError(t('affiliateDashboard.catalog.leadTimeInvalid'));
       return;
     }
+    if (!acquireMutation()) return;
     setSavingCatalogItem(true);
     setCatalogError('');
     try {
@@ -1265,11 +1491,13 @@ export default function AffiliateDashboardPage() {
     } catch {
       setCatalogError(t('affiliateDashboard.catalog.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingCatalogItem(false);
     }
   }, [leadTimeDraft, refreshCatalogAfterWrite, loadSupplierKits, t]);
 
   const clearCatalogLeadTime = useCallback(async (programId, productId) => {
+    if (!acquireMutation()) return;
     setSavingCatalogItem(true);
     setCatalogError('');
     try {
@@ -1279,6 +1507,7 @@ export default function AffiliateDashboardPage() {
     } catch {
       setCatalogError(t('affiliateDashboard.catalog.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingCatalogItem(false);
     }
   }, [refreshCatalogAfterWrite, loadSupplierKits, t]);
@@ -1288,6 +1517,7 @@ export default function AffiliateDashboardPage() {
       setCatalogError(t('affiliateDashboard.catalog.pauseReasonRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setSavingCatalogItem(true);
     setCatalogError('');
     try {
@@ -1297,6 +1527,7 @@ export default function AffiliateDashboardPage() {
     } catch {
       setCatalogError(t('affiliateDashboard.catalog.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingCatalogItem(false);
     }
   }, [pauseReasonDraft, refreshCatalogAfterWrite, loadSupplierKits, t]);
@@ -1306,6 +1537,7 @@ export default function AffiliateDashboardPage() {
       setKitError(t('affiliateDashboard.catalog.pauseReasonRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setKitError('');
     try {
       await api.post(`/affiliate/${programId}/kits/${kitId}/${pause ? 'pause' : 'resume'}`, pause ? { reason: kitPauseReasonDraft.trim() } : {});
@@ -1316,22 +1548,26 @@ export default function AffiliateDashboardPage() {
       await loadCatalogQuality(programId);
     } catch {
       setKitError(t('affiliateDashboard.kits.statusFailed'));
-    }
+    } finally { releaseMutation(); }
   }, [kitPauseReasonDraft, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, loadCatalogQuality, t]);
 
   const searchKitSubProducts = useCallback(async (itemId, query) => {
+    const current = beginRead('kitSubSearch:' + itemId);
+    setKitSubResults(prev => ({ ...prev, [itemId]: [] }));
     if (!(query || '').trim()) {
       setKitSubResults((r) => ({ ...r, [itemId]: [] }));
       return;
     }
     try {
       const r = await marketplaceApi.searchProducts(query.trim(), undefined, undefined, undefined, 1, 10);
+      if (!current()) return;
       const products = r.data?.data?.products || r.data?.products || [];
       setKitSubResults((prev) => ({ ...prev, [itemId]: products }));
     } catch {
+      if (!current()) return;
       setKitSubResults((prev) => ({ ...prev, [itemId]: [] }));
     }
-  }, []);
+  }, [beginRead]);
 
   const recordKitSubstitution = useCallback(async (programId, kitId, itemId) => {
     const picked = kitSubPicked[itemId];
@@ -1340,6 +1576,7 @@ export default function AffiliateDashboardPage() {
       setKitSubError(t('affiliateDashboard.kits.substitution.pickAndReason'));
       return;
     }
+    if (!acquireMutation()) return;
     setRecordingSub(true);
     setKitSubError('');
     try {
@@ -1359,11 +1596,13 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.kits.substitution.conflict')
         : t('affiliateDashboard.kits.substitution.recordFailed'));
     } finally {
+      releaseMutation();
       setRecordingSub(false);
     }
   }, [kitSubPicked, kitSubReason, loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
 
   const supersedeKitSubstitution = useCallback(async (programId, kitId, itemId, substitutionId) => {
+    if (!acquireMutation()) return;
     setKitSubError('');
     try {
       await api.post(`/affiliate/${programId}/kits/${kitId}/items/${itemId}/substitutions/${substitutionId}/supersede`);
@@ -1372,7 +1611,7 @@ export default function AffiliateDashboardPage() {
       await loadSupplierKits(programId);
     } catch {
       setKitSubError(t('affiliateDashboard.kits.substitution.supersedeFailed'));
-    }
+    } finally { releaseMutation(); }
   }, [loadSupplierKitDetail, loadSupplierKitInventory, loadSupplierKits, t]);
 
   // Slice 6g (D-862): save or clear the fallback pair on the expanded
@@ -1386,6 +1625,7 @@ export default function AffiliateDashboardPage() {
       setKitFallbackError(t('affiliateDashboard.kits.fallback.labelRequired'));
       return;
     }
+    if (!acquireMutation()) return;
     setSavingKitFallback(true);
     setKitFallbackError('');
     try {
@@ -1399,11 +1639,13 @@ export default function AffiliateDashboardPage() {
     } catch {
       setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingKitFallback(false);
     }
   }, [kitFallbackDraft, kitDetail, loadSupplierKitDetail, loadSupplierKits, t]);
 
   const clearKitFallback = useCallback(async (programId, kitId) => {
+    if (!acquireMutation()) return;
     setSavingKitFallback(true);
     setKitFallbackError('');
     try {
@@ -1417,6 +1659,7 @@ export default function AffiliateDashboardPage() {
     } catch {
       setKitFallbackError(t('affiliateDashboard.kits.fallback.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingKitFallback(false);
     }
   }, [loadSupplierKitDetail, loadSupplierKits, t]);
@@ -1427,6 +1670,7 @@ export default function AffiliateDashboardPage() {
   const saveKitSkill = useCallback(async (programId, kitId) => {
     const picked = kitSkillPicked[kitId];
     if (!picked?.id) return;
+    if (!acquireMutation()) return;
     setSavingKitSkill(true);
     setKitSkillError('');
     try {
@@ -1439,11 +1683,13 @@ export default function AffiliateDashboardPage() {
     } catch {
       setKitSkillError(t('affiliateDashboard.kits.skill.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingKitSkill(false);
     }
   }, [kitSkillPicked, loadSupplierKitDetail, loadSupplierKits, t]);
 
   const clearKitSkill = useCallback(async (programId, kitId) => {
+    if (!acquireMutation()) return;
     setSavingKitSkill(true);
     setKitSkillError('');
     try {
@@ -1456,6 +1702,7 @@ export default function AffiliateDashboardPage() {
     } catch {
       setKitSkillError(t('affiliateDashboard.kits.skill.saveFailed'));
     } finally {
+      releaseMutation();
       setSavingKitSkill(false);
     }
   }, [loadSupplierKitDetail, loadSupplierKits, t]);
@@ -1469,6 +1716,7 @@ export default function AffiliateDashboardPage() {
       .map((line) => ({ itemId: Number(line.id), quantity: parseInt(fulfillDraft[line.id], 10) }))
       .filter((entry) => Number.isInteger(entry.quantity) && entry.quantity > 0);
     if (!lines.length) return;
+    if (!acquireMutation()) return;
     setFulfilling(true);
     setFulfillError('');
     try {
@@ -1481,6 +1729,7 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierOrders.fulfillConflict')
         : t('affiliateDashboard.supplierOrders.fulfillFailed'));
     } finally {
+      releaseMutation();
       setFulfilling(false);
     }
   }, [fulfillDraft, supplierOrderDetail, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
@@ -1490,6 +1739,7 @@ export default function AffiliateDashboardPage() {
   // the open-delay state updates.
   const raiseSupplierOrderDelay = useCallback(async (programId, orderId) => {
     const draft = delayDraft[orderId] || {};
+    if (!acquireMutation()) return;
     setDelaying(true);
     setDelayError('');
     try {
@@ -1505,11 +1755,13 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierOrders.delayConflict')
         : t('affiliateDashboard.supplierOrders.delayFailed'));
     } finally {
+      releaseMutation();
       setDelaying(false);
     }
   }, [delayDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
   const resolveSupplierOrderDelay = useCallback(async (programId, orderId, delayId) => {
+    if (!acquireMutation()) return;
     setDelaying(true);
     setDelayError('');
     try {
@@ -1521,6 +1773,7 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierOrders.delayConflict')
         : t('affiliateDashboard.supplierOrders.delayFailed'));
     } finally {
+      releaseMutation();
       setDelaying(false);
     }
   }, [loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
@@ -1535,6 +1788,7 @@ export default function AffiliateDashboardPage() {
       setEscalateError(t('affiliateDashboard.supplierOrders.escalateFailed'));
       return;
     }
+    if (!acquireMutation()) return;
     setEscalating(true);
     setEscalateError('');
     try {
@@ -1551,11 +1805,20 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.supplierOrders.escalationAlreadyOpen')
         : t('affiliateDashboard.supplierOrders.escalateFailed'));
     } finally {
+      releaseMutation();
       setEscalating(false);
     }
   }, [escalateDraft, loadSupplierOrderDetail, loadSupplierOrders, supplierOrdersStatus, t]);
 
-  useEffect(() => { if (selectedProgram) { loadReferralLinks(selectedProgram.id); loadReferralAttributionData(selectedProgram.id); loadStatements(selectedProgram.id, statementsStatus); loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); loadSupplierReturns(selectedProgram.id, supplierReturnsStatus); loadSupplierKits(selectedProgram.id); loadCatalogItems(selectedProgram.id); loadCatalogQuality(selectedProgram.id); loadOffboarding(selectedProgram.id); } }, [selectedProgram, loadReferralLinks, loadReferralAttributionData, loadStatements, statementsStatus, loadSupplierOrders, supplierOrdersStatus, loadSupplierReturns, supplierReturnsStatus, loadSupplierKits, loadCatalogItems, loadCatalogQuality, loadOffboarding]);
+  useEffect(() => {
+    const id = selectedProgram?.id;
+    if (!id) return;
+    loadReferralLinks(id); loadReferralAttributionData(id); loadSupplierKits(id);
+    loadCatalogItems(id); loadCatalogQuality(id); loadOffboarding(id);
+  }, [selectedProgram?.id, programRevision, loadReferralLinks, loadReferralAttributionData, loadSupplierKits, loadCatalogItems, loadCatalogQuality, loadOffboarding]);
+  useEffect(() => { if (selectedProgram?.id) loadStatements(selectedProgram.id, statementsStatus); }, [selectedProgram?.id, programRevision, loadStatements, statementsStatus]);
+  useEffect(() => { if (selectedProgram?.id) loadSupplierOrders(selectedProgram.id, supplierOrdersStatus); }, [selectedProgram?.id, programRevision, loadSupplierOrders, supplierOrdersStatus]);
+  useEffect(() => { if (selectedProgram?.id) loadSupplierReturns(selectedProgram.id, supplierReturnsStatus); }, [selectedProgram?.id, programRevision, loadSupplierReturns, supplierReturnsStatus]);
 
   // Slice 7b: a fresh close form per program; switching programs never
   // carries another program's reason or acknowledgement.
@@ -1571,24 +1834,31 @@ export default function AffiliateDashboardPage() {
   // rows from another program.
   const loadAdjustments = useCallback(async (programId, kind = '') => {
     if (!programId) return;
+    const current = beginRead('adjustments');
+    setAdjustments([]);
+    setLoadErrors(prev=>({...prev,adjustments:false}));
     setAdjustmentsLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/earnings-adjustments`, { params: kind ? { kind } : {} });
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setAdjustments(r.data.data || []);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,adjustments:true}));
       setAdjustments([]);
     } finally {
-      setAdjustmentsLoading(false);
+      if (current()) setAdjustmentsLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
-  useEffect(() => { if (selectedProgram) { loadAdjustments(selectedProgram.id, adjustmentsKind); } }, [selectedProgram, loadAdjustments, adjustmentsKind]);
+  useEffect(() => { if (selectedProgram) { loadAdjustments(selectedProgram.id, adjustmentsKind); } }, [selectedProgram?.id, programRevision, loadAdjustments, adjustmentsKind]);
 
   // Slice 6d (D-831/D-832): statement disputes (769) ride the selection
   // change like the statements; the approved-earnings export (770) is a
   // blob download, never a page load.
   const [disputes, setDisputes] = useState([]);
-  const [disputesLoading, setDisputesLoading] = useState(false);
+  const [disputesLoading, setDisputesLoading] = useState(true);
   const [disputeReason, setDisputeReason] = useState('wrong_total');
   const [disputeDescription, setDisputeDescription] = useState('');
   const [disputeSubmitting, setDisputeSubmitting] = useState(false);
@@ -1596,21 +1866,29 @@ export default function AffiliateDashboardPage() {
 
   const loadDisputes = useCallback(async (programId) => {
     if (!programId) return;
+    const current = beginRead('disputes');
+    setDisputes([]);
+    setLoadErrors(prev=>({...prev,disputes:false}));
     setDisputesLoading(true);
     try {
       const r = await api.get(`/affiliate/${programId}/statement-disputes`);
+      if (!current()) return;
+      if (!Array.isArray(r.data?.data)) throw new Error("list");
       setDisputes(r.data.data || []);
     } catch {
+      if (!current()) return;
+      setLoadErrors(prev=>({...prev,disputes:true}));
       setDisputes([]);
     } finally {
-      setDisputesLoading(false);
+      if (current()) setDisputesLoading(false);
     }
-  }, []);
+  }, [beginRead]);
 
-  useEffect(() => { if (selectedProgram) { loadDisputes(selectedProgram.id); } }, [selectedProgram, loadDisputes]);
+  useEffect(() => { if (selectedProgram) { loadDisputes(selectedProgram.id); } }, [selectedProgram?.id, programRevision, loadDisputes]);
 
   const submitStatementDispute = useCallback(async (programId, payoutId) => {
     if (!disputeDescription.trim() || disputeSubmitting) return;
+    if (!acquireMutation()) return;
     setDisputeSubmitting(true);
     try {
       await api.post(`/affiliate/${programId}/statements/${payoutId}/disputes`, { reason: disputeReason, description: disputeDescription.trim() });
@@ -1620,6 +1898,7 @@ export default function AffiliateDashboardPage() {
     } catch (err) {
       toast.error(err?.response?.status === 409 ? t('affiliateDashboard.disputes.alreadyOpen') : t('affiliateDashboard.errors.loadAffiliateData'));
     } finally {
+      releaseMutation();
       setDisputeSubmitting(false);
     }
   }, [disputeReason, disputeDescription, disputeSubmitting, loadDisputes]);
@@ -1629,6 +1908,7 @@ export default function AffiliateDashboardPage() {
     setExportBusy(true);
     try {
       const r = await api.get(`/affiliate/${selectedProgram.id}/earnings-export.csv`, { responseType: 'blob' });
+      if (!mounted.current) return;
       const url = window.URL.createObjectURL(r.data);
       const a = document.createElement('a');
       a.href = url;
@@ -1648,17 +1928,23 @@ export default function AffiliateDashboardPage() {
   // opens and whenever its program type changes, so the partner sees what
   // still blocks payouts before enrolling.
   useEffect(() => {
-    if (!showCreateModal) return;
-    setEligibilityLoading(true);
+    if (!showCreateModal) { reads.current.invalidate('eligibility'); return; }
+    const current = beginRead('eligibility');
+    setEligibilityLoading(true); setEligibility(null); setLoadErrors(prev=>({...prev,eligibility:false}));
     api.get('/affiliate/eligibility', { params: { program_type: createForm.program_type } })
-      .then((r) => setEligibility(r.data.data || null))
-      .catch(() => setEligibility(null))
-      .finally(() => setEligibilityLoading(false));
-  }, [showCreateModal, createForm.program_type]);
+      .then(r => { if (current()) {
+        if (r.data?.data?.program_type !== createForm.program_type || !Array.isArray(r.data.data.steps)) throw new Error('eligibility');
+        setEligibility(r.data.data);
+      } })
+      .catch(() => { if (current()) { setEligibility(null);setLoadErrors(prev=>({...prev,eligibility:true})); } })
+      .finally(() => { if (current()) setEligibilityLoading(false); });
+  }, [showCreateModal, createForm.program_type, eligibilityRetry, beginRead]);
 
   // ── Create program ─────────────────────────────────────────────────────
   const handleCreate = async () => {
+    if ((projectionReady && !canCreateProgram) || overviewRestricted || eligibilityLoading || eligibility?.program_type !== createForm.program_type || eligibility?.rateConfigured !== true) return;
     if (!termsAccepted) return toast.error(t('affiliateDashboard.enrollment.termsRequired'));
+    if (!acquireMutation()) return;
     setCreating(true);
     try {
       await api.post('/affiliate', {
@@ -1675,6 +1961,7 @@ export default function AffiliateDashboardPage() {
     } catch (err) {
       toast.error(err?.response?.data?.message || t('affiliateDashboard.errors.createProgram'));
     } finally {
+      releaseMutation();
       setCreating(false);
     }
   };
@@ -1682,14 +1969,17 @@ export default function AffiliateDashboardPage() {
   // Slice 6a (D-815/D-816): accept the current terms on an existing
   // program (the legacy path for programs enrolled before the receipt).
   const handleAcceptTerms = async (programId) => {
+    if (!acquireMutation()) return;
     setAcceptingTerms(true);
     try {
       await api.post(`/affiliate/${programId}/terms`, { accepted: true, version: PARTNER_PROGRAM_TERMS_VERSION });
       toast.success(t('affiliateDashboard.readiness.termsAccepted'));
+      setShowTerms(false);
       loadOverview();
     } catch {
       toast.error(t('affiliateDashboard.errors.createProgram'));
     } finally {
+      releaseMutation();
       setAcceptingTerms(false);
     }
   };
@@ -1698,6 +1988,7 @@ export default function AffiliateDashboardPage() {
   // program so the checklist step is actionable after enrollment.
   const handleSaveAffiliateId = async (programId) => {
     if (!affiliateIdDraft.trim()) return;
+    if (!acquireMutation()) return;
     setSavingAffiliateId(true);
     try {
       await api.post(`/affiliate/${programId}/affiliate-id`, { affiliateId: affiliateIdDraft.trim() });
@@ -1707,26 +1998,27 @@ export default function AffiliateDashboardPage() {
     } catch {
       toast.error(t('affiliateDashboard.errors.createProgram'));
     } finally {
+      releaseMutation();
       setSavingAffiliateId(false);
     }
   };
 
   // ── Request payout ─────────────────────────────────────────────────────
   const handleRequestPayout = async () => {
-    if (!selectedProgram) return;
+    if (!selectedProgram || selectedProgram.earningsUnavailable || mutationLock.current) return;
+    const fingerprint = JSON.stringify([selectedProgram.id, payoutClaimAll ? 'all' : payoutMonth]);
+    const period = payoutAttempts.current.get(fingerprint) || payoutClaimPeriod(payoutMonth, payoutClaimAll);
+    if (!period) return toast.error(t('affiliateDashboard.workspace.invalidPeriod'));
+    payoutAttempts.current.set(fingerprint, period);
+    if (!acquireMutation()) return;
     setReqPayout(true);
     try {
-      const now = new Date();
-      // Claim-all reaches back to the start of the commission era so
-      // commissions earned before the picked month are claimable too.
-      const periodStart = payoutClaimAll
-        ? '2000-01-01T00:00:00.000Z'
-        : new Date(`${payoutMonth}-01T00:00:00.000Z`).toISOString();
-      const response = await api.post('/affiliate/calculate', {
-        programId: selectedProgram.id,
-        periodStart,
-        periodEnd: now.toISOString(),
-      });
+      const payload = { programId: selectedProgram.id, ...period };
+      const key = payoutKeys.current.get('affiliate-payout', payload);
+      const response = await api.post('/affiliate/calculate', payload, { headers: { 'Idempotency-Key': key } });
+      if (response.data?.success !== true || String(response.data?.data?.affiliate_program_id) !== String(selectedProgram.id)) throw new Error('payout result');
+      payoutAttempts.current.delete(fingerprint);
+      payoutKeys.current.clear('affiliate-payout', payload);
       toast.success(t('affiliateDashboard.toasts.payoutCalculated'));
       const counts = response.data?.fraudScreen?.counts;
       if (counts && (counts.blocked > 0 || counts.held > 0 || counts.legacyRebateExcluded > 0)) {
@@ -1743,6 +2035,7 @@ export default function AffiliateDashboardPage() {
       // never message. Map the code to an explained message with the
       // fraud-screen counts and the appeal path.
       const data = err?.response?.data || {};
+      if (['no_commissions','legacy_rebate_not_payable','commissions_blocked_fraud_screen','commissions_held_for_review'].includes(data.code)) payoutAttempts.current.delete(fingerprint);
       const counts = data.fields?.fraudScreen || {};
       const params = {
         blocked: counts.blocked || 0,
@@ -1760,18 +2053,20 @@ export default function AffiliateDashboardPage() {
               : data.error || t('affiliateDashboard.errors.calculatePayout');
       toast.error(message);
     } finally {
-      setReqPayout(false);
+      setReqPayout(false); releaseMutation();
     }
   };
 
 
   // ── Managed referral links (Slice 6b, D-817..D-822) ───────────────────
   const copyText = (text) => {
-    navigator.clipboard.writeText(text).then(() => toast.success(t('affiliateDashboard.toasts.linkCopied')));
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => { if(mounted.current)toast.success(t('affiliateDashboard.toasts.linkCopied')); }).catch(()=>toast.error(t('referral.copyError')));
   };
 
   const createReferralLink = async () => {
     if (!selectedProgram || !newLinkLabel.trim()) return;
+    if (!acquireMutation()) return;
     setCreatingLink(true);
     try {
       await api.post(`/affiliate/${selectedProgram.id}/referral-links`, { label: newLinkLabel.trim() });
@@ -1783,34 +2078,38 @@ export default function AffiliateDashboardPage() {
         ? t('affiliateDashboard.errors.linkLabelTaken')
         : t('affiliateDashboard.errors.createLink'));
     } finally {
+      releaseMutation();
       setCreatingLink(false);
     }
   };
 
   const archiveReferralLink = async (linkId) => {
     if (!selectedProgram) return;
+    if (!acquireMutation()) return;
     try {
       await api.post(`/affiliate/${selectedProgram.id}/referral-links/${linkId}/archive`);
       toast.success(t('affiliateDashboard.toasts.linkArchived'));
       loadReferralLinks(selectedProgram.id);
     } catch {
       toast.error(t('affiliateDashboard.errors.archiveLink'));
-    }
+    } finally { releaseMutation(); }
   };
 
   const restoreReferralLink = async (linkId) => {
     if (!selectedProgram) return;
+    if (!acquireMutation()) return;
     try {
       await api.post(`/affiliate/${selectedProgram.id}/referral-links/${linkId}/restore`);
       toast.success(t('affiliateDashboard.toasts.linkRestored'));
       loadReferralLinks(selectedProgram.id);
     } catch {
       toast.error(t('affiliateDashboard.errors.restoreLink'));
-    }
+    } finally { releaseMutation(); }
   };
 
   const renameReferralLink = async (linkId) => {
     if (!selectedProgram || !renameDraft.trim()) return;
+    if (!acquireMutation()) return;
     try {
       await api.patch(`/affiliate/${selectedProgram.id}/referral-links/${linkId}`, { label: renameDraft.trim() });
       setRenamingLinkId(null);
@@ -1820,19 +2119,21 @@ export default function AffiliateDashboardPage() {
       toast.error(err?.response?.status === 409
         ? t('affiliateDashboard.errors.linkLabelTaken')
         : t('affiliateDashboard.errors.renameLink'));
-    }
+    } finally { releaseMutation(); }
   };
 
   const loadLinkPreview = async (linkId) => {
     if (!selectedProgram) return;
+    const current = beginRead('linkPreview');
+    setLinkPreview(null);
     setPreviewLoading(true);
     try {
       const r = await api.get(`/affiliate/${selectedProgram.id}/referral-links/${linkId}/preview`);
-      setLinkPreview(r.data.data || null);
+      if (current()) setLinkPreview(r.data.data || null);
     } catch {
-      toast.error(t('affiliateDashboard.errors.previewLink'));
+      if (current()) toast.error(t('affiliateDashboard.errors.previewLink'));
     } finally {
-      setPreviewLoading(false);
+      if (current()) setPreviewLoading(false);
     }
   };
 
@@ -1844,6 +2145,7 @@ export default function AffiliateDashboardPage() {
   const reverseAttribution = async (attributionId) => {
     const reason = (reverseDraft[attributionId] || '').trim();
     if (!selectedProgram || !reason) return;
+    if (!acquireMutation()) return;
     try {
       await api.post(`/affiliate/${selectedProgram.id}/referral-attributions/${attributionId}/reverse`, { reason });
       setReverseOpenId(null);
@@ -1852,13 +2154,14 @@ export default function AffiliateDashboardPage() {
       refreshReferralAttributionData();
     } catch {
       toast.error(t('affiliateDashboard.errors.reverseAttribution'));
-    }
+    } finally { releaseMutation(); }
   };
 
   const requestCorrection = async (attributionId) => {
     const draft = correctionDraft[attributionId] || {};
     const reason = (draft.reason || '').trim();
     if (!selectedProgram || !reason) return;
+    if (!acquireMutation()) return;
     try {
       await api.post(`/affiliate/${selectedProgram.id}/referral-attributions/${attributionId}/correction-requests`, {
         requestedAction: draft.action || 'reverse',
@@ -1873,9 +2176,11 @@ export default function AffiliateDashboardPage() {
       toast.error(err?.response?.status === 409
         ? t('affiliateDashboard.errors.correctionOpen')
         : t('affiliateDashboard.errors.requestCorrection'));
-    }
+    } finally { releaseMutation(); }
   };
 
+  const claimFingerprint = JSON.stringify([selectedProgram?.id, payoutClaimAll ? 'all' : payoutMonth]);
+  const claimPeriodPreview = payoutAttempts.current.get(claimFingerprint) || payoutClaimPeriod(payoutMonth,payoutClaimAll);
   // ── Funnel data ────────────────────────────────────────────────────────
   const currentFunnel = funnel?.current_funnel;
   const funnelStages = currentFunnel ? [
@@ -1899,8 +2204,9 @@ export default function AffiliateDashboardPage() {
   if (loading) {
     return (
       <PageShell>
-        <div className="min-h-screen flex items-center justify-center">
-          <div className="text-fg-gray-muted text-sm">{t('affiliateDashboard.loading')}</div>
+        <PageMeta title={t('affiliateDashboard.pageTitle')} noIndex />
+        <div className="affiliate-loading">
+          <div role="status" className="affiliate-card">{t('affiliateDashboard.loading')}</div>
         </div>
       </PageShell>
     );
@@ -1909,20 +2215,21 @@ export default function AffiliateDashboardPage() {
   return (
     <PageShell>
       <PageMeta title={t('affiliateDashboard.pageTitle')} noIndex />
-      <div className="min-h-screen text-fg-white">
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="affiliate-experience">
+        <main className="affiliate-main">
+          <fieldset className="affiliate-fieldset" disabled={mutationBusy}>
 
           {/* ── Header ────────────────────────────────────────────────── */}
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+          <div className="affiliate-hero">
             <div>
-              <h1 className="text-3xl font-black text-fg-white tracking-tight mb-1">{t('affiliateDashboard.title')}</h1>
+              <h1 className="affiliate-heading">{t('affiliateDashboard.title')}</h1>
               <p className="text-fg-gray-muted text-sm">{t('affiliateDashboard.subtitle')}</p>
             </div>
-            <div className="flex gap-2">
-              {programs.length > 0 && (
+            <div className="affiliate-actions">
+              {selectedProgram && !selectedProgram.earningsUnavailable && (
                 <Btn variant="secondary" onClick={() => setPayout(true)}>{t('affiliateDashboard.actions.requestPayout')}</Btn>
               )}
-              {(!projectionReady || canCreateProgram) && (
+              {!loadErrors.overview && !overviewRestricted && (!projectionReady || canCreateProgram) && (
                 <Btn onClick={() => setCreate(true)}>
                   <span className="flex items-center gap-1.5"><IcoPlus size={14} cls="text-fg-white" /> {t('affiliateDashboard.actions.newProgram')}</span>
                 </Btn>
@@ -1931,7 +2238,8 @@ export default function AffiliateDashboardPage() {
           </div>
 
           {/* ── No programs empty state ──────────────────────────────── */}
-          {programs.length === 0 && (
+          {loadErrors.overview && <LoadErrorState message={t('affiliateDashboard.errors.loadOverview')} retryLabel={t('common.retry')} onRetry={loadOverview} />}
+          {!loadErrors.overview && programs.length === 0 && (
             <Card className="text-center py-16">
               <IcoAward size={40} cls="text-fg-orange-muted mx-auto mb-4" />
               <h2 className="text-xl font-bold text-fg-white mb-2">{t('affiliateDashboard.empty.title')}</h2>
@@ -1941,10 +2249,10 @@ export default function AffiliateDashboardPage() {
               <p className="text-xs text-fg-gray-muted mb-6">
                 {t('affiliateDashboard.empty.verification')}
               </p>
-              {projectionReady && !canCreateProgram ? (
+              {overviewRestricted || (projectionReady && !canCreateProgram) ? (
                 <div className="max-w-md mx-auto">
                   <p className="text-fg-gray-muted text-sm mb-4">{t('affiliateDashboard.partner.inviteOnly')}</p>
-                  {partnerRequestError ? (
+                  {partnerRequestLoading ? <p role="status">{t('common.loading')}</p> : partnerRequestError ? (
                     <SectionLoadError compact onRetry={() => setPartnerRequestRetry((n) => n + 1)} />
                   ) : partnerRequest ? (
                     <p className="text-sm font-semibold text-fg-white">{t('affiliateDashboard.partner.pending')}</p>
@@ -1961,7 +2269,8 @@ export default function AffiliateDashboardPage() {
             </Card>
           )}
 
-          {programs.length > 0 && (
+          {programs.length > 0 && !selectedProgram && <Card><p>{t('affiliateDashboard.workspace.selectProgram')}</p><select aria-label={t('affiliateDashboard.workspace.selectProgram')} value="" onChange={e => onProgramChange(e.target.value)}><option value="" disabled>{t('affiliateDashboard.workspace.selectProgram')}</option>{programs.map(p=><option key={p.id} value={p.id}>{p.program_type} #{p.id}</option>)}</select></Card>}
+          {programs.length > 0 && selectedProgram && (
             <>
               {/* ── Overview stat tiles ──────────────────────────────── */}
               {loadErrors.overview && (
@@ -1973,9 +2282,10 @@ export default function AffiliateDashboardPage() {
                   />
                 </div>
               )}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+              <p className="affiliate-overview-label">{t('affiliateDashboard.workspace.allPrograms')}</p>
+              <div className="affiliate-stats">
                 <StatTile label={t('affiliateDashboard.stats.lifetimeEarnings')}  value={fmt$(stats?.lifetime_commission_cents)} icon={IcoDollar} color="text-fg-orange-muted" />
-                <StatTile label={t('affiliateDashboard.stats.pendingPayout')}     value={fmt$(stats?.pending_cents)} icon={IcoZap} color="text-fg-yellow-muted" sub={t('affiliateDashboard.stats.availableToRequest')} />
+                <StatTile label={t('affiliateDashboard.stats.pendingPayout')}     value={fmt$(stats?.pending_cents)} icon={IcoZap} color="text-fg-yellow-muted" sub={t('affiliateDashboard.workspace.pendingNotGuaranteed')} />
                 <StatTile label={t('affiliateDashboard.stats.totalPaidOut')}     value={fmt$(stats?.total_paid_cents)} icon={IcoCheck} color="text-fg-emerald-muted" />
                 <StatTile label={t('affiliateDashboard.stats.totalConversions')}  value={fmtNum(stats?.total_conversions)} icon={IcoTrend} color="text-fg-blue-muted" sub={`${fmtNum(stats?.total_programs)} ${stats?.total_programs === 1 ? t('affiliateDashboard.stats.programSingle') : t('affiliateDashboard.stats.programPlural')}`} />
               </div>
@@ -1985,7 +2295,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex-1">
                   <select
                     value={selectedProgram?.id || ''}
-                    onChange={(e) => setSelected(programs.find((p) => String(p.id) === e.target.value))}
+                    aria-label={t('affiliateDashboard.workspace.selectProgram')} onChange={(e) => onProgramChange(e.target.value)}
                     className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none"
                   >
                     {programs.map((p) => (
@@ -1997,7 +2307,7 @@ export default function AffiliateDashboardPage() {
                 </div>
                 <div className="flex gap-1 bg-surf-gray-800 rounded-lg p-1">
                   {[7, 30, 90].map((d) => (
-                    <button key={d} onClick={() => setDays(d)}
+                    <button key={d} onClick={() => { if (days !== d) { reads.current.invalidate('analytics'); setALoad(true); setDays(d); } }} aria-pressed={days === d}
                       className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${days === d ? 'bg-solid-orange text-on-solid' : 'text-fg-gray-muted hover:text-fg-white'}`} data-track="ui.911eb77e84.3">
                       {t('affiliateDashboard.chart.periodButton', { days: d })}
                     </button>
@@ -2005,6 +2315,10 @@ export default function AffiliateDashboardPage() {
                 </div>
               </div>
 
+              <nav className="affiliate-tabs" aria-label={t('affiliateDashboard.workspace.sections')}>
+                {['overview','referrals','earnings','fulfillment','catalog','settings'].map(key=><button key={key} type="button" aria-pressed={view === key} onClick={()=>setView(key)} className="affiliate-button affiliate-button-secondary" data-track="ui.911eb77e84.79">{t('affiliateDashboard.workspace.'+key)}</button>)}
+              </nav>
+              <section className="affiliate-section" hidden={view !== 'overview'} aria-label={t('affiliateDashboard.workspace.overview')}>
               {/* G15-A2 (D-899): an existing program whose type the
                   batch can never pay warns instead of looking ready. */}
               {selectedProgram?.earningsUnavailable && (
@@ -2043,7 +2357,7 @@ export default function AffiliateDashboardPage() {
                               : t('affiliateDashboard.readiness.stepPending')}
                         </span>
                         {step.state === 'pending' && step.action === 'terms' && (
-                          <Btn onClick={() => handleAcceptTerms(selectedProgram.id)} disabled={acceptingTerms} data-track="ui.911eb77e84.5">
+                          <Btn onClick={() => setShowTerms(true)} disabled={acceptingTerms} data-track="ui.911eb77e84.5">
                             {t('affiliateDashboard.readiness.acceptTerms')}
                           </Btn>
                         )}
@@ -2079,14 +2393,15 @@ export default function AffiliateDashboardPage() {
                 <div className="text-center py-8 text-fg-gray text-sm">{t('affiliateDashboard.loadingAnalytics')}</div>
               )}
 
-              {!analyticsLoading && (
+              {!analyticsLoading && loadErrors.analytics && <LoadErrorState message={t('affiliateDashboard.errors.loadAnalytics')} retryLabel={t('common.retry')} onRetry={()=>loadAnalytics(selectedProgram.id,days)} />}
+              {!analyticsLoading && !loadErrors.analytics && (
                 <>
                   {/* ── Earnings sparkline ──────────────────────────── */}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
                     <Card>
                       <CardHeader icon={IcoDollar} title={t('affiliateDashboard.chart.commissionEarned', { days })}
                         right={<span className="text-fg-orange-muted text-sm font-bold">
-                          {fmt$(metrics.reduce((s, r) => s + parseFloat(r.commission_earned || 0) * 100, 0))}
+                          {fmt$(affiliateSum(metrics.map(r => usdMajorToMinor(r.commission_earned))))}
                         </span>}
                       />
                       <Sparkline data={metrics} valueKey="commission_earned" color="#f97316" noDataText={t('affiliateDashboard.sparklineNoData')} />
@@ -2099,7 +2414,7 @@ export default function AffiliateDashboardPage() {
                     <Card>
                       <CardHeader icon={IcoTrend} title={t('affiliateDashboard.chart.clicks', { days })}
                         right={<span className="text-fg-blue-muted text-sm font-bold">
-                          {fmtNum(metrics.reduce((s, r) => s + parseInt(r.total_clicks || 0), 0))}
+                          {fmtNum(affiliateSum(metrics.map(r => r.total_clicks)))}
                         </span>}
                       />
                       <Sparkline data={metrics} valueKey="total_clicks" color="#60a5fa" noDataText={t('affiliateDashboard.sparklineNoData')} />
@@ -2149,7 +2464,7 @@ export default function AffiliateDashboardPage() {
                                 <p className="text-[10px] text-fg-gray-muted">{fmtNum(p.total_clicks_30d)} clicks · {fmtNum(p.total_conversions_30d)} {t('affiliateDashboard.metrics.convAbbrev')}</p>
                               </div>
                               <div className="text-end shrink-0">
-                                <p className="text-xs font-semibold text-fg-emerald-muted">{fmt$(p.total_commission_30d * 100)}</p>
+                                <p className="text-xs font-semibold text-fg-emerald-muted">{fmt$(usdMajorToMinor(p.total_commission_30d))}</p>
                                 <p className="text-[10px] text-fg-gray-muted">{fmtPct(p.conversion_rate_30d)}</p>
                               </div>
                             </div>
@@ -2165,6 +2480,7 @@ export default function AffiliateDashboardPage() {
                       <Card>
                         <CardHeader icon={IcoTrend} title={t('affiliateDashboard.sources.deviceBreakdown')} />
                         <div className="space-y-3">
+                          {sources.device_breakdown?.length === 0 && <p className="text-fg-gray text-xs">{t('affiliateDashboard.sparklineNoData')}</p>}
                           {sources.device_breakdown?.map((d) => {
                             const total = sources.device_breakdown.reduce((s, x) => s + parseInt(x.total_clicks || 0), 0) || 1;
                             const pct = (parseInt(d.total_clicks || 0) / total) * 100;
@@ -2201,6 +2517,10 @@ export default function AffiliateDashboardPage() {
                     </div>
                   )}
 
+                </>
+              )}
+              </section>
+              <section className="affiliate-section" hidden={view !== 'referrals'} aria-label={t('affiliateDashboard.workspace.referrals')}>
                   {/* ── Referral links (Slice 6b, D-817..D-822) ──────────────── */}
                   <Card className="mb-4">
                     <CardHeader icon={IcoLink} title={t('affiliateDashboard.referral.title')}
@@ -2379,7 +2699,7 @@ export default function AffiliateDashboardPage() {
                       right={<span className="text-[11px] text-fg-gray-muted">{t('affiliateDashboard.referral.performanceHelper')}</span>}
                     />
                     <p className="text-[11px] text-fg-gray-muted mb-3">{t('affiliateDashboard.referral.earnedNote')}</p>
-                    {!referralPerformance ? (
+                    {attributionLoading ? <p role="status">{t('affiliateDashboard.loading')}</p> : !referralPerformance ? (
                       loadErrors.attribution ? (
                         <LoadErrorState
                           message={t('affiliateDashboard.errors.loadAttribution')}
@@ -2393,7 +2713,7 @@ export default function AffiliateDashboardPage() {
                       <p className="text-fg-gray text-xs py-2">{t('affiliateDashboard.referral.performanceEmpty')}</p>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="w-full text-xs">
+                        <AffiliateTable className="w-full text-xs">
                           <thead>
                             <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                               <th className="text-start py-2 pe-4">{t('affiliateDashboard.referral.table.campaign')}</th>
@@ -2532,27 +2852,26 @@ export default function AffiliateDashboardPage() {
                               <td />
                             </tr>
                           </tbody>
-                        </table>
+                        </AffiliateTable>
                       </div>
                     )}
                   </Card>
-                </>
-              )}
-
+              </section>
+              <section className="affiliate-section" hidden={view !== 'earnings'} aria-label={t('affiliateDashboard.workspace.earnings')}>
               {/* ── Payout history ───────────────────────────────────── */}
               <Card>
-                <CardHeader icon={IcoDollar} title={t('affiliateDashboard.payout.title')}
-                  right={<Btn variant="ghost" onClick={() => setPayout(true)}>{t('affiliateDashboard.actions.requestPayout')}</Btn>}
+                <CardHeader icon={IcoDollar} title={t('affiliateDashboard.workspace.recentPayouts')}
+                  right={<Btn variant="ghost" disabled={selectedProgram.earningsUnavailable} onClick={() => setPayout(true)}>{t('affiliateDashboard.actions.requestPayout')}</Btn>}
                 />
                 {payouts.length === 0 ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.payout.emptyState')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.period')}</th>
-                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.amount')}</th>
+                          <th className="text-start py-2 pe-4">{t('affiliateDashboard.workspace.grossCommission')}</th>
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.method')}</th>
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.payout.table.status')}</th>
                           <th className="text-start py-2">{t('affiliateDashboard.payout.table.sent')}</th>
@@ -2562,6 +2881,7 @@ export default function AffiliateDashboardPage() {
                         {payouts.map((p) => (
                           <tr key={p.id}>
                             <td className="py-2.5 pe-4 text-fg-gray">
+                              <p>{p.program_type || '—'} #{p.affiliate_program_id}</p>
                               {p.period_start?.slice(0, 10)} → {p.period_end?.slice(0, 10)}
                             </td>
                             <td className="py-2.5 pe-4 font-semibold text-fg-white">{fmt$(p.total_commission_cents)}</td>
@@ -2577,7 +2897,7 @@ export default function AffiliateDashboardPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
@@ -2590,7 +2910,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex items-center gap-2 mb-3">
                   <select
                     value={statementsStatus}
-                    onChange={(e) => setStatementsStatus(e.target.value)}
+                    onChange={(e) => {reads.current.invalidate('statements');reads.current.invalidate('statementDetail');setStatements([]);setStatementsLoading(true);setExpandedStatementId(null);setStatementDetail(null);setDisputeDescription("");setStatementsStatus(e.target.value);}}
                     className="bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white focus:border-line-orange-500 focus:outline-none"
                     aria-label={t('affiliateDashboard.statements.filterAll')}
                   >
@@ -2615,7 +2935,7 @@ export default function AffiliateDashboardPage() {
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.statements.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.period')}</th>
@@ -2721,7 +3041,7 @@ export default function AffiliateDashboardPage() {
                                       {statementDetail.commissions.length === 0 ? (
                                         <p className="text-fg-gray text-xs">{t('affiliateDashboard.statements.commissionsEmpty')}</p>
                                       ) : (
-                                        <table className="w-full text-xs">
+                                        <AffiliateTable className="w-full text-xs">
                                           <thead>
                                             <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                                               <th className="text-start py-1 pe-4">{t('affiliateDashboard.statements.order')}</th>
@@ -2740,7 +3060,7 @@ export default function AffiliateDashboardPage() {
                                               </tr>
                                             ))}
                                           </tbody>
-                                        </table>
+                                        </AffiliateTable>
                                       )}
                                     </div>
                                   )}
@@ -2750,7 +3070,7 @@ export default function AffiliateDashboardPage() {
                           </Fragment>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
@@ -2766,7 +3086,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex items-center gap-2 mb-3">
                   <select
                     value={adjustmentsKind}
-                    onChange={(e) => setAdjustmentsKind(e.target.value)}
+                    onChange={(e) => {reads.current.invalidate('adjustments');setAdjustments([]);setAdjustmentsLoading(true);setAdjustmentsKind(e.target.value);}}
                     className="bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white focus:border-line-orange-500 focus:outline-none"
                     aria-label={t('affiliateDashboard.adjustments.filterAll')}
                   >
@@ -2778,11 +3098,11 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {adjustmentsLoading ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.loading')}</p>
-                ) : adjustments.length === 0 ? (
+                ) : loadErrors.adjustments ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadAdjustments(selectedProgram.id,adjustmentsKind)} />) : adjustments.length === 0 ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.adjustments.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.adjustments.dateLabel')}</th>
@@ -2808,7 +3128,7 @@ export default function AffiliateDashboardPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
@@ -2823,11 +3143,11 @@ export default function AffiliateDashboardPage() {
               >
                 {disputesLoading ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.loading')}</p>
-                ) : disputes.length === 0 ? (
+                ) : loadErrors.disputes ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadDisputes(selectedProgram.id)} />) : disputes.length === 0 ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.disputes.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.statements.table.period')}</th>
@@ -2854,11 +3174,13 @@ export default function AffiliateDashboardPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
 
+              </section>
+              <section className="affiliate-section" hidden={view !== 'fulfillment'} aria-label={t('affiliateDashboard.workspace.fulfillment')}>
               {/* ── Supplier orders (Slice 6e, D-833/D-835) ─────────────── */}
               <Card>
                 <CardHeader icon={IcoPackage} title={t('affiliateDashboard.supplierOrders.title')}
@@ -2867,7 +3189,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex items-center gap-2 mb-3">
                   <select
                     value={supplierOrdersStatus}
-                    onChange={(e) => setSupplierOrdersStatus(e.target.value)}
+                    onChange={(e) => {reads.current.invalidate('supplierOrders');reads.current.invalidate('supplierOrderDetail');setSupplierOrders([]);setSupplierOrdersLoading(true);setExpandedSupplierOrderId(null);setSupplierOrderDetail(null);setSupplierOrdersStatus(e.target.value);}}
                     className="bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white focus:border-line-orange-500 focus:outline-none"
                     aria-label={t('affiliateDashboard.supplierOrders.filterAll')}
                   >
@@ -2889,7 +3211,7 @@ export default function AffiliateDashboardPage() {
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.supplierOrders.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.order')}</th>
@@ -2910,7 +3232,7 @@ export default function AffiliateDashboardPage() {
                               <td className="py-2.5 pe-4 text-fg-gray">{o.created_at?.slice(0, 10)}</td>
                               <td className="py-2.5 pe-4 text-fg-gray">{o.item_count}</td>
                               <td className="py-2.5 pe-4 text-fg-gray">{o.total_quantity}</td>
-                              <td className="py-2.5 pe-4 font-semibold text-fg-white">{fmt$(o.program_total_cents)}</td>
+                              <td className="py-2.5 pe-4 font-semibold text-fg-white">{fmtProduct(o.program_total_cents,o.currency_code || o.currency)}</td>
                               <td className="py-2.5 pe-4">
                                 <Badge text={o.status} color={o.status === 'completed' ? 'green' : o.status === 'processing' ? 'blue' : 'yellow'} />
                                 {o.has_open_escalation && (
@@ -2947,7 +3269,7 @@ export default function AffiliateDashboardPage() {
                                     <div className="bg-surf-gray-800/60 rounded-xl p-4 space-y-3">
                                       <p className="text-xs font-semibold text-fg-white">{t('affiliateDashboard.supplierOrders.detailTitle')}</p>
                                       <div className="overflow-x-auto">
-                                        <table className="w-full text-xs">
+                                        <AffiliateTable className="w-full text-xs">
                                           <thead>
                                             <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                                               <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierOrders.table.product')}</th>
@@ -2963,12 +3285,12 @@ export default function AffiliateDashboardPage() {
                                                 <td className="py-2 pe-4 text-fg-gray">{line.product_name}</td>
                                                 <td className="py-2 pe-4 text-fg-gray">{line.quantity}</td>
                                                 <td className="py-2 pe-4 text-fg-gray">{t('affiliateDashboard.supplierOrders.fulfilledLine', { fulfilled: line.fulfilled_quantity ?? 0, quantity: line.quantity })}</td>
-                                                <td className="py-2 pe-4 text-fg-gray">{fmt$(line.unit_price_cents)}</td>
-                                                <td className="py-2 font-semibold text-fg-white">{fmt$(line.total_price_cents)}</td>
+                                                <td className="py-2 pe-4 text-fg-gray">{fmtProduct(line.unit_price_cents,line.currency_code || supplierOrderDetail?.order?.currency_code)}</td>
+                                                <td className="py-2 font-semibold text-fg-white">{fmtProduct(line.total_price_cents,line.currency_code || supplierOrderDetail?.order?.currency_code)}</td>
                                               </tr>
                                             ))}
                                           </tbody>
-                                        </table>
+                                        </AffiliateTable>
                                       </div>
                                       {/* ── Fulfillment (Slice 6f, D-840) ── */}
                                       {supplierOrderDetail.decision?.decision === 'accepted' && (
@@ -3006,7 +3328,7 @@ export default function AffiliateDashboardPage() {
                                       )}
                                       <div className="grid grid-cols-2 gap-2 text-xs text-fg-gray">
                                         <span>{t('affiliateDashboard.supplierOrders.table.total')}</span>
-                                        <span className="text-end font-semibold text-fg-white">{fmt$(supplierOrderDetail.order.program_total_cents)}</span>
+                                        <span className="text-end font-semibold text-fg-white">{fmtProduct(supplierOrderDetail.order.program_total_cents,supplierOrderDetail.order.currency_code)}</span>
                                         <span>{t('affiliateDashboard.supplierOrders.age')}</span>
                                         <span className="text-end">{t('affiliateDashboard.supplierOrders.ageDays', { days: supplierOrderDetail.order.age_days ?? 0 })}</span>
                                         {supplierOrderDetail.order.fulfillment_method === 'pickup' && (
@@ -3030,7 +3352,7 @@ export default function AffiliateDashboardPage() {
                                       </div>
                                       {supplierOrderDetail.commissions.length > 0 && (
                                         <p className="text-[11px] text-fg-gray-muted">
-                                          {t('affiliateDashboard.supplierOrders.commissionNote', { count: supplierOrderDetail.commissions.length, cents: fmt$(supplierOrderDetail.commissions.reduce((sum, c) => sum + (c.commission_cents || 0), 0)) })}
+                                          {t('affiliateDashboard.supplierOrders.commissionNote', { count: supplierOrderDetail.commissions.length, cents: fmt$(affiliateSum(supplierOrderDetail.commissions.map(c=>c.commission_cents))) })}
                                         </p>
                                       )}
                                       {/* ── Accept / decline (Slice 6e, D-834) ── */}
@@ -3216,7 +3538,7 @@ export default function AffiliateDashboardPage() {
                           </Fragment>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
@@ -3229,7 +3551,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex items-center gap-2 mb-3">
                   <select
                     value={supplierReturnsStatus}
-                    onChange={(e) => setSupplierReturnsStatus(e.target.value)}
+                    onChange={(e) => {reads.current.invalidate('supplierReturns');reads.current.invalidate('supplierReturnDetail');setSupplierReturns([]);setSupplierReturnsLoading(true);setExpandedSupplierReturnId(null);setSupplierReturnDetail(null);setSupplierReturnsStatus(e.target.value);}}
                     className="bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white focus:border-line-orange-500 focus:outline-none"
                     aria-label={t('affiliateDashboard.supplierReturns.filterAll')}
                   >
@@ -3241,11 +3563,11 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {supplierReturnsLoading ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.loading')}</p>
-                ) : supplierReturns.length === 0 ? (
+                ) : loadErrors.supplierReturns ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadSupplierReturns(selectedProgram.id,supplierReturnsStatus)} />) : supplierReturns.length === 0 ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.supplierReturns.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.table.return')}</th>
@@ -3280,7 +3602,7 @@ export default function AffiliateDashboardPage() {
                                 <td colSpan={7} className="py-3">
                                   {supplierReturnDetailLoading ? (
                                     <p className="text-fg-gray text-xs">{t('affiliateDashboard.loading')}</p>
-                                  ) : !supplierReturnDetail ? (
+                                  ) : loadErrors.supplierReturnDetail ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadSupplierReturnDetail(selectedProgram.id,expandedSupplierReturnId)} />) : !supplierReturnDetail ? (
                                     <p className="text-fg-gray text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
                                   ) : (
                                     <div className="bg-surf-gray-800/60 rounded-xl p-4 space-y-3">
@@ -3296,7 +3618,7 @@ export default function AffiliateDashboardPage() {
                                       </div>
                                       {(supplierReturnDetail.lines || []).length > 0 && (
                                         <div className="overflow-x-auto">
-                                          <table className="w-full text-xs">
+                                          <AffiliateTable className="w-full text-xs">
                                             <thead>
                                               <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                                                 <th className="text-start py-2 pe-4">{t('affiliateDashboard.supplierReturns.lines.product')}</th>
@@ -3313,7 +3635,7 @@ export default function AffiliateDashboardPage() {
                                                 </tr>
                                               ))}
                                             </tbody>
-                                          </table>
+                                          </AffiliateTable>
                                         </div>
                                       )}
                                       {(supplierReturnDetail.return.supplier_note || supplierReturnDetail.return.admin_note) && (
@@ -3418,7 +3740,7 @@ export default function AffiliateDashboardPage() {
                                             <>
                                               <input
                                                 value={(replacementDraft[supplierReturnDetail.return.id] || {}).search || ''}
-                                                onChange={(e) => { setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: e.target.value } })); searchReplacementProducts(supplierReturnDetail.return.id, e.target.value); }}
+                                                onChange={(e) => { setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: e.target.value } })); setReplacementPicked(p=>({...p,[supplierReturnDetail.return.id]:null})); searchReplacementProducts(supplierReturnDetail.return.id, e.target.value); }}
                                                 placeholder={t('affiliateDashboard.supplierReturns.replacement.searchProductsPlaceholder')}
                                                 className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                                               />
@@ -3426,7 +3748,7 @@ export default function AffiliateDashboardPage() {
                                                 <div className="space-y-1">
                                                   {(replacementResults[supplierReturnDetail.return.id] || []).map((p) => (
                                                     <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-fg-white' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'}`} data-track="ui.911eb77e84.52">
-                                                      {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                      {p.name}{p.price_cents != null ? ` — ${fmtProduct(p.price_cents,p.currency)}` : ''}
                                                     </button>
                                                   ))}
                                                 </div>
@@ -3491,11 +3813,13 @@ export default function AffiliateDashboardPage() {
                           </Fragment>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
 
+              </section>
+              <section className="affiliate-section" hidden={view !== 'catalog'} aria-label={t('affiliateDashboard.workspace.catalog')}>
               {/* ── Supplier kits (Slice 6g, D-860) ─────────────────────── */}
               <Card>
                 <CardHeader icon={IcoPackage} title={t('affiliateDashboard.kits.title')}
@@ -3569,11 +3893,11 @@ export default function AffiliateDashboardPage() {
                 </div>
                 {supplierKitsLoading ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.loading')}</p>
-                ) : supplierKits.length === 0 ? (
+                ) : loadErrors.supplierKits ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadSupplierKits(selectedProgram.id)} />) : supplierKits.length === 0 ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.kits.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.kit')}</th>
@@ -3602,7 +3926,7 @@ export default function AffiliateDashboardPage() {
                                     ? t('affiliateDashboard.kits.availabilityPartial', { available: k.availability.availableCount, total: k.availability.totalCount })
                                     : t('affiliateDashboard.kits.availabilityNone')}
                               </td>
-                              <td className="py-2.5 pe-4 font-semibold text-fg-white">{fmt$(k.availability.estimatedTotalCents)}</td>
+                              <td className="py-2.5 pe-4 font-semibold text-fg-white">{kitEstimate(k.items,k.availability.estimatedTotalCents)}</td>
                               <td className="py-2.5 text-end">
                                 <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, k.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.39">
                                   {expandedKitId === String(k.id) ? t('affiliateDashboard.kits.hideDetail') : t('affiliateDashboard.kits.showDetail')}
@@ -3614,7 +3938,7 @@ export default function AffiliateDashboardPage() {
                                 <td colSpan={5} className="py-3">
                                   {kitDetailLoading ? (
                                     <p className="text-fg-gray text-xs">{t('affiliateDashboard.loading')}</p>
-                                  ) : !kitDetail ? (
+                                  ) : loadErrors.kitDetail ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadSupplierKitDetail(selectedProgram.id,expandedKitId)} />) : !kitDetail ? (
                                     <p className="text-fg-gray text-xs">{t('affiliateDashboard.errors.loadAffiliateData')}</p>
                                   ) : (
                                     <div className="bg-surf-gray-800/60 rounded-xl p-4 space-y-3">
@@ -3708,7 +4032,7 @@ export default function AffiliateDashboardPage() {
                                         <p className="text-xs text-fg-gray-muted">{t('affiliateDashboard.kits.noItems')}</p>
                                       ) : (
                                         <div className="overflow-x-auto">
-                                          <table className="w-full text-xs">
+                                          <AffiliateTable className="w-full text-xs">
                                             <thead>
                                               <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                                                 <th className="text-start py-2 pe-4">{t('affiliateDashboard.kits.table.product')}</th>
@@ -3732,8 +4056,8 @@ export default function AffiliateDashboardPage() {
                                                   </td>
                                                   <td className="py-2 pe-4 text-fg-gray">{line.quantity}</td>
                                                   {/* G15-B15: the unit price is the effective price the line total is derived from (substitute only when it effectively stands in, pause and stock included), never the substitute's live flag alone. */}
-                                                  <td className="py-2 pe-4 text-fg-gray">{line.effectiveUnitPriceCents == null ? '—' : fmt$(line.effectiveUnitPriceCents)}</td>
-                                                  <td className="py-2 pe-4 font-semibold text-fg-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
+                                                  <td className="py-2 pe-4 text-fg-gray">{line.effectiveUnitPriceCents == null ? '—' : fmtProduct(line.effectiveUnitPriceCents,line.effectiveCurrency)}</td>
+                                                  <td className="py-2 pe-4 font-semibold text-fg-white">{line.effectiveLineTotalCents == null ? '—' : fmtProduct(line.effectiveLineTotalCents,line.effectiveCurrency)}</td>
                                                   <td className="py-2 text-fg-gray">
                                                     {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}
                                                     {line.paused
@@ -3745,13 +4069,13 @@ export default function AffiliateDashboardPage() {
                                                 </tr>
                                               ))}
                                             </tbody>
-                                          </table>
+                                          </AffiliateTable>
                                         </div>
                                       )}
                                       {/* ── Inventory (Slice 6g, D-863) ── */}
                                       {kitInventoryLoading ? (
                                         <p className="text-fg-gray text-xs">{t('affiliateDashboard.loading')}</p>
-                                      ) : kitInventory ? (
+                                      ) : loadErrors.kitInventory ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadSupplierKitInventory(selectedProgram.id,expandedKitId)} />) : kitInventory ? (
                                         <div className="space-y-2">
                                           <p className="text-xs font-semibold text-fg-white">{t('affiliateDashboard.kits.inventory.title')}</p>
                                           <p className="text-xs text-fg-gray">
@@ -3762,7 +4086,7 @@ export default function AffiliateDashboardPage() {
                                               total: kitInventory.summary.totalLines,
                                             })}
                                             {' — '}
-                                            {fmt$(kitInventory.summary.estimatedTotalCents)}
+                                            {kitEstimate(kitDetail?.items,kitInventory.summary.estimatedTotalCents)}
                                           </p>
                                           {kitInventory.lines.length === 0 ? (
                                             <p className="text-xs text-fg-gray-muted">{t('affiliateDashboard.kits.noItems')}</p>
@@ -3775,7 +4099,7 @@ export default function AffiliateDashboardPage() {
                                                     {invLine.stockState === 'substituted' && invLine.substitution ? ` → ${invLine.substitution.name || t('affiliateDashboard.kits.unknownProduct')}` : ''}
                                                   </span>
                                                   <span className="flex items-center gap-2 shrink-0">
-                                                    <span className="font-semibold text-fg-white">{invLine.effectiveLineTotalCents == null ? '—' : fmt$(invLine.effectiveLineTotalCents)}</span>
+                                                    <span className="font-semibold text-fg-white">{invLine.effectiveLineTotalCents == null ? '—' : fmtProduct(invLine.effectiveLineTotalCents,kitDetail?.items?.find(item=>String(item.id)===String(invLine.itemId))?.effectiveCurrency)}</span>
                                                     <Badge text={t(`affiliateDashboard.kits.inventory.stockStates.${invLine.stockState}`)} color={{ available: 'green', substituted: 'blue', unavailable: 'red', missing: 'gray', paused: 'yellow', out_of_stock: 'red' }[invLine.stockState] || 'gray'} />
                                                   </span>
                                                 </div>
@@ -3792,7 +4116,7 @@ export default function AffiliateDashboardPage() {
                                           <div className="flex flex-col sm:flex-row gap-2">
                                             <input
                                               value={kitItemSearch[kitDetail.id] || ''}
-                                              onChange={(e) => { setKitItemSearch((s) => ({ ...s, [kitDetail.id]: e.target.value })); searchKitProducts(kitDetail.id, e.target.value); }}
+                                              onChange={(e) => { setKitItemSearch((s) => ({ ...s, [kitDetail.id]: e.target.value })); setKitItemPicked(p=>({...p,[kitDetail.id]:null})); searchKitProducts(kitDetail.id, e.target.value); }}
                                               placeholder={t('affiliateDashboard.kits.searchProductsPlaceholder')}
                                               className="flex-1 bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                                             />
@@ -3813,7 +4137,7 @@ export default function AffiliateDashboardPage() {
                                             <div className="space-y-1">
                                               {(kitItemResults[kitDetail.id] || []).map((p) => (
                                                 <button key={p.id} onClick={() => { setKitItemPicked((prev) => ({ ...prev, [kitDetail.id]: p })); setKitItemSearch((s) => ({ ...s, [kitDetail.id]: p.name })); setKitItemResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitItemPicked[kitDetail.id]?.id === p.id ? 'bg-orange-500/20 text-fg-white' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'}`} data-track="ui.911eb77e84.43">
-                                                  {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                  {p.name}{p.price_cents != null ? ` — ${fmtProduct(p.price_cents,p.currency)}` : ''}
                                                 </button>
                                               ))}
                                             </div>
@@ -3835,7 +4159,7 @@ export default function AffiliateDashboardPage() {
                                                     <span className="font-semibold text-fg-white">{line.name || t('affiliateDashboard.kits.unknownProduct')}</span>
                                                     {' → '}
                                                     <span className="font-semibold text-fg-white">{line.substitution.name || t('affiliateDashboard.kits.unknownProduct')}</span>
-                                                    {line.substitution.unitPriceCents != null ? ` — ${fmt$(line.substitution.unitPriceCents)} × ${line.substitution.quantity}` : ''}
+                                                    {line.substitution.unitPriceCents != null ? ` — ${fmtProduct(line.substitution.unitPriceCents,line.substitution.currency)} × ${line.substitution.quantity}` : ''}
                                                   </p>
                                                   <p className="text-fg-gray-muted">{line.substitution.reason}</p>
                                                   {kitDetail.status === 'active' && (
@@ -3852,7 +4176,7 @@ export default function AffiliateDashboardPage() {
                                                   <div className="flex flex-col sm:flex-row gap-2">
                                                     <input
                                                       value={kitSubSearch[line.id] || ''}
-                                                      onChange={(e) => { setKitSubSearch((s) => ({ ...s, [line.id]: e.target.value })); searchKitSubProducts(line.id, e.target.value); }}
+                                                      onChange={(e) => { setKitSubSearch((s) => ({ ...s, [line.id]: e.target.value })); setKitSubPicked(p=>({...p,[line.id]:null})); searchKitSubProducts(line.id, e.target.value); }}
                                                       placeholder={t('affiliateDashboard.kits.searchProductsPlaceholder')}
                                                       className="flex-1 bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-xs text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
                                                     />
@@ -3871,7 +4195,7 @@ export default function AffiliateDashboardPage() {
                                                     <div className="space-y-1">
                                                       {(kitSubResults[line.id] || []).map((p) => (
                                                         <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-fg-white' : 'bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700'}`} data-track="ui.911eb77e84.45">
-                                                          {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
+                                                          {p.name}{p.price_cents != null ? ` — ${fmtProduct(p.price_cents,p.currency)}` : ''}
                                                         </button>
                                                       ))}
                                                     </div>
@@ -3925,7 +4249,7 @@ export default function AffiliateDashboardPage() {
                           </Fragment>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                   </div>
                 )}
               </Card>
@@ -3937,7 +4261,7 @@ export default function AffiliateDashboardPage() {
                 />
                 {catalogQualityLoading ? (
                   <p className="text-fg-gray text-xs">{t('affiliateDashboard.loading')}</p>
-                ) : catalogQuality ? (
+                ) : loadErrors.catalogQuality ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadCatalogQuality(selectedProgram.id)} />) : catalogQuality ? (
                   <div className="space-y-2 mb-4">
                     <p className="text-xs font-semibold text-fg-white">{t('affiliateDashboard.catalog.quality.title')}</p>
                     <p className="text-xs text-fg-gray">
@@ -3976,11 +4300,11 @@ export default function AffiliateDashboardPage() {
                 ) : null}
                 {catalogLoading ? (
                   <p className="text-fg-gray text-xs">{t('affiliateDashboard.loading')}</p>
-                ) : catalogItems.length === 0 ? (
+                ) : loadErrors.catalog ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadCatalogItems(selectedProgram.id)} />) : catalogItems.length === 0 ? (
                   <p className="text-fg-gray text-xs py-4">{t('affiliateDashboard.catalog.empty')}</p>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
+                    <AffiliateTable className="w-full text-xs">
                       <thead>
                         <tr className="text-fg-gray uppercase tracking-wide text-[10px]">
                           <th className="text-start py-2 pe-4">{t('affiliateDashboard.catalog.table.item')}</th>
@@ -3998,7 +4322,7 @@ export default function AffiliateDashboardPage() {
                                 {item.name}
                               </button>
                             </td>
-                            <td className="py-2.5 pe-4 text-fg-gray">{item.unitPriceCents == null ? '—' : fmt$(item.unitPriceCents)}</td>
+                            <td className="py-2.5 pe-4 text-fg-gray">{item.unitPriceCents == null ? '—' : fmtProduct(item.unitPriceCents,item.currency)}</td>
                             <td className="py-2.5 pe-4 text-fg-gray">{item.program.stockQuantity == null ? '—' : item.program.stockQuantity}</td>
                             <td className="py-2.5 pe-4 text-fg-gray">{item.program.leadTimeDays == null ? '—' : t('affiliateDashboard.catalog.leadTimeDays', { count: item.program.leadTimeDays })}</td>
                             <td className="py-2.5 text-fg-gray">
@@ -4011,22 +4335,22 @@ export default function AffiliateDashboardPage() {
                           </tr>
                         ))}
                       </tbody>
-                    </table>
+                    </AffiliateTable>
                     <p className="text-[11px] text-fg-gray-muted mt-2">{t('affiliateDashboard.catalog.total', { total: catalogTotal })}</p>
                   </div>
                 )}
                 {catalogProfileLoading ? (
                   <p className="text-fg-gray text-xs mt-3">{t('affiliateDashboard.loading')}</p>
-                ) : selectedCatalogItem ? (
+                ) : loadErrors.catalogProfile ? (<LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>loadCatalogProfile(selectedProgram.id,catalogProfileId)} />) : selectedCatalogItem ? (
                   <div className="bg-surf-gray-800/60 rounded-xl p-4 space-y-3 mt-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-fg-white">{selectedCatalogItem.name}</p>
-                      <button onClick={() => setSelectedCatalogItem(null)} className="text-xs text-fg-gray-muted hover:text-fg-gray" data-track="ui.911eb77e84.61">
+                      <button onClick={() => { reads.current.invalidate('catalogProfile');setCatalogProfileId(null);setSelectedCatalogItem(null); }} className="text-xs text-fg-gray-muted hover:text-fg-gray" data-track="ui.911eb77e84.61">
                         {t('affiliateDashboard.catalog.close')}
                       </button>
                     </div>
                     <p className="text-xs text-fg-gray">
-                      {selectedCatalogItem.unitPriceCents == null ? '—' : fmt$(selectedCatalogItem.unitPriceCents)}
+                      {selectedCatalogItem.unitPriceCents == null ? '—' : fmtProduct(selectedCatalogItem.unitPriceCents,selectedCatalogItem.currency)}
                       {' — '}
                       {selectedCatalogItem.effectiveAvailable ? t('affiliateDashboard.kits.available') : t('affiliateDashboard.kits.unavailable')}
                       {selectedCatalogItem.marketplaceQuantityAvailable != null ? ` — ${t('affiliateDashboard.catalog.marketplaceStock', { count: selectedCatalogItem.marketplaceQuantityAvailable })}` : ''}
@@ -4126,6 +4450,8 @@ export default function AffiliateDashboardPage() {
                 ) : null}
               </Card>
 
+              </section>
+              <section className="affiliate-section" hidden={view !== 'settings'} aria-label={t('affiliateDashboard.workspace.settings')}>
               {/* ── Partner offboarding (Slice 7b, 796-800, D-878..D-882) ──── */}
               {selectedProgram && (
                 <Card className="mb-4">
@@ -4187,7 +4513,7 @@ export default function AffiliateDashboardPage() {
                                   )}
                                   {check.type === 'unpaid_commissions' && check.count > 0 && (
                                     <span className="block text-[11px] text-fg-gray-muted mt-0.5">
-                                      {t('affiliateDashboard.offboarding.unpaidAmount', { amount: fmt$(check.cents || 0) })}
+                                      {t('affiliateDashboard.offboarding.unpaidAmount', { amount: fmt$(check.cents) })}
                                     </span>
                                   )}
                                 </span>
@@ -4250,20 +4576,21 @@ export default function AffiliateDashboardPage() {
                   ) : null}
                 </Card>
               )}
+              </section>
             </>
           )}
-
+          </fieldset>
         </main>
       </div>
 
       {/* ── Create program modal ──────────────────────────────────────── */}
-      <Modal open={showCreateModal} onClose={() => setCreate(false)} title={t('affiliateDashboard.create.title')}>
+      <Modal open={showCreateModal} busy={mutationBusy} onClose={() => setCreate(false)} title={t('affiliateDashboard.create.title')}>
         <div className="space-y-4">
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{t('affiliateDashboard.create.programTypeLabel')}</label>
             <select
               value={createForm.program_type}
-              onChange={(e) => setCreateForm((f) => ({ ...f, program_type: e.target.value }))}
+              onChange={(e) => { reads.current.invalidate('eligibility');setEligibility(null);setEligibilityLoading(true);setTermsAccepted(false);setCreateForm(f=>({...f,program_type:e.target.value})); }} disabled={mutationBusy}
               className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none"
             >
               <option value="custom">{t('affiliateDashboard.create.programTypes.custom')}</option>
@@ -4277,7 +4604,7 @@ export default function AffiliateDashboardPage() {
             <p className="text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1">{t('affiliateDashboard.create.commissionRateLabel')}</p>
             {eligibilityLoading ? (
               <p className="text-xs text-fg-gray">{t('affiliateDashboard.loading')}</p>
-            ) : eligibility?.rateConfigured ? (
+            ) : loadErrors.eligibility ? <LoadErrorState message={t('affiliateDashboard.errors.loadAffiliateData')} retryLabel={t('common.retry')} onRetry={()=>setEligibilityRetry(n=>n+1)} /> : eligibility?.rateConfigured ? (
               <p className="text-xs text-fg-gray">{t('affiliateDashboard.create.configuredRate', { rate: eligibility.commissionRate })}</p>
             ) : (
               <p className="text-xs text-fg-yellow-muted">{t('affiliateDashboard.create.rateNotConfigured')}</p>
@@ -4286,7 +4613,7 @@ export default function AffiliateDashboardPage() {
           <div>
             <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{t('affiliateDashboard.create.affiliateIdLabel')}</label>
             <input
-              value={createForm.affiliate_id || ''}
+              disabled={mutationBusy} value={createForm.affiliate_id || ''}
               onChange={(e) => setCreateForm((f) => ({ ...f, affiliate_id: e.target.value }))}
               placeholder={t('affiliateDashboard.create.affiliateIdPlaceholder')}
               className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none"
@@ -4300,7 +4627,7 @@ export default function AffiliateDashboardPage() {
             <label className="flex items-start gap-2 text-xs text-fg-gray cursor-pointer">
               <input
                 type="checkbox"
-                checked={termsAccepted}
+                checked={termsAccepted} disabled={mutationBusy}
                 onChange={(e) => setTermsAccepted(e.target.checked)}
                 className="mt-0.5 accent-orange-500" data-track="ui.911eb77e84.7"
               />
@@ -4332,14 +4659,20 @@ export default function AffiliateDashboardPage() {
             </div>
           )}
           <div className="flex gap-3 pt-2">
-            <Btn variant="secondary" onClick={() => setCreate(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>
-            <Btn onClick={handleCreate} disabled={creating} className="flex-1">{creating ? t('affiliateDashboard.create.creating') : t('affiliateDashboard.create.submit')}</Btn>
+            <Btn variant="secondary" onClick={() => setCreate(false)} disabled={mutationBusy} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>
+            <Btn onClick={handleCreate} disabled={creating || !termsAccepted || eligibilityLoading || eligibility?.program_type !== createForm.program_type || !eligibility?.rateConfigured || (projectionReady && !canCreateProgram)} className="flex-1">{creating ? t('affiliateDashboard.create.creating') : t('affiliateDashboard.create.submit')}</Btn>
           </div>
         </div>
       </Modal>
 
+      <Modal open={showTermsModal && !!selectedProgram} onClose={()=>setShowTerms(false)} busy={mutationBusy} title={t('affiliateDashboard.enrollment.termsTitle')}>
+        <p className="affiliate-muted">{t('affiliateDashboard.enrollment.termsSummary')}</p>
+        <p className="affiliate-muted">{t('affiliateDashboard.enrollment.termsVersion',{version:PARTNER_PROGRAM_TERMS_VERSION})}</p>
+        <div className="affiliate-actions"><Btn variant="secondary" disabled={mutationBusy} onClick={()=>setShowTerms(false)}>{t('affiliateDashboard.actions.cancel')}</Btn><Btn disabled={mutationBusy} onClick={()=>handleAcceptTerms(selectedProgram.id)}>{t('affiliateDashboard.readiness.acceptTerms')}</Btn></div>
+      </Modal>
+
       {/* ── Request payout modal ──────────────────────────────────────── */}
-      <Modal open={showPayoutModal} onClose={() => setPayout(false)} title={t('affiliateDashboard.payout.requestTitle')}>
+      <Modal open={showPayoutModal && !!selectedProgram} busy={mutationBusy} onClose={() => setPayout(false)} title={t('affiliateDashboard.payout.requestTitle')}>
         <div className="space-y-4">
           <p className="text-sm text-fg-gray-muted">
             {t('affiliateDashboard.payout.description')}
@@ -4357,7 +4690,7 @@ export default function AffiliateDashboardPage() {
               id="payout-month"
               type="month"
               value={payoutMonth}
-              disabled={payoutClaimAll}
+              disabled={payoutClaimAll || mutationBusy}
               onChange={(e) => setPayoutMonth(e.target.value)}
               className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white disabled:opacity-85"
             />
@@ -4365,20 +4698,21 @@ export default function AffiliateDashboardPage() {
           <label className="flex items-center gap-2 text-sm text-fg-gray cursor-pointer">
             <input
               type="checkbox"
-              checked={payoutClaimAll}
+              checked={payoutClaimAll} disabled={mutationBusy}
               onChange={(e) => setPayoutClaimAll(e.target.checked)}
               className="accent-yellow-400" data-track="ui.911eb77e84.72"
             />
             {t('affiliateDashboard.payout.claimAll')}
           </label>
+          {claimPeriodPreview && <p className="affiliate-muted">{t('affiliateDashboard.workspace.periodPreview',{from:claimPeriodPreview.periodStart.slice(0,10),to:claimPeriodPreview.periodEnd.slice(0,10)})}</p>}
           {/* G15-B13 (D-1930): claiming now forfeits the share of any
           fulfillment recorded after the claim, so the modal says so
           before the owner claims instead of after. */}
           <p className="text-xs text-fg-amber-muted bg-amber-500/10 border border-line-amber-500/65 rounded-lg px-3 py-2">{t('affiliateDashboard.payout.partialFulfillmentWarning')}</p>
           <p className="text-xs text-fg-gray">{t('affiliateDashboard.payout.note')}</p>
           <div className="flex gap-3 pt-2">
-            <Btn variant="secondary" onClick={() => setPayout(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>
-            <Btn onClick={handleRequestPayout} disabled={requestingPayout} className="flex-1">{requestingPayout ? t('affiliateDashboard.payout.calculating') : t('affiliateDashboard.actions.requestPayout')}</Btn>
+            <Btn variant="secondary" onClick={() => setPayout(false)} disabled={mutationBusy} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>
+            <Btn onClick={handleRequestPayout} disabled={requestingPayout || selectedProgram?.earningsUnavailable || !claimPeriodPreview} className="flex-1">{requestingPayout ? t('affiliateDashboard.payout.calculating') : t('affiliateDashboard.actions.requestPayout')}</Btn>
           </div>
         </div>
       </Modal>

@@ -13,12 +13,16 @@ import PageShell from '../../components/PageShell';
 import EmptyState from '../../components/EmptyState';
 import { SearchX } from 'lucide-react';
 import { listOpportunities } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, fundingProgress, opportunityStatusLabel } from '../../utils/invest';
-import { InvestError, InvestLoading, InvestNotice, formatInvestDate, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, fundingProgress, InvestError, InvestLoading, InvestNotice, formatInvestDate, investSecondaryButtonClassName } from './InvestShared';
 
 const SORTS = ['publication_date', 'closing_date'];
 
 export default function InvestDirectoryPage() {
+  return <InvestPageScope Content={InvestDirectoryPageContent} />;
+}
+function InvestDirectoryPageContent() {
+  const life = useInvestLifecycle();
   const { user } = useAuth();
   const { t } = useTranslation();
   const projection = useAccessProjection(user);
@@ -29,32 +33,34 @@ export default function InvestDirectoryPage() {
   const [error, setError] = useState(null);
 
   const load = useCallback(async (nextSort) => {
-    setLoading(true);
+    const token = life.readStart();
+    setLoading(true); setOpportunities(null);
     setError(null);
     try {
       const data = await listOpportunities(nextSort);
-      setOpportunities(Array.isArray(data?.opportunities) ? data.opportunities : []);
+      if (life.readCurrent(token)) setOpportunities(investList(data?.opportunities));
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.directory.error.loadFailed'));
+      if (life.readCurrent(token)) setError(e?.response?.data?.error || e.message || t('invest.directory.error.loadFailed'));
     } finally {
-      setLoading(false);
+      if (life.readCurrent(token)) setLoading(false);
     }
-  }, [t]);
+  }, [t, life]);
 
   useEffect(() => {
     if (access.investEnabled) load(sort);
-    else if (projection) setLoading(false);
-  }, [access.investEnabled, projection, sort, load]);
+    else if (!projectionPending(projection)) setLoading(false);
+    return () => life.invalidate();
+  }, [access.investEnabled, projection, sort, load, life]);
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-fg-white">{t('invest.directory.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.directory.intro')}</p>
 
-        {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {projectionPending(projection) ? <InvestLoading label={t('invest.common.loading')} /> : null}
 
-        {projection && !access.investEnabled ? (
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6">
             <InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice>
           </div>
@@ -79,7 +85,7 @@ export default function InvestDirectoryPage() {
               <select
                 id="invest-sort"
                 value={sort}
-                onChange={(event) => setSort(SORTS.includes(event.target.value) ? event.target.value : 'publication_date')}
+                onChange={(event) => { life.invalidate(); setLoading(true); setOpportunities(null); setSort(SORTS.includes(event.target.value) ? event.target.value : 'publication_date'); }}
                 className="rounded-lg border border-line-gray-600 bg-surf-gray-800 px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none"
               >
                 <option value="publication_date">{t('invest.directory.sort.publicationDate')}</option>
@@ -140,10 +146,10 @@ export default function InvestDirectoryPage() {
                       </dl>
                       <div className="mt-4">
                         <div className="h-2 w-full overflow-hidden rounded-full bg-surf-gray-800" aria-hidden="true">
-                          <div className="h-2 rounded-full bg-orange-500" style={{ width: `${progress.percent}%` }} />
+                          <div className="h-2 rounded-full bg-orange-500" style={{ width: progress.percent === null ? '0%' : `${progress.percent}%` }} />
                         </div>
                         <p className="mt-2 text-xs text-fg-gray-muted">
-                          {t('invest.directory.card.progress', { percent: progress.percent })}
+                          {t('invest.directory.card.progress', { percent: progress.percent ?? '—' })}
                         </p>
                         <p className="mt-1 text-xs text-fg-gray-muted">
                           {t('invest.directory.card.committed', {
@@ -156,7 +162,7 @@ export default function InvestDirectoryPage() {
                       <div className="mt-4">
                         <Link
                           to={`/invest/opportunities/${opportunity.id}`}
-                          className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover"
+                          className="invest-primary"
                         >
                           {t('invest.directory.card.view')}
                         </Link>
