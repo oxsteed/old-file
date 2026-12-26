@@ -57321,5 +57321,73 @@
       "helper": "Profilo assistente",
       "restaurant": "Profilo ristorante"
     }
+  },
+  "foodTrucks": {
+    "kicker": "Cibo su ruote",
+    "metaTitle": "Elenco dei food truck | OxSteed",
+    "metaDesc": "Trova food truck vicino a te e ordina da loro su OxSteed.",
+    "title": "Elenco dei food truck",
+    "lead": "Cucine mobili e street food, tutto in un unico posto. Ogni truck qui sotto è un ristorante registrato su OxSteed; dove gli ordini online sono attivi, puoi ordinare direttamente dalla sua pagina.",
+    "searchLabel": "Cerca food truck",
+    "searchPlaceholder": "Cerca per nome del truck o piatto...",
+    "searchButton": "Cerca",
+    "loading": "Ricerca dei food truck in corso...",
+    "loadingMore": "Caricamento...",
+    "loadMore": "Carica altri truck",
+    "errorTitle": "Non siamo riusciti a caricare i food truck",
+    "errorBody": "Qualcosa è andato storto durante il caricamento dell'elenco. Riprova.",
+    "errorRetry": "Riprova",
+    "loadMoreError": "Non è stato possibile caricare altri food truck. Riprova.",
+    "emptyTitle": "Nessun food truck ancora presente",
+    "emptyBody": "Al momento non ci sono food truck in elenco. Torna presto a controllare, oppure sfoglia tutti i ristoranti.",
+    "emptyBrowseFood": "Sfoglia tutti i ristoranti",
+    "resultsCount": "Food truck trovati: {{count}}",
+    "card": {
+      "verified": "Verificato",
+      "notAcceptingOrders": "Al momento non accetta ordini",
+      "viewMenu": "Vedi il menu"
+    },
+    "ownerTitle": "Gestisci un food truck?",
+    "ownerBody": "Registra il tuo truck su OxSteed così i vicini possono trovarlo, vedere il tuo menu e ordinare in anticipo.",
+    "ownerCta": "Registra il tuo truck",
+    "browseFood": "Sfoglia tutto il cibo"
+  },
+  "community": {
+    "kicker": "Vicini",
+    "metaTitle": "Bacheca della community | OxSteed",
+    "metaDesc": "Consigli, aiuto, offerte di lavoro e notizie locali su OxSteed.",
+    "title": "Bacheca della community",
+    "lead": "La Bacheca della community è il luogo dove i vicini aiutano i vicini: consigli, aiuto offerto, annunci di lavoro e notizie locali. La partecipazione avviene sulle superfici live di OxSteed, collegate qui sotto.",
+    "sections": {
+      "about": {
+        "title": "Cos'è la bacheca",
+        "body": "La Bacheca della community è lo spazio di quartiere condiviso di OxSteed. Raccoglie ciò che le persone del posto condividono: chi può aiutare, chi sta assumendo, cosa succede nelle vicinanze e quali attività locali consigliano i vicini. Non c'è una bacheca separata a cui iscriversi; la bacheca vive nelle cose che le persone già fanno qui."
+      },
+      "participate": {
+        "title": "Come partecipare",
+        "body": "Partecipi facendo le cose, non iscrivendoti a una lista. Pubblica un lavoro quando hai bisogno di aiuto, trova un aiutante quando c'è qualcosa da fare, oppure impara una competenza che puoi offrire a tua volta.",
+        "postJob": "Pubblica un lavoro",
+        "findHelp": "Trova aiuto",
+        "learn": "Impara una competenza"
+      },
+      "belongs": {
+        "title": "Cosa pubblicare qui",
+        "body": "I buoni post sulla bacheca aiutano un vicino a decidere o ad agire. Questi sono i tipi di cose che sono adatti:",
+        "item1": "Un consiglio per un'attività locale o un aiutante che hai utilizzato.",
+        "item2": "Aiuto che puoi offrire, o aiuto di cui hai bisogno, nel tuo quartiere.",
+        "item3": "Un lavoro o un incarico per cui stai assumendo, o che stai cercando.",
+        "item4": "Notizie su un evento, un'apertura o una chiusura locale."
+      },
+      "guidelines": {
+        "title": "Alcune regole di base",
+        "body": "La bacheca funziona quando tutti la trattano come il portico di un vicino:",
+        "item1": "Sii onesto su ciò che offri e su quanto fai pagare.",
+        "item2": "Niente spam, niente truffe e niente pubblicazione dei dati privati di altre persone.",
+        "item3": "Se qualcosa ti sembra sbagliato, segnalalo all'assistenza e noi controlleremo."
+      }
+    },
+    "findHelp": "Trova aiuto",
+    "postJob": "Pubblica un lavoro",
+    "learn": "Impara"
   }
 }
