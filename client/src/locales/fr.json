@@ -28095,7 +28095,9 @@
     "successTitle": "Demande reçue",
     "successMessage": "Votre demande est enregistrée pour examen. Le marketing est désactivé dans ce navigateur. Contactez privacy@oxsteed.com pour le suivi.",
     "errorRequired": "Veuillez saisir votre adresse e-mail.",
-    "errorFailed": "Nous n’avons pas pu envoyer votre demande. Veuillez réessayer plus tard."
+    "errorFailed": "Nous n’avons pas pu envoyer votre demande. Veuillez réessayer plus tard.",
+    "localOptOutApplied": "Le marketing est désactivé dans ce navigateur.",
+    "accountOptOutApplied": "Le refus de vente ou de partage associé à votre compte a également été enregistré."
   },
   "cookiePolicyPage": {
     "title": "Politique de cookies",

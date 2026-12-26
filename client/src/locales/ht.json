@@ -28095,7 +28095,9 @@
     "successTitle": "Demann resevwa",
     "successMessage": "Demann ou anrejistre pou egzamen. Maketing dezaktive nan navigatè sa a. Kontakte privacy@oxsteed.com pou swivi.",
     "errorRequired": "Tanpri antre adrès imèl ou.",
-    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita."
+    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita.",
+    "localOptOutApplied": "Maketing dezaktive nan navigatè sa a.",
+    "accountOptOutApplied": "Yo anrejistre tou refi vant oswa pataj done pou kont ou."
   },
   "cookiePolicyPage": {
     "title": "Politik sou Cookies",

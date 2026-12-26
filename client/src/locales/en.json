@@ -28095,7 +28095,9 @@
     "successTitle": "Request received",
     "successMessage": "Your request was recorded for review. Marketing is disabled in this browser. Contact privacy@oxsteed.com for follow-up.",
     "errorRequired": "Please enter your email address.",
-    "errorFailed": "We could not submit your request. Please try again later."
+    "errorFailed": "We could not submit your request. Please try again later.",
+    "localOptOutApplied": "Marketing is disabled in this browser.",
+    "accountOptOutApplied": "Your account's sale/sharing opt-out was also recorded."
   },
   "cookiePolicyPage": {
     "title": "Cookie Policy",

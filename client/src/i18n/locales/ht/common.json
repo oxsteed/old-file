@@ -3388,7 +3388,9 @@
     "successTitle": "Demann resevwa",
     "successMessage": "Demann ou anrejistre pou egzamen. Maketing dezaktive nan navigatè sa a. Kontakte privacy@oxsteed.com pou swivi.",
     "errorRequired": "Tanpri antre adrès imèl ou.",
-    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita."
+    "errorFailed": "Nou pa t kapab voye demann ou. Tanpri eseye ankò pita.",
+    "localOptOutApplied": "Maketing dezaktive nan navigatè sa a.",
+    "accountOptOutApplied": "Yo anrejistre tou refi vant oswa pataj done pou kont ou."
   },
   "accessibilityPage": {
     "title": "Deklarasyon sou aksesibilite",
@@ -3430,6 +3432,15 @@
     "bannerText": "Nou itilize cookie pou amelyore eksperyans ou sou OxSteed. Cookie esansyèl yo obligatwa pou platfòm nan fonksyone. Ou ka pèsonalize preferans ou oswa aksepte tout cookie yo.",
     "cookiePolicy": "Politik Cookie",
     "gpc": "Global Privacy Control aktive. Maketing rete dezaktive."
+  },
+  "legalPage": {
+    "home": "Akèy",
+    "effectiveDate": "Dat efektif: {{date}}",
+    "goBack": "← Retounen",
+    "backToTop": "↑ Tounen anlè",
+    "goBackAria": "Retounen nan paj anvan an",
+    "backToTopAria": "Ale nan tèt paj la",
+    "sectionsAria": "Seksyon {{title}}"
   },
   "termsPage": {
     "title": "Kondisyon Sèvis",

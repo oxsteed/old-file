@@ -3388,7 +3388,9 @@
     "successTitle": "Request received",
     "successMessage": "Your request was recorded for review. Marketing is disabled in this browser. Contact privacy@oxsteed.com for follow-up.",
     "errorRequired": "Please enter your email address.",
-    "errorFailed": "We could not submit your request. Please try again later."
+    "errorFailed": "We could not submit your request. Please try again later.",
+    "localOptOutApplied": "Marketing is disabled in this browser.",
+    "accountOptOutApplied": "Your account's sale/sharing opt-out was also recorded."
   },
   "accessibilityPage": {
     "title": "Accessibility Statement",
@@ -3430,6 +3432,15 @@
     "bannerText": "We use cookies to improve your experience on OxSteed. Essential cookies are required for the platform to work. You can customize your preferences or accept all cookies.",
     "cookiePolicy": "Cookie Policy",
     "gpc": "Global Privacy Control is on. Marketing stays off."
+  },
+  "legalPage": {
+    "home": "Home",
+    "effectiveDate": "Last updated: {{date}}",
+    "sectionsAria": "Sections in {{title}}",
+    "goBack": "Go Back",
+    "goBackAria": "Go back to previous page",
+    "backToTop": "Back to top",
+    "backToTopAria": "Return to top of page"
   },
   "termsPage": {
     "title": "Terms of Service",

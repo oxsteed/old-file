@@ -3388,7 +3388,9 @@
     "successTitle": "Solicitud recibida",
     "successMessage": "Su solicitud se registró para revisión. El marketing está desactivado en este navegador. Contacte privacy@oxsteed.com para seguimiento.",
     "errorRequired": "Ingresa tu correo electrónico.",
-    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde."
+    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde.",
+    "localOptOutApplied": "El marketing está desactivado en este navegador.",
+    "accountOptOutApplied": "También se registró la exclusión de venta o intercambio de datos de tu cuenta."
   },
   "accessibilityPage": {
     "title": "Declaración de accesibilidad",
@@ -3430,6 +3432,15 @@
     "bannerText": "Usamos cookies para mejorar tu experiencia en OxSteed. Las cookies esenciales son necesarias para el funcionamiento de la plataforma. Puedes personalizar tus preferencias o aceptar todas las cookies.",
     "cookiePolicy": "Política de Cookies",
     "gpc": "Global Privacy Control está activado. Marketing permanece desactivado."
+  },
+  "legalPage": {
+    "home": "Inicio",
+    "effectiveDate": "Última actualización: {{date}}",
+    "sectionsAria": "Secciones de {{title}}",
+    "goBack": "Volver",
+    "goBackAria": "Volver a la página anterior",
+    "backToTop": "Volver arriba",
+    "backToTopAria": "Regresar al inicio de la página"
   },
   "termsPage": {
     "title": "Condiciones del servicio",

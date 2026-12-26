@@ -15732,12 +15732,12 @@
   },
   "legalPage": {
     "home": "الرئيسية",
-    "effectiveDate": "Effective Date: {{date}}",
-    "goBack": "← Go Back",
-    "backToTop": "↑ Back to Top",
+    "effectiveDate": "تاريخ السريان: {{date}}",
+    "goBack": "رجوع",
+    "backToTop": "العودة إلى الأعلى",
     "goBackAria": "العودة إلى الصفحة السابقة",
-    "backToTopAria": "Scroll to top of page",
-    "sectionsAria": "{{title}} sections"
+    "backToTopAria": "الانتقال إلى أعلى الصفحة",
+    "sectionsAria": "أقسام {{title}}"
   },
   "payments": {
     "pending": "قيد الانتظار",
@@ -28106,7 +28106,9 @@
     "successTitle": "تم استلام الطلب",
     "successMessage": "سُجل طلبك للمراجعة وعُطل التسويق في هذا المتصفح. تواصل مع privacy@oxsteed.com للمتابعة.",
     "errorRequired": "يرجى إدخال عنوان بريدك الإلكتروني.",
-    "errorFailed": "تعذر إرسال طلبك. يرجى المحاولة مرة أخرى لاحقًا."
+    "errorFailed": "تعذر إرسال طلبك. يرجى المحاولة مرة أخرى لاحقًا.",
+    "localOptOutApplied": "تم تعطيل التسويق في هذا المتصفح.",
+    "accountOptOutApplied": "تم أيضًا تسجيل طلب إلغاء بيع البيانات أو مشاركتها لحسابك."
   },
   "cookiePolicyPage": {
     "title": "سياسة ملفات تعريف الارتباط",
