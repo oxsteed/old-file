@@ -24247,7 +24247,9 @@
       "title": "Ainda não há franquia ativa",
       "description": "Sua central de comando do território de franquia é desbloqueada quando sua candidatura for aprovada e sua loja for ativada.",
       "viewApplication": "Ver candidatura",
-      "applyNow": "Candidate-se agora"
+      "applyNow": "Candidate-se agora",
+      "offeredDescription": "Seu território está aguardando você aceitar a atribuição. Assim que aceitar, seu centro de comando será desbloqueado.",
+      "reviewOffer": "Revisar sua oferta"
     },
     "header": {
       "territoryFallback": "Seu território",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "Contrato",
-      "trainingLabel": "Treinamento"
+      "trainingLabel": "Treinamento",
+      "agreementValues": {
+        "draft": "Rascunho",
+        "sent": "Enviado",
+        "signed": "Assinado",
+        "waived": "Dispensado"
+      }
     },
     "kpis": {
       "helpers": "Prestadores no território",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} verificados",
       "jobsActive": "{{count}} ativos",
       "completedJobs": "{{count}} concluídos",
-      "revenueTotal": "Total: {{amount}}"
+      "revenueTotal": "Total: {{amount}}",
+      "completedJobs30d": "{{count}} concluídos em 30 dias",
+      "dataUnavailable": "Dados indisponíveis"
     },
     "compliance": {
       "title": "Prontidão de conformidade",
@@ -24314,6 +24324,34 @@
         "available": "Disponível"
       },
       "showingTop": "Mostrando os 20 principais de {{count}}"
+    },
+    "currency": {
+      "label": "Moeda da receita"
+    },
+    "royalties": {
+      "title": "Royalties e taxas",
+      "royalty30d": "Royalties acumulados (30d)",
+      "royaltyTotal": "Total acumulado: {{amount}}",
+      "marketingFee30d": "Taxa de marketing acumulada (30d)",
+      "marketingFeeTotal": "Total acumulado: {{amount}}",
+      "terms": "Royalties {{royaltyRate}}% · Taxa de marketing {{marketingRate}}% · {{currency}}",
+      "noTerms": "Ainda não há termos de royalties registrados para este território.",
+      "unavailable": "Os dados de royalties estão indisponíveis no momento."
+    },
+    "locations": {
+      "title": "Desempenho por local",
+      "location": "Local",
+      "jobsPosted": "Trabalhos publicados (30d)",
+      "completed": "Concluídos (30d)",
+      "active": "Ativo",
+      "completion": "Conclusão",
+      "noLocations": "Nenhum local ainda.",
+      "unavailable": "Os dados de locais estão indisponíveis no momento.",
+      "jobsUnavailable": "Os números de trabalhos estão indisponíveis no momento."
+    },
+    "territory": {
+      "label": "Território",
+      "newest": "Mais recente"
     }
   },
   "professionalIntakePage": {
@@ -57068,5 +57106,36 @@
     "subheading": "Devoluções solicitadas por clientes em pedidos do marketplace",
     "subheadingMerchant": "Devoluções solicitadas por clientes em pedidos dos seus carrinhos",
     "viewOrder": "Ver pedido"
+  },
+  "displayFleet": {
+    "title": "Telas",
+    "intro": "Pareie as telas de parede deste restaurante. Na TV, abra a página do painel de fila, do totem ou da cozinha, toque no botão de pareamento para exibir o código e insira o código abaixo.",
+    "codeLabel": "Código de pareamento",
+    "codePlaceholder": "Código de 6 caracteres",
+    "nameLabel": "Nome da tela",
+    "namePlaceholder": "TV do salão",
+    "pairButton": "Parear tela",
+    "pairing": "Pareando…",
+    "pairedOk": "Tela pareada.",
+    "unpairedOk": "Tela despareada.",
+    "refreshSent": "Atualização solicitada. A tela será recarregada em instantes.",
+    "loadError": "Não foi possível carregar as telas.",
+    "pairError": "Não foi possível parear esta tela. Verifique o código e tente novamente.",
+    "refreshError": "Não foi possível solicitar a atualização.",
+    "unpairError": "Não foi possível desparear esta tela.",
+    "unpairConfirm": "Desparear esta tela? Ela deixará de enviar dados ao painel.",
+    "refreshButton": "Atualizar",
+    "unpairButton": "Desparear",
+    "online": "Online",
+    "offline": "Offline",
+    "lastSeen": "Visto por último",
+    "neverSeen": "Nunca conectado",
+    "noDisplays": "Nenhuma tela pareada ainda. Use o código exibido na tela da TV para parear sua primeira tela.",
+    "justNow": "agora mesmo",
+    "minutesAgo": "há {count} min",
+    "roleLabel": "Função da tela",
+    "roleKiosk": "Totem do cliente",
+    "roleKitchen": "Tela da cozinha",
+    "roleQueueBoard": "Painel de fila"
   }
 }

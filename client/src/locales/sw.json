@@ -24108,7 +24108,9 @@
       "title": "Hakuna franchise hai bado",
       "description": "Kituo cha amri cha eneo lako la franchise kitafunguliwa mara ombi lako linapoidhinishwa na duka lako litaamilishwa.",
       "viewApplication": "Tazama ombi",
-      "applyNow": "Omba sasa"
+      "applyNow": "Omba sasa",
+      "offeredDescription": "Eneo lako linakusubiri ukubali mgawo huo. Ukishakubali, kituo chako cha amri kitafunguka.",
+      "reviewOffer": "Kagua ofa yako"
     },
     "header": {
       "territoryFallback": "Eneo lako",
@@ -24119,7 +24121,13 @@
     },
     "status": {
       "agreementLabel": "Mkataba",
-      "trainingLabel": "Mafunzo"
+      "trainingLabel": "Mafunzo",
+      "agreementValues": {
+        "draft": "Rasimu",
+        "sent": "Imetumwa",
+        "signed": "Imesainiwa",
+        "waived": "Imesamehewa"
+      }
     },
     "kpis": {
       "helpers": "Wasaidizi katika eneo",
@@ -24131,7 +24139,9 @@
       "helpersVerified": "{{count}} wamethibitishwa",
       "jobsActive": "{{count}} hai",
       "completedJobs": "{{count}} zimekamilika",
-      "revenueTotal": "Jumla: {{amount}}"
+      "revenueTotal": "Jumla: {{amount}}",
+      "completedJobs30d": "{{count}} zimekamilika katika siku 30",
+      "dataUnavailable": "Data haipatikani"
     },
     "compliance": {
       "title": "U tayari wa uzingatiaji",
@@ -24175,6 +24185,34 @@
         "available": "Inapatikana"
       },
       "showingTop": "Inaonyesha 20 bora kati ya {{count}}"
+    },
+    "currency": {
+      "label": "Sarafu ya mapato"
+    },
+    "locations": {
+      "active": "Inayotumika",
+      "completed": "Zilizokamilika (siku 30)",
+      "completion": "Ukamilishaji",
+      "jobsPosted": "Kazi zilizochapishwa (siku 30)",
+      "jobsUnavailable": "Nambari za kazi hazipatikani kwa sasa.",
+      "location": "Mahali",
+      "noLocations": "Hakuna mahali bado.",
+      "title": "Utendaji kwa mahali",
+      "unavailable": "Data ya mahali haipatikani kwa sasa."
+    },
+    "royalties": {
+      "marketingFee30d": "Ada ya masoko iliyokusanywa (siku 30)",
+      "marketingFeeTotal": "Jumla iliyokusanywa: {{amount}}",
+      "noTerms": "Hakuna masharti ya mrabaha yaliyowekwa kwa eneo hili bado.",
+      "royalty30d": "Mrabaha uliokusanywa (siku 30)",
+      "royaltyTotal": "Jumla iliyokusanywa: {{amount}}",
+      "terms": "Mrabaha {{royaltyRate}}% · Ada ya masoko {{marketingRate}}% · {{currency}}",
+      "title": "Mrabaha na ada",
+      "unavailable": "Data ya mrabaha haipatikani kwa sasa."
+    },
+    "territory": {
+      "label": "Eneo",
+      "newest": "Mpya zaidi"
     }
   },
   "professionalIntakePage": {
@@ -57067,5 +57105,36 @@
     "decideFailed": "Haikuweza kuamua ombi la kurejesha.",
     "loadFailed": "Haikuweza kupakia maombi ya kurejesha.",
     "viewOrder": "Tazama oda"
+  },
+  "displayFleet": {
+    "codeLabel": "Msimbo wa kuoanisha",
+    "codePlaceholder": "Msimbo wa herufi 6",
+    "intro": "Oanisha maonyesho ya ukutani kwa mgahawa huu. Kwenye TV, fungua ubao wa foleni, kioski au ukurasa wa jikoni, gusa kitufe cha kuoanisha ili kuonyesha msimbo wake, kisha ingiza msimbo hapa chini.",
+    "justNow": "sasa hivi",
+    "lastSeen": "Ilionekana mwisho",
+    "loadError": "Haikuweza kupakia maonyesho.",
+    "minutesAgo": "dakika {count} zilizopita",
+    "nameLabel": "Jina la onyesho",
+    "namePlaceholder": "TV ya chumba cha kulia",
+    "neverSeen": "Haijawahi kuunganishwa",
+    "noDisplays": "Hakuna maonyesho yaliyooanishwa bado. Tumia msimbo unaoonyeshwa kwenye skrini ya TV kuoanisha onyesho lako la kwanza.",
+    "offline": "Nje ya mtandao",
+    "online": "Mtandaoni",
+    "pairButton": "Oanisha onyesho",
+    "pairError": "Haikuweza kuoanisha onyesho hili. Angalia msimbo na ujaribu tena.",
+    "pairedOk": "Onyesho limeoanishwa.",
+    "pairing": "Inaoanisha…",
+    "refreshButton": "Onyesha upya",
+    "refreshError": "Haikuweza kuomba uonyeshaji upya.",
+    "refreshSent": "Uonyeshaji upya umeombwa. Onyesho litajipakia upya hivi karibuni.",
+    "roleKiosk": "Kioski cha wateja",
+    "roleKitchen": "Onyesho la jikoni",
+    "roleLabel": "Jukumu la onyesho",
+    "roleQueueBoard": "Ubao wa foleni",
+    "title": "Maonyesho",
+    "unpairButton": "Ondoa uoanishaji",
+    "unpairConfirm": "Ondoa uoanishaji wa onyesho hili? Litaacha kuripoti kwenye dashibodi.",
+    "unpairError": "Haikuweza kuondoa uoanishaji wa onyesho hili.",
+    "unpairedOk": "Onyesho limeondolewa uoanishaji."
   }
 }

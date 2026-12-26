@@ -24247,7 +24247,9 @@
       "title": "Noch kein aktives Franchise",
       "description": "Ihr Franchisegebiets-Kommandozentrum wird freigeschaltet, sobald Ihr Antrag genehmigt und Ihr Store aktiviert ist.",
       "viewApplication": "Antrag ansehen",
-      "applyNow": "Jetzt bewerben"
+      "applyNow": "Jetzt bewerben",
+      "offeredDescription": "Ihr Gebiet wartet darauf, dass Sie die Zuweisung annehmen. Sobald Sie annehmen, wird Ihre Kommandozentrale freigeschaltet.",
+      "reviewOffer": "Ihr Angebot prüfen"
     },
     "header": {
       "territoryFallback": "Ihr Gebiet",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "Vereinbarung",
-      "trainingLabel": "Schulung"
+      "trainingLabel": "Schulung",
+      "agreementValues": {
+        "draft": "Entwurf",
+        "sent": "Gesendet",
+        "signed": "Unterzeichnet",
+        "waived": "Erlassen"
+      }
     },
     "kpis": {
       "helpers": "Helfer im Gebiet",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} verifiziert",
       "jobsActive": "{{count}} aktiv",
       "completedJobs": "{{count}} abgeschlossen",
-      "revenueTotal": "Gesamt: {{amount}}"
+      "revenueTotal": "Gesamt: {{amount}}",
+      "completedJobs30d": "{{count}} in 30 Tagen abgeschlossen",
+      "dataUnavailable": "Daten nicht verfügbar"
     },
     "compliance": {
       "title": "Compliance-Bereitschaft",
@@ -24314,6 +24324,34 @@
         "available": "Verfügbar"
       },
       "showingTop": "Top 20 von {{count}} werden angezeigt"
+    },
+    "currency": {
+      "label": "Umsatzwährung"
+    },
+    "locations": {
+      "active": "Aktiv",
+      "completed": "Abgeschlossen (30 T.)",
+      "completion": "Abschlussquote",
+      "jobsPosted": "Aufträge veröffentlicht (30 T.)",
+      "jobsUnavailable": "Auftragszahlen sind derzeit nicht verfügbar.",
+      "location": "Standort",
+      "noLocations": "Noch keine Standorte.",
+      "title": "Leistung nach Standort",
+      "unavailable": "Standortdaten sind derzeit nicht verfügbar."
+    },
+    "royalties": {
+      "marketingFee30d": "Angefallene Marketinggebühr (30 T.)",
+      "marketingFeeTotal": "Gesamt angefallen: {{amount}}",
+      "noTerms": "Für dieses Gebiet sind noch keine Lizenzbedingungen hinterlegt.",
+      "royalty30d": "Angefallene Lizenzgebühr (30 T.)",
+      "royaltyTotal": "Gesamt angefallen: {{amount}}",
+      "terms": "Lizenzgebühr {{royaltyRate}}% · Marketinggebühr {{marketingRate}}% · {{currency}}",
+      "title": "Lizenzgebühren und Gebühren",
+      "unavailable": "Lizenzdaten sind derzeit nicht verfügbar."
+    },
+    "territory": {
+      "label": "Gebiet",
+      "newest": "Neueste"
     }
   },
   "professionalIntakePage": {
@@ -57092,5 +57130,36 @@
     "subheading": "Rückgaben, die Kunden für Marktplatz-Bestellungen angefordert haben",
     "subheadingMerchant": "Rückgaben, die Kunden für Bestellungen aus Ihren Warenkörben angefordert haben",
     "viewOrder": "Bestellung ansehen"
+  },
+  "displayFleet": {
+    "codeLabel": "Kopplungscode",
+    "codePlaceholder": "6-stelliger Code",
+    "intro": "Koppeln Sie Wanddisplays für dieses Restaurant. Öffnen Sie auf dem Fernseher die Warteschlangentafel, den Kiosk oder die Küchenseite, tippen Sie auf die Kopplungsschaltfläche, um den Code anzuzeigen, und geben Sie den Code unten ein.",
+    "justNow": "gerade eben",
+    "lastSeen": "Zuletzt gesehen",
+    "loadError": "Displays konnten nicht geladen werden.",
+    "minutesAgo": "vor {count} Min.",
+    "nameLabel": "Displayname",
+    "namePlaceholder": "Fernseher im Gastraum",
+    "neverSeen": "Nie verbunden",
+    "noDisplays": "Noch keine Displays gekoppelt. Verwenden Sie den auf dem Fernsehbildschirm angezeigten Code, um Ihr erstes Display zu koppeln.",
+    "offline": "Offline",
+    "online": "Online",
+    "pairButton": "Display koppeln",
+    "pairError": "Dieses Display konnte nicht gekoppelt werden. Prüfen Sie den Code und versuchen Sie es erneut.",
+    "pairedOk": "Display gekoppelt.",
+    "pairing": "Wird gekoppelt…",
+    "refreshButton": "Aktualisieren",
+    "refreshError": "Aktualisierung konnte nicht angefordert werden.",
+    "refreshSent": "Aktualisierung angefordert. Das Display wird in Kürze neu geladen.",
+    "roleKiosk": "Kundenkiosk",
+    "roleKitchen": "Küchendisplay",
+    "roleLabel": "Displayrolle",
+    "roleQueueBoard": "Warteschlangentafel",
+    "title": "Displays",
+    "unpairButton": "Entkoppeln",
+    "unpairConfirm": "Dieses Display entkoppeln? Es meldet dann keine Daten mehr an das Dashboard.",
+    "unpairError": "Dieses Display konnte nicht entkoppelt werden.",
+    "unpairedOk": "Display entkoppelt."
   }
 }

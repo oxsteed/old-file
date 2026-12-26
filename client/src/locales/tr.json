@@ -24247,7 +24247,9 @@
       "title": "Henüz aktif franchise yok",
       "description": "Franchise bölge komuta merkeziniz, başvurunuz onaylanıp mağazanız etkinleştirildiğinde açılır.",
       "viewApplication": "Başvuruyu görüntüle",
-      "applyNow": "Hemen başvur"
+      "applyNow": "Hemen başvur",
+      "offeredDescription": "Bölgeniz, atamayı kabul etmenizi bekliyor. Kabul ettiğinizde komuta merkeziniz açılır.",
+      "reviewOffer": "Teklifinizi inceleyin"
     },
     "header": {
       "territoryFallback": "Bölgeniz",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "Sözleşme",
-      "trainingLabel": "Eğitim"
+      "trainingLabel": "Eğitim",
+      "agreementValues": {
+        "draft": "Taslak",
+        "sent": "Gönderildi",
+        "signed": "İmzalandı",
+        "waived": "Feragat edildi"
+      }
     },
     "kpis": {
       "helpers": "Bölgedeki görevliler",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}} doğrulandı",
       "jobsActive": "{{count}} aktif",
       "completedJobs": "{{count}} tamamlandı",
-      "revenueTotal": "Toplam: {{amount}}"
+      "revenueTotal": "Toplam: {{amount}}",
+      "completedJobs30d": "30 günde {{count}} tamamlandı",
+      "dataUnavailable": "Veri kullanılamıyor"
     },
     "compliance": {
       "title": "Uyum hazırlığı",
@@ -24314,6 +24324,34 @@
         "available": "Müsait"
       },
       "showingTop": "{{count}} arasından ilk 20 gösteriliyor"
+    },
+    "currency": {
+      "label": "Gelir para birimi"
+    },
+    "royalties": {
+      "title": "Royalty ve ücretler",
+      "royalty30d": "Tahakkuk eden royalty (30 gün)",
+      "royaltyTotal": "Toplam tahakkuk: {{amount}}",
+      "marketingFee30d": "Tahakkuk eden pazarlama ücreti (30 gün)",
+      "marketingFeeTotal": "Toplam tahakkuk: {{amount}}",
+      "terms": "Royalty %{{royaltyRate}} · Pazarlama ücreti %{{marketingRate}} · {{currency}}",
+      "noTerms": "Bu bölge için henüz kayıtlı royalty koşulu yok.",
+      "unavailable": "Royalty verileri şu anda kullanılamıyor."
+    },
+    "locations": {
+      "title": "Konuma göre performans",
+      "location": "Konum",
+      "jobsPosted": "Yayınlanan işler (30 gün)",
+      "completed": "Tamamlanan (30 gün)",
+      "active": "Aktif",
+      "completion": "Tamamlanma",
+      "noLocations": "Henüz konum yok.",
+      "unavailable": "Konum verileri şu anda kullanılamıyor.",
+      "jobsUnavailable": "İş verileri şu anda kullanılamıyor."
+    },
+    "territory": {
+      "label": "Bölge",
+      "newest": "En yeni"
     }
   },
   "professionalIntakePage": {
@@ -57093,5 +57131,36 @@
     "decideFailed": "İade talebi karara bağlanamadı.",
     "loadFailed": "İade talepleri yüklenemedi.",
     "viewOrder": "Siparişi görüntüle"
+  },
+  "displayFleet": {
+    "title": "Ekranlar",
+    "intro": "Bu restoran için duvar ekranlarını eşleştirin. TV'de kuyruk panosu, kiosk veya mutfak sayfasını açın, kodunu göstermek için eşleştirme düğmesine dokunun, ardından kodu aşağıya girin.",
+    "codeLabel": "Eşleştirme kodu",
+    "codePlaceholder": "6 karakterli kod",
+    "nameLabel": "Ekran adı",
+    "namePlaceholder": "Yemek salonu TV'si",
+    "pairButton": "Ekranı eşleştir",
+    "pairing": "Eşleştiriliyor…",
+    "pairedOk": "Ekran eşleştirildi.",
+    "unpairedOk": "Ekranın eşleştirmesi kaldırıldı.",
+    "refreshSent": "Yenileme istendi. Ekran kısa süre içinde yeniden yüklenecek.",
+    "loadError": "Ekranlar yüklenemedi.",
+    "pairError": "Bu ekran eşleştirilemedi. Kodu kontrol edip tekrar deneyin.",
+    "refreshError": "Yenileme istenemedi.",
+    "unpairError": "Bu ekranın eşleştirmesi kaldırılamadı.",
+    "unpairConfirm": "Bu ekranın eşleştirmesi kaldırılsın mı? Gösterge paneline bildirim göndermeyi durdurur.",
+    "refreshButton": "Yenile",
+    "unpairButton": "Eşleştirmeyi kaldır",
+    "online": "Çevrimiçi",
+    "offline": "Çevrimdışı",
+    "lastSeen": "Son görülme",
+    "neverSeen": "Hiç bağlanmadı",
+    "noDisplays": "Henüz eşleştirilmiş ekran yok. İlk ekranınızı eşleştirmek için TV ekranında gösterilen kodu kullanın.",
+    "justNow": "şimdi",
+    "minutesAgo": "{count} dk önce",
+    "roleLabel": "Ekran rolü",
+    "roleKiosk": "Müşteri kiosku",
+    "roleKitchen": "Mutfak ekranı",
+    "roleQueueBoard": "Kuyruk panosu"
   }
 }

@@ -24247,7 +24247,9 @@
       "title": "まだアクティブなフランチャイズがありません",
       "description": "申請が承認され、店舗がアクティベートされると、フランチャイズテリトリーのコマンドセンターが利用可能になります。",
       "viewApplication": "申請を表示",
-      "applyNow": "今すぐ申請"
+      "applyNow": "今すぐ申請",
+      "offeredDescription": "あなたのエリアは割り当ての承認を待っています。承認すると、コマンドセンターが利用できるようになります。",
+      "reviewOffer": "オファーを確認"
     },
     "header": {
       "territoryFallback": "あなたのテリトリー",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "契約書",
-      "trainingLabel": "研修"
+      "trainingLabel": "研修",
+      "agreementValues": {
+        "draft": "下書き",
+        "sent": "送信済み",
+        "signed": "署名済み",
+        "waived": "免除"
+      }
     },
     "kpis": {
       "helpers": "テリトリー内のヘルパー",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "確認済み{{count}}",
       "jobsActive": "アクティブ{{count}}",
       "completedJobs": "{{count}}件完了",
-      "revenueTotal": "合計: {{amount}}"
+      "revenueTotal": "合計: {{amount}}",
+      "completedJobs30d": "30日間で{{count}}件完了",
+      "dataUnavailable": "データを利用できません"
     },
     "compliance": {
       "title": "コンプライアンスの準備状況",
@@ -24314,6 +24324,34 @@
         "available": "対応可能"
       },
       "showingTop": "{{count}}件中上位20件を表示"
+    },
+    "currency": {
+      "label": "収益通貨"
+    },
+    "locations": {
+      "active": "アクティブ",
+      "completed": "完了（30日）",
+      "completion": "完了率",
+      "jobsPosted": "投稿された仕事（30日）",
+      "jobsUnavailable": "現在、仕事の数を利用できません。",
+      "location": "店舗",
+      "noLocations": "まだ店舗がありません。",
+      "title": "店舗別パフォーマンス",
+      "unavailable": "現在、店舗データを利用できません。"
+    },
+    "royalties": {
+      "marketingFee30d": "発生したマーケティング手数料（30日）",
+      "marketingFeeTotal": "発生総額：{{amount}}",
+      "noTerms": "このエリアのロイヤルティ条件はまだ登録されていません。",
+      "royalty30d": "発生したロイヤルティ（30日）",
+      "royaltyTotal": "発生総額：{{amount}}",
+      "terms": "ロイヤルティ {{royaltyRate}}% · マーケティング手数料 {{marketingRate}}% · {{currency}}",
+      "title": "ロイヤルティと手数料",
+      "unavailable": "現在、ロイヤルティデータを利用できません。"
+    },
+    "territory": {
+      "label": "エリア",
+      "newest": "新しい順"
     }
   },
   "professionalIntakePage": {
@@ -57067,5 +57105,36 @@
     "decideFailed": "返品リクエストを決定できませんでした。",
     "loadFailed": "返品リクエストを読み込めませんでした。",
     "viewOrder": "注文を表示"
+  },
+  "displayFleet": {
+    "codeLabel": "ペアリングコード",
+    "codePlaceholder": "6文字のコード",
+    "intro": "このレストランの壁掛けディスプレイをペアリングします。テレビで順番ボード、キオスク、またはキッチンページを開き、ペアリングボタンをタップしてコードを表示し、下にコードを入力してください。",
+    "justNow": "たった今",
+    "lastSeen": "最終接続",
+    "loadError": "ディスプレイを読み込めませんでした。",
+    "minutesAgo": "{count}分前",
+    "nameLabel": "ディスプレイ名",
+    "namePlaceholder": "ダイニングルームのテレビ",
+    "neverSeen": "未接続",
+    "noDisplays": "まだディスプレイがペアリングされていません。テレビ画面に表示されたコードを使って、最初のディスプレイをペアリングしてください。",
+    "offline": "オフライン",
+    "online": "オンライン",
+    "pairButton": "ディスプレイをペアリング",
+    "pairError": "このディスプレイをペアリングできませんでした。コードを確認してもう一度お試しください。",
+    "pairedOk": "ディスプレイをペアリングしました。",
+    "pairing": "ペアリング中…",
+    "refreshButton": "更新",
+    "refreshError": "更新をリクエストできませんでした。",
+    "refreshSent": "更新をリクエストしました。ディスプレイはまもなく再読み込みされます。",
+    "roleKiosk": "お客様用キオスク",
+    "roleKitchen": "キッチンディスプレイ",
+    "roleLabel": "ディスプレイの役割",
+    "roleQueueBoard": "順番ボード",
+    "title": "ディスプレイ",
+    "unpairButton": "ペアリング解除",
+    "unpairConfirm": "このディスプレイのペアリングを解除しますか？ダッシュボードへの報告が停止します。",
+    "unpairError": "このディスプレイのペアリングを解除できませんでした。",
+    "unpairedOk": "ディスプレイのペアリングを解除しました。"
   }
 }

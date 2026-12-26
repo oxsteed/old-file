@@ -24247,7 +24247,9 @@
       "title": "尚无活跃的特许经营",
       "description": "您的申请获批且门店激活后，特许经营区域指挥中心将解锁。",
       "viewApplication": "查看申请",
-      "applyNow": "立即申请"
+      "applyNow": "立即申请",
+      "offeredDescription": "您的区域正等待您接受分配。接受后，您的指挥中心将解锁。",
+      "reviewOffer": "查看您的邀约"
     },
     "header": {
       "territoryFallback": "您的区域",
@@ -24258,7 +24260,13 @@
     },
     "status": {
       "agreementLabel": "协议",
-      "trainingLabel": "培训"
+      "trainingLabel": "培训",
+      "agreementValues": {
+        "draft": "草稿",
+        "sent": "已发送",
+        "signed": "已签署",
+        "waived": "已豁免"
+      }
     },
     "kpis": {
       "helpers": "区域内帮手",
@@ -24270,7 +24278,9 @@
       "helpersVerified": "{{count}}个已验证",
       "jobsActive": "{{count}}个活跃",
       "completedJobs": "{{count}}个已完成",
-      "revenueTotal": "总计：{{amount}}"
+      "revenueTotal": "总计：{{amount}}",
+      "completedJobs30d": "30 天内完成 {{count}} 个",
+      "dataUnavailable": "数据不可用"
     },
     "compliance": {
       "title": "合规准备情况",
@@ -24314,6 +24324,34 @@
         "available": "可用"
       },
       "showingTop": "显示{{count}}个中的前20个"
+    },
+    "currency": {
+      "label": "收入币种"
+    },
+    "locations": {
+      "active": "活跃",
+      "completed": "已完成（30 天）",
+      "completion": "完成率",
+      "jobsPosted": "已发布工作（30 天）",
+      "jobsUnavailable": "目前无法获取工作数据。",
+      "location": "地点",
+      "noLocations": "暂无地点。",
+      "title": "各地点业绩",
+      "unavailable": "目前无法获取地点数据。"
+    },
+    "royalties": {
+      "marketingFee30d": "累计营销费（30 天）",
+      "marketingFeeTotal": "累计总额：{{amount}}",
+      "noTerms": "该区域尚无特许权使用费条款记录。",
+      "royalty30d": "累计特许权使用费（30 天）",
+      "royaltyTotal": "累计总额：{{amount}}",
+      "terms": "特许权使用费 {{royaltyRate}}% · 营销费 {{marketingRate}}% · {{currency}}",
+      "title": "特许权使用费和费用",
+      "unavailable": "目前无法获取特许权使用费数据。"
+    },
+    "territory": {
+      "label": "区域",
+      "newest": "最新"
     }
   },
   "professionalIntakePage": {
@@ -57068,5 +57106,36 @@
     "subheading": "客户针对市场订单提出的退货",
     "subheadingMerchant": "客户针对您购物车订单提出的退货",
     "viewOrder": "查看订单"
+  },
+  "displayFleet": {
+    "codeLabel": "配对代码",
+    "codePlaceholder": "6 位代码",
+    "intro": "为这家餐厅配对墙面显示屏。在电视上打开排队看板、自助机或厨房页面，点击配对按钮显示其代码，然后在下方输入该代码。",
+    "justNow": "刚刚",
+    "lastSeen": "上次在线",
+    "loadError": "无法加载显示屏。",
+    "minutesAgo": "{count} 分钟前",
+    "nameLabel": "显示屏名称",
+    "namePlaceholder": "餐厅电视",
+    "neverSeen": "从未连接",
+    "noDisplays": "尚未配对任何显示屏。使用电视屏幕上显示的代码配对您的第一台显示屏。",
+    "offline": "离线",
+    "online": "在线",
+    "pairButton": "配对显示屏",
+    "pairError": "无法配对此显示屏。请检查代码后重试。",
+    "pairedOk": "显示屏已配对。",
+    "pairing": "正在配对…",
+    "refreshButton": "刷新",
+    "refreshError": "无法请求刷新。",
+    "refreshSent": "已请求刷新。显示屏将很快重新加载。",
+    "roleKiosk": "顾客自助机",
+    "roleKitchen": "厨房显示屏",
+    "roleLabel": "显示屏角色",
+    "roleQueueBoard": "排队看板",
+    "title": "显示屏",
+    "unpairButton": "取消配对",
+    "unpairConfirm": "取消配对此显示屏？它将停止向仪表板报告。",
+    "unpairError": "无法取消配对此显示屏。",
+    "unpairedOk": "显示屏已取消配对。"
   }
 }
