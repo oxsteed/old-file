@@ -67,7 +67,9 @@ import JsonLd, { buildBreadcrumbList } from '../../components/JsonLd';
 import { getPublicSiteUrl } from '../../utils/seoDescription';
 import AddressAutocomplete from '../../components/AddressAutocomplete';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
+import '../../styles/FoodExperience.css';
 import '../../styles/FoodRestaurantPage.css';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import PromoCodeField from '../../components/food/PromoCodeField';
 import PublicReservationRequest from './PublicReservationRequest';
 import { isRestaurantAcceptingOnline, isRestaurantOnlineOrderingBlocked } from './restaurantDiscovery';
@@ -1781,7 +1783,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     return (
       <>
         <Navbar />
-        <div className="rp-root">
+        <div className="rp-root food-experience">
           <PageLoadingState />
         </div>
         <Footer />
@@ -1793,7 +1795,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     return (
       <>
         <Navbar />
-        <div className="rp-root">
+        <div className="rp-root food-experience">
           <div className="rp-not-found" role="alert">
             <p className="font-semibold">{t('common.sectionLoadFailed')}</p>
             <button
@@ -1820,7 +1822,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           noIndex
         />
         <Navbar />
-        <div className="rp-root">
+        <div className="rp-root food-experience">
           <div className="rp-not-found">
             <div style={{ fontSize: 48 }}>🍽️</div>
             <p style={{ fontWeight: 600 }}>{t('food.restaurant.notFoundTitle')}</p>
@@ -1898,8 +1900,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         ? t('food.home.discovery.notAcceptingOrders')
         : null;
   const openStatus = pausedStatus || localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
-  const todayHours = pausedStatus || localizedHoursMessage || restaurant.hours_message || (isOpen ? t('food.restaurant.openNow') : t('food.home.closed'));
-  const priceRange = settings.priceRange || settings.price_range || '$$';
+  const priceRange = settings.priceRange || settings.price_range || null;
   const prepMin = Number(restaurant.prep_time_min || 20) || 20;
   const delivTime = t('food.restaurant.minuteRange', { start: prepMin, end: prepMin + 10 });
   const isPickup = deliveryMode !== 'delivery';
@@ -2326,6 +2327,46 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     return rows;
   })();
 
+  const cartContents = (preview = false) => (
+    <>
+                  <div className="rp-cart-lines">
+                    {cartItems.map((ci) => (
+                      <div key={ci.id} className="rp-cart-line">
+                        <div style={{ width: 52, height: 52, borderRadius: 10, background: ci.image ? `center/cover url(${ci.image})` : ci.photoGrad, flexShrink: 0 }} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', lineHeight: 1.3, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ci.name}</p>
+                          {(ci.modifierNames?.length > 0 || ci.notes) && (
+                            <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[...(ci.modifierNames || []), ci.notes].filter(Boolean).join(' · ')}</p>
+                          )}
+                          <p style={{ fontSize: 13, fontWeight: 700, color: accent }}>{formatFoodMoney(ci.unitCents * ci.qty, currency)}</p>
+                        </div>
+                        <div className="rp-cart-quantity">
+                          <button onClick={() => decLine(ci.id)} aria-label={t('workList.decrease')} style={{ width: 28, height: 28, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', lineHeight: 1 }} data-track="ui.a612ceb6f0.29">−</button>
+                          <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', minWidth: 18, textAlign: 'center' }}>{ci.qty}</span>
+                          <button onClick={() => incLine(ci.id)} aria-label={t('workList.increase')} style={{ width: 28, height: 28, borderRadius: 8, background: accent, border: 'none', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', lineHeight: 1 }} data-track="ui.a612ceb6f0.30">+</button>
+                          <button onClick={() => removeLine(ci.id)} aria-label={t('food.restaurant.removeItem', { item: ci.name })} title={t('food.restaurant.removeItem', { item: ci.name })} className="rp-cart-remove-btn" data-track="ui.a612ceb6f0.53">×</button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="rp-cart-total">
+                    {(preview ? summaryRows.filter((row) => row.key === 'subtotal') : summaryRows).map((row, i) => (
+                      <div key={row.key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#64748b', marginBottom: i === summaryRows.length - 1 ? 14 : 6 }}>
+                        <span>{row.label}</span>
+                        <span style={{ fontWeight: 600, color: row.tone === 'green' ? '#15803d' : '#0f172a' }}>
+                          {row.free ? t('food.restaurant.free') : formatFoodMoney(row.amount, currency)}
+                        </span>
+                      </div>
+                    ))}
+                    {!preview && <div className="rp-total-row"><span>{t('food.order.total')}</span><strong>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</strong></div>}
+                    {quoteError && (
+                      <p role="alert" className="rp-quote-error">{quoteError}</p>
+                    )}
+                      <button onClick={() => { setCartOpen(true); setCartStep('details'); }} disabled={Boolean(quoteError) || quoteLoading} className="rp-checkout-btn" data-track="ui.a612ceb6f0.31">{preview ? t('checkout.cartCheckout') : quoteLoading ? t('food.restaurant.checkoutTotalLoading', { total: formatFoodMoney(displayTotalCents, currency) }) : t('food.restaurant.checkoutTotal', { total: formatFoodMoney(displayTotalCents, currency) })}</button>
+                  </div>
+    </>
+  );
+
   // ── Render ─────────────────────────────────────────────────────────────────
   // SEO: openingHours are built only from structured operating_hours
   // (open/close pairs). Free-text or localized hours strings are never
@@ -2396,7 +2437,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         { name: restaurant.display_name, url: publicUrl },
       ])} />}
       <Navbar />
-      <div className="rp-root" style={rootStyle}>
+      <div className="rp-root food-experience" style={rootStyle}>
         <div className="rp-page-wrap">
 
           {/* ── Active order recovery banner ── */}
@@ -2425,14 +2466,6 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
             );
           })()}
 
-          {/* ── Cuisine pills row (decorative quick filters) ── */}
-          <div className="rp-type-row">
-              <span className="rp-type-pill" style={{ borderColor: accent, background: accent, color: 'var(--color-primary-text)' }}>{emoji} {cuisineLabel}</span>
-            {modeLabels.map((label) => (
-              <span key={label} className="rp-type-pill">{label}</span>
-            ))}
-          </div>
-
           {/* ── Hero ── */}
           <div className="rp-hero-wrap" style={{ background: coverBg }}>
             {restaurant.cover_photo_url && (
@@ -2445,12 +2478,6 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               </pattern>
               <rect width="100%" height="100%" fill="url(#rp-dp)" />
             </svg>
-            {rating > 0 && (
-              <div className="rp-hero-rating"><span style={{ color: '#fbbf24' }}>★</span>{ratingDisplay}</div>
-            )}
-            <div className="rp-hero-status">
-              <span className={`rp-status-dot${isOpen ? '' : ' closed'}`} />{openStatus}
-            </div>
           </div>
 
           {/* ── Info card ── */}
@@ -2460,13 +2487,20 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 <SectionLoadError compact onRetry={() => setFavoritesRetry((n) => n + 1)} />
               </div>
             )}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 10 }}>
-              <div style={{ width: 68, height: 68, borderRadius: 16, background: accent, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28, border: '3px solid #fff', boxShadow: '0 2px 16px rgba(0,0,0,0.16)', marginTop: -32, flexShrink: 0, overflow: 'hidden' }}>
-                {restaurant.logo_url
-                  ? <img src={restaurant.logo_url} alt={restaurant.display_name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : emoji}
-              </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div className="rp-identity-row">
+              <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={accent} size="xl" className="rp-tenant">
+                <p className="rp-tenant-status"><span className={`rp-status-dot${isOpen ? '' : ' closed'}`} />{openStatus} · {meta}</p>
+                {address && <p className="rp-tenant-meta">{address}</p>}
+              </TenantIdentity>
+              <div className="rp-identity-actions">
+                <button type="button" className="rp-reservation-cta" onClick={() => {
+                  setActiveTab('info');
+                  requestAnimationFrame(() => {
+                    const target = document.getElementById('rp-reservation-info');
+                    target?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+                    target?.focus({ preventScroll: true });
+                  });
+                }} data-track="food_restaurant_reservation_jump">{t('food.restaurant.reservation.title')}</button>
                 <button onClick={handleMessageClick} aria-label={t('food.restaurant.messageAria')} style={{ height: 36, padding: '0 14px', borderRadius: 9999, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.2">
                   {`✉ ${t('food.restaurant.message')}`}
                 </button>
@@ -2479,9 +2513,6 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 )}
               </div>
             </div>
-            <div style={{ display: 'inline-flex', background: accentBg, color: accent, padding: '2px 9px', borderRadius: 4, fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 5 }}>{cuisineLabel}</div>
-            <h1 style={{ fontFamily: SERIF, fontSize: 28, fontWeight: 400, color: 'var(--color-text)', lineHeight: 1.15, letterSpacing: '-0.01em', marginBottom: 4 }}>{restaurant.display_name}</h1>
-            <p style={{ fontSize: 14, color: 'var(--color-text-muted)', marginBottom: 10 }}>{meta}</p>
             {data?.locations?.length > 1 && <div className="fd-field">
               <label htmlFor="restaurant-store-picker">{t('food.storeMenu.store')}</label>
               <select id="restaurant-store-picker" value={String(data?.location?.id || storeId)}
@@ -2505,13 +2536,10 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--color-text)' }}>{ratingDisplay}</span>
                 <span style={{ fontSize: 13, color: 'var(--color-text-muted)' }}>({reviewCount})</span>
               </div>
-              <span style={{ color: '#e2e8f0' }}>·</span>
-              <span style={{ fontSize: 14, fontWeight: 600, color: '#64748b' }}>{priceRange}</span>
-              <span style={{ color: '#e2e8f0' }}>·</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                <span style={{ width: 7, height: 7, borderRadius: '50%', background: isOpen ? '#10b981' : '#94a3b8', flexShrink: 0 }} />
-                <span style={{ fontSize: 13, color: '#475569' }}>{todayHours}</span>
-              </span>
+              {priceRange && <>
+                <span className="rp-meta-dot" aria-hidden="true">·</span>
+                <span className="rp-tenant-meta">{priceRange}</span>
+              </>}
             </div>
             {/* Fulfillment toggle */}
             <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: 10, padding: 3, marginBottom: 12 }}>
@@ -2521,7 +2549,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               <button onClick={() => setDeliveryMode('pickup')} style={{ flex: 1, height: 36, borderRadius: 8, border: 'none', fontSize: 13, fontWeight: 600, cursor: 'pointer', transition: 'all 0.15s', background: isPickup ? '#fff' : 'transparent', color: isPickup ? '#0f172a' : '#94a3b8', boxShadow: isPickup ? '0 1px 4px rgba(0,0,0,0.1)' : 'none' }} data-track="ui.a612ceb6f0.7">🏪 {t('food.order.pickup')}</button>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', paddingBottom: 14 }}>
-              {[['🕐', delivTime], ['💳', delivFee], ['📦', delivMin]].map(([ic, label]) => (
+              {[...(Number(restaurant.prep_time_min) > 0 ? [['🕐', delivTime]] : []), ['💳', delivFee], ['📦', delivMin]].map(([ic, label]) => (
                 <div key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 5, background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 9999, padding: '5px 12px' }}>
                   <span style={{ fontSize: 12 }}>{ic}</span>
                   <span style={{ fontSize: 13, fontWeight: 600, color: '#0f172a' }}>{label}</span>
@@ -2532,22 +2560,32 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
 
           <div className="rp-mobile-only rp-divider-block" />
 
+              {/* Tab bar */}
+              <div className="rp-tab-sticky">
+                {tabs.map((tab) => {
+                  const on = activeTab === tab.key;
+                  return (
+                    <button key={tab.key} onClick={() => setActiveTab(tab.key)} aria-pressed={on} style={{ padding: '12px 22px', border: 'none', background: 'none', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#0f172a' : '#94a3b8', cursor: 'pointer', whiteSpace: 'nowrap', borderBottom: on ? `2px solid ${accent}` : '2px solid transparent', minHeight: 44, flexShrink: 0 }} data-track="ui.a612ceb6f0.17">{tab.label}</button>
+                  );
+                })}
+              </div>
+
           <div className="rp-main-grid">
             {/* ── Sidebar (desktop) ── */}
             <div className="rp-sidebar">
-              <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', padding: 14, marginBottom: 14 }}>
-                <button onClick={handleStartOrder} style={{ width: '100%', height: 48, background: accent, color: '#fff', border: 'none', borderRadius: 10, fontSize: 15, fontWeight: 700, cursor: 'pointer', marginBottom: 8 }} data-track="ui.a612ceb6f0.8">
-                  {hasCart ? t('food.restaurant.orderItems', { count: cartCount }) : t('food.restaurant.startOrder')}
-                </button>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button onClick={handleMessageClick} aria-label={t('food.restaurant.messageAria')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.9">{`✉ ${t('food.restaurant.message')}`}</button>
-                  <button onClick={handleSaveToggle} disabled={saveSaving || (Boolean(user) && favoritesError)} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: saved ? accent : '#94a3b8', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.10">{saved ? `♥ ${t('food.common.saved')}` : `♡ ${t('food.common.save')}`}</button>
-                  <button onClick={onShare} aria-label={t('food.restaurant.share')} style={{ flex: 1, height: 40, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#64748b', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.11">{`↗ ${t('food.restaurant.share')}`}</button>
-                </div>
-                {user && (
-                  <button onClick={() => setCreditModalOpen(true)} aria-label={t('food.restaurant.requestCredit')} style={{ width: '100%', height: 40, marginTop: 8, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 13, fontWeight: 600, cursor: 'pointer' }} data-track="ui.a612ceb6f0.12">{t('food.restaurant.requestCredit')}</button>
-                )}
-              </div>
+              {!cartOpen && (
+                <aside className="rp-desktop-cart" aria-label={t('food.order.yourOrder')}>
+                  <header><h2>{t('food.order.yourOrder')}</h2><p>{isPickup ? t('food.order.pickup') : t('food.fulfillment.delivery')}</p></header>
+                  {cartItems.length > 0 ? cartContents(true) : (
+                    <div className="rp-cart-empty">
+                      <p>{t('food.restaurant.emptyCart')}</p>
+                      <small>{t('food.restaurant.emptyCartHelp')}</small>
+                      <button type="button" className="food-button food-button--secondary rp-start-order" onClick={handleStartOrder} data-track="ui.a612ceb6f0.8">{t('food.restaurant.startOrder')}</button>
+                    </div>
+                  )}
+                  <PoweredByOxSteed className="rp-powered" />
+                </aside>
+              )}
               {hours.length > 0 && (
                 <div style={{ background: '#fff', borderRadius: 12, border: '1px solid #e2e8f0', overflow: 'hidden', marginBottom: 14 }}>
                   <div style={{ padding: '14px 16px' }}>
@@ -2598,9 +2636,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
             </div>
 
             {/* ── Main column ── */}
-            <div>
+            <div className="rp-main-column">
               {/* Sticky search + dietary chips */}
-              <div className="rp-sticky-search">
+              <div className={`rp-sticky-search${activeTab === 'menu' ? '' : ' rp-search-inactive'}`}>
                 <div className="rp-menu-search-row">
                   <SuggestDropdown
                     id={`rp-dish-search-${restaurant.id}`}
@@ -2627,7 +2665,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   {dietaryChips.map((chip) => {
                     const on = dietaryFilter === chip.key;
                     return (
-                      <button key={chip.key} onClick={() => setDietaryFilter(chip.key)} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 13px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', color: on ? accent : '#475569', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', minHeight: 34, cursor: 'pointer', flexShrink: 0 }} data-track="ui.a612ceb6f0.16">{chip.label}</button>
+                      <button key={chip.key} onClick={() => setDietaryFilter(chip.key)} aria-pressed={on} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '5px 13px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', color: on ? accent : '#475569', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', minHeight: 34, cursor: 'pointer', flexShrink: 0 }} data-track="ui.a612ceb6f0.16">{chip.label}</button>
                     );
                   })}
                 </div>
@@ -2657,16 +2695,6 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                 )}
               </div>
 
-              {/* Tab bar */}
-              <div className="rp-tab-sticky">
-                {tabs.map((tab) => {
-                  const on = activeTab === tab.key;
-                  return (
-                    <button key={tab.key} onClick={() => setActiveTab(tab.key)} style={{ padding: '12px 22px', border: 'none', background: 'none', fontSize: 14, fontWeight: on ? 700 : 500, color: on ? '#0f172a' : '#94a3b8', cursor: 'pointer', whiteSpace: 'nowrap', borderBottom: on ? `2px solid ${accent}` : '2px solid transparent', minHeight: 44, flexShrink: 0 }} data-track="ui.a612ceb6f0.17">{tab.label}</button>
-                  );
-                })}
-              </div>
-
               {/* ── MENU ── */}
               {activeTab === 'menu' && (
                 <div className="rp-panel rp-panel-wrap" ref={menuSectionRef}>
@@ -2675,7 +2703,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       {sections.map((sec) => {
                         const on = String(sec.id) === String(validCatId);
                         return (
-                          <button key={sec.id} onClick={() => { setActiveCategory(String(sec.id)); setSearchQuery(''); }} style={{ padding: '5px 15px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accent : '#fff', color: on ? '#fff' : '#475569', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', minHeight: 34, flexShrink: 0 }} data-track="ui.a612ceb6f0.18">{sec.name}</button>
+                          <button key={sec.id} onClick={() => { setActiveCategory(String(sec.id)); setSearchQuery(''); }} aria-pressed={on} style={{ padding: '5px 15px', borderRadius: 9999, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accent : '#fff', color: on ? '#fff' : '#475569', fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap', minHeight: 34, flexShrink: 0 }} data-track="ui.a612ceb6f0.18">{sec.name}</button>
                         );
                       })}
                     </div>
@@ -2708,28 +2736,25 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   {/* Featured grid */}
                   {showGrid && (
                     <div style={{ padding: '14px 16px 4px' }}>
-                      <p style={{ ...sectionLabel, marginBottom: 10 }}>{gridLabel}</p>
+                      <h2 className="rp-section-heading">{gridLabel}</h2>
                       <div className="rp-menu-grid">
                         {filteredMenu.map((item) => (
-                          <div key={item.id} id={`menu-item-${item.id}`} style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid #f1f5f9', background: '#fff', boxShadow: highlightItemId === String(item.id) ? '0 0 0 3px #f97316, 0 1px 3px rgba(0,0,0,0.06)' : '0 1px 3px rgba(0,0,0,0.06)', transition: 'box-shadow 0.3s ease' }}>
-                            <div onClick={() => item.canOrder && openModal(item)} style={{ cursor: item.canOrder ? 'pointer' : 'default' }}>
-                              <div style={{ height: 96, background: item.image_url ? `center/cover url(${item.image_url})` : item.photoGrad, position: 'relative', overflow: 'hidden' }}>
-                                <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top,rgba(0,0,0,0.3) 0%,transparent 60%)' }} />
-                                {item.hasTag && (
-                                  <span style={{ position: 'absolute', top: 7, left: 7, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 10, fontWeight: 700, padding: '2px 7px', borderRadius: 9999, backdropFilter: 'blur(4px)' }}>{item.tagLabel}</span>
-                                )}
-                              </div>
-                              <div style={{ padding: '10px 10px 6px' }}>
-                                <p style={{ fontSize: 13, fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>{item.name}</p>
-                              </div>
+                          <article key={item.id} id={`menu-item-${item.id}`} className={`rp-menu-card${highlightItemId === String(item.id) ? ' rp-menu-card-highlight' : ''}`}>
+                            <div className="rp-menu-photo">
+                              {item.image_url ? <img src={item.image_url} alt="" loading="lazy" /> : <span className="rp-menu-photo-placeholder" aria-hidden="true">{emoji}</span>}
+                              {item.hasTag && <span className="rp-menu-item-tag">{item.tagLabel}</span>}
                             </div>
-                            <div style={{ padding: '0 10px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: accent }}>{item.priceStr}</span>
-                              {item.canOrder && (
-                                <button onClick={() => quickAdd(item)} style={{ width: 30, height: 30, borderRadius: 8, background: accent, color: '#fff', border: 'none', fontSize: 20, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 300, lineHeight: 1 }} data-track="ui.a612ceb6f0.20">+</button>
-                              )}
+                            <div className="rp-menu-card-body">
+                              <h3>{item.name}</h3>
+                              {item.description && <p>{item.description}</p>}
+                              {item.is_available === false && <span className="rp-menu-sold-out">{t('food.restaurant.soldOut')}</span>}
+                              <strong className="rp-menu-price">{item.priceStr}</strong>
+                              {item.canOrder && <div className="rp-menu-card-actions">
+                                <button type="button" onClick={() => openModal(item)} className="rp-customize-btn" data-track="food_restaurant_customize_featured">{t('food.restaurant.customizeItem')}</button>
+                                <button type="button" onClick={() => quickAdd(item)} className="rp-add-btn" data-track="ui.a612ceb6f0.20"><span aria-hidden="true">+</span> {t('common.add')}</button>
+                              </div>}
                             </div>
-                          </div>
+                          </article>
                         ))}
                       </div>
                     </div>
@@ -2741,27 +2766,26 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       {hasSearch && (
                         <p style={{ ...sectionLabel, fontSize: 12, margin: '10px 0' }}>{t('food.restaurant.searchResults', { count: filteredMenu.length, query: searchQuery })}</p>
                       )}
+                      <div className="rp-menu-list">
                       {filteredMenu.map((item) => (
-                        <div key={item.id} id={`menu-item-${item.id}`} style={{ display: 'grid', gridTemplateColumns: '1fr 68px', gap: 12, padding: '13px 0', borderBottom: '1px solid #f8fafc', alignItems: 'start', opacity: item.is_available === false ? 0.55 : 1, borderRadius: 8, boxShadow: highlightItemId === String(item.id) ? '0 0 0 3px #f97316' : 'none', transition: 'box-shadow 0.3s ease' }}>
-                          <div onClick={() => item.canOrder && openModal(item)} style={{ minWidth: 0, cursor: item.canOrder ? 'pointer' : 'default' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, marginBottom: 3 }}>
-                              <span style={{ fontSize: 15, fontWeight: 600, color: '#0f172a', lineHeight: 1.3 }}>{item.name}</span>
-                              <span style={{ fontSize: 14, fontWeight: 700, color: accent, whiteSpace: 'nowrap', flexShrink: 0 }}>{item.priceStr}</span>
-                            </div>
-                            {item.description && <p style={{ fontSize: 13, color: '#64748b', lineHeight: 1.45 }}>{item.description}</p>}
-                            {item.is_available === false && <p style={{ fontSize: 12, color: '#ef4444', fontWeight: 600, marginTop: 4 }}>{t('food.restaurant.soldOut')}</p>}
-                            {item.hasTag && (
-                              <span style={{ display: 'inline-flex', marginTop: 5, background: accentBg, color: accent, fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 9999 }}>{item.tagLabel}</span>
-                            )}
+                        <article key={item.id} id={`menu-item-${item.id}`} className={`rp-menu-card${highlightItemId === String(item.id) ? ' rp-menu-card-highlight' : ''}`}>
+                          <div className="rp-menu-photo">
+                            {item.image_url ? <img src={item.image_url} alt="" loading="lazy" /> : <span className="rp-menu-photo-placeholder" aria-hidden="true">{emoji}</span>}
+                            {item.hasTag && <span className="rp-menu-item-tag">{item.tagLabel}</span>}
                           </div>
-                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6, flexShrink: 0 }}>
-                            <div onClick={() => item.canOrder && openModal(item)} style={{ width: 64, height: 64, borderRadius: 10, background: item.image_url ? `center/cover url(${item.image_url})` : item.photoGrad, cursor: item.canOrder ? 'pointer' : 'default' }} />
-                            {item.canOrder && (
-                              <button onClick={() => quickAdd(item)} style={{ width: 32, height: 32, borderRadius: 8, background: accent, color: '#fff', border: 'none', fontSize: 19, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 300, lineHeight: 1 }} data-track="ui.a612ceb6f0.21">+</button>
-                            )}
+                          <div className="rp-menu-card-body">
+                            <h3>{item.name}</h3>
+                            {item.description && <p>{item.description}</p>}
+                            {item.is_available === false && <span className="rp-menu-sold-out">{t('food.restaurant.soldOut')}</span>}
+                            <strong className="rp-menu-price">{item.priceStr}</strong>
+                            {item.canOrder && <div className="rp-menu-card-actions">
+                              <button type="button" onClick={() => openModal(item)} className="rp-customize-btn" data-track="food_restaurant_customize_list">{t('food.restaurant.customizeItem')}</button>
+                              <button type="button" onClick={() => quickAdd(item)} className="rp-add-btn" data-track="ui.a612ceb6f0.21"><span aria-hidden="true">+</span> {t('common.add')}</button>
+                            </div>}
                           </div>
-                        </div>
+                        </article>
                       ))}
+                      </div>
                       {isEmpty && (
                         <div style={{ textAlign: 'center', padding: '40px 16px' }}>
                           <div style={{ fontSize: 36, marginBottom: 10 }}>🔍</div>
@@ -2785,6 +2809,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       </div>
                     )) : <p style={{ fontSize: 13, color: '#94a3b8' }}>{t('food.restaurant.hoursUnavailable')}</p>}
                   </div>
+                  <div id="rp-reservation-info" tabIndex={-1}>
                   <PublicReservationRequest
                     t={t}
                     restaurantId={restaurantId}
@@ -2792,6 +2817,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                     locations={data?.locations || []}
                     accent={accent}
                   />
+                  </div>
                   {address && (
                     <div style={{ padding: 16, borderBottom: '1px solid #f1f5f9' }}>
                       <p style={sectionLabel}>{t('food.restaurant.location')}</p>
@@ -2937,7 +2963,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         {cartOpen && (
           <>
             <div className="rp-sheet-backdrop" onClick={() => { setCartOpen(false); setCartStep('cart'); }} />
-            <div className="rp-sheet" role="dialog" aria-modal="true" aria-label={t('food.order.yourOrder')}>
+            <div className="rp-sheet rp-order-sheet" role="dialog" aria-modal="true" aria-label={t('food.order.yourOrder')}>
               <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px', flexShrink: 0 }}>
                 <div style={{ width: 36, height: 4, borderRadius: 2, background: '#e2e8f0' }} />
               </div>
@@ -2954,12 +2980,29 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   <button onClick={() => setCartStep(cartStep === 'payment' ? 'details' : 'cart')} aria-label={t('food.common.back')} style={{ width: 36, height: 36, borderRadius: '50%', background: '#f1f5f9', border: 'none', fontSize: 18, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#0f172a', flexShrink: 0 }} data-track="ui.a612ceb6f0.26">←</button>
                   <div style={{ flex: 1 }}>
                     <h2 style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', lineHeight: 1.2 }}>{cartStep === 'payment' ? t('food.restaurant.payment') : detailsTitle}</h2>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 4 }}>
-                      <div style={{ width: 20, height: 3, borderRadius: 2, background: accent }} />
-                      <div style={{ width: 20, height: 3, borderRadius: 2, background: cartStep === 'payment' ? accent : '#e2e8f0' }} />
-                    </div>
+
                   </div>
                   <button onClick={() => setCartOpen(false)} aria-label={t('food.common.close')} style={closeBtn} data-track="ui.a612ceb6f0.27">×</button>
+                </div>
+              )}
+
+              {cartStep !== 'confirmed' && (
+                <div className="rp-checkout-context">
+                  <ol className="rp-progress">
+                    {[
+                      ['cart', t('checkout.crumbCart')],
+                      ['details', detailsTitle],
+                      ['payment', t('food.restaurant.payment')],
+                    ].map(([key, label], index) => {
+                      const current = ['cart', 'details', 'payment'].indexOf(cartStep);
+                      return <li key={key} className={index <= current ? 'rp-progress-current' : ''} aria-current={index === current ? 'step' : undefined}>
+                        <span aria-hidden="true">{index < current ? '✓' : index + 1}</span><span>{label}</span>
+                      </li>;
+                    })}
+                  </ol>
+                  <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={accent} size="sm" headingLevel={null} className="rp-sheet-tenant">
+                    <p className="rp-tenant-meta">{meta}</p>
+                  </TenantIdentity>
                 </div>
               )}
 
@@ -2974,49 +3017,12 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               )}
 
               {/* ② cart items */}
-              {cartStep === 'cart' && cartItems.length > 0 && (
-                <>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '4px 20px 0' }}>
-                    {cartItems.map((ci) => (
-                      <div key={ci.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 0', borderBottom: '1px solid #f8fafc' }}>
-                        <div style={{ width: 52, height: 52, borderRadius: 10, background: ci.image ? `center/cover url(${ci.image})` : ci.photoGrad, flexShrink: 0 }} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', lineHeight: 1.3, marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ci.name}</p>
-                          {(ci.modifierNames?.length > 0 || ci.notes) && (
-                            <p style={{ fontSize: 12, color: '#94a3b8', marginBottom: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[...(ci.modifierNames || []), ci.notes].filter(Boolean).join(' · ')}</p>
-                          )}
-                          <p style={{ fontSize: 13, fontWeight: 700, color: accent }}>{formatFoodMoney(ci.unitCents * ci.qty, currency)}</p>
-                        </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                          <button onClick={() => decLine(ci.id)} style={{ width: 28, height: 28, borderRadius: 8, border: '1.5px solid #e2e8f0', background: '#fff', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', lineHeight: 1 }} data-track="ui.a612ceb6f0.29">−</button>
-                          <span style={{ fontSize: 14, fontWeight: 700, color: '#0f172a', minWidth: 18, textAlign: 'center' }}>{ci.qty}</span>
-                          <button onClick={() => incLine(ci.id)} style={{ width: 28, height: 28, borderRadius: 8, background: accent, border: 'none', fontSize: 16, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', lineHeight: 1 }} data-track="ui.a612ceb6f0.30">+</button>
-                          <button onClick={() => removeLine(ci.id)} aria-label={t('food.restaurant.removeItem', { item: ci.name })} title={t('food.restaurant.removeItem', { item: ci.name })} className="rp-cart-remove-btn" data-track="ui.a612ceb6f0.53">×</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  <div style={{ padding: '14px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0 }}>
-                    {summaryRows.map((row, i) => (
-                      <div key={row.key} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#64748b', marginBottom: i === summaryRows.length - 1 ? 14 : 6 }}>
-                        <span>{row.label}</span>
-                        <span style={{ fontWeight: 600, color: row.tone === 'green' ? '#15803d' : '#0f172a' }}>
-                          {row.free ? t('food.restaurant.free') : formatFoodMoney(row.amount, currency)}
-                        </span>
-                      </div>
-                    ))}
-                    {quoteError && (
-                      <p role="alert" className="rp-quote-error">{quoteError}</p>
-                    )}
-                      <button onClick={() => { setCartOpen(true); setCartStep('details'); }} disabled={Boolean(quoteError) || quoteLoading} className="rp-checkout-btn" data-track="ui.a612ceb6f0.31">{quoteLoading ? t('food.restaurant.checkoutTotalLoading', { total: formatFoodMoney(displayTotalCents, currency) }) : t('food.restaurant.checkoutTotal', { total: formatFoodMoney(displayTotalCents, currency) })}</button>
-                  </div>
-                </>
-              )}
+              {cartStep === 'cart' && cartItems.length > 0 && cartContents()}
 
               {/* ③ details step */}
               {cartStep === 'details' && (
                 <>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 0' }}>
+                  <div className="rp-checkout-scroll">
                     {!user && (
                       <div className="rp-guest-note-box">
                         <p style={{ fontSize: 14, lineHeight: 1.7, color: '#64748b' }}>
@@ -3079,7 +3085,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           {timeSlots.map((slot) => {
                             const on = deliverySlot === slot.id;
                             return (
-                              <button key={slot.id} onClick={() => setDeliverySlot(slot.id)} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderRadius: 10, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.32">
+                              <button key={slot.id} onClick={() => setDeliverySlot(slot.id)} aria-pressed={on} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderRadius: 10, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: 'pointer', textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.32">
                                 <div>
                                   <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 2 }}>{slot.label}</p>
                                   <p style={{ fontSize: 12, color: '#94a3b8' }}>{slot.sub}</p>
@@ -3187,8 +3193,13 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           </>
                         )}
                       </>
+                    <section className="rp-details-summary">
+                      <header><h3>{t('food.restaurant.orderSummary')}</h3><span>{t('food.restaurant.itemsRecap', { count: cartCount })}</span></header>
+                      {summaryRows.map((row) => <div className="rp-summary-row" key={row.key}><span>{row.label}</span><strong>{row.free ? t('food.restaurant.free') : formatFoodMoney(row.amount, currency)}</strong></div>)}
+                      <div className="rp-total-row"><span>{t('food.order.total')}</span><strong>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</strong></div>
+                    </section>
                   </div>
-                  <div style={{ padding: '14px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0 }}>
+                  <div className="rp-checkout-footer">
                       <button
                         onClick={() => {
                           // Never let a blank delivery address fall back to the
@@ -3212,17 +3223,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           setGuestContactError('');
                           setCartStep('payment');
                         }}
-                        style={{
-                          width: '100%',
-                          height: 52,
-                          background: accent,
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: 12,
-                          fontSize: 16,
-                          fontWeight: 700,
-                          cursor: 'pointer',
-                        }} data-track="ui.a612ceb6f0.35"
+                        className="rp-checkout-btn" data-track="ui.a612ceb6f0.35"
                       >
                         {t('food.restaurant.continueToPayment')}
                       </button>
@@ -3233,14 +3234,14 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
               {/* ④ payment step */}
               {cartStep === 'payment' && (
                 <>
-                  <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px 0' }}>
+                  <div className="rp-checkout-scroll">
                     <p style={{ ...sectionLabel, color: '#64748b' }}>{t('food.restaurant.paymentMethod')}</p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 20 }}>
                       {paymentMethods.map((pm) => {
                         const on = paymentMethod === pm.id;
                         const disabled = Boolean(pm.disabled);
                         return (
-                          <button key={pm.id} disabled={disabled} onClick={() => !disabled && setPaymentMethod(pm.id)} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.38">
+                          <button key={pm.id} disabled={disabled} onClick={() => !disabled && setPaymentMethod(pm.id)} aria-pressed={on} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 16px', borderRadius: 12, border: `1.5px solid ${on ? accent : '#e2e8f0'}`, background: on ? accentBg : '#fff', cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.55 : 1, textAlign: 'left', width: '100%' }} data-track="ui.a612ceb6f0.38">
                             <span style={{ fontSize: 24, flexShrink: 0 }}>{pm.icon}</span>
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <p style={{ fontSize: 14, fontWeight: 600, color: '#0f172a', marginBottom: 2 }}>{pm.label}</p>
@@ -3251,6 +3252,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                         );
                       })}
                     </div>
+                    {paymentMethod === 'pay_at_restaurant' && (
+                      <p className="rp-payment-note">{t(isPickup ? 'food.restaurant.counterPaymentNote' : 'food.restaurant.deliveryPaymentNote')}</p>
+                    )}
                     {user && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, margin: '-8px 2px 18px', padding: '11px 13px', borderRadius: 12, background: '#fff8ed', border: '1px solid #fed7aa' }}>
                         <div style={{ minWidth: 0 }}>
@@ -3540,7 +3544,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           </span>
                         </div>
                       ))}
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}><span style={{ color: '#0f172a' }}>{t('food.order.total')}</span><span style={{ color: '#0f172a' }}>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</span></div>
+                      <div className="rp-total-row"><span>{t('food.order.total')}</span><strong>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</strong></div>
                       {quote?.cashback_preview?.bonus_minor > 0 && (
                         <div className="food-cashback-preview">
                           {t('paymentRail.cashbackFoodPreview', { amount: formatFoodMoney(quote.cashback_preview.bonus_minor, quote.cashback_preview.currency_code || currency) })}
@@ -3556,7 +3560,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                         </div>
                       )}
                     </div>
-                    <p style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
+                    {paymentMethod !== 'pay_at_restaurant' && (<p style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
                       {['restaurant_credit', 'oxsteed_credit'].includes(paymentMethod)
                         ? t('food.restaurant.creditChargeNote')
                         : paymentMethod === 'direct_payment'
@@ -3564,9 +3568,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                           : paymentMethod === 'card'
                             ? t('food.restaurant.cardChargeNote')
                             : t(isPickup ? 'food.restaurant.counterPaymentNote' : 'food.restaurant.deliveryPaymentNote')}
-                    </p>
+                    </p>)}
                   </div>
-                  <div style={{ padding: '14px 20px 20px', borderTop: '1px solid #f1f5f9', flexShrink: 0 }}>
+                  <div className="rp-checkout-footer">
                     {quoteError && (
                       <p role="alert" className="rp-quote-error">{quoteError}</p>
                     )}
@@ -3594,7 +3598,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   ? t('food.restaurant.minuteRange', { start: prepMin + slotOffsetMin, end: prepMin + 10 + slotOffsetMin })
                   : delivTime;
                 return (
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 24px' }}>
+                  <div className="rp-confirmed-content">
+                    <TenantIdentity name={restaurant.display_name} logoUrl={restaurant.logo_url} accentHex={accent} size="sm" headingLevel={null} className="rp-sheet-tenant"><p className="rp-tenant-meta">{meta}</p></TenantIdentity>
                     <div style={{ width: 72, height: 72, borderRadius: '50%', background: accentBg, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 32, marginBottom: 16, color: accent }}>✓</div>
                     <h2 style={{ fontFamily: SERIF, fontSize: 26, fontWeight: 400, color: '#0f172a', marginBottom: 8, textAlign: 'center' }}>{t('food.order.confirmedTitle')}</h2>
                     <p style={{ fontSize: 14, color: '#64748b', textAlign: 'center', lineHeight: 1.65, marginBottom: 12 }}>
@@ -3634,6 +3639,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                   </div>
                 );
               })()}
+              <PoweredByOxSteed className="rp-sheet-powered" />
             </div>
           </>
         )}

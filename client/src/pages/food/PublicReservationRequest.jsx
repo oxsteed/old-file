@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CalendarDays, Check, CheckCircle2, Clock3, Users
 import { requestRestaurantReservation } from '../../api/food';
 import { apiErrorMessage } from './foodShared';
 import { AuthContext } from '../../context/AuthContext';
+import '../../styles/FoodExperience.css';
 import './PublicReservationRequest.css';
 
 function localInputDate(offsetMinutes) {
@@ -78,7 +79,7 @@ export default function PublicReservationRequest({ t, restaurantId, locationId, 
     { dateStyle: 'medium', timeStyle: 'short' },
   ).format(new Date(value));
 
-  return <section className="reservation-request" style={{ '--reservation-accent': accent }} aria-labelledby={`${id}-title`}>
+  return <section className="reservation-request food-experience" style={{ '--reservation-accent': accent }} aria-labelledby={`${id}-title`}>
     <header className="reservation-request__header">
       <span className="reservation-request__icon" aria-hidden="true">{confirmation ? <CheckCircle2 size={23} /> : <CalendarDays size={23} />}</span>
       <div><p className="reservation-request__eyebrow">{copy('eyebrow')}</p>

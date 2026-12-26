@@ -31,6 +31,10 @@ import {
   updateFoodOrderReview,
 } from '../api/food';
 import './OrderDetailsPage.css';
+import '../styles/FoodExperience.css';
+import './FoodOrderJourney.css';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import { formatMinorUnits } from './food/foodShared';
 
 const STATUS_GROUPS = {
   positive: new Set(['paid', 'ready', 'completed', 'delivered', 'picked_up']),
@@ -64,8 +68,12 @@ function itemName(item, t) {
   return item.name || item.itemName || t('food.order.yourOrder');
 }
 
+function displayOrderMoney(amount, options) {
+  return options.food ? formatMinorUnits(amount, options.currency, options.locale) : formatCents(amount, { currency: options.currency });
+}
+
 function itemTotal(item, currencyOptions) {
-  return formatCents(
+  return displayOrderMoney(
     item.total_price_cents ?? item.lineTotalCents ?? (Number(item.unit_price_cents || 0) * Number(item.quantity || 0)),
     currencyOptions,
   );
@@ -75,7 +83,7 @@ function itemUnitPrice(item, currencyOptions) {
   const unitPrice = item.unit_price_cents ?? (
     Number(item.lineTotalCents || item.total_price_cents || 0) / Math.max(Number(item.quantity || 1), 1)
   );
-  return formatCents(unitPrice, currencyOptions);
+  return displayOrderMoney(unitPrice, currencyOptions);
 }
 
 function addressText(address) {
@@ -118,7 +126,7 @@ export default function OrderDetailsPage() {
 }
 
 function OrderDetailsPageContent() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const params = useParams();
   const orderId = params.orderId || params.id;
   const navigate = useNavigate();
@@ -282,7 +290,7 @@ function OrderDetailsPageContent() {
       setDisputeSending(false);
     }
   };
-  const currencyOptions = { currency: order?.currency_code || order?.currency || 'USD' };
+  const currencyOptions = { currency: order?.currency_code || order?.currency || 'USD', food: isFoodOrder, locale: i18n.resolvedLanguage || i18n.language };
   const supportUrl = isFoodOrder && order
     ? `/support?orderId=${order.id}${order.tracking_token ? `&token=${order.tracking_token}` : ''}`
     : `/support?orderId=${orderId}`;
@@ -292,7 +300,7 @@ function OrderDetailsPageContent() {
     setHelpSending(true);
     try {
       const context = isFoodOrder && order
-        ? `Order #${order.id} (${order.restaurant_name || 'restaurant'}) - Status: ${order.status}, Total: ${formatCents(order.total_cents, currencyOptions)}. Items: ${(order.items || []).map(i => `${i.quantity}x ${i.item_name || i.name}`).join(', ')}`
+        ? `Order #${order.id} (${order.restaurant_name || 'restaurant'}) - Status: ${order.status}, Total: ${displayOrderMoney(order.total_cents, currencyOptions)}. Items: ${(order.items || []).map(i => `${i.quantity}x ${i.item_name || i.name}`).join(', ')}`
         : `Order #${orderId}`;
       await api.post('/support/public/conversations', {
         message: `[${context}] ${helpMessage.trim()}`,
@@ -365,7 +373,7 @@ function OrderDetailsPageContent() {
   if (loading) {
     return (
       <PageShell>
-        <div className="order-details-page">
+        <div className={`order-details-page${isFoodOrder ? ' food-experience' : ''}`}>
           <div className="order-details-wrap">
             <div className="order-details-skeleton order-details-skeleton-back" />
             <div className="order-details-skeleton order-details-skeleton-hero" />
@@ -380,7 +388,7 @@ function OrderDetailsPageContent() {
   if (error || !order) {
     return (
       <PageShell>
-        <div className="order-details-page">
+        <div className={`order-details-page${isFoodOrder ? ' food-experience' : ''}`}>
           <div className="order-details-wrap order-details-centered-state">
             <XCircle size={42} aria-hidden="true" />
             <p className="order-details-kicker">{t('common.error')}</p>
@@ -414,7 +422,7 @@ function OrderDetailsPageContent() {
   return (
     <PageShell>
       <PageMeta title={`${t('orders.order')} #${orderId}`} />
-      <div className="order-details-page">
+      <div className={`order-details-page${isFoodOrder ? ' food-experience' : ''}`}>
         <div className="order-details-wrap">
           <div className="order-details-topbar">
             <button type="button" className="order-details-back" onClick={handleBackToOrders} data-track="ui.74ee342991.3"><ArrowLeft size={16} /> {t('orders.backToOrders')}</button>
@@ -424,7 +432,8 @@ function OrderDetailsPageContent() {
           <header className="order-details-hero">
             <div>
               <p className="orders-kicker">{isFoodOrder ? t('orders.foodKicker') : t('orders.order')}</p>
-              <h1>{order.restaurant_name ? `${order.restaurant_name} · ` : ''}{t('orders.order')} #{order.id}</h1>
+              {isFoodOrder && <TenantIdentity name={order.restaurant_name} logoUrl={order.restaurant_logo_url} fallbackName={t('orders.restaurantOrder')} headingLevel={null} size="md" />}
+              <h1>{!isFoodOrder && order.restaurant_name ? `${order.restaurant_name} · ` : ''}{t('orders.order')} #{order.id}</h1>
               <p>{t('orders.placedOn')} {formatDateTime(order.created_at, { month: 'long' })}</p>
             </div>
             <div className={`order-details-status tone-${statusTone(effectiveStatus)}`}>
@@ -436,8 +445,8 @@ function OrderDetailsPageContent() {
           {error && <div role="alert" className="order-details-alert"><XCircle size={17} /> {error}<button type="button" onClick={loadOrder} data-track="ui.74ee342991.5">{t('common.tryAgain')}</button></div>}
 
           <section className="order-details-summary" aria-label={t('orders.summaryAriaLabel')}>
-            <SummaryCard icon={ShoppingBag} label={t('orders.items')} value={totalItems || '—'} detail={`${items.length} ${items.length === 1 ? 'line item' : 'line items'}`} />
-            <SummaryCard icon={CreditCard} label={t('checkout.total')} value={formatCents(order.total_cents, currencyOptions)} detail={paymentMethodLabel} tone="accent" />
+            <SummaryCard icon={ShoppingBag} label={t('orders.items')} value={totalItems || '—'} detail={isFoodOrder ? undefined : `${items.length} ${items.length === 1 ? 'line item' : 'line items'}`} />
+            <SummaryCard icon={CreditCard} label={t('checkout.total')} value={displayOrderMoney(order.total_cents, currencyOptions)} detail={paymentMethodLabel} tone="accent" />
             <SummaryCard icon={MapPin} label={t('orders.fulfillment')} value={String(fulfillment).replace(/_/g, ' ')} detail={order.queue_number ? `${t('orders.orderNumber')} ${order.queue_number}` : t('orders.notSet')} />
             <SummaryCard icon={CalendarClock} label={t('orders.date')} value={formatDateTime(order.created_at, { month: 'short', day: 'numeric' })} detail={order.updated_at ? `${t('orders.updated')} ${formatDateTime(order.updated_at)}` : ''} />
           </section>
@@ -468,9 +477,9 @@ function OrderDetailsPageContent() {
                   <div className="order-details-lines">
                     {order.suborders.map((sub) => (
                       <DetailLine key={sub.id} icon={Package} label={sub.seller_business_name || t('orders.suborderSeller')}>
-                        {formatCents(sub.total_cents, currencyOptions)}
+                        {displayOrderMoney(sub.total_cents, currencyOptions)}
                         {Number(sub.credit_paid_minor) > 0
-                          ? ` · ${t('orders.creditAllocation')}: ${formatCents(sub.credit_paid_minor, currencyOptions)}`
+                          ? ` · ${t('orders.creditAllocation')}: ${displayOrderMoney(sub.credit_paid_minor, currencyOptions)}`
                           : ''}
                         {` · ${statusText(sub.status, t)}`}
                       </DetailLine>
@@ -545,13 +554,13 @@ function OrderDetailsPageContent() {
               <section className="order-details-card order-details-price-card">
                 <div className="order-details-card-head"><div><p className="order-details-card-kicker">{t('orders.orderSummary')}</p><h2>{t('checkout.total')}</h2></div></div>
                 <dl className="order-details-price-list">
-                  <div><dt>{t('checkout.subtotal')}</dt><dd>{formatCents(order.subtotal_cents, currencyOptions)}</dd></div>
-                  {order.tax_cents > 0 && <div><dt>{t('checkout.tax')}</dt><dd>{formatCents(order.tax_cents, currencyOptions)}</dd></div>}
-                  {(order.shipping_cents > 0 || order.delivery_fee_cents > 0) && <div><dt>{t('orders.shipping')}</dt><dd>{formatCents(order.shipping_cents || order.delivery_fee_cents, currencyOptions)}</dd></div>}
-                  {order.service_fee_cents > 0 && <div><dt>{t('orders.serviceFee')}</dt><dd>{formatCents(order.service_fee_cents, currencyOptions)}</dd></div>}
-                  {order.tip_cents > 0 && <div><dt>{t('orders.tip')}</dt><dd>{formatCents(order.tip_cents, currencyOptions)}</dd></div>}
-                  {order.discount_cents > 0 && <div className="is-discount"><dt>{t('orders.discount')}</dt><dd>-{formatCents(order.discount_cents, currencyOptions)}</dd></div>}
-                  <div className="is-total"><dt>{t('checkout.total')}</dt><dd>{formatCents(order.total_cents, currencyOptions)}</dd></div>
+                  <div><dt>{t('checkout.subtotal')}</dt><dd>{displayOrderMoney(order.subtotal_cents, currencyOptions)}</dd></div>
+                  {order.tax_cents > 0 && <div><dt>{t('checkout.tax')}</dt><dd>{displayOrderMoney(order.tax_cents, currencyOptions)}</dd></div>}
+                  {(order.shipping_cents > 0 || order.delivery_fee_cents > 0) && <div><dt>{t('orders.shipping')}</dt><dd>{displayOrderMoney(order.shipping_cents || order.delivery_fee_cents, currencyOptions)}</dd></div>}
+                  {order.service_fee_cents > 0 && <div><dt>{t('orders.serviceFee')}</dt><dd>{displayOrderMoney(order.service_fee_cents, currencyOptions)}</dd></div>}
+                  {order.tip_cents > 0 && <div><dt>{t('orders.tip')}</dt><dd>{displayOrderMoney(order.tip_cents, currencyOptions)}</dd></div>}
+                  {order.discount_cents > 0 && <div className="is-discount"><dt>{t('orders.discount')}</dt><dd>-{displayOrderMoney(order.discount_cents, currencyOptions)}</dd></div>}
+                  <div className="is-total"><dt>{t('checkout.total')}</dt><dd>{displayOrderMoney(order.total_cents, currencyOptions)}</dd></div>
                 </dl>
               </section>
 
@@ -575,11 +584,12 @@ function OrderDetailsPageContent() {
               </section>
             </aside>
           </div>
+          {isFoodOrder && <PoweredByOxSteed />}
         </div>
       </div>
 
       {helpOpen && (
-        <div className="order-help-overlay" onClick={() => setHelpOpen(false)}>
+        <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={() => setHelpOpen(false)}>
           <div className="order-help-panel" onClick={e => e.stopPropagation()}>
             <div className="order-help-head">
               <h3>{t('orders.helpTitle')}</h3>
@@ -588,7 +598,7 @@ function OrderDetailsPageContent() {
             {isFoodOrder && order && (
               <div className="order-help-context">
                 <p><strong>{t('orders.order')} #{order.id}</strong>{order.restaurant_name ? ` · ${order.restaurant_name}` : ''}</p>
-                <p>{t(`food.status.${order.status}`, order.status)} · {formatCents(order.total_cents, currencyOptions)}</p>
+                <p>{t(`food.status.${order.status}`, order.status)} · {displayOrderMoney(order.total_cents, currencyOptions)}</p>
                 {(order.items || []).length > 0 && (
                   <p className="order-help-items">{(order.items || []).map(i => `${i.quantity}x ${i.item_name || i.name}`).join(', ')}</p>
                 )}
@@ -699,7 +709,7 @@ function OrderDetailsPageContent() {
       )}
 
       {cancelOpen && (
-        <div className="order-help-overlay" onClick={() => !cancelLoading && setCancelOpen(false)}>
+        <div className={`order-help-overlay${isFoodOrder ? ' food-experience' : ''}`} onClick={() => !cancelLoading && setCancelOpen(false)}>
           <div className="order-help-panel" onClick={e => e.stopPropagation()}>
             <div className="order-help-head">
               <h3>{t('orders.cancelOrder')}</h3>
@@ -709,7 +719,7 @@ function OrderDetailsPageContent() {
               <div className="order-help-sent">
                 <p>{t('orders.cancelSuccess')}</p>
                 {cancelResult.refundCents > 0 && (
-                  <p>{t('orders.cancelRefund', { amount: formatCents(cancelResult.refundCents, currencyOptions) })}</p>
+                  <p>{t('orders.cancelRefund', { amount: displayOrderMoney(cancelResult.refundCents, currencyOptions) })}</p>
                 )}
                 {cancelResult.replayed && <p>{t('orders.cancelReplayed')}</p>}
                 <button type="button" className="orders-btn orders-btn-primary" onClick={() => setCancelOpen(false)} data-track="ui.74ee342991.24">
@@ -738,9 +748,9 @@ function OrderDetailsPageContent() {
               </>
             ) : cancelPreview ? (
               <>
-                <p>{t('orders.cancelConfirm', { total: formatCents(cancelPreview.totalCents, currencyOptions) })}</p>
+                <p>{t('orders.cancelConfirm', { total: displayOrderMoney(cancelPreview.totalCents, currencyOptions) })}</p>
                 {cancelPreview.refundCents > 0 ? (
-                  <p>{t('orders.cancelRefundPreview', { amount: formatCents(cancelPreview.refundCents, currencyOptions) })}</p>
+                  <p>{t('orders.cancelRefundPreview', { amount: displayOrderMoney(cancelPreview.refundCents, currencyOptions) })}</p>
                 ) : (
                   <p>{t('orders.cancelNoRefund')}</p>
                 )}

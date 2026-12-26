@@ -18,7 +18,11 @@ test('built restaurant discovery has one useful grid, truthful details and worki
   fixture.state.readHandlers['/api/food/restaurants'] = url => {
     const params = Object.fromEntries(url.searchParams);queries.push(params);
     const q = String(params.q || '').toLowerCase();
-    const filtered = rows.filter(row => row.display_name.toLowerCase().includes(q) && (!params.cuisine || row.cuisine_tags.includes(params.cuisine)));
+    const filtered = rows.filter(row => row.display_name.toLowerCase().includes(q)
+      && (!params.cuisine || row.cuisine_tags.includes(params.cuisine))
+      && (!params.subtype || row.business_subtype === params.subtype)
+      && (!params.fulfillment || row.fulfillment_modes.includes(params.fulfillment))
+      && (params.open_now !== 'true' || row.is_accepting_orders_now === true));
     const offset = Number(params.offset || 0),limit = Number(params.limit || 24);
     return {restaurants:filtered.slice(offset,offset+limit).map(row=>({...row,...(params.lat!=null?{distance_km:4.2}:{})})),
       pagination:{total:filtered.length,offset,limit,hasMore:offset+limit<filtered.length,nextOffset:offset+limit<filtered.length?offset+limit:null}};
@@ -89,7 +93,17 @@ test('built restaurant discovery has one useful grid, truthful details and worki
           await page.getByRole('heading',{name:'Fixture Kitchen 25',exact:true}).waitFor();
           assert.equal(await page.locator('a.fd-card').count(),25);
           assert.equal(new Set(await page.locator('a.fd-card').evaluateAll(cards=>cards.map(card=>card.getAttribute('href')))).size,25);
-          await page.getByRole('button',{name:/Caribbean/,exact:false}).click();
+          await page.getByRole('combobox',{name:catalog.food.home.filterByCuisine,exact:true}).selectOption('Caribbean');
+          await page.waitForFunction(() => document.querySelectorAll('a.fd-card').length === 13);
+          assert.equal(await page.locator('a.fd-card').count(),13,'selected cuisine filters the real result grid');
+          assert.ok(queries.some(query=>query.cuisine==='Caribbean'&&Number(query.limit)===24));
+          const pickup=page.getByRole('button',{name:catalog.food.home.discovery.fulfillment_pickup,exact:true});
+          await Promise.all([page.waitForResponse(response => new URL(response.url()).searchParams.get('fulfillment')==='pickup'), pickup.click()]);
+          await page.waitForFunction(() => document.querySelectorAll('a.fd-card').length === 13);
+          assert.equal(await pickup.getAttribute('aria-pressed'),'true');
+          assert.ok(queries.some(query=>query.fulfillment==='pickup'));
+          await pickup.click();
+          assert.equal(await pickup.getAttribute('aria-pressed'),'false');
           await page.getByRole('heading',{name:'Fixture Kitchen 1',exact:true}).waitFor();
           // Clearing device location preserves the entered search and resets only distance sorting.
           const search=page.getByRole('combobox',{name:catalog.food.home.searchPlaceholder});
@@ -127,6 +141,23 @@ test('built restaurant discovery has one useful grid, truthful details and worki
           await page.getByRole('button',{name:catalog.food.home.nearMe,exact:true}).click();
           await page.getByRole('alert').filter({hasText:catalog.food.home.redesign.locationError}).waitFor();
           assert.equal(await page.getByRole('button',{name:catalog.food.home.discovery.clearLocation,exact:true}).count(),0);
+        }
+        // Dedicated food-truck route is a real subtype view, not a duplicate
+        // general restaurant page; it shares the same cards and responsive shell.
+        rows=[{...restaurant(1),display_name:'Fixture Truck',business_subtype:'Food Truck'},restaurant(2)];
+        await page.goto(fixture.origin+'/food-trucks');
+        await page.getByRole('heading',{name:'Fixture Truck',exact:true}).waitFor();
+        assert.equal(await page.locator('a.fd-card[href="/restaurants/r/1"]').count(),1);
+        assert.equal(await page.locator('a.fd-card[href="/restaurants/r/2"]').count(),0);
+        assert.ok(queries.some(query=>query.subtype==='Food Truck'));
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'truck directory fits locale and viewport');
+        if(language==='en') {
+          await page.getByRole('searchbox',{name:catalog.foodTrucks.searchLabel}).fill('No matching truck');
+          await page.getByRole('button',{name:catalog.foodTrucks.searchButton,exact:true}).click();
+          await page.getByRole('button',{name:catalog.food.home.clearSearch,exact:true}).waitFor();
+          assert.equal(await page.locator('a.fd-card').count(),0);
+          await page.getByRole('button',{name:catalog.food.home.clearSearch,exact:true}).click();
+          await page.getByRole('heading',{name:'Fixture Truck',exact:true}).waitFor();
         }
         assert.deepEqual(errors,[],`${language}/${width}`);
       } finally {await context.close();}

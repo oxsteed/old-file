@@ -17,16 +17,14 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import OrderErrorBoundary from '../components/OrderErrorBoundary';
 import './OrderHistoryPage.css';
+import '../styles/FoodExperience.css';
+import './FoodOrderJourney.css';
+import { formatMinorUnits } from './food/foodShared';
+import TenantIdentity from '../components/TenantIdentity';
 
 const COMPLETED_ORDER_STATUSES = new Set(['completed', 'delivered', 'picked_up']);
 const CANCELLED_ORDER_STATUSES = new Set(['cancelled', 'refunded', 'rejected']);
 
-function moneyFromCents(cents, language, currency = 'USD') {
-  return new Intl.NumberFormat(language || undefined, {
-    style: 'currency',
-    currency: currency || 'USD',
-  }).format(Number(cents || 0) / 100);
-}
 
 function formatDate(value, language, fallback) {
   if (!value) return fallback;
@@ -133,7 +131,7 @@ function OrderHistoryPageContent() {
   return (
     <PageShell>
       <PageMeta title={t('orders.title')} description={t('orders.description')} />
-      <div className="orders-page">
+      <div className="orders-page food-experience">
         <header className="orders-hero">
           <div>
             <p className="orders-kicker">{t('orders.foodKicker')}</p>
@@ -170,6 +168,7 @@ function OrderHistoryPageContent() {
                   key={status}
                   type="button"
                   onClick={() => { setFilter(status); setPage(0); }}
+                  aria-pressed={filter === status}
                   className={filter === status ? 'active' : ''} data-track="ui.c49051010e.2"
                 >
                   {statusLabel(status, t)}
@@ -202,13 +201,14 @@ function OrderHistoryPageContent() {
               </div>
               {visibleOrders.map(order => (
                 <article key={order.id} className="orders-row">
-                  <div>
-                    <strong>#{order.id}</strong>
-                    <small>{order.restaurant_name || t('orders.restaurantOrder')}</small>
+                  <div className="orders-tenant-cell">
+                    <TenantIdentity name={order.restaurant_name} logoUrl={order.restaurant_logo_url} fallbackName={t('orders.restaurantOrder')} headingLevel={null} size="sm">
+                      <small>#{order.id}</small>
+                    </TenantIdentity>
                   </div>
-                  <span>{formatDate(order.created_at, language, notSetText)}</span>
-                  <span>{itemCount(order) || '-'}</span>
-                  <span className="orders-total">{moneyFromCents(order.total_cents, language, order.currency_code)}</span>
+                  <span className="orders-row-date"><small>{t('orders.date')}</small>{formatDate(order.created_at, language, notSetText)}</span>
+                  <span className="orders-row-quantity"><small>{t('orders.items')}</small>{itemCount(order) || '-'}</span>
+                  <span className="orders-total"><small>{t('orders.total')}</small>{formatMinorUnits(order.total_cents, order.currency_code || 'USD', language)}</span>
                   <span className={`orders-status orders-status-${order.status}`}>
                     {statusLabel(order.status, t)}
                   </span>

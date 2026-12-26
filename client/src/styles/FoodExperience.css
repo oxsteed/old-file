@@ -1,0 +1,258 @@
+/*
+ * Food and restaurant UX foundation.
+ * Opt in at a page/portal wrapper with .food-experience. This file must
+ * never style the global navigation, footer, or unconverted tenant screens.
+ * Existing global semantic colors and TenantIdentity remain the sources
+ * of truth. The food tokens carry the approved editorial page-body theme
+ * while operators/devices may select the denser variants.
+ */
+.food-experience {
+  --food-bg: #f8f8f5;
+  --food-surface: #ffffff;
+  --food-ink: #16213e;
+  --food-muted: #465164;
+  --food-border: #d8d9d8;
+  --food-brand: #e65100;
+  --food-action: var(--color-action);
+  --food-action-hover: var(--color-action-hover);
+  --food-on-action: var(--color-on-action);
+  --food-accent-bg: #fff0df;
+  --food-accent-text: #9a3412;
+  --food-display: Georgia, 'Times New Roman', serif;
+  --food-body: var(--font-body);
+  --food-heading-size: clamp(2.25rem, 3.8vw, 3.6rem);
+  --food-section-size: clamp(1.55rem, 2.4vw, 2.4rem);
+  --food-control-height: 44px;
+  --food-control-radius: 8px;
+  --food-panel-radius: 12px;
+  --food-space: clamp(1rem, 2.2vw, 1.5rem);
+  --food-content-width: 1280px;
+  --food-panel-shadow: 0 1px 2px rgb(22 33 62 / 5%);
+  /* The old food classes read these aliases; adapt only the converted subtree. */
+  --app-text: var(--food-ink);
+  --muted-text: var(--food-muted);
+  --card-bg: var(--food-surface);
+  --border-color: var(--food-border);
+  color: var(--food-ink);
+  font-family: var(--food-body);
+  min-width: 0;
+}
+html.dark .food-experience,
+html[data-theme="dark"] .food-experience {
+  --food-bg: var(--color-bg);
+  --food-surface: var(--color-surface);
+  --food-ink: var(--color-text);
+  --food-muted: var(--color-text-muted);
+  --food-border: var(--color-border-strong);
+  --food-accent-bg: var(--tone-primary-bg);
+  --food-accent-text: var(--tone-primary-fg);
+  --food-panel-shadow: none;
+}
+/* RTL needs the actual language UI font rather than a Latin serif face. */
+[dir="rtl"] .food-experience { --food-display: var(--food-body); }
+.food-experience--surface { background: var(--food-bg); }
+.food-experience--operator,
+.food-experience--device { --food-display: var(--food-body); }
+.food-experience--device { --food-control-height: 56px; }
+.food-experience .food-container {
+  max-width: var(--food-content-width);
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3.6vw, 3rem);
+  min-width: 0;
+}
+.food-experience .food-display-heading,
+.food-experience .food-section-heading {
+  color: var(--food-ink);
+  font-family: var(--food-display);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -.015em;
+  overflow-wrap: anywhere;
+}
+.food-experience .food-display-heading { font-size: var(--food-heading-size); margin: 0; }
+.food-experience .food-section-heading { font-size: var(--food-section-size); margin: 0 0 .75rem; }
+.food-experience .food-lead { color: var(--food-muted); font-size: clamp(1rem, 1.45vw, 1.15rem); line-height: 1.55; }
+.food-experience .food-muted { color: var(--food-muted); }
+.food-experience .food-panel,
+.food-experience .fd-card,
+.food-experience .fd-menu-item {
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  box-shadow: var(--food-panel-shadow);
+  color: var(--food-ink);
+  min-width: 0;
+}
+.food-experience .food-panel { padding: var(--food-space); }
+.food-experience .fd-card:hover { transform: none; box-shadow: var(--food-panel-shadow); }
+.food-experience :is(a.fd-card, button.fd-card):hover { border-color: var(--food-brand); }
+.food-experience .fd-card-meta,
+.food-experience .fd-menu-item p,
+.food-experience .fd-empty { color: var(--food-muted); }
+
+.food-experience :is(.food-button, .fd-btn, .fd-btn-secondary, .fd-btn-ghost, .fd-btn-danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: var(--food-control-height);
+  min-width: var(--food-control-height);
+  border-radius: var(--food-control-radius);
+  font-size: .95rem;
+  font-weight: 600;
+  line-height: 1.35;
+  padding: .65rem 1rem;
+  text-align: center;
+  white-space: normal;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.food-experience :is(.food-button--primary, .fd-btn:not(.fd-btn-secondary):not(.fd-btn-ghost):not(.fd-btn-danger)) {
+  background: var(--food-action);
+  color: var(--food-on-action);
+  border: 1px solid var(--food-action);
+}
+.food-experience :is(.food-button--primary, .fd-btn:not(.fd-btn-secondary):not(.fd-btn-ghost):not(.fd-btn-danger)):hover:not(:disabled) {
+  background: var(--food-action-hover);
+  border-color: var(--food-action-hover);
+}
+.food-experience :is(.food-button--secondary, .fd-btn-secondary) {
+  color: var(--food-ink);
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+}
+.food-experience :is(.food-button--secondary, .fd-btn-secondary):hover:not(:disabled),
+.food-experience .fd-btn-secondary.fd-active {
+  background: var(--food-accent-bg);
+  border-color: var(--food-brand);
+  color: var(--food-accent-text);
+}
+.food-experience :is(.food-button--tertiary, .fd-btn-ghost) {
+  background: transparent;
+  color: var(--food-accent-text);
+  border: 1px solid transparent;
+}
+.food-experience :is(.food-button--tertiary, .fd-btn-ghost):hover:not(:disabled) {
+  background: var(--food-accent-bg);
+  color: var(--food-accent-text);
+}
+.food-experience :is(.food-button--danger, .fd-btn-danger) {
+  background: var(--tone-error-bg);
+  border: 1px solid var(--tone-error-border);
+  color: var(--tone-error-fg);
+}
+.food-experience :is(.food-button--danger, .fd-btn-danger):hover:not(:disabled) {
+  background: var(--tone-error-bg);
+  border-color: var(--tone-error-fg);
+}
+.food-experience :is(.food-button,.fd-btn,.fd-btn-secondary,.fd-btn-ghost,.fd-btn-danger):active:not(:disabled) {
+  transform: translateY(1px);
+}
+.food-experience :is(.food-button,.fd-btn,.fd-btn-secondary,.fd-btn-ghost,.fd-btn-danger):disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+.food-experience :is(a, button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--food-brand);
+  outline-offset: 3px;
+}
+.food-experience .fd-qty-btn {
+  min-width: var(--food-control-height);
+  min-height: var(--food-control-height);
+  width: var(--food-control-height);
+  height: var(--food-control-height);
+  border-radius: var(--food-control-radius);
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+  color: var(--food-ink);
+  flex: none;
+}
+.food-experience .fd-qty-btn:hover:not(:disabled) { border-color: var(--food-brand); background: var(--food-accent-bg); }
+.food-experience :is(.food-control, .fd-searchbar input, .fd-field input:not([type=checkbox]):not([type=radio]), .fd-field select, .fd-field textarea, .fd-modal-input) {
+  min-height: var(--food-control-height);
+  background: var(--food-surface);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-control-radius);
+  color: var(--food-ink);
+  font-size: 1rem;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.food-experience :is(input,textarea)::placeholder { color: var(--food-muted); opacity: .85; }
+.food-experience :is(.food-pill, .fd-tag, .fd-status-pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 24px;
+  padding: .15rem .55rem;
+  border-radius: 6px;
+  line-height: 1.35;
+  font-size: .78rem;
+  font-weight: 650;
+  background: var(--tone-neutral-bg);
+  border: 1px solid var(--tone-neutral-border);
+  color: var(--tone-neutral-fg);
+  overflow-wrap: anywhere;
+}
+.food-experience :is(.food-pill--success, .fd-tag-open, .fd-tag-verified),
+.food-experience .fd-status-pill:is(.fd-status-ready,.fd-status-completed) {
+  color: var(--tone-success-fg);
+  background: var(--tone-success-bg);
+  border-color: var(--tone-success-border);
+}
+.food-experience :is(.food-pill--danger, .fd-tag-closed),
+.food-experience .fd-status-pill:is(.fd-status-refunded,.fd-status-cancelled) {
+  color: var(--tone-error-fg);
+  background: var(--tone-error-bg);
+  border-color: var(--tone-error-border);
+}
+.food-experience .food-pill--warning,
+.food-experience .fd-status-pill.fd-status-preparing {
+  color: var(--tone-warning-fg);
+  background: var(--tone-warning-bg);
+  border-color: var(--tone-warning-border);
+}
+.food-experience .food-pill--info,
+.food-experience .fd-status-pill:is(.fd-status-received,.fd-status-accepted) {
+  color: var(--tone-info-fg);
+  background: var(--tone-info-bg);
+  border-color: var(--tone-info-border);
+}
+.food-experience :is(.food-money, .fd-price, .fd-total-row) { font-variant-numeric: tabular-nums; }
+.food-experience .fd-card-rating { color: var(--food-accent-text); }
+.food-experience :is(.fd-modoption,.food-option) {
+  min-height: var(--food-control-height);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-control-radius);
+}
+.food-experience .fd-modoption.fd-selected { background: var(--food-accent-bg); border-color: var(--food-brand); }
+.food-experience :is(.fd-modal,.food-dialog) {
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border-radius: var(--food-panel-radius);
+  border: 1px solid var(--food-border);
+  min-width: 0;
+}
+.food-experience .fd-pay-note { color: var(--food-accent-text); background: var(--food-accent-bg); }
+.food-experience .ti-powered-by {
+  color: var(--food-muted);
+  font-size: .75rem;
+  font-weight: 500;
+  text-align: center;
+}
+/* Interactive sheets can inherit a visualViewport-adjusted available height from
+ * their owning component. The foundation never changes stacking or focus logic. */
+@media (max-width: 660px) {
+  .food-experience { --food-heading-size: 2.15rem; }
+  .food-experience :is(.fd-field input:not([type=checkbox]):not([type=radio]),.fd-searchbar input,.food-control,.fd-modal-input,textarea,select) {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .food-experience :is(.food-button,.fd-btn,.fd-btn-secondary,.fd-btn-ghost,.fd-btn-danger,.fd-card) {
+    transition: none;
+  }
+}
