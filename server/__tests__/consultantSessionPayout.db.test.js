@@ -299,4 +299,55 @@ describeDb('G10-1 manual session settlement leg (D-1449)', () => {
     expect(stats.body.settled_session_payout_cents).toBeGreaterThanOrEqual(40000);
     expect(stats.body.pending_session_payout_cents).toBeGreaterThanOrEqual(20000);
   });
+
+  test('admin revenue is grouped by all payment denominations and counts each completed appointment once', async () => {
+    const consultant = await addApprovedConsultant();
+    const otherConsultant = await addApprovedConsultant();
+    const client = await addUser();
+    const admin = await addUser('super_admin');
+    const paid = await addCompletedSessionWithPayment(client, consultant, 1200);
+    const unpaid = await addPastSessionWithoutPayment(client, consultant);
+    await addCompletedSessionWithPayment(client, otherConsultant, 98765);
+    await db.query(
+      `UPDATE consulting_sessions SET service_tier = 'initial' WHERE id IN ($1, $2)`,
+      [paid.sessionId, unpaid],
+    );
+    await db.query(
+      `UPDATE consulting_sessions_scheduled SET updated_at = '2026-11-15T12:00:00Z' WHERE session_id IN ($1, $2)`,
+      [paid.sessionId, unpaid],
+    );
+    await db.query(
+      `INSERT INTO consulting_payments (session_scheduled_id, amount_cents, service_tier, status, currency)
+       VALUES ($1, 1005, 'initial', 'completed', 'KWD'),
+              ($1, 1234, 'initial', 'pending', 'JPY'),
+              ($1, 101, 'initial', 'refunded', 'EUR'),
+              ($1, 7777, 'initial', 'failed', 'USD')`,
+      [paid.scheduledId],
+    );
+    const { body } = await request(app)
+      .get(`/api/consulting/analytics/consultants/${consultant}/revenue`)
+      .set('x-test-user', admin)
+      .expect(200);
+    expect(body.currency).toBeNull();
+    expect(body.currencies).toEqual(['EUR', 'JPY', 'KWD', 'USD']);
+    expect(body.totals).toEqual({
+      completed_payments: 2, pending_payments: 1, refunded_payments: 1,
+      total_revenue_cents: null, pending_revenue_cents: null, refunded_revenue_cents: null,
+    });
+    expect(body.by_currency).toMatchObject([
+      { currency: 'EUR', refunded_revenue_cents: 101 },
+      { currency: 'JPY', pending_revenue_cents: 1234 },
+      { currency: 'KWD', total_revenue_cents: 1005 },
+      { currency: 'USD', total_revenue_cents: 1200 },
+    ]);
+    expect(body.monthly_revenue).toHaveLength(1);
+    expect(body.monthly_revenue[0]).toMatchObject({
+      sessions_count: 2, currency: null, gross_cents: null,
+    });
+    expect(body.monthly_revenue_by_currency).toMatchObject([
+      { currency: 'KWD', gross_cents: 1005, completed_payments: 1 },
+      { currency: 'USD', gross_cents: 1200, completed_payments: 1 },
+    ]);
+  });
+
 });
