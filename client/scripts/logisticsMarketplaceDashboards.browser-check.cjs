@@ -56,8 +56,10 @@ test('customer dashboard counts, business eligibility and linked scope, active/g
   await page.getByText('Alpha request',{exact:true}).waitFor();
   assert.match(await page.locator('.lxm-buyer .lxm-metrics').innerText(),/—/);
   assert.equal(await page.getByText('No sourcing requests yet.',{exact:true}).count(),0);
+  const countsRetry=page.locator('.lxm-buyer').getByRole('button',{name:'Try again',exact:true}).first();
+  await countsRetry.waitFor(); // initial delayed counts read must actually fail before retry
   await page.evaluate(()=>window.failCounts=false);
-  await page.locator('.lxm-buyer').getByRole('button',{name:'Try again',exact:true}).first().click();
+  await countsRetry.click();
   await page.locator('.lxm-buyer .lxm-metric strong').first().getByText('42',{exact:true}).waitFor();
   assert.match(await page.locator('.lxm-buyer .lxm-metrics').innerText(),/8/);
   assert.equal(await page.getByText('Claims / refunds open',{exact:true}).count(),0);
