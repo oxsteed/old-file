@@ -16417,7 +16417,25 @@
     "blocking": "Bloqueando…",
     "blockDay": "Bloquear este dia",
     "noOverrides": "Ainda não há datas bloqueadas.",
-    "unavailable": "Indisponível"
+    "unavailable": "Indisponível",
+    "addSplit": "Adicionar turno dividido",
+    "allDay": "Dia inteiro",
+    "blockKind": "Tipo de bloqueio",
+    "blockTravel": "Bloquear tempo de deslocamento",
+    "closed": "Fechado",
+    "copiedToSaturday": "O sábado agora corresponde à segunda-feira.",
+    "copyWeekdays": "Copiar seg. a sex. para o sábado",
+    "endTime": "Horário final (opcional)",
+    "kindTimeOff": "Folga",
+    "kindTravel": "Tempo de deslocamento",
+    "loadError": "Não foi possível carregar sua agenda. Nada foi alterado.",
+    "removeBlockFor": "Remover bloqueio de {{date}}",
+    "removeSplit": "Remover divisão",
+    "startTime": "Horário de início (opcional)",
+    "timezoneLabel": "Horários em {{tz}}",
+    "timezoneUnset": "Defina seu fuso horário em Configurações para que esses horários sejam lidos no seu horário local.",
+    "travelAdded": "Tempo de deslocamento bloqueado.",
+    "travelBlock": "Deslocamento"
   },
   "cancellationSettings": {
     "pageTitle": "Políticas de pagamento e cancelamento",
@@ -58203,5 +58221,26 @@
       "description": "Como organizar equipes, agendas e trabalhos de qualidade em escala.",
       "title": "Gestão de equipes"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "Orçamento: a partir de {{min}}.",
+    "budgetRange": "Orçamento: de {{min}} a {{max}}.",
+    "budgetUnknown": "Nenhuma faixa de orçamento listada para este trabalho.",
+    "budgetUpTo": "Orçamento: até {{max}}.",
+    "distance": "A cerca de {{miles}} milhas de distância.",
+    "distanceKm": "A cerca de {{km}} km de distância.",
+    "distanceUnknown": "Distância desconhecida: o trabalho ou sua área de atendimento não tem um local salvo.",
+    "eligible": "Seu acesso efetivo de prestador permite dar lances neste trabalho aberto. Outros requisitos ainda se aplicam ao enviar.",
+    "help": "Esta prévia usa suas informações atuais de acesso e agenda. Ela não verifica suas habilidades nem reserva o trabalho. Revise os requisitos e confirme a adequação com o cliente.",
+    "loadError": "Não foi possível verificar a adequação.",
+    "loading": "Verificando adequação…",
+    "none": "Nenhum requisito foi especificado. Confirme o escopo com o cliente.",
+    "notOpen": "Este trabalho não está disponível para você dar lances.",
+    "reload": "Atualizar prévia",
+    "review": "Requisitos e habilidades a confirmar",
+    "schedule_available": "O horário informado atualmente se encaixa na sua agenda e nos seus limites de capacidade.",
+    "schedule_conflict": "O horário informado entra em conflito com sua agenda, limite diário ou intervalo de deslocamento. Combine outro horário antes de aceitar.",
+    "schedule_unknown": "É necessário informar um horário de início futuro e uma duração para verificar sua agenda.",
+    "title": "Antes de dar seu lance"
   }
 }

@@ -16417,7 +16417,25 @@
     "blocking": "Memblokir…",
     "blockDay": "Blokir hari ini",
     "noOverrides": "Belum ada tanggal yang diblokir.",
-    "unavailable": "Tidak tersedia"
+    "unavailable": "Tidak tersedia",
+    "blockKind": "Jenis blokir",
+    "kindTimeOff": "Cuti",
+    "kindTravel": "Waktu perjalanan",
+    "startTime": "Waktu mulai (opsional)",
+    "endTime": "Waktu selesai (opsional)",
+    "allDay": "Sepanjang hari",
+    "travelAdded": "Waktu perjalanan diblokir.",
+    "blockTravel": "Blokir waktu perjalanan",
+    "travelBlock": "Perjalanan",
+    "closed": "Tutup",
+    "copyWeekdays": "Salin Senin-Jumat ke Sabtu",
+    "loadError": "Tidak dapat memuat jadwal Anda. Tidak ada yang diubah.",
+    "timezoneLabel": "Waktu dalam {{tz}}",
+    "timezoneUnset": "Atur zona waktu Anda di Pengaturan agar waktu-waktu ini dibaca dalam waktu lokal Anda.",
+    "removeBlockFor": "Hapus blokir untuk {{date}}",
+    "addSplit": "Tambah shift terpisah",
+    "removeSplit": "Hapus shift terpisah",
+    "copiedToSaturday": "Sabtu kini sama dengan Senin."
   },
   "cancellationSettings": {
     "pageTitle": "Kebijakan Pembayaran & Pembatalan",
@@ -58228,5 +58246,26 @@
       "description": "Cara mengatur tim, jadwal, dan pekerjaan berkualitas dalam skala besar.",
       "title": "Manajemen tenaga kerja"
     }
+  },
+  "helperSuitability": {
+    "title": "Sebelum Anda memberi penawaran",
+    "help": "Pratinjau ini menggunakan informasi akses dan kalender terkini. Pratinjau ini tidak memverifikasi keterampilan Anda atau memesan pekerjaan ini. Tinjau persyaratan dan konfirmasi kesesuaian dengan pelanggan.",
+    "loading": "Memeriksa kesesuaian…",
+    "loadError": "Tidak dapat memeriksa kesesuaian.",
+    "reload": "Segarkan pratinjau",
+    "eligible": "Akses helper efektif Anda mengizinkan Anda mengajukan penawaran pada pekerjaan terbuka ini. Persyaratan lain tetap berlaku saat Anda mengirimkannya.",
+    "notOpen": "Pekerjaan ini tidak tersedia untuk Anda ajukan penawaran.",
+    "schedule_available": "Waktu yang dinyatakan saat ini sesuai dengan kalender dan batas kapasitas Anda.",
+    "schedule_conflict": "Waktu yang dinyatakan bertentangan dengan kalender, batas harian, atau jeda perjalanan Anda. Sepakati waktu lain sebelum menerima.",
+    "schedule_unknown": "Waktu mulai dan durasi di masa mendatang diperlukan untuk memeriksa kalender Anda.",
+    "review": "Persyaratan dan keterampilan yang perlu dikonfirmasi",
+    "none": "Tidak ada persyaratan yang ditentukan. Konfirmasikan cakupannya dengan pelanggan.",
+    "distance": "Sekitar {{miles}} mil jauhnya.",
+    "distanceUnknown": "Jarak tidak diketahui: pekerjaan ini atau area layanan Anda tidak memiliki lokasi tersimpan.",
+    "budgetRange": "Anggaran: {{min}} hingga {{max}}.",
+    "budgetFrom": "Anggaran: mulai dari {{min}}.",
+    "budgetUpTo": "Anggaran: hingga {{max}}.",
+    "budgetUnknown": "Tidak ada kisaran anggaran yang tercantum untuk pekerjaan ini.",
+    "distanceKm": "Sekitar {{km}} km jauhnya."
   }
 }

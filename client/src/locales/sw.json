@@ -16279,7 +16279,25 @@
     "blocking": "Inazuia…",
     "blockDay": "Zuia siku hii",
     "noOverrides": "Hakuna tarehe zilizozuiwa bado.",
-    "unavailable": "Haipatikani"
+    "unavailable": "Haipatikani",
+    "addSplit": "Ongeza zamu iliyogawanyika",
+    "allDay": "Siku nzima",
+    "blockKind": "Aina ya kizuizi",
+    "blockTravel": "Zuia muda wa safari",
+    "closed": "Imefungwa",
+    "copiedToSaturday": "Jumamosi sasa inalingana na Jumatatu.",
+    "copyWeekdays": "Nakili Jumatatu–Ijumaa hadi Jumamosi",
+    "endTime": "Muda wa kumaliza (si lazima)",
+    "kindTimeOff": "Muda wa mapumziko",
+    "kindTravel": "Muda wa safari",
+    "loadError": "Imeshindwa kupakia ratiba yako. Hakuna kilichobadilika.",
+    "removeBlockFor": "Ondoa kizuizi cha {{date}}",
+    "removeSplit": "Ondoa mgawanyiko",
+    "startTime": "Muda wa kuanza (si lazima)",
+    "timezoneLabel": "Nyakati katika {{tz}}",
+    "timezoneUnset": "Weka saa za eneo lako katika Mipangilio ili nyakati hizi zisomwe kwa muda wako wa eneo.",
+    "travelAdded": "Muda wa safari umezuiwa.",
+    "travelBlock": "Safari"
   },
   "cancellationSettings": {
     "pageTitle": "Sera za Malipo na Kughairi",
@@ -58202,5 +58220,26 @@
       "description": "Jinsi ya kupanga timu, ratiba, na kazi bora kwa kiwango kikubwa.",
       "title": "Usimamizi wa wafanyakazi"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "Bajeti: kuanzia {{min}}.",
+    "budgetRange": "Bajeti: {{min}} hadi {{max}}.",
+    "budgetUnknown": "Hakuna kiwango cha bajeti kilichoorodheshwa kwa kazi hii.",
+    "budgetUpTo": "Bajeti: hadi {{max}}.",
+    "distance": "Takriban maili {{miles}} kutoka hapa.",
+    "distanceKm": "Takriban km {{km}} kutoka hapa.",
+    "distanceUnknown": "Umbali haujulikani: kazi au eneo lako la huduma halina eneo lililohifadhiwa.",
+    "eligible": "Ufikiaji wako halisi wa msaidizi unakuruhusu kuweka zabuni kwenye kazi hii iliyo wazi. Mahitaji mengine bado yanatumika unapowasilisha.",
+    "help": "Hakiki hii hutumia taarifa za sasa za ufikiaji na kalenda. Haihakiki ujuzi wako wala haihifadhi kazi hiyo. Kagua mahitaji na uthibitishe ufaafu na mteja.",
+    "loadError": "Imeshindwa kukagua ufaafu.",
+    "loading": "Inakagua ufaafu…",
+    "none": "Hakuna mahitaji yaliyobainishwa. Thibitisha upeo na mteja.",
+    "notOpen": "Kazi hii haipatikani kwako kuweka zabuni.",
+    "reload": "Pakia upya hakiki",
+    "review": "Mahitaji na ujuzi wa kuthibitisha",
+    "schedule_available": "Muda uliotajwa kwa sasa unafaa kalenda yako na vikomo vya uwezo wako.",
+    "schedule_conflict": "Muda uliotajwa unakinzana na kalenda yako, kikomo cha kila siku, au pengo la safari. Kubaliana muda mwingine kabla ya kukubali.",
+    "schedule_unknown": "Muda wa kuanza wa baadaye na muda unaotumika vinahitajika ili kukagua kalenda yako.",
+    "title": "Kabla ya kutoa nukuu"
   }
 }

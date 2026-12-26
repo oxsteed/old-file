@@ -16417,7 +16417,25 @@
     "blocking": "Đang chặn…",
     "blockDay": "Chặn ngày này",
     "noOverrides": "Chưa có ngày nào bị chặn.",
-    "unavailable": "Không có sẵn"
+    "unavailable": "Không có sẵn",
+    "addSplit": "Thêm ca tách",
+    "allDay": "Cả ngày",
+    "blockKind": "Loại chặn",
+    "blockTravel": "Chặn thời gian di chuyển",
+    "closed": "Đã đóng",
+    "copiedToSaturday": "Thứ Bảy hiện khớp với Thứ Hai.",
+    "copyWeekdays": "Sao chép Thứ Hai-Thứ Sáu sang Thứ Bảy",
+    "endTime": "Thời gian kết thúc (tùy chọn)",
+    "kindTimeOff": "Thời gian nghỉ",
+    "kindTravel": "Thời gian di chuyển",
+    "loadError": "Không thể tải lịch trình của bạn. Không có gì thay đổi.",
+    "removeBlockFor": "Xóa chặn cho {{date}}",
+    "removeSplit": "Xóa ca tách",
+    "startTime": "Thời gian bắt đầu (tùy chọn)",
+    "timezoneLabel": "Thời gian theo {{tz}}",
+    "timezoneUnset": "Đặt múi giờ của bạn trong Cài đặt để các thời gian này được đọc theo giờ địa phương của bạn.",
+    "travelAdded": "Đã chặn thời gian di chuyển.",
+    "travelBlock": "Di chuyển"
   },
   "cancellationSettings": {
     "pageTitle": "Chính sách thanh toán & hủy",
@@ -58203,5 +58221,26 @@
       "description": "Cách tổ chức đội nhóm, lịch trình và công việc chất lượng ở quy mô lớn.",
       "title": "Quản lý nhân lực"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "Ngân sách: từ {{min}}.",
+    "budgetRange": "Ngân sách: {{min}} đến {{max}}.",
+    "budgetUnknown": "Không có khoảng ngân sách nào được liệt kê cho công việc này.",
+    "budgetUpTo": "Ngân sách: tối đa {{max}}.",
+    "distance": "Cách khoảng {{miles}} dặm.",
+    "distanceKm": "Cách khoảng {{km}} km.",
+    "distanceUnknown": "Không rõ khoảng cách: công việc hoặc khu vực phục vụ của bạn chưa lưu vị trí.",
+    "eligible": "Quyền truy cập người trợ giúp hiện tại của bạn cho phép bạn đặt giá thầu cho công việc đang mở này. Các yêu cầu khác vẫn áp dụng khi bạn gửi.",
+    "help": "Bản xem trước này sử dụng thông tin quyền truy cập và lịch hiện tại của bạn. Nó không xác minh kỹ năng của bạn và không giữ chỗ công việc này. Hãy xem lại các yêu cầu và xác nhận mức độ phù hợp với khách hàng.",
+    "loadError": "Không thể kiểm tra mức độ phù hợp.",
+    "loading": "Đang kiểm tra mức độ phù hợp…",
+    "none": "Không có yêu cầu nào được chỉ định. Hãy xác nhận phạm vi công việc với khách hàng.",
+    "notOpen": "Công việc này không khả dụng để bạn đặt giá thầu.",
+    "reload": "Làm mới bản xem trước",
+    "review": "Các yêu cầu và kỹ năng cần xác nhận",
+    "schedule_available": "Thời gian đã nêu hiện phù hợp với lịch và giới hạn năng lực của bạn.",
+    "schedule_conflict": "Thời gian đã nêu xung đột với lịch, giới hạn hàng ngày hoặc khoảng trống di chuyển của bạn. Hãy thống nhất thời gian khác trước khi chấp nhận.",
+    "schedule_unknown": "Cần có thời gian bắt đầu và thời lượng trong tương lai để kiểm tra lịch của bạn.",
+    "title": "Trước khi báo giá"
   }
 }

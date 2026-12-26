@@ -16417,7 +16417,25 @@
     "blocking": "正在屏蔽…",
     "blockDay": "屏蔽这一天",
     "noOverrides": "暂无屏蔽的日期。",
-    "unavailable": "不可用"
+    "unavailable": "不可用",
+    "addSplit": "添加分段班次",
+    "allDay": "全天",
+    "blockKind": "屏蔽类型",
+    "blockTravel": "屏蔽出行时间",
+    "closed": "休息",
+    "copiedToSaturday": "周六现已与周一一致。",
+    "copyWeekdays": "将周一至周五复制到周六",
+    "endTime": "结束时间（选填）",
+    "kindTimeOff": "休假",
+    "kindTravel": "出行时间",
+    "loadError": "无法加载您的排期。未做任何更改。",
+    "removeBlockFor": "移除 {{date}} 的屏蔽",
+    "removeSplit": "移除分段",
+    "startTime": "开始时间（选填）",
+    "timezoneLabel": "时间以 {{tz}} 为准",
+    "timezoneUnset": "请在设置中设置您的时区，以便这些时间按您的当地时间显示。",
+    "travelAdded": "出行时间已屏蔽。",
+    "travelBlock": "出行"
   },
   "cancellationSettings": {
     "pageTitle": "付款与取消政策",
@@ -58203,5 +58221,26 @@
       "description": "如何大规模地组织团队、安排日程并交付高质量工作。",
       "title": "劳动力管理"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "预算：从 {{min}} 起。",
+    "budgetRange": "预算：{{min}} 至 {{max}}。",
+    "budgetUnknown": "此任务未列出预算范围。",
+    "budgetUpTo": "预算：最高 {{max}}。",
+    "distance": "距离约 {{miles}} 英里。",
+    "distanceKm": "距离约 {{km}} 公里。",
+    "distanceUnknown": "距离未知：该任务或您的服务区域没有保存位置。",
+    "eligible": "您当前的帮手访问权限允许您对这个开放任务出价。提交时仍需满足其他要求。",
+    "help": "此预览使用您当前的访问权限和日历信息。它不会核实您的技能，也不会为您预留该任务。请查看要求并与客户确认是否合适。",
+    "loadError": "无法检查是否合适。",
+    "loading": "正在检查是否合适…",
+    "none": "未指定任何要求。请与客户确认工作范围。",
+    "notOpen": "此任务目前无法供您出价。",
+    "reload": "刷新预览",
+    "review": "需要确认的要求和技能",
+    "schedule_available": "所述时间目前符合您的日历和容量限制。",
+    "schedule_conflict": "所述时间与您的日历、每日上限或出行间隔冲突。接受前请协商其他时间。",
+    "schedule_unknown": "需要未来的开始时间和时长才能检查您的日历。",
+    "title": "报价前"
   }
 }

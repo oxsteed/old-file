@@ -16417,7 +16417,25 @@
     "blocking": "Wird blockiert…",
     "blockDay": "Diesen Tag blockieren",
     "noOverrides": "Noch keine Daten blockiert.",
-    "unavailable": "Nicht verfügbar"
+    "unavailable": "Nicht verfügbar",
+    "blockKind": "Blockart",
+    "kindTimeOff": "Abwesenheit",
+    "kindTravel": "Fahrzeit",
+    "startTime": "Startzeit (optional)",
+    "endTime": "Endzeit (optional)",
+    "allDay": "Ganztägig",
+    "travelAdded": "Fahrzeit blockiert.",
+    "blockTravel": "Fahrzeit blockieren",
+    "travelBlock": "Fahrt",
+    "closed": "Geschlossen",
+    "copyWeekdays": "Mo-Fr auf Samstag kopieren",
+    "loadError": "Ihr Zeitplan konnte nicht geladen werden. Es wurde nichts geändert.",
+    "timezoneLabel": "Zeiten in {{tz}}",
+    "timezoneUnset": "Legen Sie Ihre Zeitzone in den Einstellungen fest, damit diese Zeiten in Ihrer Ortszeit gelesen werden.",
+    "removeBlockFor": "Block für {{date}} entfernen",
+    "addSplit": "Geteilte Schicht hinzufügen",
+    "removeSplit": "Teilung entfernen",
+    "copiedToSaturday": "Samstag entspricht nun dem Montag."
   },
   "cancellationSettings": {
     "pageTitle": "Zahlungs- & Stornierungsrichtlinien",
@@ -58227,5 +58245,26 @@
       "description": "Wie Sie Teams, Zeitpläne und Qualitätsarbeit in großem Maßstab organisieren.",
       "title": "Arbeitskräftemanagement"
     }
+  },
+  "helperSuitability": {
+    "title": "Bevor Sie ein Angebot abgeben",
+    "help": "Diese Vorschau nutzt Ihre aktuellen Zugangs- und Kalenderinformationen. Sie prüft weder Ihre Fähigkeiten noch reserviert sie den Auftrag. Prüfen Sie die Anforderungen und klären Sie die Eignung mit dem Kunden.",
+    "loading": "Eignung wird geprüft…",
+    "loadError": "Eignung konnte nicht geprüft werden.",
+    "reload": "Vorschau aktualisieren",
+    "eligible": "Ihr effektiver Helferzugang erlaubt es Ihnen, auf diesen offenen Auftrag zu bieten. Weitere Anforderungen gelten weiterhin, wenn Sie Ihr Angebot abgeben.",
+    "notOpen": "Dieser Auftrag steht Ihnen nicht für Gebote zur Verfügung.",
+    "schedule_available": "Die angegebene Zeit passt derzeit in Ihren Kalender und Ihre Kapazitätsgrenzen.",
+    "schedule_conflict": "Die angegebene Zeit kollidiert mit Ihrem Kalender, Ihrem Tageslimit oder Ihrer Fahrzeitlücke. Vereinbaren Sie eine andere Zeit, bevor Sie annehmen.",
+    "schedule_unknown": "Für die Prüfung Ihres Kalenders werden eine zukünftige Startzeit und eine Dauer benötigt.",
+    "review": "Zu bestätigende Anforderungen und Fähigkeiten",
+    "none": "Es wurden keine Anforderungen angegeben. Klären Sie den Umfang mit dem Kunden.",
+    "distance": "Etwa {{miles}} Meilen entfernt.",
+    "distanceUnknown": "Entfernung unbekannt: Für den Auftrag oder Ihr Einsatzgebiet ist kein Standort gespeichert.",
+    "budgetRange": "Budget: {{min}} bis {{max}}.",
+    "budgetFrom": "Budget: ab {{min}}.",
+    "budgetUpTo": "Budget: bis zu {{max}}.",
+    "budgetUnknown": "Für diesen Auftrag ist kein Budgetbereich angegeben.",
+    "distanceKm": "Etwa {{km}} km entfernt."
   }
 }

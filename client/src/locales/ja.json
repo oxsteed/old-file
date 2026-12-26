@@ -16417,7 +16417,25 @@
     "blocking": "ブロック中...",
     "blockDay": "この日をブロック",
     "noOverrides": "まだブロックされた日付がありません。",
-    "unavailable": "利用不可"
+    "unavailable": "利用不可",
+    "addSplit": "分割シフトを追加",
+    "allDay": "終日",
+    "blockKind": "ブロックの種類",
+    "blockTravel": "移動時間をブロック",
+    "closed": "休業",
+    "copiedToSaturday": "土曜日が月曜日と同じ設定になりました。",
+    "copyWeekdays": "月〜金の設定を土曜日にコピー",
+    "endTime": "終了時間（任意）",
+    "kindTimeOff": "休暇",
+    "kindTravel": "移動時間",
+    "loadError": "スケジュールを読み込めませんでした。何も変更されていません。",
+    "removeBlockFor": "{{date}}のブロックを削除",
+    "removeSplit": "分割を削除",
+    "startTime": "開始時間（任意）",
+    "timezoneLabel": "時刻は{{tz}}",
+    "timezoneUnset": "設定でタイムゾーンを設定すると、これらの時刻が現地時間で表示されます。",
+    "travelAdded": "移動時間をブロックしました。",
+    "travelBlock": "移動"
   },
   "cancellationSettings": {
     "pageTitle": "支払いとキャンセルポリシー",
@@ -58202,5 +58220,26 @@
       "description": "チームやスケジュールを組織し、大規模に質の高い仕事を行う方法を学びます。",
       "title": "ワークフォース管理"
     }
+  },
+  "helperSuitability": {
+    "budgetFrom": "予算：{{min}}から",
+    "budgetRange": "予算：{{min}}〜{{max}}",
+    "budgetUnknown": "この仕事には予算範囲が記載されていません。",
+    "budgetUpTo": "予算：最大{{max}}",
+    "distance": "約{{miles}}マイル先です。",
+    "distanceKm": "約{{km}} km先です。",
+    "distanceUnknown": "距離不明：仕事またはサービスエリアに場所が保存されていません。",
+    "eligible": "現在のヘルパーアクセス権により、この募集中の仕事に入札できます。送信時にはその他の要件も適用されます。",
+    "help": "このプレビューでは、現在のアクセス権とカレンダー情報を使用しています。あなたのスキルを確認したり、仕事を予約したりするものではありません。要件を確認し、顧客と適性をご確認ください。",
+    "loadError": "適性を確認できませんでした。",
+    "loading": "適性を確認中…",
+    "none": "要件は指定されていません。顧客と作業範囲をご確認ください。",
+    "notOpen": "この仕事は入札できません。",
+    "reload": "プレビューを更新",
+    "review": "確認すべき要件とスキル",
+    "schedule_available": "提示された時間は、現在のカレンダーと対応可能枠の範囲内に収まっています。",
+    "schedule_conflict": "提示された時間は、カレンダー、1日の上限、または移動時間と競合しています。受諾する前に別の時間を取り決めてください。",
+    "schedule_unknown": "カレンダーを確認するには、今後の開始時間と所要時間が必要です。",
+    "title": "見積もりの前に"
   }
 }
