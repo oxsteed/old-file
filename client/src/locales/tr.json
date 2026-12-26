@@ -37126,7 +37126,16 @@
     "bannerTitle": "QR kodlarla ödeme alın",
     "bannerBody": "Müşterilerin size doğrudan ödeme yapmak için tarayabileceği bir QR kodu oluşturun.",
     "bannerCta": "QR ödemelerini kur",
-    "quickLink": "QR ile ödeme alın"
+    "quickLink": "QR ile ödeme alın",
+    "accessApplications": "Açık Başvurular",
+    "accessUnknown": "Alım erişimini henüz doğrulayamadık. Ödeme kodu oluşturmadan önce tekrar deneyin.",
+    "accessChecking": "Alım erişimi kontrol ediliyor",
+    "accessRequired": "Ödeme kodları oluşturmak ve yeniden etkinleştirmek, onaylı yardımcı veya işletme erişimi gerektirir. Mevcut kodları yine de kapatabilirsiniz.",
+    "accessTitle": "Profesyonel erişim gerekli",
+    "amountCurrency": "Tutar ({{currency}})",
+    "creditPaidConfirmed": "OxSteed Credit ödemeniz alındı.",
+    "receiptUnavailable": "Bu makbuz doğrulanamadı. Bağlantıyı kontrol edin veya tekrar deneyin.",
+    "amountRange": "{{min}} ile {{max}} arasında bir tutar girin."
   },
   "adminAccessGateColAction": "İşlem",
   "adminAccessGateColClaimedName": "Talep edilen ad",
@@ -59730,5 +59739,16 @@
     "depositFraction": "0 ile 1 arasında bir oran girin (örneğin, 0.30 %30 anlamına gelir).",
     "pricingUnknown": "Bazı güncel fiyatlar döndürülmedi. Kayıtlı tutarları korumak için bu alanları değiştirmeden bırakın.",
     "searchPartial": "{{total}} kampanyanın ilk {{searched}} tanesi aranıyor. Daha hassas arama için hattı veya durumu daraltın."
+  },
+  "consultingWorkspace": {
+    "unavailable": "Müsait değil",
+    "availabilityUnavailable": "Müsaitlik yüklenemedi. Daha sonra tekrar deneyin.",
+    "endAfterStart": "Bitiş saati, başlangıç saatinden sonra olmalıdır.",
+    "workspaceNavigation": "Danışman çalışma alanı bölümleri",
+    "paidReturned": "Döndürülen kayıtlarda ödenen",
+    "noPayoutRecords": "Döndürülen ödeme kaydı yok",
+    "invalidProposalPrice": "Seçilen para birimi için geçerli bir tutar girin.",
+    "followUpTimezone": "Takip ({{zone}})",
+    "invalidFollowUp": "Geçerli bir yerel takip saati seçin."
   }
 }

@@ -37126,7 +37126,16 @@
     "bannerTitle": "通过二维码付款",
     "bannerBody": "创建一个二维码，客户可以扫描该二维码直接向您付款。",
     "bannerCta": "设置二维码支付",
-    "quickLink": "通过二维码付款"
+    "quickLink": "通过二维码付款",
+    "accessApplications": "打开申请",
+    "accessUnknown": "我们尚无法确认收款权限。请在创建付款码之前重试。",
+    "accessChecking": "正在检查收款权限",
+    "accessRequired": "创建和重新启用付款码需要已获批准的服务者或商家权限。您仍可关闭现有的付款码。",
+    "accessTitle": "需要专业权限",
+    "amountCurrency": "金额（{{currency}}）",
+    "creditPaidConfirmed": "您的 OxSteed Credit 付款已收到。",
+    "receiptUnavailable": "无法验证此收据。请检查链接或重试。",
+    "amountRange": "请输入介于 {{min}} 和 {{max}} 之间的金额。"
   },
   "adminAccessGateColAction": "操作",
   "adminAccessGateColClaimedName": "认领的名称",
@@ -59705,5 +59714,16 @@
     "depositFraction": "请输入 0 到 1 之间的小数（例如，0.30 表示 30%）。",
     "pricingUnknown": "部分当前价格未返回。请保持这些字段不变，以保留已保存的金额。",
     "searchPartial": "正在搜索 {{total}} 个活动中的前 {{searched}} 个。请缩小车道或状态范围，以更精确地搜索。"
+  },
+  "consultingWorkspace": {
+    "unavailable": "不可用",
+    "availabilityUnavailable": "无法加载可用时间。请稍后再试。",
+    "endAfterStart": "结束时间必须晚于开始时间。",
+    "workspaceNavigation": "顾问工作区版块",
+    "paidReturned": "返回记录中的已付款项",
+    "noPayoutRecords": "未返回任何付款记录",
+    "invalidProposalPrice": "请输入适用于所选币种的有效金额。",
+    "followUpTimezone": "跟进（{{zone}}）",
+    "invalidFollowUp": "请选择有效的本地跟进时间。"
   }
 }

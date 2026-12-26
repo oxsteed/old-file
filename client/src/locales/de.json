@@ -37125,7 +37125,16 @@
     "bannerTitle": "Lassen Sie sich mit QR-Codes bezahlen",
     "bannerBody": "Erstellen Sie einen QR-Code, den Kunden scannen können, um Sie direkt zu bezahlen.",
     "bannerCta": "Richten Sie QR-Zahlungen ein",
-    "quickLink": "Lassen Sie sich per QR bezahlen"
+    "quickLink": "Lassen Sie sich per QR bezahlen",
+    "accessApplications": "Offene Anträge",
+    "accessUnknown": "Wir konnten den Empfangszugang noch nicht bestätigen. Versuchen Sie es erneut, bevor Sie einen Zahlungscode erstellen.",
+    "accessChecking": "Empfangszugang wird geprüft",
+    "accessRequired": "Zum Erstellen und Reaktivieren von Zahlungscodes ist ein genehmigter Helfer- oder Unternehmenszugang erforderlich. Sie können vorhandene Codes weiterhin deaktivieren.",
+    "accessTitle": "Professioneller Zugang erforderlich",
+    "amountCurrency": "Betrag ({{currency}})",
+    "creditPaidConfirmed": "Ihre Zahlung mit OxSteed Credit wurde erhalten.",
+    "receiptUnavailable": "Dieser Beleg konnte nicht verifiziert werden. Prüfen Sie den Link oder versuchen Sie es erneut.",
+    "amountRange": "Geben Sie einen Betrag zwischen {{min}} und {{max}} ein."
   },
   "adminAccessGateColAction": "Aktion",
   "adminAccessGateColClaimedName": "Beanspruchter Name",
@@ -59729,5 +59738,16 @@
     "depositFraction": "Geben Sie einen Anteil von 0 bis 1 ein (zum Beispiel bedeutet 0.30 30 %).",
     "pricingUnknown": "Einige aktuelle Preise wurden nicht zurückgegeben. Lassen Sie diese Felder unverändert, um die gespeicherten Beträge zu behalten.",
     "searchPartial": "Es werden die ersten {{searched}} von {{total}} Kampagnen durchsucht. Schränken Sie die Route oder den Status ein, um genauer zu suchen."
+  },
+  "consultingWorkspace": {
+    "unavailable": "Nicht verfügbar",
+    "availabilityUnavailable": "Die Verfügbarkeit konnte nicht geladen werden. Versuchen Sie es später erneut.",
+    "endAfterStart": "Die Endzeit muss nach der Startzeit liegen.",
+    "workspaceNavigation": "Bereiche des Berater-Arbeitsbereichs",
+    "paidReturned": "In den zurückgegebenen Datensätzen ausgezahlt",
+    "noPayoutRecords": "Keine Auszahlungsdatensätze zurückgegeben",
+    "invalidProposalPrice": "Geben Sie einen gültigen Betrag für die ausgewählte Währung ein.",
+    "followUpTimezone": "Nachverfolgung ({{zone}})",
+    "invalidFollowUp": "Wählen Sie eine gültige lokale Zeit für die Nachverfolgung."
   }
 }

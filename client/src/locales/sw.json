@@ -36987,7 +36987,16 @@
     "payWithCredit": "Lipa kwa OxSteed Credit",
     "creditUnavailable": "Kulipa kwa OxSteed Credit hakupatikani bado.",
     "temporarilyUnavailable": "Malipo ya QR hayapatikani kwa muda. Tafadhali jaribu tena baadaye.",
-    "recipientUnavailable": "Mtu huyu hawezi kupokea malipo ya kadi kwa sasa. Tafadhali jaribu tena baadaye au umlipe kwa njia nyingine."
+    "recipientUnavailable": "Mtu huyu hawezi kupokea malipo ya kadi kwa sasa. Tafadhali jaribu tena baadaye au umlipe kwa njia nyingine.",
+    "accessApplications": "Maombi Yaliyo Wazi",
+    "accessUnknown": "Hatukuweza kuthibitisha ufikiaji wa kupokea bado. Jaribu tena kabla ya kuunda msimbo wa malipo.",
+    "accessChecking": "Inakagua ufikiaji wa kupokea",
+    "accessRequired": "Kuunda na kuwasha upya misimbo ya malipo kunahitaji ufikiaji ulioidhinishwa wa msaidizi au biashara. Bado unaweza kuzima misimbo iliyopo.",
+    "accessTitle": "Ufikiaji wa kitaalamu unahitajika",
+    "amountCurrency": "Kiasi ({{currency}})",
+    "creditPaidConfirmed": "Malipo yako ya OxSteed Credit yamepokelewa.",
+    "receiptUnavailable": "Risiti hii haikuweza kuthibitishwa. Angalia kiungo au jaribu tena.",
+    "amountRange": "Weka kiasi kati ya {{min}} na {{max}}."
   },
   "adminAccessGateColAction": "Kitendo",
   "adminAccessGateColClaimedName": "Jina lililodaiwa",
@@ -59704,5 +59713,16 @@
     "depositFraction": "Ingiza sehemu kutoka 0 hadi 1 (kwa mfano, 0.30 inamaanisha 30%).",
     "pricingUnknown": "Baadhi ya bei za sasa hazikurudishwa. Acha sehemu hizo bila kubadilika ili kuhifadhi kiasi kilichohifadhiwa.",
     "searchPartial": "Inatafuta kampeni {{searched}} za kwanza kati ya {{total}}. Punguza njia au hali ili kutafuta kwa usahihi zaidi."
+  },
+  "consultingWorkspace": {
+    "unavailable": "Haipatikani",
+    "availabilityUnavailable": "Upatikanaji haukuweza kupakiwa. Jaribu tena baadaye.",
+    "endAfterStart": "Muda wa kumaliza lazima uwe baada ya muda wa kuanza.",
+    "workspaceNavigation": "Sehemu za eneo la kazi la mshauri",
+    "paidReturned": "Imelipwa katika rekodi zilizorejeshwa",
+    "noPayoutRecords": "Hakuna rekodi za malipo zilizorejeshwa",
+    "invalidProposalPrice": "Weka kiasi halali kwa sarafu iliyochaguliwa.",
+    "followUpTimezone": "Ufuatiliaji ({{zone}})",
+    "invalidFollowUp": "Chagua muda halali wa ufuatiliaji wa eneo lako."
   }
 }

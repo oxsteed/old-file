@@ -37126,7 +37126,16 @@
     "bannerTitle": "Nhận thanh toán bằng mã QR",
     "bannerBody": "Tạo mã QR để khách hàng quét và trả tiền trực tiếp cho bạn.",
     "bannerCta": "Thiết lập thanh toán QR",
-    "quickLink": "Nhận thanh toán bằng QR"
+    "quickLink": "Nhận thanh toán bằng QR",
+    "accessApplications": "Đơn đăng ký đang mở",
+    "accessUnknown": "Chúng tôi chưa thể xác nhận quyền nhận thanh toán. Vui lòng thử lại trước khi tạo mã thanh toán.",
+    "accessChecking": "Đang kiểm tra quyền nhận thanh toán",
+    "accessRequired": "Việc tạo và kích hoạt lại mã thanh toán yêu cầu quyền truy cập của người hỗ trợ hoặc doanh nghiệp đã được phê duyệt. Bạn vẫn có thể tắt các mã hiện có.",
+    "accessTitle": "Yêu cầu quyền truy cập chuyên nghiệp",
+    "amountCurrency": "Số tiền ({{currency}})",
+    "creditPaidConfirmed": "Khoản thanh toán OxSteed Credit của bạn đã được nhận.",
+    "receiptUnavailable": "Không thể xác minh biên lai này. Vui lòng kiểm tra liên kết hoặc thử lại.",
+    "amountRange": "Nhập số tiền từ {{min}} đến {{max}}."
   },
   "adminAccessGateColAction": "Thao tác",
   "adminAccessGateColClaimedName": "Tên đã nhận",
@@ -59705,5 +59714,16 @@
     "depositFraction": "Nhập một phân số từ 0 đến 1 (ví dụ: 0.30 nghĩa là 30%).",
     "pricingUnknown": "Một số giá hiện tại không được trả về. Giữ nguyên các trường đó để bảo toàn số tiền đã lưu.",
     "searchPartial": "Đang tìm trong {{searched}} chiến dịch đầu tiên trong tổng số {{total}}. Thu hẹp làn đường hoặc trạng thái để tìm chính xác hơn."
+  },
+  "consultingWorkspace": {
+    "unavailable": "Không khả dụng",
+    "availabilityUnavailable": "Không thể tải tình trạng trống lịch. Vui lòng thử lại sau.",
+    "endAfterStart": "Thời gian kết thúc phải sau thời gian bắt đầu.",
+    "workspaceNavigation": "Các mục trong không gian làm việc của chuyên gia tư vấn",
+    "paidReturned": "Đã thanh toán trong các bản ghi đã trả về",
+    "noPayoutRecords": "Không có bản ghi chi trả nào được trả về",
+    "invalidProposalPrice": "Nhập số tiền hợp lệ cho loại tiền tệ đã chọn.",
+    "followUpTimezone": "Theo dõi tiếp ({{zone}})",
+    "invalidFollowUp": "Vui lòng chọn thời gian theo dõi tiếp hợp lệ theo giờ địa phương."
   }
 }

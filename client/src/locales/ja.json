@@ -37125,7 +37125,16 @@
     "bannerTitle": "QRコードで報酬を受け取る",
     "bannerBody": "お客様がスキャンして直接お支払いいただけるQRコードを作成しましょう。",
     "bannerCta": "QR決済を設定する",
-    "quickLink": "QRで支払いを受ける"
+    "quickLink": "QRで支払いを受ける",
+    "accessApplications": "申請を開く",
+    "accessUnknown": "受け取り権限をまだ確認できませんでした。支払いコードを作成する前に、もう一度お試しください。",
+    "accessChecking": "受け取り権限を確認中",
+    "accessRequired": "支払いコードの作成と再有効化には、承認済みのヘルパーまたはビジネスアクセスが必要です。既存のコードは引き続き無効にできます。",
+    "accessTitle": "プロフェッショナルアクセスが必要です",
+    "amountCurrency": "金額（{{currency}}）",
+    "creditPaidConfirmed": "OxSteed Creditでのお支払いを受け付けました。",
+    "receiptUnavailable": "この領収書を確認できませんでした。リンクを確認するか、もう一度お試しください。",
+    "amountRange": "{{min}}から{{max}}の範囲で金額を入力してください。"
   },
   "adminAccessGateColAction": "アクション",
   "adminAccessGateColClaimedName": "申請名",
@@ -59704,5 +59713,16 @@
     "depositFraction": "0から1の間の割合を入力してください（例：0.30は30%を意味します）。",
     "pricingUnknown": "現在の価格の一部が返されませんでした。保存済みの金額を保持するには、それらのフィールドを変更しないでください。",
     "searchPartial": "{{total}}件のキャンペーンのうち最初の{{searched}}件を検索しています。レーンまたはステータスを絞り込むと、より正確に検索できます。"
+  },
+  "consultingWorkspace": {
+    "unavailable": "利用できません",
+    "availabilityUnavailable": "空き状況を読み込めませんでした。後でもう一度お試しください。",
+    "endAfterStart": "終了時刻は開始時刻より後にしてください。",
+    "workspaceNavigation": "コンサルタントワークスペースのセクション",
+    "paidReturned": "返されたレコードで支払い済み",
+    "noPayoutRecords": "支払い記録が返されませんでした",
+    "invalidProposalPrice": "選択した通貨で有効な金額を入力してください。",
+    "followUpTimezone": "フォローアップ（{{zone}}）",
+    "invalidFollowUp": "有効な現地のフォローアップ時刻を選択してください。"
   }
 }

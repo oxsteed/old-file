@@ -37126,7 +37126,16 @@
     "bannerTitle": "Receba pagamentos com QR codes",
     "bannerBody": "Crie um QR code que os clientes podem escanear para pagar você diretamente.",
     "bannerCta": "Configurar pagamentos por QR",
-    "quickLink": "Receba por QR"
+    "quickLink": "Receba por QR",
+    "accessApplications": "Candidaturas abertas",
+    "accessUnknown": "Ainda não foi possível confirmar o acesso para recebimento. Tente novamente antes de criar um código de pagamento.",
+    "accessChecking": "Verificando acesso para recebimento",
+    "accessRequired": "Criar e reativar códigos de pagamento exige acesso aprovado de prestador ou empresa. Você ainda pode desativar os códigos existentes.",
+    "accessTitle": "Acesso profissional necessário",
+    "amountCurrency": "Valor ({{currency}})",
+    "creditPaidConfirmed": "Seu pagamento com OxSteed Credit foi recebido.",
+    "receiptUnavailable": "Não foi possível verificar este recibo. Confira o link ou tente novamente.",
+    "amountRange": "Digite um valor entre {{min}} e {{max}}."
   },
   "adminAccessGateColAction": "Ação",
   "adminAccessGateColClaimedName": "Nome reivindicado",
@@ -59705,5 +59714,16 @@
     "depositFraction": "Informe uma fração de 0 a 1 (por exemplo, 0.30 significa 30%).",
     "pricingUnknown": "Alguns preços atuais não foram retornados. Deixe esses campos inalterados para manter os valores salvos.",
     "searchPartial": "Buscando as primeiras {{searched}} de {{total}} campanhas. Restrinja a rota ou o status para buscar com mais precisão."
+  },
+  "consultingWorkspace": {
+    "unavailable": "Indisponível",
+    "availabilityUnavailable": "Não foi possível carregar a disponibilidade. Tente novamente mais tarde.",
+    "endAfterStart": "O horário de término deve ser posterior ao horário de início.",
+    "workspaceNavigation": "Seções do espaço de trabalho do consultor",
+    "paidReturned": "Pago nos registros retornados",
+    "noPayoutRecords": "Nenhum registro de repasse retornado",
+    "invalidProposalPrice": "Digite um valor válido para a moeda selecionada.",
+    "followUpTimezone": "Retorno ({{zone}})",
+    "invalidFollowUp": "Escolha um horário local de retorno válido."
   }
 }

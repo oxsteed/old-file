@@ -37126,7 +37126,16 @@
     "bannerTitle": "Dibayar dengan kode QR",
     "bannerBody": "Buat kode QR yang dapat dipindai pelanggan untuk membayar Anda langsung.",
     "bannerCta": "Siapkan pembayaran QR",
-    "quickLink": "Dibayar via QR"
+    "quickLink": "Dibayar via QR",
+    "accessApplications": "Buka Permohonan",
+    "accessUnknown": "Kami belum dapat mengonfirmasi akses penerimaan. Coba lagi sebelum membuat kode pembayaran.",
+    "accessChecking": "Memeriksa akses penerimaan",
+    "accessRequired": "Membuat dan mengaktifkan kembali kode pembayaran memerlukan akses helper atau bisnis yang disetujui. Anda tetap dapat menonaktifkan kode yang sudah ada.",
+    "accessTitle": "Diperlukan akses profesional",
+    "amountCurrency": "Jumlah ({{currency}})",
+    "creditPaidConfirmed": "Pembayaran OxSteed Credit Anda telah diterima.",
+    "receiptUnavailable": "Kuitansi ini tidak dapat diverifikasi. Periksa tautannya atau coba lagi.",
+    "amountRange": "Masukkan jumlah antara {{min}} dan {{max}}."
   },
   "adminAccessGateColAction": "Tindakan",
   "adminAccessGateColClaimedName": "Nama yang diklaim",
@@ -59730,5 +59739,16 @@
     "depositFraction": "Masukkan pecahan dari 0 hingga 1 (misalnya, 0.30 berarti 30%).",
     "pricingUnknown": "Sebagian harga saat ini tidak dikembalikan. Biarkan bidang tersebut tidak berubah untuk mempertahankan jumlah yang tersimpan.",
     "searchPartial": "Mencari {{searched}} kampanye pertama dari {{total}} kampanye. Persempit jalur atau status untuk mencari lebih tepat."
+  },
+  "consultingWorkspace": {
+    "unavailable": "Tidak tersedia",
+    "availabilityUnavailable": "Ketersediaan tidak dapat dimuat. Coba lagi nanti.",
+    "endAfterStart": "Waktu selesai harus setelah waktu mulai.",
+    "workspaceNavigation": "Bagian ruang kerja konsultan",
+    "paidReturned": "Dibayar dalam catatan yang ditampilkan",
+    "noPayoutRecords": "Tidak ada catatan payout yang ditampilkan",
+    "invalidProposalPrice": "Masukkan jumlah yang valid untuk mata uang yang dipilih.",
+    "followUpTimezone": "Tindak lanjut ({{zone}})",
+    "invalidFollowUp": "Pilih waktu tindak lanjut lokal yang valid."
   }
 }
