@@ -43943,7 +43943,9 @@
     "thSupplier": "Nhà cung cấp",
     "thTrust": "Tin cậy",
     "title": "Quản lý nhà cung cấp",
-    "thisSupplier": "nhà cung cấp này"
+    "thisSupplier": "nhà cung cấp này",
+    "confirmApproveActivateMessage": "Phê duyệt và kích hoạt {{name}} cho việc cung ứng?",
+    "viewSupplier": "Xem nhà cung cấp"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Tất cả",
@@ -45942,7 +45944,9 @@
     "finalized": "Bạn đã hoàn tất!",
     "done": "Hoàn tất",
     "todo": "Việc cần làm",
-    "failed": "Đã xảy ra lỗi. Vui lòng thử lại."
+    "failed": "Đã xảy ra lỗi. Vui lòng thử lại.",
+    "termsReackHelp": "Điều khoản đã được cập nhật kể từ lần cuối bạn chấp nhận. Xem lại và chấp nhận các điều khoản hiện tại để tiếp tục nhận công việc mới.",
+    "acceptUpdatedTerms": "Xem và chấp nhận điều khoản đã cập nhật"
   },
   "helperPayouts": {
     "title": "Các khoản chi trả",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "Đảo ngược",
       "reassign": "Phân công lại"
-    }
+    },
+    "loadedRecords": "Đã tải {{count}} bản ghi",
+    "ownCommission": "Một quản trị viên khác phải quyết định về khoản hoa hồng của chính bạn."
   },
   "businessRoleTemplates": {
     "title": "Mẫu vai trò nhóm",
@@ -58228,7 +58234,9 @@
     "assigned": "Đã gán yêu cầu.",
     "reopened": "Đã mở lại yêu cầu.",
     "actionDone": "Đã lưu thao tác.",
-    "confirmAction": "Bạn có chắc không?"
+    "confirmAction": "Bạn có chắc không?",
+    "validResolutionAmount": "Nhập số tiền là một số nguyên dương, tính theo đơn vị tiền tệ nhỏ nhất.",
+    "resolutionQueued": "Phương án giải quyết đã được xếp hàng chờ quản trị viên thứ hai. Chưa có khoản tiền nào được chuyển."
   },
   "trust": {
     "metaTitle": "Tin cậy & An toàn | OxSteed",

@@ -43943,7 +43943,9 @@
     "thSupplier": "공급자",
     "thTrust": "신뢰하다",
     "title": "공급업체 관리",
-    "thisSupplier": "이 공급업체"
+    "thisSupplier": "이 공급업체",
+    "confirmApproveActivateMessage": "{{name}}을(를) 소싱 대상으로 승인하고 활성화하시겠습니까?",
+    "viewSupplier": "공급업체 보기"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "전체",
@@ -45942,7 +45944,9 @@
     "finalized": "준비가 완료되었습니다!",
     "done": "완료",
     "todo": "할 일",
-    "failed": "문제가 발생했습니다. 다시 시도해 주십시오."
+    "failed": "문제가 발생했습니다. 다시 시도해 주십시오.",
+    "termsReackHelp": "마지막으로 동의하신 이후 약관이 업데이트되었습니다. 새 작업을 계속 받으려면 현재 약관을 검토하고 동의해 주세요.",
+    "acceptUpdatedTerms": "업데이트된 약관 검토 및 동의"
   },
   "helperPayouts": {
     "title": "지급",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "되돌리기",
       "reassign": "재배정"
-    }
+    },
+    "loadedRecords": "레코드 {{count}}개가 로드되었습니다",
+    "ownCommission": "본인의 수수료는 다른 관리자가 결정해야 합니다."
   },
   "businessRoleTemplates": {
     "title": "팀 역할 템플릿",
@@ -58228,7 +58234,9 @@
     "replySent": "답장을 보냈습니다.",
     "replyTitle": "OxSteed로 답장",
     "restaurant": "레스토랑 {{id}}",
-    "sendReply": "답장 보내기"
+    "sendReply": "답장 보내기",
+    "validResolutionAmount": "금액을 최소 단위의 양의 정수로 입력하세요.",
+    "resolutionQueued": "해결이 두 번째 관리자의 검토를 위해 대기열에 등록되었습니다. 아직 자금이 이동하지 않았습니다."
   },
   "trust": {
     "backgroundBody": "Pro 회원은 배경 조사를 받을 수 있으며, 그 결과는 프로필에 표시됩니다. 통과한 조사는 조사가 실행된 시점에 완료되었고 문제가 없었음을 의미합니다.",

@@ -43943,7 +43943,9 @@
     "thSupplier": "Fornitore",
     "thTrust": "Fiducia",
     "title": "Gestione dei fornitori",
-    "thisSupplier": "questo fornitore"
+    "thisSupplier": "questo fornitore",
+    "confirmApproveActivateMessage": "Approvare e attivare {{name}} per l'approvvigionamento?",
+    "viewSupplier": "Visualizza fornitore"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Tutto",
@@ -45942,7 +45944,9 @@
     "finalized": "È tutto pronto!",
     "done": "Fatto",
     "todo": "Da fare",
-    "failed": "Qualcosa è andato storto. Riprova."
+    "failed": "Qualcosa è andato storto. Riprova.",
+    "termsReackHelp": "I termini sono stati aggiornati dall'ultima volta che li hai accettati. Esamina e accetta i termini attuali per continuare a ricevere nuovi lavori.",
+    "acceptUpdatedTerms": "Esamina e accetta i termini aggiornati"
   },
   "helperPayouts": {
     "title": "Pagamenti",
@@ -57306,7 +57310,9 @@
       "held": "Commissioni trattenute"
     },
     "title": "Code affiliati",
-    "void": "Annullare"
+    "void": "Annullare",
+    "loadedRecords": "{{count}} record caricati",
+    "ownCommission": "Un altro amministratore deve decidere sulla tua commissione."
   },
   "businessRoleTemplates": {
     "added": "Permessi aggiunti",
@@ -58228,7 +58234,9 @@
     "replySent": "Risposta inviata.",
     "replyTitle": "Rispondi come OxSteed",
     "restaurant": "Ristorante {{id}}",
-    "sendReply": "Invia risposta"
+    "sendReply": "Invia risposta",
+    "validResolutionAmount": "Inserisci un importo intero positivo in unità minori.",
+    "resolutionQueued": "Risoluzione in coda per un secondo amministratore. Nessun fondo è stato trasferito."
   },
   "trust": {
     "backgroundBody": "I membri Pro sono idonei a un controllo dei precedenti e il risultato appare sul loro profilo. Un controllo superato significa che il controllo è stato completato ed era regolare al momento in cui è stato eseguito.",

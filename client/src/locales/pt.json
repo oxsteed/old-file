@@ -43943,7 +43943,9 @@
     "thSupplier": "Fornecedor",
     "thTrust": "Confiança",
     "title": "Gestão de fornecedores",
-    "thisSupplier": "este fornecedor"
+    "thisSupplier": "este fornecedor",
+    "confirmApproveActivateMessage": "Aprovar e ativar {{name}} para aquisições?",
+    "viewSupplier": "Ver fornecedor"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Todos",
@@ -45942,7 +45944,9 @@
     "finalized": "Pronto!",
     "done": "Concluído",
     "todo": "A fazer",
-    "failed": "Algo deu errado. Tente novamente."
+    "failed": "Algo deu errado. Tente novamente.",
+    "termsReackHelp": "Os termos foram atualizados desde a última vez que você os aceitou. Revise e aceite os termos atuais para continuar aceitando novos trabalhos.",
+    "acceptUpdatedTerms": "Revisar e aceitar os termos atualizados"
   },
   "helperPayouts": {
     "title": "Pagamentos",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "Reverter",
       "reassign": "Reatribuir"
-    }
+    },
+    "loadedRecords": "{{count}} registros carregados",
+    "ownCommission": "Um administrador diferente deve decidir sobre a sua própria comissão."
   },
   "businessRoleTemplates": {
     "title": "Modelos de funções da equipe",
@@ -58228,7 +58234,9 @@
     "assigned": "Caso atribuído.",
     "reopened": "Caso reaberto.",
     "actionDone": "Ação salva.",
-    "confirmAction": "Tem certeza?"
+    "confirmAction": "Tem certeza?",
+    "validResolutionAmount": "Insira um valor positivo inteiro em unidades menores.",
+    "resolutionQueued": "Resolução colocada na fila para um segundo administrador. Nenhum valor foi movimentado."
   },
   "trust": {
     "metaTitle": "Confiança e Segurança | OxSteed",

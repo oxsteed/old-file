@@ -43943,7 +43943,9 @@
     "thSupplier": "سپلائر",
     "thTrust": "اعتماد",
     "title": "سپلائرز انتظام",
-    "thisSupplier": "یہ سپلائر"
+    "thisSupplier": "یہ سپلائر",
+    "confirmApproveActivateMessage": "{{name}} کو منظور کر کے سورسنگ کے لیے فعال کریں؟",
+    "viewSupplier": "سپلائر دیکھیں"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "تمام",
@@ -45942,7 +45944,9 @@
     "finalized": "آپ تیار ہیں!",
     "done": "مکمل",
     "todo": "کرنے والے کام",
-    "failed": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔"
+    "failed": "کچھ غلط ہو گیا۔ براہ کرم دوبارہ کوشش کریں۔",
+    "termsReackHelp": "آپ کی آخری قبولیت کے بعد سے شرائط اپ ڈیٹ ہو گئی ہیں۔ نیا کام لیتے رہنے کے لیے موجودہ شرائط کا جائزہ لیں اور قبول کریں۔",
+    "acceptUpdatedTerms": "اپ ڈیٹ شدہ شرائط کا جائزہ لیں اور قبول کریں"
   },
   "helperPayouts": {
     "title": "ادائیگیاں",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "الٹیں",
       "reassign": "دوبارہ تفویض کریں"
-    }
+    },
+    "loadedRecords": "{{count}} ریکارڈ لوڈ ہو گئے",
+    "ownCommission": "آپ کے اپنے کمیشن کا فیصلہ کسی دوسرے منتظم کو کرنا ہوگا۔"
   },
   "businessRoleTemplates": {
     "title": "ٹیم کے کردار کے ٹیمپلیٹس",
@@ -58228,7 +58234,9 @@
     "assigned": "کیس تفویض کر دیا گیا۔",
     "reopened": "کیس دوبارہ کھول دیا گیا۔",
     "actionDone": "کارروائی محفوظ ہو گئی۔",
-    "confirmAction": "کیا آپ کو یقین ہے؟"
+    "confirmAction": "کیا آپ کو یقین ہے؟",
+    "validResolutionAmount": "چھوٹی اکائیوں میں مثبت مکمل عدد رقم درج کریں۔",
+    "resolutionQueued": "حل دوسرے منتظم کے لیے قطار میں لگا دیا گیا ہے۔ کوئی رقم منتقل نہیں ہوئی۔"
   },
   "trust": {
     "metaTitle": "اعتماد اور حفاظت | OxSteed",

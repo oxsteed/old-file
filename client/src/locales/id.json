@@ -43963,7 +43963,9 @@
     "thSupplier": "Pemasok",
     "thTrust": "Kepercayaan",
     "title": "Manajemen Pemasok",
-    "thisSupplier": "pemasok ini"
+    "thisSupplier": "pemasok ini",
+    "confirmApproveActivateMessage": "Setujui dan aktifkan {{name}} untuk pengadaan?",
+    "viewSupplier": "Lihat pemasok"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Semua",
@@ -45962,7 +45964,9 @@
     "finalized": "Anda sudah siap!",
     "done": "Selesai",
     "todo": "Yang harus dilakukan",
-    "failed": "Terjadi kesalahan. Silakan coba lagi."
+    "failed": "Terjadi kesalahan. Silakan coba lagi.",
+    "termsReackHelp": "Ketentuan telah diperbarui sejak terakhir kali Anda menerimanya. Tinjau dan terima ketentuan saat ini agar dapat terus menerima pekerjaan baru.",
+    "acceptUpdatedTerms": "Tinjau dan terima ketentuan yang diperbarui"
   },
   "helperPayouts": {
     "title": "Pembayaran",
@@ -57331,7 +57335,9 @@
     "action": {
       "reverse": "Balikkan",
       "reassign": "Tetapkan ulang"
-    }
+    },
+    "loadedRecords": "{{count}} catatan dimuat",
+    "ownCommission": "Administrator lain harus memutuskan komisi Anda sendiri."
   },
   "businessRoleTemplates": {
     "title": "Template peran tim",
@@ -58253,7 +58259,9 @@
     "replySent": "Balasan terkirim.",
     "replyTitle": "Balas sebagai OxSteed",
     "restaurant": "Restoran {{id}}",
-    "sendReply": "Kirim balasan"
+    "sendReply": "Kirim balasan",
+    "validResolutionAmount": "Masukkan jumlah positif berupa bilangan bulat dalam satuan minor.",
+    "resolutionQueued": "Resolusi diantrekan untuk administrator kedua. Tidak ada dana yang dipindahkan."
   },
   "trust": {
     "backgroundBody": "Anggota Pro memenuhi syarat untuk pemeriksaan latar belakang, dan hasilnya ditampilkan di profil mereka. Pemeriksaan yang lulus berarti pemeriksaan selesai dan bersih pada saat dijalankan.",

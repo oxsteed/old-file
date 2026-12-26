@@ -43963,7 +43963,9 @@
     "thSupplier": "Lieferant",
     "thTrust": "Vertrauen",
     "title": "Lieferantenverwaltung",
-    "thisSupplier": "dieser Lieferant"
+    "thisSupplier": "dieser Lieferant",
+    "confirmApproveActivateMessage": "{{name}} für die Beschaffung genehmigen und aktivieren?",
+    "viewSupplier": "Lieferant anzeigen"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Alle",
@@ -45962,7 +45964,9 @@
     "finalized": "Alles bereit!",
     "done": "Fertig",
     "todo": "Zu erledigen",
-    "failed": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut."
+    "failed": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+    "termsReackHelp": "Die Bedingungen wurden aktualisiert, seit Sie sie zuletzt akzeptiert haben. Prüfen und akzeptieren Sie die aktuellen Bedingungen, um weiterhin neue Arbeit anzunehmen.",
+    "acceptUpdatedTerms": "Die aktualisierten Bedingungen prüfen und akzeptieren"
   },
   "helperPayouts": {
     "title": "Auszahlungen",
@@ -57331,7 +57335,9 @@
     "action": {
       "reverse": "Rückgängig machen",
       "reassign": "Neu zuweisen"
-    }
+    },
+    "loadedRecords": "{{count}} Datensätze geladen",
+    "ownCommission": "Ein anderer Administrator muss über Ihre eigene Provision entscheiden."
   },
   "businessRoleTemplates": {
     "title": "Teamrollen-Vorlagen",
@@ -58253,7 +58259,9 @@
     "assigned": "Fall zugewiesen.",
     "reopened": "Fall erneut geöffnet.",
     "actionDone": "Aktion gespeichert.",
-    "confirmAction": "Sind Sie sicher?"
+    "confirmAction": "Sind Sie sicher?",
+    "validResolutionAmount": "Geben Sie einen positiven ganzzahligen Betrag in kleinsten Einheiten ein.",
+    "resolutionQueued": "Lösung für einen zweiten Administrator vorgemerkt. Es sind keine Gelder bewegt worden."
   },
   "trust": {
     "metaTitle": "Vertrauen & Sicherheit | OxSteed",

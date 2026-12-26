@@ -43943,7 +43943,9 @@
     "thSupplier": "供应商",
     "thTrust": "相信",
     "title": "供应商管理",
-    "thisSupplier": "该供应商"
+    "thisSupplier": "该供应商",
+    "confirmApproveActivateMessage": "批准并激活 {{name}} 以用于采购吗？",
+    "viewSupplier": "查看供应商"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "全部",
@@ -45942,7 +45944,9 @@
     "finalized": "一切就绪！",
     "done": "完成",
     "todo": "待办",
-    "failed": "出了点问题，请重试。"
+    "failed": "出了点问题，请重试。",
+    "termsReackHelp": "条款自您上次接受以来已更新。请查看并接受当前条款，以继续承接新工作。",
+    "acceptUpdatedTerms": "查看并接受更新后的条款"
   },
   "helperPayouts": {
     "title": "提现",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "撤销",
       "reassign": "重新分配"
-    }
+    },
+    "loadedRecords": "已加载 {{count}} 条记录",
+    "ownCommission": "您自己的佣金必须由另一位管理员决定。"
   },
   "businessRoleTemplates": {
     "title": "团队角色模板",
@@ -58228,7 +58234,9 @@
     "assigned": "工单已分配。",
     "reopened": "工单已重新打开。",
     "actionDone": "操作已保存。",
-    "confirmAction": "确定吗？"
+    "confirmAction": "确定吗？",
+    "validResolutionAmount": "请输入以最小单位表示的正整数金额。",
+    "resolutionQueued": "解决方案已排队等待第二位管理员审批，资金尚未变动。"
   },
   "trust": {
     "metaTitle": "信任与安全 | OxSteed",

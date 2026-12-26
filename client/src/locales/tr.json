@@ -43963,7 +43963,9 @@
     "thSupplier": "Tedarikçi",
     "thTrust": "Güven",
     "title": "Tedarikçi Yönetimi",
-    "thisSupplier": "bu tedarikçi"
+    "thisSupplier": "bu tedarikçi",
+    "confirmApproveActivateMessage": "{{name}} tedarik için onaylanıp etkinleştirilsin mi?",
+    "viewSupplier": "Tedarikçiyi görüntüle"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Tümü",
@@ -45962,7 +45964,9 @@
     "finalized": "Hazırsınız!",
     "done": "Tamamlandı",
     "todo": "Yapılacak",
-    "failed": "Bir şeyler ters gitti. Lütfen tekrar deneyin."
+    "failed": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+    "termsReackHelp": "Şartlar, onları en son kabul ettiğinizden bu yana güncellendi. Yeni iş almaya devam etmek için güncel şartları inceleyip kabul edin.",
+    "acceptUpdatedTerms": "Güncellenen şartları inceleyip kabul edin"
   },
   "helperPayouts": {
     "title": "Ödemeler",
@@ -57331,7 +57335,9 @@
     "action": {
       "reverse": "Geri al",
       "reassign": "Yeniden ata"
-    }
+    },
+    "loadedRecords": "{{count}} kayıt yüklendi",
+    "ownCommission": "Kendi komisyonunuz hakkında başka bir yönetici karar vermelidir."
   },
   "businessRoleTemplates": {
     "title": "Ekip rolü şablonları",
@@ -58253,7 +58259,9 @@
     "assigned": "Talep atandı.",
     "reopened": "Talep yeniden açıldı.",
     "actionDone": "İşlem kaydedildi.",
-    "confirmAction": "Emin misiniz?"
+    "confirmAction": "Emin misiniz?",
+    "validResolutionAmount": "Küçük birim cinsinden pozitif bir tam sayı tutarı girin.",
+    "resolutionQueued": "Çözüm, ikinci bir yönetici için kuyruğa alındı. Hiçbir para hareket etmedi."
   },
   "trust": {
     "metaTitle": "Güven ve Güvenlik | OxSteed",

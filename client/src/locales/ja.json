@@ -43943,7 +43943,9 @@
     "thSupplier": "サプライヤー",
     "thTrust": "信頼度",
     "title": "サプライヤー管理",
-    "thisSupplier": "このサプライヤー"
+    "thisSupplier": "このサプライヤー",
+    "confirmApproveActivateMessage": "{{name}}を調達用に承認して有効化しますか？",
+    "viewSupplier": "サプライヤーを表示"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "すべて",
@@ -45942,7 +45944,9 @@
     "finalized": "すべて設定完了です！",
     "done": "完了",
     "todo": "やること",
-    "failed": "問題が発生しました。もう一度お試しください。"
+    "failed": "問題が発生しました。もう一度お試しください。",
+    "termsReackHelp": "規約は前回同意いただいてから更新されています。新しい仕事を引き続き受けるには、現在の規約を確認して同意してください。",
+    "acceptUpdatedTerms": "更新された規約を確認して同意する"
   },
   "helperPayouts": {
     "title": "支払い",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "取り消し",
       "reassign": "再割り当て"
-    }
+    },
+    "loadedRecords": "{{count}}件のレコードを読み込みました",
+    "ownCommission": "ご自身のコミッションは別の管理者が決定する必要があります。"
   },
   "businessRoleTemplates": {
     "title": "チームロールテンプレート",
@@ -58228,7 +58234,9 @@
     "replySent": "返信を送信しました。",
     "replyTitle": "OxSteed として返信",
     "restaurant": "レストラン {{id}}",
-    "sendReply": "返信を送信"
+    "sendReply": "返信を送信",
+    "validResolutionAmount": "最小通貨単位で正の整数の金額を入力してください。",
+    "resolutionQueued": "解決策は2人目の管理者の確認待ちです。資金はまだ動いていません。"
   },
   "trust": {
     "backgroundBody": "Pro メンバーは身元調査を受けることができ、その結果はプロフィールに表示されます。合格とは、調査が実施時点で完了し、問題がなかったことを意味します。",

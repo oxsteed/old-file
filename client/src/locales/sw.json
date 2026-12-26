@@ -43762,7 +43762,9 @@
     "thSupplier": "Msambazaji",
     "thTrust": "Amini",
     "title": "Usimamizi wa Wasambazaji",
-    "thisSupplier": "msambazaji huyu"
+    "thisSupplier": "msambazaji huyu",
+    "confirmApproveActivateMessage": "Idhinisha na uwashe {{name}} kwa ajili ya utafutaji wa bidhaa?",
+    "viewSupplier": "Tazama mtoa huduma"
   },
   "adminSupportKnowledgeBase": {
     "allCategories": "Zote",
@@ -45942,7 +45944,9 @@
     "finalized": "Uko tayari!",
     "done": "Imekamilika",
     "todo": "Inayopaswa kufanywa",
-    "failed": "Kuna kitu kimeenda vibaya. Tafadhali jaribu tena."
+    "failed": "Kuna kitu kimeenda vibaya. Tafadhali jaribu tena.",
+    "termsReackHelp": "Masharti yamesasishwa tangu ulipoyakubali mara ya mwisho. Pitia na ukubali masharti ya sasa ili uendelee kupokea kazi mpya.",
+    "acceptUpdatedTerms": "Pitia na ukubali masharti yaliyosasishwa"
   },
   "helperPayouts": {
     "title": "Malipo",
@@ -57306,7 +57310,9 @@
     "action": {
       "reverse": "Geuza",
       "reassign": "Kabidhi upya"
-    }
+    },
+    "loadedRecords": "Rekodi {{count}} zimepakiwa",
+    "ownCommission": "Msimamizi tofauti lazima aamue kuhusu kamisheni yako mwenyewe."
   },
   "businessRoleTemplates": {
     "title": "Violezo vya majukumu ya timu",
@@ -58228,7 +58234,9 @@
     "assigned": "Kesi imekabidhiwa.",
     "reopened": "Kesi imefunguliwa tena.",
     "actionDone": "Kitendo kimehifadhiwa.",
-    "confirmAction": "Una uhakika?"
+    "confirmAction": "Una uhakika?",
+    "validResolutionAmount": "Ingiza kiasi chanya cha nambari kamili katika vitengo vidogo.",
+    "resolutionQueued": "Suluhisho limewekwa kwenye foleni kwa ajili ya msimamizi wa pili. Hakuna fedha zilizohamishwa."
   },
   "trust": {
     "metaTitle": "Imani na Usalama | OxSteed",
