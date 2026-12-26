@@ -176,8 +176,30 @@ const MyBookingsPageContent = () => {
   const locale = i18n.language || 'en';
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships'>('helper-bookings');
   const [searchParams, setSearchParams] = useSearchParams();
+  type BookingTab = 'my-rentals' | 'my-tools' | 'helper-bookings' | 'my-sponsorships';
+  const requestedOwnerTab = searchParams.get('tab') === 'my-tools';
+  const [activeTab, setActiveTab] = useState<BookingTab>(() =>
+    requestedOwnerTab && !searchParams.has('bookingId') ? 'my-tools' : 'helper-bookings'
+  );
+  // The existing owner dashboard links directly to its existing tab. The
+  // URL selects only presentation; every list/mutation stays server-scoped.
+  // Invoice bookingId deep links retain their renter-tab precedence.
+  const previousOwnerTab=useRef(requestedOwnerTab);
+  useEffect(()=>{
+    if(!searchParams.has('bookingId')){
+      if(requestedOwnerTab)setActiveTab('my-tools');
+      else if(previousOwnerTab.current)setActiveTab(tab=>tab==='my-tools'?'helper-bookings':tab);
+    }
+    previousOwnerTab.current=requestedOwnerTab;
+  },[requestedOwnerTab,searchParams]);
+  const selectBookingTab=(tab:BookingTab)=>{
+    setActiveTab(tab);
+    const next=new URLSearchParams(searchParams);
+    if(tab==='my-tools')next.set('tab','my-tools');
+    else if(next.get('tab')==='my-tools')next.delete('tab');
+    if(next.toString()!==searchParams.toString())setSearchParams(next);
+  };
   // G11-A16 (D-1919): invoice-email deep link (?bookingId=<id>&openPayment=1).
   const [deepLinkedBookingId, setDeepLinkedBookingId] = useState<number | null>(null);
   const deepLinkHandledRef = useRef(false);
@@ -276,6 +298,7 @@ const MyBookingsPageContent = () => {
       const next = new URLSearchParams(searchParams);
       next.delete('bookingId');
       next.delete('openPayment');
+      if(next.get('tab')==='my-tools')next.delete('tab');
       setSearchParams(next, { replace: true });
     };
     const found = myBookings.find((b) => b.id === id);
@@ -1750,25 +1773,25 @@ const MyBookingsPageContent = () => {
         {/* Tabs */}
         <div className="my-bookings-tabs">
           <button
-            onClick={() => setActiveTab('helper-bookings')}
+            onClick={() => selectBookingTab('helper-bookings')}
             className={`my-bookings-tab ${activeTab === 'helper-bookings' ? 'active' : ''}`} data-track="ui.5655b990ea.15"
           >
             {t('booking.tabTitle') || 'Service Bookings'} ({helperBookingsCount})
           </button>
           <button
-            onClick={() => setActiveTab('my-rentals')}
+            onClick={() => selectBookingTab('my-rentals')}
             className={`my-bookings-tab ${activeTab === 'my-rentals' ? 'active' : ''}`} data-track="ui.5655b990ea.16"
           >
             {t('toolRentals.toolsRented') || 'Tools I Rented'} ({myRentalsCount})
           </button>
           <button
-            onClick={() => setActiveTab('my-tools')}
+            onClick={() => selectBookingTab('my-tools')}
             className={`my-bookings-tab ${activeTab === 'my-tools' ? 'active' : ''}`} data-track="ui.5655b990ea.17"
           >
             {t('toolRentals.toolsLent') || 'My Tools Rented'} ({myToolsCount})
           </button>
           <button
-            onClick={() => setActiveTab('my-sponsorships')}
+            onClick={() => selectBookingTab('my-sponsorships')}
             className={`my-bookings-tab ${activeTab === 'my-sponsorships' ? 'active' : ''}`} data-track="ui.5655b990ea.18"
           >
             {t('myBookings.sponsorshipsTab') || 'My Sponsorships'} ({mySponsorships.length})

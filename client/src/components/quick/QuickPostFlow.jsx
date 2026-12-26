@@ -141,7 +141,7 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
     { value: 'pick_date', label: t('quickPost.pickDate') },
   ];
 
-  if(repostError)return <div className="ox-account-state" role="alert">{t('postJob.prefillFromBookingError')} <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>setRepostRetry(n=>n+1)}>{t('common.retry')}</button><Link to="/my-jobs" className="ox-account-action ox-account-action--tertiary">{t('postJob.viewMyJobs')}</Link></div>;
+  if(repostError)return <div className="ox-account-state" role="alert">{t('postJob.prefillFromBookingError')} <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>setRepostRetry(n=>n+1)} data-track="ui.32b0b04885.5">{t('common.retry')}</button><Link to="/my-jobs" className="ox-account-action ox-account-action--tertiary">{t('postJob.viewMyJobs')}</Link></div>;
   if (repost === undefined) return <p className="qc-hint-line" role="status">{t('quickCompose.loading')}</p>;
 
   const profileLocation = {
@@ -311,7 +311,7 @@ export default function QuickPostFlow({ createJob, onPosted, onSwitchDetailed, s
       <p className="qc-lead ox-account-lead">{repostId ? t('quickPost.postAgainLead') : t('quickPost.lead')}</p>
       <p className="qc-hint-line">{t('postJob.budgetCurrency',{currency:currency||t('postJob.notSet')})}</p>
       {!supportsPricedJob(currency)&&<p role="note" className="qc-hint-line warn">{t('postJob.budgetCurrencyUnavailable')}</p>}
-      {uncertain&&<div role="alert" className="ox-account-state">{t('postJob.publishUncertain')} {intent.current?<button type="button" disabled={pending} onClick={()=>sendIntent(intent.current).catch(()=>setUncertain(true))} className="ox-account-action ox-account-action--primary">{t('postJob.retrySamePost')}</button>:<button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(prefill.userId);setUncertain(false);}}>{t('postJob.checkedJobsStartNew')}</button>}<Link to="/my-jobs" className="ox-account-action ox-account-action--secondary">{t('postJob.viewMyJobs')}</Link></div>}
+      {uncertain&&<div role="alert" className="ox-account-state">{t('postJob.publishUncertain')} {intent.current?<button type="button" disabled={pending} onClick={()=>sendIntent(intent.current).catch(()=>setUncertain(true))} className="ox-account-action ox-account-action--primary" data-track="ui.32b0b04885.6">{t('postJob.retrySamePost')}</button>:<button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(prefill.userId);setUncertain(false);}} data-track="ui.32b0b04885.7">{t('postJob.checkedJobsStartNew')}</button>}<Link to="/my-jobs" className="ox-account-action ox-account-action--secondary">{t('postJob.viewMyJobs')}</Link></div>}
       <div inert={pending||uncertain?true:undefined}>
       <QuickCompose
           config={config}

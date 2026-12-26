@@ -7070,7 +7070,7 @@
     },
     "summary": {
       "netThisMonth": "Net This Month",
-      "inOut": "${{in}} in · ${{out}} out",
+      "inOut": "{{in}} in · {{out}} out",
       "unreadMessages_one": "{{count}} unread message",
       "unreadMessages_other": "{{count}} unread messages",
       "allCaughtUp": "All caught up",
@@ -7760,6 +7760,9 @@
     "openConversation": "Open conversation"
   },
   "helperDashboard": {
+    "trialAccessNote": "All new accounts start with free Pro access, including account verification tools.",
+    "accountRecordsNote": "Your helper status, verification, and settlement records stay visible in the app without requiring a payment-account setup flow.",
+    "backgroundCheckAccessNote": "Available on every account, with or without Pro.",
     "jobEarnings": {
       "title": "Job earnings",
       "lifetime": "Lifetime earnings",
@@ -22526,7 +22529,9 @@
       "pickup": "Pickup",
       "yourListings": "Your listings",
       "noListings": "You haven't listed any tools yet.",
-      "listFirst": "List your first tool"
+      "listFirst": "List your first tool",
+      "partialHistory": "Some records are not loaded yet. Counts are limited to the listed records; complete totals are unavailable.",
+      "currencyUnavailable": "A total is unavailable because at least one booking has no recorded price or currency."
     },
     "franchise": {
       "heroTitle": "Start your OxSteed franchise application",
@@ -28233,7 +28238,9 @@
         "Review messages or updates from the team before starting work.",
         "Use the shared workspace to stay aligned on schedules and next steps."
       ]
-    }
+    },
+    "pendingWorkspaces": "Pending workspaces",
+    "pendingWorkspacesHint": "These memberships are pending. Open Business Hub to check their status; they do not grant workspace access yet."
   },
   "jobMaterialsPanel": {
     "title": "Source materials",

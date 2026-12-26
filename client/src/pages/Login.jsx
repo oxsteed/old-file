@@ -190,8 +190,8 @@ export default function Login({ embedded = false, returnTo } = {}) {
               {mfaToken?<>
                 <div className="account-auth-help-panel"><ShieldCheck size={20} aria-hidden="true"/><p>{t('login.twoFactorHint')}</p></div>
                 <div className="account-mfa-choice" role="group" aria-label={t('login.twoFactorCodeLabel')}>
-                  <button type="button" className="ox-account-action ox-account-action--secondary" aria-pressed={mfaMethod==='totp'} onClick={()=>changeMfaMethod('totp')}>{t('login.authenticatorCode')}</button>
-                  <button type="button" className="ox-account-action ox-account-action--secondary" aria-pressed={mfaMethod==='backup'} onClick={()=>changeMfaMethod('backup')}>{t('login.backupCode')}</button>
+                  <button type="button" className="ox-account-action ox-account-action--secondary" aria-pressed={mfaMethod==='totp'} onClick={()=>changeMfaMethod('totp')} data-track-private>{t('login.authenticatorCode')}</button>
+                  <button type="button" className="ox-account-action ox-account-action--secondary" aria-pressed={mfaMethod==='backup'} onClick={()=>changeMfaMethod('backup')} data-track-private>{t('login.backupCode')}</button>
                 </div>
                 <label htmlFor="two-factor-code" className="account-auth-field">{t(mfaMethod==='backup'?'login.backupCode':'login.twoFactorCodeLabel')}
                   <input ref={mfaRef} id="two-factor-code" type="text" required value={twoFactorCode} dir="ltr"
@@ -200,8 +200,8 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     autoComplete={mfaMethod==='backup'?'off':'one-time-code'} inputMode={mfaMethod==='backup'?'text':'numeric'}
                     autoCapitalize="none" spellCheck={false} maxLength={mfaMethod==='backup'?8:6}/>
                 </label>
-                <button type="submit" disabled={Boolean(busy)||!validMfa(twoFactorCode,mfaMethod)} className={PRIMARY}>{t(busy==='mfa'?'common.loading':'login.twoFactorSubmit')}</button>
-                <button type="button" onClick={resetTwoFactor} className={SECONDARY}>{t('login.twoFactorBack')}</button>
+                <button type="submit" disabled={Boolean(busy)||!validMfa(twoFactorCode,mfaMethod)} className={PRIMARY} data-track-private>{t(busy==='mfa'?'common.loading':'login.twoFactorSubmit')}</button>
+                <button type="button" onClick={resetTwoFactor} className={SECONDARY} data-track-private>{t('login.twoFactorBack')}</button>
               </>:<>
                 <label className="account-auth-field" htmlFor="email">{t('auth.email')}
                   <input ref={emailRef} id="email" name="email" type="email" required value={email} onChange={edited(setEmail)}
@@ -240,7 +240,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                   <input id="remember-me" type="checkbox" checked={rememberMe} onChange={e=>setRememberMe(e.target.checked)} data-track-private/>
                   <span>{t('login.rememberMe')}<small>{t('login.rememberPasswordOnly')}</small></span>
                 </label>
-                <button type="submit" disabled={Boolean(busy)||!canSubmit} className={PRIMARY}>{t(busy==='password'?'common.loading':'login.signIn')}<ArrowRight className="account-directional" size={18} aria-hidden="true"/></button>
+                <button type="submit" disabled={Boolean(busy)||!canSubmit} className={PRIMARY} data-track-private>{t(busy==='password'?'common.loading':'login.signIn')}<ArrowRight className="account-directional" size={18} aria-hidden="true"/></button>
                 <button type="button" onClick={handlePasskeySignIn} disabled={Boolean(busy)||!canPasskey||!passkeySupported} className={SECONDARY} data-track-private>
                   <KeyRound size={18} aria-hidden="true"/>{t(busy==='passkey'?'login.passkeyWorking':'login.signInWithPasskey')}
                 </button>

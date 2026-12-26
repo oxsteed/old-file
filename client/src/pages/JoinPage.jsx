@@ -77,7 +77,7 @@ function InvitationAcceptPanel({ inviteId }) {
       <section className="signup-intent-confirmation" aria-labelledby="signup-invite-title">
         <h3 id="signup-invite-title">{msg('inviteTitle')}</h3>
         <p role={state.status==='missing'?undefined:'alert'}>{msg(state.status==='missing'?'inviteMissing':state.status==='error'?'inviteLoadFailed':'inviteActionFailed')}</p>
-        {state.status!=='missing'&&<button type="button" className="signup-secondary" onClick={()=>setReadVersion(value=>value+1)}>{t('common.retry')}</button>}
+        {state.status!=='missing'&&<button type="button" className="signup-secondary" onClick={()=>setReadVersion(value=>value+1)} data-track="ui.663f47c956.18">{t('common.retry')}</button>}
         <Link className="signup-primary signup-primary-link" to="/settings/access">{msg('viewNextStep')}</Link>
       </section>
     );
@@ -535,8 +535,8 @@ function JoinExperience({embedded,entryScope,presetIntent,inviteId,invitedSector
         {referralLinkCode&&!referralPreviewSettled&&<p role="status" className="signup-help">{t('common.loading')}</p>}
         {referralLinkCode&&referralPreviewError&&<section className="signup-referral-terms">
           <p role="alert">{msg('referralPreviewFailed')}</p>
-          <button type="button" className="signup-secondary" onClick={()=>setReferralRead(value=>value+1)}>{t('common.retry')}</button>
-          {user?.email_verified&&<button type="button" className="signup-secondary" onClick={()=>{setClaimState('dismissed');navigate('/dashboard',{replace:true});}}>{msg('continueToAccount')}</button>}
+          <button type="button" className="signup-secondary" onClick={()=>setReferralRead(value=>value+1)} data-track="ui.663f47c956.19">{t('common.retry')}</button>
+          {user?.email_verified&&<button type="button" className="signup-secondary" onClick={()=>{setClaimState('dismissed');navigate('/dashboard',{replace:true});}} data-track="ui.663f47c956.20">{msg('continueToAccount')}</button>}
         </section>}
         {referralPreview && (
           <section className="signup-referral-terms" aria-label={msg('referralLink.termsTitle')}>

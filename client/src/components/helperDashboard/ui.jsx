@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import AccountDashboardDialog from '../AccountDashboardDialog';
 
 // H-5: shared dashboard building blocks extracted from HelperDashboard.jsx
 // (icons, Tag, Modal) so the page file carries page logic only. Colors come
@@ -36,14 +36,4 @@ export const Tag = ({ text, color = 'orange' }) => {
   const m = { orange:'bg-[var(--color-primary-bg)] text-[var(--color-primary)]', green:'bg-[var(--color-success-bg)] text-[var(--color-success)]', red:'bg-[var(--color-error-bg)] text-[var(--color-error)]', gray:'bg-[var(--color-surface-3)] text-[var(--color-text-muted)]', blue:'bg-[var(--color-info-bg)] text-[var(--color-info)]', purple:'bg-purple-500/15 text-purple-700 dark:text-purple-300' };
   return <span className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${m[color]||m.orange}`}>{text}</span>;
 };
-export const Modal = ({open,onClose,title,children})=>{
-  useEffect(()=>{
-    if(!open)return;
-    document.body.style.overflow='hidden';
-    const onKey=(e)=>{if(e.key==='Escape')onClose();};
-    document.addEventListener('keydown',onKey);
-    return()=>{document.body.style.overflow='';document.removeEventListener('keydown',onKey);};
-  },[open,onClose]);
-  if(!open)return null;
-  return(<div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}><div className="absolute inset-0 bg-black/60 backdrop-blur-sm"/><div className="relative bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={e=>e.stopPropagation()}><div className="flex items-center justify-between mb-5"><h3 className="font-bold text-[var(--color-text)]">{title}</h3><button onClick={onClose} aria-label="Close" className="p-2 -mr-1 text-[var(--color-text-faint)] hover:text-[var(--color-text)] transition rounded-lg hover:bg-[var(--color-surface-2)]" data-track="ui.2144c8cfa1.1"><IcoX size={18}/></button></div>{children}</div></div>);
-};
+export const Modal = props => <AccountDashboardDialog {...props} closeTrack="ui.2144c8cfa1.1" />;

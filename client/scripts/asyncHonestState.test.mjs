@@ -94,7 +94,9 @@ test('dashboard sections: secondary fetches fail named, never false-empty (D-297
     assert.ok(dashboard.includes(guard), guard);
   }
   // One load path: snapshot failure raises the banner and retry reruns it.
-  assert.match(dashboard, /fetchDashboardSnapshot\(\)[\s\S]*if \(!snapshot\) setError\(true\)/);
+  assert.match(dashboard, /fetchDashboardSnapshot\(\)/);
+  assert.match(dashboard, /if\(snapshot\?\.summary\?\.finances\)setLifeReady\(true\);else failed\.life=true/);
+  assert.match(dashboard, /setReadErrors\(failed\);setError\(Object\.keys\(failed\)\.length>0\)/);
   // Hook: failures recorded by section, stale rows kept, no server English.
   assert.match(hook, /sectionErrors/);
   assert.doesNotMatch(hook, /setExpenses\(\[\]\)/);
@@ -479,9 +481,11 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
     assert.match(toolDash, new RegExp(`markSectionError\\('${section}'\\)`), section);
     assert.match(toolDash, new RegExp(`sectionErrors\\.${section}`), section);
   }
-  assert.match(toolDash, /pendingRequests\.length === 0 && !sectionErrors\.bookings/);
-  assert.match(toolDash, /listings\.length === 0 && !sectionErrors\.listings/);
-  assert.match(toolDash, /sectionErrors\.bookings && bookings\.length === 0 \? '—'/);
+  assert.match(toolDash, /!bookingsReady \?[^\n]+: pendingRequests\.length === 0 \?/);
+  assert.match(toolDash, /!listingsReady \?[^\n]+: listings\.length === 0 \?/);
+  assert.match(toolDash, /bookingsReady=bookingsState==='ready'/);
+  assert.match(toolDash, /count\(stats\.pending,bookingsReady,bookingsPartial\)/);
+  assert.match(toolDash, /earnings==null\?'—'/);
   // Maintain panel: per-read errors, wrong-context rows clear on tool
   // switch, checklist renders on error, flip blocks while unknown.
   for (const section of ['events', 'docs', 'checklist', 'repeatRenters']) {
