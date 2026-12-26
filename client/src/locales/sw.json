@@ -23877,7 +23877,8 @@
       "avgHelperRating": "Wastani wa Ukadiriaji wa Msaidizi",
       "verifiedHelpers": "wasaidizi {{value}} waliothibitishwa",
       "refunds": "Marejesho",
-      "pendingPayouts": "malipo {{value}} yanayosubiri"
+      "pendingPayouts": "malipo {{value}} yanayosubiri",
+      "completionRates": "Kiwango cha kukamilika: {{period}} katika kipindi kilichochaguliwa · {{allTime}} kwa wakati wote"
     },
     "charts": {
       "revenueBySource": "Mapato kwa Chanzo",
@@ -23904,7 +23905,15 @@
       "reviewing": "Inakaguliwa",
       "approved": "Imeidhinishwa",
       "activated": "Imewashwa",
-      "rejected": "Imekataliwa"
+      "rejected": "Imekataliwa",
+      "inquiry": "Ulizo",
+      "screening": "Uchujaji",
+      "application_review": "Mapitio ya Ombi",
+      "diligence": "Ukaguzi wa kina",
+      "agreement_pending": "Mkataba Unasubiri",
+      "launched": "Imezinduliwa",
+      "archived": "Imehifadhiwa",
+      "unknown": "Hatua nyingine"
     },
     "trends": {
       "weekly": "Mwenendo wa Ugavi wa Kila Wiki",
@@ -23918,7 +23927,169 @@
       "helpers": "Wasaidizi",
       "verifiedUsers": "Watumiaji Waliothibitishwa"
     },
-    "noData": "Hakuna data inayopatikana bado"
+    "noData": "Hakuna data inayopatikana bado",
+    "evidence": {
+      "title": "Jinsi namba hizi zinavyoundwa",
+      "help": "Jumla kwa kipindi, sarafu na chanzo kwa KPI iliyochaguliwa. Muhtasari tu: hakuna kazi, malipo au watu binafsi wanaoonyeshwa.",
+      "loading": "Inapakia uchanganuzi…",
+      "loadError": "Uchanganuzi haukuweza kupakiwa.",
+      "allTime": "Wakati wote",
+      "allTimeNote": "KPI hii inahusu kazi zote zilizokamilika, kwa hiyo haijagawanywa kwa kipindi.",
+      "bucket": "Kipindi",
+      "currency": "Sarafu",
+      "source": "Chanzo",
+      "records": "Rekodi",
+      "amount": "Kiasi",
+      "suppressed_one": "Chini ya rekodi {{count}}; imefichwa",
+      "suppressed_other": "Chini ya rekodi {{count}}; zimefichwa",
+      "gmvFee": "GMV {{gmv}} · ada {{fee}}",
+      "completedCancelled": "{{completed}} zimekamilika · {{cancelled}} zimeghairiwa",
+      "metrics": {
+        "platform_revenue_cents": "Mapato ya jukwaa",
+        "job_completion_rate_pct": "Kiwango cha kukamilika",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Kiwango cha mgao"
+      },
+      "sources": {
+        "job_fee": "Ada za kazi",
+        "subscription": "Usajili"
+      }
+    },
+    "reportingOnly": {
+      "action": "Gundua fursa",
+      "copy": "Unatazama katika hali ya kuripoti tu. Unaweza kupitia ripoti za taasisi unazoruhusiwa kuziona, lakini huwezi kuweka ahadi za uwekezaji. Ili kushiriki, gundua fursa na uombe ufikiaji.",
+      "title": "Hali ya kuripoti tu"
+    },
+    "datasetRecovery": {
+      "action": "Omba ufikiaji katika Mipangilio",
+      "copy": "Seti ya data ya {{dataset}} haipo katika hadhira yako ya kuripoti. Omba ufikiaji ili kuirejesha."
+    },
+    "scopeRecovery": {
+      "action": "Fungua Mipangilio",
+      "copy": "Hadhira yako ya kuripoti haipo au imeisha muda wake. Omba ufikiaji tena kutoka Mipangilio ili kuirejesha.",
+      "copyDataset": "Seti ya data ya {{dataset}} haipo katika hadhira yako ya kuripoti. Omba ufikiaji kutoka Mipangilio ili kuirejesha.",
+      "title": "Ufikiaji wako wa kuripoti una upungufu"
+    },
+    "scope": {
+      "platformWide": "Jumla za jukwaa lote. Takwimu hizi zinahusu jukwaa lote, si nafasi zako tu.",
+      "positionPlatformWide": "Jumla za watumiaji na wasaidizi bado ni za jukwaa lote: hazina uchanganuzi kwa kila nafasi.",
+      "position_one": "Imepangwa kwa nafasi zako (taasisi {{count}}).",
+      "position_other": "Imepangwa kwa nafasi zako (taasisi {{count}})."
+    },
+    "freshness": {
+      "current": "Takwimu kufikia {{date}}.",
+      "partialTitle": "Baadhi ya takwimu zinaweza kuwa hazijakamilika",
+      "partialCopy": "{{sources}} hazikuweza kupakiwa, kwa hiyo takwimu zinazoonyeshwa kama sifuri zinaweza zisiwe thamani halisi.",
+      "sources": {
+        "users": "Jumla za watumiaji",
+        "helper_profiles": "Wasifu wa wasaidizi",
+        "jobs": "Kazi",
+        "platform_ledger": "Mapato",
+        "subscriptions": "Usajili",
+        "payouts": "Malipo"
+      }
+    },
+    "entityReporting": {
+      "title": "Kuripoti kwa taasisi",
+      "help": "Taasisi ambazo hadhira yako ya kuripoti inazihusu, na hisa zako hai katika kila moja.",
+      "audienceKey": "Hadhira ya kuripoti: {{key}}",
+      "audienceExpires": "Ufikiaji unaisha {{date}}",
+      "audienceNoExpiry": "Ufikiaji hauishi muda wake",
+      "loading": "Inapakia taasisi…",
+      "loadError": "Haikuweza kupakia muhtasari wa taasisi.",
+      "empty": "Hakuna taasisi katika hadhira yako ya kuripoti bado.",
+      "opportunities": "Ukusanyaji hai {{live}} kati ya {{total}}",
+      "stakesPositions_one": "Nafasi {{count}}",
+      "stakesPositions_other": "Nafasi {{count}}",
+      "stakesCommitments_one": "Ahadi {{count}}",
+      "stakesCommitments_other": "Ahadi {{count}}",
+      "stakesApplications_one": "Ombi {{count}}",
+      "stakesApplications_other": "Maombi {{count}}",
+      "active": "Inaendelea",
+      "inactive": "Si hai",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Umiliki wa mtu mmoja",
+        "corp": "Shirika",
+        "partnership": "Ushirikiano",
+        "unknown": "Biashara"
+      },
+      "datasets": {
+        "title": "Seti za data zilizoidhinishwa",
+        "help": "Seti za data za kuripoti ambazo hadhira yako inaruhusu, na chanzo cha data nyuma ya kila moja. Seti za data zilizozuiliwa hubaki zimefichwa kwenye dashibodi hii.",
+        "granted": "Imeidhinishwa",
+        "withheld": "Haijaidhinishwa",
+        "noRoute": "Hakuna njia ya uhamishaji inayohudumia seti hii ya data bado.",
+        "loading": "Inapakia seti za data…",
+        "loadError": "Haikuweza kupakia seti za data zilizoidhinishwa.",
+        "labels": {
+          "overview": "KPI za muhtasari",
+          "revenue": "Mapato",
+          "franchise": "Mtiririko wa franchise",
+          "supply_demand": "Ugavi na mahitaji",
+          "evidence": "Ufikiaji wa ushahidi wa kina",
+          "exports": "Uhamishaji"
+        }
+      },
+      "documents": {
+        "title": "Nyaraka za kuripoti",
+        "help": "Nyaraka za kuripoti unazoweza kufungua: hisa zako hai za ushahidi, kazi zako za uhamishaji, na nyaraka za fursa ambazo hadhira yako inazihusu.",
+        "loading": "Inapakia nyaraka…",
+        "loadError": "Haikuweza kupakia nyaraka za kuripoti.",
+        "empty": "Hakuna nyaraka za kuripoti bado.",
+        "exportTitle": "Uhamishaji wa {{product}} ({{format}})",
+        "shareExpires": "Mgao wa ushahidi · unaisha {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Mkopo wa mgahawa",
+          "restaurant_settlement": "Usuluhishaji wa mgahawa",
+          "helper_earnings": "Mapato ya msaidizi",
+          "business": "Biashara"
+        },
+        "exportStates": {
+          "pending": "Inasubiri tangu {{date}}",
+          "freezing": "Inaandaa tangu {{date}}",
+          "rendering": "Inatengeneza tangu {{date}}",
+          "complete": "Imekamilika {{date}}",
+          "failed": "Imeshindwa {{date}}",
+          "cancelled": "Imeghairiwa {{date}}"
+        },
+        "cancelRequested": "Kughairi kumeombwa {{date}}",
+        "opportunityConfidential": "Siri",
+        "showing": "Inaonyesha {{shown}} kati ya nyaraka {{total}}",
+        "showMore": "Onyesha zaidi"
+      },
+      "accessHistory": {
+        "title": "Historia ya ufikiaji wa kuripoti",
+        "help": "Wakati hadhira yako ya kuripoti ilibadilika, na ilihusu nini. Historia kamili ya maombi iko katika Mipangilio.",
+        "loading": "Inapakia historia ya ufikiaji…",
+        "loadError": "Haikuweza kupakia historia ya ufikiaji.",
+        "empty": "Hakuna mabadiliko ya ufikiaji wa kuripoti bado.",
+        "viewFull": "Tazama historia kamili ya ufikiaji katika Mipangilio",
+        "datasets": "Seti za data: {{list}}",
+        "entities": "Taasisi {{count}}",
+        "actions": {
+          "granted": "Ufikiaji wa kuripoti umeidhinishwa",
+          "changed": "Ufikiaji wa kuripoti umebadilika",
+          "removed": "Ufikiaji wa kuripoti umeondolewa",
+          "suspended": "Ufikiaji wa kuripoti umesitishwa",
+          "reinstated": "Ufikiaji wa kuripoti umerejeshwa",
+          "expired": "Ufikiaji wa kuripoti umeisha muda wake"
+        }
+      },
+      "contact": {
+        "show": "Onyesha mawasiliano",
+        "hide": "Ficha mawasiliano",
+        "loading": "Inapakia mawasiliano…",
+        "loadError": "Haikuweza kupakia mawasiliano ya kuripoti.",
+        "ownerRole": "Mmiliki wa taasisi — maswali kuhusu taasisi na ukusanyaji wake",
+        "adminRole": "Ufikiaji wa kuripoti — maswali kuhusu hadhira yako na seti za data",
+        "noAdminOnRecord": "Hakuna msimamizi wa kuripoti aliyerekodiwa",
+        "openMessages": "Fungua ujumbe"
+      },
+      "showing": "Inaonyesha {{shown}} kati ya taasisi {{total}}",
+      "showMore": "Onyesha zaidi"
+    }
   },
   "healthAlertsDashboard": {
     "title": "Afya ya Biashara",

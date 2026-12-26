@@ -24016,7 +24016,8 @@
       "avgHelperRating": "帮手平均评分",
       "verifiedHelpers": "{{value}} 个已验证帮手",
       "refunds": "退款",
-      "pendingPayouts": "{{value}} 笔待支付款项"
+      "pendingPayouts": "{{value}} 笔待支付款项",
+      "completionRates": "完成率：所选期间 {{period}} · 全部时间 {{allTime}}"
     },
     "charts": {
       "revenueBySource": "按来源划分的收入",
@@ -24043,7 +24044,15 @@
       "reviewing": "审核中",
       "approved": "已批准",
       "activated": "已激活",
-      "rejected": "已拒绝"
+      "rejected": "已拒绝",
+      "inquiry": "咨询",
+      "screening": "筛选",
+      "application_review": "申请审核",
+      "diligence": "尽职调查",
+      "agreement_pending": "协议待定",
+      "launched": "已发布",
+      "archived": "已归档",
+      "unknown": "其他阶段"
     },
     "trends": {
       "weekly": "每周供应趋势",
@@ -24057,7 +24066,169 @@
       "helpers": "帮手",
       "verifiedUsers": "已验证用户"
     },
-    "noData": "暂无可用数据"
+    "noData": "暂无可用数据",
+    "evidence": {
+      "title": "这些数字的构成方式",
+      "help": "所选 KPI 按期间、货币和来源汇总的总额。仅显示汇总数据：不显示单个任务、付款或个人。",
+      "loading": "正在加载明细…",
+      "loadError": "无法加载明细。",
+      "allTime": "全部时间",
+      "allTimeNote": "此 KPI 涵盖所有已完成的任务，因此不按期间拆分。",
+      "bucket": "期间",
+      "currency": "货币",
+      "source": "来源",
+      "records": "记录",
+      "amount": "金额",
+      "suppressed_one": "少于 {{count}} 条记录；已隐藏",
+      "suppressed_other": "少于 {{count}} 条记录；已隐藏",
+      "gmvFee": "GMV {{gmv}} · 费用 {{fee}}",
+      "completedCancelled": "已完成 {{completed}} · 已取消 {{cancelled}}",
+      "metrics": {
+        "platform_revenue_cents": "平台收入",
+        "job_completion_rate_pct": "完成率",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "抽成率"
+      },
+      "sources": {
+        "job_fee": "任务费用",
+        "subscription": "订阅"
+      }
+    },
+    "reportingOnly": {
+      "action": "查看投资机会",
+      "copy": "您正以仅报告模式查看。您可以查看您有权查看的实体的报告，但不能作出投资承诺。如需参与，请浏览投资机会并申请访问权限。",
+      "title": "仅报告模式"
+    },
+    "datasetRecovery": {
+      "action": "在设置中申请访问权限",
+      "copy": "{{dataset}} 数据集不在您的报告受众范围内。请申请访问权限以将其恢复。"
+    },
+    "scopeRecovery": {
+      "action": "打开设置",
+      "copy": "您的报告受众缺失或已过期。请从设置中重新申请访问权限以恢复。",
+      "copyDataset": "{{dataset}} 数据集不在您的报告受众范围内。请从设置中申请访问权限以将其恢复。",
+      "title": "您的报告访问权限有所缺失"
+    },
+    "scope": {
+      "platformWide": "全平台总额。这些数字涵盖整个平台，不仅仅是您的持仓。",
+      "positionPlatformWide": "用户和助手总额仍为全平台数据：没有按持仓拆分的明细。",
+      "position_one": "仅限您的持仓（{{count}} 个实体）。",
+      "position_other": "仅限您的持仓（{{count}} 个实体）。"
+    },
+    "freshness": {
+      "current": "数据截至 {{date}}。",
+      "partialTitle": "部分数据可能不完整",
+      "partialCopy": "{{sources}} 无法加载，因此显示为零的数字可能并非真实值。",
+      "sources": {
+        "users": "用户总额",
+        "helper_profiles": "助手资料",
+        "jobs": "任务",
+        "platform_ledger": "收入",
+        "subscriptions": "订阅",
+        "payouts": "付款"
+      }
+    },
+    "entityReporting": {
+      "title": "实体报告",
+      "help": "您的报告受众所涵盖的实体，以及您在每个实体中的实时权益。",
+      "audienceKey": "报告受众：{{key}}",
+      "audienceExpires": "访问权限于 {{date}} 到期",
+      "audienceNoExpiry": "访问权限永不过期",
+      "loading": "正在加载实体…",
+      "loadError": "无法加载实体摘要。",
+      "empty": "您的报告受众中尚无实体。",
+      "opportunities": "共 {{total}} 个募资，其中 {{live}} 个进行中",
+      "stakesPositions_one": "{{count}} 个持仓",
+      "stakesPositions_other": "{{count}} 个持仓",
+      "stakesCommitments_one": "{{count}} 项承诺",
+      "stakesCommitments_other": "{{count}} 项承诺",
+      "stakesApplications_one": "{{count}} 份申请",
+      "stakesApplications_other": "{{count}} 份申请",
+      "active": "活跃",
+      "inactive": "不活跃",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "个人独资企业",
+        "corp": "公司",
+        "partnership": "合伙企业",
+        "unknown": "企业"
+      },
+      "datasets": {
+        "title": "已授权的数据集",
+        "help": "您的受众授予的报告数据集，以及每个数据集背后的数据来源。未授予的数据集在此仪表板上保持隐藏。",
+        "granted": "已授予",
+        "withheld": "未授予",
+        "noRoute": "尚无导出途径提供此数据集。",
+        "loading": "正在加载数据集…",
+        "loadError": "无法加载已授权的数据集。",
+        "labels": {
+          "overview": "概览 KPI",
+          "revenue": "收入",
+          "franchise": "加盟流程",
+          "supply_demand": "供需",
+          "evidence": "证据下钻",
+          "exports": "导出"
+        }
+      },
+      "documents": {
+        "title": "报告文档",
+        "help": "您可以打开的报告文档：您有效的证据共享、您的导出任务，以及您的受众涵盖的机会文档。",
+        "loading": "正在加载文档…",
+        "loadError": "无法加载报告文档。",
+        "empty": "尚无报告文档。",
+        "exportTitle": "{{product}} 导出（{{format}}）",
+        "shareExpires": "证据共享 · 于 {{date}} 到期",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "餐厅信贷",
+          "restaurant_settlement": "餐厅结算",
+          "helper_earnings": "助手收入",
+          "business": "企业"
+        },
+        "exportStates": {
+          "pending": "自 {{date}} 起待处理",
+          "freezing": "自 {{date}} 起准备中",
+          "rendering": "自 {{date}} 起渲染中",
+          "complete": "已于 {{date}} 完成",
+          "failed": "于 {{date}} 失败",
+          "cancelled": "于 {{date}} 取消"
+        },
+        "cancelRequested": "于 {{date}} 请求取消",
+        "opportunityConfidential": "机密",
+        "showing": "显示 {{total}} 份文档中的 {{shown}} 份",
+        "showMore": "显示更多"
+      },
+      "accessHistory": {
+        "title": "报告访问历史",
+        "help": "您的报告受众何时变更以及涵盖的内容。完整的申请历史位于设置中。",
+        "loading": "正在加载访问历史…",
+        "loadError": "无法加载访问历史。",
+        "empty": "尚无报告访问变更。",
+        "viewFull": "在设置中查看完整的访问历史",
+        "datasets": "数据集：{{list}}",
+        "entities": "{{count}} 个实体",
+        "actions": {
+          "granted": "已授予报告访问权限",
+          "changed": "报告访问权限已变更",
+          "removed": "报告访问权限已移除",
+          "suspended": "报告访问权限已暂停",
+          "reinstated": "报告访问权限已恢复",
+          "expired": "报告访问权限已过期"
+        }
+      },
+      "contact": {
+        "show": "显示联系方式",
+        "hide": "隐藏联系方式",
+        "loading": "正在加载联系方式…",
+        "loadError": "无法加载报告联系人。",
+        "ownerRole": "实体所有者 — 有关实体及其募资的问题",
+        "adminRole": "报告访问权限 — 有关您的受众和数据集的问题",
+        "noAdminOnRecord": "无记录在案的报告管理员",
+        "openMessages": "打开消息"
+      },
+      "showing": "显示 {{total}} 个实体中的 {{shown}} 个",
+      "showMore": "显示更多"
+    }
   },
   "healthAlertsDashboard": {
     "title": "商家健康度",

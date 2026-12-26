@@ -24016,7 +24016,8 @@
       "avgHelperRating": "Rata-rata Peringkat Helper",
       "verifiedHelpers": "{{value}} helper terverifikasi",
       "refunds": "Pengembalian dana",
-      "pendingPayouts": "{{value}} pembayaran tertunda"
+      "pendingPayouts": "{{value}} pembayaran tertunda",
+      "completionRates": "Tingkat penyelesaian: {{period}} pada periode terpilih · {{allTime}} sepanjang waktu"
     },
     "charts": {
       "revenueBySource": "Pendapatan berdasarkan Sumber",
@@ -24043,7 +24044,15 @@
       "reviewing": "Sedang ditinjau",
       "approved": "Disetujui",
       "activated": "Diaktifkan",
-      "rejected": "Ditolak"
+      "rejected": "Ditolak",
+      "inquiry": "Pertanyaan",
+      "screening": "Penyaringan",
+      "application_review": "Tinjauan Permohonan",
+      "diligence": "Uji tuntas",
+      "agreement_pending": "Menunggu Perjanjian",
+      "launched": "Diluncurkan",
+      "archived": "Diarsipkan",
+      "unknown": "Tahap lain"
     },
     "trends": {
       "weekly": "Tren Pasokan Mingguan",
@@ -24057,7 +24066,169 @@
       "helpers": "Helper",
       "verifiedUsers": "Pengguna Terverifikasi"
     },
-    "noData": "Belum ada data yang tersedia"
+    "noData": "Belum ada data yang tersedia",
+    "evidence": {
+      "title": "Bagaimana angka-angka ini disusun",
+      "help": "Total menurut periode, mata uang, dan sumber untuk KPI yang dipilih. Hanya agregat: tidak ada pekerjaan, pembayaran, atau orang perorangan yang ditampilkan.",
+      "loading": "Memuat rincian…",
+      "loadError": "Rincian tidak dapat dimuat.",
+      "allTime": "Sepanjang waktu",
+      "allTimeNote": "KPI ini mencakup semua pekerjaan yang selesai, jadi tidak dipecah menurut periode.",
+      "bucket": "Periode",
+      "currency": "Mata uang",
+      "source": "Sumber",
+      "records": "Catatan",
+      "amount": "Jumlah",
+      "suppressed_one": "Kurang dari {{count}} catatan; disembunyikan",
+      "suppressed_other": "Kurang dari {{count}} catatan; disembunyikan",
+      "gmvFee": "GMV {{gmv}} · biaya {{fee}}",
+      "completedCancelled": "{{completed}} selesai · {{cancelled}} dibatalkan",
+      "metrics": {
+        "platform_revenue_cents": "Pendapatan platform",
+        "job_completion_rate_pct": "Tingkat penyelesaian",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Take rate"
+      },
+      "sources": {
+        "job_fee": "Biaya pekerjaan",
+        "subscription": "Langganan"
+      }
+    },
+    "reportingOnly": {
+      "action": "Jelajahi peluang",
+      "copy": "Anda melihat dalam mode khusus pelaporan. Anda dapat meninjau laporan untuk entitas yang berhak Anda lihat, tetapi Anda tidak dapat membuat komitmen investasi. Untuk berpartisipasi, jelajahi peluang dan minta akses.",
+      "title": "Mode khusus pelaporan"
+    },
+    "datasetRecovery": {
+      "action": "Minta akses di Pengaturan",
+      "copy": "Kumpulan data {{dataset}} tidak termasuk dalam audiens pelaporan Anda. Minta akses untuk memulihkannya."
+    },
+    "scopeRecovery": {
+      "action": "Buka Pengaturan",
+      "copy": "Audiens pelaporan Anda tidak ada atau telah kedaluwarsa. Minta akses lagi dari Pengaturan untuk memulihkannya.",
+      "copyDataset": "Kumpulan data {{dataset}} tidak termasuk dalam audiens pelaporan Anda. Minta akses dari Pengaturan untuk memulihkannya.",
+      "title": "Ada yang kurang pada akses pelaporan Anda"
+    },
+    "scope": {
+      "platformWide": "Total seluruh platform. Angka-angka ini mencakup seluruh platform, bukan hanya posisi Anda.",
+      "positionPlatformWide": "Total pengguna dan pembantu tetap mencakup seluruh platform: tidak ada rincian per posisi.",
+      "position_one": "Dibatasi pada posisi Anda ({{count}} entitas).",
+      "position_other": "Dibatasi pada posisi Anda ({{count}} entitas)."
+    },
+    "freshness": {
+      "current": "Angka per {{date}}.",
+      "partialTitle": "Sebagian angka mungkin tidak lengkap",
+      "partialCopy": "{{sources}} tidak dapat dimuat, jadi angka yang ditampilkan sebagai nol mungkin bukan nilai sebenarnya.",
+      "sources": {
+        "users": "Total pengguna",
+        "helper_profiles": "Profil pembantu",
+        "jobs": "Pekerjaan",
+        "platform_ledger": "Pendapatan",
+        "subscriptions": "Langganan",
+        "payouts": "Pembayaran"
+      }
+    },
+    "entityReporting": {
+      "title": "Pelaporan entitas",
+      "help": "Entitas yang dicakup audiens pelaporan Anda, dan kepemilikan aktif Anda di masing-masing entitas.",
+      "audienceKey": "Audiens pelaporan: {{key}}",
+      "audienceExpires": "Akses kedaluwarsa {{date}}",
+      "audienceNoExpiry": "Akses tidak kedaluwarsa",
+      "loading": "Memuat entitas…",
+      "loadError": "Ringkasan entitas tidak dapat dimuat.",
+      "empty": "Belum ada entitas dalam audiens pelaporan Anda.",
+      "opportunities": "{{live}} aktif dari {{total}} penggalangan",
+      "stakesPositions_one": "{{count}} posisi",
+      "stakesPositions_other": "{{count}} posisi",
+      "stakesCommitments_one": "{{count}} komitmen",
+      "stakesCommitments_other": "{{count}} komitmen",
+      "stakesApplications_one": "{{count}} permohonan",
+      "stakesApplications_other": "{{count}} permohonan",
+      "active": "Aktif",
+      "inactive": "Tidak aktif",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Kepemilikan perseorangan",
+        "corp": "Korporasi",
+        "partnership": "Kemitraan",
+        "unknown": "Bisnis"
+      },
+      "datasets": {
+        "title": "Kumpulan data yang diizinkan",
+        "help": "Kumpulan data pelaporan yang diberikan audiens Anda, dan sumber data di balik masing-masing. Kumpulan data yang ditahan tetap tersembunyi di dasbor ini.",
+        "granted": "Diberikan",
+        "withheld": "Tidak diberikan",
+        "noRoute": "Belum ada rute ekspor yang melayani kumpulan data ini.",
+        "loading": "Memuat kumpulan data…",
+        "loadError": "Kumpulan data yang diizinkan tidak dapat dimuat.",
+        "labels": {
+          "overview": "KPI ringkasan",
+          "revenue": "Pendapatan",
+          "franchise": "Pipeline waralaba",
+          "supply_demand": "Penawaran dan permintaan",
+          "evidence": "Penelusuran bukti",
+          "exports": "Ekspor"
+        }
+      },
+      "documents": {
+        "title": "Dokumen pelaporan",
+        "help": "Dokumen pelaporan yang dapat Anda buka: pembagian bukti aktif Anda, tugas ekspor Anda, dan dokumen peluang yang dicakup audiens Anda.",
+        "loading": "Memuat dokumen…",
+        "loadError": "Dokumen pelaporan tidak dapat dimuat.",
+        "empty": "Belum ada dokumen pelaporan.",
+        "exportTitle": "Ekspor {{product}} ({{format}})",
+        "shareExpires": "Berbagi bukti · kedaluwarsa {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Kredit restoran",
+          "restaurant_settlement": "Penyelesaian restoran",
+          "helper_earnings": "Penghasilan pembantu",
+          "business": "Bisnis"
+        },
+        "exportStates": {
+          "pending": "Menunggu sejak {{date}}",
+          "freezing": "Menyiapkan sejak {{date}}",
+          "rendering": "Merender sejak {{date}}",
+          "complete": "Selesai {{date}}",
+          "failed": "Gagal {{date}}",
+          "cancelled": "Dibatalkan {{date}}"
+        },
+        "cancelRequested": "Pembatalan diminta {{date}}",
+        "opportunityConfidential": "Rahasia",
+        "showing": "Menampilkan {{shown}} dari {{total}} dokumen",
+        "showMore": "Tampilkan lebih banyak"
+      },
+      "accessHistory": {
+        "title": "Riwayat akses pelaporan",
+        "help": "Kapan audiens pelaporan Anda berubah, dan apa saja yang dicakupnya. Riwayat permohonan lengkap ada di Pengaturan.",
+        "loading": "Memuat riwayat akses…",
+        "loadError": "Riwayat akses tidak dapat dimuat.",
+        "empty": "Belum ada perubahan akses pelaporan.",
+        "viewFull": "Lihat riwayat akses lengkap di Pengaturan",
+        "datasets": "Kumpulan data: {{list}}",
+        "entities": "{{count}} entitas",
+        "actions": {
+          "granted": "Akses pelaporan diberikan",
+          "changed": "Akses pelaporan diubah",
+          "removed": "Akses pelaporan dicabut",
+          "suspended": "Akses pelaporan ditangguhkan",
+          "reinstated": "Akses pelaporan dipulihkan",
+          "expired": "Akses pelaporan kedaluwarsa"
+        }
+      },
+      "contact": {
+        "show": "Tampilkan kontak",
+        "hide": "Sembunyikan kontak",
+        "loading": "Memuat kontak…",
+        "loadError": "Kontak pelaporan tidak dapat dimuat.",
+        "ownerRole": "Pemilik entitas — pertanyaan tentang entitas dan penggalangannya",
+        "adminRole": "Akses pelaporan — pertanyaan tentang audiens dan kumpulan data Anda",
+        "noAdminOnRecord": "Tidak ada admin pelaporan yang tercatat",
+        "openMessages": "Buka pesan"
+      },
+      "showing": "Menampilkan {{shown}} dari {{total}} entitas",
+      "showMore": "Tampilkan lebih banyak"
+    }
   },
   "healthAlertsDashboard": {
     "title": "Kesehatan Bisnis",

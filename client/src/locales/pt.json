@@ -24016,7 +24016,8 @@
       "avgHelperRating": "Avaliação média dos prestadores",
       "verifiedHelpers": "{{value}} prestadores verificados",
       "refunds": "Reembolsos",
-      "pendingPayouts": "{{value}} pagamentos pendentes"
+      "pendingPayouts": "{{value}} pagamentos pendentes",
+      "completionRates": "Taxa de conclusão: {{period}} no período selecionado · {{allTime}} em todo o período"
     },
     "charts": {
       "revenueBySource": "Receita por fonte",
@@ -24043,7 +24044,15 @@
       "reviewing": "Em revisão",
       "approved": "Aprovado",
       "activated": "Ativado",
-      "rejected": "Rejeitado"
+      "rejected": "Rejeitado",
+      "inquiry": "Consulta",
+      "screening": "Triagem",
+      "application_review": "Análise da solicitação",
+      "diligence": "Diligência",
+      "agreement_pending": "Acordo pendente",
+      "launched": "Lançado",
+      "archived": "Arquivado",
+      "unknown": "Outra etapa"
     },
     "trends": {
       "weekly": "Tendência semanal de oferta",
@@ -24057,7 +24066,169 @@
       "helpers": "Prestadores",
       "verifiedUsers": "Usuários verificados"
     },
-    "noData": "Ainda não há dados disponíveis"
+    "noData": "Ainda não há dados disponíveis",
+    "evidence": {
+      "title": "Como esses números são compostos",
+      "help": "Totais por período, moeda e fonte para o KPI selecionado. Somente agregados: nenhum trabalho, pagamento ou pessoa individual é exibido.",
+      "loading": "Carregando detalhamento…",
+      "loadError": "Não foi possível carregar o detalhamento.",
+      "allTime": "Todo o período",
+      "allTimeNote": "Este KPI abrange todos os trabalhos concluídos, por isso não é dividido por período.",
+      "bucket": "Período",
+      "currency": "Moeda",
+      "source": "Fonte",
+      "records": "Registros",
+      "amount": "Valor",
+      "suppressed_one": "Menos de {{count}} registro; oculto",
+      "suppressed_other": "Menos de {{count}} registros; oculto",
+      "gmvFee": "GMV {{gmv}} · taxas {{fee}}",
+      "completedCancelled": "{{completed}} concluídos · {{cancelled}} cancelados",
+      "metrics": {
+        "platform_revenue_cents": "Receita da plataforma",
+        "job_completion_rate_pct": "Taxa de conclusão",
+        "investor_gmv_cents": "GMV",
+        "investor_take_rate_pct": "Taxa de comissão (take rate)"
+      },
+      "sources": {
+        "job_fee": "Taxas de trabalhos",
+        "subscription": "Assinaturas"
+      }
+    },
+    "reportingOnly": {
+      "action": "Explorar oportunidades",
+      "copy": "Você está visualizando no modo somente relatórios. Você pode analisar relatórios das entidades que está autorizado a ver, mas não pode assumir compromissos de investimento. Para participar, explore as oportunidades e solicite acesso.",
+      "title": "Modo somente relatórios"
+    },
+    "datasetRecovery": {
+      "action": "Solicitar acesso em Configurações",
+      "copy": "O conjunto de dados {{dataset}} não está no seu público de relatórios. Solicite acesso para restaurá-lo."
+    },
+    "scopeRecovery": {
+      "action": "Abrir Configurações",
+      "copy": "Seu público de relatórios está ausente ou expirado. Solicite acesso novamente em Configurações para restaurá-lo.",
+      "copyDataset": "O conjunto de dados {{dataset}} não está no seu público de relatórios. Solicite acesso em Configurações para restaurá-lo.",
+      "title": "Falta algo no seu acesso a relatórios"
+    },
+    "scope": {
+      "platformWide": "Totais de toda a plataforma. Esses números abrangem a plataforma inteira, não apenas suas posições.",
+      "positionPlatformWide": "Os totais de usuários e prestadores continuam sendo de toda a plataforma: eles não têm detalhamento por posição.",
+      "position_one": "Limitado às suas posições ({{count}} entidade).",
+      "position_other": "Limitado às suas posições ({{count}} entidades)."
+    },
+    "freshness": {
+      "current": "Números atualizados até {{date}}.",
+      "partialTitle": "Alguns números podem estar incompletos",
+      "partialCopy": "Não foi possível carregar {{sources}}, portanto os números exibidos como zero podem não ser valores reais.",
+      "sources": {
+        "users": "Totais de usuários",
+        "helper_profiles": "Perfis de prestadores",
+        "jobs": "Trabalhos",
+        "platform_ledger": "Receita",
+        "subscriptions": "Assinaturas",
+        "payouts": "Pagamentos"
+      }
+    },
+    "entityReporting": {
+      "title": "Relatórios de entidades",
+      "help": "As entidades abrangidas pelo seu público de relatórios e suas participações ativas em cada uma.",
+      "audienceKey": "Público de relatórios: {{key}}",
+      "audienceExpires": "O acesso expira em {{date}}",
+      "audienceNoExpiry": "O acesso não expira",
+      "loading": "Carregando entidades…",
+      "loadError": "Não foi possível carregar o resumo de entidades.",
+      "empty": "Ainda não há entidades no seu público de relatórios.",
+      "opportunities": "{{live}} ativas de {{total}} captações",
+      "stakesPositions_one": "{{count}} posição",
+      "stakesPositions_other": "{{count}} posições",
+      "stakesCommitments_one": "{{count}} compromisso",
+      "stakesCommitments_other": "{{count}} compromissos",
+      "stakesApplications_one": "{{count}} solicitação",
+      "stakesApplications_other": "{{count}} solicitações",
+      "active": "Ativa",
+      "inactive": "Inativa",
+      "types": {
+        "llc": "LLC",
+        "sole_prop": "Empresa individual",
+        "corp": "Corporação",
+        "partnership": "Sociedade",
+        "unknown": "Negócio"
+      },
+      "datasets": {
+        "title": "Conjuntos de dados autorizados",
+        "help": "Os conjuntos de dados de relatórios que seu público concede e a fonte de dados por trás de cada um. Conjuntos de dados não concedidos permanecem ocultos neste painel.",
+        "granted": "Concedido",
+        "withheld": "Não concedido",
+        "noRoute": "Ainda não há rota de exportação para este conjunto de dados.",
+        "loading": "Carregando conjuntos de dados…",
+        "loadError": "Não foi possível carregar os conjuntos de dados autorizados.",
+        "labels": {
+          "overview": "KPIs de visão geral",
+          "revenue": "Receita",
+          "franchise": "Funil de franquias",
+          "supply_demand": "Oferta e demanda",
+          "evidence": "Detalhamento de evidências",
+          "exports": "Exportações"
+        }
+      },
+      "documents": {
+        "title": "Documentos de relatórios",
+        "help": "Os documentos de relatórios que você pode abrir: seus compartilhamentos de evidências ativos, seus trabalhos de exportação e os documentos de oportunidades abrangidos pelo seu público.",
+        "loading": "Carregando documentos…",
+        "loadError": "Não foi possível carregar os documentos de relatórios.",
+        "empty": "Ainda não há documentos de relatórios.",
+        "exportTitle": "Exportação de {{product}} ({{format}})",
+        "shareExpires": "Compartilhamento de evidências · expira em {{date}}",
+        "products": {
+          "oxsteed": "OxSteed Credit",
+          "restaurant": "Crédito de restaurante",
+          "restaurant_settlement": "Liquidação de restaurante",
+          "helper_earnings": "Ganhos de prestadores",
+          "business": "Negócio"
+        },
+        "exportStates": {
+          "pending": "Pendente desde {{date}}",
+          "freezing": "Preparando desde {{date}}",
+          "rendering": "Gerando desde {{date}}",
+          "complete": "Concluído em {{date}}",
+          "failed": "Falhou em {{date}}",
+          "cancelled": "Cancelado em {{date}}"
+        },
+        "cancelRequested": "Cancelamento solicitado em {{date}}",
+        "opportunityConfidential": "Confidencial",
+        "showing": "Mostrando {{shown}} de {{total}} documentos",
+        "showMore": "Mostrar mais"
+      },
+      "accessHistory": {
+        "title": "Histórico de acesso a relatórios",
+        "help": "Quando seu público de relatórios mudou e o que ele abrangia. O histórico completo de solicitações está em Configurações.",
+        "loading": "Carregando histórico de acesso…",
+        "loadError": "Não foi possível carregar o histórico de acesso.",
+        "empty": "Ainda não há alterações no acesso a relatórios.",
+        "viewFull": "Ver o histórico completo de acesso em Configurações",
+        "datasets": "Conjuntos de dados: {{list}}",
+        "entities": "{{count}} entidades",
+        "actions": {
+          "granted": "Acesso a relatórios concedido",
+          "changed": "Acesso a relatórios alterado",
+          "removed": "Acesso a relatórios removido",
+          "suspended": "Acesso a relatórios suspenso",
+          "reinstated": "Acesso a relatórios restabelecido",
+          "expired": "Acesso a relatórios expirado"
+        }
+      },
+      "contact": {
+        "show": "Mostrar contato",
+        "hide": "Ocultar contato",
+        "loading": "Carregando contato…",
+        "loadError": "Não foi possível carregar o contato de relatórios.",
+        "ownerRole": "Proprietário da entidade — dúvidas sobre a entidade e suas captações",
+        "adminRole": "Acesso a relatórios — dúvidas sobre seu público e conjuntos de dados",
+        "noAdminOnRecord": "Nenhum administrador de relatórios registrado",
+        "openMessages": "Abrir mensagens"
+      },
+      "showing": "Mostrando {{shown}} de {{total}} entidades",
+      "showMore": "Mostrar mais"
+    }
   },
   "healthAlertsDashboard": {
     "title": "Saúde do negócio",
