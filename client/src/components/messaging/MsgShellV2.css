@@ -8,14 +8,21 @@
  * follows the messages workspace through the shared PageShell.
  */
 
-/* Let the shared site footer participate in normal document flow. The
-   workspace still sizes its panes internally, while the page can scroll
-   down to the full regular footer on small screens. */
+/* Keep the navbar and workspace in the first viewport. The full footer
+   can be taller than the screen, so let it scroll with the page without
+   competing for flex space with the inbox or thread. */
 .ox-page:has(> .ox-main > .messages-page.workspace) {
+  position: relative;
   height: 100vh;
   height: 100dvh;
   min-height: 0;
   overflow: auto;
+}
+
+.ox-main:has(> .messages-page.workspace) + .site-footer {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline: 0;
 }
 
 .ox-main:has(> .messages-page.workspace) {
@@ -57,14 +64,19 @@ body:has(.messages-page.workspace) .support-contact-fab {
   min-height: 0;
 }
 
+/* Wrap the actions before a narrow embedded header squeezes the reply
+   time into a column one character wide and pushes the composer out. */
+.messages-embedded-workspace .messages-thread-person {
+  flex-basis: 10rem;
+}
+
 .msg-inbox-head {
   flex: 0 1 auto;
   max-height: 62%;
   overflow-y: auto;
 }
 
-/* Panes scroll internally; the list pane is a column so the legal
-   footer sits at its end and never under the thread. */
+/* Panes scroll internally beneath the inbox header. */
 .messages-page.workspace .messages-inbox-pane {
   display: flex;
   flex-direction: column;
