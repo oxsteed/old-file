@@ -32553,7 +32553,11 @@
     "checkSearchLabel": "Utafutaji na ramani",
     "checkSearchDesc": "Data ya utafutaji na usanidi wa ramani",
     "checkDiskLabel": "Uwezo wa diski",
-    "checkDiskDesc": "Matumizi ya diski ya seva, onyo kwa asilimia 70 na hatari kwa asilimia 85"
+    "checkDiskDesc": "Matumizi ya diski ya seva, onyo kwa asilimia 70 na hatari kwa asilimia 85",
+    "localCheckNote": "Hizi ni ishara za umma za kusoma tu kutoka kwa kivinjari chako, si majaribio ya mwisho hadi mwisho. Hazithibitishi kwamba kila malipo, uthibitishaji au oda itafanikiwa.",
+    "independentPage": "Ukurasa wa hali unaojitegemea",
+    "refreshing": "Inaonyesha upya ukaguzi…",
+    "staleCheck": "Ukaguzi huu ni wa zamani."
   },
   "directAdminPortal": {
     "dashboardTitle": "Dashibodi ya moja kwa moja",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "Taarifa"
+  },
+  "quickDelivery": {
+    "packageSummary": "Kifurushi: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Tuma kitu"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (nakala)",
+    "duplicate": "Nakili"
   }
 }

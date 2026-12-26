@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "検索と地図",
     "checkSearchDesc": "検索データと地図の設定",
     "checkDiskLabel": "ディスク容量",
-    "checkDiskDesc": "サーバーのディスク使用量。70%で警告、85%で重大"
+    "checkDiskDesc": "サーバーのディスク使用量。70%で警告、85%で重大",
+    "localCheckNote": "これらはブラウザから取得した公開の読み取り専用シグナルであり、エンドツーエンドテストではありません。各支払い、本人確認、注文が成功することを証明するものではありません。",
+    "independentPage": "独立したステータスページ",
+    "refreshing": "チェックを更新中…",
+    "staleCheck": "このチェックは古くなっています。"
   },
   "directAdminPortal": {
     "dashboardTitle": "Directダッシュボード",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "明細書"
+  },
+  "quickDelivery": {
+    "packageSummary": "荷物: {{size}}、{{weight}} lb、{{l}} × {{w}} × {{h}} in",
+    "quick": "何かを送る"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}}（コピー）",
+    "duplicate": "複製"
   }
 }

@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "검색 및 지도",
     "checkSearchDesc": "검색 데이터 및 지도 구성",
     "checkDiskLabel": "디스크 용량",
-    "checkDiskDesc": "서버 디스크 사용량, 70%에서 경고하고 85%에서 심각으로 표시"
+    "checkDiskDesc": "서버 디스크 사용량, 70%에서 경고하고 85%에서 심각으로 표시",
+    "localCheckNote": "이는 브라우저에서 가져온 공개 읽기 전용 신호이며, 종단 간 테스트가 아닙니다. 각 결제, 인증 또는 주문이 성공할 것이라고 보장하지 않습니다.",
+    "independentPage": "독립 상태 페이지",
+    "refreshing": "점검 새로고침 중…",
+    "staleCheck": "이 점검은 오래되었습니다."
   },
   "directAdminPortal": {
     "dashboardTitle": "직접 대시보드",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "명세서"
+  },
+  "quickDelivery": {
+    "packageSummary": "소포: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "물건 보내기"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (사본)",
+    "duplicate": "복제"
   }
 }

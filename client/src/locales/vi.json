@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "Tìm kiếm và bản đồ",
     "checkSearchDesc": "Dữ liệu tìm kiếm và cấu hình bản đồ",
     "checkDiskLabel": "Dung lượng đĩa",
-    "checkDiskDesc": "Mức sử dụng đĩa máy chủ, cảnh báo ở mức 70 phần trăm và nghiêm trọng ở mức 85 phần trăm"
+    "checkDiskDesc": "Mức sử dụng đĩa máy chủ, cảnh báo ở mức 70 phần trăm và nghiêm trọng ở mức 85 phần trăm",
+    "localCheckNote": "Đây là các tín hiệu công khai chỉ đọc từ trình duyệt của bạn, không phải kiểm tra đầu cuối. Chúng không chứng minh rằng mỗi lần thanh toán, xác minh hay đơn hàng sẽ thành công.",
+    "independentPage": "Trang trạng thái độc lập",
+    "refreshing": "Đang làm mới các kiểm tra…",
+    "staleCheck": "Kiểm tra này đã cũ."
   },
   "directAdminPortal": {
     "dashboardTitle": "Bảng điều khiển Direct",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "Sao kê"
+  },
+  "quickDelivery": {
+    "packageSummary": "Gói hàng: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Gửi một món đồ"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (bản sao)",
+    "duplicate": "Nhân bản"
   }
 }

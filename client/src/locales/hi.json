@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "खोज और मानचित्र",
     "checkSearchDesc": "खोज डेटा और मानचित्र कॉन्फ़िगरेशन",
     "checkDiskLabel": "डिस्क क्षमता",
-    "checkDiskDesc": "सर्वर डिस्क उपयोग, 70 प्रतिशत पर चेतावनी और 85 प्रतिशत पर गंभीर"
+    "checkDiskDesc": "सर्वर डिस्क उपयोग, 70 प्रतिशत पर चेतावनी और 85 प्रतिशत पर गंभीर",
+    "localCheckNote": "ये आपके ब्राउज़र से मिले सार्वजनिक केवल-पठन संकेत हैं, एंड-टू-एंड परीक्षण नहीं। ये यह साबित नहीं करते कि हर भुगतान, सत्यापन या ऑर्डर सफल होगा।",
+    "independentPage": "स्वतंत्र स्थिति पृष्ठ",
+    "refreshing": "जांचें रीफ़्रेश हो रही हैं…",
+    "staleCheck": "यह जांच पुरानी है।"
   },
   "directAdminPortal": {
     "dashboardTitle": "डायरेक्ट डैशबोर्ड",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "विवरण"
+  },
+  "quickDelivery": {
+    "packageSummary": "पैकेज: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "कुछ भेजें"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (कॉपी)",
+    "duplicate": "डुप्लिकेट"
   }
 }

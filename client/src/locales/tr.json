@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "Arama ve haritalar",
     "checkSearchDesc": "Arama verileri ve harita yapılandırması",
     "checkDiskLabel": "Disk kapasitesi",
-    "checkDiskDesc": "Sunucu disk kullanımı, yüzde 70'te uyarı ve yüzde 85'te kritik"
+    "checkDiskDesc": "Sunucu disk kullanımı, yüzde 70'te uyarı ve yüzde 85'te kritik",
+    "localCheckNote": "Bunlar tarayıcınızdan gelen genel, salt okunur sinyallerdir; uçtan uca testler değildir. Her ödemenin, doğrulamanın veya siparişin başarılı olacağını kanıtlamazlar.",
+    "independentPage": "Bağımsız durum sayfası",
+    "refreshing": "Kontroller yenileniyor…",
+    "staleCheck": "Bu kontrol eski."
   },
   "directAdminPortal": {
     "dashboardTitle": "Direct paneli",
@@ -60074,5 +60078,13 @@
   },
   "statements": {
     "link": "Ekstreler"
+  },
+  "quickDelivery": {
+    "packageSummary": "Paket: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Bir şey gönder"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (kopya)",
+    "duplicate": "Çoğalt"
   }
 }

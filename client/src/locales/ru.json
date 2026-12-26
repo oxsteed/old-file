@@ -32691,7 +32691,11 @@
     "stateOperational": "Работает",
     "stateOutage": "Сбой",
     "stateUnknown": "Неизвестно",
-    "waitingFirstCheck": "Ожидание первой проверки."
+    "waitingFirstCheck": "Ожидание первой проверки.",
+    "localCheckNote": "Это публичные сигналы только для чтения из вашего браузера, а не сквозные тесты. Они не доказывают, что каждый платёж, проверка или заказ пройдёт успешно.",
+    "independentPage": "Независимая страница статуса",
+    "refreshing": "Обновление проверок…",
+    "staleCheck": "Эта проверка устарела."
   },
   "directAdminPortal": {
     "dashboardTitle": "Панель управления Direct",
@@ -60074,5 +60078,13 @@
   },
   "statements": {
     "link": "Выписки"
+  },
+  "quickDelivery": {
+    "packageSummary": "Посылка: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Отправить что-нибудь"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (копия)",
+    "duplicate": "Дублировать"
   }
 }

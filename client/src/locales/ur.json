@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "تلاش اور نقشے",
     "checkSearchDesc": "تلاش ڈیٹا اور نقشوں کی ترتیب",
     "checkDiskLabel": "ڈسک کی گنجائش",
-    "checkDiskDesc": "سرور ڈسک کا استعمال، 70 فیصد پر وارننگ اور 85 فیصد پر سنگین"
+    "checkDiskDesc": "سرور ڈسک کا استعمال، 70 فیصد پر وارننگ اور 85 فیصد پر سنگین",
+    "localCheckNote": "یہ آپ کے براؤزر سے عوامی صرف پڑھنے کے سگنلز ہیں، اینڈ ٹو اینڈ ٹیسٹ نہیں۔ یہ اس بات کا ثبوت نہیں کہ ہر ادائیگی، تصدیق یا آرڈر کامیاب ہوگا۔",
+    "independentPage": "آزاد حیثیت کا صفحہ",
+    "refreshing": "جانچیں ریفریش ہو رہی ہیں…",
+    "staleCheck": "یہ جانچ پرانی ہو چکی ہے۔"
   },
   "directAdminPortal": {
     "dashboardTitle": "Direct ڈیش بورڈ",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "اسٹیٹمنٹس"
+  },
+  "quickDelivery": {
+    "packageSummary": "پیکیج: {{size}}، {{weight}} lb، {{l}} × {{w}} × {{h}} in",
+    "quick": "کچھ بھیجیں"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (کاپی)",
+    "duplicate": "نقل بنائیں"
   }
 }

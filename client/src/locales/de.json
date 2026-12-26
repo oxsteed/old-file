@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "Suche und Karten",
     "checkSearchDesc": "Konfiguration für Suchdaten und Karten",
     "checkDiskLabel": "Festplattenkapazität",
-    "checkDiskDesc": "Festplattennutzung des Servers, Warnung bei 70 Prozent und kritisch bei 85 Prozent"
+    "checkDiskDesc": "Festplattennutzung des Servers, Warnung bei 70 Prozent und kritisch bei 85 Prozent",
+    "localCheckNote": "Dies sind öffentliche, schreibgeschützte Signale aus Ihrem Browser, keine End-to-End-Tests. Sie belegen nicht, dass jede Zahlung, Verifizierung oder Bestellung erfolgreich sein wird.",
+    "independentPage": "Unabhängige Statusseite",
+    "refreshing": "Checks werden aktualisiert…",
+    "staleCheck": "Dieser Check ist veraltet."
   },
   "directAdminPortal": {
     "dashboardTitle": "Direct-Dashboard",
@@ -60074,5 +60078,13 @@
   },
   "statements": {
     "link": "Abrechnungen"
+  },
+  "quickDelivery": {
+    "packageSummary": "Paket: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Etwas senden"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (Kopie)",
+    "duplicate": "Duplizieren"
   }
 }

@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "Pencarian dan peta",
     "checkSearchDesc": "Konfigurasi data pencarian dan peta",
     "checkDiskLabel": "Kapasitas disk",
-    "checkDiskDesc": "Penggunaan disk server, peringatan pada 70 persen dan kritis pada 85 persen"
+    "checkDiskDesc": "Penggunaan disk server, peringatan pada 70 persen dan kritis pada 85 persen",
+    "localCheckNote": "Ini adalah sinyal publik hanya-baca dari browser Anda, bukan pengujian menyeluruh. Sinyal ini tidak membuktikan bahwa setiap pembayaran, verifikasi, atau pesanan akan berhasil.",
+    "independentPage": "Halaman status independen",
+    "refreshing": "Memuat ulang pemeriksaan…",
+    "staleCheck": "Pemeriksaan ini sudah usang."
   },
   "directAdminPortal": {
     "dashboardTitle": "Dasbor Direct",
@@ -60074,5 +60078,13 @@
   },
   "statements": {
     "link": "Pernyataan"
+  },
+  "quickDelivery": {
+    "packageSummary": "Paket: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Kirim sesuatu"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (salinan)",
+    "duplicate": "Duplikat"
   }
 }

@@ -32691,7 +32691,11 @@
     "stateOperational": "Operativo",
     "stateOutage": "Interruzione",
     "stateUnknown": "Sconosciuto",
-    "waitingFirstCheck": "In attesa del primo controllo."
+    "waitingFirstCheck": "In attesa del primo controllo.",
+    "localCheckNote": "Questi sono segnali pubblici in sola lettura provenienti dal tuo browser, non test end-to-end. Non dimostrano che ogni pagamento, verifica o ordine avrà successo.",
+    "independentPage": "Pagina di stato indipendente",
+    "refreshing": "Aggiornamento dei controlli in corso…",
+    "staleCheck": "Questo controllo non è aggiornato."
   },
   "directAdminPortal": {
     "dashboardTitle": "Dashboard Direct",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "Estratti conto"
+  },
+  "quickDelivery": {
+    "packageSummary": "Pacco: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Invia qualcosa"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (copia)",
+    "duplicate": "Duplica"
   }
 }

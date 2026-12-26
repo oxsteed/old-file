@@ -32691,7 +32691,11 @@
     "stateOperational": "Operacional",
     "stateOutage": "Interrupção",
     "stateUnknown": "Desconhecido",
-    "waitingFirstCheck": "Aguardando a primeira verificação."
+    "waitingFirstCheck": "Aguardando a primeira verificação.",
+    "localCheckNote": "Estes são sinais públicos somente de leitura do seu navegador, não testes de ponta a ponta. Eles não provam que cada pagamento, verificação ou pedido será bem-sucedido.",
+    "independentPage": "Página de status independente",
+    "refreshing": "Atualizando verificações…",
+    "staleCheck": "Esta verificação está desatualizada."
   },
   "directAdminPortal": {
     "dashboardTitle": "Painel direto",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "Extratos"
+  },
+  "quickDelivery": {
+    "packageSummary": "Pacote: {{size}}, {{weight}} lb, {{l}} × {{w}} × {{h}} in",
+    "quick": "Enviar algo"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}} (cópia)",
+    "duplicate": "Duplicar"
   }
 }

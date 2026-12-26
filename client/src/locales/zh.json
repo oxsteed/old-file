@@ -32691,7 +32691,11 @@
     "checkSearchLabel": "搜索和地图",
     "checkSearchDesc": "搜索数据和地图配置",
     "checkDiskLabel": "磁盘容量",
-    "checkDiskDesc": "服务器磁盘使用情况，使用率达 70% 时警告，达 85% 时严重"
+    "checkDiskDesc": "服务器磁盘使用情况，使用率达 70% 时警告，达 85% 时严重",
+    "localCheckNote": "这些是来自您浏览器的公开只读信号，并非端到端测试。它们并不能证明每一笔付款、验证或订单都会成功。",
+    "independentPage": "独立状态页面",
+    "refreshing": "正在刷新检查…",
+    "staleCheck": "此检查已过期。"
   },
   "directAdminPortal": {
     "dashboardTitle": "直接仪表板",
@@ -60049,5 +60053,13 @@
   },
   "statements": {
     "link": "对账单"
+  },
+  "quickDelivery": {
+    "packageSummary": "包裹：{{size}}，{{weight}} lb，{{l}} × {{w}} × {{h}} in",
+    "quick": "寄送物品"
+  },
+  "quickOpening": {
+    "copyTitle": "{{title}}（副本）",
+    "duplicate": "复制"
   }
 }
