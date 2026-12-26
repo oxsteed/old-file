@@ -421,9 +421,41 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
     return territory ? `${territory} · ${terms}` : terms;
   };
 
+  // Viewing scoped records does not confer mutation authority. The
+  // backend supplies the exact settings.manage write scope separately.
+  // An old/malformed response must never enable a write.
+  const mappingScope = franchiseMappings?.scope;
+  const mappingWriteScopeReady = mappingScope?.locationsScoped === true
+    && Array.isArray(mappingScope.writableLocationIds)
+    && Array.isArray(mappingScope.writableAgreementIds);
+  const writableLocationIds = new Set(mappingWriteScopeReady
+    ? mappingScope.writableLocationIds.filter(id => Number.isSafeInteger(id) && id > 0).map(String) : []);
+  const writableAgreementIds = new Set(mappingWriteScopeReady
+    ? mappingScope.writableAgreementIds.filter(id => typeof id === 'string' && id.length > 0) : []);
+  const writableAgreements = (franchiseMappings?.agreements || []).filter(
+    agreement => writableAgreementIds.has(String(agreement.agreementId))
+  );
+  const canWriteMappingLocation = (locationId) => mappingWriteScopeReady
+    && !sectionErrors.mappings
+    && writableLocationIds.has(String(locationId))
+    && restaurants.some(restaurant => restaurant.stores?.some(store => String(store.id) === String(locationId)));
+  const canWriteMappingAgreement = (agreementId) => writableAgreementIds.has(String(agreementId))
+    && writableAgreements.some(agreement => String(agreement.agreementId) === String(agreementId));
+  const selectMappingAgreement = (locationId, agreementId) => {
+    if (!canWriteMappingLocation(locationId) || publishing || attaching || !canWriteMappingAgreement(agreementId)) {
+      setMappingSelection(previous => ({...previous, [locationId]: ''}));
+      return;
+    }
+    setMappingSelection(previous => ({...previous, [locationId]: agreementId}));
+  };
+  const selectedMappingAgreement = (locationId, currentAgreement = '') => {
+    const agreementId = mappingSelection[locationId] ?? currentAgreement;
+    return canWriteMappingLocation(locationId) && canWriteMappingAgreement(agreementId) ? agreementId : '';
+  };
+
   const assignMapping = async (locationId) => {
     const agreementId = mappingSelection[locationId];
-    if (!brandId || !agreementId || franchiseMappings?.scope?.locationsScoped!==true || !restaurants.some(r=>r.stores?.some(s=>String(s.id)===String(locationId))) || sectionErrors.mappings || !franchiseMappings?.agreements?.some(a=>String(a.agreementId ?? a.id)===String(agreementId))) return;
+    if (!brandId || !agreementId || !canWriteMappingLocation(locationId) || !canWriteMappingAgreement(agreementId) || ![...(franchiseMappings?.unmappedStores || []), ...(franchiseMappings?.mappings || [])].some(store => String(store.locationId) === String(locationId))) return;
     if (!begin()) return;
     try {
       await assignBrandFranchiseMapping(brandId, { locationId: Number(locationId), agreementId });
@@ -437,7 +469,7 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
   };
 
   const removeMapping = async (locationId) => {
-    if (!brandId || franchiseMappings?.scope?.locationsScoped!==true || !restaurants.some(r=>r.stores?.some(s=>String(s.id)===String(locationId)))) return;
+    if (!brandId || !canWriteMappingLocation(locationId) || !franchiseMappings?.mappings?.some(mapping => String(mapping.locationId) === String(locationId))) return;
     if (!begin()) return;
     try {
       await removeBrandFranchiseMapping(brandId, locationId);
@@ -901,21 +933,22 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
                   {(franchiseMappings.unmappedStores || []).filter(store=>allowedStores.has(`${store.restaurantId}:${store.locationId}`)).map((store) => (
                     <li key={store.locationId}>
                       {store.locationName} · {store.restaurantName}
-                      <span className="fd-row">
+                      {canWriteMappingLocation(store.locationId) && writableAgreements.length > 0 && <span className="fd-row">
                         <select
                           aria-label={t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}
-                          value={mappingSelection[store.locationId] || ''}
-                          onChange={(event) => setMappingSelection((current) => ({ ...current, [store.locationId]: event.target.value }))}
+                          value={selectedMappingAgreement(store.locationId)}
+                          disabled={publishing || attaching}
+                          onChange={(event) => selectMappingAgreement(store.locationId, event.target.value)}
                         >
                           <option value="">{t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}</option>
-                          {(franchiseMappings.agreements || []).map((agreement) => (
+                          {writableAgreements.map((agreement) => (
                             <option key={agreement.agreementId} value={agreement.agreementId}>{agreementLabel(agreement)}</option>
                           ))}
                         </select>
-                        <button type="button" className="fd-btn fd-btn-sm" disabled={publishing || !mappingSelection[store.locationId]} onClick={() => assignMapping(store.locationId)} data-track="ui.eb078cc8b5.21">
+                        <button type="button" className="fd-btn fd-btn-sm" disabled={publishing || attaching || !selectedMappingAgreement(store.locationId)} onClick={() => assignMapping(store.locationId)} data-track="ui.eb078cc8b5.21">
                           {t('restaurants.ops.brandHq.franchise.mappings.assign')}
                         </button>
-                      </span>
+                      </span>}
                     </li>
                   ))}
                 </ul>
@@ -927,29 +960,31 @@ function BrandHQWorkspace({ t, restaurant, brandId, onBusy }) {
                   <li key={mapping.locationId}>
                     {mapping.locationName} · {mapping.restaurantName} · {agreementLabel(mapping.agreement)}
                     {mapping.agreement.mappingAmbiguous && ` · ${t('restaurants.ops.brandHq.franchise.mappings.ambiguousTitle')}`}
-                    <span className="fd-row">
-                      <select
+                    {canWriteMappingLocation(mapping.locationId) && <span className="fd-row">
+                      {writableAgreements.length > 0 && <><select
                         aria-label={t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}
-                        value={mappingSelection[mapping.locationId] ?? mapping.agreement.agreementId}
-                        onChange={(event) => setMappingSelection((current) => ({ ...current, [mapping.locationId]: event.target.value }))}
+                        value={selectedMappingAgreement(mapping.locationId, mapping.agreement.agreementId)}
+                        disabled={publishing || attaching}
+                        onChange={(event) => selectMappingAgreement(mapping.locationId, event.target.value)}
                       >
-                        {(franchiseMappings.agreements || []).map((agreement) => (
+                        <option value="">{t('restaurants.ops.brandHq.franchise.mappings.selectAgreement')}</option>
+                        {writableAgreements.map((agreement) => (
                           <option key={agreement.agreementId} value={agreement.agreementId}>{agreementLabel(agreement)}</option>
                         ))}
                       </select>
                       <button
                         type="button"
                         className="fd-btn fd-btn-sm"
-                        disabled={publishing || (mappingSelection[mapping.locationId] ?? mapping.agreement.agreementId) === mapping.agreement.agreementId}
+                        disabled={publishing || attaching || !selectedMappingAgreement(mapping.locationId) || selectedMappingAgreement(mapping.locationId) === String(mapping.agreement.agreementId)}
                         onClick={() => assignMapping(mapping.locationId)}
                         data-track="ui.eb078cc8b5.22"
                       >
                         {t('restaurants.ops.brandHq.franchise.mappings.change')}
-                      </button>
-                      <button type="button" className="fd-btn fd-btn-sm" disabled={publishing} onClick={() => removeMapping(mapping.locationId)} data-track="ui.eb078cc8b5.23">
+                      </button></>}
+                      <button type="button" className="fd-btn fd-btn-sm" disabled={publishing || attaching} onClick={() => removeMapping(mapping.locationId)} data-track="ui.eb078cc8b5.23">
                         {t('restaurants.ops.brandHq.franchise.mappings.unassign')}
                       </button>
-                    </span>
+                    </span>}
                   </li>
                 ))}
               </ul>

@@ -49,7 +49,7 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});const origin='http://127.0.0.1:'+server.address().port;
   const stores=[{id:11,name:'Fixture Store Alpha',display_name:'Fixture Store Alpha',status:'active',timezone:'UTC',is_primary:true,health:{openFindings:0},sales:[{netCollectedCents:0,currencyCode:'JPY',orderCount:0}]},{id:12,name:'Fixture Store Beta',status:'active',timezone:'UTC',is_primary:false,health:{openFindings:2},sales:[{netCollectedCents:12345,currencyCode:'KWD',orderCount:1}]}];
   const brands=[{id:101,name:'Fixture Brand One'},{id:102,name:'Fixture Brand Two'}];
-  const reads=[],writes=[];let failHQ=false,failLocations=false,failAccess=false,failOps=false,failBrand=false,holdBrand=false,releaseBrand,scopedBrand=false;
+  const reads=[],writes=[];let failHQ=false,failLocations=false,failAccess=false,failOps=false,failBrand=false,holdBrand=false,releaseBrand,scopedBrand=false,mappingMode='missing',assignedMapping=false;
   const policy={reportingCurrency:'KWD',rateSource:'stored',rateDateMode:'period_end'};
   let browser;
   try{
@@ -71,8 +71,16 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
         if(rest==='compliance')return ok({scope:{totalsScoped:scopedBrand},checklistRuns:scopedBrand?0:999,trainingAssignments:0,overdueTraining:0,openFindings:0,stores:[]});
         if(rest==='fx-policy')return ok({policy});if(rest==='fx-rates')return ok({rates:[]});if(rest==='pay-runs')return bad();if(rest==='pay-runs/consolidations')return ok({consolidations:[]});if(rest==='menu/rollouts')return ok({rollouts:[]});
         if(rest==='franchise-report')return scopedBrand?ok({scope:{totalsScoped:true},view:'hq',reportingCurrency:'KWD',totals:{salesConvertedCents:12345,royaltyConvertedCents:0,marketingFeeConvertedCents:0,initialFeesConvertedCents:0},stores:[{restaurantId:restaurants[0].id,restaurantName:restaurants[0].displayName,locationId:11,locationName:'Fixture Store Alpha',currencyCode:'JPY',noAgreement:false,agreement:{royaltyBps:500,marketingFeeBps:100},sales:[{currencyCode:'JPY',netCollectedCents:321},{currencyCode:'KWD',netCollectedCents:2345}],royalty:[{currencyCode:'JPY',royaltyCents:12,marketingCents:0},{currencyCode:'KWD',royaltyCents:123,marketingCents:0}]}]}):bad();
-        if(rest==='franchise-mappings'&&method==='GET')return ok(scopedBrand?{scope:{locationsScoped:true},mappings:[],unmappedStores:[{restaurantId:restaurants[0].id,locationId:11,locationName:'Fixture Store Alpha',restaurantName:restaurants[0].displayName}],agreements:[{agreementId:'fixture-agreement',territoryCity:'Fixture Territory',royaltyBps:500}]}:{mappings:[],unmappedStores:[],agreements:[]});
-        if(rest==='franchise-mappings'&&method==='POST')return ok({mapping:{locationId:11,agreementId:'fixture-agreement'}});
+        if(rest==='franchise-mappings'&&method==='GET'){
+          const scopedLocation={restaurantId:restaurants[0].id,locationId:11,locationName:'Fixture Store Alpha',restaurantName:restaurants[0].displayName};
+          const readonlyLocation={restaurantId:restaurants[1].id,locationId:12,locationName:'Fixture Store Beta',restaurantName:restaurants[1].displayName};
+          const writableAgreement={agreementId:'fixture-agreement',territoryCity:'Fixture Territory',royaltyBps:500};
+          const readonlyAgreement={agreementId:'readonly-agreement',territoryCity:'Readonly Territory',royaltyBps:400};
+          const scope={locationsScoped:true,...(mappingMode==='valid'?{writableLocationIds:[11],writableAgreementIds:['fixture-agreement']}:mappingMode==='empty'?{writableLocationIds:[],writableAgreementIds:[]}:mappingMode==='agreementEmpty'?{writableLocationIds:[11],writableAgreementIds:[]}:{})};
+          return ok(scopedBrand?{scope,mappings:[{...readonlyLocation,agreement:readonlyAgreement},...(assignedMapping?[{...scopedLocation,agreement:writableAgreement}]:[])],unmappedStores:assignedMapping?[]:[scopedLocation],agreements:[writableAgreement,readonlyAgreement]}:{mappings:[],unmappedStores:[],agreements:[]});
+        }
+        if(rest==='franchise-mappings'&&method==='POST'){assignedMapping=true;return ok({mapping:{locationId:11,agreementId:'fixture-agreement'}});}
+        if(rest==='franchise-mappings/11'&&method==='DELETE'){assignedMapping=false;return ok({locationId:11,removed:true});}
         if(method==='POST'&&rest==='menu/publish')return ok({synced:1,failed:0});
         return bad();
       }
@@ -129,7 +137,49 @@ test('merchant HQ, brand HQ, locations and store ops use current scope, honest r
     await publish.click();assert.equal(writes.length,0);await price.fill('123');await publish.click();
     await page.waitForFunction(()=>document.querySelector('#brand-hq-price')!==null);
     const pub=writes.find(w=>w.p.endsWith('/menu/publish'));assert.ok(pub);assert.equal(pub.payload.priceCents,123);assert.equal(pub.payload.sourceRestaurantId,3);assert.deepEqual(pub.payload.targetRestaurantIds,[4]);
-    scopedBrand=true;await open('brand');await page.getByText(/123\.45/).first().waitFor();await page.getByText(/KWD\s*2\.345/).waitFor();await page.getByRole('combobox',{name:/agreement/i}).selectOption('fixture-agreement');await page.getByRole('button',{name:'Assign',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#brand-hq-source')!==null);assert.deepEqual(writes.find(w=>w.p.endsWith('/franchise-mappings')).payload,{locationId:11,agreementId:'fixture-agreement'});scopedBrand=false;
+    scopedBrand=true;mappingMode='missing';
+    await open('brand');await page.getByText(/123\.45/).first().waitFor();await page.getByText(/KWD\s*2\.345/).waitFor();
+    const mappingWrites=()=>writes.filter(w=>w.p.includes('/franchise-mappings'));
+    const readOnlyMapping=page.getByText(/Readonly Territory/).first();
+    await readOnlyMapping.waitFor();
+    for(const mode of ['missing','empty']){
+      mappingMode=mode;await open('brand');await readOnlyMapping.waitFor();
+      assert.equal(await page.getByRole('combobox',{name:/agreement/i}).count(),0,mode+' must not expose write choices');
+      assert.equal(await page.getByRole('button',{name:'Assign',exact:true}).count(),0);
+      assert.equal(await page.getByRole('button',{name:'Remove',exact:true}).count(),0);
+      assert.equal(mappingWrites().length,0);
+    }
+    mappingMode='valid';await open('brand');await readOnlyMapping.waitFor();
+    const agreementSelect=page.getByRole('combobox',{name:/agreement/i});
+    const assignButton=page.getByRole('button',{name:'Assign',exact:true});
+    assert.equal(await agreementSelect.count(),1);
+    assert.equal(await agreementSelect.locator('option[value="readonly-agreement"]').count(),0);
+    assert.equal(await page.getByRole('button',{name:'Remove',exact:true}).count(),0);
+    // A developer-tools-created option cannot grant mutation authority.
+    await agreementSelect.evaluate(select=>{
+      const forged=document.createElement('option');forged.value='readonly-agreement';forged.textContent='Forged agreement';select.append(forged);
+      select.value='readonly-agreement';select.dispatchEvent(new Event('change',{bubbles:true}));
+    });
+    assert.equal(await assignButton.isDisabled(),true);
+    await assignButton.evaluate(button=>button.dispatchEvent(new MouseEvent('click',{bubbles:true})));
+    assert.equal(mappingWrites().length,0);
+    await agreementSelect.selectOption('fixture-agreement');
+    await assignButton.click();
+    await page.getByRole('button',{name:'Remove',exact:true}).waitFor();
+    assert.deepEqual(mappingWrites()[0].payload,{locationId:11,agreementId:'fixture-agreement'});
+    assert.equal(await page.getByRole('button',{name:'Remove',exact:true}).count(),1,'readable foreign mapping must not gain remove control');
+    // Removal is independently location-authorized; a writable mapped
+    // location stays removable even when the agreement-choice array is empty.
+    mappingMode='agreementEmpty';await open('brand');await page.getByRole('button',{name:'Remove',exact:true}).waitFor();
+    assert.equal(await page.getByRole('combobox',{name:/agreement/i}).count(),0);
+    assert.equal(await page.getByRole('button',{name:'Remove',exact:true}).count(),1);
+    await page.getByRole('button',{name:'Remove',exact:true}).click();
+    await page.getByText('Stores without an agreement',{exact:true}).waitFor();
+    assert.equal(await page.getByRole('button',{name:'Remove',exact:true}).count(),0);
+    assert.equal(mappingWrites().length,2);
+    assert.equal(mappingWrites()[1].method,'DELETE');
+    assert.ok(mappingWrites()[1].p.endsWith('/franchise-mappings/11'));
+    scopedBrand=false;
     await open('locations');await page.getByText('Fixture Store Alpha',{exact:true}).first().waitFor();await viewportCheck('locations-desktop',1280,true);
     failLocations=true;await open('locations');await page.getByRole('alert').waitFor();assert.equal(await page.locator('#fd-loc-name').count(),0);failLocations=false;
     await open('access');await page.locator('#fd-location-access-member').waitFor();await viewportCheck('access-desktop',1280,true);await page.getByText('Fixture Store Beta',{exact:true}).click();await page.getByRole('button',{name:'Save store access'}).click();
