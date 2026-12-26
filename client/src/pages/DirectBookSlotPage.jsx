@@ -104,7 +104,7 @@ function BookingForm({user,serviceId}) {
         <section className="ox-explore-panel direct-booking-form">
           <h2 className="ox-explore-section-title flex gap-2 items-center"><CalendarClock size={20} aria-hidden="true"/>{t('directCatalog.openSlots')}</h2>
           {bookError&&<p className="direct-portal-notice" role="alert">{t('directCatalog.bookFailed')}</p>}
-          {error&&<div className="direct-portal-notice" role="alert">{error}{slotError&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={refresh}>{t('common.retry')}</button>}</div>}
+          {error&&<div className="direct-portal-notice" role="alert">{error}{slotError&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={refresh} data-track="ui.f859045943.4">{t('common.retry')}</button>}</div>}
           {!groups.length&&!error&&<p role="status" className="ox-explore-state">{t('directCatalog.noSlotsFallback')}</p>}
           {groups.map(group=><div key={group.key}><h3 className="font-semibold mb-2">{group.label}</h3><div className="ox-explore-toolbar">{group.slots.map(slot=><button key={`${slot.start}-${slot.end}`} type="button" aria-pressed={selected?.start===slot.start&&selected?.end===slot.end} disabled={submitting} className="ox-explore-filter" onClick={()=>{setSelected(slot);setBookError(false);}} data-track="ui.f859045943.1">{formatSlot(slot.start,i18n.resolvedLanguage)}{slot.freeAssigneeCount!=null&&<span>×{slot.freeAssigneeCount}</span>}</button>)}</div></div>)}
           {!groups.length&&<Link to={requestHref} className="ox-explore-action ox-explore-action--primary">{t('directCatalog.request')}</Link>}

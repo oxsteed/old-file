@@ -645,8 +645,8 @@ function DirectQuoteRequestForm({ draftScope }) {
       <QuickModeToggle mode={quickMode} onChange={setQuickMode} className="qc-page-toggle" />
       {(catalogError||unresolvedSelected)&&<div role={catalogLoading?'status':'alert'} className="direct-portal-notice">
         <p>{t(catalogLoading?'directCatalog.loadingServices':'directPortal.request.errors.noServices')}</p>
-        {!catalogLoading&&<div className="ox-explore-toolbar"><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setCatalogRetry(n=>n+1)}>{t('common.retry')}</button>
-        {unresolvedSelected&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>{linkedApplied.current=true;updateDraft({linkedCleared:true,selectedServiceIds:selectedCatalogServices.map(service=>String(service.id).toLowerCase())});}}>{t('common.clearSelection')}</button>}</div>}
+        {!catalogLoading&&<div className="ox-explore-toolbar"><button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setCatalogRetry(n=>n+1)} data-track="ui.274fdc7e8e.42">{t('common.retry')}</button>
+        {unresolvedSelected&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>{linkedApplied.current=true;updateDraft({linkedCleared:true,selectedServiceIds:selectedCatalogServices.map(service=>String(service.id).toLowerCase())});}} data-track="ui.274fdc7e8e.43">{t('common.clearSelection')}</button>}</div>}
       </div>}
 
       {quickMode === 'quick' ? (
@@ -874,7 +874,7 @@ function BookedThanks({id,user}) {
       {loading ? (
         <p role="status">{t('common.loading')}</p>
       ) : failed || !record ? (
-        <div role="alert" className="direct-portal-notice"><p>{t('directPortal.thanks.bookingUnconfirmed')}</p>{user&&id&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setAttempt(n=>n+1)}>{t('common.retry')}</button>}</div>) : (<>
+        <div role="alert" className="direct-portal-notice"><p>{t('directPortal.thanks.bookingUnconfirmed')}</p>{user&&id&&<button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={()=>setAttempt(n=>n+1)} data-track="ui.274fdc7e8e.44">{t('common.retry')}</button>}</div>) : (<>
         <RequestSnapshot request={record}/>
         <div className="ox-explore-toolbar mt-4"><Link to={`/direct/jobs/${encodeURIComponent(id)}`} className="ox-explore-action ox-explore-action--primary">{t('directPortal.case.headers.job.title')}</Link></div>
       </>)}
@@ -1343,7 +1343,7 @@ export function DirectHistoryPage() {
       {loading ? (
         <EmptyState icon={RefreshCw} title={t('directPortal.history.loadingTitle')} body={t('directPortal.history.loadingBody')} />
       ) : error ? (
-        <div role="alert" className="ox-explore-state"><p>{t('directPortal.history.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={()=>setAttempt(n=>n+1)}>{t('common.retry')}</button></div>
+        <div role="alert" className="ox-explore-state"><p>{t('directPortal.history.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={()=>setAttempt(n=>n+1)} data-track="ui.274fdc7e8e.45">{t('common.retry')}</button></div>
       ) : history.length === 0 ? (
         <EmptyState
           icon={FileText}
@@ -1478,7 +1478,7 @@ export function DirectSupportPage() {
         <SectionCard title={t('directPortal.support.requestsTitle')} eyebrow={t('directPortal.support.eyebrow')} className="min-h-[28rem]">
           {loading ? (
             <div className="text-sm text-fg-slate dark:text-slate-400">{t('directPortal.common.loading')}</div>
-          ) : listError ? <div role="alert" className="ox-explore-state"><p>{t('directPortal.support.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={load}>{t('common.retry')}</button></div> : history.length === 0 ? (
+          ) : listError ? <div role="alert" className="ox-explore-state"><p>{t('directPortal.support.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={load} data-track="ui.274fdc7e8e.46">{t('common.retry')}</button></div> : history.length === 0 ? (
             <EmptyState icon={MessageSquare} title={t('directPortal.support.emptyTitle')} body={t('directPortal.support.emptyBody')} />
           ) : (
             <div className="space-y-2">
@@ -1501,7 +1501,7 @@ export function DirectSupportPage() {
           {detailLoading ? (
             <p role="status">{t('common.loading')}</p>
           ) : detailError ? (
-            <div role="alert" className="ox-explore-state"><p>{t('directPortal.case.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={()=>loadDetail(selectedId)}>{t('common.retry')}</button></div>) : !request ? (
+            <div role="alert" className="ox-explore-state"><p>{t('directPortal.case.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={()=>loadDetail(selectedId)} data-track="ui.274fdc7e8e.47">{t('common.retry')}</button></div>) : !request ? (
             <EmptyState icon={MessageSquare} title={t('directPortal.support.selectTitle')} body={t('directPortal.support.selectBody')} />
           ) : (
             <div className="space-y-4">
@@ -1635,7 +1635,7 @@ export function DirectAccountPage() {
         <SectionCard title={t('directPortal.account.savedLocations')} eyebrow={t('directPortal.account.eyebrow')}>
           {loading ? (
             <div className="text-sm text-fg-slate dark:text-slate-400">{t('directPortal.common.loading')}</div>
-          ) : error?<div role="alert" className="ox-explore-state"><p>{t('directPortal.account.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={load}>{t('common.retry')}</button></div> : (data.locations || []).length === 0 ? (
+          ) : error?<div role="alert" className="ox-explore-state"><p>{t('directPortal.account.errors.load')}</p><button className="ox-explore-action ox-explore-action--primary" onClick={load} data-track="ui.274fdc7e8e.48">{t('common.retry')}</button></div> : (data.locations || []).length === 0 ? (
             <EmptyState icon={MapPin} title={t('directPortal.account.emptyTitle')} body={t('directPortal.account.emptyBody')} />
           ) : (
             <div className="space-y-2">
@@ -1975,7 +1975,7 @@ function DirectCasePage({ mode }) {
       {loading ? (
         <EmptyState icon={RefreshCw} title={t('directPortal.common.loading')} body={t('directPortal.case.loadingBody')} />
       ) : loadError ? (
-        <div role="alert" className="ox-explore-state"><p>{t('directPortal.case.errors.load')}</p><button type="button" className="ox-explore-action ox-explore-action--primary" onClick={load}>{t('common.retry')}</button></div>
+        <div role="alert" className="ox-explore-state"><p>{t('directPortal.case.errors.load')}</p><button type="button" className="ox-explore-action ox-explore-action--primary" onClick={load} data-track="ui.274fdc7e8e.49">{t('common.retry')}</button></div>
       ) : !request ? (
         <EmptyState icon={Package} title={t('directPortal.case.emptyTitle')} body={t('directPortal.case.emptyBody')} action={<Link to="/direct/request-quote" className="ox-explore-action ox-explore-action--primary">{t('homePage.company.requestQuote')}</Link>} />
       ) : (
