@@ -59950,5 +59950,15 @@
     "title": "Oanisha onyesho la jikoni",
     "intro": "Kwenye tableti, fungua kisanduku cha kuoanisha ili kupata msimbo, kisha dai msimbo huo kwenye dashibodi ili kuunganisha onyesho hili.",
     "backToKitchen": "Rudi kwenye onyesho la jikoni"
+  },
+  "sessionRecovery": {
+    "title": "Hatukuweza kuangalia kipindi chako",
+    "description": "Angalia muunganisho wako na ujaribu tena. Ukurasa wako wa sasa na kazi iliyohifadhiwa vitabaki hapa.",
+    "retry": "Jaribu tena"
+  },
+  "quickBid": {
+    "bidPosted": "Weka zabuni kwa bajeti iliyochapishwa ({{amount}})",
+    "removeSnippet": "Ondoa ujumbe uliohifadhiwa {{n}}",
+    "saveSnippet": "Hifadhi ujumbe huu kwa wakati ujao"
   }
 }

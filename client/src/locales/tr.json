@@ -59976,5 +59976,15 @@
     "title": "Mutfak ekranını eşleştirin",
     "intro": "Tablette, bir kod almak için eşleştirme penceresini açın, ardından bu ekranı bağlamak için kodu kontrol panelinde kullanın.",
     "backToKitchen": "Mutfak ekranına geri dön"
+  },
+  "sessionRecovery": {
+    "title": "Oturumunuzu kontrol edemedik",
+    "description": "Bağlantınızı kontrol edip tekrar deneyin. Mevcut sayfanız ve kaydedilmiş çalışmanız burada kalacak.",
+    "retry": "Tekrar deneyin"
+  },
+  "quickBid": {
+    "bidPosted": "Belirtilen bütçeye teklif verin ({{amount}})",
+    "removeSnippet": "Kaydedilen {{n}} mesajını kaldırın",
+    "saveSnippet": "Bu mesajı bir sonraki sefer için kaydedin"
   }
 }

@@ -59951,5 +59951,15 @@
     "title": "配对厨房显示屏",
     "intro": "在平板电脑上，打开配对对话框获取代码，然后在控制台中输入该代码以关联此显示屏。",
     "backToKitchen": "返回厨房显示屏"
+  },
+  "sessionRecovery": {
+    "title": "无法验证您的会话",
+    "description": "请检查您的网络连接并重试。您当前的页面和已保存的内容将保留在此处。",
+    "retry": "重试"
+  },
+  "quickBid": {
+    "bidPosted": "按发布的预算出价（{{amount}}）",
+    "removeSnippet": "删除已保存的消息 {{n}}",
+    "saveSnippet": "保存此消息以便下次使用"
   }
 }

@@ -59951,5 +59951,15 @@
     "title": "Ghép nối màn hình bếp",
     "intro": "Trên máy tính bảng, mở hộp thoại ghép nối để lấy mã, sau đó nhập mã trong bảng điều khiển để liên kết màn hình này.",
     "backToKitchen": "Quay lại màn hình bếp"
+  },
+  "sessionRecovery": {
+    "title": "Không thể kiểm tra phiên của bạn",
+    "description": "Hãy kiểm tra kết nối của bạn và thử lại. Trang hiện tại và công việc đã lưu của bạn sẽ vẫn ở đây.",
+    "retry": "Thử lại"
+  },
+  "quickBid": {
+    "bidPosted": "Đặt giá theo ngân sách đã đăng ({{amount}})",
+    "removeSnippet": "Xóa tin nhắn đã lưu {{n}}",
+    "saveSnippet": "Lưu tin nhắn này cho lần sau"
   }
 }

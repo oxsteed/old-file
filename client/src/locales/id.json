@@ -59976,5 +59976,15 @@
     "title": "Pasangkan layar dapur",
     "intro": "Di tablet, buka dialog pemasangan untuk mendapatkan kode, lalu klaim kode tersebut di dasbor untuk menautkan layar ini.",
     "backToKitchen": "Kembali ke layar dapur"
+  },
+  "sessionRecovery": {
+    "title": "Kami tidak dapat memeriksa sesi Anda",
+    "description": "Periksa koneksi Anda dan coba lagi. Halaman Anda saat ini dan pekerjaan yang tersimpan akan tetap di sini.",
+    "retry": "Coba lagi"
+  },
+  "quickBid": {
+    "bidPosted": "Tawar anggaran yang diposting ({{amount}})",
+    "removeSnippet": "Hapus pesan tersimpan {{n}}",
+    "saveSnippet": "Simpan pesan ini untuk lain kali"
   }
 }

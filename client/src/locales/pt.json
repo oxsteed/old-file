@@ -59951,5 +59951,15 @@
     "title": "Parear display de cozinha",
     "intro": "No tablet, abra a caixa de diálogo de pareamento para obter um código e, em seguida, resgate o código no painel para vincular este display.",
     "backToKitchen": "Voltar para o display de cozinha"
+  },
+  "sessionRecovery": {
+    "title": "Não foi possível verificar sua sessão",
+    "description": "Verifique sua conexão e tente novamente. Sua página atual e o trabalho salvo permanecerão aqui.",
+    "retry": "Tentar novamente"
+  },
+  "quickBid": {
+    "bidPosted": "Dar lance no orçamento publicado ({{amount}})",
+    "removeSnippet": "Remover mensagem salva {{n}}",
+    "saveSnippet": "Salvar esta mensagem para a próxima vez"
   }
 }

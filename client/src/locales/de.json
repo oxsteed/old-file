@@ -59975,5 +59975,15 @@
     "title": "Küchendisplay koppeln",
     "intro": "Öffnen Sie auf dem Tablet den Kopplungsdialog, um einen Code zu erhalten, und lösen Sie den Code dann im Dashboard ein, um dieses Display zu verknüpfen.",
     "backToKitchen": "Zurück zum Küchendisplay"
+  },
+  "sessionRecovery": {
+    "title": "Wir konnten Ihre Sitzung nicht überprüfen",
+    "description": "Überprüfen Sie Ihre Verbindung und versuchen Sie es erneut. Ihre aktuelle Seite und Ihre gespeicherte Arbeit bleiben hier.",
+    "retry": "Erneut versuchen"
+  },
+  "quickBid": {
+    "bidPosted": "Auf das ausgeschriebene Budget bieten ({{amount}})",
+    "removeSnippet": "Gespeicherte Nachricht {{n}} entfernen",
+    "saveSnippet": "Diese Nachricht für das nächste Mal speichern"
   }
 }

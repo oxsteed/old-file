@@ -59951,5 +59951,15 @@
     "title": "Abbina il display da cucina",
     "intro": "Sul tablet, apri la finestra di abbinamento per ottenere un codice, poi inserisci il codice nella dashboard per collegare questo display.",
     "backToKitchen": "Torna al display da cucina"
+  },
+  "sessionRecovery": {
+    "title": "Non siamo riusciti a verificare la tua sessione",
+    "description": "Controlla la tua connessione e riprova. La pagina corrente e il lavoro salvato resteranno qui.",
+    "retry": "Riprova"
+  },
+  "quickBid": {
+    "bidPosted": "Offri il budget pubblicato ({{amount}})",
+    "removeSnippet": "Rimuovi messaggio salvato {{n}}",
+    "saveSnippet": "Salva questo messaggio per la prossima volta"
   }
 }
