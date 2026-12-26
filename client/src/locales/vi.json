@@ -38858,7 +38858,22 @@
     "evidenceTitle": "Bằng chứng",
     "messagesTitle": "Tin nhắn",
     "evidenceDeadline": "Hạn chót bằng chứng:",
-    "expired": "Đã hết hạn"
+    "expired": "Đã hết hạn",
+    "appealsTab": "Khiếu nại",
+    "appealsCount": "{{count}} khiếu nại đang chờ",
+    "noAppeals": "Không có khiếu nại nào đang chờ.",
+    "appealBy": "Khiếu nại bởi {{name}}",
+    "appealDecidedBy": "Được quyết định bởi {{name}}",
+    "appealOriginalResolution": "Quyết định ban đầu: {{resolution}}",
+    "appealNotePh": "Ghi chú quyết định (không bắt buộc)",
+    "appealApprove": "Chấp thuận khiếu nại",
+    "appealDeny": "Từ chối khiếu nại",
+    "appealIndependenceNote": "Khiếu nại được quyết định bởi một quản trị viên khác với người đã quyết định tranh chấp.",
+    "reopen": "Mở lại",
+    "reopenReasonPh": "Vì sao mở lại tranh chấp này? (ít nhất 10 ký tự)",
+    "reopenReasonRequired": "Cần có lý do mở lại (ít nhất 10 ký tự).",
+    "reopenConfirm": "Mở lại tranh chấp",
+    "reopenMoneyNote": "Mở lại sẽ xác nhận trạng thái hoàn tiền trước và không chuyển tiền. Mọi khoản hoàn tiền vẫn phải qua một quyết định mới."
   },
   "adminDisputeResolve": {
     "title": "Giải quyết tranh chấp",
@@ -58836,5 +58851,22 @@
     "invalidWindow": "Chọn giờ đi sau giờ đến của bạn.",
     "bookingAs": "Đặt chỗ với tên {{name}} ({{contact}}).",
     "changeContact": "Thay đổi"
+  },
+  "siteLinks": {
+    "pageTitle": "Liên kết trang web",
+    "pageSubtitle": "Liên kết mạng xã hội và cửa hàng ứng dụng hiển thị ở chân trang.",
+    "clearHint": "Để trống một trường để ẩn liên kết đó ở chân trang.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "Lưu",
+    "saving": "Đang lưu...",
+    "savedSuccessfully": "Đã lưu thành công",
+    "saveError": "Lỗi khi lưu liên kết",
+    "loadErrorTitle": "Không tải được liên kết trang web",
+    "loadErrorMessage": "Không thể tải liên kết trang web."
   }
 }

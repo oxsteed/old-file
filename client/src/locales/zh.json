@@ -38858,7 +38858,22 @@
     "evidenceTitle": "证据",
     "messagesTitle": "消息",
     "evidenceDeadline": "证据截止日期：",
-    "expired": "已过期"
+    "expired": "已过期",
+    "appealsTab": "申诉",
+    "appealsCount": "{{count}} 个待处理申诉",
+    "noAppeals": "无待处理申诉。",
+    "appealBy": "申诉人：{{name}}",
+    "appealDecidedBy": "裁决人：{{name}}",
+    "appealOriginalResolution": "原始裁决：{{resolution}}",
+    "appealNotePh": "裁决备注（可选）",
+    "appealApprove": "批准申诉",
+    "appealDeny": "驳回申诉",
+    "appealIndependenceNote": "申诉由与裁决该争议的管理员不同的另一名管理员裁决。",
+    "reopen": "重新开启",
+    "reopenReasonPh": "为什么重新开启此争议？（至少 10 个字符）",
+    "reopenReasonRequired": "必须填写重新开启的原因（至少 10 个字符）。",
+    "reopenConfirm": "重新开启争议",
+    "reopenMoneyNote": "重新开启时会先确认退款状态，不会移动任何资金。任何退款仍需经过新的裁决。"
   },
   "adminDisputeResolve": {
     "title": "解决争议",
@@ -58836,5 +58851,22 @@
     "invalidWindow": "请选择晚于到达时间的离开时间。",
     "bookingAs": "以 {{name}}（{{contact}}）的身份预订。",
     "changeContact": "更改"
+  },
+  "siteLinks": {
+    "pageTitle": "站点链接",
+    "pageSubtitle": "在页脚显示的社交媒体和应用商店链接。",
+    "clearHint": "将字段留空即可在页脚隐藏该链接。",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "保存",
+    "saving": "保存中...",
+    "savedSuccessfully": "保存成功",
+    "saveError": "保存链接时出错",
+    "loadErrorTitle": "站点链接加载失败",
+    "loadErrorMessage": "无法加载站点链接。"
   }
 }

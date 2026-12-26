@@ -38858,7 +38858,22 @@
     "evidenceTitle": "Kanıt",
     "messagesTitle": "Mesajlar",
     "evidenceDeadline": "Kanıt son tarihi:",
-    "expired": "Süresi doldu"
+    "expired": "Süresi doldu",
+    "appealsTab": "İtirazlar",
+    "appealsCount": "{{count}} bekleyen itiraz",
+    "noAppeals": "Bekleyen itiraz yok.",
+    "appealBy": "{{name}} tarafından itiraz",
+    "appealDecidedBy": "Karar veren: {{name}}",
+    "appealOriginalResolution": "Orijinal karar: {{resolution}}",
+    "appealNotePh": "Karar notu (isteğe bağlı)",
+    "appealApprove": "İtirazı onayla",
+    "appealDeny": "İtirazı reddet",
+    "appealIndependenceNote": "İtiraz, anlaşmazlığa karar veren yöneticiden farklı bir yönetici tarafından karara bağlanır.",
+    "reopen": "Yeniden aç",
+    "reopenReasonPh": "Bu anlaşmazlık neden yeniden açılıyor? (en az 10 karakter)",
+    "reopenReasonRequired": "Yeniden açma nedeni (en az 10 karakter) gereklidir.",
+    "reopenConfirm": "Anlaşmazlığı yeniden aç",
+    "reopenMoneyNote": "Yeniden açma önce iade durumunu doğrular ve para hareketi yapmaz. Herhangi bir iade yine de yeni bir karardan geçer."
   },
   "adminDisputeResolve": {
     "title": "Anlaşmazlığı çöz",
@@ -58861,5 +58876,22 @@
     "invalidWindow": "Varışınızdan sonra bir ayrılış saati seçin.",
     "bookingAs": "{{name}} ({{contact}}) olarak rezervasyon yapılıyor.",
     "changeContact": "Değiştir"
+  },
+  "siteLinks": {
+    "pageTitle": "Site Bağlantıları",
+    "pageSubtitle": "Alt bilgide gösterilen sosyal medya ve uygulama mağazası bağlantıları.",
+    "clearHint": "Bağlantıyı alt bilgide gizlemek için alanı boş bırakın.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "Kaydet",
+    "saving": "Kaydediliyor...",
+    "savedSuccessfully": "Başarıyla kaydedildi",
+    "saveError": "Bağlantı kaydedilirken hata oluştu",
+    "loadErrorTitle": "Site bağlantıları yüklenemedi",
+    "loadErrorMessage": "Site bağlantıları yüklenemedi."
   }
 }

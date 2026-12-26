@@ -38857,7 +38857,22 @@
     "evidenceTitle": "Nachweise",
     "messagesTitle": "Nachrichten",
     "evidenceDeadline": "Frist für Nachweise:",
-    "expired": "Abgelaufen"
+    "expired": "Abgelaufen",
+    "appealsTab": "Einsprüche",
+    "appealsCount": "{{count}} ausstehende Einsprüche",
+    "noAppeals": "Keine ausstehenden Einsprüche.",
+    "appealBy": "Einspruch von {{name}}",
+    "appealDecidedBy": "Entschieden von {{name}}",
+    "appealOriginalResolution": "Ursprüngliche Entscheidung: {{resolution}}",
+    "appealNotePh": "Entscheidungsnotiz (optional)",
+    "appealApprove": "Einspruch stattgeben",
+    "appealDeny": "Einspruch ablehnen",
+    "appealIndependenceNote": "Über einen Einspruch entscheidet ein anderer Admin als derjenige, der über den Streitfall entschieden hat.",
+    "reopen": "Erneut öffnen",
+    "reopenReasonPh": "Warum soll dieser Streitfall erneut geöffnet werden? (mindestens 10 Zeichen)",
+    "reopenReasonRequired": "Ein Grund für die erneute Öffnung (mindestens 10 Zeichen) ist erforderlich.",
+    "reopenConfirm": "Streitfall erneut öffnen",
+    "reopenMoneyNote": "Bei der erneuten Öffnung wird zuerst der Rückerstattungsstatus bestätigt, und es wird kein Geld bewegt. Jede Rückerstattung erfolgt weiterhin über eine neue Entscheidung."
   },
   "adminDisputeResolve": {
     "title": "Streitfall lösen",
@@ -58860,5 +58875,22 @@
     "invalidWindow": "Wählen Sie eine Abreisezeit nach Ihrer Ankunft.",
     "bookingAs": "Buchung als {{name}} ({{contact}}).",
     "changeContact": "Ändern"
+  },
+  "siteLinks": {
+    "pageTitle": "Website-Links",
+    "pageSubtitle": "Social-Media- und App-Store-Links, die in der Fußzeile angezeigt werden.",
+    "clearHint": "Lassen Sie ein Feld leer, um diesen Link in der Fußzeile auszublenden.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "Speichern",
+    "saving": "Wird gespeichert...",
+    "savedSuccessfully": "Erfolgreich gespeichert",
+    "saveError": "Fehler beim Speichern des Links",
+    "loadErrorTitle": "Website-Links konnten nicht geladen werden",
+    "loadErrorMessage": "Website-Links konnten nicht geladen werden."
   }
 }

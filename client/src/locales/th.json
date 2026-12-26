@@ -38858,7 +38858,22 @@
     "evidenceTitle": "หลักฐาน",
     "messagesTitle": "ข้อความ",
     "evidenceDeadline": "กำหนดส่งหลักฐาน:",
-    "expired": "หมดอายุ"
+    "expired": "หมดอายุ",
+    "appealsTab": "การอุทธรณ์",
+    "appealsCount": "การอุทธรณ์ที่รอดำเนินการ {{count}} รายการ",
+    "noAppeals": "ไม่มีการอุทธรณ์ที่รอดำเนินการ",
+    "appealBy": "อุทธรณ์โดย {{name}}",
+    "appealDecidedBy": "ตัดสินโดย {{name}}",
+    "appealOriginalResolution": "คำตัดสินเดิม: {{resolution}}",
+    "appealNotePh": "หมายเหตุคำตัดสิน (ไม่บังคับ)",
+    "appealApprove": "อนุมัติการอุทธรณ์",
+    "appealDeny": "ปฏิเสธการอุทธรณ์",
+    "appealIndependenceNote": "การอุทธรณ์จะตัดสินโดยผู้ดูแลระบบคนอื่นที่ไม่ใช่ผู้ที่ตัดสินข้อพิพาท",
+    "reopen": "เปิดใหม่",
+    "reopenReasonPh": "เหตุใดจึงเปิดข้อพิพาทนี้ใหม่? (อย่างน้อย 10 อักขระ)",
+    "reopenReasonRequired": "จำเป็นต้องระบุเหตุผลในการเปิดใหม่ (อย่างน้อย 10 อักขระ)",
+    "reopenConfirm": "เปิดข้อพิพาทใหม่",
+    "reopenMoneyNote": "การเปิดใหม่จะยืนยันสถานะการคืนเงินก่อนและไม่ย้ายเงินใด ๆ การคืนเงินใด ๆ ยังต้องผ่านการตัดสินใหม่"
   },
   "adminDisputeResolve": {
     "title": "แก้ไขข้อพิพาท",
@@ -58861,5 +58876,22 @@
     "invalidWindow": "เลือกเวลาเดินทางกลับหลังจากเวลามาถึงของคุณ",
     "bookingAs": "จองในชื่อ {{name}} ({{contact}})",
     "changeContact": "เปลี่ยน"
+  },
+  "siteLinks": {
+    "pageTitle": "ลิงก์เว็บไซต์",
+    "pageSubtitle": "ลิงก์โซเชียลและแอปสโตร์ที่แสดงในส่วนท้าย",
+    "clearHint": "เว้นช่องว่างไว้เพื่อซ่อนลิงก์นั้นในส่วนท้าย",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "บันทึก",
+    "saving": "กำลังบันทึก...",
+    "savedSuccessfully": "บันทึกสำเร็จ",
+    "saveError": "เกิดข้อผิดพลาดในการบันทึกลิงก์",
+    "loadErrorTitle": "โหลดลิงก์เว็บไซต์ไม่สำเร็จ",
+    "loadErrorMessage": "ไม่สามารถโหลดลิงก์เว็บไซต์ได้"
   }
 }

@@ -38858,7 +38858,22 @@
     "evidenceTitle": "Bukti",
     "messagesTitle": "Pesan",
     "evidenceDeadline": "Tenggat bukti:",
-    "expired": "Kedaluwarsa"
+    "expired": "Kedaluwarsa",
+    "appealsTab": "Banding",
+    "appealsCount": "{{count}} banding tertunda",
+    "noAppeals": "Tidak ada banding tertunda.",
+    "appealBy": "Banding oleh {{name}}",
+    "appealDecidedBy": "Diputuskan oleh {{name}}",
+    "appealOriginalResolution": "Keputusan awal: {{resolution}}",
+    "appealNotePh": "Catatan keputusan (opsional)",
+    "appealApprove": "Setujui banding",
+    "appealDeny": "Tolak banding",
+    "appealIndependenceNote": "Banding diputuskan oleh admin yang berbeda dari yang memutuskan sengketa.",
+    "reopen": "Buka kembali",
+    "reopenReasonPh": "Mengapa membuka kembali sengketa ini? (minimal 10 karakter)",
+    "reopenReasonRequired": "Alasan membuka kembali (minimal 10 karakter) wajib diisi.",
+    "reopenConfirm": "Buka kembali sengketa",
+    "reopenMoneyNote": "Membuka kembali akan mengonfirmasi status pengembalian dana terlebih dahulu dan tidak memindahkan dana. Pengembalian dana apa pun tetap melalui keputusan baru."
   },
   "adminDisputeResolve": {
     "title": "Selesaikan sengketa",
@@ -58861,5 +58876,22 @@
     "invalidWindow": "Pilih waktu keberangkatan setelah waktu kedatangan Anda.",
     "bookingAs": "Memesan sebagai {{name}} ({{contact}}).",
     "changeContact": "Ubah"
+  },
+  "siteLinks": {
+    "pageTitle": "Tautan Situs",
+    "pageSubtitle": "Tautan media sosial dan toko aplikasi yang ditampilkan di footer.",
+    "clearHint": "Biarkan kolom kosong untuk menyembunyikan tautan tersebut di footer.",
+    "fieldFacebook": "URL Facebook",
+    "fieldInstagram": "URL Instagram",
+    "fieldLinkedin": "URL LinkedIn",
+    "fieldX": "URL X",
+    "fieldGooglePlay": "URL Google Play",
+    "fieldAppStore": "URL App Store",
+    "save": "Simpan",
+    "saving": "Menyimpan...",
+    "savedSuccessfully": "Berhasil disimpan",
+    "saveError": "Gagal menyimpan tautan",
+    "loadErrorTitle": "Gagal memuat tautan situs",
+    "loadErrorMessage": "Tidak dapat memuat tautan situs."
   }
 }

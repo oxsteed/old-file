@@ -38858,7 +38858,22 @@
     "evidenceTitle": "증거",
     "messagesTitle": "메시지",
     "evidenceDeadline": "증거 제출 기한:",
-    "expired": "만료됨"
+    "expired": "만료됨",
+    "appealsTab": "이의 신청",
+    "appealsCount": "대기 중인 이의 신청 {{count}}개",
+    "noAppeals": "대기 중인 이의 신청이 없습니다.",
+    "appealBy": "{{name}}의 이의 신청",
+    "appealDecidedBy": "결정자: {{name}}",
+    "appealOriginalResolution": "원래 결정: {{resolution}}",
+    "appealNotePh": "결정 메모(선택 사항)",
+    "appealApprove": "이의 신청 승인",
+    "appealDeny": "이의 신청 거부",
+    "appealIndependenceNote": "이의 신청은 분쟁을 결정한 관리자와 다른 관리자가 결정합니다.",
+    "reopen": "다시 열기",
+    "reopenReasonPh": "이 분쟁을 다시 여는 이유는 무엇입니까? (최소 10자)",
+    "reopenReasonRequired": "다시 열기 사유(최소 10자)가 필요합니다.",
+    "reopenConfirm": "분쟁 다시 열기",
+    "reopenMoneyNote": "다시 열면 먼저 환불 상태를 확인하며 자금은 이동하지 않습니다. 환불은 여전히 새로운 결정을 거쳐야 합니다."
   },
   "adminDisputeResolve": {
     "title": "분쟁 해결",
@@ -58836,5 +58851,22 @@
     "invalidWindow": "도착 시간 이후의 출발 시간을 선택하세요.",
     "bookingAs": "{{name}}({{contact}}) 님으로 예약 중입니다.",
     "changeContact": "변경"
+  },
+  "siteLinks": {
+    "pageTitle": "사이트 링크",
+    "pageSubtitle": "푸터에 표시되는 소셜 및 앱 스토어 링크입니다.",
+    "clearHint": "필드를 비워 두면 해당 링크가 푸터에서 숨겨집니다.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "저장",
+    "saving": "저장 중...",
+    "savedSuccessfully": "성공적으로 저장되었습니다",
+    "saveError": "링크 저장 오류",
+    "loadErrorTitle": "사이트 링크를 불러오지 못했습니다",
+    "loadErrorMessage": "사이트 링크를 불러올 수 없습니다."
   }
 }

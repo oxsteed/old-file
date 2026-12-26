@@ -38857,7 +38857,22 @@
     "evidenceTitle": "証拠",
     "messagesTitle": "メッセージ",
     "evidenceDeadline": "証拠の提出期限：",
-    "expired": "期限切れ"
+    "expired": "期限切れ",
+    "appealsTab": "異議申し立て",
+    "appealsCount": "未対応の異議申し立て{{count}}件",
+    "noAppeals": "未対応の異議申し立てはありません。",
+    "appealBy": "申立人：{{name}}",
+    "appealDecidedBy": "決定者：{{name}}",
+    "appealOriginalResolution": "当初の決定：{{resolution}}",
+    "appealNotePh": "決定メモ（任意）",
+    "appealApprove": "異議申し立てを承認",
+    "appealDeny": "異議申し立てを却下",
+    "appealIndependenceNote": "異議申し立ては、紛争を決定した管理者とは別の管理者が決定します。",
+    "reopen": "再開",
+    "reopenReasonPh": "この紛争を再開する理由は？（10文字以上）",
+    "reopenReasonRequired": "再開理由（10文字以上）が必要です。",
+    "reopenConfirm": "紛争を再開",
+    "reopenMoneyNote": "再開する前に返金状況を確認するだけで、資金は移動しません。返金は改めて決定を経て行われます。"
   },
   "adminDisputeResolve": {
     "title": "紛争の解決",
@@ -58835,5 +58850,22 @@
     "invalidWindow": "到着時刻より後の出発時刻を選択してください。",
     "bookingAs": "{{name}}（{{contact}}）として予約しています。",
     "changeContact": "変更"
+  },
+  "siteLinks": {
+    "pageTitle": "サイトリンク",
+    "pageSubtitle": "フッターに表示されるSNSとアプリストアのリンクです。",
+    "clearHint": "フィールドを空欄にすると、フッターでそのリンクが非表示になります。",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "保存",
+    "saving": "保存中...",
+    "savedSuccessfully": "保存しました",
+    "saveError": "リンクの保存中にエラーが発生しました",
+    "loadErrorTitle": "サイトリンクの読み込みに失敗しました",
+    "loadErrorMessage": "サイトリンクを読み込めませんでした。"
   }
 }

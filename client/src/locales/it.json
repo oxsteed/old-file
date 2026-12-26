@@ -38858,7 +38858,22 @@
     "evidenceTitle": "Prova",
     "messagesTitle": "Messaggi",
     "evidenceDeadline": "Scadenza delle prove:",
-    "expired": "Scaduto"
+    "expired": "Scaduto",
+    "appealsTab": "Ricorsi",
+    "appealsCount": "{{count}} ricorsi in attesa",
+    "noAppeals": "Nessun ricorso in attesa.",
+    "appealBy": "Ricorso di {{name}}",
+    "appealDecidedBy": "Deciso da {{name}}",
+    "appealOriginalResolution": "Decisione originale: {{resolution}}",
+    "appealNotePh": "Nota sulla decisione (facoltativa)",
+    "appealApprove": "Approva ricorso",
+    "appealDeny": "Respingi ricorso",
+    "appealIndependenceNote": "Un ricorso viene deciso da un admin diverso da quello che ha deciso la controversia.",
+    "reopen": "Riapri",
+    "reopenReasonPh": "Perché riaprire questa controversia? (almeno 10 caratteri)",
+    "reopenReasonRequired": "È richiesto un motivo per la riapertura (almeno 10 caratteri).",
+    "reopenConfirm": "Riapri controversia",
+    "reopenMoneyNote": "La riapertura conferma prima lo stato del rimborso e non sposta denaro. Qualsiasi rimborso passa comunque attraverso una nuova decisione."
   },
   "adminDisputeResolve": {
     "title": "Risolvere la controversia",
@@ -58836,5 +58851,22 @@
     "invalidWindow": "Scegli un orario di partenza successivo all'arrivo.",
     "bookingAs": "Prenotazione come {{name}} ({{contact}}).",
     "changeContact": "Modifica"
+  },
+  "siteLinks": {
+    "pageTitle": "Link del sito",
+    "pageSubtitle": "Link social e degli store di app mostrati nel piè di pagina.",
+    "clearHint": "Lascia un campo vuoto per nascondere quel link nel piè di pagina.",
+    "fieldFacebook": "URL Facebook",
+    "fieldInstagram": "URL Instagram",
+    "fieldLinkedin": "URL LinkedIn",
+    "fieldX": "URL X",
+    "fieldGooglePlay": "URL Google Play",
+    "fieldAppStore": "URL App Store",
+    "save": "Salva",
+    "saving": "Salvataggio...",
+    "savedSuccessfully": "Salvato correttamente",
+    "saveError": "Errore durante il salvataggio del link",
+    "loadErrorTitle": "Caricamento dei link del sito non riuscito",
+    "loadErrorMessage": "Impossibile caricare i link del sito."
   }
 }

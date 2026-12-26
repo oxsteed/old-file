@@ -38857,7 +38857,22 @@
     "evidenceTitle": "Доказательства",
     "messagesTitle": "Сообщения",
     "evidenceDeadline": "Дедлайн доказательств:",
-    "expired": "Истёк"
+    "expired": "Истёк",
+    "appealsTab": "Апелляции",
+    "appealsCount": "апелляций в ожидании: {{count}}",
+    "noAppeals": "Нет апелляций в ожидании.",
+    "appealBy": "Апелляция от {{name}}",
+    "appealDecidedBy": "Решение вынес(ла): {{name}}",
+    "appealOriginalResolution": "Исходное решение: {{resolution}}",
+    "appealNotePh": "Примечание к решению (необязательно)",
+    "appealApprove": "Удовлетворить апелляцию",
+    "appealDeny": "Отклонить апелляцию",
+    "appealIndependenceNote": "Апелляцию рассматривает другой администратор, а не тот, кто принял решение по спору.",
+    "reopen": "Возобновить",
+    "reopenReasonPh": "Почему нужно возобновить этот спор? (не менее 10 символов)",
+    "reopenReasonRequired": "Требуется указать причину возобновления (не менее 10 символов).",
+    "reopenConfirm": "Возобновить спор",
+    "reopenMoneyNote": "При возобновлении сначала подтверждается состояние возврата, деньги не перемещаются. Любой возврат по-прежнему требует нового решения."
   },
   "adminDisputeResolve": {
     "title": "Разрешить спор",
@@ -58860,5 +58875,22 @@
     "invalidWindow": "Выберите время отъезда позже времени прибытия.",
     "bookingAs": "Бронирование на имя {{name}} ({{contact}}).",
     "changeContact": "Изменить"
+  },
+  "siteLinks": {
+    "pageTitle": "Ссылки сайта",
+    "pageSubtitle": "Ссылки на соцсети и магазины приложений, отображаемые в подвале сайта.",
+    "clearHint": "Оставьте поле пустым, чтобы скрыть эту ссылку в подвале сайта.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "Сохранить",
+    "saving": "Сохранение...",
+    "savedSuccessfully": "Успешно сохранено",
+    "saveError": "Ошибка сохранения ссылки",
+    "loadErrorTitle": "Не удалось загрузить ссылки сайта",
+    "loadErrorMessage": "Не удалось загрузить ссылки сайта."
   }
 }

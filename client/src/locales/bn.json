@@ -38858,7 +38858,22 @@
     "evidenceTitle": "প্রমাণ",
     "messagesTitle": "বার্তা",
     "evidenceDeadline": "প্রমাণের সময়সীমা:",
-    "expired": "মেয়াদ শেষ"
+    "expired": "মেয়াদ শেষ",
+    "appealsTab": "আপিল",
+    "appealsCount": "{{count}}টি অপেক্ষমাণ আপিল",
+    "noAppeals": "কোনো অপেক্ষমাণ আপিল নেই।",
+    "appealBy": "{{name}}-এর আপিল",
+    "appealDecidedBy": "সিদ্ধান্ত দিয়েছেন {{name}}",
+    "appealOriginalResolution": "মূল সিদ্ধান্ত: {{resolution}}",
+    "appealNotePh": "সিদ্ধান্তের নোট (ঐচ্ছিক)",
+    "appealApprove": "আপিল অনুমোদন করুন",
+    "appealDeny": "আপিল প্রত্যাখ্যান করুন",
+    "appealIndependenceNote": "আপিলের সিদ্ধান্ত দেন বিবাদের সিদ্ধান্ত দেওয়া অ্যাডমিন ছাড়া অন্য একজন অ্যাডমিন।",
+    "reopen": "পুনরায় খুলুন",
+    "reopenReasonPh": "এই বিবাদটি কেন পুনরায় খুলবেন? (কমপক্ষে ১০টি অক্ষর)",
+    "reopenReasonRequired": "পুনরায় খোলার কারণ (কমপক্ষে ১০টি অক্ষর) আবশ্যক।",
+    "reopenConfirm": "বিবাদ পুনরায় খুলুন",
+    "reopenMoneyNote": "পুনরায় খোলার সময় প্রথমে রিফান্ডের অবস্থা নিশ্চিত করা হয় এবং কোনো অর্থ সরানো হয় না। যেকোনো রিফান্ড এখনও নতুন সিদ্ধান্তের মাধ্যমেই হয়।"
   },
   "adminDisputeResolve": {
     "title": "বিরোধ নিষ্পত্তি করুন",
@@ -58861,5 +58876,22 @@
     "invalidWindow": "আপনার আগমনের পরে একটি প্রস্থানের সময় বেছে নিন।",
     "bookingAs": "{{name}} ({{contact}}) হিসেবে বুকিং করা হচ্ছে।",
     "changeContact": "পরিবর্তন করুন"
+  },
+  "siteLinks": {
+    "pageTitle": "সাইটের লিংক",
+    "pageSubtitle": "ফুটারে দেখানো সোশ্যাল ও অ্যাপ স্টোরের লিংক।",
+    "clearHint": "ফুটারে সেই লিংকটি লুকাতে কোনো ক্ষেত্র খালি রাখুন।",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "সংরক্ষণ করুন",
+    "saving": "সংরক্ষণ করা হচ্ছে...",
+    "savedSuccessfully": "সফলভাবে সংরক্ষিত হয়েছে",
+    "saveError": "লিংক সংরক্ষণে ত্রুটি",
+    "loadErrorTitle": "সাইটের লিংক লোড করা যায়নি",
+    "loadErrorMessage": "সাইটের লিংক লোড করা যায়নি।"
   }
 }

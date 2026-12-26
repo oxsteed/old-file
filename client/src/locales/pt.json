@@ -38858,7 +38858,22 @@
     "evidenceTitle": "Evidências",
     "messagesTitle": "Mensagens",
     "evidenceDeadline": "Prazo para evidências:",
-    "expired": "Expirado"
+    "expired": "Expirado",
+    "appealsTab": "Recursos",
+    "appealsCount": "{{count}} recursos pendentes",
+    "noAppeals": "Nenhum recurso pendente.",
+    "appealBy": "Recurso de {{name}}",
+    "appealDecidedBy": "Decidido por {{name}}",
+    "appealOriginalResolution": "Decisão original: {{resolution}}",
+    "appealNotePh": "Observação sobre a decisão (opcional)",
+    "appealApprove": "Aprovar recurso",
+    "appealDeny": "Negar recurso",
+    "appealIndependenceNote": "Um recurso é decidido por um administrador diferente daquele que decidiu a disputa.",
+    "reopen": "Reabrir",
+    "reopenReasonPh": "Por que reabrir esta disputa? (pelo menos 10 caracteres)",
+    "reopenReasonRequired": "É necessário informar um motivo para reabrir (pelo menos 10 caracteres).",
+    "reopenConfirm": "Reabrir disputa",
+    "reopenMoneyNote": "A reabertura confirma primeiro o estado do reembolso e não movimenta nenhum valor. Qualquer reembolso ainda passa por uma nova decisão."
   },
   "adminDisputeResolve": {
     "title": "Resolver disputa",
@@ -58836,5 +58851,22 @@
     "invalidWindow": "Escolha um horário de saída posterior à sua chegada.",
     "bookingAs": "Reservando como {{name}} ({{contact}}).",
     "changeContact": "Alterar"
+  },
+  "siteLinks": {
+    "pageTitle": "Links do site",
+    "pageSubtitle": "Links de redes sociais e lojas de aplicativos exibidos no rodapé.",
+    "clearHint": "Deixe um campo vazio para ocultar esse link no rodapé.",
+    "fieldFacebook": "URL do Facebook",
+    "fieldInstagram": "URL do Instagram",
+    "fieldLinkedin": "URL do LinkedIn",
+    "fieldX": "URL do X",
+    "fieldGooglePlay": "URL do Google Play",
+    "fieldAppStore": "URL da App Store",
+    "save": "Salvar",
+    "saving": "Salvando...",
+    "savedSuccessfully": "Salvo com sucesso",
+    "saveError": "Erro ao salvar o link",
+    "loadErrorTitle": "Falha ao carregar os links do site",
+    "loadErrorMessage": "Não foi possível carregar os links do site."
   }
 }

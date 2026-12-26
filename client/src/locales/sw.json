@@ -38719,7 +38719,22 @@
     "evidenceTitle": "Ushahidi",
     "messagesTitle": "Jumbe",
     "evidenceDeadline": "Tarehe ya mwisho ya ushahidi:",
-    "expired": "Imepitwa na wakati"
+    "expired": "Imepitwa na wakati",
+    "appealsTab": "Rufaa",
+    "appealsCount": "Rufaa {{count}} zinazosubiri",
+    "noAppeals": "Hakuna rufaa zinazosubiri.",
+    "appealBy": "Rufaa kutoka kwa {{name}}",
+    "appealDecidedBy": "Imeamuliwa na {{name}}",
+    "appealOriginalResolution": "Uamuzi wa awali: {{resolution}}",
+    "appealNotePh": "Maelezo ya uamuzi (si lazima)",
+    "appealApprove": "Idhinisha rufaa",
+    "appealDeny": "Kataa rufaa",
+    "appealIndependenceNote": "Rufaa huamuliwa na msimamizi tofauti na yule aliyeamua mgogoro.",
+    "reopen": "Fungua tena",
+    "reopenReasonPh": "Kwa nini ufungue tena mgogoro huu? (angalau herufi 10)",
+    "reopenReasonRequired": "Sababu ya kufungua tena (angalau herufi 10) inahitajika.",
+    "reopenConfirm": "Fungua tena mgogoro",
+    "reopenMoneyNote": "Kufungua tena huthibitisha kwanza hali ya marejesho na haisogezi pesa yoyote. Marejesho yoyote bado hupitia uamuzi mpya."
   },
   "adminDisputeResolve": {
     "title": "Suluhisha mzozo",
@@ -58835,5 +58850,22 @@
     "invalidWindow": "Chagua muda wa kuondoka baada ya kuwasili kwako.",
     "bookingAs": "Unaweka nafasi kama {{name}} ({{contact}}).",
     "changeContact": "Badilisha"
+  },
+  "siteLinks": {
+    "pageTitle": "Viungo vya Tovuti",
+    "pageSubtitle": "Viungo vya mitandao ya kijamii na maduka ya programu vinavyoonyeshwa chini ya ukurasa.",
+    "clearHint": "Acha sehemu wazi ili kuficha kiungo hicho chini ya ukurasa.",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "Hifadhi",
+    "saving": "Inahifadhi...",
+    "savedSuccessfully": "Imehifadhiwa kwa mafanikio",
+    "saveError": "Hitilafu wakati wa kuhifadhi kiungo",
+    "loadErrorTitle": "Imeshindwa kupakia viungo vya tovuti",
+    "loadErrorMessage": "Haikuweza kupakia viungo vya tovuti."
   }
 }

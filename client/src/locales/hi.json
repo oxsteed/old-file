@@ -38858,7 +38858,22 @@
     "evidenceTitle": "साक्ष्य",
     "messagesTitle": "संदेश",
     "evidenceDeadline": "साक्ष्य की अंतिम तिथि:",
-    "expired": "समाप्त"
+    "expired": "समाप्त",
+    "appealsTab": "अपीलें",
+    "appealsCount": "{{count}} लंबित अपीलें",
+    "noAppeals": "कोई लंबित अपील नहीं है।",
+    "appealBy": "{{name}} द्वारा अपील",
+    "appealDecidedBy": "{{name}} द्वारा निर्णय लिया गया",
+    "appealOriginalResolution": "मूल निर्णय: {{resolution}}",
+    "appealNotePh": "निर्णय टिप्पणी (वैकल्पिक)",
+    "appealApprove": "अपील स्वीकृत करें",
+    "appealDeny": "अपील अस्वीकार करें",
+    "appealIndependenceNote": "अपील का निर्णय विवाद का निर्णय लेने वाले एडमिन से भिन्न एडमिन द्वारा लिया जाता है।",
+    "reopen": "फिर से खोलें",
+    "reopenReasonPh": "इस विवाद को फिर से क्यों खोलें? (कम से कम 10 अक्षर)",
+    "reopenReasonRequired": "फिर से खोलने का कारण (कम से कम 10 अक्षर) आवश्यक है।",
+    "reopenConfirm": "विवाद फिर से खोलें",
+    "reopenMoneyNote": "फिर से खोलने पर पहले रिफ़ंड की स्थिति की पुष्टि होती है और कोई पैसा नहीं चलता। कोई भी रिफ़ंड अभी भी नए निर्णय से ही होता है।"
   },
   "adminDisputeResolve": {
     "title": "विवाद का समाधान करें",
@@ -58836,5 +58851,22 @@
     "invalidWindow": "अपने आगमन के बाद का प्रस्थान समय चुनें।",
     "bookingAs": "{{name}} ({{contact}}) के रूप में बुकिंग हो रही है।",
     "changeContact": "बदलें"
+  },
+  "siteLinks": {
+    "pageTitle": "साइट लिंक",
+    "pageSubtitle": "फ़ुटर में दिखाए जाने वाले सोशल और ऐप-स्टोर लिंक।",
+    "clearHint": "फ़ुटर में वह लिंक छिपाने के लिए फ़ील्ड खाली छोड़ें।",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "सहेजें",
+    "saving": "सहेजा जा रहा है...",
+    "savedSuccessfully": "सफलतापूर्वक सहेजा गया",
+    "saveError": "लिंक सहेजने में त्रुटि",
+    "loadErrorTitle": "साइट लिंक लोड नहीं हो सके",
+    "loadErrorMessage": "साइट लिंक लोड नहीं किए जा सके।"
   }
 }

@@ -38857,7 +38857,22 @@
     "evidenceTitle": "ثبوت",
     "messagesTitle": "پیغامات",
     "evidenceDeadline": "ثبوت کی آخری تاریخ:",
-    "expired": "میعاد ختم"
+    "expired": "میعاد ختم",
+    "appealsTab": "اپیلیں",
+    "appealsCount": "{{count}} زیر التوا اپیلیں",
+    "noAppeals": "کوئی زیر التوا اپیل نہیں ہے۔",
+    "appealBy": "{{name}} کی اپیل",
+    "appealDecidedBy": "فیصلہ بذریعہ {{name}}",
+    "appealOriginalResolution": "اصل فیصلہ: {{resolution}}",
+    "appealNotePh": "فیصلے کا نوٹ (اختیاری)",
+    "appealApprove": "اپیل منظور کریں",
+    "appealDeny": "اپیل مسترد کریں",
+    "appealIndependenceNote": "اپیل کا فیصلہ تنازع کا فیصلہ کرنے والے ایڈمن سے مختلف ایڈمن کرتا ہے۔",
+    "reopen": "دوبارہ کھولیں",
+    "reopenReasonPh": "یہ تنازع دوبارہ کیوں کھولیں؟ (کم از کم 10 حروف)",
+    "reopenReasonRequired": "دوبارہ کھولنے کی وجہ (کم از کم 10 حروف) ضروری ہے۔",
+    "reopenConfirm": "تنازع دوبارہ کھولیں",
+    "reopenMoneyNote": "دوبارہ کھولنے سے پہلے رقم کی واپسی کی حالت کی تصدیق ہوتی ہے اور کوئی رقم منتقل نہیں ہوتی۔ کوئی بھی واپسی پھر بھی نئے فیصلے سے گزرے گی۔"
   },
   "adminDisputeResolve": {
     "title": "تنازع حل کریں",
@@ -58835,5 +58850,22 @@
     "invalidWindow": "آمد کے بعد کا روانگی کا وقت منتخب کریں۔",
     "bookingAs": "{{name}} ({{contact}}) کے طور پر بکنگ۔",
     "changeContact": "تبدیل کریں"
+  },
+  "siteLinks": {
+    "pageTitle": "سائٹ لنکس",
+    "pageSubtitle": "فوٹر میں دکھائے جانے والے سوشل اور ایپ اسٹور لنکس۔",
+    "clearHint": "فوٹر میں وہ لنک چھپانے کے لیے فیلڈ خالی چھوڑ دیں۔",
+    "fieldFacebook": "Facebook URL",
+    "fieldInstagram": "Instagram URL",
+    "fieldLinkedin": "LinkedIn URL",
+    "fieldX": "X URL",
+    "fieldGooglePlay": "Google Play URL",
+    "fieldAppStore": "App Store URL",
+    "save": "محفوظ کریں",
+    "saving": "محفوظ ہو رہا ہے...",
+    "savedSuccessfully": "کامیابی سے محفوظ ہو گیا",
+    "saveError": "لنک محفوظ کرنے میں خرابی",
+    "loadErrorTitle": "سائٹ لنکس لوڈ نہیں ہو سکے",
+    "loadErrorMessage": "سائٹ لنکس لوڈ نہیں ہو سکے۔"
   }
 }
