@@ -40863,7 +40863,25 @@
       "type": "種類"
     },
     "title": "インシデント管理",
-    "updated": "更新{{time}}"
+    "updated": "更新{{time}}",
+    "confirmVerify": "検証を確認する",
+    "filterWindow": "期間",
+    "moneyAccountedFor": "お客様の資金は計上済みです",
+    "resolveHint": "クローズには、10文字以上のメモ、根本原因、資金が関係する場合は資金の計上確認、および第二者による検証が必要です。インシデントコマンダーは自身のインシデントをクローズできません。",
+    "rootCauseLabel": "根本原因",
+    "rootCausePlaceholder": "このインシデントの原因は何ですか？",
+    "summaryWindow": "期間内（{{hours}}時間）のインシデントと、未解決のすべてのインシデント",
+    "truncatedNote": "{{total}}件中 {{shown}}件のインシデントを表示しています（未解決 {{unresolvedTotal}}件中 {{unresolvedShown}}件）。残りは読み込まれていません。",
+    "unresolvedNote": "未解決のインシデントは、選択した期間より前に最後に確認された場合でも、常に表示されます。",
+    "verified": "インシデントを検証しました",
+    "verifiedBy": "{{id}}による",
+    "verify": "検証する",
+    "verifyFailed": "インシデントを検証できませんでした",
+    "verifyHint": "検証はインシデントコマンダーではなく、第二者が行います。根本原因を記録し、お客様の資金が関係する場合は資金の計上を確認してください。",
+    "verifying": "検証中…",
+    "window168h": "過去7日間",
+    "window24h": "過去24時間",
+    "window72h": "過去3日間"
   },
   "adminOpsActions": {
     "attempts": "{{count}} の試行",
@@ -58241,5 +58259,25 @@
     "schedule_conflict": "提示された時間は、カレンダー、1日の上限、または移動時間と競合しています。受諾する前に別の時間を取り決めてください。",
     "schedule_unknown": "カレンダーを確認するには、今後の開始時間と所要時間が必要です。",
     "title": "見積もりの前に"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "次へ",
+    "noEntries": "このステータスのロイヤルティ失敗はありません。",
+    "pagination": "全{{total}}件中 {{from}}〜{{to}}件を表示",
+    "previous": "前へ",
+    "statusAll": "すべて",
+    "statusFilterLabel": "ステータス",
+    "statusOpen": "未対応",
+    "statusParked": "保留中",
+    "statusResolved": "解決済み",
+    "subtitle": "再処理を待っている、または繰り返しの失敗後に保留された、失敗したフランチャイズロイヤルティの計上です。",
+    "thAmount": "金額",
+    "thAttempts": "試行回数",
+    "thCreatedAt": "作成日",
+    "thError": "エラー",
+    "thNextRetry": "次回の再試行",
+    "thParkedAt": "保留日時",
+    "thSource": "ソース",
+    "title": "フランチャイズロイヤルティの失敗"
   }
 }

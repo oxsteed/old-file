@@ -40864,7 +40864,25 @@
       "type": "Tipo"
     },
     "title": "Gestione degli incidenti",
-    "updated": "Aggiornato {{time}}"
+    "updated": "Aggiornato {{time}}",
+    "confirmVerify": "Conferma la verifica",
+    "filterWindow": "Intervallo di tempo",
+    "moneyAccountedFor": "Il denaro del cliente è contabilizzato",
+    "resolveHint": "La chiusura richiede una nota di almeno 10 caratteri, una causa principale, la contabilizzazione del denaro quando è coinvolto denaro e la verifica da parte di una seconda persona. Il responsabile dell’incidente non può chiudere il proprio incidente.",
+    "rootCauseLabel": "Causa principale",
+    "rootCausePlaceholder": "Cosa ha causato questo incidente?",
+    "summaryWindow": "Incidenti nell’intervallo ({{hours}}h) più tutti quelli non risolti",
+    "truncatedNote": "Visualizzazione di {{shown}} incidenti su {{total}} ({{unresolvedShown}} non risolti su {{unresolvedTotal}}). Gli altri non sono caricati.",
+    "unresolvedNote": "Gli incidenti non risolti vengono sempre mostrati, anche se sono stati rilevati l’ultima volta prima dell’intervallo selezionato.",
+    "verified": "Incidente verificato",
+    "verifiedBy": "Verificato da {{id}}",
+    "verify": "Verifica",
+    "verifyFailed": "Impossibile verificare l’incidente",
+    "verifyHint": "La verifica è svolta da una seconda persona, non dal responsabile dell’incidente. Registra la causa principale e conferma la contabilizzazione del denaro quando è coinvolto denaro del cliente.",
+    "verifying": "Verifica in corso...",
+    "window168h": "Ultimi 7 giorni",
+    "window24h": "Ultime 24 ore",
+    "window72h": "Ultimi 3 giorni"
   },
   "adminOpsActions": {
     "attempts": "{{count}} tentativi",
@@ -58242,5 +58260,25 @@
     "schedule_conflict": "L'orario indicato è in conflitto con il tuo calendario, il limite giornaliero o l'intervallo di viaggio. Concordate un altro orario prima di accettare.",
     "schedule_unknown": "Per controllare il tuo calendario servono un orario di inizio futuro e una durata.",
     "title": "Prima di inviare un preventivo"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "Successivo",
+    "noEntries": "Nessun errore di royalty in questo stato.",
+    "pagination": "Visualizzazione di {{from}}–{{to}} di {{total}} voci",
+    "previous": "Precedente",
+    "statusAll": "Tutti",
+    "statusFilterLabel": "Stato",
+    "statusOpen": "Aperti",
+    "statusParked": "In sospeso",
+    "statusResolved": "Risolti",
+    "subtitle": "Maturazioni di royalty del franchising non riuscite, in attesa di un nuovo tentativo o sospese dopo ripetuti fallimenti.",
+    "thAmount": "Importo",
+    "thAttempts": "Tentativi",
+    "thCreatedAt": "Creato",
+    "thError": "Errore",
+    "thNextRetry": "Prossimo tentativo",
+    "thParkedAt": "In sospeso dal",
+    "thSource": "Origine",
+    "title": "Errori royalty franchising"
   }
 }

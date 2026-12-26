@@ -40884,7 +40884,25 @@
       "type": "Jenis"
     },
     "title": "Manajemen Insiden",
-    "updated": "Diperbarui {{time}}"
+    "updated": "Diperbarui {{time}}",
+    "confirmVerify": "Konfirmasikan verifikasi",
+    "filterWindow": "Jendela waktu",
+    "moneyAccountedFor": "Uang pelanggan telah dipertanggungjawabkan",
+    "resolveHint": "Penutupan memerlukan catatan minimal 10 karakter, penyebab utama, pertanggungjawaban uang bila melibatkan uang, dan verifikasi oleh orang kedua. Komandan insiden tidak dapat menutup insidennya sendiri.",
+    "rootCauseLabel": "Penyebab utama",
+    "rootCausePlaceholder": "Apa yang menyebabkan insiden ini?",
+    "summaryWindow": "Insiden dalam jendela ({{hours}}j) ditambah semua yang belum terselesaikan",
+    "truncatedNote": "Menampilkan {{shown}} dari {{total}} insiden ({{unresolvedShown}} dari {{unresolvedTotal}} belum terselesaikan). Sisanya tidak dimuat.",
+    "unresolvedNote": "Insiden yang belum terselesaikan selalu ditampilkan, meskipun terakhir terlihat sebelum jendela yang dipilih.",
+    "verified": "Insiden terverifikasi",
+    "verifiedBy": "Diverifikasi oleh {{id}}",
+    "verify": "Verifikasi",
+    "verifyFailed": "Tidak dapat memverifikasi insiden",
+    "verifyHint": "Verifikasi dilakukan oleh orang kedua, bukan komandan insiden. Catat penyebab utama dan konfirmasikan pertanggungjawaban uang bila melibatkan uang pelanggan.",
+    "verifying": "Memverifikasi...",
+    "window168h": "7 hari terakhir",
+    "window24h": "24 jam terakhir",
+    "window72h": "3 hari terakhir"
   },
   "adminOpsActions": {
     "attempts": "{{count}} percobaan",
@@ -58267,5 +58285,25 @@
     "budgetUpTo": "Anggaran: hingga {{max}}.",
     "budgetUnknown": "Tidak ada kisaran anggaran yang tercantum untuk pekerjaan ini.",
     "distanceKm": "Sekitar {{km}} km jauhnya."
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "Berikutnya",
+    "noEntries": "Tidak ada kegagalan royalti dalam status ini.",
+    "pagination": "Menampilkan {{from}} hingga {{to}} dari {{total}} entri",
+    "previous": "Sebelumnya",
+    "statusAll": "Semua",
+    "statusFilterLabel": "Status",
+    "statusOpen": "Terbuka",
+    "statusParked": "Diparkir",
+    "statusResolved": "Terselesaikan",
+    "subtitle": "Akrual royalti waralaba yang gagal menunggu pemrosesan ulang, atau diparkir setelah kegagalan berulang.",
+    "thAmount": "Jumlah",
+    "thAttempts": "Percobaan",
+    "thCreatedAt": "Dibuat",
+    "thError": "Kesalahan",
+    "thNextRetry": "Percobaan ulang berikutnya",
+    "thParkedAt": "Diparkir pada",
+    "thSource": "Sumber",
+    "title": "Kegagalan Royalti Waralaba"
   }
 }

@@ -40864,7 +40864,25 @@
       "type": "类型"
     },
     "title": "事件管理",
-    "updated": "更新于 {{time}}"
+    "updated": "更新于 {{time}}",
+    "confirmVerify": "确认核实",
+    "filterWindow": "时间窗口",
+    "moneyAccountedFor": "客户资金已核对无误",
+    "resolveHint": "关闭事件需要至少 10 个字符的备注、根本原因；涉及资金时需完成资金核对，并由第二人核实。事件指挥官不能关闭自己负责的事件。",
+    "rootCauseLabel": "根本原因",
+    "rootCausePlaceholder": "是什么导致了这起事件？",
+    "summaryWindow": "所选窗口（{{hours}} 小时）内的事件，外加所有未解决事件",
+    "truncatedNote": "显示 {{shown}} 起，共 {{total}} 起事件（未解决：显示 {{unresolvedShown}} 起，共 {{unresolvedTotal}} 起）。其余事件未加载。",
+    "unresolvedNote": "未解决事件始终显示，即使它们最后一次出现是在所选窗口之前。",
+    "verified": "事件已核实",
+    "verifiedBy": "由 {{id}} 核实",
+    "verify": "核实",
+    "verifyFailed": "无法核实该事件",
+    "verifyHint": "核实由第二人完成，而非事件指挥官。请记录根本原因，并在涉及客户资金时确认资金核对情况。",
+    "verifying": "核实中...",
+    "window168h": "过去 7 天",
+    "window24h": "过去 24 小时",
+    "window72h": "过去 3 天"
   },
   "adminOpsActions": {
     "attempts": "{{count}} 尝试",
@@ -58242,5 +58260,25 @@
     "schedule_conflict": "所述时间与您的日历、每日上限或出行间隔冲突。接受前请协商其他时间。",
     "schedule_unknown": "需要未来的开始时间和时长才能检查您的日历。",
     "title": "报价前"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "next": "下一页",
+    "noEntries": "此状态下没有特许权使用费失败记录。",
+    "pagination": "显示第 {{from}}–{{to}} 条，共 {{total}} 条",
+    "previous": "上一页",
+    "statusAll": "全部",
+    "statusFilterLabel": "状态",
+    "statusOpen": "待处理",
+    "statusParked": "已搁置",
+    "statusResolved": "已解决",
+    "subtitle": "失败的特许经营特许权使用费计提，等待重新处理，或在多次失败后已被搁置。",
+    "thAmount": "金额",
+    "thAttempts": "尝试次数",
+    "thCreatedAt": "创建时间",
+    "thError": "错误",
+    "thNextRetry": "下次重试",
+    "thParkedAt": "搁置时间",
+    "thSource": "来源",
+    "title": "特许经营特许权使用费失败"
   }
 }

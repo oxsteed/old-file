@@ -40725,7 +40725,25 @@
       "type": "Aina"
     },
     "title": "Usimamizi wa Matukio",
-    "updated": "Ilisasishwa {{time}}"
+    "updated": "Ilisasishwa {{time}}",
+    "confirmVerify": "Thibitisha uthibitishaji",
+    "moneyAccountedFor": "Pesa za mteja zimehesabiwa",
+    "resolveHint": "Kufunga kunahitaji dokezo la angalau herufi 10, chanzo kikuu, uhasibu wa pesa pale pesa zinapohusika, na uthibitishaji kutoka kwa mtu wa pili. Kamanda wa tukio hawezi kufunga tukio lake mwenyewe.",
+    "rootCauseLabel": "Chanzo kikuu",
+    "rootCausePlaceholder": "Nini kilisababisha tukio hili?",
+    "verify": "Thibitisha",
+    "verified": "Tukio limethibitishwa",
+    "verifiedBy": "na {{id}}",
+    "verifyFailed": "Imeshindwa kuthibitisha tukio",
+    "verifyHint": "Uthibitishaji hufanywa na mtu wa pili, si kamanda wa tukio. Rekodi chanzo kikuu na uthibitishe uhasibu wa pesa pale pesa za mteja zinapohusika.",
+    "verifying": "Inathibitisha...",
+    "filterWindow": "Kipindi cha muda",
+    "summaryWindow": "Matukio katika kipindi ({{hours}}h) pamoja na yote ambayo hayajatatuliwa",
+    "unresolvedNote": "Matukio ambayo hayajatatuliwa huonyeshwa kila wakati, hata kama yalionekana mwisho kabla ya kipindi kilichochaguliwa.",
+    "truncatedNote": "Inaonyesha matukio {{shown}} kati ya {{total}} ({{unresolvedShown}} kati ya {{unresolvedTotal}} ambayo hayajatatuliwa). Mengine hayajapakiwa.",
+    "window24h": "Saa 24 zilizopita",
+    "window72h": "Siku 3 zilizopita",
+    "window168h": "Siku 7 zilizopita"
   },
   "adminOpsActions": {
     "attempts": "Majaribio {{count}}",
@@ -58241,5 +58259,25 @@
     "schedule_conflict": "Muda uliotajwa unakinzana na kalenda yako, kikomo cha kila siku, au pengo la safari. Kubaliana muda mwingine kabla ya kukubali.",
     "schedule_unknown": "Muda wa kuanza wa baadaye na muda unaotumika vinahitajika ili kukagua kalenda yako.",
     "title": "Kabla ya kutoa nukuu"
+  },
+  "adminFranchiseRoyaltyFailures": {
+    "title": "Royalti za Franchise Zilizoshindwa",
+    "subtitle": "Malimbikizo ya royalti ya franchise yaliyoshindwa yanayosubiri kuendeshwa tena, au yaliyositishwa baada ya kushindwa mara kwa mara.",
+    "statusFilterLabel": "Hali",
+    "statusOpen": "Wazi",
+    "statusParked": "Imesitishwa",
+    "statusResolved": "Imetatuliwa",
+    "statusAll": "Zote",
+    "thSource": "Chanzo",
+    "thAmount": "Kiasi",
+    "thAttempts": "Majaribio",
+    "thError": "Hitilafu",
+    "thNextRetry": "Jaribio lijalo",
+    "thParkedAt": "Ilipositishwa",
+    "thCreatedAt": "Imeundwa",
+    "noEntries": "Hakuna kushindwa kwa royalti katika hali hii.",
+    "pagination": "Inaonyesha {{from}} hadi {{to}} kati ya maingizo {{total}}",
+    "previous": "Iliyotangulia",
+    "next": "Inayofuata"
   }
 }
