@@ -56402,6 +56402,8 @@
       }
     },
     "raise": {
+      "fundingResumeUnavailable": "No hay más acciones de pago o comprobante disponibles aquí. Consulta tu panel para conocer la posición actual.",
+      "commitmentStatus": "Compromiso {{id}} · estado registrado: {{status}}",
       "status": {
         "pending_open_approval": "Pendiente de aprobación",
         "draft": "Borrador",

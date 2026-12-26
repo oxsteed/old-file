@@ -56402,6 +56402,8 @@
       }
     },
     "raise": {
+      "fundingResumeUnavailable": "Aucune autre action de paiement ou de justificatif n’est disponible ici. Consultez votre tableau de bord pour voir la position actuelle.",
+      "commitmentStatus": "Engagement {{id}} · statut enregistré : {{status}}",
       "status": {
         "pending_open_approval": "En attente d’approbation",
         "draft": "Brouillon",
