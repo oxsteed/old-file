@@ -8954,6 +8954,9 @@
     "cancelChanged": "El pedido cambió. Cierra y revisa una nueva estimación de cancelación.",
     "paidDraftChanged": "El pago del pedido anterior se completó. Recupera ese pedido o contacta con soporte; no vuelvas a pagar."
   },
+  "checkout": {
+    "currencyUnsupported": "El pago del marketplace actualmente solo admite USD. Vuelve a tu carrito y usa un carrito en USD que contenga únicamente artículos con precio en USD antes de iniciar el pago. Este carrito no puede iniciar un nuevo pago."
+  },
   "productExplore": {
     "addToShoppingCart": "Añadir al carrito",
     "allCurrencies": "Todas las monedas",
@@ -8975,6 +8978,7 @@
     "itemAddedUpdatedPrice": "Artículo añadido a {{price}}, el precio actualizado. Revisa tu carrito.",
     "loadMore": "Cargar más productos",
     "newCartUsdOnly": "Los carritos nuevos usan USD. Elige un carrito en borrador con la moneda del producto, si tienes uno.",
+    "nonUsdDraftOnly": "El pago en línea del marketplace actualmente solo admite USD. Puedes guardar estos artículos en un carrito borrador de la misma moneda, pero no puedes finalizar su compra en línea.",
     "noCategories": "No hay categorías disponibles.",
     "noRelatedProducts": "No hay productos coincidentes por ahora.",
     "noSelectedCart": "No hay carrito en borrador seleccionado",

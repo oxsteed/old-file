@@ -8954,6 +8954,9 @@
     "cancelChanged": "The order changed. Close and review a fresh cancellation estimate.",
     "paidDraftChanged": "Payment succeeded for the earlier checkout. Restore that order or contact support; do not pay again."
   },
+  "checkout": {
+    "currencyUnsupported": "Marketplace checkout currently supports USD only. Return to your cart and use a USD cart containing only USD-priced items before starting payment. This cart cannot start a new payment."
+  },
   "productExplore": {
     "addToShoppingCart": "Add to shopping cart",
     "allCurrencies": "All currencies",
@@ -8975,6 +8978,7 @@
     "itemAddedUpdatedPrice": "Item added at {{price}}, the latest price. Review your cart.",
     "loadMore": "Load more products",
     "newCartUsdOnly": "New carts use USD. Choose an existing draft cart in this product’s currency, if you have one.",
+    "nonUsdDraftOnly": "Online marketplace checkout currently supports USD only. You can save these items in a matching draft cart, but you cannot check out this cart online.",
     "noCategories": "No categories are available.",
     "noRelatedProducts": "No matching products to show yet.",
     "noSelectedCart": "No draft cart selected",

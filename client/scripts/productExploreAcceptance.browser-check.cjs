@@ -15,7 +15,7 @@ const uuid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const picture='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><rect width="120" height="80" fill="#f4d3a6"/><path d="M24 58l42-42 18 18-42 42z" fill="#a33d09"/></svg>');
 const products=[{id:uuid(11),name:'Fixture Drill',description:'Synthetic power drill',category:'tools',price_cents:1299,currency:'USD',is_available:true,avg_rating:'4.5',rating_count:2,product_image_url:picture,skills:[{id:1,name:'Woodworking'}]},{id:uuid(12),name:'Fixture JPY hammer',description:'Synthetic yen hammer',category:'hand-tools',price_cents:500,currency:'JPY',is_available:true},{id:uuid(13),name:'Fixture KWD measure',description:'Synthetic dinar measure',category:'measuring',price_cents:1234,currency:'KWD',is_available:true},{id:uuid(14),name:'Fixture unknown currency',description:'Synthetic unknown',category:'hardware',price_cents:20,currency:null,is_available:true},{id:uuid(15),name:'Fixture last result',description:'Synthetic next page',category:'tools',price_cents:100,currency:'USD',is_available:true}];
 const cart=(id,actor,name='Fixture cart')=>({id,helper_id:actor,name,status:'draft',is_template:false,currency:'USD',items:[]});
-window.fixtureProducts=products;window.fixtureUuid=uuid;window.fixtureCarts=[cart(uuid(90),uuid(2),'Other account private cart')];
+window.fixtureProducts=products;window.fixtureUuid=uuid;window.fixtureCarts=[cart(uuid(90),uuid(2),'Other account private cart')];if(localStorage.getItem('fixtureYenDraft')==='1')window.fixtureCarts.push({...cart(uuid(91),uuid(1),'Fixture yen draft'),currency:'JPY'});
 const actor=()=>window.fixtureUser?.id;
 const parse=url=>new URL(url,'http://fixture.invalid');
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -207,6 +207,19 @@ test('product explorer fails honestly, never submits an incompatible or stale ca
   const cart=page.getByRole('dialog',{name:'Add to shopping cart',exact:true});await cart.getByText('New carts use USD. Choose an existing draft cart in this product’s currency, if you have one.',{exact:true}).waitFor();
   assert.equal(await cart.getByRole('button',{name:'Create cart and add item',exact:true}).count(),0);assert.equal((await page.evaluate(()=>window.writes)).length,0);
   await page.keyboard.press('Escape');await cart.waitFor({state:'hidden'});
+  await page.evaluate(()=>localStorage.setItem('fixtureYenDraft','1'));
+  await page.reload();await page.getByRole('heading',{name:'Fixture JPY hammer',exact:true}).waitFor();
+  await page.locator('.pcard').filter({hasText:'Fixture JPY hammer'}).locator('.pcard-btn-cart').click();
+  await cart.getByText('Online marketplace checkout currently supports USD only. You can save these items in a matching draft cart, but you cannot check out this cart online.',{exact:true}).waitFor();
+  await cart.getByLabel('Choose a draft cart',{exact:true}).selectOption('00000000-0000-4000-8000-000000000091');
+  await cart.getByRole('button',{name:'Add to Cart',exact:true}).click();await cart.waitFor({state:'hidden'});
+  assert.equal((await page.evaluate(()=>window.writes)).length,1);assert.ok((await page.evaluate(()=>window.writes))[0].url.endsWith('/items'));
+  // A previously selected yen draft still requires the disclosure before adding another item.
+  await page.locator('.pcard').filter({hasText:'Fixture JPY hammer'}).locator('.pcard-btn-cart').click();
+  await cart.getByText(/Online marketplace checkout currently supports USD only/).waitFor();
+  assert.equal((await page.evaluate(()=>window.writes)).length,1);
+  await page.keyboard.press('Escape');await cart.waitFor({state:'hidden'});
+  await page.evaluate(()=>{window.writes=[];});
   await page.locator('.pcard').filter({hasText:'Fixture Drill'}).locator('.pcard-btn-cart').click();await cart.waitFor();
   await cart.getByLabel('Cart Name',{exact:true}).fill('Fixture old actor pending');
   await page.evaluate(()=>window.changedPrice=true);await cart.getByRole('button',{name:'Create cart and add item',exact:true}).click();
