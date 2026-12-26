@@ -1,4 +1,14 @@
 {
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Utiliser un code d’authentification",
+    "useBackup": "Utiliser un code de secours",
+    "passwordPrompt": "Connectez-vous avec le mot de passe de votre compte OxSteed associé.",
+    "identityPrompt": "Utilisez le nom interne et la clé de sécurité qui vous ont été attribués.",
+    "additionalVerification": "2FA si nécessaire",
+    "enterPassword": "Saisir le mot de passe",
+    "verifyIdentity": "Vérifier l’identité d’accès",
+    "steps": "Étapes de connexion"
+  },
   "logisticsFulfillment": {
     "freight": {
       "express": "Express",
@@ -23429,6 +23439,18 @@
     "proposedByOxsteed": "Proposé par OxSteed"
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Approbation du revendeur",
+      "reviewScope": "Les règles et routes sont informatives, pas des approbations. Les comptes de la file reflètent le périmètre des envois actuellement autorisé.",
+      "visibleQueue": "Envois visibles en cours d’examen",
+      "unknownRisk": "Routes à risque inconnu",
+      "adminScope": "Accès administratif en lecture à toute la plateforme",
+      "hidden": "Non visible",
+      "purchasable": "Achat autorisé",
+      "notPurchasable": "Achat non autorisé",
+      "previewCount": "{{shown}} enregistrements sur {{total}} affichés",
+      "viewAll": "Tout afficher"
+    },
     "fulfillment": {
       "viewAllocation": "Voir l’allocation",
       "activeReceipts": "Réceptions actives",
@@ -25771,6 +25793,11 @@
       "raised_note": "Échéance de financement manquée ; transmis au personnel pour résolution. La campagne n'a pas avancé."
     },
     "staff": {
+      "actionRecorded": "Action enregistrée.",
+      "loadedRecords": "{{count}} dossiers chargés",
+      "exceptions": "Exceptions à examiner",
+      "reconciliation": "Rapprochement des paiements",
+      "quoteHistory": "Versions du devis pour ce dossier",
       "title": "Opérations logistiques",
       "quoteEditor": "Préparer un devis",
       "subject": "Commande ou participation",

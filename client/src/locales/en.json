@@ -1,4 +1,14 @@
 {
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Use an authenticator code",
+    "useBackup": "Use a backup code",
+    "passwordPrompt": "Sign in using your linked OxSteed account password.",
+    "identityPrompt": "Use the internal name and security key issued to you.",
+    "additionalVerification": "2FA if required",
+    "enterPassword": "Enter password",
+    "verifyIdentity": "Verify access identity",
+    "steps": "Sign-in steps"
+  },
   "logisticsFulfillment": {
     "freight": {
       "express": "Express",
@@ -23429,6 +23439,18 @@
     "proposedByOxsteed": "Proposed by OxSteed"
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Reseller approval",
+      "reviewScope": "Rules and lane snapshots are informational, not approvals. Queue counts reflect the current authorized shipment scope.",
+      "visibleQueue": "Visible shipments in review states",
+      "unknownRisk": "Unknown risk lanes",
+      "adminScope": "Platform-wide administrative read access",
+      "hidden": "Not visible",
+      "purchasable": "Purchasable",
+      "notPurchasable": "Not purchasable",
+      "previewCount": "Showing {{shown}} of {{total}} records",
+      "viewAll": "View all"
+    },
     "fulfillment": {
       "viewAllocation": "View allocation",
       "activeReceipts": "Active receipts",
@@ -25771,6 +25793,11 @@
       "raised_note": "Funding deadline missed; raised for staff resolution. The campaign was not advanced."
     },
     "staff": {
+      "actionRecorded": "Action recorded.",
+      "loadedRecords": "{{count}} records loaded",
+      "exceptions": "Review exceptions",
+      "reconciliation": "Payment reconciliation",
+      "quoteHistory": "Quote versions for this record",
       "title": "Logistics operations",
       "quoteEditor": "Prepare a buyer quote",
       "subject": "Order or participation",

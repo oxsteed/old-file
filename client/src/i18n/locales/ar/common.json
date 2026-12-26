@@ -1,4 +1,14 @@
 {
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "استخدام رمز تطبيق المصادقة",
+    "useBackup": "استخدام رمز احتياطي",
+    "passwordPrompt": "سجّل الدخول بكلمة مرور حساب OxSteed المرتبط بك.",
+    "identityPrompt": "استخدم الاسم الداخلي ومفتاح الأمان المخصصين لك.",
+    "additionalVerification": "التحقق بخطوتين عند الحاجة",
+    "enterPassword": "إدخال كلمة المرور",
+    "verifyIdentity": "التحقق من هوية الوصول",
+    "steps": "خطوات تسجيل الدخول"
+  },
   "logisticsFulfillment": {
     "freight": {
       "express": "شحن سريع",
@@ -3432,6 +3442,18 @@
     }
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "موافقة الموزع",
+      "reviewScope": "القواعد والمسارات لأغراض المعلومات وليست موافقات. تعكس أعداد قائمة الانتظار نطاق الشحنات المصرح به حالياً.",
+      "visibleQueue": "شحنات مرئية في حالات المراجعة",
+      "unknownRisk": "مسارات ذات مخاطر غير معروفة",
+      "adminScope": "صلاحية قراءة إدارية على مستوى المنصة",
+      "hidden": "غير مرئي",
+      "purchasable": "متاح للشراء",
+      "notPurchasable": "غير متاح للشراء",
+      "previewCount": "عرض {{shown}} من أصل {{total}} سجل",
+      "viewAll": "عرض الكل"
+    },
     "fulfillment": {
       "viewAllocation": "عرض التخصيص",
       "activeReceipts": "الإيصالات النشطة",
@@ -5682,6 +5704,11 @@
       "raised_note": "تم تفويت موعد التمويل النهائي؛ أُحيل للموظفين للمعالجة. لم تتقدم الحملة."
     },
     "staff": {
+      "actionRecorded": "تم تسجيل الإجراء.",
+      "loadedRecords": "تم تحميل {{count}} سجل",
+      "exceptions": "الاستثناءات للمراجعة",
+      "reconciliation": "مطابقة المدفوعات",
+      "quoteHistory": "إصدارات عرض السعر لهذا السجل",
       "title": "عمليات الخدمات اللوجستية",
       "quoteEditor": "إعداد عرض سعر للمشتري",
       "subject": "طلب أو مشاركة",
