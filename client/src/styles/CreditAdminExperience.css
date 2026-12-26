@@ -32,17 +32,18 @@ html.dark .credit-admin-experience,html[data-theme=dark] .credit-admin-experienc
 .credit-admin-experience .ca-amount{font-variant-numeric:tabular-nums;font-weight:700;overflow-wrap:anywhere;color:var(--ca-ink)}
 .credit-admin-experience .ca-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-width:0}
 @media(max-width:680px){
- .credit-admin-experience .ca-table-mobile.ca-table-wrap{border:0;overflow:visible}
+ .credit-admin-experience .ca-table-mobile.ca-table-wrap{border:0;overflow:visible;width:100%;box-sizing:border-box}
  .credit-admin-experience .ca-table-mobile .ca-table,.credit-admin-experience .ca-table-mobile tbody{display:block;min-width:0;width:100%}
- .credit-admin-experience .ca-table-mobile thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
- .credit-admin-experience .ca-table-mobile tbody tr{display:grid;gap:.5rem;border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);background:var(--ca-surface);padding:.75rem;margin-block-end:.75rem}
+ .credit-admin-experience .ca-table-mobile thead{position:absolute;inset-block-start:0;inset-inline-start:0;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .credit-admin-experience .ca-table-mobile tbody tr{display:grid;grid-template-columns:minmax(0,1fr);min-width:0;max-width:100%;box-sizing:border-box;gap:.5rem;border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);background:var(--ca-surface);padding:.75rem;margin-block-end:.75rem}
  .credit-admin-experience .ca-table-mobile tbody td{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);gap:.5rem;padding:.2rem 0;border:0;min-width:0;overflow-wrap:anywhere}
  .credit-admin-experience .ca-table-mobile tbody td[data-label]::before{content:attr(data-label);color:var(--ca-muted);font-size:.76rem;font-weight:650;overflow-wrap:anywhere}
  .credit-admin-experience .ca-table-mobile tbody td.ca-row-actions{display:block}
 }
 .credit-admin-experience.ca-money-approvals>div:first-child{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.65rem;margin-block-end:1rem}
-.credit-admin-experience.ca-money-approvals .ca-table-mobile td[data-action-cell=true]{display:block}
-.credit-admin-experience.ca-money-approvals .ca-table-mobile td[data-action-cell=true] .ca-actions>*{flex:1 1 auto}
+.credit-admin-experience.ca-money-approvals>div:first-child>div{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.credit-admin-experience.ca-money-approvals .ca-table-mobile td[data-action-cell=true]{display:block;min-width:0;max-width:100%}
+.credit-admin-experience.ca-money-approvals .ca-table-mobile td[data-action-cell=true] .ca-actions>*{flex:1 1 auto;max-width:100%}
 .credit-admin-experience.ca-money-approvals .ca-table :is(.text-fg-white,.text-fg-gray,.text-fg-gray-strong){color:var(--ca-ink)}
 .credit-admin-experience.ca-money-approvals .ca-table .text-fg-gray-muted{color:var(--ca-muted)}
 .credit-admin-experience.ca-money-overview .ca-money-hero{background:var(--ca-surface);border-block-start:3px solid var(--ca-accent-fg)}
