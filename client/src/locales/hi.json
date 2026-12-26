@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "इस मोड के लिए सर्वोत्तम सेटअप",
-    "connectedFeatures": "कनेक्टेड OxSteed सुविधाएं"
+    "connectedFeatures": "कनेक्टेड OxSteed सुविधाएं",
+    "modes": {
+      "property_manager": {
+        "label": "प्रॉपर्टी मैनेजर मोड",
+        "primaryCta": "रखरखाव समस्या की रिपोर्ट करें"
+      },
+      "trades_diagnostic": {
+        "label": "ट्रेड्स डायग्नोस्टिक मोड",
+        "primaryCta": "डायग्नोस्टिक का अनुरोध करें"
+      },
+      "field_service": {
+        "label": "फ़ील्ड सर्विस मोड",
+        "primaryCta": "विज़िट का अनुरोध करें"
+      },
+      "appointment_business": {
+        "label": "अपॉइंटमेंट मोड",
+        "primaryCta": "अपॉइंटमेंट बुक करें"
+      },
+      "beauty_intake": {
+        "label": "ब्यूटी इंटेक मोड",
+        "primaryCta": "ब्यूटी इंटेक शुरू करें"
+      },
+      "continuity_intake": {
+        "label": "कंटिन्यूइटी इंटेक मोड",
+        "primaryCta": "गाइडेड इंटेक शुरू करें"
+      },
+      "event": {
+        "label": "इवेंट मोड",
+        "primaryCta": "अपना इवेंट प्लान करें"
+      },
+      "showroom": {
+        "label": "शोरूम मोड",
+        "primaryCta": "टेस्ट ड्राइव बुक करें"
+      },
+      "creative_intake": {
+        "label": "क्रिएटिव प्रोजेक्ट मोड",
+        "primaryCta": "क्रिएटिव डिस्कवरी शुरू करें"
+      },
+      "professional_intake": {
+        "label": "प्रोफ़ेशनल एंगेजमेंट मोड",
+        "primaryCta": "एंगेजमेंट इंटेक शुरू करें"
+      },
+      "portfolio_business": {
+        "label": "पोर्टफोलियो मोड",
+        "primaryCta": "परामर्श का अनुरोध करें"
+      },
+      "tool_rental": {
+        "label": "टूल रेंटल मोड",
+        "primaryCta": "किराए के टूल ब्राउज़ करें"
+      },
+      "service_business": {
+        "label": "सर्विस बिज़नेस मोड",
+        "primaryCta": "सर्विस बुक करें"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "लोकप्रिय",
@@ -41906,7 +41960,33 @@
     "thOwner": "मालिक",
     "thRate": "दर",
     "thStatus": "स्थिति",
-    "thTool": "टूल"
+    "thTool": "टूल",
+    "escalationTitle": "रेंटल एस्केलेशन",
+    "escalationSubtitle": "बुकिंग से खोले गए थ्रेड। जवाब और स्थिति परिवर्तन दोनों पक्षों को सूचित करते हैं।",
+    "escalationEmpty": "इस फ़िल्टर से कोई एस्केलेशन मेल नहीं खाता।",
+    "escalationFilterAll": "सभी",
+    "escalationFilterOpen": "खुला",
+    "escalationFilterInReview": "समीक्षा में",
+    "escalationFilterResolved": "हल किया गया",
+    "escalationReplyPlaceholder": "दोनों पक्षों को जवाब लिखें…",
+    "escalationResolutionPlaceholder": "जवाब लिखें, या वह समाधान नोट लिखें जो पक्ष स्वीकार करने या विवाद करने से पहले पढ़ेंगे…",
+    "escalationSend": "जवाब भेजें",
+    "escalationResolve": "हल किया गया के रूप में चिह्नित करें",
+    "escalationReopen": "फिर से खोलें",
+    "escalationMarkInReview": "समीक्षा में के रूप में चिह्नित करें",
+    "escalationSelectPrompt": "थ्रेड पढ़ने के लिए एक एस्केलेशन चुनें।",
+    "escalationLoadFailedTitle": "एस्केलेशन लोड करने में विफल",
+    "escalationLoadFailedMessage": "एस्केलेशन लोड नहीं हो सका।",
+    "safetyDocsTitle": "सुरक्षा दस्तावेज़",
+    "safetyDocsSubtitle": "किसी लिस्टिंग के लिए मालिक द्वारा अपलोड किए गए दस्तावेज़। किरायेदार इन्हें सार्वजनिक लिस्टिंग पर देखते हैं।",
+    "safetyDocsButton": "सुरक्षा दस्तावेज़ ({{count}})",
+    "safetyDocsSelectPrompt": "इसके सुरक्षा दस्तावेज़ देखने के लिए एक लिस्टिंग चुनें।",
+    "safetyDocsEmpty": "इस लिस्टिंग के लिए कोई सुरक्षा दस्तावेज़ नहीं है।",
+    "safetyDocsLoadFailedTitle": "सुरक्षा दस्तावेज़ लोड करने में विफल",
+    "safetyDocsLoadFailedMessage": "सुरक्षा दस्तावेज़ लोड नहीं हो सके।",
+    "safetyDocsOpen": "खोलें",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "छवि"
   },
   "adminLogin": {
     "tooManyAttempts": "बहुत अधिक असफल प्रयास। {{mins}} मिनट में पुनः प्रयास करें।",

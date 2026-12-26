@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "このモードに最適な設定",
-    "connectedFeatures": "連携中のOxSteed機能"
+    "connectedFeatures": "連携中のOxSteed機能",
+    "modes": {
+      "appointment_business": {
+        "label": "予約モード",
+        "primaryCta": "予約する"
+      },
+      "beauty_intake": {
+        "label": "美容受付モード",
+        "primaryCta": "美容受付を開始"
+      },
+      "continuity_intake": {
+        "label": "継続受付モード",
+        "primaryCta": "ガイド付き受付を開始"
+      },
+      "creative_intake": {
+        "label": "クリエイティブプロジェクトモード",
+        "primaryCta": "クリエイティブディスカバリーを開始"
+      },
+      "event": {
+        "label": "イベントモード",
+        "primaryCta": "イベントを計画"
+      },
+      "field_service": {
+        "label": "フィールドサービスモード",
+        "primaryCta": "訪問を依頼"
+      },
+      "portfolio_business": {
+        "label": "ポートフォリオモード",
+        "primaryCta": "相談を依頼"
+      },
+      "professional_intake": {
+        "label": "プロフェッショナルエンゲージメントモード",
+        "primaryCta": "エンゲージメント受付を開始"
+      },
+      "property_manager": {
+        "label": "物件管理モード",
+        "primaryCta": "メンテナンスの問題を報告"
+      },
+      "service_business": {
+        "label": "サービスビジネスモード",
+        "primaryCta": "サービスを予約"
+      },
+      "showroom": {
+        "label": "ショールームモード",
+        "primaryCta": "試乗を予約"
+      },
+      "tool_rental": {
+        "label": "工具レンタルモード",
+        "primaryCta": "レンタルできる工具を探す"
+      },
+      "trades_diagnostic": {
+        "label": "職人診断モード",
+        "primaryCta": "診断を依頼"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "人気",
@@ -41905,7 +41959,33 @@
     "thOwner": "オーナー",
     "thRate": "料金",
     "thStatus": "ステータス",
-    "thTool": "工具"
+    "thTool": "工具",
+    "escalationEmpty": "このフィルターに一致するエスカレーションはありません。",
+    "escalationFilterAll": "すべて",
+    "escalationFilterInReview": "レビュー中",
+    "escalationFilterOpen": "未対応",
+    "escalationFilterResolved": "解決済み",
+    "escalationLoadFailedMessage": "エスカレーションを読み込めませんでした。",
+    "escalationLoadFailedTitle": "エスカレーションの読み込みに失敗しました",
+    "escalationMarkInReview": "レビュー中にする",
+    "escalationReopen": "再開する",
+    "escalationReplyPlaceholder": "両当事者への返信を入力…",
+    "escalationResolutionPlaceholder": "返信、または当事者が承認や異議申し立ての前に読む解決メモを入力…",
+    "escalationResolve": "解決済みにする",
+    "escalationSelectPrompt": "スレッドを読むエスカレーションを選択してください。",
+    "escalationSend": "返信を送信",
+    "escalationSubtitle": "予約から作成されたスレッドです。返信やステータスの変更は関係者に通知されます。",
+    "escalationTitle": "レンタルエスカレーション",
+    "safetyDocsButton": "安全書類 ({{count}})",
+    "safetyDocsEmpty": "このリスティングには安全書類がありません。",
+    "safetyDocsLoadFailedMessage": "安全書類を読み込めませんでした。",
+    "safetyDocsLoadFailedTitle": "安全書類の読み込みに失敗しました",
+    "safetyDocsOpen": "開く",
+    "safetyDocsSelectPrompt": "安全書類を表示するリスティングを選択してください。",
+    "safetyDocsSubtitle": "オーナーがリスティング用にアップロードした書類です。レンタルする方は公開リスティングでこれらを確認できます。",
+    "safetyDocsTitle": "安全書類",
+    "safetyDocsTypeImage": "画像",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "試行回数が多すぎます。{{mins}}分後にもう一度お試しください。",

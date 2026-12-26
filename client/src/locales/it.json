@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Migliore configurazione per questa modalità",
-    "connectedFeatures": "Funzionalità OxSteed connesse"
+    "connectedFeatures": "Funzionalità OxSteed connesse",
+    "modes": {
+      "property_manager": {
+        "label": "Modalità gestore immobiliare",
+        "primaryCta": "Segnala un problema di manutenzione"
+      },
+      "trades_diagnostic": {
+        "label": "Modalità diagnostica artigiani",
+        "primaryCta": "Richiedi una diagnosi"
+      },
+      "field_service": {
+        "label": "Modalità assistenza sul campo",
+        "primaryCta": "Richiedi un intervento"
+      },
+      "appointment_business": {
+        "label": "Modalità appuntamenti",
+        "primaryCta": "Prenota un appuntamento"
+      },
+      "beauty_intake": {
+        "label": "Modalità accoglienza bellezza",
+        "primaryCta": "Avvia l'accoglienza bellezza"
+      },
+      "continuity_intake": {
+        "label": "Modalità accoglienza di continuità",
+        "primaryCta": "Avvia l'accoglienza guidata"
+      },
+      "event": {
+        "label": "Modalità evento",
+        "primaryCta": "Pianifica il tuo evento"
+      },
+      "showroom": {
+        "label": "Modalità showroom",
+        "primaryCta": "Prenota un test drive"
+      },
+      "creative_intake": {
+        "label": "Modalità progetto creativo",
+        "primaryCta": "Avvia l'esplorazione creativa"
+      },
+      "professional_intake": {
+        "label": "Modalità incarico professionale",
+        "primaryCta": "Avvia l'accoglienza dell'incarico"
+      },
+      "portfolio_business": {
+        "label": "Modalità portfolio",
+        "primaryCta": "Richiedi una consulenza"
+      },
+      "tool_rental": {
+        "label": "Modalità noleggio attrezzi",
+        "primaryCta": "Sfoglia gli attrezzi noleggiabili"
+      },
+      "service_business": {
+        "label": "Modalità azienda di servizi",
+        "primaryCta": "Prenota il servizio"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Popolari",
@@ -41906,7 +41960,33 @@
     "thOwner": "PROPRIETARIO",
     "thRate": "TARIFFA",
     "thStatus": "STATO",
-    "thTool": "ATTREZZO"
+    "thTool": "ATTREZZO",
+    "escalationTitle": "Escalation dei noleggi",
+    "escalationSubtitle": "Conversazioni aperte dalle prenotazioni. Le risposte e le modifiche di stato avvisano le parti.",
+    "escalationEmpty": "Nessuna escalation corrisponde a questo filtro.",
+    "escalationFilterAll": "Tutte",
+    "escalationFilterOpen": "Aperte",
+    "escalationFilterInReview": "In revisione",
+    "escalationFilterResolved": "Risolte",
+    "escalationReplyPlaceholder": "Scrivi una risposta a entrambe le parti…",
+    "escalationResolutionPlaceholder": "Scrivi una risposta, oppure la nota di risoluzione che le parti leggeranno prima di accettare o contestare…",
+    "escalationSend": "Invia risposta",
+    "escalationResolve": "Segna come risolta",
+    "escalationReopen": "Riapri",
+    "escalationMarkInReview": "Segna in revisione",
+    "escalationSelectPrompt": "Seleziona un'escalation per leggere la conversazione.",
+    "escalationLoadFailedTitle": "Impossibile caricare le escalation",
+    "escalationLoadFailedMessage": "Impossibile caricare l'escalation.",
+    "safetyDocsTitle": "Documenti di sicurezza",
+    "safetyDocsSubtitle": "Documenti caricati dal proprietario per un annuncio. I noleggiatori li vedono sull'annuncio pubblico.",
+    "safetyDocsButton": "Documenti di sicurezza ({{count}})",
+    "safetyDocsSelectPrompt": "Seleziona un annuncio per visualizzare i suoi documenti di sicurezza.",
+    "safetyDocsEmpty": "Nessun documento di sicurezza per questo annuncio.",
+    "safetyDocsLoadFailedTitle": "Impossibile caricare i documenti di sicurezza",
+    "safetyDocsLoadFailedMessage": "Impossibile caricare i documenti di sicurezza.",
+    "safetyDocsOpen": "Apri",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "Immagine"
   },
   "adminLogin": {
     "tooManyAttempts": "Troppi tentativi falliti. Riprova tra {{mins}} minuti.",

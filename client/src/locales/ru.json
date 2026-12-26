@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Лучшая настройка для этого режима",
-    "connectedFeatures": "Связанные функции OxSteed"
+    "connectedFeatures": "Связанные функции OxSteed",
+    "modes": {
+      "property_manager": {
+        "label": "Режим управляющего недвижимостью",
+        "primaryCta": "Сообщить о проблеме обслуживания"
+      },
+      "trades_diagnostic": {
+        "label": "Режим диагностики для мастеров",
+        "primaryCta": "Запросить диагностику"
+      },
+      "field_service": {
+        "label": "Режим выездного обслуживания",
+        "primaryCta": "Запросить выезд"
+      },
+      "appointment_business": {
+        "label": "Режим записи на приём",
+        "primaryCta": "Записаться на приём"
+      },
+      "beauty_intake": {
+        "label": "Режим приёма заявок (красота)",
+        "primaryCta": "Начать приём заявки"
+      },
+      "continuity_intake": {
+        "label": "Режим непрерывного приёма заявок",
+        "primaryCta": "Начать приём заявки с подсказками"
+      },
+      "event": {
+        "label": "Режим мероприятий",
+        "primaryCta": "Спланировать мероприятие"
+      },
+      "showroom": {
+        "label": "Режим шоурума",
+        "primaryCta": "Записаться на тест-драйв"
+      },
+      "creative_intake": {
+        "label": "Режим творческого проекта",
+        "primaryCta": "Начать исследование проекта"
+      },
+      "professional_intake": {
+        "label": "Режим профессионального сотрудничества",
+        "primaryCta": "Начать приём заявки на сотрудничество"
+      },
+      "portfolio_business": {
+        "label": "Режим портфолио",
+        "primaryCta": "Запросить консультацию"
+      },
+      "tool_rental": {
+        "label": "Режим аренды инструментов",
+        "primaryCta": "Смотреть инструменты для аренды"
+      },
+      "service_business": {
+        "label": "Режим бизнеса услуг",
+        "primaryCta": "Забронировать услугу"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Популярное",
@@ -41925,7 +41979,33 @@
     "thOwner": "ВЛАДЕЛЕЦ",
     "thRate": "СТАВКА",
     "thStatus": "СТАТУС",
-    "thTool": "ИНСТРУМЕНТ"
+    "thTool": "ИНСТРУМЕНТ",
+    "escalationTitle": "Эскалации по аренде",
+    "escalationSubtitle": "Ветки, открытые из бронирований. Ответы и изменения статуса уведомляют стороны.",
+    "escalationEmpty": "Нет эскалаций, соответствующих этому фильтру.",
+    "escalationFilterAll": "Все",
+    "escalationFilterOpen": "Открытые",
+    "escalationFilterInReview": "На рассмотрении",
+    "escalationFilterResolved": "Решённые",
+    "escalationReplyPlaceholder": "Напишите ответ обеим сторонам…",
+    "escalationResolutionPlaceholder": "Напишите ответ или заметку о решении, которую стороны прочитают, прежде чем принять или оспорить…",
+    "escalationSend": "Отправить ответ",
+    "escalationResolve": "Отметить как решённую",
+    "escalationReopen": "Открыть заново",
+    "escalationMarkInReview": "Перевести на рассмотрение",
+    "escalationSelectPrompt": "Выберите эскалацию, чтобы прочитать ветку.",
+    "escalationLoadFailedTitle": "Не удалось загрузить эскалации",
+    "escalationLoadFailedMessage": "Не удалось загрузить эскалацию.",
+    "safetyDocsTitle": "Документы по безопасности",
+    "safetyDocsSubtitle": "Документы, загруженные владельцем для объявления. Арендаторы видят их в публичном объявлении.",
+    "safetyDocsButton": "Документы по безопасности ({{count}})",
+    "safetyDocsSelectPrompt": "Выберите объявление, чтобы посмотреть его документы по безопасности.",
+    "safetyDocsEmpty": "Для этого объявления нет документов по безопасности.",
+    "safetyDocsLoadFailedTitle": "Не удалось загрузить документы по безопасности",
+    "safetyDocsLoadFailedMessage": "Не удалось загрузить документы по безопасности.",
+    "safetyDocsOpen": "Открыть",
+    "safetyDocsTypePdf": "PDF",
+    "safetyDocsTypeImage": "Изображение"
   },
   "adminLogin": {
     "tooManyAttempts": "Слишком много неудачных попыток. Попробуйте снова через {{mins}} мин.",

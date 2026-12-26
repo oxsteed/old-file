@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "এই মোডের জন্য সেরা সেটআপ",
-    "connectedFeatures": "সংযুক্ত OxSteed ফিচার"
+    "connectedFeatures": "সংযুক্ত OxSteed ফিচার",
+    "modes": {
+      "appointment_business": {
+        "label": "অ্যাপয়েন্টমেন্ট মোড",
+        "primaryCta": "অ্যাপয়েন্টমেন্ট বুক করুন"
+      },
+      "beauty_intake": {
+        "label": "বিউটি ইনটেক মোড",
+        "primaryCta": "বিউটি ইনটেক শুরু করুন"
+      },
+      "continuity_intake": {
+        "label": "কন্টিনিউইটি ইনটেক মোড",
+        "primaryCta": "গাইডেড ইনটেক শুরু করুন"
+      },
+      "creative_intake": {
+        "label": "ক্রিয়েটিভ প্রজেক্ট মোড",
+        "primaryCta": "ক্রিয়েটিভ ডিসকভারি শুরু করুন"
+      },
+      "event": {
+        "label": "ইভেন্ট মোড",
+        "primaryCta": "আপনার ইভেন্ট পরিকল্পনা করুন"
+      },
+      "field_service": {
+        "label": "ফিল্ড সার্ভিস মোড",
+        "primaryCta": "ভিজিটের অনুরোধ করুন"
+      },
+      "portfolio_business": {
+        "label": "পোর্টফোলিও মোড",
+        "primaryCta": "পরামর্শের অনুরোধ করুন"
+      },
+      "professional_intake": {
+        "label": "পেশাদার এনগেজমেন্ট মোড",
+        "primaryCta": "এনগেজমেন্ট ইনটেক শুরু করুন"
+      },
+      "property_manager": {
+        "label": "সম্পত্তি ব্যবস্থাপক মোড",
+        "primaryCta": "রক্ষণাবেক্ষণের সমস্যা জানান"
+      },
+      "service_business": {
+        "label": "সার্ভিস ব্যবসা মোড",
+        "primaryCta": "সার্ভিস বুক করুন"
+      },
+      "showroom": {
+        "label": "শোরুম মোড",
+        "primaryCta": "টেস্ট ড্রাইভ বুক করুন"
+      },
+      "tool_rental": {
+        "label": "টুল ভাড়া মোড",
+        "primaryCta": "ভাড়াযোগ্য টুল ব্রাউজ করুন"
+      },
+      "trades_diagnostic": {
+        "label": "ট্রেডস ডায়াগনস্টিক মোড",
+        "primaryCta": "ডায়াগনস্টিকের অনুরোধ করুন"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "জনপ্রিয়",
@@ -41926,7 +41980,33 @@
     "thOwner": "মালিক",
     "thRate": "হার",
     "thStatus": "অবস্থা",
-    "thTool": "টুল"
+    "thTool": "টুল",
+    "escalationEmpty": "এই ফিল্টারের সাথে কোনো এসকেলেশন মেলে না।",
+    "escalationFilterAll": "সব",
+    "escalationFilterInReview": "পর্যালোচনাধীন",
+    "escalationFilterOpen": "খোলা",
+    "escalationFilterResolved": "সমাধান হয়েছে",
+    "escalationLoadFailedMessage": "এসকেলেশনটি লোড করা যায়নি।",
+    "escalationLoadFailedTitle": "এসকেলেশন লোড করতে ব্যর্থ",
+    "escalationMarkInReview": "পর্যালোচনাধীন হিসেবে চিহ্নিত করুন",
+    "escalationReopen": "আবার খুলুন",
+    "escalationReplyPlaceholder": "উভয় পক্ষকে একটি উত্তর লিখুন…",
+    "escalationResolutionPlaceholder": "একটি উত্তর লিখুন, অথবা সমাধানের নোট যা পক্ষরা গ্রহণ বা বিরোধ করার আগে পড়বে…",
+    "escalationResolve": "সমাধান হয়েছে হিসেবে চিহ্নিত করুন",
+    "escalationSelectPrompt": "থ্রেড পড়তে একটি এসকেলেশন নির্বাচন করুন।",
+    "escalationSend": "উত্তর পাঠান",
+    "escalationSubtitle": "বুকিং থেকে খোলা থ্রেড। উত্তর ও স্ট্যাটাস পরিবর্তন পক্ষদের জানিয়ে দেয়।",
+    "escalationTitle": "ভাড়ার এসকেলেশন",
+    "safetyDocsButton": "নিরাপত্তা নথি ({{count}})",
+    "safetyDocsEmpty": "এই তালিকার জন্য কোনো নিরাপত্তা নথি নেই।",
+    "safetyDocsLoadFailedMessage": "নিরাপত্তা নথিগুলো লোড করা যায়নি।",
+    "safetyDocsLoadFailedTitle": "নিরাপত্তা নথি লোড করতে ব্যর্থ",
+    "safetyDocsOpen": "খুলুন",
+    "safetyDocsSelectPrompt": "নিরাপত্তা নথি দেখতে একটি তালিকা নির্বাচন করুন।",
+    "safetyDocsSubtitle": "একটি তালিকার জন্য মালিকের আপলোড করা নথি। ভাড়াটেরা এগুলো সর্বজনীন তালিকায় দেখতে পায়।",
+    "safetyDocsTitle": "নিরাপত্তা নথি",
+    "safetyDocsTypeImage": "ছবি",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "অনেক ব্যর্থ প্রচেষ্টা। {{mins}} মিনিটে আবার চেষ্টা করুন।",

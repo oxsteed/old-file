@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "การตั้งค่าที่ดีที่สุดสำหรับโหมดนี้",
-    "connectedFeatures": "คุณสมบัติ OxSteed ที่เชื่อมต่อ"
+    "connectedFeatures": "คุณสมบัติ OxSteed ที่เชื่อมต่อ",
+    "modes": {
+      "appointment_business": {
+        "label": "โหมดการนัดหมาย",
+        "primaryCta": "จองนัดหมาย"
+      },
+      "beauty_intake": {
+        "label": "โหมดรับข้อมูลความงาม",
+        "primaryCta": "เริ่มแบบฟอร์มความงาม"
+      },
+      "continuity_intake": {
+        "label": "โหมดรับข้อมูลต่อเนื่อง",
+        "primaryCta": "เริ่มแบบฟอร์มพร้อมคำแนะนำ"
+      },
+      "creative_intake": {
+        "label": "โหมดโปรเจกต์สร้างสรรค์",
+        "primaryCta": "เริ่มสำรวจงานสร้างสรรค์"
+      },
+      "event": {
+        "label": "โหมดกิจกรรม",
+        "primaryCta": "วางแผนกิจกรรมของคุณ"
+      },
+      "field_service": {
+        "label": "โหมดบริการภาคสนาม",
+        "primaryCta": "ขอนัดเข้าพื้นที่"
+      },
+      "portfolio_business": {
+        "label": "โหมดพอร์ตโฟลิโอ",
+        "primaryCta": "ขอคำปรึกษา"
+      },
+      "professional_intake": {
+        "label": "โหมดการว่าจ้างมืออาชีพ",
+        "primaryCta": "เริ่มแบบฟอร์มการว่าจ้าง"
+      },
+      "property_manager": {
+        "label": "โหมดผู้จัดการทรัพย์สิน",
+        "primaryCta": "แจ้งปัญหาการบำรุงรักษา"
+      },
+      "service_business": {
+        "label": "โหมดธุรกิจบริการ",
+        "primaryCta": "จองบริการ"
+      },
+      "showroom": {
+        "label": "โหมดโชว์รูม",
+        "primaryCta": "จองทดลองขับ"
+      },
+      "tool_rental": {
+        "label": "โหมดเช่าเครื่องมือ",
+        "primaryCta": "เรียกดูเครื่องมือให้เช่า"
+      },
+      "trades_diagnostic": {
+        "label": "โหมดวินิจฉัยงานช่าง",
+        "primaryCta": "ขอการวินิจฉัย"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "ยอดนิยม",
@@ -41926,7 +41980,33 @@
     "thOwner": "เจ้าของ",
     "thRate": "อัตรา",
     "thStatus": "สถานะ",
-    "thTool": "เครื่องมือ"
+    "thTool": "เครื่องมือ",
+    "escalationEmpty": "ไม่มีเรื่องยกระดับที่ตรงกับตัวกรองนี้",
+    "escalationFilterAll": "ทั้งหมด",
+    "escalationFilterInReview": "อยู่ระหว่างตรวจสอบ",
+    "escalationFilterOpen": "เปิดอยู่",
+    "escalationFilterResolved": "แก้ไขแล้ว",
+    "escalationLoadFailedMessage": "ไม่สามารถโหลดเรื่องยกระดับได้",
+    "escalationLoadFailedTitle": "โหลดเรื่องยกระดับไม่สำเร็จ",
+    "escalationMarkInReview": "ทำเครื่องหมายว่าอยู่ระหว่างตรวจสอบ",
+    "escalationReopen": "เปิดอีกครั้ง",
+    "escalationReplyPlaceholder": "เขียนคำตอบถึงทั้งสองฝ่าย…",
+    "escalationResolutionPlaceholder": "เขียนคำตอบ หรือบันทึกการแก้ไขที่คู่กรณีจะอ่านก่อนยอมรับหรือโต้แย้ง…",
+    "escalationResolve": "ทำเครื่องหมายว่าแก้ไขแล้ว",
+    "escalationSelectPrompt": "เลือกเรื่องยกระดับเพื่ออ่านกระทู้",
+    "escalationSend": "ส่งคำตอบ",
+    "escalationSubtitle": "กระทู้ที่เปิดจากการจอง การตอบกลับและการเปลี่ยนสถานะจะแจ้งให้คู่กรณีทราบ",
+    "escalationTitle": "การยกระดับเรื่องการเช่า",
+    "safetyDocsButton": "เอกสารความปลอดภัย ({{count}})",
+    "safetyDocsEmpty": "ไม่มีเอกสารความปลอดภัยสำหรับประกาศนี้",
+    "safetyDocsLoadFailedMessage": "ไม่สามารถโหลดเอกสารความปลอดภัยได้",
+    "safetyDocsLoadFailedTitle": "โหลดเอกสารความปลอดภัยไม่สำเร็จ",
+    "safetyDocsOpen": "เปิด",
+    "safetyDocsSelectPrompt": "เลือกประกาศเพื่อดูเอกสารความปลอดภัย",
+    "safetyDocsSubtitle": "เอกสารที่เจ้าของอัปโหลดสำหรับประกาศ ผู้เช่าจะเห็นเอกสารเหล่านี้ในประกาศสาธารณะ",
+    "safetyDocsTitle": "เอกสารความปลอดภัย",
+    "safetyDocsTypeImage": "รูปภาพ",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "พยายามล้มเหลวมากเกินไป ลองอีกครั้งใน {{mins}} นาที",

@@ -14708,7 +14708,61 @@
   },
   "templateBehavior": {
     "bestSetup": "Bu mod için en iyi kurulum",
-    "connectedFeatures": "Bağlı OxSteed özellikleri"
+    "connectedFeatures": "Bağlı OxSteed özellikleri",
+    "modes": {
+      "appointment_business": {
+        "label": "Randevu modu",
+        "primaryCta": "Randevu al"
+      },
+      "beauty_intake": {
+        "label": "Güzellik başvuru modu",
+        "primaryCta": "Güzellik başvurusunu başlat"
+      },
+      "continuity_intake": {
+        "label": "Süreklilik başvuru modu",
+        "primaryCta": "Rehberli başvuruyu başlat"
+      },
+      "creative_intake": {
+        "label": "Yaratıcı proje modu",
+        "primaryCta": "Yaratıcı keşfi başlat"
+      },
+      "event": {
+        "label": "Etkinlik modu",
+        "primaryCta": "Etkinliğinizi planlayın"
+      },
+      "field_service": {
+        "label": "Saha hizmeti modu",
+        "primaryCta": "Ziyaret talep et"
+      },
+      "portfolio_business": {
+        "label": "Portföy modu",
+        "primaryCta": "Danışmanlık talep et"
+      },
+      "professional_intake": {
+        "label": "Profesyonel iş birliği modu",
+        "primaryCta": "İş birliği başvurusunu başlat"
+      },
+      "property_manager": {
+        "label": "Gayrimenkul yöneticisi modu",
+        "primaryCta": "Bakım sorunu bildir"
+      },
+      "service_business": {
+        "label": "Hizmet işletmesi modu",
+        "primaryCta": "Hizmet rezervasyonu yap"
+      },
+      "showroom": {
+        "label": "Showroom modu",
+        "primaryCta": "Test sürüşü randevusu al"
+      },
+      "tool_rental": {
+        "label": "Alet kiralama modu",
+        "primaryCta": "Kiralanabilir aletlere göz at"
+      },
+      "trades_diagnostic": {
+        "label": "Teknik arıza tespit modu",
+        "primaryCta": "Arıza tespiti talep et"
+      }
+    }
   },
   "profileTemplates": {
     "popular": "Popüler",
@@ -41926,7 +41980,33 @@
     "thOwner": "SAHİP",
     "thRate": "ÜCRET",
     "thStatus": "DURUM",
-    "thTool": "ALET"
+    "thTool": "ALET",
+    "escalationEmpty": "Bu filtreyle eşleşen yükseltme yok.",
+    "escalationFilterAll": "Tümü",
+    "escalationFilterInReview": "İncelemede",
+    "escalationFilterOpen": "Açık",
+    "escalationFilterResolved": "Çözüldü",
+    "escalationLoadFailedMessage": "Yükseltme yüklenemedi.",
+    "escalationLoadFailedTitle": "Yükseltmeler yüklenemedi",
+    "escalationMarkInReview": "İncelemede olarak işaretle",
+    "escalationReopen": "Yeniden aç",
+    "escalationReplyPlaceholder": "Her iki tarafa da bir yanıt yazın…",
+    "escalationResolutionPlaceholder": "Bir yanıt yazın ya da tarafların kabul etmeden veya itiraz etmeden önce okuyacağı çözüm notunu yazın…",
+    "escalationResolve": "Çözüldü olarak işaretle",
+    "escalationSelectPrompt": "Konuşmayı okumak için bir yükseltme seçin.",
+    "escalationSend": "Yanıtı gönder",
+    "escalationSubtitle": "Rezervasyonlardan açılan konuşmalar. Yanıtlar ve durum değişiklikleri taraflara bildirilir.",
+    "escalationTitle": "Kiralama yükseltmeleri",
+    "safetyDocsButton": "Güvenlik belgeleri ({{count}})",
+    "safetyDocsEmpty": "Bu ilan için güvenlik belgesi yok.",
+    "safetyDocsLoadFailedMessage": "Güvenlik belgeleri yüklenemedi.",
+    "safetyDocsLoadFailedTitle": "Güvenlik belgeleri yüklenemedi",
+    "safetyDocsOpen": "Aç",
+    "safetyDocsSelectPrompt": "Güvenlik belgelerini görüntülemek için bir ilan seçin.",
+    "safetyDocsSubtitle": "Sahibin bir ilan için yüklediği belgeler. Kiracılar bunları herkese açık ilanda görür.",
+    "safetyDocsTitle": "Güvenlik belgeleri",
+    "safetyDocsTypeImage": "Görsel",
+    "safetyDocsTypePdf": "PDF"
   },
   "adminLogin": {
     "tooManyAttempts": "Çok fazla başarısız deneme. {{mins}} dakika sonra tekrar deneyin.",
