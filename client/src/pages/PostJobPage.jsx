@@ -1472,7 +1472,7 @@ function PostJobWizard() {
     navigate(`/post-job?${next.toString()}`, { state: quickSeedText ? { quickSeed: quickSeedText } : undefined });
   };
 
-  if (uncertainPublish && !pendingPublish.current && (showChoice || quickMode)) return <PageShell><div className="ox-post-job-experience ox-account-container"><div role="alert" className="ox-account-state">{t('postJob.publishUncertain')} <Link to="/my-jobs" className="ox-account-action ox-account-action--primary">{t('postJob.viewMyJobs')}</Link><button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(user.id);setUncertainPublish(false);}}>{t('postJob.checkedJobsStartNew')}</button></div></div></PageShell>;
+  if (uncertainPublish && !pendingPublish.current && (showChoice || quickMode)) return <PageShell><div className="ox-post-job-experience ox-account-container"><div role="alert" className="ox-account-state">{t('postJob.publishUncertain')} <Link to="/my-jobs" className="ox-account-action ox-account-action--primary">{t('postJob.viewMyJobs')}</Link><button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(user.id);setUncertainPublish(false);}} data-track="ui.2ed5b810ee.48">{t('postJob.checkedJobsStartNew')}</button></div></div></PageShell>;
   if (showChoice && user?.id && (!draftReady || !serverDraftChecked)) {
     // Wait for the on-device draft check so a saved draft is not hidden
     // behind the choice screen (it reads IndexedDB, so this is brief).
@@ -1521,8 +1521,8 @@ function PostJobWizard() {
         />
         <main className="pjw-main-wrap ox-account-container">
           {form.submitting && <p className="ox-account-state" role="status">{t('postJob.submitting')}</p>}
-          {uncertainPublish && <div className="ox-account-state" role="alert">{t('postJob.publishUncertain')} {pendingPublish.current ? <button type="button" disabled={form.submitting} onClick={retryPublish} className="ox-account-action ox-account-action--primary">{t('postJob.retrySamePost')}</button> : <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(user.id);setUncertainPublish(false);}}>{t('postJob.checkedJobsStartNew')}</button>} <Link to="/my-jobs" className="ox-account-action ox-account-action--secondary">{t('postJob.viewMyJobs')}</Link></div>}
-          {existingOtherDraft&&<div className="ox-account-state" role="status">{t('postJob.otherDraftPreserved')} <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>setExistingOtherDraft(false)}>{t('postJob.replaceDraftConfirm')}</button></div>}
+          {uncertainPublish && <div className="ox-account-state" role="alert">{t('postJob.publishUncertain')} {pendingPublish.current ? <button type="button" disabled={form.submitting} onClick={retryPublish} className="ox-account-action ox-account-action--primary" data-track="ui.2ed5b810ee.49">{t('postJob.retrySamePost')}</button> : <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>{clearJobIntent(user.id);setUncertainPublish(false);}} data-track="ui.2ed5b810ee.50">{t('postJob.checkedJobsStartNew')}</button>} <Link to="/my-jobs" className="ox-account-action ox-account-action--secondary">{t('postJob.viewMyJobs')}</Link></div>}
+          {existingOtherDraft&&<div className="ox-account-state" role="status">{t('postJob.otherDraftPreserved')} <button type="button" className="ox-account-action ox-account-action--secondary" onClick={()=>setExistingOtherDraft(false)} data-track="ui.2ed5b810ee.51">{t('postJob.replaceDraftConfirm')}</button></div>}
           {draftWriteError && <p role="alert" className="ox-account-state">{t('postJob.draftSaveFailed')}</p>}
           {draftRecovery && <p role="status" className="pjw-draft-recovery">{t(`pwaExperience.${draftRecovery}`)}</p>}
           {shareStatus && <p role={shareStatus === 'error' ? 'alert' : 'status'} className="rounded-xl border border-line-orange-500/65 p-4">{t(shareStatus === 'error' ? 'pwaShell.shareError' : 'pwaShell.sharedReady')}</p>}
@@ -2106,7 +2106,7 @@ function PostJobWizard() {
 
                 {/* Open to bids note */}
                 {errors.urgency && <p role="alert" className="pjw-field-error">{errors.urgency}</p>}
-                {form.budgetType!=='open'&&form.budgetCurrency!==currency&&<div className="pjw-callout">{t('postJob.reviewBudgetCurrency')} <button type="button" className="pjw-btn pjw-btn-secondary" onClick={()=>set({budgetType:form.budgetType})}>{t('postJob.confirmBudgetCurrency')}</button></div>}
+                {form.budgetType!=='open'&&form.budgetCurrency!==currency&&<div className="pjw-callout">{t('postJob.reviewBudgetCurrency')} <button type="button" className="pjw-btn pjw-btn-secondary" onClick={()=>set({budgetType:form.budgetType})} data-track="ui.2ed5b810ee.52">{t('postJob.confirmBudgetCurrency')}</button></div>}
                 {errors.budget && <p role="alert" className="pjw-field-error">{errors.budget}</p>}
                 {errors.scheduledDate && <p role="alert" className="pjw-field-error">{errors.scheduledDate}</p>}
                 {form.budgetType === 'open' && (
@@ -2342,7 +2342,7 @@ function PostJobWizard() {
                   </div>
                 )}
 
-                {form.privateNotes&&<div className="pjw-review-row"><span className="pjw-review-label">{t('postJob.privateNotes')}</span><span className="pjw-review-value">{form.privateNotes}</span><button type="button" className="pjw-edit-btn" onClick={()=>set({step:3})}>{t('postJob.edit')}</button></div>}
+                {form.privateNotes&&<div className="pjw-review-row"><span className="pjw-review-label">{t('postJob.privateNotes')}</span><span className="pjw-review-value">{form.privateNotes}</span><button type="button" className="pjw-edit-btn" onClick={()=>set({step:3})} data-track="ui.2ed5b810ee.53">{t('postJob.edit')}</button></div>}
                 {/* Media review */}
                 {allSelectedMedia.length > 0 && (
                   <div className="pjw-review-row">

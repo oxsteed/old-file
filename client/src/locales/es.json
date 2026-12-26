@@ -7091,7 +7091,7 @@
     },
     "summary": {
       "netThisMonth": "Neto este mes",
-      "inOut": "${{in}} entrada · ${{out}} salida",
+      "inOut": "{{in}} entrada · {{out}} salida",
       "unreadMessages_one": "{{count}} mensaje no leído",
       "unreadMessages_other": "{{count}} mensajes no leídos",
       "allCaughtUp": "Todo al día",
@@ -7781,6 +7781,9 @@
     "openConversation": "Abrir conversación"
   },
   "helperDashboard": {
+    "trialAccessNote": "Todas las cuentas nuevas comienzan con acceso Pro gratuito, incluidas las herramientas de verificación de cuenta.",
+    "accountRecordsNote": "El estado de tu cuenta de ayudante, la verificación y los registros de liquidación siguen visibles en la aplicación sin necesidad de configurar una cuenta de pago.",
+    "backgroundCheckAccessNote": "Disponible en todas las cuentas, con o sin Pro.",
     "jobEarnings": {
       "title": "Ganancias de trabajos",
       "lifetime": "Ganancias totales",
@@ -22547,7 +22550,9 @@
       "pickup": "Recolección",
       "yourListings": "Tus anuncios",
       "noListings": "Todavía no has publicado herramientas.",
-      "listFirst": "Publica tu primera herramienta"
+      "listFirst": "Publica tu primera herramienta",
+      "partialHistory": "Todavía faltan registros por cargar. Los recuentos se limitan a los registros mostrados; los totales completos no están disponibles.",
+      "currencyUnavailable": "No se puede mostrar un total porque al menos una reserva no tiene precio o moneda registrados."
     },
     "franchise": {
       "heroTitle": "Inicia tu solicitud de franquicia OxSteed",
@@ -28254,7 +28259,9 @@
         "Revisa mensajes o actualizaciones del equipo antes de comenzar.",
         "Usa el espacio compartido para mantenerte alineado en horarios y próximos pasos."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espacios de trabajo pendientes",
+    "pendingWorkspacesHint": "Estas membresías están pendientes. Abre el Centro de negocios para consultar su estado; aún no conceden acceso al espacio de trabajo."
   },
   "jobMaterialsPanel": {
     "title": "Materiales",
