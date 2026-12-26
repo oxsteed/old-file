@@ -6588,7 +6588,13 @@
         "booking": "Prenotazione",
         "restaurant_support_case": "Caso ristorante",
         "record": "Record"
-      }
+      },
+      "statusUnknown": "Stato non disponibile",
+      "statusPending": "In attesa",
+      "statusWaitingAgent": "In attesa di un agente",
+      "statusEscalated": "Escalato",
+      "statusMerged": "Unito",
+      "recentLimit": "Vengono mostrati gli ultimi 50 casi. I casi più vecchi potrebbero non essere inclusi."
     },
     "informationRequestedTitle": "Il supporto è in attesa di una tua risposta",
     "informationRequestedBody": "Il team di supporto ha chiesto ulteriori informazioni. Rispondi qui sotto e riprenderanno in carico il ticket.",
@@ -33284,7 +33290,10 @@
           "title": "3. Prova e ricevuta",
           "body": "Carica la prova o confermi la ricevuta così la cronologia resta allegata."
         }
-      }
+      },
+      "bookedTitle": "Prenotazione confermata",
+      "bookedSubtitle": "La tua visita Direct è programmata. Controlla i dettagli e i passaggi successivi qui sotto.",
+      "bookingUnconfirmed": "Non è stato possibile confermare la prenotazione qui. Controlla la tua cronologia Direct prima di prenotare di nuovo."
     },
     "lookup": {
       "title": "Visualizza il suo preventivo",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "Pagato parzialmente",
       "paid": "Pagato",
       "disputed": "Contestato",
-      "refunded": "Rimborsato"
+      "refunded": "Rimborsato",
+      "proofSubmitted": "Prova inviata",
+      "confirmed": "Confermato"
     },
     "history": {
       "title": "Cronologia dei servizi",

@@ -6588,7 +6588,13 @@
         "booking": "Buchung",
         "restaurant_support_case": "Restaurant-Fall",
         "record": "Eintrag"
-      }
+      },
+      "statusUnknown": "Status nicht verfügbar",
+      "statusPending": "Ausstehend",
+      "statusWaitingAgent": "Wartet auf Mitarbeiter",
+      "statusEscalated": "Eskaliert",
+      "statusMerged": "Zusammengeführt",
+      "recentLimit": "Es werden die neuesten 50 Fälle angezeigt. Ältere Fälle sind möglicherweise nicht enthalten."
     },
     "informationRequestedTitle": "Der Support wartet auf Ihre Antwort",
     "informationRequestedBody": "Das Support-Team hat um weitere Informationen gebeten. Antworten Sie unten, und es nimmt dieses Ticket wieder auf.",
@@ -33284,7 +33290,10 @@
           "title": "3. Nachweis und Beleg",
           "body": "Laden Sie einen Nachweis hoch oder bestätigen Sie den Erhalt, damit der Verlauf erhalten bleibt."
         }
-      }
+      },
+      "bookedTitle": "Buchung bestätigt",
+      "bookedSubtitle": "Ihr Direct-Besuch ist geplant. Prüfen Sie unten die Details und die nächsten Schritte.",
+      "bookingUnconfirmed": "Die Buchung konnte hier nicht bestätigt werden. Prüfen Sie Ihren Direct-Verlauf, bevor Sie erneut buchen."
     },
     "lookup": {
       "title": "Ihr Angebot ansehen",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "Teilweise bezahlt",
       "paid": "Bezahlt",
       "disputed": "Strittig",
-      "refunded": "Erstattet"
+      "refunded": "Erstattet",
+      "proofSubmitted": "Nachweis eingereicht",
+      "confirmed": "Bestätigt"
     },
     "history": {
       "title": "Serviceverlauf",

@@ -6588,7 +6588,13 @@
         "booking": "بکنگ",
         "restaurant_support_case": "ریسٹورنٹ کیس",
         "record": "ریکارڈ"
-      }
+      },
+      "statusUnknown": "صورتحال دستیاب نہیں",
+      "statusPending": "زیر التواء",
+      "statusWaitingAgent": "ایجنٹ کا انتظار ہے",
+      "statusEscalated": "ایسکلیٹ شدہ",
+      "statusMerged": "ضم شدہ",
+      "recentLimit": "تازہ ترین 50 کیسز دکھائے جا رہے ہیں۔ پرانے کیسز شامل نہ ہوں۔"
     },
     "informationRequestedTitle": "سپورٹ آپ کے جواب کی منتظر ہے",
     "informationRequestedBody": "سپورٹ ٹیم نے مزید معلومات مانگی ہیں۔ نیچے جواب دیں اور وہ اس ٹکٹ کو دوبارہ دیکھیں گے۔",
@@ -33284,7 +33290,10 @@
           "title": "3. ثبوت اور رسید",
           "body": "ثبوت اپ لوڈ کریں یا رسید کی تصدیق کریں تاکہ ہسٹری منسلک رہے۔"
         }
-      }
+      },
+      "bookedTitle": "بکنگ کی تصدیق ہو گئی",
+      "bookedSubtitle": "آپ کی Direct وزٹ شیڈول ہو گئی ہے۔ نیچے تفصیلات اور اگلے مراحل دیکھیں۔",
+      "bookingUnconfirmed": "یہاں بکنگ کی تصدیق نہیں ہو سکی۔ دوبارہ بکنگ کرنے سے پہلے اپنی Direct ہسٹری چیک کریں۔"
     },
     "lookup": {
       "title": "اپنا اقتباس دیکھیں",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "جزوی ادا شدہ",
       "paid": "ادا شدہ",
       "disputed": "متنازعہ",
-      "refunded": "واپس شدہ"
+      "refunded": "واپس شدہ",
+      "proofSubmitted": "ثبوت جمع شدہ",
+      "confirmed": "تصدیق شدہ"
     },
     "history": {
       "title": "سروس ہسٹری",

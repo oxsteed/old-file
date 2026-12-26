@@ -6588,7 +6588,13 @@
         "booking": "预订",
         "restaurant_support_case": "餐厅案例",
         "record": "记录"
-      }
+      },
+      "statusUnknown": "状态不可用",
+      "statusPending": "待处理",
+      "statusWaitingAgent": "等待客服处理",
+      "statusEscalated": "已升级",
+      "statusMerged": "已合并",
+      "recentLimit": "显示最近的 50 个工单。较早的工单可能未包含在内。"
     },
     "informationRequestedTitle": "支持团队正在等待您的回复",
     "informationRequestedBody": "支持团队要求提供更多信息。请在下方回复，他们会重新处理此工单。",
@@ -33284,7 +33290,10 @@
           "title": "3. 证明与收据",
           "body": "上传证明或确认收据，以便记录保持关联。"
         }
-      }
+      },
+      "bookedTitle": "预订已确认",
+      "bookedSubtitle": "您的 Direct 预约已安排。请查看下方的详情和后续步骤。",
+      "bookingUnconfirmed": "无法在此确认该预订。请先查看您的 Direct 记录，再重新预订。"
     },
     "lookup": {
       "title": "查看您的报价",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "部分付款",
       "paid": "已付款",
       "disputed": "有争议",
-      "refunded": "已退款"
+      "refunded": "已退款",
+      "proofSubmitted": "凭证已提交",
+      "confirmed": "已确认"
     },
     "history": {
       "title": "服务记录",

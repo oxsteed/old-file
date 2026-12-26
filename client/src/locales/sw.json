@@ -6477,7 +6477,13 @@
         "booking": "Uhifadhi",
         "restaurant_support_case": "Kesi ya mgahawa",
         "record": "Rekodi"
-      }
+      },
+      "statusUnknown": "Hali haipatikani",
+      "statusPending": "Inasubiri",
+      "statusWaitingAgent": "Inasubiri mtaalamu",
+      "statusEscalated": "Imepelekwa kwa ngazi ya juu",
+      "statusMerged": "Imeunganishwa",
+      "recentLimit": "Inaonyesha kesi 50 za hivi karibuni zaidi. Kesi za zamani huenda hazijajumuishwa."
     },
     "informationRequestedTitle": "Usaidizi unasubiri jibu lako",
     "informationRequestedBody": "Timu ya usaidizi imeomba taarifa zaidi. Jibu hapa chini na watachukua tiketi hii tena.",
@@ -33146,7 +33152,10 @@
           "title": "3. Ushahidi na risiti",
           "body": "Pakia ushahidi au thibitisha risiti ili historia ibaki imeambatishwa."
         }
-      }
+      },
+      "bookedTitle": "Uhifadhi umethibitishwa",
+      "bookedSubtitle": "Ziara yako ya Direct imepangwa. Angalia maelezo na hatua zinazofuata hapa chini.",
+      "bookingUnconfirmed": "Uhifadhi haukuweza kuthibitishwa hapa. Angalia historia yako ya Direct kabla ya kuhifadhi tena."
     },
     "lookup": {
       "title": "Tazama nukuu yako",
@@ -33250,7 +33259,9 @@
       "partiallyPaid": "Imelipwa kiasi",
       "paid": "Imelipwa",
       "disputed": "Inabishaniwa",
-      "refunded": "Imerejeshwa"
+      "refunded": "Imerejeshwa",
+      "proofSubmitted": "Uthibitisho umewasilishwa",
+      "confirmed": "Imethibitishwa"
     },
     "history": {
       "title": "Historia ya huduma",

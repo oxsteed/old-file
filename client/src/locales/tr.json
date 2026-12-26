@@ -6588,7 +6588,13 @@
         "booking": "Rezervasyon",
         "restaurant_support_case": "Restoran vakası",
         "record": "Kayıt"
-      }
+      },
+      "statusUnknown": "Durum kullanılamıyor",
+      "statusPending": "Bekliyor",
+      "statusWaitingAgent": "Görevli bekleniyor",
+      "statusEscalated": "Yükseltildi",
+      "statusMerged": "Birleştirildi",
+      "recentLimit": "En son 50 vaka gösteriliyor. Daha eski vakalar dahil edilmeyebilir."
     },
     "informationRequestedTitle": "Destek yanıtınızı bekliyor",
     "informationRequestedBody": "Destek ekibi daha fazla bilgi istedi. Aşağıdan yanıt verin; biletinizle yeniden ilgilenecekler.",
@@ -33284,7 +33290,10 @@
           "title": "3. Kanıt ve makbuz",
           "body": "Geçmişin bağlı kalması için kanıt yükleyin veya makbuzu onaylayın."
         }
-      }
+      },
+      "bookedTitle": "Rezervasyon onaylandı",
+      "bookedSubtitle": "Direct ziyaretiniz planlandı. Ayrıntıları ve sonraki adımları aşağıda inceleyin.",
+      "bookingUnconfirmed": "Rezervasyon burada onaylanamadı. Tekrar rezervasyon yapmadan önce Direct geçmişinizi kontrol edin."
     },
     "lookup": {
       "title": "Teklifinizi görüntüleyin",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "Kısmen ödendi",
       "paid": "Ödendi",
       "disputed": "İtiraz edildi",
-      "refunded": "İade edildi"
+      "refunded": "İade edildi",
+      "proofSubmitted": "Kanıt gönderildi",
+      "confirmed": "Onaylandı"
     },
     "history": {
       "title": "Hizmet geçmişi",

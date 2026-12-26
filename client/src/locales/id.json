@@ -6588,7 +6588,13 @@
         "booking": "Pemesanan",
         "restaurant_support_case": "Kasus restoran",
         "record": "Catatan"
-      }
+      },
+      "statusUnknown": "Status tidak tersedia",
+      "statusPending": "Tertunda",
+      "statusWaitingAgent": "Menunggu agen",
+      "statusEscalated": "Dieskalasi",
+      "statusMerged": "Digabungkan",
+      "recentLimit": "Menampilkan 50 kasus terbaru. Kasus yang lebih lama mungkin tidak disertakan."
     },
     "informationRequestedTitle": "Dukungan menunggu balasan Anda",
     "informationRequestedBody": "Tim dukungan meminta informasi lebih lanjut. Balas di bawah dan mereka akan mengambil kembali tiket ini.",
@@ -33284,7 +33290,10 @@
           "title": "3. Bukti & kwitansi",
           "body": "Unggah bukti atau konfirmasi penerimaan agar riwayat tetap terlampir."
         }
-      }
+      },
+      "bookedTitle": "Pemesanan dikonfirmasi",
+      "bookedSubtitle": "Kunjungan Direct Anda telah dijadwalkan. Periksa detail dan langkah berikutnya di bawah ini.",
+      "bookingUnconfirmed": "Pemesanan tidak dapat dikonfirmasi di sini. Periksa riwayat Direct Anda sebelum memesan lagi."
     },
     "lookup": {
       "title": "Lihat penawaran Anda",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "Dibayar sebagian",
       "paid": "Dibayar",
       "disputed": "Disengketakan",
-      "refunded": "Dikembalikan"
+      "refunded": "Dikembalikan",
+      "proofSubmitted": "Bukti dikirim",
+      "confirmed": "Dikonfirmasi"
     },
     "history": {
       "title": "Riwayat layanan",

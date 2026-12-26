@@ -6588,7 +6588,13 @@
         "booking": "予約",
         "restaurant_support_case": "レストランケース",
         "record": "レコード"
-      }
+      },
+      "statusUnknown": "ステータス不明",
+      "statusPending": "保留中",
+      "statusWaitingAgent": "担当者の対応待ち",
+      "statusEscalated": "エスカレーション済み",
+      "statusMerged": "統合済み",
+      "recentLimit": "最新の50件のケースを表示しています。古いケースは含まれていない場合があります。"
     },
     "informationRequestedTitle": "サポートが返信をお待ちしています",
     "informationRequestedBody": "サポートチームが追加情報を求めています。下に返信すると、チームがこのチケットの対応を再開します。",
@@ -33284,7 +33290,10 @@
           "title": "3. 証明と領収書",
           "body": "履歴を残すため、証明をアップロードするか、受領を確認してください。"
         }
-      }
+      },
+      "bookedTitle": "予約が確定しました",
+      "bookedSubtitle": "Directの訪問日時が確定しました。詳細と次のステップは以下をご確認ください。",
+      "bookingUnconfirmed": "ここでは予約を確定できませんでした。再度予約する前に、Directの履歴をご確認ください。"
     },
     "lookup": {
       "title": "見積りを確認する",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "一部お支払い済み",
       "paid": "お支払い済み",
       "disputed": "異議申立中",
-      "refunded": "返金済み"
+      "refunded": "返金済み",
+      "proofSubmitted": "証明送信済み",
+      "confirmed": "確認済み"
     },
     "history": {
       "title": "サービス履歴",

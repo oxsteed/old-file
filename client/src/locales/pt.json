@@ -6588,7 +6588,13 @@
         "booking": "Reserva",
         "restaurant_support_case": "Caso de restaurante",
         "record": "Registro"
-      }
+      },
+      "statusUnknown": "Status indisponível",
+      "statusPending": "Pendente",
+      "statusWaitingAgent": "Aguardando atendente",
+      "statusEscalated": "Escalado",
+      "statusMerged": "Mesclado",
+      "recentLimit": "Mostrando os 50 casos mais recentes. Casos mais antigos podem não estar incluídos."
     },
     "informationRequestedTitle": "O suporte está aguardando sua resposta",
     "informationRequestedBody": "A equipe de suporte pediu mais informações. Responda abaixo e eles retomarão este ticket.",
@@ -33284,7 +33290,10 @@
           "title": "3. Comprovante e recebimento",
           "body": "Envie o comprovante ou confirme o recebimento para manter o histórico anexado."
         }
-      }
+      },
+      "bookedTitle": "Reserva confirmada",
+      "bookedSubtitle": "Sua visita Direct está agendada. Confira os detalhes e as próximas etapas abaixo.",
+      "bookingUnconfirmed": "Não foi possível confirmar a reserva aqui. Verifique seu histórico do Direct antes de reservar novamente."
     },
     "lookup": {
       "title": "Veja seu orçamento",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "Parcialmente pago",
       "paid": "Pago",
       "disputed": "Contestado",
-      "refunded": "Reembolsado"
+      "refunded": "Reembolsado",
+      "proofSubmitted": "Comprovante enviado",
+      "confirmed": "Confirmado"
     },
     "history": {
       "title": "Histórico de serviços",

@@ -6588,7 +6588,13 @@
         "booking": "Đặt lịch",
         "restaurant_support_case": "Hồ sơ nhà hàng",
         "record": "Bản ghi"
-      }
+      },
+      "statusUnknown": "Trạng thái không khả dụng",
+      "statusPending": "Đang chờ",
+      "statusWaitingAgent": "Đang chờ nhân viên",
+      "statusEscalated": "Đã chuyển lên cấp cao hơn",
+      "statusMerged": "Đã gộp",
+      "recentLimit": "Đang hiển thị 50 hồ sơ mới nhất. Các hồ sơ cũ hơn có thể không được bao gồm."
     },
     "informationRequestedTitle": "Bộ phận hỗ trợ đang chờ phản hồi của bạn",
     "informationRequestedBody": "Đội hỗ trợ đã yêu cầu thêm thông tin. Hãy trả lời bên dưới và họ sẽ tiếp nhận lại phiếu này.",
@@ -33284,7 +33290,10 @@
           "title": "3. Bằng chứng & biên lai",
           "body": "Tải lên bằng chứng hoặc xác nhận biên lai để lịch sử luôn được gắn kèm."
         }
-      }
+      },
+      "bookedTitle": "Đã xác nhận đặt lịch",
+      "bookedSubtitle": "Buổi thăm Direct của bạn đã được lên lịch. Hãy xem chi tiết và các bước tiếp theo bên dưới.",
+      "bookingUnconfirmed": "Không thể xác nhận đặt lịch tại đây. Hãy kiểm tra lịch sử Direct của bạn trước khi đặt lại."
     },
     "lookup": {
       "title": "Xem báo giá của bạn",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "Đã thanh toán một phần",
       "paid": "Đã thanh toán",
       "disputed": "Đang tranh chấp",
-      "refunded": "Đã hoàn tiền"
+      "refunded": "Đã hoàn tiền",
+      "proofSubmitted": "Đã gửi bằng chứng",
+      "confirmed": "Đã xác nhận"
     },
     "history": {
       "title": "Lịch sử dịch vụ",

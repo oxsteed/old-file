@@ -6588,7 +6588,13 @@
         "booking": "예약",
         "restaurant_support_case": "레스토랑 사례",
         "record": "기록"
-      }
+      },
+      "statusUnknown": "상태 확인 불가",
+      "statusPending": "대기 중",
+      "statusWaitingAgent": "상담원 대기 중",
+      "statusEscalated": "에스컬레이션됨",
+      "statusMerged": "병합됨",
+      "recentLimit": "최근 케이스 50건을 표시하고 있습니다. 이전 케이스는 포함되지 않을 수 있습니다."
     },
     "informationRequestedTitle": "지원팀이 회원님의 답변을 기다리고 있습니다",
     "informationRequestedBody": "지원팀이 추가 정보를 요청했습니다. 아래에 답변하시면 티켓을 다시 접수합니다.",
@@ -33284,7 +33290,10 @@
           "title": "3. 증빙 및 영수증",
           "body": "증빙을 업로드하거나 영수증을 확인하여 기록이 계속 연결되도록 하세요."
         }
-      }
+      },
+      "bookedTitle": "예약이 확정되었습니다",
+      "bookedSubtitle": "Direct 방문 일정이 예약되었습니다. 아래에서 세부 정보와 다음 단계를 확인하세요.",
+      "bookingUnconfirmed": "여기에서 예약을 확정할 수 없었습니다. 다시 예약하시기 전에 Direct 기록을 확인하세요."
     },
     "lookup": {
       "title": "견적 보기",
@@ -33388,7 +33397,9 @@
       "partiallyPaid": "부분 결제됨",
       "paid": "결제 완료",
       "disputed": "분쟁 중",
-      "refunded": "환불됨"
+      "refunded": "환불됨",
+      "proofSubmitted": "증빙 제출됨",
+      "confirmed": "확인됨"
     },
     "history": {
       "title": "서비스 기록",
