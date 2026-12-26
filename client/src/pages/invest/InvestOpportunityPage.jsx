@@ -15,10 +15,14 @@ import PageShell from '../../components/PageShell';
 import EmptyState from '../../components/EmptyState';
 import { FileText, MessageSquare } from 'lucide-react';
 import { getOpportunity, listQuestions, askQuestion, listApplications } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, fundingProgress, opportunityStatusLabel, documentVisibilityLabel } from '../../utils/invest';
-import { InvestAnswers, InvestError, InvestLoading, InvestNotice, InvestSection, InvestVerificationNote, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, documentVisibilityLabel, applicationStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, fundingProgress, InvestAnswers, InvestError, InvestLoading, InvestNotice, InvestSection, InvestVerificationNote, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 export default function InvestOpportunityPage() {
+  return <InvestPageScope Content={InvestOpportunityPageContent} />;
+}
+function InvestOpportunityPageContent() {
+  const life = useInvestLifecycle();
   const { id } = useParams();
   const { user } = useAuth();
   const { t, i18n } = useTranslation();
@@ -32,51 +36,53 @@ export default function InvestOpportunityPage() {
   const [questionText, setQuestionText] = useState('');
   const [questionNotice, setQuestionNotice] = useState(null);
   const [questionError, setQuestionError] = useState(null);
+  const [questionBusy, setQuestionBusy] = useState(false);
+  const [applicationError, setApplicationError] = useState(false);
+  const [questionsError, setQuestionsError] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    const token = life.readStart();
+    setLoading(true); setError(null); setDetail(null); setQuestions(null); setMyApplication(null); setApplicationError(false); setQuestionsError(false);
+    const current = () => life.readCurrent(token);
     try {
       const data = await getOpportunity(id);
+      if (!current()) return;
+      investRecord(data?.opportunity, id); investList(data.documents); investList(data.answers);
       setDetail(data);
       try {
-        const q = await listQuestions(id);
-        setQuestions(Array.isArray(q?.questions) ? q.questions : []);
-      } catch {
-        setQuestions(null);
-      }
-      try {
         const apps = await listApplications();
-        const mine = (Array.isArray(apps?.applications) ? apps.applications : []).find((a) => String(a.opportunityId) === String(id));
-        setMyApplication(mine || null);
-      } catch {
-        setMyApplication(null);
-      }
-    } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.detail.error.loadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [id, t]);
-
-  useEffect(() => { load(); }, [load]);
+        if (current()) setMyApplication(investList(apps?.applications).find(a => String(a.opportunityId) === String(id)) || null);
+      } catch { if (current()) setApplicationError(true); }
+      if (!current()) return;
+      try {
+        const q = await listQuestions(id);
+        if (current()) setQuestions(investList(q?.questions));
+      } catch (e) { if (current() && ![403,404].includes(e?.response?.status)) setQuestionsError(true); }
+    } catch (e) { if (current()) setError(e?.response?.data?.error || e.message || t('invest.detail.error.loadFailed')); }
+    finally { if (current()) setLoading(false); }
+  }, [id, t, life]);
+  useEffect(() => {
+    if (access.investEnabled) load();
+    else if (!projectionPending(projection)) setLoading(false);
+    return () => life.invalidate();
+  }, [load, access.investEnabled, projection, life]);
 
   const submitQuestion = async (event) => {
     event.preventDefault();
-    setQuestionError(null);
-    setQuestionNotice(null);
-    if (!questionText.trim()) {
-      setQuestionError(t('invest.detail.qa.questionRequired'));
-      return;
-    }
+    if (!canAsk || loading || questionsError || !access.investEnabled) return;
+    setQuestionError(null); setQuestionNotice(null);
+    if (!questionText.trim()) { setQuestionError(t('invest.detail.qa.questionRequired')); return; }
+    const token = life.actionStart(); if (!token) return;
+    setQuestionBusy(true);
     try {
       const created = await askQuestion(id, questionText.trim());
-      setQuestions((current) => (current ? [created?.question || created, ...current] : [created?.question || created]));
-      setQuestionText('');
-      setQuestionNotice(t('invest.detail.qa.asked'));
-    } catch (e) {
-      setQuestionError(e?.response?.data?.error || e.message || t('invest.detail.qa.askFailed'));
-    }
+      if (!life.actionCurrent(token)) return;
+      const question = investRecord(created?.question);
+      if (String(question.opportunityId) !== String(id)) throw new Error('Question scope mismatch');
+      setQuestions(current => current ? [question, ...current] : [question]);
+      setQuestionText(''); setQuestionNotice(t('invest.detail.qa.asked'));
+    } catch (e) { if (life.actionCurrent(token)) setQuestionError(e?.response?.data?.error || e.message || t('invest.detail.qa.askFailed')); }
+    finally { life.actionFinish(token); if (life.alive()) setQuestionBusy(false); }
   };
 
   const opportunity = detail?.opportunity || null;
@@ -84,15 +90,16 @@ export default function InvestOpportunityPage() {
     ? fundingProgress(detail.funding.targetCents, detail.funding.reservedCents, detail.funding.completedCents)
     : null;
   const verification = detail?.verification || null;
-  const canAsk = !!myApplication && ['draft', 'submitted', 'under_review', 'needs_information', 'approved'].includes(myApplication.status);
+  const canAsk = !applicationError && Array.isArray(questions) && !!myApplication && ['draft', 'submitted', 'under_review', 'needs_information', 'approved'].includes(myApplication.status);
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
-        {loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
+        {!projectionPending(projection) && !access.investEnabled && <InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice>}
+        {(loading || projectionPending(projection)) ? <InvestLoading label={t('invest.common.loading')} /> : null}
         {error ? <InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /> : null}
 
-        {!loading && !error && opportunity ? (
+        {!loading && !error && access.investEnabled && opportunity ? (
           <div className="flex flex-col gap-6">
             <div>
               <Link to="/invest" className="text-sm text-fg-orange-muted hover:text-fg-orange">
@@ -157,7 +164,7 @@ export default function InvestOpportunityPage() {
                   </div>
                 </dl>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-surf-gray-800" aria-hidden="true">
-                  <div className="h-2 rounded-full bg-orange-500" style={{ width: `${progress.percent}%` }} />
+                  <div className="h-2 rounded-full bg-orange-500" style={{ width: progress.percent === null ? '0%' : `${progress.percent}%` }} />
                 </div>
                 <p className="text-xs text-fg-gray-muted">{t('invest.detail.funding.pendingNote')}</p>
                 <p className="text-xs text-fg-amber-strong/90 leading-relaxed">{t('invest.common.riskNotice')}</p>
@@ -193,7 +200,7 @@ export default function InvestOpportunityPage() {
             </InvestSection>
 
             <InvestSection title={t('invest.detail.qa.title')} hint={t('invest.detail.qa.hint')}>
-              {questions === null ? (
+              {questionsError ? <InvestError message={t('invest.common.sectionLoadFailed')} retryLabel={t('invest.common.retry')} onRetry={load} /> : questions === null ? (
                 <p className="text-sm text-fg-gray-muted leading-relaxed">{t('invest.detail.qa.notAvailable')}</p>
               ) : questions.length === 0 ? (
                 <EmptyState icon={MessageSquare} title={t('invest.detail.qa.empty.title')} copy={t('invest.detail.qa.empty.copy')} />
@@ -217,6 +224,7 @@ export default function InvestOpportunityPage() {
                   <textarea
                     id="invest-question"
                     value={questionText}
+                    disabled={questionBusy}
                     onChange={(event) => setQuestionText(event.target.value)}
                     rows={3}
                     className={investInputClassName}
@@ -224,19 +232,19 @@ export default function InvestOpportunityPage() {
                   {questionError ? <p className="text-sm text-fg-red" role="alert">{questionError}</p> : null}
                   {questionNotice ? <p className="text-sm text-fg-emerald" role="status">{questionNotice}</p> : null}
                   <div>
-                    <button type="submit" className={investButtonClassName}>{t('invest.detail.qa.askButton')}</button>
+                    <button type="submit" disabled={questionBusy || !questionText.trim()} className={investButtonClassName}>{t('invest.detail.qa.askButton')}</button>
                   </div>
                 </form>
               ) : null}
             </InvestSection>
 
             <div className="flex flex-wrap gap-3">
-              {access.investEnabled && myApplication?.status === 'approved' ? (
-                <Link to={`/invest/opportunities/${opportunity.id}/commit`} className="rounded-lg bg-solid-orange px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
+              {access.investEnabled && access.investCommitmentsEnabled && access.canParticipate && myApplication?.status === 'approved' && myApplication.agreementAcceptedAt && String(myApplication.agreementVersionId) === String(opportunity.currentAgreementVersionId) && opportunity.status === 'published' ? (
+                <Link to={`/invest/opportunities/${opportunity.id}/commit`} className={investButtonClassName}>
                   {t('invest.detail.actions.commit')}
                 </Link>
               ) : null}
-              {access.investEnabled ? (
+              {access.investEnabled && !applicationError && (myApplication || opportunity.status === 'published') ? (
                 <Link to={`/invest/apply?opportunityId=${opportunity.id}`} className={investSecondaryButtonClassName}>
                   {myApplication ? t('invest.detail.actions.viewApplication') : t('invest.detail.actions.apply')}
                 </Link>
@@ -245,9 +253,10 @@ export default function InvestOpportunityPage() {
                 {t('invest.directory.myInvestments')}
               </Link>
             </div>
+            {applicationError && <InvestError message={t('invest.common.sectionLoadFailed')} retryLabel={t('invest.common.retry')} onRetry={load} />}
             {myApplication ? (
               <p className="text-sm text-fg-gray-muted">
-                {t('invest.detail.applicationStatus', { status: myApplication.status })}
+                {t('invest.detail.applicationStatus', { status: applicationStatusLabel(myApplication.status,t) })}
               </p>
             ) : null}
           </div>
