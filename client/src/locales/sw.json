@@ -52356,6 +52356,34 @@
     "businessProfile": {
       "title": "Biashara katika OxSteed",
       "description": "Tazama biashara hii katika OxSteed, ona huduma zake, na uwasiliane."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "Tazama machapisho na masasisho kutoka kwa jumuiya ya OxSteed."
+    },
+    "mediaPost": {
+      "title": "Chapisho katika OxSteed Media",
+      "description": "Tazama chapisho hili katika OxSteed Media."
+    },
+    "mediaCommunities": {
+      "title": "Jumuiya katika OxSteed Media",
+      "description": "Vinjari jumuiya katika OxSteed Media."
+    },
+    "mediaCommunity": {
+      "title": "Jumuiya katika OxSteed Media",
+      "description": "Tazama jumuiya hii katika OxSteed Media."
+    },
+    "mediaSearch": {
+      "title": "Tafuta OxSteed Media",
+      "description": "Tafuta machapisho na watu katika OxSteed Media."
+    },
+    "mediaCreator": {
+      "title": "Waumbaji katika OxSteed Media",
+      "description": "Gundua waumbaji katika OxSteed Media."
+    },
+    "mediaActor": {
+      "title": "Wasifu katika OxSteed Media",
+      "description": "Tazama wasifu huu katika OxSteed Media."
     }
   },
   "queryBuilder": {

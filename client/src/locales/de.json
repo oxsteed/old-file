@@ -52385,6 +52385,34 @@
     "businessProfile": {
       "title": "Unternehmen auf OxSteed",
       "description": "Sehen Sie sich dieses Unternehmen auf OxSteed an, entdecken Sie Dienstleistungen und nehmen Sie Kontakt auf."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "Sehen Sie Beiträge und Neuigkeiten aus der OxSteed-Community."
+    },
+    "mediaPost": {
+      "title": "Beitrag auf OxSteed Media",
+      "description": "Sehen Sie sich diesen Beitrag auf OxSteed Media an."
+    },
+    "mediaCommunities": {
+      "title": "Communities auf OxSteed Media",
+      "description": "Durchsuchen Sie Communities auf OxSteed Media."
+    },
+    "mediaCommunity": {
+      "title": "Community auf OxSteed Media",
+      "description": "Sehen Sie sich diese Community auf OxSteed Media an."
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media durchsuchen",
+      "description": "Durchsuchen Sie Beiträge und Personen auf OxSteed Media."
+    },
+    "mediaCreator": {
+      "title": "Creator auf OxSteed Media",
+      "description": "Entdecken Sie Creator auf OxSteed Media."
+    },
+    "mediaActor": {
+      "title": "Profil auf OxSteed Media",
+      "description": "Sehen Sie sich dieses Profil auf OxSteed Media an."
     }
   },
   "queryBuilder": {

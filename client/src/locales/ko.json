@@ -52357,6 +52357,34 @@
     "businessProfile": {
       "title": "OxSteed의 비즈니스",
       "description": "OxSteed에서 이 비즈니스를 보고, 서비스를 확인하고, 연락해 보세요."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "OxSteed 커뮤니티의 게시물과 소식을 확인하세요."
+    },
+    "mediaPost": {
+      "title": "OxSteed Media의 게시물",
+      "description": "OxSteed Media에서 이 게시물을 확인하세요."
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media의 커뮤니티",
+      "description": "OxSteed Media에서 커뮤니티를 둘러보세요."
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media의 커뮤니티",
+      "description": "OxSteed Media에서 이 커뮤니티를 확인하세요."
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media 검색",
+      "description": "OxSteed Media에서 게시물과 사람을 검색하세요."
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media의 크리에이터",
+      "description": "OxSteed Media에서 크리에이터를 발견하세요."
+    },
+    "mediaActor": {
+      "title": "OxSteed Media의 프로필",
+      "description": "OxSteed Media에서 이 프로필을 확인하세요."
     }
   },
   "queryBuilder": {

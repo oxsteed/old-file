@@ -52386,6 +52386,34 @@
     "businessProfile": {
       "title": "Bisnis di OxSteed",
       "description": "Lihat bisnis ini di OxSteed, lihat layanannya, dan hubungi pemiliknya."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "Lihat postingan dan pembaruan dari komunitas OxSteed."
+    },
+    "mediaPost": {
+      "title": "Postingan di OxSteed Media",
+      "description": "Lihat postingan ini di OxSteed Media."
+    },
+    "mediaCommunities": {
+      "title": "Komunitas di OxSteed Media",
+      "description": "Jelajahi komunitas di OxSteed Media."
+    },
+    "mediaCommunity": {
+      "title": "Komunitas di OxSteed Media",
+      "description": "Lihat komunitas ini di OxSteed Media."
+    },
+    "mediaSearch": {
+      "title": "Cari OxSteed Media",
+      "description": "Cari postingan dan orang di OxSteed Media."
+    },
+    "mediaCreator": {
+      "title": "Kreator di OxSteed Media",
+      "description": "Temukan kreator di OxSteed Media."
+    },
+    "mediaActor": {
+      "title": "Profil di OxSteed Media",
+      "description": "Lihat profil ini di OxSteed Media."
     }
   },
   "queryBuilder": {

@@ -52357,6 +52357,34 @@
     "businessProfile": {
       "title": "OxSteed 上的商家",
       "description": "在 OxSteed 查看这家商家，了解其服务并取得联系。"
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "查看 OxSteed 社区的帖子和动态。"
+    },
+    "mediaPost": {
+      "title": "OxSteed Media 上的帖子",
+      "description": "在 OxSteed Media 查看此帖子。"
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media 上的社区",
+      "description": "在 OxSteed Media 浏览社区。"
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media 上的社区",
+      "description": "在 OxSteed Media 查看此社区。"
+    },
+    "mediaSearch": {
+      "title": "搜索 OxSteed Media",
+      "description": "在 OxSteed Media 搜索帖子和用户。"
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media 上的创作者",
+      "description": "在 OxSteed Media 发现创作者。"
+    },
+    "mediaActor": {
+      "title": "OxSteed Media 上的个人资料",
+      "description": "在 OxSteed Media 查看此个人资料。"
     }
   },
   "queryBuilder": {

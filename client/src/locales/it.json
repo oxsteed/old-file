@@ -52357,6 +52357,34 @@
     "businessProfile": {
       "title": "Attività su OxSteed",
       "description": "Visualizza questa attività su OxSteed, scopri i servizi e mettiti in contatto."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "Guarda post e aggiornamenti della community di OxSteed."
+    },
+    "mediaPost": {
+      "title": "Post su OxSteed Media",
+      "description": "Visualizza questo post su OxSteed Media."
+    },
+    "mediaCommunities": {
+      "title": "Community su OxSteed Media",
+      "description": "Sfoglia le community su OxSteed Media."
+    },
+    "mediaCommunity": {
+      "title": "Community su OxSteed Media",
+      "description": "Visualizza questa community su OxSteed Media."
+    },
+    "mediaSearch": {
+      "title": "Cerca su OxSteed Media",
+      "description": "Cerca post e persone su OxSteed Media."
+    },
+    "mediaCreator": {
+      "title": "Creator su OxSteed Media",
+      "description": "Scopri i creator su OxSteed Media."
+    },
+    "mediaActor": {
+      "title": "Profilo su OxSteed Media",
+      "description": "Visualizza questo profilo su OxSteed Media."
     }
   },
   "queryBuilder": {

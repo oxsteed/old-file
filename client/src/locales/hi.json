@@ -52357,6 +52357,34 @@
     "businessProfile": {
       "title": "OxSteed पर व्यवसाय",
       "description": "OxSteed पर इस व्यवसाय को देखें, सेवाएं देखें और संपर्क करें।"
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "OxSteed समुदाय की पोस्ट और अपडेट देखें।"
+    },
+    "mediaPost": {
+      "title": "OxSteed Media पर पोस्ट",
+      "description": "OxSteed Media पर इस पोस्ट को देखें।"
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media पर समुदाय",
+      "description": "OxSteed Media पर समुदाय ब्राउज़ करें।"
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media पर समुदाय",
+      "description": "OxSteed Media पर इस समुदाय को देखें।"
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media खोजें",
+      "description": "OxSteed Media पर पोस्ट और लोग खोजें।"
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media पर क्रिएटर्स",
+      "description": "OxSteed Media पर क्रिएटर्स खोजें।"
+    },
+    "mediaActor": {
+      "title": "OxSteed Media पर प्रोफ़ाइल",
+      "description": "OxSteed Media पर इस प्रोफ़ाइल को देखें।"
     }
   },
   "queryBuilder": {

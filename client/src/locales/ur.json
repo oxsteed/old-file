@@ -52356,6 +52356,34 @@
     "businessProfile": {
       "title": "OxSteed پر کاروبار",
       "description": "OxSteed پر یہ کاروبار دیکھیں، خدمات دیکھیں، اور رابطہ کریں۔"
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "OxSteed کمیونٹی کی پوسٹس اور اپڈیٹس دیکھیں۔"
+    },
+    "mediaPost": {
+      "title": "OxSteed Media پر پوسٹ",
+      "description": "OxSteed Media پر یہ پوسٹ دیکھیں۔"
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media پر کمیونٹیز",
+      "description": "OxSteed Media پر کمیونٹیز دیکھیں۔"
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media پر کمیونٹی",
+      "description": "OxSteed Media پر یہ کمیونٹی دیکھیں۔"
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media تلاش کریں",
+      "description": "OxSteed Media پر پوسٹس اور لوگ تلاش کریں۔"
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media پر تخلیق کار",
+      "description": "OxSteed Media پر تخلیق کار دریافت کریں۔"
+    },
+    "mediaActor": {
+      "title": "OxSteed Media پر پروفائل",
+      "description": "OxSteed Media پر یہ پروفائل دیکھیں۔"
     }
   },
   "queryBuilder": {

@@ -52357,6 +52357,34 @@
     "businessProfile": {
       "title": "Doanh nghiệp trên OxSteed",
       "description": "Xem doanh nghiệp này trên OxSteed, xem các dịch vụ và liên hệ."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "Xem các bài đăng và cập nhật từ cộng đồng OxSteed."
+    },
+    "mediaPost": {
+      "title": "Bài đăng trên OxSteed Media",
+      "description": "Xem bài đăng này trên OxSteed Media."
+    },
+    "mediaCommunities": {
+      "title": "Cộng đồng trên OxSteed Media",
+      "description": "Duyệt các cộng đồng trên OxSteed Media."
+    },
+    "mediaCommunity": {
+      "title": "Cộng đồng trên OxSteed Media",
+      "description": "Xem cộng đồng này trên OxSteed Media."
+    },
+    "mediaSearch": {
+      "title": "Tìm kiếm OxSteed Media",
+      "description": "Tìm kiếm bài đăng và mọi người trên OxSteed Media."
+    },
+    "mediaCreator": {
+      "title": "Người sáng tạo trên OxSteed Media",
+      "description": "Khám phá những người sáng tạo trên OxSteed Media."
+    },
+    "mediaActor": {
+      "title": "Hồ sơ trên OxSteed Media",
+      "description": "Xem hồ sơ này trên OxSteed Media."
     }
   },
   "queryBuilder": {

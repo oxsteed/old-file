@@ -52386,6 +52386,34 @@
     "businessProfile": {
       "title": "ธุรกิจบน OxSteed",
       "description": "ดูธุรกิจนี้บน OxSteed ดูบริการ และติดต่อกัน"
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "ดูโพสต์และอัปเดตจากชุมชน OxSteed"
+    },
+    "mediaPost": {
+      "title": "โพสต์บน OxSteed Media",
+      "description": "ดูโพสต์นี้บน OxSteed Media"
+    },
+    "mediaCommunities": {
+      "title": "ชุมชนบน OxSteed Media",
+      "description": "เรียกดูชุมชนบน OxSteed Media"
+    },
+    "mediaCommunity": {
+      "title": "ชุมชนบน OxSteed Media",
+      "description": "ดูชุมชนนี้บน OxSteed Media"
+    },
+    "mediaSearch": {
+      "title": "ค้นหา OxSteed Media",
+      "description": "ค้นหาโพสต์และผู้คนบน OxSteed Media"
+    },
+    "mediaCreator": {
+      "title": "ครีเอเตอร์บน OxSteed Media",
+      "description": "ค้นพบครีเอเตอร์บน OxSteed Media"
+    },
+    "mediaActor": {
+      "title": "โปรไฟล์บน OxSteed Media",
+      "description": "ดูโปรไฟล์นี้บน OxSteed Media"
     }
   },
   "queryBuilder": {
