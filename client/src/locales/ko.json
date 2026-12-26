@@ -54130,5 +54130,145 @@
       "clarity": "명확성",
       "translate": "번역"
     }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "클라이언트 승인 대기 중: {{count}}",
+      "empty": "미해결 항목이 없습니다. 모든 마일스톤이 승인되었습니다.",
+      "label": "미완료 결과물",
+      "noDueDate": "마감일 없음",
+      "overdueBy": "{{count}}d 연체",
+      "title": "참여 전반에 걸쳐 아직 열려 있는 작업"
+    },
+    "description": "파이프라인, 가동률, 미해결 작업, 수익, 업무 지원을 한 곳에서 확인하세요.",
+    "earnings": {
+      "empty": "아직 완료된 결제가 없습니다.",
+      "gross": "총액",
+      "label": "허용된 수익",
+      "note": "완료된 결제만 해당되며, 각 참여에서 합의된 비율로 분배됩니다. 이것은 지급이 아닌 보고서입니다.",
+      "oxsteedShare": "OxSteed 몫",
+      "refunded": "환불됨: {{count}}건의 결제에 걸쳐 {{amount}}.",
+      "title": "완료된 작업으로 얻은 수익",
+      "yourShare": "내 몫",
+      "mixedCurrencies": "이 합계는 통화({{currencies}})가 혼합되어 있어 단일 통화가 적용되지 않습니다."
+    },
+    "hint": "보고서는 본인의 참여만 다룹니다. 수익은 합의된 비율로 분배된 완료 결제입니다.",
+    "label": "업무 운영",
+    "loading": "업무 보고서를 불러오는 중…",
+    "pipeline": {
+      "closedNote": "실패, 거절, 완료된 문의는 열린 퍼널에 포함되지 않습니다.",
+      "empty": "아직 배정된 문의가 없습니다.",
+      "label": "문의 파이프라인",
+      "stages": {
+        "assigned": "배정됨",
+        "completed": "완료됨",
+        "declined": "거절됨",
+        "discoveryScheduled": "디스커버리 예약됨",
+        "engaged": "참여 중",
+        "introPending": "소개 대기 중",
+        "introSent": "소개 전송됨",
+        "lost": "실패",
+        "paused": "일시 중지됨",
+        "proposalSent": "제안서 전송됨",
+        "won": "성사됨"
+      },
+      "title": "문의 진행 현황",
+      "total": "열린 파이프라인 가치 (내 몫)"
+    },
+    "support": {
+      "cancel": "취소",
+      "filed": "업무 지원 요청이 접수되었습니다.",
+      "label": "업무 지원",
+      "message": "메시지",
+      "newRequest": "새 지원 요청",
+      "priorities": {
+        "high": "높음",
+        "low": "낮음",
+        "normal": "보통",
+        "urgent": "긴급"
+      },
+      "priority": "우선순위",
+      "required": "제목과 메시지가 필요합니다.",
+      "subject": "제목",
+      "submit": "요청 접수",
+      "submitting": "접수 중…",
+      "title": "업무에 대해 OxSteed에 도움 요청하기"
+    },
+    "title": "업무 운영",
+    "utilization": {
+      "bookedOf": "예약됨",
+      "empty": "아직 가동률 데이터가 없습니다.",
+      "label": "가용성 가동률",
+      "noAvailability": "가동률을 측정하려면 반복 가용성을 설정하세요.",
+      "title": "일정이 얼마나 찼는지"
+    }
+  },
+  "wsReliability": {
+    "tabs": {
+      "workers": "워커",
+      "encryption": "암호화"
+    },
+    "encryption": {
+      "note": "버전 관리 봉투 키링 상태 및 교체 스윕 진행 상황. 키 ID와 개수만 표시됩니다.",
+      "mode": "키링 모드",
+      "kekSource": "KEK 소스",
+      "bootstrapWarning": "부트스트랩 파생 키: 키 분리를 완료하려면 OXSTEED_KEK와 OXSTEED_DEK_KEYRING을 설정하세요.",
+      "legacyV1": "레거시 v1",
+      "active": "활성 키",
+      "retired": "폐기된 키",
+      "unknown": "알 수 없는 형식",
+      "zeroV1": "레거시 v1 블롭이 남아 있지 않습니다.",
+      "v1Remain": "레거시 v1 블롭이 남아 있습니다. 스윕을 실행하세요.",
+      "column": "열",
+      "purpose": "용도",
+      "activeKey": "활성 키 ID",
+      "dryRun": "시험 실행",
+      "runSweep": "스윕 실행",
+      "running": "실행 중...",
+      "converted": "변환됨",
+      "errors": "오류",
+      "sweepFailed": "스윕에 실패했습니다. 서버 로그를 확인하세요.",
+      "remainderTitle": "암호화 잔여 단계",
+      "bearerTokensRemaining": "남은 평문 베어러 토큰",
+      "bearerSurfacesRemaining": "표면별 남은 평문",
+      "contactBlindIndexesRemaining": "블라인드 인덱스가 없는 보류 중 연락처",
+      "contactEncryptionRemaining": "평문으로 남은 예약 연락처 이메일",
+      "userContactBlindIndexesRemaining": "연락처 블라인드 인덱스가 없는 계정",
+      "remainderNote": "데이터 분류 레지스트리에서 파생된 단계별 평문 부채. 개수만 표시됩니다.",
+      "remainderDebt": "평문 부채 열",
+      "remainderJsonb": "JSONB 부채 열",
+      "blindIndexKey": "블라인드 인덱스 키",
+      "remainderPhase": "단계",
+      "remainderSpec": "사양 섹션",
+      "remainderDebtColumns": "부채 열",
+      "remainderAcceptance": "수락 기준",
+      "remainderHostSide": "호스트 측"
+    },
+    "workers": {
+      "note": "이 프로세스의 플릿 워커 하트비트만 표시됩니다. 상태는 프로세스별로 유지되며 재시작 시 초기화됩니다. 전용 워커 모드에서는 이 목록이 비어 있고 워커 프로세스가 상태를 보유합니다. 실패 시에도 인시던트가 발생합니다.",
+      "empty": "이 프로세스에서 아직 실행된 예약 워커가 없습니다.",
+      "worker": "워커",
+      "lastRun": "마지막 실행",
+      "lastSuccess": "마지막 성공",
+      "lastOutcome": "마지막 결과",
+      "skips": "건너뜀",
+      "failures": "실패",
+      "interval": "간격"
+    },
+    "currentRelease": {
+      "title": "실행 중인 릴리스",
+      "release": "릴리스",
+      "gitSha": "커밋",
+      "deploymentId": "배포",
+      "lastRecorded": "마지막으로 기록된 릴리스",
+      "noneRecorded": "아직 기록된 릴리스가 없습니다.",
+      "mismatch": "마지막으로 기록된 배포 릴리스({{recorded}})가 현재 실행 중인 릴리스({{running}})와 다릅니다. 배포가 기록되었지만 실제로 적용되지 않았을 수 있습니다.",
+      "match": "실행 중인 릴리스가 마지막으로 기록된 배포와 일치합니다."
+    },
+    "releases": {
+      "source": "소스",
+      "sourceAuto": "자동",
+      "sourceManual": "수동"
+    }
   }
 }

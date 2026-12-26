@@ -44675,7 +44675,71 @@
   "adminCreditApprovalGrandfathered": "Onaylı (onay kaydı yok)",
   "wsReliability": {
     "releases": {
-      "commitSha": "Commit SHA"
+      "commitSha": "Commit SHA",
+      "source": "Kaynak",
+      "sourceAuto": "Otomatik",
+      "sourceManual": "Manuel"
+    },
+    "currentRelease": {
+      "deploymentId": "Dağıtım",
+      "gitSha": "Commit",
+      "lastRecorded": "Son kaydedilen sürüm",
+      "match": "Çalışan sürüm, son kaydedilen dağıtımla eşleşiyor.",
+      "mismatch": "Son kaydedilen dağıtılmış sürüm ({{recorded}}), şu anda çalışan sürüm ({{running}}) değildir. Bir dağıtım kaydedilmiş ancak hiç yayına girmemiş olabilir.",
+      "noneRecorded": "Henüz kaydedilmiş bir sürüm yok.",
+      "release": "Sürüm",
+      "title": "Çalışan sürüm"
+    },
+    "encryption": {
+      "active": "Aktif anahtar",
+      "activeKey": "Aktif anahtar kimliği",
+      "bearerSurfacesRemaining": "Yüzeye göre kalan düz metin",
+      "bearerTokensRemaining": "Kalan düz metin taşıyıcı belirteçler",
+      "blindIndexKey": "Kör dizin anahtarı",
+      "bootstrapWarning": "Önyüklemeden türetilmiş anahtarlar: anahtar ayrımını tamamlamak için OXSTEED_KEK ve OXSTEED_DEK_KEYRING değerlerini ayarlayın.",
+      "column": "Sütun",
+      "contactBlindIndexesRemaining": "Kör dizini eksik bekleyen kişiler",
+      "contactEncryptionRemaining": "Düz metin olarak kalan rezervasyon iletişim e-postaları",
+      "converted": "Dönüştürüldü",
+      "dryRun": "Deneme çalıştırma",
+      "errors": "Hatalar",
+      "kekSource": "KEK kaynağı",
+      "legacyV1": "Eski v1",
+      "mode": "Anahtarlık modu",
+      "note": "Sürümlü zarf anahtarlığı durumu ve döndürme taraması ilerlemesi. Yalnızca anahtar kimlikleri ve sayılar.",
+      "purpose": "Amaç",
+      "remainderAcceptance": "Kabul ölçütü",
+      "remainderDebt": "Düz metin borç sütunları",
+      "remainderDebtColumns": "Borç sütunları",
+      "remainderHostSide": "Sunucu tarafı",
+      "remainderJsonb": "JSONB borç sütunları",
+      "remainderNote": "Veri sınıflandırma kayıt defterinden türetilen, aşamaya göre düz metin borcu. Yalnızca sayılar.",
+      "remainderPhase": "Aşama",
+      "remainderSpec": "Spesifikasyon bölümü",
+      "remainderTitle": "Şifreleme kalan aşamaları",
+      "retired": "Emekli anahtar",
+      "runSweep": "Taramayı çalıştır",
+      "running": "Çalışıyor...",
+      "sweepFailed": "Tarama başarısız oldu; sunucu günlüklerini kontrol edin.",
+      "unknown": "Bilinmeyen biçim",
+      "userContactBlindIndexesRemaining": "İletişim kör dizini eksik hesaplar",
+      "v1Remain": "Eski v1 blob'ları kaldı; taramayı çalıştırın.",
+      "zeroV1": "Hiç eski v1 blob'u kalmadı."
+    },
+    "tabs": {
+      "encryption": "Şifreleme",
+      "workers": "Çalışanlar"
+    },
+    "workers": {
+      "empty": "Bu süreçte henüz hiçbir zamanlanmış çalışan çalışmadı.",
+      "failures": "Arızalar",
+      "interval": "Aralık",
+      "lastOutcome": "Son sonuç",
+      "lastRun": "Son çalıştırma",
+      "lastSuccess": "Son başarı",
+      "note": "Yalnızca bu süreçten gelen filo çalışanı kalp atışları. Durum süreç bazındadır ve yeniden başlatmada sıfırlanır; ayrılmış çalışan modunda bu liste boştur ve durumu çalışan süreci tutar. Arızalar yine de olay oluşturur.",
+      "skips": "Atlananlar",
+      "worker": "Çalışan"
     }
   },
   "wsWorkforce": {
@@ -54159,5 +54223,77 @@
     "turnOff": "Kapat",
     "useThis": "Bunu kullan",
     "working": "Üzerinde çalışılıyor"
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "Müşteri kabulü bekleniyor: {{count}}",
+      "empty": "Bekleyen bir iş yok. Her kilometre taşı kabul edildi.",
+      "label": "Bekleyen Teslimatlar",
+      "noDueDate": "Son tarih yok",
+      "overdueBy": "{{count}}d gecikti",
+      "title": "Anlaşmalar genelinde hâlâ açık olan işler"
+    },
+    "description": "Hat, doluluk, bekleyen işler, kazançlar ve pratik desteği tek bir yerde.",
+    "earnings": {
+      "empty": "Henüz tamamlanmış ödeme yok.",
+      "gross": "Brüt",
+      "label": "İzin Verilen Kazançlar",
+      "mixedCurrencies": "Bu toplamlar para birimlerini karıştırıyor ({{currencies}}), bu nedenle tek bir para birimi geçerli değildir.",
+      "note": "Yalnızca tamamlanmış ödemeler, her anlaşmada kararlaştırılan paya göre bölünür. Bu bir rapordur, ödeme değildir.",
+      "oxsteedShare": "OxSteed payı",
+      "refunded": "İade edildi: {{count}} ödemede {{amount}}.",
+      "title": "Tamamlanan işlerin kazandırdığı",
+      "yourShare": "Payınız"
+    },
+    "hint": "Raporlar yalnızca kendi anlaşmalarınızı kapsar. Kazançlar, kararlaştırılan paya göre bölünen tamamlanmış ödemelerdir.",
+    "label": "Pratiği yönetin",
+    "loading": "Pratik raporları yükleniyor…",
+    "pipeline": {
+      "closedNote": "Kaybedilen, reddedilen ve tamamlanan sorgular açık hunide yer almaz.",
+      "empty": "Henüz atanmış sorgu yok.",
+      "label": "Sorgu Hattı",
+      "stages": {
+        "assigned": "Atandı",
+        "completed": "Tamamlandı",
+        "declined": "Reddedildi",
+        "discoveryScheduled": "Keşif planlandı",
+        "engaged": "Anlaşma yapıldı",
+        "introPending": "Tanışma bekleniyor",
+        "introSent": "Tanışma gönderildi",
+        "lost": "Kaybedildi",
+        "paused": "Duraklatıldı",
+        "proposalSent": "Teklif gönderildi",
+        "won": "Kazanıldı"
+      },
+      "title": "Sorgularınızın durumu",
+      "total": "Açık hat değeri (payınız)"
+    },
+    "support": {
+      "cancel": "İptal",
+      "filed": "Pratik destek talebi oluşturuldu.",
+      "label": "Pratik Desteği",
+      "message": "Mesaj",
+      "newRequest": "Yeni destek talebi",
+      "priorities": {
+        "high": "Yüksek",
+        "low": "Düşük",
+        "normal": "Normal",
+        "urgent": "Acil"
+      },
+      "priority": "Öncelik",
+      "required": "Konu ve mesaj zorunludur.",
+      "subject": "Konu",
+      "submit": "Talebi gönder",
+      "submitting": "Gönderiliyor…",
+      "title": "Pratiğiniz için OxSteed'den yardım isteyin"
+    },
+    "title": "Pratiği yönetin",
+    "utilization": {
+      "bookedOf": "rezerve edildi",
+      "empty": "Henüz doluluk verisi yok.",
+      "label": "Müsaitlik Doluluğu",
+      "noAvailability": "Doluluğu ölçmek için tekrarlayan müsaitliğinizi ayarlayın.",
+      "title": "Takviminiz ne kadar dolu"
+    }
   }
 }

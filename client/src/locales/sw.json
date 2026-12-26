@@ -54129,5 +54129,145 @@
       "clarity": "Uwazi",
       "translate": "Tafsiri"
     }
+  },
+  "consultantPractice": {
+    "deliverables": {
+      "awaitingAcceptance": "Inasubiri kukubaliwa na mteja: {{count}}",
+      "empty": "Hakuna kinachosalia. Kila hatua imekubaliwa.",
+      "label": "Kazi Zilizosalia",
+      "noDueDate": "Hakuna tarehe ya mwisho",
+      "overdueBy": "{{count}}d zimechelewa",
+      "title": "Kazi bado ziko wazi katika ushirikiano wote"
+    },
+    "description": "Bomba la maombi, matumizi, kazi zilizosalia, mapato na usaidizi wa ofisi, vyote mahali pamoja.",
+    "earnings": {
+      "empty": "Hakuna malipo yaliyokamilika bado.",
+      "gross": "Jumla ghafi",
+      "label": "Mapato Yanayoruhusiwa",
+      "mixedCurrencies": "Jumla hizi huchanganya sarafu ({{currencies}}), kwa hivyo hakuna sarafu moja inayotumika.",
+      "note": "Malipo yaliyokamilika tu, yamegawanywa kulingana na mgawo uliokubaliwa kwa kila ushirikiano. Hii ni ripoti, si malipo.",
+      "oxsteedShare": "Sehemu ya OxSteed",
+      "refunded": "Imerejeshwa: {{amount}} katika malipo {{count}}.",
+      "title": "Kile kazi iliyokamilika ilichoingiza",
+      "yourShare": "Sehemu yako"
+    },
+    "hint": "Ripoti zinahusu ushirikiano wako tu. Mapato ni malipo yaliyokamilika yaliyogawanywa kulingana na mgawo uliokubaliwa.",
+    "label": "Endesha ofisi",
+    "loading": "Inapakia ripoti za ofisi…",
+    "pipeline": {
+      "closedNote": "Maombi yaliyopotea, yaliyokataliwa na yaliyokamilika hayako katika funeli iliyo wazi.",
+      "empty": "Hakuna maombi yaliyokabidhiwa bado.",
+      "label": "Bomba la Maombi",
+      "stages": {
+        "assigned": "Imekabidhiwa",
+        "completed": "Imekamilika",
+        "declined": "Imekataliwa",
+        "discoveryScheduled": "Ugunduzi umepangwa",
+        "engaged": "Imeshirikishwa",
+        "introPending": "Utangulizi unasubiri",
+        "introSent": "Utangulizi umetumwa",
+        "lost": "Imepotea",
+        "paused": "Imesitishwa",
+        "proposalSent": "Pendekezo limetumwa",
+        "won": "Imeshinda"
+      },
+      "title": "Maombi yako yako wapi",
+      "total": "Thamani ya bomba lililo wazi (sehemu yako)"
+    },
+    "support": {
+      "cancel": "Ghairi",
+      "filed": "Ombi la usaidizi wa ofisi limewasilishwa.",
+      "label": "Usaidizi wa Ofisi",
+      "message": "Ujumbe",
+      "newRequest": "Ombi jipya la usaidizi",
+      "priorities": {
+        "high": "Juu",
+        "low": "Chini",
+        "normal": "Kawaida",
+        "urgent": "Haraka"
+      },
+      "priority": "Kipaumbele",
+      "required": "Kichwa na ujumbe vinahitajika.",
+      "subject": "Kichwa",
+      "submit": "Wasilisha ombi",
+      "submitting": "Inawasilisha…",
+      "title": "Omba OxSteed usaidizi kuhusu ofisi yako"
+    },
+    "title": "Endesha ofisi",
+    "utilization": {
+      "bookedOf": "imewekwa nafasi",
+      "empty": "Hakuna data ya matumizi bado.",
+      "label": "Matumizi ya Upatikanaji",
+      "noAvailability": "Weka upatikanaji wako wa kujirudia ili kupima matumizi.",
+      "title": "Kalenda yako imejaa kiasi gani"
+    }
+  },
+  "wsReliability": {
+    "currentRelease": {
+      "deploymentId": "Upelekaji",
+      "gitSha": "Commit",
+      "lastRecorded": "Toleo la mwisho lililorekodiwa",
+      "match": "Toleo linaloendeshwa linalingana na upelekaji wa mwisho uliorekodiwa.",
+      "mismatch": "Toleo la mwisho lililorekodiwa lililopelekwa ({{recorded}}) si toleo linaloendeshwa sasa ({{running}}). Huenda upelekaji ulirekodiwa lakini haukuwahi kuanza kutumika.",
+      "noneRecorded": "Hakuna toleo lililorekodiwa bado.",
+      "release": "Toleo",
+      "title": "Toleo linaloendeshwa"
+    },
+    "encryption": {
+      "active": "Funguo inayotumika",
+      "activeKey": "Kitambulisho cha funguo inayotumika",
+      "bearerSurfacesRemaining": "Maandishi wazi yaliyobaki kwa kila eneo",
+      "bearerTokensRemaining": "Tokeni za bearer za maandishi wazi zilizobaki",
+      "blindIndexKey": "Funguo ya faharasa fiche",
+      "bootstrapWarning": "Funguo zinazotokana na bootstrap: weka OXSTEED_KEK na OXSTEED_DEK_KEYRING ili kukamilisha utengano wa funguo.",
+      "column": "Safu wima",
+      "contactBlindIndexesRemaining": "Anwani zinazosubiri zinakosa faharasa fiche",
+      "contactEncryptionRemaining": "Barua pepe za mawasiliano ya kuhifadhi nafasi zilizobaki katika maandishi wazi",
+      "converted": "Imebadilishwa",
+      "dryRun": "Jaribio",
+      "errors": "Hitilafu",
+      "kekSource": "Chanzo cha KEK",
+      "legacyV1": "Ya zamani v1",
+      "mode": "Hali ya hifadhi ya funguo",
+      "note": "Hali ya hifadhi ya funguo za bahasha zenye matoleo na maendeleo ya ufagiliaji wa mzunguko. Vitambulisho vya funguo na idadi pekee.",
+      "purpose": "Kusudi",
+      "remainderAcceptance": "Kiwango cha kukubalika",
+      "remainderDebt": "Safu wima za deni la maandishi wazi",
+      "remainderDebtColumns": "Safu wima za deni",
+      "remainderHostSide": "Upande wa mwenyeji",
+      "remainderJsonb": "Safu wima za deni la JSONB",
+      "remainderNote": "Deni la maandishi wazi kwa awamu, linatokana na sajili ya uainishaji wa data. Idadi pekee.",
+      "remainderPhase": "Awamu",
+      "remainderSpec": "Sehemu ya spec",
+      "remainderTitle": "Awamu za mabaki ya usimbaji fiche",
+      "retired": "Funguo iliyostaafishwa",
+      "runSweep": "Endesha ufagiliaji",
+      "running": "Inaendesha...",
+      "sweepFailed": "Ufagiliaji umeshindwa; angalia kumbukumbu za seva.",
+      "unknown": "Muundo usiojulikana",
+      "userContactBlindIndexesRemaining": "Akaunti zinazokosa faharasa fiche ya mawasiliano",
+      "v1Remain": "Blob za v1 za zamani zimebaki; endesha ufagiliaji.",
+      "zeroV1": "Hakuna blob za v1 za zamani zilizobaki."
+    },
+    "releases": {
+      "source": "Chanzo",
+      "sourceAuto": "Otomatiki",
+      "sourceManual": "Mwongozo"
+    },
+    "tabs": {
+      "encryption": "Usimbaji fiche",
+      "workers": "Wafanyakazi"
+    },
+    "workers": {
+      "empty": "Hakuna mfanyakazi aliyepangwa ambaye amefanya kazi katika mchakato huu bado.",
+      "failures": "Kushindwa",
+      "interval": "Muda kati",
+      "lastOutcome": "Matokeo ya mwisho",
+      "lastRun": "Uendeshaji wa mwisho",
+      "lastSuccess": "Mafanikio ya mwisho",
+      "note": "Mapigo ya moyo ya wafanyakazi wa kundi kutoka mchakato huu pekee. Hali ni ya kila mchakato na huwekwa upya inapowashwa tena; katika hali ya mfanyakazi maalum orodha hii ni tupu na mchakato wa mfanyakazi huhifadhi hali. Kushindwa bado huibua matukio.",
+      "skips": "Kurukwa",
+      "worker": "Mfanyakazi"
+    }
   }
 }
