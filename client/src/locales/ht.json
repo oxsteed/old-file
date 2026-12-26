@@ -23464,6 +23464,18 @@
     "proposedByOxsteed": "OxSteed pwopoze l"
   },
   "logistics": {
+    "operatorOverview": {
+      "resellerApproval": "Apwobasyon revandè",
+      "reviewScope": "Règ ak wout yo se enfòmasyon, se pa apwobasyon. Kantite nan lis la reflete chajman ou gen otorizasyon pou wè kounye a.",
+      "visibleQueue": "Chajman vizib ki nan eta revizyon",
+      "unknownRisk": "Wout ak risk enkoni",
+      "adminScope": "Aksè lekti administratif sou tout platfòm nan",
+      "hidden": "Pa vizib",
+      "purchasable": "Disponib pou achte",
+      "notPurchasable": "Pa disponib pou achte",
+      "previewCount": "Nou montre {{shown}} sou {{total}} dosye",
+      "viewAll": "Gade tout"
+    },
     "fulfillment": {
       "viewAllocation": "Gade alokasyon",
       "activeReceipts": "Resi aktif",
@@ -25806,6 +25818,11 @@
       "raised_note": "Dat limit finansman rate; voye bay estaf pou rezolisyon. Kanpay la pa avanse."
     },
     "staff": {
+      "actionRecorded": "Aksyon an anrejistre.",
+      "loadedRecords": "{{count}} dosye chaje",
+      "exceptions": "Eksepsyon pou revize",
+      "reconciliation": "Rekonsilyasyon peman",
+      "quoteHistory": "Vèsyon devis pou dosye sa a",
       "title": "Operasyon lojistik",
       "quoteEditor": "Prepare yon devis",
       "subject": "Kòmand oswa patisipasyon",
@@ -59411,5 +59428,15 @@
     "searchTitle": "Chèche tit pwodwi yo",
     "listingCount": "{{count}} lis apwouve",
     "shipmentCount": "{{count}} chajman"
+  },
+  "logisticsOperatorExperience": {
+    "useAuthenticator": "Sèvi ak yon kòd otantifikatè",
+    "useBackup": "Sèvi ak yon kòd sekou",
+    "passwordPrompt": "Konekte ak modpas kont OxSteed ki lye a.",
+    "identityPrompt": "Sèvi ak non entèn ak kle sekirite yo te ba ou.",
+    "additionalVerification": "2FA si sa nesesè",
+    "enterPassword": "Antre modpas",
+    "verifyIdentity": "Verifye idantite aksè",
+    "steps": "Etap koneksyon"
   }
 }
