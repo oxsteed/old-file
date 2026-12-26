@@ -6,9 +6,8 @@
  * customer dashboards previously derived headline metrics from `limit: N`
  * list responses, which undercounts as soon as a user has more rows than
  * the page size. Each scope mirrors the visibility rules of the
- * corresponding list endpoints (non-admins are scoped to their own
- * records; admins see the global picture unless they pass the same
- * user-filter query params the list endpoints accept), so the counts
+ * corresponding list endpoints (including warehouse staff and assigned
+ * distributor visibility, with the same permitted user filters), so the counts
  * always agree with what the lists would show unpaginated.
  *
  * Only aggregates are returned, never row data, and every count is
@@ -18,6 +17,10 @@
  */
 const pool = require('../db');
 const AppError = require('../utils/appError');
+const { sourcingRequestVisibility } = require('../services/sourcingService');
+const { requireLogisticsCapability } = require('../middleware/requireLogisticsAccess');
+const { warehouseBuyerUserId, deliveryVisibility } = require('../utils/logisticsWarehouseVisibility');
+const requireWarehouseRead = requireLogisticsCapability('warehouse.view');
 
 const asInt = (value) => parseInt(value, 10) || 0;
 
@@ -55,11 +58,11 @@ async function buyerDistributorCounts(req, counts) {
   const userId = req.user.id;
 
   // Sourcing requests (mirrors sourcingCtrl.listRequests).
-  const rq = scopedUserWhere(req, 'user_id', 'user_id');
+  const rq = await sourcingRequestVisibility(req.isAdmin ? (req.query.user_id || null) : userId);
   const reqRows = await pool.query(
     `SELECT COUNT(*) AS total,
             COUNT(*) FILTER (WHERE status NOT IN ('closed', 'cancelled')) AS active
-     FROM sourcing_requests WHERE ${rq.clause}`,
+     FROM sourcing_requests sr WHERE ${rq.clause}`,
     rq.params
   );
   counts.totalRequests = asInt(reqRows.rows[0].total);
@@ -77,7 +80,10 @@ async function buyerDistributorCounts(req, counts) {
   counts.warehousedOrders = asInt(poRows.rows[0].warehoused);
 
   // Allocations (mirrors whCtrl.listAllocations).
-  const al = scopedUserWhere(req, 'buyer_user_id', 'buyer_user_id');
+  const buyerUserId = warehouseBuyerUserId(req);
+  const al = buyerUserId
+    ? { clause: 'buyer_user_id = $1', params: [buyerUserId] }
+    : { clause: '1=1', params: [] };
   const alRows = await pool.query(
     `SELECT COUNT(*) AS total,
             COUNT(*) FILTER (WHERE status = 'released') AS released,
@@ -90,13 +96,13 @@ async function buyerDistributorCounts(req, counts) {
   counts.pendingAllocations = asInt(alRows.rows[0].pending);
 
   // Deliveries (mirrors whCtrl.listDeliveryOrders).
-  const dl = scopedUserWhere(req, 'recipient_user_id', 'recipient_user_id');
+  const dl = deliveryVisibility(req);
   const dlRows = await pool.query(
     `SELECT COUNT(*) AS total,
             COUNT(*) FILTER (WHERE status = 'assigned') AS scheduled,
             COUNT(*) FILTER (WHERE status = 'in_transit') AS in_transit,
             COUNT(*) FILTER (WHERE status IN ('failed', 'cancelled')) AS failed
-     FROM delivery_orders WHERE ${dl.clause}`,
+     FROM delivery_orders d WHERE ${dl.clause}`,
     dl.params
   );
   counts.totalDeliveries = asInt(dlRows.rows[0].total);
@@ -197,7 +203,7 @@ async function complianceCounts(req, counts) {
   counts.reviewQueue = asInt(rqRows.rows[0].count);
 }
 
-exports.getDashboardCounts = async (req, res, next) => {
+async function getDashboardCounts(req, res, next) {
   try {
     const scope = req.query.scope;
     if (!SCOPES.includes(scope)) {
@@ -217,6 +223,17 @@ exports.getDashboardCounts = async (req, res, next) => {
     }
     res.json({ success: true, scope, counts });
   } catch (err) { next(err); }
+}
+
+// Only these scopes expose allocations and delivery list aggregates. Resolve
+// the same role/capabilities, through the same gate, as the warehouse list
+// routes before executing any counts. Organizer handoffs deliberately remain
+// recipient-only; compliance and other count scopes retain their existing gate.
+exports.getDashboardCounts = (req, res, next) => {
+  if (['buyer', 'distributor'].includes(req.query.scope)) {
+    return requireWarehouseRead(req, res, () => getDashboardCounts(req, res, next));
+  }
+  return getDashboardCounts(req, res, next);
 };
 
 exports.getWarehouseDashboardCounts = async (req, res, next) => {
