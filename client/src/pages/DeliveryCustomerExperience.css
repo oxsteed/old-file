@@ -1,0 +1,115 @@
+/* Public and guarded delivery customer/driver journeys only. Shared
+ * DeliveryPage.css remains intact for dispatch and adjacent routes. */
+.delivery-customer-experience { --delivery-muted:var(--logistics-muted); max-width:100%; }
+.delivery-customer-experience.delivery-page { padding:clamp(1rem,3vw,2rem) clamp(.85rem,3vw,2.1rem) clamp(2rem,5vw,4rem); background:var(--logistics-bg); }
+.delivery-customer-experience.delivery-detail-page { max-width:1200px; margin-inline:auto; gap:var(--logistics-gap); }
+.delivery-customer-experience.delivery-landing { max-width:1200px; padding-inline:clamp(.85rem,3vw,2rem); padding-block-end:3rem; }
+.delivery-customer-experience .delivery-page--public { padding-block:clamp(1.25rem,5vw,3.2rem) 0; background:transparent; }
+.delivery-customer-experience .delivery-hero { margin-block-end:var(--logistics-gap); }
+.delivery-customer-experience .delivery-hero--redesign { align-items:start; grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr); gap:clamp(1rem,4vw,3.2rem); }
+.delivery-customer-experience .delivery-hero__copy { min-width:0; padding-block:clamp(.25rem,3vw,2rem); }
+.delivery-customer-experience .delivery-hero h1 { font-family:var(--logistics-display); font-size:var(--logistics-heading-size); font-weight:750; line-height:1.12; margin-block:.4rem .8rem; color:var(--logistics-ink); }
+.delivery-customer-experience .delivery-hero p { color:var(--logistics-muted); font-size:1rem; }
+.delivery-customer-experience .delivery-eyebrow { letter-spacing:.06em; }
+.delivery-customer-experience .delivery-steps { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.5rem; margin-block-start:1.15rem; }
+.delivery-customer-experience .delivery-steps li { background:var(--logistics-surface); color:var(--logistics-ink); border-color:var(--logistics-border); border-radius:var(--logistics-radius); padding:.65rem .55rem; white-space:normal; min-width:0; min-height:52px; overflow-wrap:anywhere; }
+.delivery-customer-experience .delivery-steps__number { background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); }
+.delivery-customer-experience .delivery-steps svg { display:none; }
+.delivery-customer-experience .delivery-estimate-card h2 { text-align:start; font-size:var(--logistics-section-size); color:var(--logistics-ink); margin-block:0 .85rem; }
+.delivery-customer-experience :is(.delivery-estimate-card,.delivery-panel,.delivery-job-card,.delivery-info__block,.delivery-my__empty,.delivery-earnings,.delivery-landing-step,.delivery-landing-audience,.delivery-landing-final,.delivery-route-preview,.delivery-landing-faq__item) { background:var(--logistics-surface); color:var(--logistics-ink); border:1px solid var(--logistics-border); border-radius:var(--logistics-panel-radius); box-shadow:var(--logistics-shadow); min-width:0; }
+.delivery-customer-experience :is(.delivery-estimate-card,.delivery-panel,.delivery-job-card,.delivery-info__block,.delivery-earnings,.delivery-landing-step,.delivery-landing-audience) { padding:var(--logistics-pad); }
+.delivery-customer-experience :is(.delivery-panel h2,.delivery-empty-panel h2,.delivery-success-panel h2,.delivery-my__heading h2,.delivery-info__block h2,.delivery-landing-section h2) { color:var(--logistics-ink); font-size:var(--logistics-section-size); font-weight:700; line-height:1.32; margin-block:0 .75rem; overflow-wrap:anywhere; }
+.delivery-customer-experience :is(.delivery-panel__heading p,.delivery-empty-panel p,.delivery-estimate-defaults,.delivery-estimate-hint,.delivery-estimate-facts dt,.delivery-estimate-total span,.delivery-estimate-total small,.delivery-pricing-note,.delivery-job-card__facts,.delivery-job-card__route,.delivery-job-card__item,.delivery-job-card__footer small,.delivery-info__block p,.delivery-info__block ul,.delivery-info__steps span,.delivery-info__faq dd,.delivery-my__empty p,.delivery-helper-toolbar p,.delivery-loading,.delivery-empty-copy,.delivery-earnings dt,.delivery-landing-step p,.delivery-landing-audience p,.delivery-landing-final p,.delivery-landing-faq__answer,.delivery-item-photos p,.delivery-route-preview figcaption small,.delivery-landing-hero__coverage) { color:var(--logistics-muted); }
+.delivery-customer-experience :is(.delivery-estimate-total strong,.delivery-estimate-line,.delivery-estimate-facts dd,.delivery-quote-total strong,.delivery-job-card__footer strong,.delivery-breakdown dd,.delivery-route-summary,.delivery-panel__heading h2,.delivery-info__steps strong,.delivery-info__faq dt,.delivery-helper-toolbar h2,.delivery-section-title h3,.delivery-earnings dd,.delivery-job-card h3,.delivery-landing-step h3,.delivery-landing-audience h3,.delivery-landing-audience li,.delivery-landing-faq__question,.delivery-landing-final h2,.delivery-route-preview figcaption,.delivery-landing-trust__item) { color:var(--logistics-ink); overflow-wrap:anywhere; }
+.delivery-customer-experience .delivery-estimate-total { background:var(--logistics-accent-bg); border-radius:var(--logistics-radius); padding:.8rem; }
+.delivery-customer-experience .delivery-estimate-total strong,.delivery-customer-experience .delivery-quote-total strong { font-variant-numeric:tabular-nums; font-weight:750; }
+.delivery-customer-experience .delivery-icon-badge,.delivery-customer-experience .delivery-my__van,.delivery-customer-experience .delivery-landing-step__marker { background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); border-radius:var(--logistics-radius); }
+.delivery-customer-experience .delivery-icon-badge--green { background:var(--logistics-ok-bg); color:var(--logistics-ok-fg); }
+.delivery-customer-experience .delivery-icon-badge--muted { background:var(--logistics-bg); color:var(--logistics-muted); }
+.delivery-customer-experience :is(.delivery-workspace,.delivery-detail-grid,.delivery-stop-grid,.delivery-options-grid) { gap:var(--logistics-gap); min-width:0; }
+.delivery-customer-experience .delivery-workspace { grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr); align-items:start; }
+.delivery-customer-experience .delivery-panel--quote { position:sticky; top:1rem; }
+.delivery-customer-experience :is(.delivery-empty-panel,.delivery-success-panel) { min-height:190px; padding:.7rem 0; }
+.delivery-customer-experience .delivery-quote-total { border-color:var(--logistics-border); color:var(--logistics-muted); flex-wrap:wrap; }
+.delivery-customer-experience .delivery-breakdown div { padding-block:.35rem; border-block-end:1px solid var(--logistics-border); min-width:0; }
+.delivery-customer-experience .delivery-breakdown dd { max-width:75%; text-align:end; margin:0; }
+.delivery-customer-experience .delivery-workspace-tabs { gap:.5rem; margin-block-end:var(--logistics-gap); padding-block-end:.7rem; border-block-end:1px solid var(--logistics-border); }
+.delivery-customer-experience .delivery-workspace-tabs [aria-pressed=true] { background:var(--logistics-accent-bg); color:var(--logistics-accent-fg); border-color:var(--logistics-brand); }
+.delivery-customer-experience .delivery-my { margin-block:var(--logistics-gap) calc(var(--logistics-gap)*2); }
+.delivery-customer-experience .delivery-my__tabs { flex-wrap:wrap; gap:.65rem; }
+.delivery-customer-experience .delivery-my__tabs button { min-height:44px; min-width:44px; color:var(--logistics-muted); padding:.5rem; }
+.delivery-customer-experience .delivery-my__tabs button.is-active { color:var(--logistics-accent-fg); border-block-end-color:var(--logistics-brand); }
+.delivery-customer-experience .delivery-my__job { grid-template-columns:minmax(0,1fr); }
+.delivery-customer-experience .delivery-my__job.has-route { grid-template-columns:minmax(0,1fr) minmax(260px,34%); }
+.delivery-customer-experience .delivery-job-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+.delivery-customer-experience .delivery-job-card__topline,.delivery-customer-experience .delivery-job-card__footer { flex-wrap:wrap; align-items:start; }
+.delivery-customer-experience .delivery-job-card__route { align-items:start; }
+.delivery-customer-experience .delivery-job-card__route span { white-space:normal!important; text-overflow:clip!important; overflow:visible!important; overflow-wrap:anywhere; }
+.delivery-customer-experience .delivery-job-card__route svg { flex-shrink:0; }
+.delivery-customer-experience .delivery-reference,.delivery-customer-experience .delivery-back-link { display:inline-flex; min-height:44px; align-items:center; color:var(--logistics-accent-fg); font-size:.85rem; text-decoration:underline; overflow-wrap:anywhere; }
+.delivery-customer-experience .delivery-job-card__footer { border-block-start-color:var(--logistics-border); }
+.delivery-customer-experience .delivery-hero__badge { white-space:normal; }
+.delivery-customer-experience .delivery-form-fields,.delivery-customer-experience .delivery-fieldset { min-width:0; }
+.delivery-customer-experience .delivery-fieldset { border-color:var(--logistics-border); border-radius:var(--logistics-radius); }
+.delivery-customer-experience :is(.delivery-stop-grid,.delivery-options-grid) > * { min-width:0; }
+.delivery-customer-experience .delivery-options-grid label { overflow-wrap:anywhere; }
+.delivery-customer-experience :is(.delivery-checkbox-row label,.delivery-check,.qc-linkish) { min-height:44px; display:flex; align-items:center; gap:.5rem; }
+.delivery-customer-experience .delivery-input { min-height:44px; min-width:0; font-size:16px; }
+.delivery-customer-experience input[type=file] { max-width:100%; min-height:44px; overflow-wrap:anywhere; }
+.delivery-customer-experience :is(.delivery-panel button,.delivery-helper-workspace button,.delivery-landing-faq__question,.delivery-landing-cta) { min-height:44px; min-width:44px; white-space:normal; overflow-wrap:anywhere; }
+.delivery-customer-experience .delivery-landing-cta { justify-content:center; }
+.delivery-customer-experience .delivery-landing-section { padding-block:clamp(1.4rem,4vw,2.25rem); }
+.delivery-customer-experience .delivery-landing-section h2 { text-align:start; margin-block:0 1rem; font-size:clamp(1.3rem,2.4vw,1.8rem); }
+.delivery-customer-experience :is(.delivery-landing-steps,.delivery-landing-audiences) { gap:var(--logistics-gap); }
+.delivery-customer-experience .delivery-landing-trust { gap:.65rem; padding-block:1rem; }
+.delivery-customer-experience .delivery-landing-trust__item { border:1px solid var(--logistics-border); border-radius:var(--logistics-panel-radius); padding:.85rem; background:var(--logistics-surface); }
+.delivery-customer-experience .delivery-landing-faq { max-width:none; }
+.delivery-customer-experience .delivery-landing-faq__question { color:var(--logistics-ink); padding:1rem; }
+.delivery-customer-experience .delivery-landing-faq__question:focus-visible { outline-offset:-3px; }
+.delivery-customer-experience .delivery-landing-final { padding:clamp(1.5rem,4vw,3rem); }
+.delivery-customer-experience .delivery-landing-final h2 { font-size:clamp(1.35rem,3vw,2rem); }
+.delivery-customer-experience :is(.delivery-landing-audience > svg,.delivery-landing-audience li svg,.delivery-landing-trust__item svg,.delivery-landing-final > svg) { color:var(--logistics-brand); }
+.delivery-customer-experience .delivery-route-preview__base { fill:#e5eaf0; }
+.delivery-customer-experience .delivery-route-preview__streets line { stroke:rgba(15,23,42,.19); }
+html.dark .delivery-customer-experience .delivery-route-preview__base,html[data-theme=dark] .delivery-customer-experience .delivery-route-preview__base { fill:#111c33; }
+html.dark .delivery-customer-experience .delivery-route-preview__streets line,html[data-theme=dark] .delivery-customer-experience .delivery-route-preview__streets line { stroke:rgba(148,163,184,.2); }
+.delivery-customer-experience .delivery-book-view[hidden] { display:none!important; }
+.delivery-customer-experience .delivery-earnings dl { flex-wrap:wrap; gap:.7rem 1.5rem; }
+.delivery-customer-experience .delivery-earnings a { display:inline-flex; min-height:44px; align-items:center; color:var(--logistics-accent-fg); text-decoration:underline; }
+.delivery-customer-experience .delivery-detail-fallback { max-width:900px; }
+.delivery-customer-experience.delivery-detail-page .delivery-panel :is(form,.delivery-form-fields) { min-width:0; display:grid; gap:.65rem; }
+.delivery-customer-experience.delivery-detail-page .delivery-panel h3 { font-size:1rem; font-weight:700; color:var(--logistics-ink); margin-block:.8rem .2rem; }
+.delivery-customer-experience .delivery-detail-page .delivery-panel p { overflow-wrap:anywhere; }
+@media(max-width:1000px) { .delivery-customer-experience .delivery-steps { grid-template-columns:minmax(0,1fr); } .delivery-customer-experience .delivery-steps svg { display:block; margin-inline-start:auto; } }
+@media(max-width:850px) {
+  .delivery-customer-experience .delivery-hero--redesign,.delivery-customer-experience .delivery-workspace,.delivery-customer-experience .delivery-my__job.has-route,.delivery-customer-experience .delivery-detail-grid { grid-template-columns:minmax(0,1fr); }
+  .delivery-customer-experience .delivery-panel--quote { position:static; }
+  .delivery-customer-experience .delivery-hero__copy { padding-block:0; }
+  .delivery-customer-experience .delivery-landing-hero__ctas { margin-block-end:.25rem; }
+}
+@media(max-width:600px) {
+  .delivery-customer-experience .delivery-steps { grid-template-columns:minmax(0,1fr); gap:.35rem; }
+  .delivery-customer-experience .delivery-steps li { min-height:44px; padding:.4rem .6rem; }
+  .delivery-customer-experience .delivery-options-grid,.delivery-customer-experience .delivery-stop-grid { grid-template-columns:minmax(0,1fr); }
+  .delivery-customer-experience .delivery-breakdown dd { max-width:100%; overflow-wrap:anywhere; }
+  .delivery-customer-experience .delivery-landing-trust { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .delivery-customer-experience .delivery-landing-trust__item { align-items:start; overflow-wrap:anywhere; }
+}
+@media(prefers-reduced-motion:reduce) { .delivery-customer-experience :is(.delivery-button,.delivery-landing-cta,.delivery-landing-faq__chevron) { transition:none; } }
+
+.delivery-customer-experience :is(.delivery-estimate-wrap,.delivery-steps)[hidden] { display:none!important; }
+.delivery-customer-experience .delivery-hero--booking { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.75rem; }
+.delivery-customer-experience .delivery-hero--booking .delivery-hero__copy { padding-block:0; }
+.delivery-customer-experience .delivery-hero--booking h1 { font-size:clamp(1.65rem,3vw,2.35rem); }
+.delivery-customer-experience .delivery-estimate-wrap { min-width:0; }
+.delivery-customer-experience .qc-mode-toggle { background:var(--logistics-bg); border:1px solid var(--logistics-border); border-radius:var(--logistics-radius); margin-block:.25rem .85rem; flex-wrap:wrap; }
+.delivery-customer-experience .qc-mode-toggle button { min-height:44px; border-radius:var(--logistics-radius); color:var(--logistics-muted); }
+.delivery-customer-experience .qc-mode-toggle button.on { color:var(--logistics-accent-fg); background:var(--logistics-accent-bg); border:1px solid var(--logistics-brand); box-shadow:none; }
+.delivery-customer-experience .qc-linkish { color:var(--logistics-accent-fg); text-decoration:underline; }
+.delivery-customer-experience .delivery-options-grid.delivery-checkbox-row .delivery-field { display:grid; align-items:start; }
+@media(max-width:600px) {
+  .delivery-customer-experience .delivery-steps { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .delivery-customer-experience .delivery-steps li { min-height:50px; flex-wrap:wrap; justify-content:center; text-align:center; padding:.4rem; font-size:.79rem; }
+  .delivery-customer-experience .delivery-steps__number { width:22px;height:22px; }
+  .delivery-customer-experience .delivery-steps svg { display:none; }
+}

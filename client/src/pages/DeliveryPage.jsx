@@ -23,6 +23,7 @@ import {
 import AddressAutocomplete from '../components/AddressAutocomplete';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import SectionLoadError from '../components/SectionLoadError';
 import { QuickModeToggle } from '../components/quick/QuickCompose';
 import { deriveQuickFields } from '../shared/quickFields';
 import { readLastSubmission, rememberLastSubmission } from '../hooks/useProfilePrefill';
@@ -69,6 +70,8 @@ import {
 // route preview, and the decline (pass) form, shared with the detail page.
 import { DeclineForm, OfferCountdown, hasRouteCoords, isOfferExpired } from '../components/delivery/DeliveryOffer';
 import '../styles/DeliveryPage.css';
+import '../styles/LogisticsExperience.css';
+import './DeliveryCustomerExperience.css';
 
 const SERVICE_OPTIONS = ['standard', 'same_day', 'rush'];
 // Quick "Send something": default package size → dimensions (in) and weight (lb).
@@ -86,7 +89,7 @@ function statusLabel(status, t) {
   return t(`delivery.helper.status.${status}`, { defaultValue: String(status || '').replaceAll('_', ' ') });
 }
 
-function DeliveryCard({ job, helper, onClaim, onDecline, onStatus, busyId, t }) {
+function DeliveryCard({ job, helper, onClaim, onDecline, onStatus, busyId, t, showRoute = true }) {
   const { i18n } = useTranslation();
   // Group 9 Slice B (item 457): the card re-renders every 30s so the
   // claim button disappears the moment the offer deadline passes,
@@ -120,12 +123,12 @@ function DeliveryCard({ job, helper, onClaim, onDecline, onStatus, busyId, t }) 
           <Link className="delivery-reference" to={`/delivery/jobs/${job.id}`}>{job.reference}</Link>
           <h3>{[job.origin_city, job.origin_state].filter(Boolean).join(', ') || t('delivery.helper.localPickup')}</h3>
         </div>
-        <span className={`delivery-status delivery-status--${job.status}`}>
+        <span className={`delivery-status delivery-status--${job.status} logistics-status`} data-tone={job.status === 'delivered' ? 'ok' : ['failed','cancelled','returned'].includes(job.status) ? 'error' : ['assigned','picked_up','in_transit'].includes(job.status) ? 'info' : 'pending'}>
           {statusLabel(job.status, t)}
         </span>
       </div>
       {isOffer && <OfferCountdown job={job} t={t} />}
-      {hasRouteCoords(job) && (
+      {showRoute && hasRouteCoords(job) && (
         <div className="delivery-job-card__route-preview">
           <RoutePreview job={job} t={t} />
         </div>
@@ -210,25 +213,27 @@ const TERMINAL_DELIVERY_STATUSES = ['delivered', 'cancelled', 'returned'];
 function MyDeliveries({ t, refreshKey, onBook }) {
   const { user } = useAuth();
   const [jobs, setJobs] = useState([]);
+  const loadSequence=useRef(0);
+  const [loadError,setLoadError]=useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
   const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
+    const sequence=++loadSequence.current;
+    setLoading(true);setLoadError(false);setError('');
     try {
-      const response = await listDeliveryJobs();
-      setJobs((response.jobs || []).filter((job) => String(job.customer_user_id) === String(user?.id)));
-    } catch (requestError) {
-      setError(deliveryError(requestError, t, 'delivery.errors.load'));
-    } finally {
-      setLoading(false);
-    }
-  }, [t, user?.id]);
-
-  useEffect(() => { load(); }, [load, refreshKey]);
+      const response=await listDeliveryJobs();
+      if(sequence!==loadSequence.current) return;
+      if(!Array.isArray(response?.jobs)) throw new Error('Invalid delivery list');
+      setJobs(response.jobs.filter(job=>Boolean(user?.id)&&String(job.customer_user_id)===String(user.id)));
+    } catch(requestError) {
+      if(sequence!==loadSequence.current) return;
+      setLoadError(true);setJobs([]);setError(deliveryError(requestError,t,'delivery.errors.load'));
+    } finally { if(sequence===loadSequence.current)setLoading(false); }
+  },[t,user?.id]);
+  useEffect(()=>{load();return()=>{loadSequence.current++;};},[load,refreshKey]);
 
   const move = async (id, status) => {
     setBusyId(String(id));
@@ -255,8 +260,8 @@ function MyDeliveries({ t, refreshKey, onBook }) {
       </div>
       {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
       {loading ? (
-        <div className="delivery-loading"><Loader2 className="delivery-spin" size={24} aria-hidden="true" />{t('delivery.helper.loading')}</div>
-      ) : shown.length === 0 ? (
+        <div className="delivery-loading" role="status"><Loader2 className="delivery-spin" size={24} aria-hidden="true" />{t('delivery.helper.loading')}</div>
+      ) : loadError ? <button type="button" className="delivery-button delivery-button--secondary" onClick={load} data-track="ui.2f5c44f3da.57">{t('delivery.ui.retry')}</button> : shown.length === 0 ? (
         <div className="delivery-my__empty">
           <div className="delivery-my__van" aria-hidden="true"><Truck size={46} /></div>
           <p>{t(tab === 'active' ? 'delivery.myDeliveries.emptyActive' : 'delivery.myDeliveries.emptyCompleted')}</p>
@@ -269,9 +274,9 @@ function MyDeliveries({ t, refreshKey, onBook }) {
       ) : (
         <div className="delivery-my__jobs">
           {shown.map((job) => (
-            <div key={job.id} className="delivery-my__job">
-              <DeliveryCard job={job} helper={false} onClaim={() => {}} onStatus={move} busyId={busyId} t={t} />
-              {tab === 'active' && <RoutePreview job={job} t={t} />}
+            <div key={job.id} className={`delivery-my__job${tab === 'active' && hasRouteCoords(job) ? ' has-route' : ''}`}>
+              <DeliveryCard job={job} helper={false} showRoute={tab !== 'active'} onClaim={() => {}} onStatus={move} busyId={busyId} t={t} />
+              {tab === 'active' && hasRouteCoords(job) && <RoutePreview job={job} t={t} />}
             </div>
           ))}
         </div>
@@ -319,17 +324,24 @@ function CustomerDelivery({ t, initial, onPosted }) {
   const [handlingRequirements, setHandlingRequirements] = useState({});
   const [originContact, setOriginContact] = useState({ name: '', phone: '', instructions: '' });
   const [destinationContact, setDestinationContact] = useState({ name: '', phone: '', instructions: '' });
-  const [pickupWindow, setPickupWindow] = useState({ start: '', end: '' });
-  const [deliveryWindow, setDeliveryWindow] = useState({ start: '', end: '' });
+  const [pickupWindow, setPickupWindow] = useState(initial?.pickupWindow || { start: '', end: '' });
+  const [deliveryWindow, setDeliveryWindow] = useState(initial?.deliveryWindow || { start: '', end: '' });
   // ASAP or scheduled: ASAP picks up in about 15 minutes with a 2-hour
   // pickup window, and the drop-off window follows the pickup window. The
   // windows are computed once at quote time and kept in a ref so the booking
   // posts the exact windows it was quoted for (the quote hash covers them).
   // Quick create Q5: ASAP is the default unless a prefill (reorder) carries windows.
-  const [timing, setTiming] = useState(() => (initial ? 'scheduled' : 'asap'));
+  const [timing, setTiming] = useState(() => initial?.timing === 'scheduled' || (initial?.pickupWindow?.start && initial?.deliveryWindow?.start) ? 'scheduled' : 'asap');
   const quotedWindowsRef = useRef(null);
   const [proofPreference, setProofPreference] = useState('recipient_confirmation');
   const [quote, setQuote] = useState(null);
+  const [quoteNow,setQuoteNow]=useState(Date.now);
+  const quotePanelRef=useRef(null);
+  const expiry=quote?.expiresAt ? Date.parse(quote.expiresAt) : NaN;
+  const quoteExpired=Boolean(quote) && (!Number.isFinite(expiry) || expiry<=quoteNow);
+  const quoteMinutes=Number.isFinite(expiry)?Math.max(0,Math.ceil((expiry-quoteNow)/60000)):null;
+  useEffect(()=>{ if (!quote) return; const timer=setInterval(()=>setQuoteNow(Date.now()),1000); return()=>clearInterval(timer); },[quote]);
+  useEffect(()=>{if(quote && typeof window !== 'undefined' && window.matchMedia('(max-width: 800px)').matches) quotePanelRef.current?.focus();},[quote]);
   const [posted, setPosted] = useState(null);
   const [proofPin, setProofPin] = useState('');
   const [clientRequestId, setClientRequestId] = useState('');
@@ -437,6 +449,8 @@ function CustomerDelivery({ t, initial, onPosted }) {
       // Keep the exact ASAP windows the quote was priced for: the booking
       // must post them unchanged or the quote hash mismatches.
       if (timing === 'asap') quotedWindowsRef.current = windows;
+      if (!response?.quote?.id || !Number.isFinite(Date.parse(response.quote.expiresAt)) || !response.quote.pricing?.cents || !response.quote.route) throw new Error('Invalid quote response');
+      setQuoteNow(Date.now());
       setQuote(response.quote);
       setClientRequestId('');
     } catch (requestError) {
@@ -448,6 +462,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
   };
 
   const postDelivery = async () => {
+    if (!quote?.id || !Number.isFinite(expiry) || expiry<=Date.now()) { setError(t('delivery.customer.quoteExpired')); return; }
     setError('');
     setBusy(true);
     try {
@@ -594,12 +609,12 @@ function CustomerDelivery({ t, initial, onPosted }) {
         </form>
       </section>
 
-      <section className="delivery-panel delivery-panel--quote" aria-live="polite">
+      <section className="delivery-panel delivery-panel--quote" aria-live="polite" ref={quotePanelRef} tabIndex={-1}>
         {!quote && !posted ? (
           <div className="delivery-empty-panel">
             <div className="delivery-icon-badge delivery-icon-badge--muted"><Package size={22} aria-hidden="true" /></div>
             <h2>{t('delivery.customer.quoteTitle')}</h2>
-            <p>{t('delivery.customer.quoteHint')}</p>
+            <p>{busy ? t('delivery.helper.loading') : t('delivery.customer.quoteHint')}</p>
           </div>
         ) : posted ? (
           <div className="delivery-success-panel">
@@ -613,7 +628,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
           <div className="delivery-quote-panel">
             <div className="delivery-panel__heading">
               <div className="delivery-icon-badge delivery-icon-badge--green"><CheckCircle2 size={20} aria-hidden="true" /></div>
-              <div><h2>{t('delivery.customer.quoteTitle')}</h2><p>{t('delivery.customer.quoteExpires', { minutes: quote.pricing.quoteTtlMinutes })}</p></div>
+              <div><h2>{t('delivery.customer.quoteTitle')}</h2><p>{quoteExpired ? t('delivery.customer.quoteExpired') : t('delivery.customer.quoteExpires', { minutes: quoteMinutes })}</p></div>
             </div>
             <div className="delivery-quote-total"><span>{t('delivery.customer.total')}</span><strong>{currency(quote.pricing.cents.customerTotal, quote.pricing.currency)}</strong></div>
             <div className="delivery-route-summary"><span><Truck size={16} aria-hidden="true" />{deliveryUnit(quote.route.distanceMiles, 'mile', i18n.language)}</span><span><Clock3 size={16} aria-hidden="true" />{deliveryUnit(quote.route.durationMinutes, 'minute', i18n.language)}</span></div>
@@ -622,7 +637,7 @@ function CustomerDelivery({ t, initial, onPosted }) {
               <div><dt>{t('delivery.customer.platformFee')}</dt><dd>{currency(quote.pricing.cents.platformFee, quote.pricing.currency)}</dd></div>
               <div><dt>{t('delivery.customer.tolls')}</dt><dd>{currency(quote.pricing.cents.passThrough, quote.pricing.currency)}</dd></div>
             </dl>
-            <button type="button" className="delivery-button delivery-button--primary delivery-button--wide" onClick={postDelivery} disabled={busy} data-track="ui.2f5c44f3da.15">
+            <button type="button" className="delivery-button delivery-button--primary delivery-button--wide" onClick={postDelivery} disabled={busy || quoteExpired} data-track="ui.2f5c44f3da.15">
               {busy ? <Loader2 size={17} className="delivery-spin" aria-hidden="true" /> : <Truck size={17} aria-hidden="true" />}
               {t('delivery.customer.post')}
             </button>
@@ -652,7 +667,7 @@ function buildServiceArea(area) {
   if (postalCodes.length) result.postalCodes = postalCodes;
   const lat = Number(area.centerLat);
   const lng = Number(area.centerLng);
-  if (Number.isFinite(lat) && Number.isFinite(lng)) result.center = { lat, lng };
+  if (String(area.centerLat ?? '').trim() && String(area.centerLng ?? '').trim() && Number.isFinite(lat) && Number.isFinite(lng)) result.center = { lat, lng };
   const radius = Number(area.radiusMiles);
   if (Number.isFinite(radius) && radius > 0) result.radiusMiles = radius;
   return result;
@@ -732,7 +747,8 @@ export function DriverReadinessChecklist({ t, jobId = null, fixBase = '' }) {
     setError('');
     try {
       const response = await getDriverReadiness(jobId || undefined);
-      setChecklist(response.checklist || []);
+      if(!Array.isArray(response?.checklist))throw new Error('Invalid readiness read');
+      setChecklist(response.checklist);
     } catch (requestError) {
       setError(deliveryError(requestError, t, 'delivery.errors.load'));
     }
@@ -751,7 +767,7 @@ export function DriverReadinessChecklist({ t, jobId = null, fixBase = '' }) {
         <div><h2 id="driver-readiness-title">{t('delivery.driver.readinessTitle')}</h2><p>{t('delivery.driver.readinessBody')}</p></div>
       </div>
       {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
-      {checklist === null && !error ? <p className="delivery-estimate-defaults">{t('delivery.helper.loading')}</p> : (
+      {error ? <button type="button" className="delivery-button delivery-button--secondary" onClick={load} data-track="ui.2f5c44f3da.58">{t('delivery.ui.retry')}</button> : checklist === null ? <p role="status" className="delivery-estimate-defaults">{t('delivery.helper.loading')}</p> : (
         <ul className="delivery-checklist">
           {checklist.map((item) => (
             <li key={item.key} className={`delivery-checklist__row delivery-checklist__row--${item.status}`}>
@@ -933,14 +949,18 @@ function DriverVehiclesSection({ t, onChanged }) {
   const [editForm, setEditForm] = useState({ vehicleType: 'car', maxPayloadLbs: '', plate: '', make: '', model: '', year: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [readError,setReadError]=useState(false);
+  const [reading,setReading]=useState(true);
   const load = useCallback(async () => {
+    setReading(true);setReadError(false);
     try {
       const response = await listDriverVehicles();
-      setVehicles(response.vehicles || []);
+      if(!Array.isArray(response?.vehicles)) throw new Error('Invalid list read');
+      setVehicles(response.vehicles);
       setActiveVehicleId(response.activeVehicleId || null);
-    } catch (requestError) {
-      setError(deliveryError(requestError, t, 'delivery.errors.load'));
-    }
+    } catch {
+      setReadError(true);
+    } finally{setReading(false);}
   }, [t]);
   useEffect(() => { load(); }, [load]);
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
@@ -1007,7 +1027,7 @@ function DriverVehiclesSection({ t, onChanged }) {
         <div className="delivery-icon-badge"><Truck size={20} aria-hidden="true" /></div>
         <div><h2 id="driver-vehicles-title">{t('delivery.driver.vehiclesTitle')}</h2><p>{t('delivery.driver.vehiclesBody')}</p></div>
       </div>
-      {vehicles.length === 0 ? <p className="delivery-empty-copy">{t('delivery.driver.vehiclesEmpty')}</p> : (
+      {reading ? <p role="status">{t('delivery.helper.loading')}</p> : readError ? <SectionLoadError compact onRetry={load} /> : vehicles.length === 0 ? <p className="delivery-empty-copy">{t('delivery.driver.vehiclesEmpty')}</p> : (
         <ul className="delivery-mini-list">
           {vehicles.map((vehicle) => (
             <li key={vehicle.id} className="delivery-mini-row">
@@ -1018,9 +1038,9 @@ function DriverVehiclesSection({ t, onChanged }) {
               <span className="delivery-mini-actions">
                 {String(vehicle.id) === String(activeVehicleId)
                   ? <span className="delivery-onboard-badge"><ShieldCheck size={15} aria-hidden="true" />{t('delivery.driver.vehicleActive')}</span>
-                  : <button type="button" className="delivery-button delivery-button--secondary" onClick={() => activate(vehicle.id)} disabled={busy} data-track="ui.2f5c44f3da.23">{t('delivery.driver.vehicleSetActive')}</button>}
-                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => startEdit(vehicle)} disabled={busy} data-track="ui.2f5c44f3da.24">{t('delivery.driver.vehicleEdit')}</button>
-                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => remove(vehicle.id)} disabled={busy} data-track="ui.2f5c44f3da.25">{t('delivery.driver.vehicleRemove')}</button>
+                  : <button type="button" className="delivery-button delivery-button--secondary" onClick={() => activate(vehicle.id)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.23">{t('delivery.driver.vehicleSetActive')}</button>}
+                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => startEdit(vehicle)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.24">{t('delivery.driver.vehicleEdit')}</button>
+                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => remove(vehicle.id)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.25">{t('delivery.driver.vehicleRemove')}</button>
               </span>
             </li>
           ))}
@@ -1054,11 +1074,11 @@ function DriverVehiclesSection({ t, onChanged }) {
           </div>
           {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
           <div className="delivery-checkbox-row">
-            <button type="submit" className="delivery-button delivery-button--primary" disabled={busy} data-track="ui.2f5c44f3da.27">
+            <button type="submit" className="delivery-button delivery-button--primary" disabled={busy || reading || readError} data-track="ui.2f5c44f3da.27">
               {busy ? <Loader2 size={17} className="delivery-spin" aria-hidden="true" /> : <Truck size={17} aria-hidden="true" />}
               {t('delivery.driver.vehicleSave')}
             </button>
-            <button type="button" className="delivery-button delivery-button--secondary" onClick={() => setEditingId(null)} disabled={busy} data-track="ui.2f5c44f3da.28">{t('delivery.ui.cancel')}</button>
+            <button type="button" className="delivery-button delivery-button--secondary" onClick={() => setEditingId(null)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.28">{t('delivery.ui.cancel')}</button>
           </div>
         </form>
       )}
@@ -1088,7 +1108,7 @@ function DriverVehiclesSection({ t, onChanged }) {
           </label>
         </div>
         {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
-        <button type="submit" className="delivery-button delivery-button--primary" disabled={busy} data-track="ui.2f5c44f3da.30">
+        <button type="submit" className="delivery-button delivery-button--primary" disabled={busy || reading || readError} data-track="ui.2f5c44f3da.30">
           {busy ? <Loader2 size={17} className="delivery-spin" aria-hidden="true" /> : <Truck size={17} aria-hidden="true" />}
           {t('delivery.driver.vehicleAdd')}
         </button>
@@ -1111,13 +1131,17 @@ function DriverDocumentsSection({ t, onChanged }) {
   const [editForm, setEditForm] = useState({ documentType: 'license', title: '', expiresAt: '', notes: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [readError,setReadError]=useState(false);
+  const [reading,setReading]=useState(true);
   const load = useCallback(async () => {
+    setReading(true);setReadError(false);
     try {
       const response = await listDriverDocuments();
-      setDocuments(response.documents || []);
-    } catch (requestError) {
-      setError(deliveryError(requestError, t, 'delivery.errors.load'));
-    }
+      if(!Array.isArray(response?.documents)) throw new Error('Invalid list read');
+      setDocuments(response.documents);
+    } catch {
+      setReadError(true);
+    } finally{setReading(false);}
   }, [t]);
   useEffect(() => { load(); }, [load]);
   const set = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
@@ -1177,7 +1201,7 @@ function DriverDocumentsSection({ t, onChanged }) {
         <div className="delivery-icon-badge"><FileText size={20} aria-hidden="true" /></div>
         <div><h2 id="driver-documents-title">{t('delivery.driver.documentsTitle')}</h2><p>{t('delivery.driver.documentsBody')}</p></div>
       </div>
-      {documents.length === 0 ? <p className="delivery-empty-copy">{t('delivery.driver.documentsEmpty')}</p> : (
+      {reading ? <p role="status">{t('delivery.helper.loading')}</p> : readError ? <SectionLoadError compact onRetry={load} /> : documents.length === 0 ? <p className="delivery-empty-copy">{t('delivery.driver.documentsEmpty')}</p> : (
         <ul className="delivery-mini-list">
           {documents.map((doc) => (
             <li key={doc.id} className="delivery-mini-row">
@@ -1192,8 +1216,8 @@ function DriverDocumentsSection({ t, onChanged }) {
                 <span>{doc.verification_status === 'verified' ? t('delivery.driver.documentVerified') : doc.verification_status === 'rejected' ? t('delivery.driver.documentRejected') : t('delivery.driver.documentVerificationPending')}</span>
               </span>
               <span className="delivery-mini-actions">
-                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => startEdit(doc)} disabled={busy} data-track="ui.2f5c44f3da.31">{t('delivery.driver.documentEdit')}</button>
-                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => remove(doc.id)} disabled={busy} data-track="ui.2f5c44f3da.32">{t('delivery.driver.documentRemove')}</button>
+                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => startEdit(doc)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.31">{t('delivery.driver.documentEdit')}</button>
+                <button type="button" className="delivery-button delivery-button--secondary" onClick={() => remove(doc.id)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.32">{t('delivery.driver.documentRemove')}</button>
               </span>
             </li>
           ))}
@@ -1219,11 +1243,11 @@ function DriverDocumentsSection({ t, onChanged }) {
           </label>
           {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
           <div className="delivery-checkbox-row">
-            <button type="submit" className="delivery-button delivery-button--primary" disabled={busy} data-track="ui.2f5c44f3da.34">
+            <button type="submit" className="delivery-button delivery-button--primary" disabled={busy || reading || readError} data-track="ui.2f5c44f3da.34">
               {busy ? <Loader2 size={17} className="delivery-spin" aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}
               {t('delivery.driver.documentSave')}
             </button>
-            <button type="button" className="delivery-button delivery-button--secondary" onClick={() => setEditingId(null)} disabled={busy} data-track="ui.2f5c44f3da.35">{t('delivery.ui.cancel')}</button>
+            <button type="button" className="delivery-button delivery-button--secondary" onClick={() => setEditingId(null)} disabled={busy || reading || readError} data-track="ui.2f5c44f3da.35">{t('delivery.ui.cancel')}</button>
           </div>
         </form>
       )}
@@ -1242,7 +1266,7 @@ function DriverDocumentsSection({ t, onChanged }) {
           </label>
         </div>
         {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
-        <button type="submit" className="delivery-button delivery-button--primary" disabled={busy} data-track="ui.2f5c44f3da.37">
+        <button type="submit" className="delivery-button delivery-button--primary" disabled={busy || reading || readError} data-track="ui.2f5c44f3da.37">
           {busy ? <Loader2 size={17} className="delivery-spin" aria-hidden="true" /> : <FileText size={17} aria-hidden="true" />}
           {t('delivery.driver.documentAdd')}
         </button>
@@ -1509,6 +1533,13 @@ function HelperDelivery({ t }) {
   const [canDrive, setCanDrive] = useState(false);
   const [internalDriver, setInternalDriver] = useState(false);
   const [jobs, setJobs] = useState([]);
+  const feedSequence=useRef(0);
+  const [feedError,setFeedError]=useState(false);
+  const [profileLoading,setProfileLoading]=useState(true);
+  const [profileError,setProfileError]=useState(false);
+  const [payoutError,setPayoutError]=useState(false);
+  const payoutSequence=useRef(0);
+  const [payoutMeta,setPayoutMeta]=useState(null);
   const jobsRef = useRef([]);
   // Group 9 partials Wave 2 Batch M (456, G9-A19, D-537): the feed is
   // paged (limit/offset + total, mirroring the driver payout list). The
@@ -1540,7 +1571,7 @@ function HelperDelivery({ t }) {
       ? driverProfile.service_area.center : null;
     const lat = Number(center?.lat);
     const lng = Number(center?.lng);
-    return Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
+    return center?.lat != null && center?.lng != null && String(center.lat).trim() && String(center.lng).trim() && Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null;
   }, [driverProfile?.service_area]);
   const feedGeoParams = useCallback(() => feedGeo || profileCenter || {}, [feedGeo, profileCenter]);
   const [onboardingForced, setOnboardingForced] = useState(false);
@@ -1549,48 +1580,52 @@ function HelperDelivery({ t }) {
   const onboardingRef = useRef(null);
 
   const loadDriverProfile = useCallback(async () => {
+    setProfileLoading(true);setProfileError(false);
     try {
       const response = await getDriverProfile();
+      if (!response || !Object.prototype.hasOwnProperty.call(response,'profile')) throw new Error('Invalid profile read');
       setDriverProfile(response.profile || null);
       setActiveVehicle(response.activeVehicle || null);
     } catch {
-      setDriverProfile(null);
-      setActiveVehicle(null);
-    }
+      setProfileError(true); setDriverProfile(null);setActiveVehicle(null);
+    } finally {setProfileLoading(false);}
   }, []);
 
   useEffect(() => { loadDriverProfile(); }, [loadDriverProfile]);
 
   const loadJobs = useCallback(async (options = {}) => {
+    const sequence=++feedSequence.current;
     const append = options.append === true;
     const silent = options.silent === true;
     if (!silent) {
       if (append) setLoadingMore(true);
       else setLoading(true);
       setError('');
+      setFeedError(false);
     }
     try {
       const offset = append ? jobsRef.current.length : 0;
       // A live refresh keeps every page already loaded instead of snapping back to page one.
       const limit = silent ? Math.max(FEED_PAGE_LIMIT, jobsRef.current.length) : FEED_PAGE_LIMIT;
       const response = await listDeliveryJobs({ ...feedGeoParams(), limit, offset });
-      const nextJobs = response.jobs || [];
+      if(sequence!==feedSequence.current)return;
+      if(!Array.isArray(response?.jobs)) throw new Error('Invalid driver feed');
+      const nextJobs = response.jobs;
       jobsRef.current = append ? [...jobsRef.current, ...nextJobs] : nextJobs;
       setJobs(jobsRef.current);
       setFeedTotal(typeof response.total === 'number' ? response.total : nextJobs.length);
       setCanDrive(response.canDrive === true);
       setInternalDriver(response.internalDriver === true);
+      setFeedError(false);
     } catch (requestError) {
-      if (!silent) setError(deliveryError(requestError, t, 'delivery.errors.load'));
+      if(sequence!==feedSequence.current)return;
+      setFeedError(true);
     } finally {
-      if (!silent) {
-        setLoading(false);
-        setLoadingMore(false);
-      }
+      if(sequence===feedSequence.current){setLoading(false);setLoadingMore(false);}
     }
   }, [t, feedGeoParams]);
 
-  useEffect(() => { loadJobs(); }, [loadJobs]);
+  useEffect(()=>{loadJobs();return()=>{feedSequence.current++;};},[loadJobs]);
 
   // D-4: the driver job board shows newly posted, claimed and released jobs live.
   useLiveRefresh(() => loadJobs({ silent: true }), { notificationTypes: ['delivery_*'] });
@@ -1603,6 +1638,9 @@ function HelperDelivery({ t }) {
   // an old completed delivery. The feed above stays the open-jobs
   // list; the history refreshes with it after a claim, move, or
   // decline below.
+  const historySequence=useRef(0);
+  const [historyScope,setHistoryScope]=useState(null);
+  const [historyError,setHistoryError]=useState(false);
   const [historyTab, setHistoryTab] = useState('active');
   const [historyJobs, setHistoryJobs] = useState([]);
   const [historyTotal, setHistoryTotal] = useState(null);
@@ -1610,26 +1648,29 @@ function HelperDelivery({ t }) {
   const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
   const historyJobsRef = useRef([]);
   const loadHistory = useCallback(async (options = {}) => {
+    const sequence=++historySequence.current;
     const append = options.append === true;
     const tab = options.tab || historyTab;
     if (append) setHistoryLoadingMore(true);
     else setHistoryLoading(true);
-    setError('');
+    setHistoryError(false);
     try {
       const offset = append ? historyJobsRef.current.length : 0;
       const response = await listDeliveryJobs({ mine: 1, status: tab, limit: FEED_PAGE_LIMIT, offset });
-      const nextJobs = response.jobs || [];
+      if(sequence!==historySequence.current)return;
+      if(!Array.isArray(response?.jobs)) throw new Error('Invalid driver history');
+      const nextJobs = response.jobs;
       historyJobsRef.current = append ? [...historyJobsRef.current, ...nextJobs] : nextJobs;
       setHistoryJobs(historyJobsRef.current);
-      setHistoryTotal(typeof response.total === 'number' ? response.total : nextJobs.length);
+      setHistoryTotal(typeof response.total === 'number' ? response.total : null);
+      setHistoryScope(tab);
     } catch (requestError) {
-      setError(deliveryError(requestError, t, 'delivery.errors.load'));
+      if(sequence===historySequence.current){setHistoryError(true);setHistoryScope(null);}
     } finally {
-      setHistoryLoading(false);
-      setHistoryLoadingMore(false);
+      if(sequence===historySequence.current){setHistoryLoading(false);setHistoryLoadingMore(false);}
     }
   }, [t, historyTab]);
-  useEffect(() => { loadHistory({ tab: historyTab }); }, [loadHistory, historyTab]);
+  useEffect(()=>{loadHistory({tab:historyTab});return()=>{historySequence.current++;};},[loadHistory,historyTab]);
 
   // Group 9 partials Wave 2 Batch M (454/456, G9-A2, D-535): ask once
   // for the device location so the feed's 50-mile filter can engage with
@@ -1650,16 +1691,23 @@ function HelperDelivery({ t }) {
     return () => { cancelled = true; };
   }, [setFeedGeo]);
 
-  // Earnings summary (item 12): totals by payout status, aggregated
-  // client-side from the driver's own payout rows. No new queries.
-  useEffect(() => {
-    if (!canDrive && !internalDriver) return;
-    let cancelled = false;
-    listMyDriverPayouts()
-      .then((response) => { if (!cancelled) setPayouts(response.payouts || []); })
-      .catch(() => { if (!cancelled) setPayouts([]); });
-    return () => { cancelled = true; };
-  }, [canDrive, internalDriver]);
+  // The server returns lifetime paid/pending totals independently of the
+  // default page of own payouts. Voided is known only when all rows loaded.
+  const loadPayouts=useCallback(async()=>{
+    const sequence=++payoutSequence.current;
+    setPayouts(null);setPayoutMeta(null);setPayoutError(false);
+    try{
+      const response=await listMyDriverPayouts();
+      if(sequence!==payoutSequence.current)return;
+      if(!Array.isArray(response?.payouts))throw new Error('Invalid payout read');
+      setPayouts(response.payouts);
+      setPayoutMeta({total:response.total,totals:response.totals});
+    }catch{if(sequence===payoutSequence.current)setPayoutError(true);}
+  },[]);
+  useEffect(()=>{
+    if(!canDrive&&!internalDriver)return;
+    loadPayouts();return()=>{payoutSequence.current++;};
+  },[canDrive,internalDriver,loadPayouts]);
 
   const claim = async (id) => {
     setBusyId(String(id));
@@ -1713,16 +1761,14 @@ function HelperDelivery({ t }) {
   const isOnline = driverProfile?.available === true;
   const openJobs = useMemo(() => selectOpenJobs(jobs, { canDrive, available: isOnline, userId: user?.id }), [jobs, canDrive, isOnline, user?.id]);
   const isDriver = canDrive || internalDriver;
-  const payoutTotals = useMemo(() => {
-    const totals = { paid: 0, pending: 0, voided: 0 };
-    for (const payout of payouts || []) {
-      const cents = Number(payout.payout_cents) || 0;
-      if (payout.status === 'paid') totals.paid += cents;
-      else if (payout.status === 'voided') totals.voided += cents;
-      else totals.pending += cents;
-    }
-    return totals;
-  }, [payouts]);
+  const payoutTotals=useMemo(()=>{
+    const safe=value=>value!=null&&Number.isSafeInteger(Number(value))?Number(value):null;
+    const total=safe(payoutMeta?.total);
+    const complete=total!==null&&Array.isArray(payouts)&&total===payouts.length;
+    const voidedRows=(payouts||[]).filter(payout=>payout.status==='voided');
+    const voided=complete&&voidedRows.every(row=>safe(row.payout_cents)!==null)?voidedRows.reduce((sum,row)=>sum+Number(row.payout_cents),0):null;
+    return {paid:safe(payoutMeta?.totals?.paidCents),pending:safe(payoutMeta?.totals?.pendingCents),voided};
+  },[payouts,payoutMeta]);
 
   const toggleAvailability = async (checked) => {
     setAvailabilityBusy(true);
@@ -1750,9 +1796,11 @@ function HelperDelivery({ t }) {
           <ul>{claimReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
         </div>
       )}
-      {loading ? <div className="delivery-loading"><Loader2 className="delivery-spin" size={24} aria-hidden="true" />{t('delivery.helper.loading')}</div> : (
+      {feedError && <SectionLoadError onRetry={()=>loadJobs()} />}
+      {profileError && <SectionLoadError onRetry={loadDriverProfile} />}
+      {loading || profileLoading ? <div className="delivery-loading" role="status"><Loader2 className="delivery-spin" size={24} aria-hidden="true" />{t('delivery.helper.loading')}</div> : (
         <>
-          {canDrive && (driverProfile?.approved !== true || onboardingForced) && (
+          {!feedError && !profileError && canDrive && (driverProfile?.approved !== true || onboardingForced) && (
             <div ref={onboardingRef}>
               <DriverOnboarding
                 t={t}
@@ -1761,7 +1809,7 @@ function HelperDelivery({ t }) {
               />
             </div>
           )}
-          {!canDrive && driverProfile?.approved !== true && (
+          {!feedError && !profileError && !canDrive && driverProfile?.approved !== true && (
             <div ref={onboardingRef}>
               <DriverOnboarding
                 t={t}
@@ -1771,7 +1819,7 @@ function HelperDelivery({ t }) {
               />
             </div>
           )}
-          {isDriver && driverProfile?.approved === true && !onboardingForced && (
+          {!feedError && !profileError && isDriver && driverProfile?.approved === true && !onboardingForced && (
             <>
               <p className="delivery-onboard-badge"><ShieldCheck size={15} aria-hidden="true" />{t('delivery.driver.verified')}</p>
               <p className="delivery-estimate-defaults">
@@ -1786,9 +1834,9 @@ function HelperDelivery({ t }) {
               <p className="delivery-estimate-defaults">{t('delivery.driver.availabilityNote')}</p>
               <section className="delivery-earnings" aria-labelledby="delivery-earnings-title">
                 <h3 id="delivery-earnings-title">{t('delivery.driver.earningsTitle')}</h3>
-                {payouts === null ? (
+                {payoutError ? <SectionLoadError compact onRetry={loadPayouts} /> : payouts === null ? (
                   <p className="delivery-estimate-defaults">{t('delivery.helper.loading')}</p>
-                ) : payouts.length === 0 ? (
+                ) : payouts.length === 0 && payoutMeta?.total === 0 ? (
                   <p className="delivery-estimate-defaults">{t('delivery.driver.earningsEmpty')}</p>
                 ) : (
                   <dl>
@@ -1797,6 +1845,7 @@ function HelperDelivery({ t }) {
                     <div><dt>{t('delivery.driver.earningsVoided')}</dt><dd>{deliveryMoney(payoutTotals.voided, i18n.language)}</dd></div>
                   </dl>
                 )}
+                {!payoutError && payouts && payoutMeta?.total > payouts.length && <p className="delivery-estimate-defaults">{t('delivery.helper.showingOf',{shown:payouts.length,total:payoutMeta.total})}</p>}
                 {/* Group 9 Slice G (item 500): the driver's record
                   surfaces — payouts, weekly reports, shifts. */}
                 <p>
@@ -1809,7 +1858,7 @@ function HelperDelivery({ t }) {
               </section>
             </>
           )}
-          {driverProfile && (
+          {!profileError && driverProfile && (
             <>
               <DriverReadinessChecklist t={t} />
               <DriverProfileEditorSection t={t} profile={driverProfile} onChanged={loadDriverProfile} />
@@ -1818,7 +1867,7 @@ function HelperDelivery({ t }) {
               <DriverDocumentsSection t={t} onChanged={loadDriverProfile} />
             </>
           )}
-          {canDrive && <section><div className="delivery-section-title"><h3>{t('delivery.helper.open')}</h3><span>{openJobs.length}</span></div>{driverProfile?.approved === true && !isOnline ? <p className="delivery-empty-copy">{t('delivery.driver.offlineNote')}</p> : openJobs.length ? <div className="delivery-job-grid">{openJobs.map((job) => <DeliveryCard key={job.id} job={job} helper onClaim={claim} onDecline={decline} onStatus={move} busyId={busyId} t={t} />)}</div> : <p className="delivery-empty-copy">{t('delivery.helper.empty')}</p>}
+          {!feedError && !profileError && canDrive && <section className="delivery-panel"><div className="delivery-section-title"><h3>{t('delivery.helper.open')}</h3><span>{openJobs.length}</span></div>{driverProfile?.approved === true && !isOnline ? <p className="delivery-empty-copy">{t('delivery.driver.offlineNote')}</p> : openJobs.length ? <div className="delivery-job-grid">{openJobs.map((job) => <DeliveryCard key={job.id} job={job} helper onClaim={claim} onDecline={decline} onStatus={move} busyId={busyId} t={t} />)}</div> : <p className="delivery-empty-copy">{t('delivery.helper.empty')}</p>}
             {feedTotal != null && jobs.length > 0 && <p className="delivery-estimate-defaults">{t('delivery.helper.showingOf', { shown: jobs.length, total: feedTotal })}</p>}
             {feedTotal != null && jobs.length < feedTotal && <button type="button" className="delivery-button delivery-button--secondary" onClick={() => loadJobs({ append: true })} disabled={loadingMore || loading} data-track="ui.2f5c44f3da.50">{t('delivery.helper.loadMore')}</button>}
           </section>}
@@ -1826,8 +1875,8 @@ function HelperDelivery({ t }) {
             driver's own history with the same Active/Completed tabs
             the customer side has, paged server-side (mine + status +
             total) instead of sliced from the loaded feed. */}
-          <section>
-            <div className="delivery-section-title"><h3>{t(isDriver ? 'delivery.driver.myClaimed' : 'delivery.helper.myDeliveries')}</h3><span>{historyTotal ?? historyJobs.length}</span></div>
+          <section className="delivery-panel">
+            <div className="delivery-section-title"><h3>{t(isDriver ? 'delivery.driver.myClaimed' : 'delivery.helper.myDeliveries')}</h3><span>{!historyError && historyScope===historyTab ? (historyTotal ?? historyJobs.length) : '—'}</span></div>
             <div className="delivery-my__tabs" role="tablist" aria-label={t(isDriver ? 'delivery.driver.myClaimed' : 'delivery.helper.myDeliveries')}>
               <button type="button" role="tab" aria-selected={historyTab === 'active'} className={historyTab === 'active' ? 'is-active' : ''} onClick={() => setHistoryTab('active')} data-track="ui.2f5c44f3da.51">
                 {t('delivery.myDeliveries.active')}
@@ -1836,9 +1885,9 @@ function HelperDelivery({ t }) {
                 {t('delivery.myDeliveries.completed')}
               </button>
             </div>
-            {historyLoading ? <div className="delivery-loading"><Loader2 className="delivery-spin" size={24} aria-hidden="true" />{t('delivery.helper.loading')}</div> : historyJobs.length ? <div className="delivery-job-grid">{historyJobs.map((job) => <DeliveryCard key={job.id} job={job} helper={isDriver && job.is_assigned_operator === true} onClaim={claim} onDecline={decline} onStatus={move} busyId={busyId} t={t} />)}</div> : !error && <p className="delivery-empty-copy">{t(historyTab === 'active' ? 'delivery.myDeliveries.emptyActive' : 'delivery.myDeliveries.emptyCompleted')}</p>}
-            {historyTotal != null && historyJobs.length > 0 && <p className="delivery-estimate-defaults">{t('delivery.helper.showingOf', { shown: historyJobs.length, total: historyTotal })}</p>}
-            {historyTotal != null && historyJobs.length < historyTotal && <button type="button" className="delivery-button delivery-button--secondary" onClick={() => loadHistory({ append: true })} disabled={historyLoadingMore || historyLoading} data-track="ui.2f5c44f3da.53">{t('delivery.helper.loadMore')}</button>}
+            {historyError ? <SectionLoadError compact onRetry={()=>loadHistory()} /> : historyLoading || historyScope!==historyTab ? <div className="delivery-loading" role="status"><Loader2 className="delivery-spin" size={24} aria-hidden="true" />{t('delivery.helper.loading')}</div> : historyJobs.length ? <div className="delivery-job-grid">{historyJobs.map((job) => <DeliveryCard key={job.id} job={job} helper={isDriver && job.is_assigned_operator === true} onClaim={claim} onDecline={decline} onStatus={move} busyId={busyId} t={t} />)}</div> : !error && <p className="delivery-empty-copy">{t(historyTab === 'active' ? 'delivery.myDeliveries.emptyActive' : 'delivery.myDeliveries.emptyCompleted')}</p>}
+            {!historyError && historyScope===historyTab && historyTotal != null && historyJobs.length > 0 && <p className="delivery-estimate-defaults">{t('delivery.helper.showingOf', { shown: historyJobs.length, total: historyTotal })}</p>}
+            {!historyError && historyScope===historyTab && historyTotal != null && historyJobs.length < historyTotal && <button type="button" className="delivery-button delivery-button--secondary" onClick={() => loadHistory({ append: true })} disabled={historyLoadingMore || historyLoading} data-track="ui.2f5c44f3da.53">{t('delivery.helper.loadMore')}</button>}
           </section>
         </>
       )}
@@ -1904,10 +1953,16 @@ function DeliveryInfo({ t }) {
 }
 
 export default function DeliveryPage() {
+  const {user}=useAuth();
+  return <DeliveryWorkspace key={user?.id ?? ''} />;
+}
+
+function DeliveryWorkspace() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [view, setView] = useState('book');
   const [showFullForm, setShowFullForm] = useState(false);
+  const [showEstimate,setShowEstimate]=useState(true);
   const [prefill, setPrefill] = useState(null);
   const [postedVersion, setPostedVersion] = useState(0);
   const estimateRef = useRef(null);
@@ -1921,36 +1976,38 @@ export default function DeliveryPage() {
     const stored = takeEstimatePrefill();
     if (stored) {
       setPrefill({ ...stored, key: Date.now() });
-      setShowFullForm(true);
+      setShowFullForm(true);setShowEstimate(false);
     }
   }, []);
 
   useEffect(() => {
-    if (showFullForm) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (showFullForm && view==='book') formRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block: 'start' });
   }, [showFullForm]);
 
   const scrollToEstimate = () => {
-    estimateRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    estimateRef.current?.querySelector('input')?.focus({ preventScroll: true });
+    setShowEstimate(true);
+    requestAnimationFrame(()=>{
+      estimateRef.current?.scrollIntoView({ behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'center' });
+      estimateRef.current?.querySelector('input')?.focus({preventScroll:true});
+    });
   };
 
   return (
     <PageShell>
       <PageMeta title={t('delivery.metaTitle')} description={t('delivery.metaDescription')} />
-      <div className="delivery-page" dir={i18n.dir()}>
+      <div className={`delivery-page logistics-experience delivery-customer-experience${view === 'driving' ? ' logistics-driver' : ''}`} dir={i18n.dir()}>
         <nav className="delivery-workspace-tabs" aria-label={t('delivery.title')}>
           <button type="button" className="delivery-button delivery-button--secondary" aria-pressed={view === 'book'} onClick={() => setView('book')} data-track="ui.2f5c44f3da.48">{t('delivery.customer.title')}</button>
           <button type="button" className="delivery-button delivery-button--secondary" aria-pressed={view === 'driving'} onClick={() => setView('driving')} data-track="ui.2f5c44f3da.49">{t('delivery.tabs.driving')}</button>
           {operationsRole && <Link className="delivery-button delivery-button--secondary" to={operations ? '/delivery/operations' : '/logistics/login?mode=operations&next=%2Fdelivery%2Foperations'}>{t(operations ? 'delivery.dispatch.metaTitle' : 'delivery.ui.operationsLogin')}</Link>}
         </nav>
-        {view === 'book' ? (
-          <>
-            <header className="delivery-hero delivery-hero--redesign">
+        <div hidden={view !== 'book'} className="delivery-book-view">
+            <header className={`delivery-hero delivery-hero--redesign${!showEstimate && showFullForm ? ' delivery-hero--booking' : ''}`}>
               <div className="delivery-hero__copy">
                 <span className="delivery-eyebrow">{t('delivery.eyebrow')}</span>
                 <h1>{t('delivery.title')}</h1>
                 <p>{t('delivery.hero.subtitle')}</p>
-                <ol className="delivery-steps" aria-label={t('delivery.hero.stepsLabel')}>
+                <ol hidden={!showEstimate && showFullForm} className="delivery-steps" aria-label={t('delivery.hero.stepsLabel')}>
                   <li>
                     <span className="delivery-steps__number">1</span>
                     <span>{t('delivery.hero.step1')}</span>
@@ -1968,11 +2025,12 @@ export default function DeliveryPage() {
                   </li>
                 </ol>
               </div>
-              <EstimateCard
+              {!showEstimate && showFullForm && <button className="delivery-button delivery-button--secondary" onClick={scrollToEstimate} type="button" data-track="ui.2f5c44f3da.59">{t('delivery.estimate.title')}</button>}
+              <div hidden={!showEstimate} className="delivery-estimate-wrap"><EstimateCard
                 t={t}
                 cardRef={estimateRef}
-                onContinue={(nextPrefill) => { setPrefill({ ...nextPrefill, key: Date.now() }); setShowFullForm(true); }}
-              />
+                onContinue={(nextPrefill) => { setPrefill({ ...nextPrefill, key: Date.now() }); setShowFullForm(true);setShowEstimate(false); }}
+              /></div>
             </header>
             {showFullForm && (
               <div ref={formRef} className="delivery-booking-form">
@@ -1984,12 +2042,10 @@ export default function DeliveryPage() {
                 />
               </div>
             )}
+            <MyDeliveries key={user?.id} t={t} refreshKey={postedVersion} onBook={scrollToEstimate} />
             <DeliveryInfo t={t} />
-            <MyDeliveries t={t} refreshKey={postedVersion} onBook={scrollToEstimate} />
-          </>
-        ) : (
-          <HelperDelivery t={t} />
-        )}
+          </div>
+        {view === 'driving' && <HelperDelivery key={user?.id} t={t} />}
       </div>
     </PageShell>
   );

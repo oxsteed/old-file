@@ -26284,6 +26284,8 @@
       "unavailable": "La vérification de sécurité n’a pas pu se charger. Actualisez la page et réessayez."
     },
     "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "Aucun ajustement de versement sur cette page.",
+      "adjustmentsPageOnly": "Ajustements sur cette page",
       "title": "Mon historique de paiements",
       "subtitle": "Paiements accumulés pour les livraisons que vous avez effectuées. Les opérations approuvent les paiements et enregistrent la référence de paiement; les paiements payés et annulés ne peuvent pas changer.",
       "totalPaid": "Total payé",
@@ -58306,6 +58308,11 @@
     "payoutBoostLine": "Bonus de versement en Crédit : les versements réglés en Crédit OxSteed rapportent 2 % en Crédit Bonus. Les versements par banque ou carte ne rapportent pas ce bonus."
   },
   "oxsteedParcels": {
+    "updateDriverBond": "Mettre à jour la caution du chauffeur",
+    "offersEmpty": "Aucun trajet de colis disponible pour le moment.",
+    "driverNotRegistered": "Inscrivez-vous comme chauffeur pour consulter les trajets disponibles.",
+    "quoteRequired": "Obtenez un prix à jour avant l’envoi. Choisissez les deux stations et confirmez la déclaration du contenu.",
+    "quoteEstimate": "Total estimé : {{total}}. Le prix est recalculé par le serveur lors de l’envoi du colis.",
     "title": "Colis OxSteed",
     "subtitle": "Envoyez-le chez vous. Suivez-le. On le récupère avec une pièce d'identité et un code.",
     "noCash": "Les chauffeurs ne transportent jamais d'espèces. Payez en Crédit OxSteed ou prépayé, jamais en espèces à la porte.",
