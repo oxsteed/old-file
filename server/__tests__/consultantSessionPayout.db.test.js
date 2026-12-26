@@ -350,4 +350,49 @@ describeDb('G10-1 manual session settlement leg (D-1449)', () => {
     ]);
   });
 
+
+  test('manual scheduled creation mirrors the instant in UTC and the generic alias cannot move it afterward', async () => {
+    const admin = await addUser('super_admin');
+    const created = await request(app)
+      .post('/api/consulting/admin/sessions/create')
+      .set('x-test-user', admin)
+      .send({ email: 'g10-scheduler-fixture@example.invalid', first_name: 'Fixture', last_name: 'Admin', status: 'scheduled', scheduled_at: '2026-11-20T10:30:00-05:00' })
+      .expect(201);
+    const { rows: [before] } = await db.query(
+      'SELECT scheduled_date::text, scheduled_time::text, timezone, status FROM consulting_sessions_scheduled WHERE session_id = $1',
+      [created.body.id],
+    );
+    expect(before).toEqual({ scheduled_date: '2026-11-20', scheduled_time: '15:30:00', timezone: 'UTC', status: 'confirmed' });
+    await request(app)
+      .patch(`/api/consulting/admin/requests/${created.body.id}/status`)
+      .set('x-test-user', admin)
+      .send({ status: 'scheduled', scheduled_at: '2026-11-21T15:30:00.000Z' })
+      .expect(400);
+    const { rows: [after] } = await db.query(
+      'SELECT scheduled_date::text, scheduled_time::text, timezone, status FROM consulting_sessions_scheduled WHERE session_id = $1',
+      [created.body.id],
+    );
+    expect(after).toEqual(before);
+  });
+
+  test('competing initial scheduling requests create exactly one canonical appointment and never overwrite a winner', async () => {
+    const admin = await addUser('super_admin');
+    const created = await request(app)
+      .post('/api/consulting/admin/requests/create')
+      .set('x-test-user', admin)
+      .send({ email: 'g10-scheduler-race-fixture@example.invalid', first_name: 'Fixture', last_name: 'Race' })
+      .expect(201);
+    const dates = ['2026-11-22T15:30:00.000Z', '2026-11-23T15:30:00.000Z'];
+    const outcomes = await Promise.all(dates.map(scheduled_at => request(app)
+      .patch(`/api/consulting/admin/requests/${created.body.id}/status`)
+      .set('x-test-user', admin).send({ status: 'scheduled', scheduled_at })));
+    expect(outcomes.map(result => result.status).sort()).toEqual([200, 400]);
+    const winner = outcomes.findIndex(result => result.status === 200);
+    const { rows } = await db.query(
+      'SELECT scheduled_date::text, scheduled_time::text, timezone, status FROM consulting_sessions_scheduled WHERE session_id = $1',
+      [created.body.id],
+    );
+    expect(rows).toEqual([{ scheduled_date: dates[winner].slice(0, 10), scheduled_time: '15:30:00', timezone: 'UTC', status: 'confirmed' }]);
+  });
+
 });
