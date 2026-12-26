@@ -917,7 +917,7 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack,
               </button>
             </div>
             <div className="messages-composer-row messages-guest-composer-row">
-              <div className="messages-composer-tools" role="group" aria-label={t('messages.messageComposer')}>
+              <div className="messages-composer-tools" role="group" aria-label={t('helperProfile.chat.messageComposer')}>
                 <button
                   type="button"
                   aria-label={t('messages.shell.moreActions')}
