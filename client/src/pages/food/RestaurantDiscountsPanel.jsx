@@ -6,29 +6,44 @@ import { useCallback, useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { formatFoodMoney } from '../../api/food';
-import { apiErrorMessage } from './foodShared';
+import { apiErrorMessage, isValidCurrencyCode, minorUnitDecimals, parseMoneyInput } from './foodShared';
 import SectionLoadError from '../../components/SectionLoadError';
 
 const EMPTY = { code: '', name: '', kind: 'percent', value: '', maxDiscount: '', minSubtotal: '', requiresApproval: false };
 
-function toCents(value) {
-  if (value === '' || value === null || value === undefined) return null;
+// API property names are historical: all money values are integer minor
+// units of the restaurant's own currency. Match the existing DB/owner cap.
+const MAX_DEFINITION_MINOR = 2147483647;
+const MAX_THRESHOLD_MINOR = 100000000;
+function toMinor(value, currency, maximum = MAX_DEFINITION_MINOR) {
+  if (String(value ?? '').trim() === '') return null;
+  const parsed = parseMoneyInput(value, currency);
+  return parsed !== null && parsed <= maximum ? parsed : NaN;
+}
+function minorInput(value, currency) {
+  if (value === null || value === undefined) return '';
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^\d+$/.test(value))) return null;
   const n = Number(value);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
+  if (!currency || !Number.isSafeInteger(n) || n < 0 || n > MAX_THRESHOLD_MINOR) return null;
+  const decimals = minorUnitDecimals(currency);
+  if (!decimals) return String(n);
+  const digits = String(n).padStart(decimals + 1, '0');
+  return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
 }
 
 export default function RestaurantDiscountsPanel({ t, restaurant }) {
   const restaurantId = restaurant?.id;
-  const currency = restaurant?.currency_code || 'USD';
+  const currency = isValidCurrencyCode(restaurant?.currency_code) ? restaurant.currency_code.trim().toUpperCase() : null;
   const isOwner = restaurant?.effective_role === 'owner';
   const [definitions, setDefinitions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [form, setForm] = useState(EMPTY);
   const [saving, setSaving] = useState(false);
-  const initialThreshold = restaurant?.settings?.posApprovalPolicy?.discountAboveCents;
-  const [threshold, setThreshold] = useState(
-    initialThreshold === null || initialThreshold === undefined ? '' : String(Number(initialThreshold) / 100)
-  );
+  const policy = restaurant?.settings?.posApprovalPolicy;
+  const initialThreshold = policy?.discountAboveCents ?? policy?.discount_above_cents;
+  const initialThresholdText = minorInput(initialThreshold, currency);
+  const [threshold, setThreshold] = useState(initialThresholdText ?? '');
+  useEffect(() => { setThreshold(initialThresholdText ?? ''); }, [restaurantId, currency, initialThresholdText]);
   const [savingThreshold, setSavingThreshold] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
@@ -36,7 +51,10 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
     if (!restaurantId) return;
     setLoading(true);
     api.get(`/restaurants/${restaurantId}/pos/discount-definitions`)
-      .then((r) => { setDefinitions(Array.isArray(r.data?.discountDefinitions) ? r.data.discountDefinitions : []); setLoadError(false); })
+      .then((r) => {
+        if (!Array.isArray(r.data?.discountDefinitions)) throw new Error('invalid discount definitions');
+        setDefinitions(r.data.discountDefinitions); setLoadError(false);
+      })
       // D-3150: failed read warns with exact retry; stale definitions
       // stay and the empty note below suppresses while unknown.
       .catch(() => setLoadError(true))
@@ -52,10 +70,11 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
 
   const submit = async (e) => {
     e.preventDefault();
-    const value = form.kind === 'percent' ? Math.round(Number(form.value)) : toCents(form.value);
-    const maxDiscountCents = toCents(form.maxDiscount);
-    const minSubtotalCents = toCents(form.minSubtotal);
-    if (!form.code.trim() || !form.name.trim() || !Number.isFinite(value) || value < 1
+    if (saving || loading || loadError || !currency) return;
+    const value = form.kind === 'percent' ? Math.round(Number(form.value)) : toMinor(form.value, currency);
+    const maxDiscountCents = toMinor(form.maxDiscount, currency);
+    const minSubtotalCents = toMinor(form.minSubtotal, currency);
+    if (!form.code.trim() || !form.name.trim() || !Number.isSafeInteger(value) || value < 1 || (form.kind === 'percent' && value > 100)
       || Number.isNaN(maxDiscountCents) || Number.isNaN(minSubtotalCents)) {
       toast.error(t('restaurantDiscounts.invalid'));
       return;
@@ -82,6 +101,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
   };
 
   const toggleActive = async (definition) => {
+    if (loading || loadError || !currency) return;
     try {
       await api.patch(`/restaurants/${restaurantId}/pos/discount-definitions/${definition.id}`, {
         is_active: !definition.is_active,
@@ -93,7 +113,8 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
   };
 
   const saveThreshold = async () => {
-    const cents = toCents(threshold);
+    if (!isOwner || !currency || loading || loadError || savingThreshold || initialThresholdText === null) return;
+    const cents = toMinor(threshold, currency, MAX_THRESHOLD_MINOR);
     if (Number.isNaN(cents)) {
       toast.error(t('restaurantDiscounts.invalid'));
       return;
@@ -113,12 +134,13 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
 
   const describe = (d) => (d.kind === 'percent'
     ? t('restaurantDiscounts.percentValue', { value: d.value })
-    : formatFoodMoney(d.value, currency));
+    : currency ? formatFoodMoney(d.value, currency) : '—');
 
   return (
     <div className="fd-discounts-panel fd-catalog-surface">
       <p className="fd-card-meta">{t('restaurantDiscounts.intro')}</p>
 
+      {!currency && <p role="alert">{t('restaurantDiscountCurrency.unavailable')}</p>}
       {loadError && <SectionLoadError compact onRetry={load} />}
       {loading && definitions.length === 0 ? (
         <p className="fd-card-meta" role="status">{t('food.common.loading')}</p>
@@ -130,15 +152,15 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
             <li key={d.id} className="fd-list-row" style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <strong>{d.name}</strong> <bdi dir="ltr">({d.code})</bdi> · {describe(d)}
-                {d.max_discount_cents != null && <> · {t('restaurantDiscounts.maxShort', { amount: formatFoodMoney(d.max_discount_cents, currency) })}</>}
-                {d.min_subtotal_cents > 0 && <> · {t('restaurantDiscounts.minShort', { amount: formatFoodMoney(d.min_subtotal_cents, currency) })}</>}
+                {currency && d.max_discount_cents != null && <> · {t('restaurantDiscounts.maxShort', { amount: formatFoodMoney(d.max_discount_cents, currency) })}</>}
+                {currency && d.min_subtotal_cents > 0 && <> · {t('restaurantDiscounts.minShort', { amount: formatFoodMoney(d.min_subtotal_cents, currency) })}</>}
                 {d.requires_approval && <> · {t('restaurantDiscounts.needsApproval')}</>}
                 {!d.is_active && <> · <em>{t('restaurantDiscounts.inactive')}</em></>}
               </span>
               <button
                 type="button"
                 className="fd-btn fd-btn-secondary fd-btn-sm"
-                disabled={loadError}
+                disabled={loading || loadError || !currency}
                 onClick={() => toggleActive(d)}
                 data-track="restaurant_discount_toggle_active"
               >
@@ -170,15 +192,15 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
             </select>
           </div>
           <div className="fd-field" style={{ flex: 1 }}>
-            <label htmlFor="fd-disc-value">{form.kind === 'percent' ? t('restaurantDiscounts.valuePercent') : t('restaurantDiscounts.valueAmount')}</label>
+            <label htmlFor="fd-disc-value">{form.kind === 'percent' ? t('restaurantDiscounts.valuePercent') : t('restaurantDiscounts.valueAmount') + ` (${currency || '—'})`}</label>
             <input id="fd-disc-value" inputMode="decimal" value={form.value} onChange={set('value')} required />
           </div>
           <div className="fd-field" style={{ flex: 1 }}>
-            <label htmlFor="fd-disc-max">{t('restaurantDiscounts.maxDiscount')}</label>
+            <label htmlFor="fd-disc-max">{t('restaurantDiscounts.maxDiscount')} {currency && <bdi>({currency})</bdi>}</label>
             <input id="fd-disc-max" inputMode="decimal" value={form.maxDiscount} onChange={set('maxDiscount')} />
           </div>
           <div className="fd-field" style={{ flex: 1 }}>
-            <label htmlFor="fd-disc-min">{t('restaurantDiscounts.minSubtotal')}</label>
+            <label htmlFor="fd-disc-min">{t('restaurantDiscounts.minSubtotal')} {currency && <bdi>({currency})</bdi>}</label>
             <input id="fd-disc-min" inputMode="decimal" value={form.minSubtotal} onChange={set('minSubtotal')} />
           </div>
         </div>
@@ -186,13 +208,14 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
           <input id="fd-disc-approval" type="checkbox" checked={form.requiresApproval} onChange={set('requiresApproval')} data-track="ui.abb202390b.2" />
           {' '}{t('restaurantDiscounts.requiresApproval')}
         </label>
-        <button type="submit" className="fd-btn" disabled={saving || loadError} data-track="restaurant_discount_create">
+        <button type="submit" className="fd-btn" disabled={saving || loading || loadError || !currency} data-track="restaurant_discount_create">
           {saving ? t('food.common.saving') : t('restaurantDiscounts.add')}
         </button>
       </form>
 
       <div className="fd-field" style={{ marginTop: 16 }}>
-        <label htmlFor="fd-disc-threshold">{t('restaurantDiscounts.thresholdLabel')}</label>
+        <label htmlFor="fd-disc-threshold">{t('restaurantDiscounts.thresholdLabel')} {currency && <bdi>({currency})</bdi>}</label>
+        {initialThresholdText === null && currency && <p role="alert">{t('restaurantDiscountCurrency.unavailable')}</p>}
         <p className="fd-card-meta">{isOwner ? t('restaurantDiscounts.thresholdHint') : t('restaurantDiscounts.thresholdOwnerOnly')}</p>
         <div className="fd-row" style={{ alignItems: 'flex-end' }}>
           <input
@@ -200,7 +223,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
             inputMode="decimal"
             value={threshold}
             onChange={(e) => setThreshold(e.target.value)}
-            disabled={!isOwner}
+            disabled={!isOwner || !currency || loading || loadError || initialThresholdText === null}
             placeholder={t('restaurantDiscounts.thresholdNone')}
           />
           {isOwner && (
@@ -208,7 +231,7 @@ export default function RestaurantDiscountsPanel({ t, restaurant }) {
               type="button"
               className="fd-btn fd-btn-secondary fd-btn-sm"
               onClick={saveThreshold}
-              disabled={savingThreshold}
+              disabled={savingThreshold || loading || loadError || !currency || initialThresholdText === null}
               data-track="restaurant_discount_threshold_save"
             >
               {savingThreshold ? t('food.common.saving') : t('restaurantDiscounts.saveThreshold')}

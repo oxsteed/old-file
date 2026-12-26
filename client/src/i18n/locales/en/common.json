@@ -1,4 +1,10 @@
 {
+  "restaurantDiscountCurrency": {
+    "amount": "Amount ({{currency}})",
+    "minimumMinor": "Minimum subtotal (whole minor units, {{currency}})",
+    "invalid": "Enter valid amounts using the restaurant’s currency precision.",
+    "unavailable": "Currency or amount could not be verified. Refresh before making changes."
+  },
     "trust": {
       "title": "Trust & Verification",
       "yourStatusTitle": "Your verification status",
