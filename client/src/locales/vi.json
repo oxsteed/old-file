@@ -58653,7 +58653,11 @@
     "balanced": "Đã cân bằng",
     "unbalanced": "Chưa cân bằng: chênh lệch ghi nợ {{debit}}, chênh lệch hoàn tiền {{refund}}",
     "reconciliationEmpty": "Không có dữ liệu đối soát cho nhà hàng này.",
-    "empty": "Nhập một nhà hàng và một khách hàng, sau đó chạy kiểm tra."
+    "empty": "Nhập một nhà hàng và một khách hàng, sau đó chạy kiểm tra.",
+    "unknownCurrency": "{{amount}} đơn vị nhỏ nhất; chưa ghi nhận tiền tệ",
+    "customerRequired": "Nhập ID khách hàng hoặc email để kiểm tra tính toàn vẹn.",
+    "reconciliationScope": "Đối chiếu bao phủ toàn bộ nhà hàng. Bộ lọc khách hàng chỉ áp dụng cho kiểm tra tính toàn vẹn của khách hàng và sao kê.",
+    "integrityConfirm": "Lần kiểm tra này có thể khóa ví của khách hàng đã chọn nếu xác minh tính toàn vẹn không thành công. Tiếp tục?"
   },
   "msgMobile": {
     "backToInbox": "Quay lại hộp thư đến",
@@ -59873,5 +59877,11 @@
     "minimumMinor": "Tổng phụ tối thiểu (đơn vị tiền tệ nhỏ nhất, số nguyên, {{currency}})",
     "invalid": "Nhập số tiền hợp lệ theo độ chính xác tiền tệ của nhà hàng.",
     "unavailable": "Không thể xác minh tiền tệ hoặc số tiền. Hãy làm mới trước khi thay đổi."
+  },
+  "legalModal": {
+    "close": "Đóng",
+    "openFullPage": "Mở toàn bộ trang",
+    "loading": "Đang mở chính sách…",
+    "loadError": "Không thể mở chính sách này tại đây. Dùng Mở toàn bộ trang để đọc."
   }
 }

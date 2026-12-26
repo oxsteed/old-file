@@ -58653,7 +58653,11 @@
     "runReconciliation": "运行对账",
     "subtitle": "管理员查看餐厅客户钱包的完整性与对账数据，并提供 CSV 对账单。",
     "title": "餐厅钱包完整性",
-    "unbalanced": "未平衡：借方差异 {{debit}}，退款差异 {{refund}}"
+    "unbalanced": "未平衡：借方差异 {{debit}}，退款差异 {{refund}}",
+    "unknownCurrency": "{{amount}} 最小单位;未记录币种",
+    "customerRequired": "请输入客户 ID 或电子邮件以进行完整性检查。",
+    "reconciliationScope": "对账涵盖整个餐厅。客户筛选仅适用于客户完整性检查和对账单。",
+    "integrityConfirm": "如果完整性验证失败，此检查可能会锁定所选客户的钱包。是否继续？"
   },
   "msgMobile": {
     "attachFile": "添加文件",
@@ -59873,5 +59877,11 @@
     "minimumMinor": "最低小计（以最小货币单位整数表示，{{currency}}）",
     "invalid": "请输入符合餐厅货币精度的有效金额。",
     "unavailable": "无法验证货币或金额。请在修改前刷新页面。"
+  },
+  "legalModal": {
+    "close": "关闭",
+    "openFullPage": "打开完整页面",
+    "loading": "正在打开政策…",
+    "loadError": "无法在此处打开此政策。请使用“打开完整页面”查看。"
   }
 }

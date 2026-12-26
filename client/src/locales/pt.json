@@ -58653,7 +58653,11 @@
     "runReconciliation": "Executar conciliação",
     "subtitle": "Leituras administrativas de integridade e conciliação para carteiras de clientes de restaurantes, além de extratos em CSV.",
     "title": "Integridade da carteira do restaurante",
-    "unbalanced": "Desequilibrado: variação de débito {{debit}}, variação de reembolso {{refund}}"
+    "unbalanced": "Desequilibrado: variação de débito {{debit}}, variação de reembolso {{refund}}",
+    "unknownCurrency": "{{amount}} unidades menores; moeda não registrada",
+    "customerRequired": "Informe um ID ou e-mail do cliente para a verificação de integridade.",
+    "reconciliationScope": "A conciliação abrange todo o restaurante. Os filtros de cliente se aplicam apenas a verificações de integridade do cliente e extratos.",
+    "integrityConfirm": "Esta verificação pode bloquear a carteira do cliente selecionado se a verificação de integridade falhar. Continuar?"
   },
   "msgMobile": {
     "attachFile": "Anexar um arquivo",
@@ -59873,5 +59877,11 @@
     "minimumMinor": "Subtotal mínimo (unidades menores inteiras, {{currency}})",
     "invalid": "Insira valores válidos usando a precisão da moeda do restaurante.",
     "unavailable": "Não foi possível verificar a moeda ou o valor. Atualize antes de fazer alterações."
+  },
+  "legalModal": {
+    "close": "Fechar",
+    "openFullPage": "Abrir página completa",
+    "loading": "Abrindo a política…",
+    "loadError": "Esta política não pôde ser aberta aqui. Use Abrir página completa para lê-la."
   }
 }

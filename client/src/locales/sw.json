@@ -58652,7 +58652,11 @@
     "balanced": "Imesawazishwa",
     "unbalanced": "Haijasawazishwa: tofauti ya debit {{debit}}, tofauti ya marejesho {{refund}}",
     "reconciliationEmpty": "Hakuna data ya upatanisho kwa mgahawa huu.",
-    "empty": "Ingiza mgahawa na mteja, kisha endesha ukaguzi."
+    "empty": "Ingiza mgahawa na mteja, kisha endesha ukaguzi.",
+    "unknownCurrency": "{{amount}} vitengo vidogo; sarafu haijarekodiwa",
+    "customerRequired": "Ingiza kitambulisho cha mteja au barua pepe kwa ajili ya ukaguzi wa uadilifu.",
+    "reconciliationScope": "Upatanisho unashughulikia mgahawa mzima. Vichungi vya wateja hutumika tu kwa ukaguzi wa uadilifu wa wateja na taarifa.",
+    "integrityConfirm": "Ukaguzi huu unaweza kufunga wallet ya mteja aliyechaguliwa ikiwa uthibitishaji wa uadilifu utashindwa. Endelea?"
   },
   "msgMobile": {
     "backToInbox": "Rudi kwenye kikasha",
@@ -59872,5 +59876,11 @@
     "minimumMinor": "Jumla ndogo ya chini (vitengo vidogo kamili, {{currency}})",
     "invalid": "Weka kiasi sahihi ukitumia usahihi wa sarafu ya mgahawa.",
     "unavailable": "Sarafu au kiasi hakikuweza kuthibitishwa. Onyesha upya kabla ya kufanya mabadiliko."
+  },
+  "legalModal": {
+    "close": "Funga",
+    "openFullPage": "Fungua ukurasa mzima",
+    "loading": "Inafungua sera…",
+    "loadError": "Sera hii haikuweza kufunguka hapa. Tumia Fungua ukurasa mzima kuisoma."
   }
 }

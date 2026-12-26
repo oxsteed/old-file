@@ -58653,7 +58653,11 @@
     "runReconciliation": "Esegui riconciliazione",
     "subtitle": "Letture di integrità e riconciliazione amministrative per i portafogli dei clienti del ristorante, più gli estratti conto CSV.",
     "title": "Integrità del portafoglio del ristorante",
-    "unbalanced": "Non in pareggio: varianza addebiti {{debit}}, varianza rimborsi {{refund}}"
+    "unbalanced": "Non in pareggio: varianza addebiti {{debit}}, varianza rimborsi {{refund}}",
+    "unknownCurrency": "{{amount}} unità minori; valuta non registrata",
+    "customerRequired": "Inserisci un ID cliente o un'email per il controllo di integrità.",
+    "reconciliationScope": "La riconciliazione copre l'intero ristorante. I filtri cliente si applicano solo ai controlli di integrità del cliente e agli estratti conto.",
+    "integrityConfirm": "Questo controllo potrebbe bloccare il portafoglio del cliente selezionato se la verifica di integrità non riesce. Continuare?"
   },
   "msgMobile": {
     "attachFile": "Allega un file",
@@ -59873,5 +59877,11 @@
     "minimumMinor": "Subtotale minimo (unità minori intere, {{currency}})",
     "invalid": "Inserisci importi validi utilizzando la precisione valutaria del ristorante.",
     "unavailable": "Impossibile verificare la valuta o l'importo. Aggiorna prima di apportare modifiche."
+  },
+  "legalModal": {
+    "close": "Chiudi",
+    "openFullPage": "Apri pagina completa",
+    "loading": "Apertura della normativa…",
+    "loadError": "Impossibile aprire questa normativa qui. Usa Apri pagina completa per leggerla."
   }
 }

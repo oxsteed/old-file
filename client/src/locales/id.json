@@ -58678,7 +58678,11 @@
     "runReconciliation": "Jalankan rekonsiliasi",
     "subtitle": "Data integritas dan rekonsiliasi admin untuk dompet pelanggan restoran, ditambah laporan CSV.",
     "title": "Integritas dompet restoran",
-    "unbalanced": "Tidak seimbang: selisih debit {{debit}}, selisih pengembalian dana {{refund}}"
+    "unbalanced": "Tidak seimbang: selisih debit {{debit}}, selisih pengembalian dana {{refund}}",
+    "unknownCurrency": "{{amount}} satuan terkecil; mata uang tidak tercatat",
+    "customerRequired": "Masukkan ID pelanggan atau email untuk pemeriksaan integritas.",
+    "reconciliationScope": "Rekonsiliasi mencakup seluruh restoran. Filter pelanggan hanya berlaku untuk pemeriksaan integritas pelanggan dan laporan.",
+    "integrityConfirm": "Pemeriksaan ini dapat mengunci dompet pelanggan yang dipilih jika verifikasi integritas gagal. Lanjutkan?"
   },
   "msgMobile": {
     "attachFile": "Lampirkan file",
@@ -59898,5 +59902,11 @@
     "minimumMinor": "Subtotal minimum (satuan minor bulat, {{currency}})",
     "invalid": "Masukkan jumlah yang valid menggunakan presisi mata uang restoran.",
     "unavailable": "Mata uang atau jumlah tidak dapat diverifikasi. Segarkan sebelum membuat perubahan."
+  },
+  "legalModal": {
+    "close": "Tutup",
+    "openFullPage": "Buka halaman penuh",
+    "loading": "Membuka kebijakan…",
+    "loadError": "Kebijakan ini tidak dapat dibuka di sini. Gunakan Buka halaman penuh untuk membacanya."
   }
 }

@@ -58678,7 +58678,11 @@
     "runReconciliation": "Mutabakatı çalıştır",
     "subtitle": "Restoran müşteri cüzdanları için yönetici bütünlük ve mutabakat okumaları, ayrıca CSV ekstreleri.",
     "title": "Restoran cüzdanı bütünlüğü",
-    "unbalanced": "Dengesiz: borç farkı {{debit}}, iade farkı {{refund}}"
+    "unbalanced": "Dengesiz: borç farkı {{debit}}, iade farkı {{refund}}",
+    "unknownCurrency": "{{amount}} küçük birim; para birimi kaydedilmedi",
+    "customerRequired": "Bütünlük kontrolü için bir müşteri kimliği veya e-postası girin.",
+    "reconciliationScope": "Mutabakat tüm restoranı kapsar. Müşteri filtreleri yalnızca müşteri bütünlük kontrolleri ve ekstreler için geçerlidir.",
+    "integrityConfirm": "Bu kontrol, bütünlük doğrulaması başarısız olursa seçilen müşterinin cüzdanını kilitleyebilir. Devam edilsin mi?"
   },
   "msgMobile": {
     "attachFile": "Dosya ekle",
@@ -59898,5 +59902,11 @@
     "minimumMinor": "Minimum ara toplam (tam küçük birimler, {{currency}})",
     "invalid": "Restoranın para birimi hassasiyetini kullanarak geçerli tutarlar girin.",
     "unavailable": "Para birimi veya tutar doğrulanamadı. Değişiklik yapmadan önce yenileyin."
+  },
+  "legalModal": {
+    "close": "Kapat",
+    "openFullPage": "Tam sayfayı aç",
+    "loading": "Politika açılıyor…",
+    "loadError": "Bu politika burada açılamadı. Okumak için Tam sayfayı aç seçeneğini kullanın."
   }
 }

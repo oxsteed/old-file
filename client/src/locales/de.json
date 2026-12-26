@@ -58677,7 +58677,11 @@
     "runReconciliation": "Abgleich ausführen",
     "subtitle": "Admin-Lesezugriffe für Integrität und Abgleich der Kunden-Wallets von Restaurants, plus CSV-Auszüge.",
     "title": "Integrität der Restaurant-Wallets",
-    "unbalanced": "Nicht ausgeglichen: Belastungsdifferenz {{debit}}, Rückerstattungsdifferenz {{refund}}"
+    "unbalanced": "Nicht ausgeglichen: Belastungsdifferenz {{debit}}, Rückerstattungsdifferenz {{refund}}",
+    "unknownCurrency": "{{amount}} kleinste Einheiten; Währung nicht erfasst",
+    "customerRequired": "Geben Sie eine Kunden-ID oder E-Mail für die Integritätsprüfung ein.",
+    "reconciliationScope": "Die Abstimmung umfasst das gesamte Restaurant. Kundenfilter gelten nur für Kunden-Integritätsprüfungen und Abrechnungen.",
+    "integrityConfirm": "Diese Prüfung kann die Wallet des ausgewählten Kunden sperren, wenn die Integritätsprüfung fehlschlägt. Fortfahren?"
   },
   "msgMobile": {
     "attachFile": "Datei anhängen",
@@ -59897,5 +59901,11 @@
     "minimumMinor": "Mindestzwischensumme (ganze kleinste Währungseinheiten, {{currency}})",
     "invalid": "Geben Sie gültige Beträge entsprechend der Währungsgenauigkeit des Restaurants ein.",
     "unavailable": "Währung oder Betrag konnte nicht verifiziert werden. Aktualisieren Sie die Seite, bevor Sie Änderungen vornehmen."
+  },
+  "legalModal": {
+    "close": "Schließen",
+    "openFullPage": "Vollständige Seite öffnen",
+    "loading": "Richtlinie wird geöffnet …",
+    "loadError": "Diese Richtlinie konnte hier nicht geöffnet werden. Nutzen Sie „Vollständige Seite öffnen“, um sie zu lesen."
   }
 }

@@ -58652,7 +58652,11 @@
     "runReconciliation": "照合を実行",
     "subtitle": "レストラン顧客ウォレットの管理者向け整合性・照合の読み取りと、CSV明細書。",
     "title": "レストランのウォレット整合性",
-    "unbalanced": "不一致：借方差異 {{debit}}、返金差異 {{refund}}"
+    "unbalanced": "不一致：借方差異 {{debit}}、返金差異 {{refund}}",
+    "unknownCurrency": "{{amount}} 最小単位；通貨は記録されていません",
+    "customerRequired": "整合性チェックには顧客IDまたはメールアドレスを入力してください。",
+    "reconciliationScope": "照合はレストラン全体を対象とします。顧客フィルターは顧客の整合性チェックと明細書にのみ適用されます。",
+    "integrityConfirm": "このチェックでは、整合性確認に失敗した場合、選択した顧客のウォレットがロックされることがあります。続行しますか？"
   },
   "msgMobile": {
     "attachFile": "ファイルを添付",
@@ -59872,5 +59876,11 @@
     "minimumMinor": "最小小計（最小通貨単位の整数、{{currency}}）",
     "invalid": "レストランの通貨精度に沿った有効な金額を入力してください。",
     "unavailable": "通貨または金額を確認できませんでした。変更する前に更新してください。"
+  },
+  "legalModal": {
+    "close": "閉じる",
+    "openFullPage": "フルページで開く",
+    "loading": "ポリシーを開いています…",
+    "loadError": "このポリシーはここでは開けませんでした。フルページで開いてお読みください。"
   }
 }

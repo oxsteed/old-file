@@ -58653,7 +58653,11 @@
     "balanced": "균형 일치",
     "unbalanced": "불일치: 차변 차이 {{debit}}, 환불 차이 {{refund}}",
     "reconciliationEmpty": "이 레스토랑에 대한 대조 데이터가 없습니다.",
-    "empty": "레스토랑과 고객을 입력한 후 검사를 실행하세요."
+    "empty": "레스토랑과 고객을 입력한 후 검사를 실행하세요.",
+    "unknownCurrency": "{{amount}} 최소 단위; 통화가 기록되지 않았습니다",
+    "customerRequired": "무결성 검사를 위해 고객 ID 또는 이메일을 입력하세요.",
+    "reconciliationScope": "대사는 레스토랑 전체를 대상으로 합니다. 고객 필터는 고객 무결성 검사와 명세서에만 적용됩니다.",
+    "integrityConfirm": "이 검사는 무결성 확인에 실패하면 선택한 고객의 지갑을 잠글 수 있습니다. 계속하시겠습니까?"
   },
   "msgMobile": {
     "backToInbox": "받은편지함으로 돌아가기",
@@ -59873,5 +59877,11 @@
     "minimumMinor": "최소 소계 (최소 통화 단위 정수, {{currency}})",
     "invalid": "레스토랑 통화의 소수점 정밀도에 맞는 유효한 금액을 입력하세요.",
     "unavailable": "통화 또는 금액을 확인할 수 없습니다. 변경하기 전에 새로고침하세요."
+  },
+  "legalModal": {
+    "close": "닫기",
+    "openFullPage": "전체 페이지 열기",
+    "loading": "정책을 여는 중…",
+    "loadError": "이 정책을 여기에서 열 수 없습니다. 전체 페이지 열기를 사용해 읽어 보세요."
   }
 }
