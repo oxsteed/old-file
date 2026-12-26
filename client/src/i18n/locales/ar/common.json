@@ -8395,5 +8395,26 @@
     "cleared": "أُلغي وقت الانتهاء",
     "expired": "انتهت العضوية",
     "ongoing": "صلاحيات مستمرة"
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "يتم عرض أحدث {{count}} سجلات.",
+    "currencyBreakdown": "إجماليات العملات الإضافية",
+    "statCompletedPurchases": "عمليات الشراء المكتملة"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "أدخل معرّف مطعم رقميًا موجبًا وصالحًا."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "تم إرسال طلب الصرف؛ تحقق من أحدث حالة."
+  },
+  "superPayouts": {
+    "chargeStatus": "حالة تحصيل الدفعة"
+  },
+  "superMoney": {
+    "currencyNotReported": "العملة غير متاحة؛ المبلغ بالوحدة الصغرى المبلّغ عنه",
+    "reportingCurrency": "عملة الإجماليات الرئيسية: الدولار الأمريكي. لا يتم دمج السجلات بعملات مختلفة.",
+    "reportedMinorUnits": "المبلغ بالوحدة الصغرى المبلّغ عنه",
+    "perCurrency": "البيانات بحسب العملة",
+    "metricUnknown": "الحالة غير متاحة"
   }
 }

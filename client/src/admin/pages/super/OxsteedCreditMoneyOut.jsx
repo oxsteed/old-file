@@ -4,7 +4,9 @@ import { ArrowDownToLine, Percent, RefreshCw, Repeat } from 'lucide-react';
 import adminApi from '../../../lib/adminApi';
 import { createStableIdempotencyKeyStore } from './creditIdempotency';
 import { formatCreditDateTime } from '../../../lib/creditDateTime';
-import { formatCreditMinorUnits } from '../../../lib/creditCurrency';
+import {formatAdminMinor,exactAdminInteger} from '../../lib/creditAdminAmounts';
+import {useAuth} from '../../../hooks/useAuth';
+import '../../../styles/CreditAdminExperience.css';
 import { safeCreditErrorMessage } from '../../../lib/creditErrors';
 
 const WITHDRAWAL_STATUSES = ['requested', 'approved', 'processing', 'paid', 'failed', 'rejected', 'cancelled', 'requires_attention'];
@@ -19,19 +21,17 @@ function statusClass(status) {
 }
 
 function Badge({ status, t }) {
-  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${statusClass(status)}`}>{t(`moneyOut.statusLabel.${status}`, { defaultValue: status.replace(/_/g, ' ') })}</span>;
+  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${statusClass(status)}`}>{t(`moneyOut.statusLabel.${status}`, { defaultValue: String(status||'—').replace(/_/g, ' ') })}</span>;
 }
 
-function money(cents, currency) {
-  return formatCreditMinorUnits(cents, currency || 'USD');
-}
+function money(cents,currency,locale){return formatAdminMinor(cents,currency,locale);}
 
 function dateTime(value, t) {
   return formatCreditDateTime(value, value ? t('moneyOut.unknown') : t('moneyOut.notAvailable'), t.lng);
 }
 
 function SectionShell({ icon: Icon, eyebrow, title, detail, action, children }) {
-  return <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+  return <section className="ca-card">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
         <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted"><Icon className="h-3.5 w-3.5" />{eyebrow}</p>
@@ -49,15 +49,20 @@ function StepupPrompt({ t, pending, code, setCode, onConfirm, onCancel, busy, co
     <p className="text-xs text-fg-amber-strong">{t('moneyOut.stepupPrompt')}</p>
     <p className="mt-1 font-mono text-[10px] text-fg-gray-muted">{t('moneyOut.challengeExpires')}: {dateTime(pending.expiresAt, t)}</p>
     <div className="mt-2 flex flex-wrap items-center gap-2">
-      <input value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 12))} inputMode="numeric" placeholder={t('moneyOut.stepupCodePlaceholder')} className="w-44 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 font-mono text-sm text-gray-900 dark:text-white outline-none placeholder:text-fg-gray focus:border-line-amber-400" />
+      <input aria-label={t('moneyOut.stepupCodePlaceholder')} autoComplete="one-time-code" value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 12))} inputMode="numeric" placeholder={t('moneyOut.stepupCodePlaceholder')} className="w-44 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 font-mono text-sm text-gray-900 dark:text-white outline-none placeholder:text-fg-gray focus:border-line-amber-400" />
       <button type="button" onClick={onConfirm} disabled={busy || code.length < 4} className="rounded-lg bg-solid-amber px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-amber-hover disabled:opacity-85">{confirmLabel || t('moneyOut.confirmApprove')}</button>
       <button type="button" onClick={onCancel} disabled={busy} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('moneyOut.cancel')}</button>
     </div>
   </div>;
 }
 
-export default function OxsteedCreditMoneyOut({ busy = false }) {
-  const { t } = useTranslation('credit');
+export default function OxsteedCreditMoneyOut({busy=false}){const {user}=useAuth();return <MoneyOutWorkspace key={JSON.stringify([user?.id,user?.role])} busy={busy}/>;}
+function MoneyOutWorkspace({ busy = false }) {
+  const { t,i18n } = useTranslation('credit');
+  const live=useRef(true),epochs=useRef({}),readyRows=useRef({}),lock=useRef(false);
+  const [sectionState,setSectionState]=useState({withdrawals:'loading',conversions:'loading',fees:'loading'});
+  const [scopeTotal,setScopeTotal]=useState({withdrawals:null,conversions:null});
+  useEffect(()=>{live.current=true;return()=>{live.current=false;readyRows.current={};}},[]);
   const [withdrawals, setWithdrawals] = useState([]);
   const [withdrawalStatus, setWithdrawalStatus] = useState('requested');
   const [conversions, setConversions] = useState([]);
@@ -81,59 +86,47 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
   const [rejectReason, setRejectReason] = useState('');
   const idempotencyKeysRef = useRef(createStableIdempotencyKeyStore());
 
-  const loadWithdrawals = async () => {
-    try {
-      const params = { limit: PAGE_SIZE, offset: 0 };
-      if (withdrawalStatus !== 'all') params.status = withdrawalStatus;
-      const response = await adminApi.get('/admin/super/oxsteed-credit/withdrawals', { params });
-      setWithdrawals(response.data?.withdrawals || []);
-    } catch (err) {
-      setError(safeCreditErrorMessage(err, t('moneyOut.errors.loadWithdrawals')));
-    }
+  const invalidate=section=>{epochs.current[section]=(epochs.current[section]||0)+1;delete readyRows.current[section];setSectionState(previous=>({...previous,[section]:'loading'}));return epochs.current[section];};
+  const readSection=async(section,endpoint,key,params,onReady)=>{
+    if(!live.current)return;const token=invalidate(section);
+    try{
+      const response=await adminApi.get(endpoint,{params});
+      if(!live.current||epochs.current[section]!==token)return;
+      const rows=response.data?.[key];if(!Array.isArray(rows))throw Error('Unavailable section');
+      readyRows.current[section]=rows;onReady(rows,response.data);
+      setSectionState(p=>({...p,[section]:'ready'}));
+    }catch{if(live.current&&epochs.current[section]===token)setSectionState(p=>({...p,[section]:'error'}));}
   };
-
-  const loadConversions = async () => {
-    try {
-      const response = await adminApi.get('/admin/super/oxsteed-credit/restaurant-conversions', { params: { limit: PAGE_SIZE, offset: 0 } });
-      setConversions(response.data?.conversions || []);
-    } catch (err) {
-      setError(safeCreditErrorMessage(err, t('moneyOut.errors.loadConversions')));
-    }
+  const totalOf=data=>data?.total!=null&&Number.isSafeInteger(Number(data.total))&&Number(data.total)>=0?Number(data.total):null;
+  const clearWithdrawalDraft=()=>{setPendingApproval(null);setRejectTarget(null);setRejectReason('');setPendingReject(null);setStepupCode('');};
+  const loadWithdrawals=async()=>{
+    clearWithdrawalDraft();setWithdrawals([]);
+    const params={limit:PAGE_SIZE,offset:0};if(withdrawalStatus!=='all')params.status=withdrawalStatus;
+    await readSection('withdrawals','/admin/super/oxsteed-credit/withdrawals','withdrawals',params,(rows,data)=>{setWithdrawals(rows);setScopeTotal(p=>({...p,withdrawals:totalOf(data)}));});
   };
-
-  const loadFees = async () => {
-    try {
-      const response = await adminApi.get('/admin/super/oxsteed-credit/fee-schedule');
-      const rows = response.data?.schedule || [];
-      setFeeRows(rows);
-      const drafts = {};
-      rows.forEach((row) => {
-        drafts[row.id] = {
-          fixedCents: String(row.fixed_cents ?? 0),
-          percentageBps: String(row.percentage_bps ?? 0),
-          minFeeCents: String(row.min_fee_cents ?? 0),
-          maxFeeCents: row.max_fee_cents === null || row.max_fee_cents === undefined ? '' : String(row.max_fee_cents),
-        };
-      });
-      setFeeDrafts(drafts);
-    } catch (err) {
-      setError(safeCreditErrorMessage(err, t('moneyOut.errors.loadFees')));
-    }
+  const loadConversions=async()=>{
+    setConversions([]);
+    await readSection('conversions','/admin/super/oxsteed-credit/restaurant-conversions','conversions',{limit:PAGE_SIZE,offset:0},(rows,data)=>{setConversions(rows);setScopeTotal(p=>({...p,conversions:totalOf(data)}));});
   };
-
-  const loadAll = async () => {
-    setLoading(true);
-    setError('');
-    await Promise.all([loadWithdrawals(), loadConversions(), loadFees()]);
-    setLoading(false);
+  const loadFees=async()=>{
+    setPendingFeeSave(null);setStepupCode('');setFeeRows([]);setFeeDrafts({});
+    await readSection('fees','/admin/super/oxsteed-credit/fee-schedule','schedule',undefined,rows=>{
+      setFeeRows(rows);setFeeDrafts(Object.fromEntries(rows.map(row=>[row.id,{
+        fixedCents:String(row.fixed_cents??''),percentageBps:String(row.percentage_bps??''),minFeeCents:String(row.min_fee_cents??''),maxFeeCents:String(row.max_fee_cents??'')
+      }])));
+    });
   };
-
-  useEffect(() => { loadAll(); }, []);
-  useEffect(() => { loadWithdrawals(); }, [withdrawalStatus]);
-
+  useEffect(()=>{loadConversions();loadFees();setLoading(false);},[]);
+  useEffect(()=>{loadWithdrawals();return()=>{epochs.current.withdrawals=(epochs.current.withdrawals||0)+1;delete readyRows.current.withdrawals;}},[withdrawalStatus]);
+  const begin=()=>{if(lock.current||busy||!live.current)return false;lock.current=true;setSaving(true);setError('');return true;};
+  const finish=()=>{lock.current=false;if(live.current)setSaving(false);};
+  const sameWithdrawal=(row,id)=>Boolean(sectionState.withdrawals==='ready'&&readyRows.current.withdrawals?.some(w=>String(w.id)===String(id)&&w.status==='requested'&&typeof row.currencyCode==='string'&&/^[A-Z]{3}$/.test(row.currencyCode)&&w.currencyCode===row.currencyCode&&exactAdminInteger(row.amountCents)!==null&&exactAdminInteger(row.amountCents)>0n&&exactAdminInteger(w.amountCents)===exactAdminInteger(row.amountCents)));
+  const checkChallenge=(challenge,action,amount,currency)=>Boolean(challenge?.id&&challenge.actionType===action&&(amount===undefined||exactAdminInteger(challenge.amountCents)===exactAdminInteger(amount))&&(currency===undefined||challenge.currencyCode===currency));
+  const anyPrompt=!!(pendingApproval||pendingReject||pendingFeeSave||rejectTarget);
+  const countText=(section,rows)=>t(scopeTotal[section]==null?'moneyOut.loadedCount':'moneyOut.loadedRange',{loaded:rows.length,total:scopeTotal[section]});
+  const readMessage=(section,retry)=>sectionState[section]==='loading'?<div className="ca-loading" role="status">{t('moneyOut.loading')}</div>:sectionState[section]==='error'?<div className="ca-error" role="alert"><span>{t('moneyOut.errors.'+(section==='withdrawals'?'loadWithdrawals':section==='fees'?'loadFees':'loadConversions'))}</span><button type="button" className="ca-secondary" onClick={retry} disabled={busy||saving}>{t('moneyOut.refresh')}</button></div>:null;
   const issueApprovalChallenge = async (withdrawal) => {
-    setSaving(true);
-    setError('');
+    if(anyPrompt||!sameWithdrawal(withdrawal,withdrawal.id)||!begin())return;
     setNotice('');
     try {
       const response = await adminApi.post('/admin/super/oxsteed-credit/stepup-challenges', {
@@ -141,20 +134,20 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
         amountCents: withdrawal.amountCents,
         currencyCode: withdrawal.currencyCode,
       });
-      setPendingApproval({ withdrawalId: withdrawal.id, challengeId: response.data?.challenge?.id, expiresAt: response.data?.challenge?.expiresAt });
+      if(!live.current||!sameWithdrawal(withdrawal,withdrawal.id))return;
+      if(!checkChallenge(response.data?.challenge,'withdrawal',withdrawal.amountCents,withdrawal.currencyCode))throw Error('Unexpected challenge');
+      setPendingApproval({ withdrawalId: withdrawal.id, row:withdrawal, challengeId: response.data.challenge.id, expiresAt: response.data.challenge.expiresAt });
       setStepupCode('');
       setNotice(t('moneyOut.stepupIssued'));
     } catch (err) {
       setError(safeCreditErrorMessage(err, t('moneyOut.errors.issueChallenge')));
     } finally {
-      setSaving(false);
+      finish();
     }
   };
 
   const confirmApproval = async () => {
-    if (!pendingApproval) return;
-    setSaving(true);
-    setError('');
+    if (!pendingApproval||!sameWithdrawal(pendingApproval.row,pendingApproval.withdrawalId)||!stepupCode.trim()||!begin()) return;
     try {
       const key = idempotencyKeysRef.current.get(`withdrawal-approve:${pendingApproval.withdrawalId}`);
       const response = await adminApi.post(`/admin/super/oxsteed-credit/withdrawals/${pendingApproval.withdrawalId}/approve`, {
@@ -172,12 +165,12 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
     } catch (err) {
       setError(safeCreditErrorMessage(err, t('moneyOut.errors.approve')));
     } finally {
-      setSaving(false);
+      finish();
     }
   };
 
   const rejectWithdrawal = async () => {
-    if (!rejectTarget) return;
+    if (!rejectTarget||pendingApproval||pendingFeeSave||pendingReject||!sameWithdrawal(rejectTarget,rejectTarget.id)) return;
     if (!rejectReason.trim()) {
       setError(t('moneyOut.errors.rejectReasonRequired'));
       return;
@@ -185,30 +178,30 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
     // Domain 7 #18: rejecting finally denies a customer payout, so the
     // maker proves a fresh amount-bound step-up first, like approve; the
     // reject posts only after the code is entered in the prompt below.
-    setSaving(true);
-    setError('');
+    if(!begin())return;
+    const reasonSnapshot=rejectReason.trim();
     try {
       const response = await adminApi.post('/admin/super/oxsteed-credit/stepup-challenges', {
         actionType: 'withdrawal',
         amountCents: rejectTarget.amountCents,
         currencyCode: rejectTarget.currencyCode,
       });
-      setPendingReject({ withdrawalId: rejectTarget.id, challengeId: response.data?.challenge?.id, expiresAt: response.data?.challenge?.expiresAt });
+      if(!live.current||!sameWithdrawal(rejectTarget,rejectTarget.id))return;
+      if(!checkChallenge(response.data?.challenge,'withdrawal',rejectTarget.amountCents,rejectTarget.currencyCode))throw Error('Unexpected challenge');
+      setPendingReject({ withdrawalId: rejectTarget.id,row:rejectTarget,reason:reasonSnapshot, challengeId: response.data.challenge.id, expiresAt: response.data.challenge.expiresAt });
       setStepupCode('');
     } catch (err) {
       setError(safeCreditErrorMessage(err, t('moneyOut.errors.issueChallenge')));
     } finally {
-      setSaving(false);
+      finish();
     }
   };
 
   const confirmRejectWithdrawal = async () => {
-    if (!pendingReject || !rejectTarget) return;
-    setSaving(true);
-    setError('');
+    if (!pendingReject||!sameWithdrawal(pendingReject.row,pendingReject.withdrawalId)||!stepupCode.trim()||!begin()) return;
     try {
       await adminApi.post(`/admin/super/oxsteed-credit/withdrawals/${pendingReject.withdrawalId}/reject`, {
-        reason: rejectReason.trim(),
+        reason: pendingReject.reason,
         stepupChallengeId: pendingReject.challengeId,
         stepupCode,
       });
@@ -221,18 +214,18 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
     } catch (err) {
       setError(safeCreditErrorMessage(err, t('moneyOut.errors.reject')));
     } finally {
-      setSaving(false);
+      finish();
     }
   };
 
   const saveFeeRow = async (row) => {
     const draft = feeDrafts[row.id];
-    if (!draft) return;
+    if (!draft||anyPrompt||sectionState.fees!=='ready'||!readyRows.current.fees?.some(r=>String(r.id)===String(row.id))) return;
     const toIntOrNull = (value, allowEmpty) => {
       const text = String(value ?? '').trim();
       if (text === '' && allowEmpty) return null;
       if (!/^\d+$/.test(text)) return NaN;
-      return Number.parseInt(text, 10);
+      const valueNumber=Number(text);return Number.isSafeInteger(valueNumber)&&valueNumber>=0?valueNumber:NaN;
     };
     const fixedCents = toIntOrNull(draft.fixedCents);
     const percentageBps = toIntOrNull(draft.percentageBps);
@@ -245,8 +238,7 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
     // Domain 7 #9: a fee-schedule save queues a pending action, so the
     // maker proves a fresh step-up first; the PUT goes out only after the
     // code is entered in the prompt below.
-    setSaving(true);
-    setError('');
+    if(!begin())return;
     try {
       const feePayload = {
         fixedCents, percentageBps, minFeeCents, maxFeeCents,
@@ -255,20 +247,20 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
       const response = await adminApi.post('/admin/super/oxsteed-credit/stepup-challenges', {
         actionType: 'pending_action_request',
       });
-      setPendingFeeSave({ rowId: row.id, feePayload, challengeId: response.data?.challenge?.id, expiresAt: response.data?.challenge?.expiresAt });
+      if(!live.current||!readyRows.current.fees?.some(r=>String(r.id)===String(row.id)))return;
+      if(!checkChallenge(response.data?.challenge,'pending_action_request'))throw Error('Unexpected challenge');
+      setPendingFeeSave({ rowId: row.id, feePayload, challengeId: response.data.challenge.id, expiresAt: response.data.challenge.expiresAt });
       setStepupCode('');
     } catch (err) {
       setError(safeCreditErrorMessage(err, t('moneyOut.errors.issueChallenge')));
     } finally {
-      setSaving(false);
+      finish();
     }
   };
 
   const confirmFeeSave = async () => {
-    if (!pendingFeeSave) return;
+    if (!pendingFeeSave||sectionState.fees!=='ready'||!readyRows.current.fees?.some(r=>String(r.id)===String(pendingFeeSave.rowId))||!stepupCode.trim()||!begin()) return;
     const { rowId, feePayload } = pendingFeeSave;
-    setSaving(true);
-    setError('');
     try {
       // ADM-017: requestPendingAction requires an Idempotency-Key; without it
       // the server 400s every attempt.
@@ -291,11 +283,11 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
     } catch (err) {
       setError(safeCreditErrorMessage(err, t('moneyOut.errors.saveFee')));
     } finally {
-      setSaving(false);
+      finish();
     }
   };
 
-  return <div className="space-y-6">
+  return <div className="credit-admin-experience ca-money-out space-y-6">
     {error && <p className="rounded-xl border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{error}</p>}
     {notice && <p className="rounded-xl border border-line-emerald-500/65 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</p>}
 
@@ -305,40 +297,41 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
       title={t('moneyOut.withdrawalTitle')}
       detail={t('moneyOut.withdrawalDetail')}
       action={<div className="flex items-center gap-2">
-        <select aria-label={t('moneyOut.statusFilter')} value={withdrawalStatus} onChange={(event) => setWithdrawalStatus(event.target.value)} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 outline-none focus:border-line-orange-400">
+        <select aria-label={t('moneyOut.statusFilter')} value={withdrawalStatus} disabled={saving||busy||anyPrompt} onChange={(event)=>{invalidate('withdrawals');setWithdrawals([]);clearWithdrawalDraft();setWithdrawalStatus(event.target.value);}} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 outline-none focus:border-line-orange-400">
           <option value="all">{t('moneyOut.allStatuses')}</option>
-          {WITHDRAWAL_STATUSES.map((status) => <option key={status} value={status}>{t(`moneyOut.statusLabel.${status}`, { defaultValue: status.replace(/_/g, ' ') })}</option>)}
+          {WITHDRAWAL_STATUSES.map((status) => <option key={status} value={status}>{t(`moneyOut.statusLabel.${status}`, { defaultValue: String(status||'—').replace(/_/g, ' ') })}</option>)}
         </select>
-        <button type="button" onClick={loadWithdrawals} disabled={loading || busy} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className="h-3.5 w-3.5" />{t('moneyOut.refresh')}</button>
+        <button type="button" onClick={loadWithdrawals} disabled={saving || busy || anyPrompt || sectionState.withdrawals==='loading'} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className="h-3.5 w-3.5" />{t('moneyOut.refresh')}</button>
       </div>}
     >
-      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-        {loading ? <div className="py-14 text-center text-sm text-fg-gray-muted">{t('moneyOut.loading')}</div> : (
-          <table className="min-w-[1080px] w-full text-left text-xs">
-            <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
+      {sectionState.withdrawals==='ready'&&<p className="ca-muted mt-3">{countText('withdrawals',withdrawals)}</p>}
+      <div className="mt-5 ca-table-wrap ca-table-mobile">
+        {sectionState.withdrawals!=='ready'?readMessage('withdrawals',loadWithdrawals): (
+          <table className="ca-table" role="table">
+            <thead role="rowgroup" className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
               <tr>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.customer')}</th>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.amount')}</th>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.fee')}</th>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.net')}</th>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.status')}</th>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.requested')}</th>
-                <th className="px-3 py-3 font-medium">{t('moneyOut.controls')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.customer')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.amount')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.fee')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.net')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.status')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.requested')}</th>
+                <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.controls')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+            <tbody role="rowgroup" className="divide-y divide-gray-200 dark:divide-gray-800">
               {!withdrawals.length ? <tr><td colSpan="7" className="px-3 py-10 text-center text-fg-gray-muted">{t('moneyOut.noWithdrawals')}</td></tr> :
                 withdrawals.map((w) => <tr key={w.id}>
-                  <td className="px-3 py-3 text-gray-700 dark:text-gray-300">{w.customerEmail || <span className="font-mono text-[10px] text-fg-gray-muted">{String(w.customerId).slice(0, 8)}</span>}<p className="mt-1 font-mono text-[10px] text-gray-700">{w.id}</p></td>
-                  <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(w.amountCents, w.currencyCode)}</td>
-                  <td className="px-3 py-3 text-fg-gray dark:text-gray-400">{money(w.feeCents, w.currencyCode)}</td>
-                  <td className="px-3 py-3 font-semibold text-fg-emerald">{money(w.netAmountCents, w.currencyCode)}</td>
-                  <td className="px-3 py-3"><Badge status={w.status} t={t} />{w.statusReasonCode && <p className="mt-1 font-mono text-[10px] text-fg-gray">{w.statusReasonCode}</p>}</td>
-                  <td className="px-3 py-3 text-fg-gray-muted">{dateTime(w.createdAt, t)}</td>
-                  <td className="px-3 py-3">
+                  <td role="cell" data-label={t('moneyOut.customer')} className="px-3 py-3 text-gray-700 dark:text-gray-300">{w.customerEmail || <span className="font-mono text-[10px] text-fg-gray-muted">{String(w.customerId).slice(0, 8)}</span>}<p className="mt-1 font-mono text-[10px] text-gray-700">{w.id}</p></td>
+                  <td role="cell" data-label={t('moneyOut.amount')} className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(w.amountCents,w.currencyCode,i18n.language)}</td>
+                  <td role="cell" data-label={t('moneyOut.fee')} className="px-3 py-3 text-fg-gray dark:text-gray-400">{money(w.feeCents,w.currencyCode,i18n.language)}</td>
+                  <td role="cell" data-label={t('moneyOut.net')} className="px-3 py-3 font-semibold text-fg-emerald">{money(w.netAmountCents,w.currencyCode,i18n.language)}</td>
+                  <td role="cell" data-label={t('moneyOut.status')} className="px-3 py-3"><Badge status={w.status} t={t} />{w.statusReasonCode && <p className="mt-1 font-mono text-[10px] text-fg-gray">{w.statusReasonCode}</p>}</td>
+                  <td role="cell" data-label={t('moneyOut.requested')} className="px-3 py-3 text-fg-gray-muted">{dateTime(w.createdAt, t)}</td>
+                  <td role="cell" data-label={t('moneyOut.controls')} className="px-3 py-3">
                     {w.status === 'requested' && <div className="flex flex-wrap gap-2">
-                      <button disabled={busy || saving} onClick={() => issueApprovalChallenge(w)} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('moneyOut.approve')}</button>
-                      <button disabled={busy || saving} onClick={() => { setRejectTarget(w); setRejectReason(''); setPendingReject(null); setStepupCode(''); }} className="rounded-lg border border-line-red-500/65 px-2.5 py-2 font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-85">{t('moneyOut.reject')}</button>
+                      <button disabled={busy || saving || anyPrompt || !sameWithdrawal(w,w.id)} onClick={() => issueApprovalChallenge(w)} className="ca-primary">{t('moneyOut.approve')}</button>
+                      <button disabled={busy || saving || anyPrompt || !sameWithdrawal(w,w.id)} onClick={() => { if(anyPrompt||!sameWithdrawal(w,w.id))return; setRejectTarget(w); setRejectReason(''); setPendingReject(null); setStepupCode(''); }} className="rounded-lg border border-line-red-500/65 px-2.5 py-2 font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-85">{t('moneyOut.reject')}</button>
                     </div>}
                   </td>
                 </tr>)}
@@ -350,8 +343,8 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
       {rejectTarget && <div className="mt-3 rounded-xl border border-line-red-500/65 bg-red-500/5 p-3">
         <p className="text-xs text-fg-red-strong">{t('moneyOut.rejectPrompt')}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <input value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder={t('moneyOut.rejectReasonPlaceholder')} className="w-72 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none placeholder:text-fg-gray focus:border-line-red-400" />
-          <button type="button" onClick={rejectWithdrawal} disabled={busy || saving} className="rounded-lg bg-solid-red px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-red-hover disabled:opacity-85">{t('moneyOut.confirmReject')}</button>
+          <input value={rejectReason} disabled={!!pendingReject||saving||busy} onChange={(event) => setRejectReason(event.target.value)} placeholder={t('moneyOut.rejectReasonPlaceholder')} className="w-72 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none placeholder:text-fg-gray focus:border-line-red-400" />
+          <button type="button" onClick={rejectWithdrawal} disabled={busy || saving || !!pendingReject} className="ca-danger px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-red-hover disabled:opacity-85">{t('moneyOut.confirmReject')}</button>
           <button type="button" onClick={() => { setRejectTarget(null); setRejectReason(''); setPendingReject(null); setStepupCode(''); }} disabled={busy || saving} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-fg-gray dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('moneyOut.cancel')}</button>
         </div>
       </div>}
@@ -364,35 +357,35 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
       title={t('moneyOut.feeTitle')}
       detail={t('moneyOut.feeDetail')}
     >
-      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-        <table className="min-w-[860px] w-full text-left text-xs">
-          <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
+      <div className="mt-5 ca-table-wrap ca-table-mobile">
+        {sectionState.fees!=='ready'?readMessage('fees',loadFees):<table className="ca-table" role="table">
+          <thead role="rowgroup" className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
             <tr>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.operation')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.currency')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.fixedCents')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.bps')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.minCents')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.maxCents')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.controls')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.operation')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.currency')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.fixedCents')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.bps')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.minCents')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.maxCents')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.controls')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+          <tbody role="rowgroup" className="divide-y divide-gray-200 dark:divide-gray-800">
             {!feeRows.length ? <tr><td colSpan="7" className="px-3 py-10 text-center text-fg-gray-muted">{t('moneyOut.noFees')}</td></tr> :
               feeRows.map((row) => {
                 const draft = feeDrafts[row.id] || {};
                 const setDraft = (field, value) => setFeeDrafts((prev) => ({ ...prev, [row.id]: { ...prev[row.id], [field]: value } }));
                 return <tr key={row.id}>
-                  <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{t(`moneyOut.operation.${row.operation_type}`, { defaultValue: row.operation_type })}</td>
-                  <td className="px-3 py-3 text-fg-sky">{row.currency_code}</td>
+                  <td role="cell" data-label={t('moneyOut.operation')} className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{t(`moneyOut.operation.${row.operation_type}`, { defaultValue: row.operation_type })}</td>
+                  <td role="cell" data-label={t('moneyOut.currency')} className="px-3 py-3 text-fg-sky">{row.currency_code}</td>
                   {[['fixedCents', draft.fixedCents], ['percentageBps', draft.percentageBps], ['minFeeCents', draft.minFeeCents], ['maxFeeCents', draft.maxFeeCents]].map(([field, value]) => (
-                    <td key={field} className="px-3 py-3"><input value={value ?? ''} onChange={(event) => setDraft(field, event.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-2 py-1.5 font-mono text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></td>
+                    <td key={field} role="cell" data-label={t('moneyOut.'+({fixedCents:'fixedCents',percentageBps:'bps',minFeeCents:'minCents',maxFeeCents:'maxCents'}[field]))} className="px-3 py-3"><input value={value ?? ''} disabled={saving||busy||anyPrompt} onChange={(event) => setDraft(field,event.target.value)} inputMode="numeric" className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-2 py-1.5 font-mono text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></td>
                   ))}
-                  <td className="px-3 py-3"><button disabled={busy || saving} onClick={() => saveFeeRow(row)} className="rounded-lg bg-solid-sky px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('moneyOut.save')}</button></td>
+                  <td role="cell" data-label={t('moneyOut.controls')} className="px-3 py-3"><button disabled={busy||saving||anyPrompt||sectionState.fees!=='ready'} onClick={() => saveFeeRow(row)} className="ca-secondary">{t('moneyOut.save')}</button></td>
                 </tr>;
               })}
           </tbody>
-        </table>
+        </table>}
       </div>
       {pendingFeeSave && <StepupPrompt t={t} pending={pendingFeeSave} code={stepupCode} setCode={setStepupCode} onConfirm={confirmFeeSave} onCancel={() => { setPendingFeeSave(null); setStepupCode(''); }} busy={busy || saving} confirmLabel={t('moneyOut.save')} />}
     </SectionShell>
@@ -402,32 +395,33 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
       eyebrow={t('moneyOut.conversionEyebrow')}
       title={t('moneyOut.conversionTitle')}
       detail={t('moneyOut.conversionDetail')}
-      action={<button type="button" onClick={loadConversions} disabled={loading || busy} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className="h-3.5 w-3.5" />{t('moneyOut.refresh')}</button>}
+      action={<button type="button" onClick={loadConversions} disabled={saving||busy||anyPrompt||sectionState.conversions==='loading'} className="inline-flex items-center gap-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className="h-3.5 w-3.5" />{t('moneyOut.refresh')}</button>}
     >
-      <div className="mt-5 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-        <table className="min-w-[860px] w-full text-left text-xs">
-          <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
+      {sectionState.conversions==='ready'&&<p className="ca-muted mt-3">{countText('conversions',conversions)}</p>}
+      <div className="mt-5 ca-table-wrap ca-table-mobile">
+        {sectionState.conversions!=='ready'?readMessage('conversions',loadConversions):<table className="ca-table" role="table">
+          <thead role="rowgroup" className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted">
             <tr>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.direction')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.sourceAmount')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.convertedAmount')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.fee')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.rate')}</th>
-              <th className="px-3 py-3 font-medium">{t('moneyOut.created')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.direction')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.sourceAmount')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.convertedAmount')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.fee')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.rate')}</th>
+              <th scope="col" role="columnheader" className="px-3 py-3 font-medium">{t('moneyOut.created')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
+          <tbody role="rowgroup" className="divide-y divide-gray-200 dark:divide-gray-800">
             {!conversions.length ? <tr><td colSpan="6" className="px-3 py-10 text-center text-fg-gray-muted">{t('moneyOut.noConversions')}</td></tr> :
               conversions.map((c) => <tr key={c.id}>
-                <td className="px-3 py-3 text-gray-700 dark:text-gray-300">{t(`moneyOut.direction.${c.direction}`, { defaultValue: c.direction.replace(/_/g, ' ') })}</td>
-                <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(c.sourceAmountCents, c.currencyCode)}</td>
-                <td className="px-3 py-3 font-semibold text-fg-emerald">{money(c.convertedAmountCents, c.currencyCode)}</td>
-                <td className="px-3 py-3 text-fg-gray dark:text-gray-400">{money(c.feeCents, c.currencyCode)}</td>
-                <td className="px-3 py-3 font-mono text-fg-gray dark:text-gray-400">{c.rate}</td>
-                <td className="px-3 py-3 text-fg-gray-muted">{dateTime(c.createdAt, t)}</td>
+                <td role="cell" data-label={t('moneyOut.direction')} className="px-3 py-3 text-gray-700 dark:text-gray-300">{t(`moneyOut.direction.${c.direction}`, { defaultValue: c.direction.replace(/_/g, ' ') })}</td>
+                <td role="cell" data-label={t('moneyOut.sourceAmount')} className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(c.sourceAmountCents,c.currencyCode,i18n.language)}</td>
+                <td role="cell" data-label={t('moneyOut.convertedAmount')} className="px-3 py-3 font-semibold text-fg-emerald">{money(c.convertedAmountCents,c.currencyCode,i18n.language)}</td>
+                <td role="cell" data-label={t('moneyOut.fee')} className="px-3 py-3 text-fg-gray dark:text-gray-400">{money(c.feeCents,c.currencyCode,i18n.language)}</td>
+                <td role="cell" data-label={t('moneyOut.rate')} className="px-3 py-3 font-mono text-fg-gray dark:text-gray-400">{c.rate}</td>
+                <td role="cell" data-label={t('moneyOut.created')} className="px-3 py-3 text-fg-gray-muted">{dateTime(c.createdAt, t)}</td>
               </tr>)}
           </tbody>
-        </table>
+        </table>}
       </div>
     </SectionShell>
   </div>;

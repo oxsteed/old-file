@@ -1,0 +1,61 @@
+/* Opt-in Credit and platform money admin bodies, not global admin navigation.
+   Match the existing admin and restaurant foundations without changing
+   financial, governance, approval or role boundaries. */
+.credit-admin-experience{
+ --ca-bg:#f8f8f5;--ca-surface:#fff;--ca-ink:#16213e;--ca-muted:#4a5568;--ca-border:#d8d9d8;--ca-action:#b63b00;--ca-action-hover:#963400;--ca-on-action:#fff;--ca-accent-bg:#fff0df;--ca-accent-fg:#9a3412;--ca-ok-bg:#e9f7ef;--ca-ok-fg:#17623d;--ca-error-bg:#fef0f0;--ca-error-fg:#ae2828;--ca-radius:8px;--ca-card-radius:12px;--ca-gap:clamp(.75rem,1.5vw,1.25rem);--ca-pad:clamp(1rem,2vw,1.5rem);
+ min-width:0;color:var(--ca-ink);box-sizing:border-box;
+}
+html.dark .credit-admin-experience,html[data-theme=dark] .credit-admin-experience{--ca-bg:var(--color-bg,#101826);--ca-surface:var(--color-surface,#1d293a);--ca-ink:var(--color-text,#f8fafc);--ca-muted:var(--color-text-muted,#c5d0df);--ca-border:var(--color-border-strong,#536075);--ca-accent-bg:#492a1e;--ca-accent-fg:#fed7aa;--ca-ok-bg:#164b37;--ca-ok-fg:#bbf7d0;--ca-error-bg:#552128;--ca-error-fg:#fecaca}
+.credit-admin-experience .ca-card{background:var(--ca-surface);border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);padding:var(--ca-pad);color:var(--ca-ink);box-sizing:border-box;min-width:0}
+.credit-admin-experience .ca-heading{font-size:clamp(1.6rem,3vw,2.4rem);font-weight:750;letter-spacing:-.02em;line-height:1.2;color:var(--ca-ink);overflow-wrap:anywhere}
+.credit-admin-experience .ca-section-heading{font-size:clamp(1.1rem,2vw,1.4rem);font-weight:700;line-height:1.25;color:var(--ca-ink)}
+.credit-admin-experience .ca-muted{color:var(--ca-muted);font-size:.88rem;line-height:1.5}
+.credit-admin-experience :is(.ca-primary,.ca-secondary,.ca-danger){display:inline-flex;box-sizing:border-box;align-items:center;justify-content:center;gap:.45rem;min-height:44px;min-width:44px;padding:.65rem .85rem;font-size:.875rem;line-height:1.3;font-weight:650;border-radius:var(--ca-radius);text-decoration:none;white-space:normal;overflow-wrap:anywhere}
+.credit-admin-experience .ca-primary{background:var(--ca-action);color:var(--ca-on-action);border:1px solid var(--ca-action)}
+.credit-admin-experience .ca-primary:hover:not(:disabled){background:var(--ca-action-hover)}
+.credit-admin-experience .ca-secondary{background:var(--ca-surface);color:var(--ca-ink);border:1px solid var(--ca-border)}
+.credit-admin-experience .ca-secondary:hover:not(:disabled),.credit-admin-experience .ca-secondary[aria-pressed=true]{background:var(--ca-accent-bg);color:var(--ca-accent-fg);border-color:var(--ca-accent-fg)}
+.credit-admin-experience .ca-danger{background:var(--ca-error-bg);color:var(--ca-error-fg);border:1px solid var(--ca-error-fg)}
+.credit-admin-experience button:disabled{opacity:.5;cursor:not-allowed}
+.credit-admin-experience :focus-visible{outline:2px solid var(--ca-accent-fg);outline-offset:3px}
+.credit-admin-experience :is(input:not([type=checkbox]):not([type=radio]),select,textarea){min-width:0;max-width:100%;min-height:44px;font-size:max(.875rem,16px);box-sizing:border-box}
+.credit-admin-experience .ca-input{background:var(--ca-surface);border:1px solid var(--ca-border);color:var(--ca-ink);border-radius:var(--ca-radius);padding:.65rem;width:100%}
+.credit-admin-experience .ca-error,.credit-admin-experience .ca-success,.credit-admin-experience .ca-loading{display:flex;align-items:center;flex-wrap:wrap;gap:.7rem;padding:.85rem;border-radius:var(--ca-card-radius);min-width:0}
+.credit-admin-experience .ca-error{background:var(--ca-error-bg);color:var(--ca-error-fg)}
+.credit-admin-experience .ca-success{background:var(--ca-ok-bg);color:var(--ca-ok-fg)}
+.credit-admin-experience .ca-loading{background:var(--ca-surface);color:var(--ca-muted);border:1px solid var(--ca-border)}
+.credit-admin-experience .ca-table-wrap{position:relative;background:var(--ca-surface);border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);min-width:0;max-width:100%;overflow:auto}
+.credit-admin-experience .ca-table{width:100%;border-collapse:collapse}
+.credit-admin-experience .ca-table th{text-align:start;background:var(--ca-bg);font-size:.78rem;font-weight:700;color:var(--ca-muted)}
+.credit-admin-experience .ca-table :is(th,td){padding:.75rem;border-block-end:1px solid var(--ca-border);vertical-align:middle;overflow-wrap:anywhere}
+.credit-admin-experience .ca-table tr:last-child td{border-block-end:0}
+.credit-admin-experience .ca-amount{font-variant-numeric:tabular-nums;font-weight:700;overflow-wrap:anywhere;color:var(--ca-ink)}
+.credit-admin-experience .ca-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;min-width:0}
+@media(max-width:680px){
+ .credit-admin-experience .ca-table-mobile.ca-table-wrap{border:0;overflow:visible}
+ .credit-admin-experience .ca-table-mobile .ca-table,.credit-admin-experience .ca-table-mobile tbody{display:block;min-width:0;width:100%}
+ .credit-admin-experience .ca-table-mobile thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .credit-admin-experience .ca-table-mobile tbody tr{display:grid;gap:.5rem;border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);background:var(--ca-surface);padding:.75rem;margin-block-end:.75rem}
+ .credit-admin-experience .ca-table-mobile tbody td{display:grid;grid-template-columns:minmax(0,43%) minmax(0,1fr);gap:.5rem;padding:.2rem 0;border:0;min-width:0;overflow-wrap:anywhere}
+ .credit-admin-experience .ca-table-mobile tbody td[data-label]::before{content:attr(data-label);color:var(--ca-muted);font-size:.76rem;font-weight:650;overflow-wrap:anywhere}
+ .credit-admin-experience .ca-table-mobile tbody td.ca-row-actions{display:block}
+}
+.credit-admin-experience.ca-money-approvals>div:first-child{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:.65rem;margin-block-end:1rem}
+.credit-admin-experience.ca-money-approvals .ca-table-mobile td[data-action-cell=true]{display:block}
+.credit-admin-experience.ca-money-approvals .ca-table-mobile td[data-action-cell=true] .ca-actions>*{flex:1 1 auto}
+.credit-admin-experience.ca-money-approvals .ca-table :is(.text-fg-white,.text-fg-gray,.text-fg-gray-strong){color:var(--ca-ink)}
+.credit-admin-experience.ca-money-approvals .ca-table .text-fg-gray-muted{color:var(--ca-muted)}
+.credit-admin-experience.ca-money-overview .ca-money-hero{background:var(--ca-surface);border-block-start:3px solid var(--ca-accent-fg)}
+.credit-admin-experience.ca-money-overview .ca-card :is(.text-gray-900,.text-fg-white,.text-fg-gray){color:var(--ca-ink)}
+.credit-admin-experience.ca-money-overview .ca-card :is(.text-gray-700,.text-fg-gray-muted){color:var(--ca-muted)}
+.credit-admin-experience.ca-money-overview .ca-money-breakdown{display:grid;gap:.6rem;margin-block-start:.8rem;padding-block-start:.8rem;border-block-start:1px solid var(--ca-border)}
+.credit-admin-experience.ca-money-overview .ca-money-breakdown .ca-card{padding:.7rem}
+.credit-admin-experience.ca-money-overview .ca-money-breakdown dl{display:grid;gap:.45rem;margin:.4rem 0 0}
+.credit-admin-experience.ca-money-overview .ca-money-breakdown dl>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:.35rem;overflow-wrap:anywhere}
+.credit-admin-experience.ca-money-overview .ca-money-breakdown dt{color:var(--ca-muted);font-size:.8rem}
+.credit-admin-experience.ca-money-overview .ca-money-breakdown dd{margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.credit-admin-experience :is(.ca-money-out,.ca-backfill) button,.credit-admin-experience:is(.ca-money-out,.ca-backfill) button{box-sizing:border-box;min-height:44px;min-width:44px;white-space:normal;overflow-wrap:anywhere}
+.credit-admin-experience.ca-money-out .ca-card .ca-table td input{width:100%;max-width:8rem}
+.credit-admin-experience.ca-money-out .ca-card :is(.text-gray-900,.text-fg-white){color:var(--ca-ink)}
+.credit-admin-experience.ca-money-out .ca-card :is(.text-gray-700,.text-fg-gray-muted,.text-fg-gray){color:var(--ca-muted)}
+.credit-admin-experience.ca-backfill .ca-table input[type=checkbox]{min-width:22px;min-height:22px;accent-color:var(--ca-action)}

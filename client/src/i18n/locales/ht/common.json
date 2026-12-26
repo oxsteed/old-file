@@ -8395,5 +8395,26 @@
     "cleared": "Fen retire",
     "expired": "Aksè manm ekspire",
     "ongoing": "Aksè kontinyèl"
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Dènye {{count}} dosye yo parèt.",
+    "currencyBreakdown": "Total lòt lajan",
+    "statCompletedPurchases": "Acha ki fini"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Antre yon ID restoran pozitif ki valab."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Demann peman an soumèt; tcheke dènye estati a."
+  },
+  "superPayouts": {
+    "chargeStatus": "Estati peman an"
+  },
+  "superMoney": {
+    "currencyNotReported": "Lajan pa disponib; montan nan pi piti inite ki rapòte",
+    "reportingCurrency": "Lajan pou total prensipal yo: USD. Dosye ki gen lòt lajan pa melanje.",
+    "reportedMinorUnits": "montan nan pi piti inite ki rapòte",
+    "perCurrency": "Done pa lajan",
+    "metricUnknown": "Estati pa disponib"
   }
 }

@@ -44212,6 +44212,11 @@
     "unknownActions": "Pa konnen: {{actions}}"
   },
   "superMoney": {
+    "currencyNotReported": "Lajan pa disponib; montan nan pi piti inite ki rapòte",
+    "reportingCurrency": "Lajan pou total prensipal yo: USD. Dosye ki gen lòt lajan pa melanje.",
+    "reportedMinorUnits": "montan nan pi piti inite ki rapòte",
+    "perCurrency": "Done pa lajan",
+    "metricUnknown": "Estati pa disponib",
     "operationalEstimateNote": "Kat anba yo se estimasyon operasyonèl sou tout sous ak tout lajan. Se pa endikatè ofisyèl; sèvi ak kat ofisyèl anlè yo pou chif rapò yo.",
     "channelsNotGoverned": "Kat chanèl yo se estimasyon operasyonèl, se pa endikatè ofisyèl.",
     "badge": "Lajan super-admin",
@@ -44281,6 +44286,7 @@
     "trackedCount": "{{count}} swiv"
   },
   "superPayouts": {
+    "chargeStatus": "Estati peman an",
     "close": "Fèmen",
     "colAmount": "MONTAN",
     "colHelper": "EDÈ",
@@ -46246,6 +46252,9 @@
     "requiresBusinessOnly": "Achtè biznis sèlman"
   },
   "adminConsultingPayments": {
+    "latestRecords": "Dènye {{count}} dosye yo parèt.",
+    "currencyBreakdown": "Total lòt lajan",
+    "statCompletedPurchases": "Acha ki fini",
     "markPaid": "Make peye",
     "markPaidMethod": "Metòd",
     "markPaidReference": "Referans",
@@ -50298,6 +50307,7 @@
     }
   },
   "affiliatePayouts": {
+    "submittedNotice": "Demann peman an soumèt; tcheke dènye estati a.",
     "title": "Peman afilye yo",
     "subtitle": "Trete peman afilye yo. Tretman an deplase lajan an imedyatman, sof si peman an depase limit apwobasyon doub la, nan ka sa a li rete tann yon dezyèm administratè.",
     "empty": "Pa gen peman nan eta sa a.",
@@ -53284,6 +53294,7 @@
     "confirmReview": "Make siyal sa a kòm revize ak nòt ki anwo a?"
   },
   "adminWebhookReceipts": {
+    "invalidRestaurant": "Antre yon ID restoran pozitif ki valab.",
     "title": "Resi webhook",
     "subtitle": "Resi webhook nan fil, ki echwe, nan lèt mouri oswa bloke, refè pa rejwe oswa rezolisyon manyèl.",
     "resolveWarning": "Rezoud fèmen yon resi san rejwe li. Evènman an pa trete pa rezolisyon; sèvi ak rejwe lè evènman an toujou bezwen kouri.",

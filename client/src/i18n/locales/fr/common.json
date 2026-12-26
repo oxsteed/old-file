@@ -8395,5 +8395,26 @@
     "cleared": "Fin supprimée",
     "expired": "Adhésion expirée",
     "ongoing": "Accès continu"
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Affichage des {{count}} derniers enregistrements.",
+    "currencyBreakdown": "Totaux dans les autres devises",
+    "statCompletedPurchases": "Achats terminés"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Saisissez un identifiant de restaurant positif valide."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Demande de versement soumise ; consultez le dernier statut."
+  },
+  "superPayouts": {
+    "chargeStatus": "Statut du paiement"
+  },
+  "superMoney": {
+    "currencyNotReported": "Devise indisponible ; montant en unité minimale indiqué",
+    "reportingCurrency": "Devise des totaux principaux : USD. Les devises différentes ne sont pas combinées.",
+    "reportedMinorUnits": "montant en unité minimale indiqué",
+    "perCurrency": "Données par devise",
+    "metricUnknown": "Statut indisponible"
   }
 }
