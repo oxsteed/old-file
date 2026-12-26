@@ -13,7 +13,7 @@
 .ox-directory .ox-directory-tiles button { border-radius: var(--radius-md); border: 1px solid var(--color-border-strong); min-height: 4.5rem; background: var(--color-surface); color: var(--color-text); justify-content: center; }
 .ox-directory button[aria-pressed="true"] { border-color: var(--tone-primary-border); color: var(--tone-primary-fg); background: var(--tone-primary-bg); }
 .ox-directory .ox-directory-results { padding-inline: 0; }
-.ox-directory .ox-directory-filters { border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); padding: .75rem; position: static; }
+.ox-directory .ox-directory-filters { padding: 0; position: static; }
 .ox-directory .ox-directory-grid { grid-template-columns: repeat(auto-fit,minmax(min(100%,17rem),1fr)); align-items: stretch; }
 .ox-directory .ox-directory-grid > div { min-width: 0; }
 .ox-directory .ox-directory-grid article { min-width: 0; height: 100%; border-color: var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); box-shadow: var(--shadow-sm); }
@@ -80,3 +80,10 @@
 .ox-directory button[role="switch"] > span,.ox-directory-drawer button[role="switch"] > span { inset-inline-start: 4px; }
 .ox-directory button[role="switch"][aria-checked="true"] > span,.ox-directory-drawer button[role="switch"][aria-checked="true"] > span { inset-inline-start: 24px; transform: none; translate: none; }
 @media (max-width:640px) { .ox-directory .ox-directory-hero-shortcuts { display:none; } }
+
+/* One search lane and one category grid, without nested decorative cards. */
+.ox-directory .ox-directory-search-actions { display: flex; flex-wrap: wrap; align-items: start; gap: .75rem; margin-block-start: 1rem; }
+.ox-directory .ox-directory-search-actions > div { margin-block-start: 0; }
+.ox-directory .ox-directory-search-actions > div:first-child { flex: 1 1 min(24rem, 100%); min-width: 0; }
+.ox-directory .ox-directory-search-actions > div:last-child { flex: 0 0 auto; }
+@media (max-width: 640px) { .ox-directory .ox-directory-search-actions > div:first-child { flex: 1 1 100%; } }

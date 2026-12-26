@@ -270,6 +270,7 @@ const DirectoryHero = ({ searchValue, onSearch, onCategory, onTile, categoryLabe
             {t('jobsDir.heroSubtitle')}
           </p>
 
+          <div className="ox-directory-search-actions">
           <div className="mt-6">
             <SearchBar
               value={searchValue}
@@ -291,17 +292,6 @@ const DirectoryHero = ({ searchValue, onSearch, onCategory, onTile, categoryLabe
             />
           </div>
 
-          <div className="ox-directory-hero-shortcuts mt-4 flex flex-wrap gap-2">
-            {categoryLabels.map(({ key, label }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => { onSearch(''); onCategory(key); }}
-                className="min-h-[44px] px-3 py-1.5 bg-surf-gray-800 hover:bg-surf-gray-700 border border-line-gray-700 rounded-full text-xs text-fg-gray hover:text-fg-white transition-colors" data-track="ui.0302836077.6"
-              >
-                {label}
-              </button>
-            ))}
           </div>
         </div>
       </div>
@@ -639,7 +629,7 @@ function JobsDirectory() {
             className="hidden lg:block w-72 flex-shrink-0"
             aria-label={t('jobsDir.filterAria')}
           >
-            <div className="ox-explore-panel ox-directory-filters sticky top-6">
+            <div className="ox-directory-filters sticky top-6">
               <FilterPanel
                 filters={filters}
                 onChange={updateFilters}

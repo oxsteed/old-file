@@ -305,7 +305,7 @@ const DirectoryHero: React.FC<{
     </div>
     <div className="absolute inset-y-0 left-0 w-1 bg-brand-500" aria-hidden="true" />
 
-    <div className={`ox-directory-hero-content relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14 ${isDirect ? "" : "ox-explore-hero"}`}>
+    <div className="ox-directory-hero-content relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
       <div className="max-w-2xl">
         <div className="flex items-center gap-2 mb-3">
           <Sparkles className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
@@ -321,6 +321,7 @@ const DirectoryHero: React.FC<{
         </p>
 
         {/* Hero search */}
+        <div className={isDirect ? "" : "ox-directory-search-actions"}>
         <div className="mt-6">
           <SearchBar
             value={searchValue}
@@ -343,8 +344,10 @@ const DirectoryHero: React.FC<{
           />
         </div>
 
-        {/* Popular categories */}
-        <div className="ox-directory-hero-shortcuts mt-4 flex flex-wrap gap-2">
+        </div>
+
+        {/* Direct retains its existing category shortcuts; primary directory has one skill-tile home. */}
+        {isDirect && <div className="ox-directory-hero-shortcuts mt-4 flex flex-wrap gap-2">
           {categoryLabels.map(({ key, label }) => (
             <button
               key={key}
@@ -355,7 +358,7 @@ const DirectoryHero: React.FC<{
               {label}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
     </div>
   </div>
@@ -786,7 +789,7 @@ const HelpersDirectory: React.FC<{ entryPoint: 'helpers' | 'direct' }> = ({ entr
             className="hidden lg:block w-72 flex-shrink-0"
             aria-label={t('helpersDir.filterAsideAria')}
           >
-            <div className={`ox-directory-filters sticky top-6 ${isDirect ? "" : "ox-explore-panel"}`}>
+            <div className="ox-directory-filters sticky top-6">
               <FilterPanel
                 filters={filters}
                 onChange={updateFilters}
