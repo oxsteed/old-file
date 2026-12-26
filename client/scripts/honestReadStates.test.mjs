@@ -8,7 +8,12 @@ test('my quotes and invoices failed reads retry instead of false empty', () => {
   assert.match(quotes,/SectionLoadError onRetry=\{load\}/);
   assert.match(quotes,/PageLoadingState/);
   const invoices=read('../src/pages/InvoicesPage.jsx');
-  assert.match(invoices,/loadFailed && invoices\.length === 0/);
+  assert.match(invoices,/read.status==='loading'&&<PageLoadingState/);
+  assert.match(invoices,/\['error','not_found'\]\.includes\(read.status\)&&<SectionLoadError onRetry=\{read.refresh\}/);
+  assert.match(invoices,/read.status==='ready'&&<>[\s\S]*rows.length>0\?<>[\s\S]*<EmptyInvoices/);
+  const scopedRead=read('../src/lib/creditCustomerRead.js');
+  assert.match(scopedRead,/state.scope===scope\?state/);
+  assert.match(scopedRead,/version===serial.current&&mounted.current/);
   assert.match(invoices,/SectionLoadError onRetry/);
   assert.doesNotMatch(invoices,/toast\.error\(t\('invoices\.loadError'\)/);
   assert.doesNotMatch(invoices,/\|\| 'My Invoices'/);

@@ -1,4 +1,7 @@
 {
+  "creditApplyManageBusinesses": "Gérer les entreprises",
+  "creditApplyNoOwnedBusiness": "Aucune entreprise dont vous êtes propriétaire n’est disponible.",
+  "creditApplyLoading": "Chargement des informations de votre demande…",
   "adminOpsAudit": {
     "fulfillmentTitle": "Confirmer la remise de la carte",
     "fulfillmentConfirm": "Marquer cette carte comme {{status}} ? Confirmez que cette étape physique est terminée. Si elle a été marquée trop tôt, revenez en arrière depuis la ligne de la carte avant que la carte soit activée.",
@@ -2977,7 +2980,7 @@
   "creditApplyType": "Je demande en tant que",
   "creditApplyBusinessId": "Entreprise",
   "creditApplyBusinessChoose": "Choisissez une entreprise que vous possédez",
-  "creditApplyBusinessLoadFailed": "Impossible de charger vos entreprises. Saisissez l'ID manuellement.",
+  "creditApplyBusinessLoadFailed": "Nous n’avons pas pu charger vos entreprises. Réessayez.",
   "creditApplyStatusLoadFailed": "Impossible de charger le statut de votre demande. Vous pouvez toujours soumettre une nouvelle demande ci-dessous.",
   "creditApplySurface_food_online": "Restauration — commande en ligne",
   "creditApplySurface_food_pos": "Restauration — point de vente",
@@ -3675,6 +3678,9 @@
   "adminComplianceMatchCountries": "Pays",
   "adminComplianceMatchBirthDates": "Dates de naissance",
   "cashback": {
+    "noStationsFound": "Aucune station n’est répertoriée pour le moment.",
+    "stationSubtitle": "Consultez Bonus Credit, trouvez une station ou vérifiez une transaction. Bonus Credit est utilisable uniquement sur OxSteed.",
+    "invalidExactAmount": "Saisissez un montant positif avec la précision décimale de la devise sélectionnée.",
     "title": "Cashback et Stations",
     "subtitle": "Recevez 5% sur tout sur OxSteed. Le Crédit Bonus se dépense uniquement sur OxSteed.",
     "bonusBalance": "Crédit Bonus",
