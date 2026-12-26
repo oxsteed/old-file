@@ -60,7 +60,7 @@ test('kiosk receipt preserves real tenant identity, managed credit and single re
     await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(()=>window.resets),1);
     await page.getByText('#42',{exact:true}).click();
-    assert.equal(await page.evaluate(()=>window.resets),2);
+    assert.equal(await page.evaluate(()=>window.resets),1, 'tapping the receipt number must not accidentally reset the guest session');
     for(const known of [true,false]){
       await page.evaluate(known=>window.render(true,known),known);
       await page.getByText('#42',{exact:true}).waitFor();
