@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { declineCareerInvitation, listMyCareerInvitations, muteCareerBusiness } from '../../../api/careers';
+import { declineCareerInvitation, muteCareerBusiness } from '../../../api/careers';
 import { formatDate } from '../../../features/careers/careersModel';
-import { ActionButton, Empty, Loading, LoadError, useLoad } from '../ui';
+import { ActionButton, Empty, Loading, LoadError } from '../ui';
 
-export default function InvitationsTab() {
+export default function InvitationsTab({ read, onMute }) {
   const { t, i18n } = useTranslation();
-  const { data, loading, error, reload } = useLoad(() => listMyCareerInvitations().then((r) => r.invitations || []), []);
+  const { data, loading, error, reload } = read;
   if (loading && !data) return <Loading />;
   if (error) return <LoadError error={error} onRetry={reload} />;
   return (
@@ -29,9 +29,9 @@ export default function InvitationsTab() {
             <div className="ox-careers-actions">
               {inv.opening_id && open ? <Link className="ox-careers-btn primary" to={`/careers/${inv.opening_id}`}>{t('careers.viewRole')}</Link> : null}
               {open ? <ActionButton onClick={async () => { await declineCareerInvitation(inv.id); reload(); }}>{t('careers.invitations.decline')}</ActionButton> : null}
-              <ActionButton confirm={t('careers.invitations.muteConfirm', { name: inv.employer_name })} onClick={async () => { await muteCareerBusiness(inv.business_id); reload(); }}>
+              {inv.business_id ? <ActionButton confirm={t('careers.invitations.muteConfirm', { name: inv.employer_name })} onClick={async () => { await muteCareerBusiness(inv.business_id); reload(); onMute?.(); }}>
                 {t('careers.invitations.mute')}
-              </ActionButton>
+              </ActionButton> : null}
             </div>
           </article>
         );

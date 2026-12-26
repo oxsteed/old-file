@@ -1,0 +1,87 @@
+/* Tool Marketplace opt-in only; shared explore controls and cards plus
+   bounded detail/booking/compare layers. No global chrome selectors. */
+.ox-tools-directory .ox-directory-hero-content>div{min-width:0}
+.ox-tools-directory .ox-directory-hero-content .max-w-2xl{flex:1 1 auto;min-width:0}
+.ox-tools-directory .ox-directory-hero-content .lg\:flex-shrink-0{min-width:0;max-width:100%}
+.ox-tools-directory .ox-directory-hero a{min-height:44px}
+.ox-tools-directory .ox-directory-grid article{min-width:0;overflow-wrap:anywhere}
+.ox-tools-directory .ox-directory-grid article .tool-favorite-button{background:var(--color-surface);border-color:var(--color-border-strong);color:var(--color-text);min-width:44px;min-height:44px}
+.ox-tools-directory .ox-directory-grid article .tool-favorite-button.favorited{color:var(--tone-danger-fg)}
+.ox-tools-directory .ox-directory-filters .grid-cols-2,.ox-directory-drawer .grid-cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ox-tools-directory .ox-directory-hero :is(button,a),.ox-tools-directory .ox-directory-results button{border-radius:var(--radius-md)}
+.ox-tools-directory .ox-directory-toolbar button[aria-label],.ox-tools-directory .ox-directory-results button[aria-label]{min-width:44px}
+.ox-tools-directory .ox-directory-grid article .text-end{max-width:48%;min-width:0;overflow-wrap:anywhere}
+.ox-tools-directory .ox-directory-grid article a,.ox-tools-directory .ox-directory-grid article button{white-space:normal}
+.ox-tools-directory .ox-directory-grid article .absolute.top-2\.5.start-3{max-width:calc(100% - 4rem)}
+.ox-tools-compare-bar{max-width:100%;min-width:0;flex-wrap:wrap;justify-content:center;gap:.5rem;padding:.75rem;border-radius:var(--radius-xl);background:var(--color-surface);border-color:var(--color-border)}
+.ox-tools-compare-bar button{min-height:44px;min-width:44px;overflow-wrap:anywhere}
+.ox-tools-dialog{max-height:100dvh;overflow:hidden;overscroll-behavior:contain}
+.ox-tools-dialog .tool-modal-content,.ox-tools-dialog .booking-modal-content,.ox-tools-compare-modal>div:last-child{background:var(--color-surface);color:var(--color-text);border:1px solid var(--color-border);border-radius:var(--radius-xl);max-height:90%;min-width:0;overflow-wrap:anywhere}
+.ox-tools-dialog .booking-modal-content{max-height:100%}
+.ox-tools-dialog .tool-modal-header,.ox-tools-dialog .booking-modal-header{border-color:var(--color-border);gap:.75rem;padding:1rem}
+.ox-tools-dialog .tool-modal-title,.ox-tools-dialog .booking-modal-title{font-size:clamp(1.125rem,2vw,1.375rem);font-weight:700;color:var(--color-text);min-width:0}
+.ox-tools-dialog :is(.tool-modal-body,.booking-modal-body){min-height:0;overscroll-behavior:contain;overflow:auto;padding:1rem;max-width:100%}
+.ox-tools-dialog :is(.tool-modal-owner-card-horizontal,.tool-modal-owner-actions-horizontal,.tool-modal-category-condition,.tool-modal-price-item,.booking-price-row){flex-wrap:wrap;min-width:0;gap:.5rem;overflow-wrap:anywhere}
+.ox-tools-dialog :is(.tool-modal-owner-text,.tool-modal-info,.booking-tool-info,.booking-form,.booking-form-group,.booking-price-summary){min-width:0;max-width:100%;overflow-wrap:anywhere}
+.ox-tools-dialog :is(button,a,input:not([type="checkbox"]):not([type="radio"]),textarea,select),.ox-tools-compare-modal :is(button,a){min-height:44px;min-width:44px;max-width:100%;border-radius:var(--radius-md);overflow-wrap:anywhere}
+.ox-tools-dialog :is(.tool-modal-booking-btn,.booking-submit-btn){display:inline-flex;align-items:center;justify-content:center;background:var(--color-action);color:var(--color-on-action);font-weight:650;border-radius:var(--radius-md)}
+.ox-tools-dialog :is(.tool-modal-booking-btn,.booking-submit-btn):hover:not(:disabled){background:var(--color-action-hover)}
+.ox-tools-dialog :is(button,a,input,select,textarea):focus-visible,.ox-tools-compare-modal :is(button,a):focus-visible{outline:2px solid var(--color-primary);outline-offset:2px}
+.ox-tools-dialog label:has(input){min-height:44px}
+.ox-tools-dialog .booking-peer-checkbox{align-items:flex-start}
+.ox-tools-dialog .booking-calendar-selection{overflow-wrap:anywhere}
+.ox-tools-dialog .tool-modal-gallery-nav{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
+.ox-tools-dialog .tool-modal-gallery-prev{inset-inline-start:.5rem;left:auto}
+.ox-tools-dialog .tool-modal-gallery-next{inset-inline-end:.5rem;right:auto}
+.ox-tools-dialog .tool-modal-gallery-nav:dir(rtl) svg{transform:scaleX(-1)}
+.ox-tools-dialog .tool-modal-gallery-thumbs button{min-width:44px;min-height:44px}
+.ox-tools-dialog .ox-tools-detail-state{width:min(100%,28rem);max-height:90%;overflow:auto}
+.ox-tools-compare-modal>div:last-child{max-height:90%}
+.ox-tools-compare-modal table{overflow-wrap:anywhere}
+.ox-tools-compare-modal .min-w-44{min-width:10rem}
+@media(max-width:640px){
+ .ox-tools-directory .ox-directory-hero-shortcuts{display:none}
+ .ox-tools-directory .ox-directory-hero-content .lg\:flex-shrink-0{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+ .ox-tools-directory .ox-directory-hero-content .lg\:flex-shrink-0 p{max-width:100%;margin:0}
+ .ox-tools-compare-bar{margin-bottom:env(safe-area-inset-bottom)}
+ .ox-tools-dialog{align-items:flex-end;padding:.5rem}
+ .ox-tools-dialog .tool-modal-content,.ox-tools-dialog .booking-modal-content{max-height:100%;width:100%}
+ .ox-tools-dialog .tool-modal-body,.ox-tools-dialog .booking-modal-body{padding:.75rem}
+ .ox-tools-dialog .tool-modal-owner-actions-horizontal{width:100%}
+ .ox-tools-dialog .tool-modal-owner-actions-horizontal button{flex:1 1 100%}
+ /* Calendar grid has seven equally sized day cells; at 320px allow
+    contained horizontal scroll rather than page overflow or tiny targets. */
+ .ox-tools-dialog .booking-form-group:has(.tool-rental-calendar){overflow-x:auto}
+}
+.ox-tools-dialog .tool-rental-calendar-grid{grid-template-columns:repeat(7,minmax(44px,1fr))}
+.ox-tools-dialog .tool-rental-calendar{min-width: min(100%,21rem)}
+.ox-tools-dialog .booking-form-group:has(.tool-rental-calendar){overflow-x:auto}
+.ox-tools-dialog .booking-modal-body{overscroll-behavior:contain}
+.ox-tools-directory .ox-directory-grid article label:has(input[type=checkbox]){min-height:44px}
+.ox-tools-dialog .tool-rental-calendar-grid {min-width:308px}
+.ox-tools-dialog .tool-rental-calendar-day {width:100%;min-height:44px;min-width:44px;aspect-ratio:auto}
+/* The directory's owner-listing action is secondary; search and results
+   remain the dominant customer path. The category grid replaces duplicates. */
+.ox-tools-directory .ox-directory-hero-content .lg\:flex-shrink-0 a{box-shadow:none;transform:none}
+.ox-tools-directory .ox-directory-hero-content .mt-6{margin-top:.875rem}
+.ox-tools-directory .ox-directory-hero-content .mt-3{margin-top:.5rem}
+.ox-tools-directory .ox-directory-hero-content>.flex{gap:.75rem}
+.ox-tools-dialog .tool-modal-content,.ox-tools-dialog .booking-modal-content{animation:none}
+.ox-tools-dialog{animation:none}
+@media(max-width:640px){
+ .ox-tools-directory .ox-directory-hero-content{padding:.75rem}
+ .ox-tools-directory .ox-directory-title{font-size:clamp(1.5rem,5vw,1.875rem)}
+ .ox-tools-directory .ox-directory-subtitle{font-size:.875rem;line-height:1.45;margin-bottom:0}
+ .ox-tools-directory .ox-directory-hero-content .lg\:flex-shrink-0 p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .ox-tools-directory .ox-directory-hero-content .lg\:flex-shrink-0 a{min-height:44px;font-size:.875rem}
+}
+.ox-tools-dialog .tool-modal-condition-tooltip-trigger{position:relative;display:inline-flex;align-items:center}
+.ox-tools-dialog .tool-modal-condition-tooltip-trigger button{display:inline-flex;align-items:center;justify-content:center;background:var(--color-surface);border:1px solid var(--color-border)}
+.ox-tools-dialog .tool-modal-condition-tooltip{max-width:min(14rem,70vw);white-space:normal;overflow-wrap:anywhere;z-index:5}
+.ox-tools-dialog .booking-native-dates{display:none}
+@media(max-width:640px){
+ .ox-tools-dialog .booking-native-dates{display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem}
+ .ox-tools-dialog .booking-native-dates input{width:100%;padding:.625rem;border:1px solid var(--color-border-strong);color:var(--color-text);background:var(--color-surface)}
+ .ox-tools-dialog .booking-calendar-view:not(.show-calendar){display:none}
+ .ox-tools-dialog .booking-calendar-view.show-calendar{overflow-x:auto;margin-top:.75rem}
+}

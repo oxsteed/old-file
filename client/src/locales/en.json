@@ -1,4 +1,37 @@
 {
+  "supportInfo": {
+    "safetyGuidance": "Safety guidance",
+    "expandGuidance": "Open each section for practical steps and what to do if something goes wrong.",
+    "trustSummary": "Learn how verification, reviews and other trust features work.",
+    "searchQuestions": "Search questions",
+    "searchPlaceholder": "Search by question or topic",
+    "clearSearch": "Clear search",
+    "stillNeedHelp": "Still need help?",
+    "helpSummary": "Contact support with your question or the order or job number, if available.",
+    "browseQuestions": "Browse questions",
+    "questionTopics": "Question topics",
+    "allTopics": "All topics",
+    "questionCount": "Questions shown: {{count}}",
+    "noQuestions": "No questions match your search and topic. Try a different search.",
+    "clearFilters": "Clear filters",
+    "identityOverview": "Identity overview",
+    "noIdentity": "No OxSteed Verify identity enrolled yet.",
+    "working": "Working…",
+    "enrollmentUnavailable": "Enrollment is currently unavailable.",
+    "credentialUnavailable": "Credential issuance is currently unavailable.",
+    "priceUnknown": "Price unavailable",
+    "statusUnknown": "Status unknown",
+    "credentialRevoked": "Revoked",
+    "noPrintJobs": "No queued cards for your stations.",
+    "assistedSessionId": "Assisted session ID",
+    "stationPrintedCard": "Card for station customer",
+    "credentialInvalid": "This credential could not be validated.",
+    "verifySections": "Verification sections",
+    "emergencyFirst": "If you feel unsafe, contact local emergency services first, then tell us.",
+    "paidPrintPrice": "Paid reissue: {{amount}}, paid in person at a station. Enter the station ID to order.",
+    "stationLookupSubject": "Customer’s OxSteed ID",
+    "tier3ReviewPending": "Tier 3 review requested. Your tier changes only after approval."
+  },
   "restaurantDiscountCurrency": {
     "amount": "Amount ({{currency}})",
     "minimumMinor": "Minimum subtotal (whole minor units, {{currency}})",
@@ -107,7 +140,7 @@
   "pricingPage": {
     "title": "Pricing",
     "heading": "Simple pricing. No hidden fees.",
-    "subtitle": "Free to join. Every OxSteed fee below comes from the same registry that calculates checkout, and the exact fee shows before you confirm.",
+    "subtitle": "Free to join. Review published platform fees, estimate your payment split, and check the exact total before you confirm.",
     "loading": "Loading pricing.",
     "loadError": "Pricing could not load. Please try again.",
     "free": "Free",
@@ -138,7 +171,7 @@
     "payoutTiming": "Payout is released after the work or order completes.",
     "quoteUnavailable": "The quote could not load. Try again.",
     "quoteLoading": "Calculating the split…",
-    "quoteInvalidAmount": "Enter an amount above zero to see the split.",
+    "quoteInvalidAmount": "Enter a positive amount within the supported precision and maximum shown.",
     "countryUS": "United States",
     "countryHT": "Haiti",
     "quoteRate": "Rate",
@@ -181,12 +214,12 @@
       "verify_first_required": "First required verification"
     },
     "channelNotes": {
-      "job": "On protected jobs paid through OxSteed, with a small minimum and a cap so the fee never eats a small job. The exact fee shows before you confirm.",
-      "food": "No OxSteed commission on restaurant orders today. Card processing fees still apply.",
-      "retail": "Sellers keep the product total today. Any future commission appears here first.",
-      "qr": "QR payments carry no OxSteed commission at launch. Card processing fees still apply.",
-      "invoice": "No OxSteed commission on business invoices paid by card today.",
-      "delivery": "Added on top of the delivery price, which is quoted by distance and package before you confirm.",
+      "job": "Platform fees on protected jobs paid through OxSteed. Review the fee before confirming.",
+      "food": "Platform commission on restaurant orders. Card processing fees are separate.",
+      "retail": "Platform commission on retail orders.",
+      "qr": "Platform commission on QR payments. Card processing fees are separate.",
+      "invoice": "Platform commission on business invoices paid by card.",
+      "delivery": "Platform fee on delivery. The delivery price depends on distance and package and is quoted before confirmation.",
       "consulting": "Default OxSteed cut on completed consulting work. Each consultant can set a higher cut, and the exact cut shows before work starts.",
       "logistics": "Default OxSteed markup on logistics orders. The exact markup and landed cost show before you confirm.",
       "consulting_starter": "Commission on completed consulting work on the Starter plan.",
@@ -197,9 +230,9 @@
       "templates": "All business profile templates are free. No purchase, no trial, no paid wall.",
       "pro_subscription": "Pro is invite only until it graduates. No public price until then.",
       "station_cashout": "Stations post a cash-out spread inside this band. The exact spread and cash amount show before you confirm.",
-      "verify_optional": "Optional identity badge. The price is in US dollars.",
-      "verify_optional_credit": "Paying with OxSteed Credit costs less than paying by card.",
-      "verify_first_required": "When verification is required for the first time, OxSteed pays."
+      "verify_optional": "Optional identity badge. See the published denomination.",
+      "verify_optional_credit": "Published optional verification price when using OxSteed Credit.",
+      "verify_first_required": "Published price for the first required verification."
     },
     "admin": {
       "title": "Pricing registry",
@@ -225,7 +258,28 @@
       "draftCreated": "Draft created. A second super admin must approve it.",
       "approved": "Draft approved and active.",
       "rollbackDrafted": "Rollback drafted. A second super admin must approve it."
-    }
+    },
+    "publishedHeading": "Published platform fees",
+    "publishedNote": "Choose a country and currency to see published registry terms. The calculator estimates the split for your selected payment method.",
+    "audience": "Pricing by audience",
+    "noPublishedRates": "No public price is listed for this audience and selection.",
+    "ceilingLabel": "Maximum spread",
+    "defaultLabel": "Default rate",
+    "minimumLabel": "Minimum fee",
+    "maximumLabel": "Maximum fee",
+    "capLabel": "Rate cap",
+    "pricedCurrencyOnly": "This flat price is published in {{currency}} only.",
+    "scopedJobNote": "Job fees may depend on country and payment method. Use the calculator for the current selection.",
+    "estimateForChannel": "Estimate fee",
+    "calculatorNote": "Choose a service and payment method. This is an estimate, not a payment or a final quote.",
+    "precisionHint": "Use up to {{digits}} decimal places, without grouping separators. Calculator maximum: {{max}}.",
+    "estimateScope": "Estimate for {{country}} · {{currency}}.",
+    "estimateHeading": "Estimated split",
+    "feePayer": "Fee paid by",
+    "cashReceived": "Cash received (at maximum spread)",
+    "creditSubmitted": "Credit submitted",
+    "bandEstimateNote": "Cash-out uses the published maximum spread here. The station quotes its actual spread before confirmation.",
+    "taxNote": "Taxes are not included in this estimate."
   },
   "foodTrucks": {
     "kicker": "Food on wheels",
@@ -3275,7 +3329,7 @@
     "resumeCode": "6-digit code",
     "resumeFailed": "That email and code did not match. Check them and try again.",
     "resumeHelp": "Started on another device? Enter the email and the 6-digit code from that signup to pick up where you left off.",
-    "resumeRestored": "Your signup details were restored. Enter your password to continue.",
+    "resumeRestored": "Your signup details were restored. Enter the same email verification code to finish.",
     "resumeSubmit": "Continue signup",
     "resumeTitle": "Continue a signup you started",
     "title": "Create your account",
@@ -3368,7 +3422,10 @@
       "claimConflict": "Another partner already holds your active attribution, so nothing changed.",
       "claimSelf": "You cannot attribute your purchases to your own partner link.",
       "claimFailed": "We could not confirm this partner. Nothing changed."
-    }
+    },
+    "inviteLoadFailed": "Could not check your invitation. Try again.",
+    "inviteActionFailed": "The invitation action could not be confirmed. Check your pending invitation again.",
+    "referralPreviewFailed": "The referral information could not be loaded. You can retry or continue without it."
   },
   "statementCenter": {
     "delegatedReadPermission": "Read issued statements only",
@@ -3892,6 +3949,20 @@
     "title": "Mode approvals"
   },
   "supportAgentPortal": {
+    "recordLabels": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "paused": "Paused",
+      "training": "In training",
+      "pending": "Pending",
+      "hired": "Hired",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "agent": "Agent",
+      "supervisor": "Supervisor",
+      "manager": "Manager",
+      "admin": "Admin"
+    },
     "title": "Support workspace",
     "subtitle": "Find OxSteed businesses already running support, apply directly from one workspace, and keep your active support roles and availability in sync.",
     "loading": "Loading your support profile…",
@@ -4535,7 +4606,17 @@
     "idleSignout": "You were signed out after 30 minutes without activity. Sign in again to continue.",
     "twoFactorInvalid": "The authentication code could not be verified",
     "twoFactorSubmit": "Verify and sign in",
-    "twoFactorBack": "Back to email and password"
+    "twoFactorBack": "Back to email and password",
+    "agreementHeading": "Agreement and signature",
+    "rememberPasswordOnly": "Applies to password sign-in. Passkeys use the standard session.",
+    "authenticatorCode": "Authenticator code",
+    "backupCode": "Backup code",
+    "authenticatorPlaceholder": "6-digit code",
+    "backupCodePlaceholder": "8-character backup code",
+    "passkeyCancelled": "Passkey sign-in was canceled. You can try again or use your password.",
+    "tryLater": "Too many attempts or requests. Please try again later.",
+    "accountLocked": "This account is temporarily locked. Try again later.",
+    "accountUnavailable": "Sign-in is unavailable for this account. Contact support if you need help."
   },
   "forgotPassword": {
     "title": "Reset your password",
@@ -4581,6 +4662,8 @@
     "goToSettings": "Go to Settings"
   },
   "privacyDataDownload": {
+    "downloadFailed": "The download could not be completed. The link may already have been used. Ask support for a new export.",
+    "downloadStartedBody": "Your browser was asked to save the privacy data file. Keep it somewhere safe.",
     "downloadingTitle": "Downloading your data…",
     "downloadingBody": "Your export is downloading now.",
     "downloadedTitle": "Download started",
@@ -4848,7 +4931,8 @@
     "signInRegister": "Sign In / Register",
     "helpCenter": "Help Center",
     "systemStatus": "System status",
-    "contactSupport": "Contact Support"
+    "contactSupport": "Contact Support",
+    "vortexRoleUnavailable": "Unavailable"
   },
   "newsletter": {
     "title": "Stay updated on local services & jobs",
@@ -7056,7 +7140,7 @@
     },
     "summary": {
       "netThisMonth": "Net This Month",
-      "inOut": "${{in}} in · ${{out}} out",
+      "inOut": "{{in}} in · {{out}} out",
       "unreadMessages_one": "{{count}} unread message",
       "unreadMessages_other": "{{count}} unread messages",
       "allCaughtUp": "All caught up",
@@ -7746,6 +7830,9 @@
     "openConversation": "Open conversation"
   },
   "helperDashboard": {
+    "trialAccessNote": "All new accounts start with free Pro access, including account verification tools.",
+    "accountRecordsNote": "Your helper status, verification, and settlement records stay visible in the app without requiring a payment-account setup flow.",
+    "backgroundCheckAccessNote": "Available on every account, with or without Pro.",
     "jobEarnings": {
       "title": "Job earnings",
       "lifetime": "Lifetime earnings",
@@ -8127,6 +8214,18 @@
     "assignedMaintenanceScheduled": "Scheduled"
   },
   "postJob": {
+    "checkedJobsStartNew": "I checked My Jobs; start a new post",
+    "budgetCurrency": "Budget currency: {{currency}}",
+    "budgetCurrencyUnavailable": "Priced jobs are not available in this currency yet. Choose open to bids or update your account currency.",
+    "publishUncertain": "We could not confirm whether your job was posted. Retry the same submission or check My Jobs before starting another.",
+    "retrySamePost": "Retry same post",
+    "urgencyThisMonth": "This month",
+    "reviewBudgetCurrency": "Review and confirm the budget currency before posting.",
+    "confirmBudgetCurrency": "Confirm currency",
+    "reviewTiming": "Review the timing and select a supported option.",
+    "prefillFromBookingError": "Could not load the original job.",
+    "otherDraftPreserved": "Your existing draft has been kept. Choose whether to replace it before saving this separate job.",
+    "replaceDraftConfirm": "Allow replacing existing draft",
     "title": "Post a Job",
     "subtitle": "Describe what you need and get bids from local helpers",
     "jobTitle": "Job Title",
@@ -8486,7 +8585,7 @@
     },
     "whatHappensNext": "What happens next",
     "whatHappensNextBody": "Once your job is live, helpers who match the location, category, and requirements can send bids. You can compare offers, ask follow-up questions, and hire when you are ready.",
-    "mediaSkipped": "{{dropped}} file(s) skipped: unsupported type or over the per-tab limit.",
+    "mediaSkipped": "{{dropped}} file(s) skipped: unsupported type, over 10 MB, or over the per-tab limit.",
     "reviewFixNeeded": "Fix these details before posting.",
     "draftSaved": "Draft saved.",
     "draftSaveFailed": "Could not save the draft."
@@ -9458,7 +9557,7 @@
       "subjectOptional": "Subject (optional)",
       "warrantyClaimRequired": "This job has a signed work agreement. File a warranty claim on the agreement first, then contact support if it is not resolved there.",
       "sentCase": "Case #{{number}} created. We will reply by email and here in your cases.",
-      "sentGuestCase": "Case #{{number}} created. We emailed your case link to {{email}}. Use it to read replies and continue this conversation.",
+      "sentGuestCase": "Case #{{number}} created. Check {{email}} for your case link. If the link does not arrive, contact support with your case number.",
       "viewCase": "View your case",
       "sendAnotherCase": "Start another case",
       "safetyEmergency": "If anyone is in immediate danger, call 911 now. For anything else, send this form and the safety team will pick it up.",
@@ -9469,6 +9568,12 @@
       "casesError": "We could not load your cases.",
       "newCase": "New case",
       "viewAllCases": "View all",
+      "statusUnknown": "Status unavailable",
+      "statusPending": "Pending",
+      "statusWaitingAgent": "Waiting for agent",
+      "statusEscalated": "Escalated",
+      "statusMerged": "Merged",
+      "recentLimit": "Showing the latest 50 cases. Older cases may not be included.",
       "statusWaitingReply": "Waiting for your reply",
       "statusReopened": "Reopened",
       "searchLabel": "Search help",
@@ -16591,10 +16696,38 @@
     "paymentConfirmFailed": "Could not confirm the payment"
   },
   "toolRentalsDir": {
+    "toolRating": "Tool rating {{rating}}",
+    "findAlternatives": "Find alternatives",
+    "priceRangeMaxTag": "Up to {{max}}/day",
+    "addFavorite": "Add to favorites",
+    "availabilityLoadError": "Could not check availability. Retry before requesting a booking.",
+    "availableTodayBadge": "Available today",
+    "bookingRequested": "Rental request sent. Check My Bookings for the owner’s response.",
+    "bookingUnavailable": "The rental request could not be accepted. Check the listing and your bookings.",
+    "bookingUncertain": "We could not confirm whether the request was sent. Check My Bookings before trying again.",
+    "checkedBookings": "I checked My Bookings",
+    "completeFilters": "Complete the dates, capacity, price or pickup location filters to search.",
+    "currencyUnknown": "Currency not listed",
+    "detailUnavailable": "This listing is unavailable or could not be loaded.",
+    "favoriteUnknown": "Favorite status unknown. Retry status check.",
+    "identityUnknown": "Identity status could not be checked. Verification may be needed at pickup.",
+    "listedBadge": "Listed for rent",
+    "loadedTools": "{{count}} tools loaded",
+    "ownListing": "You own this listing.",
+    "priceUnavailable": "The rate or currency is not confirmed. Ask the owner before booking.",
+    "removeFavorite": "Remove from favorites",
+    "rentalEstimate": "Estimated rental charge (deposit separate)",
+    "requestBooking": "Request booking",
+    "reviewStars": "{{count}} stars",
+    "safetyLoadError": "Could not load the listing safety documents. Retry before accepting.",
+    "signInBooking": "Sign in to request booking",
+    "signInFavorite": "Sign in to save this tool",
+    "signInReview": "Sign in to review",
+    "toolDetails": "Tool details",
     "heroEyebrow": "Tool Rentals",
     "heroTitle": "Rent Tools from Your Neighbors",
     "heroSubtitle": "Find affordable tools for rent from trusted community members in your area.",
-    "heroSearchPlaceholder": "Search tools, brands, or categories...",
+    "heroSearchPlaceholder": "Search tool names or choose a category…",
     "metaDescription": "Browse tools available for rent in your area. Find power tools, hand tools, landscaping equipment, and more from local owners.",
     "browseByCategory": "Browse by category",
     "filterByType": "Filter by type:",
@@ -16602,7 +16735,7 @@
     "filters": "Filters",
     "showResults": "Show Results",
     "quickFilters": "Quick Filters",
-    "availableNow": "Available Now",
+    "availableNow": "Available today",
     "deliveryAvailable": "Delivery Available",
     "location": "Location",
     "city": "City",
@@ -16726,8 +16859,8 @@
     "sortByAria": "Sort tools by",
     "sort": {
       "newest": "Newest Listed",
-      "price_asc": "Price: Low to High",
-      "price_desc": "Price: High to Low",
+      "price_asc": "Price: Low to High (by currency)",
+      "price_desc": "Price: High to Low (by currency)",
       "most_popular": "Most Popular",
       "highest_rated": "Highest Rated",
       "distance": "Nearest first"
@@ -22500,7 +22633,9 @@
       "pickup": "Pickup",
       "yourListings": "Your listings",
       "noListings": "You haven't listed any tools yet.",
-      "listFirst": "List your first tool"
+      "listFirst": "List your first tool",
+      "partialHistory": "Some records are not loaded yet. Counts are limited to the listed records; complete totals are unavailable.",
+      "currencyUnavailable": "A total is unavailable because at least one booking has no recorded price or currency."
     },
     "franchise": {
       "heroTitle": "Start your OxSteed franchise application",
@@ -28015,7 +28150,9 @@
     "successTitle": "Request received",
     "successMessage": "Your request was recorded for review. Marketing is disabled in this browser. Contact privacy@oxsteed.com for follow-up.",
     "errorRequired": "Please enter your email address.",
-    "errorFailed": "We could not submit your request. Please try again later."
+    "errorFailed": "We could not submit your request. Please try again later.",
+    "localOptOutApplied": "Marketing is disabled in this browser.",
+    "accountOptOutApplied": "Your account's sale/sharing opt-out was also recorded."
   },
   "cookiePolicyPage": {
     "title": "Cookie Policy",
@@ -28207,7 +28344,9 @@
         "Review messages or updates from the team before starting work.",
         "Use the shared workspace to stay aligned on schedules and next steps."
       ]
-    }
+    },
+    "pendingWorkspaces": "Pending workspaces",
+    "pendingWorkspacesHint": "These memberships are pending. Open Business Hub to check their status; they do not grant workspace access yet."
   },
   "jobMaterialsPanel": {
     "title": "Source materials",
@@ -37725,11 +37864,11 @@
     "detailAttention": "needs attention",
     "detailHttp": "HTTP {{code}}",
     "headlineOperationalTitle": "Core systems operational",
-    "headlineOperationalMessage": "Every public check below is responding normally. Only the listed checks are claimed.",
+    "headlineOperationalMessage": "Every public check below is responding normally. Only the listed signals are claimed.",
     "headlineDegradedTitle": "OxSteed is partially degraded",
-    "headlineDegradedMessage": "One or more services are responding slowly or reporting degraded health.",
+    "headlineDegradedMessage": "One or more public checks are reporting degraded health.",
     "headlineOutageTitle": "OxSteed is experiencing an outage",
-    "headlineOutageMessage": "A critical service is currently unavailable.",
+    "headlineOutageMessage": "A critical service is explicitly reporting an outage.",
     "headlineUnknownTitle": "Status unknown",
     "headlineUnknownMessage": "Some checks are stale, unconfigured, or could not complete. Unknown is never shown as operational.",
     "headlineCheckingTitle": "Checking OxSteed systems",
@@ -37737,10 +37876,10 @@
     "notCheckedYet": "Not checked yet",
     "waitingFirstCheck": "Waiting for first check.",
     "couldNotReach": "Could not reach service.",
-    "checkWebLabel": "OxSteed web app",
-    "checkWebDesc": "Public website and application shell",
+    "checkWebLabel": "Web process",
+    "checkWebDesc": "Application server liveness signal",
     "checkApiLabel": "Core API",
-    "checkApiDesc": "Authentication, accounts, marketplace, and restaurant APIs",
+    "checkApiDesc": "Core API health signal, summarized",
     "checkDatabaseLabel": "Database and cache",
     "checkDatabaseDesc": "Database connectivity signal, summarized",
     "checkPaymentsLabel": "Payments",
@@ -37753,7 +37892,11 @@
     "checkSearchDesc": "Search data and maps configuration",
     "checkDiskLabel": "Disk capacity",
     "checkDiskDesc": "Server disk usage, warning at 70 percent and critical at 85 percent",
-    "poweredBy": "Powered by OxSteed Network"
+    "poweredBy": "Powered by OxSteed Network",
+    "localCheckNote": "These are public read-only signals from your browser, not end-to-end tests. They do not prove that each payment, verification or order will succeed.",
+    "independentPage": "Independent status page",
+    "refreshing": "Refreshing checks…",
+    "staleCheck": "This check is stale."
   },
   "directAdminPortal": {
     "dashboardTitle": "Direct dashboard",
@@ -38320,6 +38463,9 @@
       "useOtherCategory": "Use “Other / describe” without a catalog service"
     },
     "thanks": {
+      "bookedTitle": "Booking confirmed",
+      "bookedSubtitle": "Your Direct visit is scheduled. Check the details and next steps below.",
+      "bookingUnconfirmed": "The booking could not be confirmed here. Check your Direct history before booking again.",
       "title": "Request received",
       "subtitle": "Thanks. Your Direct quote request is in the queue.",
       "body": "We’ve got your request and we’ll review it soon.",
@@ -38440,6 +38586,8 @@
       "cancelled": "Cancelled"
     },
     "paymentStatus": {
+      "proofSubmitted": "Proof submitted",
+      "confirmed": "Confirmed",
       "unpaid": "Unpaid",
       "pending": "Pending",
       "submitted": "Submitted",

@@ -14,7 +14,7 @@ describe('progressive access Direct customer boundary (WP-032)', () => {
     expect(routes).toContain("router.post('/catalog/services/:id/book', authenticate, requireEmailVerified, requireTermsAcceptance, directBookLimiter, ctrl.bookServiceSlot);");
     expect(routes).not.toMatch(/\/requests[^\n]*requireHelperCapability/);
     expect(routes).not.toMatch(/catalog\/services\/:id[^\n]*requireRole/);
-    expect(booking).toMatch(/const signInFrom = `\$\{location\.pathname\}\$\{location\.search\}`;/);
+    expect(booking).toMatch(/const signInFrom\s*=\s*`\$\{location\.pathname\}\$\{location\.search\}`;/);
     expect(booking).toMatch(/state=\{\{ from: signInFrom \}\}/);
     expect(booking).toMatch(/bookDirectServiceSlot\(serviceId/);
   });

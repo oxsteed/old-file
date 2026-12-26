@@ -12,7 +12,7 @@ test('W11 case reopen and warranty review work by keyboard across responsive loc
   const catalogs = Object.fromEntries(['en', 'fr', 'ar'].map(lang => [lang, JSON.parse(fs.readFileSync(path.join(root, 'src/locales', `${lang}.json`), 'utf8'))]));
   const mocks = {
     'react-i18next': `const t = (key, options = {}) => key.split('.').reduce((v,k) => v?.[k], window.catalogs[window.fixture.lang]) ?? options.defaultValue ?? key;
-      export const useTranslation = () => ({t});
+      export const useTranslation = () => ({t,i18n:{language:window.fixture.lang}});
       export const Trans = ({children}) => children ?? null;
       export const initReactI18next = {type: '3rdParty', init: () => {}};`,
     '../hooks/useAuth': `const useAuth = () => ({user: window.fixture.user}); export { useAuth }; export default useAuth;`,
@@ -39,6 +39,8 @@ test('W11 case reopen and warranty review work by keyboard across responsive loc
       }
     };`,
   };
+  // The extracted case body imports the same client at a different depth.
+  mocks['../../api/axios'] = mocks['../api/axios'];
   const built = await build({
     stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
       import {BrowserRouter, Routes, Route} from 'react-router-dom';
@@ -79,6 +81,7 @@ test('W11 case reopen and warranty review work by keyboard across responsive loc
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const origin = `http://127.0.0.1:${server.address().port}`;
+    await page.route('**/*', r => r.request().url().startsWith(origin+'/') || r.request().url().startsWith('data:') ? r.continue() : r.abort());
     for (const width of [320,390,768,1360,1600]) for (const lang of ['en','fr','ar']) for (const theme of ['light','dark']) {
       await page.setViewportSize({width,height:900});
       await page.goto(`${origin}/support/cases/case-1?lang=${lang}&theme=${theme}`);

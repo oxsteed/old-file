@@ -197,6 +197,9 @@ export default function LegalModal({ initialDoc, initialAnchor, initialPathname,
     bodyRef.current?.scrollTo({ top: 0 });
     closeButtonRef.current?.focus();
     const onKeyDown = (event) => {
+      // Manage Cookies is a separate, higher-layer dialog. The reader's
+      // capture-phase keyboard trap must not consume its Escape or Tab.
+      if (document.querySelector('.cookie-consent-settings[role="dialog"]')) return;
       if (event.key === 'Escape') {
         // The in-page search dropdown closes itself on Escape first.
         if (event.target instanceof Element && event.target.closest('[aria-expanded="true"]')) return;

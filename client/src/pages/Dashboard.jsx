@@ -1,3 +1,5 @@
+import AccountDashboardDialog from '../components/AccountDashboardDialog';
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
 import { useAuth } from '../hooks/useAuth';
 import useNotifications from '../hooks/useNotifications';
 import useUnreadMessages from '../hooks/useUnreadMessages';
@@ -5,7 +7,10 @@ import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import toast from 'react-hot-toast';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef, useId } from 'react';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { actualTotal, exactWhole, formatMajorExact, formatMinorExact } from '../lib/creditCustomerRead';
+import { appLocale, lifeCurrencyForUser } from '../lib/lifeMoney';
 import api from '../api/axios';
 import { invalidateLifeSnapshots } from '../api/lifeSnapshot';
 import useLifeDashboard from '../hooks/useLifeDashboard';
@@ -16,9 +21,6 @@ import RecommendationFeed from '../components/RecommendationFeed';
 import { formatDate, formatMoney } from '../lib/format';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { formatRentalMoney } from '../utils/toolRentalMoney';
-import { formatFoodMoney, listMyFoodOrders, listMyFoodRestaurantWallets } from '../api/food';
-import { getOxsteedCreditAccount } from '../api/oxsteedCredit';
-import { formatCreditMinorUnits } from '../lib/creditCurrency';
 import '../styles/Dashboard.css';
 import '../styles/FoodExperience.css';
 import { QuickPostHomeEntry } from '../components/quick/QuickPostFlow';
@@ -75,10 +77,10 @@ const ProgressBar = ({ pct, color = 'bg-orange-500' }) => (
   </div>
 );
 const Card = ({ children, className = '' }) => (
-  <div className={`bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl p-5 ${className}`}>{children}</div>
+  <div className={`ox-dashboard-card bg-surf-gray-900/60 border border-line-gray-700/70 rounded-2xl p-5 ${className}`}>{children}</div>
 );
 const CardHeader = ({ icon: IconComp, title, right }) => (
-  <div className="flex items-center justify-between mb-4">
+  <div className="ox-dashboard-card-header flex items-center justify-between mb-4">
     <div className="flex items-center gap-2.5">
       {IconComp && <IconComp size={18} cls="text-fg-orange-muted"/>}
       <h3 className="font-semibold text-fg-white text-sm">{title}</h3>
@@ -90,45 +92,29 @@ const Btn = ({ children, onClick, variant = 'primary', className = '', ...rest }
   const v = { primary:'bg-action hover:bg-action-hover text-on-action', secondary:'bg-surf-gray-800 hover:bg-surf-gray-700 text-fg-gray', danger:'bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted' };
   return <button onClick={onClick} className={`text-xs font-semibold px-4 py-2 rounded-lg transition ${v[variant]} ${className}`} {...rest} data-track="ui.f7da0d332b.1">{children}</button>;
 };
-const Input = ({ label, ...rest }) => (
+const Input = ({ label, id, ...rest }) => {
+  const generatedId = useId();
+  const controlId = id || generatedId;
+  return (
   <div>
-    {label && <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{label}</label>}
-    <input className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none transition" {...rest}/>
+    {label && <label htmlFor={controlId} className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{label}</label>}
+    <input id={controlId} className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none transition" {...rest}/>
   </div>
 );
-const Select = ({ label, children, ...rest }) => (
+};
+const Select = ({ label, children, id, ...rest }) => {
+  const generatedId = useId();
+  const controlId = id || generatedId;
+  return (
   <div>
-    {label && <label className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{label}</label>}
-    <select className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none transition" {...rest}>{children}</select>
+    {label && <label htmlFor={controlId} className="block text-[10px] uppercase tracking-widest font-semibold text-fg-gray-muted mb-1.5">{label}</label>}
+    <select id={controlId} className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-lg px-3 py-2 text-sm text-fg-white focus:border-line-orange-500 focus:outline-none transition" {...rest}>{children}</select>
   </div>
 );
+};
 
 // ── Modal Wrapper ─────────────────────────────────────────────────────────
-const Modal = ({ open, onClose, title, children }) => {
-  useEffect(() => {
-    if (!open) return;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = '';
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [open, onClose]);
-  if (!open) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm"/>
-      <div className="relative bg-surf-gray-900 border border-line-gray-700 rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="font-bold text-fg-white">{title}</h3>
-          <button onClick={onClose} aria-label="Close" className="p-2 -mr-1 text-fg-gray-muted hover:text-fg-white transition rounded-lg hover:bg-surf-gray-800" data-track="ui.f7da0d332b.2"><IcoX size={18}/></button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-};
+const Modal = props => <AccountDashboardDialog {...props} closeTrack="ui.f7da0d332b.2" />;
 
 const ACTIVE_FOOD_ORDER_STATUSES = new Set([
   'pending', 'received', 'accepted', 'preparing', 'ready', 'out_for_delivery',
@@ -148,11 +134,14 @@ function LaunchCustomerDashboard({
   unreadNotifs,
   error,
   onRetry,
+  readErrors = {},
+  activityCounts = {},
+  locale = 'en',
 }) {
-  const activeOrders = foodOrders.filter((order) =>
+  const activeOrders = (readErrors.foodOrders ? [] : foodOrders).filter((order) =>
     ACTIVE_FOOD_ORDER_STATUSES.has(String(order.status || '').toLowerCase()));
   const recentItems = [
-    ...activeJobs.slice(0, 2).map((job) => ({
+    ...(readErrors.jobs ? [] : activeJobs).slice(0, 2).map((job) => ({
       id: `job-${job.id}`,
       to: `/jobs/${job.id}`,
       kind: t('dashboard.customer.jobLabel'),
@@ -175,10 +164,10 @@ function LaunchCustomerDashboard({
   ].slice(0, 4);
 
   const summaryCards = [
-    { to: '/my-jobs', label: t('dashboard.customer.activeJobs'), value: activeJobs.length, icon: IcoBriefcase, tone: 'text-fg-orange-muted' },
-    { to: '/orders', label: t('dashboard.customer.activeOrders'), value: activeOrders.length, icon: IcoFork, tone: 'text-fg-emerald-muted' },
-    { to: '/messages', label: t('dashboard.customer.unreadMessages'), value: unreadMsgs, icon: IcoChat, tone: 'text-fg-sky-muted' },
-    { to: '/activity', label: t('dashboard.customer.newUpdates'), value: unreadNotifs, icon: IcoBell, tone: 'text-fg-amber-muted' },
+    { to: '/my-jobs', label: t('dashboard.customer.activeJobs'), value: activityCounts.jobs ?? '—', icon: IcoBriefcase, tone: 'text-fg-orange-muted' },
+    { to: '/orders', label: t('dashboard.customer.activeOrders'), value: activityCounts.orders ?? '—', icon: IcoFork, tone: 'text-fg-emerald-muted' },
+    { to: '/messages', label: t('dashboard.customer.unreadMessages'), value: unreadMsgs ?? '—', icon: IcoChat, tone: 'text-fg-sky-muted' },
+    { to: '/activity', label: t('dashboard.customer.newUpdates'), value: unreadNotifs ?? '—', icon: IcoBell, tone: 'text-fg-amber-muted' },
   ];
 
   return (
@@ -245,6 +234,7 @@ function LaunchCustomerDashboard({
             <div className="space-y-3">{[0, 1, 2].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-surf-gray-800/60" />)}</div>
           ) : recentItems.length ? (
             <div className="space-y-2">
+              {(readErrors.jobs || readErrors.foodOrders) && <SectionLoadError compact onRetry={onRetry} />}
               {recentItems.map((item) => (
                 <Link key={item.id} to={item.to} className="customer-dashboard-item group flex items-center gap-3 rounded-xl bg-surf-gray-800/35 p-3 transition hover:bg-surf-gray-800/70">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-surf-gray-950/70"><item.icon size={18} cls={item.tone} /></div>
@@ -262,7 +252,7 @@ function LaunchCustomerDashboard({
                 </Link>
               ))}
             </div>
-          ) : (
+          ) : readErrors.jobs || readErrors.foodOrders || activityCounts.jobs == null || activityCounts.orders == null || Number(activityCounts.orders)>0 || typeof activityCounts.jobs==='string' || activityCounts.jobs>0 ? <SectionLoadError compact onRetry={onRetry} /> : (
             <div className="customer-dashboard-empty-state flex min-h-[190px] flex-col items-center justify-center text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-surf-gray-800/70"><IcoCheck size={24} cls="text-fg-emerald-muted" /></div>
               <h3 className="mt-4 font-bold text-fg-white">{t('dashboard.customer.noActiveItems')}</h3>
@@ -279,7 +269,7 @@ function LaunchCustomerDashboard({
           />
           {loading ? (
             <div className="space-y-3">{[0, 1].map((item) => <div key={item} className="h-16 animate-pulse rounded-xl bg-surf-gray-800/60" />)}</div>
-          ) : wallets.length ? (
+          ) : readErrors.wallets ? <SectionLoadError compact onRetry={onRetry} /> : wallets.length ? (
             <div className="space-y-2">
               {wallets.slice(0, 3).map((wallet) => (
                 <Link key={wallet.accountId || wallet.restaurantId} to={`/restaurant-credit?restaurantId=${wallet.restaurantId}`} className="customer-dashboard-item flex items-center gap-3 rounded-xl bg-surf-gray-800/35 p-3 transition hover:bg-surf-gray-800/70">
@@ -287,7 +277,7 @@ function LaunchCustomerDashboard({
                     {wallet.restaurantLogoUrl ? <img src={wallet.restaurantLogoUrl} alt="" className="h-full w-full object-cover" /> : <IcoFork size={18} cls="text-fg-emerald-muted" />}
                   </div>
                   <div className="min-w-0 flex-1"><p className="truncate text-sm font-semibold text-fg-white">{wallet.restaurantName}</p><p className="text-xs text-fg-gray-muted">{t('dashboard.customer.creditAvailable')}</p></div>
-                  <strong className="text-sm text-fg-emerald-muted">{formatFoodMoney(wallet.availableBalanceCents, wallet.currencyCode)}</strong>
+                  <strong className="text-sm text-fg-emerald-muted">{formatMinorExact(wallet.availableBalanceCents, wallet.currencyCode, locale)}</strong>
                 </Link>
               ))}
               <p className="pt-2 text-xs leading-5 text-fg-gray">{t('dashboard.customer.creditScope')}</p>
@@ -312,7 +302,7 @@ function LaunchCustomerDashboard({
           />
           {loading ? (
             <div className="space-y-3"><div className="h-16 animate-pulse rounded-xl bg-surf-gray-800/60" /></div>
-          ) : oxsteedCreditAccount ? (
+          ) : readErrors.credit ? <SectionLoadError compact onRetry={onRetry} /> : oxsteedCreditAccount ? (
             <div className="space-y-2">
               <Link to="/oxsteed-credit" className="customer-dashboard-item flex items-center gap-3 rounded-xl bg-surf-gray-800/35 p-3 transition hover:bg-surf-gray-800/70">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10">
@@ -320,9 +310,9 @@ function LaunchCustomerDashboard({
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold text-fg-white">{t('dashboard.customer.creditAvailable')}</p>
-                  <p className="text-xs text-fg-gray-muted">{oxsteedCreditAccount.currencyCode || 'USD'}{Number(oxsteedCreditAccount.reservedCents || 0) > 0 ? ` · ${t('dashboard.customer.creditReserved', { amount: formatCreditMinorUnits(oxsteedCreditAccount.reservedCents, oxsteedCreditAccount.currencyCode || 'USD') })}` : ''}</p>
+                  <p className="text-xs text-fg-gray-muted">{oxsteedCreditAccount.currencyCode || '—'}{exactWhole(oxsteedCreditAccount.reservedCents) > 0n ? ` · ${t('dashboard.customer.creditReserved', { amount: formatMinorExact(oxsteedCreditAccount.reservedCents, oxsteedCreditAccount.currencyCode, locale) })}` : ''}</p>
                 </div>
-                <strong className="text-sm text-fg-sky-muted">{formatCreditMinorUnits(oxsteedCreditAccount.availableBalanceCents ?? oxsteedCreditAccount.balanceCents ?? 0, oxsteedCreditAccount.currencyCode || 'USD')}</strong>
+                <strong className="text-sm text-fg-sky-muted">{formatMinorExact(oxsteedCreditAccount.availableBalanceCents, oxsteedCreditAccount.currencyCode, locale)}</strong>
               </Link>
               <p className="pt-2 text-xs leading-5 text-fg-gray">{t('dashboard.customer.oxsteedCreditScope')}</p>
             </div>
@@ -362,8 +352,13 @@ const fullShortDateLabel = (value) => formatDate(value, { month: 'short', day: '
 
 // ═══════════════════════════════════════════════════════════════════════════
 export default function Dashboard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
+  const epoch=currentAuthEpoch();
+  const readSerial=useRef(0), mounted=useRef(false);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;readSerial.current++;};},[]);
+  const moneyLocale=appLocale(i18n.language),moneyCurrency=lifeCurrencyForUser(user);
+  const lifeAmount=value=>formatMajorExact(value,moneyCurrency,moneyLocale);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const life = useLifeDashboard();
@@ -374,6 +369,11 @@ export default function Dashboard() {
   const [oxsteedCreditAccount, setOxsteedCreditAccount] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [readErrors,setReadErrors]=useState({});
+  const [ordersActive,setOrdersActive]=useState(null);
+  const [lifeReady,setLifeReady]=useState(false);
+  const [pulseReady,setPulseReady]=useState(false);
+  const [workReady,setWorkReady]=useState(false);
   // Shared async honest state (D-2480, extended D-2971): secondary
   // section fetches record failure by name. A failed section renders
   // SectionLoadError with retry and keeps stale rows; it never reads
@@ -976,43 +976,45 @@ export default function Dashboard() {
   // (useNotifications, useUnreadMessages), not from Dashboard's own
   // notification/conversation fetches. Dashboard keeps its own fetch only
   // for jobs, food orders, wallets, and credit.
-  const { unreadCount: unreadNotifs } = useNotifications();
-  const { unreadCount: unreadMsgs } = useUnreadMessages();
+  const notifications=useNotifications();
+  const messages=useUnreadMessages();
+  const unreadNotifs=!notifications.loading&&!notifications.error ? actualTotal(notifications.unreadCount) : null;
+  const unreadMsgs=messages.loaded&&!messages.error ? actualTotal(messages.unreadCount) : null;
 
   const retryLoad = useCallback(async () => {
-    setLoading(true);
-    setError(false);
+    if(!mounted.current || !user?.id || !isCurrentAuthEpoch(epoch)) return;
+    const serial=++readSerial.current,current=()=>mounted.current&&serial===readSerial.current&&isCurrentAuthEpoch(epoch);
+    setLoading(true);setError(false);setReadErrors({});setLifeReady(false);setPulseReady(false);setWorkReady(false);
     try {
-      // Shared async honest state (D-2480): every section settles by
-      // name, loaded sections render, and any failed section (credit
-      // included) raises the load-error banner instead of reading as
-      // empty or as no account.
       const settled = await settleSections({
-        jobs: api.get('/jobs/me/list'),
-        foodOrders: listMyFoodOrders(),
-        wallets: listMyFoodRestaurantWallets(),
-        credit: getOxsteedCreditAccount(),
+        jobs: api.get('/jobs/me/list',{params:{limit:100}}),
+        foodOrders: api.get('/food/my/orders',{params:{status:'active',limit:4},timeout:15000}),
+        wallets: api.get('/food/customer/wallets'),
+        credit: api.get('/oxsteed-credit/account'),
+        ...(SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS?{life:life.fetchDashboardSnapshot()}:{}),
       });
-      if (settled.hasFailure) setError(true);
-      if ('jobs' in settled.values) setMyJobs(settled.values.jobs.data?.jobs || settled.values.jobs.data || []);
-      if ('foodOrders' in settled.values) setFoodOrders(settled.values.foodOrders?.orders || []);
-      if ('wallets' in settled.values) setRestaurantWallets(settled.values.wallets || []);
-      if ('credit' in settled.values) setOxsteedCreditAccount(settled.values.credit || null);
-      if (SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS) {
-        const snapshot = await life.fetchDashboardSnapshot();
-        if (!snapshot) setError(true);
-        else if (Array.isArray(snapshot.homes)) setHomes(snapshot.homes);
+      if(!current())return;
+      const failed=Object.fromEntries(settled.failed.map(key=>[key,true]));
+      const jobs=settled.values.jobs?.data?.jobs ?? settled.values.jobs?.data;
+      if(Array.isArray(jobs)){setMyJobs(jobs);setWorkReady(true);}else failed.jobs=true;
+      const orders=settled.values.foodOrders?.data;
+      if(Array.isArray(orders?.orders)&&actualTotal(orders.stats?.active)!=null){setFoodOrders(orders.orders);setOrdersActive(actualTotal(orders.stats.active));}else failed.foodOrders=true;
+      const wallets=settled.values.wallets?.data?.wallets;
+      if(Array.isArray(wallets))setRestaurantWallets(wallets);else failed.wallets=true;
+      const credit=settled.values.credit?.data;
+      if(credit && Object.hasOwn(credit,'account') && (credit.account===null || typeof credit.account==='object'))setOxsteedCreditAccount(credit.account);else failed.credit=true;
+      if(SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS){
+        const snapshot=settled.values.life;
+        if(snapshot?.summary?.finances)setLifeReady(true);else failed.life=true;
+        if(snapshot?.pulse?.pulse_score!=null || snapshot?.pulse?.no_data===true)setPulseReady(true);else failed.life=true;
+        if(Array.isArray(snapshot?.homes))setHomes(snapshot.homes);
       }
-    } catch (e) { console.error(e); setError(true); }
-    finally { setLoading(false); }
-  }, [user?.id, life.fetchDashboardSnapshot]);
+      setReadErrors(failed);setError(Object.keys(failed).length>0);
+    }catch{if(current()){setError(true);setReadErrors({jobs:true,foodOrders:true,wallets:true,credit:true,life:true});}}
+    finally{if(current())setLoading(false);}
+  }, [user?.id, epoch, life.fetchDashboardSnapshot]);
 
-  // One load path (D-2972): retryLoad settles the main sections and
-  // the life snapshot together, so a snapshot failure raises the same
-  // banner with the same retry instead of silently emptying every
-  // life section. The snapshot still replaces the 10 life fetches on
-  // cold mount and seeds the per-URL cache in the hook.
-  useEffect(() => { retryLoad(); }, []);
+  useEffect(() => { retryLoad(); return()=>{readSerial.current++;}; }, [retryLoad]);
 
   // ── Derived ───────────────────────────────────────────────────────
   const displayName = (() => {
@@ -1032,7 +1034,8 @@ export default function Dashboard() {
     ? myJobs.filter((job) => ACTIVE_CUSTOMER_JOB_STATUSES.has(String(job.status || '').toLowerCase()))
     : [];
   const isFreeTier = !user?.tier || user?.tier === 'free';
-  const s = life.summary;
+  const s = lifeReady && !life.sectionErrors?.summary ? life.summary : null;
+  const activeJobCount=workReady&&!readErrors.jobs?(myJobs.length>=100?(activeJobs.length>0?`≥${activeJobs.length}`:null):activeJobs.length):null;
 
   const openMoneyTransaction = useCallback((type = 'expense') => {
     setExpenseForm(p => ({ ...p, type }));
@@ -1132,22 +1135,23 @@ export default function Dashboard() {
     <PageShell>
     <div className="dashboard-page min-h-screen text-fg-white">
       <PageMeta title={t('dashboard.metaTitle')} description={t('dashboard.metaDesc')} noIndex={true} />
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+      <main className="ox-account-container ox-dashboard-body ox-customer-dashboard py-6">
+        <div className="ox-dashboard-masthead flex flex-col md:flex-row md:items-end justify-between gap-4 mb-5">
           <div>
-            <h1 className="dashboard-page-title text-4xl font-black text-fg-white tracking-tight mb-2">
+            <h1 className="dashboard-page-title ox-account-heading">
               {t('dashboard.welcome', { name: user?.first_name || 'there' })}
             </h1>
-            <p className="dashboard-page-subtitle text-fg-gray-muted font-medium">
+            <p className="dashboard-page-subtitle ox-account-lead">
               {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS ? t('dashboard.atAGlance') : t('dashboard.customer.subtitle')}
             </p>
           </div>
           {LAUNCH_VISIBILITY.subscriptions && <TrialBanner />}
         </div>
+        <AccountDashboardIntro />
 
         {SHOW_LEGACY_CUSTOMER_RECOMMENDATIONS && <RecommendationFeed title="What to do next" />}
 
-        {SHOW_LEGACY_CUSTOMER_DASHBOARD_TABS && (
+        {SHOW_LEGACY_CUSTOMER_DASHBOARD_TABS && tab !== 'pulse' && (
         <div className="flex items-center gap-1 overflow-x-auto pb-2 mb-8 border-b border-line-gray-800" style={{
           WebkitOverflowScrolling: 'touch',
           scrollBehavior: 'smooth',
@@ -1164,7 +1168,7 @@ export default function Dashboard() {
             ].filter((tabDef) => VISIBLE_CUSTOMER_DASHBOARD_TABS.includes(tabDef.id)).map(tabDef => (
               <button
                 key={tabDef.id}
-                onClick={() => selectTab(tabDef.id)}
+                type="button" aria-current={tab===tabDef.id?'page':undefined} onClick={() => selectTab(tabDef.id)}
                 className={`flex items-center gap-2 px-5 py-3 rounded-t-xl text-xs font-bold uppercase tracking-wider transition-all flex-shrink-0 ${
                   tab === tabDef.id
                     ? 'bg-surf-gray-800/80 text-fg-orange-muted border-b-2 border-line-orange-500'
@@ -1184,12 +1188,15 @@ export default function Dashboard() {
         {tab === 'pulse' && !SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && (
           <LaunchCustomerDashboard
             t={t}
+            readErrors={readErrors}
+            activityCounts={{jobs:activeJobCount,orders:readErrors.foodOrders?null:ordersActive}}
+            locale={moneyLocale}
             loading={loading}
             activeJobs={activeJobs}
             foodOrders={foodOrders}
             wallets={restaurantWallets}
             oxsteedCreditAccount={oxsteedCreditAccount}
-            unreadMsgs={unreadMsgs}
+            unreadMsgs={unreadMsgs ?? '—'}
             unreadNotifs={unreadNotifs}
             error={error}
             onRetry={retryLoad}
@@ -1204,18 +1211,35 @@ export default function Dashboard() {
             </div>
           )}
 
+          {/* Quick actions */}
+          <div className="ox-dashboard-quick-actions grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
+            {[
+              {to:'/post-job',       Ic:IcoPlus,        l:t('dashboard.postJob'),               c:'text-fg-orange-muted'},
+              {to:'/my-jobs',        Ic:IcoBriefcase,   l:t('dashboard.myJobs'),                c:'text-fg-yellow-muted',
+                badge:workReady&&!readErrors.jobs&&myJobs.length>0?(myJobs.length>=100?'100+':myJobs.length):null},
+              {to:'/helpers',        Ic:IcoSearch,      l:t('dashboard.browseHelpers'),          c:'text-fg-blue-muted'},
+              {to:'/messages',       Ic:IcoChat,        l:t('messages.title'),                   c:'text-fg-emerald-muted', badge:unreadMsgs},
+              {to:'/tool-rentals',   Ic:IcoSearch,      l:t('toolRentals.browsePage'),           c:'text-fg-indigo-muted'},
+            ].filter((a) => SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS || !['/tool-rentals'].includes(a.to)).map((a,i)=>(
+              <Link key={i} to={a.to} className="relative bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-4 hover:border-line-gray-600 hover:-translate-y-0.5 transition-all group flex items-center gap-3">
+                <a.Ic size={18} cls={a.c}/><span className="text-sm font-medium text-fg-gray group-hover:text-fg-white transition">{a.l}</span>
+                {a.badge!=null&&a.badge!==0&&<span className="ox-dashboard-count-badge bg-action text-on-action rounded-full font-bold">{a.badge}</span>}
+              </Link>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
             {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && (
             <button type="button" onClick={() => selectTab('money')} className="text-left group" data-track="ui.f7da0d332b.6">
               <Card className="flex flex-col justify-between h-full group-hover:border-line-orange-500/85 transition-colors">
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-bold mb-1">{t('dashboard.summary.netThisMonth')}</p>
-                  <p className={`text-2xl font-black tracking-tight ${life.summary?.net_this_month >= 0 ? 'text-fg-emerald-muted' : 'text-fg-red-muted'}`}>
-                    {life.summary ? `$${life.summary.net_this_month?.toLocaleString() || '0'}` : '—'}
+                  <p className={`text-2xl font-black tracking-tight ${s?.finances?.net >= 0 ? 'text-fg-emerald-muted' : 'text-fg-red-muted'}`}>
+                    {lifeAmount(s?.finances?.net)}
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {life.summary ? t('dashboard.summary.inOut', { in: life.summary.total_in?.toLocaleString() || '0', out: life.summary.total_out?.toLocaleString() || '0' }) : t('common.loading')}
+                  {s?.finances ? t('dashboard.summary.inOut', { in: lifeAmount(s.finances.total_income), out: lifeAmount(s.finances.total_expenses) }) : loading?t('common.loading'):t('common.sectionLoadFailed')}
                 </p>
               </Card>
             </button>
@@ -1230,7 +1254,7 @@ export default function Dashboard() {
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {unreadMsgs > 0
+                  {unreadMsgs == null ? '—' : unreadMsgs > 0
                     ? t('dashboard.summary.unreadMessages', { count: unreadMsgs })
                     : t('dashboard.summary.allCaughtUp')}
                 </p>
@@ -1244,12 +1268,12 @@ export default function Dashboard() {
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-bold mb-1">{t('dashboard.summary.thisWeek')}</p>
                   <p className="text-2xl font-black text-fg-white tracking-tight">
-                    {life.summary ? life.summary.overdue_tasks || 0 : '—'}
+                    {s?.home?.overdue ?? '—'}
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {!life.summary ? t('common.loading') : life.summary.overdue_tasks > 0
-                    ? t('dashboard.summary.overdueTasks', { count: life.summary.overdue_tasks })
+                  {s?.home?.overdue == null ? '—' : s.home.overdue > 0
+                    ? t('dashboard.summary.overdueTasks', { count: s.home.overdue })
                     : t('dashboard.summary.allOnTrack')}
                 </p>
               </Card>
@@ -1260,11 +1284,11 @@ export default function Dashboard() {
                 <div>
                   <p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-bold mb-1">{t('dashboard.summary.goalsProgress')}</p>
                   <p className="text-2xl font-black text-fg-white tracking-tight">
-                    {life.summary?.active_goals || 0}
+                    {s?.goals?.active ?? '—'}
                   </p>
                 </div>
                 <p className="text-[10px] text-fg-gray font-medium mt-2 group-hover:text-fg-orange-muted transition-colors">
-                  {life.summary ? t('dashboard.summary.activeGoals', { count: life.summary.active_goals || 0 }) : t('common.loading')}
+                  {s?.goals?.active!=null ? t('dashboard.summary.activeGoals', { count:s.goals.active }) : '—'}
                 </p>
               </Card>
             </button>
@@ -1273,7 +1297,7 @@ export default function Dashboard() {
           </div>
 
           {/* Life Pulse Score - powered by the unified engine (30-day horizon) */}
-          {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && life.financialPulse && (() => {
+          {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && pulseReady && !life.sectionErrors?.pulse && life.financialPulse && (() => {
             const fp = life.financialPulse;
             // No data entered yet - show onboarding prompt instead of a fabricated score
             if (fp.no_data) {
@@ -1437,41 +1461,24 @@ export default function Dashboard() {
             <Card><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-2">{t('dashboard.jobs.inProgress')}</p>
               {loading
                 ? <div className="h-8 w-16 bg-surf-gray-800 rounded animate-pulse mt-1" />
-                : <p className="text-2xl font-bold text-fg-orange-muted">{activeJobs.length}</p>
+                : <p className="text-2xl font-bold text-fg-orange-muted">{activeJobCount ?? '—'}</p>
               }
-              <p className="text-xs text-fg-gray-muted mt-1">{unreadMsgs>0 ? t('dashboard.summary.unreadMessages', { count: unreadMsgs }) : t('dashboard.summary.allCaughtUp')}</p>
+              <p className="text-xs text-fg-gray-muted mt-1">{unreadMsgs == null ? '—' : unreadMsgs>0 ? t('dashboard.summary.unreadMessages', { count: unreadMsgs }) : t('dashboard.summary.allCaughtUp')}</p>
             </Card>
             {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && <Card><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-2">{t('dashboard.summary.goalsProgress')}</p>
               {loading
                 ? <div className="h-8 w-16 bg-surf-gray-800 rounded animate-pulse mt-1" />
-                : <p className="text-2xl font-bold text-fg-purple-muted">{s?.goals?.avg_progress||0}%</p>
+                : <p className="text-2xl font-bold text-fg-purple-muted">{s?.goals?.avg_progress!=null?`${s.goals.avg_progress}%`:'—'}</p>
               }
-              <p className="text-xs text-fg-gray-muted mt-1">{t('dashboard.summary.activeGoals', { count: s?.goals?.active||0 })}</p>
+              <p className="text-xs text-fg-gray-muted mt-1">{s?.goals?.active!=null?t('dashboard.summary.activeGoals', { count:s.goals.active }):'—'}</p>
             </Card>}
             {SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS && <Card><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-2">{t('dashboard.home.maintenance')}</p>
               {loading
                 ? <div className="h-8 w-16 bg-surf-gray-800 rounded animate-pulse mt-1" />
-                : <p className={`text-2xl font-bold ${(s?.home?.overdue||0)>0?'text-fg-red-muted':'text-fg-emerald-muted'}`}>{s?.home?.overdue||0}</p>
+                : <p className={`text-2xl font-bold ${(s?.home?.overdue||0)>0?'text-fg-red-muted':'text-fg-emerald-muted'}`}>{s?.home?.overdue??'—'}</p>
               }
-              <p className="text-xs text-fg-gray-muted mt-1">{(s?.home?.overdue||0)>0 ? t('dashboard.summary.overdueTasks', { count: s?.home?.overdue||0 }) : t('dashboard.summary.allOnTrack')} · {t('dashboard.summary.dueThisWeek', { count: s?.home?.due_this_week||0 })}</p>
+              <p className="text-xs text-fg-gray-muted mt-1">{s?.home?.overdue==null?'—':s.home.overdue>0?t('dashboard.summary.overdueTasks',{count:s.home.overdue}):t('dashboard.summary.allOnTrack')} {s?.home?.due_this_week!=null&&t('dashboard.summary.dueThisWeek',{count:s.home.due_this_week})}</p>
             </Card>}
-          </div>
-
-          {/* Quick actions */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
-            {[
-              {to:'/post-job',       Ic:IcoPlus,        l:t('dashboard.postJob'),               c:'text-fg-orange-muted'},
-              {to:'/my-jobs',        Ic:IcoBriefcase,   l:t('dashboard.myJobs'),                c:'text-fg-yellow-muted',
-                badge: myJobs.length > 0 ? myJobs.length : 0},
-              {to:'/helpers',        Ic:IcoSearch,      l:t('dashboard.browseHelpers'),          c:'text-fg-blue-muted'},
-              {to:'/messages',       Ic:IcoChat,        l:t('messages.title'),                   c:'text-fg-emerald-muted', badge:unreadMsgs},
-              {to:'/tool-rentals',   Ic:IcoSearch,      l:t('toolRentals.browsePage'),           c:'text-fg-indigo-muted'},
-            ].filter((a) => SHOW_PERSONAL_LIFE_DASHBOARD_WIDGETS || !['/tool-rentals'].includes(a.to)).map((a,i)=>(
-              <Link key={i} to={a.to} className="relative bg-surf-gray-900/50 border border-line-gray-700/70 rounded-2xl p-4 hover:border-line-gray-600 hover:-translate-y-0.5 transition-all group flex items-center gap-3">
-                <a.Ic size={18} cls={a.c}/><span className="text-sm font-medium text-fg-gray group-hover:text-fg-white transition">{a.l}</span>
-                {a.badge>0&&<span className="absolute top-2 right-2 bg-action text-on-action text-[10px] w-4 h-4 flex items-center justify-center rounded-full font-bold">{a.badge}</span>}
-              </Link>
-            ))}
           </div>
 
           {/* Planned Needs snapshot */}
@@ -1483,7 +1490,7 @@ export default function Dashboard() {
               />
               {loading ? (
                 <div className="h-12 bg-surf-gray-800 rounded-xl animate-pulse" />
-              ) : s?.planned_needs?.active_count > 0 ? (
+              ) : s?.planned_needs?.active_count == null ? <SectionLoadError compact onRetry={retryLoad} /> : s.planned_needs.active_count > 0 ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
                     <p className="text-xl font-bold text-fg-purple-muted">{s.planned_needs.active_count}</p>
@@ -1497,7 +1504,7 @@ export default function Dashboard() {
                   </div>
                   <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
                     <p className="text-xl font-bold text-fg-emerald-muted">
-                      {formatMoney(parseFloat(s.planned_needs.total_planned_cost || 0), { maximumFractionDigits: 0 })}
+                      {lifeAmount(s.planned_needs.total_planned_cost)}
                     </p>
                     <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.plannedNeeds.totalPlanned')}</p>
                   </div>
@@ -1519,7 +1526,7 @@ export default function Dashboard() {
           )}
 
           {/* Active jobs preview */}
-          {activeJobs.length > 0 && (
+          {workReady && !readErrors.jobs && activeJobs.length > 0 && (
             <Card className="mb-6">
               <CardHeader icon={IcoBriefcase} title={t('dashboard.jobs.inProgress')} right={<Link to="/post-job" className="text-xs text-fg-orange-muted hover:text-fg-orange font-medium">{t('dashboard.postJob')}</Link>}/>
               <div className="space-y-2">
@@ -1621,9 +1628,9 @@ export default function Dashboard() {
           <Card className="mb-6">
             <CardHeader icon={IcoDollar} title={monthYearLabel()} right={<Btn onClick={()=>setShowExpenseModal(true)}>{t('dashboard.money.logTransaction')}</Btn>}/>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.income')}</p><p className="text-xl font-bold text-fg-emerald-muted">{formatMoney(life.expenseSummary?.total_income || 0)}</p></div>
-              <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.expenses')}</p><p className="text-xl font-bold text-fg-red-muted">{formatMoney(life.expenseSummary?.total_expenses || 0)}</p></div>
-              <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.net')}</p><p className={`text-xl font-bold ${(life.expenseSummary?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{formatMoney(life.expenseSummary?.net || 0)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.income')}</p><p className="text-xl font-bold text-fg-emerald-muted">{lifeAmount(life.expenseSummary?.total_income)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.expenses')}</p><p className="text-xl font-bold text-fg-red-muted">{lifeAmount(life.expenseSummary?.total_expenses)}</p></div>
+              <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.net')}</p><p className={`text-xl font-bold ${(life.expenseSummary?.net||0)>=0?'text-fg-emerald-muted':'text-fg-red-muted'}`}>{lifeAmount(life.expenseSummary?.net)}</p></div>
               <div><p className="text-[10px] uppercase tracking-widest text-fg-gray-muted font-semibold mb-1">{t('dashboard.money.savingsRate')}</p>
                 {(() => {
                   const income = life.expenseSummary?.total_income ?? 0;

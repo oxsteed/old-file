@@ -15,12 +15,13 @@ function inputBlock(src, idPattern) {
   return src.slice(idx, src.indexOf('/>', idx) + 2);
 }
 
-test('M9: login 2FA input has numeric keypad, SMS autofill, and length cap', () => {
+test('M9: login authenticator has numeric keypad/autofill, and backup code accepts the server eight-character hex format', () => {
   const src = fs.readFileSync(path.join(root, '../src/pages/Login.jsx'), 'utf8');
   const input = inputBlock(src, /id="two-factor-code"/);
-  assert.match(input, /autoComplete="one-time-code"/);
-  assert.match(input, /inputMode="numeric"/, '2FA input must summon the numeric keypad');
-  assert.match(input, /maxLength=\{6\}/, '2FA input must cap at 6 digits');
+  assert.match(input, /autoComplete=\{mfaMethod==='backup'\?'off':'one-time-code'\}/);
+  assert.match(input, /inputMode=\{mfaMethod==='backup'\?'text':'numeric'\}/);
+  assert.match(input, /maxLength=\{mfaMethod==='backup'\?8:6\}/);
+  assert.match(src, /validMfa\(twoFactorCode,mfaMethod\)/);
 });
 
 test('M9: VerifyEmail OTP input has numeric keypad and SMS autofill', () => {

@@ -1,4 +1,37 @@
 {
+  "supportInfo": {
+    "safetyGuidance": "Conseils de sécurité",
+    "expandGuidance": "Ouvrez chaque section pour découvrir des conseils pratiques et savoir quoi faire en cas de problème.",
+    "trustSummary": "Découvrez comment fonctionnent la vérification, les avis et les autres fonctions de confiance.",
+    "searchQuestions": "Rechercher une question",
+    "searchPlaceholder": "Rechercher par question ou sujet",
+    "clearSearch": "Effacer la recherche",
+    "stillNeedHelp": "Encore besoin d’aide ?",
+    "helpSummary": "Contactez le support avec votre question ou le numéro de commande ou de mission si vous l’avez.",
+    "browseQuestions": "Parcourir les questions",
+    "questionTopics": "Thèmes des questions",
+    "allTopics": "Tous les thèmes",
+    "questionCount": "Questions affichées : {{count}}",
+    "noQuestions": "Aucune question ne correspond à votre recherche et au thème. Essayez une autre recherche.",
+    "clearFilters": "Effacer les filtres",
+    "identityOverview": "Aperçu de l’identité",
+    "noIdentity": "Aucune identité OxSteed Verify enregistrée pour le moment.",
+    "working": "Traitement en cours…",
+    "enrollmentUnavailable": "L’inscription est actuellement indisponible.",
+    "credentialUnavailable": "L’émission de justificatifs est actuellement indisponible.",
+    "priceUnknown": "Prix indisponible",
+    "statusUnknown": "Statut inconnu",
+    "credentialRevoked": "Révoqué",
+    "noPrintJobs": "Aucune carte en attente pour vos stations.",
+    "assistedSessionId": "Identifiant de session assistée",
+    "stationPrintedCard": "Carte du client de la station",
+    "credentialInvalid": "Ce justificatif n’a pas pu être validé.",
+    "verifySections": "Rubriques de vérification",
+    "emergencyFirst": "Si vous ne vous sentez pas en sécurité, contactez d’abord les services d’urgence locaux, puis informez-nous.",
+    "paidPrintPrice": "Réédition payante : {{amount}}, à régler en personne à une station. Saisissez l’identifiant de la station pour la commander.",
+    "stationLookupSubject": "Identifiant OxSteed du client",
+    "tier3ReviewPending": "Révision de niveau 3 demandée. Votre niveau ne change qu’après approbation."
+  },
   "restaurantDiscountCurrency": {
     "amount": "Montant ({{currency}})",
     "minimumMinor": "Sous-total minimum (unités monétaires mineures entières, {{currency}})",
@@ -107,7 +140,7 @@
   "pricingPage": {
     "title": "Prix",
     "heading": "Des prix simples. Aucun frais caché.",
-    "subtitle": "L'inscription est gratuite. Chaque frais OxSteed vient du même registre qui calcule le paiement, et le frais exact s'affiche avant de confirmer.",
+    "subtitle": "Inscription gratuite. Consultez les frais publiés, estimez la répartition du paiement et vérifiez le total exact avant de confirmer.",
     "loading": "Chargement des prix.",
     "loadError": "Les prix n'ont pas pu se charger. Réessayez.",
     "free": "Gratuit",
@@ -138,7 +171,7 @@
     "payoutTiming": "Le versement est libéré après la fin du travail ou de la commande.",
     "quoteUnavailable": "Le devis n’a pas pu se charger. Réessayez.",
     "quoteLoading": "Calcul de la répartition…",
-    "quoteInvalidAmount": "Entrez un montant supérieur à zéro pour voir la répartition.",
+    "quoteInvalidAmount": "Saisissez un montant positif respectant la précision et le maximum indiqués.",
     "countryUS": "États-Unis",
     "countryHT": "Haïti",
     "quoteRate": "Taux",
@@ -181,12 +214,12 @@
       "verify_first_required": "Première vérification requise"
     },
     "channelNotes": {
-      "job": "Sur les travaux protégés payés via OxSteed, avec un petit minimum et un plafond pour que le frais ne mange jamais un petit travail. Le frais exact s’affiche avant de confirmer.",
-      "food": "Aucune commission OxSteed sur les commandes de restaurant aujourd’hui. Les frais de carte s’appliquent toujours.",
-      "retail": "Les vendeurs gardent le total du produit aujourd'hui. Toute commission future apparaît ici d'abord.",
-      "qr": "Les paiements QR ne portent aucune commission OxSteed au lancement. Les frais de carte s’appliquent toujours.",
-      "invoice": "Aucune commission OxSteed sur les factures professionnelles payées par carte aujourd’hui.",
-      "delivery": "Ajouté au prix de livraison, coté selon la distance et le colis avant de confirmer.",
+      "job": "Frais de plateforme sur les missions protégées payées via OxSteed. Consultez les frais avant de confirmer.",
+      "food": "Commission de plateforme sur les commandes de restaurant. Les frais de traitement des cartes sont distincts.",
+      "retail": "Commission de plateforme sur les commandes au détail.",
+      "qr": "Commission de plateforme sur les paiements QR. Les frais de traitement des cartes sont distincts.",
+      "invoice": "Commission de plateforme sur les factures professionnelles payées par carte.",
+      "delivery": "Frais de plateforme sur les livraisons. Le prix de la livraison dépend de la distance et du colis et est indiqué avant confirmation.",
       "consulting": "Part OxSteed par défaut sur le conseil terminé. Chaque consultant peut en fixer une plus élevée, et la part exacte s’affiche avant le début.",
       "logistics": "Marge OxSteed par défaut sur les commandes logistiques. La marge exacte et le coût rendu s’affichent avant de confirmer.",
       "consulting_starter": "Commission sur le conseil terminé avec le plan Starter.",
@@ -197,9 +230,9 @@
       "templates": "Tous les modèles de profil d'entreprise sont gratuits. Aucun achat, aucun essai, aucun mur payant.",
       "pro_subscription": "Pro est sur invitation jusqu'à sa graduation. Aucun prix public avant.",
       "station_cashout": "Les stations affichent un écart dans cette bande. L’écart exact et le montant en espèces s’affichent avant de confirmer.",
-      "verify_optional": "Badge d’identité facultatif. Le prix est en dollars américains.",
-      "verify_optional_credit": "Payer avec le Crédit OxSteed coûte moins que par carte.",
-      "verify_first_required": "Quand la vérification est requise pour la première fois, OxSteed paie."
+      "verify_optional": "Badge d’identité facultatif. Consultez la devise publiée.",
+      "verify_optional_credit": "Prix publié de la vérification facultative avec OxSteed Credit.",
+      "verify_first_required": "Prix publié de la première vérification obligatoire."
     },
     "admin": {
       "title": "Registre des prix",
@@ -225,7 +258,28 @@
       "draftCreated": "Brouillon créé. Un second super administrateur doit l’approuver.",
       "approved": "Brouillon approuvé et actif.",
       "rollbackDrafted": "Retour en brouillon. Un second super administrateur doit l’approuver."
-    }
+    },
+    "publishedHeading": "Frais publiés de la plateforme",
+    "publishedNote": "Choisissez un pays et une devise pour consulter les conditions publiées dans le registre. Le calculateur estime la répartition selon le moyen de paiement choisi.",
+    "audience": "Tarifs par public",
+    "noPublishedRates": "Aucun tarif public ne figure pour ce public et cette sélection.",
+    "ceilingLabel": "Marge maximale",
+    "defaultLabel": "Taux par défaut",
+    "minimumLabel": "Frais minimums",
+    "maximumLabel": "Frais maximums",
+    "capLabel": "Plafond du taux",
+    "pricedCurrencyOnly": "Ce tarif fixe est publié uniquement en {{currency}}.",
+    "scopedJobNote": "Les frais des missions peuvent dépendre du pays et du moyen de paiement. Utilisez le calculateur pour la sélection actuelle.",
+    "estimateForChannel": "Estimer les frais",
+    "calculatorNote": "Choisissez un service et un moyen de paiement. Il s’agit d’une estimation, et non d’un paiement ou d’un devis définitif.",
+    "precisionHint": "Saisissez au maximum {{digits}} décimales, sans séparateurs de milliers. Maximum du calculateur : {{max}}.",
+    "estimateScope": "Estimation pour {{country}} · {{currency}}.",
+    "estimateHeading": "Répartition estimée",
+    "feePayer": "Frais à la charge de",
+    "cashReceived": "Espèces reçues (à la marge maximale)",
+    "creditSubmitted": "Crédit remis",
+    "bandEstimateNote": "Le retrait est ici calculé à la marge maximale publiée. La station indique sa marge réelle avant la confirmation.",
+    "taxNote": "Les taxes ne sont pas comprises dans cette estimation."
   },
   "foodTrucks": {
     "kicker": "La cuisine sur roues",
@@ -3275,7 +3329,7 @@
     "resumeCode": "Code à 6 chiffres",
     "resumeFailed": "Cet e-mail et ce code ne correspondent pas. Vérifiez-les et réessayez.",
     "resumeHelp": "Commencé sur un autre appareil ? Saisissez l'e-mail et le code à 6 chiffres de cette inscription pour reprendre où vous vous étiez arrêté.",
-    "resumeRestored": "Vos informations d’inscription ont été restaurées. Saisissez votre mot de passe pour continuer.",
+    "resumeRestored": "Vos données d’inscription ont été restaurées. Saisissez le même code de vérification envoyé par e-mail pour terminer.",
     "resumeSubmit": "Continuer l'inscription",
     "resumeTitle": "Reprendre une inscription commencée",
     "title": "Créez votre compte",
@@ -3368,7 +3422,10 @@
       "claimConflict": "Un autre partenaire détient déjà votre attribution active, rien n’a changé.",
       "claimSelf": "Vous ne pouvez pas attribuer vos achats à votre propre lien partenaire.",
       "claimFailed": "Nous n’avons pas pu confirmer ce partenaire. Rien n’a changé."
-    }
+    },
+    "inviteLoadFailed": "Impossible de vérifier votre invitation. Réessayez.",
+    "inviteActionFailed": "L’action sur l’invitation n’a pas pu être confirmée. Vérifiez à nouveau l’invitation en attente.",
+    "referralPreviewFailed": "Impossible de charger les informations de parrainage. Vous pouvez réessayer ou continuer sans celles-ci."
   },
   "statementCenter": {
     "delegatedReadPermission": "Consulter uniquement les relevés émis",
@@ -3892,6 +3949,20 @@
     "title": "Approbations de mode"
   },
   "supportAgentPortal": {
+    "recordLabels": {
+      "active": "Actif",
+      "inactive": "Inactif",
+      "paused": "En pause",
+      "training": "En formation",
+      "pending": "En attente",
+      "hired": "Embauché",
+      "approved": "Approuvé",
+      "rejected": "Refusé",
+      "agent": "Agent",
+      "supervisor": "Superviseur",
+      "manager": "Responsable",
+      "admin": "Administrateur"
+    },
     "title": "Espace d’assistance",
     "subtitle": "Trouvez les entreprises OxSteed qui ont déjà une équipe de support, postulez depuis un seul espace et gardez vos rôles et disponibilités synchronisés.",
     "loading": "Chargement de votre profil d’assistance…",
@@ -4535,7 +4606,17 @@
     "idleSignout": "Vous avez été déconnecté après 30 minutes sans activité. Connectez-vous de nouveau pour continuer.",
     "twoFactorInvalid": "Le code d'authentification n'a pas pu être vérifié",
     "twoFactorSubmit": "Vérifier et se connecter",
-    "twoFactorBack": "Retour à l'e-mail et au mot de passe"
+    "twoFactorBack": "Retour à l'e-mail et au mot de passe",
+    "agreementHeading": "Accord et signature",
+    "rememberPasswordOnly": "S’applique à la connexion par mot de passe. Les clés d’accès utilisent la session standard.",
+    "authenticatorCode": "Code d’authentification",
+    "backupCode": "Code de secours",
+    "authenticatorPlaceholder": "Code à 6 chiffres",
+    "backupCodePlaceholder": "Code de secours à 8 caractères",
+    "passkeyCancelled": "La connexion par clé d’accès a été annulée. Réessayez ou utilisez votre mot de passe.",
+    "tryLater": "Trop de tentatives ou de demandes. Réessayez plus tard.",
+    "accountLocked": "Ce compte est temporairement verrouillé. Réessayez plus tard.",
+    "accountUnavailable": "La connexion à ce compte est indisponible. Contactez l’assistance si nécessaire."
   },
   "forgotPassword": {
     "title": "Réinitialiser votre mot de passe",
@@ -4581,6 +4662,8 @@
     "goToSettings": "Aller aux paramètres"
   },
   "privacyDataDownload": {
+    "downloadFailed": "Le téléchargement n’a pas pu être terminé. Le lien a peut-être déjà été utilisé. Demandez une nouvelle exportation au support.",
+    "downloadStartedBody": "Votre navigateur a reçu la demande d’enregistrer le fichier de données personnelles. Conservez-le en lieu sûr.",
     "downloadingTitle": "Téléchargement de vos données…",
     "downloadingBody": "Votre export est en cours de téléchargement.",
     "downloadedTitle": "Téléchargement démarré",
@@ -4848,7 +4931,8 @@
     "signInRegister": "Se connecter / S’inscrire",
     "helpCenter": "Centre d’aide",
     "systemStatus": "État du système",
-    "contactSupport": "Contacter l’assistance"
+    "contactSupport": "Contacter l’assistance",
+    "vortexRoleUnavailable": "Indisponible"
   },
   "newsletter": {
     "title": "Restez informé des services et emplois locaux",
@@ -7056,7 +7140,7 @@
     },
     "summary": {
       "netThisMonth": "Net ce mois",
-      "inOut": "${{in}} entré · ${{out}} sorti",
+      "inOut": "{{in}} entré · {{out}} sorti",
       "unreadMessages_one": "{{count}} message non lu",
       "unreadMessages_other": "{{count}} messages non lus",
       "allCaughtUp": "Tout à jour",
@@ -7746,6 +7830,9 @@
     "openConversation": "Ouvrir la conversation"
   },
   "helperDashboard": {
+    "trialAccessNote": "Tous les nouveaux comptes bénéficient d’un accès Pro gratuit, y compris aux outils de vérification de compte.",
+    "accountRecordsNote": "Votre statut de prestataire, vos vérifications et vos relevés de règlement restent visibles dans l’application sans configuration préalable d’un compte de paiement.",
+    "backgroundCheckAccessNote": "Disponible pour tous les comptes, avec ou sans Pro.",
     "jobEarnings": {
       "title": "Gains des missions",
       "lifetime": "Gains totaux",
@@ -8127,6 +8214,18 @@
     "assignedMaintenanceScheduled": "Planifié"
   },
   "postJob": {
+    "checkedJobsStartNew": "J’ai vérifié Mes missions ; créer une nouvelle publication",
+    "budgetCurrency": "Devise du budget : {{currency}}",
+    "budgetCurrencyUnavailable": "Les missions à prix fixé ne sont pas encore disponibles dans cette devise. Acceptez les offres ou actualisez la devise de votre compte.",
+    "publishUncertain": "Nous n’avons pas pu confirmer la publication de votre mission. Réessayez la même soumission ou vérifiez Mes missions avant d’en créer une autre.",
+    "retrySamePost": "Réessayer la même publication",
+    "urgencyThisMonth": "Ce mois-ci",
+    "reviewBudgetCurrency": "Vérifiez et confirmez la devise du budget avant de publier.",
+    "confirmBudgetCurrency": "Confirmer la devise",
+    "reviewTiming": "Vérifiez le délai et sélectionnez une option prise en charge.",
+    "prefillFromBookingError": "Impossible de charger la mission d’origine.",
+    "otherDraftPreserved": "Votre brouillon existant a été conservé. Choisissez de le remplacer avant d’enregistrer cette mission.",
+    "replaceDraftConfirm": "Autoriser le remplacement du brouillon",
     "title": "Publier une mission",
     "subtitle": "Décrivez ce dont vous avez besoin et recevez des propositions de prestataires locaux",
     "jobTitle": "Titre de la mission",
@@ -8486,7 +8585,7 @@
     },
     "whatHappensNext": "Prochaine étape",
     "whatHappensNextBody": "Une fois l’annonce publiée, les prestataires correspondant au lieu, à la catégorie et aux exigences peuvent envoyer des offres. Comparez-les, posez des questions et engagez quelqu’un lorsque vous êtes prêt.",
-    "mediaSkipped": "{{dropped}} fichier(s) ignoré(s) : type non pris en charge ou limite par onglet dépassée.",
+    "mediaSkipped": "{{dropped}} fichier(s) ignoré(s) : type non pris en charge, plus de 10 Mo ou limite par onglet dépassée.",
     "reviewFixNeeded": "Corrigez ces informations avant de publier.",
     "draftSaved": "Brouillon enregistré.",
     "draftSaveFailed": "Impossible d'enregistrer le brouillon."
@@ -9458,7 +9557,7 @@
       "subjectOptional": "Objet (facultatif)",
       "warrantyClaimRequired": "Ce travail a un accord de travail signé. Déposez d'abord une réclamation de garantie sur l'accord, puis contactez le support si ce n'est pas résolu là.",
       "sentCase": "Dossier #{{number}} créé. Nous répondrons par e-mail et ici dans vos dossiers.",
-      "sentGuestCase": "Dossier #{{number}} créé. Nous avons envoyé le lien de votre dossier à {{email}}. Utilisez-le pour lire les réponses et continuer cette conversation.",
+      "sentGuestCase": "Dossier nº {{number}} créé. Vérifiez {{email}} pour trouver le lien vers votre dossier. Si le lien n’arrive pas, contactez l’assistance avec le numéro du dossier.",
       "viewCase": "Voir votre dossier",
       "sendAnotherCase": "Ouvrir un autre dossier",
       "safetyEmergency": "Si quelqu'un est en danger immédiat, appelez le 911 maintenant. Pour tout le reste, envoyez ce formulaire et l'équipe sécurité s'en chargera.",
@@ -9469,6 +9568,12 @@
       "casesError": "Nous n'avons pas pu charger vos dossiers.",
       "newCase": "Nouveau dossier",
       "viewAllCases": "Tout voir",
+      "statusUnknown": "Statut indisponible",
+      "statusPending": "En attente",
+      "statusWaitingAgent": "En attente d’un agent",
+      "statusEscalated": "Transmis au niveau supérieur",
+      "statusMerged": "Fusionné",
+      "recentLimit": "Les 50 dossiers les plus récents sont affichés. Les dossiers plus anciens peuvent ne pas être inclus.",
       "statusWaitingReply": "En attente de votre réponse",
       "statusReopened": "Rouvert",
       "searchLabel": "Rechercher de l'aide",
@@ -16591,10 +16696,38 @@
     "paymentConfirmFailed": "Impossible de confirmer le paiement"
   },
   "toolRentalsDir": {
+    "toolRating": "Note de l’outil {{rating}}",
+    "findAlternatives": "Trouver des alternatives",
+    "priceRangeMaxTag": "Jusqu’à {{max}}/jour",
+    "addFavorite": "Ajouter aux favoris",
+    "availabilityLoadError": "Impossible de vérifier la disponibilité. Réessayez avant de demander une réservation.",
+    "availableTodayBadge": "Disponible aujourd’hui",
+    "bookingRequested": "Demande de location envoyée. Consultez Mes réservations pour la réponse du propriétaire.",
+    "bookingUnavailable": "La demande de location n’a pas été acceptée. Vérifiez l’annonce et vos réservations.",
+    "bookingUncertain": "Nous n’avons pas pu confirmer l’envoi de la demande. Vérifiez Mes réservations avant de réessayer.",
+    "checkedBookings": "J’ai vérifié Mes réservations",
+    "completeFilters": "Complétez les filtres de dates, capacité, prix ou lieu de retrait pour rechercher.",
+    "currencyUnknown": "Devise non indiquée",
+    "detailUnavailable": "Cette annonce est indisponible ou n’a pas pu être chargée.",
+    "favoriteUnknown": "Statut du favori inconnu. Réessayez la vérification.",
+    "identityUnknown": "Impossible de vérifier l’identité. Une vérification peut être nécessaire au retrait.",
+    "listedBadge": "Proposé à la location",
+    "loadedTools": "{{count}} outils chargés",
+    "ownListing": "Vous êtes propriétaire de cette annonce.",
+    "priceUnavailable": "Le tarif ou la devise n’est pas confirmé. Demandez au propriétaire avant de réserver.",
+    "removeFavorite": "Retirer des favoris",
+    "rentalEstimate": "Coût de location estimé (dépôt séparé)",
+    "requestBooking": "Demander la réservation",
+    "reviewStars": "{{count}} étoiles",
+    "safetyLoadError": "Impossible de charger les documents de sécurité. Réessayez avant d’accepter.",
+    "signInBooking": "Connectez-vous pour demander une réservation",
+    "signInFavorite": "Connectez-vous pour enregistrer cet outil",
+    "signInReview": "Connectez-vous pour laisser un avis",
+    "toolDetails": "Détails de l’outil",
     "heroEyebrow": "Location d'Outils",
     "heroTitle": "Louez des Outils à Vos Voisins",
     "heroSubtitle": "Trouvez des outils abordables auprès de membres de confiance de votre communauté.",
-    "heroSearchPlaceholder": "Rechercher des outils, marques ou catégories...",
+    "heroSearchPlaceholder": "Rechercher un outil par nom ou choisir une catégorie…",
     "metaDescription": "Parcourez les outils disponibles à la location dans votre région. Trouvez des outils électriques, manuels, d'aménagement paysager et plus encore.",
     "browseByCategory": "Parcourir par catégorie",
     "filterByType": "Filtrer par type :",
@@ -16602,7 +16735,7 @@
     "filters": "Filtres",
     "showResults": "Voir les Résultats",
     "quickFilters": "Filtres Rapides",
-    "availableNow": "Disponible Maintenant",
+    "availableNow": "Disponible aujourd’hui",
     "deliveryAvailable": "Livraison Disponible",
     "location": "Emplacement",
     "city": "Ville",
@@ -16726,8 +16859,8 @@
     "sortByAria": "Trier les outils par",
     "sort": {
       "newest": "Plus Récents",
-      "price_asc": "Prix : Croissant",
-      "price_desc": "Prix : Décroissant",
+      "price_asc": "Prix croissant (par devise)",
+      "price_desc": "Prix décroissant (par devise)",
       "most_popular": "Plus Populaires",
       "highest_rated": "Mieux Notés",
       "distance": "Plus proches d'abord"
@@ -22500,7 +22633,9 @@
       "pickup": "Retrait",
       "yourListings": "Vos annonces",
       "noListings": "Vous n'avez pas encore publié d'outils.",
-      "listFirst": "Publiez votre premier outil"
+      "listFirst": "Publiez votre premier outil",
+      "partialHistory": "Certains dossiers ne sont pas encore chargés. Les nombres se limitent aux dossiers affichés ; les totaux complets ne sont pas disponibles.",
+      "currencyUnavailable": "Le total est indisponible car au moins une réservation n’a pas de prix ou de devise enregistrés."
     },
     "franchise": {
       "heroTitle": "Lancez votre candidature de franchise OxSteed",
@@ -28015,7 +28150,9 @@
     "successTitle": "Demande reçue",
     "successMessage": "Votre demande est enregistrée pour examen. Le marketing est désactivé dans ce navigateur. Contactez privacy@oxsteed.com pour le suivi.",
     "errorRequired": "Veuillez saisir votre adresse e-mail.",
-    "errorFailed": "Nous n’avons pas pu envoyer votre demande. Veuillez réessayer plus tard."
+    "errorFailed": "Nous n’avons pas pu envoyer votre demande. Veuillez réessayer plus tard.",
+    "localOptOutApplied": "Le marketing est désactivé dans ce navigateur.",
+    "accountOptOutApplied": "Le refus de vente ou de partage associé à votre compte a également été enregistré."
   },
   "cookiePolicyPage": {
     "title": "Politique de cookies",
@@ -28207,7 +28344,9 @@
         "Vérifiez messages ou mises à jour de l’équipe avant de commencer.",
         "Utilisez l’espace partagé pour rester aligné sur les horaires et prochaines étapes."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espaces de travail en attente",
+    "pendingWorkspacesHint": "Ces adhésions sont en attente. Consultez leur statut dans le Centre d’affaires ; elles ne donnent pas encore accès aux espaces de travail."
   },
   "jobMaterialsPanel": {
     "title": "Sources de fournitures",
@@ -37725,11 +37864,11 @@
     "detailAttention": "à surveiller",
     "detailHttp": "HTTP {{code}}",
     "headlineOperationalTitle": "Systèmes principaux opérationnels",
-    "headlineOperationalMessage": "Chaque contrôle public ci-dessous répond normalement. Seuls les contrôles listés sont affirmés.",
+    "headlineOperationalMessage": "Toutes les vérifications publiques ci-dessous répondent normalement. Seuls les signaux listés sont attestés.",
     "headlineDegradedTitle": "OxSteed est partiellement dégradé",
-    "headlineDegradedMessage": "Un ou plusieurs services répondent lentement ou signalent un état dégradé.",
+    "headlineDegradedMessage": "Une ou plusieurs vérifications publiques signalent un état dégradé.",
     "headlineOutageTitle": "OxSteed connaît une panne",
-    "headlineOutageMessage": "Un service critique est actuellement indisponible.",
+    "headlineOutageMessage": "Un service critique signale explicitement une panne.",
     "headlineUnknownTitle": "État inconnu",
     "headlineUnknownMessage": "Certains contrôles sont périmés, non configurés ou incomplets. L’inconnu n’est jamais affiché comme opérationnel.",
     "headlineCheckingTitle": "Vérification des systèmes OxSteed",
@@ -37737,10 +37876,10 @@
     "notCheckedYet": "Pas encore vérifié",
     "waitingFirstCheck": "En attente du premier contrôle.",
     "couldNotReach": "Service injoignable.",
-    "checkWebLabel": "Application web OxSteed",
-    "checkWebDesc": "Site public et structure de l’application",
+    "checkWebLabel": "Processus web",
+    "checkWebDesc": "Signal de disponibilité du processus serveur",
     "checkApiLabel": "API principale",
-    "checkApiDesc": "Authentification, comptes, marché et API restaurants",
+    "checkApiDesc": "Signal de santé de l’API principale, résumé",
     "checkDatabaseLabel": "Base de données et cache",
     "checkDatabaseDesc": "Signal de connexion à la base de données, résumé",
     "checkPaymentsLabel": "Paiements",
@@ -37753,7 +37892,11 @@
     "checkSearchDesc": "Données de recherche et configuration des cartes",
     "checkDiskLabel": "Capacité du disque",
     "checkDiskDesc": "Utilisation du disque du serveur, alerte à 70 pour cent et critique à 85 pour cent",
-    "poweredBy": "Propulsé par OxSteed Network"
+    "poweredBy": "Propulsé par OxSteed Network",
+    "localCheckNote": "Il s’agit de signaux publics en lecture seule depuis votre navigateur, et non de tests de bout en bout. Ils ne garantissent pas la réussite de chaque paiement, vérification ou commande.",
+    "independentPage": "Page d’état indépendante",
+    "refreshing": "Actualisation des vérifications…",
+    "staleCheck": "Cette vérification est obsolète."
   },
   "directAdminPortal": {
     "dashboardTitle": "Tableau Direct",
@@ -38320,6 +38463,9 @@
       "useOtherCategory": "Utiliser « Autre / décrire » sans service du catalogue"
     },
     "thanks": {
+      "bookedTitle": "Réservation confirmée",
+      "bookedSubtitle": "Votre visite Direct est planifiée. Consultez les détails et les prochaines étapes ci-dessous.",
+      "bookingUnconfirmed": "La réservation n’a pas pu être confirmée ici. Consultez votre historique Direct avant de réserver à nouveau.",
       "title": "Demande reçue",
       "subtitle": "Merci. Votre demande de devis Direct est en file d’attente.",
       "body": "Nous avons bien reçu votre demande et nous la reverrons bientôt.",
@@ -38440,6 +38586,8 @@
       "cancelled": "Annulé"
     },
     "paymentStatus": {
+      "proofSubmitted": "Justificatif envoyé",
+      "confirmed": "Confirmé",
       "unpaid": "Non payé",
       "pending": "En attente",
       "submitted": "Soumis",

@@ -1,0 +1,20 @@
+/* Account-page opt-in classes. Never target site/auth nav, footer or other
+ * unrelated view roots. The existing global semantic action pair is used. */
+.ox-account-container { width:100%; max-width:80rem; margin-inline:auto; padding-inline:clamp(1rem,3vw,2rem); min-width:0; }
+.ox-account-heading { color:var(--color-text); font-size:clamp(1.625rem,2.6vw,2.25rem); line-height:1.15; letter-spacing:-.025em; font-weight:750; overflow-wrap:anywhere; margin-block:0 .5rem; }
+.ox-account-lead { color:var(--color-text-muted); font-size:1rem; line-height:1.6; max-width:66ch; margin-block:0 1rem; }
+.ox-account-section-title { color:var(--color-text); font-size:clamp(1.125rem,1.6vw,1.375rem); line-height:1.35; font-weight:700; overflow-wrap:anywhere; }
+.ox-account-panel { color:var(--color-text); background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-xl); padding:clamp(1rem,2.5vw,1.5rem); min-width:0; }
+.ox-account-control { min-height:44px; min-width:0; max-width:100%; border:1px solid var(--color-border-strong); border-radius:var(--radius-md); background:var(--color-surface); color:var(--color-text); font-size:1rem; padding:.625rem .75rem; }
+.ox-account-action { display:inline-flex; align-items:center; justify-content:center; gap:.5rem; min-height:44px; min-width:44px; padding:.625rem 1rem; border:1px solid transparent; border-radius:var(--radius-md); font-weight:650; font-size:.875rem; line-height:1.35; text-align:center; overflow-wrap:anywhere; }
+.ox-account-action--primary { background:var(--color-action); color:var(--color-on-action); }
+.ox-account-action--primary:not(:disabled):hover { background:var(--color-action-hover); }
+.ox-account-action--secondary { background:var(--color-surface); color:var(--color-text); border-color:var(--color-border-strong); }
+.ox-account-action--secondary:not(:disabled):hover { background:var(--color-surface-2); }
+.ox-account-action--tertiary { background:transparent; color:var(--color-primary); }
+.ox-account-action--tertiary:not(:disabled):hover { background:var(--color-primary-bg); }
+.ox-account-action:disabled { opacity:.65; cursor:not-allowed; }
+.ox-account-action:focus-visible,.ox-account-control:focus-visible { outline:2px solid var(--color-primary); outline-offset:3px; }
+.ox-account-state { border:1px dashed var(--color-border-strong); border-radius:var(--radius-xl); background:var(--color-surface); color:var(--color-text-muted); padding:clamp(1rem,4vw,2rem); overflow-wrap:anywhere; }
+.ox-account-actions { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; min-width:0; }
+@media(max-width:640px) { .ox-account-heading { font-size:clamp(1.625rem,6vw,2rem); } }

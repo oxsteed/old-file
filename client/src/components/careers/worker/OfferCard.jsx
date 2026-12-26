@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { decideCareerOffer } from '../../../api/careers';
 import { formatCountdown, formatDate, formatOfferPay, formatWhen } from '../../../features/careers/careersModel';
@@ -8,7 +8,11 @@ export default function OfferCard({ offer, timezone, onDecided }) {
   const { t, i18n } = useTranslation();
   const [error, setError] = useState(null);
   const [pending, setPending] = useState(null);
+  const lock = useRef(false), [deciding,setDeciding] = useState(false);
+  const actionable = offer.status === 'pending' && (!offer.expires_at || new Date(offer.expires_at) > new Date());
   const decide = async (decision) => {
+    if (lock.current || !actionable) return;
+    lock.current=true;setDeciding(true);
     setError(null);
     try {
       const r = await decideCareerOffer(offer.id, decision);
@@ -16,7 +20,7 @@ export default function OfferCard({ offer, timezone, onDecided }) {
       onDecided?.(r);
     } catch (err) {
       setError(err);
-    }
+    } finally { lock.current=false;setDeciding(false); }
   };
   return (
     <div className="ox-careers-app">
@@ -33,10 +37,10 @@ export default function OfferCard({ offer, timezone, onDecided }) {
       {offer.status === 'pending' && offer.expires_at ? <p className="ox-careers-subtle">{t('careers.offer.expires', { when: formatWhen(offer.expires_at, timezone, i18n.language) })}{formatCountdown(offer.expires_at, i18n.language) ? ` (${formatCountdown(offer.expires_at, i18n.language)})` : ''}</p> : null}
       {pending?.length ? <Notice>{t('careers.offer.pendingConditions', { list: pending.map((c) => t(`careers.offer.condition.${c}`)).join(', ') })}</Notice> : null}
       <ErrorNotice error={error} />
-      {offer.status === 'pending' ? (
+      {actionable ? (
         <div className="ox-careers-actions">
-          <ActionButton primary onClick={() => decide('accept')}>{t('careers.offer.accept')}</ActionButton>
-          <ActionButton danger confirm={t('careers.offer.declineConfirm')} onClick={() => decide('decline')}>{t('careers.offer.decline')}</ActionButton>
+          <ActionButton primary disabled={deciding} onClick={() => decide('accept')}>{t('careers.offer.accept')}</ActionButton>
+          <ActionButton danger disabled={deciding} confirm={t('careers.offer.declineConfirm')} onClick={() => decide('decline')}>{t('careers.offer.decline')}</ActionButton>
         </div>
       ) : null}
     </div>

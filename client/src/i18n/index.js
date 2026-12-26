@@ -469,8 +469,8 @@ export function initializeEnglishFallback() {
 export function ensureLegalContentLoaded(code) {
   const normalizedCode = normalizeInitialLanguage(code);
   return i18nReady.then(() => {
-    if (i18n.exists('termsContent', { lng: normalizedCode })
-      && i18n.exists('privacyContent', { lng: normalizedCode })) return;
+    if (i18n.getResource(normalizedCode, 'translation', 'termsContent')
+      && i18n.getResource(normalizedCode, 'translation', 'privacyContent')) return;
     return loadLegalLanguageResources(normalizedCode).then((legalResources) => {
       Object.entries(legalResources).forEach(([key, value]) => {
         i18n.addResource(normalizedCode, 'translation', key, value);

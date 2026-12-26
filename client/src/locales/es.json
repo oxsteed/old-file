@@ -1,4 +1,37 @@
 {
+  "supportInfo": {
+    "safetyGuidance": "Guía de seguridad",
+    "expandGuidance": "Abre cada sección para conocer pasos prácticos y qué hacer si algo sale mal.",
+    "trustSummary": "Conoce cómo funcionan la verificación, las reseñas y otras funciones de confianza.",
+    "searchQuestions": "Buscar preguntas",
+    "searchPlaceholder": "Busca por pregunta o tema",
+    "clearSearch": "Borrar búsqueda",
+    "stillNeedHelp": "¿Todavía necesitas ayuda?",
+    "helpSummary": "Contacta con soporte con tu pregunta o el número de pedido o trabajo, si lo tienes.",
+    "browseQuestions": "Explorar preguntas",
+    "questionTopics": "Temas de preguntas",
+    "allTopics": "Todos los temas",
+    "questionCount": "Preguntas mostradas: {{count}}",
+    "noQuestions": "Ninguna pregunta coincide con tu búsqueda y tema. Prueba otra búsqueda.",
+    "clearFilters": "Borrar filtros",
+    "identityOverview": "Resumen de identidad",
+    "noIdentity": "Todavía no hay una identidad registrada en OxSteed Verify.",
+    "working": "Procesando…",
+    "enrollmentUnavailable": "El registro no está disponible en este momento.",
+    "credentialUnavailable": "La emisión de credenciales no está disponible en este momento.",
+    "priceUnknown": "Precio no disponible",
+    "statusUnknown": "Estado desconocido",
+    "credentialRevoked": "Revocada",
+    "noPrintJobs": "No hay tarjetas en espera para tus estaciones.",
+    "assistedSessionId": "ID de sesión asistida",
+    "stationPrintedCard": "Tarjeta para cliente de la estación",
+    "credentialInvalid": "No se pudo validar esta credencial.",
+    "verifySections": "Secciones de verificación",
+    "emergencyFirst": "Si no te sientes seguro, contacta primero con los servicios de emergencia locales y después avísanos.",
+    "paidPrintPrice": "Reemisión de pago: {{amount}}, que se paga en persona en una estación. Introduce el ID de la estación para pedirla.",
+    "stationLookupSubject": "ID OxSteed del cliente",
+    "tier3ReviewPending": "Revisión de nivel 3 solicitada. Tu nivel solo cambia tras la aprobación."
+  },
   "restaurantDiscountCurrency": {
     "amount": "Importe ({{currency}})",
     "minimumMinor": "Subtotal mínimo (unidades monetarias menores enteras, {{currency}})",
@@ -107,7 +140,7 @@
   "pricingPage": {
     "title": "Precios",
     "heading": "Precios simples. Sin cargos ocultos.",
-    "subtitle": "Unirse es gratis. Cada tarifa de OxSteed proviene del mismo registro que calcula el pago, y la tarifa exacta se muestra antes de confirmar.",
+    "subtitle": "Únete gratis. Consulta las tarifas publicadas, estima el desglose del pago y revisa el total exacto antes de confirmar.",
     "loading": "Cargando precios.",
     "loadError": "No se pudieron cargar los precios. Inténtelo de nuevo.",
     "free": "Gratis",
@@ -138,7 +171,7 @@
     "payoutTiming": "El pago se libera cuando el trabajo o el pedido termina.",
     "quoteUnavailable": "La cotización no se pudo cargar. Inténtalo de nuevo.",
     "quoteLoading": "Calculando la división…",
-    "quoteInvalidAmount": "Ingresa un monto mayor que cero para ver la división.",
+    "quoteInvalidAmount": "Ingresa un monto positivo dentro de la precisión y el máximo indicados.",
     "countryUS": "Estados Unidos",
     "countryHT": "Haití",
     "quoteRate": "Tarifa",
@@ -181,12 +214,12 @@
       "verify_first_required": "Primera verificación requerida"
     },
     "channelNotes": {
-      "job": "En trabajos protegidos pagados por OxSteed, con un mínimo pequeño y un tope para que la tarifa nunca se coma un trabajo pequeño. La tarifa exacta se muestra antes de confirmar.",
-      "food": "Hoy no hay comisión de OxSteed en pedidos de restaurantes. Las tarifas de tarjeta aún aplican.",
-      "retail": "Los vendedores conservan el total del producto hoy. Toda comisión futura aparece aquí primero.",
-      "qr": "Los pagos QR no tienen comisión de OxSteed en el lanzamiento. Las tarifas de tarjeta aún aplican.",
-      "invoice": "Hoy no hay comisión de OxSteed en facturas comerciales pagadas con tarjeta.",
-      "delivery": "Se suma al precio de entrega, que se cotiza por distancia y paquete antes de confirmar.",
+      "job": "Tarifas de plataforma en trabajos protegidos pagados a través de OxSteed. Revisa la tarifa antes de confirmar.",
+      "food": "Comisión de plataforma en pedidos de restaurantes. Los gastos de procesamiento de tarjeta son independientes.",
+      "retail": "Comisión de plataforma en pedidos minoristas.",
+      "qr": "Comisión de plataforma en pagos QR. Los gastos de procesamiento de tarjeta son independientes.",
+      "invoice": "Comisión de plataforma en facturas comerciales pagadas con tarjeta.",
+      "delivery": "Tarifa de plataforma en entregas. El precio de la entrega depende de la distancia y del paquete y se cotiza antes de confirmar.",
       "consulting": "Recorte predeterminado de OxSteed en consultoría completada. Cada consultor puede fijar uno mayor y el exacto se muestra antes de empezar.",
       "logistics": "Margen predeterminado de OxSteed en pedidos de logística. El margen exacto y el costo total se muestran antes de confirmar.",
       "consulting_starter": "Comisión sobre consultoría completada en el plan Starter.",
@@ -197,9 +230,9 @@
       "templates": "Todas las plantillas de perfil comercial son gratis. Sin compra, sin prueba, sin muro de pago.",
       "pro_subscription": "Pro es solo por invitación hasta su graduación. Sin precio público hasta entonces.",
       "station_cashout": "Las estaciones publican un margen dentro de esta banda. El margen exacto y el efectivo se muestran antes de confirmar.",
-      "verify_optional": "Insignia de identidad opcional. El precio es en dólares estadounidenses.",
-      "verify_optional_credit": "Pagar con Crédito OxSteed cuesta menos que pagar con tarjeta.",
-      "verify_first_required": "Cuando la verificación es requerida por primera vez, OxSteed paga."
+      "verify_optional": "Distintivo de identidad opcional. Consulta la moneda publicada.",
+      "verify_optional_credit": "Precio publicado de verificación opcional con OxSteed Credit.",
+      "verify_first_required": "Precio publicado de la primera verificación obligatoria."
     },
     "admin": {
       "title": "Registro de precios",
@@ -225,7 +258,28 @@
       "draftCreated": "Borrador creado. Un segundo superadministrador debe aprobarlo.",
       "approved": "Borrador aprobado y activo.",
       "rollbackDrafted": "Reversión en borrador. Un segundo superadministrador debe aprobarla."
-    }
+    },
+    "publishedHeading": "Tarifas publicadas de la plataforma",
+    "publishedNote": "Elige un país y una moneda para ver las condiciones publicadas en el registro. La calculadora estima el desglose según el método de pago seleccionado.",
+    "audience": "Precios por tipo de usuario",
+    "noPublishedRates": "No hay un precio público para este tipo de usuario y esta selección.",
+    "ceilingLabel": "Margen máximo",
+    "defaultLabel": "Tarifa predeterminada",
+    "minimumLabel": "Tarifa mínima",
+    "maximumLabel": "Tarifa máxima",
+    "capLabel": "Límite porcentual",
+    "pricedCurrencyOnly": "Este precio fijo se publica solo en {{currency}}.",
+    "scopedJobNote": "Las tarifas de trabajo pueden depender del país y del método de pago. Usa la calculadora para la selección actual.",
+    "estimateForChannel": "Estimar tarifa",
+    "calculatorNote": "Elige un servicio y un método de pago. Es una estimación, no un pago ni una cotización final.",
+    "precisionHint": "Usa hasta {{digits}} decimales, sin separadores de miles. Máximo de la calculadora: {{max}}.",
+    "estimateScope": "Estimación para {{country}} · {{currency}}.",
+    "estimateHeading": "Desglose estimado",
+    "feePayer": "Quién paga la tarifa",
+    "cashReceived": "Efectivo recibido (con margen máximo)",
+    "creditSubmitted": "Crédito entregado",
+    "bandEstimateNote": "El retiro de efectivo usa aquí el margen máximo publicado. La estación cotiza su margen real antes de confirmar.",
+    "taxNote": "Los impuestos no están incluidos en esta estimación."
   },
   "foodTrucks": {
     "kicker": "Comida sobre ruedas",
@@ -3275,7 +3329,7 @@
     "resumeCode": "Código de 6 dígitos",
     "resumeFailed": "Ese correo y código no coinciden. Revísalos e inténtalo de nuevo.",
     "resumeHelp": "¿Empezaste en otro dispositivo? Ingresa el correo y el código de 6 dígitos de ese registro para continuar donde quedaste.",
-    "resumeRestored": "Tus datos de registro se restauraron. Ingresa tu contraseña para continuar.",
+    "resumeRestored": "Se restauraron tus datos de registro. Introduce el mismo código de verificación de correo para terminar.",
     "resumeSubmit": "Continuar registro",
     "resumeTitle": "Continúa un registro que empezaste",
     "title": "Crea tu cuenta",
@@ -3368,7 +3422,10 @@
       "claimConflict": "Otro socio ya tiene tu atribución activa, así que nada cambió.",
       "claimSelf": "No puedes atribuir tus compras a tu propio enlace de socio.",
       "claimFailed": "No pudimos confirmar a este socio. Nada cambió."
-    }
+    },
+    "inviteLoadFailed": "No se pudo comprobar tu invitación. Inténtalo de nuevo.",
+    "inviteActionFailed": "No se pudo confirmar la acción de invitación. Vuelve a comprobar la invitación pendiente.",
+    "referralPreviewFailed": "No se pudo cargar la información de referencia. Puedes reintentar o continuar sin ella."
   },
   "statementCenter": {
     "delegatedReadPermission": "Solo lectura de estados de cuenta emitidos",
@@ -3892,6 +3949,20 @@
     "title": "Aprobaciones de modo"
   },
   "supportAgentPortal": {
+    "recordLabels": {
+      "active": "Activo",
+      "inactive": "Inactivo",
+      "paused": "Pausado",
+      "training": "En formación",
+      "pending": "Pendiente",
+      "hired": "Contratado",
+      "approved": "Aprobado",
+      "rejected": "Rechazado",
+      "agent": "Agente",
+      "supervisor": "Supervisor",
+      "manager": "Gerente",
+      "admin": "Administrador"
+    },
     "title": "Espacio de soporte",
     "subtitle": "Encuentra negocios de OxSteed que ya operan soporte, postúlate desde un solo espacio y mantén sincronizadas tus funciones y disponibilidad.",
     "loading": "Cargando tu perfil de soporte…",
@@ -4535,7 +4606,17 @@
     "idleSignout": "Se cerró tu sesión después de 30 minutos sin actividad. Inicia sesión de nuevo para continuar.",
     "twoFactorInvalid": "No se pudo verificar el código de autenticación",
     "twoFactorSubmit": "Verificar e iniciar sesión",
-    "twoFactorBack": "Volver al correo y la contraseña"
+    "twoFactorBack": "Volver al correo y la contraseña",
+    "agreementHeading": "Acuerdo y firma",
+    "rememberPasswordOnly": "Se aplica al inicio de sesión con contraseña. Las llaves de acceso usan la sesión estándar.",
+    "authenticatorCode": "Código de autenticación",
+    "backupCode": "Código de respaldo",
+    "authenticatorPlaceholder": "Código de 6 dígitos",
+    "backupCodePlaceholder": "Código de respaldo de 8 caracteres",
+    "passkeyCancelled": "Se canceló el inicio de sesión con llave de acceso. Puedes volver a intentarlo o usar tu contraseña.",
+    "tryLater": "Demasiados intentos o solicitudes. Inténtalo más tarde.",
+    "accountLocked": "Esta cuenta está bloqueada temporalmente. Inténtalo más tarde.",
+    "accountUnavailable": "No se puede iniciar sesión en esta cuenta. Contacta con soporte si necesitas ayuda."
   },
   "forgotPassword": {
     "title": "Restablecer tu contraseña",
@@ -4581,6 +4662,8 @@
     "goToSettings": "Ir a Configuración"
   },
   "privacyDataDownload": {
+    "downloadFailed": "No se pudo completar la descarga. Es posible que el enlace ya se haya utilizado. Solicita a soporte una nueva exportación.",
+    "downloadStartedBody": "Se solicitó a tu navegador que guardara el archivo de datos de privacidad. Guárdalo en un lugar seguro.",
     "downloadingTitle": "Descargando tus datos…",
     "downloadingBody": "Tu exportación se está descargando ahora.",
     "downloadedTitle": "Descarga iniciada",
@@ -4848,7 +4931,8 @@
     "signInRegister": "Iniciar sesión / Registrarse",
     "helpCenter": "Centro de ayuda",
     "systemStatus": "Estado del sistema",
-    "contactSupport": "Contactar con soporte"
+    "contactSupport": "Contactar con soporte",
+    "vortexRoleUnavailable": "No disponible"
   },
   "newsletter": {
     "title": "Mantente al tanto de los servicios y empleos locales",
@@ -7056,7 +7140,7 @@
     },
     "summary": {
       "netThisMonth": "Neto este mes",
-      "inOut": "${{in}} entrada · ${{out}} salida",
+      "inOut": "{{in}} entrada · {{out}} salida",
       "unreadMessages_one": "{{count}} mensaje no leído",
       "unreadMessages_other": "{{count}} mensajes no leídos",
       "allCaughtUp": "Todo al día",
@@ -7746,6 +7830,9 @@
     "openConversation": "Abrir conversación"
   },
   "helperDashboard": {
+    "trialAccessNote": "Todas las cuentas nuevas comienzan con acceso Pro gratuito, incluidas las herramientas de verificación de cuenta.",
+    "accountRecordsNote": "El estado de tu cuenta de ayudante, la verificación y los registros de liquidación siguen visibles en la aplicación sin necesidad de configurar una cuenta de pago.",
+    "backgroundCheckAccessNote": "Disponible en todas las cuentas, con o sin Pro.",
     "jobEarnings": {
       "title": "Ganancias de trabajos",
       "lifetime": "Ganancias totales",
@@ -8127,6 +8214,18 @@
     "assignedMaintenanceScheduled": "Programado"
   },
   "postJob": {
+    "checkedJobsStartNew": "Revisé Mis trabajos; iniciar otra publicación",
+    "budgetCurrency": "Moneda del presupuesto: {{currency}}",
+    "budgetCurrencyUnavailable": "Los trabajos con precio aún no están disponibles en esta moneda. Elige recibir ofertas o actualiza la moneda de tu cuenta.",
+    "publishUncertain": "No pudimos confirmar si se publicó tu trabajo. Reintenta el mismo envío o revisa Mis trabajos antes de iniciar otro.",
+    "retrySamePost": "Reintentar la misma publicación",
+    "urgencyThisMonth": "Este mes",
+    "reviewBudgetCurrency": "Revisa y confirma la moneda del presupuesto antes de publicar.",
+    "confirmBudgetCurrency": "Confirmar moneda",
+    "reviewTiming": "Revisa el plazo y selecciona una opción compatible.",
+    "prefillFromBookingError": "No se pudo cargar el trabajo original.",
+    "otherDraftPreserved": "Se conservó tu borrador existente. Decide si quieres reemplazarlo antes de guardar este trabajo.",
+    "replaceDraftConfirm": "Permitir reemplazar el borrador existente",
     "title": "Publicar un trabajo",
     "subtitle": "Describe lo que necesitas y recibe ofertas de ayudantes locales",
     "jobTitle": "Título del trabajo",
@@ -8486,7 +8585,7 @@
     },
     "whatHappensNext": "Qué sucede después",
     "whatHappensNextBody": "Cuando el trabajo esté activo, los ayudantes que coincidan con la ubicación, categoría y requisitos podrán enviar ofertas. Puedes comparar propuestas, hacer preguntas y contratar cuando estés listo.",
-    "mediaSkipped": "Se omitieron {{dropped}} archivos: tipo no admitido o límite por pestaña superado.",
+    "mediaSkipped": "Se omitieron {{dropped}} archivos: tipo no admitido, más de 10 MB o límite por pestaña superado.",
     "reviewFixNeeded": "Corrige estos datos antes de publicar.",
     "draftSaved": "Borrador guardado.",
     "draftSaveFailed": "No se pudo guardar el borrador."
@@ -9458,7 +9557,7 @@
       "subjectOptional": "Asunto (opcional)",
       "warrantyClaimRequired": "Este trabajo tiene un acuerdo de trabajo firmado. Presenta primero un reclamo de garantía sobre el acuerdo y luego contacta a soporte si no se resuelve allí.",
       "sentCase": "Caso #{{number}} creado. Responderemos por correo y aquí en tus casos.",
-      "sentGuestCase": "Caso #{{number}} creado. Enviamos el enlace de tu caso a {{email}}. Úsalo para leer las respuestas y continuar esta conversación.",
+      "sentGuestCase": "Caso #{{number}} creado. Revisa {{email}} para encontrar el enlace a tu caso. Si no llega, contacta con soporte e indica el número del caso.",
       "viewCase": "Ver tu caso",
       "sendAnotherCase": "Iniciar otro caso",
       "safetyEmergency": "Si alguien está en peligro inmediato, llama al 911 ahora. Para cualquier otra cosa, envía este formulario y el equipo de seguridad lo atenderá.",
@@ -9469,6 +9568,12 @@
       "casesError": "No pudimos cargar tus casos.",
       "newCase": "Nuevo caso",
       "viewAllCases": "Ver todos",
+      "statusUnknown": "Estado no disponible",
+      "statusPending": "Pendiente",
+      "statusWaitingAgent": "En espera de un agente",
+      "statusEscalated": "Escalado",
+      "statusMerged": "Combinado",
+      "recentLimit": "Se muestran los 50 casos más recientes. Es posible que no se incluyan casos anteriores.",
       "statusWaitingReply": "Esperando tu respuesta",
       "statusReopened": "Reabierto",
       "searchLabel": "Buscar ayuda",
@@ -16591,10 +16696,38 @@
     "paymentConfirmFailed": "No se pudo confirmar el pago"
   },
   "toolRentalsDir": {
+    "toolRating": "Valoración de herramienta {{rating}}",
+    "findAlternatives": "Buscar alternativas",
+    "priceRangeMaxTag": "Hasta {{max}}/día",
+    "addFavorite": "Añadir a favoritos",
+    "availabilityLoadError": "No se pudo comprobar la disponibilidad. Reintenta antes de solicitar una reserva.",
+    "availableTodayBadge": "Disponible hoy",
+    "bookingRequested": "Solicitud de alquiler enviada. Consulta Mis reservas para ver la respuesta del propietario.",
+    "bookingUnavailable": "No se pudo aceptar la solicitud. Consulta el anuncio y tus reservas.",
+    "bookingUncertain": "No pudimos confirmar si se envió la solicitud. Revisa Mis reservas antes de reintentar.",
+    "checkedBookings": "Revisé Mis reservas",
+    "completeFilters": "Completa los filtros de fechas, capacidad, precio o ubicación de recogida para buscar.",
+    "currencyUnknown": "Moneda no indicada",
+    "detailUnavailable": "Este anuncio no está disponible o no se pudo cargar.",
+    "favoriteUnknown": "Estado de favorito desconocido. Vuelve a consultarlo.",
+    "identityUnknown": "No se pudo comprobar la identidad. Es posible que debas verificarla al recoger.",
+    "listedBadge": "Anunciado para alquilar",
+    "loadedTools": "{{count}} herramientas cargadas",
+    "ownListing": "Eres el propietario de este anuncio.",
+    "priceUnavailable": "La tarifa o moneda no está confirmada. Consulta al propietario antes de reservar.",
+    "removeFavorite": "Quitar de favoritos",
+    "rentalEstimate": "Cargo de alquiler estimado (depósito aparte)",
+    "requestBooking": "Solicitar reserva",
+    "reviewStars": "{{count}} estrellas",
+    "safetyLoadError": "No se pudieron cargar los documentos de seguridad. Reintenta antes de aceptar.",
+    "signInBooking": "Inicia sesión para solicitar una reserva",
+    "signInFavorite": "Inicia sesión para guardar esta herramienta",
+    "signInReview": "Inicia sesión para opinar",
+    "toolDetails": "Detalles de la herramienta",
     "heroEyebrow": "Alquiler de Herramientas",
     "heroTitle": "Alquila Herramientas de Tus Vecinos",
     "heroSubtitle": "Encuentra herramientas a precios accesibles de miembros de confianza de tu comunidad.",
-    "heroSearchPlaceholder": "Buscar herramientas, marcas o categorías...",
+    "heroSearchPlaceholder": "Busca por nombre o selecciona una categoría…",
     "metaDescription": "Explora herramientas disponibles para alquilar en tu área. Encuentra herramientas eléctricas, manuales, de jardinería y más de dueños locales.",
     "browseByCategory": "Explorar por categoría",
     "filterByType": "Filtrar por tipo:",
@@ -16602,7 +16735,7 @@
     "filters": "Filtros",
     "showResults": "Ver Resultados",
     "quickFilters": "Filtros Rápidos",
-    "availableNow": "Disponible Ahora",
+    "availableNow": "Disponible hoy",
     "deliveryAvailable": "Entrega Disponible",
     "location": "Ubicación",
     "city": "Ciudad",
@@ -16726,8 +16859,8 @@
     "sortByAria": "Ordenar herramientas por",
     "sort": {
       "newest": "Más Recientes",
-      "price_asc": "Precio: Menor a Mayor",
-      "price_desc": "Precio: Mayor a Menor",
+      "price_asc": "Precio: de menor a mayor (por moneda)",
+      "price_desc": "Precio: de mayor a menor (por moneda)",
       "most_popular": "Más Popular",
       "highest_rated": "Mejor Valorado",
       "distance": "Más cercanos primero"
@@ -22500,7 +22633,9 @@
       "pickup": "Recolección",
       "yourListings": "Tus anuncios",
       "noListings": "Todavía no has publicado herramientas.",
-      "listFirst": "Publica tu primera herramienta"
+      "listFirst": "Publica tu primera herramienta",
+      "partialHistory": "Todavía faltan registros por cargar. Los recuentos se limitan a los registros mostrados; los totales completos no están disponibles.",
+      "currencyUnavailable": "No se puede mostrar un total porque al menos una reserva no tiene precio o moneda registrados."
     },
     "franchise": {
       "heroTitle": "Inicia tu solicitud de franquicia OxSteed",
@@ -28015,7 +28150,9 @@
     "successTitle": "Solicitud recibida",
     "successMessage": "Su solicitud se registró para revisión. El marketing está desactivado en este navegador. Contacte privacy@oxsteed.com para seguimiento.",
     "errorRequired": "Ingresa tu correo electrónico.",
-    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde."
+    "errorFailed": "No pudimos enviar tu solicitud. Inténtalo de nuevo más tarde.",
+    "localOptOutApplied": "El marketing está desactivado en este navegador.",
+    "accountOptOutApplied": "También se registró la exclusión de venta o intercambio de datos de tu cuenta."
   },
   "cookiePolicyPage": {
     "title": "Política de cookies",
@@ -28207,7 +28344,9 @@
         "Revisa mensajes o actualizaciones del equipo antes de comenzar.",
         "Usa el espacio compartido para mantenerte alineado en horarios y próximos pasos."
       ]
-    }
+    },
+    "pendingWorkspaces": "Espacios de trabajo pendientes",
+    "pendingWorkspacesHint": "Estas membresías están pendientes. Abre el Centro de negocios para consultar su estado; aún no conceden acceso al espacio de trabajo."
   },
   "jobMaterialsPanel": {
     "title": "Materiales",
@@ -37725,11 +37864,11 @@
     "detailAttention": "necesita atención",
     "detailHttp": "HTTP {{code}}",
     "headlineOperationalTitle": "Sistemas principales operativos",
-    "headlineOperationalMessage": "Todas las comprobaciones públicas siguientes responden con normalidad. Solo se afirma lo comprobado.",
+    "headlineOperationalMessage": "Todas las comprobaciones públicas responden normalmente. Solo se afirman las señales indicadas.",
     "headlineDegradedTitle": "OxSteed está parcialmente degradado",
-    "headlineDegradedMessage": "Uno o más servicios responden lentamente o reportan un estado degradado.",
+    "headlineDegradedMessage": "Una o más comprobaciones públicas informan de un estado degradado.",
     "headlineOutageTitle": "OxSteed tiene una interrupción",
-    "headlineOutageMessage": "Un servicio crítico no está disponible ahora.",
+    "headlineOutageMessage": "Un servicio crítico informa explícitamente de una interrupción.",
     "headlineUnknownTitle": "Estado desconocido",
     "headlineUnknownMessage": "Algunas comprobaciones están desactualizadas, sin configurar o no pudieron completarse. Lo desconocido nunca se muestra como operativo.",
     "headlineCheckingTitle": "Comprobando los sistemas de OxSteed",
@@ -37737,10 +37876,10 @@
     "notCheckedYet": "Aún no comprobado",
     "waitingFirstCheck": "Esperando la primera comprobación.",
     "couldNotReach": "No se pudo contactar el servicio.",
-    "checkWebLabel": "Aplicación web de OxSteed",
-    "checkWebDesc": "Sitio web público y estructura de la aplicación",
+    "checkWebLabel": "Proceso web",
+    "checkWebDesc": "Señal de actividad del servidor de aplicaciones",
     "checkApiLabel": "API principal",
-    "checkApiDesc": "Autenticación, cuentas, mercado y API de restaurantes",
+    "checkApiDesc": "Señal resumida de estado de la API principal",
     "checkDatabaseLabel": "Base de datos y caché",
     "checkDatabaseDesc": "Señal de conexión a la base de datos, resumida",
     "checkPaymentsLabel": "Pagos",
@@ -37753,7 +37892,11 @@
     "checkSearchDesc": "Datos de búsqueda y configuración de mapas",
     "checkDiskLabel": "Capacidad del disco",
     "checkDiskDesc": "Uso del disco del servidor, aviso al 70 por ciento y crítico al 85 por ciento",
-    "poweredBy": "Impulsado por OxSteed Network"
+    "poweredBy": "Impulsado por OxSteed Network",
+    "localCheckNote": "Estas son señales públicas de solo lectura desde tu navegador, no pruebas de extremo a extremo. No garantizan que cada pago, verificación o pedido se complete.",
+    "independentPage": "Página de estado independiente",
+    "refreshing": "Actualizando comprobaciones…",
+    "staleCheck": "Esta comprobación está desactualizada."
   },
   "directAdminPortal": {
     "dashboardTitle": "Panel Direct",
@@ -38320,6 +38463,9 @@
       "useOtherCategory": "Usar “Otro / describir” sin un servicio del catálogo"
     },
     "thanks": {
+      "bookedTitle": "Reserva confirmada",
+      "bookedSubtitle": "Tu visita de Direct está programada. Consulta los detalles y los próximos pasos.",
+      "bookingUnconfirmed": "No se pudo confirmar la reserva aquí. Consulta tu historial de Direct antes de reservar otra vez.",
       "title": "Solicitud recibida",
       "subtitle": "Gracias. Su solicitud de cotización Direct está en la cola.",
       "body": "Hemos recibido su solicitud y la revisaremos pronto.",
@@ -38440,6 +38586,8 @@
       "cancelled": "Cancelado"
     },
     "paymentStatus": {
+      "proofSubmitted": "Comprobante enviado",
+      "confirmed": "Confirmado",
       "unpaid": "No pagado",
       "pending": "Pendiente",
       "submitted": "Enviado",

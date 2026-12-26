@@ -29,7 +29,7 @@
   gap: 1rem;
 }
 
-.cookie-consent-settings__header h3 {
+.cookie-consent-settings__header h2 {
   margin: 0;
   color: var(--color-primary);
 }
@@ -134,3 +134,30 @@
 .cookie-consent-settings__actions { flex-wrap: wrap; }
 .cookie-consent-settings :focus-visible, .cookie-consent-banner :focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 .cookie-consent-settings, .cookie-consent-banner { overflow-wrap: anywhere; }
+
+/* The preference dialog remains usable without tiny type or overflowing
+ * actions at enlarged mobile text; consent categories and defaults unchanged. */
+.cookie-consent-settings { max-height:min(90vh,calc(100dvh - 1.5rem)); padding:clamp(1rem,3vw,1.75rem); border-radius:var(--radius-xl,12px); }
+.cookie-consent-settings__header h2 { font-size:clamp(1.2rem,3vw,1.6rem); line-height:1.3; font-weight:700; color:var(--color-text); }
+.cookie-consent-description { font-size:.95rem; line-height:1.55; }
+.cookie-consent-category__title { font-size:.95rem; }
+.cookie-consent-category__description { font-size:.85rem; line-height:1.5; }
+.cookie-consent-category__header > * { min-width:0; }
+.cookie-consent-category__header .cookie-consent-checkbox { flex:0 0 22px; }
+.cookie-consent-settings__actions .cookie-consent-button { flex:1 1 125px; }
+.cookie-consent-button { font-size:.875rem; line-height:1.35; min-width:44px; border-color:var(--color-border-strong,var(--color-border)); overflow-wrap:anywhere; }
+.cookie-consent-button--primary:hover { background:var(--color-action-hover,var(--color-action)); }
+.cookie-consent-button:not(.cookie-consent-button--primary):hover { background:var(--color-surface-2,var(--color-surface)); }
+@media(max-width:600px) {
+ .cookie-consent-settings { padding:1rem; }
+ .cookie-consent-settings__actions { grid-template-columns:minmax(0,1fr); }
+}
+
+.cookie-consent-settings { display:flex; flex-direction:column; overflow:hidden; }
+.cookie-consent-settings__header,.cookie-consent-settings__actions { flex:none; }
+.cookie-consent-settings__body { min-height:0; overflow-y:auto; overscroll-behavior-block:contain; padding-inline:.15rem; scrollbar-width:thin; }
+.cookie-consent-settings__actions { margin-top:.5rem; padding-block-start:.65rem; border-block-start:1px solid var(--color-border); }
+@media(max-width:600px) {
+ .cookie-consent-settings__actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .cookie-consent-settings__actions .cookie-consent-button--primary { grid-column:1/-1; }
+}

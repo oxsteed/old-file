@@ -200,12 +200,15 @@ test('audited regressions stay fixed', async () => {
   const en = JSON.parse(await read('src/locales/en.json'));
   assert.equal(en.pricingPage.channels.retail, 'Retail products', 'pricing: retail is a label, not a sentence');
 
-  const statusOrder = status.indexOf("check.critical && check.status === 'outage'")
-    < status.indexOf("check.status === 'checking'");
-  assert.ok(statusOrder, 'status: known outage outranks checking');
+  const { overallStatus } = await import('../src/pages/statusPageState.js');
+  assert.equal(overallStatus([{ critical: true, status: 'outage' }, { critical: false, status: 'checking' }]), 'outage', 'status: known outage outranks checking');
+  assert.equal(overallStatus([{ critical: false, status: 'degraded' }, { critical: true, status: 'checking' }]), 'degraded', 'status: known degradation outranks checking');
 
   const dashboardTiles = await read('src/pages/Dashboard.jsx');
-  assert.ok(dashboardTiles.includes("life.summary ? `$${life.summary.net_this_month"), 'dashboard: no false zero money tile');
+  assert.ok(dashboardTiles.includes('lifeAmount(s?.finances?.net)'), 'dashboard: no false zero money tile');
+  assert.ok(dashboardTiles.includes('formatMajorExact(value,moneyCurrency,moneyLocale)'), 'dashboard: exact, native-denominated tile');
+  const moneyFormatter = await read('src/lib/creditCustomerRead.js');
+  assert.ok(moneyFormatter.includes("const d=exactDecimal(value);if(!d)return '—'"), 'dashboard: missing money stays unknown');
 
   const footer = await read('src/components/Footer.jsx');
   assert.ok(footer.includes('brandHomePill'), 'footer: fallback location is brand home, not visitor');

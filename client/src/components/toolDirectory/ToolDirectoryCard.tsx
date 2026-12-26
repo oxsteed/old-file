@@ -16,7 +16,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import type { ToolCardData, ToolCondition } from '../../types/toolDirectory';
 import { translateToolDirectoryCategory } from '../../utils/toolRentalsTaxonomy';
-import { formatRentalMoney } from '../../utils/toolRentalMoney';
+import { listedRentalMoney } from './listedRentalMoney';
 import ToolFavoriteButton from '../ToolFavoriteButton';
 
 interface ToolDirectoryCardProps {
@@ -27,6 +27,7 @@ interface ToolDirectoryCardProps {
   highlightCategory?: string;
   /** 565: compare selection state for this card */
   compareSelected?: boolean;
+  availableTodayConfirmed?: boolean;
   compareDisabled?: boolean;
   onToggleCompare?: (tool: ToolCardData) => void;
 }
@@ -52,7 +53,7 @@ function conditionAccent(cond: ToolCondition | null): string {
 }
 
 const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
-  tool,
+  tool,availableTodayConfirmed=false,
   onViewDetails,
   onMessage,
   highlightCategory,
@@ -60,9 +61,10 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
   compareDisabled = false,
   onToggleCompare,
 }) => {
-  const { t } = useTranslation();
+  const { t,i18n } = useTranslation();
   const ownerName =
     tool.owner_name || tool.first_name || t('toolRentalsDir.unknownOwner');
+  const money=(amount:number|string|null|undefined)=>listedRentalMoney(amount,tool.currency,i18n.language,t('toolRentalsDir.compareNotListed'),t('toolRentalsDir.currencyUnknown'));
   const isExactMatch = !!(highlightCategory && tool.category === highlightCategory);
   const cond = normalizeCondition(tool.condition);
   const condLabel = cond ? t(`toolRentalsDir.condition.${cond}`) : tool.condition;
@@ -98,7 +100,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
         {tool.is_available && (
           <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-surf-emerald-900/70 text-fg-emerald border border-emerald-800 rounded-full text-xs font-medium backdrop-blur-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
-            {t('toolRentalsDir.availableNowBadge')}
+            {t(availableTodayConfirmed?'toolRentalsDir.availableTodayBadge':'toolRentalsDir.listedBadge')}
           </span>
         )}
         {!tool.is_available && (
@@ -145,10 +147,10 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
               {tool.brand ? ` - ${tool.brand}` : ''}
             </p>
           </div>
-          <div className="text-end flex-shrink-0 pb-0.5">
+          <div className="text-end min-w-0 pb-0.5">
             <p className="text-xs text-fg-gray-muted leading-none">{t('toolRentalsDir.startingFrom')}</p>
             <p className="text-lg font-bold text-fg-white leading-tight">
-              {formatRentalMoney(tool.daily_rate || 0, tool.currency, { fractionDigits: 0 })}
+              {money(tool.daily_rate)}
               <span className="text-xs font-normal text-fg-gray-muted">{t('toolRentalsDir.perDay')}</span>
             </p>
           </div>
@@ -177,7 +179,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
               {t('toolRentalsDir.depositShort')}
             </span>
           )}
-          {!tool.requires_deposit && (
+          {tool.requires_deposit===false && (
             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-surf-gray-800 text-fg-gray-muted border-line-gray-700">
               {t('toolRentalsDir.noDeposit')}
             </span>
@@ -217,13 +219,13 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             {tool.weekly_rate && tool.weekly_rate > 0 ? (
               <li className="flex items-center justify-between text-xs">
                 <span className="text-fg-gray-muted">{t('toolRentalsDir.weeklyRate')}</span>
-                <span className="font-medium text-fg-white">{formatRentalMoney(tool.weekly_rate, tool.currency, { fractionDigits: 0 })}</span>
+                <span className="font-medium text-fg-white">{money(tool.weekly_rate)}</span>
               </li>
             ) : null}
             {tool.monthly_rate && tool.monthly_rate > 0 ? (
               <li className="flex items-center justify-between text-xs">
                 <span className="text-fg-gray-muted">{t('toolRentalsDir.monthlyRate')}</span>
-                <span className="font-medium text-fg-white">{formatRentalMoney(tool.monthly_rate, tool.currency, { fractionDigits: 0 })}</span>
+                <span className="font-medium text-fg-white">{money(tool.monthly_rate)}</span>
               </li>
             ) : null}
           </ul>
@@ -235,7 +237,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             <span className="flex items-center gap-1 text-fg-violet-muted">
               <ShieldCheck className="w-3 h-3" aria-hidden="true" />
               {tool.deposit_amount && tool.deposit_amount > 0
-                ? t('toolRentalsDir.depositAmount', { amount: formatRentalMoney(tool.deposit_amount, tool.currency, { fractionDigits: 0 }) })
+                ? t('toolRentalsDir.depositAmount', { amount: money(tool.deposit_amount) })
                 : t('toolRentalsDir.depositRequired')}
             </span>
           ) : null}
@@ -248,7 +250,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
         </div>
 
         {/* Location + response */}
-        <div className="flex items-center gap-4 text-xs text-fg-gray-muted">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-fg-gray-muted">
           <span className="flex items-center gap-1">
             <MapPin className="w-3 h-3" aria-hidden="true" />
             {tool.location_city || t('toolRentalsDir.locationUnknown')}
@@ -285,13 +287,13 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
           <div className="flex-1 min-w-0">
             <p className="text-xs font-medium text-fg-white truncate">{ownerName}</p>
             <div className="flex items-center gap-2 text-xs text-fg-gray-muted">
-              {typeof tool.owner_rating === 'number' && (
+              {tool.avg_rating!=null && Number.isFinite(Number(tool.avg_rating)) && Number(tool.avg_rating)>0 && (
                 <span className="flex items-center gap-1">
                   <Star className="w-3 h-3 fill-yellow-400 text-fg-yellow-muted" aria-hidden="true" />
-                  {tool.owner_rating.toFixed(1)}
+                  {t('toolRentalsDir.toolRating',{rating:Number(tool.avg_rating).toFixed(1)})}
                 </span>
               )}
-              {typeof tool.review_count === 'number' && tool.review_count > 0 && (
+              {tool.review_count!=null && Number.isSafeInteger(Number(tool.review_count)) && Number(tool.review_count)>0 && (
                 <span>({tool.review_count})</span>
               )}
             </div>

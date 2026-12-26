@@ -13,6 +13,7 @@
 // (so the experience is consistent and the "Add another business" CTA is
 // always visible) but it's a single card occupying the full row.
 
+import { AccountDashboardIntro } from '../components/AccountDashboardIntro';
 import { SkeletonList } from '../components/ui/Skeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -462,6 +463,7 @@ function BusinessPortfolio({authPending}) {
     return (
       <div className="business-owner-experience min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
         <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-16 flex flex-col gap-6 text-center">
+          <AccountDashboardIntro />
           <TenantIdentity
             workspaceLabel={t('dashboards.businessOwner.emptyTitle')}
             size="lg"
@@ -497,6 +499,7 @@ function BusinessPortfolio({authPending}) {
   return (
     <div className="business-owner-experience min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
+          <AccountDashboardIntro />
         <section className="flex items-start justify-between gap-4 flex-wrap">
           <TenantIdentity workspaceLabel={t('dashboards.businessOwner.title')} size="lg">
             <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>

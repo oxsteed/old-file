@@ -3,6 +3,7 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 const escapeHtml = require('../utils/escapeHtml');
+const { PLATFORM_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 const { sendEmail, sendEmailOrThrow, EmailDeliveryError } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { withTransaction } = require('../utils/transaction');
@@ -3167,13 +3168,22 @@ exports.payQuoteWithCredit = async (req, res) => {
     if (req.body?.mode === 'hold') {
       return res.status(400).json({ error: 'Direct quotes are paid in full with Credit', code: 'credit_hold_unsupported' });
     }
+    const quoteCurrency = request.quote_currency_code;
+    // This is the authoritative persisted quote currency, not a wallet
+    // default or a caller-selected currency. Direct amounts are cents, while
+    // Credit uses currency-specific minor units. Until Direct defines a
+    // different precision contract, refuse anything except verified 2-place
+    // currencies rather than converting or guessing the amount.
+    if (typeof quoteCurrency !== 'string' || !/^[A-Z]{3}$/.test(quoteCurrency) || PLATFORM_CURRENCY_MINOR_UNITS[quoteCurrency] !== 2) {
+      return res.status(400).json({ error: 'Quote currency is unavailable', code: 'direct_quote_currency_unavailable' });
+    }
     const mode = 'debit';
     const { spendWithCredit } = require('../services/creditSpendAdapter');
     const result = await spendWithCredit({
       participantRef: { type: 'business', subjectId: String(bizRows[0].id) },
       customerId: req.user.id,
       amountCents,
-      currency: request.quote_currency || 'USD',
+      currency: quoteCurrency,
       surface: 'direct',
       mode,
       referenceType: 'direct_quote',

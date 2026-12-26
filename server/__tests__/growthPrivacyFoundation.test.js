@@ -303,11 +303,42 @@ describe("explicit result caps", () => {
       site_visits: [],
       discover_search_log: [],
       promotion_link_events: [],
+      job_creation_requests: [],
     });
-    expect(sqls).toHaveLength(3);
+    expect(sqls).toHaveLength(4);
     for (const sql of sqls)
       expect(sql).toContain(`LIMIT ${EXPORT_ROW_CAP + 1}`);
   });
+
+  test("job creation activity exports owned result envelope only, without replay key/hash", async () => {
+    const { exportData, EXPORT_ROW_CAP } = require("../services/privacyActivityData");
+    const created_at = "2026-12-25T00:00:00Z";
+    const conn = { query: jest.fn(async (sql) => ({
+      rows: sql.includes("FROM job_creation_requests") ? [{
+        job_id: "job-1", created_at, match_count: 3, notify_count: null,
+        client_request_id: "private-key", request_hash: "private-hash",
+      }] : [],
+    })) };
+    const result = await exportData(conn, userId);
+    expect(result.job_creation_requests).toEqual([{ job_id: "job-1", created_at, match_count: 3, notify_count: null }]);
+    const [sql, params] = conn.query.mock.calls.find(([query]) => query.includes("FROM job_creation_requests"));
+    expect(sql).toContain("SELECT job_id,created_at,match_count,notify_count");
+    expect(sql).toContain("WHERE client_id=$1");
+    expect(sql).toContain(`LIMIT ${EXPORT_ROW_CAP + 1}`);
+    expect(sql).not.toMatch(/request_hash|client_request_id|SELECT \*/);
+    expect(params).toEqual([userId]);
+  });
+
+  test("job creation activity export over cap fails instead of truncating", async () => {
+    const { exportData, EXPORT_ROW_CAP } = require("../services/privacyActivityData");
+    const conn = { query: jest.fn(async (sql) => ({
+      rows: sql.includes("FROM job_creation_requests") ? Array.from({ length: EXPORT_ROW_CAP + 1 }, () => ({})) : [],
+    })) };
+    await expect(exportData(conn, userId)).rejects.toMatchObject({
+      code: "EXPORT_RESULT_LIMIT_EXCEEDED", section: "job_creation_requests",
+    });
+  });
+
 });
 
 // ---------------------------------------------------------------------------
@@ -330,7 +361,10 @@ describe("deletion cleanup retains financial and suppression records", () => {
       site_visits: 1,
       discover_search_log: 2,
       promotion_link_events: 3,
+      job_creation_requests: 4,
     });
+    const ledgerDelete = conn.query.mock.calls.find(([sql]) => sql.includes("DELETE FROM job_creation_requests"));
+    expect(ledgerDelete).toEqual(["DELETE FROM job_creation_requests WHERE client_id=$1", [userId]]);
     const joined = sqls.join("\n");
     expect(joined).toContain("DELETE FROM site_visits");
     expect(joined).toContain("DELETE FROM discover_search_log");

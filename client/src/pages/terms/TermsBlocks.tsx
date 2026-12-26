@@ -1,20 +1,27 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { TermsBlock, TextSeg } from './termsTypes';
 
 function renderSegments(segments: TextSeg[]): ReactNode[] {
   return segments.map((seg, i) => {
+    if (seg === null) return null;
     if (typeof seg === 'string') return <span key={i}>{seg}</span>;
     if ('mailto' in seg) {
+      const previous = segments[i - 1];
+      // Existing section 11 translations end in a null placeholder after the
+      // email. Render a separating space without changing policy source bytes.
+      const needsSpace = segments[i + 1] === null && typeof previous === 'string' && !/\s$/.test(previous);
       return (
-        <a
-          key={i}
-          href={`mailto:${seg.mailto}`}
-          className="text-fg-orange-muted underline" data-track="ui.3961b9bc8d.1"
-        >
-          {seg.mailto}
-        </a>
+        <Fragment key={i}>
+          {needsSpace ? ' ' : null}
+          <a
+            href={`mailto:${seg.mailto}`}
+            className="text-fg-orange-muted underline" data-track="ui.3961b9bc8d.1"
+          >
+            {seg.mailto}
+          </a>
+        </Fragment>
       );
     }
     if ('routeLink' in seg) {
@@ -65,7 +72,7 @@ export function TermsBlocks({
                 key={i}
                 className={
                   b.sub
-                    ? 'mb-3'
+                    ? 'legal-policy-subheading mb-3'
                     : 'text-lg font-bold text-fg-orange-muted mb-3'
                 }
               >
@@ -82,7 +89,7 @@ export function TermsBlocks({
               </h3>
             );
           case 'p':
-            return <span key={i}>{renderParagraph(b)}</span>;
+            return <Fragment key={i}>{renderParagraph(b)}</Fragment>;
           case 'ul':
             return (
               <ul
@@ -112,7 +119,7 @@ export function TermsBlocks({
               <> {b.text}</>
             );
             return (
-              <p key={i} className={wrap}>
+              <p key={i} className={`legal-policy-note ${wrap}`}>
                 <strong>{b.strong}</strong>
                 {body}
               </p>
@@ -122,7 +129,7 @@ export function TermsBlocks({
             return (
               <div
                 key={i}
-                className="border border-line-gray-700 rounded-xl p-4"
+                className="legal-policy-tier border border-line-gray-700 rounded-xl p-4"
               >
                 <h3 className="font-bold text-fg-white mb-1">{b.title}</h3>
                 {b.paragraphs.map((para, j) => {
@@ -165,7 +172,7 @@ export function TermsBlocks({
             return (
               <p
                 key={i}
-                className="text-xs bg-yellow-500/12 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
+                className="legal-policy-note text-xs bg-yellow-500/12 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
               >
                 <strong>{b.strong}</strong> {b.text}
               </p>

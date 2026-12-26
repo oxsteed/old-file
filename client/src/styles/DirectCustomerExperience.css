@@ -1,0 +1,44 @@
+.direct-portal,.direct-booking { color:var(--color-text);min-width:0;padding-block-end:max(2rem,env(safe-area-inset-bottom)); }
+.direct-portal :is(h1,h2,h3,p,label,section,article,aside,div),.direct-booking :is(h1,h2,h3,p,label,section,article) { min-width:0;overflow-wrap:anywhere; }
+.direct-portal .direct-portal-content > * { min-width:0; }
+.direct-portal-nav { padding-block-start:1rem; }
+.direct-portal-hero { display:grid;gap:1rem; }
+.direct-portal-kicker { font-size:.82rem;color:var(--color-primary);font-weight:700;margin-block-end:.5rem; }
+.direct-portal-guidance { min-width:0; }
+.direct-portal-guidance > div { display:grid;gap:.5rem; }
+.direct-portal-panel .ox-explore-section-title { margin-block-start:.25rem; }
+.direct-portal-field { display:grid;gap:.5rem;min-width:0; }
+.direct-portal-control { padding:.65rem .8rem;width:100%;font-size:1rem; }
+.direct-portal-control[type=date] { min-inline-size:0; }
+.direct-portal-control[type=file] { max-width:100%; }
+.direct-portal :is(button,a,input,select,textarea):focus-visible,.direct-booking :is(button,a,input,select,textarea):focus-visible { outline:2px solid var(--color-primary);outline-offset:3px; }
+.direct-portal :is(button,a[href]):not(.qc-sr-only),.direct-booking :is(button,a[href]) { min-height:44px;min-width:44px;max-width:100%; }
+.direct-portal .qc-btn-primary,.direct-portal .bg-solid-orange:is(button,a),.direct-portal .bg-solid-emerald:is(button,a) { background:var(--color-action);color:var(--color-on-action);border-radius:var(--radius-md); }
+.direct-portal :is(button,a).rounded-full { border-radius:var(--radius-md); }
+.direct-portal .qc-linkish { display:inline-flex;align-items:center;min-height:44px; }
+.direct-portal .qc-chip { min-height:44px; }
+.direct-portal .qc-compose-actions { flex-wrap:wrap; }
+.direct-portal .qc-file-list button { display:inline-grid;place-items:center; }
+.direct-portal .qc-composer { min-width:0;max-width:100%; }
+.direct-portal-notice { border:1px solid var(--tone-warning-border);background:var(--tone-warning-bg);color:var(--tone-warning-fg);padding:1rem;border-radius:var(--radius-md);display:grid;gap:.5rem;margin-block:1rem; }
+.direct-portal .direct-portal-state { box-shadow:none; }
+.direct-portal .direct-portal-state h3 { color:var(--color-text); }
+.direct-booking .direct-portal-control { min-width:0; }
+.direct-booking-form { display:grid;gap:.8rem; }
+.direct-booking-form label { display:grid;gap:.25rem;font-weight:650;font-size:.875rem; }
+.direct-booking-form input,.direct-booking-form textarea { font-weight:400; }
+.direct-portal .qc-composer .qc-location-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+@media(min-width:1024px) {
+  .direct-portal-hero-with-aside { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);align-items:start; }
+}
+@media(max-width:640px) {
+  .direct-portal .direct-portal-guidance { font-size:.875rem; }
+  .direct-portal .direct-portal-guidance > div > div { padding:.75rem; }
+  .direct-portal .direct-portal-panel { padding:.875rem; }
+  .direct-portal .qc-field { min-width:0; }
+}
+.direct-portal-guidance summary { min-height:44px;display:flex;align-items:center;gap:.5rem;cursor:pointer;color:var(--color-primary);font-size:.875rem;font-weight:700; }
+.direct-portal-guidance summary::before { content:'+';font-size:1.2rem; }
+.direct-portal-guidance[open] summary::before { content:'−'; }
+@media(min-width:1024px) { .direct-portal-guidance summary { display:none; } }
+.direct-quote-fieldset { display:contents; }
