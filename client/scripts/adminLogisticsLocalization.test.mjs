@@ -50,11 +50,13 @@ test('logistics admin dashboard and shipment operations use the localized contra
   assert.match(dashboard, /logistics\.admin\.links/);
   assert.match(dashboard, /logistics\.admin\.warehouseTable/);
   assert.match(shipmentOps, /logistics\.admin\.shipmentOps/);
-  assert.match(shipmentOps, /toLocaleDateString\(i18n\.language\)/);
+  assert.match(shipmentOps, /date\(s.eta,i18n.language\)/);
+  assert.match(read('src/admin/pages/logistics/FulfillmentAdminShared.jsx'), /date=actualDate/);
+  assert.match(read('src/components/logistics/fulfillmentReads.js'), /new Intl.DateTimeFormat\(locale,/);
   assert.match(quotes, /logistics\.admin\.quotes/);
   assert.match(quotes, /toLocaleDateString\(i18n\.language\)/);
   assert.match(shipments, /logistics\.admin\.shipments/);
-  assert.match(shipments, /toLocaleDateString\(i18n\.language\)/);
+  assert.match(shipments, /date\(s.eta,i18n.language\)/);
   assert.doesNotMatch(dashboard, />Loading stats…</);
   assert.doesNotMatch(shipmentOps, />Shipment Ops Workspace</);
   assert.doesNotMatch(quotes, />Quotes Management</);

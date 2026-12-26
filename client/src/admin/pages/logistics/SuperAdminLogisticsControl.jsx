@@ -1,114 +1,30 @@
 import React from 'react';
-import { useTranslation } from 'react-i18next';
+import {Link} from 'react-router-dom';
+import {useTranslation} from 'react-i18next';
 import axios from '../../../api/axios';
-import { useAbortableFetch } from '../../lib/useAbortableFetch';
-import AdminErrorState from '../../lib/AdminErrorState';
-import '../../../styles/logistics/LogisticsHomePage.css';
-import '../../../styles/logistics/LogisticsWorkspaces.css';
-
-export default function SuperAdminLogisticsControl() {
-  const { t } = useTranslation();
-  const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
-    // Direct requests (not the api wrappers) so the abort signal reaches the network calls.
-    const [markup, fees, restrictions, stats] = await Promise.all([
-      axios.get('/admin/logistics/markup-rules', { signal }).then(r => r.data),
-      axios.get('/admin/logistics/fee-rules', { signal }).then(r => r.data),
-      axios.get('/admin/logistics/restrictions', { signal }).then(r => r.data),
-      axios.get('/admin/logistics/stats', { signal }).then(r => r.data),
-    ]);
-    return {
-      markup: markup.data || [],
-      fees: fees.data || [],
-      restrictions: restrictions.data || [],
-      stats: stats.data || null,
-    };
-  }, []);
-
-  const markup       = data?.markup       || [];
-  const fees         = data?.fees         || [];
-  const restrictions = data?.restrictions || [];
-  const stats        = data?.stats        || null;
-  // stats.purchaseOrders is an array of { status, count } rows: sum the
-  // counts instead of counting the status groups.
-  const poTotal = Array.isArray(stats?.purchaseOrders)
-    ? stats.purchaseOrders.reduce((sum, row) => sum + (parseInt(row.count, 10) || 0), 0)
-    : 0;
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <h1 className="lx-page-title">{t('adminLogisticsControl.title')}</h1>
-        <p className="lx-page-sub">{t('adminLogisticsControl.subtitle')}</p>
-      </div>
-      {loading && <div className="lx-loading">{t('common.loading')}</div>}
-      {!loading && error && <AdminErrorState onRetry={reload} />}
-      {!loading && !error && (
-      <>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:'1rem', marginBottom:'1.5rem' }}>
-        {[
-          [t('adminLogisticsControl.stats.markupRules'), markup.length, '📈'],
-          [t('adminLogisticsControl.stats.feeRules'), fees.length, '💸'],
-          [t('adminLogisticsControl.stats.countryRestrictions'), restrictions.length, '⛔'],
-          [t('adminLogisticsControl.stats.poStatuses'), poTotal, '📦'],
-        ].map(([label, value, icon]) => (
-          <div key={label} className="lx-card" style={{ textAlign:'center' }}>
-            <div style={{ fontSize:'1.4rem' }}>{icon}</div>
-            <div style={{ fontSize:'1.4rem', fontWeight:800, color:'var(--color-primary)' }}>{value}</div>
-            <div style={{ color:'var(--color-text-muted)', fontSize:'.8rem', fontWeight:600 }}>{label}</div>
-          </div>
-        ))}
-      </div>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(340px, 1fr))', gap:'1.5rem' }}>
-        <div className="lx-card">
-          <h2 style={{ marginTop:0 }}>{t('adminLogisticsControl.markupTitle')}</h2>
-          <div className="lx-table-wrap">
-            <table className="lx-table">
-              <thead><tr><th>{t('adminLogisticsControl.markupTable.scope')}</th><th>{t('adminLogisticsControl.markupTable.category')}</th><th>{t('adminLogisticsControl.markupTable.markupPct')}</th><th>{t('adminLogisticsControl.markupTable.priority')}</th></tr></thead>
-              <tbody>
-                {markup.slice(0, 12).map((rule) => (
-                  <tr key={rule.id}>
-                    <td>{rule.scope}</td>
-                    <td>{rule.category || '—'}</td>
-                    <td>{rule.markup_pct != null ? `${(Number(rule.markup_pct) * 100).toFixed(1)}%` : '—'}</td>
-                    <td>{rule.priority}</td>
-                  </tr>
-                ))}
-                {markup.length === 0 && <tr><td colSpan={4} className="lx-table-empty-cell">{t('adminLogisticsControl.noMarkupRules')}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </div>
-        <div className="lx-card">
-          <h2 style={{ marginTop:0 }}>{t('adminLogisticsControl.feesTitle')}</h2>
-          <div style={{ fontSize:'.85rem', color:'var(--color-text-muted)', lineHeight:1.8, marginBottom:'1rem' }}>
-            {t('adminLogisticsControl.feesDescription')}
-          </div>
-          <div className="lx-table-wrap">
-            <table className="lx-table">
-              <thead><tr><th>{t('adminLogisticsControl.feesTable.feeType')}</th><th>{t('adminLogisticsControl.feesTable.scope')}</th><th>{t('adminLogisticsControl.feesTable.active')}</th></tr></thead>
-              <tbody>
-                {fees.slice(0, 6).map((fee) => (
-                  <tr key={`f-${fee.id}`}>
-                    <td>{fee.fee_type}</td>
-                    <td>{fee.scope}</td>
-                    <td>{fee.is_active ? t('common.yes') : t('common.no')}</td>
-                  </tr>
-                ))}
-                {restrictions.slice(0, 6).map((rule) => (
-                  <tr key={`r-${rule.category}-${rule.country_code}`}>
-                    <td>{rule.category} ({rule.country_code})</td>
-                    <td>{t('adminLogisticsControl.restrictionScope')}</td>
-                    <td>{rule.requires_approval ? t('adminLogisticsControl.approvalRequired') : t('adminLogisticsControl.approvalOpen')}</td>
-                  </tr>
-                ))}
-                {fees.length === 0 && restrictions.length === 0 && <tr><td colSpan={3} className="lx-table-empty-cell">{t('adminLogisticsControl.noFeeRules')}</td></tr>}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-      </>
-      )}
-    </div>
-  );
+import { Header,Metric,RecordTable,ReadState,ScopedAdminPage,Status,countRows,expectRecords,formatCount,formatPercent,formatUSD,rootClass,usePolicyRead } from './LogisticsAdminRecords';
+export default function SuperAdminLogisticsControl(){return <ScopedAdminPage component={ControlBody}/>;}
+function ControlBody(){
+ const {t,i18n}=useTranslation(),lang=i18n.language,tx=k=>t(`adminLogisticsControl.${k}`);
+ const markup=usePolicyRead(async signal=>expectRecords((await axios.get('/admin/logistics/markup-rules',{signal})).data.data));
+ const fees=usePolicyRead(async signal=>expectRecords((await axios.get('/admin/logistics/fee-rules',{signal})).data.data));
+ const restrictions=usePolicyRead(async signal=>expectRecords((await axios.get('/admin/logistics/restrictions',{signal})).data.data));
+ const stats=usePolicyRead(async signal=>{const s=(await axios.get('/admin/logistics/stats',{signal})).data.data;if(!s||typeof s!=='object')throw new Error('Statistics unavailable');return s;});
+ const count=read=>read.current?formatCount(read.value.length,lang):'—';
+ const active=r=><Status value={r.is_active} yes={t('common.yes')} no={t('common.no')}/>;
+ const preview=(rows,n)=>rows.length>n?t('logistics.operatorOverview.previewCount',{shown:n,total:rows.length}):null;
+ return <div className={rootClass}>
+  <Header title={tx('title')} subtitle={tx('subtitle')}/>
+  <div className="lx-kpi-grid"><Metric label={tx('stats.markupRules')} value={count(markup)}/><Metric label={tx('stats.feeRules')} value={count(fees)}/><Metric label={tx('stats.countryRestrictions')} value={count(restrictions)}/><Metric label={t('logistics.admin.metrics.purchaseOrders')} value={stats.current?formatCount(countRows(stats.value.purchaseOrders),lang):'—'}/></div>
+  <ReadState read={stats}/>
+  <section className="lx-card lx-policy-section"><div className="lx-policy-table-heading"><h2>{tx('markupTitle')}</h2><Link to="/admin/logistics/pricing" className="lx-btn-secondary">{t('adminPricing.title')}</Link></div><ReadState read={markup}/>
+   {markup.current&&<><RecordTable columns={[tx('markupTable.scope'),tx('markupTable.category'),tx('markupTable.markupPct'),tx('markupTable.priority'),t('adminPricing.thActive')]} rows={markup.value.slice(0,12)} empty={tx('noMarkupRules')} render={r=>[r.scope,r.category||'—',formatPercent(r.markup_pct,lang),r.priority??'—',active(r)]}/>{preview(markup.value,12)&&<small className="lx-policy-sub">{preview(markup.value,12)}</small>}</>}
+  </section>
+  <section className="lx-card lx-policy-section"><div className="lx-policy-table-heading"><h2>{t('adminPricing.tabFees')}</h2><Link to="/admin/logistics/pricing" className="lx-btn-secondary">{t('logistics.operatorOverview.viewAll')}</Link></div><ReadState read={fees}/>
+   {fees.current&&<><RecordTable columns={[t('adminPricing.thFeeType'),tx('feesTable.scope'),t('adminPricing.thPctOfProduct'),t('adminPricing.fixedUsd'),tx('feesTable.active')]} rows={fees.value.slice(0,12)} empty={t('adminPricing.emptyFees')} render={f=>[f.fee_type?.replace(/_/g,' '),f.scope,formatPercent(f.pct_of_product,lang),formatUSD(f.amount_cents,lang,true),active(f)]}/>{preview(fees.value,12)&&<small className="lx-policy-sub">{preview(fees.value,12)}</small>}</>}
+  </section>
+  <section className="lx-card lx-policy-section"><div className="lx-policy-table-heading"><h2>{t('adminLogisticsRestrictions.title')}</h2><Link to="/admin/logistics/restrictions" className="lx-btn-secondary">{t('logistics.operatorOverview.viewAll')}</Link></div><ReadState read={restrictions}/>
+   {restrictions.current&&<><RecordTable columns={[t('adminLogisticsRestrictions.category'),t('adminLogisticsRestrictions.thCountry'),t('adminLogisticsRestrictions.visible'),t('adminLogisticsRestrictions.purchasable'),t('adminLogisticsRestrictions.approvalRequired')]} rows={restrictions.value.slice(0,12)} empty={t('adminLogisticsRestrictions.noCountryRules')} rowKey={r=>r.id??`${r.category}:${r.country_code}`} render={r=>[r.category,r.country_code,<Status value={r.is_visible} yes={t('common.yes')} no={t('common.no')}/>,<Status value={r.is_purchasable} yes={t('common.yes')} no={t('common.no')}/>,r.requires_approval===true?t('common.yes'):r.requires_approval===false?t('common.no'):'—']}/>{preview(restrictions.value,12)&&<small className="lx-policy-sub">{preview(restrictions.value,12)}</small>}</>}
+  </section>
+ </div>;
 }

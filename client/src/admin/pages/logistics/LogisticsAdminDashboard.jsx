@@ -1,13 +1,10 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { useAuth } from '../../../hooks/useAuth';
+import {useTranslation} from 'react-i18next';
 import axios from '../../../api/axios';
-import { useAbortableFetch } from '../../lib/useAbortableFetch';
-import AdminErrorState from '../../lib/AdminErrorState';
+import {useHasGrant} from '../../lib/GrantGuard';
 import LogisticsStatusPill from '../../../components/logistics/LogisticsStatusPill';
-import '../../../styles/logistics/LogisticsHomePage.css';
-
+import { Header,Metric,RecordTable,ReadState,ScopedAdminPage,countRows,formatCount,formatUSD,rootClass,usePolicyRead } from './LogisticsAdminRecords';
 const ADMIN_LINKS = [
   { labelKey:'sourcingOps', path:'/admin/logistics/sourcing-ops', icon:'🔍' },
   { labelKey:'organizerApprovals', path:'/admin/logistics/organizer-approvals', icon:'🧭' },
@@ -30,97 +27,31 @@ const ADMIN_LINKS = [
   { labelKey:'superControl', path:'/admin/logistics/control', icon:'👑' },
 ];
 
-function StatBar({ label, rows, t }) {
-  const total = rows.reduce((s, r) => s + parseInt(r.count||0), 0);
-  return (
-    <div className="lx-card" style={{ marginBottom:'1.25rem' }}>
-      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:'.75rem' }}>
-        <h3 style={{ fontWeight:700, margin:0 }}>{label}</h3>
-        <span style={{ fontWeight:800, fontSize:'1.1rem' }}>{total}</span>
-      </div>
-      <div style={{ display:'flex', flexWrap:'wrap', gap:'.5rem' }}>
-        {rows.map(r => (
-          <div key={r.status} style={{ display:'flex', gap:'.4rem', alignItems:'center' }}>
-            <LogisticsStatusPill
-              status={r.status}
-              label={t(`logistics.status.${r.status}`, { defaultValue: r.status?.replace(/_/g,' ') || t('logistics.admin.unknownStatus') })}
-            />
-            <span style={{ fontWeight:700 }}>{r.count}</span>
-            {r.total_value && <span style={{ color:'var(--color-primary)', fontWeight:700, fontSize:'.8rem' }}>
-              (${parseFloat(r.total_value).toLocaleString()})
-            </span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+
+function StatBar({label,rows,t,lang}){
+ return <section className="lx-card lx-policy-section"><div className="lx-policy-table-heading"><h2>{label}</h2><strong className="lx-kpi-value">{formatCount(countRows(rows),lang)}</strong></div>
+  {!Array.isArray(rows)?<div className="lx-policy-sub">{t('logistics.workspace.dataError.title')}</div>:rows.length?rows.map(r=><div className="lx-policy-status-row" key={r.status}>
+   <LogisticsStatusPill status={r.status} label={t(`logistics.status.${r.status}`,{defaultValue:r.status?.replace(/_/g,' ')||t('logistics.admin.unknownStatus')})}/><div><strong>{formatCount(r.count,lang)}</strong>{r.total_value!=null&&<small className="lx-policy-sub">{formatUSD(r.total_value,lang)}</small>}</div>
+  </div>):<p className="lx-policy-sub">{t('logistics.marketplace.loadedRecords')}: 0</p>}
+ </section>;
 }
-
-export default function LogisticsAdminDashboard() {
-  const { t } = useTranslation();
-  const { user } = useAuth();
-  const isSuperAdmin = user?.role === 'super_admin';
-
-  const { data: stats, loading, error, reload } = useAbortableFetch(
-    // Direct request (not the api wrapper) so the abort signal reaches the network call.
-    async (signal) => (await axios.get('/admin/logistics/stats', { signal })).data.data,
-    []
-  );
-
-  const links = isSuperAdmin
-    ? ADMIN_LINKS
-    : ADMIN_LINKS.filter((l) => l.path !== '/admin/logistics/control');
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <h1 className="lx-page-title">⚙️ {t('logistics.admin.title','Logistics Operations')}</h1>
-        <p className="lx-page-sub">{t('logistics.admin.subtitle','Full control over lanes, suppliers, orders, shipments, warehouses, pricing, and compliance.')}</p>
-      </div>
-
-      {/* Quick nav */}
-      <div className="lx-nav-grid" style={{ marginBottom:'2rem' }}>
-        {links.map(l => (
-          <Link key={l.path} to={l.path} className="lx-nav-tile">
-            <span className="lx-nav-icon">{l.icon}</span>
-            <span className="lx-nav-label">{t(`logistics.admin.links.${l.labelKey}`)}</span>
-          </Link>
-        ))}
-      </div>
-
-      {loading && <div className="lx-loading">{t('logistics.admin.loading')}</div>}
-
-      {!loading && error && <AdminErrorState onRetry={reload} />}
-
-      {!loading && !error && stats && (
-        <>
-          <StatBar label={t('logistics.admin.metrics.purchaseOrders')} rows={stats.purchaseOrders||[]} t={t} />
-          <StatBar label={t('logistics.admin.metrics.shipments')} rows={stats.shipments||[]} t={t} />
-          <StatBar label={t('logistics.admin.metrics.pooledCampaigns')} rows={stats.pooledOrders||[]} t={t} />
-          <StatBar label={t('logistics.admin.metrics.sourcingRequests')} rows={stats.sourcingRequests||[]} t={t} />
-          <StatBar label={t('logistics.admin.metrics.claims')} rows={stats.claims||[]} t={t} />
-
-          {stats.warehouses?.length > 0 && (
-            <div className="lx-card">
-              <h3 style={{ fontWeight:700, marginBottom:'.75rem' }}>{t('logistics.admin.warehouseTable.title')}</h3>
-              <div className="lx-table-wrap">
-                <table className="lx-table" style={{ fontSize:'.85rem' }}>
-                  <thead><tr><th>{t('logistics.admin.warehouseTable.warehouse')}</th><th>{t('logistics.admin.warehouseTable.activeReceipts')}</th><th>{t('logistics.admin.warehouseTable.totalUnits')}</th></tr></thead>
-                  <tbody>
-                    {stats.warehouses.map(w => (
-                      <tr key={w.name}>
-                        <td style={{ fontWeight:600 }}>{w.name}</td>
-                        <td>{w.receipts}</td>
-                        <td>{parseInt(w.total_units||0).toLocaleString()}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
+export default function LogisticsAdminDashboard(){return <ScopedAdminPage component={DashboardBody}/>;}
+function DashboardBody({user}){
+ const {t,i18n}=useTranslation(),lang=i18n.language;
+ const refundGrant=useHasGrant('issue_refunds');
+ const read=usePolicyRead(async signal=>{
+  const stats=(await axios.get('/admin/logistics/stats',{signal})).data.data;
+  if(!stats||typeof stats!=='object')throw new Error('Statistics unavailable');return stats;
+ });
+ const stats=read.value;
+ const links=ADMIN_LINKS.filter(l=>(l.labelKey!=='superControl'||user?.role==='super_admin')&&(l.labelKey!=='refunds'||user?.role==='super_admin'||(!refundGrant.loading&&refundGrant.allowed)));
+ const metrics=[['purchaseOrders','purchaseOrders'],['shipments','shipments'],['pooledOrders','pooledCampaigns'],['sourcingRequests','sourcingRequests'],['claims','claims']];
+ return <div className={rootClass}>
+  <Header title={t('logistics.admin.title')} subtitle={t('logistics.admin.subtitle')}/>
+  <ReadState read={read}/>
+  {read.current&&<><div className="lx-kpi-grid">{metrics.map(([key,label])=><Metric key={key} label={t(`logistics.admin.metrics.${label}`)} value={formatCount(countRows(stats[key]),lang)}/>)}</div>
+   <div className="lx-policy-status-grid">{metrics.map(([key,label])=><StatBar key={key} label={t(`logistics.admin.metrics.${label}`)} rows={stats[key]} t={t} lang={lang}/>)}</div></>}
+  <section className="lx-card lx-policy-section"><h2>{t('logistics.admin.title')}</h2><div className="lx-nav-grid">{links.map(l=><Link key={l.path} to={l.path} className="lx-nav-tile"><span className="lx-nav-icon" aria-hidden="true">{l.icon}</span><span className="lx-nav-label">{t(`logistics.admin.links.${l.labelKey}`)}</span></Link>)}</div></section>
+  {read.current&&<section className="lx-card lx-policy-section"><h2>{t('logistics.admin.warehouseTable.title')}</h2>{Array.isArray(stats.warehouses)?<RecordTable columns={[t('logistics.admin.warehouseTable.warehouse'),t('logistics.admin.warehouseTable.totalReceipts'),t('logistics.admin.warehouseTable.totalUnits')]} rows={stats.warehouses} rowKey={w=>w.name} empty={t('logistics.marketplace.loadedRecords')+': 0'} render={w=>[<strong>{w.name}</strong>,formatCount(w.receipts,lang),formatCount(w.total_units,lang)]}/>:<p className="lx-policy-sub">{t('logistics.workspace.dataError.title')}</p>}</section>}
+ </div>;
 }

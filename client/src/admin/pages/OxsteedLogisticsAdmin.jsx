@@ -1,42 +1,73 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/OxsteedVerifyPage.css';
+import '../../styles/logistics/LogisticsAdminExperience.css';
+import { useAuth } from '../../hooks/useAuth';
+import { parseMinorAmount } from '../../pages/logistics/logisticsFinanceDisplay';
+import { getCreditMinorUnits } from '../../lib/creditCurrency';
+import ConfirmDialog from '../lib/ConfirmDialog';
+import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
 
 // OxSteed Logistics admin (approved spec 2026-12-15, section 17):
 // custody exceptions, claims queue, insurance pool, escrow held,
 // pricing and kill switches without deploy. Switches ship ON.
+function parcelAmount(value,currency,locale){
+  const cents=parseMinorAmount(value);
+  if(cents===null||typeof currency!=='string'||!/^[A-Z]{3}$/.test(currency))return '—';
+  const decimals=getCreditMinorUnits(currency),scale=10n**BigInt(decimals),magnitude=cents<0n?-cents:cents;
+  const integer=magnitude/scale, fraction=magnitude%scale;
+  const fmt=new Intl.NumberFormat(locale,{style:'currency',currency,currencyDisplay:'code',minimumFractionDigits:decimals,maximumFractionDigits:decimals});
+  const digits=decimals?new Intl.NumberFormat(locale,{useGrouping:false,minimumIntegerDigits:decimals}).format(Number(fraction)):'';
+  return fmt.formatToParts(cents<0n?(integer===0n?-0:-integer):integer).map(part=>part.type==='fraction'?digits:part.value).join('');
+}
 export default function OxsteedLogisticsAdmin() {
-  const { t } = useTranslation();
+  const {user}=useAuth();return <ParcelAdminWorkspace key={JSON.stringify([user?.id,user?.role])}/>;
+}
+function ParcelAdminWorkspace() {
+  const { t,i18n } = useTranslation();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [loading,setLoading]=useState(true);
+  const [confirmation,setConfirmation]=useState(null);
   const [attributions, setAttributions] = useState({});
-
+  const epoch=useRef(0),live=useRef(true),lock=useRef(false),currentData=useRef(null);
+  const money=(value,currency)=>parcelAmount(value,currency,i18n.language);
   const load = useCallback(async () => {
+    if(!live.current)return;
+    const token=++epoch.current;setLoading(true);setError('');currentData.current=null;setData(null);setAttributions({});
     try {
       const res = await api.get('/parcels/admin/overview');
-      setData(res.data);
-    } catch { setError(t('oxsteedParcels.error')); }
+      if(!live.current||token!==epoch.current)return;
+      const d=res?.data;
+      if(!d?.config||!['byStatus','escrowHeld','insurancePool','exceptions','openClaims'].every(k=>Array.isArray(d[k])))throw Error('Unavailable overview');
+      currentData.current=d;setData(d);
+    } catch {if(live.current&&token===epoch.current)setError(t('oxsteedParcels.error'));}
+    finally{if(live.current&&token===epoch.current)setLoading(false);}
   }, [t]);
-  useEffect(() => { load(); }, [load]);
-  const run = async (fn) => {
-    if (busy) return;
-    setBusy(true);
-    setError(''); setNotice('');
-    try { await fn(); setNotice(t('oxsteedParcels.success')); await load(); }
-    catch (e) { setError(e?.response?.data?.error || t('oxsteedParcels.error')); }
-    finally { setBusy(false); }
+  useEffect(() => {live.current=true;load();return()=>{live.current=false;epoch.current++;currentData.current=null;};}, [load]);
+  const run = async (fn,label,detail) => {
+    if(lock.current||!currentData.current||loading)return;
+    setConfirmation({fn,label,detail,source:currentData.current});
+  };
+  const confirm=async()=>{
+    if(lock.current||!confirmation||confirmation.source!==currentData.current)return;
+    const {fn}=confirmation;setConfirmation(null);lock.current=true;setBusy(true);setError('');setNotice('');
+    try { await fn();if(live.current){setNotice(t('oxsteedParcels.success'));await load();} }
+    catch {if(live.current){setError(t('oxsteedParcels.error'));currentData.current=null;setData(null);}}
+    finally {lock.current=false;if(live.current)setBusy(false);}
   };
   const switches = ['enabled', 'station_parcels_enabled', 'last_mile_enabled',
     'diaspora_enabled', 'merchant_enabled'];
 
   return (
-    <main className="oxsteed-verify-admin">
+    <main className="oxsteed-verify-admin logistics-experience logistics-operator logistics-admin-experience parcel-admin-experience">
       <h1>{t('oxsteedParcels.adminTitle')}</h1>
       <p>{t('oxsteedParcels.noCash')}</p>
-      {error && <p role="alert">{error}</p>}
+      {loading&&<p className="lx-loading" role="status">{t('logistics.modal.loading')}</p>}
+      {error && <div role="alert" className="lx-data-error-banner"><p>{error}</p><button type="button" className="lx-btn-secondary" disabled={busy} onClick={load}>{t('logistics.workspace.dataError.retry')}</button></div>}
       {notice && <p role="status">{notice}</p>}
       {data && (
         <>
@@ -44,10 +75,10 @@ export default function OxsteedLogisticsAdmin() {
             <h2>{t('oxsteedParcels.adminSwitches')}</h2>
             <ul className="verify-list">
               {switches.map((key) => (
-                <li key={key}><span>{key}: {String(Boolean(data.config[key]))}</span>
-                  <button type="button" disabled={busy} onClick={() => run(() => api.put(
-                    '/parcels/admin/config', { key, value: !data.config[key] }))}>
-                    {t('oxsteedParcels.adminToggle')}</button></li>
+                <li key={key}><span>{t(`oxsteedParcels.adminSwitchLabel.${key}`)}: <LogisticsStatusPill status={data.config[key]===true?'active':data.config[key]===false?'paused':null}/></span>
+                  <button type="button" className="lx-btn-secondary" disabled={busy||typeof data.config[key]!=='boolean'} onClick={() => run(() => api.put(
+                    '/parcels/admin/config', { key, value: !data.config[key] }),t(data.config[key]?'oxsteedParcels.adminDisable':'oxsteedParcels.adminEnable'),t(`oxsteedParcels.adminSwitchLabel.${key}`)+' → '+t(data.config[key]?'logistics.adminControl.pricing.inactive':'logistics.adminControl.pricing.active'))}>
+                    {t(data.config[key]?'oxsteedParcels.adminDisable':'oxsteedParcels.adminEnable')}</button></li>
               ))}
             </ul>
           </section>
@@ -63,7 +94,7 @@ export default function OxsteedLogisticsAdmin() {
             <ul className="verify-list">
               {data.escrowHeld.map((r) => (
                 <li key={r.currency}><span>{r.currency}</span>
-                  <span>{r.held_minor} ({r.count})</span></li>
+                  <span>{money(r.held_minor,r.currency)} ({r.count??'—'})</span></li>
               ))}
             </ul>
             <h3>{t('oxsteedParcels.adminInsurancePool')}</h3>
@@ -71,10 +102,10 @@ export default function OxsteedLogisticsAdmin() {
               {data.insurancePool.map((r) => (
                 <li key={r.currency}><span>{r.currency}</span>
                   <span>{t('oxsteedParcels.adminPoolLine', {
-                    premiums: r.premiumsMinor, payouts: r.payoutsMinor,
-                    forfeitures: r.bondForfeituresMinor || 0,
-                    balance: r.balanceMinor, cap: r.capMinor,
-                    partnerRefunds: r.partnerRefundsOwedMinor,
+                    premiums: money(r.premiumsMinor,r.currency), payouts: money(r.payoutsMinor,r.currency),
+                    forfeitures: money(r.bondForfeituresMinor,r.currency),
+                    balance: money(r.balanceMinor,r.currency), cap: money(r.capMinor,r.currency),
+                    partnerRefunds: money(r.partnerRefundsOwedMinor,r.currency),
                   })}</span></li>
               ))}
             </ul>
@@ -87,13 +118,13 @@ export default function OxsteedLogisticsAdmin() {
               {(data.awaitingPrepaidFunding || []).map((s) => (
                 <li key={s.id}>
                   <span>{s.tracking_code} · {s.partner_reference}
-                    {' '}· {s.shortfall_minor} {s.currency}</span>
-                  <button type="button" disabled={busy} onClick={() => run(
+                    {' '}· {money(s.shortfall_minor,s.currency)}</span>
+                  <button type="button" className="lx-btn-secondary" disabled={busy||!Number.isSafeInteger(Number(s.shortfall_minor))||Number(s.shortfall_minor)<=0||!s.partner_reference} onClick={() => run(
                     () => api.post(
                       `/parcels/admin/shipments/${s.id}/confirm-prepaid`, {
                         partnerReference: s.partner_reference,
                         amountMinor: s.shortfall_minor,
-                      }))}>
+                      }),t('oxsteedParcels.adminConfirmPrepaid'),s.tracking_code+' · '+money(s.shortfall_minor,s.currency))}>
                     {t('oxsteedParcels.adminConfirmPrepaid')}</button>
                 </li>
               ))}
@@ -107,10 +138,10 @@ export default function OxsteedLogisticsAdmin() {
               {(data.escrowExitQueue || []).map((s) => (
                 <li key={s.id}>
                   <span>{s.tracking_code} · {t(`oxsteedParcels.status_${s.status}`)}
-                    {' '}· {s.refundable_minor} {s.currency}</span>
-                  <button type="button" disabled={busy} onClick={() => run(
+                    {' '}· {money(s.refundable_minor,s.currency)}</span>
+                  <button type="button" className="lx-btn-secondary" disabled={busy} onClick={() => run(
                     () => api.post(
-                      `/parcels/admin/shipments/${s.id}/resolve-escrow`, {}))}>
+                      `/parcels/admin/shipments/${s.id}/resolve-escrow`, {}),t('oxsteedParcels.adminResolveEscrow'),s.tracking_code+' · '+money(s.refundable_minor,s.currency))}>
                     {t('oxsteedParcels.adminResolveEscrow')}</button>
                 </li>
               ))}
@@ -137,13 +168,12 @@ export default function OxsteedLogisticsAdmin() {
                   && !c.bond_currency_mismatch);
                 return (
                 <li key={c.id}>
-                  <span>{c.tracking_code} · {c.kind} · {c.amount_minor} {c.currency}
+                  <span>{c.tracking_code} · {c.kind} · {money(c.amount_minor,c.currency)}
                     {c.kind === 'loss' && (
                       <> · {t('oxsteedParcels.adminBondEvidence', {
                         custodian: t(`oxsteedParcels.bondCustodian_${c.bond_evidence?.custodian || 'unknown'}`),
-                        reserved: c.driver_bond_hold_minor || 0,
-                        currency: c.currency,
-                        slash: c.bond_slash_preview_minor || 0,
+                        reserved: money(c.driver_bond_hold_minor,c.currency),
+                        slash: money(c.bond_slash_preview_minor,c.currency),
                       })}</>)}
                   </span>
                   {c.kind === 'loss' && (
@@ -162,15 +192,15 @@ export default function OxsteedLogisticsAdmin() {
                           {t('oxsteedParcels.attribution_exculpated')}</option>
                       </select></label>)}
                   <span className="verify-actions">
-                    <button type="button"
-                      disabled={busy || (c.kind === 'loss' && !attribution)}
+                    <button type="button" className="lx-btn-primary"
+                      disabled={busy || (c.kind === 'loss' && (!attribution||(attribution==='driver_custody'&&!driverSupported)))}
                       onClick={() => run(() => api.post(
                         `/parcels/admin/claims/${c.id}/decide`,
-                        { approve: true, attribution: attribution || null }))}>
+                        { approve: true, attribution: attribution || null }),t('oxsteedParcels.adminApproveClaim'),c.tracking_code+' · '+money(c.amount_minor,c.currency)+' · '+(attribution||'—'))}>
                       {t('oxsteedParcels.adminApproveClaim')}</button>
-                    <button type="button" disabled={busy} onClick={() => run(() => api.post(
+                    <button type="button" className="lx-btn-secondary" disabled={busy} onClick={() => run(() => api.post(
                       `/parcels/admin/claims/${c.id}/decide`,
-                      { approve: false, attribution: attribution || null }))}>
+                      { approve: false, attribution: attribution || null }),t('oxsteedParcels.adminDenyClaim'),c.tracking_code+' · '+money(c.amount_minor,c.currency))}>
                       {t('oxsteedParcels.adminDenyClaim')}</button>
                   </span>
                 </li>
@@ -180,6 +210,7 @@ export default function OxsteedLogisticsAdmin() {
           </section>
         </>
       )}
+      <ConfirmDialog open={!!confirmation} title={confirmation?.label} message={confirmation?.detail} confirmLabel={confirmation?.label} onConfirm={confirm} onClose={()=>setConfirmation(null)} danger/>
     </main>
   );
 }

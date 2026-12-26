@@ -1,222 +1,66 @@
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { adminListRestrictions, adminUpsertRestriction } from '../../../api/logistics';
+import axios from '../../../api/axios';
+import { adminUpsertRestriction } from '../../../api/logistics';
 import toast from 'react-hot-toast';
-import '../../../styles/logistics/LogisticsHomePage.css';
-import '../../../styles/logistics/LogisticsWorkspaces.css';
-import AdminErrorState from '../../lib/AdminErrorState';
 import LogisticsStatusPill from '../../../components/logistics/LogisticsStatusPill';
-
-const ACCESS_LEVELS   = ['open','business_only','verified_only','invite_only','blocked'];
-const RISK_TIERS      = ['low','managed','restricted','prohibited'];
-
-const NS = 'adminLogisticsRestrictions';
-const ACCESS_LEVEL_I18N = { open:'accessOpen', business_only:'accessBusinessOnly', verified_only:'accessVerifiedOnly', invite_only:'accessInviteOnly', blocked:'accessBlocked' };
-const RISK_I18N         = { low:'riskLow', managed:'riskManaged', restricted:'riskRestricted', prohibited:'riskProhibited' };
-const DIRECTION_I18N    = { import:'dirImportShort', export:'dirExportShort', both:'dirBothShort' };
-
-export default function RestrictionsAdmin() {
-  const { t } = useTranslation();
-  const [rules, setRules]       = useState([]);
-  const [loading, setLoading]   = useState(true);
-  const [loadError, setLoadError] = useState(null);
-  const [editing, setEditing]   = useState(null); // null = new, or existing rule
-  const [form, setForm]         = useState({
-    country_code:'', direction:'import', access_level:'open', risk_tier:'low',
-    max_order_value_usd:'', requires_license:false, requires_certificate:false,
-    requires_business_only:false, notes:'',
-  });
-  const [showForm, setShowForm] = useState(false);
-  const [saving, setSaving]     = useState(false);
-
-  const load = () => {
-    setLoading(true);
-    setLoadError(null);
-    adminListRestrictions({})
-      .then(r => setRules(r.data||[]))
-      .catch((err) => setLoadError(err))
-      .finally(() => setLoading(false));
-  };
-  useEffect(() => { load(); }, []);
-
-  const openNew = () => {
-    setEditing(null);
-    setForm({ country_code:'', direction:'import', access_level:'open', risk_tier:'low', max_order_value_usd:'', requires_license:false, requires_certificate:false, requires_business_only:false, notes:'' });
-    setShowForm(true);
-  };
-
-  const openEdit = (rule) => {
-    setEditing(rule);
-    setForm({
-      country_code: rule.country_code,
-      direction: rule.direction,
-      access_level: rule.access_level,
-      risk_tier: rule.risk_tier,
-      max_order_value_usd: rule.max_order_value_usd || '',
-      requires_license: !!rule.requires_license,
-      requires_certificate: !!rule.requires_certificate,
-      requires_business_only: !!rule.requires_business_only,
-      notes: rule.notes || '',
-    });
-    setShowForm(true);
-  };
-
-  const save = async () => {
-    if (!form.country_code || form.country_code.length !== 2) {
-      toast.error(t(`${NS}.invalidCountryCode`));
-      return;
-    }
-    setSaving(true);
-    try {
-      await adminUpsertRestriction(form);
-      toast.success(t(`${NS}.ruleSaved`));
-      setShowForm(false);
-      load();
-    } catch (err) { toast.error(err.response?.data?.message || err.message); }
-    finally { setSaving(false); }
-  };
-
-  const set = (k, v) => setForm(f=>({...f,[k]:v}));
-  const labelFor = (map, value) => (map[value] ? t(`${NS}.${map[value]}`) : value);
-
-  return (
-    <div className="lx-page">
-      <div className="lx-page-header">
-        <div style={{ display:'flex', justifyContent:'space-between', flexWrap:'wrap', gap:'1rem' }}>
-          <div>
-            <h1 className="lx-page-title">⛔ {t(`${NS}.title`)}</h1>
-            <p className="lx-page-sub">{t(`${NS}.subtitle`)}</p>
-          </div>
-          <button className="lx-btn-primary" onClick={openNew} data-track-private>{t(`${NS}.addRule`)}</button>
-        </div>
-      </div>
-
-      {/* Info box */}
-      <div style={{ background:'var(--color-info-bg)', border:'1px solid color-mix(in srgb, var(--color-info) 35%, transparent)', borderRadius:'.75rem', padding:'1rem', marginBottom:'1.5rem', fontSize:'.875rem' }}>
-        <strong>ℹ️ {t(`${NS}.infoTitle`)}</strong> {t(`${NS}.infoBody1`)}
-        {t(`${NS}.infoBody2`)}
-        {t(`${NS}.infoBody3`)} <strong>{t(`${NS}.openWord`)}</strong>.
-      </div>
-
-      {showForm && (
-        <div className="lx-card" style={{ marginBottom:'1.5rem', border:'2px solid var(--color-primary)' }}>
-          <h3 style={{ fontWeight:700, marginBottom:'1.25rem' }}>
-            {editing ? t(`${NS}.editTitle`, { code: editing.country_code, direction: editing.direction }) : t(`${NS}.newTitle`)}
-          </h3>
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))', gap:'1rem' }}>
-            <div className="lx-form-group">
-              <label className="lx-label">{t(`${NS}.countryCode`)}</label>
-              <input className="lx-input" maxLength={2} value={form.country_code}
-                placeholder={t(`${NS}.countryCodePlaceholder`)}
-                onChange={e => set('country_code', e.target.value.toUpperCase())}
-                disabled={!!editing} />
-            </div>
-            <div className="lx-form-group">
-              <label className="lx-label">{t(`${NS}.direction`)}</label>
-              <select className="lx-select" value={form.direction} onChange={e => set('direction', e.target.value)}>
-                <option value="import">{t(`${NS}.dirImport`)}</option>
-                <option value="export">{t(`${NS}.dirExport`)}</option>
-                <option value="both">{t(`${NS}.dirBoth`)}</option>
-              </select>
-            </div>
-            <div className="lx-form-group">
-              <label className="lx-label">{t(`${NS}.accessLevel`)}</label>
-              <select className="lx-select" value={form.access_level} onChange={e => set('access_level', e.target.value)}>
-                {ACCESS_LEVELS.map(a => <option key={a} value={a}>{t(`${NS}.${ACCESS_LEVEL_I18N[a]}`)}</option>)}
-              </select>
-            </div>
-            <div className="lx-form-group">
-              <label className="lx-label">{t(`${NS}.riskTier`)}</label>
-              <select className="lx-select" value={form.risk_tier} onChange={e => set('risk_tier', e.target.value)}>
-                {RISK_TIERS.map(r => <option key={r} value={r}>{t(`${NS}.${RISK_I18N[r]}`)}</option>)}
-              </select>
-            </div>
-            <div className="lx-form-group">
-              <label className="lx-label">{t(`${NS}.maxOrderValue`)}</label>
-              <input type="number" className="lx-input" value={form.max_order_value_usd}
-                placeholder={t(`${NS}.maxOrderValuePlaceholder`)}
-                onChange={e => set('max_order_value_usd', e.target.value)} />
-            </div>
-          </div>
-          <div style={{ display:'flex', gap:'1.5rem', flexWrap:'wrap', marginBottom:'1rem' }}>
-            {[
-              ['requires_license','requiresLicense'],
-              ['requires_certificate','requiresCertificate'],
-              ['requires_business_only','requiresBusinessOnly'],
-            ].map(([k,labelKey]) => (
-              <label key={k} style={{ display:'flex', gap:'.4rem', alignItems:'center', fontWeight:600, fontSize:'.85rem', cursor:'pointer' }}>
-                <input type="checkbox" checked={form[k]} onChange={e => set(k, e.target.checked)} data-track-private />
-                {t(`${NS}.${labelKey}`)}
-              </label>
-            ))}
-          </div>
-          <div className="lx-form-group">
-            <label className="lx-label">{t(`${NS}.notes`)}</label>
-            <textarea className="lx-textarea" value={form.notes} onChange={e => set('notes', e.target.value)}
-              placeholder={t(`${NS}.notesPlaceholder`)} />
-          </div>
-          <div style={{ display:'flex', gap:'.75rem' }}>
-            <button className="lx-btn-primary" onClick={save} disabled={saving} data-track-private>
-              {saving ? t(`${NS}.saving`) : t(`${NS}.saveRule`)}
-            </button>
-            <button className="lx-btn-secondary" onClick={() => setShowForm(false)} data-track-private>{t(`${NS}.cancel`)}</button>
-          </div>
-        </div>
-      )}
-
-      {loading && <div className="lx-loading">{t(`${NS}.loading`)}</div>}
-      {!loading && loadError && <AdminErrorState onRetry={load} />}
-
-      <div className="lx-table-wrap">
-        <table className="lx-table">
-          <thead>
-            <tr>
-              <th>{t(`${NS}.thCountry`)}</th><th>{t(`${NS}.direction`)}</th><th>{t(`${NS}.accessLevel`)}</th><th>{t(`${NS}.riskTier`)}</th>
-              <th>{t(`${NS}.thMaxValue`)}</th><th>{t(`${NS}.thFlags`)}</th><th>{t(`${NS}.notes`)}</th><th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {rules.map(r => (
-              <tr key={`${r.country_code}_${r.direction}`}>
-                <td>
-                  <span style={{ fontWeight:700, fontSize:'1rem' }}>{r.country_code}</span>
-                </td>
-                <td>
-                  <span style={{ background:'var(--color-surface-2)', borderRadius:'.375rem', padding:'.15rem .5rem', fontSize:'.75rem', fontWeight:700 }}>
-                    {labelFor(DIRECTION_I18N, r.direction)}
-                  </span>
-                </td>
-                <td>
-                  <LogisticsStatusPill status={r.access_level} label={labelFor(ACCESS_LEVEL_I18N, r.access_level)} />
-                </td>
-                <td>
-                  <LogisticsStatusPill status={r.risk_tier} label={labelFor(RISK_I18N, r.risk_tier)} />
-                </td>
-                <td style={{ fontSize:'.82rem' }}>
-                  {r.max_order_value_usd ? `$${parseFloat(r.max_order_value_usd).toLocaleString()}` : '—'}
-                </td>
-                <td style={{ fontSize:'.72rem' }}>
-                  {r.requires_license && <span style={{ background:'var(--color-warning-bg)', borderRadius:999, padding:'.1rem .4rem', marginInlineEnd:'.25rem' }}>LIC</span>}
-                  {r.requires_certificate && <span style={{ background:'var(--color-info-bg)', borderRadius:999, padding:'.1rem .4rem', marginInlineEnd:'.25rem' }}>CERT</span>}
-                  {r.requires_business_only && <span style={{ background:'var(--color-info-bg)', borderRadius:999, padding:'.1rem .4rem' }}>BIZ</span>}
-                </td>
-                <td style={{ fontSize:'.78rem', color:'var(--color-text-muted)', maxWidth:200 }}>
-                  {r.notes ? r.notes.slice(0,60) + (r.notes.length > 60 ? '…' : '') : '—'}
-                </td>
-                <td>
-                  <button className="lx-btn-secondary" style={{ fontSize:'.72rem', padding:'.25rem .65rem' }}
-                    onClick={() => openEdit(r)} data-track-private>
-                    {t(`${NS}.edit`)}
-                  </button>
-                </td>
-              </tr>
-            ))}
-            {rules.length === 0 && !loading && !loadError && (
-              <tr><td colSpan={8} className="lx-table-empty-cell">{t(`${NS}.emptyState`)}</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  );
+import { Check, Field, Header, RecordTable, ReadState, ScopedAdminPage, Status, expectRecords, parseRoleArray, rootClass, usePolicyRead } from './LogisticsAdminRecords';
+const NS='adminLogisticsRestrictions';
+const RISKS=['low','managed','restricted','prohibited'];
+const ROLES=['individual_buyer','business_buyer','organizer','reseller','franchise_buyer','sourcing_operator','logistics_coordinator','warehouse_operator','compliance_reviewer','admin','super_admin'];
+const newRule=()=>({category:'',country_code:'',is_visible:true,is_purchasable:true,allowed_buyer_types:[],requires_approval:false,risk_tier:'low',notes:''});
+const riskKey={low:'riskLow',managed:'riskManaged',restricted:'riskRestricted',prohibited:'riskProhibited'};
+export default function RestrictionsAdmin(){return <ScopedAdminPage component={RestrictionsBody}/>;}
+function RestrictionsBody({user}){
+ const {t}=useTranslation(), tx=k=>t(`${NS}.${k}`);
+ const canEdit=['admin','super_admin'].includes(user?.role)||(user?.logistics_role==='compliance_reviewer'&&user?.internal_access_route==='compliance');
+ const read=usePolicyRead(async signal=>expectRecords((await axios.get('/admin/logistics/restrictions',{signal})).data.data));
+ const rules=read.value||[];
+ const [draft,setDraft]=useState(null),[editing,setEditing]=useState(false),[saving,setSaving]=useState(false),[error,setError]=useState('');
+ const lock=useRef(false),formRef=useRef(null);
+ const open=(rule=null)=>{
+  if(!canEdit||!read.current||lock.current)return;
+  const roles=rule?parseRoleArray(rule.allowed_buyer_types):[];
+  if(!roles)return;
+  setEditing(!!rule);setError('');
+  setDraft(rule?{category:rule.category,country_code:rule.country_code,is_visible:rule.is_visible===true,is_purchasable:rule.is_purchasable===true,allowed_buyer_types:roles,requires_approval:rule.requires_approval===true,risk_tier:rule.risk_tier,notes:rule.notes??''}:newRule());
+  requestAnimationFrame(()=>formRef.current?.scrollIntoView({block:'start'}));
+ };
+ const set=(k,v)=>setDraft(d=>({...d,[k]:v}));
+ const save=async e=>{
+  e.preventDefault();if(!canEdit||!read.current||lock.current)return;
+  if(!/^[A-Z]{2}$/.test(draft.country_code)){setError(tx('invalidCountryCode'));return;}
+  if(!draft.category.trim()){setError(tx('categoryRequired'));return;}
+  lock.current=true;setSaving(true);setError('');
+  try{await adminUpsertRestriction({...draft,category:editing?draft.category:draft.category.trim()});toast.success(tx('ruleSaved'));setDraft(null);read.reload();}
+  catch(err){setError(err.response?.data?.error||err.response?.data?.message||err.message);}
+  finally{lock.current=false;setSaving(false);}
+ };
+ const roleText=roles=>{const parsed=parseRoleArray(roles);return parsed===null?'—':parsed.length?parsed.map(role=>t(`logistics.buyerTypes.${role}`,{defaultValue:role})).join(', '):tx('allBuyerTypes');};
+ return <div className={rootClass}>
+  <Header title={tx('title')} subtitle={tx('policySubtitle')} actions={canEdit&&<button type="button" className="lx-btn-primary" onClick={()=>open()} disabled={!read.current||saving} data-track-private>{tx('addRule')}</button>}/>
+  <div className="lx-policy-note"><strong>{tx('infoTitle')}</strong><div>{tx('policyExplanation')}</div></div>
+  {draft&&canEdit&&<form className="lx-card lx-policy-form" ref={formRef} onSubmit={save} data-track-private>
+   <h2>{editing?tx('editExisting'):tx('newTitle')}</h2>
+   {error&&<p role="alert" className="lx-policy-note">{error}</p>}
+   <div className="lx-policy-form-grid">
+    <Field label={tx('category')}><input className="lx-input" value={draft.category} required maxLength={120} disabled={editing||saving} onChange={e=>set('category',e.target.value)} data-track-private/></Field>
+    <Field label={tx('countryCode')}><input className="lx-input" value={draft.country_code} maxLength={2} required disabled={editing||saving} onChange={e=>set('country_code',e.target.value.toUpperCase())} data-track-private/></Field>
+    <Field label={tx('riskTier')}><select className="lx-select" value={draft.risk_tier??''} disabled={saving} onChange={e=>set('risk_tier',e.target.value)} data-track-private>{!RISKS.includes(draft.risk_tier)&&<option value={draft.risk_tier??''}>—</option>}{RISKS.map(r=><option key={r} value={r}>{tx(riskKey[r])}</option>)}</select></Field>
+   </div>
+   <div className="lx-policy-form-grid">{[['is_visible','visible'],['is_purchasable','purchasable'],['requires_approval','approvalRequired']].map(([k,label])=><Check key={k} label={tx(label)} checked={draft[k]} disabled={saving} onChange={e=>set(k,e.target.checked)}/>)}</div>
+   <fieldset className="lx-policy-form"><legend>{tx('buyerTypes')}</legend><p className="lx-policy-sub">{tx('allBuyerTypes')}</p><div className="lx-policy-form-grid">{[...new Set([...ROLES,...draft.allowed_buyer_types])].map(role=><Check key={role} label={t(`logistics.buyerTypes.${role}`,{defaultValue:role})} checked={draft.allowed_buyer_types.includes(role)} disabled={saving} onChange={e=>set('allowed_buyer_types',e.target.checked?[...draft.allowed_buyer_types,role]:draft.allowed_buyer_types.filter(x=>x!==role))}/>)}</div></fieldset>
+   <Field label={tx('notes')}><textarea className="lx-textarea" value={draft.notes} disabled={saving} onChange={e=>set('notes',e.target.value)} data-track-private/></Field>
+   <div className="lx-btn-row"><button type="submit" className="lx-btn-primary" disabled={saving||!read.current} data-track-private>{tx(saving?'saving':'saveRule')}</button><button type="button" className="lx-btn-secondary" disabled={saving} onClick={()=>setDraft(null)} data-track-private>{tx('cancel')}</button></div>
+  </form>}
+  <ReadState read={read}/>
+  {read.current&&<RecordTable columns={[tx('category'),tx('thCountry'),tx('visible'),tx('purchasable'),tx('approvalRequired'),tx('riskTier'),tx('buyerTypes'),tx('notes'),...(canEdit?[tx('edit')]:[])]} rows={rules} empty={tx('noCountryRules')} rowKey={r=>r.id??`${r.category}:${r.country_code}`} render={r=>[
+   <strong>{r.category}</strong>,r.country_code,
+   <Status value={r.is_visible} yes={tx('visible')} no={t('logistics.operatorOverview.hidden')}/>,
+   <Status value={r.is_purchasable} yes={tx('purchasable')} no={t('logistics.operatorOverview.notPurchasable')}/>,
+   r.requires_approval===true?tx('approvalRequired'):r.requires_approval===false?t('common.no'):'—',
+   <LogisticsStatusPill status={r.risk_tier} label={riskKey[r.risk_tier]?tx(riskKey[r.risk_tier]):r.risk_tier??'—'}/>,roleText(r.allowed_buyer_types),r.notes||'—',
+   ...(canEdit?[<button type="button" className="lx-btn-secondary" disabled={saving||!parseRoleArray(r.allowed_buyer_types)||typeof r.is_visible!=='boolean'||typeof r.is_purchasable!=='boolean'||typeof r.requires_approval!=='boolean'||!RISKS.includes(r.risk_tier)} onClick={()=>open(r)} data-track-private>{tx('edit')}</button>]:[])
+  ]}/>}
+ </div>;
 }

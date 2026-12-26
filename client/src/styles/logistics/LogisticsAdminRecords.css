@@ -1,0 +1,52 @@
+.lx-admin-records {min-width:0;display:grid;gap:1rem;}
+.lx-admin-records .lx-page-header {margin:0;}
+.lx-admin-records .lx-page-title {font-family:var(--logistics-display);color:var(--logistics-ink);font-size:var(--logistics-heading-size);line-height:1.15;}
+.lx-admin-records .lx-page-sub,.lx-record-scope {color:var(--logistics-muted);font-size:.875rem;line-height:1.5;}
+.lx-admin-records .lx-filter-bar {margin:0;display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;}
+.lx-admin-records .lx-table-wrap {max-width:100%;overflow-x:auto;min-width:0;border:1px solid var(--logistics-border);border-radius:var(--logistics-panel-radius);}
+.lx-admin-records .lx-table {width:100%;font-size:.875rem;}
+.lx-admin-records .lx-table td {overflow-wrap:anywhere;}
+.lx-admin-records .lx-table td:last-child {min-width:7rem;}
+.lx-admin-records .lx-record-actions {display:flex;flex-wrap:wrap;gap:.4rem;}
+.lx-admin-records .lx-btn-primary,.lx-admin-records .lx-btn-secondary,.lx-admin-records .lx-link,.lx-admin-record-modal .lx-btn-primary,.lx-admin-record-modal .lx-btn-secondary {display:inline-flex;align-items:center;justify-content:center;min-height:44px;min-width:44px;border-radius:var(--logistics-radius);padding:.55rem .8rem;white-space:normal;line-height:1.35;}
+.lx-admin-records .lx-btn-primary,.lx-admin-record-modal .lx-btn-primary {background:var(--logistics-action);color:var(--logistics-on-action);}
+.lx-admin-records .lx-btn-secondary,.lx-admin-record-modal .lx-btn-secondary {background:var(--logistics-surface);color:var(--logistics-ink);border:1px solid var(--logistics-border);}
+.lx-admin-records :is(.lx-btn-primary,.lx-btn-secondary):disabled,.lx-admin-record-modal button:disabled {background:var(--logistics-bg);color:var(--logistics-muted);cursor:not-allowed;border-color:var(--logistics-border);}
+.lx-admin-records :focus-visible,.lx-admin-record-modal :focus-visible {outline:2px solid var(--logistics-accent-fg);outline-offset:3px;}
+.lx-admin-records .lx-select,.lx-admin-record-modal :is(.lx-select,.lx-input,.lx-textarea) {min-height:44px;font-size:max(16px,.875rem);max-width:100%;width:100%;background:var(--logistics-surface);border:1px solid var(--logistics-border);color:var(--logistics-ink);border-radius:var(--logistics-radius);padding:.65rem;}
+.lx-admin-records .lx-filter-bar .lx-select {width:auto;min-width:0;}
+.lx-admin-record-modal {display:grid;gap:1rem;color:var(--logistics-ink);min-width:0;}
+.lx-admin-record-modal .lx-form-group {display:grid;gap:.45rem;margin:0;min-width:0;}
+.lx-admin-record-modal .lx-label {font-weight:650;font-size:.875rem;}
+.lx-admin-record-modal .lx-record-actions {display:flex;flex-wrap:wrap;gap:.65rem;}
+.lx-admin-record-modal .lx-record-summary {display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));background:var(--logistics-bg);border:1px solid var(--logistics-border);border-radius:var(--logistics-radius);padding:.9rem;overflow-wrap:anywhere;}
+.lx-record-summary dt {font-size:.8rem;color:var(--logistics-muted);}
+.lx-record-summary dd {margin:0;font-weight:650;}
+.lx-admin-record-modal .lx-record-error {color:var(--logistics-error-fg);background:var(--logistics-error-bg);padding:.7rem;border-radius:8px;}
+.lx-admin-records .lx-record-amount {font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.lx-admin-records .lx-record-metrics {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.8rem;}
+.lx-admin-records .lx-record-metrics .lx-card {padding:1rem;display:grid;gap:.35rem;}
+.lx-admin-records .lx-record-metrics strong {font-size:1.5rem;font-variant-numeric:tabular-nums;}
+.lx-admin-records .lx-record-history {grid-column:1/-1;white-space:normal;}
+@media(max-width:600px){
+ .lx-admin-records .lx-table-wrap {overflow:visible;border:0;}
+ .lx-admin-records .lx-table,.lx-admin-records .lx-table tbody {display:block;width:100%;}
+ .lx-admin-records .lx-table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+ .lx-admin-records .lx-table tbody tr {display:grid;gap:.4rem;margin-block-end:.75rem;padding:.8rem;border:1px solid var(--logistics-border);background:var(--logistics-surface);border-radius:var(--logistics-panel-radius);}
+ .lx-admin-records .lx-table td {display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:.5rem;padding:.3rem 0;border:0;min-width:0;text-align:start;white-space:normal;}
+ .lx-admin-records .lx-table td:before {content:attr(data-label);color:var(--logistics-muted);font-size:.78rem;}
+ .lx-admin-records .lx-table td:not([data-label]),.lx-admin-records .lx-table td[colspan] {display:block;}
+ .lx-admin-records .lx-table td:last-child {min-width:0;}
+ .lx-admin-records .lx-record-amount {white-space:normal;}
+}
+.lx-admin-record-modal .lx-record-cost-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:.7rem;}
+.lx-admin-record-modal .lx-record-cost-line {display:flex;justify-content:space-between;gap:.5rem;overflow-wrap:anywhere;padding:.25rem;}
+.lx-admin-records .lx-table td:not([data-label]) button {margin-block:.2rem;}
+.lx-admin-records .lx-page-header {display:block;}
+.lx-admin-records .lx-table td[data-label] > * {min-width:0;}
+.lx-admin-records.logistics-admin-experience .lx-page-header {display:block;margin-block-end:.25rem;}
+.lx-admin-records.logistics-admin-experience .lx-page-sub {margin-block-start:.45rem;}
+@media(max-width:600px){
+ .lx-admin-records.logistics-admin-experience .lx-table-wrap {overflow:visible;border:0;}
+ .lx-admin-records.logistics-admin-experience .lx-table td {padding:.4rem 0;}
+}
