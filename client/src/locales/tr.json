@@ -57346,5 +57346,73 @@
       "denied": "İtiraz reddedildi. Engel yürürlükte kalmaya devam ediyor."
     },
     "blockersNote": "Sayfanız yayında, ancak aşağıdaki öğeler düzeltilene kadar müşteriler rezervasyon yapamaz. Bir hizmeti duraklatmak sayfanızı yayından kaldırmaz."
+  },
+  "foodTrucks": {
+    "kicker": "Tekerlekli lezzetler",
+    "metaTitle": "Yemek Kamyonu Rehberi | OxSteed",
+    "metaDesc": "Yakınınızdaki yemek kamyonlarını bulun ve OxSteed üzerinden sipariş verin.",
+    "title": "Yemek Kamyonu Rehberi",
+    "lead": "Seyyar mutfaklar ve sokak lezzetleri, hepsi tek bir yerde. Aşağıdaki her kamyon, OxSteed'de listelenen bir restorandır; çevrimiçi sipariş açıksa sayfasından doğrudan sipariş verebilirsiniz.",
+    "searchLabel": "Yemek kamyonu ara",
+    "searchPlaceholder": "Kamyon adı veya yemekle arayın...",
+    "searchButton": "Ara",
+    "loading": "Yemek kamyonları bulunuyor...",
+    "loadingMore": "Yükleniyor...",
+    "loadMore": "Daha fazla kamyon yükle",
+    "errorTitle": "Yemek kamyonlarını yükleyemedik",
+    "errorBody": "Rehber yüklenirken bir sorun oluştu. Tekrar deneyin.",
+    "errorRetry": "Tekrar dene",
+    "loadMoreError": "Daha fazla yemek kamyonu yüklenemedi. Tekrar deneyin.",
+    "emptyTitle": "Henüz listelenen yemek kamyonu yok",
+    "emptyBody": "Şu anda listelenen yemek kamyonu yok. Yakında tekrar bakın veya tüm restoranlara göz atın.",
+    "emptyBrowseFood": "Tüm restoranlara göz at",
+    "resultsCount": "Bulunan yemek kamyonu: {{count}}",
+    "card": {
+      "verified": "Doğrulandı",
+      "notAcceptingOrders": "Şu anda sipariş kabul etmiyor",
+      "viewMenu": "Menüyü görüntüle"
+    },
+    "ownerTitle": "Yemek kamyonunuz mu var?",
+    "ownerBody": "Kamyonunuzu OxSteed'de listeleyin; komşularınız sizi bulsun, menünüzü görsün ve önceden sipariş versin.",
+    "ownerCta": "Kamyonunuzu listeleyin",
+    "browseFood": "Tüm yemeklere göz at"
+  },
+  "community": {
+    "kicker": "Komşular",
+    "metaTitle": "Topluluk Panosu | OxSteed",
+    "metaDesc": "OxSteed'de öneriler, yardımlaşma, iş ilanları ve yerel haberler.",
+    "title": "Topluluk Panosu",
+    "lead": "Topluluk Panosu, komşuların birbirine yardım ettiği yerdir: öneriler, sunulan yardımlar, işe alım duyuruları ve yerel haberler. Katılım, aşağıda bağlantısı verilen OxSteed'in canlı alanlarında gerçekleşir.",
+    "sections": {
+      "about": {
+        "title": "Bu pano nedir",
+        "body": "Topluluk Panosu, OxSteed'in ortak mahalle alanıdır. Yerel halkın paylaştıklarını bir araya getirir: kim yardım edebilir, kim işe alıyor, yakınlarda neler oluyor ve komşular hangi yerel işletmeleri öneriyor. Katılacak ayrı bir pano yok; pano, insanların burada zaten yaptığı şeylerin içinde yaşar."
+      },
+      "participate": {
+        "title": "Nasıl katılabilirsiniz",
+        "body": "Bir listeye kaydolarak değil, işin kendisini yaparak katılırsınız. Yardıma ihtiyacınız olduğunda iş ilanı verin, yapılacak bir iş olduğunda bir yardımcı bulun veya karşılığında sunabileceğiniz bir beceri öğrenin.",
+        "postJob": "İş ilanı ver",
+        "findHelp": "Yardım bul",
+        "learn": "Bir beceri öğren"
+      },
+      "belongs": {
+        "title": "Buraya neler uygun",
+        "body": "İyi pano gönderileri, bir komşunun karar vermesine veya harekete geçmesine yardımcı olur. Buraya uygun şeyler şunlardır:",
+        "item1": "Kullandığınız bir yerel işletme veya yardımcı için bir öneri.",
+        "item2": "Mahallenizde sunabileceğiniz yardım veya ihtiyacınız olan yardım.",
+        "item3": "İşe aldığınız veya aradığınız bir iş ya da ek iş.",
+        "item4": "Yerel bir etkinlik, açılış veya kapanış hakkında haberler."
+      },
+      "guidelines": {
+        "title": "Birkaç temel kural",
+        "body": "Pano, herkes ona bir komşunun verandası gibi davrandığında işler:",
+        "item1": "Sunduğunuz şey ve ücretiniz konusunda dürüst olun.",
+        "item2": "Spam yok, dolandırıcılık yok ve başkalarının özel bilgilerini paylaşmak yok.",
+        "item3": "Bir şey yanlış görünüyorsa destek ekibine bildirin, biz bakalım."
+      }
+    },
+    "findHelp": "Yardım bul",
+    "postJob": "İş ilanı ver",
+    "learn": "Öğren"
   }
 }

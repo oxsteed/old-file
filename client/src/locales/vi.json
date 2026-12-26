@@ -57321,5 +57321,73 @@
       "denied": "Kháng nghị đã bị từ chối. Việc tạm ẩn vẫn còn hiệu lực."
     },
     "blockersNote": "Trang của bạn đã được đăng, nhưng khách hàng chưa thể đặt lịch cho đến khi các mục bên dưới được sửa. Tạm dừng một dịch vụ không gỡ đăng trang của bạn."
+  },
+  "foodTrucks": {
+    "browseFood": "Duyệt tất cả món ăn",
+    "card": {
+      "notAcceptingOrders": "Hiện không nhận đơn",
+      "verified": "Đã xác minh",
+      "viewMenu": "Xem thực đơn"
+    },
+    "emptyBody": "Hiện không có xe bán đồ ăn nào được đăng. Hãy quay lại sau, hoặc duyệt tất cả nhà hàng.",
+    "emptyBrowseFood": "Duyệt tất cả nhà hàng",
+    "emptyTitle": "Chưa có xe bán đồ ăn nào được đăng",
+    "errorBody": "Đã xảy ra lỗi khi tải danh mục. Vui lòng thử lại.",
+    "errorRetry": "Thử lại",
+    "errorTitle": "Không thể tải danh sách xe bán đồ ăn",
+    "kicker": "Ẩm thực di động",
+    "lead": "Các gian bếp di động và ẩm thực đường phố, tất cả ở một nơi. Mỗi chiếc xe bên dưới đều là một nhà hàng đã đăng ký trên OxSteed; nơi nào bật đặt món trực tuyến, bạn có thể đặt thẳng từ trang của xe đó.",
+    "loadMore": "Tải thêm xe",
+    "loadMoreError": "Không thể tải thêm xe bán đồ ăn. Vui lòng thử lại.",
+    "loading": "Đang tìm xe bán đồ ăn...",
+    "loadingMore": "Đang tải...",
+    "metaDesc": "Tìm các xe bán đồ ăn gần bạn và đặt món từ chúng trên OxSteed.",
+    "metaTitle": "Danh mục xe bán đồ ăn | OxSteed",
+    "ownerBody": "Đăng xe của bạn lên OxSteed để hàng xóm tìm thấy, xem thực đơn của bạn và đặt món trước.",
+    "ownerCta": "Đăng xe của bạn",
+    "ownerTitle": "Bạn có xe bán đồ ăn?",
+    "resultsCount": "Số xe bán đồ ăn tìm thấy: {{count}}",
+    "searchButton": "Tìm kiếm",
+    "searchLabel": "Tìm kiếm xe bán đồ ăn",
+    "searchPlaceholder": "Tìm theo tên xe hoặc món ăn...",
+    "title": "Danh mục xe bán đồ ăn"
+  },
+  "community": {
+    "findHelp": "Tìm người giúp",
+    "kicker": "Hàng xóm",
+    "lead": "Bảng cộng đồng là nơi hàng xóm giúp đỡ lẫn nhau: giới thiệu, hỗ trợ, thông báo tuyển dụng và tin tức địa phương. Việc tham gia diễn ra trên các trang trực tiếp của OxSteed, được liên kết bên dưới.",
+    "learn": "Học hỏi",
+    "metaDesc": "Giới thiệu, trợ giúp, tuyển dụng và tin tức địa phương trên OxSteed.",
+    "metaTitle": "Bảng cộng đồng | OxSteed",
+    "postJob": "Đăng việc",
+    "sections": {
+      "about": {
+        "body": "Bảng cộng đồng là không gian khu phố chung của OxSteed. Nơi đây tập hợp những gì người dân địa phương đang chia sẻ: ai có thể giúp, ai đang tuyển dụng, chuyện gì đang diễn ra gần đây, và những doanh nghiệp địa phương nào được hàng xóm giới thiệu. Không có bảng riêng để tham gia; bảng sống trong những việc mọi người đã làm ở đây.",
+        "title": "Bảng này là gì"
+      },
+      "belongs": {
+        "body": "Bài đăng tốt trên bảng giúp hàng xóm quyết định hoặc hành động. Đây là những loại nội dung phù hợp:",
+        "item1": "Một lời giới thiệu về doanh nghiệp địa phương hoặc người giúp việc bạn đã dùng.",
+        "item2": "Sự giúp đỡ bạn có thể cung cấp, hoặc sự giúp đỡ bạn cần, trong khu phố của bạn.",
+        "item3": "Một công việc bạn đang tuyển, hoặc đang tìm.",
+        "item4": "Tin tức về một sự kiện, khai trương hoặc đóng cửa ở địa phương.",
+        "title": "Những nội dung phù hợp ở đây"
+      },
+      "guidelines": {
+        "body": "Bảng hoạt động tốt khi mọi người đối xử với nó như hiên nhà của một người hàng xóm:",
+        "item1": "Hãy trung thực về những gì bạn cung cấp và mức giá bạn tính.",
+        "item2": "Không spam, không lừa đảo, và không đăng thông tin riêng tư của người khác.",
+        "item3": "Nếu thấy điều gì không ổn, hãy báo cho bộ phận hỗ trợ và chúng tôi sẽ xem xét.",
+        "title": "Vài quy tắc cơ bản"
+      },
+      "participate": {
+        "body": "Bạn tham gia bằng cách làm việc đó, chứ không phải đăng ký vào một danh sách. Đăng việc khi bạn cần giúp, tìm người giúp khi có việc cần làm, hoặc học một kỹ năng bạn có thể đóng góp lại.",
+        "findHelp": "Tìm người giúp",
+        "learn": "Học một kỹ năng",
+        "postJob": "Đăng việc",
+        "title": "Cách tham gia"
+      }
+    },
+    "title": "Bảng cộng đồng"
   }
 }

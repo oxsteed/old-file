@@ -57320,5 +57320,73 @@
       "denied": "Rufaa imekataliwa. Kikwazo kinaendelea kutumika."
     },
     "blockersNote": "Ukurasa wako umechapishwa, lakini wateja hawawezi kuweka nafasi hadi vipengee vilivyo hapa chini virekebishwe. Kusitisha huduma hakubatilishi uchapishaji wa ukurasa wako."
+  },
+  "foodTrucks": {
+    "kicker": "Chakula kwenye magurudumu",
+    "metaTitle": "Orodha ya Malori ya Chakula | OxSteed",
+    "metaDesc": "Tafuta malori ya chakula yaliyo karibu nawe na uagize kutoka kwao kwenye OxSteed.",
+    "title": "Orodha ya Malori ya Chakula",
+    "lead": "Majiko yanayotembea na chakula cha mitaani, vyote mahali pamoja. Kila lori lililo hapa chini ni mgahawa ulioorodheshwa kwenye OxSteed; pale uagizaji wa mtandaoni umewashwa, unaweza kuagiza moja kwa moja kutoka kwenye ukurasa wake.",
+    "searchLabel": "Tafuta malori ya chakula",
+    "searchPlaceholder": "Tafuta kwa jina la lori au chakula...",
+    "searchButton": "Tafuta",
+    "loading": "Inatafuta malori ya chakula...",
+    "loadingMore": "Inapakia...",
+    "loadMore": "Pakia malori zaidi",
+    "errorTitle": "Hatukuweza kupakia malori ya chakula",
+    "errorBody": "Kuna hitilafu iliyotokea wakati wa kupakia orodha. Jaribu tena.",
+    "errorRetry": "Jaribu tena",
+    "loadMoreError": "Malori zaidi ya chakula hayakuweza kupakia. Jaribu tena.",
+    "emptyTitle": "Hakuna malori ya chakula yaliyoorodheshwa bado",
+    "emptyBody": "Hakuna malori ya chakula yaliyoorodheshwa kwa sasa. Angalia tena hivi karibuni, au vinjari migahawa yote.",
+    "emptyBrowseFood": "Vinjari migahawa yote",
+    "resultsCount": "Malori ya chakula yaliyopatikana: {{count}}",
+    "card": {
+      "verified": "Imethibitishwa",
+      "notAcceptingOrders": "Haipokei maagizo kwa sasa",
+      "viewMenu": "Tazama menyu"
+    },
+    "ownerTitle": "Unaendesha lori la chakula?",
+    "ownerBody": "Orodhesha lori lako kwenye OxSteed ili majirani waweze kulipata, kuona menyu yako, na kuagiza mapema.",
+    "ownerCta": "Orodhesha lori lako",
+    "browseFood": "Vinjari chakula chote"
+  },
+  "community": {
+    "kicker": "Majirani",
+    "metaTitle": "Ubao wa Jamii | OxSteed",
+    "metaDesc": "Mapendekezo, msaada, ajira, na habari za karibu kwenye OxSteed.",
+    "title": "Ubao wa Jamii",
+    "lead": "Ubao wa Jamii ni mahali ambapo majirani husaidiana: mapendekezo, msaada unaotolewa, matangazo ya ajira, na habari za karibu. Kushiriki hufanyika kwenye sehemu hai za OxSteed, zilizounganishwa hapa chini.",
+    "sections": {
+      "about": {
+        "title": "Ubao ni nini",
+        "body": "Ubao wa Jamii ni nafasi ya pamoja ya mtaa wa OxSteed. Unakusanya kile ambacho wenyeji wanashiriki: nani anaweza kusaidia, nani anaajiri, nini kinatokea karibu, na biashara zipi za karibu ambazo majirani wanapendekeza. Hakuna ubao tofauti wa kujiunga; ubao unaishi katika mambo ambayo watu tayari wanayafanya hapa."
+      },
+      "participate": {
+        "title": "Jinsi ya kushiriki",
+        "body": "Unashiriki kwa kufanya jambo lenyewe, si kwa kujiandikisha kwenye orodha. Chapisha kazi unapohitaji msaada, tafuta msaidizi jambo linapohitaji kufanywa, au jifunze ujuzi unaoweza kuutoa kwa wengine.",
+        "postJob": "Chapisha kazi",
+        "findHelp": "Tafuta msaada",
+        "learn": "Jifunze ujuzi"
+      },
+      "belongs": {
+        "title": "Nini kinapaswa kuwa hapa",
+        "body": "Machapisho mazuri ya ubao humsaidia jirani kuamua au kuchukua hatua. Hizi ni aina za mambo yanayopaswa kuwa hapa:",
+        "item1": "Pendekezo la biashara ya karibu au msaidizi uliyemtumia.",
+        "item2": "Msaada unaoweza kutoa, au msaada unaohitaji, katika mtaa wako.",
+        "item3": "Kazi au kibarua unachoajiri, au unachokitafuta.",
+        "item4": "Habari kuhusu tukio la karibu, ufunguzi, au kufungwa."
+      },
+      "guidelines": {
+        "title": "Sheria chache za msingi",
+        "body": "Ubao hufanya kazi pale kila mtu anapouchukulia kama baraza la mbele la nyumba ya jirani:",
+        "item1": "Kuwa mkweli kuhusu unachotoa na unachotoza.",
+        "item2": "Hakuna taka, hakuna ulaghai, na hakuna kuchapisha taarifa binafsi za watu wengine.",
+        "item3": "Ukiona jambo lisilo sawa, ripoti kwa usaidizi na tutaliangalia."
+      }
+    },
+    "findHelp": "Tafuta msaada",
+    "postJob": "Chapisha kazi",
+    "learn": "Jifunze"
   }
 }

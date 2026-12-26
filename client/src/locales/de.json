@@ -57345,5 +57345,73 @@
       "helper": "Helferprofil",
       "restaurant": "Restaurantprofil"
     }
+  },
+  "foodTrucks": {
+    "kicker": "Essen auf Rädern",
+    "metaTitle": "Food-Truck-Verzeichnis | OxSteed",
+    "metaDesc": "Finden Sie Food Trucks in Ihrer Nähe und bestellen Sie bei ihnen auf OxSteed.",
+    "title": "Food-Truck-Verzeichnis",
+    "lead": "Mobile Küchen und Streetfood, alles an einem Ort. Jeder Truck unten ist ein gelistetes OxSteed-Restaurant; wo Online-Bestellung aktiviert ist, können Sie direkt von seiner Seite bestellen.",
+    "searchLabel": "Food Trucks suchen",
+    "searchPlaceholder": "Nach Truckname oder Gericht suchen...",
+    "searchButton": "Suchen",
+    "loading": "Food Trucks werden gesucht...",
+    "loadingMore": "Wird geladen...",
+    "loadMore": "Mehr Trucks laden",
+    "errorTitle": "Wir konnten die Food Trucks nicht laden",
+    "errorBody": "Beim Laden des Verzeichnisses ist etwas schiefgelaufen. Versuchen Sie es erneut.",
+    "errorRetry": "Erneut versuchen",
+    "loadMoreError": "Weitere Food Trucks konnten nicht geladen werden. Versuchen Sie es erneut.",
+    "emptyTitle": "Noch keine Food Trucks gelistet",
+    "emptyBody": "Derzeit sind keine Food Trucks gelistet. Schauen Sie bald wieder vorbei oder stöbern Sie in allen Restaurants.",
+    "emptyBrowseFood": "Alle Restaurants durchsuchen",
+    "resultsCount": "Gefundene Food Trucks: {{count}}",
+    "card": {
+      "verified": "Verifiziert",
+      "notAcceptingOrders": "Nimmt derzeit keine Bestellungen an",
+      "viewMenu": "Speisekarte ansehen"
+    },
+    "ownerTitle": "Betreiben Sie einen Food Truck?",
+    "ownerBody": "Listen Sie Ihren Truck auf OxSteed, damit Nachbarn ihn finden, Ihre Speisekarte sehen und vorbestellen können.",
+    "ownerCta": "Ihren Truck listen",
+    "browseFood": "Alles Essen durchsuchen"
+  },
+  "community": {
+    "kicker": "Nachbarn",
+    "metaTitle": "Schwarzes Brett der Community | OxSteed",
+    "metaDesc": "Empfehlungen, Hilfe, Stellenangebote und lokale Nachrichten auf OxSteed.",
+    "title": "Schwarzes Brett der Community",
+    "lead": "Das Schwarze Brett der Community ist der Ort, an dem Nachbarn Nachbarn helfen: Empfehlungen, angebotene Hilfe, Stellenanzeigen und lokale Nachrichten. Die Teilnahme findet auf den Live-Bereichen von OxSteed statt, die unten verlinkt sind.",
+    "sections": {
+      "about": {
+        "title": "Was dieses Board ist",
+        "body": "Das Schwarze Brett der Community ist OxSteeds gemeinsamer Nachbarschaftsbereich. Es sammelt, was Einheimische teilen: wer helfen kann, wer einstellt, was in der Nähe passiert und welche lokalen Unternehmen Nachbarn empfehlen. Es gibt kein separates Board, dem man beitreten muss; das Board lebt in den Dingen, die Menschen hier bereits tun."
+      },
+      "participate": {
+        "title": "So nehmen Sie teil",
+        "body": "Sie nehmen teil, indem Sie die Sache tun, nicht indem Sie sich für eine Liste anmelden. Stellen Sie einen Auftrag ein, wenn Sie Hilfe brauchen, finden Sie einen Helfer, wenn etwas zu erledigen ist, oder lernen Sie eine Fähigkeit, die Sie zurückgeben können.",
+        "postJob": "Auftrag einstellen",
+        "findHelp": "Hilfe finden",
+        "learn": "Eine Fähigkeit lernen"
+      },
+      "belongs": {
+        "title": "Was hierher gehört",
+        "body": "Gute Board-Beiträge helfen einem Nachbarn, sich zu entscheiden oder zu handeln. Diese Dinge gehören hierher:",
+        "item1": "Eine Empfehlung für ein lokales Unternehmen oder einen Helfer, den Sie genutzt haben.",
+        "item2": "Hilfe, die Sie anbieten können oder die Sie brauchen, in Ihrer Nachbarschaft.",
+        "item3": "Ein Auftrag oder Job, für den Sie einstellen oder den Sie suchen.",
+        "item4": "Nachrichten über ein lokales Ereignis, eine Eröffnung oder eine Schließung."
+      },
+      "guidelines": {
+        "title": "Ein paar Grundregeln",
+        "body": "Das Board funktioniert, wenn alle es wie die Veranda eines Nachbarn behandeln:",
+        "item1": "Seien Sie ehrlich darüber, was Sie anbieten und was Sie berechnen.",
+        "item2": "Kein Spam, kein Betrug und keine Veröffentlichung privater Daten anderer Personen.",
+        "item3": "Wenn etwas falsch aussieht, melden Sie es dem Support und wir sehen es uns an."
+      }
+    },
+    "findHelp": "Hilfe finden",
+    "postJob": "Auftrag einstellen",
+    "learn": "Lernen"
   }
 }

@@ -57346,5 +57346,73 @@
       "helper": "Profil helper",
       "restaurant": "Profil restoran"
     }
+  },
+  "foodTrucks": {
+    "kicker": "Kuliner Keliling",
+    "metaTitle": "Direktori Food Truck - OxSteed",
+    "metaDesc": "Temukan food truck di dekat Anda dan pesan dari mereka di OxSteed.",
+    "title": "Direktori Food Truck",
+    "lead": "Dapur keliling dan jajanan kaki lima, semua dalam satu tempat. Setiap truk di bawah ini adalah restoran OxSteed yang terdaftar; jika pemesanan online aktif, Anda dapat memesan langsung dari halamannya.",
+    "searchLabel": "Cari food truck",
+    "searchPlaceholder": "Cari berdasarkan nama truk atau hidangan...",
+    "searchButton": "Cari",
+    "loading": "Mencari food truck...",
+    "loadingMore": "Memuat...",
+    "loadMore": "Muat lebih banyak truk",
+    "errorTitle": "Kami tidak dapat memuat food truck",
+    "errorBody": "Terjadi kesalahan saat memuat direktori. Coba lagi.",
+    "errorRetry": "Coba lagi",
+    "loadMoreError": "Food truck lainnya tidak dapat dimuat. Coba lagi.",
+    "emptyTitle": "Belum ada food truck yang terdaftar",
+    "emptyBody": "Saat ini tidak ada food truck yang terdaftar. Kembali lagi nanti, atau jelajahi semua restoran.",
+    "emptyBrowseFood": "Jelajahi semua restoran",
+    "resultsCount": "Food truck ditemukan: {{count}}",
+    "card": {
+      "verified": "Terverifikasi",
+      "notAcceptingOrders": "Tidak menerima pesanan saat ini",
+      "viewMenu": "Lihat menu"
+    },
+    "ownerTitle": "Punya food truck?",
+    "ownerBody": "Daftarkan truk Anda di OxSteed agar tetangga dapat menemukannya, melihat menu Anda, dan memesan lebih awal.",
+    "ownerCta": "Daftarkan truk Anda",
+    "browseFood": "Jelajahi semua makanan"
+  },
+  "community": {
+    "kicker": "Tetangga",
+    "metaTitle": "Papan Komunitas - OxSteed",
+    "metaDesc": "Rekomendasi, bantuan, lowongan, dan berita lokal di OxSteed.",
+    "title": "Papan Komunitas",
+    "lead": "Papan Komunitas adalah tempat tetangga saling membantu: rekomendasi, tawaran bantuan, pemberitahuan lowongan, dan berita lokal. Berpartisipasi berlangsung melalui fitur aktif OxSteed, yang ditautkan di bawah ini.",
+    "sections": {
+      "about": {
+        "title": "Apa itu papan ini",
+        "body": "Papan Komunitas adalah ruang lingkungan bersama milik OxSteed. Papan ini mengumpulkan apa yang dibagikan warga setempat: siapa yang bisa membantu, siapa yang membuka lowongan, apa yang sedang terjadi di sekitar, dan bisnis lokal mana yang direkomendasikan tetangga. Tidak ada papan terpisah untuk diikuti; papan ini hidup dalam hal-hal yang sudah dilakukan orang di sini."
+      },
+      "participate": {
+        "title": "Cara berpartisipasi",
+        "body": "Anda berpartisipasi dengan melakukan kegiatannya, bukan dengan mendaftar ke sebuah daftar. Pasang lowongan pekerjaan saat Anda butuh bantuan, temukan helper saat ada yang perlu dikerjakan, atau pelajari keterampilan yang bisa Anda tawarkan kembali.",
+        "postJob": "Pasang lowongan pekerjaan",
+        "findHelp": "Cari bantuan",
+        "learn": "Pelajari keterampilan"
+      },
+      "belongs": {
+        "title": "Apa yang pantas ada di sini",
+        "body": "Postingan papan yang baik membantu tetangga memutuskan atau bertindak. Berikut jenis hal yang pantas ada di sini:",
+        "item1": "Rekomendasi untuk bisnis lokal atau helper yang pernah Anda gunakan.",
+        "item2": "Bantuan yang dapat Anda tawarkan, atau bantuan yang Anda butuhkan, di lingkungan Anda.",
+        "item3": "Pekerjaan atau pekerjaan lepas yang sedang Anda rekrut, atau yang sedang Anda cari.",
+        "item4": "Berita tentang acara lokal, pembukaan, atau penutupan."
+      },
+      "guidelines": {
+        "title": "Beberapa aturan dasar",
+        "body": "Papan ini berjalan baik ketika semua orang memperlakukannya seperti teras depan rumah tetangga:",
+        "item1": "Jujurlah tentang apa yang Anda tawarkan dan berapa tarif Anda.",
+        "item2": "Tidak ada spam, tidak ada penipuan, dan tidak memposting detail pribadi orang lain.",
+        "item3": "Jika ada yang terlihat tidak beres, laporkan ke dukungan dan kami akan memeriksanya."
+      }
+    },
+    "findHelp": "Cari bantuan",
+    "postJob": "Pasang pekerjaan",
+    "learn": "Belajar"
   }
 }

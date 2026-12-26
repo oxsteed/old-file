@@ -57321,5 +57321,73 @@
       "helper": "Perfil de ajudante",
       "restaurant": "Perfil de restaurante"
     }
+  },
+  "foodTrucks": {
+    "kicker": "Comida sobre rodas",
+    "metaTitle": "Diretório de Food Trucks | OxSteed",
+    "metaDesc": "Encontre food trucks perto de você e faça pedidos neles no OxSteed.",
+    "title": "Diretório de Food Trucks",
+    "lead": "Cozinhas móveis e comida de rua, tudo em um só lugar. Cada truck abaixo é um restaurante cadastrado no OxSteed; onde o pedido online está ativo, você pode pedir direto da página dele.",
+    "searchLabel": "Buscar food trucks",
+    "searchPlaceholder": "Busque pelo nome do truck ou prato...",
+    "searchButton": "Buscar",
+    "loading": "Procurando food trucks...",
+    "loadingMore": "Carregando...",
+    "loadMore": "Carregar mais trucks",
+    "errorTitle": "Não foi possível carregar os food trucks",
+    "errorBody": "Algo deu errado ao carregar o diretório. Tente novamente.",
+    "errorRetry": "Tentar novamente",
+    "loadMoreError": "Não foi possível carregar mais food trucks. Tente novamente.",
+    "emptyTitle": "Nenhum food truck cadastrado ainda",
+    "emptyBody": "Nenhum food truck está cadastrado no momento. Volte em breve ou explore todos os restaurantes.",
+    "emptyBrowseFood": "Explorar todos os restaurantes",
+    "resultsCount": "Food trucks encontrados: {{count}}",
+    "card": {
+      "verified": "Verificado",
+      "notAcceptingOrders": "Não está aceitando pedidos no momento",
+      "viewMenu": "Ver cardápio"
+    },
+    "ownerTitle": "Tem um food truck?",
+    "ownerBody": "Cadastre seu truck no OxSteed para que os vizinhos possam encontrá-lo, ver seu cardápio e pedir com antecedência.",
+    "ownerCta": "Cadastre seu truck",
+    "browseFood": "Explorar toda a comida"
+  },
+  "community": {
+    "kicker": "Vizinhos",
+    "metaTitle": "Mural da Comunidade | OxSteed",
+    "metaDesc": "Recomendações, ajuda, contratações e notícias locais no OxSteed.",
+    "title": "Mural da Comunidade",
+    "lead": "O Mural da Comunidade é onde os vizinhos ajudam os vizinhos: recomendações, ajuda oferecida, avisos de contratação e notícias locais. A participação acontece nas páginas ativas do OxSteed, com os links abaixo.",
+    "sections": {
+      "about": {
+        "title": "O que é o mural",
+        "body": "O Mural da Comunidade é o espaço compartilhado de vizinhança do OxSteed. Ele reúne o que os moradores estão compartilhando: quem pode ajudar, quem está contratando, o que está acontecendo por perto e quais negócios locais os vizinhos recomendam. Não há um mural separado para entrar; o mural vive nas coisas que as pessoas já fazem aqui."
+      },
+      "participate": {
+        "title": "Como participar",
+        "body": "Você participa fazendo a coisa, não se inscrevendo em uma lista. Publique um trabalho quando precisar de ajuda, encontre um ajudante quando algo precisar ser feito ou aprenda uma habilidade que você pode oferecer de volta.",
+        "postJob": "Publicar um trabalho",
+        "findHelp": "Encontrar ajuda",
+        "learn": "Aprender uma habilidade"
+      },
+      "belongs": {
+        "title": "O que pertence aqui",
+        "body": "Boas publicações no mural ajudam um vizinho a decidir ou agir. Estes são os tipos de coisas que pertencem aqui:",
+        "item1": "Uma recomendação de um negócio local ou ajudante que você usou.",
+        "item2": "Ajuda que você pode oferecer, ou ajuda de que você precisa, no seu bairro.",
+        "item3": "Um trabalho ou serviço temporário para o qual você está contratando, ou procurando.",
+        "item4": "Notícias sobre um evento local, inauguração ou fechamento."
+      },
+      "guidelines": {
+        "title": "Algumas regras básicas",
+        "body": "O mural funciona quando todos o tratam como a varanda da frente de um vizinho:",
+        "item1": "Seja honesto sobre o que você oferece e o que cobra.",
+        "item2": "Sem spam, sem golpes e sem publicar dados privados de outras pessoas.",
+        "item3": "Se algo parecer errado, denuncie ao suporte e nós vamos verificar."
+      }
+    },
+    "findHelp": "Encontrar ajuda",
+    "postJob": "Publicar um trabalho",
+    "learn": "Aprender"
   }
 }
