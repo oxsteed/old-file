@@ -7,6 +7,30 @@ const { assertDistinctAdmins, deriveProofFundingStage } = require('./dualApprova
 const { recordLenderAudit } = require('./audit');
 const { seedScheduleForCommitment } = require('./scheduleService');
 const { notifyLender } = require('./notifications');
+const { computeLenderInterestOnlyReturn } = require('../../validation/lenderInterestOnlyReturn');
+
+function fundingReplayConflict() {
+  return new AppError('This funding request key was already used for different details.', 409, 'lender_funding_idempotency_conflict');
+}
+
+async function findFundingReplay(client, scopedKey, intent) {
+  const { rows } = await client.query(
+    'SELECT * FROM lender_commitments WHERE idempotency_key = $1 AND lender_user_id = $2',
+    [scopedKey, intent.lenderUserId],
+  );
+  const row = rows[0];
+  if (!row) return null;
+  // IDs are UUIDs; pg returns amounts as bigint strings. Compare exactly
+  // after validating the caller's safe integers, never round a money value.
+  if (String(row.lender_user_id).toLowerCase() !== String(intent.lenderUserId).toLowerCase()
+    || String(row.raise_id).toLowerCase() !== String(intent.raiseId).toLowerCase()
+    || String(row.amount_cents) !== String(intent.amountCents)
+    || String(row.payout_interval_months) !== String(intent.payoutIntervalMonths)
+    || row.payment_method !== intent.paymentMethod) {
+    throw fundingReplayConflict();
+  }
+  return row;
+}
 
 async function reserveSlice({
   raiseId,
@@ -16,9 +40,30 @@ async function reserveSlice({
   paymentMethod,
   idempotencyKey,
 }) {
+  if (!lenderUserId || !idempotencyKey) {
+    throw new AppError('Idempotency-Key is required.', 400, 'idempotency_required');
+  }
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0
+    || !Number.isSafeInteger(payoutIntervalMonths) || payoutIntervalMonths <= 0
+    || !['card', 'ach', 'proof'].includes(paymentMethod)) {
+    throw new AppError('Invalid funding parameters.', 400, 'validation_failed');
+  }
+  const scopedKey = `${lenderUserId}:${idempotencyKey}`;
+  const intent = { raiseId, lenderUserId, amountCents, payoutIntervalMonths, paymentMethod };
   return withTransaction(pool, async (client) => {
+    // An exact retry returns the already recorded commitment, even if its
+    // own reservation has filled the raise. It is not another funding
+    // request. Reject a changed intent before locking or mutating a raise.
+    const prior = await findFundingReplay(client, scopedKey, intent);
+    if (prior) return prior;
+
     const { rows: raiseRows } = await client.query('SELECT * FROM lender_raises WHERE id = $1 FOR UPDATE', [raiseId]);
     const raise = raiseRows[0];
+    // A concurrent request for this raise may have committed while the
+    // row lock was being acquired. Check again before mutable constraints.
+    const replay = await findFundingReplay(client, scopedKey, intent);
+    if (replay) return replay;
+
     if (!raise || raise.status !== 'open') {
       throw new AppError('This raise is not open for funding.', 409, 'lender_raise_not_open');
     }
@@ -32,12 +77,21 @@ async function reserveSlice({
     if (raise.minimum_slice_cents != null && amountCents < Number(raise.minimum_slice_cents)) {
       throw new AppError('Amount is below the minimum slice.', 400, 'lender_below_minimum_slice');
     }
-    const scopedKey = `${lenderUserId}:${idempotencyKey}`;
-    const existing = await client.query(
-      'SELECT * FROM lender_commitments WHERE idempotency_key = $1',
-      [scopedKey],
-    );
-    if (existing.rows[0]) return existing.rows[0];
+    // This is the same schedule/amount validation previously performed by
+    // the controller before claiming a row. Keep it under the raise lock
+    // for *new* funding so the exact validated terms cannot race a claim.
+    const scheduleCheck = computeLenderInterestOnlyReturn({
+      principalCents: amountCents,
+      annualRateBps: Number(raise.annual_rate_bps),
+      termMonths: Number(raise.term_months),
+      payoutIntervalMonths,
+      interestStartDate: new Date().toISOString().slice(0, 10),
+      remainingRaiseCents: remaining,
+      minimumSliceCents: raise.minimum_slice_cents != null ? Number(raise.minimum_slice_cents) : null,
+    });
+    if (!scheduleCheck.ok) {
+      throw new AppError('Invalid funding parameters.', 400, 'validation_failed');
+    }
 
     const status = 'reserved';
     const { rows } = await client.query(
@@ -45,9 +99,17 @@ async function reserveSlice({
          raise_id, lender_user_id, amount_cents, payout_interval_months, status,
          payment_method, idempotency_key
        ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (idempotency_key) DO NOTHING
        RETURNING *`,
       [raiseId, lenderUserId, amountCents, payoutIntervalMonths, status, paymentMethod, scopedKey],
     );
+    if (!rows[0]) {
+      // Same lender and key can race on different raise locks. Losing
+      // this insert never earns the right to update the raise balance.
+      const raced = await findFundingReplay(client, scopedKey, intent);
+      if (!raced) throw fundingReplayConflict();
+      return raced;
+    }
     await client.query(
       `UPDATE lender_raises SET reserved_cents = reserved_cents + $2, updated_at = NOW() WHERE id = $1`,
       [raiseId, amountCents],
@@ -68,6 +130,8 @@ async function attachStripePayment({ commitmentId, lenderUserId, stripePaymentIn
     `UPDATE lender_commitments
         SET stripe_payment_intent_id = $3, updated_at = NOW()
       WHERE id = $1 AND lender_user_id = $2
+        AND status IN ('reserved', 'pending_payment')
+        AND (stripe_payment_intent_id IS NULL OR stripe_payment_intent_id = $3)
       RETURNING *`,
     [commitmentId, lenderUserId, stripePaymentIntentId],
   );
