@@ -46562,7 +46562,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Số dư theo loại tiền tệ",
+      "requestTitle": "Yêu cầu chi trả",
+      "currency": "Loại tiền tệ",
+      "amount": "Số tiền",
+      "submit": "Yêu cầu chi trả",
+      "submitting": "Đang yêu cầu…",
+      "requestFailed": "Không thể ghi nhận yêu cầu chi trả. Vui lòng kiểm tra số tiền và thử lại.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Loại tiền tệ đó không khớp với loại tiền tệ thu nhập đã ghi nhận của bạn.",
+        "payout_currency_required": "Chọn loại tiền tệ cho yêu cầu chi trả này.",
+        "payout_currency_unknown": "Tài khoản này chưa ghi nhận loại tiền tệ thu nhập, vì vậy không thể ghi nhận yêu cầu chi trả.",
+        "payout_currency_invalid": "Loại tiền tệ đó không được nhận diện. Hãy chọn một loại tiền tệ thu nhập đã ghi nhận.",
+        "payout_user_not_found": "Không tìm thấy tài khoản của bạn cho yêu cầu chi trả này. Vui lòng đăng nhập lại và thử lại."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46581,7 +46595,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Thanh toán qua",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Thanh toán bằng thẻ",
+      "railOffline": "Thanh toán trực tiếp",
+      "railUnknown": "Chưa ghi nhận phương thức thanh toán",
+      "recordedAt": "Đã ghi nhận vào {{date}}.",
+      "reference": "Mã tham chiếu {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46608,7 +46629,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "Khung giờ đã lên lịch cho công việc này đã kết thúc, vì vậy không thể ghi nhận việc đến nơi được nữa.",
+      "arrivalLate": "Đã ghi nhận việc đến nơi. Bạn đã điểm danh muộn {{minutes}} phút so với giờ bắt đầu đã lên lịch."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46652,7 +46675,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Lưu ý: thời gian đó hiện xung đột với lịch trống của người trợ giúp. Đề xuất đã được gửi, nhưng không thể được chấp nhận trừ khi thời gian đó trống.",
+      "unavailable": "Người trợ giúp không rảnh vào thời gian đó, vì vậy thời gian mới không được chấp nhận. Hãy đề xuất một thời gian khác.",
+      "dailyCapacity": "Người trợ giúp đã đạt giới hạn đặt lịch trong ngày hôm đó, vì vậy thời gian mới không được chấp nhận.",
+      "useAppointment": "Công việc này hiện đã có lịch hẹn trên lịch. Hãy đổi lịch hẹn thay thế.",
+      "openCalendar": "Mở lịch của bạn để đổi lịch hẹn"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46676,7 +46704,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "Nếu tiền đã được thu giữ cho công việc này, việc trả lại sẽ bị từ chối theo thiết kế để tiền không bao giờ di chuyển một cách âm thầm.",
+      "supportCta": "Hỏi bộ phận hỗ trợ về công việc này"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46758,7 +46788,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Ký thỏa thuận cho thay đổi này"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46766,6 +46797,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Bạn chỉ có thể báo cáo vắng mặt sau giờ bắt đầu đã lên lịch và một khoảng thời gian ân hạn ngắn.",
+      "attendance_window_passed": "Khung giờ đã lên lịch đã kết thúc, vì vậy không thể ghi nhận điểm danh được nữa.",
+      "no_show_subject_invalid": "Hãy chọn người đã không đến, rồi thử lại.",
+      "no_show_self_confirm_forbidden": "Bạn không thể tự xác nhận báo cáo vắng mặt của mình. Bên còn lại phải quyết định.",
+      "no_show_report_not_found": "Không tìm thấy báo cáo vắng mặt đó. Hãy tải lại trang và thử lại.",
+      "no_show_report_closed": "Báo cáo vắng mặt đó đã được đóng.",
+      "business_capacity_reached": "Doanh nghiệp này đã kín chỗ vào thời gian đó. Hãy chọn thời gian khác.",
+      "business_daily_limit": "Doanh nghiệp này đã đạt giới hạn đặt lịch trong ngày hôm đó. Hãy chọn ngày khác."
+    },
+    "noShow": {
+      "whoLabel": "Ai đã không đến?",
+      "whoOther": "Bên còn lại",
+      "whoSelf": "Tôi",
+      "pending": "Báo cáo vắng mặt của bạn đang chờ bên còn lại xác nhận.",
+      "confirmTitle": "Xác nhận báo cáo vắng mặt",
+      "confirmBody": "Bên còn lại đã báo cáo rằng họ đã không đến. Hãy xác nhận hoặc từ chối báo cáo này.",
+      "confirm": "Xác nhận vắng mặt",
+      "reject": "Từ chối báo cáo",
+      "confirmed": "Đã xác nhận vắng mặt.",
+      "rejected": "Báo cáo vắng mặt đã bị từ chối."
     }
   },
   "bizG56": {
@@ -55058,5 +55111,60 @@
     "walletHint": "Thu nhập ví khả dụng tách riêng với khoản dự trữ tín dụng trả trước và số dư ví của khách hàng. Các yêu cầu được xem xét trước khi thanh toán.",
     "walletPaused": "Chi trả qua ví chưa được bật. Bạn có thể xem số dư và lịch sử; hãy liên hệ hỗ trợ trước khi yêu cầu chi trả.",
     "walletUnavailable": "Không thể tải thu nhập từ ví. Số dư chưa được xác định; hãy thử lại trước khi yêu cầu chi trả."
+  },
+  "consultantChange": {
+    "title": "Thay đổi",
+    "requestChange": "Yêu cầu thay đổi",
+    "resume": "Tiếp tục hợp đồng",
+    "pause": "Tạm dừng hợp đồng",
+    "paused": "Hợp đồng đã tạm dừng.",
+    "resumed": "Hợp đồng đã được tiếp tục.",
+    "pausedNotice": "Hợp đồng này đang tạm dừng. Công việc theo cột mốc và việc phê duyệt thay đổi sẽ tạm hoãn cho đến khi hợp đồng tiếp tục.",
+    "pauseReasonPlaceholder": "Lý do tạm dừng? (ít nhất 10 ký tự)",
+    "requestType": "Loại thay đổi",
+    "types": {
+      "scope_revision": "Điều chỉnh phạm vi",
+      "deadline_adjustment": "Điều chỉnh hạn chót",
+      "additional_fee": "Phí bổ sung",
+      "engagement_deadline": "Hạn chót của hợp đồng"
+    },
+    "milestone": "Cột mốc",
+    "wholeEngagement": "Toàn bộ hợp đồng",
+    "newTitlePlaceholder": "Tiêu đề cột mốc mới (không bắt buộc)",
+    "newDescriptionPlaceholder": "Phạm vi hoặc mô tả mới",
+    "newDueDate": "Ngày đến hạn mới",
+    "amountPlaceholder": "Phí bổ sung (đô la)",
+    "reasonPlaceholder": "Vì sao cần thay đổi này? (ít nhất 10 ký tự)",
+    "submitRequest": "Gửi yêu cầu thay đổi",
+    "requested": "Đã gửi yêu cầu thay đổi.",
+    "approved": "Yêu cầu thay đổi đã được phê duyệt.",
+    "rejected": "Yêu cầu thay đổi đã bị từ chối.",
+    "withdrawn": "Yêu cầu thay đổi đã được rút lại.",
+    "empty": "Chưa có thay đổi nào.",
+    "status": {
+      "pending": "đang chờ",
+      "approved": "đã phê duyệt",
+      "rejected": "đã từ chối",
+      "withdrawn": "đã rút lại"
+    },
+    "requestedBy": "Được yêu cầu bởi {{role}}",
+    "roles": {
+      "consultant": "tư vấn viên",
+      "client": "khách hàng"
+    },
+    "decisionReason": "Quyết định: {{reason}}",
+    "rejectReasonPlaceholder": "Lý do từ chối (bắt buộc)",
+    "approve": "Phê duyệt",
+    "reject": "Từ chối",
+    "withdraw": "Rút lại yêu cầu",
+    "history": "Lịch sử thay đổi",
+    "loadError": "Không thể tải các thay đổi.",
+    "reasonRequired": "Cần cung cấp lý do có ít nhất 10 ký tự.",
+    "amountPlaceholderCurrency": "Phí bổ sung ({{currency}})",
+    "feeInvoiceDraft": "Hóa đơn {{invoiceNumber}} đang ở dạng bản nháp cho đến khi hợp đồng được lên lịch; sau đó quản trị viên có thể gửi hóa đơn này.",
+    "feeInvoiceOverdue": "Hóa đơn {{invoiceNumber}} đã quá hạn.",
+    "feeInvoicePaid": "Hóa đơn {{invoiceNumber}} đã được thanh toán.",
+    "feeInvoiceRecorded": "Hóa đơn {{invoiceNumber}} đã được ghi nhận.",
+    "feeInvoiceSent": "Hóa đơn {{invoiceNumber}} đã được gửi cho khách hàng. Hóa đơn sẽ được quyết toán khi khoản thanh toán được ghi nhận."
   }
 }

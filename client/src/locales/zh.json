@@ -46562,7 +46562,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "按货币划分的余额",
+      "requestTitle": "申请打款",
+      "currency": "货币",
+      "amount": "金额",
+      "submit": "申请打款",
+      "submitting": "正在申请…",
+      "requestFailed": "无法记录打款申请。请检查金额后重试。",
+      "errorCodes": {
+        "payout_currency_mismatch": "该货币与您记录的收入货币不符。",
+        "payout_currency_required": "请选择此打款申请的货币。",
+        "payout_currency_unknown": "此帐户没有记录收入货币，因此无法记录打款申请。",
+        "payout_currency_invalid": "无法识别该货币。请选择已记录的收入货币。",
+        "payout_user_not_found": "无法找到与此打款申请关联的您的帐户。请重新登录后重试。"
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46581,7 +46595,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "付款渠道",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "银行卡付款",
+      "railOffline": "直接付款",
+      "railUnknown": "未记录付款方式",
+      "recordedAt": "已于 {{date}} 记录。",
+      "reference": "参考号 {{reference}}。"
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46608,7 +46629,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "此工作的预定时间段已结束，因此无法再记录到达。",
+      "arrivalLate": "已记录到达。您在预定开始时间之后 {{minutes}} 分钟签到。"
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46652,7 +46675,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "提醒：该时间目前与帮手的时间安排冲突。提议已发送，但除非该时间空出来，否则无法被接受。",
+      "unavailable": "帮手在该时间没有空，因此新时间未被接受。请提议其他时间。",
+      "dailyCapacity": "帮手当天已达到每日预订上限，因此新时间未被接受。",
+      "useAppointment": "此工作现在已有日历预约。请改为重新安排该预约。",
+      "openCalendar": "打开您的日历进行重新安排"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46676,7 +46704,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "如果此工作的款项已被收取，按设计将拒绝交回，以确保资金绝不会被静默转移。",
+      "supportCta": "就此工作联系支持团队"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46758,7 +46788,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "签署此变更的协议"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46766,6 +46797,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "只有在预定开始时间之后并经过短暂的宽限期后，您才能报告未到场。",
+      "attendance_window_passed": "预定时间段已结束，因此无法再记录出勤。",
+      "no_show_subject_invalid": "请选择未到场的一方，然后重试。",
+      "no_show_self_confirm_forbidden": "您不能确认自己的未到场报告。必须由对方决定。",
+      "no_show_report_not_found": "找不到该未到场报告。请重新加载后重试。",
+      "no_show_report_closed": "该未到场报告已关闭。",
+      "business_capacity_reached": "该商家在该时间已满额。请选择其他时间。",
+      "business_daily_limit": "该商家当天已达到每日预订上限。请选择其他日期。"
+    },
+    "noShow": {
+      "whoLabel": "谁没有到场？",
+      "whoOther": "对方",
+      "whoSelf": "我",
+      "pending": "您的未到场报告正在等待对方确认。",
+      "confirmTitle": "确认未到场报告",
+      "confirmBody": "对方报告称他们没有到场。请确认或拒绝此报告。",
+      "confirm": "确认未到场",
+      "reject": "拒绝报告",
+      "confirmed": "未到场已确认。",
+      "rejected": "未到场报告已被拒绝。"
     }
   },
   "bizG56": {
@@ -55058,5 +55111,60 @@
     "reserveHint": "查看预付信用库存和未结清的客户信用。这些余额与银行付款收益是分开的。",
     "notEnrolled": "尚未注册为 OxSteed Credit 合作伙伴",
     "notEnrolledHint": "注册后即可查看合作伙伴动态和结算记录。餐厅客户信用在上方单独管理。"
+  },
+  "consultantChange": {
+    "title": "变更",
+    "requestChange": "申请变更",
+    "resume": "恢复合作",
+    "pause": "暂停合作",
+    "paused": "合作已暂停。",
+    "resumed": "合作已恢复。",
+    "pausedNotice": "此合作已暂停。在恢复之前，里程碑工作和变更审批将处于搁置状态。",
+    "pauseReasonPlaceholder": "为何暂停？（至少 10 个字符）",
+    "requestType": "变更类型",
+    "types": {
+      "scope_revision": "范围修订",
+      "deadline_adjustment": "截止日期调整",
+      "additional_fee": "额外费用",
+      "engagement_deadline": "合作截止日期"
+    },
+    "milestone": "里程碑",
+    "wholeEngagement": "整个合作",
+    "newTitlePlaceholder": "新的里程碑标题（可选）",
+    "newDescriptionPlaceholder": "新的范围或说明",
+    "newDueDate": "新的截止日期",
+    "amountPlaceholder": "额外费用（美元）",
+    "reasonPlaceholder": "为何需要此变更？（至少 10 个字符）",
+    "submitRequest": "发送变更申请",
+    "requested": "变更申请已发送。",
+    "approved": "变更申请已批准。",
+    "rejected": "变更申请已被拒绝。",
+    "withdrawn": "变更申请已撤回。",
+    "empty": "暂无变更。",
+    "status": {
+      "pending": "待处理",
+      "approved": "已批准",
+      "rejected": "已拒绝",
+      "withdrawn": "已撤回"
+    },
+    "requestedBy": "由{{role}}申请",
+    "roles": {
+      "consultant": "顾问",
+      "client": "客户"
+    },
+    "decisionReason": "决定：{{reason}}",
+    "rejectReasonPlaceholder": "拒绝原因（必填）",
+    "approve": "批准",
+    "reject": "拒绝",
+    "withdraw": "撤回申请",
+    "history": "变更历史",
+    "loadError": "无法加载变更。",
+    "reasonRequired": "需要填写至少 10 个字符的原因。",
+    "amountPlaceholderCurrency": "额外费用（{{currency}}）",
+    "feeInvoiceDraft": "发票 {{invoiceNumber}} 在合作排期之前为草稿状态；之后管理员即可发送。",
+    "feeInvoiceOverdue": "发票 {{invoiceNumber}} 已逾期。",
+    "feeInvoicePaid": "发票 {{invoiceNumber}} 已付款。",
+    "feeInvoiceRecorded": "发票 {{invoiceNumber}} 已记录。",
+    "feeInvoiceSent": "发票 {{invoiceNumber}} 已发送给客户。款项记录后即完成结算。"
   }
 }

@@ -46655,7 +46655,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "ยอดคงเหลือตามสกุลเงิน",
+      "requestTitle": "ขอการจ่ายเงิน",
+      "currency": "สกุลเงิน",
+      "amount": "จำนวนเงิน",
+      "submit": "ขอการจ่ายเงิน",
+      "submitting": "กำลังขอ…",
+      "requestFailed": "ไม่สามารถบันทึกคำขอการจ่ายเงินได้ โปรดตรวจสอบจำนวนเงินแล้วลองอีกครั้ง",
+      "errorCodes": {
+        "payout_currency_mismatch": "สกุลเงินนั้นไม่ตรงกับสกุลเงินรายได้ที่บันทึกไว้ของคุณ",
+        "payout_currency_required": "เลือกสกุลเงินสำหรับคำขอการจ่ายเงินนี้",
+        "payout_currency_unknown": "ไม่มีสกุลเงินรายได้ที่บันทึกไว้สำหรับบัญชีนี้ จึงไม่สามารถบันทึกคำขอการจ่ายเงินได้",
+        "payout_currency_invalid": "ไม่รู้จักสกุลเงินนั้น โปรดเลือกสกุลเงินรายได้ที่บันทึกไว้",
+        "payout_user_not_found": "ไม่พบบัญชีของคุณสำหรับคำขอการจ่ายเงินนี้ โปรดเข้าสู่ระบบอีกครั้งแล้วลองใหม่"
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46674,7 +46688,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "ชำระผ่าน",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "การชำระเงินด้วยบัตร",
+      "railOffline": "ชำระโดยตรง",
+      "railUnknown": "ไม่ได้บันทึกวิธีการชำระเงิน",
+      "recordedAt": "บันทึกเมื่อ {{date}}",
+      "reference": "อ้างอิง {{reference}}"
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46701,7 +46722,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "ช่วงเวลาที่กำหนดสำหรับงานนี้สิ้นสุดลงแล้ว จึงไม่สามารถบันทึกการมาถึงได้อีก",
+      "arrivalLate": "บันทึกการมาถึงแล้ว คุณเช็คอินช้ากว่าเวลาเริ่มที่กำหนด {{minutes}} นาที"
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46745,7 +46768,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "โปรดทราบ: เวลานั้นขัดแย้งกับเวลาว่างของผู้ช่วยในขณะนี้ ข้อเสนอถูกส่งไปแล้ว แต่จะไม่สามารถยอมรับได้จนกว่าเวลานั้นจะว่าง",
+      "unavailable": "ผู้ช่วยไม่ว่างในเวลานั้น จึงไม่ยอมรับเวลาใหม่ โปรดเสนอเวลาอื่น",
+      "dailyCapacity": "ผู้ช่วยถึงขีดจำกัดการจองรายวันสำหรับวันนั้นแล้ว จึงไม่ยอมรับเวลาใหม่",
+      "useAppointment": "งานนี้มีนัดหมายในปฏิทินแล้ว โปรดเปลี่ยนเวลานัดหมายแทน",
+      "openCalendar": "เปิดปฏิทินของคุณเพื่อเปลี่ยนเวลา"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46769,7 +46797,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "หากมีการเก็บเงินสำหรับงานนี้แล้ว การส่งคืนงานจะถูกปฏิเสธโดยการออกแบบ เพื่อไม่ให้เงินเคลื่อนย้ายอย่างเงียบ ๆ",
+      "supportCta": "สอบถามฝ่ายสนับสนุนเกี่ยวกับงานนี้"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46851,7 +46881,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "ลงนามข้อตกลงสำหรับการเปลี่ยนแปลงนี้"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46859,6 +46890,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "คุณสามารถรายงานการไม่มาตามนัดได้หลังจากเวลาเริ่มที่กำหนดและช่วงผ่อนผันสั้น ๆ เท่านั้น",
+      "attendance_window_passed": "ช่วงเวลาที่กำหนดสิ้นสุดลงแล้ว จึงไม่สามารถบันทึกการเข้าร่วมได้อีก",
+      "no_show_subject_invalid": "เลือกว่าใครไม่มาตามนัด แล้วลองอีกครั้ง",
+      "no_show_self_confirm_forbidden": "คุณไม่สามารถยืนยันรายงานการไม่มาตามนัดของตนเองได้ อีกฝ่ายต้องเป็นผู้ตัดสินใจ",
+      "no_show_report_not_found": "ไม่พบรายงานการไม่มาตามนัดนั้น โปรดโหลดใหม่แล้วลองอีกครั้ง",
+      "no_show_report_closed": "รายงานการไม่มาตามนัดนั้นปิดแล้ว",
+      "business_capacity_reached": "ธุรกิจนี้เต็มสำหรับเวลานั้น โปรดเลือกเวลาอื่น",
+      "business_daily_limit": "ธุรกิจนี้ถึงขีดจำกัดการจองรายวันสำหรับวันนั้นแล้ว โปรดเลือกวันอื่น"
+    },
+    "noShow": {
+      "whoLabel": "ใครไม่มาตามนัด?",
+      "whoOther": "อีกฝ่าย",
+      "whoSelf": "ฉัน",
+      "pending": "รายงานการไม่มาตามนัดของคุณกำลังรอให้อีกฝ่ายยืนยัน",
+      "confirmTitle": "ยืนยันรายงานการไม่มาตามนัด",
+      "confirmBody": "อีกฝ่ายรายงานว่าตนเองไม่มาตามนัด โปรดยืนยันหรือปฏิเสธรายงานนี้",
+      "confirm": "ยืนยันการไม่มาตามนัด",
+      "reject": "ปฏิเสธรายงาน",
+      "confirmed": "ยืนยันการไม่มาตามนัดแล้ว",
+      "rejected": "ปฏิเสธรายงานการไม่มาตามนัดแล้ว"
     }
   },
   "bizG56": {
@@ -55083,5 +55136,60 @@
     "reserveHint": "ตรวจสอบเครดิตแบบเติมเงินคงเหลือและเครดิตลูกค้าคงค้าง ยอดคงเหลือเหล่านี้แยกจากรายได้การจ่ายเงินผ่านธนาคาร",
     "notEnrolled": "ยังไม่ได้ลงทะเบียนเป็นพาร์ทเนอร์ OxSteed Credit",
     "notEnrolledHint": "กิจกรรมของพาร์ทเนอร์และบันทึกการชำระบัญชีจะพร้อมใช้งานหลังการลงทะเบียน เครดิตลูกค้าของร้านอาหารจัดการแยกต่างหากด้านบน"
+  },
+  "consultantChange": {
+    "title": "การเปลี่ยนแปลง",
+    "requestChange": "ขอการเปลี่ยนแปลง",
+    "resume": "ดำเนินงานที่รับต่อ",
+    "pause": "หยุดงานที่รับชั่วคราว",
+    "paused": "งานที่รับถูกหยุดชั่วคราวแล้ว",
+    "resumed": "งานที่รับกลับมาดำเนินต่อแล้ว",
+    "pausedNotice": "งานที่รับนี้ถูกหยุดชั่วคราว งานหมุดหมายและการอนุมัติการเปลี่ยนแปลงจะหยุดไว้จนกว่าจะกลับมาดำเนินต่อ",
+    "pauseReasonPlaceholder": "เหตุผลในการหยุดชั่วคราว? (อย่างน้อย 10 อักขระ)",
+    "requestType": "ประเภทการเปลี่ยนแปลง",
+    "types": {
+      "scope_revision": "การแก้ไขขอบเขตงาน",
+      "deadline_adjustment": "การปรับกำหนดส่ง",
+      "additional_fee": "ค่าธรรมเนียมเพิ่มเติม",
+      "engagement_deadline": "กำหนดส่งของงานที่รับ"
+    },
+    "milestone": "หมุดหมาย",
+    "wholeEngagement": "งานที่รับทั้งหมด",
+    "newTitlePlaceholder": "ชื่อหมุดหมายใหม่ (ไม่บังคับ)",
+    "newDescriptionPlaceholder": "ขอบเขตงานหรือคำอธิบายใหม่",
+    "newDueDate": "กำหนดส่งใหม่",
+    "amountPlaceholder": "ค่าธรรมเนียมเพิ่มเติมในหน่วยดอลลาร์",
+    "reasonPlaceholder": "เหตุใดจึงจำเป็นต้องเปลี่ยนแปลง? (อย่างน้อย 10 อักขระ)",
+    "submitRequest": "ส่งคำขอเปลี่ยนแปลง",
+    "requested": "ส่งคำขอเปลี่ยนแปลงแล้ว",
+    "approved": "อนุมัติคำขอเปลี่ยนแปลงแล้ว",
+    "rejected": "ปฏิเสธคำขอเปลี่ยนแปลงแล้ว",
+    "withdrawn": "ถอนคำขอเปลี่ยนแปลงแล้ว",
+    "empty": "ยังไม่มีการเปลี่ยนแปลง",
+    "status": {
+      "pending": "รอดำเนินการ",
+      "approved": "อนุมัติแล้ว",
+      "rejected": "ถูกปฏิเสธ",
+      "withdrawn": "ถอนแล้ว"
+    },
+    "requestedBy": "ขอโดย {{role}}",
+    "roles": {
+      "consultant": "ที่ปรึกษา",
+      "client": "ลูกค้า"
+    },
+    "decisionReason": "การตัดสินใจ: {{reason}}",
+    "rejectReasonPlaceholder": "เหตุผลในการปฏิเสธ (จำเป็น)",
+    "approve": "อนุมัติ",
+    "reject": "ปฏิเสธ",
+    "withdraw": "ถอนคำขอ",
+    "history": "ประวัติการเปลี่ยนแปลง",
+    "loadError": "ไม่สามารถโหลดการเปลี่ยนแปลงได้",
+    "reasonRequired": "ต้องระบุเหตุผลอย่างน้อย 10 อักขระ",
+    "amountPlaceholderCurrency": "ค่าธรรมเนียมเพิ่มเติมในหน่วย {{currency}}",
+    "feeInvoiceDraft": "ใบแจ้งหนี้ {{invoiceNumber}} ยังเป็นฉบับร่างจนกว่างานที่รับจะถูกกำหนดเวลา จากนั้นผู้ดูแลระบบจึงจะส่งได้",
+    "feeInvoiceOverdue": "ใบแจ้งหนี้ {{invoiceNumber}} เกินกำหนดชำระแล้ว",
+    "feeInvoicePaid": "ชำระใบแจ้งหนี้ {{invoiceNumber}} แล้ว",
+    "feeInvoiceRecorded": "บันทึกใบแจ้งหนี้ {{invoiceNumber}} แล้ว",
+    "feeInvoiceSent": "ส่งใบแจ้งหนี้ {{invoiceNumber}} ให้ลูกค้าแล้ว จะชำระเสร็จสมบูรณ์เมื่อบันทึกการชำระเงิน"
   }
 }

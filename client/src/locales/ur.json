@@ -46561,7 +46561,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "کرنسی کے مطابق بیلنس",
+      "requestTitle": "ادائیگی کی درخواست کریں",
+      "currency": "کرنسی",
+      "amount": "رقم",
+      "submit": "ادائیگی کی درخواست کریں",
+      "submitting": "درخواست کی جا رہی ہے…",
+      "requestFailed": "ادائیگی کی درخواست ریکارڈ نہیں ہو سکی۔ رقم چیک کریں اور دوبارہ کوشش کریں۔",
+      "errorCodes": {
+        "payout_currency_mismatch": "یہ کرنسی آپ کی ریکارڈ شدہ کمائی کی کرنسی سے میل نہیں کھاتی۔",
+        "payout_currency_required": "اس ادائیگی کی درخواست کے لیے کرنسی منتخب کریں۔",
+        "payout_currency_unknown": "اس اکاؤنٹ کے لیے کوئی کمائی کی کرنسی ریکارڈ نہیں ہے، اس لیے ادائیگی کی درخواست ریکارڈ نہیں کی جا سکتی۔",
+        "payout_currency_invalid": "یہ کرنسی پہچانی نہیں گئی۔ ریکارڈ شدہ کمائی کی کرنسی منتخب کریں۔",
+        "payout_user_not_found": "اس ادائیگی کی درخواست کے لیے آپ کا اکاؤنٹ نہیں مل سکا۔ دوبارہ سائن اِن کریں اور پھر کوشش کریں۔"
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46580,7 +46594,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "ادائیگی کا ذریعہ",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "کارڈ ادائیگی",
+      "railOffline": "براہ راست ادائیگی",
+      "railUnknown": "ادائیگی کا طریقہ ریکارڈ نہیں ہے",
+      "recordedAt": "{{date}} کو ریکارڈ ہوا۔",
+      "reference": "حوالہ {{reference}}۔"
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46607,7 +46628,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "اس کام کی طے شدہ مدت ختم ہو گئی ہے، اس لیے آمد اب ریکارڈ نہیں کی جا سکتی۔",
+      "arrivalLate": "آمد ریکارڈ ہو گئی۔ آپ نے طے شدہ آغاز کے {{minutes}} منٹ بعد چیک اِن کیا۔"
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46651,7 +46674,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "توجہ فرمائیں: یہ وقت فی الحال مددگار کی دستیابی سے متصادم ہے۔ تجویز بھیج دی گئی ہے، لیکن اسے اس وقت تک قبول نہیں کیا جا سکتا جب تک وقت خالی نہ ہو جائے۔",
+      "unavailable": "مددگار اس وقت دستیاب نہیں ہے، اس لیے نیا وقت قبول نہیں کیا گیا۔ کوئی اور وقت تجویز کریں۔",
+      "dailyCapacity": "مددگار اس دن کے لیے اپنی روزانہ بکنگ کی حد تک پہنچ چکا ہے، اس لیے نیا وقت قبول نہیں کیا گیا۔",
+      "useAppointment": "اس کام کے لیے اب کیلنڈر اپائنٹمنٹ موجود ہے۔ اس کے بجائے اپائنٹمنٹ دوبارہ طے کریں۔",
+      "openCalendar": "اسے دوبارہ طے کرنے کے لیے اپنا کیلنڈر کھولیں"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46675,7 +46703,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "اگر اس کام پر رقم پہلے ہی حاصل کی جا چکی ہے، تو واپسی ڈیزائن کے مطابق مسترد کر دی جاتی ہے تاکہ فنڈز کبھی خاموشی سے منتقل نہ ہوں۔",
+      "supportCta": "اس کام کے بارے میں سپورٹ سے پوچھیں"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46757,7 +46787,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "اس تبدیلی کے لیے معاہدے پر دستخط کریں"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46765,6 +46796,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "آپ عدم حاضری کی رپورٹ صرف طے شدہ آغاز اور مختصر رعایت کی مدت کے بعد ہی کر سکتے ہیں۔",
+      "attendance_window_passed": "طے شدہ مدت ختم ہو گئی ہے، اس لیے حاضری اب ریکارڈ نہیں کی جا سکتی۔",
+      "no_show_subject_invalid": "منتخب کریں کہ کون حاضر نہیں ہوا، پھر دوبارہ کوشش کریں۔",
+      "no_show_self_confirm_forbidden": "آپ اپنی عدم حاضری کی رپورٹ کی خود تصدیق نہیں کر سکتے۔ فیصلہ دوسرے فریق کو کرنا ہوگا۔",
+      "no_show_report_not_found": "عدم حاضری کی وہ رپورٹ نہیں مل سکی۔ دوبارہ لوڈ کریں اور پھر کوشش کریں۔",
+      "no_show_report_closed": "عدم حاضری کی وہ رپورٹ پہلے ہی بند ہے۔",
+      "business_capacity_reached": "یہ کاروبار اس وقت کے لیے پوری گنجائش پر ہے۔ کوئی اور وقت منتخب کریں۔",
+      "business_daily_limit": "یہ کاروبار اس دن کے لیے اپنی روزانہ بکنگ کی حد تک پہنچ چکا ہے۔ کوئی اور دن منتخب کریں۔"
+    },
+    "noShow": {
+      "whoLabel": "کون حاضر نہیں ہوا؟",
+      "whoOther": "دوسرا فریق",
+      "whoSelf": "میں",
+      "pending": "آپ کی عدم حاضری کی رپورٹ دوسرے فریق کی تصدیق کی منتظر ہے۔",
+      "confirmTitle": "عدم حاضری کی رپورٹ کی تصدیق کریں",
+      "confirmBody": "دوسرے فریق نے رپورٹ کی ہے کہ وہ حاضر نہیں ہوا۔ اس رپورٹ کی تصدیق کریں یا اسے مسترد کریں۔",
+      "confirm": "عدم حاضری کی تصدیق کریں",
+      "reject": "رپورٹ مسترد کریں",
+      "confirmed": "عدم حاضری کی تصدیق ہو گئی۔",
+      "rejected": "عدم حاضری کی رپورٹ مسترد کر دی گئی۔"
     }
   },
   "bizG56": {
@@ -55057,5 +55110,60 @@
     "walletHint": "دستیاب والیٹ آمدنی آپ کے پری پیڈ کریڈٹ ریزرو اور گاہک والیٹ بیلنس سے الگ ہے۔ ادائیگی سے پہلے درخواستوں کا جائزہ لیا جاتا ہے۔",
     "walletPaused": "والیٹ ادائیگیاں فعال نہیں ہیں۔ آپ بیلنس اور ہسٹری کا جائزہ لے سکتے ہیں؛ ادائیگی کی درخواست کرنے سے پہلے سپورٹ سے رابطہ کریں۔",
     "walletUnavailable": "والیٹ آمدنی لوڈ نہیں ہو سکی۔ بیلنس معلوم نہیں؛ ادائیگی کی درخواست کرنے سے پہلے دوبارہ کوشش کریں۔"
+  },
+  "consultantChange": {
+    "title": "تبدیلیاں",
+    "requestChange": "تبدیلی کی درخواست کریں",
+    "resume": "مصروفیت دوبارہ شروع کریں",
+    "pause": "مصروفیت موقوف کریں",
+    "paused": "مصروفیت موقوف کر دی گئی۔",
+    "resumed": "مصروفیت دوبارہ شروع ہو گئی۔",
+    "pausedNotice": "یہ مصروفیت موقوف ہے۔ سنگ میل کا کام اور تبدیلی کی منظوریاں اس کے دوبارہ شروع ہونے تک رکی ہوئی ہیں۔",
+    "pauseReasonPlaceholder": "موقوف کیوں کر رہے ہیں؟ (کم از کم 10 حروف)",
+    "requestType": "تبدیلی کی قسم",
+    "types": {
+      "scope_revision": "دائرہ کار میں نظرثانی",
+      "deadline_adjustment": "آخری تاریخ میں تبدیلی",
+      "additional_fee": "اضافی فیس",
+      "engagement_deadline": "مصروفیت کی آخری تاریخ"
+    },
+    "milestone": "سنگ میل",
+    "wholeEngagement": "پوری مصروفیت",
+    "newTitlePlaceholder": "سنگ میل کا نیا عنوان (اختیاری)",
+    "newDescriptionPlaceholder": "نیا دائرہ کار یا تفصیل",
+    "newDueDate": "نئی واجب الادا تاریخ",
+    "amountPlaceholder": "ڈالر میں اضافی فیس",
+    "reasonPlaceholder": "یہ تبدیلی کیوں درکار ہے؟ (کم از کم 10 حروف)",
+    "submitRequest": "تبدیلی کی درخواست بھیجیں",
+    "requested": "تبدیلی کی درخواست بھیج دی گئی۔",
+    "approved": "تبدیلی کی درخواست منظور ہو گئی۔",
+    "rejected": "تبدیلی کی درخواست مسترد کر دی گئی۔",
+    "withdrawn": "تبدیلی کی درخواست واپس لے لی گئی۔",
+    "empty": "ابھی تک کوئی تبدیلی نہیں۔",
+    "status": {
+      "pending": "زیر التواء",
+      "approved": "منظور شدہ",
+      "rejected": "مسترد شدہ",
+      "withdrawn": "واپس لیا گیا"
+    },
+    "requestedBy": "{{role}} کی جانب سے درخواست کی گئی",
+    "roles": {
+      "consultant": "کنسلٹنٹ",
+      "client": "کلائنٹ"
+    },
+    "decisionReason": "فیصلہ: {{reason}}",
+    "rejectReasonPlaceholder": "مسترد کرنے کی وجہ (درکار ہے)",
+    "approve": "منظور کریں",
+    "reject": "مسترد کریں",
+    "withdraw": "درخواست واپس لیں",
+    "history": "تبدیلی کی تاریخ",
+    "loadError": "تبدیلیاں لوڈ نہیں ہو سکیں۔",
+    "reasonRequired": "کم از کم 10 حروف کی وجہ درکار ہے۔",
+    "amountPlaceholderCurrency": "{{currency}} میں اضافی فیس",
+    "feeInvoiceDraft": "انوائس {{invoiceNumber}} اس وقت تک مسودہ ہے جب تک مصروفیت طے نہ ہو جائے؛ اس کے بعد منتظم اسے بھیج سکتا ہے۔",
+    "feeInvoiceOverdue": "انوائس {{invoiceNumber}} زائد المیعاد ہے۔",
+    "feeInvoicePaid": "انوائس {{invoiceNumber}} کی ادائیگی ہو گئی۔",
+    "feeInvoiceRecorded": "انوائس {{invoiceNumber}} ریکارڈ ہو گئی۔",
+    "feeInvoiceSent": "انوائس {{invoiceNumber}} کلائنٹ کو بھیج دی گئی۔ ادائیگی ریکارڈ ہوتے ہی یہ طے ہو جائے گی۔"
   }
 }

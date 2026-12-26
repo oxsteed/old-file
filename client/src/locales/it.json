@@ -46562,7 +46562,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "amount": "Importo",
+      "balancesTitle": "Saldi per valuta",
+      "currency": "Valuta",
+      "errorCodes": {
+        "payout_currency_invalid": "Quella valuta non è riconosciuta. Scegli una valuta dei guadagni registrata.",
+        "payout_currency_mismatch": "Quella valuta non corrisponde alla valuta dei guadagni registrata.",
+        "payout_currency_required": "Scegli la valuta per questa richiesta di payout.",
+        "payout_currency_unknown": "Nessuna valuta dei guadagni è registrata per questo account, quindi non è possibile registrare una richiesta di payout.",
+        "payout_user_not_found": "Impossibile trovare il tuo account per questa richiesta di payout. Accedi di nuovo e riprova."
+      },
+      "requestFailed": "Impossibile registrare la richiesta di payout. Controlla l'importo e riprova.",
+      "requestTitle": "Richiedi un payout",
+      "submit": "Richiedi payout",
+      "submitting": "Richiesta in corso…"
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46581,7 +46595,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Pagato tramite",
+      "railCredit": "OxSteed Credit",
+      "railOffline": "Pagato direttamente",
+      "railStripe": "Pagamento con carta",
+      "railUnknown": "Metodo di pagamento non registrato",
+      "recordedAt": "Registrato il {{date}}.",
+      "reference": "Riferimento {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46608,7 +46629,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalLate": "Arrivo registrato. Hai effettuato il check-in {{minutes}} minuti dopo l'inizio programmato.",
+      "arrivalWindowPassed": "La finestra programmata per questo lavoro è terminata, quindi l'arrivo non può più essere registrato."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46652,7 +46675,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Attenzione: quell'orario è attualmente in conflitto con la disponibilità dell'aiutante. La proposta è stata inviata, ma non può essere accettata a meno che l'orario non si liberi.",
+      "dailyCapacity": "L'aiutante ha raggiunto il limite giornaliero di prenotazioni per quel giorno, quindi il nuovo orario non è stato accettato.",
+      "openCalendar": "Apri il calendario per riprogrammarlo",
+      "unavailable": "L'aiutante non è disponibile a quell'orario, quindi il nuovo orario non è stato accettato. Proponi un orario diverso.",
+      "useAppointment": "Questo lavoro ora ha un appuntamento in calendario. Riprogramma invece l'appuntamento."
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46676,7 +46704,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportCta": "Chiedi al supporto informazioni su questo lavoro",
+      "supportPath": "Se il denaro è già stato acquisito su questo lavoro, la restituzione viene rifiutata per impostazione predefinita, in modo che i fondi non si spostino mai in silenzio."
     },
     "growth": {
       "title": "Grow into a business",
@@ -46758,7 +46788,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Firma l'accordo per questa modifica"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46766,6 +46797,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "attendance_window_passed": "La finestra programmata è terminata, quindi la presenza non può più essere registrata.",
+      "business_capacity_reached": "Questa attività è al completo per quell'orario. Scegli un altro orario.",
+      "business_daily_limit": "Questa attività ha raggiunto il limite giornaliero di prenotazioni per quel giorno. Scegli un altro giorno.",
+      "no_show_report_closed": "Quella segnalazione di mancata presentazione è già chiusa.",
+      "no_show_report_not_found": "Impossibile trovare quella segnalazione di mancata presentazione. Ricarica e riprova.",
+      "no_show_self_confirm_forbidden": "Non puoi confermare la tua stessa segnalazione di mancata presentazione. Deve decidere l'altra parte.",
+      "no_show_subject_invalid": "Scegli chi non si è presentato, poi riprova.",
+      "no_show_too_early": "Puoi segnalare una mancata presentazione solo dopo l'inizio programmato e un breve periodo di tolleranza."
+    },
+    "noShow": {
+      "confirm": "Conferma mancata presentazione",
+      "confirmBody": "L'altra parte ha segnalato di non essersi presentata. Conferma o rifiuta questa segnalazione.",
+      "confirmTitle": "Conferma la segnalazione di mancata presentazione",
+      "confirmed": "Mancata presentazione confermata.",
+      "pending": "La tua segnalazione di mancata presentazione è in attesa della conferma dell'altra parte.",
+      "reject": "Rifiuta la segnalazione",
+      "rejected": "Segnalazione di mancata presentazione rifiutata.",
+      "whoLabel": "Chi non si è presentato?",
+      "whoOther": "L'altra parte",
+      "whoSelf": "Io"
     }
   },
   "bizG56": {
@@ -55058,5 +55111,60 @@
     "reserveHint": "Esamina l'inventario di credito prepagato e il credito clienti in sospeso. Questi saldi sono separati dai guadagni dei pagamenti bancari.",
     "notEnrolled": "Non iscritto come partner OxSteed Credit",
     "notEnrolledHint": "L'attività dei partner e i record di liquidazione diventano disponibili dopo l'iscrizione. Il credito clienti del ristorante è gestito separatamente sopra."
+  },
+  "consultantChange": {
+    "amountPlaceholder": "Compenso aggiuntivo in dollari",
+    "amountPlaceholderCurrency": "Compenso aggiuntivo in {{currency}}",
+    "approve": "Approva",
+    "approved": "Richiesta di modifica approvata.",
+    "decisionReason": "Decisione: {{reason}}",
+    "empty": "Nessuna modifica ancora.",
+    "feeInvoiceDraft": "La fattura {{invoiceNumber}} è una bozza finché l'incarico non viene programmato; un amministratore potrà poi inviarla.",
+    "feeInvoiceOverdue": "La fattura {{invoiceNumber}} è scaduta.",
+    "feeInvoicePaid": "Fattura {{invoiceNumber}} pagata.",
+    "feeInvoiceRecorded": "Fattura {{invoiceNumber}} registrata.",
+    "feeInvoiceSent": "Fattura {{invoiceNumber}} inviata al cliente. Verrà saldata una volta registrato il pagamento.",
+    "history": "Cronologia delle modifiche",
+    "loadError": "Impossibile caricare le modifiche.",
+    "milestone": "Traguardo",
+    "newDescriptionPlaceholder": "Nuovo ambito o descrizione",
+    "newDueDate": "Nuova data di scadenza",
+    "newTitlePlaceholder": "Nuovo titolo del traguardo (facoltativo)",
+    "pause": "Metti in pausa l'incarico",
+    "pauseReasonPlaceholder": "Perché metterlo in pausa? (almeno 10 caratteri)",
+    "paused": "Incarico in pausa.",
+    "pausedNotice": "Questo incarico è in pausa. Il lavoro sui traguardi e le approvazioni delle modifiche sono sospesi finché non riprende.",
+    "reasonPlaceholder": "Perché è necessaria questa modifica? (almeno 10 caratteri)",
+    "reasonRequired": "È richiesto un motivo di almeno 10 caratteri.",
+    "reject": "Rifiuta",
+    "rejectReasonPlaceholder": "Motivo del rifiuto (obbligatorio)",
+    "rejected": "Richiesta di modifica rifiutata.",
+    "requestChange": "Richiedi una modifica",
+    "requestType": "Tipo di modifica",
+    "requested": "Richiesta di modifica inviata.",
+    "requestedBy": "Richiesta da {{role}}",
+    "resume": "Riprendi l'incarico",
+    "resumed": "Incarico ripreso.",
+    "roles": {
+      "client": "cliente",
+      "consultant": "consulente"
+    },
+    "status": {
+      "approved": "approvata",
+      "pending": "in sospeso",
+      "rejected": "rifiutata",
+      "withdrawn": "ritirata"
+    },
+    "submitRequest": "Invia richiesta di modifica",
+    "title": "Modifiche",
+    "types": {
+      "additional_fee": "Compenso aggiuntivo",
+      "deadline_adjustment": "Adeguamento della scadenza",
+      "engagement_deadline": "Scadenza dell'incarico",
+      "scope_revision": "Revisione dell'ambito"
+    },
+    "wholeEngagement": "Intero incarico",
+    "withdraw": "Ritira la richiesta",
+    "withdrawn": "Richiesta di modifica ritirata."
   }
 }

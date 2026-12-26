@@ -46654,7 +46654,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Salden nach Währung",
+      "requestTitle": "Auszahlung anfordern",
+      "currency": "Währung",
+      "amount": "Betrag",
+      "submit": "Auszahlung anfordern",
+      "submitting": "Wird angefordert …",
+      "requestFailed": "Die Auszahlungsanfrage konnte nicht erfasst werden. Prüfen Sie den Betrag und versuchen Sie es erneut.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Diese Währung stimmt nicht mit Ihrer erfassten Verdienstwährung überein.",
+        "payout_currency_required": "Wählen Sie die Währung für diese Auszahlungsanfrage.",
+        "payout_currency_unknown": "Für dieses Konto ist keine Verdienstwährung erfasst, daher kann keine Auszahlungsanfrage erfasst werden.",
+        "payout_currency_invalid": "Diese Währung wird nicht erkannt. Wählen Sie eine erfasste Verdienstwährung.",
+        "payout_user_not_found": "Ihr Konto konnte für diese Auszahlungsanfrage nicht gefunden werden. Melden Sie sich erneut an und versuchen Sie es noch einmal."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46673,7 +46687,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Bezahlt über",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Kartenzahlung",
+      "railOffline": "Direkt bezahlt",
+      "railUnknown": "Zahlungsmethode nicht erfasst",
+      "recordedAt": "Erfasst am {{date}}.",
+      "reference": "Referenz {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46700,7 +46721,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "Das geplante Zeitfenster für diesen Auftrag ist abgelaufen, daher kann die Ankunft nicht mehr erfasst werden.",
+      "arrivalLate": "Ankunft erfasst. Sie haben sich {{minutes}} Minuten nach dem geplanten Beginn eingecheckt."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46744,7 +46767,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Hinweis: Diese Zeit kollidiert derzeit mit der Verfügbarkeit des Helfers. Der Vorschlag wurde gesendet, kann aber nur angenommen werden, wenn die Zeit frei wird.",
+      "unavailable": "Der Helfer ist zu dieser Zeit nicht verfügbar, daher wurde die neue Zeit nicht angenommen. Schlagen Sie eine andere Zeit vor.",
+      "dailyCapacity": "Der Helfer hat sein tägliches Buchungslimit für diesen Tag erreicht, daher wurde die neue Zeit nicht angenommen.",
+      "useAppointment": "Dieser Auftrag hat jetzt einen Kalendereintrag. Planen Sie stattdessen den Termin um.",
+      "openCalendar": "Öffnen Sie Ihren Kalender, um den Termin umzuplanen"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46768,7 +46796,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "Wenn für diesen Auftrag bereits Geld erfasst wurde, wird eine Rückgabe bewusst verweigert, damit Gelder niemals still bewegt werden.",
+      "supportCta": "Support zu diesem Auftrag fragen"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46850,7 +46880,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Die Vereinbarung für diese Änderung unterschreiben"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46858,6 +46889,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Sie können ein Nichterscheinen erst nach dem geplanten Beginn und einer kurzen Karenzzeit melden.",
+      "attendance_window_passed": "Das geplante Zeitfenster ist abgelaufen, daher kann die Anwesenheit nicht mehr erfasst werden.",
+      "no_show_subject_invalid": "Wählen Sie aus, wer nicht erschienen ist, und versuchen Sie es erneut.",
+      "no_show_self_confirm_forbidden": "Sie können Ihren eigenen Bericht über ein Nichterscheinen nicht bestätigen. Die andere Partei muss entscheiden.",
+      "no_show_report_not_found": "Dieser Bericht über ein Nichterscheinen konnte nicht gefunden werden. Laden Sie die Seite neu und versuchen Sie es erneut.",
+      "no_show_report_closed": "Dieser Bericht über ein Nichterscheinen ist bereits geschlossen.",
+      "business_capacity_reached": "Dieses Unternehmen ist zu dieser Zeit ausgelastet. Wählen Sie eine andere Zeit.",
+      "business_daily_limit": "Dieses Unternehmen hat sein tägliches Buchungslimit für diesen Tag erreicht. Wählen Sie einen anderen Tag."
+    },
+    "noShow": {
+      "whoLabel": "Wer ist nicht erschienen?",
+      "whoOther": "Die andere Partei",
+      "whoSelf": "Ich",
+      "pending": "Ihr Bericht über ein Nichterscheinen wartet auf die Bestätigung der anderen Partei.",
+      "confirmTitle": "Bericht über Nichterscheinen bestätigen",
+      "confirmBody": "Die andere Partei hat gemeldet, dass sie nicht erschienen ist. Bestätigen oder lehnen Sie diesen Bericht ab.",
+      "confirm": "Nichterscheinen bestätigen",
+      "reject": "Bericht ablehnen",
+      "confirmed": "Nichterscheinen bestätigt.",
+      "rejected": "Bericht über Nichterscheinen abgelehnt."
     }
   },
   "bizG56": {
@@ -55082,5 +55135,60 @@
     "reserveHint": "Prüfen Sie den vorausbezahlten Credit-Bestand und ausstehende Kundenkredite. Diese Salden sind getrennt von den Bankauszahlungseinnahmen.",
     "notEnrolled": "Nicht als OxSteed Credit-Partner registriert",
     "notEnrolledHint": "Partneraktivitäten und Abrechnungsdatensätze werden nach der Registrierung verfügbar. Der Restaurant-Kundenkredit wird separat oben verwaltet."
+  },
+  "consultantChange": {
+    "title": "Änderungen",
+    "requestChange": "Änderung anfordern",
+    "resume": "Mandat fortsetzen",
+    "pause": "Mandat pausieren",
+    "paused": "Mandat pausiert.",
+    "resumed": "Mandat fortgesetzt.",
+    "pausedNotice": "Dieses Mandat ist pausiert. Meilensteinarbeit und Änderungsfreigaben sind ausgesetzt, bis es fortgesetzt wird.",
+    "pauseReasonPlaceholder": "Warum pausieren? (mindestens 10 Zeichen)",
+    "requestType": "Änderungsart",
+    "types": {
+      "scope_revision": "Überarbeitung des Umfangs",
+      "deadline_adjustment": "Fristanpassung",
+      "additional_fee": "Zusatzgebühr",
+      "engagement_deadline": "Mandatsfrist"
+    },
+    "milestone": "Meilenstein",
+    "wholeEngagement": "Gesamtes Mandat",
+    "newTitlePlaceholder": "Neuer Meilensteintitel (optional)",
+    "newDescriptionPlaceholder": "Neuer Umfang oder neue Beschreibung",
+    "newDueDate": "Neues Fälligkeitsdatum",
+    "amountPlaceholder": "Zusatzgebühr in Dollar",
+    "reasonPlaceholder": "Warum ist diese Änderung nötig? (mindestens 10 Zeichen)",
+    "submitRequest": "Änderungsanfrage senden",
+    "requested": "Änderungsanfrage gesendet.",
+    "approved": "Änderungsanfrage genehmigt.",
+    "rejected": "Änderungsanfrage abgelehnt.",
+    "withdrawn": "Änderungsanfrage zurückgezogen.",
+    "empty": "Noch keine Änderungen.",
+    "status": {
+      "pending": "ausstehend",
+      "approved": "genehmigt",
+      "rejected": "abgelehnt",
+      "withdrawn": "zurückgezogen"
+    },
+    "requestedBy": "Angefordert von {{role}}",
+    "roles": {
+      "consultant": "Berater",
+      "client": "Kunde"
+    },
+    "decisionReason": "Entscheidung: {{reason}}",
+    "rejectReasonPlaceholder": "Grund für die Ablehnung (erforderlich)",
+    "approve": "Genehmigen",
+    "reject": "Ablehnen",
+    "withdraw": "Anfrage zurückziehen",
+    "history": "Änderungsverlauf",
+    "loadError": "Die Änderungen konnten nicht geladen werden.",
+    "reasonRequired": "Ein Grund mit mindestens 10 Zeichen ist erforderlich.",
+    "amountPlaceholderCurrency": "Zusatzgebühr in {{currency}}",
+    "feeInvoiceDraft": "Rechnung {{invoiceNumber}} ist ein Entwurf, bis das Mandat terminiert ist; ein Admin kann sie dann senden.",
+    "feeInvoiceOverdue": "Rechnung {{invoiceNumber}} ist überfällig.",
+    "feeInvoicePaid": "Rechnung {{invoiceNumber}} bezahlt.",
+    "feeInvoiceRecorded": "Rechnung {{invoiceNumber}} erfasst.",
+    "feeInvoiceSent": "Rechnung {{invoiceNumber}} an den Kunden gesendet. Sie wird beglichen, sobald die Zahlung erfasst ist."
   }
 }
