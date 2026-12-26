@@ -1,10 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
+import { useAuth } from '../hooks/useAuth';
+import { currentAuthEpoch } from '../api/authSessionEpoch';
+import { useSupportRead,requireCaseList } from '../components/support/useSupportRead';
+import '../styles/AccountExperience.css';
+import '../styles/SupportCaseExperience.css';
 import { SUPPORT_DESTINATIONS, supportCasePath } from '../shared/supportDestinations';
 import { caseStatusKey } from '../components/support/SupportCaseThread';
 
@@ -14,20 +19,11 @@ import { caseStatusKey } from '../components/support/SupportCaseThread';
 // and retry reloads in place.
 export default function SupportMyCasesPage() {
   const { t, i18n } = useTranslation();
-  const [cases, setCases] = useState(null);
-  const [error, setError] = useState(false);
-
-  const load = useCallback(async () => {
-    setError(false);
-    try {
-      const { data } = await api.get('/support/my-cases');
-      setCases(Array.isArray(data?.cases) ? data.cases : []);
-    } catch {
-      setError(true);
-    }
-  }, []);
-
-  useEffect(() => { load(); }, [load]);
+  const {user}=useAuth();
+  const scope=JSON.stringify([user?.id??null,currentAuthEpoch()]);
+  const read=useCallback(async()=>requireCaseList((await api.get('/support/my-cases')).data),[]);
+  const {status,data:cases,load}=useSupportRead(scope,read,Boolean(user?.id));
+  const error=status==='error'||status==='not_found';
 
   const formatDate = (value) => {
     const date = new Date(value);
@@ -38,10 +34,10 @@ export default function SupportMyCasesPage() {
     <div className="min-h-screen bg-surf-slate-950 text-fg-white">
       <PageMeta title={t('support.hub.myCases')} noIndex />
       <Navbar />
-      <main className="mx-auto w-full max-w-3xl px-4 py-10">
-        <h1 className="text-3xl font-bold">{t('support.hub.myCases')}</h1>
+      <main className="ox-account-container ox-support-body ox-support-detail">
+        <h1 className="ox-account-heading">{t('support.hub.myCases')}</h1>
 
-        {cases === null && !error && (
+        {status === 'loading' && (
           <p className="mt-6 text-sm text-fg-slate" role="status" aria-busy="true">{t('support.hub.casesLoading')}</p>
         )}
 
@@ -51,7 +47,7 @@ export default function SupportMyCasesPage() {
             <button
               type="button"
               onClick={load}
-              className="mt-3 min-h-[44px] rounded-xl bg-solid-orange px-5 py-2.5 font-semibold text-on-solid hover:bg-solid-orange-hover"
+              className="mt-3 min-h-[44px] ox-account-action ox-account-action--primary"
               data-track-private
             >
               {t('support.hub.retry')}
@@ -59,12 +55,12 @@ export default function SupportMyCasesPage() {
           </div>
         )}
 
-        {cases !== null && cases.length === 0 && !error && (
-          <div className="mt-6 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4">
+        {status==='ready' && cases.length === 0 && !error && (
+          <div className="mt-6 ox-account-panel">
             <p className="text-sm text-fg-slate">{t('support.hub.casesEmpty')}</p>
             <Link
               to={SUPPORT_DESTINATIONS.hub}
-              className="mt-3 inline-flex min-h-[44px] items-center rounded-xl bg-solid-orange px-5 py-2.5 font-semibold text-on-solid hover:bg-solid-orange-hover"
+              className="mt-3 inline-flex min-h-[44px] items-center ox-account-action ox-account-action--primary"
               data-track-private
             >
               {t('support.hub.newCase')}
@@ -72,13 +68,14 @@ export default function SupportMyCasesPage() {
           </div>
         )}
 
-        {cases !== null && cases.length > 0 && (
+        {status==='ready'&&cases.length>=50&&<p className="ox-account-state" role="status">{t('support.hub.recentLimit')}</p>}
+        {status==='ready' && cases.length > 0 && (
           <ul className="mt-6 space-y-3">
             {cases.map((supportCase) => (
               <li key={supportCase.id}>
                 <Link
                   to={supportCasePath(supportCase.id)}
-                  className="block min-h-[44px] rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 transition hover:border-line-orange-400"
+                  className="block min-h-[44px] ox-account-panel transition hover:border-line-orange-400"
                   data-track-private
                 >
                   <span className="flex flex-wrap items-center justify-between gap-2">

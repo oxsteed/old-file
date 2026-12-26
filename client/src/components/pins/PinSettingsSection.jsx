@@ -22,6 +22,7 @@ function RecoveryPinForm({ recoveryPinSet, onSaved }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
+  const submitLock=useRef(false);
 
   const clearSecrets = () => setForm({
     pin: '', repeatPin: '', currentPassword: '', totpCode: '',
@@ -33,13 +34,14 @@ function RecoveryPinForm({ recoveryPinSet, onSaved }) {
 
   const submit = async (e) => {
     e.preventDefault();
+    if(submitLock.current||!mounted.current)return;
     setError(''); setNotice('');
     if (form.pin !== form.repeatPin) {
       clearSecrets();
       setError(t('oxsteedVerify.pinRepeatMismatch'));
       return;
     }
-    setBusy(true);
+    submitLock.current=true;setBusy(true);
     try {
       // The repeat value is never sent to the server.
       await api.post('/verify/recovery-pin', {
@@ -49,11 +51,12 @@ function RecoveryPinForm({ recoveryPinSet, onSaved }) {
       });
       clearSecrets();
       if (mounted.current) setNotice(t('oxsteedVerify.recoveryPinSaved'));
-      if (onSaved) await onSaved();
+      if (mounted.current && onSaved) await onSaved();
     } catch (err) {
       clearSecrets();
       if (mounted.current) setError(pinErrorMessage(t, err));
     } finally {
+      submitLock.current=false;
       if (mounted.current) setBusy(false);
     }
   };
@@ -90,22 +93,23 @@ function RecoveryPinForm({ recoveryPinSet, onSaved }) {
 }
 
 export default function PinSettingsSection({
-  identity = null, identityKnown = false, onReload, onAnnounce,
+  identity = null, identityKnown = false, identityError = false, onReload, onAnnounce,
 }) {
   const { t } = useTranslation();
   // null: not checked yet. 'unknown': check failed, say so honestly.
   const [stationStatus, setStationStatus] = useState(null);
+  const readGeneration=useRef(0);
 
   const loadStationStatus = useCallback(async () => {
+    const seq=++readGeneration.current;
+    setStationStatus(null);
     try {
       const res = await api.get('/credit-cashback/pin');
-      setStationStatus({
-        pinSet: Boolean(res.data?.pinSet),
-        pinLocked: Boolean(res.data?.pinLocked),
-      });
-    } catch { setStationStatus('unknown'); }
+      if(typeof res.data?.pinSet!=='boolean'||typeof res.data?.pinLocked!=='boolean')throw Error('Unrecognized PIN status');
+      if(seq===readGeneration.current)setStationStatus({pinSet:res.data.pinSet,pinLocked:res.data.pinLocked});
+    } catch { if(seq===readGeneration.current)setStationStatus('unknown'); }
   }, []);
-  useEffect(() => { loadStationStatus(); }, [loadStationStatus]);
+  useEffect(() => { loadStationStatus();return ()=>{readGeneration.current++;}; }, [loadStationStatus]);
 
   const stationStatusText = () => {
     if (stationStatus === null) return t('oxsteedVerify.loading');
@@ -125,18 +129,19 @@ export default function PinSettingsSection({
           <h3>{t('oxsteedVerify.stationPinTitle')}</h3>
           <p>{t('oxsteedVerify.stationPinBody')}</p>
           <p className="pin-status" role="status">{stationStatusText()}</p>
-          <StationPinForm
+          {stationStatus==='unknown'&&<button type="button" onClick={loadStationStatus}>{t('common.retry')}</button>}
+          {stationStatus&&stationStatus!=='unknown'&&<StationPinForm
             pinSet={Boolean(stationStatus && stationStatus !== 'unknown' && stationStatus.pinSet)}
             onSaved={async () => {
               if (onAnnounce) onAnnounce(t('oxsteedVerify.stationPinSaved'));
               await loadStationStatus();
             }}
-          />
+          />}
         </div>
         <div className="pin-card">
           <h3>{t('oxsteedVerify.pinTitle')}</h3>
           <p>{t('oxsteedVerify.pinBody')}</p>
-          {!identityKnown && <p className="pin-status" role="status">{t('oxsteedVerify.loading')}</p>}
+          {!identityKnown && <p className="pin-status" role={identityError?'alert':'status'}>{t(identityError?'oxsteedVerify.error':'oxsteedVerify.loading')}</p>}
           {identityKnown && !identity && (
             <p className="pin-status" role="status">{t('oxsteedVerify.recoveryPinNeedsVerify')}</p>
           )}

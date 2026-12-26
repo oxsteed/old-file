@@ -3,6 +3,8 @@ import SectionLoadError from '../SectionLoadError';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../../api/authSessionEpoch';
+import { actualTotal } from '../../lib/creditCustomerRead';
 import { SUPPORT_AREAS, supportAreaById } from '../../shared/supportAreas';
 import { createMessageRequestId } from '../../lib/messageRequestId';
 import { supportTicketIdentity } from './supportTicketState';
@@ -25,7 +27,11 @@ const INPUT_CLASS = 'mt-1 w-full min-h-[44px] rounded-xl border border-line-slat
 // unlinked, and gets an emailed case link. Parents key this form by
 // storage scope so one person's typed words never carry into another
 // person's session.
-export default function SupportTicketForm({ user, initialArea = '', initialMessage = '', idPrefix = 'support-ticket', areaQuery = '', linkJobId = null, accessRequestId = null, bookingId = null, toolBookingId = null, selectedArea, onSelectedAreaChange }) {
+export default function SupportTicketForm(props) {
+  const scope=JSON.stringify([props.user?.id??null,currentAuthEpoch(),props.linkJobId,props.accessRequestId,props.bookingId,props.toolBookingId]);
+  return <SupportTicketFormContent key={scope} {...props}/>;
+}
+function SupportTicketFormContent({ user, initialArea = '', initialMessage = '', idPrefix = 'support-ticket', areaQuery = '', linkJobId = null, accessRequestId = null, bookingId = null, toolBookingId = null, selectedArea, onSelectedAreaChange }) {
   const { t, i18n } = useTranslation();
   const identity = supportTicketIdentity(user);
   const [areas, setAreas] = useState(null);
@@ -46,21 +52,25 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
   // One idempotency key per case attempt: a retry after a failed or
   // lost response reuses it, so the server returns the existing case
   // instead of opening a second one.
-  const requestIdRef = useRef(null);
-  if (!requestIdRef.current) requestIdRef.current = createMessageRequestId();
+  const requestIdRef = useRef(null), submitLock=useRef(false), areaSeq=useRef(0), mounted=useRef(false);
+  const epoch=currentAuthEpoch();
+  const current=useCallback(()=>mounted.current&&isCurrentAuthEpoch(epoch),[epoch]);
+  useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;areaSeq.current++;};},[]);
 
-  const loadAreas = useCallback(() => {
-    let live = true;
-    api.get('/support/areas')
-      .then((res) => { if (live) { setAreas(res.data.areas || []); setAreasError(false); } })
-      // Staffing truth failure warns with exact retry and keeps stale
-      // area rows; it never reads as no staffed areas.
-      .catch(() => { if (live) setAreasError(true); });
-    return () => { live = false; };
-  }, []);
-  useEffect(() => loadAreas(), [loadAreas]);
+  const loadAreas = useCallback(async () => {
+    if(!current())return;
+    const version=++areaSeq.current;
+    setAreas(null);setAreasError(false);
+    try {
+      const {data}=await api.get('/support/areas');
+      if(!current()||version!==areaSeq.current)return;
+      if(!Array.isArray(data?.areas))throw new Error('Invalid support areas');
+      setAreas(data.areas);
+    }catch{if(current()&&version===areaSeq.current)setAreasError(true);}
+  },[current]);
+  useEffect(()=>{loadAreas();},[loadAreas]);
 
-  const truth = (areas || []).find((area) => area.id === selected) || null;
+  const truth = !areasError?(areas || []).find((area) => area.id === selected) || null:null;
   // Mirrors the server derivation so the SLA line tells the truth:
   // safety starts high, everything else normal.
   const derivedPriority = selected === 'safety' ? 'high' : 'normal';
@@ -68,16 +78,17 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
 
   async function submit(event) {
     event.preventDefault();
-    if (!selected) { setError(t('support.hub.chooseArea')); return; }
-    setBusy(true);
+    if(submitLock.current||!current()||sent)return;
+    if (!supportAreaById(selected)) { setError(t('support.hub.chooseArea')); return; }
+    if(!form.message.trim())return;
+    submitLock.current=true;setBusy(true);
     setError('');
     try {
-      const res = await api.post('/support/request', {
+      const body={
         name: identity.signedIn ? identity.name : form.name,
         email: identity.signedIn ? identity.email : form.email,
         message: form.message,
         area: selected,
-        clientRequestId: requestIdRef.current,
         sender_language: i18n.language?.slice(0, 2) || 'en',
         // Contextual-door linkage: the server party-checks the job
         // before linking it; the rest ride as case context.
@@ -85,9 +96,16 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         ...(accessRequestId ? { accessRequestId } : {}),
         ...(bookingId ? { bookingId } : {}),
         ...(toolBookingId ? { toolBookingId } : {}),
-      });
-      setSent({ number: res.data.case_number ?? res.data.ticket_number, id: res.data.case_id ?? res.data.ticket_id });
+      };
+      const signature=JSON.stringify(body);
+      if(requestIdRef.current?.signature!==signature)requestIdRef.current={signature,id:createMessageRequestId()};
+      const res=await api.post('/support/request',{...body,clientRequestId:requestIdRef.current.id});
+      if(!current())return;
+      const number=res.data?.case_number??res.data?.ticket_number,id=res.data?.case_id??res.data?.ticket_id;
+      if(!number||!id)throw new Error('Invalid case receipt');
+      setSent({number,id,email:body.email});
     } catch (err) {
+      if(!current())return;
       // The complaint barrier is a named outcome, not a send failure:
       // a job with a signed work agreement goes to a warranty claim
       // first, and the form says so instead of failing silently.
@@ -97,12 +115,12 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         setError(t('support.hub.sendFailed'));
       }
     } finally {
-      setBusy(false);
+      submitLock.current=false;if(current())setBusy(false);
     }
   }
 
   function sendAnother() {
-    requestIdRef.current = createMessageRequestId();
+    requestIdRef.current = null;
     setSent(null);
     setError('');
     setForm((prev) => ({ ...prev, message: '' }));
@@ -123,7 +141,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         <p className="rounded-2xl border border-line-emerald-500/65 bg-emerald-500/10 p-4 text-fg-white" role="status">
           {identity.signedIn
             ? t('support.hub.sentCase', { number: sent.number })
-            : t('support.hub.sentGuestCase', { number: sent.number, email: form.email })}
+            : t('support.hub.sentGuestCase', { number: sent.number, email: sent.email })}
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           {identity.signedIn && sent.id && (
@@ -171,6 +189,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         <select
           id={`${idPrefix}-area`}
           value={selected}
+          disabled={busy}
           onChange={(event) => { setSelected(event.target.value); setError(''); }}
           className={INPUT_CLASS}
           data-track-private
@@ -181,7 +200,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
         </select>
       </label>
 
-      {areas === null && (
+      {areas === null && !areasError && (
         <p className="mt-4 text-sm text-fg-slate" role="status">{t('support.hub.loading')}</p>
       )}
       {areasError && (
@@ -190,16 +209,16 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
           <SectionLoadError compact onRetry={loadAreas} />
         </div>
       )}
-      {truth && (
+      {truth && typeof truth.staffed==='boolean'&&typeof truth.fallbackStaffed==='boolean'&&actualTotal(truth.openQueue)!=null&&actualTotal(truth.slaHours?.[derivedPriority])!=null ? (
         <div className="mt-4 rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-4 text-sm text-fg-slate-strong" aria-live="polite">
           <p>{truth.staffed ? t('support.hub.staffed') : truth.fallbackStaffed ? t('support.hub.generalFallback') : t('support.hub.noStaff')}</p>
           <p className="mt-1">{t('support.hub.queueAhead', { count: truth.openQueue })}</p>
-          {truth.medianWaitMinutes != null && (
+          {actualTotal(truth.medianWaitMinutes)!=null && (
             <p className="mt-1">{t('support.hub.medianWait', { minutes: truth.medianWaitMinutes })}</p>
           )}
-          <p className="mt-1">{t('support.hub.slaTarget', { hours: truth.slaHours[derivedPriority] })}</p>
+          <p className="mt-1">{t('support.hub.slaTarget', { hours: truth.slaHours?.[derivedPriority] })}</p>
         </div>
-      )}
+      ) : areas&&!areasError?<p className="mt-4 text-sm text-fg-slate" role="status">{t('support.hub.areasUnavailable')}</p>:null}
 
       {selected === 'safety' && (
         <p className="mt-4 rounded-2xl border border-line-red-800/85 bg-red-500/14 p-4 text-sm text-fg-red-strong" role="alert">
@@ -218,6 +237,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
               required
               autoComplete="name"
               readOnly={identity.signedIn}
+              disabled={busy}
               value={identity.signedIn ? identity.name : form.name}
               onChange={set('name')}
               className={INPUT_CLASS}
@@ -230,6 +250,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
               type="email"
               autoComplete="email"
               readOnly={identity.signedIn}
+              disabled={busy}
               value={identity.signedIn ? identity.email : form.email}
               onChange={set('email')}
               className={INPUT_CLASS}
@@ -237,7 +258,7 @@ export default function SupportTicketForm({ user, initialArea = '', initialMessa
           </label>
         </div>
         <label htmlFor={`${idPrefix}-message`} className="block text-sm text-fg-white">{t('support.hub.message')}
-          <textarea id={`${idPrefix}-message`} required rows={5} maxLength={5000} value={form.message} onChange={set('message')} className={INPUT_CLASS} />
+          <textarea id={`${idPrefix}-message`} required rows={5} maxLength={5000} disabled={busy} value={form.message} onChange={set('message')} className={INPUT_CLASS} />
         </label>
         <button
           type="submit"

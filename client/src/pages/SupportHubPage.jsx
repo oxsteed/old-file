@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import Navbar from '../components/Navbar';
@@ -8,6 +8,12 @@ import SessionRecoveryPanel from '../components/SessionRecoveryPanel';
 import SupportTicketForm, { SUPPORT_EMAIL } from '../components/support/SupportTicketForm';
 import { useAuth } from '../hooks/useAuth';
 import api from '../api/axios';
+import {currentAuthEpoch} from '../api/authSessionEpoch';
+import {supportAreaById} from '../shared/supportAreas';
+import {useSupportRead,requireCaseList} from '../components/support/useSupportRead';
+import SectionLoadError from '../components/SectionLoadError';
+import '../styles/AccountExperience.css';
+import '../styles/SupportCaseExperience.css';
 import { chatStorageScope } from '../lib/supportChatStorage';
 import { SUPPORT_DESTINATIONS, supportCasePath } from '../shared/supportDestinations';
 import { caseStatusKey } from '../components/support/SupportCaseThread';
@@ -33,10 +39,12 @@ export default function SupportHubPage() {
     ? location.state.supportDraft
     : handoff.prefillMessage || '';
   const [query, setQuery] = useState('');
-  const [recentCases, setRecentCases] = useState(null);
+  const scope=JSON.stringify([user?.id??null,currentAuthEpoch()]);
+  const read=useCallback(async()=>requireCaseList((await api.get('/support/my-cases')).data).slice(0,3),[]);
+  const {status:recentStatus,data:recentCases,load:reloadRecent}=useSupportRead(scope,read,Boolean(user?.id&&!authLoading&&!verificationUnavailable));
   // Popular shortcuts preset the form's area through the controlled
   // picker and take the user straight to the form.
-  const [presetArea, setPresetArea] = useState(() => searchParams.get('area') || 'money_credit');
+  const [presetArea, setPresetArea] = useState(() => supportAreaById(searchParams.get('area'))?.id || 'money_credit');
   const choosePopular = (areaId) => {
     setPresetArea(areaId);
     setQuery('');
@@ -56,22 +64,16 @@ export default function SupportHubPage() {
     'support.hub.faqPayment',
   ];
 
-  useEffect(() => {
-    if (!user) { setRecentCases(null); return; }
-    let live = true;
-    api.get('/support/my-cases')
-      .then((res) => { if (live) setRecentCases((res.data.cases || []).slice(0, 3)); })
-      .catch(() => { if (live) setRecentCases(null); });
-    return () => { live = false; };
-  }, [user]);
+  useEffect(()=>{setPresetArea(supportAreaById(searchParams.get('area'))?.id||'money_credit');},[location.search]);
+
 
   return (
     <div className="min-h-screen bg-surf-slate-950 text-fg-white">
       <PageMeta title={t('support.hub.title')} />
       <Navbar />
-      <main className="mx-auto w-full max-w-6xl px-4 py-10">
-        <h1 className="text-3xl font-bold">{t('support.hub.title')}</h1>
-        <p className="mt-2 text-fg-slate">{t('support.hub.subtitle')}</p>
+      <main className="ox-account-container ox-support-body ox-support-hub">
+        <h1 className="ox-account-heading">{t('support.hub.title')}</h1>
+        <p className="ox-account-lead">{t('support.hub.subtitle')}</p>
 
         <label htmlFor="support-search" className="mt-6 block text-sm text-fg-white">
           {t('support.hub.searchLabel')}
@@ -81,7 +83,7 @@ export default function SupportHubPage() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('support.hub.searchPlaceholder')}
-            className="mt-1 w-full min-h-[44px] rounded-xl border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-fg-white placeholder:text-fg-slate-muted focus:outline-none focus:border-line-orange-400"
+            className="mt-1 w-full min-h-[44px] rounded-lg border border-line-slate-700 bg-surf-slate-900 px-3 py-2 text-fg-white placeholder:text-fg-slate-muted focus:outline-none focus:border-line-orange-400"
           />
         </label>
 
@@ -118,7 +120,7 @@ export default function SupportHubPage() {
             </>
           ) : (
             <SupportTicketForm
-              key={chatStorageScope(user)}
+              key={JSON.stringify([chatStorageScope(user),scope,location.key])}
               user={user}
               initialArea={searchParams.get('area') || ''}
               initialMessage={initialMessage}
@@ -135,7 +137,7 @@ export default function SupportHubPage() {
         </div>
 
         <aside className="space-y-6">
-          <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-5" aria-label={t('support.hub.myCases')}>
+          <section className="ox-account-panel" aria-label={t('support.hub.myCases')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-bold">{t('support.hub.myCases')}</h2>
               {user && (
@@ -144,7 +146,7 @@ export default function SupportHubPage() {
                 </Link>
               )}
             </div>
-            {user && recentCases && recentCases.length > 0 ? (
+            {user && recentStatus==='ready' && recentCases.length > 0 ? (
               <ul className="mt-3 space-y-3">
                 {recentCases.map((supportCase) => (
                   <li key={supportCase.id}>
@@ -166,14 +168,14 @@ export default function SupportHubPage() {
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : user&&(recentStatus==='loading'||recentStatus==='idle')?(<p role="status" className="ox-account-state">{t('support.hub.casesLoading')}</p>):user&&(recentStatus==='error'||recentStatus==='not_found')?<SectionLoadError compact onRetry={reloadRecent}/>: (
               <p className="mt-2 text-sm text-fg-slate">
                 {user ? t('support.hub.casesEmpty') : t('support.hub.myCasesGuestNote')}
               </p>
             )}
           </section>
 
-          <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-5" aria-label={t('support.hub.faqHeading')}>
+          <section className="ox-account-panel" aria-label={t('support.hub.faqHeading')}>
             <h2 className="text-lg font-bold">{t('support.hub.faqHeading')}</h2>
             <ul className="mt-2">
               {faqQuestions.map((key) => (
@@ -189,7 +191,7 @@ export default function SupportHubPage() {
             </Link>
           </section>
 
-          <section className="rounded-2xl border border-line-slate-700 bg-surf-slate-900 p-5" aria-label={t('support.hub.otherWaysHeading')}>
+          <section className="ox-account-panel" aria-label={t('support.hub.otherWaysHeading')}>
             <h2 className="text-lg font-bold">{t('support.hub.otherWaysHeading')}</h2>
             <a href={`mailto:${SUPPORT_EMAIL}`} className="mt-2 inline-flex min-h-[44px] items-center text-sm text-fg-orange underline underline-offset-2" data-track-private>
               <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
