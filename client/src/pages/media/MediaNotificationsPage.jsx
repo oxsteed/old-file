@@ -85,7 +85,7 @@ export default function MediaNotificationsPage() {
 
       {loading ? (
         <div className="media-activity-empty" role="status"><p>{t('media.notifications.loading')}</p></div>
-      ) : error ? <div className="media-error" role="alert"><p>{t('common.errorLoading')}</p><button type="button" onClick={refresh}>{t('common.retry')}</button></div> : mediaNotifications.length === 0 ? (
+      ) : error ? <div className="media-error" role="alert"><p>{t('common.errorLoading')}</p><button type="button" onClick={refresh} data-track="ui.5c2c9cae6c.4">{t('common.retry')}</button></div> : mediaNotifications.length === 0 ? (
         <div className="media-activity-empty">
           <span className="media-activity-empty-icon" aria-hidden="true"><Bell size={27} /></span>
           <h2>{t('media.notifications.emptyHeading')}</h2>

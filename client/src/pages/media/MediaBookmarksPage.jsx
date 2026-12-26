@@ -31,7 +31,7 @@ export default function MediaBookmarksPage() {
         <h1>{t('media.bookmarks.title')}</h1>
       </header>
       {loading && <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}><div className="skeleton-line" /><div className="skeleton-line" /></div>}
-      {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRevision(v => v + 1)}>{t('common.retry')}</button></div>}
+      {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRevision(v => v + 1)} data-track="ui.c134f8d117.1">{t('common.retry')}</button></div>}
       {!loading && !error && posts.map((post) => (
         <MediaPostCard key={post.id} post={post} onBookmarkChange={handleBookmarkChange} />
       ))}

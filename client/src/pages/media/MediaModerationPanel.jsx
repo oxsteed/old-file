@@ -26,7 +26,7 @@ export default function MediaModerationPanel({ postId, onUnavailable }) {
   }, [postId, onUnavailable, retry, t]);
 
   if (loading) return <div className="media-skeleton" role="status" aria-label={t('media.landing.loadingFeed')}><div className="skeleton-line" /><div className="skeleton-line" /></div>;
-  if (!moderation) return error ? <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(v => v + 1)}>{t('common.retry')}</button></div> : null;
+  if (!moderation) return error ? <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => setRetry(v => v + 1)} data-track="ui.23552ab6dc.3">{t('common.retry')}</button></div> : null;
   const appeal = moderation.appeal;
   const canAppeal = ['report_hold', 'admin_removed'].includes(moderation.moderation_state)
     && !(appeal && ['open', 'under_review'].includes(appeal.status));

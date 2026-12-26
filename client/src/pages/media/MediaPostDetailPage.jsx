@@ -375,7 +375,7 @@ export default function MediaPostDetailPage() {
               {replies.map(reply => (
                 <MediaPostCard key={reply.id} post={reply} truncateBody showAbsoluteTimestamp />
               ))}
-              {repliesError && <div className="media-error" role="alert"><p>{t('common.sectionLoadFailed')}</p><button type="button" onClick={load}>{t('common.retry')}</button></div>}
+              {repliesError && <div className="media-error" role="alert"><p>{t('common.sectionLoadFailed')}</p><button type="button" onClick={load} data-track="ui.1f8d65c440.15">{t('common.retry')}</button></div>}
               {!repliesError && !replies.length && <p className="media-empty">{t('media.post.noReplies')}</p>}
             </div>
           </>

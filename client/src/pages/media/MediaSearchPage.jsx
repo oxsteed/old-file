@@ -65,7 +65,7 @@ export default function MediaSearchPage() {
         <button type="submit" data-track="ui.1de06bd3a2.2">{t('media.search.submit')}</button>
       </form>
       {loading && <div className="media-skeleton" role="status" aria-label={t('media.search.loading')}><div className="skeleton-line" /><div className="skeleton-line" /></div>}
-      {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => runSearch(requestedQuery)}>{t('common.retry')}</button></div>}
+      {error && <div className="media-error" role="alert"><p>{error}</p><button type="button" onClick={() => runSearch(requestedQuery)} data-track="ui.1de06bd3a2.3">{t('common.retry')}</button></div>}
       {searched && (
         <div className="media-search-results">
           {accounts.length > 0 && (
