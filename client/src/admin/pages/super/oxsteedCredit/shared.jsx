@@ -15,7 +15,8 @@ import {
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../../../i18n';
-import { DEFAULT_CREDIT_CURRENCIES, formatCreditMinorUnits, parseCreditMajorAmount } from '../../../../lib/creditCurrency';
+import { formatAdminMinor, exactAdminInteger } from '../../../lib/creditAdminAmounts';
+import { DEFAULT_CREDIT_CURRENCIES, parseCreditMajorAmount } from '../../../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../../../lib/creditDateTime';
 import { localizeCreditOrderTypes, localizeCreditStatus } from '../../../../lib/creditStatus';
 import { createStableIdempotencyKeyStore } from '../creditIdempotency';
@@ -37,7 +38,11 @@ export const CREDIT_WORKER_NAMES = [
   'restaurant-credit-wallet-watchdog',
 ];
 
-export const money = formatCreditMinorUnits;
+export function money(value, currency, metadata) {
+  // Credit DTOs carry actual minor-unit integers and currency. Missing or
+  // unsafe numeric values cannot be presented as a genuine zero or USD.
+  return formatAdminMinor(value, currency, (typeof document !== 'undefined' && document.documentElement.lang) || 'en', metadata);
+}
 export const dollarsToCents = parseCreditMajorAmount;
 
 export const CREDIT_FOCUSABLE_SELECTOR = [
@@ -123,8 +128,13 @@ export function Badge({ status }) {
 
 export function IntegritySummary({ integrity }) {
   const { t } = useTranslation('credit');
-  if (!integrity || typeof integrity !== 'object') return null;
-  const failures = Object.entries(integrity).filter(([, value]) => Number(value) > 0);
+  const expected = ['invalidEntryHashes','invalidHashChains','invalidAccountHashHeads'];
+  const known = integrity && typeof integrity === 'object' && expected.every(key => {
+    const count = exactAdminInteger(integrity[key]);
+    return count !== null && count >= 0n;
+  });
+  if (!known) return <p role="status" className="mt-2 text-sm text-fg-gray-muted">{t('adminHashIntegrityIncomplete')}</p>;
+  const failures = Object.entries(integrity).filter(([, value]) => (exactAdminInteger(value) ?? 0n) > 0n);
   if (failures.length) {
     return <p className="mt-2 inline-flex items-center gap-1.5 font-semibold text-fg-red"><AlertTriangle className="h-3.5 w-3.5" /> {t('adminHashIntegrityFailed', { details: failures.map(([key, value]) => `${key.replace(/([A-Z])/g, ' $1').toLowerCase()} ${value}`).join(', ') })}</p>;
   }

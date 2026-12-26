@@ -22,16 +22,18 @@ test('LicenceTable renders distinct loading, error and empty states', async () =
   const shared = await src(`${LICENCE_DIR}/licenceShared.jsx`);
   const table = shared.split('export function LicenceTable')[1].split('export function')[0];
   // Loading beats the empty message while the first fetch is in flight.
-  assert.match(table, /if \(loading && \(!rows \|\| rows\.length === 0\)\)/);
+  assert.match(table, /if \(loading\)/);
   assert.match(table, /t\('adminLicence\.loading'\)/);
   assert.match(table, /role="status"/);
   // A failed fetch shows the error and a retry, not "Nothing to show".
-  assert.match(table, /if \(error && \(!rows \|\| rows\.length === 0\)\)/);
+  assert.match(table, /if \(error\)/);
   assert.match(table, /role="alert"/);
   assert.match(table, /<ActionButton onClick=\{onRetry\}>/);
   assert.match(table, /t\('adminLicence\.retry'\)/);
-  // Rows already on screen survive a background reload; only a first load
-  // with no rows yet shows the loading/error states.
+  // Rows from a previous query are hidden during every load or error.
+  // The empty state is available only after a successful current read.
+  assert.ok(table.indexOf("if (loading)") < table.indexOf("if (error)"));
+  assert.ok(table.indexOf("if (error)") < table.indexOf("if (!rows"));
   assert.match(table, /if \(!rows \|\| rows\.length === 0\) return <p[^>]*>\{empty \|\| t\('adminLicence\.empty'\)\}<\/p>/);
 });
 
