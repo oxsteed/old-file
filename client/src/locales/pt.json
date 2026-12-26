@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "Histórico de mensagens",
     "emptyMessages": "Nenhuma mensagem enviada ainda",
     "messageErrorLine": "Erro: {{error}}",
-    "closeButton": "Fechar"
+    "closeButton": "Fechar",
+    "consultantReply": "Resposta do consultor"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "A senha temporária deve ter pelo menos 12 caracteres.",
@@ -49936,7 +49937,8 @@
       "ticketItems": "Itens",
       "packProgress": "Embalado",
       "batchPrintVisible": "Imprimir comandas visíveis",
-      "ticketDetail": "Detalhes da comanda"
+      "ticketDetail": "Detalhes da comanda",
+      "priceCurrencyInvalid": "Insira um valor válido usando a precisão de moeda do item."
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "completed": "Concluído",
       "failed": "Falhou",
       "reversed": "Estornado"
-    }
+    },
+    "submittedNotice": "Solicitação de pagamento enviada; verifique o status mais recente."
   },
   "adminChargebacks": {
     "amount": "Valor: {{amount}}",
@@ -58573,7 +58576,8 @@
     "resolveWarning": "Resolver fecha um recibo sem repeti-lo. O evento não é processado ao resolver; use a repetição quando o evento ainda precisa ser executado.",
     "restaurantIdPlaceholder": "ID do restaurante",
     "subtitle": "Recibos de webhook em fila, com falha, em carta morta ou travados, recuperados por repetição ou resolução manual.",
-    "title": "Recibos de webhook"
+    "title": "Recibos de webhook",
+    "invalidRestaurant": "Insira um ID de restaurante positivo válido."
   },
   "adminRestaurantDetail": {
     "actionFailed": "Essa ação falhou.",

@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "संदेश इतिहास",
     "emptyMessages": "अभी तक कोई संदेश नहीं भेजा गया",
     "messageErrorLine": "त्रुटि: {{error}}",
-    "closeButton": "बंद करें"
+    "closeButton": "बंद करें",
+    "consultantReply": "परामर्शदाता का जवाब"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "अस्थायी पासवर्ड कम से कम 12 अक्षरों का होना चाहिए।",
@@ -49936,7 +49937,8 @@
       "ticketItems": "आइटम",
       "packProgress": "पैक किया गया",
       "batchPrintVisible": "दिखाई देने वाले टिकट प्रिंट करें",
-      "ticketDetail": "टिकट विवरण"
+      "ticketDetail": "टिकट विवरण",
+      "priceCurrencyInvalid": "आइटम की मुद्रा सटीकता का उपयोग करके एक मान्य राशि दर्ज करें।"
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "completed": "पूर्ण",
       "failed": "विफल",
       "reversed": "उलट दिया गया"
-    }
+    },
+    "submittedNotice": "पेआउट अनुरोध सबमिट किया गया; नवीनतम स्थिति जांचें।"
   },
   "adminChargebacks": {
     "title": "चार्जबैक",
@@ -58573,7 +58576,8 @@
     "confirmReplay": "इस इवेंट को प्रदाता से रीप्ले करें?",
     "destination": "गंतव्य {{destination}}",
     "nextAttempt": "अगला पुनः प्रयास {{when}}",
-    "deadLetter": "{{when}} को डेड-लेटर किया गया। इसे रीप्ले करें या इसका समाधान करें।"
+    "deadLetter": "{{when}} को डेड-लेटर किया गया। इसे रीप्ले करें या इसका समाधान करें।",
+    "invalidRestaurant": "एक मान्य धनात्मक रेस्तरां ID दर्ज करें।"
   },
   "adminRestaurantDetail": {
     "backToList": "रेस्टोरेंट पर वापस जाएँ",

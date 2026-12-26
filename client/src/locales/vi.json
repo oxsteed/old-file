@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "Lịch sử tin nhắn",
     "emptyMessages": "Chưa gửi tin nhắn nào",
     "messageErrorLine": "Lỗi: {{error}}",
-    "closeButton": "Đóng"
+    "closeButton": "Đóng",
+    "consultantReply": "Phản hồi của cố vấn"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Mật khẩu tạm thời phải có ít nhất 12 ký tự.",
@@ -49936,7 +49937,8 @@
       "ticketItems": "Món",
       "packProgress": "Đã đóng gói",
       "batchPrintVisible": "In các phiếu đang hiển thị",
-      "ticketDetail": "Chi tiết phiếu"
+      "ticketDetail": "Chi tiết phiếu",
+      "priceCurrencyInvalid": "Nhập số tiền hợp lệ theo độ chính xác tiền tệ của mặt hàng."
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "completed": "Đã hoàn thành",
       "failed": "Thất bại",
       "reversed": "Đã đảo ngược"
-    }
+    },
+    "submittedNotice": "Đã gửi yêu cầu chi trả; hãy kiểm tra trạng thái mới nhất."
   },
   "adminChargebacks": {
     "title": "Bồi hoàn thẻ",
@@ -58573,7 +58576,8 @@
     "confirmReplay": "Phát lại sự kiện này từ nhà cung cấp?",
     "destination": "Đích đến {{destination}}",
     "nextAttempt": "Lần thử lại tiếp theo {{when}}",
-    "deadLetter": "Đã vào dead-letter {{when}}. Phát lại hoặc giải quyết nó."
+    "deadLetter": "Đã vào dead-letter {{when}}. Phát lại hoặc giải quyết nó.",
+    "invalidRestaurant": "Nhập ID nhà hàng hợp lệ là số dương."
   },
   "adminRestaurantDetail": {
     "backToList": "Quay lại danh sách nhà hàng",

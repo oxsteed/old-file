@@ -40753,7 +40753,8 @@
     "sectionMessageHistory": "История сообщений",
     "emptyMessages": "Сообщения пока не отправлялись",
     "messageErrorLine": "Ошибка: {{error}}",
-    "closeButton": "Закрыть"
+    "closeButton": "Закрыть",
+    "consultantReply": "Ответ консультанта"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Временный пароль должен содержать не менее 12 символов.",
@@ -50029,7 +50030,8 @@
       "timesUnavailable": "Время недоступно",
       "unassignedStation": "Не назначено",
       "unavailableAtLocations": "Недоступно в {{count}} локациях",
-      "unavailableEverywhere": "Недоступно везде"
+      "unavailableEverywhere": "Недоступно везде",
+      "priceCurrencyInvalid": "Введите допустимую сумму с точностью, соответствующей валюте товара."
     },
     "shift": {
       "title": "My shift",
@@ -58410,7 +58412,8 @@
       "completed": "Завершена",
       "failed": "Не удалась",
       "reversed": "Сторнирована"
-    }
+    },
+    "submittedNotice": "Запрос на выплату отправлен; проверьте актуальный статус."
   },
   "adminChargebacks": {
     "title": "Чарджбэки",
@@ -58598,7 +58601,8 @@
     "confirmReplay": "Повторно отправить это событие от провайдера?",
     "destination": "Назначение {{destination}}",
     "nextAttempt": "Следующая попытка {{when}}",
-    "deadLetter": "Попало в dead-letter {{when}}. Повторите или разрешите."
+    "deadLetter": "Попало в dead-letter {{when}}. Повторите или разрешите.",
+    "invalidRestaurant": "Введите действительный положительный ID ресторана."
   },
   "adminRestaurantDetail": {
     "backToList": "Назад к ресторанам",

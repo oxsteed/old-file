@@ -40753,7 +40753,8 @@
     "sectionMessageHistory": "বার্তা ইতিহাস",
     "emptyMessages": "এখনও কোনো বার্তা পাঠানো হয়নি",
     "messageErrorLine": "ত্রুটি: {{error}}",
-    "closeButton": "বন্ধ করুন"
+    "closeButton": "বন্ধ করুন",
+    "consultantReply": "পরামর্শদাতার জবাব"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "অস্থায়ী পাসওয়ার্ড কমপক্ষে 12 অক্ষরের হতে হবে।",
@@ -50029,7 +50030,8 @@
       "ticketItems": "আইটেম",
       "packProgress": "প্যাক করা হয়েছে",
       "batchPrintVisible": "দৃশ্যমান টিকিট প্রিন্ট করুন",
-      "ticketDetail": "টিকিটের বিবরণ"
+      "ticketDetail": "টিকিটের বিবরণ",
+      "priceCurrencyInvalid": "আইটেমের মুদ্রা নির্ভুলতা ব্যবহার করে একটি বৈধ পরিমাণ লিখুন।"
     },
     "shift": {
       "title": "My shift",
@@ -58410,7 +58412,8 @@
       "reversed": "ফেরত দেওয়া হয়েছে"
     },
     "title": "অ্যাফিলিয়েট পেআউট",
-    "total": "{{total}}টি পেআউট"
+    "total": "{{total}}টি পেআউট",
+    "submittedNotice": "পেআউটের অনুরোধ জমা দেওয়া হয়েছে; সর্বশেষ স্ট্যাটাস দেখুন।"
   },
   "adminChargebacks": {
     "title": "চার্জব্যাক",
@@ -58598,7 +58601,8 @@
     "confirmReplay": "প্রদানকারীর কাছ থেকে এই ইভেন্টটি রিপ্লে করবেন?",
     "destination": "গন্তব্য {{destination}}",
     "nextAttempt": "পরবর্তী পুনঃপ্রচেষ্টা {{when}}",
-    "deadLetter": "ডেড-লেটার করা হয়েছে {{when}}। এটি রিপ্লে বা সমাধান করুন।"
+    "deadLetter": "ডেড-লেটার করা হয়েছে {{when}}। এটি রিপ্লে বা সমাধান করুন।",
+    "invalidRestaurant": "একটি বৈধ ধনাত্মক রেস্তোরাঁ আইডি লিখুন।"
   },
   "adminRestaurantDetail": {
     "backToList": "রেস্তোরাঁগুলিতে ফিরে যান",

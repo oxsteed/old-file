@@ -40753,7 +40753,8 @@
     "sectionMessageHistory": "Nachrichtenverlauf",
     "emptyMessages": "Noch keine Nachrichten gesendet",
     "messageErrorLine": "Fehler: {{error}}",
-    "closeButton": "Schließen"
+    "closeButton": "Schließen",
+    "consultantReply": "Antwort des Beraters"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Das temporäre Passwort muss mindestens 12 Zeichen lang sein.",
@@ -50029,7 +50030,8 @@
       "ticketItems": "Punkte",
       "packProgress": "Gepackt",
       "batchPrintVisible": "Sichtbare Tickets drucken",
-      "ticketDetail": "Ticketdetails"
+      "ticketDetail": "Ticketdetails",
+      "priceCurrencyInvalid": "Geben Sie einen gültigen Betrag mit der Währungsgenauigkeit des Artikels ein."
     },
     "shift": {
       "title": "My shift",
@@ -58410,7 +58412,8 @@
       "completed": "Abgeschlossen",
       "failed": "Fehlgeschlagen",
       "reversed": "Zurückgebucht"
-    }
+    },
+    "submittedNotice": "Auszahlungsanfrage eingereicht; prüfen Sie den aktuellen Status."
   },
   "adminChargebacks": {
     "amount": "Betrag: {{amount}}",
@@ -58598,7 +58601,8 @@
     "resolveWarning": "Klärung schließt einen Beleg, ohne ihn erneut abzuspielen. Das Ereignis wird durch die Klärung nicht verarbeitet; verwenden Sie die Wiedergabe, wenn das Ereignis noch ausgeführt werden muss.",
     "restaurantIdPlaceholder": "Restaurant-ID",
     "subtitle": "Webhook-Belege in der Warteschlange, fehlgeschlagene, als Dead-Letter abgelegte oder festhängende, wiederhergestellt durch Wiedergabe oder manuelle Klärung.",
-    "title": "Webhook-Belege"
+    "title": "Webhook-Belege",
+    "invalidRestaurant": "Geben Sie eine gültige positive Restaurant-ID ein."
   },
   "adminRestaurantDetail": {
     "actionFailed": "Diese Aktion ist fehlgeschlagen.",

@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "메시지 기록",
     "emptyMessages": "아직 보낸 메시지가 없습니다",
     "messageErrorLine": "오류: {{error}}",
-    "closeButton": "닫기"
+    "closeButton": "닫기",
+    "consultantReply": "컨설턴트 답글"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "임시 비밀번호는 최소 12자여야 합니다.",
@@ -49936,7 +49937,8 @@
       "ticketItems": "항목",
       "packProgress": "포장됨",
       "batchPrintVisible": "표시된 티켓 인쇄",
-      "ticketDetail": "티켓 상세"
+      "ticketDetail": "티켓 상세",
+      "priceCurrencyInvalid": "항목의 통화 소수점 자릿수에 맞는 유효한 금액을 입력하세요."
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "reversed": "취소됨"
     },
     "title": "제휴 지급",
-    "total": "지급 {{total}}건"
+    "total": "지급 {{total}}건",
+    "submittedNotice": "지급 요청이 제출되었습니다. 최신 상태를 확인하세요."
   },
   "adminChargebacks": {
     "amount": "금액: {{amount}}",
@@ -58573,7 +58576,8 @@
     "confirmReplay": "제공업체에서 이 이벤트를 재생하시겠습니까?",
     "destination": "대상 {{destination}}",
     "nextAttempt": "다음 재시도 {{when}}",
-    "deadLetter": "{{when}}에 데드레터 처리됨. 재생하거나 해결하세요."
+    "deadLetter": "{{when}}에 데드레터 처리됨. 재생하거나 해결하세요.",
+    "invalidRestaurant": "유효한 양의 레스토랑 ID를 입력하세요."
   },
   "adminRestaurantDetail": {
     "backToList": "레스토랑 목록으로 돌아가기",

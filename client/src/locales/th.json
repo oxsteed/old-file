@@ -40753,7 +40753,8 @@
     "sectionMessageHistory": "ประวัติข้อความ",
     "emptyMessages": "ยังไม่มีข้อความที่ส่ง",
     "messageErrorLine": "ข้อผิดพลาด: {{error}}",
-    "closeButton": "ปิด"
+    "closeButton": "ปิด",
+    "consultantReply": "การตอบกลับของที่ปรึกษา"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "รหัสผ่านชั่วคราวต้องมีอย่างน้อย 12 อักขระ",
@@ -50029,7 +50030,8 @@
       "ticketItems": "รายการ",
       "packProgress": "บรรจุแล้ว",
       "batchPrintVisible": "พิมพ์ตั๋วที่แสดงอยู่",
-      "ticketDetail": "รายละเอียดตั๋ว"
+      "ticketDetail": "รายละเอียดตั๋ว",
+      "priceCurrencyInvalid": "ป้อนจำนวนเงินที่ถูกต้องตามตำแหน่งทศนิยมของสกุลเงินของรายการนี้"
     },
     "shift": {
       "title": "My shift",
@@ -58410,7 +58412,8 @@
       "completed": "เสร็จสิ้น",
       "failed": "ล้มเหลว",
       "reversed": "ถูกย้อนกลับ"
-    }
+    },
+    "submittedNotice": "ส่งคำขอจ่ายเงินแล้ว โปรดตรวจสอบสถานะล่าสุด"
   },
   "adminChargebacks": {
     "amount": "จำนวนเงิน: {{amount}}",
@@ -58598,7 +58601,8 @@
     "confirmReplay": "ส่งเหตุการณ์นี้ซ้ำจากผู้ให้บริการหรือไม่?",
     "destination": "ปลายทาง {{destination}}",
     "nextAttempt": "ลองครั้งถัดไป {{when}}",
-    "deadLetter": "อยู่ใน Dead-letter เมื่อ {{when}} ส่งซ้ำหรือปิดรายการ"
+    "deadLetter": "อยู่ใน Dead-letter เมื่อ {{when}} ส่งซ้ำหรือปิดรายการ",
+    "invalidRestaurant": "กรุณาป้อนรหัสร้านอาหารที่เป็นบวกและถูกต้อง"
   },
   "adminRestaurantDetail": {
     "backToList": "กลับไปร้านอาหาร",

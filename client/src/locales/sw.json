@@ -40594,7 +40594,8 @@
     "sectionMessageHistory": "Historia ya Ujumbe",
     "emptyMessages": "Hakuna ujumbe uliotumwa bado",
     "messageErrorLine": "Hitilafu: {{error}}",
-    "closeButton": "Funga"
+    "closeButton": "Funga",
+    "consultantReply": "Jibu la mshauri"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Nenosiri la muda lazima liwe angalau herufi 12.",
@@ -49935,7 +49936,8 @@
       "ticketItems": "Vipengee",
       "packProgress": "Imefungashwa",
       "batchPrintVisible": "Chapisha tiketi zinazoonekana",
-      "ticketDetail": "Maelezo ya tiketi"
+      "ticketDetail": "Maelezo ya tiketi",
+      "priceCurrencyInvalid": "Ingiza kiasi sahihi ukitumia usahihi wa sarafu wa bidhaa hiyo."
     },
     "shift": {
       "title": "My shift",
@@ -58384,7 +58386,8 @@
       "completed": "Imekamilika",
       "failed": "Imeshindwa",
       "reversed": "Imerejeshwa"
-    }
+    },
+    "submittedNotice": "Ombi la malipo limewasilishwa; angalia hali ya hivi karibuni."
   },
   "adminChargebacks": {
     "title": "Urejeshaji Malipo",
@@ -58572,7 +58575,8 @@
     "confirmReplay": "Ucheze tena tukio hili kutoka kwa mtoa huduma?",
     "destination": "Lengwa {{destination}}",
     "nextAttempt": "Jaribio linalofuata {{when}}",
-    "deadLetter": "Imetupwa {{when}}. Icheze tena au itatue."
+    "deadLetter": "Imetupwa {{when}}. Icheze tena au itatue.",
+    "invalidRestaurant": "Ingiza ID sahihi chanya ya mgahawa."
   },
   "adminRestaurantDetail": {
     "backToList": "Rudi kwenye migahawa",

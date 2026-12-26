@@ -40753,7 +40753,8 @@
     "sectionMessageHistory": "Mesaj Geçmişi",
     "emptyMessages": "Henüz gönderilen mesaj yok",
     "messageErrorLine": "Hata: {{error}}",
-    "closeButton": "Kapat"
+    "closeButton": "Kapat",
+    "consultantReply": "Danışman yanıtı"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Geçici parola en az 12 karakter olmalıdır.",
@@ -50029,7 +50030,8 @@
       "timesUnavailable": "Saatler müsait değil",
       "unassignedStation": "Atanmadı",
       "unavailableAtLocations": "{{count}} konumda müsait değil",
-      "unavailableEverywhere": "Her yerde müsait değil"
+      "unavailableEverywhere": "Her yerde müsait değil",
+      "priceCurrencyInvalid": "Öğenin para birimi hassasiyetini kullanarak geçerli bir tutar girin."
     },
     "shift": {
       "title": "My shift",
@@ -58410,7 +58412,8 @@
       "completed": "Tamamlandı",
       "failed": "Başarısız",
       "reversed": "Geri alındı"
-    }
+    },
+    "submittedNotice": "Ödeme talebi gönderildi; en güncel durumu kontrol edin."
   },
   "adminChargebacks": {
     "title": "Ters ibrazlar",
@@ -58598,7 +58601,8 @@
     "confirmReplay": "Bu olay sağlayıcıdan yeniden oynatılsın mı?",
     "destination": "Hedef {{destination}}",
     "nextAttempt": "Sonraki deneme {{when}}",
-    "deadLetter": "{{when}} ölü mektuba düştü. Yeniden oynatın veya çözün."
+    "deadLetter": "{{when}} ölü mektuba düştü. Yeniden oynatın veya çözün.",
+    "invalidRestaurant": "Geçerli pozitif bir restoran kimliği girin."
   },
   "adminRestaurantDetail": {
     "backToList": "Restoranlara dön",

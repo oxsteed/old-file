@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "消息历史",
     "emptyMessages": "尚未发送消息",
     "messageErrorLine": "错误：{{error}}",
-    "closeButton": "关闭"
+    "closeButton": "关闭",
+    "consultantReply": "顾问回复"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "临时密码至少 12 个字符。",
@@ -49936,7 +49937,8 @@
       "ticketItems": "菜品",
       "packProgress": "已打包",
       "batchPrintVisible": "打印可见订单",
-      "ticketDetail": "订单详情"
+      "ticketDetail": "订单详情",
+      "priceCurrencyInvalid": "请输入符合该商品货币精度的有效金额。"
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "reversed": "已撤销"
     },
     "title": "联盟付款",
-    "total": "共 {{total}} 笔付款"
+    "total": "共 {{total}} 笔付款",
+    "submittedNotice": "付款请求已提交；请查看最新状态。"
   },
   "adminChargebacks": {
     "title": "拒付",
@@ -58573,7 +58576,8 @@
     "resolveWarning": "解决会关闭一条回执而不重放它。解决并不会处理该事件；如果事件仍需运行，请使用重放。",
     "restaurantIdPlaceholder": "餐厅 ID",
     "subtitle": "排队中、失败、已进入死信或卡住的 Webhook 回执，可通过重放或手动解决来恢复。",
-    "title": "Webhook 回执"
+    "title": "Webhook 回执",
+    "invalidRestaurant": "请输入有效的正数餐厅 ID。"
   },
   "adminRestaurantDetail": {
     "actionFailed": "该操作失败。",

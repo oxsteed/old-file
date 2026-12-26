@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "Cronologia dei messaggi",
     "emptyMessages": "Ancora nessun messaggio inviato",
     "messageErrorLine": "Errore: {{error}}",
-    "closeButton": "Chiudi"
+    "closeButton": "Chiudi",
+    "consultantReply": "Risposta del consulente"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "La password temporanea devi contenere almeno 12 caratteri.",
@@ -49936,7 +49937,8 @@
       "ticketItems": "Articoli",
       "packProgress": "Imballato",
       "batchPrintVisible": "Stampa ticket visibili",
-      "ticketDetail": "Dettaglio ticket"
+      "ticketDetail": "Dettaglio ticket",
+      "priceCurrencyInvalid": "Inserisci un importo valido usando la precisione della valuta dell'articolo."
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "reversed": "Stornati"
     },
     "title": "Pagamenti affiliati",
-    "total": "{{total}} pagamenti"
+    "total": "{{total}} pagamenti",
+    "submittedNotice": "Richiesta di pagamento inviata; controlla lo stato più recente."
   },
   "adminChargebacks": {
     "amount": "Importo: {{amount}}",
@@ -58573,7 +58576,8 @@
     "resolveWarning": "Risolvi chiude una ricevuta senza riprodurla. L'evento non viene elaborato con la risoluzione; usa la riproduzione quando l'evento deve ancora essere eseguito.",
     "restaurantIdPlaceholder": "ID ristorante",
     "subtitle": "Ricevute webhook in coda, non riuscite, in dead letter o bloccate, recuperate tramite riproduzione o risoluzione manuale.",
-    "title": "Ricevute webhook"
+    "title": "Ricevute webhook",
+    "invalidRestaurant": "Inserisci un ID ristorante valido e positivo."
   },
   "adminRestaurantDetail": {
     "actionFailed": "Azione non riuscita.",

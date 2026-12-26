@@ -40733,7 +40733,8 @@
     "sectionMessageHistory": "پیغام کی تاریخ",
     "emptyMessages": "ابھی تک کوئی پیغام نہیں بھیجا گیا",
     "messageErrorLine": "خرابی: {{error}}",
-    "closeButton": "بند کریں"
+    "closeButton": "بند کریں",
+    "consultantReply": "کنسلٹنٹ کا جواب"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "عارضی پاس ورڈ کم از کم 12 حروف کا ہونا چاہیے۔",
@@ -49936,7 +49937,8 @@
       "ticketItems": "آئٹمز",
       "packProgress": "پیک ہو گیا",
       "batchPrintVisible": "نظر آنے والے ٹکٹ پرنٹ کریں",
-      "ticketDetail": "ٹکٹ کی تفصیل"
+      "ticketDetail": "ٹکٹ کی تفصیل",
+      "priceCurrencyInvalid": "آئٹم کی کرنسی کی درستگی کے مطابق درست رقم درج کریں۔"
     },
     "shift": {
       "title": "My shift",
@@ -58385,7 +58387,8 @@
       "completed": "مکمل",
       "failed": "ناکام",
       "reversed": "واپس کی گئی"
-    }
+    },
+    "submittedNotice": "ادائیگی کی درخواست جمع کر دی گئی ہے؛ تازہ ترین حالت چیک کریں۔"
   },
   "adminChargebacks": {
     "title": "چارج بیکس",
@@ -58573,7 +58576,8 @@
     "resolveWarning": "حل کرنا رسید کو ری پلے کیے بغیر بند کر دیتا ہے۔ حل کرنے سے ایونٹ پر کارروائی نہیں ہوتی؛ جب ایونٹ کو اب بھی چلانا ہو تو ری پلے استعمال کریں۔",
     "restaurantIdPlaceholder": "ریسٹورنٹ آئی ڈی",
     "subtitle": "قطار میں لگی، ناکام، ڈیڈ لیٹر شدہ یا پھنسی ہوئی ویب ہک رسیدیں، ری پلے یا دستی حل کے ذریعے بازیافت کی گئیں۔",
-    "title": "ویب ہک رسیدیں"
+    "title": "ویب ہک رسیدیں",
+    "invalidRestaurant": "درست مثبت ریسٹورنٹ ID درج کریں۔"
   },
   "adminRestaurantDetail": {
     "actionFailed": "وہ کارروائی ناکام ہو گئی۔",

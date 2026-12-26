@@ -40753,7 +40753,8 @@
     "sectionMessageHistory": "Riwayat Pesan",
     "emptyMessages": "Belum ada pesan terkirim",
     "messageErrorLine": "Kesalahan: {{error}}",
-    "closeButton": "Tutup"
+    "closeButton": "Tutup",
+    "consultantReply": "Balasan konsultan"
   },
   "adminAdminAccounts": {
     "tempPasswordTooShort": "Kata sandi sementara harus minimal 12 karakter.",
@@ -50029,7 +50030,8 @@
       "ticketItems": "Item",
       "packProgress": "Dikemas",
       "batchPrintVisible": "Cetak tiket yang terlihat",
-      "ticketDetail": "Detail tiket"
+      "ticketDetail": "Detail tiket",
+      "priceCurrencyInvalid": "Masukkan jumlah yang valid menggunakan presisi mata uang item."
     },
     "shift": {
       "title": "My shift",
@@ -58410,7 +58412,8 @@
       "reversed": "Dibalikkan"
     },
     "title": "Pembayaran afiliasi",
-    "total": "{{total}} pembayaran"
+    "total": "{{total}} pembayaran",
+    "submittedNotice": "Permintaan pencairan telah dikirim; periksa status terbaru."
   },
   "adminChargebacks": {
     "amount": "Jumlah: {{amount}}",
@@ -58598,7 +58601,8 @@
     "confirmReplay": "Putar ulang peristiwa ini dari penyedia?",
     "destination": "Tujuan {{destination}}",
     "nextAttempt": "Percobaan ulang berikutnya {{when}}",
-    "deadLetter": "Masuk dead-letter {{when}}. Putar ulang atau selesaikan."
+    "deadLetter": "Masuk dead-letter {{when}}. Putar ulang atau selesaikan.",
+    "invalidRestaurant": "Masukkan ID restoran positif yang valid."
   },
   "adminRestaurantDetail": {
     "backToList": "Kembali ke restoran",
