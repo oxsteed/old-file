@@ -137,7 +137,8 @@ export default function OversightSection() {
             { key:'expiresAt', label:'deadline',kind:'date' },
             { key: 'decisionReason', label: 'reason' },
           ]}
-          actions={action.canWrite?(row)=>row.status==='pending'&&(String(row.requestedBy)===String(user?.id)?<span>{t('adminLicence.ownRequest')}</span>:!canDecide(row)?<span>{t('adminLicence.decisionUnavailable')}</span>:(
+          actions={action.canWrite?(row)=>row.status==='pending'&&(String(row.requestedBy)===String(user?.id)?<span>{t('adminLicence.ownRequest')}</span>
+            : !canDecide(row) ? <span>{t('adminLicence.decisionUnavailable')}</span>:(
             <>
               <ActionButton tone="primary" disabled={action.busy} onClick={() => approve(row)}>{t('adminLicence.approve')}</ActionButton>
               <ActionButton tone="danger" disabled={action.busy} onClick={() => reject(row)}>{t('adminLicence.reject')}</ActionButton>
