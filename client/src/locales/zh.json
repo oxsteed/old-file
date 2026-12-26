@@ -5631,7 +5631,11 @@
     "saved": "已保存",
     "shortlistCount": "你的候选名单：{{count}}",
     "showComparison": "对比所选",
-    "viewShortlist": "查看候选名单"
+    "viewShortlist": "查看候选名单",
+    "cityStateLabel": "城市或州",
+    "postalUnavailable": "没有确定的位置，无法搜索邮政编码 {{zip}}。请改为输入城市或州。",
+    "addLocationHint": "添加城市或州，查找您所在地区的帮手。",
+    "loadedCount": "显示 {{count}} 位已加载的帮手"
   },
   "jobsDir": {
     "metaTitle": "浏览公开任务",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "QR 码是 Pro 的辅助功能",
     "proRequiredDescription": "升级您的帮手计划，为您的企业创建和保存二维码。",
     "viewPlans": "查看专业计划",
-    "proRequired": "保存二维码需要 Pro 帮手计划。"
+    "proRequired": "保存二维码需要 Pro 帮手计划。",
+    "templateOptions": "标签模板",
+    "pageRange": "显示 {{from}}–{{to}}，共 {{total}} 个已保存的代码",
+    "loadedCodes": "代码已加载",
+    "noSavedCodes": "此视图中尚无已保存的代码。创建并保存一个代码，以便日后重复使用。"
   },
   "consulting": {
     "title": "企业晋升咨询",

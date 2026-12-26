@@ -5631,7 +5631,11 @@
     "saved": "Salvo",
     "shortlistCount": "Sua lista de selecionados: {{count}}",
     "showComparison": "Comparar selecionados",
-    "viewShortlist": "Ver lista de selecionados"
+    "viewShortlist": "Ver lista de selecionados",
+    "cityStateLabel": "Cidade ou estado",
+    "postalUnavailable": "O CEP {{zip}} não pode ser pesquisado sem uma localização definida. Insira uma cidade ou estado.",
+    "addLocationHint": "Adicione uma cidade ou estado para encontrar prestadores na sua região.",
+    "loadedCount": "Mostrando {{count}} prestadores carregados"
   },
   "jobsDir": {
     "metaTitle": "Explorar trabalhos abertos",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "QR codes são um recurso do Pro para ajudantes",
     "proRequiredDescription": "Faça upgrade do seu plano de ajudante para criar e salvar QR codes para o seu negócio.",
     "viewPlans": "Ver planos Pro",
-    "proRequired": "Salvar QR codes requer um plano Pro de ajudante."
+    "proRequired": "Salvar QR codes requer um plano Pro de ajudante.",
+    "templateOptions": "Modelos de rótulos",
+    "pageRange": "Mostrando {{from}}–{{to}} de {{total}} códigos salvos",
+    "loadedCodes": "Códigos carregados",
+    "noSavedCodes": "Ainda não há códigos salvos nesta visualização. Crie e salve um código para reutilizá-lo depois."
   },
   "consulting": {
     "title": "Consultoria Ascensão Empresarial",

@@ -5631,7 +5631,11 @@
     "saved": "Đã lưu",
     "shortlistCount": "Danh sách rút gọn của bạn: {{count}}",
     "showComparison": "So sánh các mục đã chọn",
-    "viewShortlist": "Xem danh sách rút gọn"
+    "viewShortlist": "Xem danh sách rút gọn",
+    "cityStateLabel": "Thành phố hoặc tiểu bang",
+    "postalUnavailable": "Không thể tìm kiếm mã bưu chính {{zip}} khi chưa xác định được vị trí. Hãy nhập thành phố hoặc tiểu bang thay thế.",
+    "addLocationHint": "Thêm thành phố hoặc tiểu bang để tìm nhà cung cấp trong khu vực của bạn.",
+    "loadedCount": "Đang hiển thị {{count}} nhà cung cấp đã tải"
   },
   "jobsDir": {
     "metaTitle": "Duyệt các công việc đang mở",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "Mã QR là tính năng Pro dành cho người hỗ trợ",
     "proRequiredDescription": "Nâng cấp gói người hỗ trợ để tạo và lưu mã QR cho doanh nghiệp của bạn.",
     "viewPlans": "Xem các gói Pro",
-    "proRequired": "Lưu mã QR yêu cầu gói Pro dành cho người hỗ trợ."
+    "proRequired": "Lưu mã QR yêu cầu gói Pro dành cho người hỗ trợ.",
+    "templateOptions": "Mẫu nhãn",
+    "pageRange": "Đang hiển thị {{from}}–{{to}} trong tổng số {{total}} mã đã lưu",
+    "loadedCodes": "Mã đã tải",
+    "noSavedCodes": "Chưa có mã đã lưu nào trong chế độ xem này. Hãy tạo và lưu một mã để dùng lại sau."
   },
   "consulting": {
     "title": "Tư vấn Phát triển Doanh nghiệp",

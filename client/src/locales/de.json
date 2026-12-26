@@ -5631,7 +5631,11 @@
     "saved": "Gespeichert",
     "shortlistCount": "Ihre Merkliste: {{count}}",
     "showComparison": "Auswahl vergleichen",
-    "viewShortlist": "Merkliste ansehen"
+    "viewShortlist": "Merkliste ansehen",
+    "cityStateLabel": "Stadt oder Bundesland",
+    "postalUnavailable": "Die Postleitzahl {{zip}} kann ohne aufgelösten Standort nicht durchsucht werden. Geben Sie stattdessen eine Stadt oder ein Bundesland ein.",
+    "addLocationHint": "Fügen Sie eine Stadt oder ein Bundesland hinzu, um Anbieter in Ihrer Nähe zu finden.",
+    "loadedCount": "{{count}} geladene Anbieter werden angezeigt"
   },
   "jobsDir": {
     "metaTitle": "Offene Aufträge entdecken",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "QR-Codes sind eine Pro-Helper-Funktion.",
     "proRequiredDescription": "Aktualisieren Sie Ihren Helper-Plan, um QR-Codes für Ihr Unternehmen zu erstellen und zu speichern.",
     "viewPlans": "Pro-Pläne anzeigen",
-    "proRequired": "Zum Speichern von QR-Codes ist ein Pro-Helper-Plan erforderlich."
+    "proRequired": "Zum Speichern von QR-Codes ist ein Pro-Helper-Plan erforderlich.",
+    "templateOptions": "Etikettenvorlagen",
+    "pageRange": "Zeigt {{from}}–{{to}} von {{total}} gespeicherten Codes an",
+    "loadedCodes": "Codes geladen",
+    "noSavedCodes": "Noch keine gespeicherten Codes in dieser Ansicht. Erstellen und speichern Sie einen Code, um ihn später wiederzuverwenden."
   },
   "consulting": {
     "title": "Business Ascension Beratung",

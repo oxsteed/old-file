@@ -5631,7 +5631,11 @@
     "comparePrice": "시작 가격",
     "compareServices": "서비스",
     "compareAvailable": "오늘 가능",
-    "compareLimit": "헬퍼 최대 3명까지 비교"
+    "compareLimit": "헬퍼 최대 3명까지 비교",
+    "cityStateLabel": "도시 또는 주",
+    "postalUnavailable": "위치가 확인되지 않으면 우편번호 {{zip}}를 검색할 수 없습니다. 대신 도시 또는 주를 입력하세요.",
+    "addLocationHint": "내 지역의 제공업체를 찾으려면 도시 또는 주를 추가하세요.",
+    "loadedCount": "불러온 제공업체 {{count}}개 표시 중"
   },
   "jobsDir": {
     "metaTitle": "공개 작업 찾아보기",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "QR 코드는 Pro 도우미 기능입니다.",
     "proRequiredDescription": "귀하의 비즈니스를 위한 QR 코드를 생성하고 저장하려면 도우미 플랜을 업그레이드하세요.",
     "viewPlans": "Pro 플랜 보기",
-    "proRequired": "QR 코드를 저장하려면 Pro 도우미 플랜이 필요합니다."
+    "proRequired": "QR 코드를 저장하려면 Pro 도우미 플랜이 필요합니다.",
+    "templateOptions": "라벨 템플릿",
+    "pageRange": "저장된 코드 {{total}}개 중 {{from}}–{{to}} 표시 중",
+    "loadedCodes": "코드 로드됨",
+    "noSavedCodes": "이 보기에는 아직 저장된 코드가 없습니다. 코드를 만들어 저장하면 나중에 다시 사용할 수 있습니다."
   },
   "consulting": {
     "title": "비즈니스 성장 컨설팅",

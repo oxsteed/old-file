@@ -5631,7 +5631,11 @@
     "comparePrice": "Prezzo di partenza",
     "compareServices": "Servizi",
     "compareAvailable": "Disponibile oggi",
-    "compareLimit": "Confronta fino a 3 assistenti"
+    "compareLimit": "Confronta fino a 3 assistenti",
+    "cityStateLabel": "Città o stato",
+    "postalUnavailable": "Il codice postale {{zip}} non può essere cercato senza una località determinata. Inserire invece una città o uno stato.",
+    "addLocationHint": "Aggiungi una città o uno stato per trovare fornitori nella tua zona.",
+    "loadedCount": "Visualizzati {{count}} fornitori caricati"
   },
   "jobsDir": {
     "metaTitle": "Sfogliare i lavori aperti",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "I codici QR sono una funzionalità Pro per gli aiutanti",
     "proRequiredDescription": "Aggiorna il suo piano da aiutante per creare e salvare codici QR per la sua attività.",
     "viewPlans": "Vedi i piani Pro",
-    "proRequired": "Per salvare i codici QR serve un piano Pro da aiutante."
+    "proRequired": "Per salvare i codici QR serve un piano Pro da aiutante.",
+    "templateOptions": "Modelli di etichette",
+    "pageRange": "Visualizzati {{from}}–{{to}} di {{total}} codici salvati",
+    "loadedCodes": "Codici caricati",
+    "noSavedCodes": "Nessun codice salvato in questa vista. Crea e salva un codice per riutilizzarlo in seguito."
   },
   "consulting": {
     "title": "Consulenza per la crescita aziendale",

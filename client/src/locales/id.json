@@ -5631,7 +5631,11 @@
     "saved": "Tersimpan",
     "shortlistCount": "Daftar pilihan Anda: {{count}}",
     "showComparison": "Bandingkan yang dipilih",
-    "viewShortlist": "Lihat daftar pilihan"
+    "viewShortlist": "Lihat daftar pilihan",
+    "cityStateLabel": "Kota atau negara bagian",
+    "postalUnavailable": "Kode pos {{zip}} tidak dapat dicari tanpa lokasi yang teridentifikasi. Masukkan kota atau negara bagian sebagai gantinya.",
+    "addLocationHint": "Tambahkan kota atau negara bagian untuk menemukan penyedia jasa di daerah Anda.",
+    "loadedCount": "Menampilkan {{count}} penyedia jasa yang dimuat"
   },
   "jobsDir": {
     "metaTitle": "Jelajahi Pekerjaan yang Tersedia",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "Kode QR adalah fitur helper Pro",
     "proRequiredDescription": "Tingkatkan paket helper Anda untuk membuat dan menyimpan kode QR untuk bisnis Anda.",
     "viewPlans": "Lihat paket Pro",
-    "proRequired": "Menyimpan kode QR membutuhkan paket helper Pro."
+    "proRequired": "Menyimpan kode QR membutuhkan paket helper Pro.",
+    "templateOptions": "Templat label",
+    "pageRange": "Menampilkan {{from}}–{{to}} dari {{total}} kode tersimpan",
+    "loadedCodes": "Kode dimuat",
+    "noSavedCodes": "Belum ada kode tersimpan dalam tampilan ini. Buat dan simpan kode untuk menggunakannya lagi nanti."
   },
   "consulting": {
     "title": "Konsultasi Pengembangan Bisnis",

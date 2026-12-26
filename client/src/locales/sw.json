@@ -5520,7 +5520,11 @@
     "comparePrice": "Bei ya kuanzia",
     "compareServices": "Huduma",
     "compareAvailable": "Anapatikana leo",
-    "compareLimit": "Linganisha hadi wasaidizi 3"
+    "compareLimit": "Linganisha hadi wasaidizi 3",
+    "cityStateLabel": "Jiji au jimbo",
+    "postalUnavailable": "Msimbo wa posta {{zip}} hauwezi kutafutwa bila eneo lililotatuliwa. Ingiza jiji au jimbo badala yake.",
+    "addLocationHint": "Ongeza jiji au jimbo ili kupata watoa huduma katika eneo lako.",
+    "loadedCount": "Inaonyesha watoa huduma {{count}} waliopakiwa"
   },
   "jobsDir": {
     "metaTitle": "Tazama Kazi Zilizo Wazi",
@@ -13866,7 +13870,11 @@
     "proRequiredTitle": "Misimbo ya QR ni kipengele cha msaidizi wa Pro",
     "proRequiredDescription": "Boresha mpango wako wa usaidizi ili kuunda na kuhifadhi misimbo ya QR ya biashara yako.",
     "viewPlans": "Tazama mipango ya Pro",
-    "proRequired": "Kuhifadhi misimbo ya QR kunahitaji mpango wa msaidizi wa Pro."
+    "proRequired": "Kuhifadhi misimbo ya QR kunahitaji mpango wa msaidizi wa Pro.",
+    "templateOptions": "Violezo vya lebo",
+    "pageRange": "Inaonyesha {{from}}–{{to}} kati ya misimbo {{total}} iliyohifadhiwa",
+    "loadedCodes": "Misimbo imepakiwa",
+    "noSavedCodes": "Bado hakuna misimbo iliyohifadhiwa katika mwonekano huu. Unda na uhifadhi msimbo ili kuutumia tena baadaye."
   },
   "consulting": {
     "title": "Ushauri wa Kuinua Biashara",

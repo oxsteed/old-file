@@ -5631,7 +5631,11 @@
     "comparePrice": "Başlangıç fiyatı",
     "compareServices": "Hizmetler",
     "compareAvailable": "Bugün müsait",
-    "compareLimit": "En fazla 3 yardımcıyı karşılaştırın"
+    "compareLimit": "En fazla 3 yardımcıyı karşılaştırın",
+    "cityStateLabel": "Şehir veya eyalet",
+    "postalUnavailable": "Posta kodu {{zip}}, belirlenmiş bir konum olmadan aranamaz. Bunun yerine bir şehir veya eyalet girin.",
+    "addLocationHint": "Bölgenizdeki yardımcıları bulmak için bir şehir veya eyalet ekleyin.",
+    "loadedCount": "Yüklenen {{count}} yardımcı gösteriliyor"
   },
   "jobsDir": {
     "metaTitle": "Açık İşlere Göz At",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "QR kodlar bir Pro yardımcı özelliğidir",
     "proRequiredDescription": "İşletmeniz için QR kodları oluşturup kaydetmek üzere yardımcı planınızı yükseltin.",
     "viewPlans": "Pro planlarını görüntüle",
-    "proRequired": "QR kodlarını kaydetmek için bir Pro yardımcı planı gerekir."
+    "proRequired": "QR kodlarını kaydetmek için bir Pro yardımcı planı gerekir.",
+    "templateOptions": "Etiket şablonları",
+    "pageRange": "Kaydedilen {{total}} koddan {{from}}–{{to}} arası gösteriliyor",
+    "loadedCodes": "Kodlar yüklendi",
+    "noSavedCodes": "Bu görünümde henüz kaydedilmiş kod yok. Daha sonra tekrar kullanmak için bir kod oluşturup kaydedin."
   },
   "consulting": {
     "title": "İş Yükseliş Danışmanlığı",

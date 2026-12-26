@@ -5631,7 +5631,11 @@
     "saved": "保存済み",
     "shortlistCount": "あなたのショートリスト: {{count}}",
     "showComparison": "選択したものを比較",
-    "viewShortlist": "ショートリストを見る"
+    "viewShortlist": "ショートリストを見る",
+    "cityStateLabel": "市区町村または州",
+    "postalUnavailable": "郵便番号 {{zip}} は、場所が特定されていないため検索できません。代わりに市区町村または州を入力してください。",
+    "addLocationHint": "お近くのプロバイダーを見つけるには、市区町村または州を追加してください。",
+    "loadedCount": "読み込まれたプロバイダー {{count}} 件を表示中"
   },
   "jobsDir": {
     "metaTitle": "募集中の仕事を探す",
@@ -14004,7 +14008,11 @@
     "proRequiredTitle": "QRコードはProヘルパー向け機能です",
     "proRequiredDescription": "ヘルパープランをアップグレードして、ビジネス用のQRコードを作成・保存しましょう。",
     "viewPlans": "プロプランを見る",
-    "proRequired": "QR コードを保存するには、Pro ヘルパー プランが必要です。"
+    "proRequired": "QR コードを保存するには、Pro ヘルパー プランが必要です。",
+    "templateOptions": "ラベルテンプレート",
+    "pageRange": "保存済みコード {{total}} 件中 {{from}}–{{to}} 件を表示中",
+    "loadedCodes": "コードを読み込みました",
+    "noSavedCodes": "このビューには保存済みコードがまだありません。コードを作成して保存すると、後で再利用できます。"
   },
   "consulting": {
     "title": "ビジネスアセンションコンサルティング",
