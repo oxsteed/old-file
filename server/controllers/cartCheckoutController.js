@@ -18,6 +18,7 @@ const {
   releaseStockForOrder,
 } = require('../services/marketplaceStock');
 const { resolveCheckoutAttribution } = require('../services/affiliateAttribution');
+const { assertUsdCheckoutCurrency, assertUsdCheckoutItems } = require('../services/marketplaceCheckoutCurrency');
 
 // Validate Stripe is configured
 const validateStripe = () => {
@@ -200,9 +201,10 @@ async function getCheckoutSession(req, res) {
     );
 
     if (!cart.rows.length) return sendError(res, 404, 'Cart not found');
+    assertUsdCheckoutCurrency(cart.rows[0].currency);
 
     const items = await pool.query(
-      `SELECT sci.*, mp.name, mp.price_cents, mp.is_active, mp.is_available, mp.business_product_id, mp.category,
+      `SELECT sci.*, mp.name, mp.price_cents, mp.currency AS product_currency, mp.is_active, mp.is_available, mp.business_product_id, mp.category,
               mp.source_business_id, mp.is_digital, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
@@ -212,6 +214,7 @@ async function getCheckoutSession(req, res) {
     );
 
     if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
+    assertUsdCheckoutItems(items.rows);
 
     // Unavailable lines are named, not a dead end: the session
     // prices the available lines and lists what must be removed;
@@ -378,6 +381,9 @@ async function getCheckoutSession(req, res) {
       }
     });
   } catch (error) {
+    if (error instanceof AppError && error.code === 'checkout_currency_unsupported') {
+      return sendError(res, error.status, error.message, error.code);
+    }
     logger.error('Error getting checkout session', { error });
     sendError(res, 500, 'Failed to get checkout session');
   }
@@ -506,9 +512,10 @@ async function createPaymentIntentLocked(req, res) {
     );
 
     if (!cart.rows.length) return sendError(res, 404, 'Cart not found');
+    assertUsdCheckoutCurrency(cart.rows[0].currency);
 
     const items = await pool.query(
-      `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category, mp.affiliate_url, mp.source,
+      `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.currency AS product_currency, mp.category, mp.affiliate_url, mp.source,
               mp.quantity_available, mp.reserved_quantity,
               mp.business_product_id, mp.source_business_id, mp.name,
               mp.is_active, mp.is_available, mp.is_digital, ${PICKUP_COLUMNS}
@@ -520,6 +527,7 @@ async function createPaymentIntentLocked(req, res) {
     );
 
     if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
+    assertUsdCheckoutItems(items.rows);
 
     // D-3164 orderable-only: pickup with no known seller location
     // cannot complete, so it fails closed before any money moves.

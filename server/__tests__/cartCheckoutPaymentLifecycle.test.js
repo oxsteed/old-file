@@ -25,7 +25,7 @@ const SHIPPING_BODY = {
 
 function itemRow(extra = {}) {
   return {
-    product_id: 'product-1', price_cents: 2500, quantity: 1, quantity_available: 3,
+    product_id: 'product-1', product_currency: 'USD', price_cents: 2500, quantity: 1, quantity_available: 3,
     is_active: true, is_available: true,
     affiliate_url: null, business_product_id: null, source_business_id: null,
     ...extra,
@@ -34,7 +34,7 @@ function itemRow(extra = {}) {
 
 // D-3170 query sequence: cart lock, cart, items, open manual check,
 // bonus quote (3), credit balance, pending orders, then order tx.
-function queueThroughPendings({ cart = { id: 'cart-1' }, item = itemRow(), pendings = [] } = {}) {
+function queueThroughPendings({ cart = { id: 'cart-1', currency: 'USD' }, item = itemRow(), pendings = [] } = {}) {
   mockQuery
     .mockResolvedValueOnce({ rows: [] }) // SET lock_timeout
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
@@ -160,7 +160,7 @@ test('retires a pending order whose intent is unusable instead of resuming it', 
 
 test('snapshots the cart-helper referrer program onto the order line at checkout', async () => {
   queueThroughPendings({
-    cart: { id: 'cart-1', helper_id: 'helper-1' },
+    cart: { id: 'cart-1', currency: 'USD', helper_id: 'helper-1' },
     item: itemRow({ source: 'homedepot', affiliate_url: 'https://homedepot.example/widget' }),
   });
   mockQuery
@@ -252,4 +252,33 @@ test('retires every other pending order before minting a replacement intent', as
     if (previousCancel) stripeMock.paymentIntents.cancel = previousCancel;
     else delete stripeMock.paymentIntents.cancel;
   }
+});
+
+test('resumes a valid same-terms USD pending order without creating a second tender', async () => {
+  queueThroughPendings({
+    pendings: [{
+      id: 92, total_cents: 3144, discount_cents: 0, bonus_paid_minor: 0,
+      tax_cents: 144,
+      tax_snapshot: quoteCheckoutTax({
+        lines: [{ amountCents: 2500, sellerCountry: null }],
+        destination: { country: 'US', state: 'OH' },
+      }),
+      credit_paid_minor: 0, fulfillment_method: 'shipping',
+      shipping_address: { street: '1 Main St', unit: null, city: 'Springfield',
+        state: 'OH', zip: '45501', country: 'US' },
+      pickup_window_start: null, pickup_window_end: null,
+      created_at: new Date().toISOString(),
+      payment_intent_id: 'pi-usd-existing', transaction_status: 'requires_payment_method', promo_code: null,
+    }],
+  });
+  mockQuery.mockResolvedValueOnce({ rows: [{ product_id: 'product-1', quantity: 1, unit_price_cents: 2500 }] });
+  stripeMock.paymentIntents.retrieve.mockResolvedValueOnce({
+    id: 'pi-usd-existing', status: 'requires_payment_method', client_secret: 'test-secret', amount: 3144, currency: 'usd',
+  });
+  const response = res();
+  await controller.createPaymentIntent({ user: { id: 'customer-1' }, body: SHIPPING_BODY }, response);
+  expect(response.statusCode).toBe(200);
+  expect(response.body.data).toMatchObject({ orderId: 92, resumed: true, total: 3144, paymentIntentId: 'pi-usd-existing' });
+  expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
+  expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO marketplace_orders|UPDATE marketplace_orders/.test(sql))).toBe(false);
 });
