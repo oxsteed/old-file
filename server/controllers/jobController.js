@@ -21,7 +21,8 @@ const { getClientRequestId } = require('../utils/idempotency');
 const paymentRails = require('../services/paymentRails');
 const paymentFlags = require('../services/paymentLayerFlags');
 const { normalizeCountryCode, isValidTimeZone, defaultCurrencyFor } = require('../validation/countries');
-const { normalizeCurrency } = require('../validation/money');
+const { currencyExponent } = require('../validation/money');
+const { normalizeCreateBudget, resolveCurrency } = require('../services/jobCreateBudget');
 const {
   translateRecordForRequest,
   translateRecordsForRequest,
@@ -95,13 +96,20 @@ exports.createJob = async (req, res, next) => {
     }
 
     // ── Validate with the shared job schema (validation/jobSchema.js) ───────────
-    const singleBudgetInput = budget !== undefined && budget !== null && budget !== '';
+    // Resolve the denomination before interpreting any major-unit input.
+    // Country fallback and launch flags retain their existing behavior.
+    const locationCountryCode = normalizeCountryCode(String(req.body.location_country_code || location_country || ''));
+    const fallbackCurrency = paymentFlags.isEnabled('PAYMENT_RAILS') && locationCountryCode
+      ? defaultCurrencyFor(locationCountryCode) : 'USD';
+    const currencyResolution = resolveCurrency(currency_code, fallbackCurrency);
+    const resolvedCurrencyCode = currencyResolution.currency;
+    const budgetInput = normalizeCreateBudget(
+      { budget_type, budget, budget_min, budget_max, budget_min_cents, budget_max_cents },
+      currencyResolution
+    );
     const { patch: canonicalInput } = jobSchema.normalizeJobInput({
       title, description, category_name: category_name || category,
-      budget_type: budget_type || (singleBudgetInput ? 'fixed' : 'open'),
-      budget, budget_min, budget_max,
-      ...(budget_min_cents !== undefined ? { budget_min_cents } : {}),
-      ...(budget_max_cents !== undefined ? { budget_max_cents } : {}),
+      ...budgetInput,
       urgency: urgency || undefined, site_access: site_access || undefined,
       recurrence: recurrence || undefined, notes, private_notes,
       location_address, location_city, location_state, location_zip, location_country,
@@ -172,20 +180,12 @@ exports.createJob = async (req, res, next) => {
     const budgetMinCents = resolvedBudgetType === 'open' ? null : (canonicalInput.budget_min_cents ?? null);
     const budgetMaxCents = resolvedBudgetType === 'open' ? null
       : (canonicalInput.budget_max_cents ?? (resolvedBudgetType === 'fixed' ? budgetMinCents : null));
-    const resolvedBudgetMin = budgetMinCents === null ? null : budgetMinCents / 100;
-    const resolvedBudgetMax = budgetMaxCents === null ? null : budgetMaxCents / 100;
-    // ISO country code (always derived; additive) + job time zone and local
-    // currency (payment layers; flags default off → today's behaviour).
-    const locationCountryCode = normalizeCountryCode(String(req.body.location_country_code || location_country || ''));
+    const scale = 10 ** currencyExponent(resolvedCurrencyCode);
+    const resolvedBudgetMin = budgetMinCents === null ? null : budgetMinCents / scale;
+    const resolvedBudgetMax = budgetMaxCents === null ? null : budgetMaxCents / scale;
     const jobTimeZone = paymentFlags.isEnabled('JOB_TIMEZONES')
       ? [req.body.timezone, req.user.timezone].find((zone) => isValidTimeZone(zone)) || null
       : null;
-    const resolvedCurrencyCode = currency_code
-      ? String(currency_code).trim().toUpperCase().slice(0, 3)
-      : (paymentFlags.isEnabled('PAYMENT_RAILS') && locationCountryCode ? defaultCurrencyFor(locationCountryCode) : 'USD');
-    if (currency_code && paymentFlags.isEnabled('PAYMENT_RAILS') && !normalizeCurrency(resolvedCurrencyCode)) {
-      throw new AppError('Unsupported currency', 400, 'validation_failed', { currency_code: 'currency_unsupported' });
-    }
     const isUrgent           = (urgency === 'asap') || (priority === 'urgent');
 
     // ── Fuzz public coords ───────────────────────────────────────────────────────────────────────────
