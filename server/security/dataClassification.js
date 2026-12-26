@@ -101,6 +101,11 @@ const ENCRYPTED_COLUMNS = new Set([
  * "schema.table.column": [class, protection, note]
  */
 const OVERRIDES = {
+  // Job creation retries store a digest of submitted intent and attachment
+  // hashes, not raw job content or a usable credential. Treat the derived
+  // personal fingerprint as hashed S3; authentication and actor-scoped UUID
+  // lookup (not the digest) authorize replay.
+  'public.job_creation_requests.request_hash': ['S3', 'hashed', 'SHA-256 of job-create intent and attachment digests, used only for actor-scoped replay conflict checking; no raw content or bearer secret stored.'],
   // Batch B manual order: closed provider enum code chosen from the
   // record modal (cash/bank_transfer/mobile_money/payment_link/other);
   // no account identifier or user content is stored in this column.

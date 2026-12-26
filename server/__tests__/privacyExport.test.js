@@ -60,6 +60,28 @@ function binaryParser(response, callback) {
   response.on('end', () => callback(null, Buffer.concat(chunks)));
 }
 
+function zipEntry(buffer, filename) {
+  const end = buffer.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  if (end < 0) throw new Error('Missing ZIP end record');
+  let cursor = buffer.readUInt32LE(end + 16);
+  for (let i = 0; i < buffer.readUInt16LE(end + 10); i += 1) {
+    const method = buffer.readUInt16LE(cursor + 10);
+    const size = buffer.readUInt32LE(cursor + 20);
+    const nameLength = buffer.readUInt16LE(cursor + 28);
+    const extraLength = buffer.readUInt16LE(cursor + 30);
+    const commentLength = buffer.readUInt16LE(cursor + 32);
+    const local = buffer.readUInt32LE(cursor + 42);
+    const name = buffer.toString('utf8', cursor + 46, cursor + 46 + nameLength);
+    if (name === filename) {
+      const start = local + 30 + buffer.readUInt16LE(local + 26) + buffer.readUInt16LE(local + 28);
+      const bytes = buffer.subarray(start, start + size);
+      return (method === 8 ? require('node:zlib').inflateRawSync(bytes) : bytes).toString('utf8');
+    }
+    cursor += 46 + nameLength + extraLength + commentLength;
+  }
+  throw new Error(`Missing ZIP entry ${filename}`);
+}
+
 function hashVerificationValue(value) {
   // Mirrors the server's hashExportVerificationValue (L3: dedicated secret).
   return crypto.createHmac('sha256', process.env.EXPORT_VERIFICATION_SECRET).update(String(value)).digest('hex');
@@ -158,6 +180,7 @@ describe('privacy export verification', () => {
 
     expect(response.status).toBe(403);
     expect(response.body).toMatchObject({ code: 'EXPORT_VERIFICATION_REQUIRED' });
+    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('job_creation_requests'))).toBe(false);
   });
 });
 
@@ -186,6 +209,8 @@ describe('GET /api/privacy/export', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ job_id: 'job-1', created_at: '2026-12-25T00:00:00Z', match_count: 3, notify_count: null,
+        client_request_id: 'do-not-export', request_hash: 'do-not-export' }] })
       .mockResolvedValueOnce({ rows: [{ started: false }] })
       .mockResolvedValueOnce({ rows: [{ id: 'verification-1' }] });
 
@@ -201,6 +226,17 @@ describe('GET /api/privacy/export', () => {
     expect(response.headers['content-disposition']).toMatch(/oxsteed-data-export-.*\.zip/);
     expect(Buffer.isBuffer(response.body)).toBe(true);
     expect(response.body.subarray(0, 2).toString()).toBe('PK');
+
+    const data = JSON.parse(zipEntry(response.body, 'data.json'));
+    expect(data.job_creation_requests).toEqual([{ job_id: 'job-1', created_at: '2026-12-25T00:00:00Z', match_count: 3, notify_count: null }]);
+    const ledgerCsv = zipEntry(response.body, 'job_creation_requests.csv');
+    expect(ledgerCsv).toContain('"job_id","created_at","match_count","notify_count"');
+    expect(ledgerCsv).toContain('"job-1"');
+    expect(ledgerCsv).not.toContain('do-not-export');
+    const ledgerQuery = mockQuery.mock.calls.find(([sql]) => sql.includes('FROM job_creation_requests'));
+    expect(ledgerQuery[0]).toContain('WHERE client_id=$1');
+    expect(ledgerQuery[1]).toEqual([USER_ID]);
+    expect(ledgerQuery[0]).not.toMatch(/client_request_id|request_hash/);
 
     const exportSql = mockQuery.mock.calls.slice(2).map(([sql]) => sql).join('\n');
     expect(exportSql).toContain('first_name');
@@ -263,6 +299,7 @@ describe('GET /api/privacy/export (extended sections)', () => {
         .mockResolvedValueOnce({ rows: [{ id: 9, tier: 'pro' }] })
         .mockResolvedValueOnce({ rows: [{ id: 11, type: 'test' }] })
         .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ started: false }] })
