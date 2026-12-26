@@ -5,13 +5,7 @@ import adminApi from '../../../lib/adminApi';
 import { requestStepupChallengeCode, AdminActionDialog, useCreditDialog } from './oxsteedCredit/shared';
 import { formatCreditDateTime } from '../../../lib/creditDateTime';
 
-function money(cents, currency = 'USD') {
-  try {
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'USD' }).format((Number(cents) || 0) / 100);
-  } catch {
-    return `${((Number(cents) || 0) / 100).toFixed(2)} ${currency || 'USD'}`;
-  }
-}
+import { adminMoney as money } from './restaurantAdminMoney';
 
 export default function CreditFundingSubmissionsSection() {
   const { t } = useTranslation();
@@ -26,7 +20,8 @@ export default function CreditFundingSubmissionsSection() {
     setError('');
     try {
       const response = await adminApi.get('/food/admin/credit-funding/submissions');
-      setItems(response.data?.submissions || []);
+      if (!Array.isArray(response.data?.submissions)) throw new Error(t('adminCreditFundingLoadFailed'));
+      setItems(response.data.submissions);
     } catch (err) {
       setError(err?.response?.data?.message || t('adminCreditFundingLoadFailed'));
     } finally {
@@ -98,8 +93,8 @@ export default function CreditFundingSubmissionsSection() {
       </div>
       {error && <p className="mt-3 text-sm text-fg-red-muted" role="alert">{error}</p>}
       {loading ? (
-        <div className="flex justify-center py-12 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
-      ) : !items.length ? (
+        <div role="status" className="flex justify-center py-12 text-fg-gray-muted"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
+      ) : error ? null : !items.length ? (
         <p className="mt-5 text-sm text-fg-gray-muted">{t('adminCreditFundingEmpty')}</p>
       ) : (
         <ul className="mt-5 space-y-3">

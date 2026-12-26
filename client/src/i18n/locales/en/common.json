@@ -1,4 +1,54 @@
 {
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Enter a whole-number amount between 1 and {{max}} minor units.",
+    "refundFullPlaceholder": "Leave blank for full refund",
+    "refundMinorUnits": "(minor units, optional)",
+    "refundAmount": "Partial refund amount"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Hidden",
+      "dismissed": "Dismissed",
+      "resolved": "Resolved",
+      "open": "Open"
+    },
+    "statusLabel": "Status"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Shared",
+      "runner": "Runner",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurant"
+    },
+    "statusLabels": {
+      "escalated": "Escalated",
+      "reopened": "Reopened",
+      "closed": "Closed",
+      "resolved": "Resolved",
+      "resolution_offered": "Resolution offered",
+      "investigating": "Investigating",
+      "awaiting_oxsteed": "Awaiting OxSteed",
+      "awaiting_customer": "Awaiting customer",
+      "awaiting_restaurant": "Awaiting restaurant",
+      "new": "New"
+    },
+    "ownerLabel": "Owner",
+    "statusLabel": "Status"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Enter a positive whole-number amount in minor units.",
+    "amountPlaceholder": "Amount in minor units",
+    "offeredResolution": "Offered resolution: {{resolution}} ({{amount}} minor units)",
+    "resolutionQueued": "Resolution queued for a second administrator. No funds have moved."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} minor units; currency not recorded",
+    "customerRequired": "Enter a customer ID or email for the integrity check.",
+    "reconciliationScope": "Reconciliation covers the entire restaurant. Customer filters apply only to customer integrity checks and statements.",
+    "integrityConfirm": "This check may lock the selected customer’s wallet if integrity verification fails. Continue?"
+  },
   "merchantFinanceRedesign": {
     "accountingUnavailable": "Accounting records could not be loaded. Refresh before making changes.",
     "accountingEmpty": "No records have been returned yet.",

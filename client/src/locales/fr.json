@@ -50679,6 +50679,10 @@
     }
   },
   "adminFoodOrderDetail": {
+    "refundAmountInvalid": "Saisissez un montant entier compris entre 1 et {{max}} unités mineures.",
+    "refundFullPlaceholder": "Laissez vide pour un remboursement intégral",
+    "refundMinorUnits": "(unités mineures, facultatif)",
+    "refundAmount": "Montant du remboursement partiel",
     "notProvided": "Non fourni",
     "notFound": "Commande introuvable",
     "kicker": "Commande alimentaire",
@@ -52846,6 +52850,26 @@
     "showing": "Affichage de {{from}} à {{to}} sur {{total}}"
   },
   "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Partagé",
+      "runner": "Livreur",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurant"
+    },
+    "statusLabels": {
+      "escalated": "Transmis",
+      "reopened": "Rouvert",
+      "closed": "Fermé",
+      "resolved": "Résolu",
+      "resolution_offered": "Résolution proposée",
+      "investigating": "En cours d’enquête",
+      "awaiting_oxsteed": "En attente d’OxSteed",
+      "awaiting_customer": "En attente du client",
+      "awaiting_restaurant": "En attente du restaurant",
+      "new": "Nouveau"
+    },
+    "ownerLabel": "Responsable",
+    "statusLabel": "Statut",
     "title": "Casos de support des restaurants",
     "subtitle": "Casos déposés par les clients des restaurants, traités par les restaurants et OxSteed.",
     "allStatuses": "Tous les statuts",
@@ -52856,12 +52880,14 @@
     "restaurant": "Restaurant {{id}}"
   },
   "adminRestaurantSupportCase": {
+    "validResolutionAmount": "Saisissez un montant entier positif en unités mineures.",
+    "resolutionQueued": "Résolution en attente d’un deuxième administrateur. Aucun fonds n’a été déplacé.",
     "backToQueue": "Retour à la file de support",
     "loadFailed": "Échec du chargement de ce cas de support.",
     "empty": "Cas de support introuvable.",
     "restaurant": "Restaurant {{id}}",
     "order": "Commande {{id}}",
-    "offeredResolution": "Résolution proposée : {{resolution}} ({{amount}} centimes)",
+    "offeredResolution": "Résolution proposée : {{resolution}} ({{amount}} unités mineures)",
     "replyTitle": "Répondre en tant que OxSteed",
     "replyNote": "Cette réponse est envoyée en tant que OxSteed, pas en tant que restaurant.",
     "sendReply": "Envoyer la réponse",
@@ -52873,7 +52899,7 @@
     "close": "Fermer",
     "reopen": "Rouvrir",
     "approvePlaceholder": "Approuver une résolution",
-    "amountPlaceholder": "Montant en centimes",
+    "amountPlaceholder": "Montant en unités mineures",
     "approve": "Approuver la résolution",
     "approveNote": "Approuver une résolution de remboursement exige encore l’acceptation du client avant tout mouvement d’argent.",
     "messagesTitle": "Messages",
@@ -52929,6 +52955,14 @@
     "confirmAction": "Êtes-vous sûr ?"
   },
   "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "Visible",
+      "hidden": "Masqué",
+      "dismissed": "Rejeté",
+      "resolved": "Résolu",
+      "open": "Ouvert"
+    },
+    "statusLabel": "Statut",
     "title": "Signalements médias des restaurants",
     "subtitle": "Signalements de la communauté sur les vidéos des restaurants, avec révision auditée et restauration.",
     "restaurantIdPlaceholder": "Identifiant du restaurant",
@@ -52998,6 +53032,10 @@
     "deadLetter": "En lettre morte depuis {{when}}. Rejouez-le ou résolvez-le."
   },
   "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} unités mineures ; devise non enregistrée",
+    "customerRequired": "Saisissez l’identifiant ou l’adresse e-mail du client pour le contrôle.",
+    "reconciliationScope": "Le rapprochement couvre tout le restaurant. Les filtres client ne concernent que les contrôles d’intégrité et les relevés client.",
+    "integrityConfirm": "Cette vérification peut verrouiller le portefeuille du client sélectionné si le contrôle d’intégrité échoue. Continuer ?",
     "title": "Intégrité des portefeuilles des restaurants",
     "subtitle": "Lectures d’intégrité et de rapprochement pour les portefeuilles clients des restaurants, plus relevés CSV.",
     "restaurantIdPlaceholder": "Identifiant du restaurant",

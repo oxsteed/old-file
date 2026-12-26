@@ -50837,6 +50837,10 @@
     }
   },
   "adminFoodOrderDetail": {
+    "refundAmountInvalid": "أدخل مبلغًا صحيحًا بين 1 و{{max}} وحدة صغرى.",
+    "refundFullPlaceholder": "اتركه فارغًا للاسترداد الكامل",
+    "refundMinorUnits": "(وحدات صغرى، اختياري)",
+    "refundAmount": "مبلغ الاسترداد الجزئي",
     "notProvided": "غير مقدم",
     "notFound": "الطلب غير موجود",
     "kicker": "طلب طعام",
@@ -53004,6 +53008,26 @@
     "showing": "عرض {{from}} إلى {{to}} من {{total}}"
   },
   "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "مشترك",
+      "runner": "عامل التوصيل",
+      "oxsteed": "OxSteed",
+      "restaurant": "المطعم"
+    },
+    "statusLabels": {
+      "escalated": "تم التصعيد",
+      "reopened": "أعيد فتحه",
+      "closed": "مغلق",
+      "resolved": "تم الحل",
+      "resolution_offered": "تم اقتراح حل",
+      "investigating": "قيد التحقيق",
+      "awaiting_oxsteed": "بانتظار OxSteed",
+      "awaiting_customer": "بانتظار العميل",
+      "awaiting_restaurant": "بانتظار المطعم",
+      "new": "جديد"
+    },
+    "ownerLabel": "المسؤول",
+    "statusLabel": "الحالة",
     "title": "حالات دعم المطاعم",
     "subtitle": "حالات قدمها عملاء المطاعم ويعالجها المطعم وOxSteed.",
     "allStatuses": "جميع الحالات",
@@ -53014,12 +53038,14 @@
     "restaurant": "المطعم {{id}}"
   },
   "adminRestaurantSupportCase": {
+    "validResolutionAmount": "أدخل مبلغًا صحيحًا موجبًا بالوحدات الصغرى.",
+    "resolutionQueued": "الحل بانتظار موافقة مسؤول ثانٍ. لم يتم تحويل أي أموال.",
     "backToQueue": "العودة إلى قائمة الدعم",
     "loadFailed": "تعذر تحميل حالة الدعم هذه.",
     "empty": "لم يتم العثور على حالة الدعم.",
     "restaurant": "المطعم {{id}}",
     "order": "الطلب {{id}}",
-    "offeredResolution": "الحل المقترح: {{resolution}} ({{amount}} سنت)",
+    "offeredResolution": "الحل المقترح: {{resolution}} ({{amount}} وحدة صغرى)",
     "replyTitle": "الرد بصفتك OxSteed",
     "replyNote": "يُرسل هذا الرد بصفتك OxSteed وليس المطعم.",
     "sendReply": "إرسال الرد",
@@ -53031,7 +53057,7 @@
     "close": "إغلاق",
     "reopen": "إعادة فتح",
     "approvePlaceholder": "الموافقة على حل",
-    "amountPlaceholder": "المبلغ بالسنت",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى",
     "approve": "الموافقة على الحل",
     "approveNote": "الموافقة على حل استرداد ما زالت تتطلب قبول العميل قبل تحرك الأموال.",
     "messagesTitle": "الرسائل",
@@ -53087,6 +53113,14 @@
     "confirmAction": "هل أنت متأكد؟"
   },
   "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "ظاهر",
+      "hidden": "مخفي",
+      "dismissed": "مرفوض",
+      "resolved": "تم الحل",
+      "open": "مفتوح"
+    },
+    "statusLabel": "الحالة",
     "title": "إشعارات وسائط المطاعم",
     "subtitle": "إشعارات المجتمع على فيديوهات المطاعم، مع مراجعة موثقة واستعادة.",
     "restaurantIdPlaceholder": "معرّف المطعم",
@@ -53156,6 +53190,10 @@
     "deadLetter": "في الرسائل الميتة منذ {{when}}. أعد تشغيله أو حله."
   },
   "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} وحدة صغرى؛ العملة غير مسجلة",
+    "customerRequired": "أدخل معرّف العميل أو بريده الإلكتروني لإجراء الفحص.",
+    "reconciliationScope": "تشمل التسوية المطعم بأكمله. تنطبق عوامل تصفية العميل على فحوصات سلامة محفظته وكشوفاته فقط.",
+    "integrityConfirm": "قد يؤدي هذا الفحص إلى قفل محفظة العميل المحدد إذا فشل التحقق من سلامتها. هل تريد المتابعة؟",
     "title": "سلامة محافظ المطاعم",
     "subtitle": "قراءات السلامة والتسوية لمحافظ عملاء المطاعم، بالإضافة إلى كشوف CSV.",
     "restaurantIdPlaceholder": "معرّف المطعم",

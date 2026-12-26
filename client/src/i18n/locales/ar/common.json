@@ -1,4 +1,54 @@
 {
+  "adminFoodOrderDetail": {
+    "refundAmountInvalid": "أدخل مبلغًا صحيحًا بين 1 و{{max}} وحدة صغرى.",
+    "refundFullPlaceholder": "اتركه فارغًا للاسترداد الكامل",
+    "refundMinorUnits": "(وحدات صغرى، اختياري)",
+    "refundAmount": "مبلغ الاسترداد الجزئي"
+  },
+  "adminRestaurantMediaFlags": {
+    "statusLabels": {
+      "visible": "ظاهر",
+      "hidden": "مخفي",
+      "dismissed": "مرفوض",
+      "resolved": "تم الحل",
+      "open": "مفتوح"
+    },
+    "statusLabel": "الحالة"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "مشترك",
+      "runner": "عامل التوصيل",
+      "oxsteed": "OxSteed",
+      "restaurant": "المطعم"
+    },
+    "statusLabels": {
+      "escalated": "تم التصعيد",
+      "reopened": "أعيد فتحه",
+      "closed": "مغلق",
+      "resolved": "تم الحل",
+      "resolution_offered": "تم اقتراح حل",
+      "investigating": "قيد التحقيق",
+      "awaiting_oxsteed": "بانتظار OxSteed",
+      "awaiting_customer": "بانتظار العميل",
+      "awaiting_restaurant": "بانتظار المطعم",
+      "new": "جديد"
+    },
+    "ownerLabel": "المسؤول",
+    "statusLabel": "الحالة"
+  },
+  "adminRestaurantSupportCase": {
+    "validResolutionAmount": "أدخل مبلغًا صحيحًا موجبًا بالوحدات الصغرى.",
+    "amountPlaceholder": "المبلغ بالوحدات الصغرى",
+    "offeredResolution": "الحل المقترح: {{resolution}} ({{amount}} وحدة صغرى)",
+    "resolutionQueued": "الحل بانتظار موافقة مسؤول ثانٍ. لم يتم تحويل أي أموال."
+  },
+  "adminWalletIntegrity": {
+    "unknownCurrency": "{{amount}} وحدة صغرى؛ العملة غير مسجلة",
+    "customerRequired": "أدخل معرّف العميل أو بريده الإلكتروني لإجراء الفحص.",
+    "reconciliationScope": "تشمل التسوية المطعم بأكمله. تنطبق عوامل تصفية العميل على فحوصات سلامة محفظته وكشوفاته فقط.",
+    "integrityConfirm": "قد يؤدي هذا الفحص إلى قفل محفظة العميل المحدد إذا فشل التحقق من سلامتها. هل تريد المتابعة؟"
+  },
   "merchantFinanceRedesign": {
     "accountingUnavailable": "تعذر تحميل سجلات المحاسبة. حدّث الصفحة قبل إجراء أي تغييرات.",
     "accountingEmpty": "لم يتم إرجاع أي سجلات حتى الآن.",

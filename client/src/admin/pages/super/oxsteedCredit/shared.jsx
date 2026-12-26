@@ -1,3 +1,6 @@
+import '../../../../styles/FoodExperience.css';
+import '../../../../styles/AdminRestaurantExperience.css';
+import './CreditAdminExperience.css';
 // Shared building blocks for the OxSteed Credit admin section.
 
 // Extracted verbatim from the former OxsteedCreditAdmin monolith so every
@@ -115,7 +118,7 @@ export function statusClass(status) {
 
 export function Badge({ status }) {
   const { t } = useTranslation('credit');
-  return <span className={`inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${statusClass(status)}`}>{localizeCreditStatus(status, t)}</span>;
+  return <span className={`credit-admin-badge inline-flex rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.14em] ${statusClass(status)}`}>{localizeCreditStatus(status, t)}</span>;
 }
 
 export function IntegritySummary({ integrity }) {
@@ -129,7 +132,7 @@ export function IntegritySummary({ integrity }) {
 }
 
 export function Metric({ icon: Icon, label, value, detail, tone = 'text-fg-white' }) {
-  return <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4"><div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[0.15em] text-fg-gray-muted">{label}</span><Icon className="h-4 w-4 text-fg-orange-muted" /></div><strong className={`mt-3 block text-2xl font-semibold ${tone}`}>{value}</strong><span className="mt-1 block text-xs text-fg-gray">{detail}</span></div>;
+  return <div className="credit-admin-metric rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4"><div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[0.15em] text-fg-gray-muted">{label}</span><Icon className="h-4 w-4 text-fg-orange-muted" /></div><strong className={`mt-3 block text-2xl font-semibold ${tone}`}>{value}</strong><span className="mt-1 block text-xs text-fg-gray">{detail}</span></div>;
 }
 
 export function splitList(value) {
@@ -318,7 +321,7 @@ export const ADMIN_SECTION_TRANSLATIONS = {
 export function Section({ eyebrow, title, detail, children, action }) {
   const { t } = useTranslation('credit');
   const translation = ADMIN_SECTION_TRANSLATIONS[eyebrow];
-  return <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{translation ? t(translation.eyebrow, { defaultValue: eyebrow }) : eyebrow}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{translation ? t(translation.title, { defaultValue: title }) : title}</h2>{detail && <p className="mt-1 max-w-2xl text-xs leading-5 text-fg-gray-muted">{translation ? t(translation.detail, { defaultValue: detail }) : detail}</p>}</div>{action}</div>{children}</section>;
+  return <section className="credit-admin-panel rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{translation ? t(translation.eyebrow, { defaultValue: eyebrow }) : eyebrow}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{translation ? t(translation.title, { defaultValue: title }) : title}</h2>{detail && <p className="mt-1 max-w-2xl text-xs leading-5 text-fg-gray-muted">{translation ? t(translation.detail, { defaultValue: detail }) : detail}</p>}</div>{action}</div>{children}</section>;
 }
 
 export const WORKER_TRANSLATION_KEYS = {
@@ -361,7 +364,7 @@ export function workerResultSummary(result, t) {
     .join(' · ');
 }
 
-export function AdminActionDialog({ dialog, onResolve }) {
+export function AdminActionDialog({ dialog, onResolve, redesigned = false }) {
   const { t } = useTranslation('credit');
   const dialogRef = useRef(null);
   const inputRef = useRef(null);
@@ -380,7 +383,7 @@ export function AdminActionDialog({ dialog, onResolve }) {
     if (dialog.required !== false && !String(value || '').trim()) return;
     onResolve(String(value || '').trim());
   };
-  return <div ref={dialogRef} tabIndex={-1} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="credit-action-dialog-title" aria-describedby="credit-action-dialog-description">
+  return <div ref={dialogRef} tabIndex={-1} className={`${redesigned ? 'food-experience food-experience--admin credit-admin-workspace credit-admin-dialog ' : ''}fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm`} role="dialog" aria-modal="true" aria-labelledby="credit-action-dialog-title" aria-describedby="credit-action-dialog-description">
     <form onSubmit={submit} className="w-full max-w-lg rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] p-5 shadow-2xl sm:p-6">
       <h2 id="credit-action-dialog-title" className="text-lg font-semibold text-gray-900 dark:text-white">{dialog.title}</h2>
       <p id="credit-action-dialog-description" className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">{dialog.description}</p>
@@ -482,7 +485,7 @@ export const CREDIT_SUBNAV_ITEMS = [
 export function CreditSubNav() {
   const { t } = useTranslation('credit');
   return (
-    <nav aria-label={t('adminPageTitle')} className="flex gap-2 overflow-x-auto pb-1">
+    <nav aria-label={t('adminPageTitle')} className="credit-admin-subnav flex gap-2 overflow-x-auto pb-1">
       {CREDIT_SUBNAV_ITEMS.map((item) => (
         <NavLink
           key={item.routeKey}

@@ -1,9 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { getCsrfToken } from '../../api/csrfToken';
 import { collectAdminActionStepup } from '../lib/adminActionStepup';
+import { useHasGrant } from '../lib/GrantGuard';
+import { formatCreditMinorUnits } from '../../lib/creditCurrency';
+import '../../styles/FoodExperience.css';
+import '../../styles/AdminRestaurantExperience.css';
+import './FoodAdminOperations.css';
 
 // Pentest fix: this page posts through raw axios, bypassing the shared
 // instance's CSRF interceptor, so mutations attach the token themselves
@@ -31,15 +36,8 @@ import {
   XCircle,
 } from 'lucide-react';
 
-function formatMoney(cents, currency = 'USD') {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: currency || 'USD',
-    }).format((Number(cents) || 0) / 100);
-  } catch {
-    return `${((Number(cents) || 0) / 100).toFixed(2)} ${currency || 'USD'}`;
-  }
+function formatMoney(cents, currency) {
+  return currency && cents != null ? formatCreditMinorUnits(cents, currency) : '—';
 }
 
 function formatDate(value) {
@@ -83,7 +81,7 @@ function StatusBadge({ children, status }) {
 
 function DetailRow({ icon: Icon, label, value, valueClass = 'text-gray-700 dark:text-gray-200' }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-line-gray-800/90 bg-gray-50/35 dark:bg-gray-950/35 px-3 py-3">
+    <div className="afood-detail-row">
       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-fg-gray" />
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-fg-gray">{label}</p>
@@ -95,7 +93,7 @@ function DetailRow({ icon: Icon, label, value, valueClass = 'text-gray-700 dark:
 
 function MetricCard({ icon: Icon, label, value, detail, tone = 'text-fg-white' }) {
   return (
-    <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
+    <div className="admin-experience-panel afood-metric">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-gray-muted">{label}</p>
@@ -112,7 +110,7 @@ function MetricCard({ icon: Icon, label, value, detail, tone = 'text-fg-white' }
 
 function SectionCard({ eyebrow, title, detail, icon: Icon, children, className = '' }) {
   return (
-    <section className={`rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5 sm:p-6 ${className}`}>
+    <section className={`admin-experience-panel ${className}`}>
       <div className="flex items-start gap-3">
         {Icon && (
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line-orange-500/55 bg-orange-500/10 text-fg-orange">
@@ -132,7 +130,7 @@ function SectionCard({ eyebrow, title, detail, icon: Icon, children, className =
 
 function LoadingState() {
   return (
-    <div className="mx-auto w-full max-w-[1450px] space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
+    <div className="food-experience food-experience--admin afood-page afood-detail mx-auto w-full max-w-[1450px] space-y-6 p-4 pb-10 sm:p-6 lg:p-8" role="status" aria-busy="true">
       <div className="h-5 w-32 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
       <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-6 sm:p-8">
         <div className="h-3 w-24 animate-pulse rounded bg-gray-100 dark:bg-gray-800" />
@@ -155,6 +153,12 @@ export default function AdminFoodOrderDetail() {
   const ta = (key, opts = {}) => t(`adminFoodOrderDetail.${key}`, opts);
   const { id } = useParams();
   const navigate = useNavigate();
+  const { allowed: canIssueRefund, loading: grantLoading } = useHasGrant('issue_refunds');
+  const activeId = useRef(id);
+  activeId.current = id;
+  const requestRef = useRef(0);
+  const [readError, setReadError] = useState('');
+  const [readScope, setReadScope] = useState(null);
   const [order, setOrder] = useState(null);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -165,25 +169,40 @@ export default function AdminFoodOrderDetail() {
   const [refunding, setRefunding] = useState(false);
 
   const load = async () => {
+    if (activeId.current !== id) return;
+    const requestId = ++requestRef.current;
     setLoading(true);
+    setReadScope(id);
+    setReadError('');
     setError('');
     try {
       const { data } = await axios.get(`/api/admin/food-orders/${id}`, {
         params: { purpose: 'admin_detail_view' },
       });
+      if (requestId !== requestRef.current || activeId.current !== id) return;
+      if (!data.order || String(data.order.id) !== String(id)) {
+        setOrder(null); setItems([]); setReadError(ta('notFound')); return;
+      }
       setOrder(data.order);
       setItems(Array.isArray(data.items) ? data.items : []);
     } catch (err) {
-      console.error('Failed to load food order', err);
-      setError(err.response?.data?.error || 'We could not load this order. Please try again.');
+      if (requestId !== requestRef.current || activeId.current !== id) return;
+      setOrder(null);
+      setItems([]);
+      setReadError(err.response?.data?.error || 'We could not load this order. Please try again.');
     } finally {
-      setLoading(false);
+      if (requestId === requestRef.current && activeId.current === id) setLoading(false);
     }
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    setOrder(null); setItems([]); setNotice(''); setRefundAmount(''); setRefundReason(''); setRefunding(false);
+    load();
+    return () => { requestRef.current += 1; };
+  }, [id]);
 
   const handleRefund = async () => {
+    if (!canIssueRefund || grantLoading || loading || activeId.current !== id || String(order?.id) !== String(id)) return;
     setError('');
     setNotice('');
     if (!refundReason.trim()) {
@@ -193,7 +212,7 @@ export default function AdminFoodOrderDetail() {
 
     const amount = refundAmount.trim() ? Number(refundAmount) : Number(order?.total_cents);
     if (!Number.isInteger(amount) || amount <= 0 || amount > Number(order?.total_cents)) {
-      setError(`Enter a whole-number amount between 1 and ${order?.total_cents || 0} cents.`);
+      setError(ta('refundAmountInvalid', { max: order?.total_cents || 0 }));
       return;
     }
 
@@ -203,34 +222,37 @@ export default function AdminFoodOrderDetail() {
       // amount; a partial refund sends its amount, a full refund sends
       // only the order id and the server binds the remaining total.
       const stepup = await collectAdminActionStepup(axios, '/api/admin/food-orders/stepup-challenges/refund', t, { orderId: id, amountCents: refundAmount.trim() ? amount : undefined });
+      if (activeId.current !== id) return;
       const { data } = await axios.post(`/api/admin/food-orders/${id}/refund`, {
         ...stepup,
         amount_cents: refundAmount.trim() ? amount : undefined,
         reason: refundReason.trim(),
       }, { headers: csrfHeaders() });
+      if (activeId.current !== id) return;
       setNotice(data?.code === 'money_movement_pending_approval' ? t('adminOpsAudit.refundQueued') : t('adminOpsAudit.refundDone'));
       setRefundAmount('');
       setRefundReason('');
       await load();
     } catch (err) {
-      setError(err.response?.data?.error || err.message || 'The refund could not be recorded.');
+      if (activeId.current === id) setError(err.response?.data?.error || err.message || 'The refund could not be recorded.');
     } finally {
-      setRefunding(false);
+      if (activeId.current === id) setRefunding(false);
     }
   };
 
-  if (loading && !order) return <LoadingState />;
+  const matchingOrder = order && String(order.id) === String(id);
+  if (loading || readScope !== id || (!matchingOrder && !readError)) return <LoadingState />;
 
-  if (!order) {
+  if (!matchingOrder || readError) {
     return (
-      <div className="mx-auto w-full max-w-[900px] space-y-5 p-4 pb-10 sm:p-6 lg:p-8">
+      <div className="food-experience food-experience--admin afood-page afood-detail mx-auto w-full max-w-[900px] space-y-5 p-4 pb-10 sm:p-6 lg:p-8">
         <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white">
           <ArrowLeft className="h-4 w-4" /> Back to food orders
         </Link>
         <div role="alert" className="rounded-3xl border border-line-rose-500/65 bg-rose-500/11 p-8 text-center">
           <XCircle className="mx-auto h-9 w-9 text-fg-rose-muted" />
           <h1 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{ta('notFound')}</h1>
-          <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{error || 'This order may have been removed or you may not have access to it.'}</p>
+          <p className="mt-2 text-sm text-fg-gray dark:text-gray-400">{readError || 'This order may have been removed or you may not have access to it.'}</p>
           <button type="button" onClick={load} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover">
             <RefreshCw className="h-4 w-4" /> Try again
           </button>
@@ -240,7 +262,7 @@ export default function AdminFoodOrderDetail() {
   }
 
   const canRefund = ['paid', 'partially_refunded'].includes(order.payment_status);
-  const currency = order.currency_code || 'USD';
+  const currency = order.currency_code || null;
   const metadata = typeof order.metadata === 'string'
     ? (() => { try { return JSON.parse(order.metadata); } catch { return {}; } })()
     : (order.metadata || {});
@@ -248,7 +270,7 @@ export default function AdminFoodOrderDetail() {
   const guestContact = [order.guest_name, order.guest_phone, order.guest_email].filter(Boolean).join(' · ');
 
   return (
-    <div className="min-h-full bg-gray-50 dark:bg-gray-950 text-fg-gray-strong">
+    <div className="food-experience food-experience--admin afood-page afood-detail min-h-full">
       <div className="mx-auto w-full max-w-[1450px] space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-fg-gray dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white">
@@ -259,11 +281,11 @@ export default function AdminFoodOrderDetail() {
           </button>
         </div>
 
-        <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
+        <header className="admin-experience-panel afood-record-header">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-orange-muted">{ta('kicker')}</p>
-              <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">Order #{order.id}</h1>
+              <h1 className="admin-experience-heading mt-2">Order #{order.id}</h1>
               <p className="mt-2 flex items-center gap-2 text-sm text-fg-gray dark:text-gray-400"><Utensils className="h-4 w-4 text-fg-orange" /> {order.restaurant_name || ta('restaurantFallback')}</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -286,8 +308,8 @@ export default function AdminFoodOrderDetail() {
         {notice && <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-line-emerald-500/65 bg-emerald-500/12 px-4 py-3 text-sm text-fg-emerald"><CheckCircle2 className="h-4 w-4 shrink-0" /> {notice}</div>}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <MetricCard icon={CircleDollarSign} label="Order total" value={formatMoney(order.total_cents, currency)} detail={currency} />
-          <MetricCard icon={ClipboardList} label="Queue" value={order.queue_number || '—'} detail={humanize(order.fulfillment_type, ta('notProvided'))} />
+          <MetricCard icon={CircleDollarSign} label={ta('orderTotal')} value={formatMoney(order.total_cents, currency)} detail={currency} />
+          <MetricCard icon={ClipboardList} label={ta('queueNumber')} value={order.queue_number || '—'} detail={humanize(order.fulfillment_type, ta('notProvided'))} />
           <MetricCard icon={Package} label="Items" value={items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0)} detail={`${items.length} line item${items.length === 1 ? '' : 's'}`} />
           <MetricCard icon={CreditCard} label={ta('paymentMode')} value={humanize(paymentMode, ta('notProvided'))} detail={order.stripe_payment_intent_id ? ta('stripeAttached') : ta('noStripeIntent')} />
         </div>
@@ -311,7 +333,7 @@ export default function AdminFoodOrderDetail() {
                   </div>
                   <div className="flex items-center justify-between border-t border-gray-200 dark:border-gray-800 bg-gray-50/60 dark:bg-gray-950/60 px-4 py-4"><span className="text-sm font-semibold text-fg-gray dark:text-gray-400">{ta('orderTotal')}</span><span className="text-lg font-semibold text-gray-900 dark:text-white">{formatMoney(order.total_cents, currency)}</span></div>
                 </div>
-              ) : <p className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 px-4 py-8 text-center text-sm text-fg-gray-muted">No line items were recorded for this order.</p>}
+              ) : <p className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 px-4 py-8 text-center text-sm text-fg-gray-muted">{ta('noLineItems')}</p>}
             </SectionCard>
 
             <SectionCard eyebrow="Customer and fulfillment" title="Order context" detail="The operational details associated with this order." icon={UserRound}>
@@ -334,23 +356,23 @@ export default function AdminFoodOrderDetail() {
               </div>
             </SectionCard>
 
-            {canRefund ? (
-              <section className="rounded-3xl border border-line-amber-500/60 bg-gradient-to-br from-amber-500/13 to-surf-hex-111318 p-5 sm:p-6">
+            {canRefund && canIssueRefund && !grantLoading ? (
+              <section className="admin-experience-panel afood-financial-action">
                 <div className="flex items-start gap-3">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line-amber-500/60 bg-amber-500/10 text-fg-amber"><RotateCcw className="h-4 w-4" /></span>
                   <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-amber">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundTitle')}</h2><p className="mt-1 text-sm leading-6 text-fg-gray dark:text-gray-400">{ta('refundWarning')}</p></div>
                 </div>
                 <div className="mt-5 space-y-4">
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Partial refund amount <span className="font-normal text-fg-gray-muted">(cents, optional)</span><input type="number" min="1" max={order.total_cents} step="1" inputMode="numeric" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} placeholder={`Leave blank for full refund (${order.total_cents} cents)`} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-amber-400" /></label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">{ta('refundAmount')} <span className="font-normal text-fg-gray-muted">{ta('refundMinorUnits')} · {currency || '—'}</span><input type="number" min="1" max={order.total_cents} step="1" inputMode="numeric" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} placeholder={ta('refundFullPlaceholder')} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-amber-400" /></label>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reason <span className="text-fg-amber">*</span><textarea value={refundReason} onChange={(event) => setRefundReason(event.target.value)} rows={4} maxLength={500} placeholder="Explain why this refund is being issued" className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-fg-gray outline-none focus:border-line-amber-400" /></label>
                   <button type="button" onClick={handleRefund} disabled={refunding} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-gray-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-85">{refunding ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}{refunding ? ta('processingRefund') : ta('issueRefund')}</button>
                 </div>
               </section>
-            ) : (
-              <section className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5 sm:p-6">
+            ) : !canRefund ? (
+              <section className="admin-experience-panel">
                 <div className="flex items-start gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-fg-gray-muted"><CheckCircle2 className="h-4 w-4" /></span><div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-gray-muted">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundUnavailable')}</h2><p className="mt-1 text-sm leading-6 text-fg-gray-muted">{ta('refundUnavailableHint')}</p></div></div>
               </section>
-            )}
+            ) : null}
           </div>
         </div>
 

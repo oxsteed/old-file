@@ -98,9 +98,9 @@ function SettlementControls({
           <IntegritySummary integrity={reconciliation.integrity} />
         </div>}
       </form>
-      <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+      <div role="region" tabIndex={0} aria-label={t('adminSettlementQueue')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
         <p className="border-b border-gray-200 dark:border-gray-800 px-3 py-3 text-xs leading-5 text-fg-gray-muted">{t('adminSettlementPayout.queueNote')}</p>
-        <table className="min-w-[1080px] w-full text-left text-xs">
+        <table className="admin-experience-table min-w-[1080px] w-full text-left text-xs">
           <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminRestaurant')}</th><th className="px-3 py-3 font-medium">{t('adminSettlementPeriod')}</th><th className="px-3 py-3 font-medium">{t('adminCycle')}</th><th className="px-3 py-3 font-medium">{t('adminValueDate')}</th><th className="px-3 py-3 font-medium">{t('adminNetPayable')}</th><th className="px-3 py-3 font-medium">{t('adminSettlementStatusProvenance')}</th><th className="px-3 py-3 font-medium">{t('adminControls')}</th></tr></thead>
           <tbody className="divide-y divide-gray-200 dark:divide-gray-800">
             {loading ? <tr><td colSpan="7" role="status" className="px-3 py-10 text-center text-fg-gray-muted">{t('adminLoading')}</td></tr>
@@ -411,19 +411,19 @@ export default function OxsteedCreditSettlementsPage() {
   };
   return (
     <>
-      <AdminActionDialog dialog={dialog} onResolve={resolveDialog} />
-      <main className="mx-auto w-full max-w-[1500px] space-y-6 pb-10">
-        <CreditSubNav />
-      <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
+      <AdminActionDialog redesigned dialog={dialog} onResolve={resolveDialog} />
+      <main className="food-experience food-experience--admin credit-admin-workspace mx-auto w-full max-w-[1500px] space-y-6 pb-10">
+              <header className="credit-admin-header rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-3xl">
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminSuperAdmin')}</p>
-            <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{t('adminSettlementQueue')}</h1>
+            <h1 className="admin-experience-heading mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{t('adminSettlementQueue')}</h1>
             <p className="mt-2 text-sm leading-6 text-fg-gray dark:text-gray-400">{t('adminSettlementQueueDescription')}</p>
           </div>
           <button type="button" onClick={() => load({ quiet: true })} disabled={loading || busy} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85"><RefreshCw className={loading ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> {t('adminRefresh')}</button>
         </div>
       </header>
+      <CreditSubNav />
       {error && <div role="alert" aria-live="assertive" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red"><span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</span><button type="button" onClick={() => load({ quiet: true })} disabled={loading || busy} className="rounded-lg border border-line-red-400/65 px-3 py-2 text-xs font-semibold text-fg-red-strong hover:bg-red-500/10 disabled:opacity-85">{t('adminRetryDashboard')}</button></div>}
       {notice && <div className="flex items-center gap-2 rounded-xl border border-line-emerald-500/65 bg-emerald-500/12 px-4 py-3 text-sm text-fg-emerald"><CheckCircle2 className="h-4 w-4 shrink-0" />{notice}</div>}
       <SettlementEvidence settlements={settlements} />

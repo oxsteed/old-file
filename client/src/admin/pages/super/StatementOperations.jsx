@@ -1,4 +1,7 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import '../../../styles/FoodExperience.css';
+import '../../../styles/AdminRestaurantExperience.css';
+import './oxsteedCredit/CreditAdminExperience.css';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Ban, CheckCircle2, FileWarning, History,
   Layers, Pause, Play, RefreshCw, RotateCcw, ShieldCheck,
@@ -38,7 +41,7 @@ function StatePill({ value, t }) {
 function ErrorNote({ message }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-lg border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
+    <div role="alert" className="mb-4 rounded-lg border border-line-red-500/65 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
       {message}
     </div>
   );
@@ -67,22 +70,35 @@ function Pager({ page, total, limit, onPage, t }) {
 export default function StatementOperations() {
   const { t } = useTranslation();
   const [tab, setTab] = useState('runs');
+  const tabsRef = useRef(null);
+  const selectTab = (key) => { setLastLoadedAt(null); setTab(key); };
+  function moveTab(event, key) {
+    const current = TABS.indexOf(key);
+    const direction = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
+    const target = event.key === 'Home' ? TABS[0] : event.key === 'End' ? TABS[TABS.length - 1]
+      : event.key === 'ArrowRight' ? TABS[(current + direction + TABS.length) % TABS.length]
+      : event.key === 'ArrowLeft' ? TABS[(current - direction + TABS.length) % TABS.length] : null;
+    if (!target) return;
+    event.preventDefault();
+    selectTab(target);
+    tabsRef.current?.querySelector(`#stmtops-tab-${target}`)?.focus();
+  }
   const [lastLoadedAt, setLastLoadedAt] = useState(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const { allowed: canOperate } = useHasGrant('manage_operations');
   const { allowed: canDecide } = useHasGrant('manage_financials');
 
-  const refresh = useCallback(() => setRefreshTick((v) => v + 1), []);
+  const refresh = useCallback(() => { setLastLoadedAt(null); setRefreshTick((v) => v + 1); }, []);
 
   return (
-    <div className="p-4 sm:p-8">
-      <div className="flex items-start justify-between gap-4 mb-6">
+    <div className="food-experience food-experience--admin credit-admin-workspace stmtops-workspace p-4 sm:p-8">
+      <header className="credit-admin-header flex flex-wrap items-start justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
             <div className="rounded-xl border border-line-orange-500/55 bg-orange-500/10 p-2">
               <Layers size={19} className="text-fg-orange-muted" />
             </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('statementOps.title')}</h1>
+            <h1 className="admin-experience-heading text-2xl font-bold text-gray-900 dark:text-white">{t('statementOps.title')}</h1>
           </div>
           <p className="text-fg-gray dark:text-gray-400 text-sm mt-1">{t('statementOps.subtitle')}</p>
           {lastLoadedAt && (
@@ -96,18 +112,19 @@ export default function StatementOperations() {
           <RefreshCw size={14} />
           {t('statementOps.refresh')}
         </button>
-      </div>
+      </header>
 
-      <div className="stmtops-tabs mb-6" role="tablist">
+      <div ref={tabsRef} className="stmtops-tabs mb-6" role="tablist" aria-label={t('statementOps.title')}>
         {TABS.map((key) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key}
-            onClick={() => setTab(key)}
+          <button key={key} type="button" role="tab" id={`stmtops-tab-${key}`} aria-selected={tab === key} aria-controls={`stmtops-panel-${key}`} tabIndex={tab === key ? 0 : -1}
+            onKeyDown={event => moveTab(event, key)} onClick={() => selectTab(key)}
             className={`stmtops-tab ${tab === key ? 'stmtops-tab-active' : ''}`}>
             {t(`statementOps.tab_${key}`)}
           </button>
         ))}
       </div>
 
+      <section className="admin-experience-panel stmtops-active-panel" role="tabpanel" id={`stmtops-panel-${tab}`} aria-labelledby={`stmtops-tab-${tab}`} tabIndex={0}>
       {tab === 'runs' && (
         <RunsTab key={`runs-${refreshTick}`} t={t} canOperate={canOperate} onLoaded={setLastLoadedAt} />
       )}
@@ -129,6 +146,7 @@ export default function StatementOperations() {
       {tab === 'alerts' && (
         <AlertsTab key={`alerts-${refreshTick}`} t={t} onLoaded={setLastLoadedAt} />
       )}
+      </section>
     </div>
   );
 }
@@ -169,12 +187,12 @@ function RunsTab({ t, canOperate, onLoaded }) {
     <div>
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : runs.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : runs.length === 0 ? (
         <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.runsEmpty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-sm">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-sm">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colRun')}</th>
@@ -193,7 +211,7 @@ function RunsTab({ t, canOperate, onLoaded }) {
                 <Fragment key={run.runId}>
                   <tr className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
                     <td className="px-4 py-3">
-                      <button type="button" onClick={() => setExpandedId(expandedId === run.runId ? null : run.runId)}
+                      <button type="button" aria-expanded={expandedId === run.runId} onClick={() => setExpandedId(expandedId === run.runId ? null : run.runId)}
                         className="font-mono text-fg-orange hover:text-fg-orange-strong" title={run.runId}>
                         {shortId(run.runId)}
                       </button>
@@ -317,8 +335,8 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
       </div>
 
       {detail.failures && detail.failures.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-xs">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-xs">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-3 py-2 font-medium">{t('statementOps.colJob')}</th>
@@ -501,12 +519,12 @@ function FailuresTab({ t, canOperate, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : items.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : items.length === 0 ? (
         <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.failuresEmpty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-sm">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-sm">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colReference')}</th>
@@ -594,12 +612,12 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : items.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : items.length === 0 ? (
         <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.amendmentsEmpty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-sm">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-sm">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colProposal')}</th>
@@ -715,12 +733,12 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : items.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : items.length === 0 ? (
         <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.snapshotsEmpty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-sm">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-sm">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colSnapshot')}</th>
@@ -880,12 +898,12 @@ function ReportsTab({ t, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : items.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : items.length === 0 ? (
         <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.reportsEmpty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-sm">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-sm">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colReport')}</th>
@@ -979,12 +997,12 @@ function AuditTab({ t, onLoaded }) {
 
       <ErrorNote message={error} />
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : items.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : items.length === 0 ? (
         <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.auditEmpty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          <table className="min-w-full text-sm">
+        <div role="region" tabIndex={0} aria-label={t('statementOps.title')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+          <table className="admin-experience-table min-w-full text-sm">
             <thead>
               <tr className="bg-white dark:bg-gray-900 text-left text-fg-gray dark:text-gray-400">
                 <th className="px-4 py-3 font-medium">{t('statementOps.colTime')}</th>
@@ -1057,8 +1075,8 @@ function AlertsTab({ t, onLoaded }) {
         </p>
       )}
       {loading ? (
-        <p className="text-fg-gray dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
-      ) : alerts.length === 0 ? (
+        <p role="status" className="credit-admin-state">{t('statementOps.loading')}</p>
+      ) : error ? null : alerts.length === 0 ? (
         <div className="rounded-xl border border-green-600/30 bg-green-600/10 px-4 py-6 text-center">
           <CheckCircle2 size={22} className="mx-auto mb-2 text-fg-green-muted" />
           <p className="text-sm text-fg-green">{t('statementOps.alertsEmpty')}</p>
