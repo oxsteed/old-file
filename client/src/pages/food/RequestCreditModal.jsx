@@ -35,8 +35,9 @@ function Modal({ title, subtitle, onClose, children }) {
 }
 
 function parseAmountCents(amount, currency) {
-  const parsed = parseCreditMajorAmount(amount, currency);
-  return parsed > 0 ? Math.round(parsed * 100) : 0;
+  // The shared parser already returns exact currency minor units.
+  // The load-request API's historical amountCents field expects that integer.
+  return parseCreditMajorAmount(amount, currency) ?? 0;
 }
 
 export default function RequestCreditModal({ restaurantId, restaurantName, currency, paymentInstructions, paymentQrUrl, referenceHint, onClose, onChanged }) {
