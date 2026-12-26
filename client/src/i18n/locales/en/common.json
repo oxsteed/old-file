@@ -9022,6 +9022,7 @@
     "itemAddedUpdatedPrice": "Item added at {{price}}, the latest price. Review your cart.",
     "loadMore": "Load more products",
     "newCartUsdOnly": "New carts use USD. Choose an existing draft cart in this product’s currency, if you have one.",
+    "nonUsdDraftOnly": "Online marketplace checkout currently supports USD only. You can save these items in a matching draft cart, but you cannot check out this cart online.",
     "noCategories": "No categories are available.",
     "noRelatedProducts": "No matching products to show yet.",
     "noSelectedCart": "No draft cart selected",
@@ -9044,5 +9045,8 @@
     "changeCart": "Change cart",
     "subtitle": "Find tools, materials and supplies. Compare prices in one currency and build a draft shopping cart.",
     "defaultBrowseOrder": "Default (popular)"
+  },
+  "checkout": {
+    "currencyUnsupported": "Marketplace checkout currently supports USD only. Return to your cart and use a USD cart containing only USD-priced items before starting payment. This cart cannot start a new payment."
   }
 }

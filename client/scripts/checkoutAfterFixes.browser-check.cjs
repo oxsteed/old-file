@@ -45,6 +45,11 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
           return { data: { data: session } };
         },
         post: async (url) => {
+          if (scenario() === 'unsupported' && url.includes('payment-intent')) {
+            const err = new Error('Synthetic unsupported currency');
+            err.response = { status: 409, data: { code:'checkout_currency_unsupported', error:'Unsupported checkout currency' } };
+            throw err;
+          }
           if (url.includes('payment-intent')) {
             return { data: { data: {
               orderId: 42, paymentIntentId: 'pi_test', clientSecret: 'cs_test',
@@ -232,6 +237,20 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
     assert.equal(await page.locator('.ox-checkout__pay-btn').isDisabled(), true, 'error disables Pay');
     assert.equal(await page.locator('.ox-checkout__mobile-bar button').isDisabled(), true, 'error disables mobile Pay');
 
+    // New checkout intent refused by the currency guard; never attach card or show raw API error.
+    await page.goto(`${base}/checkout/cart-1?scenario=unsupported`);
+    await page.getByRole('radio', { name: /Ship to my address/ }).click();
+    await page.getByLabel(/Street address/).fill('1200 Main Street');
+    await page.getByLabel(/^City/).fill('Springfield');
+    await page.getByLabel(/State or region/).fill('OH');
+    await page.getByLabel(/ZIP or postal code/).fill('45501');
+    await page.getByLabel(/^Country/).selectOption('US');
+    await page.waitForFunction(() => !document.querySelector('.ox-checkout__pay-btn')?.disabled);
+    await page.locator('.ox-checkout__pay-btn').click();
+    await page.getByText(translation.checkout.currencyUnsupported,{exact:true}).first().waitFor();
+    assert.equal(await page.getByTestId('card-element').count(),0);
+    assert.equal(await page.locator('.ox-checkout__pay-btn').isDisabled(),false,'definite refusal leaves existing retry behavior');
+
     // Empty cart is its own state, never a payable checkout.
     await page.goto(`${base}/checkout/cart-1?scenario=empty`);
     await page.getByText(/Your cart is empty/).first().waitFor();
@@ -247,7 +266,7 @@ test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', 
 // D-3162: outside-payment modal actions stay reachable in a short viewport.
 test('outside-payment modal: sticky footer, X, Esc, focus trap, state preserved', { timeout: 120000 }, async () => {
   const mocks = {
-    '../api/axios': 'export default { post: async () => ({ data: {} }) };',
+    '../api/axios': `export default { post: async () => {const err = new Error('synthetic');err.response={status:409,data:{error:{code:'checkout_currency_unsupported',message:'Unsupported checkout currency'}}};throw err;} };`,
     '../api/uploads': 'export const uploadAppAsset = async () => ({ url: "https://example.com/p" });',
     'react-hot-toast': 'export default { success: () => {}, error: () => {} };',
   };
@@ -259,6 +278,7 @@ test('outside-payment modal: sticky footer, X, Esc, focus trap, state preserved'
         import { createInstance } from 'i18next';
         import { I18nextProvider } from 'react-i18next';
         import DirectPaymentRecordModal from './src/components/DirectPaymentRecordModal';
+        import { checkoutErrorMessage } from './src/utils/checkoutErrors.js';
         const i18n = createInstance();
         await i18n.init({ lng: 'en', fallbackLng: 'en', resources: ${JSON.stringify({ en: { translation } })} });
         function App() {
@@ -267,7 +287,7 @@ test('outside-payment modal: sticky footer, X, Esc, focus trap, state preserved'
           return <I18nextProvider i18n={i18n}>
             <label>Street address<input value={street} onChange={(e) => setStreet(e.target.value)} /></label>
             <button onClick={() => setOpen(true)}>Record outside payment</button>
-            <DirectPaymentRecordModal isOpen={open} onClose={() => setOpen(false)} title="Record outside payment" sourceType="checkout" sourceId="c1" amountCents={1000} />
+            <DirectPaymentRecordModal isOpen={open} onClose={() => setOpen(false)} title="Record outside payment" sourceType="checkout" sourceId="c1" amountCents={1000} checkoutCart formatRecordError={err=>checkoutErrorMessage(err,i18n.t.bind(i18n),i18n.t('payment.directRecordFailed'))} />
           </I18nextProvider>;
         }
         createRoot(document.getElementById('root')).render(<App />);`,
@@ -308,6 +328,9 @@ test('outside-payment modal: sticky footer, X, Esc, focus trap, state preserved'
     await page.setViewportSize({ width: 1280, height: 600 });
     await page.getByRole('button', { name: 'Record outside payment' }).click();
     await page.getByRole('dialog').waitFor();
+    await page.getByRole('button', { name: /Save payment record/ }).click();
+    await page.getByText(translation.checkout.currencyUnsupported,{exact:true}).waitFor();
+    assert.equal(await page.getByRole('dialog').count(),1,'nested error does not close as successful');
     const save = await page.getByRole('button', { name: /Save payment record/ }).boundingBox();
     assert.ok(save.y + save.height <= 600, 'footer reachable desktop dark');
     await page.getByRole('button', { name: /^Cancel$/ }).click();

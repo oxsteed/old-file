@@ -9022,6 +9022,7 @@
     "itemAddedUpdatedPrice": "Article ajouté à {{price}}, le prix actualisé. Vérifiez votre panier.",
     "loadMore": "Afficher plus de produits",
     "newCartUsdOnly": "Les nouveaux paniers utilisent l’USD. Choisissez un panier brouillon dans la devise du produit, si vous en avez un.",
+    "nonUsdDraftOnly": "Le paiement en ligne de la place de marché est actuellement limité à l’USD. Vous pouvez enregistrer ces articles dans un panier brouillon de la même devise, mais pas finaliser cet achat en ligne.",
     "noCategories": "Aucune catégorie disponible.",
     "noRelatedProducts": "Aucun produit correspondant pour le moment.",
     "noSelectedCart": "Aucun panier brouillon sélectionné",
@@ -9044,5 +9045,8 @@
     "changeCart": "Changer de panier",
     "subtitle": "Trouvez des outils, matériaux et fournitures. Comparez les prix dans une devise et préparez un panier brouillon.",
     "defaultBrowseOrder": "Par défaut (populaires)"
+  },
+  "checkout": {
+    "currencyUnsupported": "Le paiement de la place de marché est actuellement limité à l’USD. Retournez à votre panier et utilisez un panier en USD contenant uniquement des articles dont les prix sont en USD avant de lancer le paiement. Ce panier ne peut pas lancer de nouveau paiement."
   }
 }

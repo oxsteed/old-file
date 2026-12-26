@@ -57,6 +57,7 @@ export default function DirectPaymentRecordModal({
   checkoutBody = null,
   checkoutCart = false,
   requireProof = false,
+  formatRecordError,
   defaultProvider = 'cash',
   onClose,
   onSuccess,
@@ -164,9 +165,10 @@ export default function DirectPaymentRecordModal({
       onSuccess?.(data);
       onClose?.();
     } catch (err) {
-      const message = err?.response?.data?.error?.message
-        || err?.response?.data?.error
-        || err?.response?.data?.message
+      const message = formatRecordError?.(err)
+        || err?.response?.data?.error?.message
+        || (typeof err?.response?.data?.error === 'string' ? err.response.data.error : '')
+        || (typeof err?.response?.data?.message === 'string' ? err.response.data.message : '')
         || t('payment.directRecordFailed', 'Unable to save payment record.');
       setError(message);
       toast.error(message);
