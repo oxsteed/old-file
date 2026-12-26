@@ -20,7 +20,7 @@
     "wildcardHint": true
   },
   "bootstrap/realtime.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -175,7 +175,7 @@
     "wildcardHint": true
   },
   "controllers/businessConversationAssignmentController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -220,7 +220,7 @@
     "wildcardHint": true
   },
   "controllers/businessProfileImageController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -355,7 +355,7 @@
     "wildcardHint": true
   },
   "controllers/creditKioskCashierController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -450,7 +450,7 @@
     "wildcardHint": true
   },
   "controllers/helperAvailabilityController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -555,7 +555,7 @@
     "wildcardHint": true
   },
   "controllers/logisticsRefundsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -590,7 +590,7 @@
     "wildcardHint": true
   },
   "controllers/mediaAssetController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -655,7 +655,7 @@
     "wildcardHint": true
   },
   "controllers/msgTrustController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -705,7 +705,7 @@
     "wildcardHint": true
   },
   "controllers/performanceAnalyticsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -745,7 +745,7 @@
     "wildcardHint": true
   },
   "controllers/receiptsController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -765,7 +765,7 @@
     "wildcardHint": true
   },
   "controllers/reputationController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -805,7 +805,7 @@
     "wildcardHint": true
   },
   "controllers/restaurantKioskController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -820,7 +820,7 @@
     "wildcardHint": true
   },
   "controllers/restaurantMediaVideoController.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1015,7 +1015,7 @@
     "wildcardHint": true
   },
   "controllers/verificationController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1035,12 +1035,12 @@
     "wildcardHint": true
   },
   "growth/access.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "growth/ageVerification/index.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1075,7 +1075,7 @@
     "wildcardHint": true
   },
   "growth/rollups/domain.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1085,7 +1085,7 @@
     "wildcardHint": true
   },
   "jobs/careersJobs.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1105,7 +1105,7 @@
     "wildcardHint": true
   },
   "jobs/customer360Upgrades.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1120,7 +1120,7 @@
     "wildcardHint": false
   },
   "jobs/emailDigestBatch.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1135,7 +1135,7 @@
     "wildcardHint": true
   },
   "jobs/guestChatSessionTimeout.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1155,7 +1155,7 @@
     "wildcardHint": true
   },
   "jobs/plannedNeedsScheduler.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1170,7 +1170,7 @@
     "wildcardHint": true
   },
   "jobs/scheduledDeletionJob.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1190,7 +1190,7 @@
     "wildcardHint": false
   },
   "middleware/checkRestrictions.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1205,7 +1205,7 @@
     "wildcardHint": true
   },
   "middleware/lenderMoneyGate.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1215,27 +1215,27 @@
     "wildcardHint": false
   },
   "middleware/regionAuth.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "middleware/requireFreshAuth.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "middleware/requireLogisticsAccess.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "middleware/requireSensitiveReauth.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "middleware/requireUserTotpStepUp.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1275,7 +1275,7 @@
     "wildcardHint": true
   },
   "realtime/messageCalls.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1285,7 +1285,7 @@
     "wildcardHint": true
   },
   "routes/entities.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1325,12 +1325,12 @@
     "wildcardHint": true
   },
   "routes/priceGuidance.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "routes/privacy.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1340,12 +1340,12 @@
     "wildcardHint": false
   },
   "routes/settlementStatementArchive.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "routes/sitemap.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1380,12 +1380,12 @@
     "wildcardHint": true
   },
   "routes/upload.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "routes/users.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1420,7 +1420,7 @@
     "wildcardHint": true
   },
   "services/access/activation.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1430,7 +1430,7 @@
     "wildcardHint": true
   },
   "services/access/businessGate.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1440,7 +1440,7 @@
     "wildcardHint": true
   },
   "services/access/evidence.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1505,7 +1505,7 @@
     "wildcardHint": true
   },
   "services/access/verifiedCountry.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1530,7 +1530,7 @@
     "wildcardHint": true
   },
   "services/adminGrantFanout.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1550,7 +1550,7 @@
     "wildcardHint": true
   },
   "services/affiliateProgramReadiness.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1625,7 +1625,7 @@
     "wildcardHint": true
   },
   "services/businessOwner/adminQueueNotifications.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1695,7 +1695,7 @@
     "wildcardHint": true
   },
   "services/businessPublicOwner.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1710,12 +1710,12 @@
     "wildcardHint": true
   },
   "services/cancellationFeeService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/careers/ageGate.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1725,7 +1725,7 @@
     "wildcardHint": true
   },
   "services/careers/fairness.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1785,7 +1785,7 @@
     "wildcardHint": true
   },
   "services/careers/searchExtras.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1910,7 +1910,7 @@
     "wildcardHint": true
   },
   "services/creditCustomerDiditGate.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -1980,7 +1980,7 @@
     "wildcardHint": true
   },
   "services/deliveryDriverApprovalService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2040,7 +2040,7 @@
     "wildcardHint": false
   },
   "services/helperAvailabilityService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2095,7 +2095,7 @@
     "wildcardHint": true
   },
   "services/incidentAlertService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2130,12 +2130,12 @@
     "wildcardHint": true
   },
   "services/jobQuoteBridge.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/learnVideoReviewAlerts.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2175,7 +2175,7 @@
     "wildcardHint": true
   },
   "services/learnerReminderWorker.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2250,7 +2250,7 @@
     "wildcardHint": true
   },
   "services/matchService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2265,22 +2265,22 @@
     "wildcardHint": true
   },
   "services/mediaEntityVisibility.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/mediaFeedContext.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/mediaPublisherPolicy.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/mediaSafetyPolicy.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2290,7 +2290,7 @@
     "wildcardHint": true
   },
   "services/moneyMovementExecutors.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2300,17 +2300,17 @@
     "wildcardHint": true
   },
   "services/notificationService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/notificationTemplates.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/orderNotificationService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2375,7 +2375,7 @@
     "wildcardHint": true
   },
   "services/paymentRails/stripeRail.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2384,18 +2384,23 @@
     "contactHint": true,
     "wildcardHint": true
   },
+  "services/privacyInvoiceExportQuery.js": {
+    "status": "staged",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "services/privacyRetentionService.js": {
     "status": "unreviewed",
     "contactHint": true,
     "wildcardHint": true
   },
   "services/profileSlugResolver.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/profileVisibilityNotifications.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -2415,7 +2420,7 @@
     "wildcardHint": true
   },
   "services/provisioningNotifications.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2445,7 +2450,7 @@
     "wildcardHint": true
   },
   "services/restaurantErasureNotifications.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2505,12 +2510,12 @@
     "wildcardHint": true
   },
   "services/reviewCaseAssignmentNotifications.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
   "services/reviewCaseResponseNotifications.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2530,7 +2535,7 @@
     "wildcardHint": true
   },
   "services/scheduleForecast.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2575,7 +2580,7 @@
     "wildcardHint": true
   },
   "services/statementCenterService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2600,12 +2605,12 @@
     "wildcardHint": true
   },
   "services/storageCleanupService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "services/superAdminLifecycleNotifications.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2615,7 +2620,7 @@
     "wildcardHint": true
   },
   "services/supportAreaService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2625,7 +2630,7 @@
     "wildcardHint": true
   },
   "services/supportChatActions.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2650,7 +2655,7 @@
     "wildcardHint": true
   },
   "services/userFinancialContextService.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
@@ -2685,17 +2690,17 @@
     "wildcardHint": false
   },
   "utils/socketAuthValidator.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "utils/suspension.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   },
   "utils/transaction.js": {
-    "status": "unreviewed",
+    "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": false
   }

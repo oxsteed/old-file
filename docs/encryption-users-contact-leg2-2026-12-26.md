@@ -102,3 +102,43 @@ profile, assisted verification, alert, admin MFA passkey). Verify-email OTP
 uses actual account canonical email even if not yet verified, as necessary to
 prove ownership; this is distinct from recovery relying on pre-verified
 channels. No activation or production execution.
+
+## Checkpoint 3: privacy and notification fan-out
+
+Staged `routes/privacy`, `jobs/scheduledDeletionJob`, `controllers/verificationController`,
+`services/notificationService`, `jobs/emailDigestBatch`, `services/orderNotificationService`,
+`services/profileVisibilityNotifications`, `services/incidentAlertService`,
+`services/superAdminLifecycleNotifications`, `services/reviewCaseAssignmentNotifications`,
+`services/reviewCaseResponseNotifications`, and new `services/privacyInvoiceExportQuery`.
+Central notification strict mode decrypts only if an email is eligible and not
+already delivered; corrupt contact returns delivery failure for retry without
+undoing durable in-app/push, sending guessed text or marking email sent. Digest
+corruption leaves the queue unsent. Incident dispatch skips invalid addresses
+per recipient without suppressing valid authorized recipients; if all scoped
+contacts fail integrity, it fails rather than redirecting to the fallback.
+Order mail uses customer_id AAD, not order ID. Deleted-user cleanup has no
+contact selection/log field in strict mode; deletion and financial guards
+unchanged. Privacy export password/code verification and user projection use
+strict canonical contact; actual authorized profile email is the independent
+invoice match parameter. Invoice export had a confirmed legacy bind bug: both
+`userIdEq` occurrences used `$1` but the old caller sent two parameters.
+Actual disposable PostgreSQL WASM test reproduced rejected old bind, then
+fixed legacy one-parameter query and strict two-parameter query both returned
+exact authorized 2 of 3 synthetic records, no other records. Strict query no
+longer reads plaintext users email. No actual invoices or privacy operations.
+
+Root independently reviewed the exact 72 no-hint candidates (unchanged since
+checkpoint 2): direct table-reference contexts, multiline wildcard search,
+dynamic storage cleanup whitelist, customer360 entity link sweep, job and
+careers capability predicates, media and pricing scopes. Marked
+`not-contact-reader` for direct canonical user contact only; any other service
+calls and indirect data are still separately reviewed. No regex-only clear.
+Queue now 541 candidates (one new helper): 444 unreviewed, 22 staged, 72
+reviewed non-contact direct reads, 3 existing/new contact read/write/audit
+infrastructure. No complete coverage claim.
+
+Existing 10 suites 144/144 pass; final additional mixed six suites 36/36 pass
+(includes five strict synthetic route/service cases, existing privacy,
+incident, notification and order lifecycle tests, and inventory). Actual
+synthetic WASM integrity/binding test as above. No production query, real
+notification, erasure, invoice data, deployment or activation.

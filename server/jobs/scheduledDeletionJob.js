@@ -22,6 +22,7 @@
  * never deletes audit history to complete a user deletion.
  */
 
+const { userContactRead: contactRead } = require('../security/userContactRead');
 const cron = require('node-cron');
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -187,7 +188,7 @@ async function hardDeleteExpiredAccounts() {
   let cursor = null, examined = 0;
   for (;;) {
     const { rows: candidates } = await pool.query(
-      `SELECT id, email, first_name, last_name, deletion_scheduled_at, COUNT(*) OVER()::int AS remaining_due
+      `SELECT id, ${contactRead.encrypted ? '' : 'email, '}first_name, last_name, deletion_scheduled_at, COUNT(*) OVER()::int AS remaining_due
        FROM users
        WHERE deletion_type = 'admin'
          AND deletion_scheduled_at IS NOT NULL
@@ -407,7 +408,7 @@ async function hardDeleteUser(user, { throwOnError = false } = {}) {
 
     logger.info('scheduledDeletionJob: hard-deleted user', {
       userId,
-      email: user.email,
+      ...(!contactRead.encrypted ? { email: user.email } : {}),
       scheduledAt: user.deletion_scheduled_at,
     });
 
@@ -442,7 +443,7 @@ async function hardDeleteUser(user, { throwOnError = false } = {}) {
     if (err && err.code === 'account_financial_review') {
       logger.error('scheduledDeletionJob: user retained for financial review', {
         userId,
-        email: user.email,
+        ...(!contactRead.encrypted ? { email: user.email } : {}),
         error: err.message,
       });
       try {
@@ -462,7 +463,7 @@ async function hardDeleteUser(user, { throwOnError = false } = {}) {
       // too: they are keyed by the pepper-derived subject key).
       logger.error('scheduledDeletionJob: user retained for growth erasure (pepper unset)', {
         userId,
-        email: user.email,
+        ...(!contactRead.encrypted ? { email: user.email } : {}),
         error: err.message,
       });
       try {
@@ -479,7 +480,7 @@ async function hardDeleteUser(user, { throwOnError = false } = {}) {
     // for a manual archive-then-delete instead of losing history.
       logger.error('scheduledDeletionJob: user retained for audit evidence (archive-then-delete required)', {
         userId,
-        email: user.email,
+        ...(!contactRead.encrypted ? { email: user.email } : {}),
         error: err.message,
       });
       // Complete the privacy request without deleting immutable evidence. The
@@ -499,7 +500,7 @@ async function hardDeleteUser(user, { throwOnError = false } = {}) {
     } else {
       logger.error('scheduledDeletionJob: hard-delete failed', {
         userId,
-        email: user.email,
+        ...(!contactRead.encrypted ? { email: user.email } : {}),
         error: err.message,
         stack: err.stack,
       });
