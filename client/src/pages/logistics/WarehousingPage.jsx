@@ -63,7 +63,7 @@ function WarehouseResults({tab}){
         {delivery&&<><Fact label={t('logistics.fulfillment.destination')}>{[row.delivery_city,row.delivery_country].filter(Boolean).join(', ')||'—'}</Fact><Fact label={t('logistics.fulfillment.deliveryMethod')}>{row.method?.replace(/_/g,' ')||'—'}</Fact>{(row.carrier||row.tracking_number)&&<><Fact label={t('logistics.fulfillment.carrier')}>{row.carrier||'—'}</Fact><Fact label={t('logistics.fulfillment.tracking')}><bdi>{row.tracking_number||'—'}</bdi></Fact></>}</>}
         {warehouse&&<><Fact label={t('logistics.fulfillment.location')}>{[row.city,row.country].filter(Boolean).join(', ')||'—'}</Fact><Fact label={t('logistics.fulfillment.activeReceipts')}>{n(row.active_receipts)}</Fact>{row.total_sqft!=null&&<Fact label={t('logistics.warehousing.sqft')}>{n(row.total_sqft)}</Fact>}</>}
         </dl>
-        {allocation&&row.id!=null&&<footer><Link to={'/logistics/allocations/'+encodeURIComponent(row.id)} className="lx-btn-secondary">{t('logistics.fulfillment.viewAllocation')}</Link></footer>}
+        {allocation&&row.id!=null&&<footer><Link to={`/logistics/allocations/${encodeURIComponent(row.id)}`} className="lx-btn-secondary">{t('logistics.fulfillment.viewAllocation')}</Link></footer>}
       </article>;
     })}
     </div>
