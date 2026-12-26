@@ -820,7 +820,21 @@
     "recently": "recentemente",
     "remoteFriendly": "Compatível com controle remoto",
     "role": "Função:",
-    "submitProfile": "Envie seu perfil de suporte e disponibilidade para análise."
+    "submitProfile": "Envie seu perfil de suporte e disponibilidade para análise.",
+    "recordLabels": {
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "paused": "Pausado",
+      "training": "Em treinamento",
+      "pending": "Pendente",
+      "hired": "Contratado",
+      "approved": "Aprovado",
+      "rejected": "Rejeitado",
+      "agent": "Agente",
+      "supervisor": "Supervisor",
+      "manager": "Gerente",
+      "admin": "Administrador"
+    }
   },
   "adminPaymentsList": {
     "title": "Pagamentos",
@@ -54376,7 +54390,28 @@
       "draftCreated": "Rascunho criado. Um segundo superadministrador deve aprová-lo.",
       "approved": "Rascunho aprovado e ativo.",
       "rollbackDrafted": "Reversão criada como rascunho. Um segundo superadministrador deve aprová-la."
-    }
+    },
+    "publishedHeading": "Taxas da plataforma publicadas",
+    "publishedNote": "Escolha um país e uma moeda para ver os termos publicados do registro. A calculadora estima a divisão para o método de pagamento selecionado.",
+    "audience": "Preços por público",
+    "noPublishedRates": "Nenhum preço público está listado para este público e seleção.",
+    "ceilingLabel": "Spread máximo",
+    "defaultLabel": "Taxa padrão",
+    "minimumLabel": "Taxa mínima",
+    "maximumLabel": "Taxa máxima",
+    "capLabel": "Teto da taxa",
+    "pricedCurrencyOnly": "Este preço fixo é publicado somente em {{currency}}.",
+    "scopedJobNote": "As taxas de trabalhos podem depender do país e do método de pagamento. Use a calculadora para a seleção atual.",
+    "estimateForChannel": "Estimar taxa",
+    "calculatorNote": "Escolha um serviço e um método de pagamento. Isso é uma estimativa, não um pagamento nem uma cotação final.",
+    "precisionHint": "Use até {{digits}} casas decimais, sem separadores de agrupamento. Máximo da calculadora: {{max}}.",
+    "estimateScope": "Estimativa para {{country}} · {{currency}}.",
+    "estimateHeading": "Divisão estimada",
+    "feePayer": "Taxa paga por",
+    "cashReceived": "Dinheiro recebido (com spread máximo)",
+    "creditSubmitted": "Credit enviado",
+    "bandEstimateNote": "O saque usa aqui o spread máximo publicado. A estação informa seu spread real antes da confirmação.",
+    "taxNote": "Os impostos não estão incluídos nesta estimativa."
   },
   "businessPermissionLabels": {
     "agreements": {

@@ -709,7 +709,21 @@
     "recently": "hivi karibuni",
     "remoteFriendly": "Inayofaa kazi ya mbali",
     "role": "Jukumu:",
-    "submitProfile": "Wasilisha wasifu wako wa msaada na upatikanaji kwa mapitio."
+    "submitProfile": "Wasilisha wasifu wako wa msaada na upatikanaji kwa mapitio.",
+    "recordLabels": {
+      "active": "Hai",
+      "inactive": "Si hai",
+      "paused": "Imesitishwa",
+      "training": "Katika mafunzo",
+      "pending": "Inasubiri",
+      "hired": "Ameajiriwa",
+      "approved": "Imeidhinishwa",
+      "rejected": "Imekataliwa",
+      "agent": "Wakala",
+      "supervisor": "Msimamizi",
+      "manager": "Meneja",
+      "admin": "Admin"
+    }
   },
   "adminPaymentsList": {
     "title": "Malipo",
@@ -54376,7 +54390,28 @@
       "draftCreated": "Rasimu imeundwa. Msimamizi mkuu wa pili lazima aidhinishe.",
       "approved": "Rasimu imeidhinishwa na inatumika.",
       "rollbackDrafted": "Urejeshaji umeandaliwa kama rasimu. Msimamizi mkuu wa pili lazima aidhinishe."
-    }
+    },
+    "publishedHeading": "Ada za jukwaa zilizochapishwa",
+    "publishedNote": "Chagua nchi na sarafu ili kuona masharti ya sajili yaliyochapishwa. Kikokotoo hukadiria mgawanyo kwa njia ya malipo uliyochagua.",
+    "audience": "Bei kulingana na hadhira",
+    "noPublishedRates": "Hakuna bei ya umma iliyoorodheshwa kwa hadhira na uteuzi huu.",
+    "ceilingLabel": "Uenezi wa juu zaidi",
+    "defaultLabel": "Kiwango cha kawaida",
+    "minimumLabel": "Ada ya chini",
+    "maximumLabel": "Ada ya juu zaidi",
+    "capLabel": "Kikomo cha kiwango",
+    "pricedCurrencyOnly": "Bei hii isiyobadilika imechapishwa kwa {{currency}} pekee.",
+    "scopedJobNote": "Ada za kazi zinaweza kutegemea nchi na njia ya malipo. Tumia kikokotoo kwa uteuzi wa sasa.",
+    "estimateForChannel": "Kadiria ada",
+    "calculatorNote": "Chagua huduma na njia ya malipo. Haya ni makadirio, si malipo wala nukuu ya mwisho.",
+    "precisionHint": "Tumia hadi nafasi {{digits}} za desimali, bila vitenganishi vya makundi. Kikomo cha kikokotoo: {{max}}.",
+    "estimateScope": "Makadirio ya {{country}} · {{currency}}.",
+    "estimateHeading": "Mgawanyo uliokadiriwa",
+    "feePayer": "Ada imelipwa na",
+    "cashReceived": "Pesa taslimu iliyopokelewa (kwa uenezi wa juu zaidi)",
+    "creditSubmitted": "Credit iliyowasilishwa",
+    "bandEstimateNote": "Kutoa pesa taslimu hutumia uenezi wa juu zaidi uliochapishwa hapa. Kituo hunukuu uenezi wake halisi kabla ya uthibitisho.",
+    "taxNote": "Kodi hazijajumuishwa katika makadirio haya."
   },
   "businessPermissionLabels": {
     "agreements": {

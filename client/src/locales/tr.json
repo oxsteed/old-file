@@ -820,7 +820,21 @@
     "recently": "yakınlarda",
     "remoteFriendly": "Uzaktan uygun",
     "role": "Rol:",
-    "submitProfile": "İnceleme için destek profilinizi ve müsaitliğinizi gönderin."
+    "submitProfile": "İnceleme için destek profilinizi ve müsaitliğinizi gönderin.",
+    "recordLabels": {
+      "active": "Aktif",
+      "inactive": "Pasif",
+      "paused": "Duraklatıldı",
+      "training": "Eğitimde",
+      "pending": "Beklemede",
+      "hired": "İşe alındı",
+      "approved": "Onaylandı",
+      "rejected": "Reddedildi",
+      "agent": "Temsilci",
+      "supervisor": "Süpervizör",
+      "manager": "Müdür",
+      "admin": "Yönetici"
+    }
   },
   "adminPaymentsList": {
     "title": "Ödemeler",
@@ -54469,7 +54483,28 @@
       "draftCreated": "Taslak oluşturuldu. İkinci bir süper yöneticinin onaylaması gerekir.",
       "approved": "Taslak onaylandı ve etkin.",
       "rollbackDrafted": "Geri alma taslağı oluşturuldu. İkinci bir süper yöneticinin onaylaması gerekir."
-    }
+    },
+    "publishedHeading": "Yayınlanan platform ücretleri",
+    "publishedNote": "Yayınlanan kayıt koşullarını görmek için bir ülke ve para birimi seçin. Hesaplayıcı, seçtiğiniz ödeme yöntemi için dağılımı tahmin eder.",
+    "audience": "Kitleye göre fiyatlandırma",
+    "noPublishedRates": "Bu kitle ve seçim için herkese açık bir fiyat listelenmiyor.",
+    "ceilingLabel": "Maksimum spread",
+    "defaultLabel": "Varsayılan oran",
+    "minimumLabel": "Minimum ücret",
+    "maximumLabel": "Maksimum ücret",
+    "capLabel": "Oran üst sınırı",
+    "pricedCurrencyOnly": "Bu sabit fiyat yalnızca {{currency}} cinsinden yayınlanır.",
+    "scopedJobNote": "İş ücretleri ülkeye ve ödeme yöntemine göre değişebilir. Mevcut seçim için hesaplayıcıyı kullanın.",
+    "estimateForChannel": "Ücreti tahmin et",
+    "calculatorNote": "Bir hizmet ve ödeme yöntemi seçin. Bu bir tahmindir, bir ödeme veya nihai teklif değildir.",
+    "precisionHint": "Gruplandırma ayırıcıları olmadan en fazla {{digits}} ondalık basamak kullanın. Hesaplayıcı maksimumu: {{max}}.",
+    "estimateScope": "{{country}} · {{currency}} için tahmin.",
+    "estimateHeading": "Tahmini dağılım",
+    "feePayer": "Ücreti ödeyen",
+    "cashReceived": "Alınan nakit (maksimum spread'de)",
+    "creditSubmitted": "Gönderilen Credit",
+    "bandEstimateNote": "Nakit çekme burada yayınlanan maksimum spread'i kullanır. İstasyon, onaydan önce gerçek spread'ini belirtir.",
+    "taxNote": "Vergiler bu tahmine dahil değildir."
   },
   "businessPermissionLabels": {
     "agreements": {

@@ -820,7 +820,21 @@
     "recently": "최근",
     "remoteFriendly": "원격 근무 가능",
     "role": "역할:",
-    "submitProfile": "검토를 위해 지원 프로필과 가능 여부를 제출하세요."
+    "submitProfile": "검토를 위해 지원 프로필과 가능 여부를 제출하세요.",
+    "recordLabels": {
+      "active": "활성",
+      "inactive": "비활성",
+      "paused": "일시 중지",
+      "training": "교육 중",
+      "pending": "대기 중",
+      "hired": "고용됨",
+      "approved": "승인됨",
+      "rejected": "거절됨",
+      "agent": "에이전트",
+      "supervisor": "슈퍼바이저",
+      "manager": "매니저",
+      "admin": "관리자"
+    }
   },
   "adminPaymentsList": {
     "title": "결제",
@@ -54376,7 +54390,28 @@
       "draftCreated": "초안이 만들어졌습니다. 두 번째 슈퍼 관리자가 승인해야 합니다.",
       "approved": "초안이 승인되어 활성화되었습니다.",
       "rollbackDrafted": "롤백 초안이 만들어졌습니다. 두 번째 슈퍼 관리자가 승인해야 합니다."
-    }
+    },
+    "publishedHeading": "게시된 플랫폼 수수료",
+    "publishedNote": "게시된 레지스트리 조건을 보려면 국가와 통화를 선택하세요. 계산기는 선택한 결제 수단에 대한 분할 금액을 추정합니다.",
+    "audience": "대상별 요금",
+    "noPublishedRates": "이 대상과 선택에 대해 게시된 공개 가격이 없습니다.",
+    "ceilingLabel": "최대 스프레드",
+    "defaultLabel": "기본 요율",
+    "minimumLabel": "최소 수수료",
+    "maximumLabel": "최대 수수료",
+    "capLabel": "요율 상한",
+    "pricedCurrencyOnly": "이 정액 가격은 {{currency}}로만 게시됩니다.",
+    "scopedJobNote": "작업 수수료는 국가와 결제 수단에 따라 달라질 수 있습니다. 현재 선택에 대해서는 계산기를 사용하세요.",
+    "estimateForChannel": "수수료 추정",
+    "calculatorNote": "서비스와 결제 수단을 선택하세요. 이는 추정치이며, 결제나 최종 견적이 아닙니다.",
+    "precisionHint": "그룹 구분 기호 없이 최대 {{digits}}자리의 소수까지 사용하세요. 계산기 최대값: {{max}}.",
+    "estimateScope": "{{country}} · {{currency}}에 대한 추정.",
+    "estimateHeading": "추정 분할 내역",
+    "feePayer": "수수료 부담자",
+    "cashReceived": "수령 현금 (최대 스프레드 적용 시)",
+    "creditSubmitted": "제출된 Credit",
+    "bandEstimateNote": "현금 인출은 여기서 게시된 최대 스프레드를 사용합니다. 스테이션은 확인 전에 실제 스프레드를 안내합니다.",
+    "taxNote": "세금은 이 추정치에 포함되지 않습니다."
   },
   "businessPermissionLabels": {
     "agreements": {

@@ -820,7 +820,21 @@
     "recently": "recentemente",
     "remoteFriendly": "Adatto al lavoro da remoto",
     "role": "Ruolo:",
-    "submitProfile": "Invi il tuo profilo di supporto e la disponibilità per la revisione."
+    "submitProfile": "Invi il tuo profilo di supporto e la disponibilità per la revisione.",
+    "recordLabels": {
+      "active": "Attivo",
+      "inactive": "Inattivo",
+      "paused": "In pausa",
+      "training": "In formazione",
+      "pending": "In sospeso",
+      "hired": "Assunto",
+      "approved": "Approvato",
+      "rejected": "Rifiutato",
+      "agent": "Agente",
+      "supervisor": "Supervisore",
+      "manager": "Manager",
+      "admin": "Admin"
+    }
   },
   "adminPaymentsList": {
     "title": "Pagamenti",
@@ -54376,7 +54390,28 @@
       "draftCreated": "Bozza creata. Un secondo super admin deve approvarla.",
       "approved": "Bozza approvata e attiva.",
       "rollbackDrafted": "Ripristino in bozza. Un secondo super admin deve approvarlo."
-    }
+    },
+    "publishedHeading": "Commissioni della piattaforma pubblicate",
+    "publishedNote": "Scegli un paese e una valuta per vedere i termini del registro pubblicati. Il calcolatore stima la ripartizione per il metodo di pagamento selezionato.",
+    "audience": "Prezzi per pubblico",
+    "noPublishedRates": "Nessun prezzo pubblico è elencato per questo pubblico e questa selezione.",
+    "ceilingLabel": "Spread massimo",
+    "defaultLabel": "Tariffa predefinita",
+    "minimumLabel": "Commissione minima",
+    "maximumLabel": "Commissione massima",
+    "capLabel": "Limite della tariffa",
+    "pricedCurrencyOnly": "Questo prezzo fisso è pubblicato solo in {{currency}}.",
+    "scopedJobNote": "Le commissioni dei lavori possono dipendere dal paese e dal metodo di pagamento. Usa il calcolatore per la selezione corrente.",
+    "estimateForChannel": "Stima della commissione",
+    "calculatorNote": "Scegli un servizio e un metodo di pagamento. Questa è una stima, non un pagamento né un preventivo finale.",
+    "precisionHint": "Usa fino a {{digits}} cifre decimali, senza separatori di raggruppamento. Massimo del calcolatore: {{max}}.",
+    "estimateScope": "Stima per {{country}} · {{currency}}.",
+    "estimateHeading": "Ripartizione stimata",
+    "feePayer": "Commissione pagata da",
+    "cashReceived": "Contanti ricevuti (allo spread massimo)",
+    "creditSubmitted": "Credito inviato",
+    "bandEstimateNote": "Il prelievo usa qui lo spread massimo pubblicato. La stazione indica il suo spread effettivo prima della conferma.",
+    "taxNote": "Le imposte non sono incluse in questa stima."
   },
   "businessPermissionLabels": {
     "agreements": {

@@ -820,7 +820,21 @@
     "recently": "最近",
     "remoteFriendly": "支持远程",
     "role": "角色：",
-    "submitProfile": "提交您的支持资料和可用性以供审核。"
+    "submitProfile": "提交您的支持资料和可用性以供审核。",
+    "recordLabels": {
+      "active": "有效",
+      "inactive": "未激活",
+      "paused": "已暂停",
+      "training": "培训中",
+      "pending": "待处理",
+      "hired": "已雇佣",
+      "approved": "已批准",
+      "rejected": "已拒绝",
+      "agent": "客服",
+      "supervisor": "主管",
+      "manager": "经理",
+      "admin": "管理员"
+    }
   },
   "adminPaymentsList": {
     "title": "付款",
@@ -54376,7 +54390,28 @@
       "draftCreated": "草稿已创建。需要第二位超级管理员批准。",
       "approved": "草稿已批准并生效。",
       "rollbackDrafted": "回滚已生成草稿。需要第二位超级管理员批准。"
-    }
+    },
+    "publishedHeading": "已公布的平台费用",
+    "publishedNote": "选择国家/地区和货币以查看已公布的注册表条款。计算器会估算您所选付款方式的分账。",
+    "audience": "按受众划分的定价",
+    "noPublishedRates": "此受众和所选条件暂无公开价格。",
+    "ceilingLabel": "最大价差",
+    "defaultLabel": "默认费率",
+    "minimumLabel": "最低费用",
+    "maximumLabel": "最高费用",
+    "capLabel": "费率上限",
+    "pricedCurrencyOnly": "此固定价格仅以 {{currency}} 公布。",
+    "scopedJobNote": "工作费用可能取决于国家/地区和付款方式。请使用计算器查看当前选择。",
+    "estimateForChannel": "估算费用",
+    "calculatorNote": "选择服务和付款方式。这是估算，不是付款，也不是最终报价。",
+    "precisionHint": "最多使用 {{digits}} 位小数，不使用分组分隔符。计算器最大值：{{max}}。",
+    "estimateScope": "{{country}} · {{currency}} 的估算。",
+    "estimateHeading": "估算分账",
+    "feePayer": "费用支付方",
+    "cashReceived": "收到的现金（按最大价差）",
+    "creditSubmitted": "已提交的 Credit",
+    "bandEstimateNote": "提现在此使用已公布的最大价差。站点会在确认前报出其实际价差。",
+    "taxNote": "此估算不含税费。"
   },
   "businessPermissionLabels": {
     "agreements": {

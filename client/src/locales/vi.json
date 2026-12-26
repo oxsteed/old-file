@@ -820,7 +820,21 @@
     "recently": "gần đây",
     "remoteFriendly": "Thân thiện với làm việc từ xa",
     "role": "Vai trò:",
-    "submitProfile": "Gửi hồ sơ hỗ trợ và tình trạng sẵn sàng của bạn để xem xét."
+    "submitProfile": "Gửi hồ sơ hỗ trợ và tình trạng sẵn sàng của bạn để xem xét.",
+    "recordLabels": {
+      "active": "Đang hoạt động",
+      "inactive": "Không hoạt động",
+      "paused": "Đã tạm dừng",
+      "training": "Đang đào tạo",
+      "pending": "Đang chờ",
+      "hired": "Đã tuyển",
+      "approved": "Đã duyệt",
+      "rejected": "Đã từ chối",
+      "agent": "Nhân viên",
+      "supervisor": "Giám sát viên",
+      "manager": "Quản lý",
+      "admin": "Quản trị viên"
+    }
   },
   "adminPaymentsList": {
     "title": "Thanh toán",
@@ -54376,7 +54390,28 @@
       "draftCreated": "Đã tạo bản nháp. Một quản trị viên cấp cao thứ hai phải phê duyệt.",
       "approved": "Bản nháp đã được phê duyệt và đang áp dụng.",
       "rollbackDrafted": "Đã tạo bản nháp hoàn nguyên. Một quản trị viên cấp cao thứ hai phải phê duyệt."
-    }
+    },
+    "publishedHeading": "Phí nền tảng đã công bố",
+    "publishedNote": "Chọn quốc gia và loại tiền tệ để xem các điều khoản đã công bố trong sổ đăng ký. Công cụ tính toán ước tính cách chia cho phương thức thanh toán bạn đã chọn.",
+    "audience": "Giá theo đối tượng",
+    "noPublishedRates": "Không có giá công khai nào được liệt kê cho đối tượng và lựa chọn này.",
+    "ceilingLabel": "Chênh lệch tối đa",
+    "defaultLabel": "Mức phí mặc định",
+    "minimumLabel": "Phí tối thiểu",
+    "maximumLabel": "Phí tối đa",
+    "capLabel": "Trần mức phí",
+    "pricedCurrencyOnly": "Giá cố định này chỉ được công bố bằng {{currency}}.",
+    "scopedJobNote": "Phí công việc có thể phụ thuộc vào quốc gia và phương thức thanh toán. Hãy dùng công cụ tính toán cho lựa chọn hiện tại.",
+    "estimateForChannel": "Ước tính phí",
+    "calculatorNote": "Chọn dịch vụ và phương thức thanh toán. Đây là ước tính, không phải khoản thanh toán hay báo giá cuối cùng.",
+    "precisionHint": "Dùng tối đa {{digits}} chữ số thập phân, không dùng dấu phân tách hàng nghìn. Mức tối đa của công cụ tính toán: {{max}}.",
+    "estimateScope": "Ước tính cho {{country}} · {{currency}}.",
+    "estimateHeading": "Cách chia ước tính",
+    "feePayer": "Người trả phí",
+    "cashReceived": "Tiền mặt nhận được (ở mức chênh lệch tối đa)",
+    "creditSubmitted": "Credit đã gửi",
+    "bandEstimateNote": "Rút tiền mặt tại đây áp dụng mức chênh lệch tối đa đã công bố. Trạm sẽ báo mức chênh lệch thực tế của mình trước khi xác nhận.",
+    "taxNote": "Thuế chưa bao gồm trong ước tính này."
   },
   "businessPermissionLabels": {
     "agreements": {

@@ -820,7 +820,21 @@
     "recently": "kürzlich",
     "remoteFriendly": "Remote-freundlich",
     "role": "Rolle:",
-    "submitProfile": "Reichen Sie Ihr Support-Profil und Ihre Verfügbarkeit zur Prüfung ein."
+    "submitProfile": "Reichen Sie Ihr Support-Profil und Ihre Verfügbarkeit zur Prüfung ein.",
+    "recordLabels": {
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "paused": "Pausiert",
+      "training": "In Schulung",
+      "pending": "Ausstehend",
+      "hired": "Eingestellt",
+      "approved": "Genehmigt",
+      "rejected": "Abgelehnt",
+      "agent": "Agent",
+      "supervisor": "Supervisor",
+      "manager": "Manager",
+      "admin": "Admin"
+    }
   },
   "adminPaymentsList": {
     "title": "Zahlungen",
@@ -54469,7 +54483,28 @@
       "draftCreated": "Entwurf erstellt. Ein zweiter Super-Admin muss ihn genehmigen.",
       "approved": "Entwurf genehmigt und aktiv.",
       "rollbackDrafted": "Rollback als Entwurf erstellt. Ein zweiter Super-Admin muss ihn genehmigen."
-    }
+    },
+    "publishedHeading": "Veröffentlichte Plattformgebühren",
+    "publishedNote": "Wählen Sie ein Land und eine Währung, um die veröffentlichten Registerbedingungen zu sehen. Der Rechner schätzt die Aufteilung für Ihre ausgewählte Zahlungsmethode.",
+    "audience": "Preise nach Zielgruppe",
+    "noPublishedRates": "Für diese Zielgruppe und Auswahl ist kein öffentlicher Preis aufgeführt.",
+    "ceilingLabel": "Maximale Spanne",
+    "defaultLabel": "Standardsatz",
+    "minimumLabel": "Mindestgebühr",
+    "maximumLabel": "Höchstgebühr",
+    "capLabel": "Satzobergrenze",
+    "pricedCurrencyOnly": "Dieser Pauschalpreis wird nur in {{currency}} veröffentlicht.",
+    "scopedJobNote": "Jobgebühren können je nach Land und Zahlungsmethode variieren. Verwenden Sie den Rechner für die aktuelle Auswahl.",
+    "estimateForChannel": "Gebühr schätzen",
+    "calculatorNote": "Wählen Sie einen Service und eine Zahlungsmethode. Dies ist eine Schätzung, keine Zahlung und kein endgültiges Angebot.",
+    "precisionHint": "Verwenden Sie bis zu {{digits}} Dezimalstellen, ohne Gruppentrennzeichen. Rechner-Maximum: {{max}}.",
+    "estimateScope": "Schätzung für {{country}} · {{currency}}.",
+    "estimateHeading": "Geschätzte Aufteilung",
+    "feePayer": "Gebühr bezahlt von",
+    "cashReceived": "Erhaltenes Bargeld (bei maximaler Spanne)",
+    "creditSubmitted": "Eingereichter Credit",
+    "bandEstimateNote": "Die Auszahlung verwendet hier die veröffentlichte maximale Spanne. Die Station nennt ihre tatsächliche Spanne vor der Bestätigung.",
+    "taxNote": "Steuern sind in dieser Schätzung nicht enthalten."
   },
   "businessPermissionLabels": {
     "agreements": {

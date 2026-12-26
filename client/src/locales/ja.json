@@ -820,7 +820,21 @@
     "recently": "最近",
     "remoteFriendly": "リモート可",
     "role": "役割：",
-    "submitProfile": "サポートプロフィールと対応可能時間を送信して審査を受けましょう。"
+    "submitProfile": "サポートプロフィールと対応可能時間を送信して審査を受けましょう。",
+    "recordLabels": {
+      "active": "アクティブ",
+      "inactive": "非アクティブ",
+      "paused": "一時停止中",
+      "training": "研修中",
+      "pending": "保留中",
+      "hired": "採用済み",
+      "approved": "承認済み",
+      "rejected": "却下済み",
+      "agent": "エージェント",
+      "supervisor": "スーパーバイザー",
+      "manager": "マネージャー",
+      "admin": "管理者"
+    }
   },
   "adminPaymentsList": {
     "title": "支払い",
@@ -54376,7 +54390,28 @@
       "draftCreated": "下書きを作成しました。2人目のスーパー管理者が承認する必要があります。",
       "approved": "下書きが承認され、有効になりました。",
       "rollbackDrafted": "ロールバックを下書きしました。2人目のスーパー管理者が承認する必要があります。"
-    }
+    },
+    "publishedHeading": "公開されているプラットフォーム手数料",
+    "publishedNote": "公開されているレジストリ条件を確認するには、国と通貨を選択してください。計算ツールは、選択した支払い方法での内訳を見積もります。",
+    "audience": "対象者別の料金",
+    "noPublishedRates": "この対象者と選択内容に対する公開価格は掲載されていません。",
+    "ceilingLabel": "最大スプレッド",
+    "defaultLabel": "デフォルト料率",
+    "minimumLabel": "最低手数料",
+    "maximumLabel": "最大手数料",
+    "capLabel": "料率の上限",
+    "pricedCurrencyOnly": "この定額価格は {{currency}} でのみ公開されています。",
+    "scopedJobNote": "仕事の手数料は、国と支払い方法によって異なる場合があります。現在の選択内容については計算ツールをご利用ください。",
+    "estimateForChannel": "手数料を見積もる",
+    "calculatorNote": "サービスと支払い方法を選択してください。これは見積もりであり、支払いでも最終見積もりでもありません。",
+    "precisionHint": "小数点以下 {{digits}} 桁まで、桁区切り記号なしで入力してください。計算ツールの最大値: {{max}}。",
+    "estimateScope": "{{country}} · {{currency}} の見積もり。",
+    "estimateHeading": "見積もり内訳",
+    "feePayer": "手数料の負担者",
+    "cashReceived": "受取現金（最大スプレッド時）",
+    "creditSubmitted": "送信されたCredit",
+    "bandEstimateNote": "出金では、ここに公開されている最大スプレッドが使用されます。実際のスプレッドは、確認前にステーションが提示します。",
+    "taxNote": "この見積もりには税金は含まれていません。"
   },
   "businessPermissionLabels": {
     "agreements": {

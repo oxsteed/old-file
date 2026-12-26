@@ -820,7 +820,21 @@
     "recently": "baru-baru ini",
     "remoteFriendly": "Ramah remote",
     "role": "Peran:",
-    "submitProfile": "Kirim profil dukungan dan ketersediaan Anda untuk ditinjau."
+    "submitProfile": "Kirim profil dukungan dan ketersediaan Anda untuk ditinjau.",
+    "recordLabels": {
+      "active": "Aktif",
+      "inactive": "Tidak aktif",
+      "paused": "Dijeda",
+      "training": "Dalam pelatihan",
+      "pending": "Tertunda",
+      "hired": "Dipekerjakan",
+      "approved": "Disetujui",
+      "rejected": "Ditolak",
+      "agent": "Agen",
+      "supervisor": "Supervisor",
+      "manager": "Manajer",
+      "admin": "Admin"
+    }
   },
   "adminPaymentsList": {
     "title": "Pembayaran",
@@ -54469,7 +54483,28 @@
       "draftCreated": "Draf dibuat. Super admin kedua harus menyetujuinya.",
       "approved": "Draf disetujui dan aktif.",
       "rollbackDrafted": "Rollback didraf. Super admin kedua harus menyetujuinya."
-    }
+    },
+    "publishedHeading": "Biaya platform yang diterbitkan",
+    "publishedNote": "Pilih negara dan mata uang untuk melihat ketentuan registri yang diterbitkan. Kalkulator memperkirakan pembagian untuk metode pembayaran yang Anda pilih.",
+    "audience": "Harga berdasarkan audiens",
+    "noPublishedRates": "Tidak ada harga publik yang tercantum untuk audiens dan pilihan ini.",
+    "ceilingLabel": "Spread maksimum",
+    "defaultLabel": "Tarif default",
+    "minimumLabel": "Biaya minimum",
+    "maximumLabel": "Biaya maksimum",
+    "capLabel": "Batas tarif",
+    "pricedCurrencyOnly": "Harga tetap ini hanya diterbitkan dalam {{currency}}.",
+    "scopedJobNote": "Biaya pekerjaan dapat bergantung pada negara dan metode pembayaran. Gunakan kalkulator untuk pilihan saat ini.",
+    "estimateForChannel": "Perkirakan biaya",
+    "calculatorNote": "Pilih layanan dan metode pembayaran. Ini adalah perkiraan, bukan pembayaran atau penawaran final.",
+    "precisionHint": "Gunakan hingga {{digits}} tempat desimal, tanpa pemisah ribuan. Maksimum kalkulator: {{max}}.",
+    "estimateScope": "Perkiraan untuk {{country}} · {{currency}}.",
+    "estimateHeading": "Perkiraan pembagian",
+    "feePayer": "Biaya dibayar oleh",
+    "cashReceived": "Tunai diterima (pada spread maksimum)",
+    "creditSubmitted": "Credit yang dikirim",
+    "bandEstimateNote": "Penarikan tunai menggunakan spread maksimum yang diterbitkan di sini. Stasiun menyampaikan spread sebenarnya sebelum konfirmasi.",
+    "taxNote": "Pajak tidak termasuk dalam perkiraan ini."
   },
   "businessPermissionLabels": {
     "agreements": {
