@@ -53638,7 +53638,21 @@
     "bondStatusLine": "Jaminan Anda: {{bond}}, dicadangkan {{reserved}}, tersedia {{available}}.",
     "bondReductionBlocked": "Penurunan jaminan diblokir selama klaim kerugian atas paket Anda masih terbuka atau sudah diputuskan tetapi belum dibayar.",
     "bondSlashedTitle": "Jaminan disita",
-    "bondSlashedLine": "{{amount}} disita ke pool asuransi untuk paket {{tracking}}."
+    "bondSlashedLine": "{{amount}} disita ke pool asuransi untuk paket {{tracking}}.",
+    "adminDisable": "Nonaktifkan",
+    "adminEnable": "Aktifkan",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Layanan pedagang",
+      "diaspora_enabled": "Pengiriman diaspora",
+      "last_mile_enabled": "Pengiriman last-mile",
+      "station_parcels_enabled": "Paket stasiun",
+      "enabled": "Logistik aktif"
+    },
+    "updateDriverBond": "Perbarui jaminan pengemudi",
+    "offersEmpty": "Saat ini tidak ada perjalanan paket yang tersedia.",
+    "driverNotRegistered": "Daftar sebagai pengemudi untuk melihat perjalanan yang tersedia.",
+    "quoteRequired": "Dapatkan harga terbaru sebelum mengirim. Pilih kedua stasiun dan konfirmasi deklarasi isi.",
+    "quoteEstimate": "Perkiraan total: {{total}}. Server menghitung ulang harga saat Anda mengirim paket."
   },
   "analyticsCompletion": {
     "alertHistory": "Riwayat evaluasi",
@@ -59129,5 +59143,19 @@
     "working": "Memproses…",
     "newCode": "Kode baru",
     "pairedOk": "Layar ini telah terpasang dan melaporkan ke dasbor Anda."
+  },
+  "adminRestaurants": {
+    "title": "Restoran",
+    "subtitle": "Pengelolaan admin untuk restoran: daftar, detail, penangguhan, dan verifikasi.",
+    "searchPlaceholder": "Cari restoran atau bisnis",
+    "allStatuses": "Semua status",
+    "allVerified": "Terverifikasi atau tidak",
+    "verifiedOnly": "Hanya terverifikasi",
+    "unverifiedOnly": "Hanya belum terverifikasi",
+    "loadFailed": "Gagal memuat restoran.",
+    "empty": "Tidak ada restoran yang cocok dengan filter ini.",
+    "verified": "Terverifikasi",
+    "unverified": "Belum terverifikasi",
+    "openCases": "{{count}} kasus terbuka"
   }
 }

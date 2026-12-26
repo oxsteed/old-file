@@ -53545,7 +53545,21 @@
     "bondStatusLine": "您的保证金：{{bond}}，已预留 {{reserved}}，可用 {{available}}。",
     "bondReductionBlocked": "当您包裹的损失索赔未结或已裁定但未赔付时，保证金降低被阻止。",
     "bondSlashedTitle": "保证金已被没收",
-    "bondSlashedLine": "{{amount}} 已没收至保险池，涉及包裹 {{tracking}}。"
+    "bondSlashedLine": "{{amount}} 已没收至保险池，涉及包裹 {{tracking}}。",
+    "adminDisable": "停用",
+    "adminEnable": "启用",
+    "adminSwitchLabel": {
+      "merchant_enabled": "商家服务",
+      "diaspora_enabled": "侨民寄运",
+      "last_mile_enabled": "最后一公里配送",
+      "station_parcels_enabled": "站点包裹",
+      "enabled": "物流已启用"
+    },
+    "updateDriverBond": "更新司机保证金",
+    "offersEmpty": "目前没有可用的包裹任务。",
+    "driverNotRegistered": "注册成为司机即可查看可用任务。",
+    "quoteRequired": "发送前请获取最新价格。请选择两个站点并确认物品申报。",
+    "quoteEstimate": "预估总计：{{total}}。您寄送包裹时，服务器会重新计算价格。"
   },
   "analyticsCompletion": {
     "alertHistory": "评估历史",
@@ -59104,5 +59118,19 @@
     "working": "处理中…",
     "newCode": "新代码",
     "pairedOk": "这台显示设备已配对，正在向您的仪表盘报告。"
+  },
+  "adminRestaurants": {
+    "title": "餐厅",
+    "subtitle": "餐厅的管理员管理：列表、详情、暂停和验证。",
+    "searchPlaceholder": "搜索餐厅或商家",
+    "allStatuses": "全部状态",
+    "allVerified": "已验证或未验证",
+    "verifiedOnly": "仅已验证",
+    "unverifiedOnly": "仅未验证",
+    "loadFailed": "加载餐厅失败。",
+    "empty": "没有符合这些筛选条件的餐厅。",
+    "verified": "已验证",
+    "unverified": "未验证",
+    "openCases": "{{count}} 个未结案件"
   }
 }

@@ -53544,7 +53544,21 @@
     "bondStatusLine": "آپ کا بانڈ: {{bond}}، محفوظ {{reserved}}، دستیاب {{available}}۔",
     "bondReductionBlocked": "جب تک آپ کے پارسلز پر نقصان کا دعویٰ کھلا ہے یا فیصلہ ہو چکا ہے لیکن ادائیگی باقی ہے، بانڈ میں کمی روکی گئی ہے۔",
     "bondSlashedTitle": "بانڈ ضبط ہو گیا",
-    "bondSlashedLine": "پارسل {{tracking}} کے لیے {{amount}} انشورنس پول میں ضبط کر لی گئی۔"
+    "bondSlashedLine": "پارسل {{tracking}} کے لیے {{amount}} انشورنس پول میں ضبط کر لی گئی۔",
+    "adminDisable": "غیر فعال کریں",
+    "adminEnable": "فعال کریں",
+    "adminSwitchLabel": {
+      "merchant_enabled": "مرچنٹ خدمات",
+      "diaspora_enabled": "ڈائاسپورا ترسیلات",
+      "last_mile_enabled": "آخری میل ڈیلیوری",
+      "station_parcels_enabled": "اسٹیشن پارسلز",
+      "enabled": "لاجسٹکس فعال"
+    },
+    "updateDriverBond": "ڈرائیور بانڈ اپ ڈیٹ کریں",
+    "offersEmpty": "ابھی کوئی پارسل رن دستیاب نہیں ہے۔",
+    "driverNotRegistered": "دستیاب رنز دیکھنے کے لیے ڈرائیور کے طور پر رجسٹر کریں۔",
+    "quoteRequired": "بھیجنے سے پہلے تازہ ترین قیمت حاصل کریں۔ دونوں اسٹیشن منتخب کریں اور مواد کے اعلان کی تصدیق کریں۔",
+    "quoteEstimate": "تخمینی کل: {{total}}۔ جب آپ پارسل بھیجتے ہیں تو سرور قیمت کا دوبارہ حساب لگاتا ہے۔"
   },
   "analyticsCompletion": {
     "alertHistory": "تشخیص کی تاریخ",
@@ -59103,5 +59117,19 @@
     "working": "کام جاری ہے…",
     "newCode": "نیا کوڈ",
     "pairedOk": "یہ ڈسپلے جڑا ہوا ہے اور آپ کے ڈیش بورڈ کو رپورٹ کر رہا ہے۔"
+  },
+  "adminRestaurants": {
+    "title": "ریسٹورنٹ",
+    "subtitle": "ریسٹورنٹ کے لیے ایڈمن انتظام: فہرست، تفصیل، معطلی اور تصدیق۔",
+    "searchPlaceholder": "ریسٹورنٹ یا کاروبار تلاش کریں",
+    "allStatuses": "تمام حالتیں",
+    "allVerified": "تصدیق شدہ یا نہیں",
+    "verifiedOnly": "صرف تصدیق شدہ",
+    "unverifiedOnly": "صرف غیر تصدیق شدہ",
+    "loadFailed": "ریسٹورنٹ لوڈ نہیں ہو سکے۔",
+    "empty": "کوئی ریسٹورنٹ ان فلٹرز سے میل نہیں کھاتا۔",
+    "verified": "تصدیق شدہ",
+    "unverified": "غیر تصدیق شدہ",
+    "openCases": "{{count}} کھلے کیسز"
   }
 }

@@ -53545,7 +53545,21 @@
     "bondStatusLine": "La tua cauzione: {{bond}}, riservata {{reserved}}, disponibile {{available}}.",
     "bondReductionBlocked": "La riduzione della cauzione è bloccata mentre un reclamo per perdita sui tuoi pacchi è aperto o deciso ma non pagato.",
     "bondSlashedTitle": "Cauzione incamerata",
-    "bondSlashedLine": "{{amount}} incamerati nel fondo assicurativo per il pacco {{tracking}}."
+    "bondSlashedLine": "{{amount}} incamerati nel fondo assicurativo per il pacco {{tracking}}.",
+    "adminDisable": "Disattiva",
+    "adminEnable": "Attiva",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Servizi per commercianti",
+      "diaspora_enabled": "Spedizioni diaspora",
+      "last_mile_enabled": "Consegna ultimo miglio",
+      "station_parcels_enabled": "Pacchi in stazione",
+      "enabled": "Logistica attiva"
+    },
+    "updateDriverBond": "Aggiorna cauzione corriere",
+    "offersEmpty": "Nessuna corsa pacchi disponibile al momento.",
+    "driverNotRegistered": "Registrati come corriere per vedere le corse disponibili.",
+    "quoteRequired": "Ottieni un prezzo aggiornato prima di inviare. Scegli entrambe le stazioni e conferma la dichiarazione del contenuto.",
+    "quoteEstimate": "Totale stimato: {{total}}. Il server ricalcola il prezzo quando invii il pacco."
   },
   "analyticsCompletion": {
     "alertHistory": "Cronologia delle valutazioni",
@@ -59104,5 +59118,19 @@
     "working": "Elaborazione in corso…",
     "newCode": "Nuovo codice",
     "pairedOk": "Questo display è associato e comunica con la tua dashboard."
+  },
+  "adminRestaurants": {
+    "title": "Ristoranti",
+    "subtitle": "Gestione admin dei ristoranti: elenco, dettaglio, sospensione e verifica.",
+    "searchPlaceholder": "Cerca ristoranti o attività",
+    "allStatuses": "Tutti gli stati",
+    "allVerified": "Verificati o no",
+    "verifiedOnly": "Solo verificati",
+    "unverifiedOnly": "Solo non verificati",
+    "loadFailed": "Impossibile caricare i ristoranti.",
+    "empty": "Nessun ristorante corrisponde a questi filtri.",
+    "verified": "Verificato",
+    "unverified": "Non verificato",
+    "openCases": "{{count}} casi aperti"
   }
 }

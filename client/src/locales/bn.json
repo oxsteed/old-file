@@ -53638,7 +53638,21 @@
     "bondStatusLine": "আপনার বন্ড: {{bond}}, সংরক্ষিত {{reserved}}, উপলব্ধ {{available}}।",
     "bondReductionBlocked": "আপনার পার্সেলের ওপর ক্ষতির দাবি খোলা থাকলে বা সিদ্ধান্ত হলেও অপরিশোধিত থাকলে বন্ড কমানো বন্ধ আছে।",
     "bondSlashedTitle": "বন্ড বাজেয়াপ্ত হয়েছে",
-    "bondSlashedLine": "পার্সেল {{tracking}}-এর জন্য {{amount}} বীমা তহবিলে বাজেয়াপ্ত হয়েছে।"
+    "bondSlashedLine": "পার্সেল {{tracking}}-এর জন্য {{amount}} বীমা তহবিলে বাজেয়াপ্ত হয়েছে।",
+    "adminDisable": "নিষ্ক্রিয় করুন",
+    "adminEnable": "সক্রিয় করুন",
+    "adminSwitchLabel": {
+      "merchant_enabled": "মার্চেন্ট সেবা",
+      "diaspora_enabled": "ডায়াসপোরা চালান",
+      "last_mile_enabled": "লাস্ট-মাইল ডেলিভারি",
+      "station_parcels_enabled": "স্টেশনের পার্সেল",
+      "enabled": "লজিস্টিকস সক্রিয়"
+    },
+    "updateDriverBond": "ড্রাইভারের বন্ড আপডেট করুন",
+    "offersEmpty": "এখন কোনো পার্সেল রান উপলব্ধ নেই।",
+    "driverNotRegistered": "উপলব্ধ রান দেখতে ড্রাইভার হিসেবে নিবন্ধন করুন।",
+    "quoteRequired": "পাঠানোর আগে হালনাগাদ দাম জানুন। দুটি স্টেশনই বেছে নিন এবং বিষয়বস্তুর ঘোষণা নিশ্চিত করুন।",
+    "quoteEstimate": "আনুমানিক মোট: {{total}}। পার্সেল পাঠানোর সময় সার্ভার দাম আবার হিসাব করে।"
   },
   "analyticsCompletion": {
     "alertHistory": "মূল্যায়নের ইতিহাস",
@@ -59129,5 +59143,19 @@
     "working": "কাজ চলছে…",
     "newCode": "নতুন কোড",
     "pairedOk": "এই ডিসপ্লেটি পেয়ার করা হয়েছে এবং আপনার ড্যাশবোর্ডে রিপোর্ট করছে।"
+  },
+  "adminRestaurants": {
+    "title": "রেস্টুরেন্ট",
+    "subtitle": "রেস্টুরেন্টের জন্য অ্যাডমিন ব্যবস্থাপনা: তালিকা, বিবরণ, স্থগিতকরণ ও যাচাই।",
+    "searchPlaceholder": "রেস্টুরেন্ট বা ব্যবসা খুঁজুন",
+    "allStatuses": "সব অবস্থা",
+    "allVerified": "যাচাইকৃত বা নয়",
+    "verifiedOnly": "শুধু যাচাইকৃত",
+    "unverifiedOnly": "শুধু অযাচাইকৃত",
+    "loadFailed": "রেস্টুরেন্ট লোড করা যায়নি।",
+    "empty": "এই ফিল্টারের সাথে কোনো রেস্টুরেন্ট মেলে না।",
+    "verified": "যাচাইকৃত",
+    "unverified": "অযাচাইকৃত",
+    "openCases": "{{count}}টি খোলা কেস"
   }
 }

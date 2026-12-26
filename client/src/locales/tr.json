@@ -53638,7 +53638,21 @@
     "bondStatusLine": "Teminatınız: {{bond}}, ayrılan {{reserved}}, kullanılabilir {{available}}.",
     "bondReductionBlocked": "Paketlerinizle ilgili bir kayıp talebi açıkken veya karara bağlanmış ama ödenmemişken teminat azaltma engellenir.",
     "bondSlashedTitle": "Teminat kaybedildi",
-    "bondSlashedLine": "{{tracking}} paketi için {{amount}} sigorta havuzuna kaybedildi."
+    "bondSlashedLine": "{{tracking}} paketi için {{amount}} sigorta havuzuna kaybedildi.",
+    "adminDisable": "Devre dışı bırak",
+    "adminEnable": "Etkinleştir",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Satıcı hizmetleri",
+      "diaspora_enabled": "Diaspora gönderileri",
+      "last_mile_enabled": "Son kilometre teslimatı",
+      "station_parcels_enabled": "İstasyon paketleri",
+      "enabled": "Lojistik etkin"
+    },
+    "updateDriverBond": "Sürücü teminatını güncelle",
+    "offersEmpty": "Şu anda uygun paket seferi yok.",
+    "driverNotRegistered": "Uygun seferleri görmek için sürücü olarak kaydolun.",
+    "quoteRequired": "Göndermeden önce güncel bir fiyat alın. Her iki istasyonu da seçin ve içerik beyanını onaylayın.",
+    "quoteEstimate": "Tahmini toplam: {{total}}. Sunucu, paketi gönderdiğinizde fiyatı yeniden hesaplar."
   },
   "analyticsCompletion": {
     "alertHistory": "Değerlendirme geçmişi",
@@ -59129,5 +59143,19 @@
     "working": "İşleniyor…",
     "newCode": "Yeni kod",
     "pairedOk": "Bu ekran eşleştirildi ve kontrol panelinize rapor veriyor."
+  },
+  "adminRestaurants": {
+    "title": "Restoranlar",
+    "subtitle": "Restoranlar için yönetici yönetimi: liste, ayrıntı, askıya alma ve doğrulama.",
+    "searchPlaceholder": "Restoran veya işletme ara",
+    "allStatuses": "Tüm durumlar",
+    "allVerified": "Doğrulansın ya da doğrulanmasın",
+    "verifiedOnly": "Yalnızca doğrulananlar",
+    "unverifiedOnly": "Yalnızca doğrulanmayanlar",
+    "loadFailed": "Restoranlar yüklenemedi.",
+    "empty": "Bu filtrelere uyan restoran yok.",
+    "verified": "Doğrulandı",
+    "unverified": "Doğrulanmadı",
+    "openCases": "{{count}} açık vaka"
   }
 }

@@ -53545,7 +53545,21 @@
     "bondStatusLine": "आपका बॉन्ड: {{bond}}, आरक्षित {{reserved}}, उपलब्ध {{available}}।",
     "bondReductionBlocked": "जब तक आपके पार्सलों पर कोई हानि दावा खुला है या तय हो चुका है लेकिन भुगतान नहीं हुआ है, बॉन्ड घटाना अवरुद्ध है।",
     "bondSlashedTitle": "बॉन्ड ज़ब्त किया गया",
-    "bondSlashedLine": "पार्सल {{tracking}} के लिए {{amount}} बीमा पूल में ज़ब्त किया गया।"
+    "bondSlashedLine": "पार्सल {{tracking}} के लिए {{amount}} बीमा पूल में ज़ब्त किया गया।",
+    "adminDisable": "अक्षम करें",
+    "adminEnable": "सक्षम करें",
+    "adminSwitchLabel": {
+      "merchant_enabled": "व्यापारी सेवाएँ",
+      "diaspora_enabled": "प्रवासी शिपमेंट",
+      "last_mile_enabled": "लास्ट-माइल डिलीवरी",
+      "station_parcels_enabled": "स्टेशन पार्सल",
+      "enabled": "लॉजिस्टिक्स सक्षम"
+    },
+    "updateDriverBond": "ड्राइवर बॉन्ड अपडेट करें",
+    "offersEmpty": "अभी कोई उपलब्ध पार्सल रन नहीं है।",
+    "driverNotRegistered": "उपलब्ध रन देखने के लिए ड्राइवर के रूप में पंजीकरण करें।",
+    "quoteRequired": "भेजने से पहले अद्यतन कीमत जानें। दोनों स्टेशन चुनें और सामग्री घोषणा की पुष्टि करें।",
+    "quoteEstimate": "अनुमानित कुल: {{total}}। पार्सल भेजने पर सर्वर कीमत की पुनर्गणना करता है।"
   },
   "analyticsCompletion": {
     "alertHistory": "मूल्यांकन इतिहास",
@@ -59104,5 +59118,19 @@
     "working": "प्रक्रिया जारी है…",
     "newCode": "नया कोड",
     "pairedOk": "यह डिस्प्ले पेयर हो गया है और आपके डैशबोर्ड को रिपोर्ट कर रहा है।"
+  },
+  "adminRestaurants": {
+    "title": "रेस्टोरेंट",
+    "subtitle": "रेस्टोरेंट के लिए एडमिन प्रबंधन: सूची, विवरण, निलंबन और सत्यापन।",
+    "searchPlaceholder": "रेस्टोरेंट या व्यवसाय खोजें",
+    "allStatuses": "सभी स्थितियाँ",
+    "allVerified": "सत्यापित या नहीं",
+    "verifiedOnly": "केवल सत्यापित",
+    "unverifiedOnly": "केवल असत्यापित",
+    "loadFailed": "रेस्टोरेंट लोड नहीं हो सके।",
+    "empty": "इन फ़िल्टर से कोई रेस्टोरेंट मेल नहीं खाता।",
+    "verified": "सत्यापित",
+    "unverified": "असत्यापित",
+    "openCases": "{{count}} खुले मामले"
   }
 }

@@ -53545,7 +53545,21 @@
     "bondStatusLine": "Tiền cọc của bạn: {{bond}}, đã giữ {{reserved}}, khả dụng {{available}}.",
     "bondReductionBlocked": "Không thể giảm tiền cọc khi đang có yêu cầu bồi thường tổn thất về các kiện hàng của bạn đang mở hoặc đã quyết định nhưng chưa chi trả.",
     "bondSlashedTitle": "Tiền cọc đã bị tịch thu",
-    "bondSlashedLine": "{{amount}} đã bị tịch thu vào quỹ bảo hiểm cho kiện hàng {{tracking}}."
+    "bondSlashedLine": "{{amount}} đã bị tịch thu vào quỹ bảo hiểm cho kiện hàng {{tracking}}.",
+    "adminDisable": "Vô hiệu hóa",
+    "adminEnable": "Kích hoạt",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Dịch vụ dành cho người bán",
+      "diaspora_enabled": "Gửi hàng hải ngoại",
+      "last_mile_enabled": "Giao hàng chặng cuối",
+      "station_parcels_enabled": "Kiện hàng tại trạm",
+      "enabled": "Đã kích hoạt Logistics"
+    },
+    "updateDriverBond": "Cập nhật tiền cọc của tài xế",
+    "offersEmpty": "Hiện không có chuyến giao kiện hàng nào khả dụng.",
+    "driverNotRegistered": "Đăng ký làm tài xế để xem các chuyến khả dụng.",
+    "quoteRequired": "Nhận giá cập nhật trước khi gửi. Chọn cả hai trạm và xác nhận khai báo nội dung.",
+    "quoteEstimate": "Tổng ước tính: {{total}}. Máy chủ tính lại giá khi bạn gửi kiện hàng."
   },
   "analyticsCompletion": {
     "alertHistory": "Lịch sử đánh giá",
@@ -59104,5 +59118,19 @@
     "working": "Đang xử lý…",
     "newCode": "Mã mới",
     "pairedOk": "Màn hình này đã được ghép nối và đang báo cáo về bảng điều khiển của bạn."
+  },
+  "adminRestaurants": {
+    "title": "Nhà hàng",
+    "subtitle": "Quản trị nhà hàng: danh sách, chi tiết, tạm ngưng và xác minh.",
+    "searchPlaceholder": "Tìm nhà hàng hoặc doanh nghiệp",
+    "allStatuses": "Tất cả trạng thái",
+    "allVerified": "Đã xác minh hoặc chưa",
+    "verifiedOnly": "Chỉ đã xác minh",
+    "unverifiedOnly": "Chỉ chưa xác minh",
+    "loadFailed": "Không thể tải nhà hàng.",
+    "empty": "Không có nhà hàng nào khớp với các bộ lọc này.",
+    "verified": "Đã xác minh",
+    "unverified": "Chưa xác minh",
+    "openCases": "{{count}} vụ việc đang mở"
   }
 }

@@ -53545,7 +53545,21 @@
     "bondStatusLine": "내 보증금: {{bond}}, 예약됨 {{reserved}}, 사용 가능 {{available}}.",
     "bondReductionBlocked": "본인 소포에 대한 손실 청구가 열려 있거나 결정되었지만 미지급 상태인 동안에는 보증금 인하가 차단됩니다.",
     "bondSlashedTitle": "보증금 몰수됨",
-    "bondSlashedLine": "{{amount}}가 소포 {{tracking}}에 대해 보험 풀에 몰수되었습니다."
+    "bondSlashedLine": "{{amount}}가 소포 {{tracking}}에 대해 보험 풀에 몰수되었습니다.",
+    "adminDisable": "비활성화",
+    "adminEnable": "활성화",
+    "adminSwitchLabel": {
+      "merchant_enabled": "판매자 서비스",
+      "diaspora_enabled": "디아스포라 배송",
+      "last_mile_enabled": "라스트마일 배송",
+      "station_parcels_enabled": "스테이션 소포",
+      "enabled": "물류 활성화됨"
+    },
+    "updateDriverBond": "기사 보증금 업데이트",
+    "offersEmpty": "지금 이용 가능한 소포 운행이 없습니다.",
+    "driverNotRegistered": "이용 가능한 운행을 보려면 기사로 등록하세요.",
+    "quoteRequired": "보내기 전에 최신 가격을 확인하세요. 두 스테이션을 모두 선택하고 내용물 신고를 확인하세요.",
+    "quoteEstimate": "예상 총액: {{total}}. 소포를 보낼 때 서버에서 가격을 다시 계산합니다."
   },
   "analyticsCompletion": {
     "alertHistory": "평가 내역",
@@ -59104,5 +59118,19 @@
     "working": "처리 중…",
     "newCode": "새 코드",
     "pairedOk": "이 디스플레이가 페어링되어 대시보드에 보고 중입니다."
+  },
+  "adminRestaurants": {
+    "title": "레스토랑",
+    "subtitle": "레스토랑 관리자 관리: 목록, 세부 정보, 정지 및 인증.",
+    "searchPlaceholder": "레스토랑 또는 사업체 검색",
+    "allStatuses": "모든 상태",
+    "allVerified": "인증 여부 무관",
+    "verifiedOnly": "인증된 항목만",
+    "unverifiedOnly": "인증되지 않은 항목만",
+    "loadFailed": "레스토랑을 로드하지 못했습니다.",
+    "empty": "이 필터와 일치하는 레스토랑이 없습니다.",
+    "verified": "인증됨",
+    "unverified": "인증되지 않음",
+    "openCases": "열린 케이스 {{count}}개"
   }
 }

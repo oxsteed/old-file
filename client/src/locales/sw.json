@@ -53544,7 +53544,21 @@
     "bondStatusLine": "Dhamana yako: {{bond}}, iliyotengwa {{reserved}}, inayopatikana {{available}}.",
     "bondReductionBlocked": "Kupunguza dhamana kumezuiwa wakati dai la hasara kwenye vifurushi vyako liko wazi au limeamuliwa lakini halijalipwa.",
     "bondSlashedTitle": "Dhamana imepotezwa",
-    "bondSlashedLine": "{{amount}} imepotezwa na kuingia kwenye hazina ya bima kwa kifurushi {{tracking}}."
+    "bondSlashedLine": "{{amount}} imepotezwa na kuingia kwenye hazina ya bima kwa kifurushi {{tracking}}.",
+    "adminDisable": "Zima",
+    "adminEnable": "Washa",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Huduma za wafanyabiashara",
+      "diaspora_enabled": "Usafirishaji wa diaspora",
+      "last_mile_enabled": "Uwasilishaji wa maili ya mwisho",
+      "station_parcels_enabled": "Vifurushi vya kituoni",
+      "enabled": "Lojistiki imewashwa"
+    },
+    "updateDriverBond": "Sasisha dhamana ya dereva",
+    "offersEmpty": "Hakuna safari za vifurushi zinazopatikana kwa sasa.",
+    "driverNotRegistered": "Jisajili kama dereva ili kuona safari zinazopatikana.",
+    "quoteRequired": "Pata bei ya sasa kabla ya kutuma. Chagua vituo vyote viwili na uthibitishe tamko la yaliyomo.",
+    "quoteEstimate": "Jumla inayokadiriwa: {{total}}. Seva huhesabu bei upya unapotuma kifurushi."
   },
   "analyticsCompletion": {
     "alertHistory": "Historia ya tathmini",
@@ -59103,5 +59117,19 @@
     "working": "Inafanya kazi…",
     "newCode": "Msimbo mpya",
     "pairedOk": "Skrini hii imeunganishwa na inaripoti kwenye dashibodi yako."
+  },
+  "adminRestaurants": {
+    "title": "Migahawa",
+    "subtitle": "Usimamizi wa msimamizi kwa migahawa: orodha, maelezo, kusimamisha, na kuthibitisha.",
+    "searchPlaceholder": "Tafuta migahawa au biashara",
+    "allStatuses": "Hali zote",
+    "allVerified": "Imethibitishwa au la",
+    "verifiedOnly": "Iliyothibitishwa pekee",
+    "unverifiedOnly": "Isiyothibitishwa pekee",
+    "loadFailed": "Imeshindwa kupakia migahawa.",
+    "empty": "Hakuna migahawa inayolingana na vichujio hivi.",
+    "verified": "Imethibitishwa",
+    "unverified": "Haijathibitishwa",
+    "openCases": "Kesi {{count}} zilizo wazi"
   }
 }

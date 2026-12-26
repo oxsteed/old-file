@@ -53637,7 +53637,21 @@
     "bondStatusLine": "Ihre Kaution: {{bond}}, reserviert {{reserved}}, verfügbar {{available}}.",
     "bondReductionBlocked": "Die Kautionssenkung ist blockiert, solange ein Verlustanspruch für Ihre Pakete offen oder entschieden, aber unbezahlt ist.",
     "bondSlashedTitle": "Kaution verfallen",
-    "bondSlashedLine": "{{amount}} für Paket {{tracking}} in den Versicherungspool verfallen."
+    "bondSlashedLine": "{{amount}} für Paket {{tracking}} in den Versicherungspool verfallen.",
+    "adminDisable": "Deaktivieren",
+    "adminEnable": "Aktivieren",
+    "adminSwitchLabel": {
+      "merchant_enabled": "Händlerservices",
+      "diaspora_enabled": "Diaspora-Sendungen",
+      "last_mile_enabled": "Zustellung auf der letzten Meile",
+      "station_parcels_enabled": "Stationspakete",
+      "enabled": "Logistik aktiviert"
+    },
+    "updateDriverBond": "Fahrerkaution aktualisieren",
+    "offersEmpty": "Derzeit keine verfügbaren Paketfahrten.",
+    "driverNotRegistered": "Registrieren Sie sich als Fahrer, um verfügbare Fahrten zu sehen.",
+    "quoteRequired": "Holen Sie sich einen aktuellen Preis, bevor Sie senden. Wählen Sie beide Stationen und bestätigen Sie die Inhaltsangabe.",
+    "quoteEstimate": "Geschätzter Gesamtbetrag: {{total}}. Der Server berechnet den Preis neu, wenn Sie das Paket senden."
   },
   "analyticsCompletion": {
     "alertHistory": "Auswertungsverlauf",
@@ -59128,5 +59142,19 @@
     "working": "Wird bearbeitet…",
     "newCode": "Neuer Code",
     "pairedOk": "Dieses Display ist gekoppelt und sendet Berichte an Ihr Dashboard."
+  },
+  "adminRestaurants": {
+    "title": "Restaurants",
+    "subtitle": "Admin-Verwaltung für Restaurants: Liste, Details, Sperren und Verifizieren.",
+    "searchPlaceholder": "Restaurants oder Unternehmen suchen",
+    "allStatuses": "Alle Status",
+    "allVerified": "Verifiziert oder nicht",
+    "verifiedOnly": "Nur verifizierte",
+    "unverifiedOnly": "Nur nicht verifizierte",
+    "loadFailed": "Restaurants konnten nicht geladen werden.",
+    "empty": "Keine Restaurants entsprechen diesen Filtern.",
+    "verified": "Verifiziert",
+    "unverified": "Nicht verifiziert",
+    "openCases": "{{count}} offene Fälle"
   }
 }

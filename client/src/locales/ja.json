@@ -53544,7 +53544,21 @@
     "bondStatusLine": "あなたの保証金：{{bond}}、予約済み {{reserved}}、利用可能 {{available}}。",
     "bondReductionBlocked": "あなたの荷物に対する損失請求が未処理、または決定済みでも未払いの間は、保証金の減額はブロックされます。",
     "bondSlashedTitle": "保証金を没収",
-    "bondSlashedLine": "荷物 {{tracking}} について {{amount}} が保険プールに没収されました。"
+    "bondSlashedLine": "荷物 {{tracking}} について {{amount}} が保険プールに没収されました。",
+    "adminDisable": "無効化",
+    "adminEnable": "有効化",
+    "adminSwitchLabel": {
+      "merchant_enabled": "加盟店サービス",
+      "diaspora_enabled": "ディアスポラ向け配送",
+      "last_mile_enabled": "ラストマイル配送",
+      "station_parcels_enabled": "ステーション荷物",
+      "enabled": "物流を有効化"
+    },
+    "updateDriverBond": "ドライバー保証金を更新",
+    "offersEmpty": "現在、利用できる荷物配送はありません。",
+    "driverNotRegistered": "利用できる配送を見るには、ドライバーとして登録してください。",
+    "quoteRequired": "送信前に最新の料金を取得してください。両方のステーションを選択し、内容物の申告を確認してください。",
+    "quoteEstimate": "合計の見積もり：{{total}}。荷物を送信する際に、サーバーが料金を再計算します。"
   },
   "analyticsCompletion": {
     "alertHistory": "評価履歴",
@@ -59103,5 +59117,19 @@
     "working": "処理中…",
     "newCode": "新しいコード",
     "pairedOk": "このディスプレイはペアリング済みで、ダッシュボードに報告しています。"
+  },
+  "adminRestaurants": {
+    "title": "レストラン",
+    "subtitle": "レストランの管理者向け管理：一覧、詳細、停止、確認を行います。",
+    "searchPlaceholder": "レストランまたはビジネスを検索",
+    "allStatuses": "すべてのステータス",
+    "allVerified": "確認済み・未確認を問わない",
+    "verifiedOnly": "確認済みのみ",
+    "unverifiedOnly": "未確認のみ",
+    "loadFailed": "レストランを読み込めませんでした。",
+    "empty": "これらのフィルターに一致するレストランはありません。",
+    "verified": "確認済み",
+    "unverified": "未確認",
+    "openCases": "未解決のケース{{count}}件"
   }
 }
