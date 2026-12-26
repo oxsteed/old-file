@@ -32118,7 +32118,10 @@
             "removeError": "Sözleşme kaldırılamadı.",
             "noStores": "Bu markada henüz mağaza yok."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Fiyat geçersiz kılma (küçük birimler)",
+        "priceOverrideMinorHint": "Her kaynak öğenin kayıtlı para biriminde isteğe bağlı tam sayı (örn. 1999 sent, USD cinsinden $19.99 anlamına gelir). Para birimi dönüştürme uygulanmaz.",
+        "priceOverrideInvalid": "Küçük birim cinsinden negatif olmayan bir tam sayı girin."
       },
       "storeHub": {
         "title": "Mağaza içi hub",
@@ -33047,7 +33050,10 @@
     "inventoryMovedBanner": "Araçlar ve kapsam taşındı",
     "inventoryMovedBody": "Teklif envanterini Katalog ve Hizmet Alanları'nda yönetin; Ayarlar artık araç veya kapsam listelerini düzenlemiyor.",
     "openCatalog": "Kataloğu Aç",
-    "openServiceAreas": "Hizmet Alanlarını Aç"
+    "openServiceAreas": "Hizmet Alanlarını Aç",
+    "openQuote": "Teklif oluşturucuyu aç",
+    "confirmCancelJob": "Bu iş iptal edilsin mi? Bu işlem geri alınamaz.",
+    "jobCancelled": "İş iptal edildi."
   },
   "inventoryHelpCenter": {
     "metaTitle": "Envanter Yardım Merkezi",

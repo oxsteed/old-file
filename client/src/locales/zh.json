@@ -32118,7 +32118,10 @@
             "removeError": "无法移除协议。",
             "noStores": "此品牌暂无门店。"
           }
-        }
+        },
+        "priceOverrideMinorUnits": "价格覆盖（最小单位）",
+        "priceOverrideMinorHint": "可选整数，按每个源项目所记录的币种计价（例如，1999 美分即 $19.99 美元）。不进行货币换算。",
+        "priceOverrideInvalid": "请输入最小单位的非负整数。"
       },
       "storeHub": {
         "title": "店内中枢",
@@ -33047,7 +33050,10 @@
     "inventoryMovedBanner": "工具和覆盖范围已移动",
     "inventoryMovedBody": "管理目录和服务区域中的产品/服务库存 - 设置不再编辑工具或覆盖范围列表。",
     "openCatalog": "打开目录",
-    "openServiceAreas": "开放服务区"
+    "openServiceAreas": "开放服务区",
+    "openQuote": "打开报价构建器",
+    "confirmCancelJob": "取消此工作？此操作无法撤销。",
+    "jobCancelled": "工作已取消。"
   },
   "inventoryHelpCenter": {
     "metaTitle": "库存帮助中心",

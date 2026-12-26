@@ -32117,7 +32117,10 @@
             "removeError": "契約を削除できませんでした。",
             "noStores": "このブランドにはまだ店舗がありません。"
           }
-        }
+        },
+        "priceOverrideMinorUnits": "価格の上書き（最小単位）",
+        "priceOverrideMinorHint": "各公開元項目の記録通貨での任意の整数（例：1999セントはUSDで$19.99を意味します）。通貨換算は適用されません。",
+        "priceOverrideInvalid": "最小単位で0以上の整数を入力してください。"
       },
       "storeHub": {
         "title": "店内ハブ",
@@ -33046,7 +33049,10 @@
     "inventoryMovedBanner": "工具とカバレッジは移動しました",
     "inventoryMovedBody": "オファーの在庫はカタログとサービスエリアで管理してください。設定では工具やカバレッジ一覧を編集できなくなりました。",
     "openCatalog": "カタログを開く",
-    "openServiceAreas": "サービスエリアを開く"
+    "openServiceAreas": "サービスエリアを開く",
+    "openQuote": "見積もりビルダーを開く",
+    "confirmCancelJob": "この仕事をキャンセルしますか？この操作は元に戻せません。",
+    "jobCancelled": "仕事をキャンセルしました。"
   },
   "inventoryHelpCenter": {
     "metaTitle": "在庫ヘルプセンター",

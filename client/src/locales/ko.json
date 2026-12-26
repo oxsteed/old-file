@@ -31994,7 +31994,10 @@
           "targetCount": "대상",
           "targetRestaurants": "대상 레스토랑",
           "title": "단계적 메뉴 롤아웃"
-        }
+        },
+        "priceOverrideMinorUnits": "가격 재정의 (최소 단위)",
+        "priceOverrideMinorHint": "각 원본 항목의 기록된 통화로 입력하는 선택적 정수입니다 (예: 1999센트는 USD로 $19.99를 의미합니다). 통화 변환은 적용되지 않습니다.",
+        "priceOverrideInvalid": "최소 단위의 음수가 아닌 정수를 입력하세요."
       },
       "hq": {
         "auditScore": "감사 점수",
@@ -33047,7 +33050,10 @@
     "inventoryMovedBanner": "도구 및 적용 범위가 이동되었습니다.",
     "inventoryMovedBody": "카탈로그 및 서비스 영역에서 제품 재고 관리 - 설정에서 더 이상 도구 또는 적용 범위 목록을 편집하지 않습니다.",
     "openCatalog": "카탈로그 열기",
-    "openServiceAreas": "개방형 서비스 지역"
+    "openServiceAreas": "개방형 서비스 지역",
+    "openQuote": "견적 빌더 열기",
+    "confirmCancelJob": "이 작업을 취소하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "jobCancelled": "작업이 취소되었습니다."
   },
   "inventoryHelpCenter": {
     "metaTitle": "재고 도움말 센터",

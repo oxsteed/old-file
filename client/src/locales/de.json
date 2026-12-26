@@ -32117,7 +32117,10 @@
             "removeError": "Die Vereinbarung konnte nicht entfernt werden.",
             "noStores": "Noch keine Standorte in dieser Marke."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Preisüberschreibung (kleinste Einheiten)",
+        "priceOverrideMinorHint": "Optionale ganze Zahl in der erfassten Währung des jeweiligen Quellartikels (z. B. 1999 Cent bedeutet $19.99 in USD). Es findet keine Währungsumrechnung statt.",
+        "priceOverrideInvalid": "Geben Sie eine nichtnegative ganze Zahl in kleinsten Einheiten ein."
       },
       "storeHub": {
         "title": "Standort-Hub",
@@ -33046,7 +33049,10 @@
     "inventoryMovedBanner": "Werkzeuge und Abdeckung verschoben",
     "inventoryMovedBody": "Verwalten Sie Angebotsinventar in Katalog und Servicegebieten. Die Einstellungen bearbeiten keine Werkzeug- oder Abdeckungslisten mehr.",
     "openCatalog": "Katalog öffnen",
-    "openServiceAreas": "Servicegebiete öffnen"
+    "openServiceAreas": "Servicegebiete öffnen",
+    "openQuote": "Angebotsersteller öffnen",
+    "confirmCancelJob": "Diesen Auftrag abbrechen? Diese Aktion kann nicht rückgängig gemacht werden.",
+    "jobCancelled": "Auftrag abgebrochen."
   },
   "inventoryHelpCenter": {
     "metaTitle": "Inventar-Hilfecenter",

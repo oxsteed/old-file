@@ -31979,7 +31979,10 @@
             "removeError": "Haikuweza kuondoa mkataba.",
             "noStores": "Hakuna maduka katika chapa hii bado."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Bei mbadala (vitengo vidogo)",
+        "priceOverrideMinorHint": "Nambari kamili ya hiari katika sarafu iliyorekodiwa ya kila bidhaa chanzo (k.m. senti 1999 inamaanisha $19.99 kwa USD). Hakuna ubadilishaji wa sarafu unaofanywa.",
+        "priceOverrideInvalid": "Ingiza nambari kamili isiyo hasi ya vitengo vidogo."
       },
       "storeHub": {
         "title": "Kitovu cha dukani",
@@ -32908,7 +32911,10 @@
     "inventoryMovedBanner": "Zana na chanjo zimehamishwa",
     "inventoryMovedBody": "Dhibiti orodha ya ofa katika Katalogi na Maeneo ya Huduma - Mipangilio haihariri tena zana au orodha za huduma.",
     "openCatalog": "Fungua Katalogi",
-    "openServiceAreas": "Fungua Maeneo ya Huduma"
+    "openServiceAreas": "Fungua Maeneo ya Huduma",
+    "openQuote": "Fungua kijenzi cha nukuu",
+    "confirmCancelJob": "Ghairi kazi hii? Kitendo hiki hakiwezi kutenduliwa.",
+    "jobCancelled": "Kazi imeghairiwa."
   },
   "inventoryHelpCenter": {
     "metaTitle": "Kituo cha Usaidizi cha Orodha",

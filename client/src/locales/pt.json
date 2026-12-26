@@ -32118,7 +32118,10 @@
             "removeError": "Não foi possível remover o contrato.",
             "noStores": "Ainda não há lojas nesta marca."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Substituição de preço (unidades menores)",
+        "priceOverrideMinorHint": "Número inteiro opcional na moeda registrada de cada item de origem (por exemplo, 1999 centavos significa $19.99 em USD). Nenhuma conversão de moeda é aplicada.",
+        "priceOverrideInvalid": "Insira um número inteiro não negativo de unidades menores."
       },
       "storeHub": {
         "title": "Hub da loja",
@@ -33047,7 +33050,10 @@
     "inventoryMovedBanner": "Ferramentas e cobertura movidas",
     "inventoryMovedBody": "Gerenciar inventário de ofertas em áreas de catálogo e serviço, As configurações não edita mais ferramentas ou listas de cobertura.",
     "openCatalog": "Catálogo Aberto",
-    "openServiceAreas": "Áreas de serviço abertas"
+    "openServiceAreas": "Áreas de serviço abertas",
+    "openQuote": "Abrir criador de orçamento",
+    "confirmCancelJob": "Cancelar este trabalho? Esta ação não pode ser desfeita.",
+    "jobCancelled": "Trabalho cancelado."
   },
   "inventoryHelpCenter": {
     "metaTitle": "Central de ajuda de estoque",

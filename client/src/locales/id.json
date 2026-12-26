@@ -32118,7 +32118,10 @@
             "removeError": "Tidak dapat menghapus perjanjian.",
             "noStores": "Belum ada toko dalam merek ini."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Penggantian harga (unit minor)",
+        "priceOverrideMinorHint": "Bilangan bulat opsional dalam mata uang tercatat setiap item sumber (mis. 1999 sen berarti $19.99 dalam USD). Tidak ada konversi mata uang yang diterapkan.",
+        "priceOverrideInvalid": "Masukkan bilangan bulat nonnegatif dalam unit minor."
       },
       "storeHub": {
         "title": "Hub di toko",
@@ -33047,7 +33050,10 @@
     "inventoryMovedBanner": "Alat dan cakupan dipindahkan",
     "inventoryMovedBody": "Kelola inventaris penawaran di Katalog dan Area Layanan, Pengaturan tidak lagi mengedit daftar alat atau cakupan.",
     "openCatalog": "Buka Katalog",
-    "openServiceAreas": "Buka Area Layanan"
+    "openServiceAreas": "Buka Area Layanan",
+    "openQuote": "Buka pembuat penawaran",
+    "confirmCancelJob": "Batalkan pekerjaan ini? Tindakan ini tidak dapat dibatalkan.",
+    "jobCancelled": "Pekerjaan dibatalkan."
   },
   "inventoryHelpCenter": {
     "metaTitle": "Pusat Bantuan Inventaris",

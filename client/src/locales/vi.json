@@ -32118,7 +32118,10 @@
             "removeError": "Không thể gỡ hợp đồng.",
             "noStores": "Thương hiệu này chưa có cửa hàng nào."
           }
-        }
+        },
+        "priceOverrideMinorUnits": "Ghi đè giá (đơn vị nhỏ nhất)",
+        "priceOverrideMinorHint": "Số nguyên tùy chọn theo loại tiền tệ đã ghi của từng mặt hàng gốc (ví dụ: 1999 cents nghĩa là $19.99 USD). Không áp dụng quy đổi tiền tệ.",
+        "priceOverrideInvalid": "Nhập một số nguyên không âm theo đơn vị nhỏ nhất."
       },
       "storeHub": {
         "title": "Trung tâm tại cửa hàng",
@@ -33047,7 +33050,10 @@
     "inventoryMovedBanner": "Công cụ và phạm vi phủ sóng đã chuyển",
     "inventoryMovedBody": "Quản lý kho ưu đãi trong Danh mục và Khu vực phục vụ. Cài đặt không còn chỉnh sửa danh sách công cụ hoặc phạm vi phủ sóng.",
     "openCatalog": "Mở Danh mục",
-    "openServiceAreas": "Mở Khu vực phục vụ"
+    "openServiceAreas": "Mở Khu vực phục vụ",
+    "openQuote": "Mở trình tạo báo giá",
+    "confirmCancelJob": "Hủy công việc này? Hành động này không thể hoàn tác.",
+    "jobCancelled": "Đã hủy công việc."
   },
   "inventoryHelpCenter": {
     "metaTitle": "Trung tâm trợ giúp tồn kho",
