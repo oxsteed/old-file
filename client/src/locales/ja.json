@@ -27954,7 +27954,8 @@
       "reviewsLoadError": "レビューを読み込めませんでした。",
       "reviewsShowing": "{{total}}件中{{shown}}件のレビューを表示",
       "loadMoreReviews": "レビューをもっと見る",
-      "reviewResponse": "レストランからの返信：{{response}}"
+      "reviewResponse": "レストランからの返信：{{response}}",
+      "customizeItem": "カスタマイズ"
     },
     "order": {
       "specialInstructions": "ご要望など (任意)",
@@ -28634,7 +28635,10 @@
       "none": "まだありません",
       "payHint": "レジでお支払いください",
       "enableSound": "完了音をオンにします",
-      "soundOn": "完了音がオンです"
+      "soundOn": "完了音がオンです",
+      "preparingHint": "これらの注文を準備しています。",
+      "readyHint": "これらの注文はカウンターでお受け取りいただけます。",
+      "title": "注文状況"
     },
     "kiosk": {
       "touchToStart": "タッチしてご注文を始めてください",
@@ -28646,7 +28650,8 @@
       "tapForNext": "次のお客様のため、どこでもタップしてください",
       "nameForOrder": "ご注文のお名前（任意）",
       "addMore": "商品をさらに追加します",
-      "offlineSaved": "オフラインです。ご注文は保存され、接続が回復したら送信されます。"
+      "offlineSaved": "オフラインです。ご注文は保存され、接続が回復したら送信されます。",
+      "orderHere": "こちらでご注文ください"
     },
     "pos": {
       "title": "POSレジ",
@@ -30062,7 +30067,8 @@
           "high": "高優先度",
           "overdue": "期限超過"
         }
-      }
+      },
+      "todayAt": "本日の{{name}}"
     },
     "timeClock": {
       "title": "タイムクロック",
@@ -30251,7 +30257,8 @@
           "confirmed": "確認済み",
           "rejected": "却下済み"
         },
-        "declareInvalid": "金額と日付を入力して再試行してください。"
+        "declareInvalid": "金額と日付を入力して再試行してください。",
+        "declareReviewHint": "申告はマネージャーが確認した後にのみ給与に計上されます。"
       },
       "myPay": {
         "hours": "勤務時間",
@@ -30422,6 +30429,19 @@
         },
         "safetySubmit": "安全レポートを送信",
         "safetySent": "送信しました。マネージャーに通知されました。"
+      },
+      "scheduleRedesign": {
+        "allPublished": "公開されたすべてのシフト",
+        "disputesLoadError": "異議を読み込めませんでした。新しい異議を開く前に再試行してください。",
+        "nextWeek": "来週",
+        "noPublishedShift": "公開されたシフトはありません",
+        "noSwapTargets": "交代できる対象の同僚がいません。",
+        "previousWeek": "先週",
+        "thisWeek": "今週",
+        "today": "今日",
+        "upcoming": "次のシフト",
+        "week": "週",
+        "weekView": "週表示"
       }
     },
     "offlineCard": {
@@ -30468,6 +30488,28 @@
       "noRecipe": "レシピなし",
       "currencyMismatch": "通貨が混在",
       "itemFoodCost": "コスト {{cost}} · マージン {{margin}}%"
+    },
+    "catalog": {
+      "brandScopeBody": "レストラン全体のメニューを編集しています。1つの店舗だけ価格や提供状況を変更するには、その店舗のメニュー上書きを使用してください。",
+      "brandScopeTitle": "レストランカタログ（共有）",
+      "categories": "カテゴリ",
+      "draft": "下書き",
+      "emptyPromotions": "プロモーションはまだありません。",
+      "emptyStore": "この店舗で利用できるメニュー項目はまだありません。",
+      "emptyTaxRules": "税金ルールがまだ設定されていません。",
+      "published": "公開済み",
+      "title": "メニュー管理"
+    },
+    "posDevice": {
+      "activeTicket": "処理中のチケット",
+      "connected": "ネットワーク利用可能",
+      "customTable": "カスタムテーブルラベル",
+      "degraded": "要対応",
+      "lessQty": "{{name}}の数量を減らす",
+      "moreQty": "{{name}}の数量を増やす",
+      "offline": "オフライン",
+      "shiftSince": "{{time}}から",
+      "updated": "{{time}}にメニューを更新しました"
     }
   },
   "network": {
@@ -57973,5 +58015,42 @@
     "searchTitle": "商品タイトルを検索",
     "listingCount": "{{count}}件の承認済みリスティング",
     "shipmentCount": "{{count}}件の出荷"
+  },
+  "creditRecords": {
+    "currencyUnavailable": "通貨が記録されていません",
+    "expenseBreakdown": "報告された経費の内訳",
+    "instantAmountNote": "最終金額は、出金処理時に利用可能な即時残高から決定されます。",
+    "instantPayoutTitle": "即時出金",
+    "invoiceNotFound": "この請求書はお客様のアカウントでは利用できません。",
+    "loadedInvoiceTotals": "このページの合計",
+    "minimumPayout": "最低額 {{amount}}",
+    "noCurrencyBalances": "記録された通貨残高がありません。",
+    "openBooking": "予約を開く",
+    "overdueOnPage": "このページに期限切れの請求書が{{count}}件あります",
+    "pageAmountsNote": "金額は、読み込まれた請求書についてのみ、記録された通貨ごとにグループ化されています。",
+    "payoutAccessPending": "出金先の変更には、有効なヘルパーアクセスとオンボーディングの完了が必要です。",
+    "payoutMethodStatus": {
+      "active": "有効",
+      "canceled": "キャンセル済み",
+      "cancelled": "キャンセル済み",
+      "created": "作成済み",
+      "failed": "失敗",
+      "in_transit": "送金中",
+      "inactive": "無効",
+      "no_available_balance": "利用可能な残高がありません",
+      "paid": "支払い済み",
+      "pending": "保留中",
+      "requested": "リクエスト済み",
+      "verified": "確認済み"
+    },
+    "payoutPrimaryCurrency": "主要残高 · {{currency}}",
+    "payoutResult": "出金結果",
+    "recentPayoutRequests": "最近の出金リクエスト",
+    "reportNotice": "報告に関するお知らせ",
+    "reportedFormFlag": "レポートの1099要否フラグ",
+    "showingRecords": "{{total}}件中{{shown}}件を表示",
+    "statusUnavailable": "ステータスを取得できません",
+    "taxCurrencyUnknown": "このレポートには記録された通貨や換算基準がありません。以下の値は報告された数値のみで、通貨換算された金額ではありません。",
+    "unknownInvoiceCurrency": "{{count}}件の請求書には通貨が記録されておらず、これらの合計には含まれていません。"
   }
 }

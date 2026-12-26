@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "无法加载评价。",
       "reviewsShowing": "显示 {{shown}} 条，共 {{total}} 条评价",
       "loadMoreReviews": "加载更多评价",
-      "reviewResponse": "餐厅回复：{{response}}"
+      "reviewResponse": "餐厅回复：{{response}}",
+      "customizeItem": "自定义"
     },
     "order": {
       "specialInstructions": "特殊说明（选填）",
@@ -28635,7 +28636,10 @@
       "none": "暂无",
       "payHint": "在柜台付款",
       "enableSound": "开启备好提示音",
-      "soundOn": "备好提示音已开启"
+      "soundOn": "备好提示音已开启",
+      "preparingHint": "我们正在准备这些订单。",
+      "readyHint": "这些订单已在柜台备好。",
+      "title": "订单状态"
     },
     "kiosk": {
       "touchToStart": "触摸以开始下单",
@@ -28647,7 +28651,8 @@
       "tapForNext": "点击任意处迎接下一位顾客",
       "nameForOrder": "订单姓名（选填）",
       "addMore": "再加点",
-      "offlineSaved": "您已离线。订单已保存，网络恢复后将发送。"
+      "offlineSaved": "您已离线。订单已保存，网络恢复后将发送。",
+      "orderHere": "在此点餐"
     },
     "pos": {
       "title": "收银台",
@@ -30063,7 +30068,8 @@
           "high": "高优先级",
           "overdue": "已逾期"
         }
-      }
+      },
+      "todayAt": "今天在 {{name}}"
     },
     "timeClock": {
       "title": "考勤钟",
@@ -30252,7 +30258,8 @@
           "confirmed": "已确认",
           "rejected": "已拒绝"
         },
-        "declareInvalid": "请输入金额和日期，然后重试。"
+        "declareInvalid": "请输入金额和日期，然后重试。",
+        "declareReviewHint": "申报只有在经理确认后才计入工资。"
       },
       "myPay": {
         "hours": "工作小时数",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "发送安全报告",
         "safetySent": "已发送。您的经理已收到通知。"
+      },
+      "scheduleRedesign": {
+        "allPublished": "所有已发布的班次",
+        "disputesLoadError": "无法加载您的争议。请重试后再提出新争议。",
+        "nextWeek": "下周",
+        "noPublishedShift": "无已发布的班次",
+        "noSwapTargets": "没有符合条件的同事可换班。",
+        "previousWeek": "上周",
+        "thisWeek": "本周",
+        "today": "今天",
+        "upcoming": "即将到来的班次",
+        "week": "周",
+        "weekView": "周视图"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "无配方",
       "currencyMismatch": "币种混合",
       "itemFoodCost": "成本 {{cost}} · 利润率 {{margin}}%"
+    },
+    "catalog": {
+      "brandScopeBody": "您正在编辑全餐厅范围的菜单。如需更改某个门店的价格或供应状态，请使用该门店的菜单覆盖设置。",
+      "brandScopeTitle": "餐厅目录（共享）",
+      "categories": "分类",
+      "draft": "草稿",
+      "emptyPromotions": "暂无促销活动。",
+      "emptyStore": "该门店暂无可用菜品。",
+      "emptyTaxRules": "尚未配置税务规则。",
+      "published": "已发布",
+      "title": "菜单管理"
+    },
+    "posDevice": {
+      "activeTicket": "进行中的订单",
+      "connected": "网络可用",
+      "customTable": "自定义桌台标签",
+      "degraded": "需要关注",
+      "lessQty": "减少 {{name}} 的数量",
+      "moreQty": "增加 {{name}} 的数量",
+      "offline": "离线",
+      "shiftSince": "自 {{time}} 起",
+      "updated": "菜单更新于 {{time}}"
     }
   },
   "network": {
@@ -57974,5 +58016,42 @@
     },
     "volume": "体积 (m³)",
     "weekday": "星期"
+  },
+  "creditRecords": {
+    "currencyUnavailable": "未记录货币",
+    "expenseBreakdown": "已报告的费用明细",
+    "instantAmountNote": "最终金额将在处理付款时根据可用的即时余额确定。",
+    "instantPayoutTitle": "即时付款",
+    "invoiceNotFound": "此发票对您的账户不可用。",
+    "loadedInvoiceTotals": "本页总计",
+    "minimumPayout": "最低 {{amount}}",
+    "noCurrencyBalances": "无已记录的货币余额。",
+    "openBooking": "打开预订",
+    "overdueOnPage": "本页有 {{count}} 张逾期发票",
+    "pageAmountsNote": "金额仅按已加载发票的记录货币分组。",
+    "payoutAccessPending": "更改付款目的地需要有效的帮手访问权限并完成入职流程。",
+    "payoutMethodStatus": {
+      "active": "已启用",
+      "canceled": "已取消",
+      "cancelled": "已取消",
+      "created": "已创建",
+      "failed": "失败",
+      "in_transit": "转账中",
+      "inactive": "未启用",
+      "no_available_balance": "无可用余额",
+      "paid": "已付款",
+      "pending": "待处理",
+      "requested": "已申请",
+      "verified": "已验证"
+    },
+    "payoutPrimaryCurrency": "主要余额 · {{currency}}",
+    "payoutResult": "付款结果",
+    "recentPayoutRequests": "近期付款申请",
+    "reportNotice": "报告通知",
+    "reportedFormFlag": "报告的 1099 要求标记",
+    "showingRecords": "显示 {{shown}} / {{total}}",
+    "statusUnavailable": "状态不可用",
+    "taxCurrencyUnknown": "该报告没有记录货币或换算依据。以下数值仅为报告数据，并非按货币标准化后的金额。",
+    "unknownInvoiceCurrency": "{{count}} 张发票未记录货币，未计入这些总计。"
   }
 }

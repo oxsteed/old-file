@@ -27954,7 +27954,8 @@
       "reviewsLoadError": "جائزے لوڈ نہیں ہو سکے۔",
       "reviewsShowing": "{{total}} میں سے {{shown}} جائزے دکھائے جا رہے ہیں",
       "loadMoreReviews": "مزید جائزے لوڈ کریں",
-      "reviewResponse": "ریسٹورنٹ کا جواب: {{response}}"
+      "reviewResponse": "ریسٹورنٹ کا جواب: {{response}}",
+      "customizeItem": "حسب ضرورت بنائیں"
     },
     "order": {
       "specialInstructions": "خصوصی ہدایات (اختیاری)",
@@ -28634,7 +28635,10 @@
       "none": "ابھی کوئی نہیں",
       "payHint": "کاؤنٹر پر ادائیگی کریں",
       "enableSound": "تیار کی آواز چالو کریں",
-      "soundOn": "تیار کی آواز چالو"
+      "soundOn": "تیار کی آواز چالو",
+      "preparingHint": "ہم یہ آرڈرز تیار کر رہے ہیں۔",
+      "readyHint": "یہ آرڈرز کاؤنٹر پر تیار ہیں۔",
+      "title": "آرڈر کی صورتحال"
     },
     "kiosk": {
       "touchToStart": "آرڈر شروع کرنے کے لیے چھوئیں",
@@ -28646,7 +28650,8 @@
       "tapForNext": "اگلے گاہک کے لیے کہیں بھی تھپتھپائیں",
       "nameForOrder": "آرڈر کے لیے نام (اختیاری)",
       "addMore": "مزید آئٹمز شامل کریں",
-      "offlineSaved": "آپ آف لائن ہیں۔ آرڈر محفوظ ہو گیا اور کنکشن واپس آنے پر بھیجا جائے گا۔"
+      "offlineSaved": "آپ آف لائن ہیں۔ آرڈر محفوظ ہو گیا اور کنکشن واپس آنے پر بھیجا جائے گا۔",
+      "orderHere": "یہاں آرڈر کریں"
     },
     "pos": {
       "title": "پوائنٹ آف سیل",
@@ -30062,7 +30067,8 @@
           "high": "اعلیٰ ترجیح",
           "overdue": "میعاد گزرا"
         }
-      }
+      },
+      "todayAt": "آج {{name}} میں"
     },
     "timeClock": {
       "title": "ٹائم کلاک",
@@ -30251,7 +30257,8 @@
           "confirmed": "تصدیق شدہ",
           "rejected": "مسترد شدہ"
         },
-        "declareInvalid": "رقم اور تاریخ درج کریں، پھر دوبارہ کوشش کریں۔"
+        "declareInvalid": "رقم اور تاریخ درج کریں، پھر دوبارہ کوشش کریں۔",
+        "declareReviewHint": "اعلان تنخواہ میں تبھی شمار ہوتا ہے جب مینیجر اس کی تصدیق کر دے۔"
       },
       "myPay": {
         "hours": "کام کے گھنٹے",
@@ -30422,6 +30429,19 @@
         },
         "safetySubmit": "حفاظتی رپورٹ بھیجیں",
         "safetySent": "بھیج دی گئی۔ آپ کے مینیجر کو اطلاع دے دی گئی ہے۔"
+      },
+      "scheduleRedesign": {
+        "allPublished": "تمام شائع شدہ شفٹس",
+        "disputesLoadError": "آپ کے تنازعات لوڈ نہیں ہو سکے۔ نیا تنازعہ کھولنے سے پہلے دوبارہ کوشش کریں۔",
+        "nextWeek": "اگلا ہفتہ",
+        "noPublishedShift": "کوئی شائع شدہ شفٹ نہیں",
+        "noSwapTargets": "تبادلے کے لیے کوئی اہل ساتھی دستیاب نہیں۔",
+        "previousWeek": "پچھلا ہفتہ",
+        "thisWeek": "اس ہفتے",
+        "today": "آج",
+        "upcoming": "آنے والی شفٹ",
+        "week": "ہفتہ",
+        "weekView": "ہفتے کا منظر"
       }
     },
     "offlineCard": {
@@ -30468,6 +30488,28 @@
       "noRecipe": "کوئی ریسپی نہیں",
       "currencyMismatch": "مخلوط کرنسیاں",
       "itemFoodCost": "لاگت {{cost}} · مارجن {{margin}}%"
+    },
+    "catalog": {
+      "brandScopeBody": "آپ پورے ریستوراں کے مینیو میں ترمیم کر رہے ہیں۔ کسی ایک مقام کے لیے قیمت یا دستیابی تبدیل کرنے کے لیے اس کے اسٹور مینیو اووررائیڈ کا استعمال کریں۔",
+      "brandScopeTitle": "ریستوراں کیٹلاگ (مشترکہ)",
+      "categories": "زمرے",
+      "draft": "مسودہ",
+      "emptyPromotions": "ابھی کوئی پروموشن نہیں۔",
+      "emptyStore": "اس اسٹور کے لیے ابھی کوئی مینیو آئٹم دستیاب نہیں۔",
+      "emptyTaxRules": "کوئی ٹیکس اصول ترتیب نہیں دیے گئے۔",
+      "published": "شائع شدہ",
+      "title": "مینیو مینیجر"
+    },
+    "posDevice": {
+      "activeTicket": "فعال ٹکٹ",
+      "connected": "نیٹ ورک دستیاب ہے",
+      "customTable": "حسب ضرورت میز کا لیبل",
+      "degraded": "توجہ درکار ہے",
+      "lessQty": "{{name}} کی مقدار کم کریں",
+      "moreQty": "{{name}} کی مقدار بڑھائیں",
+      "offline": "آف لائن",
+      "shiftSince": "{{time}} سے",
+      "updated": "مینیو اپ ڈیٹ ہوا {{time}}"
     }
   },
   "network": {
@@ -57973,5 +58015,42 @@
     "searchTitle": "پروڈکٹ کے عنوانات تلاش کریں",
     "listingCount": "{{count}} منظور شدہ لسٹنگز",
     "shipmentCount": "{{count}} شپمنٹس"
+  },
+  "creditRecords": {
+    "currencyUnavailable": "کرنسی ریکارڈ نہیں",
+    "expenseBreakdown": "رپورٹ شدہ اخراجات کی تفصیل",
+    "instantAmountNote": "حتمی رقم ادائیگی کی کارروائی کے وقت دستیاب فوری بیلنس سے طے کی جاتی ہے۔",
+    "instantPayoutTitle": "فوری ادائیگی",
+    "invoiceNotFound": "یہ انوائس آپ کے اکاؤنٹ کے لیے دستیاب نہیں ہے۔",
+    "loadedInvoiceTotals": "اس صفحے کے مجموعے",
+    "minimumPayout": "کم از کم {{amount}}",
+    "noCurrencyBalances": "کوئی ریکارڈ شدہ کرنسی بیلنس دستیاب نہیں۔",
+    "openBooking": "بکنگ کھولیں",
+    "overdueOnPage": "اس صفحے پر {{count}} واجب الادا انوائسز",
+    "pageAmountsNote": "رقوم صرف لوڈ شدہ انوائسز کے لیے ریکارڈ شدہ کرنسی کے مطابق گروپ کی گئی ہیں۔",
+    "payoutAccessPending": "ادائیگی کی منزل میں تبدیلی کے لیے فعال ہیلپر رسائی اور مکمل آن بورڈنگ درکار ہے۔",
+    "payoutMethodStatus": {
+      "active": "فعال",
+      "canceled": "منسوخ",
+      "cancelled": "منسوخ",
+      "created": "بنائی گئی",
+      "failed": "ناکام",
+      "in_transit": "راستے میں",
+      "inactive": "غیر فعال",
+      "no_available_balance": "کوئی دستیاب بیلنس نہیں",
+      "paid": "ادا شدہ",
+      "pending": "زیر التواء",
+      "requested": "درخواست کی گئی",
+      "verified": "تصدیق شدہ"
+    },
+    "payoutPrimaryCurrency": "نمایاں بیلنس · {{currency}}",
+    "payoutResult": "ادائیگی کا نتیجہ",
+    "recentPayoutRequests": "حالیہ ادائیگی کی درخواستیں",
+    "reportNotice": "رپورٹنگ نوٹس",
+    "reportedFormFlag": "رپورٹ کا 1099 تقاضا فلیگ",
+    "showingRecords": "{{total}} میں سے {{shown}} دکھائے جا رہے ہیں",
+    "statusUnavailable": "صورتحال دستیاب نہیں",
+    "taxCurrencyUnknown": "رپورٹ میں کوئی ریکارڈ شدہ کرنسی یا تبدیلی کی بنیاد نہیں ہے۔ نیچے دی گئی قدریں صرف رپورٹ شدہ اعداد ہیں، کرنسی کے مطابق معمول کی گئی رقوم نہیں۔",
+    "unknownInvoiceCurrency": "{{count}} انوائسز کی کوئی ریکارڈ شدہ کرنسی نہیں ہے اور وہ ان مجموعوں سے خارج ہیں۔"
   }
 }

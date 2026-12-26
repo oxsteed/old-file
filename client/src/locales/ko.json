@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "리뷰를 로드하지 못했습니다.",
       "reviewsShowing": "리뷰 {{total}}개 중 {{shown}}개 표시 중",
       "loadMoreReviews": "리뷰 더 보기",
-      "reviewResponse": "음식점 답변: {{response}}"
+      "reviewResponse": "음식점 답변: {{response}}",
+      "customizeItem": "맞춤 설정"
     },
     "order": {
       "specialInstructions": "특별 요청 사항 (선택 사항)",
@@ -28635,7 +28636,10 @@
       "none": "아직 없음",
       "payHint": "카운터에서 결제",
       "enableSound": "준비 완료 알림음 켜기",
-      "soundOn": "준비 완료 알림음 켜짐"
+      "soundOn": "준비 완료 알림음 켜짐",
+      "preparingHint": "이 주문들을 준비 중입니다.",
+      "readyHint": "이 주문들은 카운터에서 준비 완료되었습니다.",
+      "title": "주문 상태"
     },
     "kiosk": {
       "touchToStart": "주문을 시작하려면 터치하세요",
@@ -28647,7 +28651,8 @@
       "tapForNext": "다음 고객을 위해 아무 곳이나 탭하세요",
       "nameForOrder": "주문 이름 (선택 사항)",
       "addMore": "항목 추가",
-      "offlineSaved": "오프라인 상태입니다. 주문이 저장되었으며 연결이 복구되면 전송됩니다."
+      "offlineSaved": "오프라인 상태입니다. 주문이 저장되었으며 연결이 복구되면 전송됩니다.",
+      "orderHere": "여기서 주문"
     },
     "pos": {
       "title": "판매 시점",
@@ -30063,7 +30068,8 @@
           "high": "높은 우선순위",
           "overdue": "기한 지남"
         }
-      }
+      },
+      "todayAt": "오늘 · {{name}}"
     },
     "timeClock": {
       "title": "출퇴근 기록",
@@ -30252,7 +30258,8 @@
           "confirmed": "확인됨",
           "rejected": "거절됨"
         },
-        "declareInvalid": "금액과 날짜를 입력하고 다시 시도하세요."
+        "declareInvalid": "금액과 날짜를 입력하고 다시 시도하세요.",
+        "declareReviewHint": "신고는 관리자가 확인한 후에만 급여에 반영됩니다."
       },
       "myPay": {
         "hours": "근무 시간",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "안전 신고 보내기",
         "safetySent": "전송되었습니다. 관리자에게 알림이 갔습니다."
+      },
+      "scheduleRedesign": {
+        "allPublished": "게시된 모든 근무",
+        "disputesLoadError": "분쟁을 불러올 수 없습니다. 새 분쟁을 열기 전에 다시 시도하세요.",
+        "nextWeek": "다음 주",
+        "noPublishedShift": "게시된 근무 없음",
+        "noSwapTargets": "교대할 수 있는 적격한 동료가 없습니다.",
+        "previousWeek": "이전 주",
+        "thisWeek": "이번 주",
+        "today": "오늘",
+        "upcoming": "예정된 근무",
+        "week": "주",
+        "weekView": "주간 보기"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "레시피 없음",
       "currencyMismatch": "통화 혼합",
       "itemFoodCost": "원가 {{cost}} · 마진 {{margin}}%"
+    },
+    "catalog": {
+      "brandScopeBody": "레스토랑 전체 메뉴를 편집 중입니다. 특정 지점의 가격이나 제공 여부를 변경하려면 해당 매장의 메뉴 재정의를 사용하세요.",
+      "brandScopeTitle": "레스토랑 카탈로그 (공유)",
+      "categories": "카테고리",
+      "draft": "초안",
+      "emptyPromotions": "아직 프로모션이 없습니다.",
+      "emptyStore": "이 매장에서 아직 이용 가능한 메뉴 항목이 없습니다.",
+      "emptyTaxRules": "구성된 세금 규칙이 없습니다.",
+      "published": "게시됨",
+      "title": "메뉴 관리자"
+    },
+    "posDevice": {
+      "activeTicket": "활성 티켓",
+      "connected": "네트워크 사용 가능",
+      "customTable": "사용자 지정 테이블 라벨",
+      "degraded": "주의 필요",
+      "lessQty": "{{name}} 수량 줄이기",
+      "moreQty": "{{name}} 수량 늘리기",
+      "offline": "오프라인",
+      "shiftSince": "{{time}}부터",
+      "updated": "메뉴가 {{time}}에 업데이트됨"
     }
   },
   "network": {
@@ -57974,5 +58016,42 @@
     "searchTitle": "제품 제목 검색",
     "listingCount": "승인된 목록 {{count}}개",
     "shipmentCount": "배송 {{count}}건"
+  },
+  "creditRecords": {
+    "currencyUnavailable": "통화가 기록되지 않음",
+    "expenseBreakdown": "보고된 비용 내역",
+    "instantAmountNote": "최종 금액은 지급이 처리될 때 사용 가능한 즉시 잔액을 기준으로 결정됩니다.",
+    "instantPayoutTitle": "즉시 지급",
+    "invoiceNotFound": "이 청구서는 귀하의 계정에서 사용할 수 없습니다.",
+    "loadedInvoiceTotals": "이 페이지의 합계",
+    "minimumPayout": "최소 {{amount}}",
+    "noCurrencyBalances": "기록된 통화 잔액이 없습니다.",
+    "openBooking": "예약 열기",
+    "overdueOnPage": "이 페이지에 연체된 청구서 {{count}}개",
+    "pageAmountsNote": "금액은 불러온 청구서에 대해서만 기록된 통화별로 그룹화됩니다.",
+    "payoutAccessPending": "지급 대상을 변경하려면 활성 도우미 액세스와 온보딩 완료가 필요합니다.",
+    "payoutMethodStatus": {
+      "active": "활성",
+      "canceled": "취소됨",
+      "cancelled": "취소됨",
+      "created": "생성됨",
+      "failed": "실패",
+      "in_transit": "이체 중",
+      "inactive": "비활성",
+      "no_available_balance": "사용 가능한 잔액 없음",
+      "paid": "지급 완료",
+      "pending": "대기 중",
+      "requested": "요청됨",
+      "verified": "인증됨"
+    },
+    "payoutPrimaryCurrency": "대표 잔액 · {{currency}}",
+    "payoutResult": "지급 결과",
+    "recentPayoutRequests": "최근 지급 요청",
+    "reportNotice": "보고 안내",
+    "reportedFormFlag": "보고서의 1099 요건 플래그",
+    "showingRecords": "{{shown}}개 표시 / 전체 {{total}}개",
+    "statusUnavailable": "상태를 확인할 수 없음",
+    "taxCurrencyUnknown": "보고서에 기록된 통화나 환산 기준이 없습니다. 아래 값은 보고된 수치일 뿐, 통화로 정규화된 금액이 아닙니다.",
+    "unknownInvoiceCurrency": "청구서 {{count}}개에 기록된 통화가 없어 이 합계에서 제외되었습니다."
   }
 }

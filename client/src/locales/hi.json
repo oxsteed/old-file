@@ -27955,7 +27955,8 @@
       "reviewsLoadError": "समीक्षाएं लोड नहीं हो सकीं।",
       "reviewsShowing": "{{total}} समीक्षाओं में से {{shown}} दिखाई जा रही हैं",
       "loadMoreReviews": "और समीक्षाएं लोड करें",
-      "reviewResponse": "रेस्टोरेंट की प्रतिक्रिया: {{response}}"
+      "reviewResponse": "रेस्टोरेंट की प्रतिक्रिया: {{response}}",
+      "customizeItem": "अनुकूलित करें"
     },
     "order": {
       "specialInstructions": "विशेष निर्देश (वैकल्पिक)",
@@ -28635,7 +28636,10 @@
       "none": "अभी कोई नहीं",
       "payHint": "काउंटर पर भुगतान करें",
       "enableSound": "तैयार ध्वनि सक्षम करें",
-      "soundOn": "तैयार ध्वनि चालू है"
+      "soundOn": "तैयार ध्वनि चालू है",
+      "readyHint": "ये ऑर्डर काउंटर पर तैयार हैं।",
+      "preparingHint": "हम ये ऑर्डर तैयार कर रहे हैं।",
+      "title": "ऑर्डर स्थिति"
     },
     "kiosk": {
       "touchToStart": "अपना ऑर्डर शुरू करने के लिए स्पर्श करें",
@@ -28647,7 +28651,8 @@
       "tapForNext": "अगले ग्राहक के लिए कहीं भी टैप करें",
       "nameForOrder": "ऑर्डर के लिए नाम (वैकल्पिक)",
       "addMore": "और आइटम जोड़ें",
-      "offlineSaved": "आप ऑफ़लाइन हैं। ऑर्डर सहेज लिया गया है और कनेक्शन वापस आने पर भेजा जाएगा।"
+      "offlineSaved": "आप ऑफ़लाइन हैं। ऑर्डर सहेज लिया गया है और कनेक्शन वापस आने पर भेजा जाएगा।",
+      "orderHere": "यहाँ ऑर्डर करें"
     },
     "pos": {
       "title": "पॉइंट ऑफ सेल",
@@ -30063,7 +30068,8 @@
           "high": "उच्च प्राथमिकता",
           "overdue": "समय सीमा पार"
         }
-      }
+      },
+      "todayAt": "आज {{name}} में"
     },
     "timeClock": {
       "title": "टाइम क्लॉक",
@@ -30252,7 +30258,8 @@
           "confirmed": "पुष्टि की गई",
           "rejected": "अस्वीकार"
         },
-        "declareInvalid": "राशि और तिथि दर्ज करें, फिर फिर प्रयास करें।"
+        "declareInvalid": "राशि और तिथि दर्ज करें, फिर फिर प्रयास करें।",
+        "declareReviewHint": "कोई घोषणा वेतन में तभी गिनी जाती है जब मैनेजर उसकी पुष्टि कर दे।"
       },
       "myPay": {
         "hours": "काम किए गए घंटे",
@@ -30423,6 +30430,19 @@
         },
         "safetySubmit": "सुरक्षा रिपोर्ट भेजें",
         "safetySent": "भेजा गया। आपके मैनेजर को सूचित किया गया है।"
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "स्वैप के लिए कोई योग्य सहकर्मी उपलब्ध नहीं है।",
+        "disputesLoadError": "आपके विवाद लोड नहीं हो सके। नया विवाद खोलने से पहले पुनः प्रयास करें।",
+        "weekView": "सप्ताह दृश्य",
+        "noPublishedShift": "कोई प्रकाशित शिफ़्ट नहीं",
+        "today": "आज",
+        "nextWeek": "अगला सप्ताह",
+        "previousWeek": "पिछला सप्ताह",
+        "week": "सप्ताह",
+        "thisWeek": "इस सप्ताह",
+        "allPublished": "सभी प्रकाशित शिफ़्ट",
+        "upcoming": "आगामी शिफ़्ट"
       }
     },
     "offlineCard": {
@@ -30469,6 +30489,28 @@
       "noRecipe": "कोई रेसिपी नहीं",
       "currencyMismatch": "मिश्रित मुद्राएँ",
       "itemFoodCost": "लागत {{cost}} · मार्जिन {{margin}}%"
+    },
+    "posDevice": {
+      "customTable": "कस्टम टेबल लेबल",
+      "moreQty": "{{name}} की मात्रा बढ़ाएँ",
+      "lessQty": "{{name}} की मात्रा घटाएँ",
+      "shiftSince": "{{time}} से",
+      "updated": "{{time}} को मेनू अपडेट किया गया",
+      "degraded": "ध्यान आवश्यक",
+      "offline": "ऑफ़लाइन",
+      "connected": "नेटवर्क उपलब्ध है",
+      "activeTicket": "सक्रिय टिकट"
+    },
+    "catalog": {
+      "emptyTaxRules": "कोई कर नियम कॉन्फ़िगर नहीं किए गए हैं।",
+      "emptyPromotions": "अभी कोई प्रमोशन नहीं है।",
+      "emptyStore": "इस स्टोर के लिए अभी कोई मेनू आइटम उपलब्ध नहीं है।",
+      "draft": "मसौदा",
+      "published": "प्रकाशित",
+      "categories": "श्रेणियाँ",
+      "brandScopeBody": "आप रेस्तरां-व्यापी मेनू संपादित कर रहे हैं। किसी एक स्थान के लिए मूल्य या उपलब्धता बदलने के लिए, उसके स्टोर मेनू ओवरराइड का उपयोग करें।",
+      "brandScopeTitle": "रेस्तरां कैटलॉग (साझा)",
+      "title": "मेनू प्रबंधक"
     }
   },
   "network": {
@@ -57974,5 +58016,42 @@
     },
     "volume": "आयतन (m³)",
     "weekday": "सप्ताह का दिन"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "कोई उपलब्ध शेष नहीं",
+      "in_transit": "ट्रांज़िट में",
+      "cancelled": "रद्द",
+      "canceled": "रद्द",
+      "failed": "विफल",
+      "paid": "भुगतान किया गया",
+      "created": "बनाया गया",
+      "requested": "अनुरोध किया गया",
+      "inactive": "निष्क्रिय",
+      "active": "सक्रिय",
+      "verified": "सत्यापित",
+      "pending": "लंबित"
+    },
+    "instantAmountNote": "भुगतान संसाधित होने पर अंतिम राशि उपलब्ध इंस्टेंट शेष से निर्धारित की जाती है।",
+    "payoutResult": "भुगतान परिणाम",
+    "payoutAccessPending": "भुगतान गंतव्य में बदलाव के लिए सक्रिय हेल्पर एक्सेस और पूर्ण ऑनबोर्डिंग आवश्यक है।",
+    "instantPayoutTitle": "इंस्टेंट भुगतान",
+    "statusUnavailable": "स्थिति उपलब्ध नहीं",
+    "recentPayoutRequests": "हाल के भुगतान अनुरोध",
+    "minimumPayout": "न्यूनतम {{amount}}",
+    "noCurrencyBalances": "कोई दर्ज मुद्रा शेष उपलब्ध नहीं है।",
+    "payoutPrimaryCurrency": "मुख्य शेष · {{currency}}",
+    "reportedFormFlag": "रिपोर्ट का 1099 आवश्यकता फ़्लैग",
+    "reportNotice": "रिपोर्टिंग सूचना",
+    "expenseBreakdown": "रिपोर्ट किया गया व्यय विवरण",
+    "taxCurrencyUnknown": "रिपोर्ट में कोई दर्ज मुद्रा या रूपांतरण आधार नहीं है। नीचे दिए गए मान केवल रिपोर्ट किए गए आँकड़े हैं, मुद्रा-सामान्यीकृत राशियाँ नहीं।",
+    "openBooking": "बुकिंग खोलें",
+    "invoiceNotFound": "यह इनवॉइस आपके खाते के लिए उपलब्ध नहीं है।",
+    "showingRecords": "{{total}} में से {{shown}} दिखाए जा रहे हैं",
+    "overdueOnPage": "इस पेज पर {{count}} अतिदेय इनवॉइस",
+    "currencyUnavailable": "मुद्रा दर्ज नहीं",
+    "unknownInvoiceCurrency": "{{count}} इनवॉइस की कोई दर्ज मुद्रा नहीं है और वे इन योगों से बाहर हैं।",
+    "pageAmountsNote": "राशियाँ केवल लोड किए गए इनवॉइस के लिए दर्ज मुद्रा के अनुसार समूहित हैं।",
+    "loadedInvoiceTotals": "इस पेज के योग"
   }
 }
