@@ -199,7 +199,7 @@ export default function ProfileTab({ read, previewBusinesses = [], focusResume, 
         </fieldset>
         <div className="ox-careers-form-grid">
           <Field label={t('careers.fields.country')} htmlFor="p-country" error={errors.country_code}>
-            <CountrySelect id="p-country" value={form.country_code} onChange={set("country_code")} />
+            <CountrySelect localizeLabels id="p-country" value={form.country_code} onChange={set("country_code")} />
           </Field>
           <Field label={t('careers.profile.postal')} htmlFor="p-postal" hint={t('careers.profile.postalHint')} error={errors.postal_code}>
             <input id="p-postal" value={form.postal_code} onChange={(e) => set('postal_code')(e.target.value)} />

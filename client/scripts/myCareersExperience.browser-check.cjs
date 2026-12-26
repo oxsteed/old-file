@@ -45,7 +45,7 @@ export default {
  if(url==='/careers/me/invitations/61/decline'){window.declined=true;return response({invitation:{id:61,status:'declined'}})}
  throw Error('unexpected POST '+url);
  },
- async patch(url,body){window.requests.push({method:'PATCH',url,actor:window.fixtureUser.id,body});if(url==='/careers/me/saved-jobs/12'){window.archived=body.status==='archived';return response({saved:true})}throw Error('unexpected PATCH '+url)}
+ async patch(url,body){window.requests.push({method:'PATCH',url,actor:window.fixtureUser.id,body});if(url==='/careers/me/saved-jobs/12'){window.archived=body.status==='archived';return response({saved:true})}if(url==='/careers/me/profile'){const data=profile(window.fixtureUser.id);data.profile.postal_country=body.country_code;return response(data)}throw Error('unexpected PATCH '+url)}
 };`;
 const translation=`const t=(key,o={})=>{const lookup=k=>k.split('.').reduce((v,k)=>v?.[k],window.catalog); const value=lookup(key)??(o.count!==undefined?lookup(key+'_'+new Intl.PluralRules(document.documentElement.lang).select(o.count))??lookup(key+'_other'):undefined);return typeof value==='string'?value.replace(/\\{\\{(\\w+)\\}\\}/g,(_,k)=>o[k]??''):(o.defaultValue??key);};export const useTranslation=()=>({t,i18n:{language:document.documentElement.lang,resolvedLanguage:document.documentElement.lang,exists:()=>true,dir:()=>document.documentElement.dir}});export default {t};export const initReactI18next={type:'3rdParty',init(){}};`;
 const mocks={'react-i18next':translation,'../context/AuthContext':'export const useAuth=()=>({user:window.fixtureUser});','./axios':api,'../../../api/axios':api,
@@ -86,6 +86,20 @@ test('My Careers actual entry route: single current reads, tab controls, exact s
   await page.evaluate(()=>{const release=window.pending['/careers/me/applications'];delete window.modes['/careers/me/applications'];window.changeUser('C');release()});await page.getByText('Fixture C job',{exact:true}).waitFor();assert.equal(await page.getByText('Fixture B job',{exact:true}).count(),0);
   await goto('?fail=/careers/me/profile');await page.getByRole('alert').first().waitFor();assert.equal(await page.locator('.ox-careers-ring-progress').count(),0);await toggle('privacy');assert.equal(await page.getByText('careers.privacy.noDisputes',{exact:true}).count(),0);
   await goto('?empty');await page.getByText('careers.my.empty.noApplicationsTitle').waitFor();assert.equal(await page.getByText('careers.my.stats.applicationsValueNone').count(),1);
+  // The selected region label is localized, but the value and profile
+  // request retain the canonical ISO-2 code even in an RTL locale.
+  await goto('?visual&lang=en&tab=profile');await page.locator('#p-country').waitFor();
+  assert.equal(await page.locator('#p-country').inputValue(),'US');
+  assert.equal(await page.locator('#p-country option:checked').textContent(),'United States');
+  await goto('?visual&lang=ar&tab=profile');await page.locator('#p-country').waitFor();
+  assert.equal(await page.locator('#p-country').inputValue(),'US');
+  assert.equal(await page.locator('#p-country option:checked').textContent(),'الولايات المتحدة');
+  await page.locator('#p-country').selectOption('CA');
+  assert.equal(await page.locator('#p-country option:checked').textContent(),'كندا');
+  await page.locator('form button[type=submit]').click();
+  await page.waitForFunction(()=>window.requests.some(r=>r.method==='PATCH'&&r.url==='/careers/me/profile'));
+  const profileWrite=(await writes()).find(r=>r.url==='/careers/me/profile');
+  assert.equal(profileWrite.body.country_code,'CA');assert.equal(profileWrite.body.profile_locale,'ar');
   const tabs=['applications','saved','invitations','jobs','profile','resume','alerts','privacy'];
   for(const [width,lang,dark] of [[1180,'en',false],[390,'en',true],[320,'ar',true]]){
    await page.setViewportSize({width,height:900});
