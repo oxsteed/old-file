@@ -43056,7 +43056,8 @@
         "gig": "งานครีเอเตอร์",
         "sponsorship": "การสนับสนุน"
       },
-      "declineWork": "ปฏิเสธงาน"
+      "declineWork": "ปฏิเสธงาน",
+      "workReviewQueued": "เผยแพร่เข้าคิวแล้ว — กำลังรอผู้ดูแลคนที่สองอนุมัติก่อนปล่อยการจองนี้"
     },
     "admin": {
       "csamTakedownTitle": "ลบเนื้อหาตรง CSAM ของ Cloudflare",
@@ -43065,7 +43066,78 @@
       "csamTakedownNote": "โน้ตภายใน (ไม่บังคับ)",
       "csamTakedownSubmit": "กักกันจาก URL",
       "csamTakedownSuccess": "กักกันสื่อและนำออกจากการแสดงสาธารณะแล้ว",
-      "csamTakedownError": "ไม่สามารถกักกัน URL นั้นได้ โปรดตรวจสอบว่าโฮสต์ตรงกับ MEDIA_CLOUDFLARE_HOST"
+      "csamTakedownError": "ไม่สามารถกักกัน URL นั้นได้ โปรดตรวจสอบว่าโฮสต์ตรงกับ MEDIA_CLOUDFLARE_HOST",
+      "verificationApprovalQueued": "การอนุมัติเข้าคิวแล้ว — ผู้ดูแลคนที่สองต้องอนุมัติก่อนผู้เผยแพร่รายนี้จะได้รับการยืนยัน",
+      "postRestoreQueued": "ขอคืนค่าแล้ว — ผู้ดูแลคนที่สองต้องอนุมัติก่อนโพสต์จะถูกคืนค่า",
+      "flags": {
+        "pageTitle": "การแจ้งเตือนสื่อ",
+        "verificationTitle": "คำขอยืนยันผู้เผยแพร่",
+        "verificationEmpty": "ไม่มีคำขอยืนยันผู้เผยแพร่ที่รอดำเนินการ",
+        "verificationNotePlaceholder": "เพิ่มหมายเหตุสำหรับการแก้ไขหรือการปฏิเสธ",
+        "verificationApprove": "อนุมัติ",
+        "verificationNeedsChanges": "ต้องแก้ไข",
+        "verificationReject": "ปฏิเสธ",
+        "verificationPermissionError": "คำขอยืนยันต้องใช้สิทธิ์ verify_users",
+        "suggestionsTitle": "ข้อเสนอ Space",
+        "suggestionsEmpty": "ไม่มีข้อเสนอ Space ที่รอดำเนินการ",
+        "suggestionReviewNote": "หมายเหตุการตรวจสอบ",
+        "suggestionNotePlaceholder": "อธิบายการอนุมัติหรือการปฏิเสธ",
+        "suggestionApprove": "อนุมัติและเผยแพร่ Space",
+        "suggestionReject": "ปฏิเสธ",
+        "pendingTitle": "สื่อที่รอการอนุมัติ",
+        "pendingEmpty": "ไม่มีโพสต์สื่อที่รอดำเนินการ",
+        "pendingApproveReasonPlaceholder": "เหตุใดโพสต์นี้จึงปลอดภัยที่จะเผยแพร่?",
+        "pendingApprove": "อนุมัติและเผยแพร่",
+        "tablePost": "โพสต์",
+        "tableActor": "ผู้ดำเนินการ",
+        "tableReason": "เหตุผล",
+        "tableNote": "หมายเหตุ",
+        "tableCreated": "สร้างเมื่อ",
+        "tableActions": "การดำเนินการ",
+        "tableSafetyState": "สถานะความปลอดภัย",
+        "tableApprovalReason": "เหตุผลการอนุมัติ",
+        "tableAction": "การดำเนินการ",
+        "tableEntity": "เอนทิตี",
+        "tableRequester": "ผู้ขอ",
+        "tableDetails": "รายละเอียด",
+        "tableReviewNote": "หมายเหตุการตรวจสอบ",
+        "loading": "กำลังโหลด...",
+        "noFlags": "ไม่มีการแจ้งเตือน",
+        "dismiss": "ปิด",
+        "remove": "ลบออก",
+        "dmca": "DMCA",
+        "restore": "กู้คืน",
+        "reviewDismissTitle": "ปิดการแจ้งเตือน",
+        "reviewDismissConfirm": "ปิด",
+        "reviewRemoveTitle": "ลบโพสต์",
+        "reviewRemoveConfirm": "ลบโพสต์",
+        "reviewDmcaTitle": "การนำออกตาม DMCA",
+        "reviewDmcaConfirm": "ดำเนินการนำออกตาม DMCA",
+        "reviewReasonReported": "เหตุผลที่รายงาน:",
+        "reviewReasonLabel": "เหตุผลการตัดสินใจ",
+        "reviewReasonPlaceholderDmca": "เลขอ้างอิงประกาศ DMCA และเหตุผลในการนำออก",
+        "reviewReasonPlaceholderRemove": "เหตุใดโพสต์นี้จึงถูกลบออก?",
+        "restoreDmcaTitle": "กู้คืนโพสต์ที่ถูกนำออกตาม DMCA",
+        "restoreTitle": "กู้คืนโพสต์ที่ถูกลบ",
+        "restoreReasonLabel": "เหตุผลในการกู้คืน",
+        "restoreReasonPlaceholder": "เหตุใดโพสต์นี้จึงถูกกู้คืน?",
+        "restoreCounterNoticeLabel": "เลขอ้างอิงคำโต้แย้ง DMCA",
+        "restoreNoticesLoading": "กำลังโหลดคำโต้แย้งที่บันทึกไว้…",
+        "restoreCounterNoticeSelect": "เลือกคำโต้แย้งที่บันทึกไว้…",
+        "restoreNoNotices": "ยังไม่มีคำโต้แย้งที่บันทึกไว้สำหรับโพสต์นี้ โปรดบันทึกไว้ด้านล่างก่อน",
+        "restoreCounterNoticeHint": "การยกเลิกการนำออกตาม DMCA ต้องมีคำโต้แย้งที่บันทึกไว้ และผู้ดูแลคนที่สองต้องอนุมัติการกู้คืน",
+        "recordNoticeTitle": "บันทึกคำโต้แย้ง",
+        "recordNoticeRefPlaceholder": "เลขอ้างอิง (เช่น CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "เนื้อหาของคำโต้แย้ง (ไม่บังคับ)",
+        "recordNoticeSubmit": "บันทึกคำโต้แย้ง",
+        "recordNoticeSubmitting": "กำลังบันทึก…",
+        "restoreCancel": "ยกเลิก",
+        "restoreSubmit": "กู้คืนโพสต์",
+        "restoreSubmitting": "กำลังกู้คืน…",
+        "restoreReasonRequired": "จำเป็นต้องระบุเหตุผลในการกู้คืน",
+        "restoreCounterNoticeRequired": "โปรดเลือกเลขอ้างอิงคำโต้แย้ง DMCA ที่บันทึกไว้ก่อน",
+        "recordNoticeRefRequired": "จำเป็นต้องระบุเลขอ้างอิงคำโต้แย้ง"
+      }
     },
     "actor": {
       "follow": "ติดตาม",
@@ -43212,7 +43284,9 @@
       "reportSubmit": "รายงาน",
       "reportSent": "ส่งรายงานแล้ว ขอบคุณ",
       "reportError": "ไม่สามารถส่งรายงานได้",
-      "boostPrice": "ยืนยัน {{amount}} สำหรับการแสดงแบบสปอนเซอร์นาน 24 ชั่วโมง"
+      "boostPrice": "ยืนยัน {{amount}} สำหรับการแสดงแบบสปอนเซอร์นาน 24 ชั่วโมง",
+      "deleteTitle": "ลบโพสต์?",
+      "deleteConfirmLabel": "ลบโพสต์"
     },
     "search": {
       "title": "ค้นหาสื่อ",
@@ -43446,7 +43520,13 @@
       "discardConfirm": "ละทิ้งฉบับร่างนี้หรือไม่ การดำเนินการนี้ไม่สามารถยกเลิกได้",
       "discardFailed": "ไม่สามารถลบฉบับร่างได้ และยังคงอยู่ในรายการฉบับร่างของคุณ",
       "switchDraftConfirm": "การเปลี่ยนแปลงล่าสุดยังไม่ได้บันทึก ต้องการสลับฉบับร่างอยู่หรือไม่",
-      "draftLoadFailed": "ไม่สามารถโหลดฉบับร่างนั้นได้"
+      "draftLoadFailed": "ไม่สามารถโหลดฉบับร่างนั้นได้",
+      "discardTitle": "ทิ้งฉบับร่าง?",
+      "discardConfirmLabel": "ทิ้งฉบับร่าง",
+      "switchDraftTitle": "สลับฉบับร่าง?",
+      "switchDraftConfirmLabel": "สลับฉบับร่าง",
+      "unsavedChangesTitle": "การเปลี่ยนแปลงที่ยังไม่ได้บันทึก",
+      "leaveWithoutSaving": "ออกโดยไม่บันทึก"
     },
     "verification": {
       "metaTitle": "การยืนยันสื่อ",
@@ -52503,6 +52583,114 @@
       "date": "วัน (UTC)",
       "value": "ค่า",
       "daysLabel": "ช่วงแนวโน้ม"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "ยืนยันแล้ว",
+    "scam": {
+      "title": "ระวังการหลอกลวง",
+      "body": "ข้อความนี้มีลิงก์หรือขอให้ชำระเงิน และผู้ส่งยังไม่ได้ยืนยันตัวตน อย่าชำระเงินนอก OxSteed หรือแชร์รหัสและรหัสผ่านเด็ดขาด",
+      "report": "รายงาน",
+      "dismiss": "ปิด"
+    },
+    "safety": {
+      "title": "กำลังแชร์ข้อมูลติดต่ออยู่หรือเปล่า?",
+      "body": "การเก็บหมายเลขโทรศัพท์หรือที่อยู่ไว้ใน OxSteed จะช่วยให้ประวัติการจอง การชำระเงิน และการสนับสนุนอยู่ในที่เดียวกัน",
+      "foundPhone": "ข้อความของคุณมีหมายเลขโทรศัพท์",
+      "foundAddress": "ข้อความของคุณมีที่อยู่",
+      "foundBoth": "ข้อความของคุณมีหมายเลขโทรศัพท์และที่อยู่",
+      "keepInOxSteed": "เก็บไว้ใน OxSteed",
+      "sendAnyway": "ส่งต่อไป"
+    },
+    "panel": {
+      "title": "ความปลอดภัยและความไว้วางใจ"
+    },
+    "block": {
+      "title": "บล็อกบุคคลนี้",
+      "reason": "เหตุผล",
+      "duration": "ระยะเวลา",
+      "block": "บล็อก",
+      "unblock": "เลิกบล็อก",
+      "blocked": "บล็อกผู้ใช้แล้ว",
+      "unblocked": "เลิกบล็อกผู้ใช้แล้ว",
+      "failed": "ไม่สามารถอัปเดตการบล็อกได้",
+      "current": "บล็อกแล้ว: {reason}",
+      "untilJobEnds": "การบล็อกจะสิ้นสุดเมื่อจบงาน",
+      "expires": "การบล็อกสิ้นสุด {date}",
+      "reasons": {
+        "spam": "สแปม",
+        "harassment": "การคุกคาม",
+        "fraud": "การฉ้อโกง",
+        "scam": "การหลอกลวง",
+        "inappropriate": "เนื้อหาไม่เหมาะสม",
+        "other": "อื่นๆ"
+      },
+      "durations": {
+        "job_end": "จนกว่างานจะสิ้นสุด",
+        "days_7": "7 วัน",
+        "days_30": "30 วัน",
+        "permanent": "ถาวร"
+      }
+    },
+    "report": {
+      "title": "รายงานข้อความนี้",
+      "reason": "เหตุผล",
+      "details": "เกิดอะไรขึ้น",
+      "submit": "ส่งรายงาน",
+      "submitted": "ส่งรายงานแล้ว ทีมงานของเราจะตรวจสอบ",
+      "failed": "ไม่สามารถส่งรายงานได้",
+      "reasons": {
+        "spam": "สแปม",
+        "harassment": "การคุกคาม",
+        "fraud": "การฉ้อโกง",
+        "scam": "การหลอกลวง",
+        "inappropriate": "เนื้อหาไม่เหมาะสม",
+        "other": "อื่นๆ"
+      }
+    },
+    "pause": {
+      "title": "หยุดการสนทนานี้ชั่วคราว",
+      "body": "ระงับการส่งข้อความ 24 ชั่วโมงระหว่างการแก้ไขข้อพิพาท ทั้งสองฝ่ายจะได้รับการแจ้งเตือน",
+      "pause": "หยุดชั่วคราว 24 ชั่วโมง",
+      "confirm": "แตะอีกครั้งเพื่อหยุดชั่วคราว",
+      "resume": "สนทนาต่อ",
+      "paused": "หยุดการสนทนาชั่วคราว 24 ชั่วโมงแล้ว",
+      "resumed": "กลับมาสนทนาต่อแล้ว",
+      "failed": "ไม่สามารถอัปเดตการหยุดชั่วคราวได้",
+      "active": "หยุดชั่วคราวจนถึง {date}",
+      "pausedNotice": "การสนทนานี้ถูกหยุดชั่วคราว การส่งข้อความถูกระงับจนกว่าการหยุดชั่วคราวจะสิ้นสุด"
+    },
+    "leave": {
+      "title": "ออกจากการสนทนา",
+      "body": "ออกจากการสนทนาของทีมนี้ คุณจะไม่สามารถเข้าถึงข้อความในการสนทนาได้อีก",
+      "leave": "ออกจากการสนทนา",
+      "confirm": "แตะอีกครั้งเพื่อออก",
+      "left": "คุณออกจากการสนทนาแล้ว",
+      "failed": "ไม่สามารถออกจากการสนทนาได้"
+    },
+    "mute": {
+      "title": "คำที่ซ่อน",
+      "enable": "ซ่อนข้อความที่มีคำที่ฉันซ่อนไว้",
+      "wordsLabel": "คำที่ซ่อน (คั่นด้วยจุลภาค)",
+      "placeholder": "ตัวอย่าง: คืนเงิน, ด่วน, ส่วนลด",
+      "save": "บันทึกคำที่ซ่อน",
+      "saved": "บันทึกคำที่ซ่อนแล้ว",
+      "failed": "ไม่สามารถบันทึกคำที่ซ่อนได้",
+      "hiddenCount": "ตัวกรองเนื้อหาของคุณซ่อน {count} ข้อความ",
+      "showHidden": "แสดงที่ซ่อนไว้",
+      "showingHidden": "กำลังแสดงข้อความที่ตัวกรองเนื้อหาของคุณซ่อนไว้",
+      "hideAgain": "ซ่อนอีกครั้ง"
+    },
+    "support": {
+      "title": "แชร์กับฝ่ายสนับสนุน",
+      "body": "คัดลอกลิงก์บทสนทนาที่ปกปิดข้อมูลแล้วสำหรับทิกเก็ตสนับสนุน หมายเลขโทรศัพท์ ที่อยู่ และรายละเอียดการชำระเงินจะถูกลบออก ลิงก์จะหมดอายุใน 7 วัน",
+      "share": "คัดลอกลิงก์บทสนทนา",
+      "copied": "คัดลอกลิงก์บทสนทนาแล้ว",
+      "created": "สร้างลิงก์บทสนทนาแล้ว",
+      "failed": "ไม่สามารถสร้างลิงก์บทสนทนาได้"
+    },
+    "drawer": {
+      "reportUser": "รายงานผู้ใช้รายนี้"
     }
   }
 }

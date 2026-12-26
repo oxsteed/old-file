@@ -42845,7 +42845,8 @@
         "gig": "Tamasha la watayarishi",
         "sponsorship": "Ufadhili"
       },
-      "declineWork": "Kataa kazi"
+      "declineWork": "Kataa kazi",
+      "workReviewQueued": "Imewekwa foleni — inasubiri msimamizi wa pili kuidhinisha kabla ya nafasi iliyohifadhiwa kutolewa."
     },
     "admin": {
       "csamTakedownTitle": "Kuondolewa kwa mechi ya Cloudflare CSAM",
@@ -42854,7 +42855,78 @@
       "csamTakedownNote": "Dokezo la ndani (si lazima)",
       "csamTakedownSubmit": "Karantini kutoka kwa URL",
       "csamTakedownSuccess": "Vyombo vya habari viliwekwa karantini na kuondolewa kwenye mwonekano wa umma.",
-      "csamTakedownError": "Haikuweza kuweka URL hiyo karantini. Angalia seva pangishi inayolingana MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Haikuweza kuweka URL hiyo karantini. Angalia seva pangishi inayolingana MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Idhini imewekwa foleni — msimamizi wa pili lazima aidhinishe kabla ya mchapishaji huyu kuthibitishwa.",
+      "postRestoreQueued": "Urejesho umeombwa — msimamizi wa pili lazima auidhinishe kabla ya chapisho kurejeshwa.",
+      "flags": {
+        "pageTitle": "Bendera za Media",
+        "verificationTitle": "Maombi ya uthibitishaji wa wachapishaji",
+        "verificationEmpty": "Hakuna maombi ya uthibitishaji wa wachapishaji yanayosubiri.",
+        "verificationNotePlaceholder": "Ongeza maelezo kwa mabadiliko au kukataliwa",
+        "verificationApprove": "Idhinisha",
+        "verificationNeedsChanges": "Inahitaji mabadiliko",
+        "verificationReject": "Kataa",
+        "verificationPermissionError": "Maombi ya uthibitishaji yanahitaji ruhusa ya verify_users.",
+        "suggestionsTitle": "Mapendekezo ya Space",
+        "suggestionsEmpty": "Hakuna mapendekezo ya Space yanayosubiri.",
+        "suggestionReviewNote": "Maelezo ya ukaguzi",
+        "suggestionNotePlaceholder": "Eleza idhini au kukataliwa",
+        "suggestionApprove": "Idhinisha na uchapishe Space",
+        "suggestionReject": "Kataa",
+        "pendingTitle": "Idhini ya Media Inayosubiri",
+        "pendingEmpty": "Hakuna machapisho ya Media yanayosubiri.",
+        "pendingApproveReasonPlaceholder": "Kwa nini ni salama kuchapisha hii?",
+        "pendingApprove": "Idhinisha na uchapishe",
+        "tablePost": "Chapisho",
+        "tableActor": "Mtendaji",
+        "tableReason": "Sababu",
+        "tableNote": "Maelezo",
+        "tableCreated": "Imeundwa",
+        "tableActions": "Vitendo",
+        "tableSafetyState": "Hali ya usalama",
+        "tableApprovalReason": "Sababu ya idhini",
+        "tableAction": "Kitendo",
+        "tableEntity": "Kipengele",
+        "tableRequester": "Mwombaji",
+        "tableDetails": "Maelezo zaidi",
+        "tableReviewNote": "Maelezo ya ukaguzi",
+        "loading": "Inapakia...",
+        "noFlags": "Hakuna bendera.",
+        "dismiss": "Puuzia",
+        "remove": "Ondoa",
+        "dmca": "DMCA",
+        "restore": "Rejesha",
+        "reviewDismissTitle": "Ondoa bendera",
+        "reviewDismissConfirm": "Ondoa",
+        "reviewRemoveTitle": "Ondoa chapisho",
+        "reviewRemoveConfirm": "Ondoa chapisho",
+        "reviewDmcaTitle": "Uondoaji wa DMCA",
+        "reviewDmcaConfirm": "Toa uondoaji wa DMCA",
+        "reviewReasonReported": "Sababu iliyoripotiwa:",
+        "reviewReasonLabel": "Sababu ya uamuzi",
+        "reviewReasonPlaceholderDmca": "Rejareo la notisi ya DMCA na sababu ya uondoaji",
+        "reviewReasonPlaceholderRemove": "Kwa nini chapisho hili linaondolewa?",
+        "restoreDmcaTitle": "Rejesha chapisho lililoondolewa kwa DMCA",
+        "restoreTitle": "Rejesha chapisho lililoondolewa",
+        "restoreReasonLabel": "Sababu ya kurejesha",
+        "restoreReasonPlaceholder": "Kwa nini chapisho hili linarejeshwa?",
+        "restoreCounterNoticeLabel": "Rejareo la notisi ya kupinga DMCA",
+        "restoreNoticesLoading": "Inapakia notisi za kupinga zilizorekodiwa…",
+        "restoreCounterNoticeSelect": "Chagua notisi ya kupinga iliyorekodiwa…",
+        "restoreNoNotices": "Hakuna notisi ya kupinga iliyorekodiwa kwa chapisho hili bado. Rekodi moja hapa chini kwanza.",
+        "restoreCounterNoticeHint": "Kuondoa uondoaji wa DMCA kunahitaji notisi ya kupinga iliyorekodiwa, na msimamizi wa pili lazima aidhinishe urejesho.",
+        "recordNoticeTitle": "Rekodi notisi ya kupinga",
+        "recordNoticeRefPlaceholder": "Rejareo (mfano CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "Notisi ya kupinga inasema nini (si lazima)",
+        "recordNoticeSubmit": "Rekodi notisi ya kupinga",
+        "recordNoticeSubmitting": "Inarekodi…",
+        "restoreCancel": "Ghairi",
+        "restoreSubmit": "Rejesha chapisho",
+        "restoreSubmitting": "Inarejesha…",
+        "restoreReasonRequired": "Sababu ya kurejesha inahitajika.",
+        "restoreCounterNoticeRequired": "Chagua rejareo la notisi ya kupinga DMCA iliyorekodiwa kwanza.",
+        "recordNoticeRefRequired": "Rejareo la notisi ya kupinga linahitajika."
+      }
     },
     "actor": {
       "follow": "Fuata",
@@ -43001,7 +43073,9 @@
       "reportSubmit": "Ripoti",
       "reportSent": "Ripoti imetumwa. Asante.",
       "reportError": "Haikuweza kutuma ripoti.",
-      "boostPrice": "Thibitisha {{amount}} kwa saa 24 za uwekaji unaofadhiliwa."
+      "boostPrice": "Thibitisha {{amount}} kwa saa 24 za uwekaji unaofadhiliwa.",
+      "deleteTitle": "Futa chapisho?",
+      "deleteConfirmLabel": "Futa chapisho"
     },
     "search": {
       "title": "Tafuta Vyombo vya Habari",
@@ -43235,7 +43309,13 @@
       "uploadCancelled": "Upakiaji umeghairiwa.",
       "cancelUpload": "Ghairi",
       "videoUnavailable": "Machapisho ya video hayapatikani kwa sasa. Ondoa video au chapisha picha badala yake.",
-      "processingDelayedRemove": "Ukaguzi wa media unachukua muda mrefu kuliko ilivyotarajiwa. Ikiwa haitaisha, ondoa video na uchapishe kwa picha au maandishi."
+      "processingDelayedRemove": "Ukaguzi wa media unachukua muda mrefu kuliko ilivyotarajiwa. Ikiwa haitaisha, ondoa video na uchapishe kwa picha au maandishi.",
+      "discardTitle": "Tupa rasimu?",
+      "discardConfirmLabel": "Tupa rasimu",
+      "switchDraftTitle": "Badili rasimu?",
+      "switchDraftConfirmLabel": "Badili rasimu",
+      "unsavedChangesTitle": "Mabadiliko ambayo hayajahifadhiwa",
+      "leaveWithoutSaving": "Ondoka bila kuhifadhi"
     },
     "verification": {
       "metaTitle": "Uthibitishaji wa media",
@@ -52473,6 +52553,114 @@
       "date": "Siku (UTC)",
       "value": "Thamani",
       "daysLabel": "Kipindi cha mwenendo"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Imethibitishwa",
+    "scam": {
+      "title": "Jihadhari na ulaghai",
+      "body": "Ujumbe huu una kiungo au unaomba malipo, na mtumaji hajathibitisha utambulisho wake. Kamwe usilipe nje ya OxSteed au kushiriki misimbo na nywila.",
+      "report": "Ripoti",
+      "dismiss": "Ondoa"
+    },
+    "safety": {
+      "title": "Kushiriki maelezo ya mawasiliano?",
+      "body": "Kuweka nambari yako ya simu au anwani katika OxSteed huweka historia ya kuweka nafasi, malipo, na usaidizi katika mahali pamoja.",
+      "foundPhone": "Ujumbe wako una nambari ya simu.",
+      "foundAddress": "Ujumbe wako una anwani ya mtaa.",
+      "foundBoth": "Ujumbe wako una nambari ya simu na anwani ya mtaa.",
+      "keepInOxSteed": "Weka katika OxSteed",
+      "sendAnyway": "Tuma hata hivyo"
+    },
+    "panel": {
+      "title": "Usalama na uaminifu"
+    },
+    "block": {
+      "title": "Mzuie mtu huyu",
+      "reason": "Sababu",
+      "duration": "Kwa muda gani",
+      "block": "Zuia",
+      "unblock": "Ondoa kizuizi",
+      "blocked": "Mtumiaji amezuiwa",
+      "unblocked": "Kizuizi cha mtumiaji kimeondolewa",
+      "failed": "Haikuweza kusasisha kizuizi",
+      "current": "Amezuiwa: {reason}",
+      "untilJobEnds": "Kizuizi huisha kazi inapoisha.",
+      "expires": "Kizuizi huisha {date}.",
+      "reasons": {
+        "spam": "Barua taka",
+        "harassment": "Unyanyasaji",
+        "fraud": "Udanganyifu",
+        "scam": "Ulaghai",
+        "inappropriate": "Maudhui yasiyofaa",
+        "other": "Nyingine"
+      },
+      "durations": {
+        "job_end": "Hadi kazi iishe",
+        "days_7": "Siku 7",
+        "days_30": "Siku 30",
+        "permanent": "Kudumu"
+      }
+    },
+    "report": {
+      "title": "Ripoti ujumbe huu",
+      "reason": "Sababu",
+      "details": "Kilichotokea",
+      "submit": "Tuma ripoti",
+      "submitted": "Ripoti imetumwa. Timu yetu itaikagua.",
+      "failed": "Haikuweza kutuma ripoti",
+      "reasons": {
+        "spam": "Barua taka",
+        "harassment": "Unyanyasaji",
+        "fraud": "Udanganyifu",
+        "scam": "Ulaghai",
+        "inappropriate": "Maudhui yasiyofaa",
+        "other": "Nyingine"
+      }
+    },
+    "pause": {
+      "title": "Sitisha mazungumzo haya",
+      "body": "Husitisha utumaji kwa saa 24 wakati mzozo unatatuliwa. Pande zote mbili huarifiwa.",
+      "pause": "Sitisha kwa saa 24",
+      "confirm": "Gusa tena kusitisha",
+      "resume": "Endelea na mazungumzo",
+      "paused": "Mazungumzo yamesitishwa kwa saa 24",
+      "resumed": "Mazungumzo yameendelea",
+      "failed": "Haikuweza kusasisha usitishaji",
+      "active": "Imesitishwa hadi {date}.",
+      "pausedNotice": "Mazungumzo haya yamesitishwa. Utumaji umesitishwa hadi usitishaji uishe."
+    },
+    "leave": {
+      "title": "Ondoka kwenye mazungumzo",
+      "body": "Ondoka kwenye mazungumzo haya ya timu. Utapoteza ufikiaji wa ujumbe wake.",
+      "leave": "Ondoka kwenye mazungumzo",
+      "confirm": "Gusa tena kuondoka",
+      "left": "Umeondoka kwenye mazungumzo",
+      "failed": "Haikuweza kuondoka kwenye mazungumzo"
+    },
+    "mute": {
+      "title": "Zima maneno",
+      "enable": "Ficha ujumbe wenye maneno yangu niliyozima",
+      "wordsLabel": "Maneno yaliyozimwa (yametenganishwa kwa koma)",
+      "placeholder": "mfano: rejesho, dharura, punguzo",
+      "save": "Hifadhi maneno yaliyozimwa",
+      "saved": "Maneno yaliyozimwa yamehifadhiwa",
+      "failed": "Haikuweza kuhifadhi maneno yaliyozimwa",
+      "hiddenCount": "Ujumbe {count} umefichwa na kichujio chako cha maudhui.",
+      "showHidden": "Onyesha yaliyofichwa",
+      "showingHidden": "Inaonyesha ujumbe uliofichwa na kichujio chako cha maudhui.",
+      "hideAgain": "Ficha tena"
+    },
+    "support": {
+      "title": "Shiriki na usaidizi",
+      "body": "Nakili kiungo cha nakala yenye maelezo yaliyofichwa kwa ajili ya tiketi ya usaidizi. Nambari za simu, anwani, na maelezo ya malipo huondolewa. Kiungo huisha baada ya siku 7.",
+      "share": "Nakili kiungo cha nakala",
+      "copied": "Kiungo cha nakala kimenakiliwa",
+      "created": "Kiungo cha nakala kimeundwa",
+      "failed": "Haikuweza kuunda kiungo cha nakala"
+    },
+    "drawer": {
+      "reportUser": "Ripoti mtumiaji huyu"
     }
   }
 }

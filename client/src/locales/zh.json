@@ -43036,7 +43036,8 @@
         "gig": "创作者演出",
         "sponsorship": "赞助"
       },
-      "declineWork": "拒绝工作"
+      "declineWork": "拒绝工作",
+      "workReviewQueued": "发布已排队 — 等待第二位管理员批准后，该预订才会被释放。"
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare CSAM 比赛取消",
@@ -43045,7 +43046,78 @@
       "csamTakedownNote": "内部注释（可选）",
       "csamTakedownSubmit": "从 URL 隔离",
       "csamTakedownSuccess": "媒体被隔离并从公众视野中移除。",
-      "csamTakedownError": "无法隔离该 URL。检查主机是否与 MEDIA_CLOUDFLARE_HOST 匹配。"
+      "csamTakedownError": "无法隔离该 URL。检查主机是否与 MEDIA_CLOUDFLARE_HOST 匹配。",
+      "verificationApprovalQueued": "批准已排队 — 需第二位管理员批准后，该发布者才能通过验证。",
+      "postRestoreQueued": "已请求恢复 — 需第二位管理员批准后，该帖子才能被恢复。",
+      "flags": {
+        "pageTitle": "媒体标记",
+        "verificationTitle": "发布者验证请求",
+        "verificationEmpty": "没有待处理的发布者验证请求。",
+        "verificationNotePlaceholder": "添加备注，说明需要修改之处或拒绝原因",
+        "verificationApprove": "批准",
+        "verificationNeedsChanges": "需要修改",
+        "verificationReject": "拒绝",
+        "verificationPermissionError": "验证请求需要 verify_users 权限。",
+        "suggestionsTitle": "空间建议",
+        "suggestionsEmpty": "没有待处理的空间建议。",
+        "suggestionReviewNote": "审核备注",
+        "suggestionNotePlaceholder": "说明批准或拒绝的原因",
+        "suggestionApprove": "批准并发布空间",
+        "suggestionReject": "拒绝",
+        "pendingTitle": "待批准的媒体内容",
+        "pendingEmpty": "没有待处理的媒体帖子。",
+        "pendingApproveReasonPlaceholder": "为何可以安全发布？",
+        "pendingApprove": "批准并发布",
+        "tablePost": "帖子",
+        "tableActor": "操作者",
+        "tableReason": "原因",
+        "tableNote": "备注",
+        "tableCreated": "创建时间",
+        "tableActions": "操作",
+        "tableSafetyState": "安全状态",
+        "tableApprovalReason": "批准原因",
+        "tableAction": "操作",
+        "tableEntity": "实体",
+        "tableRequester": "请求者",
+        "tableDetails": "详情",
+        "tableReviewNote": "审核备注",
+        "loading": "加载中...",
+        "noFlags": "没有标记。",
+        "dismiss": "忽略",
+        "remove": "删除",
+        "dmca": "DMCA",
+        "restore": "恢复",
+        "reviewDismissTitle": "忽略标记",
+        "reviewDismissConfirm": "忽略",
+        "reviewRemoveTitle": "删除帖子",
+        "reviewRemoveConfirm": "删除帖子",
+        "reviewDmcaTitle": "DMCA 下架",
+        "reviewDmcaConfirm": "执行 DMCA 下架",
+        "reviewReasonReported": "举报原因：",
+        "reviewReasonLabel": "决定原因",
+        "reviewReasonPlaceholderDmca": "DMCA 通知参考编号及下架原因",
+        "reviewReasonPlaceholderRemove": "为何要删除此帖子？",
+        "restoreDmcaTitle": "恢复被 DMCA 下架的帖子",
+        "restoreTitle": "恢复已删除的帖子",
+        "restoreReasonLabel": "恢复原因",
+        "restoreReasonPlaceholder": "为何要恢复此帖子？",
+        "restoreCounterNoticeLabel": "DMCA 反通知参考编号",
+        "restoreNoticesLoading": "正在加载已记录的反通知…",
+        "restoreCounterNoticeSelect": "选择已记录的反通知…",
+        "restoreNoNotices": "此帖子尚无已记录的反通知。请先在下方记录一份。",
+        "restoreCounterNoticeHint": "解除 DMCA 下架需要一份已记录的反通知，且恢复操作需第二位管理员批准。",
+        "recordNoticeTitle": "记录反通知",
+        "recordNoticeRefPlaceholder": "参考编号（例如 CN-2026-10-14-001）",
+        "recordNoticeStatementPlaceholder": "反通知的内容（可选）",
+        "recordNoticeSubmit": "记录反通知",
+        "recordNoticeSubmitting": "正在记录…",
+        "restoreCancel": "取消",
+        "restoreSubmit": "恢复帖子",
+        "restoreSubmitting": "正在恢复…",
+        "restoreReasonRequired": "必须填写恢复原因。",
+        "restoreCounterNoticeRequired": "请先选择一份已记录的 DMCA 反通知参考编号。",
+        "recordNoticeRefRequired": "必须填写反通知参考编号。"
+      }
     },
     "actor": {
       "follow": "跟随",
@@ -43192,7 +43264,9 @@
       "reportSubmit": "报告",
       "reportSent": "报告已发送。谢谢。",
       "reportError": "无法发送报告。",
-      "boostPrice": "确认 24 小时赞助展示位置的 {{amount}}。"
+      "boostPrice": "确认 24 小时赞助展示位置的 {{amount}}。",
+      "deleteTitle": "删除帖子？",
+      "deleteConfirmLabel": "删除帖子"
     },
     "search": {
       "title": "搜索媒体",
@@ -43426,7 +43500,13 @@
       "discardConfirm": "放弃这个草案？此操作无法撤消。",
       "discardFailed": "该草稿无法删除，仍保留在您的草稿列表中。",
       "switchDraftConfirm": "您的最新更改不会保存。无论如何都要切换草稿吗？",
-      "draftLoadFailed": "无法加载该草稿。"
+      "draftLoadFailed": "无法加载该草稿。",
+      "discardTitle": "放弃草稿？",
+      "discardConfirmLabel": "放弃草稿",
+      "switchDraftTitle": "切换草稿？",
+      "switchDraftConfirmLabel": "切换草稿",
+      "unsavedChangesTitle": "未保存的更改",
+      "leaveWithoutSaving": "不保存直接离开"
     },
     "verification": {
       "metaTitle": "媒体核实",
@@ -52474,6 +52554,114 @@
       "date": "日期（UTC）",
       "value": "数值",
       "daysLabel": "趋势范围"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "已验证",
+    "scam": {
+      "title": "警惕诈骗",
+      "body": "此消息包含链接或要求付款，且发送者尚未验证其身份。切勿在 OxSteed 之外付款，也不要分享验证码和密码。",
+      "report": "举报",
+      "dismiss": "忽略"
+    },
+    "safety": {
+      "title": "要分享联系方式吗？",
+      "body": "将您的电话号码或地址保留在 OxSteed 内，可将预订、付款和客服记录集中保存在一处。",
+      "foundPhone": "您的消息包含电话号码。",
+      "foundAddress": "您的消息包含街道地址。",
+      "foundBoth": "您的消息包含电话号码和街道地址。",
+      "keepInOxSteed": "保留在 OxSteed 内",
+      "sendAnyway": "仍然发送"
+    },
+    "panel": {
+      "title": "安全与信任"
+    },
+    "block": {
+      "title": "拉黑此人",
+      "reason": "原因",
+      "duration": "时长",
+      "block": "拉黑",
+      "unblock": "取消拉黑",
+      "blocked": "已拉黑该用户",
+      "unblocked": "已取消拉黑",
+      "failed": "无法更新拉黑状态",
+      "current": "已拉黑：{reason}",
+      "untilJobEnds": "任务结束时解除拉黑。",
+      "expires": "拉黑将于 {date} 结束。",
+      "reasons": {
+        "spam": "垃圾信息",
+        "harassment": "骚扰",
+        "fraud": "欺诈",
+        "scam": "诈骗",
+        "inappropriate": "不当内容",
+        "other": "其他"
+      },
+      "durations": {
+        "job_end": "直到任务结束",
+        "days_7": "7 天",
+        "days_30": "30 天",
+        "permanent": "永久"
+      }
+    },
+    "report": {
+      "title": "举报此消息",
+      "reason": "原因",
+      "details": "发生了什么",
+      "submit": "提交举报",
+      "submitted": "举报已提交。我们的团队将进行审核。",
+      "failed": "无法提交举报",
+      "reasons": {
+        "spam": "垃圾信息",
+        "harassment": "骚扰",
+        "fraud": "欺诈",
+        "scam": "诈骗",
+        "inappropriate": "不当内容",
+        "other": "其他"
+      }
+    },
+    "pause": {
+      "title": "暂停此对话",
+      "body": "在争议解决期间冻结发送 24 小时。双方都会收到通知。",
+      "pause": "暂停 24 小时",
+      "confirm": "再次点击以暂停",
+      "resume": "恢复对话",
+      "paused": "对话已暂停 24 小时",
+      "resumed": "对话已恢复",
+      "failed": "无法更新暂停状态",
+      "active": "已暂停至 {date}。",
+      "pausedNotice": "此对话已暂停。暂停结束前无法发送消息。"
+    },
+    "leave": {
+      "title": "退出对话",
+      "body": "退出此团队对话。您将无法再查看其中的消息。",
+      "leave": "退出对话",
+      "confirm": "再次点击以退出",
+      "left": "您已退出对话",
+      "failed": "无法退出对话"
+    },
+    "mute": {
+      "title": "屏蔽词",
+      "enable": "隐藏包含我屏蔽词的消息",
+      "wordsLabel": "屏蔽词（以逗号分隔）",
+      "placeholder": "例如：退款、紧急、折扣",
+      "save": "保存屏蔽词",
+      "saved": "屏蔽词已保存",
+      "failed": "无法保存屏蔽词",
+      "hiddenCount": "您的内容过滤器已隐藏 {count} 条消息。",
+      "showHidden": "显示已隐藏的消息",
+      "showingHidden": "正在显示被您的内容过滤器隐藏的消息。",
+      "hideAgain": "再次隐藏"
+    },
+    "support": {
+      "title": "与客服分享",
+      "body": "复制一份已隐去敏感信息的对话记录链接，用于支持工单。电话号码、地址和付款信息将被移除。链接将在 7 天后过期。",
+      "share": "复制记录链接",
+      "copied": "记录链接已复制",
+      "created": "记录链接已创建",
+      "failed": "无法创建记录链接"
+    },
+    "drawer": {
+      "reportUser": "举报此用户"
     }
   }
 }

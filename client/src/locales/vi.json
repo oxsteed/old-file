@@ -43036,7 +43036,8 @@
         "gig": "Công việc sáng tạo",
         "sponsorship": "Tài trợ"
       },
-      "declineWork": "Từ chối công việc"
+      "declineWork": "Từ chối công việc",
+      "workReviewQueued": "Bản phát hành đang chờ — cần quản trị viên thứ hai phê duyệt trước khi lượt đặt chỗ được phát hành."
     },
     "admin": {
       "csamTakedownTitle": "Gỡ bỏ nội dung khớp CSAM trên Cloudflare",
@@ -43045,7 +43046,78 @@
       "csamTakedownNote": "Ghi chú nội bộ (không bắt buộc)",
       "csamTakedownSubmit": "Cách ly theo URL",
       "csamTakedownSuccess": "Đã cách ly phương tiện và gỡ khỏi chế độ công khai.",
-      "csamTakedownError": "Không thể cách ly URL đó. Hãy kiểm tra máy chủ có khớp với MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Không thể cách ly URL đó. Hãy kiểm tra máy chủ có khớp với MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Đang chờ phê duyệt — quản trị viên thứ hai phải phê duyệt trước khi nhà xuất bản này được xác minh.",
+      "postRestoreQueued": "Đã yêu cầu khôi phục — quản trị viên thứ hai phải phê duyệt trước khi bài đăng được khôi phục.",
+      "flags": {
+        "pageTitle": "Cờ gắn trên Media",
+        "verificationTitle": "Yêu cầu xác minh nhà xuất bản",
+        "verificationEmpty": "Không có yêu cầu xác minh nhà xuất bản nào đang chờ.",
+        "verificationNotePlaceholder": "Thêm ghi chú cho thay đổi hoặc lý do từ chối",
+        "verificationApprove": "Phê duyệt",
+        "verificationNeedsChanges": "Cần chỉnh sửa",
+        "verificationReject": "Từ chối",
+        "verificationPermissionError": "Yêu cầu xác minh cần quyền verify_users.",
+        "suggestionsTitle": "Đề xuất Space",
+        "suggestionsEmpty": "Không có đề xuất Space nào đang chờ.",
+        "suggestionReviewNote": "Ghi chú xem xét",
+        "suggestionNotePlaceholder": "Giải thích việc phê duyệt hoặc từ chối",
+        "suggestionApprove": "Phê duyệt và xuất bản Space",
+        "suggestionReject": "Từ chối",
+        "pendingTitle": "Chờ phê duyệt Media",
+        "pendingEmpty": "Không có bài đăng Media nào đang chờ.",
+        "pendingApproveReasonPlaceholder": "Tại sao bài đăng này an toàn để xuất bản?",
+        "pendingApprove": "Phê duyệt và xuất bản",
+        "tablePost": "Bài đăng",
+        "tableActor": "Người thực hiện",
+        "tableReason": "Lý do",
+        "tableNote": "Ghi chú",
+        "tableCreated": "Ngày tạo",
+        "tableActions": "Hành động",
+        "tableSafetyState": "Trạng thái an toàn",
+        "tableApprovalReason": "Lý do phê duyệt",
+        "tableAction": "Hành động",
+        "tableEntity": "Thực thể",
+        "tableRequester": "Người yêu cầu",
+        "tableDetails": "Chi tiết",
+        "tableReviewNote": "Ghi chú xem xét",
+        "loading": "Đang tải...",
+        "noFlags": "Không có cờ nào.",
+        "dismiss": "Bỏ qua",
+        "remove": "Xóa",
+        "dmca": "DMCA",
+        "restore": "Khôi phục",
+        "reviewDismissTitle": "Bỏ qua cờ",
+        "reviewDismissConfirm": "Bỏ qua",
+        "reviewRemoveTitle": "Xóa bài đăng",
+        "reviewRemoveConfirm": "Xóa bài đăng",
+        "reviewDmcaTitle": "Gỡ bỏ theo DMCA",
+        "reviewDmcaConfirm": "Thực hiện gỡ bỏ theo DMCA",
+        "reviewReasonReported": "Lý do được báo cáo:",
+        "reviewReasonLabel": "Lý do quyết định",
+        "reviewReasonPlaceholderDmca": "Tham chiếu thông báo DMCA và lý do gỡ bỏ",
+        "reviewReasonPlaceholderRemove": "Tại sao bài đăng này bị xóa?",
+        "restoreDmcaTitle": "Khôi phục bài đăng bị gỡ theo DMCA",
+        "restoreTitle": "Khôi phục bài đăng đã xóa",
+        "restoreReasonLabel": "Lý do khôi phục",
+        "restoreReasonPlaceholder": "Tại sao bài đăng này được khôi phục?",
+        "restoreCounterNoticeLabel": "Tham chiếu thông báo phản đối DMCA",
+        "restoreNoticesLoading": "Đang tải các thông báo phản đối đã ghi…",
+        "restoreCounterNoticeSelect": "Chọn thông báo phản đối đã ghi…",
+        "restoreNoNotices": "Chưa có thông báo phản đối nào được ghi cho bài đăng này. Hãy ghi một thông báo bên dưới trước.",
+        "restoreCounterNoticeHint": "Việc hủy gỡ bỏ theo DMCA yêu cầu phải có thông báo phản đối đã ghi, và quản trị viên thứ hai phải phê duyệt việc khôi phục.",
+        "recordNoticeTitle": "Ghi thông báo phản đối",
+        "recordNoticeRefPlaceholder": "Tham chiếu (ví dụ: CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "Nội dung của thông báo phản đối (tùy chọn)",
+        "recordNoticeSubmit": "Ghi thông báo phản đối",
+        "recordNoticeSubmitting": "Đang ghi…",
+        "restoreCancel": "Hủy",
+        "restoreSubmit": "Khôi phục bài đăng",
+        "restoreSubmitting": "Đang khôi phục…",
+        "restoreReasonRequired": "Cần có lý do khôi phục.",
+        "restoreCounterNoticeRequired": "Hãy chọn tham chiếu thông báo phản đối DMCA đã ghi trước.",
+        "recordNoticeRefRequired": "Cần có tham chiếu thông báo phản đối."
+      }
     },
     "actor": {
       "follow": "Theo dõi",
@@ -43192,7 +43264,9 @@
       "reportSubmit": "Báo cáo",
       "reportSent": "Đã gửi báo cáo. Cảm ơn bạn.",
       "reportError": "Không thể gửi báo cáo.",
-      "boostPrice": "Xác nhận {{amount}} cho 24 giờ đặt vị trí tài trợ."
+      "boostPrice": "Xác nhận {{amount}} cho 24 giờ đặt vị trí tài trợ.",
+      "deleteTitle": "Xóa bài đăng?",
+      "deleteConfirmLabel": "Xóa bài đăng"
     },
     "search": {
       "title": "Tìm kiếm Media",
@@ -43426,7 +43500,13 @@
       "discardConfirm": "Bỏ bản nháp này? Thao tác này không thể hoàn tác.",
       "discardFailed": "Không thể xóa bản nháp và nó vẫn còn trong danh sách bản nháp của bạn.",
       "switchDraftConfirm": "Các thay đổi mới nhất của bạn chưa được lưu. Vẫn chuyển bản nháp?",
-      "draftLoadFailed": "Không thể tải bản nháp đó."
+      "draftLoadFailed": "Không thể tải bản nháp đó.",
+      "discardTitle": "Hủy bản nháp?",
+      "discardConfirmLabel": "Hủy bản nháp",
+      "switchDraftTitle": "Chuyển bản nháp?",
+      "switchDraftConfirmLabel": "Chuyển bản nháp",
+      "unsavedChangesTitle": "Thay đổi chưa lưu",
+      "leaveWithoutSaving": "Rời đi mà không lưu"
     },
     "verification": {
       "metaTitle": "Xác minh Media",
@@ -52474,6 +52554,114 @@
       "date": "Ngày (UTC)",
       "value": "Giá trị",
       "daysLabel": "Khoảng xu hướng"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Đã xác minh",
+    "scam": {
+      "title": "Cẩn thận với lừa đảo",
+      "body": "Tin nhắn này có chứa liên kết hoặc yêu cầu thanh toán, và người gửi chưa xác minh danh tính. Không bao giờ thanh toán ngoài OxSteed hoặc chia sẻ mã và mật khẩu.",
+      "report": "Báo cáo",
+      "dismiss": "Bỏ qua"
+    },
+    "safety": {
+      "title": "Chia sẻ thông tin liên hệ?",
+      "body": "Giữ số điện thoại hoặc địa chỉ của bạn trong OxSteed giúp lưu trữ lịch sử đặt lịch, thanh toán và hỗ trợ ở cùng một nơi.",
+      "foundPhone": "Tin nhắn của bạn có chứa số điện thoại.",
+      "foundAddress": "Tin nhắn của bạn có chứa địa chỉ đường.",
+      "foundBoth": "Tin nhắn của bạn có chứa số điện thoại và địa chỉ đường.",
+      "keepInOxSteed": "Giữ trong OxSteed",
+      "sendAnyway": "Vẫn gửi"
+    },
+    "panel": {
+      "title": "An toàn và tin cậy"
+    },
+    "block": {
+      "title": "Chặn người này",
+      "reason": "Lý do",
+      "duration": "Thời gian chặn",
+      "block": "Chặn",
+      "unblock": "Bỏ chặn",
+      "blocked": "Đã chặn người dùng",
+      "unblocked": "Đã bỏ chặn người dùng",
+      "failed": "Không thể cập nhật trạng thái chặn",
+      "current": "Đã chặn: {reason}",
+      "untilJobEnds": "Chặn kết thúc khi công việc kết thúc.",
+      "expires": "Chặn kết thúc vào {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Quấy rối",
+        "fraud": "Gian lận",
+        "scam": "Lừa đảo",
+        "inappropriate": "Nội dung không phù hợp",
+        "other": "Khác"
+      },
+      "durations": {
+        "job_end": "Cho đến khi công việc kết thúc",
+        "days_7": "7 ngày",
+        "days_30": "30 ngày",
+        "permanent": "Vĩnh viễn"
+      }
+    },
+    "report": {
+      "title": "Báo cáo tin nhắn này",
+      "reason": "Lý do",
+      "details": "Chuyện gì đã xảy ra",
+      "submit": "Gửi báo cáo",
+      "submitted": "Đã gửi báo cáo. Đội ngũ của chúng tôi sẽ xem xét.",
+      "failed": "Không thể gửi báo cáo",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Quấy rối",
+        "fraud": "Gian lận",
+        "scam": "Lừa đảo",
+        "inappropriate": "Nội dung không phù hợp",
+        "other": "Khác"
+      }
+    },
+    "pause": {
+      "title": "Tạm dừng cuộc trò chuyện này",
+      "body": "Đóng băng việc gửi tin trong 24 giờ trong khi tranh chấp được giải quyết. Cả hai bên đều được thông báo.",
+      "pause": "Tạm dừng 24 giờ",
+      "confirm": "Nhấn lại để tạm dừng",
+      "resume": "Tiếp tục cuộc trò chuyện",
+      "paused": "Cuộc trò chuyện đã tạm dừng 24 giờ",
+      "resumed": "Cuộc trò chuyện đã tiếp tục",
+      "failed": "Không thể cập nhật trạng thái tạm dừng",
+      "active": "Tạm dừng đến {date}.",
+      "pausedNotice": "Cuộc trò chuyện này đang tạm dừng. Việc gửi tin bị đóng băng cho đến khi hết thời gian tạm dừng."
+    },
+    "leave": {
+      "title": "Rời khỏi cuộc trò chuyện",
+      "body": "Rời khỏi cuộc trò chuyện nhóm này. Bạn sẽ mất quyền truy cập vào các tin nhắn của nó.",
+      "leave": "Rời khỏi cuộc trò chuyện",
+      "confirm": "Nhấn lại để rời khỏi",
+      "left": "Bạn đã rời khỏi cuộc trò chuyện",
+      "failed": "Không thể rời khỏi cuộc trò chuyện"
+    },
+    "mute": {
+      "title": "Tắt tiếng theo từ",
+      "enable": "Ẩn tin nhắn chứa các từ đã tắt tiếng của tôi",
+      "wordsLabel": "Từ đã tắt tiếng (phân tách bằng dấu phẩy)",
+      "placeholder": "ví dụ: refund, urgent, discount",
+      "save": "Lưu từ đã tắt tiếng",
+      "saved": "Đã lưu từ đã tắt tiếng",
+      "failed": "Không thể lưu từ đã tắt tiếng",
+      "hiddenCount": "{count} tin nhắn bị ẩn bởi bộ lọc nội dung của bạn.",
+      "showHidden": "Hiện tin nhắn bị ẩn",
+      "showingHidden": "Đang hiển thị các tin nhắn bị ẩn bởi bộ lọc nội dung của bạn.",
+      "hideAgain": "Ẩn lại"
+    },
+    "support": {
+      "title": "Chia sẻ với bộ phận hỗ trợ",
+      "body": "Sao chép liên kết bản ghi đã ẩn thông tin nhạy cảm cho phiếu hỗ trợ. Số điện thoại, địa chỉ và thông tin thanh toán sẽ bị loại bỏ. Liên kết hết hạn sau 7 ngày.",
+      "share": "Sao chép liên kết bản ghi",
+      "copied": "Đã sao chép liên kết bản ghi",
+      "created": "Đã tạo liên kết bản ghi",
+      "failed": "Không thể tạo liên kết bản ghi"
+    },
+    "drawer": {
+      "reportUser": "Báo cáo người dùng này"
     }
   }
 }

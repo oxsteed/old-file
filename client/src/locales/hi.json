@@ -43036,7 +43036,8 @@
         "gig": "क्रिएटर गिग",
         "sponsorship": "प्रायोजन"
       },
-      "declineWork": "कार्य अस्वीकार करें"
+      "declineWork": "कार्य अस्वीकार करें",
+      "workReviewQueued": "रिलीज़ कतार में है — आरक्षण जारी होने से पहले दूसरे एडमिन की स्वीकृति का इंतज़ार है।"
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare CSAM मैच टेकडाउन",
@@ -43045,7 +43046,78 @@
       "csamTakedownNote": "आंतरिक नोट (वैकल्पिक)",
       "csamTakedownSubmit": "URL से क्वारंटाइन करें",
       "csamTakedownSuccess": "मीडिया क्वारंटाइन किया गया और सार्वजनिक दृश्य से हटाया गया।",
-      "csamTakedownError": "उस URL को क्वारंटाइन नहीं किया जा सका। जांचें कि होस्ट MEDIA_CLOUDFLARE_HOST से मेल खाता है।"
+      "csamTakedownError": "उस URL को क्वारंटाइन नहीं किया जा सका। जांचें कि होस्ट MEDIA_CLOUDFLARE_HOST से मेल खाता है।",
+      "verificationApprovalQueued": "स्वीकृति कतार में है — इस प्रकाशक के सत्यापित होने से पहले दूसरे एडमिन को स्वीकृति देनी होगी।",
+      "postRestoreQueued": "पुनर्स्थापना का अनुरोध किया गया — पोस्ट बहाल होने से पहले दूसरे एडमिन को इसे स्वीकृत करना होगा।",
+      "flags": {
+        "pageTitle": "मीडिया फ़्लैग",
+        "verificationTitle": "प्रकाशक सत्यापन अनुरोध",
+        "verificationEmpty": "कोई लंबित प्रकाशक सत्यापन अनुरोध नहीं है।",
+        "verificationNotePlaceholder": "बदलावों या अस्वीकृति के लिए एक नोट जोड़ें",
+        "verificationApprove": "स्वीकृत करें",
+        "verificationNeedsChanges": "बदलाव आवश्यक हैं",
+        "verificationReject": "अस्वीकृत करें",
+        "verificationPermissionError": "सत्यापन अनुरोधों के लिए verify_users अनुमति आवश्यक है।",
+        "suggestionsTitle": "Space सुझाव",
+        "suggestionsEmpty": "कोई लंबित Space सुझाव नहीं है।",
+        "suggestionReviewNote": "समीक्षा नोट",
+        "suggestionNotePlaceholder": "स्वीकृति या अस्वीकृति का कारण बताएं",
+        "suggestionApprove": "स्वीकृत करें और Space प्रकाशित करें",
+        "suggestionReject": "अस्वीकृत करें",
+        "pendingTitle": "लंबित मीडिया स्वीकृति",
+        "pendingEmpty": "कोई लंबित मीडिया पोस्ट नहीं है।",
+        "pendingApproveReasonPlaceholder": "इसे प्रकाशित करना सुरक्षित क्यों है?",
+        "pendingApprove": "स्वीकृत करें और प्रकाशित करें",
+        "tablePost": "पोस्ट",
+        "tableActor": "कर्ता",
+        "tableReason": "कारण",
+        "tableNote": "नोट",
+        "tableCreated": "बनाया गया",
+        "tableActions": "कार्रवाइयां",
+        "tableSafetyState": "सुरक्षा स्थिति",
+        "tableApprovalReason": "स्वीकृति का कारण",
+        "tableAction": "कार्रवाई",
+        "tableEntity": "इकाई",
+        "tableRequester": "अनुरोधकर्ता",
+        "tableDetails": "विवरण",
+        "tableReviewNote": "समीक्षा नोट",
+        "loading": "लोड हो रहा है…",
+        "noFlags": "कोई फ़्लैग नहीं।",
+        "dismiss": "खारिज करें",
+        "remove": "हटाएं",
+        "dmca": "DMCA",
+        "restore": "पुनर्स्थापित करें",
+        "reviewDismissTitle": "फ़्लैग खारिज करें",
+        "reviewDismissConfirm": "खारिज करें",
+        "reviewRemoveTitle": "पोस्ट हटाएं",
+        "reviewRemoveConfirm": "पोस्ट हटाएं",
+        "reviewDmcaTitle": "DMCA टेकडाउन",
+        "reviewDmcaConfirm": "DMCA टेकडाउन जारी करें",
+        "reviewReasonReported": "रिपोर्ट किया गया कारण:",
+        "reviewReasonLabel": "निर्णय का कारण",
+        "reviewReasonPlaceholderDmca": "DMCA नोटिस संदर्भ और टेकडाउन का कारण",
+        "reviewReasonPlaceholderRemove": "यह पोस्ट क्यों हटाई जा रही है?",
+        "restoreDmcaTitle": "DMCA द्वारा हटाई गई पोस्ट पुनर्स्थापित करें",
+        "restoreTitle": "हटाई गई पोस्ट पुनर्स्थापित करें",
+        "restoreReasonLabel": "पुनर्स्थापना का कारण",
+        "restoreReasonPlaceholder": "यह पोस्ट क्यों पुनर्स्थापित की जा रही है?",
+        "restoreCounterNoticeLabel": "DMCA प्रति-सूचना संदर्भ",
+        "restoreNoticesLoading": "दर्ज की गई प्रति-सूचनाएं लोड हो रही हैं…",
+        "restoreCounterNoticeSelect": "एक दर्ज प्रति-सूचना चुनें…",
+        "restoreNoNotices": "इस पोस्ट के लिए अभी तक कोई प्रति-सूचना दर्ज नहीं है। पहले नीचे एक दर्ज करें।",
+        "restoreCounterNoticeHint": "DMCA टेकडाउन हटाने के लिए एक दर्ज प्रति-सूचना आवश्यक है, और दूसरे एडमिन को पुनर्स्थापना स्वीकृत करनी होगी।",
+        "recordNoticeTitle": "प्रति-सूचना दर्ज करें",
+        "recordNoticeRefPlaceholder": "संदर्भ (जैसे CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "प्रति-सूचना में क्या कहा गया है (वैकल्पिक)",
+        "recordNoticeSubmit": "प्रति-सूचना दर्ज करें",
+        "recordNoticeSubmitting": "दर्ज हो रहा है…",
+        "restoreCancel": "रद्द करें",
+        "restoreSubmit": "पोस्ट पुनर्स्थापित करें",
+        "restoreSubmitting": "पुनर्स्थापित हो रहा है…",
+        "restoreReasonRequired": "पुनर्स्थापना का कारण आवश्यक है।",
+        "restoreCounterNoticeRequired": "पहले एक दर्ज DMCA प्रति-सूचना संदर्भ चुनें।",
+        "recordNoticeRefRequired": "प्रति-सूचना संदर्भ आवश्यक है।"
+      }
     },
     "actor": {
       "follow": "फ़ॉलो करें",
@@ -43192,7 +43264,9 @@
       "reportSubmit": "रिपोर्ट करें",
       "reportSent": "रिपोर्ट भेजी गई। धन्यवाद।",
       "reportError": "रिपोर्ट नहीं भेजी जा सकी।",
-      "boostPrice": "24 घंटे के प्रायोजित प्लेसमेंट के लिए {{amount}} की पुष्टि करें।"
+      "boostPrice": "24 घंटे के प्रायोजित प्लेसमेंट के लिए {{amount}} की पुष्टि करें।",
+      "deleteTitle": "पोस्ट हटाएं?",
+      "deleteConfirmLabel": "पोस्ट हटाएं"
     },
     "search": {
       "title": "Media खोजें",
@@ -43426,7 +43500,13 @@
       "discardConfirm": "यह ड्राफ़्ट छोड़ें? यह पूर्ववत नहीं हो सकेगा।",
       "discardFailed": "ड्राफ़्ट हटाया नहीं जा सका और आपकी ड्राफ़्ट सूची में बना हुआ है।",
       "switchDraftConfirm": "आपके नवीनतम बदलाव सहेजे नहीं गए। फिर भी ड्राफ़्ट बदलें?",
-      "draftLoadFailed": "वह ड्राफ़्ट लोड नहीं हो सका।"
+      "draftLoadFailed": "वह ड्राफ़्ट लोड नहीं हो सका।",
+      "discardTitle": "ड्राफ़्ट खारिज करें?",
+      "discardConfirmLabel": "ड्राफ़्ट खारिज करें",
+      "switchDraftTitle": "ड्राफ़्ट बदलें?",
+      "switchDraftConfirmLabel": "ड्राफ़्ट बदलें",
+      "unsavedChangesTitle": "असहेजे गए बदलाव",
+      "leaveWithoutSaving": "बिना सहेजे छोड़ें"
     },
     "verification": {
       "metaTitle": "Media सत्यापन",
@@ -52474,6 +52554,114 @@
       "date": "दिन (UTC)",
       "value": "मान",
       "daysLabel": "रुझान सीमा"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "सत्यापित",
+    "scam": {
+      "title": "घोटालों से सावधान रहें",
+      "body": "इस संदेश में एक लिंक है या भुगतान मांगा गया है, और भेजने वाले ने अपनी पहचान सत्यापित नहीं की है। OxSteed के बाहर कभी भुगतान न करें और कोड या पासवर्ड साझा न करें।",
+      "report": "रिपोर्ट करें",
+      "dismiss": "खारिज करें"
+    },
+    "safety": {
+      "title": "संपर्क विवरण साझा कर रहे हैं?",
+      "body": "अपना फ़ोन नंबर या पता OxSteed में रखने से बुकिंग, भुगतान और सहायता का इतिहास एक ही जगह रहता है।",
+      "foundPhone": "आपके संदेश में एक फ़ोन नंबर शामिल है।",
+      "foundAddress": "आपके संदेश में एक सड़क का पता शामिल है।",
+      "foundBoth": "आपके संदेश में एक फ़ोन नंबर और एक सड़क का पता शामिल है।",
+      "keepInOxSteed": "इसे OxSteed में ही रखें",
+      "sendAnyway": "फिर भी भेजें"
+    },
+    "panel": {
+      "title": "सुरक्षा और विश्वास"
+    },
+    "block": {
+      "title": "इस व्यक्ति को अवरोधित करें",
+      "reason": "कारण",
+      "duration": "कितने समय के लिए",
+      "block": "अवरोधित करें",
+      "unblock": "अवरोध हटाएं",
+      "blocked": "उपयोगकर्ता अवरोधित किया गया",
+      "unblocked": "उपयोगकर्ता का अवरोध हटाया गया",
+      "failed": "अवरोध अपडेट नहीं हो सका",
+      "current": "अवरोधित: {reason}",
+      "untilJobEnds": "काम समाप्त होने पर अवरोध समाप्त हो जाएगा।",
+      "expires": "अवरोध {date} को समाप्त होगा।",
+      "reasons": {
+        "spam": "स्पैम",
+        "harassment": "उत्पीड़न",
+        "fraud": "धोखाधड़ी",
+        "scam": "घोटाला",
+        "inappropriate": "अनुचित सामग्री",
+        "other": "अन्य"
+      },
+      "durations": {
+        "job_end": "काम समाप्त होने तक",
+        "days_7": "7 दिन",
+        "days_30": "30 दिन",
+        "permanent": "स्थायी रूप से"
+      }
+    },
+    "report": {
+      "title": "इस संदेश की रिपोर्ट करें",
+      "reason": "कारण",
+      "details": "क्या हुआ",
+      "submit": "रिपोर्ट सबमिट करें",
+      "submitted": "रिपोर्ट सबमिट हो गई। हमारी टीम इसकी समीक्षा करेगी।",
+      "failed": "रिपोर्ट सबमिट नहीं हो सकी",
+      "reasons": {
+        "spam": "स्पैम",
+        "harassment": "उत्पीड़न",
+        "fraud": "धोखाधड़ी",
+        "scam": "घोटाला",
+        "inappropriate": "अनुचित सामग्री",
+        "other": "अन्य"
+      }
+    },
+    "pause": {
+      "title": "इस बातचीत को रोकें",
+      "body": "विवाद के समाधान के दौरान 24 घंटों के लिए भेजना रोक देता है। दोनों पक्षों को सूचित किया जाता है।",
+      "pause": "24 घंटों के लिए रोकें",
+      "confirm": "रोकने के लिए फिर से टैप करें",
+      "resume": "बातचीत फिर से शुरू करें",
+      "paused": "बातचीत 24 घंटों के लिए रोकी गई",
+      "resumed": "बातचीत फिर से शुरू हो गई",
+      "failed": "विराम अपडेट नहीं हो सका",
+      "active": "{date} तक रोका गया।",
+      "pausedNotice": "यह बातचीत रोकी गई है। विराम समाप्त होने तक भेजना रुका रहेगा।"
+    },
+    "leave": {
+      "title": "बातचीत छोड़ें",
+      "body": "इस टीम बातचीत को छोड़ें। आप इसके संदेशों तक पहुंच खो देंगे।",
+      "leave": "बातचीत छोड़ें",
+      "confirm": "छोड़ने के लिए फिर से टैप करें",
+      "left": "आपने बातचीत छोड़ दी",
+      "failed": "बातचीत नहीं छोड़ी जा सकी"
+    },
+    "mute": {
+      "title": "म्यूट शब्द",
+      "enable": "मेरे म्यूट किए गए शब्दों वाले संदेश छिपाएं",
+      "wordsLabel": "म्यूट किए गए शब्द (अल्पविराम से अलग किए गए)",
+      "placeholder": "उदाहरण: रिफ़ंड, तत्काल, छूट",
+      "save": "म्यूट शब्द सहेजें",
+      "saved": "म्यूट शब्द सहेजे गए",
+      "failed": "म्यूट शब्द सहेजे नहीं जा सके",
+      "hiddenCount": "आपके सामग्री फ़िल्टर द्वारा {count} संदेश छिपाए गए।",
+      "showHidden": "छिपे हुए दिखाएं",
+      "showingHidden": "आपके सामग्री फ़िल्टर द्वारा छिपाए गए संदेश दिखाए जा रहे हैं।",
+      "hideAgain": "फिर से छिपाएं"
+    },
+    "support": {
+      "title": "सहायता के साथ साझा करें",
+      "body": "सहायता टिकट के लिए एक संपादित ट्रांसक्रिप्ट लिंक कॉपी करें। फ़ोन नंबर, पते और भुगतान विवरण हटा दिए जाते हैं। लिंक 7 दिनों में समाप्त हो जाता है।",
+      "share": "ट्रांसक्रिप्ट लिंक कॉपी करें",
+      "copied": "ट्रांसक्रिप्ट लिंक कॉपी हो गया",
+      "created": "ट्रांसक्रिप्ट लिंक बनाया गया",
+      "failed": "ट्रांसक्रिप्ट लिंक बनाया नहीं जा सका"
+    },
+    "drawer": {
+      "reportUser": "इस उपयोगकर्ता की रिपोर्ट करें"
     }
   }
 }

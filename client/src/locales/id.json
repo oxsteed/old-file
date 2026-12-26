@@ -43056,7 +43056,8 @@
         "gig": "Gig kreator",
         "sponsorship": "Sponsor"
       },
-      "declineWork": "Tolak pekerjaan"
+      "declineWork": "Tolak pekerjaan",
+      "workReviewQueued": "Rilis dalam antrean — menunggu admin kedua menyetujui sebelum reservasi dirilis."
     },
     "admin": {
       "csamTakedownTitle": "Penghapusan pertandingan Cloudflare CSAM",
@@ -43065,7 +43066,78 @@
       "csamTakedownNote": "Catatan internal (opsional)",
       "csamTakedownSubmit": "Karantina dari URL",
       "csamTakedownSuccess": "Media dikarantina dan dihapus dari pandangan publik.",
-      "csamTakedownError": "Tidak dapat mengkarantina URL tersebut. Periksa host yang cocok dengan MEDIA_CLOUDFLARE_HOST."
+      "csamTakedownError": "Tidak dapat mengkarantina URL tersebut. Periksa host yang cocok dengan MEDIA_CLOUDFLARE_HOST.",
+      "verificationApprovalQueued": "Persetujuan dalam antrean — admin kedua harus menyetujui sebelum penerbit ini diverifikasi.",
+      "postRestoreQueued": "Pemulihan diminta — administrator kedua harus menyetujuinya sebelum postingan dipulihkan.",
+      "flags": {
+        "pageTitle": "Tanda Media",
+        "verificationTitle": "Permintaan verifikasi penerbit",
+        "verificationEmpty": "Tidak ada permintaan verifikasi penerbit yang tertunda.",
+        "verificationNotePlaceholder": "Tambahkan catatan untuk perubahan atau penolakan",
+        "verificationApprove": "Setujui",
+        "verificationNeedsChanges": "Perlu perubahan",
+        "verificationReject": "Tolak",
+        "verificationPermissionError": "Permintaan verifikasi memerlukan izin verify_users.",
+        "suggestionsTitle": "Saran Space",
+        "suggestionsEmpty": "Tidak ada saran Space yang tertunda.",
+        "suggestionReviewNote": "Catatan tinjauan",
+        "suggestionNotePlaceholder": "Jelaskan persetujuan atau penolakan",
+        "suggestionApprove": "Setujui dan terbitkan Space",
+        "suggestionReject": "Tolak",
+        "pendingTitle": "Persetujuan Media Tertunda",
+        "pendingEmpty": "Tidak ada postingan Media yang tertunda.",
+        "pendingApproveReasonPlaceholder": "Mengapa ini aman untuk diterbitkan?",
+        "pendingApprove": "Setujui dan terbitkan",
+        "tablePost": "Postingan",
+        "tableActor": "Pelaku",
+        "tableReason": "Alasan",
+        "tableNote": "Catatan",
+        "tableCreated": "Dibuat",
+        "tableActions": "Tindakan",
+        "tableSafetyState": "Status keamanan",
+        "tableApprovalReason": "Alasan persetujuan",
+        "tableAction": "Tindakan",
+        "tableEntity": "Entitas",
+        "tableRequester": "Pemohon",
+        "tableDetails": "Detail",
+        "tableReviewNote": "Catatan tinjauan",
+        "loading": "Memuat...",
+        "noFlags": "Tidak ada tanda.",
+        "dismiss": "Abaikan",
+        "remove": "Hapus",
+        "dmca": "DMCA",
+        "restore": "Pulihkan",
+        "reviewDismissTitle": "Abaikan tanda",
+        "reviewDismissConfirm": "Abaikan",
+        "reviewRemoveTitle": "Hapus postingan",
+        "reviewRemoveConfirm": "Hapus postingan",
+        "reviewDmcaTitle": "Penghapusan DMCA",
+        "reviewDmcaConfirm": "Lakukan penghapusan DMCA",
+        "reviewReasonReported": "Alasan yang dilaporkan:",
+        "reviewReasonLabel": "Alasan keputusan",
+        "reviewReasonPlaceholderDmca": "Referensi pemberitahuan DMCA dan alasan penghapusan",
+        "reviewReasonPlaceholderRemove": "Mengapa postingan ini dihapus?",
+        "restoreDmcaTitle": "Pulihkan postingan yang dihapus karena DMCA",
+        "restoreTitle": "Pulihkan postingan yang dihapus",
+        "restoreReasonLabel": "Alasan pemulihan",
+        "restoreReasonPlaceholder": "Mengapa postingan ini dipulihkan?",
+        "restoreCounterNoticeLabel": "Referensi pemberitahuan balasan DMCA",
+        "restoreNoticesLoading": "Memuat pemberitahuan balasan yang tercatat…",
+        "restoreCounterNoticeSelect": "Pilih pemberitahuan balasan yang tercatat…",
+        "restoreNoNotices": "Belum ada pemberitahuan balasan yang tercatat untuk postingan ini. Catat satu di bawah terlebih dahulu.",
+        "restoreCounterNoticeHint": "Membatalkan penghapusan DMCA memerlukan pemberitahuan balasan yang tercatat, dan administrator kedua harus menyetujui pemulihan.",
+        "recordNoticeTitle": "Catat pemberitahuan balasan",
+        "recordNoticeRefPlaceholder": "Referensi (mis. CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "Isi pemberitahuan balasan (opsional)",
+        "recordNoticeSubmit": "Catat pemberitahuan balasan",
+        "recordNoticeSubmitting": "Mencatat…",
+        "restoreCancel": "Batal",
+        "restoreSubmit": "Pulihkan postingan",
+        "restoreSubmitting": "Memulihkan…",
+        "restoreReasonRequired": "Alasan pemulihan wajib diisi.",
+        "restoreCounterNoticeRequired": "Pilih referensi pemberitahuan balasan DMCA yang tercatat terlebih dahulu.",
+        "recordNoticeRefRequired": "Referensi pemberitahuan balasan wajib diisi."
+      }
     },
     "actor": {
       "follow": "Ikuti",
@@ -43212,7 +43284,9 @@
       "reportSubmit": "Laporkan",
       "reportSent": "Laporan terkirim. Terima kasih.",
       "reportError": "Tidak dapat mengirim laporan.",
-      "boostPrice": "Konfirmasikan {{amount}} untuk penempatan sponsor 24 jam."
+      "boostPrice": "Konfirmasikan {{amount}} untuk penempatan sponsor 24 jam.",
+      "deleteTitle": "Hapus postingan?",
+      "deleteConfirmLabel": "Hapus postingan"
     },
     "search": {
       "title": "Cari Media",
@@ -43446,7 +43520,13 @@
       "discardConfirm": "Buang draf ini? Hal ini tidak dapat dibatalkan.",
       "discardFailed": "Draf tidak dapat dihapus dan tetap ada dalam daftar draf Anda.",
       "switchDraftConfirm": "Perubahan terakhir Anda tidak disimpan. Tetap ganti draf?",
-      "draftLoadFailed": "Tidak dapat memuat draf tersebut."
+      "draftLoadFailed": "Tidak dapat memuat draf tersebut.",
+      "discardTitle": "Buang draf?",
+      "discardConfirmLabel": "Buang draf",
+      "switchDraftTitle": "Ganti draf?",
+      "switchDraftConfirmLabel": "Ganti draf",
+      "unsavedChangesTitle": "Perubahan belum disimpan",
+      "leaveWithoutSaving": "Keluar tanpa menyimpan"
     },
     "verification": {
       "metaTitle": "Verifikasi media",
@@ -52503,6 +52583,114 @@
       "date": "Hari (UTC)",
       "value": "Nilai",
       "daysLabel": "Rentang tren"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Terverifikasi",
+    "scam": {
+      "title": "Waspada penipuan",
+      "body": "Pesan ini berisi tautan atau meminta pembayaran, dan pengirim belum memverifikasi identitasnya. Jangan pernah membayar di luar OxSteed atau membagikan kode dan kata sandi.",
+      "report": "Laporkan",
+      "dismiss": "Abaikan"
+    },
+    "safety": {
+      "title": "Membagikan detail kontak?",
+      "body": "Menyimpan nomor telepon atau alamat Anda di OxSteed membuat riwayat pemesanan, pembayaran, dan dukungan tetap di satu tempat.",
+      "foundPhone": "Pesan Anda berisi nomor telepon.",
+      "foundAddress": "Pesan Anda berisi alamat jalan.",
+      "foundBoth": "Pesan Anda berisi nomor telepon dan alamat jalan.",
+      "keepInOxSteed": "Tetap di OxSteed",
+      "sendAnyway": "Tetap kirim"
+    },
+    "panel": {
+      "title": "Keamanan dan kepercayaan"
+    },
+    "block": {
+      "title": "Blokir orang ini",
+      "reason": "Alasan",
+      "duration": "Berapa lama",
+      "block": "Blokir",
+      "unblock": "Buka blokir",
+      "blocked": "Pengguna diblokir",
+      "unblocked": "Blokir pengguna dibuka",
+      "failed": "Tidak dapat memperbarui pemblokiran",
+      "current": "Diblokir: {reason}",
+      "untilJobEnds": "Blokir berakhir saat pekerjaan selesai.",
+      "expires": "Blokir berakhir {date}.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Pelecehan",
+        "fraud": "Kecurangan",
+        "scam": "Penipuan",
+        "inappropriate": "Konten tidak pantas",
+        "other": "Lainnya"
+      },
+      "durations": {
+        "job_end": "Sampai pekerjaan berakhir",
+        "days_7": "7 hari",
+        "days_30": "30 hari",
+        "permanent": "Permanen"
+      }
+    },
+    "report": {
+      "title": "Laporkan pesan ini",
+      "reason": "Alasan",
+      "details": "Apa yang terjadi",
+      "submit": "Kirim laporan",
+      "submitted": "Laporan terkirim. Tim kami akan meninjaunya.",
+      "failed": "Tidak dapat mengirim laporan",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Pelecehan",
+        "fraud": "Kecurangan",
+        "scam": "Penipuan",
+        "inappropriate": "Konten tidak pantas",
+        "other": "Lainnya"
+      }
+    },
+    "pause": {
+      "title": "Jeda percakapan ini",
+      "body": "Membekukan pengiriman selama 24 jam selama sengketa diselesaikan. Kedua belah pihak diberi tahu.",
+      "pause": "Jeda selama 24 jam",
+      "confirm": "Ketuk lagi untuk menjeda",
+      "resume": "Lanjutkan percakapan",
+      "paused": "Percakapan dijeda selama 24 jam",
+      "resumed": "Percakapan dilanjutkan",
+      "failed": "Tidak dapat memperbarui jeda",
+      "active": "Dijeda hingga {date}.",
+      "pausedNotice": "Percakapan ini dijeda. Pengiriman dibekukan hingga jeda berakhir."
+    },
+    "leave": {
+      "title": "Keluar dari percakapan",
+      "body": "Keluar dari percakapan tim ini. Anda akan kehilangan akses ke pesan-pesannya.",
+      "leave": "Keluar dari percakapan",
+      "confirm": "Ketuk lagi untuk keluar",
+      "left": "Anda telah keluar dari percakapan",
+      "failed": "Tidak dapat keluar dari percakapan"
+    },
+    "mute": {
+      "title": "Bisukan kata",
+      "enable": "Sembunyikan pesan yang berisi kata yang saya bisukan",
+      "wordsLabel": "Kata yang dibisukan (pisahkan dengan koma)",
+      "placeholder": "contoh: refund, urgent, discount",
+      "save": "Simpan kata bisu",
+      "saved": "Kata bisu tersimpan",
+      "failed": "Tidak dapat menyimpan kata bisu",
+      "hiddenCount": "{count} pesan disembunyikan oleh filter konten Anda.",
+      "showHidden": "Tampilkan yang tersembunyi",
+      "showingHidden": "Menampilkan pesan yang disembunyikan oleh filter konten Anda.",
+      "hideAgain": "Sembunyikan lagi"
+    },
+    "support": {
+      "title": "Bagikan ke dukungan",
+      "body": "Salin tautan transkrip yang telah disunting untuk tiket dukungan. Nomor telepon, alamat, dan detail pembayaran dihapus. Tautan kedaluwarsa dalam 7 hari.",
+      "share": "Salin tautan transkrip",
+      "copied": "Tautan transkrip disalin",
+      "created": "Tautan transkrip dibuat",
+      "failed": "Tidak dapat membuat tautan transkrip"
+    },
+    "drawer": {
+      "reportUser": "Laporkan pengguna ini"
     }
   }
 }

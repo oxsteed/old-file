@@ -43036,7 +43036,8 @@
         "gig": "크리에이터 공연",
         "sponsorship": "후원"
       },
-      "declineWork": "직장 거절"
+      "declineWork": "직장 거절",
+      "workReviewQueued": "릴리스가 대기열에 추가되었습니다 — 예약이 해제되기 전에 두 번째 관리자가 승인해야 합니다."
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare CSAM 경기 게시 중단",
@@ -43045,7 +43046,78 @@
       "csamTakedownNote": "내부 메모(선택사항)",
       "csamTakedownSubmit": "URL에서 격리",
       "csamTakedownSuccess": "미디어가 격리되어 공개 보기에서 제거되었습니다.",
-      "csamTakedownError": "해당 URL을 격리할 수 없습니다. 호스트가 MEDIA_CLOUDFLARE_HOST와 일치하는지 확인하세요."
+      "csamTakedownError": "해당 URL을 격리할 수 없습니다. 호스트가 MEDIA_CLOUDFLARE_HOST와 일치하는지 확인하세요.",
+      "verificationApprovalQueued": "승인이 대기열에 추가되었습니다 — 이 게시자가 인증되려면 두 번째 관리자가 승인해야 합니다.",
+      "postRestoreQueued": "복원이 요청되었습니다 — 게시물이 복원되기 전에 두 번째 관리자가 승인해야 합니다.",
+      "flags": {
+        "pageTitle": "미디어 신고",
+        "verificationTitle": "게시자 인증 요청",
+        "verificationEmpty": "대기 중인 게시자 인증 요청이 없습니다.",
+        "verificationNotePlaceholder": "변경 사항이나 거절 사유에 대한 메모를 추가하세요",
+        "verificationApprove": "승인",
+        "verificationNeedsChanges": "변경 필요",
+        "verificationReject": "거절",
+        "verificationPermissionError": "인증 요청에는 verify_users 권한이 필요합니다.",
+        "suggestionsTitle": "공간 제안",
+        "suggestionsEmpty": "대기 중인 공간 제안이 없습니다.",
+        "suggestionReviewNote": "검토 메모",
+        "suggestionNotePlaceholder": "승인 또는 거절 사유를 설명하세요",
+        "suggestionApprove": "승인하고 공간 게시",
+        "suggestionReject": "거절",
+        "pendingTitle": "미디어 승인 대기 중",
+        "pendingEmpty": "대기 중인 미디어 게시물이 없습니다.",
+        "pendingApproveReasonPlaceholder": "이 게시물을 게시해도 안전한 이유는 무엇인가요?",
+        "pendingApprove": "승인하고 게시",
+        "tablePost": "게시물",
+        "tableActor": "행위자",
+        "tableReason": "사유",
+        "tableNote": "메모",
+        "tableCreated": "생성일",
+        "tableActions": "작업",
+        "tableSafetyState": "안전 상태",
+        "tableApprovalReason": "승인 사유",
+        "tableAction": "작업",
+        "tableEntity": "엔터티",
+        "tableRequester": "요청자",
+        "tableDetails": "상세 정보",
+        "tableReviewNote": "검토 메모",
+        "loading": "로드 중…",
+        "noFlags": "신고가 없습니다.",
+        "dismiss": "무시",
+        "remove": "삭제",
+        "dmca": "DMCA",
+        "restore": "복원",
+        "reviewDismissTitle": "신고 무시",
+        "reviewDismissConfirm": "무시",
+        "reviewRemoveTitle": "게시물 삭제",
+        "reviewRemoveConfirm": "게시물 삭제",
+        "reviewDmcaTitle": "DMCA 게시 중단",
+        "reviewDmcaConfirm": "DMCA 게시 중단 실행",
+        "reviewReasonReported": "신고된 사유:",
+        "reviewReasonLabel": "결정 사유",
+        "reviewReasonPlaceholderDmca": "DMCA 통지 참조 및 게시 중단 사유",
+        "reviewReasonPlaceholderRemove": "이 게시물이 삭제되는 이유는 무엇인가요?",
+        "restoreDmcaTitle": "DMCA로 게시 중단된 게시물 복원",
+        "restoreTitle": "삭제된 게시물 복원",
+        "restoreReasonLabel": "복원 사유",
+        "restoreReasonPlaceholder": "이 게시물이 복원되는 이유는 무엇인가요?",
+        "restoreCounterNoticeLabel": "DMCA 반대 통지 참조",
+        "restoreNoticesLoading": "기록된 반대 통지 로드 중…",
+        "restoreCounterNoticeSelect": "기록된 반대 통지 선택…",
+        "restoreNoNotices": "이 게시물에 대해 아직 기록된 반대 통지가 없습니다. 먼저 아래에서 하나를 기록하세요.",
+        "restoreCounterNoticeHint": "DMCA 게시 중단을 해제하려면 기록된 반대 통지가 필요하며, 두 번째 관리자가 복원을 승인해야 합니다.",
+        "recordNoticeTitle": "반대 통지 기록",
+        "recordNoticeRefPlaceholder": "참조 번호 (예: CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "반대 통지의 내용 (선택 사항)",
+        "recordNoticeSubmit": "반대 통지 기록",
+        "recordNoticeSubmitting": "기록 중…",
+        "restoreCancel": "취소",
+        "restoreSubmit": "게시물 복원",
+        "restoreSubmitting": "복원 중…",
+        "restoreReasonRequired": "복원 사유가 필요합니다.",
+        "restoreCounterNoticeRequired": "먼저 기록된 DMCA 반대 통지 참조를 선택하세요.",
+        "recordNoticeRefRequired": "반대 통지 참조가 필요합니다."
+      }
     },
     "actor": {
       "follow": "따르다",
@@ -43192,7 +43264,9 @@
       "reportSubmit": "보고서",
       "reportSent": "보고서가 전송되었습니다. 감사합니다.",
       "reportError": "보고서를 보낼 수 없습니다.",
-      "boostPrice": "24시간 동안 후원 게재위치에 대한 {{amount}}를 확인하세요."
+      "boostPrice": "24시간 동안 후원 게재위치에 대한 {{amount}}를 확인하세요.",
+      "deleteTitle": "게시물을 삭제하시겠어요?",
+      "deleteConfirmLabel": "게시물 삭제"
     },
     "search": {
       "title": "미디어 검색",
@@ -43426,7 +43500,13 @@
       "discardConfirm": "이 초안을 삭제하시겠습니까? 이 작업은 취소할 수 없습니다.",
       "discardFailed": "초안을 삭제할 수 없으며 초안 목록에 남아 있습니다.",
       "switchDraftConfirm": "최근 변경사항은 저장되지 않습니다. 그래도 초안을 전환하시겠습니까?",
-      "draftLoadFailed": "초안을 로드할 수 없습니다."
+      "draftLoadFailed": "초안을 로드할 수 없습니다.",
+      "discardTitle": "초안을 버리시겠어요?",
+      "discardConfirmLabel": "초안 버리기",
+      "switchDraftTitle": "초안을 전환하시겠어요?",
+      "switchDraftConfirmLabel": "초안 전환",
+      "unsavedChangesTitle": "저장되지 않은 변경 사항",
+      "leaveWithoutSaving": "저장하지 않고 나가기"
     },
     "verification": {
       "metaTitle": "미디어 검증",
@@ -52474,6 +52554,114 @@
       "date": "날짜 (UTC)",
       "value": "값",
       "daysLabel": "추이 범위"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "인증됨",
+    "scam": {
+      "title": "사기를 조심하세요",
+      "body": "이 메시지에는 링크가 포함되어 있거나 결제를 요구하며, 보낸 사람이 신원을 인증하지 않았습니다. 절대 OxSteed 외부에서 결제하거나 코드와 비밀번호를 공유하지 마세요.",
+      "report": "신고",
+      "dismiss": "닫기"
+    },
+    "safety": {
+      "title": "연락처를 공유하시나요?",
+      "body": "전화번호나 주소를 OxSteed 안에 유지하면 예약, 결제, 지원 기록을 한곳에서 관리할 수 있습니다.",
+      "foundPhone": "메시지에 전화번호가 포함되어 있습니다.",
+      "foundAddress": "메시지에 주소가 포함되어 있습니다.",
+      "foundBoth": "메시지에 전화번호와 주소가 포함되어 있습니다.",
+      "keepInOxSteed": "OxSteed에서 계속",
+      "sendAnyway": "그래도 보내기"
+    },
+    "panel": {
+      "title": "안전 및 신뢰"
+    },
+    "block": {
+      "title": "이 사용자 차단",
+      "reason": "사유",
+      "duration": "차단 기간",
+      "block": "차단",
+      "unblock": "차단 해제",
+      "blocked": "사용자가 차단되었습니다.",
+      "unblocked": "사용자 차단이 해제되었습니다.",
+      "failed": "차단 상태를 업데이트할 수 없습니다.",
+      "current": "차단됨: {reason}",
+      "untilJobEnds": "작업이 끝나면 차단이 해제됩니다.",
+      "expires": "차단이 {date}에 종료됩니다.",
+      "reasons": {
+        "spam": "스팸",
+        "harassment": "괴롭힘",
+        "fraud": "사기",
+        "scam": "스캠",
+        "inappropriate": "부적절한 콘텐츠",
+        "other": "기타"
+      },
+      "durations": {
+        "job_end": "작업이 끝날 때까지",
+        "days_7": "7일",
+        "days_30": "30일",
+        "permanent": "영구적으로"
+      }
+    },
+    "report": {
+      "title": "이 메시지 신고",
+      "reason": "사유",
+      "details": "상세 내용",
+      "submit": "신고 제출",
+      "submitted": "신고가 제출되었습니다. 저희 팀이 검토할 예정입니다.",
+      "failed": "신고를 제출할 수 없습니다.",
+      "reasons": {
+        "spam": "스팸",
+        "harassment": "괴롭힘",
+        "fraud": "사기",
+        "scam": "스캠",
+        "inappropriate": "부적절한 콘텐츠",
+        "other": "기타"
+      }
+    },
+    "pause": {
+      "title": "이 대화 일시 중지",
+      "body": "분쟁이 해결되는 동안 24시간 동안 전송이 중단됩니다. 양쪽 모두에게 알림이 전송됩니다.",
+      "pause": "24시간 일시 중지",
+      "confirm": "다시 탭하여 일시 중지",
+      "resume": "대화 재개",
+      "paused": "대화가 24시간 동안 일시 중지되었습니다.",
+      "resumed": "대화가 재개되었습니다.",
+      "failed": "일시 중지 상태를 업데이트할 수 없습니다.",
+      "active": "{date}까지 일시 중지됩니다.",
+      "pausedNotice": "이 대화는 일시 중지 상태입니다. 일시 중지가 끝날 때까지 메시지를 보낼 수 없습니다."
+    },
+    "leave": {
+      "title": "대화 나가기",
+      "body": "이 팀 대화에서 나갑니다. 대화 메시지에 대한 접근 권한을 잃게 됩니다.",
+      "leave": "대화 나가기",
+      "confirm": "다시 탭하여 나가기",
+      "left": "대화에서 나갔습니다.",
+      "failed": "대화에서 나갈 수 없습니다."
+    },
+    "mute": {
+      "title": "단어 음소거",
+      "enable": "음소거한 단어가 포함된 메시지 숨기기",
+      "wordsLabel": "음소거 단어 (쉼표로 구분)",
+      "placeholder": "예: 환불, 긴급, 할인",
+      "save": "음소거 단어 저장",
+      "saved": "음소거 단어가 저장되었습니다.",
+      "failed": "음소거 단어를 저장할 수 없습니다.",
+      "hiddenCount": "콘텐츠 필터에 의해 {count}개의 메시지가 숨겨졌습니다.",
+      "showHidden": "숨김 메시지 표시",
+      "showingHidden": "콘텐츠 필터에 의해 숨겨진 메시지를 표시하고 있습니다.",
+      "hideAgain": "다시 숨기기"
+    },
+    "support": {
+      "title": "지원팀과 공유",
+      "body": "지원 티켓용으로 편집된 대화 기록 링크를 복사합니다. 전화번호, 주소, 결제 정보는 제거됩니다. 링크는 7일 후 만료됩니다.",
+      "share": "대화 기록 링크 복사",
+      "copied": "대화 기록 링크가 복사되었습니다.",
+      "created": "대화 기록 링크가 생성되었습니다.",
+      "failed": "대화 기록 링크를 만들 수 없습니다."
+    },
+    "drawer": {
+      "reportUser": "이 사용자 신고"
     }
   }
 }

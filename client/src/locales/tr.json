@@ -43056,7 +43056,8 @@
         "gig": "Üretici işi",
         "sponsorship": "Sponsorluk"
       },
-      "declineWork": "İşi reddedin"
+      "declineWork": "İşi reddedin",
+      "workReviewQueued": "Yayın sıraya alındı — rezervasyon serbest bırakılmadan önce ikinci bir yöneticinin onayı bekleniyor."
     },
     "admin": {
       "csamTakedownTitle": "Cloudflare CSAM eşleşmesi kaldırma",
@@ -43065,7 +43066,78 @@
       "csamTakedownNote": "Dahili not (isteğe bağlı)",
       "csamTakedownSubmit": "URL ile karantinaya alın",
       "csamTakedownSuccess": "Medya karantinaya alındı ve herkese açık görünümden kaldırıldı.",
-      "csamTakedownError": "Bu URL karantinaya alınamadı. Host adresinin MEDIA_CLOUDFLARE_HOST ile eşleştiğini kontrol edin."
+      "csamTakedownError": "Bu URL karantinaya alınamadı. Host adresinin MEDIA_CLOUDFLARE_HOST ile eşleştiğini kontrol edin.",
+      "verificationApprovalQueued": "Onay sıraya alındı — bu yayıncı doğrulanmadan önce ikinci bir yönetici onaylamalıdır.",
+      "postRestoreQueued": "Geri yükleme istendi — gönderi geri yüklenmeden önce ikinci bir yöneticinin onaylaması gerekir.",
+      "flags": {
+        "pageTitle": "Medya İşaretleri",
+        "verificationTitle": "Yayıncı doğrulama talepleri",
+        "verificationEmpty": "Bekleyen yayıncı doğrulama talebi yok.",
+        "verificationNotePlaceholder": "Değişiklikler veya ret için bir not ekleyin",
+        "verificationApprove": "Onayla",
+        "verificationNeedsChanges": "Değişiklik gerekli",
+        "verificationReject": "Reddet",
+        "verificationPermissionError": "Doğrulama talepleri verify_users iznini gerektirir.",
+        "suggestionsTitle": "Alan önerileri",
+        "suggestionsEmpty": "Bekleyen Alan önerisi yok.",
+        "suggestionReviewNote": "İnceleme notu",
+        "suggestionNotePlaceholder": "Onayı veya reddi açıklayın",
+        "suggestionApprove": "Onayla ve Alanı yayınla",
+        "suggestionReject": "Reddet",
+        "pendingTitle": "Bekleyen Medya Onayı",
+        "pendingEmpty": "Bekleyen Medya gönderisi yok.",
+        "pendingApproveReasonPlaceholder": "Bunu yayınlamak neden güvenli?",
+        "pendingApprove": "Onayla ve yayınla",
+        "tablePost": "Gönderi",
+        "tableActor": "İşlemi yapan",
+        "tableReason": "Neden",
+        "tableNote": "Not",
+        "tableCreated": "Oluşturulma",
+        "tableActions": "İşlemler",
+        "tableSafetyState": "Güvenlik durumu",
+        "tableApprovalReason": "Onay nedeni",
+        "tableAction": "İşlem",
+        "tableEntity": "Varlık",
+        "tableRequester": "Talep eden",
+        "tableDetails": "Ayrıntılar",
+        "tableReviewNote": "İnceleme notu",
+        "loading": "Yükleniyor…",
+        "noFlags": "İşaret yok.",
+        "dismiss": "Kapat",
+        "remove": "Kaldır",
+        "dmca": "DMCA",
+        "restore": "Geri yükle",
+        "reviewDismissTitle": "İşareti kapat",
+        "reviewDismissConfirm": "Kapat",
+        "reviewRemoveTitle": "Gönderiyi kaldır",
+        "reviewRemoveConfirm": "Gönderiyi kaldır",
+        "reviewDmcaTitle": "DMCA kaldırma",
+        "reviewDmcaConfirm": "DMCA kaldırma işlemi başlat",
+        "reviewReasonReported": "Bildirilen neden:",
+        "reviewReasonLabel": "Karar nedeni",
+        "reviewReasonPlaceholderDmca": "Kaldırma için DMCA bildirimi referansı ve nedeni",
+        "reviewReasonPlaceholderRemove": "Bu gönderi neden kaldırılıyor?",
+        "restoreDmcaTitle": "DMCA ile kaldırılan gönderiyi geri yükle",
+        "restoreTitle": "Kaldırılan gönderiyi geri yükle",
+        "restoreReasonLabel": "Geri yükleme nedeni",
+        "restoreReasonPlaceholder": "Bu gönderi neden geri yükleniyor?",
+        "restoreCounterNoticeLabel": "DMCA karşı bildirim referansı",
+        "restoreNoticesLoading": "Kaydedilen karşı bildirimler yükleniyor…",
+        "restoreCounterNoticeSelect": "Kaydedilmiş bir karşı bildirim seçin…",
+        "restoreNoNotices": "Bu gönderi için henüz bir karşı bildirim kaydedilmedi. Önce aşağıdan bir tane kaydedin.",
+        "restoreCounterNoticeHint": "Bir DMCA kaldırmasını geri almak, kaydedilmiş bir karşı bildirim gerektirir ve geri yüklemeyi ikinci bir yönetici onaylamalıdır.",
+        "recordNoticeTitle": "Karşı bildirim kaydedin",
+        "recordNoticeRefPlaceholder": "Referans (örn. CN-2026-10-14-001)",
+        "recordNoticeStatementPlaceholder": "Karşı bildirimin belirttiği (isteğe bağlı)",
+        "recordNoticeSubmit": "Karşı bildirimi kaydedin",
+        "recordNoticeSubmitting": "Kaydediliyor…",
+        "restoreCancel": "İptal",
+        "restoreSubmit": "Gönderiyi geri yükle",
+        "restoreSubmitting": "Geri yükleniyor…",
+        "restoreReasonRequired": "Bir geri yükleme nedeni gereklidir.",
+        "restoreCounterNoticeRequired": "Önce kaydedilmiş bir DMCA karşı bildirim referansı seçin.",
+        "recordNoticeRefRequired": "Bir karşı bildirim referansı gereklidir."
+      }
     },
     "actor": {
       "follow": "Takip edin",
@@ -43212,7 +43284,9 @@
       "reportSubmit": "Bildir",
       "reportSent": "Bildirim gönderildi. Teşekkür ederiz.",
       "reportError": "Bildirim gönderilemedi.",
-      "boostPrice": "{{amount}} tutarını 24 saatlik sponsorlu gösterim için onaylayın."
+      "boostPrice": "{{amount}} tutarını 24 saatlik sponsorlu gösterim için onaylayın.",
+      "deleteTitle": "Gönderi silinsin mi?",
+      "deleteConfirmLabel": "Gönderiyi sil"
     },
     "search": {
       "title": "Medyada arayın",
@@ -43446,7 +43520,13 @@
       "discardConfirm": "Bu taslağı atmak istiyor musunuz? Bu işlem geri alınamaz.",
       "discardFailed": "Taslak silinemedi ve taslak listenizde duruyor.",
       "switchDraftConfirm": "Son değişiklikleriniz kaydedilmedi. Yine de taslak değiştirmek istiyor musunuz?",
-      "draftLoadFailed": "Bu taslak yüklenemedi."
+      "draftLoadFailed": "Bu taslak yüklenemedi.",
+      "discardTitle": "Taslak silinsin mi?",
+      "discardConfirmLabel": "Taslağı sil",
+      "switchDraftTitle": "Taslak değiştirilsin mi?",
+      "switchDraftConfirmLabel": "Taslağı değiştir",
+      "unsavedChangesTitle": "Kaydedilmemiş değişiklikler",
+      "leaveWithoutSaving": "Kaydetmeden ayrıl"
     },
     "verification": {
       "metaTitle": "Medya doğrulaması",
@@ -52503,6 +52583,114 @@
       "date": "Gün (UTC)",
       "value": "Değer",
       "daysLabel": "Trend aralığı"
+    }
+  },
+  "msgTrust": {
+    "verifiedBadge": "Doğrulanmış",
+    "scam": {
+      "title": "Dolandırıcılıklara dikkat edin",
+      "body": "Bu mesaj bir bağlantı içeriyor veya ödeme istiyor ve gönderen kimliğini doğrulamadı. OxSteed dışında asla ödeme yapmayın ve kodları ve şifreleri paylaşmayın.",
+      "report": "Bildir",
+      "dismiss": "Kapat"
+    },
+    "safety": {
+      "title": "İletişim bilgilerini mi paylaşıyorsunuz?",
+      "body": "Telefon numaranızı veya adresinizi OxSteed içinde tutmak, rezervasyon, ödeme ve destek geçmişini tek bir yerde tutar.",
+      "foundPhone": "Mesajınız bir telefon numarası içeriyor.",
+      "foundAddress": "Mesajınız bir sokak adresi içeriyor.",
+      "foundBoth": "Mesajınız bir telefon numarası ve bir sokak adresi içeriyor.",
+      "keepInOxSteed": "OxSteed içinde tutun",
+      "sendAnyway": "Yine de gönderin"
+    },
+    "panel": {
+      "title": "Güvenlik ve güven"
+    },
+    "block": {
+      "title": "Bu kişiyi engelleyin",
+      "reason": "Neden",
+      "duration": "Ne kadar süreyle",
+      "block": "Engelle",
+      "unblock": "Engeli kaldır",
+      "blocked": "Kullanıcı engellendi",
+      "unblocked": "Kullanıcının engeli kaldırıldı",
+      "failed": "Engelleme güncellenemedi",
+      "current": "Engellendi: {reason}",
+      "untilJobEnds": "Engelleme, iş sona erdiğinde biter.",
+      "expires": "Engelleme {date} tarihinde biter.",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Taciz",
+        "fraud": "Dolandırıcılık",
+        "scam": "Aldatmaca",
+        "inappropriate": "Uygunsuz içerik",
+        "other": "Diğer"
+      },
+      "durations": {
+        "job_end": "İş sona erene kadar",
+        "days_7": "7 gün",
+        "days_30": "30 gün",
+        "permanent": "Kalıcı olarak"
+      }
+    },
+    "report": {
+      "title": "Bu mesajı bildirin",
+      "reason": "Neden",
+      "details": "Ne oldu",
+      "submit": "Bildirimi gönderin",
+      "submitted": "Bildirim gönderildi. Ekibimiz inceleyecek.",
+      "failed": "Bildirim gönderilemedi",
+      "reasons": {
+        "spam": "Spam",
+        "harassment": "Taciz",
+        "fraud": "Dolandırıcılık",
+        "scam": "Aldatmaca",
+        "inappropriate": "Uygunsuz içerik",
+        "other": "Diğer"
+      }
+    },
+    "pause": {
+      "title": "Bu konuşmayı duraklatın",
+      "body": "Bir anlaşmazlık çözülürken göndermeyi 24 saat dondurur. Her iki taraf da bilgilendirilir.",
+      "pause": "24 saat duraklatın",
+      "confirm": "Duraklatmak için tekrar dokunun",
+      "resume": "Konuşmayı sürdürün",
+      "paused": "Konuşma 24 saat duraklatıldı",
+      "resumed": "Konuşma sürdürüldü",
+      "failed": "Duraklatma güncellenemedi",
+      "active": "{date} tarihine kadar duraklatıldı.",
+      "pausedNotice": "Bu konuşma duraklatıldı. Duraklatma sona erene kadar gönderme donduruldu."
+    },
+    "leave": {
+      "title": "Konuşmadan ayrılın",
+      "body": "Bu ekip konuşmasından ayrılın. Mesajlarına erişiminizi kaybedersiniz.",
+      "leave": "Konuşmadan ayrılın",
+      "confirm": "Ayrılmak için tekrar dokunun",
+      "left": "Konuşmadan ayrıldınız",
+      "failed": "Konuşmadan ayrılınamadı"
+    },
+    "mute": {
+      "title": "Sessize alınan kelimeler",
+      "enable": "Sessize aldığım kelimeleri içeren mesajları gizle",
+      "wordsLabel": "Sessize alınan kelimeler (virgülle ayırın)",
+      "placeholder": "örnek: iade, acil, indirim",
+      "save": "Sessize alınan kelimeleri kaydedin",
+      "saved": "Sessize alınan kelimeler kaydedildi",
+      "failed": "Sessize alınan kelimeler kaydedilemedi",
+      "hiddenCount": "İçerik filtreniz {count} mesajı gizledi.",
+      "showHidden": "Gizlenenleri gösterin",
+      "showingHidden": "İçerik filtrenizin gizlediği mesajlar gösteriliyor.",
+      "hideAgain": "Tekrar gizleyin"
+    },
+    "support": {
+      "title": "Destek ile paylaşın",
+      "body": "Bir destek talebi için düzenlenmiş bir transkript bağlantısı kopyalayın. Telefon numaraları, adresler ve ödeme bilgileri çıkarılır. Bağlantının süresi 7 gün sonra dolar.",
+      "share": "Transkript bağlantısını kopyalayın",
+      "copied": "Transkript bağlantısı kopyalandı",
+      "created": "Transkript bağlantısı oluşturuldu",
+      "failed": "Transkript bağlantısı oluşturulamadı"
+    },
+    "drawer": {
+      "reportUser": "Bu kullanıcıyı bildirin"
     }
   }
 }
