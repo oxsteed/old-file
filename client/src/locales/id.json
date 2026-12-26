@@ -57549,5 +57549,66 @@
     "auditLink": "Jejak audit bisnis",
     "analyticsLink": "Analitik restoran",
     "confirmAction": "Apakah Anda yakin?"
+  },
+  "portfolioConsent": {
+    "title": "Izin portofolio",
+    "help": "Minta izin untuk satu gambar dan keterangan dari pekerjaan yang telah selesai ini. Persetujuan pelanggan menerbitkan item tersebut ke galeri helper.",
+    "privacy": "Hapus wajah, alamat, dan detail pribadi terlebih dahulu. Persetujuan pelanggan tidak menggantikan izin dari orang lain. Pencabutan menghapus item galeri; pencabutan tidak dapat menarik kembali salinan yang sudah diunduh.",
+    "loading": "Memuat permintaan izin…",
+    "loadError": "Tidak dapat memuat permintaan izin.",
+    "saveError": "Tidak dapat menyimpan permintaan. Periksa URL gambar dan akses Anda saat ini.",
+    "conflict": "Permintaan ini telah berubah atau tidak dapat diubah sekarang. Muat ulang status saat ini; draf permintaan baru Anda tetap tersimpan.",
+    "saved": "Permintaan izin diperbarui.",
+    "request": "Minta izin",
+    "url": "Pilih gambar portofolio",
+    "caption": "Keterangan publik",
+    "preview": "Pratinjau gambar persisnya",
+    "pending": "Menunggu keputusan pelanggan",
+    "approved": "Disetujui dan diterbitkan",
+    "declined": "Ditolak",
+    "revoked": "Izin dicabut",
+    "withdrawn": "Ditarik",
+    "approve": "Setujui dan terbitkan",
+    "decline": "Tolak izin",
+    "revoke": "Cabut dan hapus",
+    "withdraw": "Tarik dan hapus",
+    "history": "Riwayat izin",
+    "empty": "Tidak ada permintaan izin portofolio untuk pekerjaan ini.",
+    "reload": "Muat ulang permintaan",
+    "uploaded": "Gambar diunggah secara privat. Kirim permintaan agar pelanggan dapat melihat pratinjaunya."
+  },
+  "blog": {
+    "readStory": "Baca cerita",
+    "kicker": "Cerita dari OxSteed",
+    "metaTitle": "Blog & Cerita Lokal | OxSteed",
+    "metaDesc": "Catatan dari tim OxSteed tentang tetangga, kuliner lokal, dan perekrutan di dekat rumah.",
+    "title": "Blog & Cerita Lokal",
+    "lead": "Catatan dari tim OxSteed tentang tetangga, kuliner lokal, dan perekrutan di dekat rumah.",
+    "stories": {
+      "neighbors": {
+        "title": "Mengapa kami membangun OxSteed untuk tetangga terlebih dahulu",
+        "meta": "Desember 2026 · Tim OxSteed",
+        "p1": "OxSteed bermula dari pengamatan sederhana: orang yang bisa memperbaiki wastafel Anda, memasak makan malam Anda, atau mengantar pesanan Anda biasanya tinggal beberapa jalan dari Anda. Marketplace ini hadir untuk menghilangkan jarak itu, sehingga mencari bantuan terasa seperti meminta tolong tetangga, bukan mengajukan tiket.",
+        "p2": "Semua yang ada di situs ini berangkat dari hal itu: profil terverifikasi, harga yang jelas sebelum Anda memesan, dan ulasan dari pekerjaan nyata yang telah selesai. Jika sebuah fitur tidak membantu tetangga memercayai tetangga lainnya, fitur itu tidak akan dirilis.",
+        "cta": "Tentang OxSteed"
+      },
+      "trucks": {
+        "title": "Food truck: restoran terkecil dengan jangkauan terbesar",
+        "meta": "Desember 2026 · Tim OxSteed",
+        "p1": "Food truck adalah restoran utuh di atas empat roda: sebuah menu, pelanggan tetap, dan dapur yang berpindah ke tempat orang-orang berada. Bagi banyak pemilik, ini adalah langkah pertama menjalankan bisnis makanan, dengan biaya lebih rendah daripada toko fisik dan jalur langsung ke kerumunan makan siang.",
+        "p2": "Itulah sebabnya direktori food truck mencantumkan food truck bersama setiap restoran lain di OxSteed. Temukan satu, lihat menu dan jam bukanya, dan pesan lebih awal saat pemesanan online aktif, sehingga makanan siap saat Anda tiba.",
+        "cta": "Jelajahi food truck"
+      },
+      "hiring": {
+        "title": "Merekrut secara lokal membuat uang tetap dekat dengan rumah",
+        "meta": "Desember 2026 · Tim OxSteed",
+        "p1": "Ketika bisnis kecil merekrut seseorang di dekatnya, upahnya tetap berputar di lingkungan itu: helper berbelanja secara lokal, bisnis berkembang, dan pekerjaan berikutnya jatuh ke tetangga lain. Perekrutan lokal adalah mesin yang tenang di balik setiap jalan utama yang kuat.",
+        "p2": "Di OxSteed, bisnis memposting lowongan dan helper melamar dengan riwayat pekerjaan terverifikasi, sehingga kedua pihak dapat melihat dengan siapa mereka berurusan sebelum shift pertama. Upah yang transparan ditampilkan di muka, bukan diketahui setelah wawancara.",
+        "cta": "Jelajahi karier"
+      }
+    },
+    "browseFood": "Jelajahi makanan",
+    "findHelp": "Cari bantuan",
+    "aboutOxsteed": "Tentang OxSteed"
   }
 }

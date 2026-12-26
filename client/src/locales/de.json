@@ -57548,5 +57548,66 @@
     "verifyDone": "Verifizierung aktualisiert.",
     "verifyQueued": "Verifizierung eingereiht. Ein anderer Admin muss sie in der Warteschlange für Credit-Freigaben genehmigen, bevor das Abzeichen erscheint.",
     "walletCounts": "{{count}} Kunden-Wallets, Gesamtsaldo {{balance}}"
+  },
+  "portfolioConsent": {
+    "title": "Portfolio-Erlaubnis",
+    "help": "Fordern Sie die Erlaubnis für ein Bild und eine Bildunterschrift aus diesem abgeschlossenen Auftrag an. Die Zustimmung des Kunden veröffentlicht dieses Element in der Helfer-Galerie.",
+    "privacy": "Entfernen Sie zuerst Gesichter, Adressen und private Details. Die Zustimmung des Kunden ersetzt nicht die Erlaubnis anderer Personen. Ein Widerruf entfernt das Galerie-Element; bereits heruntergeladene Kopien können nicht zurückgeholt werden.",
+    "loading": "Erlaubnisanfragen werden geladen…",
+    "loadError": "Erlaubnisanfragen konnten nicht geladen werden.",
+    "saveError": "Die Anfrage konnte nicht gespeichert werden. Überprüfen Sie die Bild-URL und Ihren aktuellen Zugang.",
+    "conflict": "Diese Anfrage hat sich geändert oder kann jetzt nicht geändert werden. Laden Sie den aktuellen Status neu; Ihr neuer Anfrageentwurf bleibt erhalten.",
+    "saved": "Erlaubnisanfrage aktualisiert.",
+    "request": "Erlaubnis anfragen",
+    "url": "Ein Portfolio-Bild auswählen",
+    "caption": "Öffentliche Bildunterschrift",
+    "preview": "Das genaue Bild in der Vorschau ansehen",
+    "pending": "Wartet auf die Entscheidung des Kunden",
+    "approved": "Genehmigt und veröffentlicht",
+    "declined": "Abgelehnt",
+    "revoked": "Erlaubnis widerrufen",
+    "withdrawn": "Zurückgezogen",
+    "approve": "Genehmigen und veröffentlichen",
+    "decline": "Erlaubnis ablehnen",
+    "revoke": "Widerrufen und entfernen",
+    "withdraw": "Zurückziehen und entfernen",
+    "history": "Erlaubnisverlauf",
+    "empty": "Keine Portfolio-Erlaubnisanfragen für diesen Auftrag.",
+    "reload": "Anfragen neu laden",
+    "uploaded": "Bild privat hochgeladen. Senden Sie die Anfrage, damit der Kunde es in der Vorschau sehen kann."
+  },
+  "blog": {
+    "readStory": "Geschichte lesen",
+    "kicker": "Geschichten von OxSteed",
+    "metaTitle": "Blog & lokale Geschichten | OxSteed",
+    "metaDesc": "Notizen vom OxSteed-Team über Nachbarn, lokales Essen und Stellenangebote in der Nähe.",
+    "title": "Blog & lokale Geschichten",
+    "lead": "Notizen vom OxSteed-Team über Nachbarn, lokales Essen und Stellenangebote in der Nähe.",
+    "stories": {
+      "neighbors": {
+        "title": "Warum wir OxSteed zuerst für Nachbarn gebaut haben",
+        "meta": "Dezember 2026 · OxSteed-Team",
+        "p1": "OxSteed begann mit einer einfachen Beobachtung: Die Menschen, die Ihr Waschbecken reparieren, Ihr Abendessen kochen oder Ihre Lieferung fahren können, wohnen meist nur wenige Straßen entfernt. Der Marktplatz existiert, um diese Distanz verschwinden zu lassen, damit sich Hilfe zu finden anfühlt wie einen Nachbarn zu fragen, nicht wie ein Ticket einzureichen.",
+        "p2": "Alles auf der Website folgt daraus: verifizierte Profile, klare Preise, bevor Sie buchen, und Bewertungen aus echten abgeschlossenen Aufträgen. Wenn eine Funktion einem Nachbarn nicht hilft, einem anderen Nachbarn zu vertrauen, wird sie nicht veröffentlicht.",
+        "cta": "Über OxSteed"
+      },
+      "trucks": {
+        "title": "Food Trucks: die kleinsten Restaurants mit der größten Reichweite",
+        "meta": "Dezember 2026 · OxSteed-Team",
+        "p1": "Ein Food Truck ist ein ganzes Restaurant auf vier Rädern: eine Speisekarte, Stammgäste und eine Küche, die dorthin fährt, wo die Menschen sind. Für viele Inhaber ist er der erste Schritt in ein eigenes Lebensmittelgeschäft, mit niedrigeren Kosten als ein Ladengeschäft und einer direkten Verbindung zur Mittagsmenge.",
+        "p2": "Deshalb listet das Truck-Verzeichnis Trucks neben jedem anderen Restaurant auf OxSteed. Finden Sie einen, sehen Sie sich seine Speisekarte und Öffnungszeiten an und bestellen Sie vor, wenn Online-Bestellung aktiviert ist, damit das Essen bereit ist, wenn Sie ankommen.",
+        "cta": "Food Trucks durchsuchen"
+      },
+      "hiring": {
+        "title": "Wer in der Nähe einstellt, hält das Geld vor Ort",
+        "meta": "Dezember 2026 · OxSteed-Team",
+        "p1": "Wenn ein kleines Unternehmen jemanden aus der Nähe einstellt, bleibt der Lohn in der Nachbarschaft: Der Helfer kauft lokal ein, das Unternehmen wächst, und der nächste Auftrag geht an einen weiteren Nachbarn. Lokale Einstellungen sind der stille Motor hinter jeder starken Hauptstraße.",
+        "p2": "Auf OxSteed veröffentlichen Unternehmen Stellen und Helfer bewerben sich mit verifizierter Arbeitsgeschichte, sodass beide Seiten sehen können, mit wem sie es zu tun haben, bevor die erste Schicht beginnt. Transparente Bezahlung wird von Anfang an angezeigt, nicht erst nach dem Vorstellungsgespräch entdeckt.",
+        "cta": "Stellenangebote durchsuchen"
+      }
+    },
+    "browseFood": "Essen durchsuchen",
+    "findHelp": "Hilfe finden",
+    "aboutOxsteed": "Über OxSteed"
   }
 }

@@ -57524,5 +57524,66 @@
     "auditLink": "Nhật ký kiểm toán doanh nghiệp",
     "analyticsLink": "Phân tích nhà hàng",
     "confirmAction": "Bạn có chắc không?"
+  },
+  "portfolioConsent": {
+    "title": "Quyền sử dụng danh mục",
+    "help": "Xin phép sử dụng một hình ảnh và chú thích từ công việc đã hoàn thành này. Sự chấp thuận của khách hàng sẽ đăng mục đó lên thư viện của người giúp việc.",
+    "privacy": "Hãy xóa khuôn mặt, địa chỉ và thông tin riêng tư trước. Sự chấp thuận của khách hàng không thay thế cho sự đồng ý của những người khác. Việc thu hồi sẽ xóa mục khỏi thư viện; việc này không thể thu hồi các bản sao đã được tải xuống.",
+    "loading": "Đang tải các yêu cầu cấp phép…",
+    "loadError": "Không thể tải các yêu cầu cấp phép.",
+    "saveError": "Không thể lưu yêu cầu. Hãy kiểm tra URL hình ảnh và quyền truy cập hiện tại của bạn.",
+    "conflict": "Yêu cầu này đã thay đổi hoặc không thể thay đổi lúc này. Hãy tải lại trạng thái hiện tại; bản nháp yêu cầu mới của bạn đã được giữ lại.",
+    "saved": "Đã cập nhật yêu cầu cấp phép.",
+    "request": "Xin phép",
+    "url": "Chọn hình ảnh danh mục",
+    "caption": "Chú thích công khai",
+    "preview": "Xem trước hình ảnh chính xác",
+    "pending": "Đang chờ quyết định của khách hàng",
+    "approved": "Đã chấp thuận và đăng",
+    "declined": "Đã từ chối",
+    "revoked": "Đã thu hồi quyền",
+    "withdrawn": "Đã rút lại",
+    "approve": "Chấp thuận và đăng",
+    "decline": "Từ chối cấp phép",
+    "revoke": "Thu hồi và xóa",
+    "withdraw": "Rút lại và xóa",
+    "history": "Lịch sử cấp phép",
+    "empty": "Không có yêu cầu cấp phép danh mục nào cho công việc này.",
+    "reload": "Tải lại các yêu cầu",
+    "uploaded": "Đã tải hình ảnh lên ở chế độ riêng tư. Hãy gửi yêu cầu để khách hàng có thể xem trước."
+  },
+  "blog": {
+    "readStory": "Đọc câu chuyện",
+    "kicker": "Câu chuyện từ OxSteed",
+    "metaTitle": "Blog & Câu chuyện địa phương | OxSteed",
+    "metaDesc": "Ghi chép từ đội ngũ OxSteed về hàng xóm, ẩm thực địa phương và tuyển dụng gần nhà.",
+    "title": "Blog & Câu chuyện địa phương",
+    "lead": "Ghi chép từ đội ngũ OxSteed về hàng xóm, ẩm thực địa phương và tuyển dụng gần nhà.",
+    "stories": {
+      "neighbors": {
+        "title": "Vì sao chúng tôi xây dựng OxSteed cho hàng xóm trước",
+        "meta": "Tháng 12 năm 2026 · Đội ngũ OxSteed",
+        "p1": "OxSteed bắt đầu từ một quan sát đơn giản: những người có thể sửa bồn rửa cho bạn, nấu bữa tối cho bạn, hoặc giao hàng cho bạn thường sống cách đó vài con phố. Sàn giao dịch này tồn tại để xóa bỏ khoảng cách đó, để việc tìm người giúp giống như hỏi một người hàng xóm, chứ không phải nộp một phiếu yêu cầu.",
+        "p2": "Mọi thứ trên trang đều xuất phát từ điều đó: hồ sơ đã xác minh, giá rõ ràng trước khi bạn đặt, và đánh giá từ những công việc đã hoàn thành thật. Nếu một tính năng không giúp một người hàng xóm tin tưởng người hàng xóm khác, nó sẽ không được ra mắt.",
+        "cta": "Giới thiệu về OxSteed"
+      },
+      "trucks": {
+        "title": "Xe bán đồ ăn: những nhà hàng nhỏ nhất với tầm với lớn nhất",
+        "meta": "Tháng 12 năm 2026 · Đội ngũ OxSteed",
+        "p1": "Một chiếc xe bán đồ ăn là cả một nhà hàng trên bốn bánh: một thực đơn, những khách quen, và một căn bếp di chuyển đến nơi mọi người đang ở. Với nhiều chủ xe, đây là bước đầu tiên vào nghề kinh doanh ẩm thực, với chi phí thấp hơn một mặt bằng cửa hàng và kết nối trực tiếp với đám đông giờ ăn trưa.",
+        "p2": "Đó là lý do danh mục xe bán đồ ăn liệt kê các xe cùng với mọi nhà hàng khác trên OxSteed. Hãy tìm một xe, xem thực đơn và giờ mở cửa của nó, và đặt trước khi tính năng đặt món trực tuyến được bật, để món ăn sẵn sàng khi bạn đến.",
+        "cta": "Duyệt xe bán đồ ăn"
+      },
+      "hiring": {
+        "title": "Tuyển dụng tại địa phương giữ tiền ở gần nhà",
+        "meta": "Tháng 12 năm 2026 · Đội ngũ OxSteed",
+        "p1": "Khi một doanh nghiệp nhỏ thuê người ở gần, tiền lương ở lại trong khu phố: người giúp việc mua sắm tại địa phương, doanh nghiệp phát triển, và công việc tiếp theo đến với một người hàng xóm khác. Tuyển dụng tại địa phương là động cơ thầm lặng đằng sau mọi con phố chính sầm uất.",
+        "p2": "Trên OxSteed, doanh nghiệp đăng các vị trí và người giúp việc ứng tuyển với lịch sử làm việc đã xác minh, để cả hai bên đều biết mình đang làm việc với ai trước ca đầu tiên. Mức lương minh bạch được hiển thị ngay từ đầu, không phải phát hiện sau buổi phỏng vấn.",
+        "cta": "Duyệt việc làm"
+      }
+    },
+    "browseFood": "Duyệt món ăn",
+    "findHelp": "Tìm người giúp",
+    "aboutOxsteed": "Giới thiệu về OxSteed"
   }
 }
