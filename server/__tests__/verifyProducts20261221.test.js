@@ -51,7 +51,13 @@ describe('verify product catalog truth', () => {
     expect(service).not.toContain('pending_operator_pass_certificates');
     expect(page).toContain('capabilities.walletAppleAvailable');
     expect(page).toContain('printedCardNextFree');
-    expect(page).toContain('printedPaidStation');
+    // Paid reissues now display exact server currency/amount, not a hardcoded station price.
+    expect(page).toContain('capabilities.printedCardNextPriceMinor');
+    expect(page).toContain('capabilities.printedCardCurrency');
+    expect(page).toContain('moneyMinor(priceMinor,printCurrency,i18n.language)');
+    expect(page).toContain('printPaid&&!printStationId.trim()');
+    expect(page).toContain('!printPriceKnown');
+    expect(page).toContain("stationId: kind === 'printed_card' && printStationId");
     expect(service).toContain('printedCardsIssued');
     expect(service).toContain('availableCredentialKinds');
   });

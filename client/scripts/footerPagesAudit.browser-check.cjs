@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..');
 // no duplicate visible link (same label + destination) shares a page, and
 // primary buttons keep readable contrast. Harmless controls only: nothing
 // here submits, sends, or mutates data.
-const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'food', 'common', 'footer', 'resourcesRedesign', 'pricingPage', 'nav', 'homePage'];
+const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'food', 'common', 'footer', 'resourcesRedesign', 'pricingPage', 'nav', 'homePage', 'supportInfo'];
 const catalogs = Object.fromEntries(['en', 'es', 'fr', 'ht', 'ar'].map((language) => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
   return [language, { translation: Object.fromEntries(NAMESPACES.map((key) => [key, legacy[key]])) }];
@@ -37,7 +37,7 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
   const bundle = await build({
     stdin: {
       contents: `
-    import React from 'react'; import { createRoot } from 'react-dom/client';
+    import React from 'react'; import { createRoot } from 'react-dom/client'; import { flushSync } from 'react-dom';
     import { BrowserRouter } from 'react-router-dom';
     import { createInstance } from 'i18next'; import { I18nextProvider } from 'react-i18next';
     import CommunityPage from './src/pages/CommunityPage.jsx';
@@ -60,8 +60,7 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
         document.documentElement.dir = options.language === 'ar' ? 'rtl' : 'ltr';
         document.documentElement.dataset.theme = options.theme;
         document.documentElement.classList.toggle('dark', options.theme !== 'light');
-        setConfig(options);
-        await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+        flushSync(() => setConfig(options));
       };
       const Page = PAGES[config.page];
       return <Page />;
@@ -91,7 +90,9 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
     + fs.readFileSync(path.join(root, 'src/styles/FoodExperience.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'src/styles/RestaurantDiscovery.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'src/pages/TrustPage.css'), 'utf8')
-    + fs.readFileSync(path.join(root, 'src/pages/CommunityPage.css'), 'utf8');
+    + fs.readFileSync(path.join(root, 'src/pages/CommunityPage.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/styles/ExploreExperience.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/pages/SupportInformation.css'), 'utf8');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle.outputFiles[0].contents); }
     else if (req.url.startsWith('/company-media/') || req.url.startsWith('/resources-media/')) {
