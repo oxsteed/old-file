@@ -8590,6 +8590,8 @@
       "illustrationNotice": "Se yon ilistrasyon sèlman. Retou ak dat yo sipoze kondisyon yo deklare ak ranbousman konplè; yo pa garanti."
     },
     "raise": {
+      "fundingResumeUnavailable": "Pa gen lòt aksyon peman oswa prèv ki disponib isit la. Tcheke tablodbò ou pou pozisyon aktyèl la.",
+      "commitmentStatus": "Angajman {{id}} · estati anrejistre: {{status}}",
       "status": {
         "pending_open_approval": "Ap tann apwobasyon",
         "draft": "Bouyon",
