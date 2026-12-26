@@ -1,0 +1,105 @@
+/* Consumer wallets, cards and partner account surfaces. Scoped to their
+   existing financial bodies, never their site navigation or footer. */
+.cc-experience {
+  --oc-ink: var(--food-ink); --oc-ink-soft: var(--food-muted);
+  --oc-muted: var(--food-muted); --oc-faint: var(--food-muted); --oc-faintest: var(--food-muted);
+  --oc-page: var(--food-bg); --oc-surface: var(--food-surface); --oc-surface-soft: var(--food-bg);
+  --oc-panel: var(--food-surface); --oc-glass: var(--food-surface); --oc-line: var(--food-border);
+  --oc-brand: var(--food-action); --oc-brand-deep: var(--food-action-hover); --oc-brand-ink: var(--food-accent-text);
+  --oc-warm-surface: var(--food-accent-bg); --oc-warm-surface-2: var(--food-accent-bg);
+  --rc-ink: var(--food-ink); --rc-muted: var(--food-muted); --rc-page: var(--food-bg); --rc-line: var(--food-border);
+  --rc-surface: var(--food-surface); --rc-solid: var(--food-surface); --rc-warm: var(--food-accent-bg); --rc-accent: var(--food-action);
+}
+.ox-credit-page.cc-experience { background: var(--food-bg); color: var(--food-ink); color-scheme: inherit; }
+.cc-experience .ox-credit-shell, .cc-restaurant.credit-page { width: min(1200px, calc(100% - 32px)); padding-block: clamp(24px,4vw,44px) 64px; }
+.cc-experience :is(.ox-credit-hero,.credit-hero) { flex-wrap: wrap; align-items: flex-start; gap: 20px; margin-block-end: 22px; }
+.cc-experience :is(.ox-credit-hero,.credit-hero) > div:first-child { min-width: min(100%, 320px); flex: 1; }
+.cc-experience :is(.ox-credit-hero,.credit-hero) h1 { font: 750 var(--food-heading-size)/1.15 var(--food-body); letter-spacing: -.025em; overflow-wrap: anywhere; }
+.cc-experience :is(.ox-credit-hero-actions,.credit-hero-actions) { flex-wrap: wrap; justify-content: flex-start; align-items: flex-end; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.cc-experience :is(.ox-credit-hero-actions,.credit-hero-actions) select { min-width: 0; max-width: 100%; }
+.cc-experience :is(.ox-credit-back,.credit-back) { min-height: 44px; margin-block-end: 12px; }
+.cc-experience :is(.ox-credit-panel,.ox-credit-balance-card,.ox-credit-receipt-card,.credit-balance-card,.credit-history-panel,.credit-actions > button,.fd-ox-credit-panel) { border: 1px solid var(--food-border); border-radius: 12px; background: var(--food-surface); color: var(--food-ink); box-shadow: var(--food-panel-shadow); min-width: 0; }
+.cc-experience :is(.ox-credit-balance-card,.credit-balance-card,.ox-credit-receipt-card)::after { display: none; }
+.cc-experience :is(.ox-credit-balance-top,.credit-balance-heading,.ox-credit-receipt-top) { flex-wrap: wrap; gap: 12px; }
+.cc-experience :is(.ox-credit-wallet-icon,.credit-restaurant-mark,.ox-credit-receipt-icon,.ox-card-type-icon) { flex: 0 0 auto; background: var(--food-accent-bg); color: var(--food-accent-text); border-radius: 10px; }
+.cc-experience :is(.ox-credit-balance-top,.credit-balance-heading,.ox-credit-receipt-top) strong { color: var(--food-ink); font-variant-numeric: tabular-nums; font-size: clamp(1.65rem,3.25vw,2.4rem); overflow-wrap: anywhere; }
+.cc-experience :is(.ox-credit-balance-top div span,.credit-balance-heading div:nth-child(2) span,.credit-balance-heading div:nth-child(2) small,.credit-scope-note,.ox-credit-receipt-top div span) { color: var(--food-muted); }
+.cc-experience :is(.ox-credit-balance-grid,.credit-balance-grid,.ox-credit-receipt-grid) { grid-template-columns: repeat(auto-fit,minmax(min(100%,135px),1fr)); gap: 10px; margin-block-start: 12px; }
+.cc-experience :is(.ox-credit-balance-grid,.credit-balance-grid,.ox-credit-receipt-grid) > div { background: var(--food-bg); border: 1px solid var(--food-border); border-radius: 9px; min-width: 0; }
+.cc-experience :is(.ox-credit-balance-grid,.credit-balance-grid,.ox-credit-receipt-grid) :is(span,small) { color: var(--food-muted); }
+.cc-experience :is(.ox-credit-balance-grid,.credit-balance-grid,.ox-credit-receipt-grid) strong { color: var(--food-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cc-experience :is(.ox-credit-status,.credit-status,.ox-credit-receipt-status) { margin-inline-start: auto; margin-left: unset; color: var(--finance-pending-fg); background: var(--finance-pending-bg); border-color: transparent; font-size: .78rem; text-transform: none; }
+.cc-experience :is(.ox-credit-status.active,.credit-status-active,.ox-credit-receipt-status) { color: var(--finance-ok-fg); background: var(--finance-ok-bg); }
+.cc-platform .ox-credit-balance-strip { grid-template-columns: minmax(0,1fr); }
+.cc-wallet .ox-credit-balance-strip { grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); }
+.cc-wallet .cc-platform-balance { grid-column: 1/-1; }
+.cc-wallet .cc-cashback-balance > div + div { border-block-start: 1px solid var(--food-border); padding-block-start: 12px; }
+.cc-experience .ox-credit-balance-card :is(.ox-credit-panel-copy,.ox-credit-detail-link) { color: var(--food-muted); }
+.cc-experience .ox-credit-balance-card .ox-credit-detail-link { color: var(--food-accent-text); }
+.cc-experience .cc-currency-code { font-size: .82rem; font-weight: 600; color: var(--food-muted); }
+.cc-experience .ox-credit-panel-heading h2 { font-size: var(--food-section-size); font-weight: 700; line-height: 1.3; letter-spacing: -.015em; }
+.cc-experience :is(.ox-credit-panel-copy,.credit-modal-subtitle,.credit-list article > div:nth-child(2) span,.ox-credit-hold-list span,.ox-credit-hold-list small,.ox-credit-transaction-list small,.ox-credit-transaction-list span,.fd-ox-credit-row small) { font-size: .875rem; color: var(--food-muted); line-height: 1.45; }
+.cc-experience :is(.ox-credit-hold-list strong,.ox-credit-hold-list span,.ox-credit-transaction-list strong,.ox-credit-transaction-list span,.credit-list article > div:nth-child(2) span,.credit-list article > div:nth-child(2) small,.fd-ox-credit-row strong) { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+.cc-experience :is(.ox-credit-hold-list b,.ox-credit-transaction-amount,.ox-credit-statement-summary strong,.credit-entry-amount strong,.fd-ox-credit-row-amount strong) { font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
+.cc-experience :is(.ox-credit-hero-primary,.credit-primary) { background: var(--food-action); color: var(--food-on-action); min-height: 48px; border-radius: 8px; }
+.cc-experience :is(.ox-credit-hero-primary,.credit-primary):hover:not(:disabled) { background: var(--food-action-hover); }
+.cc-experience :is(button,select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),summary,.ox-credit-detail-link,.ox-credit-order-link,.ox-credit-secondary-link,.credit-guide-links a) { min-height: 44px; box-sizing: border-box; }
+.cc-experience :is(button,select,textarea,input:not([type=checkbox]):not([type=radio])) { max-width: 100%; border-radius: 8px; }
+.cc-experience :is(input:not([type=checkbox]):not([type=radio]),textarea,select) { font-size: max(16px,.875rem); background: var(--food-surface); color: var(--food-ink); border-color: var(--food-border); }
+.cc-experience :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid var(--food-accent-text); outline-offset: 3px; }
+.cc-experience :is(.ox-credit-detail-link,.ox-credit-order-link,.ox-credit-secondary-link) { display: inline-flex; align-items: center; }
+.cc-experience :is(.ox-credit-tabs,.credit-tabs) { gap: 4px; border-block-end: 1px solid var(--food-border); }
+.cc-experience :is(.ox-credit-tabs,.credit-tabs) button { border-radius: 8px 8px 0 0; border: 0; border-block-end: 3px solid transparent; color: var(--food-muted); background: transparent; white-space: nowrap; font-size: .875rem; }
+.cc-experience :is(.ox-credit-tabs button[aria-selected=true],.credit-tabs button.active) { border-block-end-color: var(--food-action); color: var(--food-ink); background: var(--food-accent-bg); }
+.cc-experience .cc-restaurant-wallet-list article { gap: 14px; }
+.cc-experience .cc-wallet-identity { display: flex !important; align-items: center; gap: 10px; }
+.cc-wallet-identity > svg { color: var(--food-accent-text); flex: 0 0 auto; }
+.cc-wallet-identity > div { display: grid; gap: 4px; }
+.cc-wallet-amount { color: var(--food-ink); font-size: 1.1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cc-restaurant .credit-balance-reserved { background: var(--food-bg); color: var(--food-muted); border: 1px solid var(--food-border); border-radius: 9px; }
+.cc-restaurant .credit-actions { grid-template-columns: repeat(auto-fit,minmax(min(100%,230px),1fr)); }
+.cc-restaurant .credit-actions > button:first-child:not(:disabled) { border-color: var(--food-action); color: var(--food-on-action); background: var(--food-action); }
+.cc-restaurant .credit-actions > button:first-child:not(:disabled) :is(svg,small) { color: inherit; }
+.cc-restaurant .credit-actions > button { min-height: 72px; }
+.cc-restaurant .credit-scope-note { background: var(--food-bg); padding: 10px; border-radius: 8px; }
+.cc-restaurant .credit-hero .ti-identity { margin-block: 9px; }
+.cc-restaurant .cc-powered { margin-block: 24px 0; justify-content: center; }
+.cc-experience .credit-empty,.cc-experience .credit-loading { color: var(--food-muted); }
+.cc-native-modal.credit-modal { position: fixed; inset: 0; margin: auto; padding: 24px; width: min(560px,calc(100% - 24px)); max-height: calc(var(--pwa-viewport-height,100dvh) - 24px); background: var(--food-surface); color: var(--food-ink); border: 1px solid var(--food-border); border-radius: 14px; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
+.cc-native-modal.credit-modal::backdrop { background: #0815299c; }
+.cc-native-modal h2 { font: 700 1.55rem/1.3 var(--food-body); letter-spacing: -.02em; margin: 10px 0 12px; margin-inline-end: 48px; }
+.cc-native-modal .credit-modal-close { background: var(--food-bg); color: var(--food-ink); width: 44px; height: 44px; }
+.cc-native-modal .credit-money-input { background: var(--food-bg); border-color: var(--food-border); }
+.cc-native-modal .credit-form label { color: var(--food-muted); }
+.cc-native-modal .credit-payment-info { background: var(--food-bg); color: var(--food-ink); }
+.cc-partner .fd-ox-credit-summary { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,175px),1fr)); gap: 10px; }
+.cc-partner .fd-ox-credit-summary > div { border: 1px solid var(--food-border); border-radius: 10px; background: var(--food-bg); color: var(--food-ink); box-shadow: none; min-width: 0; }
+.cc-partner .fd-ox-credit-summary > div strong { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cc-partner .fd-ox-credit-summary > div span { color: var(--food-muted); font-size: .875rem; }
+.cc-partner .fd-ox-credit-panel { padding: 16px; }
+.cc-partner :is(.fd-ox-credit-panel-title,.fd-ox-credit-partner-actions,.fd-ox-credit-partner-head) { flex-wrap: wrap; min-width: 0; }
+.cc-partner .fd-ox-credit-columns { grid-template-columns: repeat(auto-fit,minmax(min(100%,330px),1fr)); }
+.cc-partner .fd-ox-credit-row { gap: 8px; }
+@media(max-width:600px) {
+  .cc-experience .ox-credit-shell,.cc-restaurant.credit-page { width: calc(100% - 24px); }
+  .cc-experience :is(.ox-credit-balance-card,.credit-balance-card,.ox-credit-receipt-card) { padding: 16px; }
+  .cc-experience :is(.ox-credit-hold-list article,.cc-restaurant-wallet-list article,.fd-ox-credit-row) { flex-wrap: wrap; }
+  .cc-experience .ox-credit-hold-end { justify-items: start; }
+  .cc-experience .credit-list article { grid-template-columns: 36px minmax(0,1fr); }
+  .cc-experience .credit-entry-amount { grid-column: 2; justify-items: start; text-align: start; }
+  html.pwa-keyboard-open .cc-native-modal.credit-modal { margin-block: 0 auto; border-radius: 0 0 12px 12px; }
+  .cc-native-modal.credit-modal { margin-block: auto 0; margin-inline: auto; width: 100%; max-height: calc(var(--pwa-viewport-height,100dvh) - env(safe-area-inset-top,0px)); border-radius: 14px 14px 0 0; padding: 20px 16px max(20px,env(safe-area-inset-bottom,0px)); }
+}
+@media(prefers-reduced-motion:reduce) { .cc-experience .credit-actions > button { transition: none; } }
+@media print { .cc-experience.ox-credit-page { background: white; color: black; } }
+
+.cc-restaurant-shell.credit-page-shell { background: #f8f8f5; }
+html.dark .cc-restaurant-shell.credit-page-shell, html[data-theme=dark] .cc-restaurant-shell.credit-page-shell { background: var(--color-bg); }
+.cc-experience .credit-hero-actions a { text-decoration: none; }
+.cc-experience .credit-hero-actions select { max-width: 100%; width: min(100%, 210px); padding-inline: 12px 28px; }
+.cc-experience .credit-hero .ti-name { font-size: var(--food-heading-size); font-weight: 750; }
+@media (max-width:600px) {
+  .cc-restaurant .credit-hero-actions { width: 100%; }
+  .cc-restaurant .credit-hero-actions label { flex: 1 0 100%; min-width: 0; }
+  .cc-restaurant .credit-hero-actions select { width: 100%; max-width: 100%; }
+}

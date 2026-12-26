@@ -1,3 +1,6 @@
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './StatementFinanceExperience.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -400,7 +403,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
   }
 
   function readinessBadge(item) {
-    if (item.readiness === 'ready') return <span className="sa-pill sa-pill-ready">{text('readinessReady')}</span>;
+    if (item.readiness === 'ready') return <span className="sa-pill sa-pill-ready food-finance-status" data-tone="ok">{text('readinessReady')}</span>;
     return <span className="sa-pill">{text('readinessPending')}</span>;
   }
 
@@ -413,7 +416,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
     if (!approval) return null;
     const decider = approval.decidedByName ? ` · ${approval.decidedByName}` : '';
     if (approval.status === 'approved' && approval.superseded) return <span className="sa-pill sa-pill-muted">{text('snapshotApprovalSuperseded')}{decider}</span>;
-    if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready">{text('snapshotApprovalApproved')}{decider}</span>;
+    if (approval.status === 'approved') return <span className="sa-pill sa-pill-ready food-finance-status" data-tone="ok">{text('snapshotApprovalApproved')}{decider}</span>;
     // G14-B8 (D-855): rejection changes nothing about the snapshot or
     // its document (D-810), so the pill says so and links to the
     // amendment flow — corrections are requested through Support.
@@ -422,7 +425,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
   }
 
   function downloadBadge(item) {
-    if (item.downloadStatus === 'available') return <span className="sa-pill sa-pill-ready">{text('downloadAvailable')}</span>;
+    if (item.downloadStatus === 'available') return <span className="sa-pill sa-pill-ready food-finance-status" data-tone="ok">{text('downloadAvailable')}</span>;
     if (item.downloadStatus === 'pending') return <span className="sa-pill">{text('downloadPending')}</span>;
     return <span className="sa-pill sa-pill-muted">{text('downloadUnavailable')}</span>;
   }
@@ -474,14 +477,14 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
         <div><dt>{text('issuedLabel')}</dt><dd>{dateTime(document.issuedAt)}</dd></div>
         <div><dt>{text('transactionsLabel')}</dt><dd>{document.totals?.transactionCount ?? text('notAvailable')}</dd></div>
       </dl>
-      {(document.totals?.openingMinor != null) && <dl className="sa-balances">
+      {(document.totals?.openingMinor != null) && <dl className="sa-balances food-finance-summary">
         {balanceRows(document.totals)
           .map(({ key, label, amount }) => amount != null && <div key={key}><dt>{label}</dt><dd><bdi>{money(amount, document.currency)}</bdi></dd></div>)}
       </dl>}
       {document.contentHash && <details className="sa-hash"><summary>{text('contentHash')}</summary><code dir="ltr">{document.contentHash}</code></details>}
       {document.amendment?.reason && <p>{document.amendment.reason}</p>}
       <h3>{text('artifacts')}</h3>
-      {!artifacts.length ? <p>{text('downloadUnavailable')}</p> : <div className="sa-table-scroll" role="region" tabIndex={0}>
+      {!artifacts.length ? <p>{text('downloadUnavailable')}</p> : <div className="sa-table-scroll food-finance-table-wrap" role="region" aria-label={text('artifacts')} tabIndex={0}>
         <table><thead><tr>{['kind', 'label', 'language', 'state', 'size', 'actions'].map(key =>
           <th key={key} scope="col">{text(key)}</th>)}</tr></thead>
           <tbody>{artifacts.map(artifact => renderArtifactRow({ ...item, readOnly }, artifact))}</tbody></table>
@@ -499,9 +502,9 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
   return <div className={`statement-archive-shell${embedded ? ' statement-center-embedded' : ''}`} dir={i18n.dir(language)}>
     {!embedded && <PageMeta title={text('title')} description={text('description')} noIndex />}
     {!embedded && <Navbar />}
-    <Content className="statement-archive-page">
+    <Content className="statement-archive-page food-experience food-experience--finance statement-finance-page">
       {!embedded && <Link to="/statements" className="sa-back"><ArrowLeft size={16} aria-hidden="true" />{text('back')}</Link>}
-      {!embedded && <header className="sa-header"><FileText size={30} aria-hidden="true" /><div><h1>{text('title')}</h1><p>{text('description')}</p></div></header>}
+      {!embedded && <header className="sa-header statement-finance-header"><FileText size={30} aria-hidden="true" /><div><h1>{text('title')}</h1><p>{text('description')}</p></div></header>}
       <p className="sa-scope">{text(settlement ? 'settlementScopeNote' : 'scopeNote')}</p>
       {statementCorrectionNotice(product) && <p className="sa-scope" role="note">{text(statementCorrectionNotice(product))} <Link to="/support/escalation">{text('contactSupport')}</Link></p>}
       {(!settlement || exportAccounts.length > 0) && (
@@ -513,7 +516,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
         <button type="button" onClick={loadAccounts}>{t('archive.retry')}</button>
       </div>}
 
-      <form className="sa-filters" onSubmit={event => event.preventDefault()}>
+      <form className="sa-filters food-finance-panel" onSubmit={event => event.preventDefault()}>
         {!accountScope && <div className="sa-field"><label htmlFor="archive-account">{text('account')}</label>
           <select id="archive-account" value={filters.accountId || ''} onChange={event => updateFilters({ accountId: event.target.value || undefined })}>
             <option value="">{text('allAccounts')}</option>
@@ -556,13 +559,13 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
           : !archive.items.length ? <div className="sa-state" role="status"><h2>{text(hasActiveFilters ? 'emptyFiltered' : 'empty')}</h2><p>{text(hasActiveFilters ? 'emptyFilteredBody' : 'emptyBody')}</p></div>
             : <>
               <ul className="sa-list">
-                {archive.items.map(item => <li key={item.id} className="sa-item">
+                {archive.items.map(item => <li key={item.id} className="sa-item food-finance-panel">
                   <div className="sa-item-main">
                     <div>
                       <div className="sa-item-badges">{statusBadge(item)}{readinessBadge(item)}{approvalBadge(item)}{downloadBadge(item)}</div>
                       <h2>{text('period', { from: date(item.period.from), to: date(item.period.to) })}</h2>
                       <p>{text('issued', { date: date(item.issuedAt) })} · {text('revision', { revision: item.revision })}</p>
-                      <p className="sa-item-meta">{item.currency}{item.languages.length ? ` · ${item.languages.join(', ').toUpperCase()}` : ''}</p>
+                      <p className="sa-item-meta"><bdi>{(() => { const matched = accounts.find(account => String(account.accountId) === String(item.accountId) && (!account.currencyCode || account.currencyCode === item.currency)); return matched?.name || matched?.restaurantName ? `${matched.name || matched.restaurantName} · ` : ''; })()}{item.currency}</bdi>{item.languages.length ? ` · ${item.languages.join(', ').toUpperCase()}` : ''}</p>
                     </div>
                     <div className="sa-item-actions">
                       <Link to={statementAccessiblePath(item)}>{text('accessible')}</Link>
@@ -574,7 +577,7 @@ export default function StatementArchivePage({ product: productProp = 'oxsteed',
                   {renderDetails(item)}
                   {item.versions?.length > 0 && <section aria-label={text('versions')}>
                     <h3>{text('versions')}</h3>
-                    <ul className="sa-list">{item.versions.map(version => <li key={version.id} className="sa-item">
+                    <ul className="sa-list">{item.versions.map(version => <li key={version.id} className="sa-item food-finance-panel">
                       <p>{text('revision', { revision: version.revision })} · {text('issued', { date: date(version.issuedAt) })}</p>
                       <p>{version.amendment?.reason}</p>
                       <div className="sa-item-actions">

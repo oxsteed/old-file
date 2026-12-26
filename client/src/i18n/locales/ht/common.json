@@ -5,81 +5,81 @@
     "invalid": "Antre montan ki valab dapre presizyon lajan restoran an.",
     "unavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman."
   },
-    "trust": {
-      "title": "Konfyans ak verifikasyon",
-      "yourStatusTitle": "Estati verifikasyon ou",
-      "backgroundNotPassed": "Pa gen verifikasyon pase nan dosye a",
-      "safetySummary": "Jwenn konsèy pratik pou anboche, travay ak lòt moun, epi rete an sekirite sou OxSteed.",
-      "safetyPrompt": "Ou bezwen konsèy sou sekirite?",
-      "workLabel": "Revi ak travay ki fini",
-      "identityLabel": "Verifikasyon idantite",
-      "knowWhatTitle": "Konnen sa pou w chèche",
-      "guestStatus": "Konekte pou w wè estati ou",
-      "redesignLead": "Konprann sa verifikasyon vle di, sa ou ka tcheke, ak ki kote pou jwenn èd.",
-      "headline": "Konfyans se yon bagay ou merite, ou pa jis deklare li.",
-      "metaTitle": "Konfyans ak verifikasyon | OxSteed"
-    },
-      "careers": {
-        "mk": {
-          "salaries": {
-            "locationHint": "Yo itilize l pou lyen pòs ki ouvri yo, pa pou kalkil salè.",
-            "findInsightsBody": "Chèche yon tit travay epi chwazi yon lajan oswa yon peyi pou wè done salè ki disponib yo.",
-            "findInsights": "Jwenn enfòmasyon sou salè",
-            "aggregation": "Kijan yo itilize rapò yo",
-            "workerReports": "Rapò salè anonim",
-            "postedRangesBody": "Ranje salè nan òf travay OxSteed ki bay detay sou peman.",
-            "postedRanges": "Ranje salè ki pibliye",
-            "howInsightsWork": "Kijan enfòmasyon sou salè yo fonksyone",
-            "insightTitle": "Konprann konbyen travay peye."
-          },
-          "resourcesKicker": "Resous karyè"
-        }
+  "trust": {
+    "title": "Konfyans ak verifikasyon",
+    "yourStatusTitle": "Estati verifikasyon ou",
+    "backgroundNotPassed": "Pa gen verifikasyon pase nan dosye a",
+    "safetySummary": "Jwenn konsèy pratik pou anboche, travay ak lòt moun, epi rete an sekirite sou OxSteed.",
+    "safetyPrompt": "Ou bezwen konsèy sou sekirite?",
+    "workLabel": "Revi ak travay ki fini",
+    "identityLabel": "Verifikasyon idantite",
+    "knowWhatTitle": "Konnen sa pou w chèche",
+    "guestStatus": "Konekte pou w wè estati ou",
+    "redesignLead": "Konprann sa verifikasyon vle di, sa ou ka tcheke, ak ki kote pou jwenn èd.",
+    "headline": "Konfyans se yon bagay ou merite, ou pa jis deklare li.",
+    "metaTitle": "Konfyans ak verifikasyon | OxSteed"
+  },
+  "careers": {
+    "mk": {
+      "salaries": {
+        "locationHint": "Yo itilize l pou lyen pòs ki ouvri yo, pa pou kalkil salè.",
+        "findInsightsBody": "Chèche yon tit travay epi chwazi yon lajan oswa yon peyi pou wè done salè ki disponib yo.",
+        "findInsights": "Jwenn enfòmasyon sou salè",
+        "aggregation": "Kijan yo itilize rapò yo",
+        "workerReports": "Rapò salè anonim",
+        "postedRangesBody": "Ranje salè nan òf travay OxSteed ki bay detay sou peman.",
+        "postedRanges": "Ranje salè ki pibliye",
+        "howInsightsWork": "Kijan enfòmasyon sou salè yo fonksyone",
+        "insightTitle": "Konprann konbyen travay peye."
       },
-    "resourcesRedesign": {
-      "trust": "Konfyans ak verifikasyon",
-      "community": "Kominote"
-    },
-        "howOxsteedWorks": {
-          "experience": {
-            "redesign": {
-              "guidesTitle": "Dekouvri gid itilizasyon yo.",
-              "lead": "Chwazi kijan ou itilize OxSteed epi swiv etap yo depi nan kòmansman rive nan fen.",
-              "kicker": "Yon gid pratik"
-            }
-          }
-        },
-      "community": {
-        "metaDesc": "Dekouvri moun k ap bay sèvis lokal, travay, konpetans, istwa katye ak konsèy kominote sou OxSteed.",
-        "metaTitle": "Kominote | OxSteed",
-        "resources": {
-          "aboutBody": "Resous sa yo konekte w ak fonksyon ki deja disponib sou OxSteed. Pa gen yon fil oswa yon tablo kominotè apa pou w antre ladan l.",
-          "aboutTitle": "Patisipe nan kominote w",
-          "reportBody": "Fè nou konnen si yon bagay bezwen atansyon.",
-          "reportTitle": "Rapòte yon pwoblèm",
-          "respectBody": "Règ kominote nou an.",
-          "respectTitle": "Respè",
-          "privacyBody": "Kijan nou jere enfòmasyon w.",
-          "privacyTitle": "Konfidansyalite",
-          "welcomeTitle": "Ann kenbe kominote nou a akeyan.",
-          "storiesCta": "Li blog la",
-          "storiesBody": "Egzanp reyèl ak bon konsèy nan men moun k ap travay nan kominote yo.",
-          "storiesTitle": "Istwa lokal",
-          "learnCta": "Dekouvri gid pou fè bagay ou menm",
-          "learnBody": "Devlope konpetans pratik ak gid klè, etap pa etap, pou travay reyèl.",
-          "learnTitle": "Aprann yon konpetans",
-          "careersCta": "Gade pòs travay yo",
-          "careersBody": "Dekouvri pòs travay ak fason ou ka patisipe nan biznis nan zòn ou.",
-          "careersTitle": "Jwenn opòtinite lokal",
-          "offerBody": "Pibliye sa ou bezwen, soti nan pwojè kout tèm rive nan sipò regilye.",
-          "offerTitle": "Ofri oswa mande èd",
-          "helpersCta": "Gade moun k ap bay sèvis",
-          "helpersBody": "Konekte ak moun k ap bay sèvis nan zòn ou pou travay chak jou lakay ou, sou pwopriyete w oswa nan biznis ou.",
-          "helpersTitle": "Jwenn èd lokal",
-          "lead": "Jwenn moun, opòtinite ak istwa ki fè katye w fonksyone.",
-          "headline": "Konekte ak kominote w.",
-          "kicker": "Resous lokal"
-        }
-      },
+      "resourcesKicker": "Resous karyè"
+    }
+  },
+  "resourcesRedesign": {
+    "trust": "Konfyans ak verifikasyon",
+    "community": "Kominote"
+  },
+  "howOxsteedWorks": {
+    "experience": {
+      "redesign": {
+        "guidesTitle": "Dekouvri gid itilizasyon yo.",
+        "lead": "Chwazi kijan ou itilize OxSteed epi swiv etap yo depi nan kòmansman rive nan fen.",
+        "kicker": "Yon gid pratik"
+      }
+    }
+  },
+  "community": {
+    "metaDesc": "Dekouvri moun k ap bay sèvis lokal, travay, konpetans, istwa katye ak konsèy kominote sou OxSteed.",
+    "metaTitle": "Kominote | OxSteed",
+    "resources": {
+      "aboutBody": "Resous sa yo konekte w ak fonksyon ki deja disponib sou OxSteed. Pa gen yon fil oswa yon tablo kominotè apa pou w antre ladan l.",
+      "aboutTitle": "Patisipe nan kominote w",
+      "reportBody": "Fè nou konnen si yon bagay bezwen atansyon.",
+      "reportTitle": "Rapòte yon pwoblèm",
+      "respectBody": "Règ kominote nou an.",
+      "respectTitle": "Respè",
+      "privacyBody": "Kijan nou jere enfòmasyon w.",
+      "privacyTitle": "Konfidansyalite",
+      "welcomeTitle": "Ann kenbe kominote nou a akeyan.",
+      "storiesCta": "Li blog la",
+      "storiesBody": "Egzanp reyèl ak bon konsèy nan men moun k ap travay nan kominote yo.",
+      "storiesTitle": "Istwa lokal",
+      "learnCta": "Dekouvri gid pou fè bagay ou menm",
+      "learnBody": "Devlope konpetans pratik ak gid klè, etap pa etap, pou travay reyèl.",
+      "learnTitle": "Aprann yon konpetans",
+      "careersCta": "Gade pòs travay yo",
+      "careersBody": "Dekouvri pòs travay ak fason ou ka patisipe nan biznis nan zòn ou.",
+      "careersTitle": "Jwenn opòtinite lokal",
+      "offerBody": "Pibliye sa ou bezwen, soti nan pwojè kout tèm rive nan sipò regilye.",
+      "offerTitle": "Ofri oswa mande èd",
+      "helpersCta": "Gade moun k ap bay sèvis",
+      "helpersBody": "Konekte ak moun k ap bay sèvis nan zòn ou pou travay chak jou lakay ou, sou pwopriyete w oswa nan biznis ou.",
+      "helpersTitle": "Jwenn èd lokal",
+      "lead": "Jwenn moun, opòtinite ak istwa ki fè katye w fonksyone.",
+      "headline": "Konekte ak kominote w.",
+      "kicker": "Resous lokal"
+    }
+  },
   "reservationRequest": {
     "eyebrow": "Planifye vizit ou",
     "steps": "Etap pou mande yon rezèvasyon",
@@ -8082,5 +8082,22 @@
     "cleared": "Fen retire",
     "expired": "Aksè manm ekspire",
     "ongoing": "Aksè kontinyèl"
+  },
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Nou pa t ka chaje dosye kontablite yo. Rafrechi anvan ou fè chanjman.",
+    "accountingEmpty": "Poko gen dosye ki retounen.",
+    "approvalUnavailable": "Nou pa t ka verifye apwobasyon kredi oswa règleman finansman. Rafrechi pou tcheke eta aktyèl la.",
+    "reconciliation": "Rekonsilyasyon pa lokal",
+    "related": "Operasyon ki gen rapò",
+    "notes": "Nòt finansye",
+    "unknown": "Pa disponib",
+    "loading": "Ap chaje",
+    "notApplicable": "Poko disponib",
+    "payable": "Balans pou peye patnè a",
+    "exposure": "Kredi kliyan ki poko regle",
+    "reserve": "Rezèv kredi prepeye",
+    "wallet": "Revni bous ki disponib",
+    "summary": "Balans finansye separe",
+    "title": "Finans restoran an"
   }
 }

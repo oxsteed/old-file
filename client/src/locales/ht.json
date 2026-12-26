@@ -5,13 +5,105 @@
     "invalid": "Antre montan ki valab dapre presizyon lajan restoran an.",
     "unavailable": "Nou pa t kapab verifye lajan an oswa montan an. Rafrechi anvan ou fè chanjman."
   },
-    "resourcesRedesign": {
-      "trust": "Konfyans ak verifikasyon",
-      "community": "Kominote"
+  "resourcesRedesign": {
+    "trust": "Konfyans ak verifikasyon",
+    "community": "Kominote"
+  },
+  "writingAssistant": {
+    "open": "Ekriti",
+    "title": "Asistan ekriti",
+    "close": "Fèmen asistan ekriti a",
+    "privacy": "Tcheke òtograf, gramè, ponktiyasyon ak majiskil gratis. Yo tcheke tèks ou sèlman lè ou mande, yo pa janm sere li, epi yo pa janm itilize li pou antrene anyen. Limen li pou kòmanse.",
+    "privacyShort": "Yo pa janm sere tèks ni itilize li pou antrènman.",
+    "enable": "Limen èd ekriti",
+    "turnOff": "Etenn",
+    "empty": "Ekri yon bagay anvan, apre tcheke li isit la.",
+    "checking": "N ap tcheke ekriti ou",
+    "working": "N ap travay sou li",
+    "noIssues": "Nou pa jwenn pwoblèm. Bèl ekriti.",
+    "apply": "Korije",
+    "applyAll": "Korije tout",
+    "rewrite": "Reekri",
+    "clarity": "Fè li pi klè",
+    "tone": "Ton",
+    "applyTone": "Chanje ton",
+    "translateTo": "Tradui an",
+    "translate": "Tradui",
+    "useThis": "Itilize sa",
+    "dismiss": "Voye jete",
+    "error": "Èd ekriti a pa t ka fini. Tanpri eseye ankò.",
+    "styleGuide": "Gid stil",
+    "styleGuideHint": "Yon tèm pa liy: mo pou evite = mo pou itilize. Li aplike nan chak tchek.",
+    "styleGuidePlaceholder": "bon mache = abòdab",
+    "saveGuide": "Sere gid stil la",
+    "styleGuidePro": "Gid stil ak tèm ou prefere yo fè pati Pro ak kont biznis. Tchek debaz la rete gratis.",
+    "issues": {
+      "spelling": "Òtograf: {{original}} ta dwe {{suggestion}}",
+      "grammar": "Gramè: {{original}} ta dwe {{suggestion}}",
+      "punctuation": "Ponktiyasyon: korije {{original}}",
+      "capitalization": "Majiskil: {{original}} ta dwe {{suggestion}}",
+      "repeatedWord": "Mo repete: {{original}}",
+      "styleGuide": "Gid stil: itilize {{suggestion}} olye {{original}}"
     },
-  "writingAssistant": {"open": "Ekriti", "title": "Asistan ekriti", "close": "Fèmen asistan ekriti a", "privacy": "Tcheke òtograf, gramè, ponktiyasyon ak majiskil gratis. Yo tcheke tèks ou sèlman lè ou mande, yo pa janm sere li, epi yo pa janm itilize li pou antrene anyen. Limen li pou kòmanse.", "privacyShort": "Yo pa janm sere tèks ni itilize li pou antrènman.", "enable": "Limen èd ekriti", "turnOff": "Etenn", "empty": "Ekri yon bagay anvan, apre tcheke li isit la.", "checking": "N ap tcheke ekriti ou", "working": "N ap travay sou li", "noIssues": "Nou pa jwenn pwoblèm. Bèl ekriti.", "apply": "Korije", "applyAll": "Korije tout", "rewrite": "Reekri", "clarity": "Fè li pi klè", "tone": "Ton", "applyTone": "Chanje ton", "translateTo": "Tradui an", "translate": "Tradui", "useThis": "Itilize sa", "dismiss": "Voye jete", "error": "Èd ekriti a pa t ka fini. Tanpri eseye ankò.", "styleGuide": "Gid stil", "styleGuideHint": "Yon tèm pa liy: mo pou evite = mo pou itilize. Li aplike nan chak tchek.", "styleGuidePlaceholder": "bon mache = abòdab", "saveGuide": "Sere gid stil la", "styleGuidePro": "Gid stil ak tèm ou prefere yo fè pati Pro ak kont biznis. Tchek debaz la rete gratis.", "issues": {"spelling": "Òtograf: {{original}} ta dwe {{suggestion}}", "grammar": "Gramè: {{original}} ta dwe {{suggestion}}", "punctuation": "Ponktiyasyon: korije {{original}}", "capitalization": "Majiskil: {{original}} ta dwe {{suggestion}}", "repeatedWord": "Mo repete: {{original}}", "styleGuide": "Gid stil: itilize {{suggestion}} olye {{original}}"}, "tones": {"friendly": "Zanmitay", "professional": "Pwofesyonèl", "concise": "Kout", "confident": "Avèk konfyans", "warm": "Cho"}, "locales": {"en": "Angle", "es": "Panyòl", "fr": "Fransè", "ht": "Kreyòl ayisyen", "ar": "Arab"}, "surfaces": {"messages": "Mesaj", "listings": "Anons", "menus": "Meni", "support": "Sipò", "learn": "Aprann", "profiles": "Pwofil", "jobs": "Travay", "other": "Lòt"}, "actions": {"check": "Tchek", "rewrite": "Reekri", "tone": "Ton", "clarity": "Klate", "translate": "Tradiksyon"}},
-  "adminWritingAssistant": {"title": "Asistan ekriti", "subtitle": "Tchek debaz gratis nan senk lang, ak reekri, ton, klate ak tradiksyon Ollama sèlman pandan sèvè modèl la an sante.", "enabled": "Asistan an limen", "disabled": "Asistan an etenn", "turnOn": "Limen", "turnOff": "Etenn", "aiAvailable": "Aksyon ekriti Ollama disponib", "aiUnavailable": "Aksyon ekriti Ollama kache (sèvè modèl la pa verifye)", "window": "30 dènye jou", "events": "Itilizasyon", "users": "Moun", "issues": "Pwoblèm yo jwenn", "optedIn": "Ki dakò", "styleGuides": "Gid stil", "bySurface": "Pa sifas", "byAction": "Pa aksyon", "byLocale": "Pa lang", "privacyNote": "Konte sèlman. Yo pa janm sere tèks yo tcheke oswa reekri, kidonk pa gen tèks itilizatè pou revize isit la.", "loadError": "Done asistan ekriti a pa t ka chaje.", "updated": "Reglaj asistan ekriti a sere.", "none": "Poko gen itilizasyon."},
-  "franchiseApplicantDashboard": {"title": "Eta aplikasyon an", "territory": "Teritwa"},
+    "tones": {
+      "friendly": "Zanmitay",
+      "professional": "Pwofesyonèl",
+      "concise": "Kout",
+      "confident": "Avèk konfyans",
+      "warm": "Cho"
+    },
+    "locales": {
+      "en": "Angle",
+      "es": "Panyòl",
+      "fr": "Fransè",
+      "ht": "Kreyòl ayisyen",
+      "ar": "Arab"
+    },
+    "surfaces": {
+      "messages": "Mesaj",
+      "listings": "Anons",
+      "menus": "Meni",
+      "support": "Sipò",
+      "learn": "Aprann",
+      "profiles": "Pwofil",
+      "jobs": "Travay",
+      "other": "Lòt"
+    },
+    "actions": {
+      "check": "Tchek",
+      "rewrite": "Reekri",
+      "tone": "Ton",
+      "clarity": "Klate",
+      "translate": "Tradiksyon"
+    }
+  },
+  "adminWritingAssistant": {
+    "title": "Asistan ekriti",
+    "subtitle": "Tchek debaz gratis nan senk lang, ak reekri, ton, klate ak tradiksyon Ollama sèlman pandan sèvè modèl la an sante.",
+    "enabled": "Asistan an limen",
+    "disabled": "Asistan an etenn",
+    "turnOn": "Limen",
+    "turnOff": "Etenn",
+    "aiAvailable": "Aksyon ekriti Ollama disponib",
+    "aiUnavailable": "Aksyon ekriti Ollama kache (sèvè modèl la pa verifye)",
+    "window": "30 dènye jou",
+    "events": "Itilizasyon",
+    "users": "Moun",
+    "issues": "Pwoblèm yo jwenn",
+    "optedIn": "Ki dakò",
+    "styleGuides": "Gid stil",
+    "bySurface": "Pa sifas",
+    "byAction": "Pa aksyon",
+    "byLocale": "Pa lang",
+    "privacyNote": "Konte sèlman. Yo pa janm sere tèks yo tcheke oswa reekri, kidonk pa gen tèks itilizatè pou revize isit la.",
+    "loadError": "Done asistan ekriti a pa t ka chaje.",
+    "updated": "Reglaj asistan ekriti a sere.",
+    "none": "Poko gen itilizasyon."
+  },
+  "franchiseApplicantDashboard": {
+    "title": "Eta aplikasyon an",
+    "territory": "Teritwa"
+  },
   "pricingPage": {
     "title": "Pri",
     "heading": "Pri senp. Pa gen frè kache.",
@@ -9603,7 +9695,7 @@
       "medianWait": "Premye repons abityèl: anviwon {{minutes}} minit",
       "slaTarget": "Objektif premye repons: nan {{hours}} èdtan",
       "chooseArea": "Chwazi yon domèn anvan",
-      "areasUnavailable": "Nou pa t ka chaje disponiblite anplwaye yo. Ou ka toujou voye yon tikè.",
+      "areasUnavailable": "Nou pa t kapab chaje ki moun ki disponib kounye a. Ou ka toujou voye yon mesaj epi li pral tann nan liy lan.",
       "name": "Non ou",
       "email": "Imèl",
       "subject": "Sijè",
@@ -9616,7 +9708,6 @@
       "chatUnavailableTitle": "Chat la pa disponib kounye a",
       "chatUnavailableBody": "Ou ka toujou jwenn ekip sipò a isit la. Chwazi yon domèn, voye yon mesaj, epi nou pral reponn ou.",
       "loading": "Ap chaje sipò...",
-      "areasUnavailable": "Nou pa t kapab chaje ki moun ki disponib kounye a. Ou ka toujou voye yon mesaj epi li pral tann nan liy lan.",
       "sendingAs": "Ap voye kòm {{email}}",
       "guestNotice": "Ou ap voye kòm envite. Nou ap reponn nan imèl ou antre a.",
       "emailFallback": "Ou prefere imèl? Ekri bay",
@@ -13497,31 +13588,31 @@
       "optional": "Si ou vle",
       "actualCost": "Pri reyèl",
       "billTo": "Fakti pou",
-        "billableParty_owner": "Pwopriyetè",
-        "billableParty_tenant": "Lokatè",
-        "billableParty_hoa": "Asosyasyon pwopriyetè",
-        "billableParty_internal": "Entèn",
-        "status_reported": "Rapòte",
-        "status_acknowledged": "Rekonèt",
-        "status_scheduled": "Pwograme",
-        "status_in_progress": "An kou",
-        "status_completed": "Fini",
-        "status_cancelled": "Anile",
-        "status_closed": "Fèmen",
-        "statusUnknown": "Estati enkoni",
-        "category_plumbing": "Plonbri",
-        "category_electrical": "Elektrisite",
-        "category_hvac": "Chofaj ak klimatizasyon",
-        "category_appliance": "Aparèy",
-        "category_structural": "Estriktirèl",
-        "category_cleaning": "Netwayaj",
-        "category_other": "Lòt",
-        "urgency_low": "Ba",
-        "urgency_normal": "Nòmal",
-        "urgency_high": "Wo",
-        "urgency_urgent": "Ijan",
-        "urgency_emergency": "Ijans",
-        "unitLabel": "Inite {{unit}}",
+      "billableParty_owner": "Pwopriyetè",
+      "billableParty_tenant": "Lokatè",
+      "billableParty_hoa": "Asosyasyon pwopriyetè",
+      "billableParty_internal": "Entèn",
+      "status_reported": "Rapòte",
+      "status_acknowledged": "Rekonèt",
+      "status_scheduled": "Pwograme",
+      "status_in_progress": "An kou",
+      "status_completed": "Fini",
+      "status_cancelled": "Anile",
+      "status_closed": "Fèmen",
+      "statusUnknown": "Estati enkoni",
+      "category_plumbing": "Plonbri",
+      "category_electrical": "Elektrisite",
+      "category_hvac": "Chofaj ak klimatizasyon",
+      "category_appliance": "Aparèy",
+      "category_structural": "Estriktirèl",
+      "category_cleaning": "Netwayaj",
+      "category_other": "Lòt",
+      "urgency_low": "Ba",
+      "urgency_normal": "Nòmal",
+      "urgency_high": "Wo",
+      "urgency_urgent": "Ijan",
+      "urgency_emergency": "Ijans",
+      "unitLabel": "Inite {{unit}}",
       "tenantVisibleUpdate": "Mizajou lokatè a ka wè",
       "tenantVisiblePlaceholder": "Egzanp: Nou ka voye yon moun vandredi maten.",
       "resolutionSummary": "Rezime rezolisyon",
@@ -18198,58 +18289,58 @@
   },
   "templateBehavior": {
     "modes": {
-          "property_manager": {
-                "label": "Mòd jesyon pwopriyete",
-                "primaryCta": "Rapòte yon pwoblèm antretyen"
-          },
-          "trades_diagnostic": {
-                "label": "Mòd dyagnostik teknik",
-                "primaryCta": "Mande yon dyagnostik"
-          },
-          "field_service": {
-                "label": "Mòd sèvis sou plas",
-                "primaryCta": "Mande yon vizit"
-          },
-          "appointment_business": {
-                "label": "Mòd randevou",
-                "primaryCta": "Pran yon randevou"
-          },
-          "beauty_intake": {
-                "label": "Mòd akèy bote",
-                "primaryCta": "Kòmanse akèy bote a"
-          },
-          "continuity_intake": {
-                "label": "Mòd akèy kontinyite",
-                "primaryCta": "Kòmanse akèy gide a"
-          },
-          "event": {
-                "label": "Mòd evènman",
-                "primaryCta": "Planifye evènman ou"
-          },
-          "showroom": {
-                "label": "Mòd sal ekspozisyon",
-                "primaryCta": "Rezève yon tès kondwi"
-          },
-          "creative_intake": {
-                "label": "Mòd pwojè kreyatif",
-                "primaryCta": "Kòmanse dekouvèt kreyatif la"
-          },
-          "professional_intake": {
-                "label": "Mòd angajman pwofesyonèl",
-                "primaryCta": "Kòmanse akèy angajman an"
-          },
-          "portfolio_business": {
-                "label": "Mòd pòtfolyo",
-                "primaryCta": "Mande yon konsiltasyon"
-          },
-          "tool_rental": {
-                "label": "Mòd lokasyon zouti",
-                "primaryCta": "Gade zouti ou ka lwe"
-          },
-          "service_business": {
-                "label": "Mòd biznis sèvis",
-                "primaryCta": "Rezève sèvis"
-          }
+      "property_manager": {
+        "label": "Mòd jesyon pwopriyete",
+        "primaryCta": "Rapòte yon pwoblèm antretyen"
+      },
+      "trades_diagnostic": {
+        "label": "Mòd dyagnostik teknik",
+        "primaryCta": "Mande yon dyagnostik"
+      },
+      "field_service": {
+        "label": "Mòd sèvis sou plas",
+        "primaryCta": "Mande yon vizit"
+      },
+      "appointment_business": {
+        "label": "Mòd randevou",
+        "primaryCta": "Pran yon randevou"
+      },
+      "beauty_intake": {
+        "label": "Mòd akèy bote",
+        "primaryCta": "Kòmanse akèy bote a"
+      },
+      "continuity_intake": {
+        "label": "Mòd akèy kontinyite",
+        "primaryCta": "Kòmanse akèy gide a"
+      },
+      "event": {
+        "label": "Mòd evènman",
+        "primaryCta": "Planifye evènman ou"
+      },
+      "showroom": {
+        "label": "Mòd sal ekspozisyon",
+        "primaryCta": "Rezève yon tès kondwi"
+      },
+      "creative_intake": {
+        "label": "Mòd pwojè kreyatif",
+        "primaryCta": "Kòmanse dekouvèt kreyatif la"
+      },
+      "professional_intake": {
+        "label": "Mòd angajman pwofesyonèl",
+        "primaryCta": "Kòmanse akèy angajman an"
+      },
+      "portfolio_business": {
+        "label": "Mòd pòtfolyo",
+        "primaryCta": "Mande yon konsiltasyon"
+      },
+      "tool_rental": {
+        "label": "Mòd lokasyon zouti",
+        "primaryCta": "Gade zouti ou ka lwe"
+      },
+      "service_business": {
+        "label": "Mòd biznis sèvis",
+        "primaryCta": "Rezève sèvis"
+      }
     }
   },
   "profileTemplates": {
@@ -18511,7 +18602,6 @@
     "activityTitle": "Aktivite fakti yo",
     "activityDescription": "Revize estati peman, voye imel yo ankò, epi gade detay ki dèyè chak chaj.",
     "recordCount_one": "{{count}} dosye",
-    "recordCount_other": "{{count}} dosye",
     "invoiceLabel": "Fakti",
     "invoiceIdFallback": "Fakti {{id}}",
     "customerFallback": "Kliyan OxSteed",
@@ -34914,37 +35004,37 @@
       "ledgerEvent_proof_dispute_resolved": "Diskisyon prèv rezoud",
       "ledgerEvent_single_manager_exception": "Peman sèl manadjè"
     },
-      "merchantHome": {
-        "todayAt": "Jodi a nan {{name}}",
-        "shell": {
-          "fallbackName": "Restoran ou a",
-          "tabsLabel": "Seksyon komèsan an",
-          "role": "Wòl: {{role}}",
-          "online": "Sou entènèt",
-          "offline": "Pa sou entènèt",
-          "clockLabel": "Lè magazen an",
-          "roles": {
-            "owner": "Pwopriyetè",
-            "manager": "Manadjè",
-            "representative": "Reprezantan",
-            "support_agent": "Ajan sipò",
-            "employee": "Anplwaye",
-            "staff": "Anplwaye yo"
-          },
-          "exitHome": "Soti ale nan paj akèy OxSteed"
+    "merchantHome": {
+      "todayAt": "Jodi a nan {{name}}",
+      "shell": {
+        "fallbackName": "Restoran ou a",
+        "tabsLabel": "Seksyon komèsan an",
+        "role": "Wòl: {{role}}",
+        "online": "Sou entènèt",
+        "offline": "Pa sou entènèt",
+        "clockLabel": "Lè magazen an",
+        "roles": {
+          "owner": "Pwopriyetè",
+          "manager": "Manadjè",
+          "representative": "Reprezantan",
+          "support_agent": "Ajan sipò",
+          "employee": "Anplwaye",
+          "staff": "Anplwaye yo"
         },
-        "title": "Sant kòmand",
-        "loading": "N ap chaje dènye enfòmasyon magazen an. Chif yo rete enkoni jiskaske yo chaje.",
-        "loadError": "Nou pa t ka chaje sant kòmand la, kidonk anyen pa parèt kòm zewo ni kòm tout bagay anfòm. Tcheke koneksyon an epi eseye ankò.",
-        "retry": "Eseye ankò",
-        "refresh": "Aktyalize",
-        "refreshing": "N ap aktyalize",
-        "asOf": "Mete ajou {{time}}",
-        "refreshFailed": "Dènye aktyalizasyon an echwe. N ap montre aktyalizasyon anvan an ak lè li anwo a.",
-        "unknown": "Enkoni",
-        "forbidden": "Pa disponib pou wòl ou nan magazen sa a.",
-        "unavailable": "Seksyon sa a pa t ka chaje kounye a. Se pa zewo.",
-        "viewCustomer": "Gade paj kliyan an",
+        "exitHome": "Soti ale nan paj akèy OxSteed"
+      },
+      "title": "Sant kòmand",
+      "loading": "N ap chaje dènye enfòmasyon magazen an. Chif yo rete enkoni jiskaske yo chaje.",
+      "loadError": "Nou pa t ka chaje sant kòmand la, kidonk anyen pa parèt kòm zewo ni kòm tout bagay anfòm. Tcheke koneksyon an epi eseye ankò.",
+      "retry": "Eseye ankò",
+      "refresh": "Aktyalize",
+      "refreshing": "N ap aktyalize",
+      "asOf": "Mete ajou {{time}}",
+      "refreshFailed": "Dènye aktyalizasyon an echwe. N ap montre aktyalizasyon anvan an ak lè li anwo a.",
+      "unknown": "Enkoni",
+      "forbidden": "Pa disponib pou wòl ou nan magazen sa a.",
+      "unavailable": "Seksyon sa a pa t ka chaje kounye a. Se pa zewo.",
+      "viewCustomer": "Gade paj kliyan an",
       "livePulse": "Batman an dirèk",
       "setupMode": "Mòd konfigirasyon: fini pou w ale an dirèk",
       "liveMode": "Mòd an dirèk",
@@ -34952,300 +35042,300 @@
       "exceptionsCount": "{{count}} bezwen atansyon",
       "noExceptions": "Pa gen eksepsyon",
       "queueUnknown": "Ke a pa konnen",
-        "screensLabel": "Ekran nan magazen an",
-        "scope": {
-          "label": "Dimansyon magazen",
-          "allStores": "Tout magazen",
-          "assignedStores": "Magazen yo ba mwen yo",
-          "assignedNote": "N ap montre magazen yo ba ou yo. Chwazi yon magazen pou wè pi piti.",
-          "allNote": "N ap montre tout magazen ansanm. Chwazi yon magazen pou wè pi piti.",
-          "storeNote": "N ap montre {{store}} sèlman.",
-          "storeFallback": "Magazen {{id}}",
-          "archivedStore": "{{store}} (achive)",
-          "archivedNote": "Magazen sa a achive epi li pa ka pran kòmand. Chif li yo parèt pou referans sèlman.",
-          "archivedAggregateNote": "Total yo gen ladan yo {{count}} magazen ki achive, yo montre yo kòm referans. Magazen ki achive yo pa ka resevwa nouvo kòmand."
+      "screensLabel": "Ekran nan magazen an",
+      "scope": {
+        "label": "Dimansyon magazen",
+        "allStores": "Tout magazen",
+        "assignedStores": "Magazen yo ba mwen yo",
+        "assignedNote": "N ap montre magazen yo ba ou yo. Chwazi yon magazen pou wè pi piti.",
+        "allNote": "N ap montre tout magazen ansanm. Chwazi yon magazen pou wè pi piti.",
+        "storeNote": "N ap montre {{store}} sèlman.",
+        "storeFallback": "Magazen {{id}}",
+        "archivedStore": "{{store}} (achive)",
+        "archivedNote": "Magazen sa a achive epi li pa ka pran kòmand. Chif li yo parèt pou referans sèlman.",
+        "archivedAggregateNote": "Total yo gen ladan yo {{count}} magazen ki achive, yo montre yo kòm referans. Magazen ki achive yo pa ka resevwa nouvo kòmand."
+      },
+      "truth": {
+        "acceptingSetupIncomplete": "Ap aksepte kòmand, konfigirasyon pa fini",
+        "channelAcceptingSetup": "Ap aksepte, konfigirasyon pa fini",
+        "utcDayWarning": "Jou biznis la itilize UTC. Mete zòn lè magazen an nan Paramèt si se pa jou lokal ou.",
+        "blockers": {
+          "menu_not_published": "Pa gen atik meni pibliye ankò",
+          "payments_not_connected": "Peman kat pa konekte",
+          "marketplace_not_connected": "Marketplace pa konekte"
         },
-        "truth": {
-          "acceptingSetupIncomplete": "Ap aksepte kòmand, konfigirasyon pa fini",
-          "channelAcceptingSetup": "Ap aksepte, konfigirasyon pa fini",
-          "utcDayWarning": "Jou biznis la itilize UTC. Mete zòn lè magazen an nan Paramèt si se pa jou lokal ou.",
-          "blockers": {
-            "menu_not_published": "Pa gen atik meni pibliye ankò",
-            "payments_not_connected": "Peman kat pa konekte",
-            "marketplace_not_connected": "Marketplace pa konekte"
-          },
-          "title": "Louvri epi l ap pran kòmand",
-          "accepting": "L ap pran kòmand",
-          "notAccepting": "Li pa pran kòmand",
-          "suspended": "Kòmand yo sispann",
-          "notLive": "Restoran an poko an liy",
-          "openNow": "Louvri kounye a",
-          "closedNow": "Fèmen kounye a",
-          "closesAt": "Li fèmen {{time}}",
-          "opensAt": "Li louvri {{time}}",
-          "hoursUnknown": "Orè enkoni",
-          "channels": {
-            "online": "Sou entènèt",
-            "in_store": "Nan magazen",
-            "marketplace": "Marketplace"
-          },
-          "channelAccepting": "L ap pran",
-          "channelPaused": "An poz",
-          "channelNotAccepting": "Li pa pran",
-          "pausedUntil": "An poz jiska {{time}}",
-          "pauseReason": "Rezon: {{reason}}",
-          "storesAccepting": "{{accepting}} sou {{total}} magazen ap pran kòmand",
-          "pause": "Mete kanal la an poz",
-          "resume": "Reprann",
-          "manageInSettings": "Jere nan Paramèt",
-          "source": {
-            "menu_not_published": "Pibliye omwen yon atik meni anvan kanal sa a ka pran kòmand.",
-            "marketplace_not_connected": "Konekte yon marketplace livrezon anvan kanal sa a ka pran kòmand.",
-            "channel_disabled": "Kanal sa a fèmen nan paramèt yo.",
-            "legacy_pause": "Yo te mete kòmand yo an poz ak ansyen kontwòl poz la.",
-            "temporarily_closed": "Restoran an fèmen pou yon ti tan.",
-            "channel_pause": "Kanal sa a an poz.",
-            "store_inactive": "Magazen sa a pa aktif.",
-            "hours_closed": "Deyò lè operasyon pou kanal sa a.",
-            "restaurant_not_active": "Restoran an pa aktif, kidonk okenn kanal pa ka pran kòmand."
-          },
-          "channelClosed": "Fèmen",
-          "channelDisabled": "Dezaktive",
-          "channelNotLive": "Pa aktif",
-          "partialBlocked": "{{count}} magazen pa ka pran kanal sa a kounye a.",
-          "inStoreOutsideHours": "Deyò lè yo afiche yo. Kòmand anndan magazen pa bloke pa lè yo.",
-          "resumeRestaurantWide": "Poz pou tout restoran an. Yon manadjè tout magazen ka relanse li."
+        "title": "Louvri epi l ap pran kòmand",
+        "accepting": "L ap pran kòmand",
+        "notAccepting": "Li pa pran kòmand",
+        "suspended": "Kòmand yo sispann",
+        "notLive": "Restoran an poko an liy",
+        "openNow": "Louvri kounye a",
+        "closedNow": "Fèmen kounye a",
+        "closesAt": "Li fèmen {{time}}",
+        "opensAt": "Li louvri {{time}}",
+        "hoursUnknown": "Orè enkoni",
+        "channels": {
+          "online": "Sou entènèt",
+          "in_store": "Nan magazen",
+          "marketplace": "Marketplace"
         },
-        "pauseModal": {
-          "title": "Mete kòmand {{channel}} an poz",
-          "duration": "Poz pou",
-          "minutes15": "15 minit",
-          "minutes30": "30 minit",
-          "minutes60": "1 èdtan",
-          "minutes240": "4 èdtan",
-          "customMinutes": "Oswa minit ou chwazi (5 a 4320)",
-          "reason": "Rezon (obligatwa)",
-          "reasonPlaceholder": "Poukisa kanal sa a an poz? Anplwaye yo ak sipò ap wè sa.",
-          "store": "Magazen",
-          "chooseStore": "Chwazi yon magazen",
-          "allStoresOption": "Tout magazen",
-          "openOrdersAck": "Mwen konprann {{count}} kòmand ki louvri sou kanal sa a p ap anile ni remèt lajan lè nou mete poz la.",
-          "openOrdersKnown": "Mwen konprann omwen {{count}} kòmand ki louvri sou kanal sa a p ap anile ni remèt lajan lè nou mete poz la.",
-          "submit": "Mete kanal la an poz",
-          "cancel": "Kontinye pran kòmand",
-          "success": "Kanal la an poz.",
-          "resumeSuccess": "Kanal la reprann.",
-          "error": "Nou pa t ka mete poz kanal la ajou.",
-          "resumeNone": "Yo pa retire okenn poz aktif. Li ka deja fini."
+        "channelAccepting": "L ap pran",
+        "channelPaused": "An poz",
+        "channelNotAccepting": "Li pa pran",
+        "pausedUntil": "An poz jiska {{time}}",
+        "pauseReason": "Rezon: {{reason}}",
+        "storesAccepting": "{{accepting}} sou {{total}} magazen ap pran kòmand",
+        "pause": "Mete kanal la an poz",
+        "resume": "Reprann",
+        "manageInSettings": "Jere nan Paramèt",
+        "source": {
+          "menu_not_published": "Pibliye omwen yon atik meni anvan kanal sa a ka pran kòmand.",
+          "marketplace_not_connected": "Konekte yon marketplace livrezon anvan kanal sa a ka pran kòmand.",
+          "channel_disabled": "Kanal sa a fèmen nan paramèt yo.",
+          "legacy_pause": "Yo te mete kòmand yo an poz ak ansyen kontwòl poz la.",
+          "temporarily_closed": "Restoran an fèmen pou yon ti tan.",
+          "channel_pause": "Kanal sa a an poz.",
+          "store_inactive": "Magazen sa a pa aktif.",
+          "hours_closed": "Deyò lè operasyon pou kanal sa a.",
+          "restaurant_not_active": "Restoran an pa aktif, kidonk okenn kanal pa ka pran kòmand."
         },
-        "kpis": {
-          "title": "Jodi a jiskaprezan",
-          "sales": "Vant nèt",
-          "orders": "Kòmand",
-          "avgTicket": "Tikè mwayèn",
-          "labor": "Travay",
-          "foodCost": "Pri manje",
-          "laborDetail": "{{cost}} sou {{hours}} èdtan",
-          "foodDetail": "Reyèl {{actual}}. Teyorik {{theoretical}}.",
-          "businessDay": "Jou biznis {{date}} · {{timezone}} · {{currency}}",
-          "excludedCurrency": "Vant nan lòt lajan pa antre nan total sa yo.",
-          "notYet": "Poko gen kòmand peye",
-          "managerOnly": "Manadjè ak pi wo",
-          "pctUnknown": "Poko gen vant",
-          "laborPartial": "Travay la pasyèl: kèk montan prim oswa poubwa eskli oswa san pri.",
-          "laborMissingWages": "Travay la pasyèl: {{count}} manm ekip ki te travay pa gen salè anrejistre.",
-          "foodPartial": "Pri manje a pasyèl: lavant oswa depans nan lòt lajan eskli.",
-          "windowMismatch": "Magazen yo sou diferan jou biznis oswa zòn lè, kidonk fenèt travay ak manje ka pa koresponn ak chak magazen."
+        "channelClosed": "Fèmen",
+        "channelDisabled": "Dezaktive",
+        "channelNotLive": "Pa aktif",
+        "partialBlocked": "{{count}} magazen pa ka pran kanal sa a kounye a.",
+        "inStoreOutsideHours": "Deyò lè yo afiche yo. Kòmand anndan magazen pa bloke pa lè yo.",
+        "resumeRestaurantWide": "Poz pou tout restoran an. Yon manadjè tout magazen ka relanse li."
+      },
+      "pauseModal": {
+        "title": "Mete kòmand {{channel}} an poz",
+        "duration": "Poz pou",
+        "minutes15": "15 minit",
+        "minutes30": "30 minit",
+        "minutes60": "1 èdtan",
+        "minutes240": "4 èdtan",
+        "customMinutes": "Oswa minit ou chwazi (5 a 4320)",
+        "reason": "Rezon (obligatwa)",
+        "reasonPlaceholder": "Poukisa kanal sa a an poz? Anplwaye yo ak sipò ap wè sa.",
+        "store": "Magazen",
+        "chooseStore": "Chwazi yon magazen",
+        "allStoresOption": "Tout magazen",
+        "openOrdersAck": "Mwen konprann {{count}} kòmand ki louvri sou kanal sa a p ap anile ni remèt lajan lè nou mete poz la.",
+        "openOrdersKnown": "Mwen konprann omwen {{count}} kòmand ki louvri sou kanal sa a p ap anile ni remèt lajan lè nou mete poz la.",
+        "submit": "Mete kanal la an poz",
+        "cancel": "Kontinye pran kòmand",
+        "success": "Kanal la an poz.",
+        "resumeSuccess": "Kanal la reprann.",
+        "error": "Nou pa t ka mete poz kanal la ajou.",
+        "resumeNone": "Yo pa retire okenn poz aktif. Li ka deja fini."
+      },
+      "kpis": {
+        "title": "Jodi a jiskaprezan",
+        "sales": "Vant nèt",
+        "orders": "Kòmand",
+        "avgTicket": "Tikè mwayèn",
+        "labor": "Travay",
+        "foodCost": "Pri manje",
+        "laborDetail": "{{cost}} sou {{hours}} èdtan",
+        "foodDetail": "Reyèl {{actual}}. Teyorik {{theoretical}}.",
+        "businessDay": "Jou biznis {{date}} · {{timezone}} · {{currency}}",
+        "excludedCurrency": "Vant nan lòt lajan pa antre nan total sa yo.",
+        "notYet": "Poko gen kòmand peye",
+        "managerOnly": "Manadjè ak pi wo",
+        "pctUnknown": "Poko gen vant",
+        "laborPartial": "Travay la pasyèl: kèk montan prim oswa poubwa eskli oswa san pri.",
+        "laborMissingWages": "Travay la pasyèl: {{count}} manm ekip ki te travay pa gen salè anrejistre.",
+        "foodPartial": "Pri manje a pasyèl: lavant oswa depans nan lòt lajan eskli.",
+        "windowMismatch": "Magazen yo sou diferan jou biznis oswa zòn lè, kidonk fenèt travay ak manje ka pa koresponn ak chak magazen."
+      },
+      "queue": {
+        "title": "Liy kòmand an dirèk",
+        "lanes": {
+          "new": "Nouvo",
+          "preparing": "N ap prepare",
+          "ready": "Pare"
         },
-        "queue": {
-          "title": "Liy kòmand an dirèk",
-          "lanes": {
-            "new": "Nouvo",
-            "preparing": "N ap prepare",
-            "ready": "Pare"
-          },
-          "late": "{{count}} an reta",
-          "staleReady": "{{count}} ap tann twò lontan",
-          "scheduled": "{{count}} kòmand pwograme poko rive epi yo rete deyò liy yo.",
-          "emptyLane": "Pa gen kòmand nan liy sa a.",
-          "orderLabel": "Kòmand {{number}}",
-          "ageMinutes": "{{count}} minit depi",
-          "promisedAt": "Pwomès {{time}}",
-          "lateBadge": "An reta",
-          "staleBadge": "Ap tann twò lontan",
-          "openInOrders": "Louvri nan Kòmand",
-          "viewAllOrders": "Tout kòmand",
-          "marketplace": "Kòmand marketplace",
-          "marketplaceOpen": "{{count}} kòmand marketplace louvri.",
-          "marketplaceEmpty": "Pa gen kòmand marketplace louvri.",
-          "actions": {
-            "accept": "Aksepte",
-            "start_preparing": "Kòmanse prepare",
-            "mark_ready": "Make pare",
-            "complete": "Fini",
-            "cancel": "Anile kòmand"
-          },
-          "completeInOrders": "Fini nan Kòmand",
-          "cancelTitle": "Anile kòmand sa a?",
-          "cancelMessage": "Kòmand {{order}} pou {{amount}} ap anile. Yon kòmand yo peye ak kat ap remèt lajan.",
-          "cancelConfirm": "Anile kòmand",
-          "cancelKeep": "Kenbe kòmand la",
-          "actionSuccess": "Kòmand la mete ajou.",
-          "actionError": "Nou pa t ka mete kòmand la ajou."
+        "late": "{{count}} an reta",
+        "staleReady": "{{count}} ap tann twò lontan",
+        "scheduled": "{{count}} kòmand pwograme poko rive epi yo rete deyò liy yo.",
+        "emptyLane": "Pa gen kòmand nan liy sa a.",
+        "orderLabel": "Kòmand {{number}}",
+        "ageMinutes": "{{count}} minit depi",
+        "promisedAt": "Pwomès {{time}}",
+        "lateBadge": "An reta",
+        "staleBadge": "Ap tann twò lontan",
+        "openInOrders": "Louvri nan Kòmand",
+        "viewAllOrders": "Tout kòmand",
+        "marketplace": "Kòmand marketplace",
+        "marketplaceOpen": "{{count}} kòmand marketplace louvri.",
+        "marketplaceEmpty": "Pa gen kòmand marketplace louvri.",
+        "actions": {
+          "accept": "Aksepte",
+          "start_preparing": "Kòmanse prepare",
+          "mark_ready": "Make pare",
+          "complete": "Fini",
+          "cancel": "Anile kòmand"
         },
-        "exceptions": {
-          "title": "Bezwen atansyon",
-          "allClear": "Tout bagay anfòm. Pa gen eksepsyon aktif nan dimansyon sa a.",
-          "snoozedNote": "{{count}} eksepsyon yo ranvwaye",
-          "snooze": "Ranvwaye",
-          "unsnooze": "Pa ranvwaye ankò",
-          "snoozedUntil": "Ranvwaye jiska {{time}}",
-          "snoozeReasonLabel": "Rezon: {{reason}}",
-          "countLabel": "{{count}}",
-          "severity": {
-            "critical": "Kritik",
-            "high": "Wo",
-            "medium": "Mwayen",
-            "low": "Ba"
-          },
-          "kinds": {
-            "late_orders": "Kòmand an reta",
-            "ready_orders_waiting": "Kòmand pare k ap tann",
-            "channel_paused": "Kanal an poz",
-            "store_not_active": "Magazen pa aktif",
-            "low_stock": "Stòk ba",
-            "out_of_stock": "Pa gen stòk",
-            "kitchen_problem_items": "Atik ki gen pwoblèm nan kwizin",
-            "devices_offline": "Aparèy pa sou entènèt",
-            "support_escalated": "Ka sipò ki monte pi wo",
-            "support_overdue": "Ka sipò ki an reta",
-            "payout_failed": "Peman echwe",
-            "payments_not_connected": "Peman pa konekte",
-            "marketplace_integration_error": "Erè entegrasyon marketplace",
-            "setup_incomplete": "Konfigirasyon pa fini"
-          },
-          "partialClear": "Pa gen eksepsyon aktif nan zòn yo tcheke yo. Yo pa tcheke: {{domains}}.",
-          "partialUnchecked": "Yo pa t ka tcheke kèk zòn: {{domains}}.",
-          "showingCount": "Y ap montre {{shown}} sou {{total}} eksepsyon.",
-          "domains": {
-            "queue": "liy kòmand",
-            "truth": "louvri epi k ap aksepte",
-            "inventory": "envantè",
-            "kitchen": "kwizin",
-            "support": "sipò",
-            "money": "lajan",
-            "setup": "konfigirasyon",
-            "marketplace": "kòmand marketplace"
-          }
+        "completeInOrders": "Fini nan Kòmand",
+        "cancelTitle": "Anile kòmand sa a?",
+        "cancelMessage": "Kòmand {{order}} pou {{amount}} ap anile. Yon kòmand yo peye ak kat ap remèt lajan.",
+        "cancelConfirm": "Anile kòmand",
+        "cancelKeep": "Kenbe kòmand la",
+        "actionSuccess": "Kòmand la mete ajou.",
+        "actionError": "Nou pa t ka mete kòmand la ajou."
+      },
+      "exceptions": {
+        "title": "Bezwen atansyon",
+        "allClear": "Tout bagay anfòm. Pa gen eksepsyon aktif nan dimansyon sa a.",
+        "snoozedNote": "{{count}} eksepsyon yo ranvwaye",
+        "snooze": "Ranvwaye",
+        "unsnooze": "Pa ranvwaye ankò",
+        "snoozedUntil": "Ranvwaye jiska {{time}}",
+        "snoozeReasonLabel": "Rezon: {{reason}}",
+        "countLabel": "{{count}}",
+        "severity": {
+          "critical": "Kritik",
+          "high": "Wo",
+          "medium": "Mwayen",
+          "low": "Ba"
         },
-        "snoozeModal": {
-          "title": "Ranvwaye: {{exception}}",
-          "duration": "Ranvwaye pou",
-          "preset60": "1 èdtan",
-          "preset240": "4 èdtan",
-          "preset1440": "1 jou",
-          "preset10080": "7 jou",
-          "expiry": "L ap retounen {{time}} si yo pa rezoud li anvan.",
-          "reason": "Rezon (obligatwa)",
-          "reasonPlaceholder": "Ki moun ki responsab epi kisa k ap pase? Ekip la ap wè sa.",
-          "submit": "Ranvwaye eksepsyon an",
-          "cancel": "Kenbe l vizib",
-          "success": "Eksepsyon an ranvwaye.",
-          "unsnoozeSuccess": "Eksepsyon an vizib ankò.",
-          "error": "Nou pa t ka mete ranvwa a ajou.",
-          "unsnoozeNone": "Yo pa retire okenn rapèl aktif. Li ka deja fini."
+        "kinds": {
+          "late_orders": "Kòmand an reta",
+          "ready_orders_waiting": "Kòmand pare k ap tann",
+          "channel_paused": "Kanal an poz",
+          "store_not_active": "Magazen pa aktif",
+          "low_stock": "Stòk ba",
+          "out_of_stock": "Pa gen stòk",
+          "kitchen_problem_items": "Atik ki gen pwoblèm nan kwizin",
+          "devices_offline": "Aparèy pa sou entènèt",
+          "support_escalated": "Ka sipò ki monte pi wo",
+          "support_overdue": "Ka sipò ki an reta",
+          "payout_failed": "Peman echwe",
+          "payments_not_connected": "Peman pa konekte",
+          "marketplace_integration_error": "Erè entegrasyon marketplace",
+          "setup_incomplete": "Konfigirasyon pa fini"
         },
-        "destinations": {
-          "orders": "Louvri kòmand",
-          "channels": "Revize kanal yo",
-          "stores": "Louvri paramèt",
-          "settings": "Louvri paramèt",
-          "setup": "Louvri konfigirasyon",
-          "inventory": "Louvri envantè",
-          "kitchen": "Louvri kòmand",
-          "devices": "Louvri ekran yo",
-          "support": "Louvri sipò",
-          "money": "Louvri peman",
-          "marketplaces": "Louvri operasyon",
-          "menu": "Louvri meni"
-        },
-        "sections": {
-          "kitchen": {
-            "title": "Kwizin",
-            "queued": "Atik nan liy",
-            "preparing": "Atik n ap prepare",
-            "ready": "Atik pare",
-            "held": "Atik yo kenbe",
-            "delayed": "Atik an reta",
-            "problem": "Atik ki gen pwoblèm",
-            "devices": "{{online}} sou {{paired}} aparèy konekte sou entènèt"
-          },
-          "staff": {
-            "title": "Anplwaye",
-            "members": "Manm ekip aktif",
-            "openShifts": "Ekip POS louvri",
-            "oldestShift": "Ekip louvri ki pi ansyen depi {{time}}"
-          },
-          "inventory": {
-            "title": "Envantè",
-            "total": "Atik yo swiv",
-            "low": "Stòk ba",
-            "out": "Pa gen stòk",
-            "expiring": "Lo k ap ekspire byento",
-            "expired": "Kantite ekspire"
-          },
-          "money": {
-            "title": "Lajan",
-            "connectConnected": "Kont peman konekte",
-            "connectMissing": "Kont peman pa konekte",
-            "chargesOn": "Chaj aktif",
-            "chargesOff": "Chaj pa aktif",
-            "payoutsOn": "Peman aktif",
-            "payoutsOff": "Peman pa aktif",
-            "noPayouts": "Pa gen peman k ap tann ni ki echwe.",
-            "payoutStatus": {
-              "requested": "Mande",
-              "approved": "Apwouve",
-              "processing": "N ap trete",
-              "failed": "Echwe"
-            }
-          },
-          "stores": {
-            "title": "Magazen",
-            "open": "Louvri",
-            "closed": "Fèmen",
-            "sales": "Vant {{amount}}",
-            "openOrders": "{{count}} kòmand louvri",
-            "lateOrders": "{{count}} an reta",
-            "unassigned": "Pa gen magazen yo ba li",
-            "viewStore": "Gade magazen",
-            "excludedCurrency": "Lavant an {{currencies}} pa enkli nan kat sa a."
-          },
-          "setup": {
-            "title": "Preparasyon",
-            "progress": "{{done}} sou {{total}} fini",
-            "done": "Fini",
-            "missing": "Manke",
-            "items": {
-              "menu_published": "Meni pibliye",
-              "hours_set": "Orè mete",
-              "store_configured": "Magazen konfigire",
-              "payments_connected": "Peman konekte",
-              "device_paired": "Aparèy konekte",
-              "marketplace_enabled": "Marketplace aktive",
-              "inventory_started": "Envantè kòmanse"
-            },
-            "restaurantScope": "tout restoran an"
-          },
-          "support": {
-            "title": "Sipò",
-            "open": "Ka louvri",
-            "escalated": "Monte pi wo",
-            "high": "Priyorite wo",
-            "overdue": "An reta"
-          }
+        "partialClear": "Pa gen eksepsyon aktif nan zòn yo tcheke yo. Yo pa tcheke: {{domains}}.",
+        "partialUnchecked": "Yo pa t ka tcheke kèk zòn: {{domains}}.",
+        "showingCount": "Y ap montre {{shown}} sou {{total}} eksepsyon.",
+        "domains": {
+          "queue": "liy kòmand",
+          "truth": "louvri epi k ap aksepte",
+          "inventory": "envantè",
+          "kitchen": "kwizin",
+          "support": "sipò",
+          "money": "lajan",
+          "setup": "konfigirasyon",
+          "marketplace": "kòmand marketplace"
         }
       },
+      "snoozeModal": {
+        "title": "Ranvwaye: {{exception}}",
+        "duration": "Ranvwaye pou",
+        "preset60": "1 èdtan",
+        "preset240": "4 èdtan",
+        "preset1440": "1 jou",
+        "preset10080": "7 jou",
+        "expiry": "L ap retounen {{time}} si yo pa rezoud li anvan.",
+        "reason": "Rezon (obligatwa)",
+        "reasonPlaceholder": "Ki moun ki responsab epi kisa k ap pase? Ekip la ap wè sa.",
+        "submit": "Ranvwaye eksepsyon an",
+        "cancel": "Kenbe l vizib",
+        "success": "Eksepsyon an ranvwaye.",
+        "unsnoozeSuccess": "Eksepsyon an vizib ankò.",
+        "error": "Nou pa t ka mete ranvwa a ajou.",
+        "unsnoozeNone": "Yo pa retire okenn rapèl aktif. Li ka deja fini."
+      },
+      "destinations": {
+        "orders": "Louvri kòmand",
+        "channels": "Revize kanal yo",
+        "stores": "Louvri paramèt",
+        "settings": "Louvri paramèt",
+        "setup": "Louvri konfigirasyon",
+        "inventory": "Louvri envantè",
+        "kitchen": "Louvri kòmand",
+        "devices": "Louvri ekran yo",
+        "support": "Louvri sipò",
+        "money": "Louvri peman",
+        "marketplaces": "Louvri operasyon",
+        "menu": "Louvri meni"
+      },
+      "sections": {
+        "kitchen": {
+          "title": "Kwizin",
+          "queued": "Atik nan liy",
+          "preparing": "Atik n ap prepare",
+          "ready": "Atik pare",
+          "held": "Atik yo kenbe",
+          "delayed": "Atik an reta",
+          "problem": "Atik ki gen pwoblèm",
+          "devices": "{{online}} sou {{paired}} aparèy konekte sou entènèt"
+        },
+        "staff": {
+          "title": "Anplwaye",
+          "members": "Manm ekip aktif",
+          "openShifts": "Ekip POS louvri",
+          "oldestShift": "Ekip louvri ki pi ansyen depi {{time}}"
+        },
+        "inventory": {
+          "title": "Envantè",
+          "total": "Atik yo swiv",
+          "low": "Stòk ba",
+          "out": "Pa gen stòk",
+          "expiring": "Lo k ap ekspire byento",
+          "expired": "Kantite ekspire"
+        },
+        "money": {
+          "title": "Lajan",
+          "connectConnected": "Kont peman konekte",
+          "connectMissing": "Kont peman pa konekte",
+          "chargesOn": "Chaj aktif",
+          "chargesOff": "Chaj pa aktif",
+          "payoutsOn": "Peman aktif",
+          "payoutsOff": "Peman pa aktif",
+          "noPayouts": "Pa gen peman k ap tann ni ki echwe.",
+          "payoutStatus": {
+            "requested": "Mande",
+            "approved": "Apwouve",
+            "processing": "N ap trete",
+            "failed": "Echwe"
+          }
+        },
+        "stores": {
+          "title": "Magazen",
+          "open": "Louvri",
+          "closed": "Fèmen",
+          "sales": "Vant {{amount}}",
+          "openOrders": "{{count}} kòmand louvri",
+          "lateOrders": "{{count}} an reta",
+          "unassigned": "Pa gen magazen yo ba li",
+          "viewStore": "Gade magazen",
+          "excludedCurrency": "Lavant an {{currencies}} pa enkli nan kat sa a."
+        },
+        "setup": {
+          "title": "Preparasyon",
+          "progress": "{{done}} sou {{total}} fini",
+          "done": "Fini",
+          "missing": "Manke",
+          "items": {
+            "menu_published": "Meni pibliye",
+            "hours_set": "Orè mete",
+            "store_configured": "Magazen konfigire",
+            "payments_connected": "Peman konekte",
+            "device_paired": "Aparèy konekte",
+            "marketplace_enabled": "Marketplace aktive",
+            "inventory_started": "Envantè kòmanse"
+          },
+          "restaurantScope": "tout restoran an"
+        },
+        "support": {
+          "title": "Sipò",
+          "open": "Ka louvri",
+          "escalated": "Monte pi wo",
+          "high": "Priyorite wo",
+          "overdue": "An reta"
+        }
+      }
+    },
     "ownerHome": {
       "allClear": "Tout bagay anfòm. Anyen pa bezwen atansyon ou kounye a.",
       "accepting": "W ap aksepte kòmand",
@@ -35647,8 +35737,16 @@
         "safetyTitleLabel": "Kisa k pase?",
         "safetyDetailLabel": "Detay",
         "safetyUrgencyLabel": "Ki jan li ijan?",
-        "safetyUrgency": { "low": "Ba", "medium": "Mwayen", "high": "Wo" },
-        "safetyStatus": { "open": "Louvri", "in_progress": "Y ap trete l", "resolved": "Rezoud" },
+        "safetyUrgency": {
+          "low": "Ba",
+          "medium": "Mwayen",
+          "high": "Wo"
+        },
+        "safetyStatus": {
+          "open": "Louvri",
+          "in_progress": "Y ap trete l",
+          "resolved": "Rezoud"
+        },
         "safetySubmit": "Voye rapò sekirite a",
         "safetySent": "Voye. Yo avèti manadjè w la."
       }
@@ -44955,7 +45053,6 @@
     "empty.noMatchTitle": "Okenn tikè pa koresponn ak vi sa a",
     "empty.unavailableTitle": "Bwat sipò a pa disponib",
     "filters.allAgents": "Tout ajan",
-
     "filters.allAreas": "Tout domèn",
     "filters.allPriorities": "Tout priyorite",
     "filters.allStatuses": "Tout estati",
@@ -51187,7 +51284,7 @@
       "cursorChanged": "Kontèks fil ou a chanje. Rafrechi pou rekòmanse.",
       "refresh": "Rafrechi fil la",
       "prompt": "Kisa k ap pase toupre ou?",
-      "emptyHeading": "Bon bagay kòmanse lakay.",
+      "emptyHeading": "Pa gen piblikasyon ankò",
       "emptyDescription": "Poko gen nouvèl. Lè moun pataje travay, manje ak lide yo, ou pral jwenn yo isit la. Dekouvri kominote lokal la pandan w ap tann.",
       "explore": "Dekouvri restoran lokal yo",
       "title": "OxSteed Media",
@@ -51203,7 +51300,6 @@
       "metaTitle": "OxSteed Media",
       "metaDescription": "Nouvèl lokal moun k ap ede, biznis ak restoran verifye sou OxSteed.",
       "followingEmptyHeading": "Sèk lokal ou a kòmanse isit la.",
-      "emptyHeading": "Pa gen piblikasyon ankò",
       "followingEmptyDescription": "Swiv kont lokal verifye pou wè nouvèl yo nan fil sa a."
     },
     "spaces": {
@@ -51520,13 +51616,13 @@
     "title": "Modifye pwofil"
   },
   "stepUp": {
-      "title": "Verifye se ou",
-      "body": "Antre kòd verifikasyon an pou otorize aksyon sa a.",
-      "codeLabel": "Kòd verifikasyon",
-      "verify": "Verifye",
-      "verifying": "N ap verifye…",
-      "cancel": "Anile",
-      "failed": "Kòd sa a pa aksepte. Antre yon nouvo kòd epi eseye ankò."
+    "title": "Verifye se ou",
+    "body": "Antre kòd verifikasyon an pou otorize aksyon sa a.",
+    "codeLabel": "Kòd verifikasyon",
+    "verify": "Verifye",
+    "verifying": "N ap verifye…",
+    "cancel": "Anile",
+    "failed": "Kòd sa a pa aksepte. Antre yon nouvo kòd epi eseye ankò."
   },
   "helperPayouts": {
     "title": "Peman",
@@ -56797,7 +56893,8 @@
           "legal": "Legal",
           "governance": "Gouvènans",
           "modePolicies": "Règ mòd",
-          "countryAccess": "Aksè pa peyi", "writingAssistant": "Asistan ekriti"
+          "countryAccess": "Aksè pa peyi",
+          "writingAssistant": "Asistan ekriti"
         },
         "guardrailsTitle": "Pwoteksyon nan tablodbò sa a",
         "guardrailsBody": "Mouvman lajan ak chanjman siper-admin bezwen de admin diferan. Chanjman nivo fonksyon bezwen de admin diferan. Dènye siper-admin aktif la pa janm ka dezaktive. Chak desizyon nan tablodbò sa a ekri nan jounal odit la ak ki moun ki te pran li ak kilè."
@@ -58121,7 +58218,7 @@
     "loadFailedTitle": "Notifikasyon yo pa t ka chaje",
     "loadFailedBody": "Se yon pwoblèm chajman, se pa yon bwat vid. Eseye ankò.",
     "retry": "Eseye ankò",
-"markReadFailed": "Nou pa t ka make notifikasyon sa a kòm li, kidonk li poko li toujou. Eseye ankò."
+    "markReadFailed": "Nou pa t ka make notifikasyon sa a kòm li, kidonk li poko li toujou. Eseye ankò."
   },
   "investorInvite": {
     "homeLabel": "Akèy OxSteed",
@@ -58593,7 +58690,8 @@
       "inProgress": "Travay la ap fèt"
     },
     "dealTools": "Zouti kontra a",
-    "writingTools": "Ekriti",    "detailsExceptions": "Detay, {{count}} bezwen atansyon",
+    "writingTools": "Ekriti",
+    "detailsExceptions": "Detay, {{count}} bezwen atansyon",
     "jobsFilter": "Travay",
     "gestureHint": "Peze bouton opsyon an sou yon liy oswa yon mesaj pou aksyon yo. Glise ak peze lontan mache tou.",
     "dismissHint": "Fèmen konsèy la",
@@ -59129,5 +59227,22 @@
     "link": "Relve kont"
   },
   "statusCompleted": "Fini",
-  "statusCompletedWithFindings": "Fini ak konsta"
+  "statusCompletedWithFindings": "Fini ak konsta",
+  "merchantFinanceRedesign": {
+    "accountingUnavailable": "Nou pa t ka chaje dosye kontablite yo. Rafrechi anvan ou fè chanjman.",
+    "accountingEmpty": "Poko gen dosye ki retounen.",
+    "approvalUnavailable": "Nou pa t ka verifye apwobasyon kredi oswa règleman finansman. Rafrechi pou tcheke eta aktyèl la.",
+    "reconciliation": "Rekonsilyasyon pa lokal",
+    "related": "Operasyon ki gen rapò",
+    "notes": "Nòt finansye",
+    "unknown": "Pa disponib",
+    "loading": "Ap chaje",
+    "notApplicable": "Poko disponib",
+    "payable": "Balans pou peye patnè a",
+    "exposure": "Kredi kliyan ki poko regle",
+    "reserve": "Rezèv kredi prepeye",
+    "wallet": "Revni bous ki disponib",
+    "summary": "Balans finansye separe",
+    "title": "Finans restoran an"
+  }
 }

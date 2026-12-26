@@ -60,6 +60,10 @@ import {
 } from '../../api/oxsteedCredit';
 import toast from 'react-hot-toast';
 import './OxsteedCreditPage.css';
+import '../../styles/FoodExperience.css';
+import '../../styles/FoodFinanceExperience.css';
+import './ConsumerCreditExperience.css';
+
 import { formatCreditMinorUnits, getCreditMinorUnits, parseCreditMajorAmount } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
 import { safeCreditErrorMessage } from '../../lib/creditErrors';
@@ -1285,7 +1289,7 @@ export default function OxsteedCreditPage() {
         noIndex
       />
       <Navbar />
-      <main className="ox-credit-page">
+      <main className="ox-credit-page food-experience food-experience--finance cc-experience cc-platform">
         <div className="ox-credit-shell">
           <header className="ox-credit-hero">
             <div>
