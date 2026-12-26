@@ -41038,7 +41038,10 @@
     "voidPayoutDone": "पेआउट रद्द किया गया।",
     "voidPayoutFailed": "वह पेआउट रद्द नहीं किया जा सका।",
     "voidPayoutReason": "रद्द करने का कारण",
-    "voidReasonLabel": "रद्द करने का कारण"
+    "voidReasonLabel": "रद्द करने का कारण",
+    "latestRecords": "नवीनतम {{count}} रिकॉर्ड दिखाए जा रहे हैं।",
+    "currencyBreakdown": "अतिरिक्त मुद्रा योग",
+    "statCompletedPurchases": "पूर्ण की गई खरीदें"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "दावा अपडेट किया गया",
@@ -59071,7 +59074,10 @@
     "thNextRetry": "अगला पुनः प्रयास",
     "thParkedAt": "रोकने का समय",
     "thSource": "स्रोत",
-    "title": "फ़्रैंचाइज़ी रॉयल्टी विफलताएँ"
+    "title": "फ़्रैंचाइज़ी रॉयल्टी विफलताएँ",
+    "thAmountUnits": "दर्ज राशि (लघु इकाइयाँ)",
+    "currencyUnavailable": "मुद्रा दर्ज नहीं है",
+    "thStatus": "स्थिति"
   },
   "adminFraudSignals": {
     "title": "खाद्य धोखाधड़ी संकेत",

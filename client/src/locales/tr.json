@@ -41058,7 +41058,10 @@
     "voidPayoutDone": "Ödeme geçersiz kılındı.",
     "voidPayoutFailed": "Bu ödeme geçersiz kılınamadı.",
     "voidPayoutReason": "Ödemenin geçersiz kılınma nedeni",
-    "voidReasonLabel": "Geçersiz kılma nedeni"
+    "voidReasonLabel": "Geçersiz kılma nedeni",
+    "latestRecords": "En son {{count}} kayıt gösteriliyor.",
+    "currencyBreakdown": "Ek para birimi toplamları",
+    "statCompletedPurchases": "Tamamlanan satın almalar"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Talep güncellendi",
@@ -59096,7 +59099,10 @@
     "thNextRetry": "Sonraki yeniden deneme",
     "thParkedAt": "Park edilme",
     "thSource": "Kaynak",
-    "title": "Franchise Royalty Hataları"
+    "title": "Franchise Royalty Hataları",
+    "thAmountUnits": "Kaydedilen tutar (en küçük birimler)",
+    "currencyUnavailable": "Para birimi kaydedilmedi",
+    "thStatus": "Durum"
   },
   "adminFraudSignals": {
     "title": "Yemek dolandırıcılığı sinyalleri",

@@ -41038,7 +41038,10 @@
     "voidPayoutDone": "Đã hủy khoản chi trả.",
     "voidPayoutFailed": "Không thể hủy khoản chi trả đó.",
     "voidPayoutReason": "Lý do hủy",
-    "voidReasonLabel": "Lý do hủy"
+    "voidReasonLabel": "Lý do hủy",
+    "latestRecords": "Đang hiển thị {{count}} bản ghi mới nhất.",
+    "currencyBreakdown": "Tổng theo các loại tiền tệ khác",
+    "statCompletedPurchases": "Lượt mua đã hoàn thành"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Đã cập nhật khiếu nại",
@@ -59071,7 +59074,10 @@
     "thNextRetry": "Lần thử lại tiếp theo",
     "thParkedAt": "Tạm dừng lúc",
     "thSource": "Nguồn",
-    "title": "Lỗi bản quyền nhượng quyền"
+    "title": "Lỗi bản quyền nhượng quyền",
+    "thAmountUnits": "Số tiền đã ghi (đơn vị nhỏ nhất)",
+    "currencyUnavailable": "Loại tiền tệ chưa được ghi nhận",
+    "thStatus": "Trạng thái"
   },
   "adminFraudSignals": {
     "actionFailed": "Thao tác đó đã thất bại.",

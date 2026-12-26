@@ -41057,7 +41057,10 @@
     "voidPayoutDone": "Выплата аннулирована.",
     "voidPayoutFailed": "Не удалось аннулировать эту выплату.",
     "voidPayoutReason": "Причина аннулирования",
-    "voidReasonLabel": "Причина аннулирования"
+    "voidReasonLabel": "Причина аннулирования",
+    "latestRecords": "Показаны последние {{count}} записей.",
+    "currencyBreakdown": "Итоги по дополнительным валютам",
+    "statCompletedPurchases": "Завершённые покупки"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Претензия обновлена",
@@ -59095,7 +59098,10 @@
     "noEntries": "Нет ошибок роялти с этим статусом.",
     "pagination": "Показано с {{from}} по {{to}} из {{total}} записей",
     "previous": "Назад",
-    "next": "Далее"
+    "next": "Далее",
+    "thAmountUnits": "Записанная сумма (минорные единицы)",
+    "currencyUnavailable": "Валюта не записана",
+    "thStatus": "Статус"
   },
   "adminFraudSignals": {
     "actionFailed": "Не удалось выполнить это действие.",

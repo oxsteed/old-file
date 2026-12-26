@@ -41038,7 +41038,10 @@
     "voidPayoutDone": "打款已作废。",
     "voidPayoutFailed": "无法作废该笔打款。",
     "voidPayoutReason": "作废原因",
-    "voidReasonLabel": "作废原因"
+    "voidReasonLabel": "作废原因",
+    "latestRecords": "显示最新 {{count}} 条记录。",
+    "currencyBreakdown": "其他货币总额",
+    "statCompletedPurchases": "已完成的购买"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "索赔已更新",
@@ -59071,7 +59074,10 @@
     "thNextRetry": "下次重试",
     "thParkedAt": "搁置时间",
     "thSource": "来源",
-    "title": "特许经营特许权使用费失败"
+    "title": "特许经营特许权使用费失败",
+    "thAmountUnits": "记录金额（最小单位）",
+    "currencyUnavailable": "未记录货币",
+    "thStatus": "状态"
   },
   "adminFraudSignals": {
     "actionFailed": "该操作失败。",

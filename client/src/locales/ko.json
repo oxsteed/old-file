@@ -41038,7 +41038,10 @@
     "voidPayoutDone": "지급이 무효화되었습니다.",
     "voidPayoutFailed": "해당 지급을 무효화하지 못했습니다.",
     "voidPayoutReason": "무효화 사유",
-    "voidReasonLabel": "무효화 사유"
+    "voidReasonLabel": "무효화 사유",
+    "latestRecords": "최신 기록 {{count}}개 표시 중.",
+    "currencyBreakdown": "추가 통화 합계",
+    "statCompletedPurchases": "완료된 구매"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "클레임이 업데이트되었습니다",
@@ -59071,7 +59074,10 @@
     "thNextRetry": "다음 재시도",
     "thParkedAt": "보류 일시",
     "thSource": "출처",
-    "title": "프랜차이즈 로열티 실패"
+    "title": "프랜차이즈 로열티 실패",
+    "thAmountUnits": "기록된 금액 (최소 단위)",
+    "currencyUnavailable": "통화 기록 없음",
+    "thStatus": "상태"
   },
   "adminFraudSignals": {
     "actionFailed": "작업이 실패했습니다.",

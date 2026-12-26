@@ -41037,7 +41037,10 @@
     "voidPayoutDone": "پے آؤٹ کالعدم کر دیا گیا۔",
     "voidPayoutFailed": "وہ پے آؤٹ کالعدم نہیں ہو سکا۔",
     "voidPayoutReason": "کالعدم کرنے کی وجہ",
-    "voidReasonLabel": "کالعدم کرنے کی وجہ"
+    "voidReasonLabel": "کالعدم کرنے کی وجہ",
+    "latestRecords": "تازہ ترین {{count}} ریکارڈز دکھائے جا رہے ہیں۔",
+    "currencyBreakdown": "اضافی کرنسی کے مجموعے",
+    "statCompletedPurchases": "مکمل شدہ خریداریاں"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "دعویٰ اپ ڈیٹ کر دیا گیا",
@@ -59070,7 +59073,10 @@
     "thNextRetry": "اگلی دوبارہ کوشش",
     "thParkedAt": "روکنے کا وقت",
     "thSource": "ذریعہ",
-    "title": "فرنچائز رائلٹی کی ناکامیاں"
+    "title": "فرنچائز رائلٹی کی ناکامیاں",
+    "thAmountUnits": "ریکارڈ شدہ رقم (چھوٹی اکائیاں)",
+    "currencyUnavailable": "کرنسی ریکارڈ نہیں کی گئی",
+    "thStatus": "حیثیت"
   },
   "adminFraudSignals": {
     "actionFailed": "وہ کارروائی ناکام رہی۔",

@@ -41058,7 +41058,10 @@
     "voidPayoutDone": "การจ่ายเงินเป็นโมฆะแล้ว",
     "voidPayoutFailed": "ไม่สามารถทำให้การจ่ายเงินนั้นเป็นโมฆะได้",
     "voidPayoutReason": "เหตุผลในการทำให้เป็นโมฆะ",
-    "voidReasonLabel": "เหตุผลการทำให้เป็นโมฆะ"
+    "voidReasonLabel": "เหตุผลการทำให้เป็นโมฆะ",
+    "latestRecords": "แสดงบันทึก {{count}} รายการล่าสุด",
+    "currencyBreakdown": "ยอดรวมสกุลเงินเพิ่มเติม",
+    "statCompletedPurchases": "การซื้อที่เสร็จสมบูรณ์"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "อัปเดตคำเรียกร้องแล้ว",
@@ -59096,7 +59099,10 @@
     "thNextRetry": "ลองใหม่ครั้งถัดไป",
     "thParkedAt": "พักไว้เมื่อ",
     "thSource": "แหล่งที่มา",
-    "title": "ความล้มเหลวของค่าสิทธิแฟรนไชส์"
+    "title": "ความล้มเหลวของค่าสิทธิแฟรนไชส์",
+    "thAmountUnits": "จำนวนเงินที่บันทึก (หน่วยย่อย)",
+    "currencyUnavailable": "ไม่ได้บันทึกสกุลเงิน",
+    "thStatus": "สถานะ"
   },
   "adminFraudSignals": {
     "title": "สัญญาณการฉ้อโกงด้านอาหาร",

@@ -41057,7 +41057,10 @@
     "voidPayoutDone": "Auszahlung storniert.",
     "voidPayoutFailed": "Diese Auszahlung konnte nicht storniert werden.",
     "voidPayoutReason": "Grund für die Stornierung",
-    "voidReasonLabel": "Stornierungsgrund"
+    "voidReasonLabel": "Stornierungsgrund",
+    "latestRecords": "Anzeige der neuesten {{count}} Datensätze.",
+    "currencyBreakdown": "Zusätzliche Währungssummen",
+    "statCompletedPurchases": "Abgeschlossene Käufe"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Anspruch aktualisiert",
@@ -59095,7 +59098,10 @@
     "thNextRetry": "Nächste Wiederholung",
     "thParkedAt": "Geparkt am",
     "thSource": "Quelle",
-    "title": "Fehlgeschlagene Franchise-Lizenzgebühren"
+    "title": "Fehlgeschlagene Franchise-Lizenzgebühren",
+    "thAmountUnits": "Erfasster Betrag (kleinste Einheiten)",
+    "currencyUnavailable": "Währung nicht erfasst",
+    "thStatus": "Status"
   },
   "adminFraudSignals": {
     "title": "Betrugssignale bei Lebensmitteln",

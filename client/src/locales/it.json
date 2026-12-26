@@ -41038,7 +41038,10 @@
     "voidPayoutDone": "Compenso annullato.",
     "voidPayoutFailed": "Impossibile annullare quel compenso.",
     "voidPayoutReason": "Motivo dell'annullamento",
-    "voidReasonLabel": "Motivo annullamento"
+    "voidReasonLabel": "Motivo annullamento",
+    "latestRecords": "Visualizzazione degli ultimi {{count}} record.",
+    "currencyBreakdown": "Totali aggiuntivi per valuta",
+    "statCompletedPurchases": "Acquisti completati"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Richiesta aggiornata",
@@ -59071,7 +59074,10 @@
     "thNextRetry": "Prossimo tentativo",
     "thParkedAt": "In sospeso dal",
     "thSource": "Origine",
-    "title": "Errori royalty franchising"
+    "title": "Errori royalty franchising",
+    "thAmountUnits": "Importo registrato (unità minori)",
+    "currencyUnavailable": "Valuta non registrata",
+    "thStatus": "Stato"
   },
   "adminFraudSignals": {
     "actionFailed": "Azione non riuscita.",

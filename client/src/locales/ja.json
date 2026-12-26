@@ -41037,7 +41037,10 @@
     "voidPayoutDone": "精算を無効化しました。",
     "voidPayoutFailed": "その精算を無効化できませんでした。",
     "voidPayoutReason": "無効化の理由",
-    "voidReasonLabel": "無効化の理由"
+    "voidReasonLabel": "無効化の理由",
+    "latestRecords": "最新の{{count}}件のレコードを表示しています。",
+    "currencyBreakdown": "その他の通貨の合計",
+    "statCompletedPurchases": "完了した購入"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "クレームを更新しました",
@@ -59070,7 +59073,10 @@
     "thNextRetry": "次回の再試行",
     "thParkedAt": "保留日時",
     "thSource": "ソース",
-    "title": "フランチャイズロイヤルティの失敗"
+    "title": "フランチャイズロイヤルティの失敗",
+    "thAmountUnits": "記録された金額（最小単位）",
+    "currencyUnavailable": "通貨が記録されていません",
+    "thStatus": "ステータス"
   },
   "adminFraudSignals": {
     "title": "食品詐欺シグナル",

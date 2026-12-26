@@ -40899,7 +40899,10 @@
     "voidPayoutDone": "Malipo yamebatilishwa.",
     "voidPayoutFailed": "Imeshindwa kubatilisha malipo hayo.",
     "voidPayoutReason": "Sababu ya kubatilisha",
-    "voidReasonLabel": "Sababu ya kubatilisha"
+    "voidReasonLabel": "Sababu ya kubatilisha",
+    "latestRecords": "Inaonyesha rekodi {{count}} za hivi karibuni zaidi.",
+    "currencyBreakdown": "Jumla za ziada za sarafu",
+    "statCompletedPurchases": "Manunuzi yaliyokamilika"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Dai limesasishwa",
@@ -59070,7 +59073,10 @@
     "noEntries": "Hakuna kushindwa kwa royalti katika hali hii.",
     "pagination": "Inaonyesha {{from}} hadi {{to}} kati ya maingizo {{total}}",
     "previous": "Iliyotangulia",
-    "next": "Inayofuata"
+    "next": "Inayofuata",
+    "thAmountUnits": "Kiasi kilichorekodiwa (vitengo vidogo)",
+    "currencyUnavailable": "Sarafu haijarekodiwa",
+    "thStatus": "Hali"
   },
   "adminFraudSignals": {
     "title": "Ishara za udanganyifu wa chakula",

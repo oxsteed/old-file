@@ -41038,7 +41038,10 @@
     "voidPayoutDone": "Repasse anulado.",
     "voidPayoutFailed": "Não foi possível anular esse repasse.",
     "voidPayoutReason": "Motivo da anulação",
-    "voidReasonLabel": "Motivo da anulação"
+    "voidReasonLabel": "Motivo da anulação",
+    "latestRecords": "Mostrando os {{count}} registros mais recentes.",
+    "currencyBreakdown": "Totais em moedas adicionais",
+    "statCompletedPurchases": "Compras concluídas"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Reivindicação atualizada",
@@ -59071,7 +59074,10 @@
     "thNextRetry": "Próxima tentativa",
     "thParkedAt": "Estacionado em",
     "thSource": "Origem",
-    "title": "Falhas de royalties de franquia"
+    "title": "Falhas de royalties de franquia",
+    "thAmountUnits": "Valor registrado (unidades menores)",
+    "currencyUnavailable": "Moeda não registrada",
+    "thStatus": "Status"
   },
   "adminFraudSignals": {
     "actionFailed": "Essa ação falhou.",

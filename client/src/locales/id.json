@@ -41058,7 +41058,10 @@
     "voidPayoutDone": "Pembayaran dibatalkan.",
     "voidPayoutFailed": "Tidak dapat membatalkan pembayaran tersebut.",
     "voidPayoutReason": "Alasan pembatalan",
-    "voidReasonLabel": "Alasan pembatalan"
+    "voidReasonLabel": "Alasan pembatalan",
+    "latestRecords": "Menampilkan {{count}} catatan terbaru.",
+    "currencyBreakdown": "Total mata uang tambahan",
+    "statCompletedPurchases": "Pembelian selesai"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "Klaim diperbarui",
@@ -59096,7 +59099,10 @@
     "thNextRetry": "Percobaan ulang berikutnya",
     "thParkedAt": "Diparkir pada",
     "thSource": "Sumber",
-    "title": "Kegagalan Royalti Waralaba"
+    "title": "Kegagalan Royalti Waralaba",
+    "thAmountUnits": "Jumlah tercatat (unit minor)",
+    "currencyUnavailable": "Mata uang tidak tercatat",
+    "thStatus": "Status"
   },
   "adminFraudSignals": {
     "title": "Sinyal penipuan makanan",

@@ -41058,7 +41058,10 @@
     "voidPayoutDone": "পেআউট বাতিল করা হয়েছে।",
     "voidPayoutFailed": "সেই পেআউটটি বাতিল করা যায়নি।",
     "voidPayoutReason": "বাতিলের কারণ",
-    "voidReasonLabel": "বাতিলের কারণ"
+    "voidReasonLabel": "বাতিলের কারণ",
+    "latestRecords": "সর্বশেষ {{count}} রেকর্ড দেখানো হচ্ছে।",
+    "currencyBreakdown": "অতিরিক্ত মুদ্রার মোট",
+    "statCompletedPurchases": "সম্পন্ন ক্রয়"
   },
   "adminLogisticsDisputes": {
     "toastClaimUpdated": "দাবি আপডেট হয়েছে",
@@ -59096,7 +59099,10 @@
     "thNextRetry": "পরবর্তী পুনঃচেষ্টা",
     "thParkedAt": "পার্ক করার সময়",
     "thSource": "উৎস",
-    "title": "ফ্র্যাঞ্চাইজ রয়্যালটি ব্যর্থতা"
+    "title": "ফ্র্যাঞ্চাইজ রয়্যালটি ব্যর্থতা",
+    "thAmountUnits": "রেকর্ড করা পরিমাণ (ক্ষুদ্র এককে)",
+    "currencyUnavailable": "মুদ্রা রেকর্ড করা হয়নি",
+    "thStatus": "স্ট্যাটাস"
   },
   "adminFraudSignals": {
     "title": "খাবার জালিয়াতির সংকেত",
