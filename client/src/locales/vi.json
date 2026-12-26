@@ -6707,7 +6707,19 @@
     "bidId": "ID báo giá",
     "bidDetails": "Chi tiết báo giá",
     "bidContext": "Ngữ cảnh báo giá",
-    "amount": "Số tiền"
+    "amount": "Số tiền",
+    "markRead": "Đánh dấu đã đọc",
+    "markAllRead": "Đánh dấu tất cả thông báo đã đọc",
+    "searchLabel": "Tìm kiếm hoạt động",
+    "searchPlaceholder": "Tìm kiếm hoạt động",
+    "loadMore": "Tải thêm",
+    "loadingMore": "Đang tải thêm...",
+    "loadMoreFailed": "Không thể tải thêm hoạt động lúc này.",
+    "dayToday": "Hôm nay",
+    "dayYesterday": "Hôm qua",
+    "dayUnknown": "Trước đó",
+    "searchEmptyTitle": "Không có kết quả phù hợp",
+    "searchEmptyDescription": "Hãy thử tìm kiếm hoặc bộ lọc khác."
   },
   "adminUsers": {
     "edit": {
@@ -42031,7 +42043,19 @@
     "reviewConversation": "Xem xét cuộc trò chuyện",
     "toastSaved": "Đã lưu đánh giá QA",
     "toastSaveFailed": "Không thể lưu đánh giá QA",
-    "toastLoadFailed": "Không thể tải hàng đợi QA"
+    "toastLoadFailed": "Không thể tải hàng đợi QA",
+    "viewConversation": "Xem cuộc trò chuyện",
+    "hideConversation": "Ẩn cuộc trò chuyện",
+    "conversationLoading": "Đang tải cuộc trò chuyện...",
+    "conversationEmpty": "Không có tin nhắn nào trong cuộc trò chuyện này.",
+    "conversationLoadFailed": "Không thể tải cuộc trò chuyện",
+    "senderAgent": "Nhân viên",
+    "senderCustomer": "Khách hàng",
+    "internalNoteLabel": "Ghi chú nội bộ",
+    "historyTitle": "Lịch sử xem xét",
+    "historyEntry": "Điểm {{score}} bởi {{reviewer}} vào {{date}}",
+    "historyTruncated": "Đang hiển thị {{shown}} mục lịch sử mới nhất trong tổng số {{total}}. Các mục cũ hơn không được hiển thị.",
+    "transcriptTruncated": "Đang hiển thị {{shown}} tin nhắn đầu tiên trong tổng số {{total}}. Các tin nhắn mới hơn không được hiển thị."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Lập kế hoạch phủ sóng",

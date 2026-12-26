@@ -6596,7 +6596,19 @@
     "bidId": "Kitambulisho cha Zabuni",
     "bidDetails": "Maelezo ya Zabuni",
     "bidContext": "Muktadha wa Zabuni",
-    "amount": "Kiasi"
+    "amount": "Kiasi",
+    "markRead": "Weka alama kuwa imesomwa",
+    "markAllRead": "Weka alama arifa zote kuwa zimesomwa",
+    "searchLabel": "Tafuta shughuli",
+    "searchPlaceholder": "Tafuta shughuli",
+    "loadMore": "Pakia zaidi",
+    "loadingMore": "Inapakia zaidi...",
+    "loadMoreFailed": "Imeshindwa kupakia shughuli zaidi kwa sasa.",
+    "dayToday": "Leo",
+    "dayYesterday": "Jana",
+    "dayUnknown": "Awali",
+    "searchEmptyTitle": "Hakuna kinacholingana",
+    "searchEmptyDescription": "Jaribu utafutaji au kichujio kingine."
   },
   "adminUsers": {
     "edit": {
@@ -41859,7 +41871,19 @@
     "reviewConversation": "Pitia mazungumzo",
     "toastSaved": "Mapitio ya QA yamehifadhiwa",
     "toastSaveFailed": "Imeshindwa kuhifadhi mapitio ya QA",
-    "toastLoadFailed": "Imeshindwa kupakia foleni ya QA"
+    "toastLoadFailed": "Imeshindwa kupakia foleni ya QA",
+    "viewConversation": "Tazama mazungumzo",
+    "hideConversation": "Ficha mazungumzo",
+    "conversationLoading": "Inapakia mazungumzo...",
+    "conversationEmpty": "Hakuna ujumbe katika mazungumzo haya.",
+    "conversationLoadFailed": "Imeshindwa kupakia mazungumzo",
+    "senderAgent": "Wakala",
+    "senderCustomer": "Mteja",
+    "internalNoteLabel": "Dokezo la ndani",
+    "historyTitle": "Historia ya mapitio",
+    "historyEntry": "Alama {{score}} na {{reviewer}} tarehe {{date}}",
+    "historyTruncated": "Inaonyesha {{shown}} za mwisho kati ya vipengee {{total}} vya historia. Vipengee vya zamani havionyeshwi.",
+    "transcriptTruncated": "Inaonyesha ujumbe {{shown}} wa kwanza kati ya {{total}}. Ujumbe mpya zaidi hauonyeshwi."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Upangaji wa Chanjo",

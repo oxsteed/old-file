@@ -6707,7 +6707,19 @@
     "bidId": "竞标ID",
     "bidDetails": "竞标详情",
     "bidContext": "竞标背景",
-    "amount": "金额"
+    "amount": "金额",
+    "markRead": "标为已读",
+    "markAllRead": "将所有通知标为已读",
+    "searchLabel": "搜索动态",
+    "searchPlaceholder": "搜索动态",
+    "loadMore": "加载更多",
+    "loadingMore": "正在加载更多……",
+    "loadMoreFailed": "目前无法加载更多动态。",
+    "dayToday": "今天",
+    "dayYesterday": "昨天",
+    "dayUnknown": "更早",
+    "searchEmptyTitle": "无匹配结果",
+    "searchEmptyDescription": "请尝试其他搜索或筛选条件。"
   },
   "adminUsers": {
     "edit": {
@@ -42031,7 +42043,19 @@
     "reviewConversation": "审核会话",
     "toastSaved": "QA审核已保存",
     "toastSaveFailed": "无法保存QA审核",
-    "toastLoadFailed": "无法加载QA队列"
+    "toastLoadFailed": "无法加载QA队列",
+    "viewConversation": "查看会话",
+    "hideConversation": "隐藏会话",
+    "conversationLoading": "正在加载会话……",
+    "conversationEmpty": "此会话中没有消息。",
+    "conversationLoadFailed": "无法加载会话",
+    "senderAgent": "客服",
+    "senderCustomer": "客户",
+    "internalNoteLabel": "内部备注",
+    "historyTitle": "审核历史",
+    "historyEntry": "由 {{reviewer}} 于 {{date}} 评分 {{score}}",
+    "historyTruncated": "显示最新 {{shown}} 条，共 {{total}} 条历史记录。较早的记录未显示。",
+    "transcriptTruncated": "显示前 {{shown}} 条消息，共 {{total}} 条。较新的消息未显示。"
   },
   "adminSupportShifts": {
     "heroEyebrow": "覆盖规划",

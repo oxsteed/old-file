@@ -6707,7 +6707,19 @@
     "bidId": "Teklif Kimliği",
     "bidDetails": "Teklif Detayları",
     "bidContext": "Teklif bağlamı",
-    "amount": "Tutar"
+    "amount": "Tutar",
+    "markRead": "Okundu olarak işaretle",
+    "markAllRead": "Tüm bildirimleri okundu olarak işaretle",
+    "searchLabel": "Etkinlik ara",
+    "searchPlaceholder": "Etkinlik ara",
+    "loadMore": "Daha fazla yükle",
+    "loadingMore": "Daha fazlası yükleniyor...",
+    "loadMoreFailed": "Şu anda daha fazla etkinlik yüklenemiyor.",
+    "dayToday": "Bugün",
+    "dayYesterday": "Dün",
+    "dayUnknown": "Daha önce",
+    "searchEmptyTitle": "Eşleşme yok",
+    "searchEmptyDescription": "Farklı bir arama veya filtre deneyin."
   },
   "adminUsers": {
     "edit": {
@@ -42051,7 +42063,19 @@
     "reviewConversation": "Görüşmeyi incele",
     "toastSaved": "QA incelemesi kaydedildi",
     "toastSaveFailed": "QA incelemesi kaydedilemedi",
-    "toastLoadFailed": "QA kuyruğu yüklenemedi"
+    "toastLoadFailed": "QA kuyruğu yüklenemedi",
+    "viewConversation": "Görüşmeyi görüntüle",
+    "hideConversation": "Görüşmeyi gizle",
+    "conversationLoading": "Görüşme yükleniyor...",
+    "conversationEmpty": "Bu görüşmede mesaj yok.",
+    "conversationLoadFailed": "Görüşme yüklenemedi",
+    "senderAgent": "Görevli",
+    "senderCustomer": "Müşteri",
+    "internalNoteLabel": "Dahili not",
+    "historyTitle": "İnceleme geçmişi",
+    "historyEntry": "{{date}} tarihinde {{reviewer}} tarafından {{score}} puan",
+    "historyTruncated": "{{total}} geçmiş kaydından en son {{shown}} tanesi gösteriliyor. Daha eski kayıtlar gösterilmiyor.",
+    "transcriptTruncated": "{{total}} mesajdan ilk {{shown}} tanesi gösteriliyor. Daha yeni mesajlar gösterilmiyor."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Kapsama Planlama",

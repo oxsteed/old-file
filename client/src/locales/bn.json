@@ -6707,7 +6707,19 @@
     "bidId": "বিড ID",
     "bidDetails": "বিড বিবরণ",
     "bidContext": "বিড প্রসঙ্গ",
-    "amount": "পরিমাণ"
+    "amount": "পরিমাণ",
+    "markRead": "পঠিত হিসেবে চিহ্নিত করুন",
+    "markAllRead": "সব বিজ্ঞপ্তি পঠিত হিসেবে চিহ্নিত করুন",
+    "searchLabel": "কার্যকলাপ অনুসন্ধান করুন",
+    "searchPlaceholder": "কার্যকলাপ অনুসন্ধান করুন",
+    "loadMore": "আরও লোড করুন",
+    "loadingMore": "আরও লোড হচ্ছে...",
+    "loadMoreFailed": "এই মুহূর্তে আরও কার্যকলাপ লোড করা যাচ্ছে না।",
+    "dayToday": "আজ",
+    "dayYesterday": "গতকাল",
+    "dayUnknown": "আগে",
+    "searchEmptyTitle": "কোনো মিল নেই",
+    "searchEmptyDescription": "অন্য অনুসন্ধান বা ফিল্টার চেষ্টা করুন।"
   },
   "adminUsers": {
     "edit": {
@@ -42051,7 +42063,19 @@
     "reviewConversation": "কথোপকথন পর্যালোচনা করুন",
     "toastSaved": "QA পর্যালোচনা সংরক্ষণ করা হয়েছে",
     "toastSaveFailed": "QA পর্যালোচনা সংরক্ষণ করা যায়নি",
-    "toastLoadFailed": "QA সারি লোড করা যায়নি"
+    "toastLoadFailed": "QA সারি লোড করা যায়নি",
+    "viewConversation": "কথোপকথন দেখুন",
+    "hideConversation": "কথোপকথন লুকান",
+    "conversationLoading": "কথোপকথন লোড হচ্ছে...",
+    "conversationEmpty": "এই কথোপকথনে কোনো বার্তা নেই।",
+    "conversationLoadFailed": "কথোপকথন লোড করা যায়নি",
+    "senderAgent": "এজেন্ট",
+    "senderCustomer": "গ্রাহক",
+    "internalNoteLabel": "অভ্যন্তরীণ নোট",
+    "historyTitle": "পর্যালোচনার ইতিহাস",
+    "historyEntry": "{{date}} তারিখে {{reviewer}} দ্বারা স্কোর {{score}}",
+    "historyTruncated": "{{total}}টি ইতিহাস এন্ট্রির মধ্যে সর্বশেষ {{shown}}টি দেখানো হচ্ছে। পুরনো এন্ট্রি দেখানো হচ্ছে না।",
+    "transcriptTruncated": "{{total}}টি বার্তার মধ্যে প্রথম {{shown}}টি দেখানো হচ্ছে। নতুন বার্তা দেখানো হচ্ছে না।"
   },
   "adminSupportShifts": {
     "heroEyebrow": "কভারেজ পরিকল্পনা",

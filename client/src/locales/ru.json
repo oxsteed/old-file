@@ -6707,7 +6707,19 @@
     "bidId": "ID ставки",
     "bidDetails": "Детали ставки",
     "bidContext": "Контекст ставки",
-    "amount": "Сумма"
+    "amount": "Сумма",
+    "markRead": "Отметить прочитанным",
+    "markAllRead": "Отметить все уведомления прочитанными",
+    "searchLabel": "Поиск по активности",
+    "searchPlaceholder": "Поиск по активности",
+    "loadMore": "Загрузить ещё",
+    "loadingMore": "Загрузка...",
+    "loadMoreFailed": "Сейчас не удалось загрузить ещё активность.",
+    "dayToday": "Сегодня",
+    "dayYesterday": "Вчера",
+    "dayUnknown": "Ранее",
+    "searchEmptyTitle": "Совпадений нет",
+    "searchEmptyDescription": "Попробуйте другой запрос или фильтр."
   },
   "adminUsers": {
     "edit": {
@@ -42050,7 +42062,19 @@
     "reviewConversation": "Проверить диалог",
     "toastSaved": "QA-проверка сохранена",
     "toastSaveFailed": "Не удалось сохранить QA-проверку",
-    "toastLoadFailed": "Не удалось загрузить очередь QA"
+    "toastLoadFailed": "Не удалось загрузить очередь QA",
+    "viewConversation": "Показать диалог",
+    "hideConversation": "Скрыть диалог",
+    "conversationLoading": "Загрузка диалога...",
+    "conversationEmpty": "В этом диалоге нет сообщений.",
+    "conversationLoadFailed": "Не удалось загрузить диалог",
+    "senderAgent": "Агент",
+    "senderCustomer": "Клиент",
+    "internalNoteLabel": "Внутренняя заметка",
+    "historyTitle": "История проверок",
+    "historyEntry": "Оценка {{score}} от {{reviewer}} от {{date}}",
+    "historyTruncated": "Показаны последние {{shown}} из {{total}} записей истории. Более ранние записи не показаны.",
+    "transcriptTruncated": "Показаны первые {{shown}} из {{total}} сообщений. Более новые сообщения не показаны."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Планирование покрытия",

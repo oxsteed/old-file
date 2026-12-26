@@ -6707,7 +6707,19 @@
     "bidId": "ID offerta",
     "bidDetails": "Dettagli dell’offerta",
     "bidContext": "Contesto dell’offerta",
-    "amount": "Importo"
+    "amount": "Importo",
+    "markRead": "Segna come letto",
+    "markAllRead": "Segna tutte le notifiche come lette",
+    "searchLabel": "Cerca attività",
+    "searchPlaceholder": "Cerca attività",
+    "loadMore": "Carica altro",
+    "loadingMore": "Caricamento in corso...",
+    "loadMoreFailed": "Impossibile caricare altre attività in questo momento.",
+    "dayToday": "Oggi",
+    "dayYesterday": "Ieri",
+    "dayUnknown": "In precedenza",
+    "searchEmptyTitle": "Nessun risultato",
+    "searchEmptyDescription": "Provi una ricerca o un filtro diverso."
   },
   "adminUsers": {
     "edit": {
@@ -42031,7 +42043,19 @@
     "reviewConversation": "Revisioni la conversazione",
     "toastSaved": "Revisione QA salvata",
     "toastSaveFailed": "Impossibile salvare la revisione QA",
-    "toastLoadFailed": "Impossibile caricare la coda di revisione"
+    "toastLoadFailed": "Impossibile caricare la coda di revisione",
+    "viewConversation": "Visualizza la conversazione",
+    "hideConversation": "Nascondi la conversazione",
+    "conversationLoading": "Caricamento della conversazione...",
+    "conversationEmpty": "Nessun messaggio in questa conversazione.",
+    "conversationLoadFailed": "Impossibile caricare la conversazione",
+    "senderAgent": "Agente",
+    "senderCustomer": "Cliente",
+    "internalNoteLabel": "Nota interna",
+    "historyTitle": "Cronologia delle revisioni",
+    "historyEntry": "Punteggio {{score}} di {{reviewer}} il {{date}}",
+    "historyTruncated": "Vengono mostrate le ultime {{shown}} voci della cronologia su {{total}}. Le voci più vecchie non vengono mostrate.",
+    "transcriptTruncated": "Vengono mostrati i primi {{shown}} messaggi su {{total}}. I messaggi più recenti non vengono mostrati."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Pianificazione della copertura",

@@ -6707,7 +6707,19 @@
     "bidId": "入札ID",
     "bidDetails": "入札の詳細",
     "bidContext": "入札の背景",
-    "amount": "金額"
+    "amount": "金額",
+    "markRead": "既読にする",
+    "markAllRead": "すべての通知を既読にする",
+    "searchLabel": "アクティビティを検索",
+    "searchPlaceholder": "アクティビティを検索",
+    "loadMore": "さらに読み込む",
+    "loadingMore": "さらに読み込み中…",
+    "loadMoreFailed": "現在これ以上のアクティビティを読み込めません。",
+    "dayToday": "今日",
+    "dayYesterday": "昨日",
+    "dayUnknown": "それ以前",
+    "searchEmptyTitle": "一致する結果がありません",
+    "searchEmptyDescription": "別の検索条件やフィルターをお試しください。"
   },
   "adminUsers": {
     "edit": {
@@ -42030,7 +42042,19 @@
     "reviewConversation": "会話をレビュー",
     "toastSaved": "QAレビューを保存しました",
     "toastSaveFailed": "QAレビューを保存できませんでした",
-    "toastLoadFailed": "QAキューを読み込めませんでした"
+    "toastLoadFailed": "QAキューを読み込めませんでした",
+    "viewConversation": "会話を表示",
+    "hideConversation": "会話を非表示にする",
+    "conversationLoading": "会話を読み込み中…",
+    "conversationEmpty": "この会話にはメッセージがありません。",
+    "conversationLoadFailed": "会話を読み込めませんでした",
+    "senderAgent": "担当者",
+    "senderCustomer": "お客様",
+    "internalNoteLabel": "内部メモ",
+    "historyTitle": "レビュー履歴",
+    "historyEntry": "{{date}}・{{reviewer}}によるスコア{{score}}",
+    "historyTruncated": "履歴{{total}}件中、最新の{{shown}}件を表示しています。古い履歴は表示されません。",
+    "transcriptTruncated": "メッセージ{{total}}件中、最初の{{shown}}件を表示しています。新しいメッセージは表示されません。"
   },
   "adminSupportShifts": {
     "heroEyebrow": "カバレッジ計画",

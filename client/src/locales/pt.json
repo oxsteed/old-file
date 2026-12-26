@@ -6707,7 +6707,19 @@
     "bidId": "ID do lance",
     "bidDetails": "Detalhes do lance",
     "bidContext": "Contexto do lance",
-    "amount": "Valor"
+    "amount": "Valor",
+    "markRead": "Marcar como lido",
+    "markAllRead": "Marcar todas as notificações como lidas",
+    "searchLabel": "Pesquisar atividade",
+    "searchPlaceholder": "Pesquisar atividade",
+    "loadMore": "Carregar mais",
+    "loadingMore": "Carregando mais...",
+    "loadMoreFailed": "Não foi possível carregar mais atividades no momento.",
+    "dayToday": "Hoje",
+    "dayYesterday": "Ontem",
+    "dayUnknown": "Anteriormente",
+    "searchEmptyTitle": "Nenhum resultado",
+    "searchEmptyDescription": "Tente uma pesquisa ou filtro diferente."
   },
   "adminUsers": {
     "edit": {
@@ -42031,7 +42043,19 @@
     "reviewConversation": "Revisar conversa",
     "toastSaved": "Revisão de QA salva",
     "toastSaveFailed": "Não foi possível salvar a revisão de QA",
-    "toastLoadFailed": "Não foi possível carregar a fila de QA"
+    "toastLoadFailed": "Não foi possível carregar a fila de QA",
+    "viewConversation": "Ver conversa",
+    "hideConversation": "Ocultar conversa",
+    "conversationLoading": "Carregando conversa...",
+    "conversationEmpty": "Não há mensagens nesta conversa.",
+    "conversationLoadFailed": "Não foi possível carregar a conversa",
+    "senderAgent": "Atendente",
+    "senderCustomer": "Cliente",
+    "internalNoteLabel": "Nota interna",
+    "historyTitle": "Histórico de revisões",
+    "historyEntry": "Pontuação {{score}} por {{reviewer}} em {{date}}",
+    "historyTruncated": "Mostrando as {{shown}} entradas mais recentes de {{total}} do histórico. Entradas mais antigas não são mostradas.",
+    "transcriptTruncated": "Mostrando as primeiras {{shown}} de {{total}} mensagens. Mensagens mais recentes não são mostradas."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Planejamento de cobertura",

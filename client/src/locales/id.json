@@ -6707,7 +6707,19 @@
     "bidId": "ID Tawaran",
     "bidDetails": "Detail Tawaran",
     "bidContext": "Konteks tawaran",
-    "amount": "Jumlah"
+    "amount": "Jumlah",
+    "markRead": "Tandai sudah dibaca",
+    "markAllRead": "Tandai semua pemberitahuan sudah dibaca",
+    "searchLabel": "Cari aktivitas",
+    "searchPlaceholder": "Cari aktivitas",
+    "loadMore": "Muat lainnya",
+    "loadingMore": "Memuat lainnya…",
+    "loadMoreFailed": "Tidak dapat memuat aktivitas lainnya saat ini.",
+    "dayToday": "Hari ini",
+    "dayYesterday": "Kemarin",
+    "dayUnknown": "Sebelumnya",
+    "searchEmptyTitle": "Tidak ada hasil yang cocok",
+    "searchEmptyDescription": "Coba pencarian atau filter lain."
   },
   "adminUsers": {
     "edit": {
@@ -42051,7 +42063,19 @@
     "reviewConversation": "Tinjau percakapan",
     "toastSaved": "Tinjauan QA disimpan",
     "toastSaveFailed": "Tidak dapat menyimpan tinjauan QA",
-    "toastLoadFailed": "Tidak dapat memuat antrean QA"
+    "toastLoadFailed": "Tidak dapat memuat antrean QA",
+    "viewConversation": "Lihat percakapan",
+    "hideConversation": "Sembunyikan percakapan",
+    "conversationLoading": "Memuat percakapan…",
+    "conversationEmpty": "Tidak ada pesan dalam percakapan ini.",
+    "conversationLoadFailed": "Tidak dapat memuat percakapan",
+    "senderAgent": "Agen",
+    "senderCustomer": "Pelanggan",
+    "internalNoteLabel": "Catatan internal",
+    "historyTitle": "Riwayat tinjauan",
+    "historyEntry": "Skor {{score}} oleh {{reviewer}} pada {{date}}",
+    "historyTruncated": "Menampilkan {{shown}} entri riwayat terbaru dari {{total}}. Entri yang lebih lama tidak ditampilkan.",
+    "transcriptTruncated": "Menampilkan {{shown}} pesan pertama dari {{total}}. Pesan yang lebih baru tidak ditampilkan."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Perencanaan Cakupan",

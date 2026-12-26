@@ -6707,7 +6707,19 @@
     "bidId": "Gebots-ID",
     "bidDetails": "Gebotsdetails",
     "bidContext": "Gebotskontext",
-    "amount": "Betrag"
+    "amount": "Betrag",
+    "markRead": "Als gelesen markieren",
+    "markAllRead": "Alle Benachrichtigungen als gelesen markieren",
+    "searchLabel": "Aktivität suchen",
+    "searchPlaceholder": "Aktivität suchen",
+    "loadMore": "Mehr laden",
+    "loadingMore": "Weitere werden geladen…",
+    "loadMoreFailed": "Weitere Aktivitäten können derzeit nicht geladen werden.",
+    "dayToday": "Heute",
+    "dayYesterday": "Gestern",
+    "dayUnknown": "Früher",
+    "searchEmptyTitle": "Keine Treffer",
+    "searchEmptyDescription": "Versuchen Sie eine andere Suche oder einen anderen Filter."
   },
   "adminUsers": {
     "edit": {
@@ -42050,7 +42062,19 @@
     "reviewConversation": "Gespräch prüfen",
     "toastSaved": "QA-Prüfung gespeichert",
     "toastSaveFailed": "QA-Prüfung konnte nicht gespeichert werden",
-    "toastLoadFailed": "QA-Warteschlange konnte nicht geladen werden"
+    "toastLoadFailed": "QA-Warteschlange konnte nicht geladen werden",
+    "viewConversation": "Gespräch ansehen",
+    "hideConversation": "Gespräch ausblenden",
+    "conversationLoading": "Gespräch wird geladen…",
+    "conversationEmpty": "Keine Nachrichten in diesem Gespräch.",
+    "conversationLoadFailed": "Das Gespräch konnte nicht geladen werden",
+    "senderAgent": "Mitarbeiter",
+    "senderCustomer": "Kunde",
+    "internalNoteLabel": "Interne Notiz",
+    "historyTitle": "Prüfungsverlauf",
+    "historyEntry": "Punktzahl {{score}} von {{reviewer}} am {{date}}",
+    "historyTruncated": "Die neuesten {{shown}} von {{total}} Verlaufseinträgen werden angezeigt. Ältere Einträge werden nicht angezeigt.",
+    "transcriptTruncated": "Die ersten {{shown}} von {{total}} Nachrichten werden angezeigt. Neuere Nachrichten werden nicht angezeigt."
   },
   "adminSupportShifts": {
     "heroEyebrow": "Abdeckungsplanung",

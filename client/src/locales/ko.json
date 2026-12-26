@@ -6707,7 +6707,19 @@
     "bidId": "입찰 ID",
     "bidDetails": "입찰 세부 정보",
     "bidContext": "입찰 맥락",
-    "amount": "금액"
+    "amount": "금액",
+    "markRead": "읽음 표시",
+    "markAllRead": "모든 알림 읽음 표시",
+    "searchLabel": "활동 검색",
+    "searchPlaceholder": "활동 검색",
+    "loadMore": "더 불러오기",
+    "loadingMore": "더 불러오는 중...",
+    "loadMoreFailed": "지금은 활동을 더 불러올 수 없습니다.",
+    "dayToday": "오늘",
+    "dayYesterday": "어제",
+    "dayUnknown": "이전",
+    "searchEmptyTitle": "일치하는 결과 없음",
+    "searchEmptyDescription": "다른 검색어나 필터를 사용해 보세요."
   },
   "adminUsers": {
     "edit": {
@@ -42031,7 +42043,19 @@
     "reviewConversation": "대화 검토",
     "toastSaved": "QA 검토가 저장되었습니다",
     "toastSaveFailed": "QA 검토를 저장할 수 없습니다",
-    "toastLoadFailed": "QA 대기열을 불러올 수 없습니다"
+    "toastLoadFailed": "QA 대기열을 불러올 수 없습니다",
+    "viewConversation": "대화 보기",
+    "hideConversation": "대화 숨기기",
+    "conversationLoading": "대화 불러오는 중...",
+    "conversationEmpty": "이 대화에 메시지가 없습니다.",
+    "conversationLoadFailed": "대화를 불러올 수 없습니다",
+    "senderAgent": "상담원",
+    "senderCustomer": "고객",
+    "internalNoteLabel": "내부 메모",
+    "historyTitle": "검토 기록",
+    "historyEntry": "{{date}} · {{reviewer}} 평가 {{score}}점",
+    "historyTruncated": "전체 {{total}}개 기록 중 최신 {{shown}}개를 표시합니다. 이전 기록은 표시되지 않습니다.",
+    "transcriptTruncated": "전체 {{total}}개 메시지 중 처음 {{shown}}개를 표시합니다. 이후 메시지는 표시되지 않습니다."
   },
   "adminSupportShifts": {
     "heroEyebrow": "보장 계획",

@@ -6707,7 +6707,19 @@
     "bidId": "รหัสข้อเสนอราคา",
     "bidDetails": "รายละเอียดข้อเสนอราคา",
     "bidContext": "บริบทข้อเสนอราคา",
-    "amount": "ยอดเงิน"
+    "amount": "ยอดเงิน",
+    "markRead": "ทำเครื่องหมายว่าอ่านแล้ว",
+    "markAllRead": "ทำเครื่องหมายการแจ้งเตือนทั้งหมดว่าอ่านแล้ว",
+    "searchLabel": "ค้นหากิจกรรม",
+    "searchPlaceholder": "ค้นหากิจกรรม",
+    "loadMore": "โหลดเพิ่มเติม",
+    "loadingMore": "กำลังโหลดเพิ่มเติม…",
+    "loadMoreFailed": "ไม่สามารถโหลดกิจกรรมเพิ่มเติมได้ในขณะนี้",
+    "dayToday": "วันนี้",
+    "dayYesterday": "เมื่อวาน",
+    "dayUnknown": "ก่อนหน้านี้",
+    "searchEmptyTitle": "ไม่พบรายการที่ตรงกัน",
+    "searchEmptyDescription": "ลองค้นหาหรือใช้ตัวกรองอื่น"
   },
   "adminUsers": {
     "edit": {
@@ -42051,7 +42063,19 @@
     "reviewConversation": "ตรวจสอบบทสนทนา",
     "toastSaved": "บันทึกการตรวจสอบ QA แล้ว",
     "toastSaveFailed": "ไม่สามารถบันทึกการตรวจสอบ QA ได้",
-    "toastLoadFailed": "ไม่สามารถโหลดคิว QA ได้"
+    "toastLoadFailed": "ไม่สามารถโหลดคิว QA ได้",
+    "viewConversation": "ดูบทสนทนา",
+    "hideConversation": "ซ่อนบทสนทนา",
+    "conversationLoading": "กำลังโหลดบทสนทนา…",
+    "conversationEmpty": "ไม่มีข้อความในบทสนทนานี้",
+    "conversationLoadFailed": "ไม่สามารถโหลดบทสนทนาได้",
+    "senderAgent": "เจ้าหน้าที่",
+    "senderCustomer": "ลูกค้า",
+    "internalNoteLabel": "บันทึกภายใน",
+    "historyTitle": "ประวัติการตรวจสอบ",
+    "historyEntry": "คะแนน {{score}} โดย {{reviewer}} เมื่อ {{date}}",
+    "historyTruncated": "แสดงประวัติล่าสุด {{shown}} จาก {{total}} รายการ รายการที่เก่ากว่าจะไม่แสดง",
+    "transcriptTruncated": "แสดงข้อความ {{shown}} ข้อความแรกจากทั้งหมด {{total}} ข้อความ ข้อความที่ใหม่กว่าจะไม่แสดง"
   },
   "adminSupportShifts": {
     "heroEyebrow": "การวางแผนความครอบคลุม",

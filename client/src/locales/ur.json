@@ -6707,7 +6707,19 @@
     "bidId": "بولی کی شناخت",
     "bidDetails": "بولی کی تفصیلات",
     "bidContext": "بولی سیاق و سباق",
-    "amount": "رقم"
+    "amount": "رقم",
+    "markRead": "پڑھا ہوا نشان زد کریں",
+    "markAllRead": "تمام اطلاعات کو پڑھا ہوا نشان زد کریں",
+    "searchLabel": "سرگرمی تلاش کریں",
+    "searchPlaceholder": "سرگرمی تلاش کریں",
+    "loadMore": "مزید لوڈ کریں",
+    "loadingMore": "مزید لوڈ ہو رہا ہے...",
+    "loadMoreFailed": "فی الحال مزید سرگرمی لوڈ کرنے سے قاصر ہے۔",
+    "dayToday": "آج",
+    "dayYesterday": "کل",
+    "dayUnknown": "پہلے",
+    "searchEmptyTitle": "کوئی مماثلت نہیں",
+    "searchEmptyDescription": "کوئی مختلف تلاش یا فلٹر آزمائیں۔"
   },
   "adminUsers": {
     "edit": {
@@ -42030,7 +42042,19 @@
     "reviewConversation": "گفتگو کا جائزہ لیں",
     "toastSaved": "QA جائزہ محفوظ ہو گیا",
     "toastSaveFailed": "QA جائزہ محفوظ نہیں ہو سکا",
-    "toastLoadFailed": "QA قطار لوڈ نہیں ہو سکی"
+    "toastLoadFailed": "QA قطار لوڈ نہیں ہو سکی",
+    "viewConversation": "گفتگو دیکھیں",
+    "hideConversation": "گفتگو چھپائیں",
+    "conversationLoading": "گفتگو لوڈ ہو رہی ہے...",
+    "conversationEmpty": "اس گفتگو میں کوئی پیغام نہیں ہے۔",
+    "conversationLoadFailed": "گفتگو لوڈ نہیں ہو سکی",
+    "senderAgent": "ایجنٹ",
+    "senderCustomer": "گاہک",
+    "internalNoteLabel": "اندرونی نوٹ",
+    "historyTitle": "جائزے کی تاریخ",
+    "historyEntry": "{{date}} کو {{reviewer}} کی طرف سے اسکور {{score}}",
+    "historyTruncated": "تاریخ کے {{total}} اندراجات میں سے تازہ ترین {{shown}} دکھائے جا رہے ہیں۔ پرانے اندراجات نہیں دکھائے جاتے۔",
+    "transcriptTruncated": "{{total}} پیغامات میں سے پہلے {{shown}} دکھائے جا رہے ہیں۔ نئے پیغامات نہیں دکھائے جاتے۔"
   },
   "adminSupportShifts": {
     "heroEyebrow": "کوریج کی منصوبہ بندی",
