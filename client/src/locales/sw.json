@@ -18122,6 +18122,15 @@
       "representative": "Mwakilishi",
       "employee": "Mfanyakazi",
       "support_agent": "Wakala wa usaidizi"
+    },
+    "remainingAccess": {
+      "title": "Ufikiaji wako uliobaki",
+      "subtitle": "Biashara ambazo bado ni mwanachama wake, na ruhusa zozote za ufikiaji ambazo bado unazo.",
+      "businesses": "Uanachama wa biashara",
+      "grants": "Ruhusa za ufikiaji",
+      "none": "Huna ufikiaji wowote wa biashara uliobaki.",
+      "pendingInvites": "Mialiko inayosubiri",
+      "viewInvites": "Kagua mialiko yako"
     }
   },
   "corporateOrg": {
@@ -22069,7 +22078,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Kuweka alama kipindi hiki kimekamilika? Barua pepe ya ufuatiliaji itatumwa kwa mteja na vipengee vya hatua.",
-      "noShow": "Kuweka alama kipindi hiki hakikuhudhuria? Barua pepe ya ufuatiliaji itatumwa kwa mteja ikitoa kupanga upya."
+      "noShow": "Kuweka alama kipindi hiki hakikuhudhuria? Barua pepe ya ufuatiliaji itatumwa kwa mteja ikitoa kupanga upya.",
+      "cancel": "Ghairi kipindi hiki? Miadi na kipindi vitaghairiwa pamoja na pande zote mbili zitaarifiwa."
     },
     "toast": {
       "loadConsultantsFailed": "Imeshindwa kupakia washauri",
@@ -22084,8 +22094,14 @@
       "statusUpdateFailed": "Imeshindwa kusasisha hali",
       "noteRequired": "Tafadhali weka ujumbe",
       "notesSaved": "Maelezo yamehifadhiwa kwa mafanikio",
-      "saveNotesFailed": "Imeshindwa kuhifadhi maelezo"
-    }
+      "saveNotesFailed": "Imeshindwa kuhifadhi maelezo",
+      "deliverablesIncomplete": "Hatua zote lazima ziwe zimewasilishwa na kukubaliwa kabla ya kipindi hiki kuwekwa alama kimekamilika.",
+      "sessionNotStarted": "Kipindi hiki bado hakijaanza, kwa hiyo hakiwezi kuwekwa alama kimekamilika.",
+      "cancelled": "Kipindi kimeghairiwa.",
+      "cancelFailed": "Imeshindwa kughairi kipindi."
+    },
+    "cancelSession": "Ghairi kipindi",
+    "cancelHint": "Hughairi miadi na kipindi pamoja, na kuarifu pande zote mbili. Marejesho hubaki kwenye endpoint ya marejesho."
   },
   "adminConsultingScheduler": {
     "loading": "Inapakia vipindi...",

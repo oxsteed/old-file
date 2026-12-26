@@ -18260,6 +18260,15 @@
       "representative": "Temsilci",
       "employee": "Çalışan",
       "support_agent": "Destek temsilcisi"
+    },
+    "remainingAccess": {
+      "title": "Kalan erişiminiz",
+      "subtitle": "Hâlâ üyesi olduğunuz işletmeler ve hâlâ sahip olduğunuz erişim yetkileri.",
+      "businesses": "İşletme üyelikleri",
+      "grants": "Erişim yetkileri",
+      "none": "Kalan işletme erişiminiz yok.",
+      "pendingInvites": "Bekleyen davetler",
+      "viewInvites": "Davetlerinizi gözden geçirin"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Bu oturum tamamlandı olarak işaretlensin mi? Müşteriye eylem öğeleri içeren bir takip e-postası gönderilecek.",
-      "noShow": "Bu oturum gelmeme olarak işaretlensin mi? Müşteriye yeniden planlama öneren bir takip e-postası gönderilecek."
+      "noShow": "Bu oturum gelmeme olarak işaretlensin mi? Müşteriye yeniden planlama öneren bir takip e-postası gönderilecek.",
+      "cancel": "Bu oturum iptal edilsin mi? Randevu ve oturum birlikte iptal edilecek ve her iki taraf da bilgilendirilecek."
     },
     "toast": {
       "loadConsultantsFailed": "Danışmanlar yüklenemedi",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "Durum güncellenemedi",
       "noteRequired": "Lütfen bir not girin",
       "notesSaved": "Notlar başarıyla kaydedildi",
-      "saveNotesFailed": "Notlar kaydedilemedi"
-    }
+      "saveNotesFailed": "Notlar kaydedilemedi",
+      "deliverablesIncomplete": "Bu oturum tamamlandı olarak işaretlenmeden önce tüm kilometre taşlarının teslim edilmesi ve kabul edilmesi gerekir.",
+      "sessionNotStarted": "Bu oturum henüz başlamadı, bu yüzden tamamlandı olarak işaretlenemez.",
+      "cancelled": "Oturum iptal edildi.",
+      "cancelFailed": "Oturum iptal edilemedi."
+    },
+    "cancelSession": "Oturumu iptal et",
+    "cancelHint": "Randevuyu ve oturumu birlikte iptal eder ve her iki tarafı da bilgilendirir. İadeler iade uç noktasında kalır."
   },
   "adminConsultingScheduler": {
     "loading": "Oturumlar yükleniyor...",

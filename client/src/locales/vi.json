@@ -18260,6 +18260,15 @@
       "representative": "Đại diện",
       "employee": "Nhân viên",
       "support_agent": "Nhân viên hỗ trợ"
+    },
+    "remainingAccess": {
+      "title": "Quyền truy cập còn lại của bạn",
+      "subtitle": "Các doanh nghiệp bạn vẫn thuộc về và mọi quyền truy cập bạn vẫn còn giữ.",
+      "businesses": "Tư cách thành viên doanh nghiệp",
+      "grants": "Quyền truy cập được cấp",
+      "none": "Bạn không còn quyền truy cập doanh nghiệp nào.",
+      "pendingInvites": "Lời mời đang chờ",
+      "viewInvites": "Xem lại lời mời của bạn"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Đánh dấu buổi tư vấn này là đã hoàn thành? Một email tái liên hệ sẽ được gửi cho khách hàng kèm các hạng mục hành động.",
-      "noShow": "Đánh dấu buổi tư vấn này là vắng mặt? Một email tái liên hệ sẽ được gửi cho khách hàng đề nghị dời lịch."
+      "noShow": "Đánh dấu buổi tư vấn này là vắng mặt? Một email tái liên hệ sẽ được gửi cho khách hàng đề nghị dời lịch.",
+      "cancel": "Hủy phiên này? Cuộc hẹn và phiên sẽ bị hủy cùng nhau và cả hai bên sẽ được thông báo."
     },
     "toast": {
       "loadConsultantsFailed": "Không thể tải chuyên viên tư vấn",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "Không thể cập nhật trạng thái",
       "noteRequired": "Vui lòng nhập ghi chú",
       "notesSaved": "Đã lưu ghi chú thành công",
-      "saveNotesFailed": "Không thể lưu ghi chú"
-    }
+      "saveNotesFailed": "Không thể lưu ghi chú",
+      "deliverablesIncomplete": "Tất cả cột mốc phải được bàn giao và chấp nhận trước khi phiên này có thể được đánh dấu hoàn thành.",
+      "sessionNotStarted": "Phiên này chưa bắt đầu nên không thể đánh dấu hoàn thành.",
+      "cancelled": "Đã hủy phiên.",
+      "cancelFailed": "Không thể hủy phiên."
+    },
+    "cancelSession": "Hủy phiên",
+    "cancelHint": "Hủy cuộc hẹn và phiên cùng nhau, đồng thời thông báo cho cả hai bên. Hoàn tiền vẫn qua điểm cuối hoàn tiền."
   },
   "adminConsultingScheduler": {
     "loading": "Đang tải buổi...",

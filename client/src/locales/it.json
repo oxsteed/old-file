@@ -18260,6 +18260,15 @@
       "representative": "Rappresentante",
       "employee": "Dipendente",
       "support_agent": "Agente di supporto"
+    },
+    "remainingAccess": {
+      "title": "Il tuo accesso residuo",
+      "subtitle": "Le aziende di cui fai ancora parte e le concessioni di accesso che detieni ancora.",
+      "businesses": "Appartenenze alle aziende",
+      "grants": "Concessioni di accesso",
+      "none": "Non hai più accesso ad alcuna azienda.",
+      "pendingInvites": "Inviti in sospeso",
+      "viewInvites": "Rivedi i tuoi inviti"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Contrassegni questa sessione come completata? Un'email di follow-up sarà inviata al cliente con i punti d'azione.",
-      "noShow": "Contrassegni questa sessione come mancata presentazione? Un'email di follow-up sarà inviata al cliente con proposta di riprogrammazione."
+      "noShow": "Contrassegni questa sessione come mancata presentazione? Un'email di follow-up sarà inviata al cliente con proposta di riprogrammazione.",
+      "cancel": "Annullare questa sessione? L'appuntamento e la sessione verranno annullati insieme ed entrambe le parti saranno avvisate."
     },
     "toast": {
       "loadConsultantsFailed": "Impossibile caricare i consulenti",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "Impossibile aggiornare lo stato",
       "noteRequired": "Inserisci una nota",
       "notesSaved": "Note salvate con successo",
-      "saveNotesFailed": "Impossibile salvare le note"
-    }
+      "saveNotesFailed": "Impossibile salvare le note",
+      "deliverablesIncomplete": "Tutte le milestone devono essere consegnate e accettate prima che questa sessione possa essere contrassegnata come completata.",
+      "sessionNotStarted": "Questa sessione non è ancora iniziata, quindi non può essere contrassegnata come completata.",
+      "cancelled": "Sessione annullata.",
+      "cancelFailed": "Impossibile annullare la sessione."
+    },
+    "cancelSession": "Annulla sessione",
+    "cancelHint": "Annulla insieme l'appuntamento e la sessione e avvisa entrambe le parti. I rimborsi restano sull'endpoint dei rimborsi."
   },
   "adminConsultingScheduler": {
     "loading": "Caricamento sessioni...",

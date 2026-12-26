@@ -18260,6 +18260,15 @@
       "representative": "Representante",
       "employee": "Funcionário",
       "support_agent": "Agente de suporte"
+    },
+    "remainingAccess": {
+      "title": "Seu acesso restante",
+      "subtitle": "Negócios dos quais você ainda faz parte e quaisquer concessões de acesso que você ainda possui.",
+      "businesses": "Participações em negócios",
+      "grants": "Concessões de acesso",
+      "none": "Você não tem mais acesso a nenhum negócio.",
+      "pendingInvites": "Convites pendentes",
+      "viewInvites": "Revisar seus convites"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Marcar esta sessão como concluída? Um e-mail de acompanhamento será enviado ao cliente com itens de ação.",
-      "noShow": "Marcar esta sessão como não comparecimento? Um e-mail de acompanhamento será enviado ao cliente oferecendo reagendamento."
+      "noShow": "Marcar esta sessão como não comparecimento? Um e-mail de acompanhamento será enviado ao cliente oferecendo reagendamento.",
+      "cancel": "Cancelar esta sessão? O agendamento e a sessão serão cancelados juntos e ambas as partes serão notificadas."
     },
     "toast": {
       "loadConsultantsFailed": "Falha ao carregar os consultores",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "Falha ao atualizar o status",
       "noteRequired": "Digite uma observação",
       "notesSaved": "Observações salvas com sucesso",
-      "saveNotesFailed": "Falha ao salvar as observações"
-    }
+      "saveNotesFailed": "Falha ao salvar as observações",
+      "deliverablesIncomplete": "Todos os marcos devem ser entregues e aceitos antes que esta sessão possa ser marcada como concluída.",
+      "sessionNotStarted": "Esta sessão ainda não começou, portanto não pode ser marcada como concluída.",
+      "cancelled": "Sessão cancelada.",
+      "cancelFailed": "Não foi possível cancelar a sessão."
+    },
+    "cancelSession": "Cancelar sessão",
+    "cancelHint": "Cancela o agendamento e a sessão juntos e notifica ambas as partes. Os reembolsos permanecem no endpoint de reembolso."
   },
   "adminConsultingScheduler": {
     "loading": "Carregando sessões...",

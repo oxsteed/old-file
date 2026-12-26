@@ -18260,6 +18260,15 @@
       "representative": "Vertreter",
       "employee": "Mitarbeiter",
       "support_agent": "Support-Mitarbeiter"
+    },
+    "remainingAccess": {
+      "title": "Ihr verbleibender Zugang",
+      "subtitle": "Unternehmen, denen Sie noch angehören, und alle Zugriffsberechtigungen, die Sie noch besitzen.",
+      "businesses": "Unternehmensmitgliedschaften",
+      "grants": "Zugriffsberechtigungen",
+      "none": "Sie haben keinen verbleibenden Unternehmenszugang.",
+      "pendingInvites": "Ausstehende Einladungen",
+      "viewInvites": "Ihre Einladungen prüfen"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Diese Sitzung als abgeschlossen markieren? Eine Follow-up-E-Mail mit Aufgaben wird an den Kunden gesendet.",
-      "noShow": "Diese Sitzung als No-Show markieren? Eine Follow-up-E-Mail mit Umbuchungsangebot wird an den Kunden gesendet."
+      "noShow": "Diese Sitzung als No-Show markieren? Eine Follow-up-E-Mail mit Umbuchungsangebot wird an den Kunden gesendet.",
+      "cancel": "Diese Sitzung stornieren? Der Termin und die Sitzung werden gemeinsam storniert und beide Parteien benachrichtigt."
     },
     "toast": {
       "loadConsultantsFailed": "Berater konnten nicht geladen werden",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "Status konnte nicht aktualisiert werden",
       "noteRequired": "Bitte geben Sie eine Notiz ein",
       "notesSaved": "Notizen erfolgreich gespeichert",
-      "saveNotesFailed": "Notizen konnten nicht gespeichert werden"
-    }
+      "saveNotesFailed": "Notizen konnten nicht gespeichert werden",
+      "deliverablesIncomplete": "Alle Meilensteine müssen geliefert und angenommen sein, bevor diese Sitzung als abgeschlossen markiert werden kann.",
+      "sessionNotStarted": "Diese Sitzung hat noch nicht begonnen und kann daher nicht als abgeschlossen markiert werden.",
+      "cancelled": "Sitzung storniert.",
+      "cancelFailed": "Die Sitzung konnte nicht storniert werden."
+    },
+    "cancelSession": "Sitzung stornieren",
+    "cancelHint": "Storniert den Termin und die Sitzung gemeinsam und benachrichtigt beide Parteien. Rückerstattungen bleiben beim Rückerstattungs-Endpunkt."
   },
   "adminConsultingScheduler": {
     "loading": "Sitzungen werden geladen ...",

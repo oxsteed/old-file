@@ -18260,6 +18260,15 @@
       "representative": "Perwakilan",
       "employee": "Karyawan",
       "support_agent": "Agen dukungan"
+    },
+    "remainingAccess": {
+      "title": "Akses Anda yang tersisa",
+      "subtitle": "Bisnis tempat Anda masih menjadi anggota, dan semua pemberian akses yang masih Anda pegang.",
+      "businesses": "Keanggotaan bisnis",
+      "grants": "Pemberian akses",
+      "none": "Anda tidak memiliki akses bisnis yang tersisa.",
+      "pendingInvites": "Undangan tertunda",
+      "viewInvites": "Tinjau undangan Anda"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "Tandai sesi ini sebagai selesai? Email tindak lanjut akan dikirim ke pelanggan beserta daftar tindakan.",
-      "noShow": "Tandai sesi ini sebagai tidak hadir? Email tindak lanjut akan dikirim ke pelanggan dengan tawaran penjadwalan ulang."
+      "noShow": "Tandai sesi ini sebagai tidak hadir? Email tindak lanjut akan dikirim ke pelanggan dengan tawaran penjadwalan ulang.",
+      "cancel": "Batalkan sesi ini? Janji temu dan sesi akan dibatalkan bersama dan kedua pihak akan diberitahu."
     },
     "toast": {
       "loadConsultantsFailed": "Gagal memuat konsultan",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "Gagal memperbarui status",
       "noteRequired": "Mohon masukkan catatan",
       "notesSaved": "Catatan berhasil disimpan",
-      "saveNotesFailed": "Gagal menyimpan catatan"
-    }
+      "saveNotesFailed": "Gagal menyimpan catatan",
+      "deliverablesIncomplete": "Semua tonggak harus diserahkan dan diterima sebelum sesi ini dapat ditandai selesai.",
+      "sessionNotStarted": "Sesi ini belum dimulai, jadi tidak dapat ditandai selesai.",
+      "cancelled": "Sesi dibatalkan.",
+      "cancelFailed": "Tidak dapat membatalkan sesi."
+    },
+    "cancelSession": "Batalkan sesi",
+    "cancelHint": "Membatalkan janji temu dan sesi bersama, dan memberitahu kedua pihak. Pengembalian dana tetap melalui endpoint pengembalian dana."
   },
   "adminConsultingScheduler": {
     "loading": "Memuat sesi...",

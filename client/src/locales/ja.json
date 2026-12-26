@@ -18260,6 +18260,15 @@
       "representative": "代表者",
       "employee": "従業員",
       "support_agent": "サポート担当者"
+    },
+    "remainingAccess": {
+      "title": "残りのアクセス権限",
+      "subtitle": "まだ所属しているビジネスと、保持しているアクセス許可です。",
+      "businesses": "ビジネスのメンバーシップ",
+      "grants": "アクセス許可",
+      "none": "残りのビジネスアクセス権限はありません。",
+      "pendingInvites": "保留中の招待",
+      "viewInvites": "招待を確認する"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "このセッションを完了にしますか？アクションアイテム付きのフォローアップメールがお客様に送信されます。",
-      "noShow": "このセッションを無断キャンセルにしますか？再予約を提案するフォローアップメールがお客様に送信されます。"
+      "noShow": "このセッションを無断キャンセルにしますか？再予約を提案するフォローアップメールがお客様に送信されます。",
+      "cancel": "このセッションをキャンセルしますか？予約とセッションが一緒にキャンセルされ、両当事者に通知されます。"
     },
     "toast": {
       "loadConsultantsFailed": "コンサルタントを読み込めませんでした",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "ステータスを更新できませんでした",
       "noteRequired": "メモを入力してください",
       "notesSaved": "メモを保存しました",
-      "saveNotesFailed": "メモを保存できませんでした"
-    }
+      "saveNotesFailed": "メモを保存できませんでした",
+      "deliverablesIncomplete": "このセッションを完了にする前に、すべてのマイルストーンを納品して承認を受ける必要があります。",
+      "sessionNotStarted": "このセッションはまだ開始されていないため、完了にできません。",
+      "cancelled": "セッションをキャンセルしました。",
+      "cancelFailed": "セッションをキャンセルできませんでした。"
+    },
+    "cancelSession": "セッションをキャンセルする",
+    "cancelHint": "予約とセッションを一緒にキャンセルし、両当事者に通知します。返金は返金エンドポイントで処理されます。"
   },
   "adminConsultingScheduler": {
     "loading": "セッションを読み込み中...",

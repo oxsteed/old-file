@@ -18260,6 +18260,15 @@
       "representative": "대표",
       "employee": "직원",
       "support_agent": "지원 담당자"
+    },
+    "remainingAccess": {
+      "title": "남아 있는 액세스",
+      "subtitle": "여전히 소속되어 있는 비즈니스와 여전히 보유하고 있는 액세스 권한입니다.",
+      "businesses": "비즈니스 멤버십",
+      "grants": "액세스 권한",
+      "none": "남아 있는 비즈니스 액세스가 없습니다.",
+      "pendingInvites": "대기 중인 초대",
+      "viewInvites": "초대 검토하기"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "이 세션을 완료로 표시하시겠습니까? 액션 아이템과 함께 후속 이메일이 고객에게 전송됩니다.",
-      "noShow": "이 세션을 노쇼로 표시하시겠습니까? 일정 변경을 제안하는 후속 이메일이 고객에게 전송됩니다."
+      "noShow": "이 세션을 노쇼로 표시하시겠습니까? 일정 변경을 제안하는 후속 이메일이 고객에게 전송됩니다.",
+      "cancel": "이 세션을 취소하시겠습니까? 예약과 세션이 함께 취소되고 양쪽 모두에게 알림이 전송됩니다."
     },
     "toast": {
       "loadConsultantsFailed": "컨설턴트를 로드하지 못함",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "상태 업데이트에 실패함",
       "noteRequired": "메모를 입력해 주세요",
       "notesSaved": "메모가 성공적으로 저장되었습니다",
-      "saveNotesFailed": "메모 저장에 실패함"
-    }
+      "saveNotesFailed": "메모 저장에 실패함",
+      "deliverablesIncomplete": "이 세션을 완료로 표시하려면 모든 마일스톤이 전달되고 승인되어야 합니다.",
+      "sessionNotStarted": "이 세션은 아직 시작되지 않아 완료로 표시할 수 없습니다.",
+      "cancelled": "세션이 취소되었습니다.",
+      "cancelFailed": "세션을 취소하지 못했습니다."
+    },
+    "cancelSession": "세션 취소",
+    "cancelHint": "예약과 세션을 함께 취소하고 양쪽 모두에게 알립니다. 환불은 환불 엔드포인트에서 처리됩니다."
   },
   "adminConsultingScheduler": {
     "loading": "세션 로드 중...",

@@ -18260,6 +18260,15 @@
       "representative": "代表",
       "employee": "员工",
       "support_agent": "支持代理"
+    },
+    "remainingAccess": {
+      "title": "您剩余的访问权限",
+      "subtitle": "您仍所属的企业，以及您仍持有的任何访问授权。",
+      "businesses": "企业成员身份",
+      "grants": "访问授权",
+      "none": "您没有剩余的企业访问权限。",
+      "pendingInvites": "待处理的邀请",
+      "viewInvites": "查看您的邀请"
     }
   },
   "corporateOrg": {
@@ -22207,7 +22216,8 @@
   "adminConsultingSessionDetail": {
     "confirm": {
       "complete": "将该会话标记为已完成？后续邮件将发送给客户并附上行动项。",
-      "noShow": "将该会话标记为未出席？后续邮件将发送给客户并提供改期选项。"
+      "noShow": "将该会话标记为未出席？后续邮件将发送给客户并提供改期选项。",
+      "cancel": "取消此会话？预约和会话将一并取消，并通知双方。"
     },
     "toast": {
       "loadConsultantsFailed": "无法加载顾问",
@@ -22222,8 +22232,14 @@
       "statusUpdateFailed": "更新状态失败",
       "noteRequired": "请输入备注",
       "notesSaved": "备注保存成功",
-      "saveNotesFailed": "保存备注失败"
-    }
+      "saveNotesFailed": "保存备注失败",
+      "deliverablesIncomplete": "所有里程碑必须交付并验收后，才能将此会话标记为完成。",
+      "sessionNotStarted": "此会话尚未开始，因此无法标记为完成。",
+      "cancelled": "会话已取消。",
+      "cancelFailed": "无法取消该会话。"
+    },
+    "cancelSession": "取消会话",
+    "cancelHint": "将预约和会话一并取消，并通知双方。退款仍通过退款端点处理。"
   },
   "adminConsultingScheduler": {
     "loading": "正在加载会话...",
