@@ -58153,5 +58153,54 @@
     "helper_travel_conflict": "この時間ではヘルパーの移動時間が十分に確保できません。別の時間枠をお選びください。",
     "buffer": "予約と予約の間の切り替え時間（分、0–240）",
     "helper_unavailable": "このヘルパーはその時間には対応できません。別の時間枠をお選びください。"
+  },
+  "pro": {
+    "metaTitle": "ヘルパー向け OxSteed Pro | OxSteed",
+    "metaDesc": "ヘルパー向け OxSteed Pro：認証バッジ、優先掲載、すべての仕事への入札など。",
+    "title": "OxSteed Pro",
+    "lead": "Proは、OxSteedで生計を立てる方のためのヘルパープランです。認証済みで、目立つ位置に表示され、仕事を優先的に案内されます。",
+    "pricingTitle": "料金",
+    "billingToggle": "請求期間",
+    "yearlySavings": "年払いなら{{pct}}%お得：月あたり約{{monthly}}です。",
+    "monthlyNote": "月払いで請求されます。年払いに切り替えるとお得です。",
+    "comingSoon": "Proの購入手続きは近日公開予定です。ローンチ期間中、請求に関する操作は情報表示のみとなります。",
+    "upgradeCta": "プランを比較",
+    "featuresTitle": "Proのすべての特典",
+    "whoTitle": "Proはどんな人向け？",
+    "whoBody": "Proは、OxSteedでより多くの仕事を得たいヘルパー向けです。認証バッジ、検索での優先掲載、すべての仕事への入札が利用できます。",
+    "whoBody2": "お客様もProでライフダッシュボード、お気に入りヘルパー、住まいのメンテナンス管理を利用できます。",
+    "billingTitle": "請求の仕組み",
+    "billingBody": "Proは招待制です。招待されたヘルパーは、登録前に正確な料金を確認できます。プランは解約するまで自動更新され、領収書はサブスクリプションページから確認できます。",
+    "billingBody2": "アップグレードページで月払いと年払いを切り替えられます。",
+    "cancelTitle": "解約できますか？",
+    "cancelBody": "はい。設定のサブスクリプションから管理・解約できます。お支払い済みの期間終了までProをご利用いただけます。",
+    "cancelBody2": "以前に登録して解約した方も、購入手続きが開始されればアップグレードページから再登録できます。"
+  },
+  "learnPrograms": {
+    "completed": "完了",
+    "customer-service-essentials": {
+      "description": "お客様への丁寧な対応、問題への対処、リピートの仕事を得る方法を学びます。",
+      "title": "カスタマーサービスの基本"
+    },
+    "enroll": "登録する",
+    "enrollFailed": "登録できませんでした。もう一度お試しください。",
+    "enrolled": "登録済み",
+    "exited": "退出済み",
+    "reEnroll": "再登録",
+    "exit": "プログラムを退出",
+    "exitReasonPlaceholder": "このプログラムを退出する理由を教えてください",
+    "exitConfirm": "退出を確定",
+    "exitFailed": "プログラムを退出できませんでした。もう一度お試しください。",
+    "helper-foundations": {
+      "description": "サービス提供の基本：安全、コミュニケーション、質の高い仕事について学びます。",
+      "title": "ヘルパーの基礎"
+    },
+    "progress": "{{total}}件中{{completed}}件のガイドが完了",
+    "subtitle": "プログラムに登録して、スキルをステップごとに学びましょう。プログラム内のすべてのガイドを終えると修了となります。",
+    "title": "職業訓練プログラム",
+    "workforce-management": {
+      "description": "チームやスケジュールを組織し、大規模に質の高い仕事を行う方法を学びます。",
+      "title": "ワークフォース管理"
+    }
   }
 }

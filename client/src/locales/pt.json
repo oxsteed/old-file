@@ -58154,5 +58154,54 @@
     "title": "Capacidade de reservas e deslocamento",
     "travel": "Intervalo de deslocamento antes e depois de cada atendimento (minutos, 0–240)",
     "unlimited": "Deixe vazio para não ter limite diário. Solicitações que reservam horário contam para a capacidade."
+  },
+  "pro": {
+    "metaTitle": "OxSteed Pro para Ajudantes | OxSteed",
+    "metaDesc": "OxSteed Pro para ajudantes: selo verificado, destaque prioritário, lances em qualquer trabalho e muito mais.",
+    "title": "OxSteed Pro",
+    "lead": "O Pro é o plano para ajudantes que ganham a vida no OxSteed: verificado, visível e o primeiro da fila para trabalhos.",
+    "pricingTitle": "Preços",
+    "billingToggle": "Período de cobrança",
+    "yearlySavings": "A cobrança anual economiza {{pct}}%: cerca de {{monthly}} por mês.",
+    "monthlyNote": "Cobrança mensal. Mude para o anual para economizar.",
+    "comingSoon": "O checkout do Pro estará disponível em breve. As ações de cobrança são apenas informativas durante o lançamento.",
+    "upgradeCta": "Comparar planos",
+    "featuresTitle": "Tudo no Pro",
+    "whoTitle": "Para quem é o Pro?",
+    "whoBody": "O Pro é para ajudantes que querem mais trabalhos no OxSteed: o selo verificado, o destaque prioritário nas buscas e lances em qualquer trabalho.",
+    "whoBody2": "Os clientes também recebem o Painel de Vida, ajudantes salvos e acompanhamento da manutenção da casa com o Pro.",
+    "billingTitle": "Como funciona a cobrança",
+    "billingBody": "O Pro é apenas por convite. Ajudantes convidados veem o preço exato antes de assinar. Seu plano é renovado até você cancelar, e os recibos ficam disponíveis na página da sua assinatura.",
+    "billingBody2": "Você pode alternar entre a cobrança mensal e a anual na página de upgrade.",
+    "cancelTitle": "Posso cancelar?",
+    "cancelBody": "Sim. Gerencie ou cancele sua assinatura em Configurações, na seção da sua assinatura. Você mantém o Pro até o fim do período já pago.",
+    "cancelBody2": "Se você assinou antes e cancelou, pode voltar pela página de upgrade quando o checkout abrir."
+  },
+  "learnPrograms": {
+    "completed": "Concluído",
+    "customer-service-essentials": {
+      "description": "Como atender bem os clientes, resolver problemas e conquistar trabalhos recorrentes.",
+      "title": "Fundamentos do atendimento ao cliente"
+    },
+    "enroll": "Inscrever-se",
+    "enrollFailed": "Não foi possível concluir a inscrição. Tente novamente.",
+    "enrolled": "Inscrito",
+    "exited": "Saiu",
+    "reEnroll": "Inscrever-se novamente",
+    "exit": "Sair do programa",
+    "exitReasonPlaceholder": "Por que você está saindo deste programa?",
+    "exitConfirm": "Confirmar saída",
+    "exitFailed": "Não foi possível sair do programa. Tente novamente.",
+    "helper-foundations": {
+      "description": "Os fundamentos de oferecer serviços: segurança, comunicação e um ótimo trabalho.",
+      "title": "Fundamentos do ajudante"
+    },
+    "progress": "{{completed}} de {{total}} guias concluídos",
+    "subtitle": "Inscreva-se em um programa para aprender um ofício passo a passo. Conclua todos os guias de um programa para finalizá-lo.",
+    "title": "Programas de capacitação",
+    "workforce-management": {
+      "description": "Como organizar equipes, agendas e trabalhos de qualidade em escala.",
+      "title": "Gestão de equipes"
+    }
   }
 }

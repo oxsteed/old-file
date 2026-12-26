@@ -58154,5 +58154,54 @@
     "title": "预订容量与出行",
     "travel": "每次预约前后的出行间隔（分钟，0–240）",
     "unlimited": "留空表示不设每日上限。占用时间的请求会计入容量。"
+  },
+  "pro": {
+    "metaTitle": "帮手版 OxSteed Pro | OxSteed",
+    "metaDesc": "帮手版 OxSteed Pro：验证徽章、优先展示、可对任何工作出价，等等。",
+    "title": "OxSteed Pro",
+    "lead": "Pro 是为在 OxSteed 上谋生的帮手设计的套餐：经过验证、展示靠前、工作机会优先。",
+    "pricingTitle": "定价",
+    "billingToggle": "计费周期",
+    "yearlySavings": "按年计费可节省 {{pct}}%：每月约 {{monthly}}。",
+    "monthlyNote": "按月计费。切换到按年计费即可省钱。",
+    "comingSoon": "Pro 结账功能即将推出。发布期间，账单操作仅供参考。",
+    "upgradeCta": "比较套餐",
+    "featuresTitle": "Pro 的全部功能",
+    "whoTitle": "Pro 适合哪些人？",
+    "whoBody": "Pro 适合想从 OxSteed 获得更多工作的帮手：验证徽章、搜索结果优先展示，以及对任何工作出价。",
+    "whoBody2": "客户使用 Pro 还可获得生活仪表板、已保存的帮手和房屋维护跟踪功能。",
+    "billingTitle": "计费方式",
+    "billingBody": "Pro 仅限受邀用户。受邀帮手在订阅前可看到确切价格。套餐将自动续订，直到您取消为止；收据可在您的订阅页面查看。",
+    "billingBody2": "您可以在升级页面切换按月和按年计费。",
+    "cancelTitle": "我可以取消吗？",
+    "cancelBody": "可以。在“设置”中的订阅项下管理或取消您的订阅。您可继续使用 Pro，直到已付费周期结束。",
+    "cancelBody2": "如果您以前订阅过并已取消，可在结账开放后从升级页面重新加入。"
+  },
+  "learnPrograms": {
+    "completed": "已完成",
+    "customer-service-essentials": {
+      "description": "如何出色地服务客户、处理问题并赢得重复工作。",
+      "title": "客户服务基础"
+    },
+    "enroll": "报名",
+    "enrollFailed": "无法报名。请重试。",
+    "enrolled": "已报名",
+    "exited": "已退出",
+    "reEnroll": "重新报名",
+    "exit": "退出项目",
+    "exitReasonPlaceholder": "您为什么要退出这个项目？",
+    "exitConfirm": "确认退出",
+    "exitFailed": "无法退出该项目。请重试。",
+    "helper-foundations": {
+      "description": "提供服务的基础知识：安全、沟通和出色的工作表现。",
+      "title": "帮手基础"
+    },
+    "progress": "已完成 {{total}} 份指南中的 {{completed}} 份",
+    "subtitle": "报名参加一个项目，一步一步学习一门手艺。完成项目中的每份指南即可完成该项目。",
+    "title": "劳动力培训项目",
+    "workforce-management": {
+      "description": "如何大规模地组织团队、安排日程并交付高质量工作。",
+      "title": "劳动力管理"
+    }
   }
 }

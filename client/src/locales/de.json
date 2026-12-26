@@ -58178,5 +58178,54 @@
     "helper_travel_conflict": "Diese Zeit lässt dem Helfer nicht genügend Fahrzeit. Wählen Sie ein anderes Zeitfenster.",
     "buffer": "Pufferzeit zwischen Terminen (Minuten, 0–240)",
     "helper_unavailable": "Dieser Helfer ist zu dieser Zeit nicht verfügbar. Wählen Sie ein anderes Zeitfenster."
+  },
+  "pro": {
+    "metaTitle": "OxSteed Pro für Helfer | OxSteed",
+    "metaDesc": "OxSteed Pro für Helfer: verifiziertes Abzeichen, bevorzugte Platzierung, Gebote für jeden Auftrag und mehr.",
+    "title": "OxSteed Pro",
+    "lead": "Pro ist der Helfer-Tarif für Menschen, die mit OxSteed ihren Lebensunterhalt verdienen: verifiziert, sichtbar und als Erste für Arbeit an der Reihe.",
+    "pricingTitle": "Preise",
+    "billingToggle": "Abrechnungszeitraum",
+    "yearlySavings": "Jährliche Abrechnung spart {{pct}}%: etwa {{monthly}} pro Monat.",
+    "monthlyNote": "Monatliche Abrechnung. Wechseln Sie zur jährlichen Abrechnung, um zu sparen.",
+    "comingSoon": "Die Pro-Kaufabwicklung kommt bald. Abrechnungsaktionen dienen während der Einführung nur zur Information.",
+    "upgradeCta": "Tarife vergleichen",
+    "featuresTitle": "Alles in Pro",
+    "whoTitle": "Für wen ist Pro?",
+    "whoBody": "Pro ist für Helfer, die mehr Arbeit über OxSteed möchten: das verifizierte Abzeichen, bevorzugte Platzierung in der Suche und Gebote für jeden Auftrag.",
+    "whoBody2": "Kunden erhalten mit Pro außerdem das Life Dashboard, gespeicherte Helfer und die Nachverfolgung der Hauswartung.",
+    "billingTitle": "So funktioniert die Abrechnung",
+    "billingBody": "Pro ist nur auf Einladung verfügbar. Eingeladene Helfer sehen den genauen Preis, bevor sie abonnieren. Ihr Tarif verlängert sich, bis Sie kündigen, und Belege sind auf Ihrer Abonnementseite verfügbar.",
+    "billingBody2": "Auf der Upgrade-Seite können Sie zwischen monatlicher und jährlicher Abrechnung wechseln.",
+    "cancelTitle": "Kann ich kündigen?",
+    "cancelBody": "Ja. Verwalten oder kündigen Sie Ihr Abonnement in den Einstellungen unter Ihrem Abonnement. Sie behalten Pro bis zum Ende des Zeitraums, für den Sie bezahlt haben.",
+    "cancelBody2": "Wenn Sie früher abonniert und gekündigt haben, können Sie über die Upgrade-Seite wieder beitreten, sobald die Kaufabwicklung geöffnet ist."
+  },
+  "learnPrograms": {
+    "completed": "Abgeschlossen",
+    "customer-service-essentials": {
+      "description": "Wie Sie Kunden gut betreuen, Probleme lösen und Folgeaufträge gewinnen.",
+      "title": "Grundlagen des Kundenservice"
+    },
+    "enroll": "Einschreiben",
+    "enrollFailed": "Einschreibung nicht möglich. Bitte versuchen Sie es erneut.",
+    "enrolled": "Eingeschrieben",
+    "exited": "Ausgetreten",
+    "reEnroll": "Erneut einschreiben",
+    "exit": "Programm verlassen",
+    "exitReasonPlaceholder": "Warum verlassen Sie dieses Programm?",
+    "exitConfirm": "Austritt bestätigen",
+    "exitFailed": "Das Programm konnte nicht verlassen werden. Bitte versuchen Sie es erneut.",
+    "helper-foundations": {
+      "description": "Die Grundlagen des Dienstleistungsangebots: Sicherheit, Kommunikation und großartige Arbeit.",
+      "title": "Helfer-Grundlagen"
+    },
+    "progress": "{{completed}} von {{total}} Leitfäden abgeschlossen",
+    "subtitle": "Schreiben Sie sich in ein Programm ein, um ein Handwerk Schritt für Schritt zu lernen. Schließen Sie jeden Leitfaden eines Programms ab, um es zu beenden.",
+    "title": "Programme zur beruflichen Weiterbildung",
+    "workforce-management": {
+      "description": "Wie Sie Teams, Zeitpläne und Qualitätsarbeit in großem Maßstab organisieren.",
+      "title": "Arbeitskräftemanagement"
+    }
   }
 }
