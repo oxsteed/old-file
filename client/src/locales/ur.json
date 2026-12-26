@@ -59376,5 +59376,26 @@
     "suggestedHint": "آپ کے الفاظ سے تجویز کردہ۔ شامل کرنے کے لیے ٹیپ کریں۔",
     "whatDoYouNeed": "آپ کو کیا چاہیے؟",
     "whatHint": "چند جملے کافی ہیں۔ اگر مدد ملے تو تصاویر شامل کریں۔"
+  },
+  "quickIntake": {
+    "maintenanceLabel": "مسئلہ کیا ہے؟",
+    "maintenancePlaceholder": "مثال: آج صبح سے کچن کے سنک سے کابینہ کے نیچے پانی رس رہا ہے۔",
+    "sendRequest": "درخواست بھیجیں",
+    "tradesLabel": "کیا ہو رہا ہے؟",
+    "tradesPlaceholder": "مثال: اے سی چلتا ہے لیکن گرم ہوا دیتا ہے، کل سے شروع ہوا ہے۔",
+    "urgency": {
+      "emergency": "ہنگامی",
+      "normal": "معمول",
+      "urgent": "فوری"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed کی جانب سے فراہم کردہ",
+    "restaurantOperations": "ریسٹورنٹ آپریشنز",
+    "kitchen": "کچن",
+    "businessHub": "کاروباری ہب",
+    "franchise": "فرنچائز",
+    "franchiseTerritory": "فرنچائز علاقہ",
+    "exitHome": "OxSteed ہوم پر واپس جائیں"
   }
 }

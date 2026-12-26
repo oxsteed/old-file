@@ -59376,5 +59376,26 @@
     "suggestedHint": "入力内容から提案されました。タップして追加してください。",
     "whatDoYouNeed": "何が必要ですか？",
     "whatHint": "数文で十分です。役立つ場合は写真を追加してください。"
+  },
+  "quickIntake": {
+    "maintenanceLabel": "どうしましたか？",
+    "maintenancePlaceholder": "例：今朝からキッチンのシンク下のキャビネット内で水漏れしています。",
+    "sendRequest": "リクエストを送信",
+    "tradesLabel": "どのような状況ですか？",
+    "tradesPlaceholder": "例：エアコンは動きますが温風しか出ず、昨日から始まりました。",
+    "urgency": {
+      "emergency": "緊急",
+      "normal": "通常",
+      "urgent": "至急"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed 提供",
+    "restaurantOperations": "レストラン運営",
+    "kitchen": "キッチン",
+    "businessHub": "ビジネスハブ",
+    "franchise": "フランチャイズ",
+    "franchiseTerritory": "フランチャイズテリトリー",
+    "exitHome": "OxSteedホームへ戻る"
   }
 }

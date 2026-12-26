@@ -59401,5 +59401,26 @@
     "suggestedHint": "Aus Ihren Worten vorgeschlagen. Tippen, um hinzuzufügen.",
     "whatDoYouNeed": "Was brauchen Sie?",
     "whatHint": "Ein paar Sätze genügen. Fügen Sie Fotos hinzu, wenn sie helfen."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "Was ist defekt?",
+    "maintenancePlaceholder": "Beispiel: Die Küchenspüle ist seit heute Morgen unter dem Schrank undicht.",
+    "sendRequest": "Anfrage senden",
+    "tradesLabel": "Was ist passiert?",
+    "tradesPlaceholder": "Beispiel: Die Klimaanlage läuft, bläst aber warme Luft, seit gestern.",
+    "urgency": {
+      "emergency": "Notfall",
+      "normal": "Normal",
+      "urgent": "Dringend"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "Bereitgestellt von OxSteed",
+    "restaurantOperations": "Restaurantbetrieb",
+    "kitchen": "Küche",
+    "businessHub": "Unternehmens-Hub",
+    "franchise": "Franchise",
+    "franchiseTerritory": "Franchisegebiet",
+    "exitHome": "Zur OxSteed-Startseite"
   }
 }

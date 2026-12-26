@@ -59402,5 +59402,26 @@
     "suggestedHint": "Sözlerinizden önerildi. Eklemek için dokunun.",
     "whatDoYouNeed": "Neye ihtiyacınız var?",
     "whatHint": "Birkaç cümle yeterli. Yardımcı olacaksa fotoğraf ekleyin."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "Sorun nedir?",
+    "maintenancePlaceholder": "Örnek: Mutfak lavabosu bu sabahtan beri dolabın altından sızdırıyor.",
+    "sendRequest": "Talebi gönder",
+    "tradesLabel": "Ne oluyor?",
+    "tradesPlaceholder": "Örnek: Klima çalışıyor ama sıcak hava üflüyor, dün başladı.",
+    "urgency": {
+      "emergency": "Acil durum",
+      "normal": "Normal",
+      "urgent": "Acil"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed tarafından desteklenmektedir",
+    "restaurantOperations": "Restoran operasyonları",
+    "kitchen": "Mutfak",
+    "businessHub": "İşletme merkezi",
+    "franchise": "Bayilik",
+    "franchiseTerritory": "Bayilik bölgesi",
+    "exitHome": "OxSteed ana sayfasına çık"
   }
 }

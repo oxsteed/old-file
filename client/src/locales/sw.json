@@ -59376,5 +59376,26 @@
     "suggestedHint": "Imependekezwa kutoka kwa maneno yako. Gusa ili kuongeza.",
     "whatDoYouNeed": "Unahitaji nini?",
     "whatHint": "Sentensi chache zinatosha. Ongeza picha ikiwa zitasaidia."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "Tatizo ni nini?",
+    "maintenancePlaceholder": "k.m. Sinki ya jikoni inavuja chini ya kabati tangu asubuhi hii.",
+    "sendRequest": "Tuma ombi",
+    "tradesLabel": "Nini kinachoendelea?",
+    "tradesPlaceholder": "k.m. Kiyoyozi kinafanya kazi lakini kinapuliza hewa ya joto, kilianza jana.",
+    "urgency": {
+      "emergency": "Dharura",
+      "normal": "Kawaida",
+      "urgent": "Haraka"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "Inaendeshwa na OxSteed",
+    "restaurantOperations": "Uendeshaji wa mgahawa",
+    "kitchen": "Jiko",
+    "businessHub": "Kituo cha Biashara",
+    "franchise": "Franchise",
+    "franchiseTerritory": "Eneo la Franchise",
+    "exitHome": "Toka uende Nyumbani ya OxSteed"
   }
 }

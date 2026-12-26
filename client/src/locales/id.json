@@ -59402,5 +59402,26 @@
     "suggestedHint": "Disarankan dari kata-kata Anda. Ketuk untuk menambahkan.",
     "whatDoYouNeed": "Apa yang Anda butuhkan?",
     "whatHint": "Beberapa kalimat saja cukup. Tambahkan foto jika membantu."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "Apa yang rusak?",
+    "maintenancePlaceholder": "Contoh: Wastafel dapur bocor di bawah lemari sejak pagi ini.",
+    "sendRequest": "Kirim permintaan",
+    "tradesLabel": "Apa yang terjadi?",
+    "tradesPlaceholder": "Contoh: AC menyala tetapi menghembuskan udara hangat, mulai kemarin.",
+    "urgency": {
+      "emergency": "Darurat",
+      "normal": "Normal",
+      "urgent": "Mendesak"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "Didukung oleh OxSteed",
+    "restaurantOperations": "Operasional restoran",
+    "kitchen": "Dapur",
+    "businessHub": "Pusat bisnis",
+    "franchise": "Waralaba",
+    "franchiseTerritory": "Wilayah waralaba",
+    "exitHome": "Keluar ke beranda OxSteed"
   }
 }

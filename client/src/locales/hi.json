@@ -59377,5 +59377,26 @@
     "suggestedHint": "आपके शब्दों से सुझाया गया। जोड़ने के लिए टैप करें।",
     "whatDoYouNeed": "आपको क्या चाहिए?",
     "whatHint": "कुछ वाक्य ही काफी हैं। यदि मदद मिले तो फ़ोटो जोड़ें।"
+  },
+  "quickIntake": {
+    "maintenanceLabel": "क्या समस्या है?",
+    "maintenancePlaceholder": "उदाहरण: आज सुबह से कैबिनेट के नीचे रसोई का सिंक लीक हो रहा है।",
+    "sendRequest": "अनुरोध भेजें",
+    "tradesLabel": "क्या हो रहा है?",
+    "tradesPlaceholder": "उदाहरण: एसी चलता है लेकिन गर्म हवा देता है, कल से शुरू हुआ।",
+    "urgency": {
+      "emergency": "आपातकाल",
+      "normal": "सामान्य",
+      "urgent": "तात्कालिक"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed द्वारा संचालित",
+    "restaurantOperations": "रेस्तरां संचालन",
+    "kitchen": "रसोई",
+    "businessHub": "व्यवसाय हब",
+    "franchise": "फ्रेंचाइज़ी",
+    "franchiseTerritory": "फ्रेंचाइज़ी क्षेत्र",
+    "exitHome": "OxSteed होम पर जाएँ"
   }
 }

@@ -59401,5 +59401,26 @@
     "suggestedHint": "Предложено на основе ваших слов. Нажмите, чтобы добавить.",
     "whatDoYouNeed": "Что вам нужно?",
     "whatHint": "Нескольких предложений достаточно. Добавьте фото, если они помогут."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "Что случилось?",
+    "maintenancePlaceholder": "Пример: кухонная мойка протекает под шкафом с сегодняшнего утра.",
+    "sendRequest": "Отправить запрос",
+    "tradesLabel": "Что происходит?",
+    "tradesPlaceholder": "Пример: кондиционер работает, но дует тёплым воздухом, началось вчера.",
+    "urgency": {
+      "emergency": "Экстренная",
+      "normal": "Обычная",
+      "urgent": "Срочная"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "Работает на OxSteed",
+    "restaurantOperations": "Операции ресторана",
+    "kitchen": "Кухня",
+    "businessHub": "Бизнес-хаб",
+    "franchise": "Франшиза",
+    "franchiseTerritory": "Территория франшизы",
+    "exitHome": "Выйти на главную OxSteed"
   }
 }

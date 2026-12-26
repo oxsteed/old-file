@@ -59377,5 +59377,26 @@
     "suggestedHint": "입력하신 내용에서 제안된 항목입니다. 탭하여 추가하세요.",
     "whatDoYouNeed": "무엇이 필요하신가요?",
     "whatHint": "몇 문장이면 충분합니다. 도움이 된다면 사진을 추가하세요."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "어떤 문제가 있나요?",
+    "maintenancePlaceholder": "예: 오늘 아침부터 주방 싱크대 아래 캐비닛에서 물이 새고 있어요.",
+    "sendRequest": "요청 보내기",
+    "tradesLabel": "어떤 상황인가요?",
+    "tradesPlaceholder": "예: 에어컨은 작동하지만 따뜻한 바람이 나와요. 어제부터 시작됐어요.",
+    "urgency": {
+      "emergency": "비상",
+      "normal": "보통",
+      "urgent": "긴급"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed에서 제공",
+    "restaurantOperations": "레스토랑 운영",
+    "kitchen": "주방",
+    "businessHub": "비즈니스 허브",
+    "franchise": "프랜차이즈",
+    "franchiseTerritory": "프랜차이즈 지역",
+    "exitHome": "OxSteed 홈으로 나가기"
   }
 }

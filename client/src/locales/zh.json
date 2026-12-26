@@ -59377,5 +59377,26 @@
     "suggestedHint": "根据您的描述推荐。点按添加。",
     "whatDoYouNeed": "您需要什么？",
     "whatHint": "几句话即可。如有帮助，可添加照片。"
+  },
+  "quickIntake": {
+    "maintenanceLabel": "出了什么问题？",
+    "maintenancePlaceholder": "例如：厨房水槽从今天早上开始在橱柜下方漏水。",
+    "sendRequest": "发送请求",
+    "tradesLabel": "发生了什么情况？",
+    "tradesPlaceholder": "例如：空调能运行但吹出的是热风，从昨天开始的。",
+    "urgency": {
+      "emergency": "紧急",
+      "normal": "普通",
+      "urgent": "加急"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "由 OxSteed 提供支持",
+    "restaurantOperations": "餐厅运营",
+    "kitchen": "厨房",
+    "businessHub": "业务中心",
+    "franchise": "特许经营",
+    "franchiseTerritory": "特许经营区域",
+    "exitHome": "退出到 OxSteed 主页"
   }
 }

@@ -59377,5 +59377,26 @@
     "suggestedHint": "Được gợi ý từ nội dung của bạn. Nhấn để thêm.",
     "whatDoYouNeed": "Bạn cần gì?",
     "whatHint": "Chỉ cần vài câu là đủ. Thêm ảnh nếu hữu ích."
+  },
+  "quickIntake": {
+    "maintenanceLabel": "Có vấn đề gì?",
+    "maintenancePlaceholder": "Ví dụ: Bồn rửa nhà bếp bị rò rỉ dưới tủ từ sáng nay.",
+    "sendRequest": "Gửi yêu cầu",
+    "tradesLabel": "Đang xảy ra chuyện gì?",
+    "tradesPlaceholder": "Ví dụ: Máy lạnh vẫn chạy nhưng thổi ra hơi ấm, bắt đầu từ hôm qua.",
+    "urgency": {
+      "emergency": "Khẩn cấp",
+      "normal": "Bình thường",
+      "urgent": "Gấp"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "Được cung cấp bởi OxSteed",
+    "restaurantOperations": "Vận hành nhà hàng",
+    "kitchen": "Bếp",
+    "businessHub": "Business Hub",
+    "franchise": "Nhượng quyền",
+    "franchiseTerritory": "Khu vực nhượng quyền",
+    "exitHome": "Thoát về trang chủ OxSteed"
   }
 }

@@ -59402,5 +59402,26 @@
     "suggestedHint": "আপনার কথার ভিত্তিতে প্রস্তাবিত। যোগ করতে ট্যাপ করুন।",
     "whatDoYouNeed": "আপনার কী প্রয়োজন?",
     "whatHint": "কয়েকটি বাক্যই যথেষ্ট। সহায়ক হলে ছবি যোগ করুন।"
+  },
+  "quickIntake": {
+    "maintenanceLabel": "সমস্যাটি কী?",
+    "maintenancePlaceholder": "উদাহরণ: আজ সকাল থেকে রান্নাঘরের সিঙ্কটি ক্যাবিনেটের নিচে লিক হচ্ছে।",
+    "sendRequest": "অনুরোধ পাঠান",
+    "tradesLabel": "কী হচ্ছে?",
+    "tradesPlaceholder": "উদাহরণ: এসি চলছে কিন্তু গরম বাতাস বের হচ্ছে, গতকাল থেকে শুরু হয়েছে।",
+    "urgency": {
+      "emergency": "জরুরি অবস্থা",
+      "normal": "সাধারণ",
+      "urgent": "জরুরি"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed দ্বারা চালিত",
+    "restaurantOperations": "রেস্তোরাঁ পরিচালনা",
+    "kitchen": "রান্নাঘর",
+    "businessHub": "ব্যবসা হাব",
+    "franchise": "ফ্র্যাঞ্চাইজি",
+    "franchiseTerritory": "ফ্র্যাঞ্চাইজি এলাকা",
+    "exitHome": "বেরিয়ে OxSteed হোমে যান"
   }
 }

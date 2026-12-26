@@ -59402,5 +59402,26 @@
     "suggestedHint": "แนะนำจากข้อความของคุณ แตะเพื่อเพิ่ม",
     "whatDoYouNeed": "คุณต้องการอะไร?",
     "whatHint": "เขียนเพียงไม่กี่ประโยคก็เพียงพอ เพิ่มรูปภาพหากช่วยได้"
+  },
+  "quickIntake": {
+    "maintenanceLabel": "มีปัญหาอะไร?",
+    "maintenancePlaceholder": "ตัวอย่าง: อ่างล้างจานในครัวรั่วใต้ตู้ตั้งแต่เช้านี้",
+    "sendRequest": "ส่งคำขอ",
+    "tradesLabel": "เกิดอะไรขึ้น?",
+    "tradesPlaceholder": "ตัวอย่าง: แอร์ทำงานแต่เป่าลมร้อน เริ่มเป็นตั้งแต่เมื่อวาน",
+    "urgency": {
+      "emergency": "ฉุกเฉิน",
+      "normal": "ปกติ",
+      "urgent": "เร่งด่วน"
+    }
+  },
+  "tenantIdentity": {
+    "poweredBy": "ขับเคลื่อนโดย OxSteed",
+    "restaurantOperations": "การดำเนินงานร้านอาหาร",
+    "kitchen": "ครัว",
+    "businessHub": "ศูนย์ธุรกิจ",
+    "franchise": "แฟรนไชส์",
+    "franchiseTerritory": "พื้นที่แฟรนไชส์",
+    "exitHome": "ออกไปยังหน้าแรก OxSteed"
   }
 }
