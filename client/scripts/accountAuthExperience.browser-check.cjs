@@ -365,7 +365,32 @@ test('responsive route bodies and modal at 320/390 RTL dark enlarged and desktop
     await noOverflow(page,'.account-login-layout');
     const short=await page.locator('.account-login-card button:visible,.account-login-card input:not([type=checkbox]):visible,.account-login-card a:visible,.account-consent-row:visible').evaluateAll(nodes=>nodes.filter(node=>node.getBoundingClientRect().height<43.5).map(node=>[node.tagName,node.textContent,node.getBoundingClientRect().height]));
     assert.deepEqual(short,[]);
+    const password=page.locator('#password');
+    const assertEyeClearance=async()=>{
+      const geometry=await password.evaluate(input=>{
+        const wrapper=input.closest('.account-password-wrap'),toggle=wrapper.querySelector('.account-password-toggle');
+        const a=input.getBoundingClientRect(),b=toggle.getBoundingClientRect(),style=getComputedStyle(input);
+        return {wrapperDirection:getComputedStyle(wrapper).direction,inputDirection:style.direction,
+          contentLeft:a.left+parseFloat(style.borderLeftWidth)+parseFloat(style.paddingLeft),
+          contentRight:a.right-parseFloat(style.borderRightWidth)-parseFloat(style.paddingRight),
+          buttonLeft:b.left,buttonRight:b.right,buttonWidth:b.width};
+      });
+      assert.equal(geometry.wrapperDirection,lang==='ar'?'rtl':'ltr');
+      assert.equal(await password.getAttribute('dir'),'auto');
+      assert.ok(geometry.buttonWidth>=44);
+      const clearance=lang==='ar'?geometry.contentLeft-geometry.buttonRight:geometry.buttonLeft-geometry.contentRight;
+      assert.ok(clearance>=3,JSON.stringify(geometry));
+    };
+    await assertEyeClearance();
     await page.screenshot({path:path.join(screenshots,`login-${width}.png`),fullPage:true});
+    await password.fill('Fixture-1');
+    await assertEyeClearance();
+    await page.locator('.account-password-toggle').click();
+    await assertEyeClearance();
+    await password.fill('كلمة المرور');
+    await assertEyeClearance();
+    await page.locator('.account-password-toggle').click();
+    await password.fill('');
     await page.locator('#remember-me').evaluate(node=>node.closest('label').scrollIntoView({block:'end'}));
     await page.waitForTimeout(100);
     const overlap=await page.evaluate(()=>{

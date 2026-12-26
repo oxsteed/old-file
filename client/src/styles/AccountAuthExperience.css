@@ -10,7 +10,9 @@
 .account-field-heading { display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;min-height:44px;gap:6px; }
 .account-inline-link { color:var(--color-primary);text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px;max-width:100%;font-weight:650; }
 .account-password-wrap { position:relative; }
-.account-password-wrap .ox-account-control { padding-inline-end:48px; }
+/* The icon follows the wrapper direction, not the auto-direction password value. */
+.account-password-wrap .ox-account-control { padding-left:.75rem;padding-right:48px; }
+.account-password-wrap:dir(rtl) .ox-account-control { padding-left:48px;padding-right:.75rem; }
 .account-password-toggle { position:absolute;inset-inline-end:0;inset-block-start:50%;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;color:var(--color-text-muted);border-radius:8px; }
 .account-password-toggle:hover:not(:disabled) { background:var(--color-surface-2); }
 .account-agreement-panel { background:var(--color-surface);border:1px solid var(--color-border-strong);border-radius:12px;padding:12px;display:grid;gap:8px;min-width:0; }
