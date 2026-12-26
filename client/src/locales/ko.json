@@ -46493,7 +46493,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "{{year}}년 명세서 미리보기",
+      "loadingTax": "로딩 중…",
+      "principalLabel": "반환된 원금"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46506,7 +46509,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "지분을 활성화하려면 아래에서 결제를 완료하세요.",
+      "proofNext": "관리자 검토를 받으려면 결제 증빙을 업로드하세요."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46528,6 +46533,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: 목표 {{goal}} · 조달 완료 {{funded}} · 예약 {{reserved}}",
+      "createRaiseTitle": "자본 조달 만들기",
+      "goalUsdPlaceholder": "목표 금액 (USD)",
+      "rateBpsPlaceholder": "연 이율 (베이시스 포인트)",
+      "termMonthsPlaceholder": "기간 (개월)",
+      "raiseOpenLine": "목표 {{goal}} · {{status}}",
+      "expiresAt": "{{date}} 만료",
+      "firstApprovalFor": "자본 조달 {{id}}의 1차 승인",
+      "secondApprovalFor": "자본 조달 {{id}}의 2차 승인",
+      "createRaiseBtn": "자본 조달 초안 만들기",
+      "submitOpenBtn": "개시 신청",
+      "closeRaiseBtn": "자본 조달 조기 종료",
+      "duePayouts": "도래한 예정 지급",
+      "queuePayoutBtn": "실행 대기열에 추가",
+      "viewProof": "증빙 보기",
+      "ov": {
+        "intro": "초대, 자본 조달, 자금 조달 확인, 지급, 출금에 대한 메이커-체커 대기열입니다. 모든 2인 승인은 반드시 다른 두 번째 관리자가 완료해야 합니다.",
+        "kpi": {
+          "label": "주요 수치",
+          "funded": "조달된 자본",
+          "fundedSub": "전체 자본 조달 기준",
+          "reserved": "예약됨",
+          "reservedSub": "아직 자금이 조달되지 않은 약정",
+          "goal": "조달 목표",
+          "goalSub": "{{pct}}% 조달 완료 · 개시 중이거나 조달 완료된 조달 {{count}}건",
+          "pending": "대기 중인 승인",
+          "pendingSub": "도래한 지급을 포함한 모든 대기열 항목",
+          "overdue": "도래한 지급",
+          "overdueSub": "예정되어 도래했지만 아직 대기열에 없음",
+          "lenders": "활성 대여자",
+          "lendersSub": "프로필 {{total}}개 · 대기 {{pending}}개 · 정지 {{suspended}}개"
+        },
+        "alert": {
+          "label": "알림",
+          "overdue": "예정된 지급 {{count}}건이 도래했습니다. 메이커-체커를 시작할 수 있도록 실행을 대기열에 추가하세요.",
+          "notice": "출금 {{count}}건이 아직 통지 기간 중입니다. 기간이 종료되면 승인이 열립니다.",
+          "second": "항목 {{count}}건이 두 번째 관리자를 기다리고 있습니다. 본인이나 요청자가 이미 수행한 단계는 완료할 수 없습니다."
+        },
+        "queueTitle": "승인 대기열",
+        "queueHint": "모든 메이커-체커 항목을 하나의 목록으로 보여줍니다. 현재 단계에 대한 작업만 제공됩니다.",
+        "tabAll": "전체",
+        "tab": {
+          "invite": "초대",
+          "raiseOpen": "조달 개시",
+          "proof": "증빙 자금 조달",
+          "duePayout": "도래 지급",
+          "payout": "지급 실행",
+          "withdrawal": "출금"
+        },
+        "type": {
+          "invite": "초대",
+          "raiseOpen": "조달 개시",
+          "proof": "증빙",
+          "duePayout": "도래 지급",
+          "payout": "지급",
+          "withdrawal": "출금"
+        },
+        "colType": "유형",
+        "colItem": "항목",
+        "colAmount": "금액",
+        "colChecker": "메이커-체커",
+        "colAction": "작업",
+        "colStatus": "상태",
+        "colGoal": "목표",
+        "colFunded": "조달 완료",
+        "colReserved": "예약",
+        "colLender": "대여자",
+        "colBank": "은행",
+        "colDidit": "Didit",
+        "colBook": "활성 장부",
+        "approveSend": "발송 승인",
+        "revoke": "철회",
+        "reject": "거부",
+        "rejectReason": "거부 사유 (필수)",
+        "rejectConfirm": "거부 확인",
+        "cancel": "취소",
+        "you": "(본인)",
+        "firstBy": "1차: {{name}}",
+        "firstNeeded": "1차 승인 필요",
+        "secondNeeded": "두 번째 관리자 필요",
+        "sendApprovalNeeded": "발송 승인 필요",
+        "waitingOther": "다른 관리자를 기다리는 중",
+        "notQueued": "대기열에 없음",
+        "proposedBy": "제안자: {{name}}",
+        "dueOn": "도래일 {{date}}",
+        "overdue": "기한 초과",
+        "earliest": "최초 지급 가능일 {{date}}",
+        "noticeActiveHint": "통지 기간이 아직 종료되지 않았습니다.",
+        "blocked": {
+          "maker": "이 항목을 요청했거나 대여자 본인이므로 다른 관리자가 처리해야 합니다.",
+          "firstApprover": "1차 승인을 하셨으므로 다른 관리자가 처리해야 합니다."
+        },
+        "detail": {
+          "title": "항목 상세",
+          "empty": "대기열 항목이나 대여자를 선택하면 상세 정보, 승인자 및 감사 이력을 볼 수 있습니다.",
+          "item": "항목",
+          "lender": "대여자",
+          "raise": "자본 조달",
+          "reference": "참조",
+          "submitted": "제출일",
+          "proof": "증빙 파일",
+          "kind": "유형",
+          "approvals": "승인",
+          "youCanComplete": "이 단계를 완료할 수 있습니다.",
+          "audit": "이 항목의 최근 감사",
+          "diditAt": "Didit 인증 완료",
+          "agreement": "계약 서명 완료",
+          "commitments": "활성 약정 {{count}}건",
+          "joined": "가입일",
+          "close": "닫기"
+        },
+        "auditTitle": "최근 감사",
+        "auditEmpty": "아직 감사 이벤트가 없습니다.",
+        "raisesTitle": "자본 조달",
+        "raiseTitleLabel": "조달 제목",
+        "progressLabel": "{{funded}}% 조달 완료, {{reserved}}% 예약",
+        "lendersTitle": "대여자",
+        "lenderSearch": "이름 또는 이메일 검색",
+        "lendersEmpty": "일치하는 대여자가 없습니다.",
+        "notLinked": "연결되지 않음",
+        "lenderFilter": {
+          "all": "전체",
+          "active": "활성",
+          "pending_activation": "대기 중",
+          "suspended": "정지됨"
+        },
+        "sweepFailures": {
+          "title": "지급 스윕 실패",
+          "empty": "열린 스윕 실패가 없습니다. 도래한 모든 지급이 정상적으로 대기열에 추가되었습니다.",
+          "notConfigured": "지급 요청자가 구성되어 있지 않아 도래한 이자 지급이 대기열에 추가되지 않고 있습니다. LENDER_PAYOUT_WORKER_REQUESTER_ID를 설정하세요.",
+          "dueOn": "도래일 {{date}}",
+          "attempts": "시도 {{count}}회"
+        }
       }
     },
     "invite": {
@@ -46555,7 +46694,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "초대된 이메일 주소",
+      "codeLabel": "초대 코드",
+      "verificationLabel": "이메일 인증 코드",
+      "passwordLabel": "고객 비밀번호"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46619,6 +46762,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "결제 확인",
+      "success": "결제가 제출되었습니다. 자금은 Stripe 확인 후 활성화됩니다.",
+      "failed": "결제를 완료할 수 없습니다.",
+      "stripeUnavailable": "이 환경에서는 카드 및 ACH 결제가 구성되어 있지 않습니다."
+    },
+    "proof": {
+      "fileLabel": "증빙 파일 (PDF 또는 이미지)",
+      "fileHint": "최대 10MB. JPEG, PNG, WebP 또는 PDF만 가능합니다.",
+      "referenceLabel": "송금 참조 (선택 사항)",
+      "referencePlaceholder": "전신 송금 또는 수표 참조",
+      "submit": "증빙 제출",
+      "submitted": "증빙이 제출되었습니다. 관리자가 귀하의 지분을 검토합니다."
+    },
+    "setup": {
+      "agreementTitle": "대여자 계약",
+      "agreementIntro": "활성화를 완료하려면 대여자 참여 계약에 서명하세요.",
+      "agreementSign": "계약 서명",
+      "bankTitle": "지급 은행 계좌",
+      "bankIntro": "지급과 출금을 받을 은행 계좌를 연결하세요.",
+      "bankLabel": "계좌 별칭",
+      "bankLastFour": "끝 4자리",
+      "bankLink": "은행 계좌 저장",
+      "bankStripeLink": "은행 계좌 안전하게 연결 (Stripe)",
+      "withdrawalTitle": "출금 요청",
+      "withdrawalIntro": "조기 출금은 관리자 실행 전에 30일의 통지 기간이 시작됩니다.",
+      "withdrawalPosition": "포지션",
+      "withdrawalPick": "포지션 선택",
+      "withdrawalKind": "유형",
+      "withdrawalEarly": "조기",
+      "withdrawalMaturity": "만기 시",
+      "withdrawalAmount": "금액 (USD)",
+      "withdrawalSubmit": "출금 요청",
+      "saved": "저장되었습니다."
     }
   },
   "accessControl": {

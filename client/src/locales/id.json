@@ -46522,7 +46522,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Pratinjau laporan {{year}}",
+      "loadingTax": "Memuat…",
+      "principalLabel": "pokok yang dikembalikan"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46535,7 +46538,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Selesaikan pembayaran di bawah ini untuk mengaktifkan bagian Anda.",
+      "proofNext": "Unggah bukti pembayaran untuk masuk ke peninjauan administrator."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46557,6 +46562,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: target {{goal}} · terdanai {{funded}} · dicadangkan {{reserved}}",
+      "createRaiseTitle": "Buat penggalangan",
+      "goalUsdPlaceholder": "Target (USD)",
+      "rateBpsPlaceholder": "Suku bunga tahunan (basis poin)",
+      "termMonthsPlaceholder": "Jangka waktu (bulan)",
+      "raiseOpenLine": "Target {{goal}} · {{status}}",
+      "expiresAt": "Berakhir {{date}}",
+      "firstApprovalFor": "Persetujuan pertama untuk penggalangan {{id}}",
+      "secondApprovalFor": "Persetujuan kedua untuk penggalangan {{id}}",
+      "createRaiseBtn": "Buat draf penggalangan",
+      "submitOpenBtn": "Kirim untuk dibuka",
+      "closeRaiseBtn": "Tutup penggalangan lebih awal",
+      "duePayouts": "Pembayaran terjadwal yang jatuh tempo",
+      "queuePayoutBtn": "Antrekan pelepasan",
+      "viewProof": "Lihat bukti",
+      "ov": {
+        "intro": "Antrean maker-checker untuk undangan, penggalangan, konfirmasi pendanaan, pembayaran, dan penarikan. Administrator kedua yang berbeda harus menyelesaikan setiap persetujuan dua orang.",
+        "kpi": {
+          "label": "Angka utama",
+          "funded": "Modal terdanai",
+          "fundedSub": "Di semua penggalangan",
+          "reserved": "Dicadangkan",
+          "reservedSub": "Komitmen yang belum terdanai",
+          "goal": "Target penggalangan",
+          "goalSub": "{{pct}}% terdanai · {{count}} penggalangan terbuka atau terdanai",
+          "pending": "Persetujuan tertunda",
+          "pendingSub": "Setiap item antrean, termasuk pembayaran yang jatuh tempo",
+          "overdue": "Pembayaran jatuh tempo",
+          "overdueSub": "Terjadwal dan jatuh tempo, belum diantrekan",
+          "lenders": "Pemberi pinjaman aktif",
+          "lendersSub": "{{total}} profil · {{pending}} tertunda · {{suspended}} ditangguhkan"
+        },
+        "alert": {
+          "label": "Peringatan",
+          "overdue": "{{count}} pembayaran terjadwal telah jatuh tempo. Antrekan pelepasan agar maker-checker dapat dimulai.",
+          "notice": "{{count}} penarikan masih dalam masa pemberitahuan. Persetujuan dibuka setelah masa tersebut berakhir.",
+          "second": "{{count}} item menunggu admin kedua. Anda tidak dapat menyelesaikan langkah yang sudah Anda atau pemohon lakukan."
+        },
+        "queueTitle": "Antrean persetujuan",
+        "queueHint": "Satu daftar untuk setiap item maker-checker. Hanya tindakan untuk tahap saat ini yang ditawarkan.",
+        "tabAll": "Semua",
+        "tab": {
+          "invite": "Undangan",
+          "raiseOpen": "Pembukaan penggalangan",
+          "proof": "Pendanaan bukti",
+          "duePayout": "Pembayaran jatuh tempo",
+          "payout": "Pelepasan pembayaran",
+          "withdrawal": "Penarikan"
+        },
+        "type": {
+          "invite": "Undangan",
+          "raiseOpen": "Pembukaan penggalangan",
+          "proof": "Bukti",
+          "duePayout": "Pembayaran jatuh tempo",
+          "payout": "Pembayaran",
+          "withdrawal": "Penarikan"
+        },
+        "colType": "Jenis",
+        "colItem": "Item",
+        "colAmount": "Jumlah",
+        "colChecker": "Maker-checker",
+        "colAction": "Tindakan",
+        "colStatus": "Status",
+        "colGoal": "Target",
+        "colFunded": "Terdanai",
+        "colReserved": "Dicadangkan",
+        "colLender": "Pemberi pinjaman",
+        "colBank": "Bank",
+        "colDidit": "Didit",
+        "colBook": "Buku aktif",
+        "approveSend": "Setujui pengiriman",
+        "revoke": "Cabut",
+        "reject": "Tolak",
+        "rejectReason": "Alasan penolakan (wajib)",
+        "rejectConfirm": "Konfirmasi penolakan",
+        "cancel": "Batal",
+        "you": "(Anda)",
+        "firstBy": "Pertama: {{name}}",
+        "firstNeeded": "Persetujuan pertama diperlukan",
+        "secondNeeded": "Admin kedua diperlukan",
+        "sendApprovalNeeded": "Persetujuan pengiriman diperlukan",
+        "waitingOther": "Menunggu administrator lain",
+        "notQueued": "Tidak diantrekan",
+        "proposedBy": "Diusulkan oleh {{name}}",
+        "dueOn": "Jatuh tempo {{date}}",
+        "overdue": "terlambat",
+        "earliest": "Pelepasan paling awal {{date}}",
+        "noticeActiveHint": "Masa pemberitahuan belum berakhir.",
+        "blocked": {
+          "maker": "Anda meminta item ini atau Anda adalah pemberi pinjamannya, jadi admin lain yang harus bertindak.",
+          "firstApprover": "Anda memberikan persetujuan pertama, jadi admin lain yang harus bertindak."
+        },
+        "detail": {
+          "title": "Detail item",
+          "empty": "Pilih item antrean atau pemberi pinjaman untuk melihat detail, penyetuju, dan riwayat audit.",
+          "item": "Item",
+          "lender": "Pemberi pinjaman",
+          "raise": "Penggalangan",
+          "reference": "Referensi",
+          "submitted": "Dikirim",
+          "proof": "Berkas bukti",
+          "kind": "Jenis",
+          "approvals": "Persetujuan",
+          "youCanComplete": "Anda dapat menyelesaikan langkah ini.",
+          "audit": "Audit terbaru untuk item ini",
+          "diditAt": "Terverifikasi Didit",
+          "agreement": "Perjanjian ditandatangani",
+          "commitments": "{{count}} komitmen aktif",
+          "joined": "Bergabung",
+          "close": "Tutup"
+        },
+        "auditTitle": "Audit terbaru",
+        "auditEmpty": "Belum ada peristiwa audit.",
+        "raisesTitle": "Penggalangan",
+        "raiseTitleLabel": "Judul penggalangan",
+        "progressLabel": "{{funded}}% terdanai, {{reserved}}% dicadangkan",
+        "lendersTitle": "Pemberi pinjaman",
+        "lenderSearch": "Cari nama atau email",
+        "lendersEmpty": "Tidak ada pemberi pinjaman yang cocok.",
+        "notLinked": "Tidak terhubung",
+        "lenderFilter": {
+          "all": "Semua",
+          "active": "Aktif",
+          "pending_activation": "Tertunda",
+          "suspended": "Ditangguhkan"
+        },
+        "sweepFailures": {
+          "title": "Kegagalan sapuan pembayaran",
+          "empty": "Tidak ada kegagalan sapuan terbuka. Setiap pembayaran yang jatuh tempo diantrekan dengan bersih.",
+          "notConfigured": "Tidak ada pemohon pembayaran yang dikonfigurasi, jadi pembayaran bunga yang jatuh tempo tidak diantrekan. Atur LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Jatuh tempo {{date}}",
+          "attempts": "{{count}} percobaan"
+        }
       }
     },
     "invite": {
@@ -46584,7 +46723,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Alamat email yang diundang",
+      "codeLabel": "Kode undangan",
+      "verificationLabel": "Kode verifikasi email",
+      "passwordLabel": "Kata sandi pelanggan"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46648,6 +46791,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Konfirmasi pembayaran",
+      "success": "Pembayaran terkirim. Dana aktif setelah konfirmasi Stripe.",
+      "failed": "Pembayaran tidak dapat diselesaikan.",
+      "stripeUnavailable": "Pembayaran kartu dan ACH tidak dikonfigurasi di lingkungan ini."
+    },
+    "proof": {
+      "fileLabel": "Berkas bukti (PDF atau gambar)",
+      "fileHint": "Maksimum 10 MB. Hanya JPEG, PNG, WebP, atau PDF.",
+      "referenceLabel": "Referensi transfer (opsional)",
+      "referencePlaceholder": "Referensi transfer bank atau cek",
+      "submit": "Kirim bukti",
+      "submitted": "Bukti terkirim. Administrator akan meninjau bagian Anda."
+    },
+    "setup": {
+      "agreementTitle": "Perjanjian pemberi pinjaman",
+      "agreementIntro": "Tandatangani perjanjian partisipasi pemberi pinjaman untuk menyelesaikan aktivasi.",
+      "agreementSign": "Tandatangani perjanjian",
+      "bankTitle": "Rekening bank pembayaran",
+      "bankIntro": "Hubungkan rekening bank yang akan menerima pembayaran dan penarikan.",
+      "bankLabel": "Label rekening",
+      "bankLastFour": "Empat digit terakhir",
+      "bankLink": "Simpan rekening bank",
+      "bankStripeLink": "Hubungkan bank dengan aman (Stripe)",
+      "withdrawalTitle": "Minta penarikan",
+      "withdrawalIntro": "Penarikan awal memulai masa pemberitahuan 30 hari sebelum administrator melepas dana.",
+      "withdrawalPosition": "Posisi",
+      "withdrawalPick": "Pilih posisi",
+      "withdrawalKind": "Jenis",
+      "withdrawalEarly": "Awal",
+      "withdrawalMaturity": "Saat jatuh tempo",
+      "withdrawalAmount": "Jumlah (USD)",
+      "withdrawalSubmit": "Minta penarikan",
+      "saved": "Tersimpan."
     }
   },
   "accessControl": {

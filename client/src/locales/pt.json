@@ -46493,7 +46493,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Visualizar extrato de {{year}}",
+      "loadingTax": "Carregando…",
+      "principalLabel": "principal devolvido"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46506,7 +46509,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Conclua o pagamento abaixo para ativar sua parcela.",
+      "proofNext": "Envie o comprovante de pagamento para entrar na análise do administrador."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46528,6 +46533,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: meta {{goal}} · financiado {{funded}} · reservado {{reserved}}",
+      "createRaiseTitle": "Criar captação",
+      "goalUsdPlaceholder": "Meta (USD)",
+      "rateBpsPlaceholder": "Taxa anual (pontos-base)",
+      "termMonthsPlaceholder": "Prazo (meses)",
+      "raiseOpenLine": "Meta de {{goal}} · {{status}}",
+      "expiresAt": "Expira em {{date}}",
+      "firstApprovalFor": "Primeira aprovação da captação {{id}}",
+      "secondApprovalFor": "Segunda aprovação da captação {{id}}",
+      "createRaiseBtn": "Criar captação em rascunho",
+      "submitOpenBtn": "Enviar para abertura",
+      "closeRaiseBtn": "Encerrar captação antecipadamente",
+      "duePayouts": "Pagamentos programados vencidos",
+      "queuePayoutBtn": "Enfileirar liberação",
+      "viewProof": "Ver comprovante",
+      "ov": {
+        "intro": "Filas de dupla aprovação (maker-checker) para convites, captações, confirmações de financiamento, pagamentos e saques. Um segundo administrador, diferente do primeiro, deve concluir cada aprovação em duas etapas.",
+        "kpi": {
+          "label": "Números principais",
+          "funded": "Capital financiado",
+          "fundedSub": "Em todas as captações",
+          "reserved": "Reservado",
+          "reservedSub": "Compromissos ainda não financiados",
+          "goal": "Meta de captação",
+          "goalSub": "{{pct}}% financiado · {{count}} captações abertas ou financiadas",
+          "pending": "Aprovações pendentes",
+          "pendingSub": "Todos os itens da fila, incluindo pagamentos vencidos",
+          "overdue": "Pagamentos vencidos",
+          "overdueSub": "Programados e vencidos, ainda não enfileirados",
+          "lenders": "Credores ativos",
+          "lendersSub": "{{total}} perfis · {{pending}} pendentes · {{suspended}} suspensos"
+        },
+        "alert": {
+          "label": "Alertas",
+          "overdue": "{{count}} pagamento(s) programado(s) estão vencidos. Enfileire uma liberação para iniciar a dupla aprovação.",
+          "notice": "{{count}} saque(s) ainda estão no período de aviso. A aprovação abre quando ele terminar.",
+          "second": "{{count}} item(ns) aguardam um segundo administrador. Você não pode concluir uma etapa que você ou o solicitante já fez."
+        },
+        "queueTitle": "Fila de aprovações",
+        "queueHint": "Uma única lista para todos os itens de dupla aprovação. Somente a ação da etapa atual é oferecida.",
+        "tabAll": "Todos",
+        "tab": {
+          "invite": "Convites",
+          "raiseOpen": "Abertura de captação",
+          "proof": "Financiamento por comprovante",
+          "duePayout": "Pagamentos vencidos",
+          "payout": "Liberações de pagamento",
+          "withdrawal": "Saques"
+        },
+        "type": {
+          "invite": "Convite",
+          "raiseOpen": "Abertura de captação",
+          "proof": "Comprovante",
+          "duePayout": "Pagamento vencido",
+          "payout": "Pagamento",
+          "withdrawal": "Saque"
+        },
+        "colType": "Tipo",
+        "colItem": "Item",
+        "colAmount": "Valor",
+        "colChecker": "Dupla aprovação",
+        "colAction": "Ação",
+        "colStatus": "Status",
+        "colGoal": "Meta",
+        "colFunded": "Financiado",
+        "colReserved": "Reservado",
+        "colLender": "Credor",
+        "colBank": "Banco",
+        "colDidit": "Didit",
+        "colBook": "Carteira ativa",
+        "approveSend": "Aprovar envio",
+        "revoke": "Revogar",
+        "reject": "Rejeitar",
+        "rejectReason": "Motivo da rejeição (obrigatório)",
+        "rejectConfirm": "Confirmar rejeição",
+        "cancel": "Cancelar",
+        "you": "(você)",
+        "firstBy": "Primeiro: {{name}}",
+        "firstNeeded": "Primeira aprovação necessária",
+        "secondNeeded": "Segundo administrador necessário",
+        "sendApprovalNeeded": "Aprovação de envio necessária",
+        "waitingOther": "Aguardando um administrador diferente",
+        "notQueued": "Não enfileirado",
+        "proposedBy": "Proposto por {{name}}",
+        "dueOn": "Vence em {{date}}",
+        "overdue": "vencido",
+        "earliest": "Liberação mais cedo em {{date}}",
+        "noticeActiveHint": "O período de aviso ainda não terminou.",
+        "blocked": {
+          "maker": "Você solicitou este item ou é o credor, portanto um administrador diferente deve agir.",
+          "firstApprover": "Você deu a primeira aprovação, portanto um administrador diferente deve agir."
+        },
+        "detail": {
+          "title": "Detalhes do item",
+          "empty": "Selecione um item da fila ou um credor para ver detalhes, aprovadores e histórico de auditoria.",
+          "item": "Item",
+          "lender": "Credor",
+          "raise": "Captação",
+          "reference": "Referência",
+          "submitted": "Enviado",
+          "proof": "Arquivo do comprovante",
+          "kind": "Tipo",
+          "approvals": "Aprovações",
+          "youCanComplete": "Você pode concluir esta etapa.",
+          "audit": "Auditoria recente deste item",
+          "diditAt": "Verificado pela Didit",
+          "agreement": "Contrato assinado",
+          "commitments": "{{count}} compromisso(s) ativo(s)",
+          "joined": "Entrou em",
+          "close": "Fechar"
+        },
+        "auditTitle": "Auditoria recente",
+        "auditEmpty": "Nenhum evento de auditoria ainda.",
+        "raisesTitle": "Captações",
+        "raiseTitleLabel": "Título da captação",
+        "progressLabel": "{{funded}}% financiado, {{reserved}}% reservado",
+        "lendersTitle": "Credores",
+        "lenderSearch": "Buscar nome ou e-mail",
+        "lendersEmpty": "Nenhum credor corresponde.",
+        "notLinked": "Não vinculado",
+        "lenderFilter": {
+          "all": "Todos",
+          "active": "Ativos",
+          "pending_activation": "Pendentes",
+          "suspended": "Suspensos"
+        },
+        "sweepFailures": {
+          "title": "Falhas na varredura de pagamentos",
+          "empty": "Nenhuma falha de varredura aberta. Todos os pagamentos vencidos foram enfileirados sem problemas.",
+          "notConfigured": "Nenhum solicitante de pagamentos está configurado, portanto os pagamentos de juros vencidos não estão sendo enfileirados. Defina LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Vence em {{date}}",
+          "attempts": "{{count}} tentativa(s)"
+        }
       }
     },
     "invite": {
@@ -46555,7 +46694,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Endereço de e-mail do convidado",
+      "codeLabel": "Código do convite",
+      "verificationLabel": "Código de verificação de e-mail",
+      "passwordLabel": "Senha do cliente"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46619,6 +46762,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Confirmar pagamento",
+      "success": "Pagamento enviado. Os fundos são ativados após a confirmação da Stripe.",
+      "failed": "Não foi possível concluir o pagamento.",
+      "stripeUnavailable": "Pagamentos com cartão e ACH não estão configurados neste ambiente."
+    },
+    "proof": {
+      "fileLabel": "Arquivo do comprovante (PDF ou imagem)",
+      "fileHint": "Máximo de 10 MB. Somente JPEG, PNG, WebP ou PDF.",
+      "referenceLabel": "Referência da transferência (opcional)",
+      "referencePlaceholder": "Referência da transferência ou do cheque",
+      "submit": "Enviar comprovante",
+      "submitted": "Comprovante enviado. Os administradores analisarão sua parcela."
+    },
+    "setup": {
+      "agreementTitle": "Contrato do credor",
+      "agreementIntro": "Assine o contrato de participação do credor para concluir a ativação.",
+      "agreementSign": "Assinar contrato",
+      "bankTitle": "Conta bancária de pagamento",
+      "bankIntro": "Vincule a conta bancária que deve receber pagamentos e saques.",
+      "bankLabel": "Nome da conta",
+      "bankLastFour": "Últimos quatro dígitos",
+      "bankLink": "Salvar conta bancária",
+      "bankStripeLink": "Vincular banco com segurança (Stripe)",
+      "withdrawalTitle": "Solicitar saque",
+      "withdrawalIntro": "Saques antecipados iniciam um período de aviso de 30 dias antes da liberação pelo administrador.",
+      "withdrawalPosition": "Posição",
+      "withdrawalPick": "Selecione uma posição",
+      "withdrawalKind": "Tipo",
+      "withdrawalEarly": "Antecipado",
+      "withdrawalMaturity": "No vencimento",
+      "withdrawalAmount": "Valor (USD)",
+      "withdrawalSubmit": "Solicitar saque",
+      "saved": "Salvo."
     }
   },
   "accessControl": {

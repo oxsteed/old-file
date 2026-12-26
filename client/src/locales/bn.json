@@ -46522,7 +46522,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "{{year}} সালের বিবরণীর প্রিভিউ",
+      "loadingTax": "লোড হচ্ছে…",
+      "principalLabel": "ফেরত দেওয়া মূলধন"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46535,7 +46538,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "আপনার স্লাইস সক্রিয় করতে নিচে পেমেন্ট সম্পন্ন করুন।",
+      "proofNext": "প্রশাসকের পর্যালোচনায় যেতে পেমেন্টের প্রমাণ আপলোড করুন।"
     },
     "admin": {
       "title": "Lender oversight",
@@ -46557,6 +46562,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: লক্ষ্য {{goal}} · অর্থায়িত {{funded}} · সংরক্ষিত {{reserved}}",
+      "createRaiseTitle": "রেইজ তৈরি করুন",
+      "goalUsdPlaceholder": "লক্ষ্য (USD)",
+      "rateBpsPlaceholder": "বার্ষিক হার (বেসিস পয়েন্ট)",
+      "termMonthsPlaceholder": "মেয়াদ (মাস)",
+      "raiseOpenLine": "লক্ষ্য {{goal}} · {{status}}",
+      "expiresAt": "মেয়াদ শেষ {{date}}",
+      "firstApprovalFor": "রেইজ {{id}}-এর জন্য প্রথম অনুমোদন",
+      "secondApprovalFor": "রেইজ {{id}}-এর জন্য দ্বিতীয় অনুমোদন",
+      "createRaiseBtn": "খসড়া রেইজ তৈরি করুন",
+      "submitOpenBtn": "খোলার জন্য জমা দিন",
+      "closeRaiseBtn": "রেইজ আগেই বন্ধ করুন",
+      "duePayouts": "নির্ধারিত বকেয়া পেআউট",
+      "queuePayoutBtn": "মুক্তি সারিতে রাখুন",
+      "viewProof": "প্রমাণ দেখুন",
+      "ov": {
+        "intro": "আমন্ত্রণ, রেইজ, তহবিল নিশ্চিতকরণ, পেআউট ও উত্তোলনের জন্য মেকার-চেকার সারি। প্রতিটি দুই-ব্যক্তির অনুমোদন অবশ্যই দ্বিতীয়, ভিন্ন একজন প্রশাসককে সম্পন্ন করতে হবে।",
+        "kpi": {
+          "label": "মূল সংখ্যা",
+          "funded": "অর্থায়িত মূলধন",
+          "fundedSub": "সব রেইজ জুড়ে",
+          "reserved": "সংরক্ষিত",
+          "reservedSub": "এখনও অর্থায়িত হয়নি এমন প্রতিশ্রুতি",
+          "goal": "রেইজের লক্ষ্য",
+          "goalSub": "{{pct}}% অর্থায়িত · {{count}}টি খোলা বা অর্থায়িত রেইজ",
+          "pending": "মুলতুবি অনুমোদন",
+          "pendingSub": "বকেয়া পেআউটসহ প্রতিটি সারির আইটেম",
+          "overdue": "বকেয়া পেআউট",
+          "overdueSub": "নির্ধারিত ও বকেয়া, এখনও সারিতে রাখা হয়নি",
+          "lenders": "সক্রিয় ঋণদাতা",
+          "lendersSub": "{{total}}টি প্রোফাইল · {{pending}}টি মুলতুবি · {{suspended}}টি স্থগিত"
+        },
+        "alert": {
+          "label": "সতর্কতা",
+          "overdue": "{{count}}টি নির্ধারিত পেআউট বকেয়া আছে। মেকার-চেকার শুরু করতে একটি মুক্তি সারিতে রাখুন।",
+          "notice": "{{count}}টি উত্তোলন এখনও তাদের নোটিশ মেয়াদে আছে। মেয়াদ শেষ হলে অনুমোদন খুলবে।",
+          "second": "{{count}}টি আইটেম দ্বিতীয় অ্যাডমিনের অপেক্ষায় আছে। আপনি বা অনুরোধকারী ইতিমধ্যে করেছেন এমন ধাপ আপনি সম্পন্ন করতে পারবেন না।"
+        },
+        "queueTitle": "অনুমোদনের সারি",
+        "queueHint": "প্রতিটি মেকার-চেকার আইটেমের জন্য একটি তালিকা। শুধুমাত্র বর্তমান ধাপের কাজটিই দেওয়া হয়।",
+        "tabAll": "সব",
+        "tab": {
+          "invite": "আমন্ত্রণসমূহ",
+          "raiseOpen": "রেইজ খোলা",
+          "proof": "প্রমাণ তহবিল",
+          "duePayout": "বকেয়া পেআউট",
+          "payout": "পেআউট মুক্তি",
+          "withdrawal": "উত্তোলনসমূহ"
+        },
+        "type": {
+          "invite": "আমন্ত্রণ",
+          "raiseOpen": "রেইজ খোলা",
+          "proof": "প্রমাণ",
+          "duePayout": "বকেয়া পেআউট",
+          "payout": "পেআউট",
+          "withdrawal": "উত্তোলন"
+        },
+        "colType": "ধরন",
+        "colItem": "আইটেম",
+        "colAmount": "পরিমাণ",
+        "colChecker": "মেকার-চেকার",
+        "colAction": "কাজ",
+        "colStatus": "অবস্থা",
+        "colGoal": "লক্ষ্য",
+        "colFunded": "অর্থায়িত",
+        "colReserved": "সংরক্ষিত",
+        "colLender": "ঋণদাতা",
+        "colBank": "ব্যাংক",
+        "colDidit": "Didit",
+        "colBook": "সক্রিয় বুক",
+        "approveSend": "পাঠানো অনুমোদন করুন",
+        "revoke": "প্রত্যাহার করুন",
+        "reject": "প্রত্যাখ্যান করুন",
+        "rejectReason": "প্রত্যাখ্যানের কারণ (আবশ্যক)",
+        "rejectConfirm": "প্রত্যাখ্যান নিশ্চিত করুন",
+        "cancel": "বাতিল করুন",
+        "you": "(আপনি)",
+        "firstBy": "প্রথম: {{name}}",
+        "firstNeeded": "প্রথম অনুমোদন প্রয়োজন",
+        "secondNeeded": "দ্বিতীয় অ্যাডমিন প্রয়োজন",
+        "sendApprovalNeeded": "পাঠানোর অনুমোদন প্রয়োজন",
+        "waitingOther": "ভিন্ন একজন প্রশাসকের অপেক্ষায়",
+        "notQueued": "সারিতে নেই",
+        "proposedBy": "{{name}} দ্বারা প্রস্তাবিত",
+        "dueOn": "বকেয়া {{date}}",
+        "overdue": "মেয়াদোত্তীর্ণ",
+        "earliest": "সর্বপ্রথম মুক্তি {{date}}",
+        "noticeActiveHint": "নোটিশ মেয়াদ এখনও শেষ হয়নি।",
+        "blocked": {
+          "maker": "আপনি এই আইটেমের অনুরোধ করেছেন বা আপনিই ঋণদাতা, তাই ভিন্ন একজন অ্যাডমিনকে কাজ করতে হবে।",
+          "firstApprover": "আপনি প্রথম অনুমোদন দিয়েছেন, তাই ভিন্ন একজন অ্যাডমিনকে কাজ করতে হবে।"
+        },
+        "detail": {
+          "title": "আইটেমের বিবরণ",
+          "empty": "বিবরণ, অনুমোদনকারী ও অডিট ইতিহাস দেখতে একটি সারির আইটেম বা একজন ঋণদাতা নির্বাচন করুন।",
+          "item": "আইটেম",
+          "lender": "ঋণদাতা",
+          "raise": "রেইজ",
+          "reference": "রেফারেন্স",
+          "submitted": "জমা দেওয়া হয়েছে",
+          "proof": "প্রমাণ ফাইল",
+          "kind": "ধরন",
+          "approvals": "অনুমোদনসমূহ",
+          "youCanComplete": "আপনি এই ধাপটি সম্পন্ন করতে পারেন।",
+          "audit": "এই আইটেমের সাম্প্রতিক অডিট",
+          "diditAt": "Didit যাচাইকৃত",
+          "agreement": "চুক্তি স্বাক্ষরিত",
+          "commitments": "{{count}}টি সক্রিয় প্রতিশ্রুতি",
+          "joined": "যোগ দিয়েছেন",
+          "close": "বন্ধ করুন"
+        },
+        "auditTitle": "সাম্প্রতিক অডিট",
+        "auditEmpty": "এখনও কোনো অডিট ইভেন্ট নেই।",
+        "raisesTitle": "রেইজসমূহ",
+        "raiseTitleLabel": "রেইজের শিরোনাম",
+        "progressLabel": "{{funded}}% অর্থায়িত, {{reserved}}% সংরক্ষিত",
+        "lendersTitle": "ঋণদাতাসমূহ",
+        "lenderSearch": "নাম বা ইমেল খুঁজুন",
+        "lendersEmpty": "কোনো ঋণদাতা মিলছে না।",
+        "notLinked": "লিংক করা নেই",
+        "lenderFilter": {
+          "all": "সব",
+          "active": "সক্রিয়",
+          "pending_activation": "মুলতুবি",
+          "suspended": "স্থগিত"
+        },
+        "sweepFailures": {
+          "title": "পেআউট সুইপ ব্যর্থতা",
+          "empty": "কোনো খোলা সুইপ ব্যর্থতা নেই। প্রতিটি বকেয়া পেআউট সুষ্ঠুভাবে সারিতে রাখা হয়েছে।",
+          "notConfigured": "কোনো পেআউট অনুরোধকারী কনফিগার করা নেই, তাই বকেয়া সুদের পেআউট সারিতে রাখা হচ্ছে না। LENDER_PAYOUT_WORKER_REQUESTER_ID সেট করুন।",
+          "dueOn": "বকেয়া {{date}}",
+          "attempts": "{{count}}টি প্রচেষ্টা"
+        }
       }
     },
     "invite": {
@@ -46584,7 +46723,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "আমন্ত্রিত ইমেল ঠিকানা",
+      "codeLabel": "আমন্ত্রণ কোড",
+      "verificationLabel": "ইমেল যাচাইকরণ কোড",
+      "passwordLabel": "গ্রাহকের পাসওয়ার্ড"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46648,6 +46791,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "পেমেন্ট নিশ্চিত করুন",
+      "success": "পেমেন্ট জমা দেওয়া হয়েছে। Stripe নিশ্চিতকরণের পর তহবিল সক্রিয় হবে।",
+      "failed": "পেমেন্ট সম্পন্ন করা যায়নি।",
+      "stripeUnavailable": "এই পরিবেশে কার্ড ও ACH পেমেন্ট কনফিগার করা নেই।"
+    },
+    "proof": {
+      "fileLabel": "প্রমাণ ফাইল (PDF বা ছবি)",
+      "fileHint": "সর্বোচ্চ 10 MB। শুধুমাত্র JPEG, PNG, WebP বা PDF।",
+      "referenceLabel": "ঐচ্ছিক ট্রান্সফার রেফারেন্স",
+      "referencePlaceholder": "ওয়্যার বা চেক রেফারেন্স",
+      "submit": "প্রমাণ জমা দিন",
+      "submitted": "প্রমাণ জমা দেওয়া হয়েছে। প্রশাসকরা আপনার স্লাইস পর্যালোচনা করবেন।"
+    },
+    "setup": {
+      "agreementTitle": "ঋণদাতা চুক্তি",
+      "agreementIntro": "সক্রিয়করণ শেষ করতে ঋণদাতা অংশগ্রহণ চুক্তিতে স্বাক্ষর করুন।",
+      "agreementSign": "চুক্তিতে স্বাক্ষর করুন",
+      "bankTitle": "পেআউট ব্যাংক অ্যাকাউন্ট",
+      "bankIntro": "যে ব্যাংক অ্যাকাউন্টে পেআউট ও উত্তোলন যাবে, সেটি লিংক করুন।",
+      "bankLabel": "অ্যাকাউন্টের লেবেল",
+      "bankLastFour": "শেষ চারটি সংখ্যা",
+      "bankLink": "ব্যাংক অ্যাকাউন্ট সংরক্ষণ করুন",
+      "bankStripeLink": "নিরাপদে ব্যাংক লিংক করুন (Stripe)",
+      "withdrawalTitle": "উত্তোলনের অনুরোধ",
+      "withdrawalIntro": "আগাম উত্তোলনে প্রশাসকের মুক্তির আগে 30 দিনের নোটিশ মেয়াদ শুরু হয়।",
+      "withdrawalPosition": "পজিশন",
+      "withdrawalPick": "একটি পজিশন নির্বাচন করুন",
+      "withdrawalKind": "ধরন",
+      "withdrawalEarly": "আগাম",
+      "withdrawalMaturity": "মেয়াদপূর্তিতে",
+      "withdrawalAmount": "পরিমাণ (USD)",
+      "withdrawalSubmit": "উত্তোলনের অনুরোধ করুন",
+      "saved": "সংরক্ষিত হয়েছে।"
     }
   },
   "accessControl": {

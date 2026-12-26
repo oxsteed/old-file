@@ -46492,7 +46492,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "{{year}}年の明細をプレビュー",
+      "loadingTax": "読み込み中…",
+      "principalLabel": "返還済み元本"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46505,7 +46508,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "スライスを有効化するには、以下で支払いを完了してください。",
+      "proofNext": "支払い証明をアップロードすると、管理者の審査に進みます。"
     },
     "admin": {
       "title": "Lender oversight",
@@ -46527,6 +46532,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: 目標 {{goal}} · 調達済み {{funded}} · 予約済み {{reserved}}",
+      "createRaiseTitle": "資金調達を作成",
+      "goalUsdPlaceholder": "目標額（USD）",
+      "rateBpsPlaceholder": "年利率（ベーシスポイント）",
+      "termMonthsPlaceholder": "期間（月）",
+      "raiseOpenLine": "目標 {{goal}} · {{status}}",
+      "expiresAt": "有効期限 {{date}}",
+      "firstApprovalFor": "資金調達 {{id}} の一次承認",
+      "secondApprovalFor": "資金調達 {{id}} の二次承認",
+      "createRaiseBtn": "資金調達の下書きを作成",
+      "submitOpenBtn": "公開用に送信",
+      "closeRaiseBtn": "資金調達を早期に終了",
+      "duePayouts": "期日到来の予定支払い",
+      "queuePayoutBtn": "解放をキューに追加",
+      "viewProof": "証明を表示",
+      "ov": {
+        "intro": "招待、資金調達、資金提供の確認、支払い、出金のための作成者・承認者キュー。すべての二人承認は、別の2人目の管理者が完了する必要があります。",
+        "kpi": {
+          "label": "主要な数値",
+          "funded": "調達済み資本",
+          "fundedSub": "すべての資金調達を通算",
+          "reserved": "予約済み",
+          "reservedSub": "まだ資金提供されていないコミットメント",
+          "goal": "資金調達の目標",
+          "goalSub": "{{pct}}% 調達済み · 公開中または調達済みの資金調達 {{count}} 件",
+          "pending": "保留中の承認",
+          "pendingSub": "期日到来の支払いを含むすべてのキュー項目",
+          "overdue": "期日到来の支払い",
+          "overdueSub": "予定され期日が到来したが、まだキューに入っていないもの",
+          "lenders": "アクティブな貸し手",
+          "lendersSub": "プロフィール {{total}} 件 · 保留中 {{pending}} 件 · 停止中 {{suspended}} 件"
+        },
+        "alert": {
+          "label": "アラート",
+          "overdue": "{{count}} 件の予定支払いの期日が到来しています。作成者・承認者プロセスを開始できるよう、解放をキューに追加してください。",
+          "notice": "{{count}} 件の出金がまだ通知期間内です。期間終了後に承認が可能になります。",
+          "second": "{{count}} 件の項目が2人目の管理者を待っています。あなたまたはリクエスト者がすでに行ったステップを完了することはできません。"
+        },
+        "queueTitle": "承認キュー",
+        "queueHint": "すべての作成者・承認者項目を1つのリストにまとめています。現在の段階に対するアクションのみが表示されます。",
+        "tabAll": "すべて",
+        "tab": {
+          "invite": "招待",
+          "raiseOpen": "資金調達の公開",
+          "proof": "証明による資金提供",
+          "duePayout": "期日到来の支払い",
+          "payout": "支払いの解放",
+          "withdrawal": "出金"
+        },
+        "type": {
+          "invite": "招待",
+          "raiseOpen": "資金調達の公開",
+          "proof": "証明",
+          "duePayout": "期日到来の支払い",
+          "payout": "支払い",
+          "withdrawal": "出金"
+        },
+        "colType": "種類",
+        "colItem": "項目",
+        "colAmount": "金額",
+        "colChecker": "作成者・承認者",
+        "colAction": "アクション",
+        "colStatus": "ステータス",
+        "colGoal": "目標",
+        "colFunded": "調達済み",
+        "colReserved": "予約済み",
+        "colLender": "貸し手",
+        "colBank": "銀行",
+        "colDidit": "Didit",
+        "colBook": "アクティブな帳簿",
+        "approveSend": "送信を承認",
+        "revoke": "取り消し",
+        "reject": "却下",
+        "rejectReason": "却下の理由（必須）",
+        "rejectConfirm": "却下を確認",
+        "cancel": "キャンセル",
+        "you": "（あなた）",
+        "firstBy": "一次承認: {{name}}",
+        "firstNeeded": "一次承認が必要です",
+        "secondNeeded": "2人目の管理者が必要です",
+        "sendApprovalNeeded": "送信の承認が必要です",
+        "waitingOther": "別の管理者を待っています",
+        "notQueued": "キューに入っていません",
+        "proposedBy": "提案者: {{name}}",
+        "dueOn": "期日 {{date}}",
+        "overdue": "期限超過",
+        "earliest": "最速の解放日 {{date}}",
+        "noticeActiveHint": "通知期間はまだ終了していません。",
+        "blocked": {
+          "maker": "あなたがこの項目をリクエストしたか貸し手であるため、別の管理者が対応する必要があります。",
+          "firstApprover": "あなたが一次承認を行ったため、別の管理者が対応する必要があります。"
+        },
+        "detail": {
+          "title": "項目の詳細",
+          "empty": "キュー項目または貸し手を選択すると、詳細、承認者、監査履歴が表示されます。",
+          "item": "項目",
+          "lender": "貸し手",
+          "raise": "資金調達",
+          "reference": "参照番号",
+          "submitted": "送信済み",
+          "proof": "証明ファイル",
+          "kind": "種類",
+          "approvals": "承認",
+          "youCanComplete": "このステップを完了できます。",
+          "audit": "この項目の最近の監査",
+          "diditAt": "Didit で確認済み",
+          "agreement": "契約に署名済み",
+          "commitments": "アクティブなコミットメント {{count}} 件",
+          "joined": "参加日",
+          "close": "閉じる"
+        },
+        "auditTitle": "最近の監査",
+        "auditEmpty": "監査イベントはまだありません。",
+        "raisesTitle": "資金調達",
+        "raiseTitleLabel": "資金調達のタイトル",
+        "progressLabel": "{{funded}}% 調達済み、{{reserved}}% 予約済み",
+        "lendersTitle": "貸し手",
+        "lenderSearch": "名前またはメールで検索",
+        "lendersEmpty": "一致する貸し手はいません。",
+        "notLinked": "未連携",
+        "lenderFilter": {
+          "all": "すべて",
+          "active": "アクティブ",
+          "pending_activation": "保留中",
+          "suspended": "停止中"
+        },
+        "sweepFailures": {
+          "title": "支払いスイープの失敗",
+          "empty": "未解決のスイープ失敗はありません。すべての期日到来の支払いが正常にキューに入りました。",
+          "notConfigured": "支払いリクエスト者が設定されていないため、期日到来の利息支払いがキューに入っていません。LENDER_PAYOUT_WORKER_REQUESTER_ID を設定してください。",
+          "dueOn": "期日 {{date}}",
+          "attempts": "試行 {{count}} 回"
+        }
       }
     },
     "invite": {
@@ -46554,7 +46693,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "招待されたメールアドレス",
+      "codeLabel": "招待コード",
+      "verificationLabel": "メール確認コード",
+      "passwordLabel": "顧客パスワード"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46618,6 +46761,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "支払いを確認",
+      "success": "支払いが送信されました。資金は Stripe の確認後に有効化されます。",
+      "failed": "支払いを完了できませんでした。",
+      "stripeUnavailable": "この環境ではカードおよび ACH 支払いが設定されていません。"
+    },
+    "proof": {
+      "fileLabel": "証明ファイル（PDF または画像）",
+      "fileHint": "最大 10 MB。JPEG、PNG、WebP、PDF のみ。",
+      "referenceLabel": "送金参照番号（任意）",
+      "referencePlaceholder": "電信送金または小切手の参照番号",
+      "submit": "証明を送信",
+      "submitted": "証明が送信されました。管理者があなたのスライスを審査します。"
+    },
+    "setup": {
+      "agreementTitle": "貸し手契約",
+      "agreementIntro": "有効化を完了するには、貸し手参加契約に署名してください。",
+      "agreementSign": "契約に署名",
+      "bankTitle": "支払い用銀行口座",
+      "bankIntro": "支払いと出金を受け取る銀行口座を連携してください。",
+      "bankLabel": "口座のラベル",
+      "bankLastFour": "下4桁",
+      "bankLink": "銀行口座を保存",
+      "bankStripeLink": "銀行を安全に連携（Stripe）",
+      "withdrawalTitle": "出金をリクエスト",
+      "withdrawalIntro": "早期出金では、管理者による解放の前に30日間の通知期間が始まります。",
+      "withdrawalPosition": "ポジション",
+      "withdrawalPick": "ポジションを選択",
+      "withdrawalKind": "種類",
+      "withdrawalEarly": "早期",
+      "withdrawalMaturity": "満期時",
+      "withdrawalAmount": "金額（USD）",
+      "withdrawalSubmit": "出金をリクエスト",
+      "saved": "保存しました。"
     }
   },
   "accessControl": {

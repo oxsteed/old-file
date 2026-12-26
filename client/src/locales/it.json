@@ -46493,7 +46493,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Anteprima estratto conto {{year}}",
+      "loadingTax": "Caricamento…",
+      "principalLabel": "capitale restituito"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46506,7 +46509,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Completa il pagamento qui sotto per attivare la tua quota.",
+      "proofNext": "Carica la prova di pagamento per accedere alla revisione dell'amministratore."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46528,6 +46533,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: obiettivo {{goal}} · finanziato {{funded}} · riservato {{reserved}}",
+      "createRaiseTitle": "Crea raccolta",
+      "goalUsdPlaceholder": "Obiettivo (USD)",
+      "rateBpsPlaceholder": "Tasso annuo (punti base)",
+      "termMonthsPlaceholder": "Durata (mesi)",
+      "raiseOpenLine": "obiettivo {{goal}} · {{status}}",
+      "expiresAt": "Scade il {{date}}",
+      "firstApprovalFor": "Prima approvazione per la raccolta {{id}}",
+      "secondApprovalFor": "Seconda approvazione per la raccolta {{id}}",
+      "createRaiseBtn": "Crea bozza di raccolta",
+      "submitOpenBtn": "Invia per l'apertura",
+      "closeRaiseBtn": "Chiudi la raccolta in anticipo",
+      "duePayouts": "Pagamenti programmati in scadenza",
+      "queuePayoutBtn": "Metti in coda il rilascio",
+      "viewProof": "Visualizza prova",
+      "ov": {
+        "intro": "Code maker-checker per inviti, raccolte, conferme di finanziamento, pagamenti e prelievi. Un secondo amministratore, diverso dal primo, deve completare ogni approvazione a due persone.",
+        "kpi": {
+          "label": "Numeri chiave",
+          "funded": "Capitale finanziato",
+          "fundedSub": "In tutte le raccolte",
+          "reserved": "Riservato",
+          "reservedSub": "Impegni non ancora finanziati",
+          "goal": "Obiettivo di raccolta",
+          "goalSub": "{{pct}}% finanziato · {{count}} raccolte aperte o finanziate",
+          "pending": "Approvazioni in sospeso",
+          "pendingSub": "Ogni elemento in coda, inclusi i pagamenti in scadenza",
+          "overdue": "Pagamenti in scadenza",
+          "overdueSub": "Programmati e in scadenza, non ancora in coda",
+          "lenders": "Finanziatori attivi",
+          "lendersSub": "{{total}} profili · {{pending}} in sospeso · {{suspended}} sospesi"
+        },
+        "alert": {
+          "label": "Avvisi",
+          "overdue": "{{count}} pagamento/i programmato/i in scadenza. Metti in coda un rilascio per avviare il processo maker-checker.",
+          "notice": "{{count}} prelievo/i ancora nel periodo di preavviso. L'approvazione si apre al termine del periodo.",
+          "second": "{{count}} elemento/i in attesa di un secondo amministratore. Non puoi completare un passaggio che tu o il richiedente avete già eseguito."
+        },
+        "queueTitle": "Coda di approvazione",
+        "queueHint": "Un unico elenco per ogni elemento maker-checker. Viene offerta solo l'azione prevista per la fase corrente.",
+        "tabAll": "Tutti",
+        "tab": {
+          "invite": "Inviti",
+          "raiseOpen": "Apertura raccolta",
+          "proof": "Finanziamento con prova",
+          "duePayout": "Pagamenti in scadenza",
+          "payout": "Rilasci di pagamento",
+          "withdrawal": "Prelievi"
+        },
+        "type": {
+          "invite": "Invito",
+          "raiseOpen": "Apertura raccolta",
+          "proof": "Prova",
+          "duePayout": "Pagamento in scadenza",
+          "payout": "Pagamento",
+          "withdrawal": "Prelievo"
+        },
+        "colType": "Tipo",
+        "colItem": "Elemento",
+        "colAmount": "Importo",
+        "colChecker": "Maker-checker",
+        "colAction": "Azione",
+        "colStatus": "Stato",
+        "colGoal": "Obiettivo",
+        "colFunded": "Finanziato",
+        "colReserved": "Riservato",
+        "colLender": "Finanziatore",
+        "colBank": "Banca",
+        "colDidit": "Didit",
+        "colBook": "Portafoglio attivo",
+        "approveSend": "Approva invio",
+        "revoke": "Revoca",
+        "reject": "Rifiuta",
+        "rejectReason": "Motivo del rifiuto (obbligatorio)",
+        "rejectConfirm": "Conferma rifiuto",
+        "cancel": "Annulla",
+        "you": "(tu)",
+        "firstBy": "Primo: {{name}}",
+        "firstNeeded": "Prima approvazione necessaria",
+        "secondNeeded": "Secondo amministratore necessario",
+        "sendApprovalNeeded": "Approvazione di invio necessaria",
+        "waitingOther": "In attesa di un altro amministratore",
+        "notQueued": "Non in coda",
+        "proposedBy": "Proposto da {{name}}",
+        "dueOn": "Scadenza {{date}}",
+        "overdue": "in ritardo",
+        "earliest": "Rilascio possibile dal {{date}}",
+        "noticeActiveHint": "Il periodo di preavviso non è ancora terminato.",
+        "blocked": {
+          "maker": "Hai richiesto questo elemento o sei il finanziatore, quindi deve agire un altro amministratore.",
+          "firstApprover": "Hai dato la prima approvazione, quindi deve agire un altro amministratore."
+        },
+        "detail": {
+          "title": "Dettagli elemento",
+          "empty": "Seleziona un elemento della coda o un finanziatore per vedere dettagli, approvatori e cronologia di audit.",
+          "item": "Elemento",
+          "lender": "Finanziatore",
+          "raise": "Raccolta",
+          "reference": "Riferimento",
+          "submitted": "Inviato",
+          "proof": "File di prova",
+          "kind": "Tipo",
+          "approvals": "Approvazioni",
+          "youCanComplete": "Puoi completare questo passaggio.",
+          "audit": "Audit recente per questo elemento",
+          "diditAt": "Verificato con Didit",
+          "agreement": "Contratto firmato",
+          "commitments": "{{count}} impegno/i attivo/i",
+          "joined": "Iscritto",
+          "close": "Chiudi"
+        },
+        "auditTitle": "Audit recente",
+        "auditEmpty": "Nessun evento di audit ancora.",
+        "raisesTitle": "Raccolte",
+        "raiseTitleLabel": "Titolo della raccolta",
+        "progressLabel": "{{funded}}% finanziato, {{reserved}}% riservato",
+        "lendersTitle": "Finanziatori",
+        "lenderSearch": "Cerca nome o email",
+        "lendersEmpty": "Nessun finanziatore corrisponde.",
+        "notLinked": "Non collegato",
+        "lenderFilter": {
+          "all": "Tutti",
+          "active": "Attivi",
+          "pending_activation": "In sospeso",
+          "suspended": "Sospesi"
+        },
+        "sweepFailures": {
+          "title": "Errori di scansione dei pagamenti",
+          "empty": "Nessun errore di scansione aperto. Ogni pagamento in scadenza è stato messo in coda correttamente.",
+          "notConfigured": "Nessun richiedente dei pagamenti è configurato, quindi i pagamenti degli interessi in scadenza non vengono messi in coda. Imposta LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Scadenza {{date}}",
+          "attempts": "{{count}} tentativo/i"
+        }
       }
     },
     "invite": {
@@ -46555,7 +46694,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Indirizzo email dell'invitato",
+      "codeLabel": "Codice di invito",
+      "verificationLabel": "Codice di verifica email",
+      "passwordLabel": "Password del cliente"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46619,6 +46762,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Conferma pagamento",
+      "success": "Pagamento inviato. I fondi si attivano dopo la conferma di Stripe.",
+      "failed": "Impossibile completare il pagamento.",
+      "stripeUnavailable": "I pagamenti con carta e ACH non sono configurati in questo ambiente."
+    },
+    "proof": {
+      "fileLabel": "File di prova (PDF o immagine)",
+      "fileHint": "Massimo 10 MB. Solo JPEG, PNG, WebP o PDF.",
+      "referenceLabel": "Riferimento trasferimento facoltativo",
+      "referencePlaceholder": "Riferimento bonifico o assegno",
+      "submit": "Invia prova",
+      "submitted": "Prova inviata. Gli amministratori esamineranno la tua quota."
+    },
+    "setup": {
+      "agreementTitle": "Contratto del finanziatore",
+      "agreementIntro": "Firma il contratto di partecipazione del finanziatore per completare l'attivazione.",
+      "agreementSign": "Firma il contratto",
+      "bankTitle": "Conto bancario per i pagamenti",
+      "bankIntro": "Collega il conto bancario che deve ricevere pagamenti e prelievi.",
+      "bankLabel": "Etichetta conto",
+      "bankLastFour": "Ultime quattro cifre",
+      "bankLink": "Salva conto bancario",
+      "bankStripeLink": "Collega la banca in sicurezza (Stripe)",
+      "withdrawalTitle": "Richiedi prelievo",
+      "withdrawalIntro": "I prelievi anticipati avviano un periodo di preavviso di 30 giorni prima del rilascio da parte dell'amministratore.",
+      "withdrawalPosition": "Posizione",
+      "withdrawalPick": "Seleziona una posizione",
+      "withdrawalKind": "Tipo",
+      "withdrawalEarly": "Anticipato",
+      "withdrawalMaturity": "A scadenza",
+      "withdrawalAmount": "Importo (USD)",
+      "withdrawalSubmit": "Richiedi prelievo",
+      "saved": "Salvato."
     }
   },
   "accessControl": {

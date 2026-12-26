@@ -46522,7 +46522,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "ดูตัวอย่างใบแจ้งยอดปี {{year}}",
+      "loadingTax": "กำลังโหลด…",
+      "principalLabel": "เงินต้นที่คืนแล้ว"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46535,7 +46538,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "ชำระเงินด้านล่างให้เสร็จสมบูรณ์เพื่อเปิดใช้งานส่วนแบ่งของคุณ",
+      "proofNext": "อัปโหลดหลักฐานการชำระเงินเพื่อเข้าสู่การตรวจสอบของผู้ดูแลระบบ"
     },
     "admin": {
       "title": "Lender oversight",
@@ -46557,6 +46562,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: เป้าหมาย {{goal}} · ระดมทุนแล้ว {{funded}} · จองไว้ {{reserved}}",
+      "createRaiseTitle": "สร้างการระดมทุน",
+      "goalUsdPlaceholder": "เป้าหมาย (USD)",
+      "rateBpsPlaceholder": "อัตรารายปี (จุดพื้นฐาน)",
+      "termMonthsPlaceholder": "ระยะเวลา (เดือน)",
+      "raiseOpenLine": "เป้าหมาย {{goal}} · {{status}}",
+      "expiresAt": "หมดอายุ {{date}}",
+      "firstApprovalFor": "การอนุมัติครั้งแรกสำหรับการระดมทุน {{id}}",
+      "secondApprovalFor": "การอนุมัติครั้งที่สองสำหรับการระดมทุน {{id}}",
+      "createRaiseBtn": "สร้างการระดมทุนฉบับร่าง",
+      "submitOpenBtn": "ส่งเพื่อเปิดระดมทุน",
+      "closeRaiseBtn": "ปิดการระดมทุนก่อนกำหนด",
+      "duePayouts": "การจ่ายเงินตามกำหนดที่ถึงกำหนด",
+      "queuePayoutBtn": "เข้าคิวปล่อยเงิน",
+      "viewProof": "ดูหลักฐาน",
+      "ov": {
+        "intro": "คิวการอนุมัติสองคนสำหรับคำเชิญ การระดมทุน การยืนยันการให้ทุน การจ่ายเงิน และการถอนเงิน ผู้ดูแลระบบคนที่สองที่แตกต่างกันต้องดำเนินการอนุมัติสองคนทุกครั้งให้เสร็จสมบูรณ์",
+        "kpi": {
+          "label": "ตัวเลขสำคัญ",
+          "funded": "เงินทุนที่ระดมได้",
+          "fundedSub": "จากการระดมทุนทั้งหมด",
+          "reserved": "จองไว้",
+          "reservedSub": "ข้อผูกพันที่ยังไม่ได้รับเงินทุน",
+          "goal": "เป้าหมายการระดมทุน",
+          "goalSub": "ระดมทุนแล้ว {{pct}}% · การระดมทุนที่เปิดอยู่หรือระดมทุนแล้ว {{count}} รายการ",
+          "pending": "การอนุมัติที่รอดำเนินการ",
+          "pendingSub": "ทุกรายการในคิว รวมถึงการจ่ายเงินที่ถึงกำหนด",
+          "overdue": "การจ่ายเงินที่ถึงกำหนด",
+          "overdueSub": "ถึงกำหนดตามตารางแล้ว แต่ยังไม่ได้เข้าคิว",
+          "lenders": "ผู้ให้กู้ที่ใช้งานอยู่",
+          "lendersSub": "โปรไฟล์ {{total}} ราย · รอดำเนินการ {{pending}} · ระงับ {{suspended}}"
+        },
+        "alert": {
+          "label": "การแจ้งเตือน",
+          "overdue": "การจ่ายเงินตามกำหนด {{count}} รายการถึงกำหนดแล้ว เข้าคิวปล่อยเงินเพื่อให้การอนุมัติสองคนเริ่มต้นได้",
+          "notice": "การถอนเงิน {{count}} รายการยังอยู่ในระยะเวลาแจ้งล่วงหน้า การอนุมัติจะเปิดเมื่อระยะเวลาสิ้นสุด",
+          "second": "รายการ {{count}} รายการกำลังรอผู้ดูแลระบบคนที่สอง คุณไม่สามารถทำขั้นตอนที่คุณหรือผู้ขอได้ทำไปแล้วให้เสร็จได้"
+        },
+        "queueTitle": "คิวการอนุมัติ",
+        "queueHint": "รายการเดียวสำหรับทุกรายการที่ต้องอนุมัติสองคน จะแสดงเฉพาะการดำเนินการสำหรับขั้นตอนปัจจุบันเท่านั้น",
+        "tabAll": "ทั้งหมด",
+        "tab": {
+          "invite": "คำเชิญ",
+          "raiseOpen": "เปิดระดมทุน",
+          "proof": "หลักฐานการให้ทุน",
+          "duePayout": "การจ่ายเงินที่ถึงกำหนด",
+          "payout": "การปล่อยเงินจ่าย",
+          "withdrawal": "การถอนเงิน"
+        },
+        "type": {
+          "invite": "คำเชิญ",
+          "raiseOpen": "เปิดระดมทุน",
+          "proof": "หลักฐาน",
+          "duePayout": "การจ่ายเงินที่ถึงกำหนด",
+          "payout": "การจ่ายเงิน",
+          "withdrawal": "การถอนเงิน"
+        },
+        "colType": "ประเภท",
+        "colItem": "รายการ",
+        "colAmount": "จำนวนเงิน",
+        "colChecker": "อนุมัติสองคน",
+        "colAction": "การดำเนินการ",
+        "colStatus": "สถานะ",
+        "colGoal": "เป้าหมาย",
+        "colFunded": "ระดมทุนแล้ว",
+        "colReserved": "จองไว้",
+        "colLender": "ผู้ให้กู้",
+        "colBank": "ธนาคาร",
+        "colDidit": "Didit",
+        "colBook": "พอร์ตที่ใช้งานอยู่",
+        "approveSend": "อนุมัติการส่ง",
+        "revoke": "เพิกถอน",
+        "reject": "ปฏิเสธ",
+        "rejectReason": "เหตุผลในการปฏิเสธ (จำเป็น)",
+        "rejectConfirm": "ยืนยันการปฏิเสธ",
+        "cancel": "ยกเลิก",
+        "you": "(คุณ)",
+        "firstBy": "คนแรก: {{name}}",
+        "firstNeeded": "ต้องการการอนุมัติครั้งแรก",
+        "secondNeeded": "ต้องการผู้ดูแลระบบคนที่สอง",
+        "sendApprovalNeeded": "ต้องการการอนุมัติการส่ง",
+        "waitingOther": "กำลังรอผู้ดูแลระบบอีกคน",
+        "notQueued": "ยังไม่ได้เข้าคิว",
+        "proposedBy": "เสนอโดย {{name}}",
+        "dueOn": "ครบกำหนด {{date}}",
+        "overdue": "เกินกำหนด",
+        "earliest": "ปล่อยเงินเร็วที่สุด {{date}}",
+        "noticeActiveHint": "ระยะเวลาแจ้งล่วงหน้ายังไม่สิ้นสุด",
+        "blocked": {
+          "maker": "คุณเป็นผู้ขอรายการนี้หรือเป็นผู้ให้กู้ ดังนั้นผู้ดูแลระบบอีกคนต้องเป็นผู้ดำเนินการ",
+          "firstApprover": "คุณได้ให้การอนุมัติครั้งแรกไปแล้ว ดังนั้นผู้ดูแลระบบอีกคนต้องเป็นผู้ดำเนินการ"
+        },
+        "detail": {
+          "title": "รายละเอียดรายการ",
+          "empty": "เลือกรายการในคิวหรือผู้ให้กู้เพื่อดูรายละเอียด ผู้อนุมัติ และประวัติการตรวจสอบ",
+          "item": "รายการ",
+          "lender": "ผู้ให้กู้",
+          "raise": "การระดมทุน",
+          "reference": "เลขอ้างอิง",
+          "submitted": "ส่งเมื่อ",
+          "proof": "ไฟล์หลักฐาน",
+          "kind": "ประเภท",
+          "approvals": "การอนุมัติ",
+          "youCanComplete": "คุณสามารถทำขั้นตอนนี้ให้เสร็จได้",
+          "audit": "การตรวจสอบล่าสุดสำหรับรายการนี้",
+          "diditAt": "ยืนยันตัวตนผ่าน Didit แล้ว",
+          "agreement": "ลงนามข้อตกลงแล้ว",
+          "commitments": "ข้อผูกพันที่ใช้งานอยู่ {{count}} รายการ",
+          "joined": "เข้าร่วมเมื่อ",
+          "close": "ปิด"
+        },
+        "auditTitle": "การตรวจสอบล่าสุด",
+        "auditEmpty": "ยังไม่มีเหตุการณ์การตรวจสอบ",
+        "raisesTitle": "การระดมทุน",
+        "raiseTitleLabel": "ชื่อการระดมทุน",
+        "progressLabel": "ระดมทุนแล้ว {{funded}}% จองไว้ {{reserved}}%",
+        "lendersTitle": "ผู้ให้กู้",
+        "lenderSearch": "ค้นหาชื่อหรืออีเมล",
+        "lendersEmpty": "ไม่พบผู้ให้กู้ที่ตรงกัน",
+        "notLinked": "ยังไม่ได้เชื่อมโยง",
+        "lenderFilter": {
+          "all": "ทั้งหมด",
+          "active": "ใช้งานอยู่",
+          "pending_activation": "รอดำเนินการ",
+          "suspended": "ถูกระงับ"
+        },
+        "sweepFailures": {
+          "title": "ความล้มเหลวในการกวาดการจ่ายเงิน",
+          "empty": "ไม่มีความล้มเหลวในการกวาดที่เปิดอยู่ การจ่ายเงินที่ถึงกำหนดทุกรายการเข้าคิวเรียบร้อย",
+          "notConfigured": "ยังไม่ได้ตั้งค่าผู้ขอการจ่ายเงิน ดังนั้นการจ่ายดอกเบี้ยที่ถึงกำหนดจึงไม่ถูกเข้าคิว โปรดตั้งค่า LENDER_PAYOUT_WORKER_REQUESTER_ID",
+          "dueOn": "ครบกำหนด {{date}}",
+          "attempts": "พยายาม {{count}} ครั้ง"
+        }
       }
     },
     "invite": {
@@ -46584,7 +46723,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "ที่อยู่อีเมลที่ได้รับเชิญ",
+      "codeLabel": "รหัสคำเชิญ",
+      "verificationLabel": "รหัสยืนยันอีเมล",
+      "passwordLabel": "รหัสผ่านลูกค้า"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46648,6 +46791,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "ยืนยันการชำระเงิน",
+      "success": "ส่งการชำระเงินแล้ว เงินจะเปิดใช้งานหลังจาก Stripe ยืนยัน",
+      "failed": "ไม่สามารถชำระเงินให้เสร็จสมบูรณ์ได้",
+      "stripeUnavailable": "การชำระเงินด้วยบัตรและ ACH ไม่ได้ตั้งค่าไว้ในสภาพแวดล้อมนี้"
+    },
+    "proof": {
+      "fileLabel": "ไฟล์หลักฐาน (PDF หรือรูปภาพ)",
+      "fileHint": "สูงสุด 10 MB เฉพาะ JPEG, PNG, WebP หรือ PDF เท่านั้น",
+      "referenceLabel": "เลขอ้างอิงการโอน (ไม่บังคับ)",
+      "referencePlaceholder": "เลขอ้างอิงการโอนเงินหรือเช็ค",
+      "submit": "ส่งหลักฐาน",
+      "submitted": "ส่งหลักฐานแล้ว ผู้ดูแลระบบจะตรวจสอบส่วนแบ่งของคุณ"
+    },
+    "setup": {
+      "agreementTitle": "ข้อตกลงผู้ให้กู้",
+      "agreementIntro": "ลงนามในข้อตกลงการเข้าร่วมเป็นผู้ให้กู้เพื่อเปิดใช้งานให้เสร็จสมบูรณ์",
+      "agreementSign": "ลงนามข้อตกลง",
+      "bankTitle": "บัญชีธนาคารสำหรับรับเงินจ่าย",
+      "bankIntro": "เชื่อมโยงบัญชีธนาคารที่จะรับเงินจ่ายและการถอนเงิน",
+      "bankLabel": "ชื่อบัญชี",
+      "bankLastFour": "เลขสี่หลักสุดท้าย",
+      "bankLink": "บันทึกบัญชีธนาคาร",
+      "bankStripeLink": "เชื่อมโยงธนาคารอย่างปลอดภัย (Stripe)",
+      "withdrawalTitle": "ขอถอนเงิน",
+      "withdrawalIntro": "การถอนเงินก่อนกำหนดจะเริ่มระยะเวลาแจ้งล่วงหน้า 30 วันก่อนที่ผู้ดูแลระบบจะปล่อยเงิน",
+      "withdrawalPosition": "สถานะการลงทุน",
+      "withdrawalPick": "เลือกสถานะการลงทุน",
+      "withdrawalKind": "ประเภท",
+      "withdrawalEarly": "ก่อนกำหนด",
+      "withdrawalMaturity": "เมื่อครบกำหนด",
+      "withdrawalAmount": "จำนวนเงิน (USD)",
+      "withdrawalSubmit": "ขอถอนเงิน",
+      "saved": "บันทึกแล้ว"
     }
   },
   "accessControl": {

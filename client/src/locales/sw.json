@@ -46492,7 +46492,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Hakiki taarifa ya {{year}}",
+      "loadingTax": "Inapakia…",
+      "principalLabel": "mtaji uliorejeshwa"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46505,7 +46508,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Kamilisha malipo hapa chini ili kuwasha kipande chako.",
+      "proofNext": "Pakia uthibitisho wa malipo ili kuingia katika ukaguzi wa msimamizi."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46527,6 +46532,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: lengo {{goal}} · imefadhiliwa {{funded}} · imehifadhiwa {{reserved}}",
+      "createRaiseTitle": "Tengeneza ukusanyaji",
+      "goalUsdPlaceholder": "Lengo (USD)",
+      "rateBpsPlaceholder": "Kiwango cha mwaka (pointi za msingi)",
+      "termMonthsPlaceholder": "Muda (miezi)",
+      "raiseOpenLine": "Lengo {{goal}} · {{status}}",
+      "expiresAt": "Inaisha {{date}}",
+      "firstApprovalFor": "Idhini ya kwanza kwa ukusanyaji {{id}}",
+      "secondApprovalFor": "Idhini ya pili kwa ukusanyaji {{id}}",
+      "createRaiseBtn": "Tengeneza ukusanyaji wa rasimu",
+      "submitOpenBtn": "Wasilisha ili kufungua",
+      "closeRaiseBtn": "Funga ukusanyaji mapema",
+      "duePayouts": "Malipo yaliyopangwa yanayostahili",
+      "queuePayoutBtn": "Weka utoaji kwenye foleni",
+      "viewProof": "Tazama uthibitisho",
+      "ov": {
+        "intro": "Foleni za maker-checker kwa mialiko, ukusanyaji, uthibitishaji wa ufadhili, malipo, na uondoaji. Msimamizi wa pili, tofauti, lazima akamilishe kila idhini ya watu wawili.",
+        "kpi": {
+          "label": "Nambari muhimu",
+          "funded": "Mtaji uliofadhiliwa",
+          "fundedSub": "Katika ukusanyaji wote",
+          "reserved": "Imehifadhiwa",
+          "reservedSub": "Ahadi ambazo bado hazijafadhiliwa",
+          "goal": "Lengo la ukusanyaji",
+          "goalSub": "Imefadhiliwa {{pct}}% · ukusanyaji {{count}} ulio wazi au uliofadhiliwa",
+          "pending": "Idhini zinazosubiri",
+          "pendingSub": "Kila kipengee cha foleni, ikiwemo malipo yanayostahili",
+          "overdue": "Malipo yanayostahili",
+          "overdueSub": "Yamepangwa na yamefika, bado hayajawekwa kwenye foleni",
+          "lenders": "Wakopeshaji hai",
+          "lendersSub": "Profaili {{total}} · {{pending}} zinazosubiri · {{suspended}} zimesitishwa"
+        },
+        "alert": {
+          "label": "Arifa",
+          "overdue": "Malipo {{count}} yaliyopangwa yamefika wakati wake. Weka utoaji kwenye foleni ili maker-checker ianze.",
+          "notice": "Uondoaji {{count}} bado uko katika kipindi cha notisi. Idhini hufunguka kipindi kinapoisha.",
+          "second": "Vipengee {{count}} vinasubiri msimamizi wa pili. Huwezi kukamilisha hatua ambayo wewe au mwombaji tayari mliifanya."
+        },
+        "queueTitle": "Foleni ya idhini",
+        "queueHint": "Orodha moja kwa kila kipengee cha maker-checker. Kitendo cha hatua ya sasa tu ndicho kinachotolewa.",
+        "tabAll": "Yote",
+        "tab": {
+          "invite": "Mialiko",
+          "raiseOpen": "Ufunguaji wa ukusanyaji",
+          "proof": "Ufadhili wa uthibitisho",
+          "duePayout": "Malipo yanayostahili",
+          "payout": "Utoaji wa malipo",
+          "withdrawal": "Uondoaji"
+        },
+        "type": {
+          "invite": "Mwaliko",
+          "raiseOpen": "Ufunguaji wa ukusanyaji",
+          "proof": "Uthibitisho",
+          "duePayout": "Malipo yanayostahili",
+          "payout": "Malipo",
+          "withdrawal": "Uondoaji"
+        },
+        "colType": "Aina",
+        "colItem": "Kipengee",
+        "colAmount": "Kiasi",
+        "colChecker": "Maker-checker",
+        "colAction": "Kitendo",
+        "colStatus": "Hali",
+        "colGoal": "Lengo",
+        "colFunded": "Imefadhiliwa",
+        "colReserved": "Imehifadhiwa",
+        "colLender": "Mkopeshaji",
+        "colBank": "Benki",
+        "colDidit": "Didit",
+        "colBook": "Kitabu hai",
+        "approveSend": "Idhinisha utumaji",
+        "revoke": "Batilisha",
+        "reject": "Kataa",
+        "rejectReason": "Sababu ya kukataa (inahitajika)",
+        "rejectConfirm": "Thibitisha kukataa",
+        "cancel": "Ghairi",
+        "you": "(wewe)",
+        "firstBy": "Wa kwanza: {{name}}",
+        "firstNeeded": "Idhini ya kwanza inahitajika",
+        "secondNeeded": "Msimamizi wa pili anahitajika",
+        "sendApprovalNeeded": "Idhini ya kutuma inahitajika",
+        "waitingOther": "Inasubiri msimamizi mwingine",
+        "notQueued": "Haijawekwa kwenye foleni",
+        "proposedBy": "Imependekezwa na {{name}}",
+        "dueOn": "Inastahili {{date}}",
+        "overdue": "imechelewa",
+        "earliest": "Utoaji wa mapema zaidi {{date}}",
+        "noticeActiveHint": "Kipindi cha notisi bado hakijaisha.",
+        "blocked": {
+          "maker": "Uliomba kipengee hiki au wewe ndiye mkopeshaji, kwa hivyo msimamizi mwingine lazima achukue hatua.",
+          "firstApprover": "Ulitoa idhini ya kwanza, kwa hivyo msimamizi mwingine lazima achukue hatua."
+        },
+        "detail": {
+          "title": "Maelezo ya kipengee",
+          "empty": "Chagua kipengee cha foleni au mkopeshaji ili kuona maelezo, waidhinishaji na historia ya ukaguzi.",
+          "item": "Kipengee",
+          "lender": "Mkopeshaji",
+          "raise": "Ukusanyaji",
+          "reference": "Rejareo",
+          "submitted": "Iliwasilishwa",
+          "proof": "Faili ya uthibitisho",
+          "kind": "Aina",
+          "approvals": "Idhini",
+          "youCanComplete": "Unaweza kukamilisha hatua hii.",
+          "audit": "Ukaguzi wa hivi karibuni wa kipengee hiki",
+          "diditAt": "Imethibitishwa na Didit",
+          "agreement": "Mkataba umesainiwa",
+          "commitments": "Ahadi {{count}} zinazoendelea",
+          "joined": "Alijiunga",
+          "close": "Funga"
+        },
+        "auditTitle": "Ukaguzi wa hivi karibuni",
+        "auditEmpty": "Hakuna matukio ya ukaguzi bado.",
+        "raisesTitle": "Ukusanyaji",
+        "raiseTitleLabel": "Kichwa cha ukusanyaji",
+        "progressLabel": "Imefadhiliwa {{funded}}%, imehifadhiwa {{reserved}}%",
+        "lendersTitle": "Wakopeshaji",
+        "lenderSearch": "Tafuta jina au barua pepe",
+        "lendersEmpty": "Hakuna wakopeshaji wanaolingana.",
+        "notLinked": "Haijaunganishwa",
+        "lenderFilter": {
+          "all": "Yote",
+          "active": "Hai",
+          "pending_activation": "Inayosubiri",
+          "suspended": "Imesitishwa"
+        },
+        "sweepFailures": {
+          "title": "Kushindwa kwa sweep ya malipo",
+          "empty": "Hakuna kushindwa kwa sweep kuliko wazi. Kila malipo yanayostahili yamewekwa kwenye foleni bila hitilafu.",
+          "notConfigured": "Hakuna mwombaji wa malipo aliyesanidiwa, kwa hivyo malipo ya riba yanayostahili hayawekwi kwenye foleni. Weka LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Inastahili {{date}}",
+          "attempts": "Majaribio {{count}}"
+        }
       }
     },
     "invite": {
@@ -46554,7 +46693,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Anwani ya barua pepe iliyoalikwa",
+      "codeLabel": "Msimbo wa mwaliko",
+      "verificationLabel": "Msimbo wa uthibitishaji wa barua pepe",
+      "passwordLabel": "Nenosiri la mteja"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46618,6 +46761,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Thibitisha malipo",
+      "success": "Malipo yamewasilishwa. Fedha huwashwa baada ya uthibitishaji wa Stripe.",
+      "failed": "Malipo hayakuweza kukamilika.",
+      "stripeUnavailable": "Malipo ya kadi na ACH hayajasanidiwa katika mazingira haya."
+    },
+    "proof": {
+      "fileLabel": "Faili ya uthibitisho (PDF au picha)",
+      "fileHint": "Upeo MB 10. JPEG, PNG, WebP, au PDF pekee.",
+      "referenceLabel": "Rejareo la uhamishaji la hiari",
+      "referencePlaceholder": "Rejareo la uhamishaji au hundi",
+      "submit": "Wasilisha uthibitisho",
+      "submitted": "Uthibitisho umewasilishwa. Wasimamizi watakagua kipande chako."
+    },
+    "setup": {
+      "agreementTitle": "Mkataba wa mkopeshaji",
+      "agreementIntro": "Saini mkataba wa ushiriki wa mkopeshaji ili kukamilisha uwashaji.",
+      "agreementSign": "Saini mkataba",
+      "bankTitle": "Akaunti ya benki ya malipo",
+      "bankIntro": "Unganisha akaunti ya benki ambayo inapaswa kupokea malipo na uondoaji.",
+      "bankLabel": "Lebo ya akaunti",
+      "bankLastFour": "Nambari nne za mwisho",
+      "bankLink": "Hifadhi akaunti ya benki",
+      "bankStripeLink": "Unganisha benki kwa usalama (Stripe)",
+      "withdrawalTitle": "Omba uondoaji",
+      "withdrawalIntro": "Uondoaji wa mapema huanza kipindi cha notisi cha siku 30 kabla ya utoaji wa msimamizi.",
+      "withdrawalPosition": "Nafasi",
+      "withdrawalPick": "Chagua nafasi",
+      "withdrawalKind": "Aina",
+      "withdrawalEarly": "Mapema",
+      "withdrawalMaturity": "Wakati wa ukomavu",
+      "withdrawalAmount": "Kiasi (USD)",
+      "withdrawalSubmit": "Omba uondoaji",
+      "saved": "Imehifadhiwa."
     }
   },
   "accessControl": {

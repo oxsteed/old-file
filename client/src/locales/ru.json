@@ -46521,7 +46521,10 @@
         "refunded": "Refunded",
         "disputed": "Disputed",
         "matured": "Matured"
-      }
+      },
+      "loadTax": "Предпросмотр выписки за {{year}} год",
+      "loadingTax": "Загрузка…",
+      "principalLabel": "возвращённая основная сумма"
     },
     "raise": {
       "terms": "{{rate}}% APR · {{term}} months · goal {{goal}}",
@@ -46534,7 +46537,9 @@
         "proof": "Proof of payment"
       },
       "reserveSlice": "Reserve slice",
-      "fundReserved": "Slice reserved. Commitment {{id}}."
+      "fundReserved": "Slice reserved. Commitment {{id}}.",
+      "payNext": "Завершите оплату ниже, чтобы активировать свою долю.",
+      "proofNext": "Загрузите подтверждение оплаты, чтобы отправить долю на проверку администратору."
     },
     "admin": {
       "title": "Lender oversight",
@@ -46556,6 +46561,140 @@
         "payout": "Payout releases",
         "withdrawal": "Withdrawals",
         "empty": "Nothing in this queue."
+      },
+      "raiseSummaryLine": "{{status}}: цель {{goal}} · профинансировано {{funded}} · зарезервировано {{reserved}}",
+      "createRaiseTitle": "Создать сбор средств",
+      "goalUsdPlaceholder": "Цель (USD)",
+      "rateBpsPlaceholder": "Годовая ставка (базисные пункты)",
+      "termMonthsPlaceholder": "Срок (месяцы)",
+      "raiseOpenLine": "Цель {{goal}} · {{status}}",
+      "expiresAt": "Истекает {{date}}",
+      "firstApprovalFor": "Первое подтверждение сбора {{id}}",
+      "secondApprovalFor": "Второе подтверждение сбора {{id}}",
+      "createRaiseBtn": "Создать черновик сбора",
+      "submitOpenBtn": "Отправить на открытие",
+      "closeRaiseBtn": "Закрыть сбор досрочно",
+      "duePayouts": "Запланированные выплаты к сроку",
+      "queuePayoutBtn": "Поставить в очередь на выдачу",
+      "viewProof": "Просмотреть подтверждение",
+      "ov": {
+        "intro": "Очереди двойного подтверждения для приглашений, сборов средств, подтверждений финансирования, выплат и выводов средств. Каждое подтверждение двумя лицами должен завершить второй, другой администратор.",
+        "kpi": {
+          "label": "Ключевые показатели",
+          "funded": "Профинансированный капитал",
+          "fundedSub": "По всем сборам средств",
+          "reserved": "Зарезервировано",
+          "reservedSub": "Обязательства, ещё не профинансированные",
+          "goal": "Цель сбора",
+          "goalSub": "Профинансировано {{pct}}% · открытых или профинансированных сборов: {{count}}",
+          "pending": "Ожидающие подтверждения",
+          "pendingSub": "Каждый элемент очереди, включая выплаты к сроку",
+          "overdue": "Выплаты к сроку",
+          "overdueSub": "Запланированы и наступил срок, но ещё не поставлены в очередь",
+          "lenders": "Активные кредиторы",
+          "lendersSub": "Профилей: {{total}} · ожидают: {{pending}} · приостановлено: {{suspended}}"
+        },
+        "alert": {
+          "label": "Оповещения",
+          "overdue": "Наступил срок запланированных выплат: {{count}}. Поставьте выдачу в очередь, чтобы начать двойное подтверждение.",
+          "notice": "Выводов средств в периоде уведомления: {{count}}. Подтверждение станет доступно после его окончания.",
+          "second": "Элементов, ожидающих второго администратора: {{count}}. Вы не можете завершить шаг, который уже выполнили вы или заявитель."
+        },
+        "queueTitle": "Очередь подтверждений",
+        "queueHint": "Один список для каждого элемента двойного подтверждения. Предлагается только действие для текущего этапа.",
+        "tabAll": "Все",
+        "tab": {
+          "invite": "Приглашения",
+          "raiseOpen": "Открытие сбора",
+          "proof": "Финансирование по подтверждению",
+          "duePayout": "Выплаты к сроку",
+          "payout": "Выдача выплат",
+          "withdrawal": "Выводы средств"
+        },
+        "type": {
+          "invite": "Приглашение",
+          "raiseOpen": "Открытие сбора",
+          "proof": "Подтверждение",
+          "duePayout": "Выплата к сроку",
+          "payout": "Выплата",
+          "withdrawal": "Вывод средств"
+        },
+        "colType": "Тип",
+        "colItem": "Элемент",
+        "colAmount": "Сумма",
+        "colChecker": "Двойное подтверждение",
+        "colAction": "Действие",
+        "colStatus": "Статус",
+        "colGoal": "Цель",
+        "colFunded": "Профинансировано",
+        "colReserved": "Зарезервировано",
+        "colLender": "Кредитор",
+        "colBank": "Банк",
+        "colDidit": "Didit",
+        "colBook": "Активный портфель",
+        "approveSend": "Подтвердить отправку",
+        "revoke": "Отозвать",
+        "reject": "Отклонить",
+        "rejectReason": "Причина отклонения (обязательно)",
+        "rejectConfirm": "Подтвердить отклонение",
+        "cancel": "Отмена",
+        "you": "(вы)",
+        "firstBy": "Первый: {{name}}",
+        "firstNeeded": "Требуется первое подтверждение",
+        "secondNeeded": "Требуется второй администратор",
+        "sendApprovalNeeded": "Требуется подтверждение отправки",
+        "waitingOther": "Ожидание другого администратора",
+        "notQueued": "Не в очереди",
+        "proposedBy": "Предложил {{name}}",
+        "dueOn": "Срок {{date}}",
+        "overdue": "просрочено",
+        "earliest": "Самая ранняя выдача {{date}}",
+        "noticeActiveHint": "Период уведомления ещё не закончился.",
+        "blocked": {
+          "maker": "Вы запросили этот элемент или являетесь кредитором, поэтому действовать должен другой администратор.",
+          "firstApprover": "Вы дали первое подтверждение, поэтому действовать должен другой администратор."
+        },
+        "detail": {
+          "title": "Сведения об элементе",
+          "empty": "Выберите элемент очереди или кредитора, чтобы увидеть сведения, подтверждающих и историю аудита.",
+          "item": "Элемент",
+          "lender": "Кредитор",
+          "raise": "Сбор средств",
+          "reference": "Реквизит",
+          "submitted": "Отправлено",
+          "proof": "Файл подтверждения",
+          "kind": "Тип",
+          "approvals": "Подтверждения",
+          "youCanComplete": "Вы можете завершить этот шаг.",
+          "audit": "Недавний аудит по этому элементу",
+          "diditAt": "Подтверждено Didit",
+          "agreement": "Соглашение подписано",
+          "commitments": "Активных обязательств: {{count}}",
+          "joined": "Присоединился",
+          "close": "Закрыть"
+        },
+        "auditTitle": "Недавний аудит",
+        "auditEmpty": "Событий аудита пока нет.",
+        "raisesTitle": "Сборы средств",
+        "raiseTitleLabel": "Название сбора",
+        "progressLabel": "Профинансировано {{funded}}%, зарезервировано {{reserved}}%",
+        "lendersTitle": "Кредиторы",
+        "lenderSearch": "Поиск по имени или email",
+        "lendersEmpty": "Нет подходящих кредиторов.",
+        "notLinked": "Не привязан",
+        "lenderFilter": {
+          "all": "Все",
+          "active": "Активные",
+          "pending_activation": "Ожидающие",
+          "suspended": "Приостановленные"
+        },
+        "sweepFailures": {
+          "title": "Сбои обработки выплат",
+          "empty": "Нет открытых сбоев обработки. Каждая выплата к сроку поставлена в очередь без ошибок.",
+          "notConfigured": "Заявитель выплат не настроен, поэтому процентные выплаты к сроку не ставятся в очередь. Установите LENDER_PAYOUT_WORKER_REQUESTER_ID.",
+          "dueOn": "Срок {{date}}",
+          "attempts": "Попыток: {{count}}"
+        }
       }
     },
     "invite": {
@@ -46583,7 +46722,11 @@
       "createCustomer": "Create a customer account",
       "errors": {
         "verify": "The invitation could not be verified."
-      }
+      },
+      "emailLabel": "Email приглашённого",
+      "codeLabel": "Код приглашения",
+      "verificationLabel": "Код подтверждения email",
+      "passwordLabel": "Пароль клиента"
     },
     "email": {
       "ctaDashboard": "Open Lender dashboard",
@@ -46647,6 +46790,41 @@
         "ctaLabel": "Open your invitation",
         "expiresNote": "Expires {{expiresAt}}"
       }
+    },
+    "payment": {
+      "confirm": "Подтвердить оплату",
+      "success": "Оплата отправлена. Средства активируются после подтверждения Stripe.",
+      "failed": "Не удалось завершить оплату.",
+      "stripeUnavailable": "Оплата картой и через ACH не настроена в этой среде."
+    },
+    "proof": {
+      "fileLabel": "Файл подтверждения (PDF или изображение)",
+      "fileHint": "Не более 10 МБ. Только JPEG, PNG, WebP или PDF.",
+      "referenceLabel": "Необязательный реквизит перевода",
+      "referencePlaceholder": "Реквизит банковского перевода или чека",
+      "submit": "Отправить подтверждение",
+      "submitted": "Подтверждение отправлено. Администраторы проверят вашу долю."
+    },
+    "setup": {
+      "agreementTitle": "Соглашение кредитора",
+      "agreementIntro": "Подпишите соглашение об участии кредитора, чтобы завершить активацию.",
+      "agreementSign": "Подписать соглашение",
+      "bankTitle": "Банковский счёт для выплат",
+      "bankIntro": "Привяжите банковский счёт, на который будут поступать выплаты и выводы средств.",
+      "bankLabel": "Название счёта",
+      "bankLastFour": "Последние четыре цифры",
+      "bankLink": "Сохранить банковский счёт",
+      "bankStripeLink": "Безопасно привязать банк (Stripe)",
+      "withdrawalTitle": "Запросить вывод средств",
+      "withdrawalIntro": "При досрочном выводе средств начинается 30-дневный период уведомления до выдачи администратором.",
+      "withdrawalPosition": "Позиция",
+      "withdrawalPick": "Выберите позицию",
+      "withdrawalKind": "Тип",
+      "withdrawalEarly": "Досрочно",
+      "withdrawalMaturity": "По сроку погашения",
+      "withdrawalAmount": "Сумма (USD)",
+      "withdrawalSubmit": "Запросить вывод",
+      "saved": "Сохранено."
     }
   },
   "accessControl": {
