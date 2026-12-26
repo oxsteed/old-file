@@ -97,3 +97,33 @@ The final count and subsequent releases/deletions will be recorded after protect
 - `dependabot/npm_and_yarn/client/npm_and_yarn-f1a857756a`
 - `feat/i18n-15-language-parity`
 - `old-files-claude`
+
+## Verified second deletion batch
+
+Nine pricing/phase-stack originals were verified against historical default trees or later superseding revisions. Four exact cumulative changed-path trees were present contemporaneously in default; five older stack versions were semantically superseded, with no substantive feature remaining. The earlier food promotion/discount paths were exact at #1420 then corrected by #1422, later admin overflow and fixture changes integrated, localization keys preserved, and newer registry/docs accepted. No newer or unique work was discarded. All 69 exact pre-deletion commits were retained by local archival refs for reproducible recovery, without retaining remote branches.
+
+| Removed remote branch | Exact head at deletion | Integration proof |
+| --- | --- | --- |
+| `codex/services-pricing-contract` | `1b86fa78776ebba07a2716f31906f23d38f65fc2` | EXACT_CUMULATIVE_PATH_TREE_AT_HISTORIC_DEFAULT: #1468 — All 4 branch-net changed path entries simultaneously identical at historical default 637b81d45b762a69df689ad9ec39fd89210c6225; no residual merge-resolution differences |
+| `codex/verified-next-sector-stack` | `7b8c1c62932169d72a79fdf3b3db40420b315aa3` | EXACT_CUMULATIVE_PATH_TREE_AT_HISTORIC_DEFAULT: #1456 — All 58 branch-net changed path entries simultaneously identical at historical default 7a43279d3d19a771c56554412fba6c454f0cb549; no residual merge-resolution differences |
+| `codex/verified-next-sector-stack-v2` | `dc22718caf7beee84fe143e0f773e1ea695fc519` | EXACT_CUMULATIVE_PATH_TREE_AT_HISTORIC_DEFAULT: #1456 — All 60 branch-net changed path entries simultaneously identical at historical default 7a43279d3d19a771c56554412fba6c454f0cb549; no residual merge-resolution differences |
+| `codex/verified-ux-stack` | `a7f4f76bab35605d963a0f8a2d33ab8477e8df75` | SEMANTICALLY_SUPERSEDED_BY_VERIFIED_DEFAULT_REVISION: #1418/#1420/#1422/#1444/#1446/#1447/#1451/#1453 — 441/468 net path entries historically exact (439 simultaneous at #1453); 2 earlier promo/discount entries matched #1420, superseded by #1422; 27 remaining blob differences reviewed: strengthened fixture assertions, localization key split, additive locale/registry keys zero removed, Resource copy revisions, newer RTL CSS/test and documentation. No residual substantive feature. |
+| `codex/verified-ux-stack-v2` | `724b26393648973dc73a24e1491a947fdc4b414f` | SEMANTICALLY_SUPERSEDED_BY_VERIFIED_DEFAULT_REVISION: #1451/#1453 — 314/316 branch net paths exact at #1453; only CreditAdminExperience.css and creditAdminMoneyExperience.browser-check.cjs differ. Earlier layout/test versions superseded by 5f1fc5f4b and dfab8fcc9, exact default #1451; reviewed changes add overflow constraints/stronger tests without removing business logic. |
+| `codex/verified-ux-stack-v3` | `d4935c35f78f2f115a378cc7723170ea0ccdceac` | SEMANTICALLY_SUPERSEDED_BY_VERIFIED_DEFAULT_REVISION: #1451/#1453 — 316/318 branch net paths exact at #1453; only CreditAdminExperience.css and creditAdminMoneyExperience.browser-check.cjs differ. Earlier layout/test versions superseded by 5f1fc5f4b and dfab8fcc9, exact default #1451; reviewed changes add overflow constraints/stronger tests without removing business logic. |
+| `codex/verified-ux-stack-v4` | `d145e2b62a27b3757323d27b65588e4b9144c586` | SEMANTICALLY_SUPERSEDED_BY_VERIFIED_DEFAULT_REVISION: #1451/#1453 — 205/207 branch net paths exact at #1453; only CreditAdminExperience.css and creditAdminMoneyExperience.browser-check.cjs differ. Earlier layout/test versions superseded by 5f1fc5f4b and dfab8fcc9, exact default #1451; reviewed changes add overflow constraints/stronger tests without removing business logic. |
+| `codex/verified-ux-stack-v5` | `86df78c4998c9bbb78d467344c1d8c0f188b3620` | SEMANTICALLY_SUPERSEDED_BY_VERIFIED_DEFAULT_REVISION: #1451/#1453 — 136/138 branch net paths exact at #1453; only CreditAdminExperience.css and creditAdminMoneyExperience.browser-check.cjs differ. Earlier layout/test versions superseded by 5f1fc5f4b and dfab8fcc9, exact default #1451; reviewed changes add overflow constraints/stronger tests without removing business logic. |
+| `codex/verified-ux-stack-v6` | `538be9ca1caf10d0e676f11dd5cce73750665553` | EXACT_CUMULATIVE_PATH_TREE_AT_HISTORIC_DEFAULT: #1453; phase #1451/#1452 — All 138 branch-net changed path entries simultaneously identical at historical default f4e60ada44a8d31317483d64aa84648b7c5cbeeb; no residual merge-resolution differences |
+
+After the second batch, **69 of 78 remote branches were confirmed absent; nine remained**. No protected or open-PR branch was removed.
+
+- `backup`
+- `codex/axios-dependabot-remediation`
+- `codex/footer-legal-redesign`
+- `codex/footer-services-redesign`
+- `codex/footer-support-redesign`
+- `codex/practice-account-sandbox`
+- `dependabot/npm_and_yarn/client/npm_and_yarn-f1a857756a`
+- `feat/i18n-15-language-parity`
+- `old-files-claude`
+
+Outstanding branch releases remain protected until actual merge. The superseded client-only Dependabot PR #1279 must be closed only once the client-and-server Axios remediation lands. The final branch count after those releases is still pending.
