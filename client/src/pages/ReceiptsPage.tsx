@@ -1,318 +1,104 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { AlertCircle, Loader, Receipt } from 'lucide-react';
+import React,{useCallback,useMemo,useState} from 'react';
+import {Link} from 'react-router-dom';
+import {useTranslation} from 'react-i18next';
+import {Receipt} from 'lucide-react';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
-import { receiptsApi } from '../api/receipts';
-import './ReceiptsPage.css';
-
-// Group 1 (Customer), item 23 — receipt vault (G1-A2, checkpoint 3).
-// One consolidated list of the customer's paid bookings and jobs: paid
-// tool rentals and captured/released job payments, newest first.
-// Unpaid and cancelled items never appear: a vault row is proof of
-// payment. Amounts come from the server, scoped to the requesting
-// customer; a stranger's vault is empty by construction.
-function fmtMoney(amount: number | null | undefined, currency: string | undefined): string {
-  if (amount == null || Number.isNaN(Number(amount))) return '—';
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: (currency || 'usd').toUpperCase(),
-      maximumFractionDigits: 2,
-    }).format(Number(amount));
-  } catch {
-    return `${Number(amount).toFixed(2)} ${(currency || 'usd').toUpperCase()}`;
-  }
-}
-
-function fmtDate(value: string | null | undefined, locale: string): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' });
-}
+import SectionLoadError from '../components/SectionLoadError';
+import {useAuth} from '../hooks/useAuth';
+import {receiptsApi} from '../api/receipts';
+import {accountScope,useCreditRead,currencyCode,formatMajorExact,formatMinorExact,formatDateExact,actualTotal} from '../lib/creditCustomerRead';
+import '../styles/CreditCustomerExperience.css';
+import '../styles/CreditRecordsExperience.css';
 
 interface ReceiptRow {
-  kind: 'tool_rental' | 'helper_job';
-  id: string;
-  bookingId?: string | null;
-  jobId?: string | null;
-  paymentId?: string | null;
-  title: string;
-  amount: number;
-  currency: string;
-  status: string;
-  paidAt: string | null;
-  startDate?: string;
-  endDate?: string;
-  invoiceNumber?: string | null;
+ kind:'tool_rental'|'helper_job';id:string;bookingId?:string|null;jobId?:string|null;paymentId?:string|null;
+ title:string;amount:number|null;currency:string|null;status:string;paidAt:string|null;invoiceNumber?:string|null;
 }
-
 interface RefundAttempt {
-  id: string;
-  amount_cents: number;
-  reason: string | null;
-  status: string;
-  stripe_refund_id: string | null;
-  last_error: string | null;
-  actor: string | null;
-  created_at: string;
-  updated_at: string;
-  settled_at: string | null;
+ id:string;amount_cents:number;reason:string|null;status:string;stripe_refund_id:string|null;last_error:string|null;
+ actor:string|null;created_at:string;settled_at:string|null;
 }
-
 interface RefundHistory {
-  payment: { id: string; amount: number; currency: string; status: string; refunded_amount: number };
-  attempts: RefundAttempt[];
+ payment:{id:string;amount:number;currency:string|null;status:string;refunded_amount:number|null};
+ attempts:RefundAttempt[];
 }
 
-export default function ReceiptsPage() {
-  const { t, i18n } = useTranslation();
-  const locale = i18n.language || 'en';
-  const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
-  const [total, setTotal] = useState(0);
-  const [limit] = useState(50);
-  const [offset, setOffset] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [failed, setFailed] = useState(false);
-  // Group 14 Slice 5j (746, D-789): archive filters. Year/month narrow the
-  // paid-on date; kind narrows the receipt type; q searches the title and
-  // invoice number server-side. A month without a year is not offered: the
-  // server rejects it, so the month select stays disabled until a year
-  // is picked.
-  const [year, setYear] = useState('');
-  const [month, setMonth] = useState('');
-  const [kind, setKind] = useState('');
-  const [searchInput, setSearchInput] = useState('');
-  const [q, setQ] = useState('');
-
-  const yearOptions = useMemo(() => {
-    const current = new Date().getFullYear();
-    const years: number[] = [];
-    for (let y = current; y >= 2020; y -= 1) years.push(y);
-    return years;
-  }, []);
-  const monthOptions = useMemo(
-    () => Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: new Date(2026, i, 1).toLocaleDateString(locale, { month: 'long' }) })),
-    [locale],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    setFailed(false);
-    receiptsApi.listReceipts({ year, month, kind, q, limit, offset })
-      .then((page) => {
-        if (!cancelled) {
-          setReceipts(page.receipts);
-          setTotal(page.total);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => { cancelled = true; };
-  }, [year, month, kind, q, limit, offset]);
-
-  const resetPage = () => setOffset(0);
-  const pageCount = total === 0 ? 0 : Math.ceil(total / limit);
-  const pageNumber = total === 0 ? 0 : Math.floor(offset / limit) + 1;
-  // Group 14 Slice 5j (748, D-791): refund status history per helper-job
-  // receipt. The history loads on demand and is cached per payment; the
-  // row is the receipt the bookkeeper is already reading.
-  const [expandedPaymentId, setExpandedPaymentId] = useState<string | null>(null);
-  const [refundHistories, setRefundHistories] = useState<Record<string, RefundHistory>>({});
-  const [refundFailed, setRefundFailed] = useState<Record<string, boolean>>({});
-  const [refundLoadingId, setRefundLoadingId] = useState<string | null>(null);
-
-  const toggleRefundHistory = (paymentId: string) => {
-    if (expandedPaymentId === paymentId) {
-      setExpandedPaymentId(null);
-      return;
-    }
-    setExpandedPaymentId(paymentId);
-    if (refundHistories[paymentId] || refundLoadingId === paymentId) return;
-    setRefundLoadingId(paymentId);
-    receiptsApi.getPaymentRefundHistory(paymentId)
-      .then((data) => setRefundHistories((prev) => ({ ...prev, [paymentId]: data })))
-      .catch(() => setRefundFailed((prev) => ({ ...prev, [paymentId]: true })))
-      .finally(() => setRefundLoadingId(null));
-  };
-
-  const refundStatusLabel = (value: string) => t(`receipts.refundStatus${value[0].toUpperCase()}${value.slice(1)}`);
-
-  return (
-    <PageShell>
-      <PageMeta
-        title={t('receipts.title')}
-        description={t('receipts.subtitle')}
-      />
-      <div className="receipts-container">
-        <div className="receipts-hero">
-          <p className="receipts-eyebrow">{t('receipts.title')}</p>
-          <h1 className="receipts-title">{t('receipts.title')}</h1>
-          <p className="receipts-subtitle">{t('receipts.subtitle')}</p>
-          <Link to="/my-bookings" className="booking-action-btn booking-action-invoice">
-            {t('receipts.backToBookings')}
-          </Link>
+export default function ReceiptsPage(){
+ const {user}=useAuth();
+ return <ReceiptWorkspace key={accountScope(user)} scope={accountScope(user)} signedIn={!!user}/>;
+}
+function ReceiptWorkspace({scope,signedIn}:{scope:string;signedIn:boolean}){
+ const {t,i18n}=useTranslation();const locale=i18n.resolvedLanguage||i18n.language||'en';
+ const limit=50;
+ const [offset,setOffset]=useState(0);
+ const [year,setYear]=useState(''),[month,setMonth]=useState(''),[kind,setKind]=useState(''),[searchInput,setSearchInput]=useState(''),[q,setQ]=useState('');
+ const [expandedPaymentId,setExpandedPaymentId]=useState<string|null>(null);
+ const query=useCallback(async()=>{
+   const page=await receiptsApi.listReceipts({ year, month, kind, q, limit, offset });
+   if(!Array.isArray(page.receipts))throw Error('Invalid receipt response');
+   if(kind&&page.receipts.some((r:ReceiptRow)=>r.kind!==kind))throw Error('Receipt kind mismatch');
+   return {rows:page.receipts as ReceiptRow[],total:actualTotal(page.total)};
+ },[year,month,kind,q,limit,offset]);
+ const filterKey=JSON.stringify([scope,year,month,kind,q,offset]);
+ const read=useCreditRead(filterKey,query,signedIn);
+ const receipts:ReceiptRow[]=read.status==='ready'?read.data?.rows||[]:[];
+ const total:number|null=read.status==='ready'?read.data?.total??null:null;
+ const yearOptions=useMemo(()=>Array.from({length:Math.max(1,new Date().getUTCFullYear()-2020+1)},(_,i)=>new Date().getUTCFullYear()-i),[]);
+ const monthOptions=useMemo(()=>Array.from({length:12},(_,i)=>({value:String(i+1),label:new Date(Date.UTC(2026,i,1)).toLocaleDateString(locale==='ht'?'fr-HT':locale,{month:'long',timeZone:'UTC'})})),[locale]);
+ const resetPage=()=>{setOffset(0);setExpandedPaymentId(null);};
+ const toggleRefundHistory=(paymentId:string)=>setExpandedPaymentId(current=>current===paymentId?null:paymentId);
+ const filtered=Boolean(year||month||kind||q);
+ return <PageShell>
+   <PageMeta title={t('receipts.title')} description={t('receipts.subtitle')}/>
+   <main className="credit-customer-experience credit-records-page" dir={i18n.dir()}>
+    <header className="credit-records-header"><div><h1 className="credit-experience-heading">{t('receipts.title')}</h1><p className="credit-experience-muted">{t('receipts.subtitle')}</p></div><Link to="/my-bookings" className="credit-experience-secondary">{t('receipts.backToBookings')}</Link></header>
+    <form className="receipts-filters credit-records-filter credit-experience-card" onSubmit={e=>{e.preventDefault();resetPage();setQ(searchInput.trim());}}>
+     <label className="credit-experience-label">{t('receipts.filterYear')}<select aria-label={t('receipts.filterYear')} value={year} onChange={e=>{setYear(e.target.value);setMonth('');resetPage();}}><option value="">{t('receipts.filterAllYears')}</option>{yearOptions.map(y=><option key={y} value={y}>{y}</option>)}</select></label>
+     <label className="credit-experience-label">{t('receipts.filterMonth')}<select aria-label={t('receipts.filterMonth')} value={month} disabled={!year} onChange={e=>{setMonth(e.target.value);resetPage();}}><option value="">{t('receipts.filterAllMonths')}</option>{monthOptions.map(m=><option key={m.value} value={m.value}>{m.label}</option>)}</select></label>
+     <label className="credit-experience-label">{t('receipts.filterKind')}<select aria-label={t('receipts.filterKind')} value={kind} onChange={e=>{setKind(e.target.value);resetPage();}}><option value="">{t('receipts.filterAllKinds')}</option><option value="tool_rental">{t('receipts.kindToolRental')}</option><option value="helper_job">{t('receipts.kindHelperJob')}</option></select></label>
+     <label className="credit-experience-label">{t('receipts.filterSearch')}<input type="search" aria-label={t('receipts.filterSearch')} maxLength={100} value={searchInput} onChange={e=>setSearchInput(e.target.value)} placeholder={t('receipts.filterSearchPlaceholder')}/></label>
+     <div className="credit-records-actions"><button type="submit" className="credit-experience-primary">{t('receipts.filterApply')}</button>{(filtered||searchInput)&&<button type="button" className="credit-experience-secondary" onClick={()=>{setYear('');setMonth('');setKind('');setQ('');setSearchInput('');resetPage();}}>{t('receipts.filterClear')}</button>}</div>
+    </form>
+    {read.status==='loading'&&<div className="credit-experience-loading" role="status">{t('common.loading')}</div>}
+    {['error','not_found'].includes(read.status)&&<SectionLoadError onRetry={read.refresh}/>}
+    {read.status==='ready'&&<>
+     <div className="credit-records-section-head"><h2 className="credit-experience-section-title">{t('receipts.title')}</h2>{total!==null&&<p className="credit-experience-muted">{t('receipts.count',{count:total})}</p>}</div>
+     {receipts.length===0?<div className="credit-records-empty"><Receipt size={30} aria-hidden="true"/><h3>{filtered?t('receipts.noMatchesTitle'):t('receipts.emptyTitle')}</h3><p>{filtered?t('receipts.noMatchesBody'):t('receipts.emptyBody')}</p></div>:
+      <ul className="credit-records-list">{receipts.map(r=><li key={r.id} className="credit-experience-card credit-records-row" data-testid={`receipt-${r.id}`}>
+        <div><p className="credit-experience-kicker">{r.kind==='tool_rental'?t('receipts.kindToolRental'):t('receipts.kindHelperJob')}</p><h3>{r.title}</h3><p className="credit-experience-muted">{t('receipts.paidOn')}: {formatDateExact(r.paidAt,locale)}</p>{r.invoiceNumber&&<p className="credit-experience-muted">{t('receipts.invoice')}: {r.invoiceNumber}</p>}</div>
+        <div><span className="credit-experience-amount">{formatMajorExact(r.amount,currencyCode(r.currency),locale)}</span>{!currencyCode(r.currency)&&<p className="credit-records-currency-note">{t('creditRecords.currencyUnavailable')}</p>}</div>
+        <div className="credit-records-actions">
+         {r.jobId&&<Link className="credit-experience-secondary" to={`/jobs/${encodeURIComponent(r.jobId)}`}>{t('receipts.viewJob')}</Link>}
+         {r.kind==='tool_rental'&&r.bookingId&&<Link className="credit-experience-secondary" to={`/my-bookings?bookingId=${encodeURIComponent(r.bookingId)}`}>{t('creditRecords.openBooking')}</Link>}
+         {r.kind==='helper_job'&&r.paymentId&&<button className="credit-experience-secondary" type="button" aria-expanded={expandedPaymentId===r.paymentId} onClick={()=>toggleRefundHistory(r.paymentId as string)}>{expandedPaymentId===r.paymentId?t('receipts.refundHistoryHide'):t('receipts.refundHistoryShow')}</button>}
         </div>
-
-        <form
-          className="receipts-filters"
-          onSubmit={(e) => { e.preventDefault(); resetPage(); setQ(searchInput.trim()); }}
-        >
-          <label className="receipts-filter">
-            {t('receipts.filterYear')}
-            <select value={year} onChange={(e) => { setYear(e.target.value); setMonth(''); resetPage(); }} aria-label={t('receipts.filterYear')}>
-              <option value="">{t('receipts.filterAllYears')}</option>
-              {yearOptions.map((y) => (
-                <option key={y} value={String(y)}>{y}</option>
-              ))}
-            </select>
-          </label>
-          <label className="receipts-filter">
-            {t('receipts.filterMonth')}
-            <select value={month} disabled={!year} onChange={(e) => { setMonth(e.target.value); resetPage(); }} aria-label={t('receipts.filterMonth')}>
-              <option value="">{t('receipts.filterAllMonths')}</option>
-              {monthOptions.map((m) => (
-                <option key={m.value} value={m.value}>{m.label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="receipts-filter">
-            {t('receipts.filterKind')}
-            <select value={kind} onChange={(e) => { setKind(e.target.value); resetPage(); }} aria-label={t('receipts.filterKind')}>
-              <option value="">{t('receipts.filterAllKinds')}</option>
-              <option value="tool_rental">{t('receipts.kindToolRental')}</option>
-              <option value="helper_job">{t('receipts.kindHelperJob')}</option>
-            </select>
-          </label>
-          <label className="receipts-filter">
-            {t('receipts.filterSearch')}
-            <input type="search" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder={t('receipts.filterSearchPlaceholder')} aria-label={t('receipts.filterSearch')} />
-          </label>
-          <button type="submit" className="booking-action-btn booking-action-invoice">
-            {t('receipts.filterApply')}
-          </button>
-          {(year || month || kind || q) && (
-            <button
-              type="button"
-              className="booking-action-btn"
-              onClick={() => { setYear(''); setMonth(''); setKind(''); setSearchInput(''); setQ(''); resetPage(); }}
-            >
-              {t('receipts.filterClear')}
-            </button>
-          )}
-        </form>
-        {total > 0 && (
-          <p className="receipts-count">{t('receipts.count', { count: total })}</p>
-        )}
-
-        {failed && (
-          <div className="receipts-error">
-            <AlertCircle className="w-5 h-5" />
-            <p>{t('receipts.loadFailed')}</p>
-          </div>
-        )}
-
-        {loading ? (
-          <div className="receipts-loading">
-            <Loader className="animate-spin w-8 h-8" />
-            <p>{t('common.loading')}</p>
-          </div>
-        ) : !failed && receipts.length === 0 && total === 0 ? (
-          <div className="receipts-empty">
-            <Receipt size={30} aria-hidden="true" />
-            <p className="receipts-empty-kicker">{(year || month || kind || q) ? t('receipts.noMatchesTitle') : t('receipts.emptyTitle')}</p>
-            <p className="receipts-empty-copy">{(year || month || kind || q) ? t('receipts.noMatchesBody') : t('receipts.emptyBody')}</p>
-          </div>
-        ) : (
-          <>
-          <ul className="receipts-list">
-            {receipts.map((r) => (
-              <li key={r.id} className="receipts-row" data-testid={`receipt-${r.id}`}>
-                <div className="receipts-row-main">
-                  <span className="receipts-kind">
-                    {r.kind === 'tool_rental' ? t('receipts.kindToolRental') : t('receipts.kindHelperJob')}
-                  </span>
-                  <h2 className="receipts-row-title">{r.title}</h2>
-                  <span className="receipts-row-meta">
-                    {t('receipts.paidOn')}: {fmtDate(r.paidAt, locale)}
-                    {r.invoiceNumber ? ` · ${t('receipts.invoice')}: ${r.invoiceNumber}` : ''}
-                  </span>
-                </div>
-                <div className="receipts-row-side">
-                  <span className="receipts-amount">{fmtMoney(r.amount, r.currency)}</span>
-                  {r.jobId && (
-                    <Link to={`/jobs/${r.jobId}`}>{t('receipts.viewJob')}</Link>
-                  )}
-                  {r.kind === 'helper_job' && r.paymentId && (
-                    <button
-                      type="button"
-                      className="receipts-refund-toggle"
-                      onClick={() => toggleRefundHistory(r.paymentId as string)}
-                      aria-expanded={expandedPaymentId === r.paymentId}
-                    >
-                      {expandedPaymentId === r.paymentId ? t('receipts.refundHistoryHide') : t('receipts.refundHistoryShow')}
-                    </button>
-                  )}
-                </div>
-                {r.kind === 'helper_job' && r.paymentId && expandedPaymentId === r.paymentId && (
-                  <div className="receipts-refund-history">
-                    <h3>{t('receipts.refundHistory')}</h3>
-                    {refundLoadingId === r.paymentId && <p>{t('common.loading')}</p>}
-                    {refundFailed[r.paymentId] && <p role="alert">{t('receipts.refundHistoryLoadFailed')}</p>}
-                    {refundHistories[r.paymentId] && refundHistories[r.paymentId].attempts.length === 0 && (
-                      <p>{t('receipts.refundHistoryEmpty')}</p>
-                    )}
-                    {refundHistories[r.paymentId] && refundHistories[r.paymentId].attempts.length > 0 && (
-                      <>
-                        <p className="receipts-refund-total">
-                          {t('receipts.refundHistoryRefunded', { amount: fmtMoney(refundHistories[r.paymentId].payment.refunded_amount, refundHistories[r.paymentId].payment.currency) })}
-                        </p>
-                        <ul>
-                          {refundHistories[r.paymentId].attempts.map((attempt) => (
-                            <li key={attempt.id} className="receipts-refund-attempt">
-                              <span className="receipts-refund-amount">{fmtMoney(attempt.amount_cents / 100, refundHistories[r.paymentId].payment.currency)}</span>
-                              {' · '}
-                              <span>{refundStatusLabel(attempt.status)}</span>
-                              {attempt.reason ? ` · ${attempt.reason}` : ''}
-                              {attempt.actor ? ` · ${t('receipts.refundHistoryBy', { name: attempt.actor })}` : ''}
-                              <span className="receipts-row-meta">
-                                {' · '}
-                                {fmtDate(attempt.created_at, locale)}
-                                {attempt.settled_at ? ` · ${t('receipts.refundHistorySettled', { date: fmtDate(attempt.settled_at, locale) })}` : ''}
-                                {attempt.stripe_refund_id ? ` · ${attempt.stripe_refund_id}` : ''}
-                                {attempt.last_error ? ` · ${t('receipts.refundHistoryError', { error: attempt.last_error })}` : ''}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      </>
-                    )}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-          {pageCount > 1 && (
-            <div className="receipts-pagination">
-              <button type="button" className="booking-action-btn" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - limit))}>
-                {t('receipts.prevPage')}
-              </button>
-              <span>{t('receipts.pageOf', { page: pageNumber, pages: pageCount })}</span>
-              <button type="button" className="booking-action-btn" disabled={offset + limit >= total} onClick={() => setOffset(offset + limit)}>
-                {t('receipts.nextPage')}
-              </button>
-            </div>
-          )}
-          </>
-        )}
-      </div>
-    </PageShell>
-  );
+        {r.kind==='helper_job'&&r.paymentId&&expandedPaymentId===r.paymentId&&<RefundDisclosure key={filterKey+':'+r.paymentId} paymentId={r.paymentId} scope={filterKey} locale={locale}/>}
+       </li>)}</ul>}
+     {(offset>0||(total!==null&&offset+limit<total))&&<div className="receipts-pagination credit-records-pager"><button type="button" className="credit-experience-secondary" disabled={offset===0} onClick={()=>{setExpandedPaymentId(null);setOffset(Math.max(0,offset-limit));}}>{t('receipts.prevPage')}</button>{total!==null&&<span>{t('receipts.pageOf',{page:Math.floor(offset/limit)+1,pages:Math.ceil(total/limit)})}</span>}<button type="button" className="credit-experience-secondary" disabled={total===null||offset+limit>=total} onClick={()=>{setExpandedPaymentId(null);setOffset(offset+limit);}}>{t('receipts.nextPage')}</button></div>}
+    </>}
+   </main>
+ </PageShell>;
+}
+function RefundDisclosure({paymentId,scope,locale}:{paymentId:string;scope:string;locale:string}){
+ const {t}=useTranslation();
+ const query=useCallback(async()=>{
+   const data:RefundHistory=await receiptsApi.getPaymentRefundHistory(paymentId);
+   if(String(data?.payment?.id)!==String(paymentId)||!Array.isArray(data.attempts))throw Error('Refund history scope mismatch');
+   return data;
+ },[paymentId]);
+ const read=useCreditRead(scope+':'+paymentId,query);
+ const data:RefundHistory|null=read.data||null;
+ const label=(status:string)=>status?t(`receipts.refundStatus${status[0].toUpperCase()}${status.slice(1)}`,{defaultValue:status.replace(/_/g,' ')}):'—';
+ return <section className="credit-records-refund" aria-label={t('receipts.refundHistory')}>
+  <h3>{t('receipts.refundHistory')}</h3>
+  {read.status==='loading'&&<p role="status">{t('common.loading')}</p>}
+  {['error','not_found'].includes(read.status)&&<div className="credit-experience-error" role="alert"><p>{t('receipts.refundHistoryLoadFailed')}</p><button type="button" className="credit-experience-secondary" onClick={read.refresh}>{t('common.retry')}</button></div>}
+  {read.status==='ready'&&data&&<>
+   <p>{t('receipts.refundHistoryRefunded',{amount:formatMajorExact(data.payment.refunded_amount,data.payment.currency,locale)})}</p>
+   {!currencyCode(data.payment.currency)&&<p className="credit-records-currency-note">{t('creditRecords.currencyUnavailable')}</p>}
+   {data.attempts.length===0?<p>{t('receipts.refundHistoryEmpty')}</p>:<ul className="credit-records-list">{data.attempts.map(a=><li key={a.id}><div className="credit-records-section-head"><strong className="credit-experience-amount">{formatMinorExact(a.amount_cents,data.payment.currency,locale)}</strong><span className="credit-records-status" data-status={a.status}>{label(a.status)}</span></div>
+    <p className="credit-experience-muted">{a.reason||''}{a.actor?` · ${t('receipts.refundHistoryBy',{name:a.actor})}`:''}</p><p>{formatDateExact(a.created_at,locale)}{a.settled_at?` · ${t('receipts.refundHistorySettled',{date:formatDateExact(a.settled_at,locale)})}`:''}</p>{a.stripe_refund_id&&<p className="credit-records-currency-note">{a.stripe_refund_id}</p>}{a.last_error&&<p className="credit-records-currency-note">{t('receipts.refundHistoryError',{error:a.last_error})}</p>}</li>)}</ul>}
+  </>}
+ </section>;
 }

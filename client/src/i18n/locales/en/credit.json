@@ -1,4 +1,7 @@
 {
+  "creditApplyManageBusinesses": "Manage businesses",
+  "creditApplyNoOwnedBusiness": "No owned businesses are available to select.",
+  "creditApplyLoading": "Loading your application information…",
   "adminOpsAudit": {
     "fulfillmentTitle": "Confirm card fulfillment",
     "fulfillmentConfirm": "Mark this card as {{status}}? Confirm that this physical step is complete. If this was marked too early, move it back from the card row before the card is activated.",
@@ -2977,7 +2980,7 @@
   "creditApplyType": "I am applying as a",
   "creditApplyBusinessId": "Business",
   "creditApplyBusinessChoose": "Select a business you own",
-  "creditApplyBusinessLoadFailed": "We could not load your businesses. Enter the business ID manually.",
+  "creditApplyBusinessLoadFailed": "We could not load your businesses. Try again.",
   "creditApplyStatusLoadFailed": "We could not load your application status. You can still submit a new application below.",
   "creditApplySurface_food_online": "Food — online ordering",
   "creditApplySurface_food_pos": "Food — in-store POS",
@@ -3675,6 +3678,9 @@
   "adminComplianceMatchCountries": "Countries",
   "adminComplianceMatchBirthDates": "Birth dates",
   "cashback": {
+    "noStationsFound": "No stations are listed right now.",
+    "stationSubtitle": "View Bonus Credit, find a station, or review a station transaction. Bonus Credit spends inside OxSteed only.",
+    "invalidExactAmount": "Enter a positive amount using the decimal precision of the selected currency.",
     "title": "Cashback and Stations",
     "subtitle": "Get 5% back on everything on OxSteed. Bonus Credit spends inside OxSteed only.",
     "bonusBalance": "Bonus Credit",

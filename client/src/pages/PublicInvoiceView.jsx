@@ -14,10 +14,13 @@ import {
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
-import InvoiceOxsteedCreditPay, { InvoiceCreditPaySignInPrompt } from '../components/invoices/InvoiceOxsteedCreditPay';
+import InvoiceOxsteedCreditPay from '../components/invoices/InvoiceOxsteedCreditPay';
 import InvoiceStripeCardPay from '../components/invoices/InvoiceStripeCardPay';
 import '../styles/PublicInvoiceView.css';
-import { formatDate, formatMoney } from '../lib/format';
+import { formatDate } from '../lib/format';
+import {normalizeCurrency,currencyExponent,toMinor} from '../shared/money.js';
+import '../styles/CreditCustomerExperience.css';
+import '../styles/CreditPaymentPages.css';
 
 function parseLineItems(raw) {
   if (Array.isArray(raw)) return raw;
@@ -30,8 +33,9 @@ function parseLineItems(raw) {
   }
 }
 
-function getStatusLabel(status = 'sent', t) {
-  const normalized = String(status || 'sent').toLowerCase();
+function getStatusLabel(status, t) {
+  const normalized = String(status || '').toLowerCase();
+  if(!normalized)return '—';
   return t(`publicInvoice.statusLabels.${normalized}`, {
     defaultValue: normalized.replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()),
   });
@@ -42,10 +46,34 @@ function getWebsiteHref(url) {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
+function storageMinor(value){
+  if((typeof value!=='number'&&typeof value!=='string')||!/^\d+(?:\.\d{1,2})?$/.test(String(value).trim()))return null;
+  return toMinor(String(value),'USD');
+}
+function invoiceMoney(value,currency,language,negative=false){
+  if(value===null||!Number.isFinite(value)||!currency)return '—';
+  // Invoices store major amounts to two decimal places, even for currencies
+  // whose normal display exponent differs. Never silently round a recorded
+  // fractional yen to zero; show the recorded precision when needed.
+  const exponent=currencyExponent(currency);
+  const precision=exponent===0&&!Number.isInteger(value)?2:exponent;
+  try{return new Intl.NumberFormat(language,{style:'currency',currency,minimumFractionDigits:precision,maximumFractionDigits:Math.max(precision,Math.min(6,String(value).split('.')[1]?.length||0))}).format(negative?-value:value);}
+  catch{return '—';}
+}
+function invoiceDate(value,language,fallback){
+  return formatDate(value,{locale:language,fallback,...(/^\d{4}-\d{2}-\d{2}$/.test(String(value||''))?{timeZone:'UTC'}:{})});
+}
+function numeric(value){
+  if(value===null||value===undefined||!['number','string'].includes(typeof value)||!/^\d+(?:\.\d+)?$/.test(String(value).trim()))return null;
+  const n=Number(value);return Number.isFinite(n)?n:null;
+}
 function PublicInvoiceView() {
-  const { token } = useParams();
-  const { t } = useTranslation();
-  const { user } = useAuth();
+  const {token}=useParams();
+  const {user,loading:authLoading}=useAuth();
+  return <PublicInvoiceContent key={JSON.stringify([token,user?.id||'guest'])} token={token} user={user} authLoading={authLoading}/>;
+}
+function PublicInvoiceContent({token,user,authLoading}){
+  const { t,i18n } = useTranslation();
 
   const [invoice, setInvoice] = useState(null);
   const [business, setBusiness] = useState(null);
@@ -58,16 +86,16 @@ function PublicInvoiceView() {
 
     async function loadInvoice() {
       try {
-        setLoading(true);
+        setLoading(true);setError(null);setInvoice(null);setBusiness(null);
         const response = await api.get(`/businesses/invoices/public/${token}`);
         if (!isMounted) return;
+        if(!response.data?.invoice?.id)throw new Error('Invalid invoice response');
         setInvoice(response.data.invoice);
         setBusiness(response.data.business);
         setError(null);
       } catch (err) {
         if (!isMounted) return;
-        setError(t('publicInvoice.notFound'));
-        console.error('Error loading invoice:', err);
+        setError(err?.response?.status===404?'notFound':'unavailable');
       } finally {
         if (isMounted) setLoading(false);
       }
@@ -77,25 +105,30 @@ function PublicInvoiceView() {
     return () => {
       isMounted = false;
     };
-  }, [token, t, reloadKey]);
+  }, [token, reloadKey]);
 
   const lineItems = useMemo(() => parseLineItems(invoice?.line_items), [invoice]);
-  const subtotal = Number(invoice?.subtotal || 0);
-  const taxAmount = Number(invoice?.tax_amount || 0);
-  const total = Number(invoice?.total || 0);
-  const amountPaid = Number(invoice?.amount_paid || 0);
-  const balanceDue = Math.max(total - amountPaid, 0);
-  const balanceDueCents = Math.round(balanceDue * 100);
-  const status = invoice?.status || 'sent';
-  const isPaid = status === 'paid';
-  const canTryCreditPay = user && !isPaid && ['sent', 'partial', 'overdue'].includes(status);
+  const currency=normalizeCurrency(invoice?.currency_code);
+  const money=(value,negative=false)=>invoiceMoney(value,currency,i18n.language,negative);
+  const storedMoney=value=>value===null?null:value/100;
+  const subtotal=storageMinor(invoice?.subtotal);
+  const taxAmount=storageMinor(invoice?.tax_amount);
+  const total=storageMinor(invoice?.total);
+  const amountPaid=storageMinor(invoice?.amount_paid);
+  const balanceDueCents=total===null||amountPaid===null?null:Math.max(total-amountPaid,0);
+  const balanceDue=storedMoney(balanceDueCents);
+  const status=String(invoice?.status||'').toLowerCase();
+  const isPaid=status==='paid';
+  const payable=['sent','partial','overdue'].includes(status);
+  const canTryOnline=currency==='USD'&&payable&&balanceDueCents>0;
+  const canTryCreditPay=user&&canTryOnline;
   const websiteHref = getWebsiteHref(business?.website);
 
   if (loading) {
     return (
-      <div className="piv-page">
+      <div className="piv-page credit-customer-experience">
         <PageMeta title={t('publicInvoice.loadingTitle')} noIndex />
-        <div className="piv-state-card">
+        <div className="piv-state-card" role="status">
           <div className="piv-loader" aria-hidden="true" />
           <p>{t('common.loading')}</p>
         </div>
@@ -105,15 +138,16 @@ function PublicInvoiceView() {
 
   if (error || !invoice) {
     return (
-      <div className="piv-page">
+      <div className="piv-page credit-customer-experience">
         <PageMeta title={t('publicInvoice.unavailableTitle')} noIndex />
         <div className="piv-state-card piv-state-card-error">
           <AlertCircle size={34} aria-hidden="true" />
-          <h1>{t('common.notFound')}</h1>
+          <h1>{t(error==='notFound'?'common.notFound':'publicInvoice.unavailableTitle')}</h1>
           <p>
-            {error || t('publicInvoice.notFound')} {t('publicInvoice.errorBody')}
+            {error==='notFound'?<>{t('publicInvoice.notFound')} {t('publicInvoice.errorBody')}</>:t('publicInvoice.loadUnavailable')}
           </p>
           <div className="piv-state-actions">
+            {error!=='notFound'&&<button type="button" className="piv-button piv-button-primary" onClick={()=>setReloadKey(k=>k+1)} data-track="ui.cdc6e7bd9b.3">{t('common.retry')}</button>}
             <Link to="/" className="piv-button piv-button-primary">
               <ArrowLeft size={16} aria-hidden="true" />
               {t('common.backHome')}
@@ -128,7 +162,7 @@ function PublicInvoiceView() {
   }
 
   return (
-    <div className="piv-page">
+    <div className="piv-page credit-customer-experience">
       <PageMeta
         title={`${invoice.invoice_number || t('publicInvoice.invoice')} ${t('publicInvoice.from')} ${business?.business_name || 'OxSteed'}`}
         description={t('publicInvoice.metaDescription')}
@@ -170,7 +204,7 @@ function PublicInvoiceView() {
           <div className="piv-amount-card">
             <span className={`piv-status piv-status-${status}`}>{getStatusLabel(status, t)}</span>
             <p>{t('publicInvoice.balanceDue')}</p>
-            <strong>{formatMoney(balanceDue)}</strong>
+            <strong>{money(balanceDue)}</strong>
             <small>{t('publicInvoice.invoiceNumber')} {invoice.invoice_number || t('publicInvoice.numberPending')}</small>
           </div>
         </section>
@@ -184,11 +218,11 @@ function PublicInvoiceView() {
               </div>
               <div>
                 <span>{t('publicInvoice.issued')}</span>
-                <strong>{formatDate(invoice.issue_date, { fallback: t('publicInvoice.notSet') })}</strong>
+                <strong>{invoiceDate(invoice.issue_date,i18n.language,t('publicInvoice.notSet'))}</strong>
               </div>
               <div>
                 <span>{t('publicInvoice.due')}</span>
-                <strong>{formatDate(invoice.due_date, { fallback: t('publicInvoice.notSet') })}</strong>
+                <strong>{invoiceDate(invoice.due_date,i18n.language,t('publicInvoice.notSet'))}</strong>
               </div>
               <div>
                 <span>{t('publicInvoice.status')}</span>
@@ -204,32 +238,34 @@ function PublicInvoiceView() {
             </div>
 
             <div className="piv-table-wrap">
-              <table className="piv-line-items">
-                <thead>
-                  <tr>
-                    <th>{t('publicInvoice.description')}</th>
-                    <th>{t('publicInvoice.quantity')}</th>
-                    <th>{t('publicInvoice.unitPrice')}</th>
-                    <th>{t('publicInvoice.amount')}</th>
+              <table className="piv-line-items" role="table">
+                <thead role="rowgroup">
+                  <tr role="row">
+                    <th scope="col" role="columnheader">{t('publicInvoice.description')}</th>
+                    <th scope="col" role="columnheader">{t('publicInvoice.quantity')}</th>
+                    <th scope="col" role="columnheader">{t('publicInvoice.unitPrice')}</th>
+                    <th scope="col" role="columnheader">{t('publicInvoice.amount')}</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {lineItems.length ? (
                     lineItems.map((item, idx) => {
-                      const quantity = Number(item.quantity || 1);
-                      const unitPrice = Number(item.unit_price || 0);
+                      const quantity=numeric(item.quantity);
+                      const unitPrice=numeric(item.unit_price);
+                      const lineType=String(item.type??item.kind??'item').toLowerCase();
+                      const lineAmount=quantity===null||unitPrice===null?null:Math.round(quantity*unitPrice*100)/100;
                       return (
-                        <tr key={`${item.description || 'line'}-${idx}`}>
-                          <td>{item.description || t('publicInvoice.service')}</td>
-                          <td>{quantity}</td>
-                          <td>{formatMoney(unitPrice)}</td>
-                          <td>{formatMoney(quantity * unitPrice)}</td>
+                        <tr role="row" key={`${item.description || 'line'}-${idx}`}>
+                          <td role="cell" data-label={t('publicInvoice.description')}>{item.description || t('publicInvoice.service')}{lineType==='discount'||lineType==='fee'?<small className="piv-line-type">{t(lineType==='discount'?'businessHub.lineItemTypeDiscount':'businessHub.lineItemTypeFee')}</small>:null}</td>
+                          <td role="cell" data-label={t('publicInvoice.quantity')}>{quantity===null?'—':new Intl.NumberFormat(i18n.language,{maximumFractionDigits:6}).format(quantity)}</td>
+                          <td role="cell" data-label={t('publicInvoice.unitPrice')}>{money(unitPrice)}</td>
+                          <td role="cell" data-label={t('publicInvoice.amount')}>{money(lineAmount,lineType==='discount')}</td>
                         </tr>
                       );
                     })
                   ) : (
-                    <tr>
-                      <td colSpan="4" className="piv-empty-line">
+                    <tr role="row">
+                      <td role="cell" colSpan="4" className="piv-empty-line">
                         {t('publicInvoice.lineItemsUnavailable')}
                       </td>
                     </tr>
@@ -241,23 +277,23 @@ function PublicInvoiceView() {
             <div className="piv-totals">
               <div>
                 <span>{t('publicInvoice.subtotal')}</span>
-                <strong>{formatMoney(subtotal)}</strong>
+                <strong>{money(storedMoney(subtotal))}</strong>
               </div>
-              {taxAmount > 0 && (
+              {(taxAmount===null||taxAmount>0) && (
                 <div>
-                  <span>{t('publicInvoice.tax', { rate: invoice.invoice_tax_rate || 0 })}</span>
-                  <strong>{formatMoney(taxAmount)}</strong>
+                  <span>{t('publicInvoice.tax', { rate: invoice.invoice_tax_rate ?? '—' })}</span>
+                  <strong>{money(storedMoney(taxAmount))}</strong>
                 </div>
               )}
-              {amountPaid > 0 && (
+              {(amountPaid===null||amountPaid>0) && (
                 <div>
                   <span>{t('publicInvoice.amountPaid')}</span>
-                  <strong>{formatMoney(amountPaid)}</strong>
+                  <strong>{money(storedMoney(amountPaid))}</strong>
                 </div>
               )}
               <div className="piv-total-due">
                 <span>{t('publicInvoice.totalDue')}</span>
-                <strong>{formatMoney(balanceDue)}</strong>
+                <strong>{money(balanceDue)}</strong>
               </div>
             </div>
 
@@ -277,7 +313,7 @@ function PublicInvoiceView() {
                   <h2>{t('publicInvoice.paymentReceivedTitle')}</h2>
                   <p>{t('publicInvoice.paymentReceivedBody')}</p>
                 </>
-              ) : (
+              ) : !payable ? (<><AlertCircle size={34} aria-hidden="true"/><h2>{t('publicInvoice.status')}</h2><p>{getStatusLabel(status,t)}</p></>) : (
                 <>
                   <Mail size={34} aria-hidden="true" />
                   <h2>{t('publicInvoice.payOfflineTitle')}</h2>
@@ -285,22 +321,24 @@ function PublicInvoiceView() {
                     business: business?.business_name || t('publicInvoice.fallbackBusiness'),
                     defaultValue: 'Use the payment method you agreed with {{business}} (bank transfer, cash, or other).',
                   })}</p>
-                  {user && invoice?.id ? (
+                  {user && !authLoading && canTryOnline && invoice?.id ? (
                     <InvoiceStripeCardPay
+                      key={String(invoice.id)+':'+balanceDueCents}
                       invoiceId={String(invoice.id)}
                       balanceCents={balanceDueCents}
                       onPaid={() => setReloadKey((key) => key + 1)}
                       className="piv-stripe-card-pay"
                     />
                   ) : null}
-                  {canTryCreditPay && invoice?.id ? (
+                  {canTryCreditPay && !authLoading && invoice?.id ? (
                     <InvoiceOxsteedCreditPay
+                      key={String(invoice.id)+':'+balanceDueCents}
                       invoiceId={String(invoice.id)}
                       balanceCents={balanceDueCents}
                       onPaid={() => setReloadKey((key) => key + 1)}
                     />
-                  ) : !user && !isPaid ? (
-                    <InvoiceCreditPaySignInPrompt className="piv-credit-signin" />
+                  ) : !authLoading && !user && canTryOnline ? (
+                    <p className="piv-credit-signin"><Link to="/login" className="piv-button piv-button-secondary">{t('publicInvoice.loginToPayCredit')}</Link></p>
                   ) : null}
                 </>
               )}
@@ -310,7 +348,7 @@ function PublicInvoiceView() {
               <h2>{t('publicInvoice.whatNext')}</h2>
               <div className="piv-trust-item">
                 <Lock size={18} aria-hidden="true" />
-                <p>{t('publicInvoice.trustOffline')}</p>
+                <p>{t('publicInvoice.secureInvoice')}</p>
               </div>
               <div className="piv-trust-item">
                 <Clock3 size={18} aria-hidden="true" />

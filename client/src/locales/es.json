@@ -5457,6 +5457,9 @@
       "disputeDesc": "Si hay una disputa sobre la finalización del trabajo, los fondos permanecen en depósito en garantía mientras se investiga. Consulta nuestra página de Resolución de Disputas para obtener detalles."
     },
     "timeline": {
+      "fiveSevenBusinessDays": "5–7 días hábiles",
+      "threeBusinessDays": "3 días hábiles",
+      "dayZero": "Día 0",
       "authorized": "Pago Autorizado",
       "authorizedDesc": "El pago del cliente está autorizado y colocado en depósito en garantía con Stripe.",
       "completed": "Trabajo Completado",
@@ -5492,6 +5495,7 @@
       "a8": "Si OxSteed cesa las operaciones, los fondos en depósito en garantía permanecen como propiedad de sus propietarios legítimos (clientes y ayudantes). Stripe trabajaría con los receptores de OxSteed para distribuir fondos según los contratos."
     },
     "acceptance": {
+      "readOnlyNotice": "Esta página es solo informativa. No registra una firma ni una aceptación.",
       "title": "Comprensión y Reconocimiento",
       "intro": "Al usar el sistema de pagos de OxSteed, reconoces que entiendes cómo funciona el depósito en garantía, quién retiene los fondos, y los cronogramas para la liberación.",
       "checkbox": "Entiendo y acepto la política de depósito en garantía de OxSteed, incluyendo propiedad de fondos, limitaciones de responsabilidad, cronogramas de liberación, y procedimientos de disputa.",
@@ -17142,6 +17146,10 @@
     "buttonLabel": "Calculadora IA"
   },
   "qrGenerator": {
+    "templateOptions": "Plantillas de etiquetas",
+    "pageRange": "Mostrando {{from}}–{{to}} de {{total}} códigos guardados",
+    "loadedCodes": "Códigos cargados",
+    "noSavedCodes": "Todavía no hay códigos guardados en esta vista. Crea y guarda un código para reutilizarlo.",
     "pageTitle": "Generador de Código QR | OxSteed",
     "pageDescription": "Genera códigos QR personalizados para tu negocio con incrustación de logotipo y opciones de estilo avanzadas.",
     "title": "Generador de Código QR",
@@ -18527,6 +18535,7 @@
     "consultingChargeFallback": "Tu consultor trabaja en {{requested}}, pero este paquete se cobra en {{currency}}."
   },
   "invoices": {
+    "stripeConfirmRetry": "Stripe confirmó tu pago con tarjeta. No se completó la confirmación de la factura. Vuelve a confirmar; no pagues otra vez.",
     "title": "Mis Facturas",
     "recordCount": "{{count}} registro",
     "recordCount_other": "{{count}} registros",
@@ -40967,6 +40976,7 @@
     "searchFailed": "No se pudo completar la búsqueda. Inténtalo de nuevo."
   },
   "publicInvoice": {
+    "loadUnavailable": "No pudimos cargar esta factura ahora. Inténtalo de nuevo.",
     "loadingTitle": "Factura",
     "unavailableTitle": "Factura no disponible",
     "notFound": "Factura no encontrada",
@@ -41015,6 +41025,7 @@
     "clarityBody": "Contacta a {{business}} si tienes preguntas sobre esta factura.",
     "poweredBy": "Con tecnología de OxSteed",
     "statusLabels": {
+      "partial": "Pagada parcialmente",
       "draft": "Borrador",
       "sent": "Enviada",
       "paid": "Pagada",
@@ -42087,6 +42098,15 @@
     }
   },
   "qrPay": {
+    "accessApplications": "Abrir Solicitudes",
+    "accessUnknown": "Aún no pudimos confirmar el acceso para recibir pagos. Inténtalo de nuevo antes de crear un código.",
+    "accessChecking": "Comprobando acceso para recibir pagos",
+    "accessRequired": "Crear o reactivar códigos de pago requiere acceso aprobado como ayudante o empresa. Aún puedes desactivar los códigos existentes.",
+    "accessTitle": "Se requiere acceso profesional",
+    "amountCurrency": "Importe ({{currency}})",
+    "creditPaidConfirmed": "Se recibió tu pago con OxSteed Credit.",
+    "receiptUnavailable": "No se pudo verificar este recibo. Comprueba el enlace o inténtalo de nuevo.",
+    "amountRange": "Introduce un importe entre {{min}} y {{max}}.",
     "tryAgain": "Intentar de nuevo",
     "expiredBody": "Este pago no se completó, así que no se te cobró.",
     "expiredTitle": "El pago expiró",
@@ -50644,6 +50664,17 @@
     "finalCtaSubtitle": "Solicita tu primera entrega en menos de un minuto, o únete como conductor y empieza a ganar."
   },
   "qrLanding": {
+    "receivingFinalDesc": "Comprueba tu acceso aprobado y la configuración de pagos. Después crea un código para compartir.",
+    "receivingFinalTitle": "¿Listo para configurar un código de pago?",
+    "receivingFees": "Se aplican las comisiones correspondientes de la plataforma y del procesamiento al pagar con tarjeta. Consulta los precios y detalles antes de cobrar.",
+    "receivingAudienceDesc": "Crea enlaces de pago para tus productos o servicios cuando el acceso y la configuración estén listos.",
+    "receivingAudienceTitle": "Propietarios de empresas elegibles",
+    "receivingFaq": "Los pagos con tarjeta se procesan mediante tu cuenta de pagos conectada. Completa la configuración y consulta el estado de cobros antes de recibir pagos.",
+    "receivingStep3": "Los clientes escanean y pagan en su navegador. El procesamiento y el plazo de cobro dependen del proveedor de pagos.",
+    "receivingStep1": "Con acceso aprobado como ayudante o empresa y cobros habilitados, fija un importe o permite que lo introduzca el cliente.",
+    "receivingCta": "Configurar QR de pago",
+    "studioCta": "Abrir QR Studio",
+    "receivingSubtitle": "Crea un enlace de pago cuando tu acceso profesional y la configuración de cobros estén listos. O crea un código QR para un enlace o etiqueta en QR Studio.",
     "metaTitle": "Generador QR | Cobra con un código QR",
     "metaDescription": "Crea un código QR de pago en segundos. El cliente escanea, paga con tarjeta y el dinero llega a tu cuenta.",
     "heroEyebrow": "Pagos QR de OxSteed",
@@ -59508,5 +59539,42 @@
     "readOnly": "Tu rol actual no permite estas acciones. Los registros pueden limitarse a tu ámbito autorizado.",
     "showing": "Mostrando {{shown}} de {{total}}",
     "loaded": "{{count}} registros cargados"
+  },
+  "creditRecords": {
+    "payoutMethodStatus": {
+      "no_available_balance": "Sin saldo disponible",
+      "in_transit": "En tránsito",
+      "cancelled": "Cancelado",
+      "canceled": "Cancelado",
+      "failed": "Fallido",
+      "paid": "Pagado",
+      "created": "Creado",
+      "requested": "Solicitado",
+      "inactive": "Inactivo",
+      "active": "Activo",
+      "verified": "Verificado",
+      "pending": "Pendiente"
+    },
+    "instantAmountNote": "El importe final se determina según el saldo instantáneo disponible cuando se procesa el pago.",
+    "payoutResult": "Resultado del pago",
+    "payoutAccessPending": "Los cambios de destino de pago requieren acceso activo de ayudante y haber completado la incorporación.",
+    "instantPayoutTitle": "Pago instantáneo",
+    "statusUnavailable": "Estado no disponible",
+    "recentPayoutRequests": "Solicitudes de pago recientes",
+    "minimumPayout": "Mínimo {{amount}}",
+    "noCurrencyBalances": "No hay saldos disponibles con moneda registrada.",
+    "payoutPrimaryCurrency": "Saldo principal · {{currency}}",
+    "reportedFormFlag": "Indicador 1099 del informe",
+    "reportNotice": "Aviso del informe",
+    "expenseBreakdown": "Desglose de gastos informados",
+    "taxCurrencyUnknown": "El informe no incluye moneda registrada ni base de conversión. Los valores son las cifras informadas, no importes normalizados por moneda.",
+    "openBooking": "Abrir reserva",
+    "invoiceNotFound": "Esta factura no está disponible para tu cuenta.",
+    "showingRecords": "Mostrando {{shown}} de {{total}}",
+    "overdueOnPage": "{{count}} facturas vencidas en esta página",
+    "currencyUnavailable": "Moneda no registrada",
+    "unknownInvoiceCurrency": "{{count}} facturas no tienen moneda registrada y se excluyen de estos totales.",
+    "pageAmountsNote": "Los importes se agrupan por moneda registrada solo para las facturas cargadas.",
+    "loadedInvoiceTotals": "Totales de esta página"
   }
 }
