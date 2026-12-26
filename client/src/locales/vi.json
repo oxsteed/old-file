@@ -58639,5 +58639,43 @@
     "readOnly": "Vai trò hiện tại của bạn không thể thực hiện các hành động này. Bản ghi có thể bị giới hạn trong phạm vi được ủy quyền của bạn.",
     "showing": "Hiển thị {{shown}} trong số {{total}}",
     "loaded": "Đã tải {{count}} bản ghi"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Khi danh sách này trống, quản trị viên có thể đăng nhập từ bất cứ đâu. Thêm một mục để giới hạn đăng nhập vào mạng hoặc thiết bị đó.",
+    "loading": "Đang tải…",
+    "loadFailed": "Không thể tải danh sách cho phép.",
+    "addFailed": "Không thể thêm mục đó.",
+    "removeFailed": "Không thể xóa mục đó.",
+    "empty": "Không có giới hạn. Quản trị viên này có thể đăng nhập từ bất kỳ mạng hoặc thiết bị nào.",
+    "thisDevice": "Thiết bị này",
+    "typeLabel": "Loại",
+    "typeIp": "Địa chỉ IP",
+    "typeCidr": "Dải IP (CIDR)",
+    "typeDevice": "Thiết bị này",
+    "valueLabel": "Địa chỉ hoặc dải",
+    "labelLabel": "Nhãn",
+    "labelPlaceholder": "Văn phòng, nhà…",
+    "addButton": "Thêm",
+    "confirmRemove": "Xóa mục trong danh sách cho phép này?",
+    "removeAriaLabel": "Xóa mục trong danh sách cho phép"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Hàng đợi xem xét xóa dữ liệu",
+    "subtitle": "Các công việc xóa quyền riêng tư cần người vận hành xem xét trước khi hoàn tất.",
+    "loading": "Đang tải hàng đợi xem xét…",
+    "requeue": "Xếp hàng lại",
+    "requeuing": "Đang xếp hàng lại…",
+    "requeueDone": "Đã xếp hàng lại việc xóa.",
+    "requeueFailed": "Xếp hàng lại thất bại.",
+    "note": "Các công việc đã xếp hàng lại sẽ rời khỏi danh sách này khi chúng trở lại trạng thái đang chờ.",
+    "table.requestId": "ID YÊU CẦU",
+    "table.attempts": "SỐ LẦN THỬ",
+    "table.lastError": "LỖI GẦN NHẤT",
+    "table.queuedAt": "THỜI ĐIỂM XẾP HÀNG",
+    "table.actions": "HÀNH ĐỘNG",
+    "table.empty": "Không có công việc xóa nào cần xem xét.",
+    "pagination": "Hiển thị {{from}} đến {{to}} trong số {{total}} công việc",
+    "pagination.next": "Tiếp theo",
+    "pagination.previous": "Trước"
   }
 }

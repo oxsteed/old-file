@@ -58638,5 +58638,43 @@
     "readOnly": "Jukumu lako la sasa haliwezi kufanya vitendo hivi. Rekodi zinaweza kuwa na kikomo kwa upeo wako ulioidhinishwa.",
     "showing": "Inaonyesha {{shown}} kati ya {{total}}",
     "loaded": "Rekodi {{count}} zimepakiwa"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Wakati orodha hii ni tupu, msimamizi anaweza kuingia kutoka mahali popote. Ongeza kipengee ili kuzuia uingiaji kwa mtandao au kifaa hicho pekee.",
+    "loading": "Inapakia…",
+    "loadFailed": "Haikuweza kupakia orodha ya kuruhusu.",
+    "addFailed": "Haikuweza kuongeza kipengee hicho.",
+    "removeFailed": "Haikuweza kuondoa kipengee hicho.",
+    "empty": "Hakuna vizuizi. Msimamizi huyu anaweza kuingia kutoka mtandao au kifaa chochote.",
+    "thisDevice": "Kifaa hiki",
+    "typeLabel": "Aina",
+    "typeIp": "Anwani ya IP",
+    "typeCidr": "Masafa ya IP (CIDR)",
+    "typeDevice": "Kifaa hiki",
+    "valueLabel": "Anwani au masafa",
+    "labelLabel": "Lebo",
+    "labelPlaceholder": "Ofisini, nyumbani…",
+    "addButton": "Ongeza",
+    "confirmRemove": "Ondoa kipengee hiki cha orodha ya kuruhusu?",
+    "removeAriaLabel": "Ondoa kipengee cha orodha ya kuruhusu"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Foleni ya Ukaguzi wa Ufutaji",
+    "subtitle": "Kazi za ufutaji wa faragha zinazohitaji ukaguzi wa opereta kabla ya kukamilika.",
+    "loading": "Inapakia foleni ya ukaguzi…",
+    "requeue": "Rudisha kwenye foleni",
+    "requeuing": "Inarudisha kwenye foleni…",
+    "requeueDone": "Ufutaji umerudishwa kwenye foleni.",
+    "requeueFailed": "Imeshindwa kurudisha kwenye foleni.",
+    "note": "Kazi zilizorudishwa kwenye foleni huondoka kwenye orodha hii mara zinapokuwa zikisubiri tena.",
+    "table.requestId": "KITAMBULISHO CHA OMBI",
+    "table.attempts": "MAJARIBIO",
+    "table.lastError": "HITILAFU YA MWISHO",
+    "table.queuedAt": "ILIWEKWA FOLENI",
+    "table.actions": "VITENDO",
+    "table.empty": "Hakuna kazi za ufutaji zinazohitaji ukaguzi.",
+    "pagination": "Inaonyesha kazi {{from}} hadi {{to}} kati ya kazi {{total}}",
+    "pagination.next": "Inayofuata",
+    "pagination.previous": "Iliyotangulia"
   }
 }

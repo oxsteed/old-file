@@ -58664,5 +58664,43 @@
     "readOnly": "Mevcut rolünüz bu işlemleri gerçekleştiremez. Kayıtlar, yetkili kapsamınızla sınırlı olabilir.",
     "showing": "{{shown}} / {{total}} gösteriliyor",
     "loaded": "{{count}} kayıt yüklendi"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Bu liste boş olduğunda yönetici her yerden oturum açabilir. Bir giriş ekleyerek oturum açmayı o ağ veya cihazla sınırlayın.",
+    "loading": "Yükleniyor…",
+    "loadFailed": "İzin listesi yüklenemedi.",
+    "addFailed": "Bu giriş eklenemedi.",
+    "removeFailed": "Bu giriş kaldırılamadı.",
+    "empty": "Kısıtlama yok. Bu yönetici herhangi bir ağdan veya cihazdan oturum açabilir.",
+    "thisDevice": "Bu cihaz",
+    "typeLabel": "Tür",
+    "typeIp": "IP adresi",
+    "typeCidr": "IP aralığı (CIDR)",
+    "typeDevice": "Bu cihaz",
+    "valueLabel": "Adres veya aralık",
+    "labelLabel": "Etiket",
+    "labelPlaceholder": "Ofis, ev…",
+    "addButton": "Ekle",
+    "confirmRemove": "Bu izin listesi girişi kaldırılsın mı?",
+    "removeAriaLabel": "İzin listesi girişini kaldır"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Silme İnceleme Kuyruğu",
+    "subtitle": "Tamamlanmadan önce operatör incelemesi gerektiren gizlilik silme işleri.",
+    "loading": "İnceleme kuyruğu yükleniyor…",
+    "requeue": "Yeniden Kuyruğa Al",
+    "requeuing": "Yeniden kuyruğa alınıyor…",
+    "requeueDone": "Silme işlemi yeniden kuyruğa alındı.",
+    "requeueFailed": "Yeniden kuyruğa alma başarısız oldu.",
+    "note": "Yeniden kuyruğa alınan işler yeniden beklemede olduklarında bu listeden ayrılır.",
+    "table.requestId": "TALEP KİMLİĞİ",
+    "table.attempts": "DENEMELER",
+    "table.lastError": "SON HATA",
+    "table.queuedAt": "KUYRUĞA ALINMA ZAMANI",
+    "table.actions": "EYLEMLER",
+    "table.empty": "İnceleme gerektiren silme işi yok.",
+    "pagination": "{{total}} işten {{from}} - {{to}} arası gösteriliyor",
+    "pagination.next": "Sonraki",
+    "pagination.previous": "Önceki"
   }
 }

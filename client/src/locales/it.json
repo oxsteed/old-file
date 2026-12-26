@@ -58639,5 +58639,43 @@
     "readOnly": "Il tuo ruolo attuale non può eseguire queste azioni. I record possono essere limitati all’ambito autorizzato.",
     "showing": "Visualizzazione di {{shown}} su {{total}}",
     "loaded": "{{count}} record caricati"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Quando questo elenco è vuoto, l'amministratore può accedere da qualsiasi luogo. Aggiungi una voce per limitare gli accessi a quella rete o a quel dispositivo.",
+    "loading": "Caricamento…",
+    "loadFailed": "Impossibile caricare l'elenco consentito.",
+    "addFailed": "Impossibile aggiungere quella voce.",
+    "removeFailed": "Impossibile rimuovere quella voce.",
+    "empty": "Nessuna restrizione. Questo amministratore può accedere da qualsiasi rete o dispositivo.",
+    "thisDevice": "Questo dispositivo",
+    "typeLabel": "Tipo",
+    "typeIp": "Indirizzo IP",
+    "typeCidr": "Intervallo IP (CIDR)",
+    "typeDevice": "Questo dispositivo",
+    "valueLabel": "Indirizzo o intervallo",
+    "labelLabel": "Etichetta",
+    "labelPlaceholder": "Ufficio, casa…",
+    "addButton": "Aggiungi",
+    "confirmRemove": "Rimuovere questa voce dall'elenco consentito?",
+    "removeAriaLabel": "Rimuovi voce dall'elenco consentito"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Coda di revisione delle cancellazioni",
+    "subtitle": "Operazioni di cancellazione per la privacy che richiedono la revisione di un operatore prima di poter essere completate.",
+    "loading": "Caricamento della coda di revisione…",
+    "requeue": "Rimetti in coda",
+    "requeuing": "Reinserimento in coda…",
+    "requeueDone": "Cancellazione rimessa in coda.",
+    "requeueFailed": "Reinserimento in coda non riuscito.",
+    "note": "Le operazioni rimesse in coda lasciano questo elenco non appena tornano in sospeso.",
+    "table.requestId": "ID RICHIESTA",
+    "table.attempts": "TENTATIVI",
+    "table.lastError": "ULTIMO ERRORE",
+    "table.queuedAt": "IN CODA DAL",
+    "table.actions": "AZIONI",
+    "table.empty": "Nessuna operazione di cancellazione richiede revisione.",
+    "pagination": "Visualizzazione da {{from}} a {{to}} di {{total}} operazioni",
+    "pagination.next": "Avanti",
+    "pagination.previous": "Precedente"
   }
 }

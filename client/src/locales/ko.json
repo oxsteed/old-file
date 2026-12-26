@@ -58639,5 +58639,43 @@
     "readOnly": "현재 역할로는 이러한 작업을 수행할 수 없습니다. 레코드는 승인된 범위로 제한될 수 있습니다.",
     "showing": "{{total}}개 중 {{shown}}개 표시",
     "loaded": "{{count}}개의 레코드가 로드되었습니다"
+  },
+  "adminSessionAllowlist": {
+    "hint": "이 목록이 비어 있으면 관리자는 어디서든 로그인할 수 있습니다. 항목을 추가하면 해당 네트워크나 기기로 로그인이 제한됩니다.",
+    "loading": "로드 중…",
+    "loadFailed": "허용 목록을 로드하지 못했습니다.",
+    "addFailed": "해당 항목을 추가하지 못했습니다.",
+    "removeFailed": "해당 항목을 제거하지 못했습니다.",
+    "empty": "제한이 없습니다. 이 관리자는 모든 네트워크나 기기에서 로그인할 수 있습니다.",
+    "thisDevice": "이 기기",
+    "typeLabel": "유형",
+    "typeIp": "IP 주소",
+    "typeCidr": "IP 범위(CIDR)",
+    "typeDevice": "이 기기",
+    "valueLabel": "주소 또는 범위",
+    "labelLabel": "레이블",
+    "labelPlaceholder": "사무실, 집…",
+    "addButton": "추가",
+    "confirmRemove": "이 허용 목록 항목을 제거하시겠습니까?",
+    "removeAriaLabel": "허용 목록 항목 제거"
+  },
+  "adminCcpaErasureReview": {
+    "title": "삭제 검토 대기열",
+    "subtitle": "완료 전에 운영자 검토가 필요한 개인정보 삭제 작업입니다.",
+    "loading": "검토 대기열을 로드하는 중…",
+    "requeue": "다시 대기열에 추가",
+    "requeuing": "다시 대기열에 추가 중…",
+    "requeueDone": "삭제 작업이 다시 대기열에 추가되었습니다.",
+    "requeueFailed": "다시 대기열에 추가하지 못했습니다.",
+    "note": "다시 대기열에 추가된 작업은 보류 상태가 되면 이 목록에서 사라집니다.",
+    "table.requestId": "요청 ID",
+    "table.attempts": "시도 횟수",
+    "table.lastError": "마지막 오류",
+    "table.queuedAt": "대기열 등록 시간",
+    "table.actions": "작업",
+    "table.empty": "검토가 필요한 삭제 작업이 없습니다.",
+    "pagination": "{{total}}개 작업 중 {{from}}~{{to}} 표시 중",
+    "pagination.next": "다음",
+    "pagination.previous": "이전"
   }
 }

@@ -58639,5 +58639,43 @@
     "readOnly": "Sua função atual não permite executar estas ações. Os registros podem estar limitados ao seu escopo autorizado.",
     "showing": "Mostrando {{shown}} de {{total}}",
     "loaded": "{{count}} registros carregados"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Quando esta lista está vazia, o administrador pode entrar de qualquer lugar. Adicione uma entrada para restringir os acessos a essa rede ou dispositivo.",
+    "loading": "Carregando…",
+    "loadFailed": "Não foi possível carregar a lista de permissões.",
+    "addFailed": "Não foi possível adicionar essa entrada.",
+    "removeFailed": "Não foi possível remover essa entrada.",
+    "empty": "Sem restrições. Este administrador pode entrar de qualquer rede ou dispositivo.",
+    "thisDevice": "Este dispositivo",
+    "typeLabel": "Tipo",
+    "typeIp": "Endereço IP",
+    "typeCidr": "Intervalo de IP (CIDR)",
+    "typeDevice": "Este dispositivo",
+    "valueLabel": "Endereço ou intervalo",
+    "labelLabel": "Rótulo",
+    "labelPlaceholder": "Escritório, casa…",
+    "addButton": "Adicionar",
+    "confirmRemove": "Remover esta entrada da lista de permissões?",
+    "removeAriaLabel": "Remover entrada da lista de permissões"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Fila de revisão de exclusão",
+    "subtitle": "Trabalhos de exclusão de privacidade que precisam de revisão do operador antes de serem concluídos.",
+    "loading": "Carregando fila de revisão…",
+    "requeue": "Recolocar na fila",
+    "requeuing": "Recolocando na fila…",
+    "requeueDone": "Exclusão recolocada na fila.",
+    "requeueFailed": "Falha ao recolocar na fila.",
+    "note": "Os trabalhos recolocados na fila saem desta lista assim que ficarem pendentes novamente.",
+    "table.requestId": "ID DA SOLICITAÇÃO",
+    "table.attempts": "TENTATIVAS",
+    "table.lastError": "ÚLTIMO ERRO",
+    "table.queuedAt": "NA FILA EM",
+    "table.actions": "AÇÕES",
+    "table.empty": "Nenhum trabalho de exclusão precisa de revisão.",
+    "pagination": "Exibindo {{from}} a {{to}} de {{total}} trabalhos",
+    "pagination.next": "Próximo",
+    "pagination.previous": "Anterior"
   }
 }

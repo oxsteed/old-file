@@ -58664,5 +58664,43 @@
     "readOnly": "Peran Anda saat ini tidak dapat melakukan tindakan ini. Catatan mungkin terbatas pada cakupan yang Anda miliki izinnya.",
     "showing": "Menampilkan {{shown}} dari {{total}}",
     "loaded": "{{count}} catatan dimuat"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Saat daftar ini kosong, admin dapat masuk dari mana saja. Tambahkan entri untuk membatasi proses masuk ke jaringan atau perangkat tersebut.",
+    "loading": "Memuat…",
+    "loadFailed": "Gagal memuat daftar izin.",
+    "addFailed": "Gagal menambahkan entri tersebut.",
+    "removeFailed": "Gagal menghapus entri tersebut.",
+    "empty": "Tidak ada pembatasan. Admin ini dapat masuk dari jaringan atau perangkat apa pun.",
+    "thisDevice": "Perangkat ini",
+    "typeLabel": "Jenis",
+    "typeIp": "Alamat IP",
+    "typeCidr": "Rentang IP (CIDR)",
+    "typeDevice": "Perangkat ini",
+    "valueLabel": "Alamat atau rentang",
+    "labelLabel": "Label",
+    "labelPlaceholder": "Kantor, rumah…",
+    "addButton": "Tambah",
+    "confirmRemove": "Hapus entri daftar izin ini?",
+    "removeAriaLabel": "Hapus entri daftar izin"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Antrean Tinjauan Penghapusan",
+    "subtitle": "Tugas penghapusan privasi yang memerlukan tinjauan operator sebelum dapat diselesaikan.",
+    "loading": "Memuat antrean tinjauan…",
+    "requeue": "Antrekan Ulang",
+    "requeuing": "Mengantrekan ulang…",
+    "requeueDone": "Penghapusan diantrekan ulang.",
+    "requeueFailed": "Gagal mengantrekan ulang.",
+    "note": "Tugas yang diantrekan ulang akan keluar dari daftar ini setelah kembali berstatus menunggu.",
+    "table.requestId": "ID PERMINTAAN",
+    "table.attempts": "PERCOBAAN",
+    "table.lastError": "KESALAHAN TERAKHIR",
+    "table.queuedAt": "WAKTU ANTREAN",
+    "table.actions": "TINDAKAN",
+    "table.empty": "Tidak ada tugas penghapusan yang perlu ditinjau.",
+    "pagination": "Menampilkan {{from}} sampai {{to}} dari {{total}} tugas",
+    "pagination.next": "Berikutnya",
+    "pagination.previous": "Sebelumnya"
   }
 }

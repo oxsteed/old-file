@@ -58638,5 +58638,43 @@
     "readOnly": "現在のロールではこれらの操作を実行できません。レコードは承認された範囲に限定される場合があります。",
     "showing": "{{total}}件中{{shown}}件を表示",
     "loaded": "{{count}}件のレコードを読み込みました"
+  },
+  "adminSessionAllowlist": {
+    "hint": "このリストが空の場合、管理者はどこからでもサインインできます。エントリを追加すると、そのネットワークまたはデバイスからのサインインに制限されます。",
+    "loading": "読み込み中…",
+    "loadFailed": "許可リストを読み込めませんでした。",
+    "addFailed": "そのエントリを追加できませんでした。",
+    "removeFailed": "そのエントリを削除できませんでした。",
+    "empty": "制限なし。この管理者はどのネットワークまたはデバイスからでもサインインできます。",
+    "thisDevice": "このデバイス",
+    "typeLabel": "種類",
+    "typeIp": "IPアドレス",
+    "typeCidr": "IP範囲（CIDR）",
+    "typeDevice": "このデバイス",
+    "valueLabel": "アドレスまたは範囲",
+    "labelLabel": "ラベル",
+    "labelPlaceholder": "オフィス、自宅…",
+    "addButton": "追加",
+    "confirmRemove": "この許可リストのエントリを削除しますか？",
+    "removeAriaLabel": "許可リストのエントリを削除"
+  },
+  "adminCcpaErasureReview": {
+    "title": "消去レビューキュー",
+    "subtitle": "完了前にオペレーターのレビューが必要なプライバシー消去ジョブです。",
+    "loading": "レビューキューを読み込み中…",
+    "requeue": "再キュー",
+    "requeuing": "再キュー中…",
+    "requeueDone": "消去を再キューしました。",
+    "requeueFailed": "再キューに失敗しました。",
+    "note": "再キューされたジョブは、保留中に戻るとこのリストから消えます。",
+    "table.requestId": "リクエストID",
+    "table.attempts": "試行回数",
+    "table.lastError": "最後のエラー",
+    "table.queuedAt": "キュー日時",
+    "table.actions": "アクション",
+    "table.empty": "レビューが必要な消去ジョブはありません。",
+    "pagination": "{{total}}件のジョブのうち{{from}}から{{to}}を表示しています",
+    "pagination.next": "次へ",
+    "pagination.previous": "前へ"
   }
 }

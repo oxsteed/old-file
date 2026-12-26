@@ -58639,5 +58639,43 @@
     "readOnly": "您当前的角色无法执行这些操作。记录可能仅限于您授权的范围。",
     "showing": "显示 {{shown}} 条，共 {{total}} 条",
     "loaded": "已加载 {{count}} 条记录"
+  },
+  "adminSessionAllowlist": {
+    "hint": "当此列表为空时，管理员可以从任何地方登录。添加一条记录，即可将登录限制为该网络或设备。",
+    "loading": "正在加载…",
+    "loadFailed": "无法加载允许列表。",
+    "addFailed": "无法添加该条目。",
+    "removeFailed": "无法移除该条目。",
+    "empty": "无限制。此管理员可以从任何网络或设备登录。",
+    "thisDevice": "此设备",
+    "typeLabel": "类型",
+    "typeIp": "IP 地址",
+    "typeCidr": "IP 范围（CIDR）",
+    "typeDevice": "此设备",
+    "valueLabel": "地址或范围",
+    "labelLabel": "标签",
+    "labelPlaceholder": "办公室、家庭…",
+    "addButton": "添加",
+    "confirmRemove": "移除此允许列表条目？",
+    "removeAriaLabel": "移除允许列表条目"
+  },
+  "adminCcpaErasureReview": {
+    "title": "删除审核队列",
+    "subtitle": "需要在完成前由操作员审核的隐私数据删除任务。",
+    "loading": "正在加载审核队列…",
+    "requeue": "重新排队",
+    "requeuing": "正在重新排队…",
+    "requeueDone": "删除任务已重新排队。",
+    "requeueFailed": "重新排队失败。",
+    "note": "重新排队的任务在再次变为待处理后将从此列表中消失。",
+    "table.requestId": "请求 ID",
+    "table.attempts": "尝试次数",
+    "table.lastError": "最近错误",
+    "table.queuedAt": "排队时间",
+    "table.actions": "操作",
+    "table.empty": "没有需要审核的删除任务。",
+    "pagination": "显示 {{from}}–{{to}}，共 {{total}} 个任务",
+    "pagination.next": "下一页",
+    "pagination.previous": "上一页"
   }
 }

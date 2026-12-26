@@ -58663,5 +58663,43 @@
     "readOnly": "Ihre aktuelle Rolle kann diese Aktionen nicht ausführen. Datensätze können auf Ihren autorisierten Bereich beschränkt sein.",
     "showing": "{{shown}} von {{total}} werden angezeigt",
     "loaded": "{{count}} Datensätze geladen"
+  },
+  "adminSessionAllowlist": {
+    "hint": "Wenn diese Liste leer ist, kann sich der Admin von überall anmelden. Fügen Sie einen Eintrag hinzu, um Anmeldungen auf dieses Netzwerk oder Gerät zu beschränken.",
+    "loading": "Wird geladen…",
+    "loadFailed": "Die Zulassungsliste konnte nicht geladen werden.",
+    "addFailed": "Dieser Eintrag konnte nicht hinzugefügt werden.",
+    "removeFailed": "Dieser Eintrag konnte nicht entfernt werden.",
+    "empty": "Keine Einschränkungen. Dieser Admin kann sich von jedem Netzwerk oder Gerät aus anmelden.",
+    "thisDevice": "Dieses Gerät",
+    "typeLabel": "Typ",
+    "typeIp": "IP-Adresse",
+    "typeCidr": "IP-Bereich (CIDR)",
+    "typeDevice": "Dieses Gerät",
+    "valueLabel": "Adresse oder Bereich",
+    "labelLabel": "Bezeichnung",
+    "labelPlaceholder": "Büro, Zuhause…",
+    "addButton": "Hinzufügen",
+    "confirmRemove": "Diesen Eintrag aus der Zulassungsliste entfernen?",
+    "removeAriaLabel": "Eintrag aus der Zulassungsliste entfernen"
+  },
+  "adminCcpaErasureReview": {
+    "title": "Warteschlange zur Löschungsprüfung",
+    "subtitle": "Datenschutz-Löschaufträge, die vor dem Abschluss eine Prüfung durch einen Operator benötigen.",
+    "loading": "Prüfwarteschlange wird geladen…",
+    "requeue": "Erneut einreihen",
+    "requeuing": "Wird erneut eingereiht…",
+    "requeueDone": "Löschung erneut eingereiht.",
+    "requeueFailed": "Erneut einreihen fehlgeschlagen.",
+    "note": "Erneut eingereihte Aufträge verlassen diese Liste, sobald sie wieder ausstehend sind.",
+    "table.requestId": "ANFRAGE-ID",
+    "table.attempts": "VERSUCHE",
+    "table.lastError": "LETZTER FEHLER",
+    "table.queuedAt": "EINGEREIHT",
+    "table.actions": "AKTIONEN",
+    "table.empty": "Keine Löschaufträge müssen geprüft werden.",
+    "pagination": "Anzeige von {{from}} bis {{to}} von {{total}} Aufträgen",
+    "pagination.next": "Weiter",
+    "pagination.previous": "Zurück"
   }
 }
