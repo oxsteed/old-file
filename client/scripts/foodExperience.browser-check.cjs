@@ -163,9 +163,15 @@ test('built public food experience keeps restaurant-first identity, responsive o
         await screenshot(page, '03-details-' +lang+'-'+theme+'-'+width);
         await page.locator('.rp-checkout-footer .rp-checkout-btn').click();
         await page.locator('.rp-order-sheet').getByRole('heading', { name: text(lang, 'food.restaurant.payment'), exact: true }).waitFor();
-        assert.ok(quoteRequests.length > 0, 'authoritative quote requested');
         await page.locator('.rp-order-sheet .rp-place-btn').waitFor();
-        await page.waitForFunction(() => !document.querySelector('.rp-place-btn')?.disabled);
+        // The payment heading can commit before its quote effect has reached
+        // the fixture. Readiness is the actual server-quote-gated button.
+        await page.waitForFunction(() => {
+          const button = document.querySelector('.rp-place-btn');
+          return button && !button.disabled;
+        });
+        assert.ok(quoteRequests.length > 0, 'authoritative quote requested before order placement enabled');
+        assert.ok(quoteRequests.at(-1).items.some(item => Number(item.menuItemId) === Number(sampleItems[0].id)), 'quote includes selected menu item');
         if (lang === 'en') {
           await page.getByText('$13.71', { exact: true }).first().waitFor();
         }
