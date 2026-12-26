@@ -4916,6 +4916,8 @@
     "goToSettings": "Ale nan Paramèt"
   },
   "privacyDataDownload": {
+    "downloadFailed": "Telechajman an pa t kapab fini. Yo ka deja itilize lyen an. Mande sipò pou yon nouvo ekspò.",
+    "downloadStartedBody": "Nou mande navigatè ou a pou l anrejistre fichye done konfidansyalite a. Kenbe l yon kote ki an sekirite.",
     "downloadingTitle": "Ap telechaje done ou yo…",
     "downloadingBody": "Ekspò ou a ap telechaje kounye a.",
     "downloadedTitle": "Telechajman an kòmanse",

@@ -4615,6 +4615,8 @@
     "goToSettings": "الانتقال إلى الإعدادات"
   },
   "privacyDataDownload": {
+    "downloadFailed": "تعذر إكمال التنزيل. ربما تم استخدام الرابط بالفعل. اطلب من الدعم تصديرًا جديدًا.",
+    "downloadStartedBody": "تم طلب حفظ ملف بيانات الخصوصية من متصفحك. احتفظ به في مكان آمن.",
     "downloadingTitle": "جارٍ تنزيل بياناتك…",
     "downloadingBody": "يتم تنزيل ملف التصدير الآن.",
     "downloadedTitle": "بدأ التنزيل",

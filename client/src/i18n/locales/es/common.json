@@ -3480,6 +3480,19 @@
       "20": "20. Modificaciones de estas condiciones"
     }
   },
+  "privacyDataDownload": {
+    "downloadFailed": "No se pudo completar la descarga. Es posible que el enlace ya se haya utilizado. Solicita a soporte una nueva exportación.",
+    "downloadStartedBody": "Se solicitó a tu navegador que guardara el archivo de datos de privacidad. Guárdalo en un lugar seguro.",
+    "downloadingTitle": "Descargando tus datos…",
+    "downloadingBody": "Tu exportación se está descargando ahora.",
+    "downloadedTitle": "Descarga iniciada",
+    "downloadedBody": "Tu archivo de datos de privacidad se ha descargado. Guárdalo en un lugar seguro: el enlace funciona una vez y caduca 24 horas después de su envío.",
+    "successToast": "Tus datos de privacidad se están descargando.",
+    "errorTitle": "Enlace no válido o caducado",
+    "errorInvalidLink": "Este enlace de descarga no es válido. Pide a soporte una nueva exportación.",
+    "errorExpired": "Este enlace de descarga ha caducado o ya se usó (los enlaces funcionan una vez y duran 24 horas). Pide a soporte una nueva exportación.",
+    "backToPrivacy": "Volver a la configuración de privacidad"
+  },
   "privacyPage": {
     "title": "Política de privacidad",
     "lastUpdated": "Última actualización: 13 de octubre de 2026",

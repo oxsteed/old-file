@@ -4615,6 +4615,8 @@
     "goToSettings": "Ir a Configuración"
   },
   "privacyDataDownload": {
+    "downloadFailed": "No se pudo completar la descarga. Es posible que el enlace ya se haya utilizado. Solicita a soporte una nueva exportación.",
+    "downloadStartedBody": "Se solicitó a tu navegador que guardara el archivo de datos de privacidad. Guárdalo en un lugar seguro.",
     "downloadingTitle": "Descargando tus datos…",
     "downloadingBody": "Tu exportación se está descargando ahora.",
     "downloadedTitle": "Descarga iniciada",

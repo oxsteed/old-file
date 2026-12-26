@@ -3480,6 +3480,19 @@
       "20": "20. Modifications to These Terms"
     }
   },
+  "privacyDataDownload": {
+    "downloadFailed": "The download could not be completed. The link may already have been used. Ask support for a new export.",
+    "downloadStartedBody": "Your browser was asked to save the privacy data file. Keep it somewhere safe.",
+    "downloadingTitle": "Downloading your data…",
+    "downloadingBody": "Your export is downloading now.",
+    "downloadedTitle": "Download started",
+    "downloadedBody": "Your privacy data file has been downloaded. Keep it somewhere safe. The link works once and expires 24 hours after it was sent.",
+    "successToast": "Your privacy data is downloading.",
+    "errorTitle": "Link Invalid or Expired",
+    "errorInvalidLink": "This download link is invalid. Ask support for a new export.",
+    "errorExpired": "This download link has expired or was already used (links work once and last 24 hours). Ask support for a new export.",
+    "backToPrivacy": "Back to privacy settings"
+  },
   "privacyPage": {
     "title": "Privacy Policy",
     "lastUpdated": "Last updated: October 13, 2026",

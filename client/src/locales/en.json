@@ -4615,6 +4615,8 @@
     "goToSettings": "Go to Settings"
   },
   "privacyDataDownload": {
+    "downloadFailed": "The download could not be completed. The link may already have been used. Ask support for a new export.",
+    "downloadStartedBody": "Your browser was asked to save the privacy data file. Keep it somewhere safe.",
     "downloadingTitle": "Downloading your data…",
     "downloadingBody": "Your export is downloading now.",
     "downloadedTitle": "Download started",
