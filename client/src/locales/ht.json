@@ -35342,6 +35342,19 @@
       "offlineSyncing": "Ap senkronize..."
     },
     "employeePortal": {
+      "scheduleRedesign": {
+        "noSwapTargets": "Pa gen kòlèg ki kalifye ki disponib pou yon echanj.",
+        "disputesLoadError": "Nou pa t ka chaje kontestasyon ou yo. Eseye ankò anvan ou louvri yon nouvo.",
+        "weekView": "Vizyalizasyon chak semèn",
+        "noPublishedShift": "Pa gen sèvis ki pibliye",
+        "today": "Jodi a",
+        "nextWeek": "Semèn pwochèn",
+        "previousWeek": "Semèn anvan",
+        "week": "Semèn",
+        "thisWeek": "Semèn sa a",
+        "allPublished": "Tout sèvis ki pibliye",
+        "upcoming": "Pwochen sèvis"
+      },
       "ledger": {
         "title": "Dosye orè travay mwen",
         "note": "Chak antre, soti, poz, piblikasyon orè, ak chanjman yon manadjè fè sou dosye ou, nan lòd. Yo pa ka chanje ni efase dosye yo; si youn pa bon, konteste l epi yon manadjè ap verifye l.",
@@ -35411,6 +35424,7 @@
         "stubPeriodNote": "Sa itilize menm dat ak yon peman ki finalize. Total yo rekalkile epi yo ka diferan de sa yo te peye a."
       },
       "myTips": {
+        "declareReviewHint": "Yon deklarasyon konte nan peman ou sèlman apre yon manadjè konfime li.",
         "grossTips": "Tip ou te genyen",
         "tipOut": "Tip ou te bay",
         "tipIn": "Tip ou te resevwa",

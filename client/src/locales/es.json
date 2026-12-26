@@ -35342,6 +35342,19 @@
       "offlineSyncing": "Sincronizando..."
     },
     "employeePortal": {
+      "scheduleRedesign": {
+        "noSwapTargets": "No hay compañeros elegibles disponibles para un intercambio.",
+        "disputesLoadError": "No se pudieron cargar tus reclamaciones. Vuelve a intentarlo antes de abrir otra.",
+        "weekView": "Vista semanal",
+        "noPublishedShift": "No hay turno publicado",
+        "today": "Hoy",
+        "nextWeek": "Semana siguiente",
+        "previousWeek": "Semana anterior",
+        "week": "Semana",
+        "thisWeek": "Esta semana",
+        "allPublished": "Todos los turnos publicados",
+        "upcoming": "Próximo turno"
+      },
       "ledger": {
         "title": "Mi registro de turnos",
         "note": "Cada fichaje, descanso, publicación de horario y cambio de un gerente en su registro, en orden. Los registros no se pueden editar ni borrar; si uno está mal, impúgnelo y un gerente lo revisará.",
@@ -35411,6 +35424,7 @@
         "stubPeriodNote": "Usa las mismas fechas que una nómina finalizada. Los totales se recalculan y pueden diferir de lo pagado."
       },
       "myTips": {
+        "declareReviewHint": "Una declaración cuenta para tu pago solo después de que un gerente la confirme.",
         "grossTips": "Propinas ganadas",
         "tipOut": "Propinas compartidas",
         "tipIn": "Propinas recibidas",

@@ -6008,6 +6008,24 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "لا يُحتسب التصريح ضمن أجرك إلا بعد أن يؤكده المدير."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "لا يتوفر زملاء مؤهلون لتبادل المناوبة.",
+        "disputesLoadError": "تعذر تحميل اعتراضاتك. حاول مرة أخرى قبل فتح اعتراض جديد.",
+        "weekView": "عرض أسبوعي",
+        "noPublishedShift": "لا توجد مناوبة منشورة",
+        "today": "اليوم",
+        "nextWeek": "الأسبوع التالي",
+        "previousWeek": "الأسبوع السابق",
+        "week": "الأسبوع",
+        "thisWeek": "هذا الأسبوع",
+        "allPublished": "كل المناوبات المنشورة",
+        "upcoming": "المناوبة القادمة"
+      }
+    },
     "posDevice": {
       "customTable": "اسم طاولة مخصص",
       "moreQty": "زيادة كمية {{name}}",

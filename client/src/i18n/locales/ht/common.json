@@ -6008,6 +6008,24 @@
     }
   },
   "food": {
+    "employeePortal": {
+      "myTips": {
+        "declareReviewHint": "Yon deklarasyon konte nan peman ou sèlman apre yon manadjè konfime li."
+      },
+      "scheduleRedesign": {
+        "noSwapTargets": "Pa gen kòlèg ki kalifye ki disponib pou yon echanj.",
+        "disputesLoadError": "Nou pa t ka chaje kontestasyon ou yo. Eseye ankò anvan ou louvri yon nouvo.",
+        "weekView": "Vizyalizasyon chak semèn",
+        "noPublishedShift": "Pa gen sèvis ki pibliye",
+        "today": "Jodi a",
+        "nextWeek": "Semèn pwochèn",
+        "previousWeek": "Semèn anvan",
+        "week": "Semèn",
+        "thisWeek": "Semèn sa a",
+        "allPublished": "Tout sèvis ki pibliye",
+        "upcoming": "Pwochen sèvis"
+      }
+    },
     "posDevice": {
       "customTable": "Non tab pèsonalize",
       "moreQty": "Ogmante kantite {{name}}",

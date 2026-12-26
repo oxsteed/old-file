@@ -35342,6 +35342,19 @@
       "offlineSyncing": "Syncing..."
     },
     "employeePortal": {
+      "scheduleRedesign": {
+        "noSwapTargets": "No eligible coworkers are available for a swap.",
+        "disputesLoadError": "Could not load your disputes. Retry before opening a new dispute.",
+        "weekView": "Week view",
+        "noPublishedShift": "No published shift",
+        "today": "Today",
+        "nextWeek": "Next week",
+        "previousWeek": "Previous week",
+        "week": "Week",
+        "thisWeek": "This week",
+        "allPublished": "All published shifts",
+        "upcoming": "Upcoming shift"
+      },
       "ledger": {
         "title": "My shift record",
         "note": "Every punch, break, schedule publish, and manager change on your record, in order. Records cannot be edited or deleted; if one is wrong, dispute it and a manager reviews it.",
@@ -35411,6 +35424,7 @@
         "stubPeriodNote": "This uses the same dates as a finalized pay run. Totals are recalculated and may differ from what was paid."
       },
       "myTips": {
+        "declareReviewHint": "A declaration counts toward pay only after a manager confirms it.",
         "grossTips": "Tips earned",
         "tipOut": "Tipped out",
         "tipIn": "Tipped in",
