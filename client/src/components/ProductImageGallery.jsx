@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import ProductExploreDialog from './ProductExploreDialog';
 import '../styles/ProductImageGallery.css';
 import { useTranslation } from 'react-i18next';
 
@@ -7,9 +8,10 @@ export default function ProductImageGallery({ images = [], productName = 'Produc
   const { t } = useTranslation();
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [failedImages,setFailedImages]=useState([]);
 
   // Handle empty images gracefully
-  const validImages = Array.isArray(images) ? images.filter(Boolean) : [];
+  const validImages = Array.isArray(images) ? images.filter(image=>typeof image==='string'&&image&&!failedImages.includes(image)) : [];
   const hasImages = validImages.length > 0;
 
   const handlePrevious = () => {
@@ -61,18 +63,16 @@ export default function ProductImageGallery({ images = [], productName = 'Produc
     );
   }
 
-  const currentImage = validImages[activeImageIndex];
+  const displayedIndex=Math.min(activeImageIndex,validImages.length-1);
+  const currentImage = validImages[displayedIndex];
 
   return (
     <div className="pig-container">
       {/* Main Image */}
       <div className="pig-main-container">
-        <img
-          src={currentImage}
-          alt={t('productGallery.imageAlt', { productName, index: activeImageIndex + 1 })}
-          className="pig-main-image"
-          onClick={handleMainImageClick}
-        />
+        <button type="button" className="pig-main-image-button" aria-label={t('marketplace.viewFullscreen')} onClick={handleMainImageClick} data-track="product_explore_image_open">
+          <img src={currentImage} alt={t('productGallery.imageAlt', { productName, index: displayedIndex + 1 })} className="pig-main-image" onError={()=>{setFailedImages(prev=>[...prev,currentImage]);setActiveImageIndex(0);setLightboxOpen(false);}}/>
+        </button>
         {validImages.length > 1 && (
           <>
             <button
@@ -115,45 +115,15 @@ export default function ProductImageGallery({ images = [], productName = 'Produc
         </div>
       )}
 
-      {/* Lightbox Modal */}
       {lightboxOpen && (
-        <div className="pig-lightbox-overlay" onClick={closeLightbox}>
-          <div className="pig-lightbox-content" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={closeLightbox}
-              className="pig-lightbox-close"
-              aria-label={t('productGallery.closeLightbox')} data-track="ui.a1d467ab4d.4"
-            >
-              <X size={28} />
-            </button>
-            <img
-              src={currentImage}
-              alt={t('productGallery.fullscreenImageAlt', { productName, index: activeImageIndex + 1 })}
-              className="pig-lightbox-image"
-            />
-            {validImages.length > 1 && (
-              <>
-                <button
-                onClick={handlePrevious}
-                  className="pig-lightbox-nav pig-lightbox-prev"
-                  aria-label={t('productGallery.previousImage')} data-track="ui.a1d467ab4d.5"
-                >
-                  <ChevronLeft size={32} />
-                </button>
-                <button
-                onClick={handleNext}
-                  className="pig-lightbox-nav pig-lightbox-next"
-                  aria-label={t('productGallery.nextImage')} data-track="ui.a1d467ab4d.6"
-                >
-                  <ChevronRight size={32} />
-                </button>
-              </>
-            )}
-            <div className="pig-lightbox-counter">
-              {activeImageIndex + 1} / {validImages.length}
-            </div>
-          </div>
-        </div>
+        <ProductExploreDialog wide title={productName} onClose={closeLightbox}>
+          <img src={currentImage} alt={t('productGallery.fullscreenImageAlt',{productName,index:displayedIndex+1})} className="pig-explore-lightbox-image" />
+          {validImages.length>1&&<div className="ox-explore-toolbar pig-explore-lightbox-nav">
+            <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={handlePrevious} aria-label={t('productGallery.previousImage')} data-track="ui.a1d467ab4d.5"><ChevronLeft size={22}/></button>
+            <span>{displayedIndex+1} / {validImages.length}</span>
+            <button type="button" className="ox-explore-action ox-explore-action--secondary" onClick={handleNext} aria-label={t('productGallery.nextImage')} data-track="ui.a1d467ab4d.6"><ChevronRight size={22}/></button>
+          </div>}
+        </ProductExploreDialog>
       )}
     </div>
   );
