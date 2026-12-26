@@ -1,3 +1,6 @@
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import '../styles/FoodExperience.css';
+import './RestaurantSupportExperience.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +46,7 @@ function tone(status) {
 
 function Section({ title, icon: Icon, children }) {
   return (
-    <section className="rounded-3xl border border-veil/10 bg-surf-slate-950/75 p-5 shadow-sm">
+    <section className="restaurant-support-panel">
       <div className="mb-4 flex items-center gap-2 text-fg-white">
         {Icon && <Icon size={18} className="text-fg-orange" />}
         <h2 className="text-lg font-semibold">{title}</h2>
@@ -165,7 +168,7 @@ export default function RestaurantSupportCasePage() {
 
   if (loading && !supportCase) {
     return (
-      <div className="min-h-screen bg-surf-slate-950 text-fg-white">
+      <div className="min-h-screen food-experience restaurant-support-experience">
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4">
           <div className="animate-pulse rounded-3xl border border-veil/10 bg-veil/5 p-8 text-center">
             <div className="mx-auto mb-4 h-12 w-12 rounded-2xl bg-veil/10" />
@@ -178,7 +181,7 @@ export default function RestaurantSupportCasePage() {
 
   if (!supportCase) {
     return (
-      <div className="min-h-screen bg-surf-slate-950 text-fg-white">
+      <div className="min-h-screen food-experience restaurant-support-experience">
         <PageMeta title={t('support.case')} noIndex />
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-12">
           <div className="w-full max-w-xl rounded-3xl border border-veil/10 bg-surf-slate-950/80 p-8 text-center shadow-2xl">
@@ -212,7 +215,7 @@ export default function RestaurantSupportCasePage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-surf-slate-950 via-surf-slate-950 to-surf-slate-900 text-fg-white">
+    <div className="min-h-screen food-experience restaurant-support-experience">
       <PageMeta title={caseTitle} noIndex />
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
@@ -225,11 +228,15 @@ export default function RestaurantSupportCasePage() {
             <ArrowLeft size={16} />
             {t('restaurantSupport.myCases')}
           </button>
-          <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${tone(supportCase.status)}`}>
+          <span data-case-status={supportCase.status} className={`restaurant-support-status border ${tone(supportCase.status)}`}>
             {caseStatus || 'new'}
           </span>
         </div>
 
+        <header className="restaurant-support-case-header">
+          {supportCase.restaurant_name && <TenantIdentity name={supportCase.restaurant_name} logoUrl={supportCase.restaurant_logo_url} headingLevel={null} size="md" />}
+          <h1 className="text-2xl font-bold">{caseTitle}</h1>
+        </header>
         {error && <div className="mb-6"><SectionLoadError onRetry={loadCase} /></div>}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
           <div className="space-y-6">
@@ -440,6 +447,7 @@ export default function RestaurantSupportCasePage() {
             )}
           </div>
         </div>
+        <PoweredByOxSteed />
       </div>
     </div>
   );

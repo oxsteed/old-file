@@ -6008,6 +6008,20 @@
     }
   },
   "food": {
+    "merchantHome": {
+      "todayAt": "Aujourd’hui chez {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "Aucune règle fiscale n’a été configurée.",
+      "emptyPromotions": "Aucune promotion pour le moment.",
+      "emptyStore": "Aucun article de menu n’est encore disponible pour cet établissement.",
+      "draft": "Brouillon",
+      "published": "Publié",
+      "categories": "Catégories",
+      "brandScopeBody": "Vous modifiez le menu de tout le restaurant. Pour modifier un prix ou la disponibilité dans un établissement, utilisez les réglages de son menu.",
+      "brandScopeTitle": "Catalogue du restaurant (partagé)",
+      "title": "Gestionnaire de menu"
+    },
     "storeMenu": {
       "title": "Menu du point de vente",
       "hint": "Les prix et la disponibilité concernent uniquement ce point de vente. Les restrictions de la marque et du stock restent applicables.",

@@ -774,3 +774,82 @@
 .mh-stats { gap: 8px; }
 .mh-stat { padding: 8px 10px; }
 .mh-header { flex-wrap: wrap; overflow: visible; }
+
+/* Merchant command center: status and actions first, longer operational
+   details below. Original section contracts and controls remain intact. */
+.food-experience--operator .mh-root {
+  --mh-ink: var(--food-ink);
+  --mh-muted: var(--food-muted);
+  --mh-surface: var(--food-surface);
+  --mh-surface-2: var(--food-bg);
+  --mh-line: var(--food-border);
+  --mh-accent: var(--food-action);
+  --mh-accent-hover: var(--food-action-hover);
+  gap: clamp(12px, 1.6vw, 24px);
+}
+.food-experience--operator .mh-heading-kicker {
+  margin: 0 0 4px;
+  color: var(--mh-muted);
+  font: 650 13px/1.4 var(--food-body, inherit);
+}
+.food-experience--operator .mh-title { color: var(--mh-ink); font-size: clamp(26px, 3.1vw, 43px); font-weight: 750; line-height: 1.13; overflow-wrap: anywhere; letter-spacing: -.025em; }
+.food-experience--operator .mh-header > div { min-width: 0; }
+.food-experience--operator .mh-scope-note { margin: -8px 0; font-size: 13px; }
+.food-experience--operator .mh-card { border-radius: 12px; padding: clamp(14px, 1.4vw, 20px); box-shadow: var(--food-panel-shadow); }
+.food-experience--operator .mh-card-head h3 { font-size: clamp(19px, 1.8vw, 26px); font-weight: 750; line-height: 1.2; letter-spacing: -.015em; }
+.food-experience--operator .mh-btn { border-radius: 8px; gap: 8px; min-width: 44px; min-height: 44px; }
+.food-experience--operator :is(.mh-scope select,.mh-field select,.mh-field input,.mh-field textarea) { border-radius: 8px; }
+.food-experience--operator .mh-pulse { border-radius: 12px; padding: 10px 14px; font-size: 13px; gap: 8px 12px; }
+.food-experience--operator .mh-command-metrics { display: grid; gap: 12px; grid-template-columns: repeat(4,minmax(0,1fr)); }
+.food-experience--operator .mh-command-metric { display: flex; align-items: flex-start; border-radius: 12px; border: 1px solid var(--mh-line); background: var(--mh-surface); min-width: 0; padding: 16px; gap: 13px; box-shadow: var(--food-panel-shadow); }
+.food-experience--operator .mh-command-metric svg { color: var(--mh-accent); width: 27px; height: 27px; flex: 0 0 auto; margin-block-start: 3px; }
+.food-experience--operator .mh-command-metric > div { display: grid; gap: 6px; min-width: 0; }
+.food-experience--operator .mh-command-metric span { color: var(--mh-muted); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.food-experience--operator .mh-command-metric strong { color: var(--mh-ink); font-variant-numeric: tabular-nums; font-size: clamp(21px,2.3vw,32px); font-weight: 750; line-height: 1.12; overflow-wrap: anywhere; }
+.food-experience--operator .mh-quick-tools { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; background: var(--mh-surface); border: 1px solid var(--mh-line); border-radius: 12px; box-shadow: var(--food-panel-shadow); }
+.food-experience--operator .mh-quick-tools .mh-btn { flex: 1 1 135px; min-width: 0; min-height: 48px; text-align: center; }
+.food-experience--operator .mh-quick-tools .mh-btn svg { flex: 0 0 auto; }
+.food-experience--operator .mh-columns { grid-template-columns: minmax(0,1fr) minmax(0,1.06fr); align-items: start; gap: clamp(12px,1.3vw,20px); }
+.food-experience--operator .mh-priority-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(12px,1.3vw,20px); }
+.food-experience--operator .mh-lanes { grid-template-columns: minmax(0,1fr); gap: 10px; }
+.food-experience--operator .mh-lane { background: transparent; padding: 0 0 12px; border: 0; border-radius: 0; border-bottom: 1px solid var(--mh-line); }
+.food-experience--operator .mh-lane:last-child { border-bottom: 0; }
+.food-experience--operator .mh-order { border-radius: 8px; background: var(--mh-surface-2); border-color: var(--mh-line); }
+.food-experience--operator .mh-order--late { border-color: var(--mh-bad); }
+.food-experience--operator .mh-order-head { font-size: 15px; }
+.food-experience--operator .mh-order-head > span { font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: anywhere; }
+.food-experience--operator .mh-order-status { border: 0; min-height: 22px; border-radius: 6px; padding: 2px 6px; font-size: 11px; }
+.food-experience--operator .mh-badge--warn { background: var(--mh-warn-bg); color: var(--mh-warn); border-color: transparent; }
+.food-experience--operator .mh-exception { border-radius: 0; border: 0; border-bottom: 1px solid var(--mh-line); padding: 14px 0; background: transparent; min-width: 0; }
+.food-experience--operator .mh-exception-description { display: flex; align-items: flex-start; gap: 11px; min-width: 0; flex: 1 1 190px; }
+.food-experience--operator .mh-exception-description > div { min-width: 0; }
+.food-experience--operator .mh-exception-icon { width: 42px; height: 42px; flex: 0 0 auto; display: grid; place-items: center; color: var(--food-accent-text); background: var(--food-accent-bg); border-radius: 8px; }
+.food-experience--operator .mh-exception-title { font-size: 15px; font-weight: 750; line-height: 1.35; }
+.food-experience--operator .mh-exception-actions .mh-btn { padding-inline: 10px; }
+.food-experience--operator .mh-hero, .food-experience--operator .mh-kpi, .food-experience--operator .mh-channel { border-radius: 10px; }
+.food-experience--operator .mh-snoozed summary { min-height: 44px; display: flex; align-items: center; }
+.food-experience--operator .mh-modal { border-radius: 14px; max-height: min(90dvh, var(--pwa-viewport-height,100dvh)); overflow-y: auto; }
+.food-experience--operator .mh-skeleton { border-radius: 12px; }
+@media (max-width: 1199px) {
+  .food-experience--operator .mh-command-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 1023px) {
+  .food-experience--operator .mh-columns { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 767px) {
+  .food-experience--operator .mh-priority-grid { grid-template-columns: minmax(0,1fr); }
+  .food-experience--operator .mh-command-metrics { gap: 8px; }
+  .food-experience--operator .mh-command-metric { padding: 12px; gap: 8px; }
+  .food-experience--operator .mh-command-metric svg { width: 21px; height: 21px; }
+  .food-experience--operator .mh-command-metric span { font-size: 12px; }
+  .food-experience--operator .mh-command-metric strong { font-size: clamp(18px,5vw,23px); }
+  .food-experience--operator .mh-pulse { position: static; padding: 10px; }
+  .food-experience--operator .mh-quick-tools { padding: 8px; gap: 8px; }
+  .food-experience--operator .mh-quick-tools .mh-btn { flex: 1 1 120px; }
+  .food-experience--operator .mh-exception-actions { flex: 1 1 100%; }
+  .food-experience--operator .mh-exception-actions .mh-btn { flex: 1; }
+}
+.food-experience--operator .mh-channel-summary { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.food-experience--operator .mh-channel-summary-item { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px; padding: 10px 14px; background: var(--mh-surface); border: 1px solid var(--mh-line); border-radius: 10px; min-width: 0; font-size: 13px; }
+.food-experience--operator .mh-channel-summary-item strong { min-width: 0; overflow-wrap: anywhere; color: var(--mh-ink); }
+@media(max-width: 640px) { .food-experience--operator .mh-channel-summary { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 5px; } .food-experience--operator .mh-channel-summary-item { padding: 8px 6px; font-size: 11px; } .food-experience--operator .mh-channel-summary-item .mh-badge { font-size: 10px; padding: 3px 5px; } }

@@ -298,3 +298,88 @@
     padding-bottom: 6.5rem;
   }
 }
+
+/* Merchant workspace skin; does not apply to consumer navigation or other
+   tenant shells. Actual tenant identity remains at the top of the rail. */
+.ros-shell.food-experience--operator { background: var(--food-bg); color: var(--food-ink); grid-template-columns: 254px minmax(0,1fr); min-height: var(--pwa-viewport-height,100dvh); }
+.ros-shell.food-experience--operator .ros-side { height: var(--pwa-viewport-height,100dvh); gap: 14px; padding: 18px 12px; background: var(--ros-rail-bg-bottom); }
+.ros-shell.food-experience--operator .ros-identity { padding: 4px 6px 12px; border-bottom: 1px solid var(--ros-rail-line); }
+.ros-shell.food-experience--operator .ros-identity .ti-name { font-family: var(--food-body); font-size: 19px; font-weight: 750; }
+.ros-shell.food-experience--operator .ros-scope select { border-radius: 8px; }
+.ros-shell.food-experience--operator .ros-tab { border-radius: 8px; position: relative; }
+.ros-shell.food-experience--operator .ros-tab--active::before { content: ""; position: absolute; inset-block: 5px; inset-inline-start: 0; width: 4px; border-radius: 4px; background: var(--ros-rail-accent); }
+.ros-shell.food-experience--operator .ros-rail-bottom { display: grid; gap: 12px; margin-block-start: auto; padding: 12px 6px 0; border-top: 1px solid var(--ros-rail-line); }
+.ros-shell.food-experience--operator .ros-main { padding: clamp(16px,2vw,30px); min-width: 0; }
+.ros-shell.food-experience--operator .ros-meta { margin: 0; }
+.ros-shell.food-experience--operator .ros-powered-by { margin: 0; }
+.ros-shell.food-experience--operator .fd-ops-desk { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.ros-shell.food-experience--operator .fd-ops-desk-head h2 { font-size: clamp(25px,2.6vw,36px); line-height: 1.15; color: var(--food-ink); }
+.ros-shell.food-experience--operator .fd-ops-group h3 { font-size: 18px; font-weight: 750; text-transform: none; letter-spacing: 0; color: var(--food-ink); }
+.ros-shell.food-experience--operator .fd-ops-tile { border-radius: 12px; background: var(--food-surface); border-color: var(--food-border); padding: 16px; }
+.ros-shell.food-experience--operator .fd-ops-tile-title { font-size: 15px; color: var(--food-ink); overflow-wrap: anywhere; }
+.ros-shell.food-experience--operator .fd-ops-tile-copy { color: var(--food-muted); }
+.ros-shell.food-experience--operator .fd-ops-tile:hover { border-color: var(--food-action); }
+.ros-shell.food-experience--operator .fd-ops-tile--warn { border-color: var(--color-warning, #9a6500); }
+.ros-shell.food-experience--operator .fd-ops-sidebar { border-radius: 12px; }
+.ros-shell.food-experience--operator .fd-ops-sidebar button { min-height: 44px; }
+.ros-shell.food-experience--operator .fd-ops-attention { border-radius: 12px; }
+.ros-shell.food-experience--operator .fd-ops-search input { min-height: 44px; border-radius: 8px; }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup { background: var(--food-surface); border-radius: 12px; max-height: calc(var(--pwa-viewport-height,100dvh) - 24px); }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup-header .fd-setup-tenant { margin-block-end: 10px; }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup-header .fd-setup-tenant .ti-name { font-size: 16px; color: var(--food-ink); text-transform: none; letter-spacing: normal; }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup-progress button { min-height: 44px; border-radius: 8px; }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup-header > button { width: 44px; height: 44px; border-radius: 8px; }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup-footer { gap: 10px; padding-block-end: max(16px,env(safe-area-inset-bottom)); }
+.food-experience.fd-owner-setup-overlay .fd-owner-setup-footer .fd-btn { min-height: 44px; }
+.food-experience.fd-owner-setup-overlay .fd-owner-choice-group label { min-height: 44px; }
+@media (max-width: 1023px) {
+  .ros-shell.food-experience--operator { grid-template-columns: minmax(0,1fr); }
+  .ros-shell.food-experience--operator .ros-side { height: auto; display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; padding: 12px 14px; }
+  .ros-shell.food-experience--operator .ros-identity { padding: 0; border: 0; }
+  .ros-shell.food-experience--operator .ros-rail-bottom { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0 0; }
+  .ros-shell.food-experience--operator .ros-actions { display: flex; flex-wrap: wrap; }
+  .ros-shell.food-experience--operator .ros-meta { display: flex; flex-wrap: wrap; gap: 5px; }
+  .ros-shell.food-experience--operator .ros-chip { min-height: 28px; }
+}
+@media (max-width: 767px) {
+  .ros-shell.food-experience--operator .ros-main { padding: 14px 12px 94px; }
+  .ros-shell.food-experience--operator .ros-tab--active::before { inset-inline: 8px; inset-block: 0 auto; height: 3px; width: auto; }
+  .ros-shell.food-experience--operator .ros-rail-bottom .ros-preferences { order: 2; }
+  .ros-shell.food-experience--operator .ros-rail-bottom .ros-actions { order: 1; }
+  .ros-shell.food-experience--operator .ros-rail-bottom .ros-meta { order: 0; flex: 1 1 100%; }
+  .ros-shell.food-experience--operator .ros-rail-bottom .ros-powered-by { order: 3; }
+  .food-experience.fd-owner-setup-overlay .fd-owner-setup { max-height: var(--pwa-viewport-height,100dvh); border-radius: 12px 12px 0 0; }
+}
+.ros-shell.food-experience--operator .fd-location-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: 12px; }
+.ros-shell.food-experience--operator .fd-location-card { align-items: start; background: var(--food-surface); border: 1px solid var(--food-border); border-radius: 10px; padding: 14px; flex-wrap: wrap; }
+.ros-shell.food-experience--operator .fd-location-identity { display: grid; gap: 5px; min-width: 0; flex: 1 1 150px; }
+.ros-shell.food-experience--operator .fd-location-identity strong { overflow-wrap: anywhere; font-size: 16px; color: var(--food-ink); }
+.ros-shell.food-experience--operator .fd-location-status { justify-self: start; padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--food-muted); background: var(--food-bg); }
+.ros-shell.food-experience--operator .fd-location-status--active { color: var(--color-success,#166534); background: var(--color-success-bg,#dcfce7); }
+.ros-shell.food-experience--operator .fd-location-form { background: var(--food-surface); border: 1px solid var(--food-border); border-radius: 12px; padding: clamp(12px,1.8vw,20px); }
+.ros-shell.food-experience--operator .fd-location-form :is(input:not([type=checkbox]),select,button) { min-height: 44px; border-radius: 8px; }
+.ros-shell.food-experience--operator .fd-location-form fieldset { min-inline-size: 0; }
+.ros-shell.food-experience--operator .fd-location-form .fd-row { flex-wrap: wrap; }
+
+/* Native disclosure keeps mobile identity/scope and live status directly
+   visible without a tall block of management and preference controls. */
+.ros-shell.food-experience--operator .ros-rail-utilities { min-width: 0; }
+.ros-shell.food-experience--operator .ros-rail-utilities summary { display: none; }
+.ros-shell.food-experience--operator .ros-utility-content { display: grid; gap: 12px; }
+@media (max-width: 1023px) {
+  .ros-shell.food-experience--operator .ros-rail-utilities { order: 1; min-width: 0; max-width: 100%; }
+  .ros-shell.food-experience--operator .ros-rail-utilities[open] { flex: 1 1 100%; }
+  .ros-shell.food-experience--operator .ros-rail-utilities summary {
+    display: flex; align-items: center; gap: 7px; justify-content: space-between;
+    min-height: 44px; padding: 6px 10px; border: 1px solid var(--ros-rail-line);
+    border-radius: 8px; background: var(--ros-rail-field); color: var(--ros-rail-ink);
+    cursor: pointer; font: inherit; font-size: 13px; font-weight: 700;
+  }
+  .ros-shell.food-experience--operator .ros-rail-utilities summary::-webkit-details-marker { display: none; }
+  .ros-shell.food-experience--operator .ros-rail-utilities summary::after { content: "⌄"; }
+  .ros-shell.food-experience--operator .ros-rail-utilities[open] summary::after { content: "⌃"; }
+  .ros-shell.food-experience--operator .ros-rail-utilities summary:focus-visible { outline: 2px solid var(--ros-rail-focus); outline-offset: 2px; }
+  .ros-shell.food-experience--operator .ros-utility-content { padding-block-start: 10px; }
+  .ros-shell.food-experience--operator .ros-meta { order: 0; flex: 1 1 100%; }
+  .ros-shell.food-experience--operator .ros-powered-by { order: 2; }
+}

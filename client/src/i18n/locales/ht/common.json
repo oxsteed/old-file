@@ -6008,6 +6008,20 @@
     }
   },
   "food": {
+    "merchantHome": {
+      "todayAt": "Jodi a nan {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "Poko gen règ taks ki konfigire.",
+      "emptyPromotions": "Poko gen pwomosyon.",
+      "emptyStore": "Poko gen atik meni ki disponib pou lokal sa a.",
+      "draft": "Bouyon",
+      "published": "Pibliye",
+      "categories": "Kategori",
+      "brandScopeBody": "W ap modifye meni tout restoran an. Pou chanje yon pri oswa disponiblite nan yon lokal, sèvi ak reglaj meni lokal sa a.",
+      "brandScopeTitle": "Katalòg restoran an (pataje)",
+      "title": "Jesyon meni"
+    },
     "storeMenu": {
       "title": "Meni lokal la",
       "hint": "Pri ak disponiblite sa yo aplike sèlman nan lokal sa a. Restriksyon mak la ak stok la toujou aplike.",

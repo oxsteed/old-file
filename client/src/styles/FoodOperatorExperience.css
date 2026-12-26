@@ -1,0 +1,248 @@
+/* Restaurant operations density. Opt in via .food-experience--operator;
+ * the customer ordering and admin shells are deliberately outside this scope.
+ * Every restaurant workspace has the tenant's identity, not platform identity. */
+.food-experience--operator {
+  --food-display: var(--food-body);
+  --food-heading-size: clamp(1.65rem, 2.35vw, 2.35rem);
+  --food-section-size: clamp(1.2rem, 1.6vw, 1.55rem);
+  --food-operator-row: 48px;
+  --food-operator-pad: clamp(.85rem, 1.5vw, 1.25rem);
+}
+.food-experience--operator :is(.operator-content,.ros-main,.fd-merchant-body) {
+  min-width: 0;
+  background: var(--food-bg);
+  color: var(--food-ink);
+}
+.food-experience--operator .ros-main :where(h1,h2,h3) {
+  overflow-wrap: anywhere;
+}
+.food-experience--operator .ros-main :where(.food-display-heading,.fd-hero-title) {
+  font-family: var(--food-body);
+  font-size: var(--food-heading-size);
+  line-height: 1.15;
+  color: var(--food-ink);
+}
+.food-experience--operator :where(.food-section-heading,.operator-heading) {
+  font-family: var(--food-body);
+  font-size: var(--food-section-size);
+  line-height: 1.25;
+  color: var(--food-ink);
+}
+.food-experience--operator :where(.fd-card,.food-panel,.operator-panel,.fd-owner-editor,.fd-owner-setup) {
+  min-width: 0;
+  background: var(--food-surface);
+  color: var(--food-ink);
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  box-shadow: var(--food-panel-shadow);
+}
+.food-experience--operator .fd-card:hover {
+  transform: none;
+  box-shadow: var(--food-panel-shadow);
+}
+.food-experience--operator :where(.operator-toolbar,.operator-actions,.fd-row,.fd-searchbar) { min-width: 0; }
+.food-experience--operator :where(.operator-toolbar,.operator-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+.food-experience--operator :where(.fd-section,.operator-section) {
+  min-width: 0;
+  margin-block-end: clamp(1rem, 2vw, 1.5rem);
+}
+.food-experience--operator :where(.fd-section-label,.operator-kicker,.fd-menu-manager-kicker) {
+  color: var(--food-accent-text);
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .06em;
+  line-height: 1.3;
+}
+.food-experience--operator :where(.operator-table-wrap,.fd-table-wrap,.fd-table-scroll) {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+.food-experience--operator :where(.operator-table,.fd-table) {
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  text-align: start;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.food-experience--operator :where(.operator-table,.fd-table) :where(th,td) {
+  padding: .7rem .8rem;
+  border-block-end: 1px solid var(--food-border);
+  text-align: start;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.food-experience--operator :where(.operator-table,.fd-table) th {
+  background: var(--color-surface-2);
+  color: var(--food-muted);
+  font-weight: 650;
+}
+.food-experience--operator :where(.operator-table,.fd-table) td {
+  background: var(--food-surface);
+  color: var(--food-ink);
+}
+.food-experience--operator :where(.operator-table,.fd-table) tr:last-child td {
+  border-block-end: 0;
+}
+.food-experience--operator :where(.operator-table,.fd-table) tr[aria-selected="true"] td {
+  background: var(--food-accent-bg);
+  color: var(--food-ink);
+}
+.food-experience--operator .fd-field { min-width: 0; }
+.food-experience--operator :where(.fd-field label,.operator-field-label) {
+  font-weight: 650;
+  color: var(--food-ink);
+  font-size: .875rem;
+}
+.food-experience--operator :where(.fd-helper-text,.operator-hint,.fd-card-meta) {
+  color: var(--food-muted);
+  line-height: 1.45;
+}
+.food-experience--operator :where(.fd-owner-setup-header,.fd-owner-editor > header) {
+  border-block-end: 1px solid var(--food-border);
+  color: var(--food-ink);
+  background: var(--food-surface);
+  gap: .75rem;
+}
+.food-experience--operator :where(.fd-owner-setup-header > button,.fd-owner-editor > header > button) {
+  min-width: var(--food-control-height);
+  min-height: var(--food-control-height);
+  border-radius: var(--food-control-radius);
+  color: var(--food-ink);
+}
+.food-experience--operator :where(.fd-owner-editor-body,.fd-owner-setup-body) {
+  min-width: 0;
+  overscroll-behavior-y: contain;
+}
+.food-experience--operator :where(.fd-owner-setup-progress button,.fd-section-nav-item) {
+  min-height: var(--food-control-height);
+  min-width: var(--food-control-height);
+}
+.food-experience--operator :where(.fd-owner-setup-progress button.fd-active,.fd-section-nav-item--active) {
+  color: var(--food-accent-text);
+  border-color: var(--food-brand);
+}
+.food-experience--operator :where(.fd-owner-switch,.fd-owner-choice-group label) {
+  min-height: var(--food-control-height);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-color: var(--food-border);
+}
+.food-experience--operator :is(.fd-btn, .fd-btn-secondary, .fd-btn-ghost, .food-button) {
+  min-height: var(--food-control-height);
+}
+.food-experience--operator .fd-row > :where(input,select,textarea,button) { max-width: 100%; }
+.food-experience--operator :where(.fd-merchant-status-badge,.operator-badge) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.food-experience--operator .ros-powered-by { font-size: .75rem; }
+/* Tenant rail remains dark in both themes, so its own readable tokens
+ * supersede the page-level color. No OxSteed mark in the tenant slot. */
+.food-experience--operator .ros-side .ti-powered-by { color: var(--ros-rail-faint,#cbd5e1); }
+@media (max-width: 640px) {
+  .food-experience--operator { --food-operator-pad: .85rem; }
+  .food-experience--operator :where(.operator-toolbar,.operator-actions,.fd-row,.fd-searchbar) { row-gap: .6rem; }
+  .food-experience--operator :where(.fd-owner-setup-body,.fd-owner-editor-body) { padding-inline: .85rem; }
+  .food-experience--operator .fd-field :is(input:not([type=checkbox]):not([type=radio]),select,textarea) { font-size: 16px; }
+}
+
+/* Existing dashboard links: restaurant scope only. */
+.bh-mode-center.restaurant.food-experience {
+  background: var(--food-surface);
+  border-color: var(--food-border);
+  border-radius: var(--food-panel-radius);
+  color: var(--food-ink);
+}
+.bh-mode-center.restaurant.food-experience .bh-mode-kicker { color: var(--food-accent-text); }
+.bh-mode-center.restaurant.food-experience h2 { font-size: var(--food-section-size); }
+.bh-mode-center.restaurant.food-experience .bh-mode-action {
+  text-align: start;
+  min-height: 76px;
+  border-color: var(--food-border);
+  background: var(--food-bg);
+  color: var(--food-ink);
+  border-radius: var(--food-control-radius);
+  overflow-wrap: anywhere;
+}
+.bh-mode-center.restaurant.food-experience .bh-mode-action span { color: var(--food-muted); font-size: .82rem; }
+.bh-mode-center.restaurant.food-experience .bh-mode-action.primary,
+.bh-mode-center.restaurant.food-experience .bh-mode-action:hover {
+  background: var(--food-accent-bg); color: var(--food-accent-text);
+  border-color: var(--food-accent-text); transform: none;
+}
+.food-owner-card.food-experience {
+  border-color: var(--food-border) !important;
+  background: var(--food-surface) !important;
+  color: var(--food-ink);
+  box-shadow: var(--food-panel-shadow);
+}
+.food-owner-card :is(header a, footer a) { min-height: 44px; align-items: center; }
+.food-owner-card footer { flex-wrap: wrap; }
+.food-owner-card header a { display: flex; }
+.food-owner-card a { overflow-wrap: anywhere; }
+.food-owner-card a:focus-visible,
+.bh-mode-center.restaurant.food-experience a:focus-visible {
+  outline: 2px solid var(--food-accent-text);
+  outline-offset: 3px;
+}
+
+/* The legacy restaurant persona is distinct from other business g56 tools. */
+.food-experience .food-operator-persona-ops {
+  color: var(--food-ink);
+  background: var(--food-bg);
+  border: 0;
+  padding: 0;
+  margin-block: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.food-operator-persona-ops > h3 { font-size: var(--food-heading-size); }
+.food-operator-persona-ops > .g56-muted { color: var(--food-muted); }
+.food-operator-persona-ops > label { display: flex; flex-direction: column; gap: .4rem; max-width: 24rem; margin-block: 1rem; font-weight: 600; }
+.food-operator-persona-ops > div {
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-panel-radius);
+  background: var(--food-surface);
+  padding: var(--food-operator-pad);
+  margin-block: 1rem;
+  min-width: 0;
+  box-shadow: var(--food-panel-shadow);
+}
+.food-operator-persona-ops > div > h4 { font-size: var(--food-section-size); margin-block: 0 .9rem; }
+.food-operator-persona-ops h5 { font-size: .95rem; font-weight: 650; margin-block: 1.35rem .55rem; }
+.food-operator-persona-ops :is(.g56-note,.g56-muted) { color: var(--food-muted); }
+.food-operator-persona-ops .g56-badge { background: var(--food-accent-bg); color: var(--food-accent-text); }
+.food-operator-persona-ops .g56-list li { padding-block: .65rem; border-color: var(--food-border); }
+.food-operator-persona-ops :is(.g56-row,fieldset) { min-width: 0; max-width: 100%; }
+.food-operator-persona-ops :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {
+  min-block-size: 44px;
+  max-width: 100%;
+  border: 1px solid var(--food-border);
+  border-radius: var(--food-control-radius);
+  background: var(--food-surface);
+  color: var(--food-ink);
+  padding-inline: .65rem;
+  font: inherit;
+  font-size: max(16px, .9rem);
+}
+.food-operator-persona-ops :is(button,label:has(input[type=checkbox]),label:has(input[type=radio])) { min-height: 44px; }
+.food-operator-persona-ops :is(button,input,select,textarea):focus-visible {
+  outline: 2px solid var(--food-accent-text); outline-offset: 2px;
+}
+.food-operator-persona-ops button { border-radius: var(--food-control-radius); }
+.food-operator-persona-ops .g56-table-wrap { max-width: 100%; overflow-x: auto; }
+.food-operator-persona-ops .g56-table :is(th,td) { padding-block: .65rem; border-color: var(--food-border); }
+html.dark .food-operator-persona-ops .g56-ok,
+html[data-theme=dark] .food-operator-persona-ops .g56-ok { color: #86efac; }
+html.dark .food-operator-persona-ops .g56-error,
+html[data-theme=dark] .food-operator-persona-ops .g56-error { color: #fca5a5; }
+html.dark .food-operator-persona-ops .g56-miss,
+html[data-theme=dark] .food-operator-persona-ops .g56-miss { color: #fcd34d; }

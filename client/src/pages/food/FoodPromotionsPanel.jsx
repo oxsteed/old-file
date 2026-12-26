@@ -19,6 +19,7 @@ function discountLabel(promo) {
 export default function PromotionsPanel({ t, restaurant, bare }) {
   const [promotions, setPromotions] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [form, setForm] = useState({
     code: '',
@@ -33,10 +34,11 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
   });
 
   const load = useCallback(() => {
+    setLoading(true);
     // D-3150: failed read warns with exact retry; stale promotions stay.
     listMerchantFoodPromotions(restaurant.id)
       .then((rows) => { setPromotions(rows); setLoadError(false); })
-      .catch(() => setLoadError(true));
+      .catch(() => setLoadError(true)).finally(() => setLoading(false));
   }, [restaurant.id]);
 
   useEffect(() => { load(); }, [load]);
@@ -94,7 +96,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
   };
 
   return (
-    <div style={bare ? undefined : { marginTop: '1.5rem' }}>
+    <div className="fd-catalog-surface fd-catalog-promotions" style={bare ? undefined : { marginTop: '1.5rem' }}>
       {!bare && (
         <>
           <h3>{t('food.merchant.promotionsTitle', 'Coupons & promotions')}</h3>
@@ -105,6 +107,8 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
       )}
 
       {loadError && <SectionLoadError compact onRetry={load} />}
+      {loading && <p role="status">{t('food.common.loading')}</p>}
+      {!loading && !loadError && promotions.length === 0 && <p className="fd-catalog-empty">{t('food.catalog.emptyPromotions')}</p>}
       {promotions.length > 0 && (
         <ul className="fd-setup-steps">
           {promotions.map((promo) => (
@@ -121,7 +125,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
               <button
                 type="button"
                 className="fd-btn fd-btn-sm fd-btn-secondary"
-                disabled={saving || loadError}
+                disabled={saving || loading || loadError}
                 onClick={() => toggleActive(promo)} data-track="ui.dc1785bb45.1"
               >
                 {promo.is_active
@@ -133,7 +137,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
         </ul>
       )}
 
-      <form onSubmit={submit} className="fd-row" style={{ flexWrap: 'wrap', gap: '0.75rem', marginTop: '0.75rem' }} data-track="ui.dc1785bb45.2">
+      <form onSubmit={submit} className="fd-row fd-catalog-form" data-track="ui.dc1785bb45.2">
         <div className="fd-field" style={{ flex: '1 1 100px' }}>
           <label htmlFor="fd-promo-code">{t('food.merchant.promoCode', 'Code')} *</label>
           <input
@@ -208,7 +212,7 @@ export default function PromotionsPanel({ t, restaurant, bare }) {
             onChange={(e) => setForm((f) => ({ ...f, validUntil: e.target.value }))}
           />
         </div>
-        <button type="submit" className="fd-btn fd-btn-sm" disabled={saving || loadError} style={{ alignSelf: 'flex-end' }} data-track="ui.dc1785bb45.3">
+        <button type="submit" className="fd-btn fd-btn-sm" disabled={saving || loading || loadError} style={{ alignSelf: 'flex-end' }} data-track="ui.dc1785bb45.3">
           {saving ? t('food.common.saving') : t('food.merchant.addPromo', 'Add promotion')}
         </button>
       </form>

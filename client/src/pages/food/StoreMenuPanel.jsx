@@ -13,14 +13,15 @@ export default function StoreMenuPanel({ restaurant, locationId, t }) {
   const [returnAt, setReturnAt] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     let active = true;
     setLoading(true);
     api.get(`/restaurants/${restaurant.id}/locations/${locationId}/menu`).then(({ data }) => {
-      if (active) { setItems(data.items); setItemId(''); }
+      if (active) { setItems(Array.isArray(data.items) ? data.items : []); setItemId(''); setLoadError(false); }
     }).catch((error) => {
-      if (active) { setItems([]); toast.error(apiErrorMessage(error, t('food.storeMenu.failed'))); }
+      if (active) { setLoadError(true); setItemId(''); toast.error(apiErrorMessage(error, t('food.storeMenu.failed'))); }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [restaurant.id, locationId, revision, t]);
@@ -50,10 +51,10 @@ export default function StoreMenuPanel({ restaurant, locationId, t }) {
     } catch (error) { toast.error(apiErrorMessage(error, t('food.storeMenu.failed'))); }
     finally { setBusy(false); }
   };
-  return <section className="fd-card" aria-label={t('food.storeMenu.title')}>
+  return <section className="fd-card fd-catalog-surface fd-store-menu" aria-label={t('food.storeMenu.title')}>
     <h3>{t('food.storeMenu.title')}</h3>
     <p className="fd-card-meta">{t('food.storeMenu.hint')}</p>
-    {loading ? <p role="status">{t('food.common.loading')}</p> : <form onSubmit={save} data-track="ui.3cc8a8bca6.1">
+    {loading ? <p role="status">{t('food.common.loading')}</p> : loadError ? <div className="fd-inv-alert" role="alert">{t('food.storeMenu.failed')} <button type="button" className="fd-btn fd-btn-secondary" onClick={() => setRevision(value => value + 1)} data-track="ui.3cc8a8bca6.3">{t('food.common.retry')}</button></div> : items.length === 0 ? <p className="fd-catalog-empty">{t('food.catalog.emptyStore')}</p> : <form onSubmit={save} data-track="ui.3cc8a8bca6.1">
       <label htmlFor="store-menu-item">{t('food.storeMenu.item')}</label>
       <select id="store-menu-item" value={itemId} onChange={(event) => choose(event.target.value)} disabled={busy}>
         <option value="">{t('food.storeMenu.choose')}</option>

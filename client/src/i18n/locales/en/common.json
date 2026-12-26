@@ -6008,6 +6008,20 @@
     }
   },
   "food": {
+    "merchantHome": {
+      "todayAt": "Today at {{name}}"
+    },
+    "catalog": {
+      "emptyTaxRules": "No tax rules have been configured.",
+      "emptyPromotions": "No promotions yet.",
+      "emptyStore": "No menu items are available for this store yet.",
+      "draft": "Draft",
+      "published": "Published",
+      "categories": "Categories",
+      "brandScopeBody": "You are editing the restaurant-wide menu. To change a price or availability for one location, use its store menu override.",
+      "brandScopeTitle": "Restaurant catalog (shared)",
+      "title": "Menu manager"
+    },
     "storeMenu": {
       "title": "Store menu",
       "hint": "Prices and availability apply only to this store. Brand and inventory restrictions still apply.",

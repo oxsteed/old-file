@@ -25,7 +25,7 @@ test('location hours editor preserves split shifts and submits multiple ranges',
       import LocationsPanel from './src/pages/food/FoodLocationsPanel';
       const t=(key,args={})=>Object.entries(args).reduce((text,[name,value])=>text.replaceAll('{{'+name+'}}',String(value)),key.split('.').reduce((node,part)=>node?.[part],${JSON.stringify({ food: { merchant: resources.merchant, common: resources.common } })})||key);
       const root=createRoot(document.getElementById('root'));window.render=()=>root.render(<LocationsPanel restaurant={{id:3,timezone:'UTC'}} t={t}/>);window.render();` },
-    bundle: true, write: false, jsx: 'automatic', plugins: [{ name: 'location-hours-fixtures', setup(builder) {
+    bundle: true, write: false, jsx: 'automatic', loader: { '.css': 'empty' }, plugins: [{ name: 'location-hours-fixtures', setup(builder) {
       builder.onResolve({ filter: /.*/ }, ({ path: target }) => Object.hasOwn(mocks, target) ? { path: target, namespace: 'fixture' } : undefined);
       builder.onLoad({ filter: /.*/, namespace: 'fixture' }, ({ path: target }) => ({ contents: mocks[target], loader: 'js', resolveDir: root }));
     } }],

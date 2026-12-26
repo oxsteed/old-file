@@ -32575,6 +32575,17 @@
     "changeCountry": "Cambiar país"
   },
   "food": {
+    "catalog": {
+      "emptyTaxRules": "No se han configurado reglas fiscales.",
+      "emptyPromotions": "Todavía no hay promociones.",
+      "emptyStore": "Todavía no hay artículos de menú disponibles para esta tienda.",
+      "draft": "Borrador",
+      "published": "Publicado",
+      "categories": "Categorías",
+      "brandScopeBody": "Estás editando el menú de todo el restaurante. Para cambiar un precio o la disponibilidad en una ubicación, usa las opciones del menú de esa tienda.",
+      "brandScopeTitle": "Catálogo del restaurante (compartido)",
+      "title": "Gestor de menú"
+    },
     "storeMenu": {
       "title": "Menú de la sucursal",
       "hint": "Los precios y la disponibilidad solo se aplican a esta sucursal. Se mantienen las restricciones de marca e inventario.",
@@ -34846,6 +34857,7 @@
       "ledgerEvent_single_manager_exception": "Pago de único gerente"
     },
       "merchantHome": {
+        "todayAt": "Hoy en {{name}}",
         "shell": {
           "fallbackName": "Tu restaurante",
           "tabsLabel": "Secciones del comercio",
