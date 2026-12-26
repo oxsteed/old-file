@@ -43475,7 +43475,10 @@
       "actions": "Vitendo",
       "bookings": "Uhifadhi wa hivi karibuni",
       "conversations": "Mazungumzo ya hivi karibuni",
-      "admin": "Msimamizi"
+      "admin": "Msimamizi",
+      "orders": "Maagizo yaliyo wazi",
+      "deliveries": "Uwasilishaji ulio safarini",
+      "discover": "Matokeo ya Gundua"
     },
     "pages": {
       "bookings": "Maagizo",
@@ -43494,7 +43497,10 @@
       "helperDashboard": "Dashibodi ya msaidizi",
       "network": "Mtandao",
       "activity": "Shughuli",
-      "discover": "Gundua"
+      "discover": "Gundua",
+      "parcels": "Vifurushi",
+      "verifyIdentity": "Utambulisho wangu wa OxSteed",
+      "localEconomy": "Huduma za mitaani"
     },
     "actions": {
       "newBooking": "Hifadhi msaidizi",
@@ -43503,6 +43509,29 @@
       "orderFood": "Agiza chakula",
       "openWallet": "Fungua pochi",
       "getSupport": "Pata msaada"
+    },
+    "search": "Tafuta",
+    "keywords": {
+      "bookings": "miadi uhifadhi ratiba",
+      "browseJobs": "tafuta kazi vibarua ajira",
+      "calendar": "ratiba miadi upatikanaji",
+      "food": "agiza uwasilishaji kula migahawa",
+      "toolRentals": "kodisha zana vifaa kopa",
+      "direct": "huduma katalogi makadirio ombi",
+      "discover": "gundua tafuta vinjari",
+      "invoices": "bili risiti malipo",
+      "disputes": "usuluhishi madai utatuzi",
+      "logistics": "usafirishaji mizigo ugavi",
+      "activity": "mlisho arifa masasisho",
+      "newBooking": "hifadhi ajiri msaidizi miadi ratiba",
+      "newJob": "chapisha unda kibarua ajiri ombi",
+      "newQuote": "omba makadirio bei",
+      "orderFood": "uwasilishaji mgahawa kula chakula",
+      "openWallet": "pesa salio pochi fedha",
+      "getSupport": "msaada wasiliana tiketi usaidizi",
+      "parcels": "kifurushi kifungashio usafirishaji kituo ufuatiliaji dereva tuma",
+      "verifyIdentity": "utambulisho oxsteed id pin urejeshaji vitambulisho",
+      "localEconomy": "huduma za mitaani huduma za umma afya elimu makazi kilimo usalama nyaraka rufaa"
     }
   },
   "priceGuide": {
@@ -57194,5 +57223,38 @@
     "unpairConfirm": "Ondoa uoanishaji wa onyesho hili? Litaacha kuripoti kwenye dashibodi.",
     "unpairError": "Haikuweza kuondoa uoanishaji wa onyesho hili.",
     "unpairedOk": "Onyesho limeondolewa uoanishaji."
+  },
+  "affiliatePayouts": {
+    "title": "Malipo ya washirika",
+    "subtitle": "Chakata malipo ya washirika. Kuchakata huhamisha fedha mara moja isipokuwa malipo yamezidi kiwango cha uidhinishaji wa wawili, ambapo huingia kwenye foleni kwa msimamizi wa pili.",
+    "empty": "Hakuna malipo katika hali hii.",
+    "process": "Chakata",
+    "processing": "Inachakata…",
+    "confirmTitle": "Chakata malipo?",
+    "confirmBody": "Hii itachakata {{amount}} kwa mshirika huyu. Ikiwa imezidi kiwango cha uidhinishaji wa wawili, huingia kwenye foleni kwa msimamizi wa pili badala ya kuhamisha fedha.",
+    "processedNotice": "Malipo yamechakatwa.",
+    "queuedNotice": "Malipo yamewekwa kwenye foleni kwa uidhinishaji wa msimamizi wa pili (uidhinishaji wa wawili). Hakuna fedha zilizohamishwa.",
+    "stepupPrompt": "Weka msimbo wa sasa kutoka kwenye programu yako ya uthibitishaji ili kuchakata malipo haya:",
+    "stepupFailed": "Imeshindwa kutoa changamoto ya uthibitishaji.",
+    "stepupRequired": "Msimbo wa uthibitishaji unahitajika ili kuchakata malipo.",
+    "loadFailed": "Imeshindwa kupakia malipo ya washirika.",
+    "prev": "Iliyotangulia",
+    "next": "Inayofuata",
+    "total": "Malipo {{total}}",
+    "tab": {
+      "all": "Wote",
+      "pending": "Inasubiri",
+      "processing": "Inachakata",
+      "completed": "Imekamilika",
+      "failed": "Imeshindwa",
+      "reversed": "Imerejeshwa"
+    },
+    "status": {
+      "pending": "Inasubiri",
+      "processing": "Inachakata",
+      "completed": "Imekamilika",
+      "failed": "Imeshindwa",
+      "reversed": "Imerejeshwa"
+    }
   }
 }

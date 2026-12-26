@@ -43666,7 +43666,10 @@
       "actions": "Aktionen",
       "bookings": "Aktuelle Buchungen",
       "conversations": "Aktuelle Unterhaltungen",
-      "admin": "Admin"
+      "admin": "Admin",
+      "orders": "Offene Bestellungen",
+      "deliveries": "Lieferungen unterwegs",
+      "discover": "Entdecken-Ergebnisse"
     },
     "pages": {
       "bookings": "Buchungen",
@@ -43685,7 +43688,10 @@
       "helperDashboard": "Helfer-Dashboard",
       "network": "Netzwerk",
       "activity": "Aktivität",
-      "discover": "Entdecken"
+      "discover": "Entdecken",
+      "parcels": "Pakete",
+      "verifyIdentity": "Meine OxSteed-Identität",
+      "localEconomy": "Lokale Dienste"
     },
     "actions": {
       "newBooking": "Helfer buchen",
@@ -43694,6 +43700,29 @@
       "orderFood": "Essen bestellen",
       "openWallet": "Wallet öffnen",
       "getSupport": "Support erhalten"
+    },
+    "search": "Suchen",
+    "keywords": {
+      "bookings": "termine reservierungen zeitplan",
+      "browseJobs": "arbeit finden gigs stellenangebote",
+      "calendar": "zeitplan termine verfügbarkeit",
+      "food": "bestellen lieferung essen restaurants",
+      "toolRentals": "mieten werkzeuge geräte ausleihen",
+      "direct": "dienste katalog angebot anfrage",
+      "discover": "entdecken suchen stöbern",
+      "invoices": "rechnungen belege zahlungen",
+      "disputes": "schlichtung ansprüche streitbeilegung",
+      "logistics": "versand fracht lieferung",
+      "activity": "feed benachrichtigungen aktualisierungen",
+      "newBooking": "buchen einstellen helfer termin zeitplan",
+      "newJob": "veröffentlichen erstellen gig einstellen anfrage",
+      "newQuote": "anfrage angebot kostenvoranschlag preis",
+      "orderFood": "lieferung restaurant essen mahlzeit",
+      "openWallet": "geld saldo credit guthaben",
+      "getSupport": "hilfe kontakt ticket support",
+      "parcels": "paket sendung versand station sendungsverfolgung fahrer senden",
+      "verifyIdentity": "identität oxsteed id pins wiederherstellung zugangsdaten",
+      "localEconomy": "lokale dienste versorgung gesundheit bildung wohnen landwirtschaft sicherheit dokumente empfehlungen"
     }
   },
   "priceGuide": {
@@ -57219,5 +57248,38 @@
     "unpairConfirm": "Dieses Display entkoppeln? Es meldet dann keine Daten mehr an das Dashboard.",
     "unpairError": "Dieses Display konnte nicht entkoppelt werden.",
     "unpairedOk": "Display entkoppelt."
+  },
+  "affiliatePayouts": {
+    "title": "Affiliate-Auszahlungen",
+    "subtitle": "Verarbeiten Sie Affiliate-Auszahlungen. Bei der Verarbeitung werden Gelder sofort bewegt, es sei denn, die Auszahlung liegt über dem Schwellenwert für die doppelte Genehmigung; in diesem Fall wird sie für einen zweiten Administrator vorgemerkt.",
+    "empty": "Keine Auszahlungen in diesem Status.",
+    "process": "Verarbeiten",
+    "processing": "Wird verarbeitet…",
+    "confirmTitle": "Auszahlung verarbeiten?",
+    "confirmBody": "Dadurch werden {{amount}} für diesen Affiliate verarbeitet. Oberhalb des Schwellenwerts für die doppelte Genehmigung wird die Auszahlung für einen zweiten Administrator vorgemerkt, statt Gelder zu bewegen.",
+    "processedNotice": "Auszahlung verarbeitet.",
+    "queuedNotice": "Auszahlung zur Genehmigung durch einen zweiten Administrator vorgemerkt (doppelte Genehmigung). Es wurden noch keine Gelder bewegt.",
+    "stepupPrompt": "Geben Sie den aktuellen Code aus Ihrer Authenticator-App ein, um diese Auszahlung zu verarbeiten:",
+    "stepupFailed": "Die Verifizierungsanfrage konnte nicht erstellt werden.",
+    "stepupRequired": "Zur Verarbeitung der Auszahlung ist ein Verifizierungscode erforderlich.",
+    "loadFailed": "Affiliate-Auszahlungen konnten nicht geladen werden.",
+    "prev": "Zurück",
+    "next": "Weiter",
+    "total": "{{total}} Auszahlungen",
+    "tab": {
+      "all": "Alle",
+      "pending": "Ausstehend",
+      "processing": "In Bearbeitung",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "reversed": "Zurückgebucht"
+    },
+    "status": {
+      "pending": "Ausstehend",
+      "processing": "In Bearbeitung",
+      "completed": "Abgeschlossen",
+      "failed": "Fehlgeschlagen",
+      "reversed": "Zurückgebucht"
+    }
   }
 }

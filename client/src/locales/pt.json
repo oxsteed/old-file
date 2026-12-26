@@ -43647,7 +43647,10 @@
       "actions": "Ações",
       "bookings": "Reservas recentes",
       "conversations": "Conversas recentes",
-      "admin": "Administrador"
+      "admin": "Administrador",
+      "orders": "Pedidos abertos",
+      "deliveries": "Entregas em trânsito",
+      "discover": "Resultados do Descobrir"
     },
     "pages": {
       "bookings": "Reservas",
@@ -43666,7 +43669,10 @@
       "helperDashboard": "Painel auxiliar",
       "network": "Rede",
       "activity": "Atividade",
-      "discover": "Descobrir"
+      "discover": "Descobrir",
+      "parcels": "Encomendas",
+      "verifyIdentity": "Minha identidade OxSteed",
+      "localEconomy": "Serviços locais"
     },
     "actions": {
       "newBooking": "Reserve um ajudante",
@@ -43675,6 +43681,29 @@
       "orderFood": "Pedir comida",
       "openWallet": "Carteira aberta",
       "getSupport": "Obtenha suporte"
+    },
+    "search": "Buscar",
+    "keywords": {
+      "bookings": "agendamentos reservas horários",
+      "browseJobs": "encontrar trabalho serviços contratação",
+      "calendar": "agenda agendamentos disponibilidade",
+      "food": "pedir entrega comer restaurantes",
+      "toolRentals": "alugar ferramentas equipamentos emprestar",
+      "direct": "serviços catálogo orçamento solicitação",
+      "discover": "explorar buscar navegar",
+      "invoices": "faturas recibos pagamentos",
+      "disputes": "arbitragem reclamações resolução",
+      "logistics": "envio frete suprimentos",
+      "activity": "feed notificações atualizações",
+      "newBooking": "reservar contratar ajudante agendamento horário",
+      "newJob": "publicar criar trabalho contratar solicitação",
+      "newQuote": "solicitar orçamento estimativa preço",
+      "orderFood": "entrega restaurante comer refeição",
+      "openWallet": "dinheiro saldo crédito fundos",
+      "getSupport": "ajuda contato ticket assistência",
+      "parcels": "encomenda pacote envio estação rastreamento entregador enviar",
+      "verifyIdentity": "identidade oxsteed id pins recuperação credenciais",
+      "localEconomy": "serviços locais utilidades saúde educação moradia agricultura segurança documentos indicações"
     }
   },
   "priceGuide": {
@@ -57195,5 +57224,38 @@
     "roleKiosk": "Totem do cliente",
     "roleKitchen": "Tela da cozinha",
     "roleQueueBoard": "Painel de fila"
+  },
+  "affiliatePayouts": {
+    "title": "Pagamentos de afiliados",
+    "subtitle": "Processe os pagamentos de afiliados. O processamento movimenta os fundos imediatamente, a menos que o pagamento esteja acima do limite de aprovação dupla; nesse caso, ele entra na fila de um segundo administrador.",
+    "empty": "Nenhum pagamento neste status.",
+    "process": "Processar",
+    "processing": "Processando…",
+    "confirmTitle": "Processar pagamento?",
+    "confirmBody": "Isso processará {{amount}} para este afiliado. Acima do limite de aprovação dupla, ele entra na fila de um segundo administrador em vez de movimentar os fundos.",
+    "processedNotice": "Pagamento processado.",
+    "queuedNotice": "Pagamento na fila para aprovação de um segundo administrador (aprovação dupla). Nenhum valor foi movido.",
+    "stepupPrompt": "Digite o código atual do seu app autenticador para processar este pagamento:",
+    "stepupFailed": "Não foi possível emitir um desafio de verificação.",
+    "stepupRequired": "É necessário um código de verificação para processar o pagamento.",
+    "loadFailed": "Não foi possível carregar os pagamentos de afiliados.",
+    "prev": "Anterior",
+    "next": "Próximo",
+    "total": "{{total}} pagamentos",
+    "tab": {
+      "all": "Todos",
+      "pending": "Pendente",
+      "processing": "Processando",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "reversed": "Estornado"
+    },
+    "status": {
+      "pending": "Pendente",
+      "processing": "Processando",
+      "completed": "Concluído",
+      "failed": "Falhou",
+      "reversed": "Estornado"
+    }
   }
 }

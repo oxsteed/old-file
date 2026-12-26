@@ -43647,7 +43647,10 @@
       "actions": "작업",
       "bookings": "최근 예약",
       "conversations": "최근 대화",
-      "admin": "관리자"
+      "admin": "관리자",
+      "deliveries": "운송 중인 배송",
+      "discover": "탐색 결과",
+      "orders": "진행 중인 주문"
     },
     "pages": {
       "bookings": "예약",
@@ -43666,7 +43669,10 @@
       "helperDashboard": "도우미 대시보드",
       "network": "네트워크",
       "activity": "활동",
-      "discover": "탐색"
+      "discover": "탐색",
+      "localEconomy": "지역 서비스",
+      "parcels": "소포",
+      "verifyIdentity": "내 OxSteed 신원"
     },
     "actions": {
       "newBooking": "도우미 예약",
@@ -43675,7 +43681,30 @@
       "orderFood": "음식 주문",
       "openWallet": "지갑 열기",
       "getSupport": "지원 받기"
-    }
+    },
+    "keywords": {
+      "activity": "피드 알림 업데이트",
+      "bookings": "약속 예약 일정",
+      "browseJobs": "일감 찾기 구인 채용",
+      "calendar": "일정 약속 가능 시간",
+      "direct": "서비스 카탈로그 견적 요청",
+      "discover": "탐색 검색 둘러보기",
+      "disputes": "중재 청구 분쟁 해결",
+      "food": "주문 배달 음식 레스토랑",
+      "getSupport": "도움말 문의 티켓 지원",
+      "invoices": "청구서 영수증 결제",
+      "localEconomy": "지역 서비스 공공요금 건강 교육 주거 농업 안전 서류 추천",
+      "logistics": "배송 화물 공급",
+      "newBooking": "예약 고용 헬퍼 약속 일정",
+      "newJob": "게시 작성 일감 고용 요청",
+      "newQuote": "견적 요청 가격",
+      "openWallet": "돈 잔액 크레딧 자금",
+      "orderFood": "배달 레스토랑 음식 식사",
+      "parcels": "소포 패키지 배송 스테이션 추적 기사 보내기",
+      "toolRentals": "공구 대여 장비 렌탈",
+      "verifyIdentity": "신원 oxsteed id 핀 복구 자격 증명"
+    },
+    "search": "검색"
   },
   "priceGuide": {
     "similarJobs": "유사 작업 예산 ${{lo}}-${{hi}}/시간",
@@ -57195,5 +57224,38 @@
     "roleKiosk": "고객 키오스크",
     "roleKitchen": "주방 디스플레이",
     "roleQueueBoard": "대기열 보드"
+  },
+  "affiliatePayouts": {
+    "confirmBody": "이 제휴사에 {{amount}}을(를) 처리합니다. 이중 승인 기준을 초과하면 자금이 이동하지 않고 두 번째 관리자의 승인을 위해 대기열에 들어갑니다.",
+    "confirmTitle": "지급을 처리하시겠습니까?",
+    "empty": "이 상태의 지급이 없습니다.",
+    "loadFailed": "제휴 지급을 불러오지 못했습니다.",
+    "next": "다음",
+    "prev": "이전",
+    "process": "처리",
+    "processedNotice": "지급이 처리되었습니다.",
+    "processing": "처리 중…",
+    "queuedNotice": "지급이 두 번째 관리자 승인(이중 승인)을 위해 대기열에 들어갔습니다. 아직 자금이 이동하지 않았습니다.",
+    "status": {
+      "completed": "완료",
+      "failed": "실패",
+      "pending": "대기 중",
+      "processing": "처리 중",
+      "reversed": "취소됨"
+    },
+    "stepupFailed": "인증 챌린지를 발급하지 못했습니다.",
+    "stepupPrompt": "이 지급을 처리하려면 인증 앱의 현재 코드를 입력하세요:",
+    "stepupRequired": "지급을 처리하려면 인증 코드가 필요합니다.",
+    "subtitle": "제휴 지급을 처리합니다. 처리하면 자금이 즉시 이동합니다. 단, 지급액이 이중 승인 기준을 초과하면 두 번째 관리자의 승인을 위해 대기열에 들어갑니다.",
+    "tab": {
+      "all": "전체",
+      "completed": "완료",
+      "failed": "실패",
+      "pending": "대기 중",
+      "processing": "처리 중",
+      "reversed": "취소됨"
+    },
+    "title": "제휴 지급",
+    "total": "지급 {{total}}건"
   }
 }
