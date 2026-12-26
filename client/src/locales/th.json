@@ -42142,7 +42142,8 @@
     "resultsFor_other": "{{count}} ผลลัพธ์สำหรับ \"{{query}}\"",
     "rowsOf": "{{shown}} จาก {{total}}",
     "noResultsFor": "ไม่มีผลลัพธ์สำหรับ \"{{query}}\"",
-    "emptyHint": "ป้อนอย่างน้อย 2 ตัวอักษรเพื่อค้นหา"
+    "emptyHint": "ป้อนอย่างน้อย 2 ตัวอักษรเพื่อค้นหา",
+    "sourcesUnavailable": "แหล่งข้อมูลบางแหล่งไม่พร้อมใช้งาน: {{sources}} ผลลัพธ์อาจไม่สมบูรณ์"
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "วิดีโอที่ส่งเข้ามา",
@@ -44523,7 +44524,8 @@
     "policyRemoved": "ลบนโยบายแล้ว",
     "photoRemoved": "ลบรูปภาพแล้ว",
     "jobCancelling": "กำลังยกเลิกงาน…",
-    "bookingCancelling": "กำลังยกเลิกการจอง…"
+    "bookingCancelling": "กำลังยกเลิกการจอง…",
+    "skillRemoved": "ลบทักษะแล้ว"
   },
   "commandPalette": {
     "title": "พาเล็ตคำสั่ง",
@@ -44599,7 +44601,8 @@
   "priceGuide": {
     "similarJobs": "งบประมาณงานที่คล้ายกัน ${{lo}}-${{hi}}/ชม.",
     "helperRange": "ผู้ช่วยอย่างคุณคิดค่าบริการ ${{lo}}-${{hi}}/ชม.",
-    "sampleNote": "อ้างอิงจากอัตรา {{n}} รายการล่าสุด"
+    "sampleNote": "อ้างอิงจากอัตรา {{n}} รายการล่าสุด",
+    "label": "คำแนะนำราคา:"
   },
   "savedSearch": {
     "saveThisSearch": "บันทึกการค้นหานี้",
@@ -45920,7 +45923,8 @@
     "postFailed": "โพสต์ไม่ได้",
     "post": "โพสต์",
     "composePlaceholder": "แชร์อัปเดต...",
-    "empty": "ยังไม่มีโพสต์ แชร์อัปเดตแรกของคุณด้านบน"
+    "empty": "ยังไม่มีโพสต์ แชร์อัปเดตแรกของคุณด้านบน",
+    "loadFailed": "โหลดโพสต์ของคุณไม่สำเร็จ"
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "สร้างรหัสเข้าร่วมวอร์เท็กซ์",

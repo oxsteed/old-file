@@ -42142,7 +42142,8 @@
     "resultsFor_other": "\"{{query}}\" için {{count}} sonuç",
     "rowsOf": "{{total}} kayıttan {{shown}}",
     "noResultsFor": "\"{{query}}\" için sonuç yok",
-    "emptyHint": "Aramak için en az 2 karakter girin."
+    "emptyHint": "Aramak için en az 2 karakter girin.",
+    "sourcesUnavailable": "Bazı kaynaklar kullanılamadı: {{sources}}. Sonuçlar eksik olabilir."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Video gönderimleri",
@@ -44523,7 +44524,8 @@
     "policyRemoved": "Politika kaldırıldı",
     "photoRemoved": "Fotoğraf kaldırıldı",
     "jobCancelling": "İş iptal ediliyor…",
-    "bookingCancelling": "Rezervasyon iptal ediliyor…"
+    "bookingCancelling": "Rezervasyon iptal ediliyor…",
+    "skillRemoved": "Yetenek kaldırıldı"
   },
   "commandPalette": {
     "title": "Komut paleti",
@@ -44599,7 +44601,8 @@
   "priceGuide": {
     "similarJobs": "Benzer işlerin bütçesi ${{lo}}-${{hi}}/saat",
     "helperRange": "Sizin gibi yardımcılar ${{lo}}-${{hi}}/saat ücret alıyor",
-    "sampleNote": "Son {{n}} ücrete göre"
+    "sampleNote": "Son {{n}} ücrete göre",
+    "label": "Fiyat rehberi:"
   },
   "savedSearch": {
     "saveThisSearch": "Bu aramayı kaydet",
@@ -45920,7 +45923,8 @@
     "postFailed": "Yayınlanamadı",
     "post": "Yayınla",
     "composePlaceholder": "Bir güncelleme paylaşın...",
-    "empty": "Henüz gönderi yok. İlk güncellemenizi yukarıdan paylaşın."
+    "empty": "Henüz gönderi yok. İlk güncellemenizi yukarıdan paylaşın.",
+    "loadFailed": "Gönderileriniz yüklenemedi."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex katılım kodları oluşturun",

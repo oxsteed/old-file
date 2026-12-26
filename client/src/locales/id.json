@@ -42142,7 +42142,8 @@
     "resultsFor_other": "{{count}} hasil untuk \"{{query}}\"",
     "rowsOf": "{{shown}} dari {{total}}",
     "noResultsFor": "Tidak ada hasil untuk \"{{query}}\"",
-    "emptyHint": "Masukkan minimal 2 karakter untuk mencari."
+    "emptyHint": "Masukkan minimal 2 karakter untuk mencari.",
+    "sourcesUnavailable": "Beberapa sumber tidak tersedia: {{sources}}. Hasil mungkin tidak lengkap."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Pengajuan video",
@@ -44523,7 +44524,8 @@
     "policyRemoved": "Kebijakan dihapus",
     "photoRemoved": "Foto dihapus",
     "jobCancelling": "Membatalkan pekerjaan…",
-    "bookingCancelling": "Membatalkan pemesanan…"
+    "bookingCancelling": "Membatalkan pemesanan…",
+    "skillRemoved": "Keahlian dihapus"
   },
   "commandPalette": {
     "title": "Palet perintah",
@@ -44599,7 +44601,8 @@
   "priceGuide": {
     "similarJobs": "Anggaran pekerjaan serupa ${{lo}}-${{hi}}/jam",
     "helperRange": "Helper seperti Anda mengenakan tarif ${{lo}}-${{hi}}/jam",
-    "sampleNote": "Berdasarkan {{n}} tarif terbaru"
+    "sampleNote": "Berdasarkan {{n}} tarif terbaru",
+    "label": "Panduan harga:"
   },
   "savedSearch": {
     "saveThisSearch": "Simpan pencarian ini",
@@ -45920,7 +45923,8 @@
     "postFailed": "Tidak dapat memasang",
     "post": "Pasang",
     "composePlaceholder": "Bagikan pembaruan...",
-    "empty": "Belum ada postingan. Bagikan pembaruan pertama Anda di atas."
+    "empty": "Belum ada postingan. Bagikan pembaruan pertama Anda di atas.",
+    "loadFailed": "Gagal memuat postingan Anda."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Buat kode gabung Vortex",

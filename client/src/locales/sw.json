@@ -41940,7 +41940,8 @@
     "resultsFor_other": "Matokeo {{count}} ya \"{{query}}\"",
     "rowsOf": "{{shown}} kati ya {{total}}",
     "noResultsFor": "Hakuna matokeo ya \"{{query}}\"",
-    "emptyHint": "Ingiza herufi 2 angalau ili kutafuta."
+    "emptyHint": "Ingiza herufi 2 angalau ili kutafuta.",
+    "sourcesUnavailable": "Vyanzo vingine havikupatikana: {{sources}}. Matokeo yanaweza kuwa hayajakamilika."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Mawasilisho ya video",
@@ -44321,7 +44322,8 @@
     "policyRemoved": "Sera imeondolewa",
     "photoRemoved": "Picha imeondolewa",
     "jobCancelling": "Inaghairi kazi...",
-    "bookingCancelling": "Inaghairi kuhifadhi..."
+    "bookingCancelling": "Inaghairi kuhifadhi...",
+    "skillRemoved": "Ujuzi umeondolewa"
   },
   "commandPalette": {
     "title": "Paleti ya amri",
@@ -44397,7 +44399,8 @@
   "priceGuide": {
     "similarJobs": "Bajeti ya kazi zinazofanana ${{lo}}-${{hi}}/saa",
     "helperRange": "Wasaidizi kama wewe wanatoza ${{lo}}-${{hi}}/saa",
-    "sampleNote": "Kulingana na viwango {{n}} vya hivi karibuni"
+    "sampleNote": "Kulingana na viwango {{n}} vya hivi karibuni",
+    "label": "Mwongozo wa bei:"
   },
   "savedSearch": {
     "saveThisSearch": "Hifadhi utafutaji huu",
@@ -45718,7 +45721,8 @@
     "postFailed": "Haikuweza kuchapisha",
     "post": "Chapisha",
     "composePlaceholder": "Shiriki sasisho...",
-    "empty": "Bado hakuna machapisho. Shiriki sasisho lako la kwanza hapo juu."
+    "empty": "Bado hakuna machapisho. Shiriki sasisho lako la kwanza hapo juu.",
+    "loadFailed": "Imeshindwa kupakia machapisho yako."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Unda misimbo ya kujiunga ya Vortex",

@@ -42122,7 +42122,8 @@
     "resultsFor_other": "\"{{query}}\"에 대한 결과 {{count}}개",
     "rowsOf": "{{total}}개 중 {{shown}}개",
     "noResultsFor": "\"{{query}}\"에 대한 결과 없음",
-    "emptyHint": "검색하려면 2자 이상 입력하세요."
+    "emptyHint": "검색하려면 2자 이상 입력하세요.",
+    "sourcesUnavailable": "일부 소스를 이용할 수 없습니다: {{sources}}. 결과가 완전하지 않을 수 있습니다."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "동영상 제출",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "정책이 삭제되었습니다.",
     "photoRemoved": "사진이 삭제되었습니다.",
     "jobCancelling": "작업 취소 중…",
-    "bookingCancelling": "예약 취소 중…"
+    "bookingCancelling": "예약 취소 중…",
+    "skillRemoved": "기술이 제거되었습니다"
   },
   "commandPalette": {
     "title": "명령 팔레트",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "유사 작업 예산 ${{lo}}-${{hi}}/시간",
     "helperRange": "귀하와 같은 도우미의 요금은 ${{lo}}-${{hi}}/시간",
-    "sampleNote": "최근 요금 {{n}}건 기준"
+    "sampleNote": "최근 요금 {{n}}건 기준",
+    "label": "가격 안내:"
   },
   "savedSearch": {
     "saveThisSearch": "이 검색을 저장 하시겠습니까?",
@@ -45900,7 +45903,8 @@
     "postFailed": "게시할 수 없습니다.",
     "post": "게시물",
     "composePlaceholder": "업데이트 공유...",
-    "empty": "아직 게시물이 없습니다. 위의 첫 번째 업데이트를 공유하세요."
+    "empty": "아직 게시물이 없습니다. 위의 첫 번째 업데이트를 공유하세요.",
+    "loadFailed": "게시물을 불러오지 못했습니다."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex 참가 코드 만들기",

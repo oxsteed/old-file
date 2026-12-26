@@ -42142,7 +42142,8 @@
     "resultsFor_other": "{{count}} Ergebnisse für „{{query}}\"",
     "rowsOf": "{{shown}} von {{total}}",
     "noResultsFor": "Keine Ergebnisse für „{{query}}\"",
-    "emptyHint": "Geben Sie mindestens 2 Zeichen für die Suche ein."
+    "emptyHint": "Geben Sie mindestens 2 Zeichen für die Suche ein.",
+    "sourcesUnavailable": "Einige Quellen waren nicht verfügbar: {{sources}}. Die Ergebnisse sind möglicherweise unvollständig."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Videoeinreichungen",
@@ -44523,7 +44524,8 @@
     "policyRemoved": "Richtlinie entfernt",
     "photoRemoved": "Foto entfernt",
     "jobCancelling": "Auftrag wird storniert …",
-    "bookingCancelling": "Buchung wird storniert …"
+    "bookingCancelling": "Buchung wird storniert …",
+    "skillRemoved": "Skill entfernt"
   },
   "commandPalette": {
     "title": "Befehlspalette",
@@ -44599,7 +44601,8 @@
   "priceGuide": {
     "similarJobs": "Ähnliche Aufträge Budget ${{lo}}-${{hi}}/Std.",
     "helperRange": "Helfer wie Sie verlangen ${{lo}}-${{hi}}/Std.",
-    "sampleNote": "Basierend auf {{n}} aktuellen Sätzen"
+    "sampleNote": "Basierend auf {{n}} aktuellen Sätzen",
+    "label": "Preisorientierung:"
   },
   "savedSearch": {
     "saveThisSearch": "Diese Suche speichern",
@@ -45920,7 +45923,8 @@
     "postFailed": "Konnte nicht veröffentlicht werden",
     "post": "Veröffentlichen",
     "composePlaceholder": "Teilen Sie ein Update…",
-    "empty": "Noch keine Beiträge. Teilen Sie oben Ihr erstes Update mit."
+    "empty": "Noch keine Beiträge. Teilen Sie oben Ihr erstes Update mit.",
+    "loadFailed": "Ihre Beiträge konnten nicht geladen werden."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex-Beitrittscodes erstellen",

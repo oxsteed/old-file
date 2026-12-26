@@ -42142,7 +42142,8 @@
     "resultsFor_other": "\"{{query}}\"-এর জন্য {{count}}টি ফলাফল",
     "rowsOf": "{{total}}-এর মধ্যে {{shown}}",
     "noResultsFor": "\"{{query}}\" এর জন্য কোনো ফলাফল নেই",
-    "emptyHint": "অনুসন্ধান করতে কমপক্ষে 2টি অক্ষর লিখুন৷"
+    "emptyHint": "অনুসন্ধান করতে কমপক্ষে 2টি অক্ষর লিখুন৷",
+    "sourcesUnavailable": "কিছু উৎস অনুপলব্ধ ছিল: {{sources}}। ফলাফল অসম্পূর্ণ হতে পারে।"
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "ভিডিও জমা",
@@ -44523,7 +44524,8 @@
     "policyRemoved": "নীতি সরানো হয়েছে",
     "photoRemoved": "ছবি সরানো হয়েছে",
     "jobCancelling": "চাকরি বাতিল করা হচ্ছে...",
-    "bookingCancelling": "বুকিং বাতিল করা হচ্ছে..."
+    "bookingCancelling": "বুকিং বাতিল করা হচ্ছে...",
+    "skillRemoved": "দক্ষতা সরানো হয়েছে"
   },
   "commandPalette": {
     "title": "কমান্ড প্যালেট",
@@ -44599,7 +44601,8 @@
   "priceGuide": {
     "similarJobs": "একই ধরনের জবের বাজেট ${{lo}}-${{hi}}/ঘণ্টা",
     "helperRange": "আপনার মতো সহায়করা ${{lo}}-${{hi}}/ঘণ্টা চার্জ করে",
-    "sampleNote": "{{n}}টি সাম্প্রতিক হার অনুযায়ী"
+    "sampleNote": "{{n}}টি সাম্প্রতিক হার অনুযায়ী",
+    "label": "মূল্য নির্দেশনা:"
   },
   "savedSearch": {
     "saveThisSearch": "এই অনুসন্ধান সংরক্ষণ করুন",
@@ -45920,7 +45923,8 @@
     "postFailed": "পোস্ট করা যায়নি",
     "post": "পোস্ট করুন",
     "composePlaceholder": "একটি আপডেট শেয়ার করুন...",
-    "empty": "এখনও কোনো পোস্ট নেই। উপরে আপনার প্রথম আপডেট শেয়ার করুন।"
+    "empty": "এখনও কোনো পোস্ট নেই। উপরে আপনার প্রথম আপডেট শেয়ার করুন।",
+    "loadFailed": "আপনার পোস্ট লোড করা যায়নি।"
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex যোগদান কোড তৈরি করুন",

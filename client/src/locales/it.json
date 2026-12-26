@@ -42122,7 +42122,8 @@
     "resultsFor_other": "{{count}} risultati per \"{{query}}\"",
     "rowsOf": "{{shown}} di {{total}}",
     "noResultsFor": "Nessun risultato per \"{{query}}\"",
-    "emptyHint": "Inserisci almeno 2 caratteri per la ricerca."
+    "emptyHint": "Inserisci almeno 2 caratteri per la ricerca.",
+    "sourcesUnavailable": "Alcune fonti non erano disponibili: {{sources}}. I risultati potrebbero essere incompleti."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Video inviati",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "Politica rimossa",
     "photoRemoved": "Foto rimossa",
     "jobCancelling": "Annullamento lavoro…",
-    "bookingCancelling": "Annullamento della prenotazione..."
+    "bookingCancelling": "Annullamento della prenotazione...",
+    "skillRemoved": "Competenza rimossa"
   },
   "commandPalette": {
     "title": "Tavolozza comandi",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "Budget lavori simili ${{lo}}-${{hi}}/ora",
     "helperRange": "Collaboratori come Lei addebitano ${{lo}}-${{hi}}/ora",
-    "sampleNote": "Basato su {{n}} tariffe recenti"
+    "sampleNote": "Basato su {{n}} tariffe recenti",
+    "label": "Guida ai prezzi:"
   },
   "savedSearch": {
     "saveThisSearch": "Salva questa ricerca",
@@ -45900,7 +45903,8 @@
     "postFailed": "Impossibile pubblicare",
     "post": "Pubblica",
     "composePlaceholder": "Condividi un aggiornamento...",
-    "empty": "Nessun post per ora. Condividi il suo primo aggiornamento qui sopra."
+    "empty": "Nessun post per ora. Condividi il suo primo aggiornamento qui sopra.",
+    "loadFailed": "Impossibile caricare i tuoi post."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Crea codici di adesione Vortex",

@@ -42122,7 +42122,8 @@
     "resultsFor_other": "{{count}} resultados para \"{{query}}\"",
     "rowsOf": "{{shown}} de {{total}}",
     "noResultsFor": "Nenhum resultado para \"{{query}}\"",
-    "emptyHint": "Digite pelo menos 2 caracteres para pesquisar."
+    "emptyHint": "Digite pelo menos 2 caracteres para pesquisar.",
+    "sourcesUnavailable": "Algumas fontes estavam indisponíveis: {{sources}}. Os resultados podem estar incompletos."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Envios de vídeo",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "Política removida",
     "photoRemoved": "Foto removida",
     "jobCancelling": "Cancelando trabalho…",
-    "bookingCancelling": "Cancelando reserva…"
+    "bookingCancelling": "Cancelando reserva…",
+    "skillRemoved": "Habilidade removida"
   },
   "commandPalette": {
     "title": "Paleta de comandos",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "Trabalhos semelhantes pagam ${{lo}}-${{hi}}/h",
     "helperRange": "Ajudantes como você cobram ${{lo}}-${{hi}}/h",
-    "sampleNote": "Com base em {{n}} valores recentes"
+    "sampleNote": "Com base em {{n}} valores recentes",
+    "label": "Orientação de preço:"
   },
   "savedSearch": {
     "saveThisSearch": "Salvar esta pesquisa",
@@ -45900,7 +45903,8 @@
     "postFailed": "Não foi possível publicar",
     "post": "Publicar",
     "composePlaceholder": "Compartilhe uma atualização...",
-    "empty": "Ainda sem posts. Compartilhe sua primeira atualização acima."
+    "empty": "Ainda sem posts. Compartilhe sua primeira atualização acima.",
+    "loadFailed": "Não foi possível carregar seus posts."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Criar códigos de entrada Vortex",

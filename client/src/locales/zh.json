@@ -42122,7 +42122,8 @@
     "resultsFor_other": "“{{query}}”有 {{count}} 个结果",
     "rowsOf": "{{shown}} / {{total}}",
     "noResultsFor": "“{{query}}”没有结果",
-    "emptyHint": "请输入至少 2 个字符进行搜索。"
+    "emptyHint": "请输入至少 2 个字符进行搜索。",
+    "sourcesUnavailable": "部分来源不可用：{{sources}}。结果可能不完整。"
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "视频投稿",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "政策已删除",
     "photoRemoved": "照片已删除",
     "jobCancelling": "正在取消工作...",
-    "bookingCancelling": "取消预订..."
+    "bookingCancelling": "取消预订...",
+    "skillRemoved": "技能已删除"
   },
   "commandPalette": {
     "title": "命令面板",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "类似任务预算 ${{lo}}-${{hi}}/小时",
     "helperRange": "像您这样的帮手收费 ${{lo}}-${{hi}}/小时",
-    "sampleNote": "基于 {{n}} 个近期价格"
+    "sampleNote": "基于 {{n}} 个近期价格",
+    "label": "价格指导："
   },
   "savedSearch": {
     "saveThisSearch": "保存的搜索",
@@ -45900,7 +45903,8 @@
     "postFailed": "无法发帖",
     "post": "邮政",
     "composePlaceholder": "分享更新...",
-    "empty": "还没有帖子。在上面分享您的第一次更新。"
+    "empty": "还没有帖子。在上面分享您的第一次更新。",
+    "loadFailed": "无法加载您的帖子。"
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "创建 Vortex 加入码",

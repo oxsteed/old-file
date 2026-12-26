@@ -42142,7 +42142,8 @@
     "resultsFor_other": "результатов по «{{query}}»: {{count}}",
     "rowsOf": "{{shown}} из {{total}}",
     "noResultsFor": "По «{{query}}» ничего не найдено",
-    "emptyHint": "Введите не менее 2 символов для поиска."
+    "emptyHint": "Введите не менее 2 символов для поиска.",
+    "sourcesUnavailable": "Некоторые источники были недоступны: {{sources}}. Результаты могут быть неполными."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Видео на рассмотрении",
@@ -44523,7 +44524,8 @@
     "policyRemoved": "Политика удалена",
     "photoRemoved": "Фото удалено",
     "jobCancelling": "Отмена задания…",
-    "bookingCancelling": "Отмена бронирования…"
+    "bookingCancelling": "Отмена бронирования…",
+    "skillRemoved": "Навык удалён"
   },
   "commandPalette": {
     "title": "Командная палитра",
@@ -44599,7 +44601,8 @@
   "priceGuide": {
     "similarJobs": "Бюджет на аналогичные вакансии ${{lo}}-${{hi}}/час",
     "helperRange": "Такие помощники, как вы, берут ${{lo}}-${{hi}}/час",
-    "sampleNote": "На основе {{n}} последние ставки"
+    "sampleNote": "На основе {{n}} последние ставки",
+    "label": "Рекомендации по цене:"
   },
   "savedSearch": {
     "saveThisSearch": "Сохранить этот поиск",
@@ -45920,7 +45923,8 @@
     "postFailed": "Не удалось опубликовать",
     "post": "Опубликовать",
     "composePlaceholder": "Поделитесь обновлением...",
-    "empty": "Пока нет постов. Поделитесь первым обновлением выше."
+    "empty": "Пока нет постов. Поделитесь первым обновлением выше.",
+    "loadFailed": "Не удалось загрузить ваши посты."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Создать коды присоединения Vortex",

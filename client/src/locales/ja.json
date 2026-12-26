@@ -42122,7 +42122,8 @@
     "resultsFor_other": "「{{query}}」の結果{{count}}件",
     "rowsOf": "{{total}}件中{{shown}}件",
     "noResultsFor": "「{{query}}」の結果はありません",
-    "emptyHint": "検索には2文字以上入力してください。"
+    "emptyHint": "検索には2文字以上入力してください。",
+    "sourcesUnavailable": "一部のソースを利用できませんでした：{{sources}}。結果が不完全な場合があります。"
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "動画の投稿",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "ポリシーを削除しました",
     "photoRemoved": "写真を削除しました",
     "jobCancelling": "仕事をキャンセル中…",
-    "bookingCancelling": "予約をキャンセル中…"
+    "bookingCancelling": "予約をキャンセル中…",
+    "skillRemoved": "スキルを削除しました"
   },
   "commandPalette": {
     "title": "コマンドパレット",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "類似の仕事の予算 ${{lo}}-${{hi}}/時間",
     "helperRange": "あなたのようなヘルパーの料金は${{lo}}-${{hi}}/時間",
-    "sampleNote": "最近の{{n}}件の料金に基づく"
+    "sampleNote": "最近の{{n}}件の料金に基づく",
+    "label": "料金の目安："
   },
   "savedSearch": {
     "saveThisSearch": "この検索を保存",
@@ -45900,7 +45903,8 @@
     "postFailed": "投稿できませんでした",
     "post": "投稿する",
     "composePlaceholder": "近況をシェア…",
-    "empty": "まだ投稿がありません。最初の投稿をシェアしましょう。"
+    "empty": "まだ投稿がありません。最初の投稿をシェアしましょう。",
+    "loadFailed": "投稿を読み込めませんでした。"
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex参加コードを作成",

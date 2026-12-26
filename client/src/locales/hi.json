@@ -42122,7 +42122,8 @@
     "resultsFor_other": "\"{{query}}\" के लिए {{count}} परिणाम",
     "rowsOf": "{{total}} में से {{shown}}",
     "noResultsFor": "\"{{query}}\" के लिए कोई परिणाम नहीं मिला",
-    "emptyHint": "खोजने के लिए कम से कम 2 अक्षर दर्ज करें।"
+    "emptyHint": "खोजने के लिए कम से कम 2 अक्षर दर्ज करें।",
+    "sourcesUnavailable": "कुछ स्रोत अनुपलब्ध थे: {{sources}}। परिणाम अधूरे हो सकते हैं।"
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "वीडियो सबमिशन",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "नीति हटा दी गई",
     "photoRemoved": "फोटो हटा दी गई",
     "jobCancelling": "जॉब रद्द किया जा रहा है…",
-    "bookingCancelling": "बुकिंग रद्द की जा रही है…"
+    "bookingCancelling": "बुकिंग रद्द की जा रही है…",
+    "skillRemoved": "कौशल हटा दिया गया"
   },
   "commandPalette": {
     "title": "कमांड पैलेट",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "मिलते-जुलते कामों का बजट ${{lo}}-${{hi}} प्रति घंटा",
     "helperRange": "आप जैसे सहायक ${{lo}}-${{hi}} प्रति घंटा शुल्क लेते हैं",
-    "sampleNote": "{{n}} हाल की दरों पर आधारित"
+    "sampleNote": "{{n}} हाल की दरों पर आधारित",
+    "label": "मूल्य मार्गदर्शन:"
   },
   "savedSearch": {
     "saveThisSearch": "यह खोज सहेजें",
@@ -45900,7 +45903,8 @@
     "postFailed": "पोस्ट नहीं किया जा सका",
     "post": "पोस्ट करें",
     "composePlaceholder": "अपडेट साझा करें...",
-    "empty": "अभी तक कोई पोस्ट नहीं। ऊपर अपना पहला अपडेट साझा करें।"
+    "empty": "अभी तक कोई पोस्ट नहीं। ऊपर अपना पहला अपडेट साझा करें।",
+    "loadFailed": "आपकी पोस्ट लोड नहीं हो सकीं।"
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex जॉइन कोड बनाएँ",

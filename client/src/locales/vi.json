@@ -42122,7 +42122,8 @@
     "resultsFor_other": "{{count}} kết quả cho \"{{query}}\"",
     "rowsOf": "{{shown}} / {{total}}",
     "noResultsFor": "Không có kết quả cho \"{{query}}\"",
-    "emptyHint": "Nhập ít nhất 2 ký tự để tìm kiếm."
+    "emptyHint": "Nhập ít nhất 2 ký tự để tìm kiếm.",
+    "sourcesUnavailable": "Một số nguồn không khả dụng: {{sources}}. Kết quả có thể không đầy đủ."
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "Video đã gửi",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "Đã xóa chính sách",
     "photoRemoved": "Đã xóa ảnh",
     "jobCancelling": "Đang hủy việc…",
-    "bookingCancelling": "Đang hủy đặt lịch…"
+    "bookingCancelling": "Đang hủy đặt lịch…",
+    "skillRemoved": "Đã xóa kỹ năng"
   },
   "commandPalette": {
     "title": "Bảng lệnh",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "Ngân sách công việc tương tự ${{lo}}-${{hi}}/ giờ",
     "helperRange": "Những người giúp đỡ như bạn tính phí ${{lo}}-${{hi}}/ giờ",
-    "sampleNote": "Dựa trên {{n}} tỷ giá gần đây"
+    "sampleNote": "Dựa trên {{n}} tỷ giá gần đây",
+    "label": "Hướng dẫn về giá:"
   },
   "savedSearch": {
     "saveThisSearch": "Lưu tìm kiếm này",
@@ -45900,7 +45903,8 @@
     "postFailed": "Không đăng được",
     "post": "Đăng",
     "composePlaceholder": "Chia sẻ cập nhật...",
-    "empty": "Chưa có bài đăng nào. Chia sẻ cập nhật đầu tiên của bạn ở trên."
+    "empty": "Chưa có bài đăng nào. Chia sẻ cập nhật đầu tiên của bạn ở trên.",
+    "loadFailed": "Không tải được bài đăng của bạn."
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Tạo mã tham gia Vortex",

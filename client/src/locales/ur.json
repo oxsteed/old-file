@@ -42122,7 +42122,8 @@
     "resultsFor_other": "\"{{query}}\" کے لیے {{count}} نتائج",
     "rowsOf": "{{shown}} از {{total}}",
     "noResultsFor": "\"{{query}}\" کے لیے کوئی نتیجہ نہیں",
-    "emptyHint": "تلاش کے لیے کم از کم 2 حروف درج کریں۔"
+    "emptyHint": "تلاش کے لیے کم از کم 2 حروف درج کریں۔",
+    "sourcesUnavailable": "کچھ ذرائع دستیاب نہیں تھے: {{sources}}۔ نتائج نامکمل ہو سکتے ہیں۔"
   },
   "adminLearnSubmissions": {
     "videoSectionTitle": "ویڈیو گذارشات",
@@ -44503,7 +44504,8 @@
     "policyRemoved": "پالیسی ہٹا دی گئی",
     "photoRemoved": "تصویر ہٹا دی گئی",
     "jobCancelling": "کام منسوخ کیا جا رہا ہے…",
-    "bookingCancelling": "بکنگ منسوخ کی جا رہی ہے…"
+    "bookingCancelling": "بکنگ منسوخ کی جا رہی ہے…",
+    "skillRemoved": "مہارت ہٹا دی گئی"
   },
   "commandPalette": {
     "title": "کمانڈ پیلیٹ",
@@ -44579,7 +44581,8 @@
   "priceGuide": {
     "similarJobs": "اسی طرح کے کاموں کا بجٹ ${{lo}}-${{hi}}/گھنٹہ",
     "helperRange": "آپ جیسے ہیلپرز ${{lo}}-${{hi}}/گھنٹہ چارج کرتے ہیں",
-    "sampleNote": "{{n}} حالیہ شرحوں کی بنیاد پر"
+    "sampleNote": "{{n}} حالیہ شرحوں کی بنیاد پر",
+    "label": "قیمت کی رہنمائی:"
   },
   "savedSearch": {
     "saveThisSearch": "یہ تلاش محفوظ کریں",
@@ -45900,7 +45903,8 @@
     "postFailed": "پوسٹ نہیں ہو سکا",
     "post": "پوسٹ کریں",
     "composePlaceholder": "اپ ڈیٹ شیئر کریں...",
-    "empty": "ابھی تک کوئی پوسٹس نہیں۔ اوپر اپنی پہلی اپ ڈیٹ شیئر کریں۔"
+    "empty": "ابھی تک کوئی پوسٹس نہیں۔ اوپر اپنی پہلی اپ ڈیٹ شیئر کریں۔",
+    "loadFailed": "آپ کی پوسٹس لوڈ نہیں ہو سکیں۔"
   },
   "inventoryHelp": {
     "managerCreateCodesTitle": "Vortex شمولیت کوڈز بنائیں",
