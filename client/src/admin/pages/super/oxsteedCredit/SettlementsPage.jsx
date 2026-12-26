@@ -26,6 +26,7 @@ import {
 
 function SettlementControls({
   pendingPayoutSettlementIds,
+  pendingPayoutKnown,
   selectablePartners,
   settlementForm,
   setSettlementForm,
@@ -99,6 +100,7 @@ function SettlementControls({
         </div>}
       </form>
       <div role="region" tabIndex={0} aria-label={t('adminSettlementQueue')} className="admin-experience-table-wrap overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
+        {!pendingPayoutKnown && !loading && <p role="status" className="px-3 py-2 text-xs text-fg-amber">{t('adminPendingPayoutStateUnknown')}</p>}
         <p className="border-b border-gray-200 dark:border-gray-800 px-3 py-3 text-xs leading-5 text-fg-gray-muted">{t('adminSettlementPayout.queueNote')}</p>
         <table className="admin-experience-table min-w-[1080px] w-full text-left text-xs">
           <thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminRestaurant')}</th><th className="px-3 py-3 font-medium">{t('adminSettlementPeriod')}</th><th className="px-3 py-3 font-medium">{t('adminCycle')}</th><th className="px-3 py-3 font-medium">{t('adminValueDate')}</th><th className="px-3 py-3 font-medium">{t('adminNetPayable')}</th><th className="px-3 py-3 font-medium">{t('adminSettlementStatusProvenance')}</th><th className="px-3 py-3 font-medium">{t('adminControls')}</th></tr></thead>
@@ -112,7 +114,7 @@ function SettlementControls({
               <td className="px-3 py-3 text-fg-gray dark:text-gray-400">{settlement.valueDate ? dateTime(settlement.valueDate) : t('adminUnknownDate')}</td>
               <td className="px-3 py-3 font-semibold text-fg-emerald">{money(settlement.netCents, settlement.currencyCode)}</td>
               <td className="px-3 py-3"><Badge status={settlement.status} /><p className="mt-1 break-all text-[10px] text-fg-gray">{t('adminPayoutStatus')}: {localizeCreditStatus(settlement.payoutStatus || 'none', t)}</p><p className="mt-1 break-all text-[10px] text-fg-gray">{t('adminCreatedBy')} {settlement.createdBy || t('adminSystem')}</p>{settlement.approvedBy && <p className="mt-1 break-all text-[10px] text-fg-sky">{t('adminApprovedBy')} {settlement.approvedByName || settlement.approvedBy}</p>}</td>
-              <td className="px-3 py-3"><div className="flex flex-wrap gap-2">{settlement.status === 'pending' && <button disabled={busy} onClick={() => transitionSettlement(settlement, 'approved')} className="rounded-lg bg-solid-sky px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('adminApprove')}</button>}{settlement.status === 'approved' && !['initiated', 'paid'].includes(settlement.payoutStatus) && <button disabled={busy} onClick={() => transitionSettlement(settlement, 'paid')} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('adminMarkPaid')}</button>}{settlement.status === 'approved' && !['initiated', 'paid'].includes(settlement.payoutStatus) && !(pendingPayoutSettlementIds || []).includes(String(settlement.id)) && <button disabled={busy} onClick={() => executeSettlementPayout(settlement)} className="rounded-lg bg-solid-violet px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-violet-hover disabled:opacity-85">{t('adminSettlementPayout.queueButton')}</button>}{['pending', 'approved'].includes(settlement.status) && !['initiated', 'paid'].includes(settlement.payoutStatus) && <button disabled={busy} onClick={() => transitionSettlement(settlement, 'voided')} className="rounded-lg border border-line-red-500/65 px-2.5 py-2 font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-85">{t('adminVoid')}</button>}{settlement.status === 'paid' && Number(settlement.netCents || 0) > 0 && <button disabled={busy} onClick={() => reverseSettlement(settlement)} className="rounded-lg border border-line-amber-500/75 px-2.5 py-2 font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-85">{t('adminReversePayout')}</button>}</div></td>
+              <td className="px-3 py-3"><div className="flex flex-wrap gap-2">{settlement.status === 'pending' && <button disabled={busy} onClick={() => transitionSettlement(settlement, 'approved')} className="rounded-lg bg-solid-sky px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('adminApprove')}</button>}{settlement.status === 'approved' && !['initiated', 'paid'].includes(settlement.payoutStatus) && <button disabled={busy} onClick={() => transitionSettlement(settlement, 'paid')} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('adminMarkPaid')}</button>}{settlement.status === 'approved' && !['initiated', 'paid'].includes(settlement.payoutStatus) && !(pendingPayoutSettlementIds || []).includes(String(settlement.id)) && <button disabled={busy || !pendingPayoutKnown} onClick={() => executeSettlementPayout(settlement)} className="rounded-lg bg-solid-violet px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-violet-hover disabled:opacity-85">{t('adminSettlementPayout.queueButton')}</button>}{['pending', 'approved'].includes(settlement.status) && !['initiated', 'paid'].includes(settlement.payoutStatus) && <button disabled={busy} onClick={() => transitionSettlement(settlement, 'voided')} className="rounded-lg border border-line-red-500/65 px-2.5 py-2 font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-85">{t('adminVoid')}</button>}{settlement.status === 'paid' && Number(settlement.netCents || 0) > 0 && <button disabled={busy} onClick={() => reverseSettlement(settlement)} className="rounded-lg border border-line-amber-500/75 px-2.5 py-2 font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-85">{t('adminReversePayout')}</button>}</div></td>
             </tr>)}
           </tbody>
         </table>
@@ -141,6 +143,8 @@ export default function OxsteedCreditSettlementsPage() {
   const [agreements, setAgreements] = useState([]);
   const [settlements, setSettlements] = useState([]);
   const [pendingPayoutSettlementIds, setPendingPayoutSettlementIds] = useState([]);
+  const [pendingPayoutKnown, setPendingPayoutKnown] = useState(false);
+  const payoutReadRef = useRef({known:false,ids:[]});
   const [settlementPartnerId, setSettlementPartnerId] = useState('');
   const [settlementStatus, setSettlementStatus] = useState('');
   const [settlementPagination, setSettlementPagination] = useState({ limit: 50, offset: 0, hasMore: false, nextOffset: null });
@@ -158,6 +162,7 @@ export default function OxsteedCreditSettlementsPage() {
 
   const load = useCallback(async ({ quiet = false, appendSettlements = false, settlementOffset = 0 } = {}) => {
     const requestId = ++loadRequestRef.current;
+    payoutReadRef.current = {known:false, ids:[]}; setPendingPayoutKnown(false);
     if (!quiet && !appendSettlements) setLoading(true);
     if (appendSettlements) setLoadingMoreSettlements(true);
     setError('');
@@ -169,14 +174,18 @@ export default function OxsteedCreditSettlementsPage() {
         adminApi.get('/admin/super/oxsteed-credit/partners'),
         adminApi.get('/admin/super/oxsteed-credit/agreements'),
         adminApi.get('/admin/super/oxsteed-credit/settlements', { params: settlementParams }),
-        adminApi.get('/admin/super/oxsteed-credit/pending-actions', { params: { status: 'pending', limit: 200 } }).catch(() => ({ data: { pendingActions: [] } })),
+        adminApi.get('/admin/super/oxsteed-credit/pending-actions', { params: { status: 'pending', limit: 200 } }).catch(() => null),
       ]);
-      const pendingPayoutIds = (pendingActionsResponse.data?.pendingActions || [])
+      if (requestId !== loadRequestRef.current) return;
+      const queue = pendingActionsResponse?.data?.pendingActions;
+      const pendingPayoutIds = (Array.isArray(queue) ? queue : [])
         .filter((action) => action.actionType === 'credit_settlement_payout')
         .map((action) => String(action.payload?.settlementId || ''))
         .filter(Boolean);
+      const known = Array.isArray(queue) && queue.length < 200;
+      payoutReadRef.current = {known, ids:pendingPayoutIds};
+      setPendingPayoutKnown(known);
       setPendingPayoutSettlementIds(pendingPayoutIds);
-      if (requestId !== loadRequestRef.current) return;
       setPartners(partnersResponse.data?.partners || []);
       setAgreements(agreementsResponse.data?.agreements || []);
       const loadedSettlements = settlementsResponse.data?.settlements || [];
@@ -295,14 +304,17 @@ export default function OxsteedCreditSettlementsPage() {
     } finally { setBusy(false); }
   };
   const executeSettlementPayout = async (settlement) => {
-    const netCents = Number(settlement.netCents || 0);
-    const currencyCode = settlement.currencyCode || 'USD';
+    const scope = payoutReadRef.current;
+    if (!scope.known || scope.ids.includes(String(settlement.id)) || busy) return;
+    const netCents = Number(settlement.netCents);
+    const currencyCode = settlement.currencyCode;
+    if (!Number.isSafeInteger(netCents) || netCents <= 0 || !/^[A-Z]{3}$/.test(currencyCode || '')) return;
     const confirmed = await requestDialog({
       kind: 'confirm',
       title: t('adminSettlementPayout.confirmTitle'),
       description: t('adminSettlementPayout.confirmDescription', { amount: money(netCents, currencyCode) }),
     });
-    if (!confirmed) return;
+    if (!confirmed || payoutReadRef.current !== scope) return;
     setBusy(true); setNotice(''); setError('');
     // Phase 7 (gap 9): the payout route verifies a fresh 'settlement_payout'
     // step-up challenge bound to the settlement's net_cents, then queues a
@@ -316,7 +328,7 @@ export default function OxsteedCreditSettlementsPage() {
       amountCents: netCents || undefined,
       currencyCode,
     });
-    if (!stepup) { setBusy(false); return; }
+    if (!stepup || payoutReadRef.current !== scope) { setBusy(false); return; }
     try {
       const keyPayload = { settlementId: settlement.id, action: 'settlement_payout' };
       const response = await adminApi.post(`/admin/super/oxsteed-credit/settlements/${settlement.id}/payout`, { ...stepup }, {
@@ -458,6 +470,7 @@ export default function OxsteedCreditSettlementsPage() {
       </div>
       <SettlementControls
         pendingPayoutSettlementIds={pendingPayoutSettlementIds}
+        pendingPayoutKnown={pendingPayoutKnown}
         selectablePartners={selectablePartners}
         settlementForm={settlementForm}
         setSettlementForm={setSettlementForm}

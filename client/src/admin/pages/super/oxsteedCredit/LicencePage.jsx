@@ -1,6 +1,8 @@
 import '../../../../styles/CreditAdminExperience.css';
 import './CreditGovernanceExperience.css';
 import { useState } from 'react';
+import { useAuth } from '../../../../hooks/useAuth';
+import { currentAuthEpoch } from '../../../../api/authSessionEpoch';
 import { useTranslation } from 'react-i18next';
 import { CreditSubNav } from './shared';
 import OversightSection from './licence/OversightSection';
@@ -26,12 +28,13 @@ export const LICENCE_TABS = [
 ];
 
 /** OxSteed Credit licence controls (/api/admin/super/credit-licence). */
-export default function OxsteedCreditLicencePage() {
+export default function OxsteedCreditLicencePage(){const {user}=useAuth();return <LicenceWorkspace key={JSON.stringify([user?.id??null,user?.role??null,currentAuthEpoch()])}/>;}
+function LicenceWorkspace() {
   const { t } = useTranslation('credit');
   const [tab, setTab] = useState(LICENCE_TABS[0].id);
   const Active = LICENCE_TABS.find((x) => x.id === tab)?.Component || OversightSection;
   return (
-    <main className="credit-admin-experience credit-governance mx-auto w-full max-w-[1500px] space-y-6 pb-10">
+    <main className="credit-admin-experience credit-governance licence-experience mx-auto w-full max-w-[1500px] space-y-6 pb-10">
       <CreditSubNav />
       <header className="ca-card ca-governance-header">
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminSuperAdmin')}</p>

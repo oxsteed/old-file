@@ -11,6 +11,8 @@ import { useTranslation } from 'react-i18next';
 import adminApi from '../../../../lib/adminApi';
 import { safeCreditErrorMessage } from '../../../../lib/creditErrors';
 import { localizeCreditOrderTypes, localizeCreditStatus, partnerDisplayName } from '../../../../lib/creditStatus';
+import { useHasGrant } from '../../../lib/GrantGuard';
+import { useAuth } from '../../../../hooks/useAuth';
 import { SuggestDropdown } from '../../../../components/SuggestDropdown';
 import '../../../lib/suggestDropdownAdmin.css';
 import { parseOptionalCreditMajorAmount } from '../../../../lib/creditCurrency';
@@ -34,7 +36,25 @@ import {
 import OxsteedCreditPartnerLedger from '../OxsteedCreditPartnerLedger';
 import OxsteedCreditEntitlements from '../OxsteedCreditEntitlements';
 
+const participantLabels = {
+  business: 'adminParticipantTypeBusiness', helper: 'adminParticipantTypeHelper', restaurant: 'adminParticipantTypeRestaurant',
+  subscription_merchant: 'adminParticipantTypeSubscriptionMerchant', qr_merchant: 'adminParticipantTypeQrMerchant',
+  delivery_merchant: 'adminParticipantTypeDeliveryMerchant', consulting_seller: 'adminParticipantTypeConsultingSeller',
+  invoice_seller: 'adminParticipantTypeInvoiceSeller', product_seller: 'adminParticipantTypeProductSeller',
+  rental_seller: 'adminParticipantTypeRentalSeller', logistics: 'adminParticipantTypeLogistics',
+};
+const businessParticipant = type => ['business','delivery_merchant','logistics'].includes(type);
+const validParticipantSubject = form => businessParticipant(form.participantType)
+  ? /^[1-9]\d*$/.test(form.businessId.trim()) && Number.isSafeInteger(Number(form.businessId))
+  : /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(form.subjectUserId.trim());
 export default function OxsteedCreditPartnersPage() {
+  const { user } = useAuth();
+  return <PartnerWorkspace key={`${user?.id || ''}:${user?.role || ''}`} />;
+}
+function PartnerWorkspace() {
+  const grant = useHasGrant('manage_financials');
+  const canWrite = grant.allowed && !grant.loading;
+  const canWriteRef = useRef(canWrite); canWriteRef.current = canWrite;
   const { t } = useTranslation('credit');
   const { loading, setLoading, busy, setBusy, error, setError, notice, setNotice, idempotencyKeysRef, loadRequestRef } = useCreditPageState();
   const [overview, setOverview] = useState(null);
@@ -77,6 +97,8 @@ export default function OxsteedCreditPartnersPage() {
   const [participantError, setParticipantError] = useState('');
   const [participantPagination, setParticipantPagination] = useState({ limit: 200, offset: 0, total: 0, hasMore: false, nextOffset: null });
   const [loadingMoreParticipants, setLoadingMoreParticipants] = useState(false);
+  const [participantLoading, setParticipantLoading] = useState(true);
+  const participantScopeReady = useRef(false);
   const participantRequestRef = useRef(0);
   const [enrollForm, setEnrollForm] = useState({ participantType: 'business', businessId: '', subjectUserId: '', notes: '', allowedSurfaces: '' });
   const { dialog, requestDialog, resolveDialog } = useCreditDialog();
@@ -87,8 +109,11 @@ export default function OxsteedCreditPartnersPage() {
   // sections. Filters run server-side and the list pages past 200.
   const loadParticipants = useCallback(async ({ type, status, offset = 0, append = false } = {}) => {
     const requestId = ++participantRequestRef.current;
+    participantScopeReady.current = false;
+    setParticipantLoading(true);
+    setParticipantError('');
     if (append) setLoadingMoreParticipants(true);
-    else setParticipantError('');
+    else { setParticipants([]); setParticipantPagination({ limit:200, offset:0, total:null, hasMore:false, nextOffset:null }); }
     try {
       const effectiveType = type === undefined ? (participantTypeFilter === 'all' ? '' : participantTypeFilter) : type;
       const effectiveStatus = status === undefined ? (participantStatusFilter === 'all' ? '' : participantStatusFilter) : status;
@@ -101,14 +126,16 @@ export default function OxsteedCreditPartnersPage() {
         },
       });
       if (requestId !== participantRequestRef.current) return;
-      const loaded = response.data?.participants || [];
+      if (!Array.isArray(response.data?.participants)) throw Error(t('adminParticipantsLoadFailed'));
+      const loaded = response.data.participants;
+      participantScopeReady.current = true;
       setParticipants((current) => (append ? [...current, ...loaded] : loaded));
       setParticipantPagination(response.data?.pagination || { limit: 200, offset, total: loaded.length, hasMore: false, nextOffset: null });
     } catch (err) {
       if (requestId !== participantRequestRef.current) return;
       setParticipantError(safeCreditErrorMessage(err, t('adminParticipantsLoadFailed')));
     } finally {
-      if (requestId === participantRequestRef.current) setLoadingMoreParticipants(false);
+      if (requestId === participantRequestRef.current) { setLoadingMoreParticipants(false); setParticipantLoading(false); }
     }
   }, [participantTypeFilter, participantStatusFilter, t]);
 
@@ -304,16 +331,18 @@ export default function OxsteedCreditPartnersPage() {
   // Credit Everywhere Phase 1: participant queue actions.
   const enrollParticipant = async (event) => {
     event.preventDefault();
+    if (!canWriteRef.current || busy || !validParticipantSubject(enrollForm)) return;
     setBusy(true); setNotice(''); setError('');
     try {
-      await adminApi.post('/admin/super/oxsteed-credit/participants', {
+      const response = await adminApi.post('/admin/super/oxsteed-credit/participants', {
         participantType: enrollForm.participantType,
-        businessId: enrollForm.businessId || undefined,
-        subjectUserId: enrollForm.subjectUserId || undefined,
+        businessId: businessParticipant(enrollForm.participantType) ? enrollForm.businessId.trim() : undefined,
+        subjectUserId: businessParticipant(enrollForm.participantType) ? undefined : enrollForm.subjectUserId.trim(),
         notes: enrollForm.notes || undefined,
         allowedSurfaces: splitList(enrollForm.allowedSurfaces),
       });
-      setNotice(t('adminParticipantEnrolled'));
+      const currentStatus = response.data?.participant?.status;
+      setNotice(currentStatus === 'pending' ? t('adminParticipantEnrolled') : t('adminParticipantCurrentStatus', { status: currentStatus ? localizeCreditStatus(currentStatus, t) : t('adminUnknown') }));
       setEnrollForm({ participantType: 'business', businessId: '', subjectUserId: '', notes: '', allowedSurfaces: '' });
       await load({ quiet: true });
     } catch (err) {
@@ -321,11 +350,14 @@ export default function OxsteedCreditPartnersPage() {
     } finally { setBusy(false); }
   };
   const requestParticipantActivation = async (participant) => {
-    const reason = await requestDialog({ kind: 'text', title: t('adminParticipantActivationTitle', { type: participant.participantType }), description: t('adminParticipantActivationDescription'), label: t('adminRequiredAuditReason'), defaultValue: t('adminPartnerTransitionDefault') });
+    if (!canWriteRef.current || !participantScopeReady.current || busy || !['pending','suspended'].includes(participant.status)) return;
+    const generation = participantRequestRef.current;
+    const reason = await requestDialog({ kind: 'text', title: t('adminParticipantActivationTitle', { type: t(participantLabels[participant.participantType] || 'adminUnknown') }), description: t('adminParticipantActivationDescription'), label: t('adminRequiredAuditReason'), defaultValue: t('adminPartnerTransitionDefault') });
     if (!reason?.trim()) {
       setError(t('adminPartnerTransitionReasonRequired'));
       return;
     }
+    if (!canWriteRef.current || !participantScopeReady.current || generation !== participantRequestRef.current) return;
     setBusy(true); setNotice(''); setError('');
     try {
       await adminApi.post(
@@ -448,20 +480,20 @@ export default function OxsteedCreditPartnersPage() {
           <p className="mt-3 text-[11px] text-fg-gray">{partnerPickerQuery ? t('adminPartnerPickerQuerySummary', { count: partnerOptions.length }) : t('adminPartnerPickerSummary')}</p>
         </div>
       <Section eyebrow="Partner enrollment" title="Add a restaurant partner" detail="Enrollment starts as Pending. Activate only after confirming commercial terms, settlement, and customer eligibility."><form onSubmit={registerPartner} className="mt-5 grid gap-3 sm:grid-cols-3"><label className="sm:col-span-1"><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminRestaurantId')}</span><input required value={partnerForm.restaurantId} onChange={(event) => setPartnerForm({ ...partnerForm, restaurantId: event.target.value })} placeholder={t('adminRestaurantIdPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label><label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminSettlementCurrency')}</span><select required value={partnerForm.settlementCurrencyCode} onChange={(event) => setPartnerForm({ ...partnerForm, settlementCurrencyCode: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="">{t('adminSelectCurrency')}</option>{currencyOptions.map((currency) => <option key={currency} value={currency}>{currency}</option>)}</select></label><label className="sm:col-span-3"><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminInternalNotes')}</span><textarea value={partnerForm.notes} onChange={(event) => setPartnerForm({ ...partnerForm, notes: event.target.value })} rows={2} placeholder={t('adminSettlementPartnershipNotes')} className="w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label><label className="sm:col-span-3"><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminEnrollmentReason')}</span><input required maxLength={1000} value={partnerForm.reason} onChange={(event) => setPartnerForm({ ...partnerForm, reason: event.target.value })} placeholder={t('adminEnrollmentReasonPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label><button disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85"><Plus className="h-4 w-4" /> {t('adminEnrollPartner')}</button></form></Section>
-      <Section eyebrow={t('adminParticipantsEyebrow')} title={t('adminParticipantsTitle')} detail={t('adminParticipantsDescription')} action={<div className="flex flex-wrap items-center gap-2"><select aria-label={t('adminParticipantTypeFilter')} value={participantTypeFilter} onChange={(event) => { const next = event.target.value; setParticipantTypeFilter(next); loadParticipants({ type: next === 'all' ? '' : next, offset: 0 }); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 outline-none focus:border-line-orange-400"><option value="all">{t('adminAllTypes')}</option><option value="business">{t('adminParticipantTypeBusiness')}</option><option value="helper">{t('adminParticipantTypeHelper')}</option><option value="restaurant">{t('adminParticipantTypeRestaurant')}</option><option value="subscription_merchant">{t('adminParticipantTypeSubscriptionMerchant')}</option><option value="qr_merchant">{t('adminParticipantTypeQrMerchant')}</option><option value="delivery_merchant">{t('adminParticipantTypeDeliveryMerchant')}</option></select><select aria-label={t('adminParticipantStatusFilter')} value={participantStatusFilter} onChange={(event) => { const next = event.target.value; setParticipantStatusFilter(next); loadParticipants({ status: next === 'all' ? '' : next, offset: 0 }); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 outline-none focus:border-line-orange-400"><option value="all">{t('adminAllStatuses')}</option><option value="pending">{t('statusPending')}</option><option value="active">{t('statusActive')}</option><option value="suspended">{t('statusSuspended')}</option><option value="revoked">{t('statusRevoked')}</option></select></div>}>
-        <form onSubmit={enrollParticipant} className="mt-5 grid gap-3 sm:grid-cols-3">
-          <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminParticipantType')}</span><select value={enrollForm.participantType} onChange={(event) => setEnrollForm({ ...enrollForm, participantType: event.target.value })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="business">{t('adminParticipantTypeBusiness')}</option><option value="helper">{t('adminParticipantTypeHelper')}</option><option value="subscription_merchant">{t('adminParticipantTypeSubscriptionMerchant')}</option><option value="qr_merchant">{t('adminParticipantTypeQrMerchant')}</option><option value="delivery_merchant">{t('adminParticipantTypeDeliveryMerchant')}</option><option value="consulting_seller">{t('adminParticipantTypeConsultingSeller')}</option><option value="invoice_seller">{t('adminParticipantTypeInvoiceSeller')}</option><option value="product_seller">{t('adminParticipantTypeProductSeller')}</option><option value="rental_seller">{t('adminParticipantTypeRentalSeller')}</option></select></label>
-          <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminBusinessIdOptional')}</span><input value={enrollForm.businessId} onChange={(event) => setEnrollForm({ ...enrollForm, businessId: event.target.value })} placeholder={t('adminBusinessIdPlaceholder')} inputMode="numeric" className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
-          <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminSubjectUserIdOptional')}</span><input value={enrollForm.subjectUserId} onChange={(event) => setEnrollForm({ ...enrollForm, subjectUserId: event.target.value })} placeholder={t('adminSubjectUserIdPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
-          <label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminAllowedSurfaces')}</span><input value={enrollForm.allowedSurfaces} onChange={(event) => setEnrollForm({ ...enrollForm, allowedSurfaces: event.target.value })} placeholder={t('adminAllowedSurfacesPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
+      <Section eyebrow={t('adminParticipantsEyebrow')} title={t('adminParticipantsTitle')} detail={t('adminParticipantsDescription')} action={<div className="flex flex-wrap items-center gap-2"><select aria-label={t('adminParticipantTypeFilter')} value={participantTypeFilter} onChange={(event) => { const next = event.target.value; participantScopeReady.current = false; setParticipantLoading(true); setParticipants([]); setParticipantTypeFilter(next); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 outline-none focus:border-line-orange-400"><option value="all">{t('adminAllTypes')}</option>{Object.entries(participantLabels).map(([type,label]) => <option key={type} value={type}>{t(label)}</option>)}</select><select aria-label={t('adminParticipantStatusFilter')} value={participantStatusFilter} onChange={(event) => { const next = event.target.value; participantScopeReady.current = false; setParticipantLoading(true); setParticipants([]); setParticipantStatusFilter(next); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-200 outline-none focus:border-line-orange-400"><option value="all">{t('adminAllStatuses')}</option><option value="pending">{t('statusPending')}</option><option value="active">{t('statusActive')}</option><option value="suspended">{t('statusSuspended')}</option><option value="revoked">{t('statusRevoked')}</option></select></div>}>
+        {canWrite && <form onSubmit={enrollParticipant} className="mt-5 grid gap-3 sm:grid-cols-3">
+          <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminParticipantType')}</span><select value={enrollForm.participantType} onChange={(event) => setEnrollForm({ ...enrollForm, participantType: event.target.value, businessId:'', subjectUserId:'' })} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400">{Object.entries(participantLabels).filter(([type])=>type!=='restaurant').map(([type,label]) => <option key={type} value={type}>{t(label)}</option>)}</select></label>
+          {businessParticipant(enrollForm.participantType) ? <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminBusinessIdRequired')}</span><input required value={enrollForm.businessId} onChange={(event) => setEnrollForm({ ...enrollForm, businessId: event.target.value })} placeholder={t('adminBusinessIdPlaceholder')} inputMode="numeric" className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
+          : <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminSubjectUserIdRequired')}</span><input required value={enrollForm.subjectUserId} onChange={(event) => setEnrollForm({ ...enrollForm, subjectUserId: event.target.value })} placeholder={t('adminSubjectUserIdPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
+          }<label className="sm:col-span-2"><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminAllowedSurfaces')}</span><input value={enrollForm.allowedSurfaces} onChange={(event) => setEnrollForm({ ...enrollForm, allowedSurfaces: event.target.value })} placeholder={t('adminAllowedSurfacesPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
           <label><span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('adminInternalNotes')}</span><input value={enrollForm.notes} onChange={(event) => setEnrollForm({ ...enrollForm, notes: event.target.value })} placeholder={t('adminSettlementPartnershipNotes')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-line-orange-400" /></label>
-          <button disabled={busy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85 sm:col-span-3"><Plus className="h-4 w-4" /> {t('adminEnrollParticipant')}</button>
-        </form>
+          <button disabled={busy || !validParticipantSubject(enrollForm)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-solid-orange px-4 py-3 text-sm font-semibold text-on-solid hover:bg-solid-orange-hover disabled:opacity-85 sm:col-span-3"><Plus className="h-4 w-4" /> {t('adminEnrollParticipant')}</button>
+        </form>}
         {participantError && <div role="alert" aria-live="assertive" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line-red-500/65 bg-red-500/12 px-4 py-3 text-sm text-fg-red"><span className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" />{participantError}</span><button type="button" onClick={() => loadParticipants({ offset: 0 })} disabled={loadingMoreParticipants} className="rounded-lg border border-line-red-400/65 px-3 py-2 text-xs font-semibold text-fg-red-strong hover:bg-red-500/10 disabled:opacity-85">{t('adminRetryDashboard')}</button></div>}
         <div role="region" tabIndex={0} aria-label={t('adminPartnerNetwork')} className="admin-experience-table-wrap mt-5 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-          {!participants.length && !participantError ? <div className="py-10 text-center text-sm text-fg-gray-muted">{t('adminNoParticipants')}</div> : participants.length ? <table className="admin-experience-table min-w-[900px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminParticipant')}</th><th className="px-3 py-3 font-medium">{t('adminType')}</th><th className="px-3 py-3 font-medium">{t('adminDiditStatus')}</th><th className="px-3 py-3 font-medium">{t('adminSurfaces')}</th><th className="px-3 py-3 font-medium">{t('adminPartner')}</th><th className="px-3 py-3 font-medium">{t('adminControls')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{participants.map((participant) => <tr key={participant.participantId}><td className="px-3 py-3"><strong className="text-gray-900 dark:text-white">{participant.businessName || t('adminParticipantFallback', { id: participant.participantId })}</strong>{participant.notes ? <p className="mt-1 text-fg-gray">{participant.notes}</p> : null}</td><td className="px-3 py-3 text-gray-700 dark:text-gray-300">{participant.participantType}</td><td className="px-3 py-3">{participant.diditVerified ? <span className="font-semibold text-fg-emerald">{t('adminDiditVerified')}</span> : <span className="font-semibold text-fg-amber">{t('adminDiditPending', { status: participant.ownerDiditStatus || t('statusPending') })}</span>}</td><td className="px-3 py-3 text-fg-gray dark:text-gray-400">{participant.allowedSurfaces?.length ? participant.allowedSurfaces.join(', ') : t('adminNoSurfacesSet')}</td><td className="px-3 py-3"><Badge status={participant.status} /></td><td className="px-3 py-3"><div className="flex flex-wrap gap-2">{participant.status === 'pending' && <button disabled={busy} onClick={() => requestParticipantActivation(participant)} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('adminRequestActivation')}</button>}{participant.status === 'suspended' && <button disabled={busy} onClick={() => requestParticipantActivation(participant)} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('adminReactivate')}</button>}</div></td></tr>)}</tbody></table> : null}
+          {participantLoading ? <p className="credit-admin-state" role="status">{t('adminLoading')}</p> : !participants.length && !participantError ? <div className="py-10 text-center text-sm text-fg-gray-muted">{t('adminNoParticipants')}</div> : participants.length ? <table className="admin-experience-table min-w-[900px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminParticipant')}</th><th className="px-3 py-3 font-medium">{t('adminType')}</th><th className="px-3 py-3 font-medium">{t('adminDiditStatus')}</th><th className="px-3 py-3 font-medium">{t('adminSurfaces')}</th><th className="px-3 py-3 font-medium">{t('adminPartner')}</th><th className="px-3 py-3 font-medium">{t('adminControls')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{participants.map((participant) => <tr key={participant.participantId}><td className="px-3 py-3"><strong className="text-gray-900 dark:text-white">{participant.businessName || t('adminParticipantFallback', { id: participant.participantId })}</strong>{participant.notes ? <p className="mt-1 text-fg-gray">{participant.notes}</p> : null}</td><td className="px-3 py-3 text-gray-700 dark:text-gray-300">{participantLabels[participant.participantType] ? t(participantLabels[participant.participantType]) : participant.participantType}</td><td className="px-3 py-3">{participant.diditVerified ? <span className="font-semibold text-fg-emerald">{t('adminDiditVerified')}</span> : <span className="font-semibold text-fg-amber">{t('adminDiditPending', { status: participant.ownerDiditStatus || t('statusPending') })}</span>}</td><td className="px-3 py-3 text-fg-gray dark:text-gray-400">{participant.allowedSurfaces?.length ? participant.allowedSurfaces.join(', ') : t('adminNoSurfacesSet')}</td><td className="px-3 py-3"><Badge status={participant.status} /></td><td className="px-3 py-3"><div className="flex flex-wrap gap-2">{canWrite && participant.status === 'pending' && <button disabled={busy || participantLoading || !!participantError} onClick={() => requestParticipantActivation(participant)} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('adminRequestActivation')}</button>}{canWrite && participant.status === 'suspended' && <button disabled={busy || participantLoading || !!participantError} onClick={() => requestParticipantActivation(participant)} className="rounded-lg bg-solid-emerald px-2.5 py-2 font-semibold text-on-solid hover:bg-solid-emerald-hover disabled:opacity-85">{t('adminReactivate')}</button>}</div></td></tr>)}</tbody></table> : null}
         </div>
-        {participants.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-fg-gray-muted">{t('adminParticipantsShown', { shown: participants.length, total: participantPagination.total })}</p>{participantPagination.hasMore && <button type="button" onClick={() => loadParticipants({ offset: participantPagination.nextOffset, append: true })} disabled={loadingMoreParticipants} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{loadingMoreParticipants ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {t('adminParticipantsLoadMore')}</button>}</div>}
+        {!participantLoading && !participantError && participants.length > 0 && <div className="mt-3 flex flex-wrap items-center justify-between gap-3"><p className="text-xs text-fg-gray-muted">{t('adminParticipantsShown', { shown: participants.length, total: participantPagination.total })}</p>{participantPagination.hasMore && <button type="button" onClick={() => loadParticipants({ offset: participantPagination.nextOffset, append: true })} disabled={loadingMoreParticipants} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2.5 text-xs font-semibold text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{loadingMoreParticipants ? <Loader2 className="h-4 w-4 animate-spin" /> : null} {t('adminParticipantsLoadMore')}</button>}</div>}
       </Section>
       <Section eyebrow="Agreement builder" title="Create a spending agreement" detail="Draft the restaurant's rules first. It must be approved and activated before customer checkout can use it.">
         <form onSubmit={createAgreement} className="mt-5 grid gap-3 sm:grid-cols-2">
