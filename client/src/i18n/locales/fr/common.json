@@ -8149,5 +8149,18 @@
     "customerRequired": "Saisissez l’identifiant ou l’adresse e-mail du client pour le contrôle.",
     "reconciliationScope": "Le rapprochement couvre tout le restaurant. Les filtres client ne concernent que les contrôles d’intégrité et les relevés client.",
     "integrityConfirm": "Cette vérification peut verrouiller le portefeuille du client sélectionné si le contrôle d’intégrité échoue. Continuer ?"
+  },
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "Aucun ajustement de versement sur cette page.",
+      "adjustmentsPageOnly": "Ajustements sur cette page"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Mettre à jour la caution du chauffeur",
+    "offersEmpty": "Aucun trajet de colis disponible pour le moment.",
+    "driverNotRegistered": "Inscrivez-vous comme chauffeur pour consulter les trajets disponibles.",
+    "quoteRequired": "Obtenez un prix à jour avant l’envoi. Choisissez les deux stations et confirmez la déclaration du contenu.",
+    "quoteEstimate": "Total estimé : {{total}}. Le prix est recalculé par le serveur lors de l’envoi du colis."
   }
 }

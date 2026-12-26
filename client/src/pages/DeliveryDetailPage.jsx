@@ -38,6 +38,8 @@ import DeliveryStops, { WindowWarningBanner } from '../components/delivery/Deliv
 // route preview, and the decline (pass) form, shared with the inbox card.
 import { DeclineForm, OfferCountdown, isOfferExpired } from '../components/delivery/DeliveryOffer';
 import '../styles/DeliveryPage.css';
+import '../styles/LogisticsExperience.css';
+import './DeliveryCustomerExperience.css';
 
 const TERMINAL = ['delivered', 'cancelled', 'returned'];
 const EXTRA_CATEGORIES = ['waiting', 'parking_toll', 'difficult_access', 'loading_help', 'special_handling'];
@@ -53,6 +55,13 @@ const CLOSED_SITE_WHATS = ['gate', 'building', 'reception', 'loading_dock', 'oth
 const DISPUTE_SUBJECTS = ['payout_amount', 'assignment_facts', 'rating'];
 
 export default function DeliveryDetailPage() {
+  const { id } = useParams();
+  const { user } = useAuth();
+  // Every record and its drafts belong to one job and signed-in user.
+  return <DeliveryJobDetail key={`${user?.id ?? ''}:${id}`} />;
+}
+
+function DeliveryJobDetail() {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const { socket } = useSocket();
@@ -154,6 +163,7 @@ export default function DeliveryDetailPage() {
     try {
       const response = await getDelivery(id);
       if (sequence !== requestSequence.current) return null;
+      if (!response?.job || String(response.job.id) !== String(id)) throw new Error(t('delivery.errors.detail'));
       setData(response); setDenied(false); setError('');
       const responseJob = response.job || {};
       const responseParticipant = (Boolean(user?.id)
@@ -188,16 +198,15 @@ export default function DeliveryDetailPage() {
       // the driver's history, payouts, reports, and receipts are
       // separate surfaces and stay open.
       if (failure?.response?.status === 410) setExpired(true);
-      if ([401, 403, 404].includes(failure?.response?.status)) {
+      if ([401, 403, 404, 410].includes(failure?.response?.status)) {
         setData(null); setDenied([401, 403].includes(failure.response.status));
+        setExceptions(null); setDocuments([]); setDisputes([]); setSectionErrors({}); setPin(''); setProofValue('');
       }
       return null;
     } finally { if (sequence === requestSequence.current) setLoading(false); }
   }, [id, t, user?.id]);
 
   useEffect(() => {
-    setData(null); setExceptions(null); setDocuments([]); setDisputes([]); setSectionErrors({}); setPin(''); setProofValue(''); setReason(''); setNotice(''); setDeclineOpen(false);
-    uploaded.current = null;
     load();
     return () => { requestSequence.current += 1; };
   }, [id, load]);
@@ -267,7 +276,20 @@ export default function DeliveryDetailPage() {
     else if (!response.payment) throw new Error('Checkout unavailable');
   }, 'delivery.ui.paymentPending', 'delivery.errors.payment');
 
-  if (!job) return <PageShell><div className="delivery-page" dir={i18n.dir()}>
+  // 468 (D-927): the per-piece condition rows, one per collected piece
+  // as typed in the count field; empty until a valid count is typed.
+  const confirmedPieceCount = Number(pickupPieces);
+  const pickupPieceRows = useMemo(() => {
+    if (!Number.isInteger(confirmedPieceCount) || confirmedPieceCount < 1 || confirmedPieceCount > 9999) return [];
+    return Array.from({ length: confirmedPieceCount }, (_, i) => pieceAcks[i] || { acknowledged: false, note: '' });
+  }, [confirmedPieceCount, pieceAcks]);
+  const setPickupPieceAck = useCallback((index, patch) => setPieceAcks((prev) => {
+    const next = [...prev];
+    next[index] = { ...(next[index] || { acknowledged: false, note: '' }), ...patch };
+    return next;
+  }), []);
+
+  if (!job) return <PageShell><div className="delivery-page logistics-experience delivery-customer-experience delivery-detail-fallback" dir={i18n.dir()}>
     {loading ? <p role="status">{t('delivery.detail.loading')}</p> : <p className="delivery-alert delivery-alert--error" role="alert">{error || t('delivery.errors.detail')}</p>}
     {!loading && <button className="delivery-button delivery-button--secondary" onClick={load} data-track="ui.4c1e141977.1">{t('delivery.ui.retry')}</button>}
     {denied && <p>{t('delivery.ui.permissionHint')}</p>}
@@ -296,18 +318,6 @@ export default function DeliveryDetailPage() {
   // acknowledging the condition, shown inside the pickup form as
   // well as in the photos section below it.
   const pickupPhotos = itemPhotos.filter((photo) => photo.url);
-  // 468 (D-927): the per-piece condition rows, one per collected piece
-  // as typed in the count field; empty until a valid count is typed.
-  const confirmedPieceCount = Number(pickupPieces);
-  const pickupPieceRows = useMemo(() => {
-    if (!Number.isInteger(confirmedPieceCount) || confirmedPieceCount < 1 || confirmedPieceCount > 9999) return [];
-    return Array.from({ length: confirmedPieceCount }, (_, i) => pieceAcks[i] || { acknowledged: false, note: '' });
-  }, [confirmedPieceCount, pieceAcks]);
-  const setPickupPieceAck = useCallback((index, patch) => setPieceAcks((prev) => {
-    const next = [...prev];
-    next[index] = { ...(next[index] || { acknowledged: false, note: '' }), ...patch };
-    return next;
-  }), []);
   // Group 9 Slice C (items 462/463): the stop sequence and the current
   // window warnings, both from the detail read.
   const stops = data.stops || [];
@@ -336,10 +346,10 @@ export default function DeliveryDetailPage() {
 
   return <PageShell>
     <PageMeta title={`${job.reference} - ${t('delivery.metaTitle')}`} description={t('delivery.detail.subtitle')} />
-    <div className="delivery-page delivery-detail-page" dir={i18n.dir()}>
+    <div className="delivery-page delivery-detail-page logistics-experience delivery-customer-experience" dir={i18n.dir()}>
       <header className="delivery-hero">
         <div><Link className="delivery-back-link" to="/delivery"><ArrowLeft size={15} />{t('delivery.detail.back')}</Link><h1>{job.reference}</h1><p>{t('delivery.detail.subtitle')}</p></div>
-        <span className="delivery-hero__badge"><Truck size={24} />{label('helper.status', job.status)}</span>
+        <span className="delivery-hero__badge logistics-status" data-tone={job.status === 'delivered' ? 'ok' : ['failed','cancelled','returned'].includes(job.status) ? 'error' : ['assigned','picked_up','in_transit'].includes(job.status) ? 'info' : 'pending'}><Truck size={24} />{label('helper.status', job.status)}</span>
         <button className="delivery-button delivery-button--secondary" disabled={loading || busy} onClick={load} data-track="ui.4c1e141977.2"><RefreshCw size={16} />{t('delivery.helper.refresh')}</button>
       </header>
       {error && <div className="delivery-alert delivery-alert--error" role="alert">{error}<button className="delivery-button delivery-button--secondary" disabled={loading || busy} onClick={load} data-track="ui.4c1e141977.3">{t('delivery.helper.refresh')}</button></div>}
