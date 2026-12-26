@@ -23475,6 +23475,24 @@
     "proposedByOxsteed": "اقترحته OxSteed"
   },
   "logistics": {
+    "fulfillment": {
+      "viewAllocation": "عرض التخصيص",
+      "activeReceipts": "الإيصالات النشطة",
+      "location": "الموقع",
+      "tracking": "رقم التتبع",
+      "carrier": "الناقل",
+      "deliveryMethod": "طريقة التسليم",
+      "destination": "الوجهة",
+      "products": "المنتجات",
+      "quality": "درجة الجودة",
+      "previous": "السابق",
+      "pagination": "صفحات النتائج",
+      "limitedRecords": "يتم عرض السجلات التي أعادها هذا العرض فقط.",
+      "loadedRecords": "تم تحميل {{count}} سجل.",
+      "listRange": "عرض {{from}}–{{to}} من أصل {{total}} سجل.",
+      "receiptAccess": "إيصالات المخزون متاحة لموظفي عمليات المستودعات.",
+      "accessUnavailable": "هذا القسم غير متاح ضمن صلاحياتك الحالية."
+    },
     "marketplace": {
       "inactiveRules": "القواعد غير النشطة أو غير المؤكدة",
       "publishedRulesHint": "قد تُطبّق القواعد المنشورة إلى جانب عمليات التحقق الخاصة بالمنتج والفئة والحساب. لا تُعد هذه القائمة موافقة.",
@@ -24197,6 +24215,8 @@
       }
     },
     "finance": {
+      "loadedScopeUnknown": "عرض {{loaded}} طلبًا. الإجمالي غير متاح، والأرقام تخص الطلبات المعروضة فقط.",
+      "loadedScope": "عرض {{loaded}} من أصل {{total}} طلبًا. الأرقام تخص هذه الطلبات المعروضة فقط.",
       "title": "التمويل اللوجستي",
       "subtitle": "نظرة عامة على القيمة الملتزم بها والرسوم واقتصاديات الطلب.",
       "totalCommitted": "إجمالي الالتزام",
@@ -24204,6 +24224,9 @@
       "orderCount": "عدد الطلبات",
       "inTransit": "في قيمة العبور",
       "simulator": {
+        "splitFulfillment": "تنفيذ الطلب على دفعات",
+        "estimateNote": "تقدير فقط، وليس عرض سعر أو طلب دفع.",
+        "unavailable": "تقدير التكلفة الكامل عند الوصول غير متاح. حاول مرة أخرى.",
         "calculate": "حساب التكلفة الواصلة",
         "calculating": "جارٍ الحساب…",
         "freight": "الشحن التقديري / الوحدة (دولار)",
@@ -24239,6 +24262,7 @@
         "totalLanded": "الإجمالي الواصل"
       },
       "kpis": {
+        "landedValue": "القيمة الإجمالية عند الوصول للطلبات المعروضة",
         "depositsPaid": "الودائع المدفوعة",
         "inTransit": "عابر",
         "orders": "الطلبات",
@@ -24252,6 +24276,7 @@
         "title": "طلبات الاسترداد"
       },
       "refundForm": {
+        "invalid": "اختر طلبًا متاحًا وأدخل السبب ومبلغًا موجبًا بالدولار الأمريكي بحد أقصى منزلتين عشريتين.",
         "amount": "المبلغ المطلوب (دولار)",
         "notes": "ملاحظات",
         "poFallback": "أمر شراء",
@@ -25549,6 +25574,7 @@
       },
       "missingSubject": "لم يتم اختيار طلب أو حملة للدفع.",
       "payments": {
+        "pageCount": "عرض محاولات الدفع {{from}}–{{to}} من أصل {{total}}.",
         "awaitingBadge": "بانتظار التسوية",
         "empty": "لا توجد محاولات دفع بعد.",
         "headers": {
@@ -59474,5 +59500,74 @@
     "depositFraction": "أدخل قيمة عشرية من 0 إلى 1 (مثلاً، 0.30 تعني 30%).",
     "pricingUnknown": "لم تُرسل بعض الأسعار الحالية. اترك هذه الحقول دون تغيير للاحتفاظ بالمبالغ المحفوظة.",
     "searchPartial": "البحث في أول {{searched}} حملة من أصل {{total}}. حدّد المسار أو الحالة لزيادة دقة البحث."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "شحن سريع",
+      "courier": "بريد سريع",
+      "multimodal": "شحن متعدد الوسائط",
+      "rail": "شحن بالسكك الحديدية",
+      "road": "شحن بري",
+      "sea_lcl": "شحن بحري (LCL)",
+      "sea_fcl": "شحن بحري (FCL)",
+      "air": "شحن جوي"
+    },
+    "noMatchingListings": "لا توجد عروض معتمدة تطابق هذا البحث.",
+    "volume": "الحجم (م³)",
+    "status": {
+      "refund_pending": "استرداد معلق",
+      "restocked": "أعيد إلى المخزون",
+      "inspected": "تم الفحص",
+      "in_custody": "في العهدة",
+      "dropped_off": "تم الإيداع",
+      "requested": "مطلوب",
+      "archived": "مؤرشف",
+      "paused": "متوقف مؤقتًا",
+      "active": "نشط",
+      "distributed": "تم التوزيع",
+      "allocation_ready": "جاهز للتخصيص",
+      "receiving": "قيد الاستلام",
+      "delivered_to_warehouse": "تم التسليم إلى المستودع",
+      "transshipment": "إعادة الشحن",
+      "consolidating": "قيد التجميع",
+      "origin_received": "تم الاستلام في المنشأ"
+    },
+    "cadenceValue": {
+      "monthly": "شهريًا",
+      "biweekly": "كل أسبوعين",
+      "weekly": "أسبوعيًا",
+      "daily": "يوميًا"
+    },
+    "dispositionValue": {
+      "return_to_seller": "إرجاع إلى البائع",
+      "dispose": "التخلص",
+      "resale": "إعادة البيع",
+      "restock": "إعادة إلى المخزون"
+    },
+    "reason": {
+      "other": "أخرى",
+      "changed_mind": "تغيير الرأي",
+      "quality": "مشكلة في الجودة",
+      "wrong_item": "عنصر خاطئ",
+      "damaged": "تالف"
+    },
+    "documentError": "تعذر فتح هذا المستند. حاول مجددًا.",
+    "downloadDocument": "تنزيل",
+    "documents": "المستندات",
+    "weekday": "يوم الأسبوع",
+    "cadence": "التكرار",
+    "disposition": "الإجراء بشأن المرتجع",
+    "conditionNotes": "ملاحظات الحالة (اختياري)",
+    "productId": "معرّف منتج المورد (اختياري)",
+    "orderId": "معرّف أمر الشراء (اختياري)",
+    "optionalReferences": "مراجع الطلب والمنتج اختيارية.",
+    "quantity": "الكمية",
+    "latest100": "يتم عرض أحدث 100 سجل كحد أقصى.",
+    "invalidValues": "تحقق من الحقول المطلوبة وأدخل قيمًا صالحة.",
+    "saved": "تم الحفظ بنجاح.",
+    "category": "الفئة",
+    "searchTitle": "ابحث في عناوين المنتجات",
+    "listingCount": "{{count}} عرضًا معتمدًا",
+    "shipmentCount": "{{count}} شحنة"
   }
 }

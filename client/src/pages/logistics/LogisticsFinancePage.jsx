@@ -1,303 +1,207 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { WalletCards, CheckCircle2, Package, Truck } from 'lucide-react';
 import { listOrders, previewLandedCost, listLanes, listRefundCases, createRefundCase } from '../../api/logistics';
-import { formatMoney } from '../../lib/format';
 import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
+import { formatMajorUsd, formatUsdMinor, knownCount, parseMajorUsd, positiveId, sumKnownMajorUsd } from './logisticsFinanceDisplay';
+import { displayDate } from './logisticsOrderDisplay';
 import toast from 'react-hot-toast';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/logistics/LogisticsFinanceExperience.css';
 
-/**
- * LogisticsFinancePage - landed cost, deposits, refund cases (Phase 2).
- *
- * Shared LogisticsLayout for navigation; KPI strip, simulator, and refund
- * panels use token-based classes; status pills use theme tones. The refund
- * form labels are htmlFor-linked; submission surfaces success/error toasts.
- */
+const readOrders = async () => {
+  const response = await listOrders({ limit: 100 });
+  if (!Array.isArray(response?.orders)) throw new Error('Orders unavailable');
+  const total = knownCount(response.total);
+  return { orders: response.orders, total: total != null && total >= response.orders.length ? total : null };
+};
+const readLanes = async () => { const result = await listLanes(); if (!Array.isArray(result?.data)) throw new Error('Lanes unavailable'); return result.data; };
+const readRefunds = async () => { const result = await listRefundCases(); if (!Array.isArray(result?.data)) throw new Error('Refunds unavailable'); return result.data; };
+const emptyRefund = () => ({ purchase_order_id: '', refund_reason: '', requested_amount_usd: '', notes: '' });
+
+// These independent read surfaces have different scopes and failure modes.
+function useFinanceRead(reader) {
+  const [state, setState] = useState({ phase: 'loading', data: null });
+  const sequence = useRef(0);
+  const load = useCallback(async () => {
+    const request = ++sequence.current;
+    setState({ phase: 'loading', data: null });
+    try { const result = await reader(); if (request === sequence.current) setState({ phase: 'ready', data: result }); }
+    catch { if (request === sequence.current) setState({ phase: 'error', data: null }); }
+  }, [reader]);
+  useEffect(() => { load(); return () => { sequence.current += 1; }; }, [load]);
+  return { ...state, load };
+}
+function ReadState({ state, t, track }) {
+  if (state.phase === 'loading') return <div className="lx-loading" role="status"><span className="lx-spinner" aria-hidden="true"/>{t('common.loading')}</div>;
+  if (state.phase === 'error') return <div className="lx-data-error-banner" role="alert"><p>{t('logistics.workspace.dataError.body')}</p><button type="button" className="lx-btn-secondary" onClick={state.load} data-track={track}>{t('logistics.workspace.dataError.retry')}</button></div>;
+  return null;
+}
+function allowedRefundAmount(value) {
+  const cents = parseMajorUsd(value);
+  return cents !== null && cents > 0n && cents <= 999999999999n; // NUMERIC(12,2)
+}
+function validSimulator(data, lanes) {
+  const cost = parseMajorUsd(data.unit_product_cost_usd), freight = parseMajorUsd(data.freight_est_usd);
+  const qty = knownCount(data.qty);
+  // Pricing service computes cents * quantity; keep its integer input within safe bounds.
+  return cost !== null && cost > 0n && cost <= BigInt(Number.MAX_SAFE_INTEGER)
+    && positiveId(data.qty) && qty !== null && cost * BigInt(qty) <= BigInt(Number.MAX_SAFE_INTEGER)
+    && (data.freight_est_usd === '' || (freight !== null && freight >= 0n && freight * BigInt(qty) <= BigInt(Number.MAX_SAFE_INTEGER)))
+    && positiveId(data.lane_id) && lanes.some(lane => String(lane.id) === String(data.lane_id));
+}
+
 export default function LogisticsFinancePage() {
   const { t, i18n } = useTranslation();
   const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
-  // Group 14 Slice 5j (749, D-792): refund amounts render through the
-  // currency-aware formatter instead of a hardcoded '$' plus two fixed
-  // decimals. The field is USD by name; the formatter supplies the
-  // symbol and the locale's grouping.
-  const refundMoney = (usd) => formatMoney(parseFloat(usd || 0), { currency: 'USD', locale: i18n.language });
-  const [orders, setOrders] = useState([]);
-  const [lanes, setLanes]   = useState([]);
-  const [refundCases, setRefundCases] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const refundMoney = (usd) => formatMajorUsd(usd, i18n.language);
+  const money = (usd) => formatMajorUsd(usd, i18n.language);
+  const minorMoney = (minor) => formatUsdMinor(minor, i18n.language);
+  const orderState = useFinanceRead(readOrders);
+  const laneState = useFinanceRead(readLanes);
+  const refundState = useFinanceRead(readRefunds);
+  const orders = orderState.data?.orders ?? [];
+  const lanes = laneState.data ?? [];
+  const refunds = refundState.data ?? [];
+  const orderReady = orderState.phase === 'ready';
+  const laneReady = laneState.phase === 'ready';
+  const [refundForm, setRefundForm] = useState(emptyRefund);
   const [refundSubmitting, setRefundSubmitting] = useState(false);
-  const [refundForm, setRefundForm] = useState({ purchase_order_id: '', refund_reason: '', requested_amount_usd: '', notes: '' });
-
-  // Price simulator state
+  const [refundError, setRefundError] = useState(false);
+  const refundLock = useRef(false);
   const [simData, setSimData] = useState({ unit_product_cost_usd: '', qty: '', lane_id: '', freight_est_usd: '' });
   const [simResult, setSimResult] = useState(null);
   const [simLoading, setSimLoading] = useState(false);
+  const [simError, setSimError] = useState(false);
+  const simSequence = useRef(0);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; simSequence.current += 1; }; }, []);
 
-  const load = () => {
-    setLoading(true);
-    setError(false);
-    Promise.all([
-      listOrders({ limit: 100 }),
-      listLanes(),
-      listRefundCases(),
-    ]).then(([oRes, lRes, refundRes]) => {
-      setOrders(oRes.orders || []);
-      setLanes(lRes.data || []);
-      setRefundCases(refundRes.data || []);
-    }).catch(() => setError(true)).finally(() => setLoading(false));
-  };
-
-  useEffect(() => { load(); }, []);
-
-  const totalSpent = orders.reduce((s, o) => s + parseFloat(o.total_landed_usd || 0), 0);
-  const byStatus = orders.reduce((acc, o) => {
-    acc[o.status] = (acc[o.status] || 0) + parseFloat(o.total_landed_usd || 0);
+  const landedValue = orderReady ? sumKnownMajorUsd(orders, 'total_landed_usd') : null;
+  const depositPaid = orderReady ? sumKnownMajorUsd(orders, 'deposit_paid_usd') : null;
+  const groups = Object.entries(orders.reduce((acc, order) => {
+    const status = order.status || 'unknown';
+    if (!Object.hasOwn(acc, status)) acc[status] = [];
+    acc[status].push(order);
     return acc;
-  }, {});
-  const depositPaid = orders.reduce((s, o) => s + parseFloat(o.deposit_paid_usd || 0), 0);
+  }, Object.create(null)));
+  const inTransit = orderReady && orders.every(order => order.status) ? orders.filter(order => order.status === 'in_transit').length : null;
+  const orderAvailable = orderReady && positiveId(refundForm.purchase_order_id) && orders.some(order => String(order.id) === String(refundForm.purchase_order_id));
+  const refundValid = orderAvailable && Boolean(refundForm.refund_reason.trim()) && allowedRefundAmount(refundForm.requested_amount_usd);
+  const simulatorValid = laneReady && validSimulator(simData, lanes);
 
+  const changeSimulator = (key, value) => {
+    simSequence.current += 1; setSimData(data => ({ ...data, [key]: value }));
+    setSimResult(null); setSimError(false); setSimLoading(false);
+  };
   const runSimulator = async () => {
-    if (!simData.unit_product_cost_usd || !simData.qty || !simData.lane_id) return;
-    setSimLoading(true);
+    if (!simulatorValid || simLoading) return;
+    const request = ++simSequence.current;
+    const input = { ...simData };
+    setSimResult(null); setSimError(false); setSimLoading(true);
     try {
-      const r = await previewLandedCost({ ...simData });
-      setSimResult(r.data);
-    } catch (err) {
-      toast.error(err.response?.data?.message || err.message);
-    } finally {
-      setSimLoading(false);
-    }
+      const response = await previewLandedCost(input);
+      if (request !== simSequence.current) return;
+      const result = response?.data;
+      // The service explicitly returns a product-only fallback on rules failure.
+      if (result?.fallback || !result || parseMajorUsd(result.unitCost?.landed) === null || parseMajorUsd(result.totals?.landed) === null || knownCount(result.qty) !== knownCount(input.qty)) {
+        setSimError(true);
+      } else setSimResult(result);
+    } catch { if (request === simSequence.current) setSimError(true); }
+    finally { if (request === simSequence.current) setSimLoading(false); }
   };
-
-  const submitRefund = async () => {
-    if (!refundForm.purchase_order_id || !refundForm.refund_reason || !refundForm.requested_amount_usd) return;
-    setRefundSubmitting(true);
+  const chooseRefundOrder = (id) => {
+    setRefundError(false);
+    setRefundForm(form => form.purchase_order_id && form.purchase_order_id !== id ? { ...emptyRefund(), purchase_order_id: id } : { ...form, purchase_order_id: id });
+  };
+  const submitRefund = async (event) => {
+    event.preventDefault();
+    if (refundLock.current) return;
+    if (!refundValid) { setRefundError(true); return; }
+    refundLock.current = true;
+    setRefundSubmitting(true); setRefundError(false);
     try {
-      await createRefundCase(refundForm);
-      const refreshed = await listRefundCases();
-      setRefundCases(refreshed.data || []);
-      setRefundForm({ purchase_order_id: '', refund_reason: '', requested_amount_usd: '', notes: '' });
+      await createRefundCase({ ...refundForm });
+      if (!mounted.current) return;
+      setRefundForm(emptyRefund());
+      // Creation of a review case is not approval or execution. A later
+      // read failure must not tell the buyer to submit another case.
       toast.success(tx('logistics.finance.refund.submitted', 'Refund case submitted for review.'));
-    } catch (err) {
-      toast.error(err.response?.data?.message || err.message);
-    } finally {
-      setRefundSubmitting(false);
-    }
+      await refundState.load();
+    } catch { if (mounted.current) { setRefundError(true); toast.error(t('logistics.workspace.dataError.body')); } }
+    finally { refundLock.current = false; if (mounted.current) setRefundSubmitting(false); }
   };
+  const refundField = (key, value) => { setRefundError(false); setRefundForm(form => ({ ...form, [key]: value })); };
 
-  return (
-    <PageShell>
-      <LogisticsLayout
-        title={tx('logistics.finance.title', 'Logistics Finance')}
-        subtitle={tx('logistics.finance.subtitle', 'Landed cost breakdown, deposit tracking, and profitability overview.')}
-      >
-        <div className="lx-workspaces">
-          {loading && (
-            <div className="lx-loading" role="status" aria-live="polite">
-              <span className="lx-spinner" aria-hidden="true" />
-              {tx('logistics.modal.loading', 'Loading…')}
-            </div>
-          )}
-
-          {!loading && error && (
-            <div className="lx-data-error-banner" role="alert">
-              <div>
-                <h2>{tx('logistics.workspace.dataError.title', 'Data unavailable')}</h2>
-                <p>{tx('logistics.finance.error', "We couldn't load finance data right now. Please try again.")}</p>
-              </div>
-              <button type="button" className="lx-btn-secondary" onClick={load} data-track="ui.9356869936.1">
-                {tx('logistics.workspace.dataError.retry', 'Try again')}
-              </button>
-            </div>
-          )}
-
-          {!loading && !error && (
-            <>
-              {/* KPI strip */}
-              <div className="lx-kpi-grid">
-                {[
-                  { label: tx('logistics.finance.kpis.totalCommitted', 'Total Committed'), value: `$${totalSpent.toLocaleString()}`, icon: '💰' },
-                  { label: tx('logistics.finance.kpis.depositsPaid', 'Deposits Paid'), value: `$${depositPaid.toLocaleString()}`, icon: '✅' },
-                  { label: tx('logistics.finance.kpis.orders', 'Orders'), value: orders.length, icon: '📦' },
-                  { label: tx('logistics.finance.kpis.inTransit', 'In Transit'), value: orders.filter((o) => o.status === 'in_transit').length, icon: '🚢' },
-                ].map((k) => (
-                  <div key={k.label} className="lx-kpi-card">
-                    <div className="lx-kpi-icon" aria-hidden="true">{k.icon}</div>
-                    <div className="lx-kpi-value">{k.value}</div>
-                    <div className="lx-kpi-label">{k.label}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="lx-two-col lx-mb-6">
-                {/* Spending by status */}
-                <div className="lx-card">
-                  <h3 className="lx-card-title lx-mb-4">{tx('logistics.finance.byStatus', 'Value by Order Status')}</h3>
-                  <div className="lx-kv-list">
-                    {Object.entries(byStatus).sort((a, b) => b[1] - a[1]).map(([status, val]) => (
-                      <div key={status} className="lx-kv-row">
-                        <LogisticsStatusPill status={status} />
-                        <span className="lx-kv-value">${val.toLocaleString()}</span>
-                      </div>
-                    ))}
-                    {Object.keys(byStatus).length === 0 && (
-                      <p className="lx-overview-empty">{tx('logistics.finance.noSpend', 'No order spend recorded yet.')}</p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Landed Cost Simulator */}
-                <div className="lx-card">
-                  <h3 className="lx-card-title lx-mb-4">🧮 {tx('logistics.finance.simulator.title', 'Landed Cost Simulator')}</h3>
-                  <div className="lx-form-group">
-                    <label className="lx-label" htmlFor="lx-sim-cost">{tx('logistics.finance.simulator.productCost', 'Product Cost / Unit (USD)')}</label>
-                    <input id="lx-sim-cost" type="number" className="lx-input" value={simData.unit_product_cost_usd}
-                      onChange={(e) => setSimData((d) => ({ ...d, unit_product_cost_usd: e.target.value }))} />
-                  </div>
-                  <div className="lx-form-grid-2">
-                    <div className="lx-form-group">
-                      <label className="lx-label" htmlFor="lx-sim-qty">{tx('logistics.finance.simulator.quantity', 'Quantity')}</label>
-                      <input id="lx-sim-qty" type="number" className="lx-input" value={simData.qty}
-                        onChange={(e) => setSimData((d) => ({ ...d, qty: e.target.value }))} />
-                    </div>
-                    <div className="lx-form-group">
-                      <label className="lx-label" htmlFor="lx-sim-freight">{tx('logistics.finance.simulator.freight', 'Freight Est / Unit (USD)')}</label>
-                      <input id="lx-sim-freight" type="number" className="lx-input" value={simData.freight_est_usd}
-                        onChange={(e) => setSimData((d) => ({ ...d, freight_est_usd: e.target.value }))} />
-                    </div>
-                  </div>
-                  <div className="lx-form-group">
-                    <label className="lx-label" htmlFor="lx-sim-lane">{tx('logistics.finance.simulator.lane', 'Lane')}</label>
-                    <select id="lx-sim-lane" className="lx-select" value={simData.lane_id} onChange={(e) => setSimData((d) => ({ ...d, lane_id: e.target.value }))}>
-                      <option value="">{tx('logistics.finance.simulator.selectLane', '— Select Lane —')}</option>
-                      {lanes.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-                    </select>
-                  </div>
-                  <button type="button" className="lx-btn-primary lx-btn-block" onClick={runSimulator} disabled={simLoading} data-track="ui.9356869936.2">
-                    {simLoading ? tx('logistics.finance.simulator.calculating', 'Calculating…') : tx('logistics.finance.simulator.calculate', 'Calculate Landed Cost')}
-                  </button>
-
-                  {simResult && (
-                    <div className="lx-review-box lx-mt-6" role="status">
-                      <div className="lx-t-bold lx-mb-4" style={{ fontSize: '1.15rem', color: 'var(--color-primary)', textAlign: 'center' }}>
-                        ${simResult.unitCost?.landed?.toFixed(2)} {tx('logistics.finance.simulator.perUnit', '/ unit landed')}
-                      </div>
-                      {Object.entries(simResult.unitCost || {}).filter(([k]) => k !== 'landed').map(([k, v]) => (
-                        <div key={k} className="lx-review-row">
-                          <span className="lx-kv-label" style={{ textTransform: 'capitalize' }}>{k.replace(/([A-Z])/g, ' $1').trim()}</span>
-                          <span className="lx-kv-value">${parseFloat(v).toFixed(4)}</span>
-                        </div>
-                      ))}
-                      <div className="lx-kv-divider">
-                        <div className="lx-kv-row">
-                          <span className="lx-kv-label lx-t-bold">{tx('logistics.finance.simulator.totalFor', 'Total for {{qty}} units', { qty: simResult.qty })}</span>
-                          <span className="lx-kv-value lx-kv-total">${simResult.totals?.landed?.toLocaleString()}</span>
-                        </div>
-                      </div>
-                      <div className="lx-t-xs lx-t-faint lx-mt-6" style={{ textAlign: 'center' }}>
-                        {tx('logistics.finance.simulator.markupApplied', 'Markup applied')}: {((simResult.markupPct || 0) * 100).toFixed(1)}%
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Recent orders table */}
-              {orders.length > 0 && (
-                <div className="lx-card lx-mb-6">
-                  <h3 className="lx-card-title lx-mb-4">{tx('logistics.finance.recentOrders', 'Recent Orders')}</h3>
-                  <div className="lx-table-wrap">
-                    <table className="lx-table lx-t-small">
-                      <thead>
-                        <tr>
-                          <th>{tx('logistics.finance.headers.reference', 'Reference')}</th>
-                          <th>{tx('logistics.finance.headers.product', 'Product')}</th>
-                          <th>{tx('logistics.finance.headers.qty', 'Qty')}</th>
-                          <th>{tx('logistics.finance.headers.totalLanded', 'Total Landed')}</th>
-                          <th>{tx('logistics.finance.headers.depositPaid', 'Deposit Paid')}</th>
-                          <th>{tx('logistics.finance.headers.remaining', 'Remaining')}</th>
-                          <th>{tx('logistics.finance.headers.status', 'Status')}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {orders.slice(0, 15).map((o) => {
-                          const remaining = parseFloat(o.total_landed_usd || 0) - parseFloat(o.deposit_paid_usd || 0);
-                          return (
-                            <tr key={o.id}>
-                              <td><span className="lx-code">{o.reference}</span></td>
-                              <td>{o.product_title || '—'}</td>
-                              <td>{o.qty_ordered}</td>
-                              <td className="lx-t-bold">${parseFloat(o.total_landed_usd || 0).toLocaleString()}</td>
-                              <td style={{ color: 'var(--color-success)' }}>${parseFloat(o.deposit_paid_usd || 0).toLocaleString()}</td>
-                              <td style={{ color: remaining > 0 ? 'var(--color-primary)' : 'var(--color-success)' }}>${remaining.toLocaleString()}</td>
-                              <td><LogisticsStatusPill status={o.status} /></td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              <div className="lx-two-col">
-                <div className="lx-card">
-                  <h3 className="lx-card-title lx-mb-4">{tx('logistics.finance.refund.title', 'Refund Requests')}</h3>
-                  <div className="lx-compact-stack">
-                    {refundCases.slice(0, 10).map((refund) => (
-                      <div key={refund.id} className="lx-item-card">
-                        <div className="lx-item-card-head">
-                          <div>
-                            <div className="lx-t-bold lx-t-small">{refund.reference}</div>
-                            <div className="lx-t-xs lx-t-faint">{refund.refund_reason}</div>
-                          </div>
-                          <LogisticsStatusPill status={refund.status} />
-                        </div>
-                        <div className="lx-t-small lx-mt-6">
-                          {tx('logistics.finance.refund.requested', 'Requested')}: <strong>{refundMoney(refund.requested_amount_usd)}</strong>
-                        </div>
-                      </div>
-                    ))}
-                    {refundCases.length === 0 && (
-                      <div className="lx-empty"><div className="lx-empty-icon" aria-hidden="true">↩️</div><p>{tx('logistics.finance.refund.empty', 'No refund cases submitted yet.')}</p></div>
-                    )}
-                  </div>
-                </div>
-
-                <div className="lx-card">
-                  <h3 className="lx-card-title lx-mb-4">{tx('logistics.finance.refundForm.title', 'Request a Refund Review')}</h3>
-                  <div className="lx-form-group">
-                    <label className="lx-label" htmlFor="lx-refund-order">{tx('logistics.finance.refundForm.purchaseOrder', 'Purchase Order')}</label>
-                    <select id="lx-refund-order" className="lx-select" value={refundForm.purchase_order_id} onChange={(e) => setRefundForm((f) => ({ ...f, purchase_order_id: e.target.value }))}>
-                      <option value="">{tx('logistics.finance.refundForm.selectOrder', '— Select order —')}</option>
-                      {orders.map((o) => <option key={o.id} value={o.id}>{o.reference} · {o.product_title || tx('logistics.finance.refundForm.poFallback', 'PO')}</option>)}
-                    </select>
-                  </div>
-                  <div className="lx-form-group">
-                    <label className="lx-label" htmlFor="lx-refund-reason">{tx('logistics.finance.refundForm.reason', 'Refund Reason')}</label>
-                    <input id="lx-refund-reason" className="lx-input" value={refundForm.refund_reason} onChange={(e) => setRefundForm((f) => ({ ...f, refund_reason: e.target.value }))} />
-                  </div>
-                  <div className="lx-form-group">
-                    <label className="lx-label" htmlFor="lx-refund-amount">{tx('logistics.finance.refundForm.amount', 'Requested Amount (USD)')}</label>
-                    <input id="lx-refund-amount" type="number" className="lx-input" value={refundForm.requested_amount_usd} onChange={(e) => setRefundForm((f) => ({ ...f, requested_amount_usd: e.target.value }))} />
-                  </div>
-                  <div className="lx-form-group">
-                    <label className="lx-label" htmlFor="lx-refund-notes">{tx('logistics.finance.refundForm.notes', 'Notes')}</label>
-                    <textarea id="lx-refund-notes" className="lx-textarea" value={refundForm.notes} onChange={(e) => setRefundForm((f) => ({ ...f, notes: e.target.value }))} />
-                  </div>
-                  <button type="button" className="lx-btn-primary" onClick={submitRefund} disabled={refundSubmitting} data-track="ui.9356869936.3">
-                    {refundSubmitting ? tx('logistics.finance.refundForm.submitting', 'Submitting…') : tx('logistics.finance.refundForm.submit', 'Submit Refund Case')}
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
+  return <PageShell><LogisticsLayout className="logistics-experience logistics-finance-experience"
+    title={tx('logistics.finance.title', 'Logistics Finance')}
+    subtitle={tx('logistics.finance.subtitle', 'Landed cost breakdown, deposit tracking, and profitability overview.')}
+  ><div className="lx-workspaces logistics-finance-stack">
+    <section aria-label={t('logistics.finance.recentOrders')}>
+      {!orderReady ? <div className="lx-card"><h2 className="lx-card-title">{t('logistics.finance.recentOrders')}</h2><ReadState state={orderState} t={t} track="ui.9356869936.1"/></div> : <>
+        <p className="logistics-finance-scope" role="status">{orderState.data.total === null
+          ? t('logistics.finance.loadedScopeUnknown', { loaded: orders.length })
+          : t('logistics.finance.loadedScope', { loaded: orders.length, total: orderState.data.total })}</p>
+        <div className="lx-kpi-grid">
+          {[
+            [t('logistics.finance.kpis.landedValue'), minorMoney(landedValue), WalletCards],
+            [t('logistics.finance.kpis.depositsPaid'), minorMoney(depositPaid), CheckCircle2],
+            [t('logistics.finance.kpis.orders'), orders.length, Package],
+            [t('logistics.finance.kpis.inTransit'), inTransit ?? '—', Truck],
+          ].map(([label, value, Icon]) => <div key={label} className="lx-kpi-card"><div className="lx-kpi-icon" aria-hidden="true"><Icon size={20}/></div><div className="lx-kpi-value">{value}</div><div className="lx-kpi-label">{label}</div></div>)}
         </div>
-      </LogisticsLayout>
-    </PageShell>
-  );
+      </>}
+    </section>
+    <div className="lx-two-col">
+      <section className="lx-card"><h2 className="lx-card-title">{t('logistics.finance.byStatus')}</h2>
+        {!orderReady ? <ReadState state={orderState} t={t}/> : groups.length ? <div className="lx-kv-list">{groups.map(([status, group]) => <div key={status} className="lx-kv-row"><LogisticsStatusPill status={status}/><span className="lx-kv-value">{minorMoney(sumKnownMajorUsd(group, 'total_landed_usd'))}</span></div>)}</div> : <p className="lx-overview-empty">{t('logistics.finance.noOrders')}</p>}
+      </section>
+      <section className="lx-card"><h2 className="lx-card-title">{t('logistics.finance.simulator.title')}</h2>
+        <p className="logistics-muted">{t('logistics.finance.simulator.estimateNote')}</p>
+        <ReadState state={laneState} t={t}/>
+        <form className="logistics-finance-form" onSubmit={event => { event.preventDefault(); runSimulator(); }} data-track="ui.9356869936.4">
+          <label className="lx-label" htmlFor="lx-sim-cost">{t('logistics.finance.simulator.productCost')}</label>
+          <input id="lx-sim-cost" type="number" inputMode="decimal" min="0.01" step="0.01" required className="lx-input" value={simData.unit_product_cost_usd} onChange={e => changeSimulator('unit_product_cost_usd', e.target.value)}/>
+          <div className="lx-form-grid-2"><div className="lx-form-group"><label className="lx-label" htmlFor="lx-sim-qty">{t('logistics.finance.simulator.quantity')}</label><input id="lx-sim-qty" type="number" min="1" step="1" required className="lx-input" value={simData.qty} onChange={e => changeSimulator('qty', e.target.value)}/></div>
+          <div className="lx-form-group"><label className="lx-label" htmlFor="lx-sim-freight">{t('logistics.finance.simulator.freight')}</label><input id="lx-sim-freight" type="number" inputMode="decimal" min="0" step="0.01" className="lx-input" value={simData.freight_est_usd} onChange={e => changeSimulator('freight_est_usd', e.target.value)}/></div></div>
+          <label className="lx-label" htmlFor="lx-sim-lane">{t('logistics.finance.simulator.lane')}</label>
+          <select id="lx-sim-lane" className="lx-select" required disabled={!laneReady} value={lanes.some(lane => String(lane.id) === simData.lane_id) ? simData.lane_id : ''} onChange={e => changeSimulator('lane_id', e.target.value)}><option value="">{t('logistics.finance.simulator.selectLane')}</option>{lanes.map(lane => <option key={lane.id} value={lane.id}>{lane.name}</option>)}</select>
+          <button className="lx-btn-primary lx-btn-block" type="submit" disabled={!simulatorValid || simLoading} data-track="ui.9356869936.2">{simLoading ? t('logistics.finance.simulator.calculating') : t('logistics.finance.simulator.calculate')}</button>
+        </form>
+        {simError && <p className="lx-callout lx-callout--danger" role="alert">{t('logistics.finance.simulator.unavailable')}</p>}
+        {simResult && simulatorValid && <div className="lx-review-box" role="status"><div className="logistics-finance-total">{money(simResult.unitCost.landed)} <small>{t('logistics.finance.simulator.perUnit')}</small></div>
+          {Object.entries(simResult.unitCost || {}).filter(([key]) => key !== 'landed').map(([key, value]) => <div className="lx-review-row" key={key}><span className="lx-kv-label">{key === 'splitFulfillment' ? t('logistics.finance.simulator.splitFulfillment') : t(`logistics.orderDetail.finance.${({ product: 'productTotal', originHandling: 'originHandling', sourcingFee: 'sourcingFee', markup: 'oxsteedMarkup', freight: 'freightEstimate', customsAdmin: 'customsAdmin', warehouse: 'warehouseFee', lastMile: 'lastMile', riskSurcharge: 'riskSurcharge' })[key] || key}`, { defaultValue: key.replace(/([A-Z])/g, ' $1').trim() })}</span><strong>{money(value)}</strong></div>)}
+          <div className="lx-kv-divider lx-kv-row"><span>{t('logistics.finance.simulator.totalFor', { qty: simResult.qty })}</span><strong className="lx-kv-total">{money(simResult.totals.landed)}</strong></div>
+          <p className="logistics-muted">{t('logistics.finance.simulator.markupApplied')}: {simResult.markupPct == null || !Number.isFinite(Number(simResult.markupPct)) ? '—' : new Intl.NumberFormat(i18n.language,{ style:'percent', maximumFractionDigits:2 }).format(Number(simResult.markupPct))}</p>
+        </div>}
+      </section>
+    </div>
+    <section className="lx-card"><h2 className="lx-card-title">{t('logistics.finance.recentOrders')}</h2>
+      {!orderReady ? <ReadState state={orderState} t={t}/> : orders.length ? <div className="lx-table-wrap logistics-table-wrap" tabIndex={0} role="region" aria-label={t('logistics.finance.recentOrders')}><table className="lx-table"><thead><tr>{['reference','product','qty','totalLanded','depositPaid','status'].map(key => <th key={key} scope="col">{t(`logistics.finance.headers.${key}`)}</th>)}</tr></thead><tbody>{orders.map(order => <tr key={order.id}><td>{positiveId(order.id) ? <Link className="lx-link" to={`/logistics/orders/${order.id}`}>{order.reference || `#${order.id}`}</Link> : <span>{order.reference || '—'}</span>}</td><td>{order.product_title || '—'}</td><td>{order.qty_ordered ?? '—'}</td><td className="lx-t-bold">{money(order.total_landed_usd)}</td><td>{money(order.deposit_paid_usd)}</td><td><LogisticsStatusPill status={order.status}/></td></tr>)}</tbody></table></div> : <p className="lx-empty">{t('logistics.finance.noOrders')}</p>}
+      {orders.length > 0 && <Link className="lx-action-secondary" to="/logistics/orders">{t('logistics.orders.title')}</Link>}
+    </section>
+    <div className="lx-two-col">
+      <section className="lx-card"><h2 className="lx-card-title">{t('logistics.finance.refund.title')}</h2>
+        {refundState.phase !== 'ready' ? <ReadState state={refundState} t={t}/> : refunds.length ? <div className="lx-compact-stack">{refunds.map(refund => <article key={refund.id} className="lx-item-card"><div className="lx-item-card-head"><div><strong>{refund.reference || `#${refund.id}`}</strong><p className="logistics-muted">{refund.refund_reason}</p></div><LogisticsStatusPill status={refund.status}/></div><p>{t('logistics.finance.refund.requested')}: <strong>{refundMoney(refund.requested_amount_usd)}</strong></p>{refund.created_at && <small>{displayDate(refund.created_at, i18n.language)}</small>}</article>)}</div> : <p className="lx-empty">{t('logistics.finance.refund.empty')}</p>}
+      </section>
+      <section className="lx-card"><h2 className="lx-card-title">{t('logistics.finance.refundForm.title')}</h2>
+        {!orderReady && <ReadState state={orderState} t={t}/>}
+        <form onSubmit={submitRefund} className="logistics-finance-form" data-track="ui.9356869936.5">
+          <fieldset disabled={refundSubmitting || !orderReady} className="logistics-finance-fieldset">
+            <label className="lx-label" htmlFor="lx-refund-order">{t('logistics.finance.refundForm.purchaseOrder')}</label><select id="lx-refund-order" className="lx-select" required value={orderAvailable ? refundForm.purchase_order_id : ''} onChange={e => chooseRefundOrder(e.target.value)}><option value="">{t('logistics.finance.refundForm.selectOrder')}</option>{orders.filter(order => positiveId(order.id)).map(order => <option key={order.id} value={order.id}>{order.reference} · {order.product_title || t('logistics.finance.refundForm.poFallback')}</option>)}</select>
+            <label className="lx-label" htmlFor="lx-refund-reason">{t('logistics.finance.refundForm.reason')}</label><input id="lx-refund-reason" className="lx-input" required value={refundForm.refund_reason} onChange={e => refundField('refund_reason', e.target.value)}/>
+            <label className="lx-label" htmlFor="lx-refund-amount">{t('logistics.finance.refundForm.amount')}</label><input id="lx-refund-amount" type="number" inputMode="decimal" min="0.01" max="9999999999.99" step="0.01" required className="lx-input" value={refundForm.requested_amount_usd} onChange={e => refundField('requested_amount_usd', e.target.value)}/>
+            <label className="lx-label" htmlFor="lx-refund-notes">{t('logistics.finance.refundForm.notes')}</label><textarea id="lx-refund-notes" className="lx-textarea" value={refundForm.notes} onChange={e => refundField('notes', e.target.value)}/>
+            {!refundError && refundForm.requested_amount_usd !== '' && !allowedRefundAmount(refundForm.requested_amount_usd) && <p role="status" className="logistics-muted">{t('logistics.finance.refundForm.invalid')}</p>}
+            {refundError && <p role="alert" className="lx-callout lx-callout--danger">{refundValid ? t('logistics.workspace.dataError.body') : t('logistics.finance.refundForm.invalid')}</p>}
+            <button type="submit" className="lx-btn-primary" disabled={!refundValid || refundSubmitting} data-track="ui.9356869936.3">{refundSubmitting ? t('logistics.finance.refundForm.submitting') : t('logistics.finance.refundForm.submit')}</button>
+          </fieldset>
+        </form>
+      </section>
+    </div>
+  </div></LogisticsLayout></PageShell>;
 }

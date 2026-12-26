@@ -3352,6 +3352,24 @@
     }
   },
   "logistics": {
+    "fulfillment": {
+      "viewAllocation": "Gade alokasyon",
+      "activeReceipts": "Resi aktif",
+      "location": "Kote",
+      "tracking": "Nimewo swivi",
+      "carrier": "Transpòtè",
+      "deliveryMethod": "Metòd livrezon",
+      "destination": "Destinasyon",
+      "products": "Pwodwi",
+      "quality": "Nòt kalite",
+      "previous": "Anvan",
+      "pagination": "Paj rezilta yo",
+      "limitedRecords": "Se sèlman dosye paj sa a retounen ki parèt.",
+      "loadedRecords": "{{count}} dosye chaje.",
+      "listRange": "Nou montre {{from}}–{{to}} sou {{total}} dosye.",
+      "receiptAccess": "Anplwaye operasyon depo sèlman ka wè resi envantè yo.",
+      "accessUnavailable": "Seksyon sa a pa disponib ak aksè ou genyen kounye a."
+    },
     "marketplace": {
       "inactiveRules": "Règ ki inaktif oswa ki poko konfime",
       "publishedRulesHint": "Règ pibliye yo ka aplike ansanm ak verifikasyon ki gen rapò ak pwodwi, kategori ak kont. Lis sa a pa yon apwobasyon.",
@@ -4053,6 +4071,8 @@
       }
     },
     "finance": {
+      "loadedScopeUnknown": "{{loaded}} kòmann afiche. Total la pa disponib; chif yo se pou kòmann sa yo sèlman.",
+      "loadedScope": "{{loaded}} sou {{total}} kòmann afiche. Chif yo se pou kòmann sa yo sèlman.",
       "title": "Finans lojistik",
       "subtitle": "Rezime valè angaje, frè ak ekonomi kòmand.",
       "totalCommitted": "Total angaje",
@@ -4060,6 +4080,9 @@
       "orderCount": "Kantite kòmand",
       "inTransit": "Valè an transit",
       "simulator": {
+        "splitFulfillment": "Preparasyon ak livrezon separe",
+        "estimateNote": "Estimasyon sèlman; se pa yon devis ni yon demann peman.",
+        "unavailable": "Yon estimasyon konplè sou pri nan destinasyon pa disponib. Eseye ankò.",
         "calculate": "Kalkile pri rive",
         "calculating": "Ap kalkile…",
         "freight": "Fret est. / inite (USD)",
@@ -4095,6 +4118,7 @@
         "totalLanded": "Total rive"
       },
       "kpis": {
+        "landedValue": "Valè kòmann afiche lè yo rive nan destinasyon",
         "depositsPaid": "Depo peye",
         "inTransit": "An transit",
         "orders": "Kòmand",
@@ -4108,6 +4132,7 @@
         "title": "Demann ranbousman"
       },
       "refundForm": {
+        "invalid": "Chwazi yon kòmann ki disponib, bay yon rezon, epi mete yon montan pozitif an USD ki gen de desimal maksimòm.",
         "amount": "Montan mande (USD)",
         "notes": "Nòt",
         "poFallback": "PO",
@@ -5334,6 +5359,7 @@
       },
       "missingSubject": "Pa gen kòmand oswa kanpay ki chwazi pou peman an.",
       "payments": {
+        "pageCount": "{{from}}–{{to}} sou {{total}} tantativ peman afiche.",
         "awaitingBadge": "Ap tann règleman",
         "empty": "Pa gen tantativ peman pou kounye a.",
         "headers": {
@@ -8191,5 +8217,74 @@
     "depositFraction": "Antre yon fraksyon ant 0 ak 1 (pa egzanp, 0.30 vle di 30%).",
     "pricingUnknown": "Nou pa resevwa kèk pri aktyèl. Pa chanje chan sa yo pou kenbe montan ki te deja anrejistre yo.",
     "searchPartial": "N ap chèche nan premye {{searched}} kanpay sou {{total}}. Redui chwa w selon wout komès oswa estati pou yon rechèch pi presi."
+  },
+  "logisticsFulfillment": {
+    "freight": {
+      "express": "Eksprès",
+      "courier": "Koulye",
+      "multimodal": "Transpò miltimodal",
+      "rail": "Transpò pa tren",
+      "road": "Transpò sou wout",
+      "sea_lcl": "Transpò maritim (LCL)",
+      "sea_fcl": "Transpò maritim (FCL)",
+      "air": "Transpò ayeryen"
+    },
+    "noMatchingListings": "Pa gen lis apwouve ki koresponn ak rechèch sa a.",
+    "volume": "Volim (m³)",
+    "status": {
+      "refund_pending": "Ranbousman annatant",
+      "restocked": "Remete nan stock",
+      "inspected": "Enspekte",
+      "in_custody": "Sou gad",
+      "dropped_off": "Depoze",
+      "requested": "Mande",
+      "archived": "Achive",
+      "paused": "Sou poz",
+      "active": "Aktif",
+      "distributed": "Distribye",
+      "allocation_ready": "Pare pou alokasyon",
+      "receiving": "Ap resevwa",
+      "delivered_to_warehouse": "Livre nan depo",
+      "transshipment": "Transbòdman",
+      "consolidating": "Ap rasanble",
+      "origin_received": "Resevwa nan orijin"
+    },
+    "cadenceValue": {
+      "monthly": "Chak mwa",
+      "biweekly": "Chak de semèn",
+      "weekly": "Chak semèn",
+      "daily": "Chak jou"
+    },
+    "dispositionValue": {
+      "return_to_seller": "Retounen bay vandè",
+      "dispose": "Jete",
+      "resale": "Revann",
+      "restock": "Remete nan stock"
+    },
+    "reason": {
+      "other": "Lòt",
+      "changed_mind": "Chanje lide",
+      "quality": "Pwoblèm kalite",
+      "wrong_item": "Move atik",
+      "damaged": "Domaje"
+    },
+    "documentError": "Nou pa t kapab ouvri dokiman sa a. Eseye ankò.",
+    "downloadDocument": "Telechaje",
+    "documents": "Dokiman",
+    "weekday": "Jou nan semèn nan",
+    "cadence": "Frekans",
+    "disposition": "Desizyon sou atik la",
+    "conditionNotes": "Nòt sou kondisyon an (si ou vle)",
+    "productId": "ID pwodwi founisè (si ou vle)",
+    "orderId": "ID kòmann acha (si ou vle)",
+    "optionalReferences": "Referans kòmann ak pwodwi yo pa obligatwa.",
+    "quantity": "Kantite",
+    "latest100": "Jiska 100 dosye ki pi resan yo parèt.",
+    "invalidValues": "Tcheke chan obligatwa yo epi antre valè ki valab.",
+    "saved": "Anrejistre avèk siksè.",
+    "category": "Kategori",
+    "searchTitle": "Chèche tit pwodwi yo",
+    "listingCount": "{{count}} lis apwouve",
+    "shipmentCount": "{{count}} chajman"
   }
 }
