@@ -18610,7 +18610,9 @@
       "noListings": "Henüz hiç alet listelemediniz.",
       "listFirst": "İlk aletinizi listeleyin",
       "invoicedHint": "{{amount}} faturalandırıldı, henüz ödenmedi",
-      "returnRescheduleProposed": "İade için yeni tarih önerildi"
+      "returnRescheduleProposed": "İade için yeni tarih önerildi",
+      "partialHistory": "Bazı kayıtlar henüz yüklenmedi. Sayımlar listelenen kayıtlarla sınırlıdır; eksiksiz toplamlar kullanılamıyor.",
+      "currencyUnavailable": "En az bir rezervasyonun kaydedilmiş fiyatı veya para birimi olmadığı için toplam kullanılamıyor."
     },
     "franchise": {
       "heroTitle": "OxSteed franchise başvurunuzu başlatın",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "Okunmadı",
       "announcementsExpired": "Süresi doldu",
       "announcementsReadCount": "{{count}} okudu",
-      "announcementsExpires": "Son geçerlilik {{date}}"
+      "announcementsExpires": "Son geçerlilik {{date}}",
+      "sharedLoading": "Yükleniyor…",
+      "sharedLoadFailed": "Bu bilgiler yüklenemedi.",
+      "sharedRetry": "Tekrar deneyin",
+      "territoryInvitePageUnavailable": "Bu davet artık kullanılamıyor."
     },
     "businessOwner": {
       "newMessages": "Yeni mesajlar",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "Takip edilen platform geliri",
     "summaryTrackedHint": "Mevcut kod tabanının platform ücretleri, abonelikler ve danışmanlık aracılığıyla zaten yakaladığı doğrudan para.",
     "title": "OxSteed'in kodda şu anda sahip olduğu her para kazanma yolu.",
-    "trackedCount": "{{count}} takip edilen"
+    "trackedCount": "{{count}} takip edilen",
+    "currencyNotReported": "Para birimi kullanılamıyor; en küçük birim cinsinden bildirilen tutar",
+    "reportingCurrency": "Ana raporlama para birimi: USD. Farklı para birimi kayıtları birleştirilmez.",
+    "reportedMinorUnits": "en küçük birim cinsinden bildirilen tutar",
+    "perCurrency": "Para birimine göre bildirilen",
+    "metricUnknown": "Durum kullanılamıyor",
+    "operationalEstimateNote": "Aşağıdaki kartlar, kaynaklar ve para birimleri genelindeki operasyonel tahminlerdir. Bunlar yönetilen metrikler değildir; bildirilen rakamlar için yukarıdaki yönetilen kartları kullanın.",
+    "channelsNotGoverned": "Kanal kutucukları operasyonel tahminlerdir, yönetilen metrikler değildir."
   },
   "superPayouts": {
     "close": "Kapat",

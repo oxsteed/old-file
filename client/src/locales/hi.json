@@ -18610,7 +18610,9 @@
       "noListings": "आपने अभी तक कोई उपकरण सूचीबद्ध नहीं किया।",
       "listFirst": "अपना पहला उपकरण सूचीबद्ध करें",
       "invoicedHint": "{{amount}} का चालान बनाया गया, अभी तक भुगतान नहीं हुआ",
-      "returnRescheduleProposed": "वापसी पुनर्निर्धारण प्रस्तावित किया गया"
+      "returnRescheduleProposed": "वापसी पुनर्निर्धारण प्रस्तावित किया गया",
+      "partialHistory": "कुछ रिकॉर्ड अभी लोड नहीं हुए हैं। गणना सूचीबद्ध रिकॉर्ड तक सीमित है; पूर्ण योग उपलब्ध नहीं हैं।",
+      "currencyUnavailable": "कुल उपलब्ध नहीं है क्योंकि कम से कम एक बुकिंग की कोई रिकॉर्ड की गई कीमत या मुद्रा नहीं है।"
     },
     "franchise": {
       "heroTitle": "अपना OxSteed फ्रेंचाइज़ी आवेदन शुरू करें",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "अपठित",
       "announcementsExpired": "समाप्त",
       "announcementsReadCount": "{{count}} ने पढ़ा",
-      "announcementsExpires": "{{date}} को समाप्त"
+      "announcementsExpires": "{{date}} को समाप्त",
+      "sharedLoading": "लोड हो रहा है…",
+      "sharedLoadFailed": "यह जानकारी लोड नहीं हो सकी।",
+      "sharedRetry": "पुनः प्रयास करें",
+      "territoryInvitePageUnavailable": "यह आमंत्रण अब उपलब्ध नहीं है।"
     },
     "businessOwner": {
       "newMessages": "नए संदेश",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "ट्रैक किया गया प्लेटफॉर्म राजस्व",
     "summaryTrackedHint": "वह प्रत्यक्ष धन जिसे वर्तमान कोडबेस प्लेटफॉर्म शुल्क, सदस्यताओं और कंसल्टिंग के माध्यम से पहले से प्राप्त कर रहा है।",
     "title": "हर वह मुद्रीकरण मार्ग जो OxSteed के पास वर्तमान में कोड में है।",
-    "trackedCount": "{{count}} ट्रैक किए गए"
+    "trackedCount": "{{count}} ट्रैक किए गए",
+    "currencyNotReported": "मुद्रा उपलब्ध नहीं है; सबसे छोटी इकाई में रिपोर्ट की गई राशि",
+    "reportingCurrency": "मुख्य रिपोर्टिंग मुद्रा: USD. अलग-अलग मुद्रा रिकॉर्ड संयुक्त नहीं किए जाते।",
+    "reportedMinorUnits": "सबसे छोटी इकाई में रिपोर्ट की गई राशि",
+    "perCurrency": "मुद्रा के अनुसार रिपोर्ट किया गया",
+    "metricUnknown": "स्थिति उपलब्ध नहीं है",
+    "operationalEstimateNote": "नीचे दिए गए कार्ड स्रोतों और मुद्राओं में परिचालन अनुमान हैं। ये नियंत्रित मेट्रिक नहीं हैं; रिपोर्ट किए गए आंकड़ों के लिए ऊपर दिए गए नियंत्रित कार्ड का उपयोग करें।",
+    "channelsNotGoverned": "चैनल टाइल परिचालन अनुमान हैं, नियंत्रित मेट्रिक नहीं।"
   },
   "superPayouts": {
     "close": "बंद करें",

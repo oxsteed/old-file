@@ -18610,7 +18610,9 @@
       "noListings": "Quý khách chưa đăng dụng cụ nào.",
       "listFirst": "Đăng dụng cụ đầu tiên",
       "invoicedHint": "{{amount}} đã xuất hóa đơn, chưa thanh toán",
-      "returnRescheduleProposed": "Đã đề xuất đổi lịch trả"
+      "returnRescheduleProposed": "Đã đề xuất đổi lịch trả",
+      "partialHistory": "Một số bản ghi chưa được tải. Số lượng chỉ tính trên các bản ghi đã liệt kê; tổng số đầy đủ hiện không có.",
+      "currencyUnavailable": "Không có tổng số vì ít nhất một đặt chỗ chưa ghi nhận giá hoặc loại tiền tệ."
     },
     "franchise": {
       "heroTitle": "Bắt đầu đơn đăng ký nhượng quyền OxSteed",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "Chưa đọc",
       "announcementsExpired": "Đã hết hạn",
       "announcementsReadCount": "{{count}} đã đọc",
-      "announcementsExpires": "Hết hạn {{date}}"
+      "announcementsExpires": "Hết hạn {{date}}",
+      "sharedLoading": "Đang tải…",
+      "sharedLoadFailed": "Không thể tải thông tin này.",
+      "sharedRetry": "Thử lại",
+      "territoryInvitePageUnavailable": "Lời mời này không còn khả dụng."
     },
     "businessOwner": {
       "newMessages": "Tin nhắn mới",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "Doanh thu nền tảng đã theo dõi",
     "summaryTrackedHint": "Tiền trực tiếp mà mã code hiện tại đã thu được thông qua phí nền tảng, đăng ký và tư vấn.",
     "title": "Mọi con đường kiếm tiền mà OxSteed hiện có trong mã code.",
-    "trackedCount": "Đã theo dõi {{count}}"
+    "trackedCount": "Đã theo dõi {{count}}",
+    "currencyNotReported": "Không có thông tin tiền tệ; số tiền được báo cáo theo đơn vị nhỏ nhất",
+    "reportingCurrency": "Tiền tệ báo cáo chính: USD. Các bản ghi theo từng loại tiền tệ riêng biệt không được gộp chung.",
+    "reportedMinorUnits": "số tiền được báo cáo theo đơn vị nhỏ nhất",
+    "perCurrency": "Báo cáo theo loại tiền tệ",
+    "metricUnknown": "Không có thông tin trạng thái",
+    "operationalEstimateNote": "Các thẻ bên dưới là ước tính vận hành trên nhiều nguồn và loại tiền tệ. Đây không phải là các chỉ số được quản trị; hãy dùng các thẻ được quản trị ở trên để xem số liệu đã báo cáo.",
+    "channelsNotGoverned": "Các ô kênh là ước tính vận hành, không phải chỉ số được quản trị."
   },
   "superPayouts": {
     "close": "Đóng",

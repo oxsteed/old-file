@@ -18610,7 +18610,9 @@
       "noListings": "Non ha ancora inserito nessuno strumento.",
       "listFirst": "Inserire il primo strumento",
       "invoicedHint": "{{amount}} fatturati, non ancora pagati",
-      "returnRescheduleProposed": "Riprogrammazione della restituzione proposta"
+      "returnRescheduleProposed": "Riprogrammazione della restituzione proposta",
+      "partialHistory": "Alcuni record non sono ancora stati caricati. I conteggi sono limitati ai record elencati; i totali completi non sono disponibili.",
+      "currencyUnavailable": "Un totale non è disponibile perché almeno una prenotazione non ha un prezzo o una valuta registrati."
     },
     "franchise": {
       "heroTitle": "Avviare la candidatura per il franchising OxSteed",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "Non letto",
       "announcementsExpired": "Scaduto",
       "announcementsReadCount": "{{count}} letti",
-      "announcementsExpires": "Scade il {{date}}"
+      "announcementsExpires": "Scade il {{date}}",
+      "sharedLoading": "Caricamento…",
+      "sharedLoadFailed": "Impossibile caricare queste informazioni.",
+      "sharedRetry": "Riprova",
+      "territoryInvitePageUnavailable": "Questo invito non è più disponibile."
     },
     "businessOwner": {
       "newMessages": "Nuovi messaggi",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "Entrate tracciate della piattaforma",
     "summaryTrackedHint": "Denaro diretto che l'attuale codebase sta già catturando tramite commissioni della piattaforma, abbonamenti e consulenza.",
     "title": "Ogni percorso di monetizzazione che OxSteed ha attualmente nel codice.",
-    "trackedCount": "{{count}} tracciati"
+    "trackedCount": "{{count}} tracciati",
+    "currencyNotReported": "Valuta non disponibile; importo riportato nell'unità minima",
+    "reportingCurrency": "Valuta di rendicontazione principale: USD. I record in valute separate non vengono combinati.",
+    "reportedMinorUnits": "importo riportato nell'unità minima",
+    "perCurrency": "Riportato per valuta",
+    "metricUnknown": "Stato non disponibile",
+    "operationalEstimateNote": "Le schede qui sotto sono stime operative tra fonti e valute diverse. Non sono metriche governate; per i dati riportati usa le schede governate qui sopra.",
+    "channelsNotGoverned": "I riquadri dei canali sono stime operative, non metriche governate."
   },
   "superPayouts": {
     "close": "Chiudi",

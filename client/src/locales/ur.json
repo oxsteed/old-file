@@ -18610,7 +18610,9 @@
       "noListings": "آپ نے ابھی تک کوئی ٹول لسٹ نہیں کیا ہے۔",
       "listFirst": "اپنا پہلا ٹول لسٹ کریں",
       "invoicedHint": "{{amount}} کا بل بنایا گیا، ابھی ادائیگی نہیں ہوئی",
-      "returnRescheduleProposed": "واپسی کی دوبارہ ترتیب تجویز کی گئی"
+      "returnRescheduleProposed": "واپسی کی دوبارہ ترتیب تجویز کی گئی",
+      "partialHistory": "کچھ ریکارڈز ابھی لوڈ نہیں ہوئے۔ گنتی درج شدہ ریکارڈز تک محدود ہے؛ مکمل مجموعے دستیاب نہیں ہیں۔",
+      "currencyUnavailable": "مجموعہ دستیاب نہیں کیونکہ کم از کم ایک بکنگ کی کوئی ریکارڈ شدہ قیمت یا کرنسی نہیں ہے۔"
     },
     "franchise": {
       "heroTitle": "اپنی OxSteed فرنچائز درخواست شروع کریں",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "نہ پڑھا ہوا",
       "announcementsExpired": "میعاد ختم",
       "announcementsReadCount": "{{count}} نے پڑھا",
-      "announcementsExpires": "میعاد ختم {{date}}"
+      "announcementsExpires": "میعاد ختم {{date}}",
+      "sharedLoading": "لوڈ ہو رہا ہے…",
+      "sharedLoadFailed": "یہ معلومات لوڈ نہیں ہو سکیں۔",
+      "sharedRetry": "دوبارہ کوشش کریں",
+      "territoryInvitePageUnavailable": "یہ دعوت اب دستیاب نہیں ہے۔"
     },
     "businessOwner": {
       "newMessages": "نئے پیغامات",
@@ -38886,7 +38892,14 @@
     "summaryTracked": "ٹریک شدہ پلیٹ فارم آمدنی",
     "summaryTrackedHint": "وہ براہ راست رقم جو موجودہ کوڈ بیس پلیٹ فارم فیس، سبسکرپشنز، اور مشاورت کے ذریعے پہلے سے حاصل کر رہا ہے۔",
     "title": "ہر منیٹائزیشن راستہ جو OxSteed کے پاس فی الحال کوڈ میں ہے۔",
-    "trackedCount": "{{count}} ٹریک شدہ"
+    "trackedCount": "{{count}} ٹریک شدہ",
+    "currencyNotReported": "کرنسی دستیاب نہیں؛ سب سے چھوٹی اکائی میں رپورٹ شدہ رقم",
+    "reportingCurrency": "مرکزی رپورٹنگ کرنسی: USD۔ الگ کرنسی کے ریکارڈز کو یکجا نہیں کیا جاتا۔",
+    "reportedMinorUnits": "سب سے چھوٹی اکائی میں رپورٹ شدہ رقم",
+    "perCurrency": "کرنسی کے لحاظ سے رپورٹ شدہ",
+    "metricUnknown": "حالت دستیاب نہیں",
+    "operationalEstimateNote": "نیچے دیے گئے کارڈز ذرائع اور کرنسیوں میں آپریشنل تخمینے ہیں۔ یہ باقاعدہ میٹرکس نہیں ہیں؛ رپورٹ شدہ اعداد و شمار کے لیے اوپر والے باقاعدہ کارڈز استعمال کریں۔",
+    "channelsNotGoverned": "چینل ٹائلز آپریشنل تخمینے ہیں، باقاعدہ میٹرکس نہیں۔"
   },
   "superPayouts": {
     "close": "بند کریں",

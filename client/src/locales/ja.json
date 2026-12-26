@@ -18610,7 +18610,9 @@
       "noListings": "まだツールを掲載していません。",
       "listFirst": "最初のツールを掲載する",
       "invoicedHint": "{{amount}} 請求済み（未払い）",
-      "returnRescheduleProposed": "返却日時の変更が提案されました"
+      "returnRescheduleProposed": "返却日時の変更が提案されました",
+      "partialHistory": "一部の記録はまだ読み込まれていません。件数は表示されている記録に限られ、完全な合計は利用できません。",
+      "currencyUnavailable": "少なくとも1件の予約に価格または通貨が記録されていないため、合計を利用できません。"
     },
     "franchise": {
       "heroTitle": "OxSteed フランチャイズ申請を始める",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "未読",
       "announcementsExpired": "期限切れ",
       "announcementsReadCount": "既読 {{count}} 件",
-      "announcementsExpires": "有効期限 {{date}}"
+      "announcementsExpires": "有効期限 {{date}}",
+      "sharedLoading": "読み込み中…",
+      "sharedLoadFailed": "この情報を読み込めませんでした。",
+      "sharedRetry": "再試行",
+      "territoryInvitePageUnavailable": "この招待はすでに利用できません。"
     },
     "businessOwner": {
       "newMessages": "新しいメッセージ",
@@ -38886,7 +38892,14 @@
     "summaryTracked": "計測中のプラットフォーム収益",
     "summaryTrackedHint": "プラットフォーム手数料、サブスクリプション、コンサルティングを通じて現在すでに計上している直接的な収益です。",
     "title": "OxSteedが現在コード上で保有するすべての収益化経路です。",
-    "trackedCount": "計測済み {{count}}件"
+    "trackedCount": "計測済み {{count}}件",
+    "currencyNotReported": "通貨を利用できません。最小単位で報告された金額",
+    "reportingCurrency": "主要な報告通貨: USD。通貨ごとの記録は合算されません。",
+    "reportedMinorUnits": "最小単位で報告された金額",
+    "perCurrency": "通貨別の報告",
+    "metricUnknown": "ステータスを利用できません",
+    "operationalEstimateNote": "以下のカードは、ソースと通貨をまたいだ運用上の見積もりです。管理指標ではありません。報告数値には上記の管理カードをご利用ください。",
+    "channelsNotGoverned": "チャネルタイルは運用上の見積もりであり、管理指標ではありません。"
   },
   "superPayouts": {
     "close": "閉じる",

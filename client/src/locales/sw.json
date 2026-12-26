@@ -18472,7 +18472,9 @@
       "noListings": "Bado hujaorodhesha zana zozote.",
       "listFirst": "Orodhesha zana yako ya kwanza",
       "invoicedHint": "{{amount}} imewasilishwa ankara, bado haijalipwa",
-      "returnRescheduleProposed": "Kupanga upya urejeshaji kumependekezwa"
+      "returnRescheduleProposed": "Kupanga upya urejeshaji kumependekezwa",
+      "partialHistory": "Baadhi ya rekodi bado hazijapakiwa. Hesabu zinakomea kwenye rekodi zilizoorodheshwa; jumla kamili hazipatikani.",
+      "currencyUnavailable": "Jumla haipatikani kwa sababu angalau uhifadhi mmoja hauna bei au sarafu iliyorekodiwa."
     },
     "franchise": {
       "heroTitle": "Anzisha ombi lako la upendeleo la OxSteed",
@@ -19325,7 +19327,11 @@
       "announcementsUnread": "Haijasomwa",
       "announcementsExpired": "Muda umekwisha",
       "announcementsReadCount": "{{count}} wamesoma",
-      "announcementsExpires": "Inaisha {{date}}"
+      "announcementsExpires": "Inaisha {{date}}",
+      "sharedLoading": "Inapakia…",
+      "sharedLoadFailed": "Haikuweza kupakia taarifa hii.",
+      "sharedRetry": "Jaribu tena",
+      "territoryInvitePageUnavailable": "Mwaliko huu haupatikani tena."
     },
     "businessOwner": {
       "newMessages": "Ujumbe mpya",
@@ -38748,7 +38754,14 @@
     "summaryTracked": "Imefuatiliwa mapato ya jukwaa",
     "summaryTrackedHint": "Pesa za moja kwa moja ambazo codebase ya sasa tayari inanasa kupitia ada za jukwaa, usajili na ushauri.",
     "title": "Kila njia ya uchumaji mapato OxSteed ina msimbo kwa sasa.",
-    "trackedCount": "{{count}} imefuatiliwa"
+    "trackedCount": "{{count}} imefuatiliwa",
+    "currencyNotReported": "Sarafu haipatikani; kiasi kilichoripotiwa katika kitengo kidogo zaidi",
+    "reportingCurrency": "Sarafu kuu ya kuripoti: USD. Rekodi za sarafu tofauti hazichanganywi.",
+    "reportedMinorUnits": "kiasi kilichoripotiwa katika kitengo kidogo zaidi",
+    "perCurrency": "Imerekodiwa kwa sarafu",
+    "metricUnknown": "Hali haipatikani",
+    "operationalEstimateNote": "Kadi zilizo hapa chini ni makadirio ya kiutendaji kutoka vyanzo na sarafu mbalimbali. Sio vipimo vinavyodhibitiwa; tumia kadi zinazodhibitiwa hapo juu kwa takwimu zilizoripotiwa.",
+    "channelsNotGoverned": "Vigae vya chaneli ni makadirio ya kiutendaji, sio vipimo vinavyodhibitiwa."
   },
   "superPayouts": {
     "close": "Funga",

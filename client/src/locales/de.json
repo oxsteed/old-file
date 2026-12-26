@@ -18610,7 +18610,9 @@
       "noListings": "Sie haben noch keine Werkzeuge inseriert.",
       "listFirst": "Inserieren Sie Ihr erstes Werkzeug",
       "invoicedHint": "{{amount}} in Rechnung gestellt, noch nicht bezahlt",
-      "returnRescheduleProposed": "Neuer Rückgabetermin vorgeschlagen"
+      "returnRescheduleProposed": "Neuer Rückgabetermin vorgeschlagen",
+      "partialHistory": "Einige Datensätze sind noch nicht geladen. Die Zählungen beschränken sich auf die aufgeführten Datensätze; vollständige Summen sind nicht verfügbar.",
+      "currencyUnavailable": "Eine Summe ist nicht verfügbar, weil bei mindestens einer Buchung kein Preis oder keine Währung erfasst ist."
     },
     "franchise": {
       "heroTitle": "Starten Sie Ihre OxSteed-Franchise-Bewerbung",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "Ungelesen",
       "announcementsExpired": "Abgelaufen",
       "announcementsReadCount": "{{count}} gelesen",
-      "announcementsExpires": "Läuft ab {{date}}"
+      "announcementsExpires": "Läuft ab {{date}}",
+      "sharedLoading": "Wird geladen…",
+      "sharedLoadFailed": "Diese Informationen konnten nicht geladen werden.",
+      "sharedRetry": "Erneut versuchen",
+      "territoryInvitePageUnavailable": "Diese Einladung ist nicht mehr verfügbar."
     },
     "businessOwner": {
       "newMessages": "Neue Nachrichten",
@@ -38886,7 +38892,14 @@
     "summaryTracked": "Erfasster Plattformumsatz",
     "summaryTrackedHint": "Direkte Gelder, die die aktuelle Codebasis bereits über Plattformgebühren, Abonnements und Beratung einnimmt.",
     "title": "Jeder Monetarisierungspfad, den OxSteed derzeit im Code abbildet.",
-    "trackedCount": "{{count}} erfasst"
+    "trackedCount": "{{count}} erfasst",
+    "currencyNotReported": "Währung nicht verfügbar; ausgewiesener Betrag in kleinsten Einheiten",
+    "reportingCurrency": "Hauptberichtswährung: USD. Separate Währungsdatensätze werden nicht zusammengeführt.",
+    "reportedMinorUnits": "ausgewiesener Betrag in kleinsten Einheiten",
+    "perCurrency": "Ausgewiesen nach Währung",
+    "metricUnknown": "Status nicht verfügbar",
+    "operationalEstimateNote": "Die Karten unten sind operative Schätzungen über Quellen und Währungen hinweg. Es handelt sich nicht um gesteuerte Kennzahlen; verwenden Sie für ausgewiesene Zahlen die gesteuerten Karten oben.",
+    "channelsNotGoverned": "Die Kanal-Kacheln sind operative Schätzungen, keine gesteuerten Kennzahlen."
   },
   "superPayouts": {
     "close": "Schließen",

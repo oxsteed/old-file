@@ -18610,7 +18610,9 @@
       "noListings": "Anda belum mendaftarkan peralatan apa pun.",
       "listFirst": "Daftarkan peralatan pertama Anda",
       "invoicedHint": "{{amount}} telah ditagihkan, belum dibayar",
-      "returnRescheduleProposed": "Penjadwalan ulang pengembalian diusulkan"
+      "returnRescheduleProposed": "Penjadwalan ulang pengembalian diusulkan",
+      "partialHistory": "Beberapa catatan belum dimuat. Jumlah hanya terbatas pada catatan yang tercantum; total lengkap tidak tersedia.",
+      "currencyUnavailable": "Total tidak tersedia karena setidaknya satu pemesanan tidak memiliki harga atau mata uang yang tercatat."
     },
     "franchise": {
       "heroTitle": "Mulai pengajuan waralaba OxSteed Anda",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "Belum dibaca",
       "announcementsExpired": "Kedaluwarsa",
       "announcementsReadCount": "{{count}} dibaca",
-      "announcementsExpires": "Kedaluwarsa {{date}}"
+      "announcementsExpires": "Kedaluwarsa {{date}}",
+      "sharedLoading": "Memuat…",
+      "sharedLoadFailed": "Tidak dapat memuat informasi ini.",
+      "sharedRetry": "Coba lagi",
+      "territoryInvitePageUnavailable": "Undangan ini tidak lagi tersedia."
     },
     "businessOwner": {
       "newMessages": "Pesan baru",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "Pendapatan platform terlacak",
     "summaryTrackedHint": "Uang langsung yang sudah ditangkap codebase saat ini melalui biaya platform, langganan, dan konsultasi.",
     "title": "Setiap jalur monetisasi yang dimiliki OxSteed saat ini dalam kode.",
-    "trackedCount": "{{count}} terlacak"
+    "trackedCount": "{{count}} terlacak",
+    "currencyNotReported": "Mata uang tidak tersedia; jumlah yang dilaporkan dalam unit terkecil",
+    "reportingCurrency": "Mata uang pelaporan utama: USD. Catatan mata uang terpisah tidak digabungkan.",
+    "reportedMinorUnits": "jumlah yang dilaporkan dalam unit terkecil",
+    "perCurrency": "Dilaporkan menurut mata uang",
+    "metricUnknown": "Status tidak tersedia",
+    "operationalEstimateNote": "Kartu-kartu di bawah ini adalah estimasi operasional dari berbagai sumber dan mata uang. Kartu ini bukan metrik terkelola; gunakan kartu terkelola di atas untuk angka yang dilaporkan.",
+    "channelsNotGoverned": "Ubin saluran adalah estimasi operasional, bukan metrik terkelola."
   },
   "superPayouts": {
     "close": "Tutup",

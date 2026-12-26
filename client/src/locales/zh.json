@@ -18610,7 +18610,9 @@
       "noListings": "您尚未列出任何工具。",
       "listFirst": "列出您的第一个工具",
       "invoicedHint": "已开票 {{amount}}，尚未付款",
-      "returnRescheduleProposed": "已提出归还改期"
+      "returnRescheduleProposed": "已提出归还改期",
+      "partialHistory": "部分记录尚未加载。计数仅限于所列记录;完整总计不可用。",
+      "currencyUnavailable": "由于至少有一笔预订没有记录价格或货币,因此总计不可用。"
     },
     "franchise": {
       "heroTitle": "开始您的 OxSteed 特许经营申请",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "未读",
       "announcementsExpired": "已过期",
       "announcementsReadCount": "{{count}} 人已读",
-      "announcementsExpires": "过期时间 {{date}}"
+      "announcementsExpires": "过期时间 {{date}}",
+      "sharedLoading": "加载中…",
+      "sharedLoadFailed": "无法加载此信息。",
+      "sharedRetry": "重试",
+      "territoryInvitePageUnavailable": "此邀请已不再可用。"
     },
     "businessOwner": {
       "newMessages": "新消息",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "跟踪平台收入",
     "summaryTrackedHint": "当前的代码库已经通过平台费用、订阅和咨询获得了直接资金。",
     "title": "目前，每个盈利路径 OxSteed 都已包含在代码中。",
-    "trackedCount": "{{count}} 已跟踪"
+    "trackedCount": "{{count}} 已跟踪",
+    "currencyNotReported": "货币不可用;按最小单位报告的金额",
+    "reportingCurrency": "主要报告货币:USD。不同货币的记录不会合并。",
+    "reportedMinorUnits": "按最小单位报告的金额",
+    "perCurrency": "按货币报告",
+    "metricUnknown": "状态不可用",
+    "operationalEstimateNote": "以下卡片是跨来源和货币的运营估算。它们不是受治理的指标;报告数据请使用上方的受治理卡片。",
+    "channelsNotGoverned": "渠道磁贴是运营估算,不是受治理的指标。"
   },
   "superPayouts": {
     "close": "关闭",

@@ -18610,7 +18610,9 @@
       "noListings": "아직 도구를 나열하지 않았습니다.",
       "listFirst": "첫 번째 도구 나열",
       "invoicedHint": "{{amount}} 청구됨, 아직 결제되지 않음",
-      "returnRescheduleProposed": "반납 일정 변경 제안됨"
+      "returnRescheduleProposed": "반납 일정 변경 제안됨",
+      "partialHistory": "일부 기록이 아직 로드되지 않았습니다. 개수는 나열된 기록으로 제한되며, 전체 합계는 확인할 수 없습니다.",
+      "currencyUnavailable": "최소 하나의 예약에 기록된 가격이나 통화가 없어 합계를 확인할 수 없습니다."
     },
     "franchise": {
       "heroTitle": "OxSteed 프랜차이즈 애플리케이션을 시작하세요",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "읽지 않음",
       "announcementsExpired": "만료됨",
       "announcementsReadCount": "{{count}}명 읽음",
-      "announcementsExpires": "{{date}} 만료"
+      "announcementsExpires": "{{date}} 만료",
+      "sharedLoading": "로드 중…",
+      "sharedLoadFailed": "이 정보를 불러올 수 없습니다.",
+      "sharedRetry": "다시 시도",
+      "territoryInvitePageUnavailable": "이 초대는 더 이상 사용할 수 없습니다."
     },
     "businessOwner": {
       "newMessages": "새 메시지",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "추적된 플랫폼 수익",
     "summaryTrackedHint": "현재 코드베이스는 이미 플랫폼 수수료, 구독 및 컨설팅을 통해 직접 돈을 확보하고 있습니다.",
     "title": "현재 코드에는 OxSteed의 모든 수익화 경로가 있습니다.",
-    "trackedCount": "{{count}} 추적됨"
+    "trackedCount": "{{count}} 추적됨",
+    "currencyNotReported": "통화를 확인할 수 없습니다. 최소 단위 금액으로 보고됩니다.",
+    "reportingCurrency": "주요 보고 통화: USD. 통화별 기록은 합산되지 않습니다.",
+    "reportedMinorUnits": "보고된 최소 단위 금액",
+    "perCurrency": "통화별 보고",
+    "metricUnknown": "상태를 확인할 수 없음",
+    "operationalEstimateNote": "아래 카드는 출처와 통화를 아우르는 운영 추정치입니다. 이는 관리 지표가 아니므로, 보고 수치는 위의 관리 카드를 사용하세요.",
+    "channelsNotGoverned": "채널 타일은 운영 추정치이며 관리 지표가 아닙니다."
   },
   "superPayouts": {
     "close": "닫기",

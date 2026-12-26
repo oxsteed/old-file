@@ -18610,7 +18610,9 @@
       "noListings": "Você ainda não anunciou nenhuma ferramenta.",
       "listFirst": "Anuncie sua primeira ferramenta",
       "invoicedHint": "{{amount}} faturado, ainda não pago",
-      "returnRescheduleProposed": "Reagendamento da devolução proposto"
+      "returnRescheduleProposed": "Reagendamento da devolução proposto",
+      "partialHistory": "Alguns registros ainda não foram carregados. As contagens se limitam aos registros listados; os totais completos estão indisponíveis.",
+      "currencyUnavailable": "Um total está indisponível porque pelo menos uma reserva não tem preço ou moeda registrados."
     },
     "franchise": {
       "heroTitle": "Inicie sua candidatura à franquia OxSteed",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "Não lido",
       "announcementsExpired": "Expirado",
       "announcementsReadCount": "{{count}} leram",
-      "announcementsExpires": "Expira em {{date}}"
+      "announcementsExpires": "Expira em {{date}}",
+      "sharedLoading": "Carregando…",
+      "sharedLoadFailed": "Não foi possível carregar estas informações.",
+      "sharedRetry": "Tentar novamente",
+      "territoryInvitePageUnavailable": "Este convite não está mais disponível."
     },
     "businessOwner": {
       "newMessages": "Novas mensagens",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "Receita da plataforma acompanhada",
     "summaryTrackedHint": "Dinheiro direto que o código atual já captura por meio de taxas da plataforma, assinaturas e consultoria.",
     "title": "Todos os caminhos de monetização que a OxSteed tem hoje no código.",
-    "trackedCount": "{{count}} acompanhados"
+    "trackedCount": "{{count}} acompanhados",
+    "currencyNotReported": "Moeda indisponível; valor informado na menor unidade",
+    "reportingCurrency": "Moeda principal de relatório: USD. Registros em moedas distintas não são combinados.",
+    "reportedMinorUnits": "valor informado na menor unidade",
+    "perCurrency": "Informado por moeda",
+    "metricUnknown": "Status indisponível",
+    "operationalEstimateNote": "Os cartões abaixo são estimativas operacionais de várias fontes e moedas. Não são métricas governadas; use os cartões governados acima para os valores informados.",
+    "channelsNotGoverned": "Os blocos de canais são estimativas operacionais, não métricas governadas."
   },
   "superPayouts": {
     "close": "Fechar",

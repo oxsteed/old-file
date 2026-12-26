@@ -18610,7 +18610,9 @@
       "noListings": "আপনি এখনও কোনো সরঞ্জাম তালিকাভুক্ত করেননি।",
       "listFirst": "আপনার প্রথম সরঞ্জাম তালিকাভুক্ত করুন",
       "invoicedHint": "{{amount}} ইনভয়েস করা হয়েছে, এখনও পরিশোধ হয়নি",
-      "returnRescheduleProposed": "ফেরতের সময় পুনঃনির্ধারণের প্রস্তাব দেওয়া হয়েছে"
+      "returnRescheduleProposed": "ফেরতের সময় পুনঃনির্ধারণের প্রস্তাব দেওয়া হয়েছে",
+      "partialHistory": "কিছু রেকর্ড এখনো লোড হয়নি। গণনা তালিকাভুক্ত রেকর্ডের মধ্যেই সীমিত; সম্পূর্ণ মোট উপলব্ধ নয়।",
+      "currencyUnavailable": "মোট উপলব্ধ নয় কারণ অন্তত একটি বুকিংয়ে কোনো মূল্য বা মুদ্রা রেকর্ড করা নেই।"
     },
     "franchise": {
       "heroTitle": "আপনার OxSteed ফ্র্যাঞ্চাইজি আবেদন শুরু করুন",
@@ -19463,7 +19465,11 @@
       "announcementsUnread": "অপঠিত",
       "announcementsExpired": "মেয়াদ শেষ",
       "announcementsReadCount": "{{count}} পঠিত",
-      "announcementsExpires": "মেয়াদ শেষ {{date}}"
+      "announcementsExpires": "মেয়াদ শেষ {{date}}",
+      "sharedLoading": "লোড হচ্ছে…",
+      "sharedLoadFailed": "এই তথ্য লোড করা যায়নি।",
+      "sharedRetry": "আবার চেষ্টা করুন",
+      "territoryInvitePageUnavailable": "এই আমন্ত্রণটি আর উপলব্ধ নেই।"
     },
     "businessOwner": {
       "newMessages": "নতুন বার্তা",
@@ -38887,7 +38893,14 @@
     "summaryTracked": "ট্র্যাক করা প্ল্যাটফর্ম রাজস্ব",
     "summaryTrackedHint": "প্ল্যাটফর্ম ফি, সাবস্ক্রিপশন ও পরামর্শের মাধ্যমে বর্তমান কোডবেস ইতিমধ্যে যে সরাসরি অর্থ সংগ্রহ করছে।",
     "title": "OxSteed-এর বর্তমানে কোডে থাকা প্রতিটি মনিটাইজেশন পথ।",
-    "trackedCount": "{{count}}টি ট্র্যাক করা"
+    "trackedCount": "{{count}}টি ট্র্যাক করা",
+    "currencyNotReported": "মুদ্রা উপলব্ধ নয়; ক্ষুদ্রতম এককে প্রতিবেদিত পরিমাণ",
+    "reportingCurrency": "প্রধান প্রতিবেদন মুদ্রা: USD। আলাদা মুদ্রার রেকর্ড একত্র করা হয় না।",
+    "reportedMinorUnits": "ক্ষুদ্রতম এককে প্রতিবেদিত পরিমাণ",
+    "perCurrency": "মুদ্রা অনুযায়ী প্রতিবেদিত",
+    "metricUnknown": "স্থিতি উপলব্ধ নয়",
+    "operationalEstimateNote": "নিচের কার্ডগুলো বিভিন্ন উৎস ও মুদ্রাজুড়ে অপারেশনাল অনুমান। এগুলো নিয়ন্ত্রিত মেট্রিক নয়; প্রতিবেদিত সংখ্যার জন্য উপরের নিয়ন্ত্রিত কার্ডগুলো ব্যবহার করুন।",
+    "channelsNotGoverned": "চ্যানেল টাইলগুলো অপারেশনাল অনুমান, নিয়ন্ত্রিত মেট্রিক নয়।"
   },
   "superPayouts": {
     "close": "বন্ধ করুন",
