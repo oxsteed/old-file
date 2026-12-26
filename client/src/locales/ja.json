@@ -175,7 +175,49 @@
     "restart": "サインアップをやり直す",
     "resendWait": "{{seconds}}秒後にもう一度お試しください",
     "verifying": "コードを確認しています…",
-    "sending": "新しいコードを送信しています…"
+    "sending": "新しいコードを送信しています…",
+    "inviteAccept": "招待を受け入れる",
+    "inviteAccepted": "チームへようこそ。招待が受け入れられました。",
+    "inviteDecline": "招待を辞退",
+    "inviteDeclined": "招待を辞退しました。",
+    "inviteFound": "{{business}}に{{role}}として参加するよう招待されています。",
+    "inviteLoading": "招待を確認しています…",
+    "inviteMissing": "このリンクに対する保留中の招待が見つかりませんでした。有効期限が切れたか、すでに決定済みの可能性があります。",
+    "inviteOpenWorkspace": "ワークスペースを開く",
+    "inviteTitle": "チーム招待",
+    "resumeCode": "6桁のコード",
+    "resumeFailed": "そのメールアドレスとコードが一致しませんでした。確認してもう一度お試しください。",
+    "resumeHelp": "別のデバイスで開始しましたか？その登録のメールアドレスと6桁のコードを入力すると、続きから再開できます。",
+    "resumeRestored": "登録情報が復元されました。続行するにはパスワードを入力してください。",
+    "resumeSubmit": "登録を続ける",
+    "resumeTitle": "開始した登録を続ける",
+    "invitedGoal": "招待されたチームに参加",
+    "invitedGoalHelp": "顧客アカウントを作成し、メールアドレスを確認してください。その後、招待を確認して回答してください。",
+    "admission": {
+      "baseline": "顧客アクセスはすぐに利用できます。",
+      "platform_review": "メール確認後、このパスのプラットフォーム審査を完了してください。保護されたツールは承認と有効化までロックされたままです。",
+      "organization_invitation": "このパスは、組織からの招待またはメンバーシップの承認から始まります。",
+      "domain_enrollment": "このパスは所有プログラムによって登録されます。アカウントでは、保護されたツールを解除することなくステータスを追跡できます。",
+      "staff_provisioning": "内部スタッフのアクセスは、認可されたOxSteed管理者によってプロビジョニングされます。リクエストは審査のために記録されます。",
+      "nonhuman_provisioning": "管理者にデバイス資格情報のプロビジョニングを依頼してください。この登録ではリクエスト用の個人アカウントが作成されます。"
+    },
+    "intentConfirmed": "アカウントはこのパスの準備ができました",
+    "intentConfirmationNote": "保護されたツールは有効化されていません。招待された場合や対象となる場合は、所有する入会フローを通じて続行してください。",
+    "viewNextStep": "次のステップを見る",
+    "referralLink": {
+      "termsTitle": "パートナーからの紹介",
+      "referredBy": "{name}さんから紹介されました。",
+      "termsLine": "このリンクによる紹介では、プログラム規約バージョン{version}に基づき{rate}%の手数料が発生します。",
+      "claimTitle": "このパートナーを支援しますか？",
+      "claimBody": "すでにアカウントをお持ちです。確認すると、今後90日間の購入が{name}さんに帰属します。対象となる購入で手数料が発生する場合があります。",
+      "claimButton": "パートナーを確認",
+      "claimDecline": "今はしない",
+      "claimDone": "パートナーが確認されました。購入は今後90日間帰属します。",
+      "claimAlready": "このパートナーはすでにアカウントで確認済みです。",
+      "claimConflict": "別のパートナーがすでに有効な帰属を保持しているため、何も変更されませんでした。",
+      "claimSelf": "自分のパートナーリンクに自分の購入を帰属させることはできません。",
+      "claimFailed": "このパートナーを確認できませんでした。何も変更されませんでした。"
+    }
   },
   "statementCenter": {
     "title": "明細書センター",
@@ -55694,5 +55736,58 @@
     "support_agent": "サポート担当者",
     "representative": "担当者",
     "manager": "マネージャー"
+  },
+  "applications": {
+    "lead": "OxSteedの利用方法を広げる招待と申請を追跡できます。",
+    "filter": {
+      "all": "すべて",
+      "action": "対応が必要",
+      "inReview": "審査中",
+      "approved": "承認済み",
+      "closed": "終了"
+    },
+    "group": {
+      "action": "あなたの対応が必要です",
+      "inReview": "審査中",
+      "ready": "利用可能",
+      "closed": "終了"
+    },
+    "status": {
+      "invited": "招待"
+    },
+    "steps": {
+      "start": "開始済み",
+      "submit": "提出済み",
+      "review": "審査中",
+      "decision": "決定",
+      "needs": "情報が必要"
+    },
+    "whatNeeded": "必要なもの：",
+    "cta": {
+      "upload": "書類をアップロード",
+      "details": "詳細を見る",
+      "openSector": "セクターを開く"
+    },
+    "emptyTitle": "申請はまだありません。",
+    "emptyLead": "今すぐ開けるエリアを閲覧するか、もう少し詳細が必要なものに申請してください。",
+    "emptyCta": "アクセスへ移動",
+    "emptyFilter": "このフィルターには何もありません。",
+    "reapplyAfter": "{{date}}以降に再申請",
+    "proofTitle": "本人確認書類。",
+    "proofBody": "この申請の氏名と一致する本人確認書類をご提出ください。",
+    "responseDue": "回答期限 {{date}}",
+    "noFiles": "まだファイルが添付されていません。PDF、画像、またはIDの写真（最大10 MB）。",
+    "afterSend": "書類を送信した後",
+    "waitingOnYou": "あなたの対応待ち",
+    "toast": {
+      "uploaded": "書類が追加されました。申請は審査中になりました。",
+      "accepted": "招待を受け入れました。{{name}}が利用可能になりました。",
+      "declined": "招待を辞退しました。",
+      "open": "{{name}}を開いています…"
+    },
+    "loadError": "申請を読み込めませんでした。もう一度お試しください。",
+    "partialError": "一部の申請を読み込めませんでした。",
+    "photoUpdated": "プロフィール写真が更新されました。",
+    "photoError": "写真を更新できませんでした。もう一度お試しください。"
   }
 }

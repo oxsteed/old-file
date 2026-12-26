@@ -175,7 +175,49 @@
     "restart": "Kaydı yeniden başlatın",
     "resendWait": "{{seconds}} sn sonra tekrar deneyin",
     "verifying": "Kodunuz doğrulanıyor…",
-    "sending": "Yeni kod gönderiliyor…"
+    "sending": "Yeni kod gönderiliyor…",
+    "inviteAccept": "Daveti kabul et",
+    "inviteAccepted": "Ekibe hoş geldiniz. Davetiniz kabul edildi.",
+    "inviteDecline": "Daveti reddet",
+    "inviteDeclined": "Davet reddedildi.",
+    "inviteFound": "{{business}} ekibine {{role}} olarak katılmaya davet edildiniz.",
+    "inviteLoading": "Davetiniz kontrol ediliyor…",
+    "inviteMissing": "Bu bağlantı için bekleyen bir davet bulamadık. Süresi dolmuş veya zaten karara bağlanmış olabilir.",
+    "inviteOpenWorkspace": "Çalışma alanını aç",
+    "inviteTitle": "Ekip daveti",
+    "resumeCode": "6 haneli kod",
+    "resumeFailed": "Bu e-posta ve kod eşleşmedi. Kontrol edip tekrar deneyin.",
+    "resumeHelp": "Başka bir cihazda mı başladınız? Kaldığınız yerden devam etmek için e-postanızı ve o kayıttaki 6 haneli kodu girin.",
+    "resumeRestored": "Kayıt bilgileriniz geri yüklendi. Devam etmek için şifrenizi girin.",
+    "resumeSubmit": "Kayda devam et",
+    "resumeTitle": "Başladığınız kayda devam edin",
+    "invitedGoal": "Davet edildiğiniz ekibe katılın",
+    "invitedGoalHelp": "Müşteri hesabınızı oluşturun ve e-postanızı doğrulayın. Ardından davetinizi inceleyip yanıtlayın.",
+    "admission": {
+      "baseline": "Müşteri erişimi hemen kullanılabilir.",
+      "platform_review": "E-posta doğrulamasından sonra, bu yol için platform incelemesini tamamlayın. Korumalı araçlar, onay ve etkinleştirmeye kadar kilitli kalır.",
+      "organization_invitation": "Bu yol, bir kuruluştan gelen bir davet veya üyelik onayıyla başlar.",
+      "domain_enrollment": "Bu yol, sahibi olan program tarafından kaydettirilir. Hesabınız, korumalı araçların kilidini açmadan durumu takip edebilir.",
+      "staff_provisioning": "Dahili personel erişimi, yetkili bir OxSteed yöneticisi tarafından sağlanır. Talebiniz inceleme için kaydedilir.",
+      "nonhuman_provisioning": "Yöneticinizden cihaz kimlik bilgilerini sağlamasını isteyin; bu kayıt, talep için kişisel hesabınızı oluşturur."
+    },
+    "intentConfirmed": "Hesabınız bu yol için hazır",
+    "intentConfirmationNote": "Hiçbir korumalı araç etkinleştirilmedi. Davet edildiğinizde veya uygun olduğunuzda, sahibi olan kabul akışı üzerinden devam edin.",
+    "viewNextStep": "Sonraki adımı görüntüle",
+    "referralLink": {
+      "termsTitle": "Bir iş ortağı tarafından yönlendirildiniz",
+      "referredBy": "Sizi {name} yönlendirdi.",
+      "termsLine": "Bu bağlantı üzerinden yapılan yönlendirmeler, program şartlarının {version} sürümü kapsamında %{rate} komisyon kazandırır.",
+      "claimTitle": "Bu iş ortağını desteklemek ister misiniz?",
+      "claimBody": "Zaten bir hesabınız var. Satın alımlarınızın önümüzdeki 90 gün boyunca {name} adına kaydedilmesi için onaylayın. Uygun satın alımlardan komisyon kazanabilir.",
+      "claimButton": "İş ortağını onayla",
+      "claimDecline": "Şimdi değil",
+      "claimDone": "İş ortağı onaylandı. Satın alımlarınız önümüzdeki 90 gün boyunca kaydedilecek.",
+      "claimAlready": "Bu iş ortağı hesabınız için zaten onaylanmış durumda.",
+      "claimConflict": "Başka bir iş ortağı aktif ilişkilendirmenizi zaten elinde tutuyor, bu yüzden hiçbir şey değişmedi.",
+      "claimSelf": "Satın alımlarınızı kendi iş ortağı bağlantınıza kaydedemezsiniz.",
+      "claimFailed": "Bu iş ortağını onaylayamadık. Hiçbir şey değişmedi."
+    }
   },
   "statementCenter": {
     "title": "Ekstre merkezi",
@@ -55720,5 +55762,58 @@
     "support_agent": "Destek temsilcisi",
     "representative": "Temsilci",
     "manager": "Yönetici"
+  },
+  "applications": {
+    "lead": "OxSteed'i kullanmanın daha fazla yolunu bulmak için davetlerinizi ve başvurularınızı takip edin.",
+    "filter": {
+      "all": "Tümü",
+      "action": "İşlem gerekli",
+      "inReview": "İnceleniyor",
+      "approved": "Onaylandı",
+      "closed": "Kapatıldı"
+    },
+    "group": {
+      "action": "Dikkatinizi bekliyor",
+      "inReview": "İnceleniyor",
+      "ready": "Kullanıma hazır",
+      "closed": "Kapatıldı"
+    },
+    "status": {
+      "invited": "Davet"
+    },
+    "steps": {
+      "start": "Başlatıldı",
+      "submit": "Gönderildi",
+      "review": "İnceleniyor",
+      "decision": "Karar",
+      "needs": "Bilgi gerekli"
+    },
+    "whatNeeded": "Gerekenler:",
+    "cta": {
+      "upload": "Belge yükle",
+      "details": "Ayrıntıları görüntüle",
+      "openSector": "Sektörü aç"
+    },
+    "emptyTitle": "Henüz başvurunuz yok.",
+    "emptyLead": "Şimdi açabileceğiniz alanlara göz atın veya birkaç ayrıntı daha gerektiren bir alan için başvuruda bulunun.",
+    "emptyCta": "Erişime git",
+    "emptyFilter": "Bu filtrede bir şey yok.",
+    "reapplyAfter": "{{date}} tarihinden sonra tekrar başvurun",
+    "proofTitle": "Kimlik belgesi.",
+    "proofBody": "Lütfen bu başvurudaki adla eşleşen bir kimlik belgesi sunun.",
+    "responseDue": "Yanıt tarihi: {{date}}",
+    "noFiles": "Henüz dosya eklenmedi. Kimliğinizin PDF'si, görselleri veya fotoğrafları, en fazla 10 MB.",
+    "afterSend": "Belgeyi gönderdikten sonra",
+    "waitingOnYou": "Sizi bekliyor",
+    "toast": {
+      "uploaded": "Belge eklendi. Başvurunuz şu anda inceleniyor.",
+      "accepted": "Davet kabul edildi. {{name}} kullanıma hazır.",
+      "declined": "Davet reddedildi.",
+      "open": "{{name}} açılıyor…"
+    },
+    "loadError": "Başvurularınızı yükleyemedik. Lütfen tekrar deneyin.",
+    "partialError": "Bazı başvurular yüklenemedi.",
+    "photoUpdated": "Profil fotoğrafı güncellendi.",
+    "photoError": "Fotoğrafınızı güncelleyemedik. Lütfen tekrar deneyin."
   }
 }

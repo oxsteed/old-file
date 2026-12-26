@@ -175,7 +175,49 @@
     "restart": "重新开始注册",
     "resendWait": "{{seconds}}秒后重试",
     "verifying": "正在验证您的验证码……",
-    "sending": "正在发送新验证码……"
+    "sending": "正在发送新验证码……",
+    "admission": {
+      "baseline": "客户访问权限立即可用。",
+      "domain_enrollment": "此路径由其所属计划登记。您的账户可以跟踪状态，但不会解锁受保护的工具。",
+      "nonhuman_provisioning": "请让您的管理员配置设备凭据；此注册会为您创建用于该请求的个人账户。",
+      "organization_invitation": "此路径从组织的邀请或成员资格批准开始。",
+      "platform_review": "验证邮箱后，请完成此路径的平台审核。受保护的工具在批准和激活前将保持锁定。",
+      "staff_provisioning": "内部员工访问权限由授权的 OxSteed 管理员配置。您的请求已记录以供审核。"
+    },
+    "intentConfirmationNote": "未启用任何受保护的工具。受邀或符合资格时，请通过所属的准入流程继续。",
+    "intentConfirmed": "您的账户已为此路径做好准备",
+    "inviteAccept": "接受邀请",
+    "inviteAccepted": "欢迎加入团队。您的邀请已接受。",
+    "inviteDecline": "拒绝邀请",
+    "inviteDeclined": "邀请已拒绝。",
+    "inviteFound": "您被邀请加入 {{business}}，担任 {{role}}。",
+    "inviteLoading": "正在核查您的邀请…",
+    "inviteMissing": "我们找不到与此链接对应的待处理邀请。它可能已过期或已经处理。",
+    "inviteOpenWorkspace": "打开工作区",
+    "inviteTitle": "团队邀请",
+    "invitedGoal": "加入您受邀的团队",
+    "invitedGoalHelp": "创建您的客户账户并验证邮箱。然后查看并回复您的邀请。",
+    "referralLink": {
+      "claimAlready": "此合作伙伴已为您的账户确认。",
+      "claimBody": "您已经有账户。确认后，您的购买将在接下来的 90 天内归属于 {name}。他们可能会从符合条件的购买中获得佣金。",
+      "claimButton": "确认合作伙伴",
+      "claimConflict": "另一位合作伙伴已持有您当前有效的归属，因此未做任何更改。",
+      "claimDecline": "暂不",
+      "claimDone": "合作伙伴已确认。您的购买将在接下来的 90 天内归属于该合作伙伴。",
+      "claimFailed": "我们无法确认这位合作伙伴。未做任何更改。",
+      "claimSelf": "您不能将自己的购买归属于您自己的合作伙伴链接。",
+      "claimTitle": "支持这位合作伙伴？",
+      "referredBy": "您是由 {name} 推荐的。",
+      "termsLine": "通过此链接的推荐可获得 {rate}% 的佣金，依据计划条款版本 {version}。",
+      "termsTitle": "由合作伙伴推荐"
+    },
+    "resumeCode": "6 位验证码",
+    "resumeFailed": "该邮箱和验证码不匹配。请核对后重试。",
+    "resumeHelp": "在另一台设备上开始的？输入该次注册的邮箱和 6 位验证码，即可从上次中断处继续。",
+    "resumeRestored": "您的注册信息已恢复。输入密码即可继续。",
+    "resumeSubmit": "继续注册",
+    "resumeTitle": "继续您已开始的注册",
+    "viewNextStep": "查看下一步"
   },
   "statementCenter": {
     "title": "对账单中心",
@@ -55695,5 +55737,58 @@
     "support_agent": "客服专员",
     "representative": "代表",
     "manager": "经理"
+  },
+  "applications": {
+    "afterSend": "发送文件之后",
+    "cta": {
+      "details": "查看详情",
+      "openSector": "打开区域",
+      "upload": "上传文件"
+    },
+    "emptyCta": "前往访问权限",
+    "emptyFilter": "此筛选下没有内容。",
+    "emptyLead": "浏览现在即可打开的区域，或申请一个只需补充少量信息的区域。",
+    "emptyTitle": "您还没有任何申请。",
+    "filter": {
+      "action": "需要处理",
+      "all": "全部",
+      "approved": "已批准",
+      "closed": "已关闭",
+      "inReview": "审核中"
+    },
+    "group": {
+      "action": "需要您关注",
+      "closed": "已关闭",
+      "inReview": "审核中",
+      "ready": "可以开始使用"
+    },
+    "lead": "跟踪您的邀请和申请，了解更多使用 OxSteed 的方式。",
+    "loadError": "无法加载您的申请。请重试。",
+    "noFiles": "尚未附加任何文件。可上传 PDF、图片或身份证照片，最大 10 MB。",
+    "partialError": "部分申请无法加载。",
+    "photoError": "无法更新您的照片。请重试。",
+    "photoUpdated": "个人照片已更新。",
+    "proofBody": "请提供与本申请姓名一致的身份证明。",
+    "proofTitle": "身份证明。",
+    "reapplyAfter": "请在 {{date}} 后重新申请",
+    "responseDue": "回复截止日期为 {{date}}",
+    "status": {
+      "invited": "邀请"
+    },
+    "steps": {
+      "decision": "决定",
+      "needs": "需要补充信息",
+      "review": "审核中",
+      "start": "已开始",
+      "submit": "已提交"
+    },
+    "toast": {
+      "accepted": "邀请已接受。{{name}} 已可以开始使用。",
+      "declined": "邀请已拒绝。",
+      "open": "正在打开 {{name}}…",
+      "uploaded": "文件已添加。您的申请现已进入审核。"
+    },
+    "waitingOnYou": "等待您回复",
+    "whatNeeded": "需要提供："
   }
 }

@@ -175,7 +175,49 @@
     "restart": "Khởi động lại đăng ký",
     "resendWait": "Thử lại sau {{seconds}}s",
     "verifying": "Đang xác minh mã của bạn…",
-    "sending": "Đang gửi mã mới…"
+    "sending": "Đang gửi mã mới…",
+    "inviteAccept": "Chấp nhận lời mời",
+    "inviteAccepted": "Chào mừng bạn đến với đội nhóm. Lời mời của bạn đã được chấp nhận.",
+    "inviteDecline": "Từ chối lời mời",
+    "inviteDeclined": "Đã từ chối lời mời.",
+    "inviteFound": "Bạn được mời tham gia {{business}} với vai trò {{role}}.",
+    "inviteLoading": "Đang kiểm tra lời mời của bạn…",
+    "inviteMissing": "Chúng tôi không tìm thấy lời mời đang chờ cho liên kết này. Lời mời có thể đã hết hạn hoặc đã được quyết định.",
+    "inviteOpenWorkspace": "Mở không gian làm việc",
+    "inviteTitle": "Lời mời tham gia đội nhóm",
+    "resumeCode": "Mã 6 chữ số",
+    "resumeFailed": "Email và mã đó không khớp. Hãy kiểm tra và thử lại.",
+    "resumeHelp": "Đã bắt đầu trên thiết bị khác? Nhập email và mã 6 chữ số từ lần đăng ký đó để tiếp tục từ nơi bạn đã dừng lại.",
+    "resumeRestored": "Thông tin đăng ký của bạn đã được khôi phục. Nhập mật khẩu để tiếp tục.",
+    "resumeSubmit": "Tiếp tục đăng ký",
+    "resumeTitle": "Tiếp tục đăng ký bạn đã bắt đầu",
+    "invitedGoal": "Tham gia đội nhóm đã mời bạn",
+    "invitedGoalHelp": "Tạo tài khoản khách hàng và xác minh email của bạn. Sau đó xem xét và phản hồi lời mời của bạn.",
+    "admission": {
+      "baseline": "Quyền truy cập khách hàng có sẵn ngay lập tức.",
+      "platform_review": "Sau khi xác minh email, hãy hoàn tất việc xem xét của nền tảng cho lộ trình này. Các công cụ được bảo vệ vẫn bị khóa cho đến khi được phê duyệt và kích hoạt.",
+      "organization_invitation": "Lộ trình này bắt đầu bằng lời mời hoặc phê duyệt tư cách thành viên từ một tổ chức.",
+      "domain_enrollment": "Lộ trình này được đăng ký bởi chương trình sở hữu nó. Tài khoản của bạn có thể theo dõi trạng thái mà không mở khóa các công cụ được bảo vệ.",
+      "staff_provisioning": "Quyền truy cập nhân viên nội bộ được cấp bởi quản trị viên OxSteed được ủy quyền. Yêu cầu của bạn được ghi lại để xem xét.",
+      "nonhuman_provisioning": "Hãy yêu cầu quản trị viên của bạn cấp thông tin đăng nhập cho thiết bị; lần đăng ký này tạo tài khoản cá nhân của bạn cho yêu cầu."
+    },
+    "intentConfirmed": "Tài khoản của bạn đã sẵn sàng cho lộ trình này",
+    "intentConfirmationNote": "Không có công cụ được bảo vệ nào được bật. Hãy tiếp tục qua quy trình xét duyệt sở hữu khi được mời hoặc đủ điều kiện.",
+    "viewNextStep": "Xem bước tiếp theo",
+    "referralLink": {
+      "termsTitle": "Được giới thiệu bởi một đối tác",
+      "referredBy": "Bạn được giới thiệu bởi {name}.",
+      "termsLine": "Các giới thiệu theo liên kết này được hưởng hoa hồng {rate}% theo điều khoản chương trình phiên bản {version}.",
+      "claimTitle": "Ủng hộ đối tác này?",
+      "claimBody": "Bạn đã có tài khoản. Xác nhận để ghi nhận các giao dịch mua của bạn cho {name} trong 90 ngày tới. Họ có thể nhận hoa hồng trên các giao dịch mua đủ điều kiện.",
+      "claimButton": "Xác nhận đối tác",
+      "claimDecline": "Không phải bây giờ",
+      "claimDone": "Đã xác nhận đối tác. Các giao dịch mua của bạn được ghi nhận trong 90 ngày tới.",
+      "claimAlready": "Đối tác này đã được xác nhận cho tài khoản của bạn.",
+      "claimConflict": "Một đối tác khác đã nắm giữ ghi nhận đang hoạt động của bạn, vì vậy không có gì thay đổi.",
+      "claimSelf": "Bạn không thể ghi nhận các giao dịch mua của mình cho liên kết đối tác của chính bạn.",
+      "claimFailed": "Chúng tôi không thể xác nhận đối tác này. Không có gì thay đổi."
+    }
   },
   "statementCenter": {
     "title": "Trung tâm sao kê",
@@ -55695,5 +55737,58 @@
     "support_agent": "Nhân viên hỗ trợ",
     "representative": "Đại diện",
     "manager": "Quản lý"
+  },
+  "applications": {
+    "lead": "Theo dõi lời mời và đơn đăng ký của bạn để có thêm cách sử dụng OxSteed.",
+    "filter": {
+      "all": "Tất cả",
+      "action": "Cần xử lý",
+      "inReview": "Đang xem xét",
+      "approved": "Đã phê duyệt",
+      "closed": "Đã đóng"
+    },
+    "group": {
+      "action": "Cần bạn chú ý",
+      "inReview": "Đang xem xét",
+      "ready": "Sẵn sàng sử dụng",
+      "closed": "Đã đóng"
+    },
+    "status": {
+      "invited": "Lời mời"
+    },
+    "steps": {
+      "start": "Đã bắt đầu",
+      "submit": "Đã gửi",
+      "review": "Đang xem xét",
+      "decision": "Quyết định",
+      "needs": "Cần thêm thông tin"
+    },
+    "whatNeeded": "Những gì cần thiết:",
+    "cta": {
+      "upload": "Tải tài liệu lên",
+      "details": "Xem chi tiết",
+      "openSector": "Mở lĩnh vực"
+    },
+    "emptyTitle": "Bạn chưa có đơn đăng ký nào.",
+    "emptyLead": "Duyệt các lĩnh vực bạn có thể mở ngay bây giờ, hoặc đăng ký một lĩnh vực cần thêm vài chi tiết.",
+    "emptyCta": "Đi tới Quyền truy cập",
+    "emptyFilter": "Không có gì trong bộ lọc này.",
+    "reapplyAfter": "Đăng ký lại sau {{date}}",
+    "proofTitle": "Giấy tờ chứng minh danh tính.",
+    "proofBody": "Vui lòng cung cấp giấy tờ chứng minh danh tính khớp với tên trên đơn đăng ký này.",
+    "responseDue": "Hạn phản hồi {{date}}",
+    "noFiles": "Chưa có tệp nào đính kèm. PDF, hình ảnh hoặc ảnh chụp giấy tờ tùy thân của bạn, tối đa 10 MB.",
+    "afterSend": "Sau khi bạn gửi tài liệu",
+    "waitingOnYou": "Đang chờ bạn",
+    "toast": {
+      "uploaded": "Đã thêm tài liệu. Đơn đăng ký của bạn hiện đang được xem xét.",
+      "accepted": "Đã chấp nhận lời mời. {{name}} đã sẵn sàng sử dụng.",
+      "declined": "Đã từ chối lời mời.",
+      "open": "Đang mở {{name}}…"
+    },
+    "loadError": "Chúng tôi không thể tải đơn đăng ký của bạn. Vui lòng thử lại.",
+    "partialError": "Một số đơn đăng ký không thể tải được.",
+    "photoUpdated": "Đã cập nhật ảnh hồ sơ.",
+    "photoError": "Chúng tôi không thể cập nhật ảnh của bạn. Vui lòng thử lại."
   }
 }

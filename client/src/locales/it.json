@@ -175,7 +175,49 @@
     "restart": "Riavvia la registrazione",
     "resendWait": "Riprova tra {{seconds}}s",
     "verifying": "Verifica del codice…",
-    "sending": "Invio di un nuovo codice…"
+    "sending": "Invio di un nuovo codice…",
+    "inviteAccept": "Accetta invito",
+    "inviteAccepted": "Benvenuto nel team. Il tuo invito è stato accettato.",
+    "inviteDecline": "Rifiuta invito",
+    "inviteDeclined": "Invito rifiutato.",
+    "inviteFound": "Sei stato invitato a unirti a {{business}} come {{role}}.",
+    "inviteLoading": "Verifica del tuo invito…",
+    "inviteMissing": "Non abbiamo trovato un invito in sospeso per questo link. Potrebbe essere scaduto o già stato deciso.",
+    "inviteOpenWorkspace": "Apri area di lavoro",
+    "inviteTitle": "Invito al team",
+    "resumeCode": "Codice a 6 cifre",
+    "resumeFailed": "Email e codice non corrispondono. Controllali e riprova.",
+    "resumeHelp": "Hai iniziato su un altro dispositivo? Inserisci l'email e il codice a 6 cifre di quella registrazione per riprendere da dove avevi interrotto.",
+    "resumeRestored": "I dati della tua registrazione sono stati ripristinati. Inserisci la password per continuare.",
+    "resumeSubmit": "Continua la registrazione",
+    "resumeTitle": "Continua una registrazione già iniziata",
+    "invitedGoal": "Unisciti al team che ti ha invitato",
+    "invitedGoalHelp": "Crea il tuo account cliente e verifica la tua email. Poi esamina e rispondi al tuo invito.",
+    "admission": {
+      "baseline": "L'accesso cliente è disponibile subito.",
+      "platform_review": "Dopo la verifica dell'email, completa la revisione della piattaforma per questo percorso. Gli strumenti protetti restano bloccati fino ad approvazione e attivazione.",
+      "organization_invitation": "Questo percorso inizia con un invito o un'approvazione di appartenenza da parte di un'organizzazione.",
+      "domain_enrollment": "Questo percorso è gestito dal programma che lo possiede. Il tuo account può monitorarne lo stato senza sbloccare gli strumenti protetti.",
+      "staff_provisioning": "L'accesso del personale interno è configurato da un amministratore OxSteed autorizzato. La tua richiesta è registrata per la revisione.",
+      "nonhuman_provisioning": "Chiedi al tuo amministratore di configurare le credenziali del dispositivo; questa registrazione crea il tuo account personale per la richiesta."
+    },
+    "intentConfirmed": "Il tuo account è pronto per questo percorso",
+    "intentConfirmationNote": "Nessuno strumento protetto è stato abilitato. Prosegui con il flusso di ammissione previsto quando sei invitato o idoneo.",
+    "viewNextStep": "Vedi il passo successivo",
+    "referralLink": {
+      "termsTitle": "Segnalato da un partner",
+      "referredBy": "Sei stato segnalato da {name}.",
+      "termsLine": "Le segnalazioni tramite questo link generano una commissione del {rate}% secondo i termini del programma versione {version}.",
+      "claimTitle": "Supportare questo partner?",
+      "claimBody": "Hai già un account. Conferma per attribuire i tuoi acquisti a {name} per i prossimi 90 giorni. Potrebbe guadagnare una commissione sugli acquisti idonei.",
+      "claimButton": "Conferma partner",
+      "claimDecline": "Non ora",
+      "claimDone": "Partner confermato. I tuoi acquisti sono attribuiti per i prossimi 90 giorni.",
+      "claimAlready": "Questo partner è già confermato per il tuo account.",
+      "claimConflict": "Un altro partner detiene già la tua attribuzione attiva, quindi non è cambiato nulla.",
+      "claimSelf": "Non puoi attribuire i tuoi acquisti al tuo stesso link partner.",
+      "claimFailed": "Non siamo riusciti a confermare questo partner. Non è cambiato nulla."
+    }
   },
   "statementCenter": {
     "title": "Centro estratti conto",
@@ -55695,5 +55737,58 @@
     "support_agent": "Agente di supporto",
     "title": "Modelli di ruolo del team",
     "update": "Aggiorna il modello selezionato"
+  },
+  "applications": {
+    "lead": "Tieni traccia dei tuoi inviti e delle tue candidature per scoprire altri modi di usare OxSteed.",
+    "filter": {
+      "all": "Tutti",
+      "action": "Richiede un'azione",
+      "inReview": "In revisione",
+      "approved": "Approvate",
+      "closed": "Chiuse"
+    },
+    "group": {
+      "action": "Richiede la tua attenzione",
+      "inReview": "In revisione",
+      "ready": "Pronte all'uso",
+      "closed": "Chiuse"
+    },
+    "status": {
+      "invited": "Invito"
+    },
+    "steps": {
+      "start": "Avviata",
+      "submit": "Inviata",
+      "review": "In revisione",
+      "decision": "Decisione",
+      "needs": "Servono informazioni"
+    },
+    "whatNeeded": "Cosa serve:",
+    "cta": {
+      "upload": "Carica documento",
+      "details": "Vedi dettagli",
+      "openSector": "Apri settore"
+    },
+    "emptyTitle": "Non hai ancora candidature.",
+    "emptyLead": "Esplora le aree che puoi aprire subito, oppure candidati per una che richiede qualche dettaglio in più.",
+    "emptyCta": "Vai ad Accesso",
+    "emptyFilter": "Niente in questo filtro.",
+    "reapplyAfter": "Candidati di nuovo dopo il {{date}}",
+    "proofTitle": "Prova d'identità.",
+    "proofBody": "Fornisci una prova d'identità che corrisponda al nome indicato in questa candidatura.",
+    "responseDue": "Risposta entro il {{date}}",
+    "noFiles": "Nessun file allegato. PDF, immagini o foto del tuo documento d'identità, fino a 10 MB.",
+    "afterSend": "Dopo aver inviato il documento",
+    "waitingOnYou": "In attesa di te",
+    "toast": {
+      "uploaded": "Documento aggiunto. La tua candidatura è ora in revisione.",
+      "accepted": "Invito accettato. {{name}} è pronto all'uso.",
+      "declined": "Invito rifiutato.",
+      "open": "Apertura di {{name}}…"
+    },
+    "loadError": "Non siamo riusciti a caricare le tue candidature. Riprova.",
+    "partialError": "Alcune candidature non sono state caricate.",
+    "photoUpdated": "Foto del profilo aggiornata.",
+    "photoError": "Non siamo riusciti ad aggiornare la tua foto. Riprova."
   }
 }

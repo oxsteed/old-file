@@ -175,7 +175,49 @@
     "restart": "Anmeldung neu starten",
     "resendWait": "In {{seconds}}s erneut versuchen",
     "verifying": "Ihr Code wird überprüft…",
-    "sending": "Neuer Code wird gesendet…"
+    "sending": "Neuer Code wird gesendet…",
+    "inviteAccept": "Einladung annehmen",
+    "inviteAccepted": "Willkommen im Team. Ihre Einladung ist angenommen.",
+    "inviteDecline": "Einladung ablehnen",
+    "inviteDeclined": "Einladung abgelehnt.",
+    "inviteFound": "Sie wurden eingeladen, {{business}} als {{role}} beizutreten.",
+    "inviteLoading": "Ihre Einladung wird geprüft…",
+    "inviteMissing": "Wir konnten keine ausstehende Einladung für diesen Link finden. Sie ist möglicherweise abgelaufen oder es wurde bereits darüber entschieden.",
+    "inviteOpenWorkspace": "Arbeitsbereich öffnen",
+    "inviteTitle": "Team-Einladung",
+    "resumeCode": "6-stelliger Code",
+    "resumeFailed": "Diese E-Mail und dieser Code stimmten nicht überein. Prüfen Sie sie und versuchen Sie es erneut.",
+    "resumeHelp": "Auf einem anderen Gerät begonnen? Geben Sie die E-Mail-Adresse und den 6-stelligen Code aus dieser Registrierung ein, um dort weiterzumachen, wo Sie aufgehört haben.",
+    "resumeRestored": "Ihre Registrierungsdaten wurden wiederhergestellt. Geben Sie Ihr Passwort ein, um fortzufahren.",
+    "resumeSubmit": "Registrierung fortsetzen",
+    "resumeTitle": "Eine begonnene Registrierung fortsetzen",
+    "invitedGoal": "Treten Sie dem Team bei, das Sie eingeladen hat",
+    "invitedGoalHelp": "Erstellen Sie Ihr Kundenkonto und verifizieren Sie Ihre E-Mail-Adresse. Prüfen Sie dann Ihre Einladung und antworten Sie darauf.",
+    "admission": {
+      "baseline": "Kundenzugang ist sofort verfügbar.",
+      "platform_review": "Schließen Sie nach der E-Mail-Verifizierung die Plattformprüfung für diesen Weg ab. Geschützte Tools bleiben bis zur Genehmigung und Aktivierung gesperrt.",
+      "organization_invitation": "Dieser Weg beginnt mit einer Einladung oder einer Mitgliedschaftsgenehmigung durch eine Organisation.",
+      "domain_enrollment": "Dieser Weg wird von seinem zuständigen Programm angemeldet. Ihr Konto kann den Status verfolgen, ohne geschützte Tools freizuschalten.",
+      "staff_provisioning": "Interner Mitarbeiterzugang wird von einem autorisierten OxSteed-Administrator bereitgestellt. Ihre Anfrage wird zur Prüfung gespeichert.",
+      "nonhuman_provisioning": "Bitten Sie Ihren Administrator, Gerätezugangsdaten bereitzustellen; diese Registrierung erstellt Ihr persönliches Konto für die Anfrage."
+    },
+    "intentConfirmed": "Ihr Konto ist für diesen Weg bereit",
+    "intentConfirmationNote": "Es wurden keine geschützten Tools aktiviert. Fahren Sie über den zuständigen Zulassungsprozess fort, wenn Sie eingeladen werden oder berechtigt sind.",
+    "viewNextStep": "Nächsten Schritt ansehen",
+    "referralLink": {
+      "termsTitle": "Empfohlen von einem Partner",
+      "referredBy": "Sie wurden von {name} empfohlen.",
+      "termsLine": "Empfehlungen über diesen Link erhalten eine Provision von {rate}% gemäß den Programmbedingungen Version {version}.",
+      "claimTitle": "Diesen Partner unterstützen?",
+      "claimBody": "Sie haben bereits ein Konto. Bestätigen Sie, um Ihre Käufe für die nächsten 90 Tage {name} zuzuordnen. Diese Person kann eine Provision für qualifizierte Käufe erhalten.",
+      "claimButton": "Partner bestätigen",
+      "claimDecline": "Nicht jetzt",
+      "claimDone": "Partner bestätigt. Ihre Käufe werden für die nächsten 90 Tage zugeordnet.",
+      "claimAlready": "Dieser Partner ist für Ihr Konto bereits bestätigt.",
+      "claimConflict": "Ein anderer Partner hält bereits Ihre aktive Zuordnung, daher hat sich nichts geändert.",
+      "claimSelf": "Sie können Ihre Käufe nicht Ihrem eigenen Partnerlink zuordnen.",
+      "claimFailed": "Wir konnten diesen Partner nicht bestätigen. Es hat sich nichts geändert."
+    }
   },
   "statementCenter": {
     "title": "Abrechnungszentrum",
@@ -55719,5 +55761,58 @@
     "support_agent": "Support-Mitarbeiter",
     "representative": "Vertreter",
     "manager": "Manager"
+  },
+  "applications": {
+    "lead": "Verfolgen Sie Ihre Einladungen und Bewerbungen für weitere Möglichkeiten, OxSteed zu nutzen.",
+    "filter": {
+      "all": "Alle",
+      "action": "Aktion erforderlich",
+      "inReview": "In Prüfung",
+      "approved": "Genehmigt",
+      "closed": "Geschlossen"
+    },
+    "group": {
+      "action": "Braucht Ihre Aufmerksamkeit",
+      "inReview": "In Prüfung",
+      "ready": "Bereit zur Nutzung",
+      "closed": "Geschlossen"
+    },
+    "status": {
+      "invited": "Einladung"
+    },
+    "steps": {
+      "start": "Begonnen",
+      "submit": "Eingereicht",
+      "review": "In Prüfung",
+      "decision": "Entscheidung",
+      "needs": "Angaben fehlen"
+    },
+    "whatNeeded": "Benötigt wird:",
+    "cta": {
+      "upload": "Dokument hochladen",
+      "details": "Details ansehen",
+      "openSector": "Bereich öffnen"
+    },
+    "emptyTitle": "Sie haben noch keine Bewerbungen.",
+    "emptyLead": "Stöbern Sie in Bereichen, die Sie jetzt öffnen können, oder bewerben Sie sich für einen, für den noch ein paar Angaben fehlen.",
+    "emptyCta": "Zum Zugang",
+    "emptyFilter": "Nichts in diesem Filter.",
+    "reapplyAfter": "Erneut bewerben ab {{date}}",
+    "proofTitle": "Identitätsnachweis.",
+    "proofBody": "Bitte legen Sie einen Identitätsnachweis vor, der mit dem Namen in dieser Bewerbung übereinstimmt.",
+    "responseDue": "Antwort bis {{date}} fällig",
+    "noFiles": "Noch keine Dateien angehängt. PDF, Bilder oder Fotos Ihres Ausweises, bis zu 10 MB.",
+    "afterSend": "Nachdem Sie das Dokument gesendet haben",
+    "waitingOnYou": "Wartet auf Sie",
+    "toast": {
+      "uploaded": "Dokument hinzugefügt. Ihre Bewerbung ist jetzt in Prüfung.",
+      "accepted": "Einladung angenommen. {{name}} ist bereit zur Nutzung.",
+      "declined": "Einladung abgelehnt.",
+      "open": "{{name}} wird geöffnet…"
+    },
+    "loadError": "Wir konnten Ihre Bewerbungen nicht laden. Bitte versuchen Sie es erneut.",
+    "partialError": "Einige Bewerbungen konnten nicht geladen werden.",
+    "photoUpdated": "Profilfoto aktualisiert.",
+    "photoError": "Wir konnten Ihr Foto nicht aktualisieren. Bitte versuchen Sie es erneut."
   }
 }
