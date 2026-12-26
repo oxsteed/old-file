@@ -194,6 +194,7 @@
     "learn": "Learn"
   },
   "blog": {
+    "readStory": "Read story",
     "kicker": "Stories from OxSteed",
     "metaTitle": "Blog & Local Stories | OxSteed",
     "metaDesc": "Notes from the OxSteed team about neighbors, local food, and hiring close to home.",
@@ -57792,6 +57793,7 @@
     "conversation": "Conversation"
   },
   "referrals": {
+    "heroHeadline": "Good things grow when shared.",
     "metaTitle": "Referral Program | OxSteed",
     "metaDesc": "Invite friends and neighbors to OxSteed and earn rewards when they join.",
     "title": "Referral Program",
