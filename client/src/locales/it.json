@@ -59414,5 +59414,23 @@
     "franchise": "Franchising",
     "franchiseTerritory": "Territorio in franchising",
     "exitHome": "Esci alla home di OxSteed"
+  },
+  "stepUp": {
+    "title": "Verifica che sei tu",
+    "body": "Inserisci il codice di verifica per autorizzare questa azione.",
+    "codeLabel": "Codice di verifica",
+    "verify": "Verifica",
+    "verifying": "Verifica in corso…",
+    "cancel": "Annulla",
+    "failed": "Quel codice non è stato accettato. Inserisci un nuovo codice e riprova."
+  },
+  "quickLogistics": {
+    "deadline": "Necessario entro",
+    "label": "Cosa vuoi approvvigionare?",
+    "note": "L'accesso alle corsie e i controlli di conformità restano applicabili. Se ti serve una corsia, sceglila nel modulo dettagliato.",
+    "placeholder": "Esempio: 500 magliette di cotone con il nostro logo, circa $4 ciascuna, necessarie entro marzo",
+    "quantity": "Quantità",
+    "targetPrice": "Prezzo target per unità (USD)",
+    "unit": "Unità"
   }
 }

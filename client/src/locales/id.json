@@ -59439,5 +59439,23 @@
     "franchise": "Waralaba",
     "franchiseTerritory": "Wilayah waralaba",
     "exitHome": "Keluar ke beranda OxSteed"
+  },
+  "stepUp": {
+    "title": "Verifikasi bahwa ini Anda",
+    "body": "Masukkan kode verifikasi untuk mengotorisasi tindakan ini.",
+    "codeLabel": "Kode verifikasi",
+    "verify": "Verifikasi",
+    "verifying": "Memverifikasi…",
+    "cancel": "Batal",
+    "failed": "Kode tersebut tidak diterima. Masukkan kode baru dan coba lagi."
+  },
+  "quickLogistics": {
+    "deadline": "Dibutuhkan pada",
+    "label": "Apa yang ingin Anda cari sumbernya?",
+    "note": "Akses jalur dan pemeriksaan kepatuhan tetap berlaku. Pilih jalur di formulir terperinci jika Anda membutuhkannya.",
+    "placeholder": "Contoh: 500 kaus katun dengan logo kami, sekitar $4 per buah, dibutuhkan pada bulan Maret",
+    "quantity": "Jumlah",
+    "targetPrice": "Harga target per unit (USD)",
+    "unit": "Unit"
   }
 }

@@ -59414,5 +59414,23 @@
     "franchise": "Nhượng quyền",
     "franchiseTerritory": "Khu vực nhượng quyền",
     "exitHome": "Thoát về trang chủ OxSteed"
+  },
+  "stepUp": {
+    "title": "Xác minh danh tính của bạn",
+    "body": "Nhập mã xác minh để ủy quyền cho hành động này.",
+    "codeLabel": "Mã xác minh",
+    "verify": "Xác minh",
+    "verifying": "Đang xác minh…",
+    "cancel": "Hủy",
+    "failed": "Mã đó không được chấp nhận. Hãy nhập mã mới và thử lại."
+  },
+  "quickLogistics": {
+    "deadline": "Cần trước ngày",
+    "label": "Bạn muốn tìm nguồn cung cấp gì?",
+    "note": "Quyền truy cập tuyến và kiểm tra tuân thủ vẫn được áp dụng. Hãy chọn một tuyến trong biểu mẫu chi tiết nếu bạn cần.",
+    "placeholder": "Ví dụ: 500 áo thun cotton in logo của chúng tôi, khoảng $4 mỗi chiếc, cần trước tháng 3",
+    "quantity": "Số lượng",
+    "targetPrice": "Giá mục tiêu mỗi đơn vị (USD)",
+    "unit": "Đơn vị"
   }
 }

@@ -59414,5 +59414,23 @@
     "franchise": "Franquia",
     "franchiseTerritory": "Território da franquia",
     "exitHome": "Sair para a página inicial do OxSteed"
+  },
+  "stepUp": {
+    "title": "Confirme que é você",
+    "body": "Digite o código de verificação para autorizar esta ação.",
+    "codeLabel": "Código de verificação",
+    "verify": "Verificar",
+    "verifying": "Verificando…",
+    "cancel": "Cancelar",
+    "failed": "Esse código não foi aceito. Digite um novo código e tente novamente."
+  },
+  "quickLogistics": {
+    "deadline": "Necessário até",
+    "label": "O que você quer adquirir?",
+    "note": "O acesso à rota e as verificações de conformidade continuam valendo. Escolha uma rota no formulário detalhado, se precisar de uma.",
+    "placeholder": "Exemplo: 500 camisetas de algodão com nosso logotipo, cerca de $4 cada, necessárias até março",
+    "quantity": "Quantidade",
+    "targetPrice": "Preço-alvo por unidade (USD)",
+    "unit": "Unidade"
   }
 }

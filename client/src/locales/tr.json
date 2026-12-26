@@ -59439,5 +59439,23 @@
     "franchise": "Bayilik",
     "franchiseTerritory": "Bayilik bölgesi",
     "exitHome": "OxSteed ana sayfasına çık"
+  },
+  "stepUp": {
+    "title": "Kimliğinizi doğrulayın",
+    "body": "Bu işlemi onaylamak için doğrulama kodunu girin.",
+    "codeLabel": "Doğrulama kodu",
+    "verify": "Doğrula",
+    "verifying": "Doğrulanıyor…",
+    "cancel": "İptal",
+    "failed": "Bu kod kabul edilmedi. Yeni bir kod girip tekrar deneyin."
+  },
+  "quickLogistics": {
+    "deadline": "Gereken tarih",
+    "label": "Ne tedarik etmek istiyorsunuz?",
+    "note": "Hat erişimi ve uyumluluk kontrolleri yine de geçerlidir. Bir hatta ihtiyacınız varsa ayrıntılı formda bir hat seçin.",
+    "placeholder": "Örnek: Logomuzla 500 pamuklu tişört, tanesi yaklaşık 4 $, Mart'a kadar gerekli",
+    "quantity": "Miktar",
+    "targetPrice": "Birim başına hedef fiyat (USD)",
+    "unit": "Birim"
   }
 }

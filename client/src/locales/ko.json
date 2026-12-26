@@ -59414,5 +59414,23 @@
     "franchise": "프랜차이즈",
     "franchiseTerritory": "프랜차이즈 지역",
     "exitHome": "OxSteed 홈으로 나가기"
+  },
+  "stepUp": {
+    "title": "본인 확인",
+    "body": "이 작업을 승인하려면 인증 코드를 입력하십시오.",
+    "codeLabel": "인증 코드",
+    "verify": "인증",
+    "verifying": "인증 중…",
+    "cancel": "취소",
+    "failed": "해당 코드가 승인되지 않았습니다. 새 코드를 입력하고 다시 시도하십시오."
+  },
+  "quickLogistics": {
+    "deadline": "필요 기한",
+    "label": "무엇을 조달하시겠습니까?",
+    "note": "노선 접근 및 규정 준수 확인은 여전히 적용됩니다. 필요한 경우 상세 양식에서 노선을 선택하십시오.",
+    "placeholder": "예: 로고가 들어간 면 티셔츠 500장, 개당 약 $4, 3월까지 필요",
+    "quantity": "수량",
+    "targetPrice": "단위당 목표 가격 (USD)",
+    "unit": "단위"
   }
 }

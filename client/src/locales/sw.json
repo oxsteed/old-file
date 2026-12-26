@@ -59413,5 +59413,23 @@
     "franchise": "Franchise",
     "franchiseTerritory": "Eneo la Franchise",
     "exitHome": "Toka uende Nyumbani ya OxSteed"
+  },
+  "stepUp": {
+    "title": "Thibitisha kuwa ni wewe",
+    "body": "Weka msimbo wa uthibitisho ili kuidhinisha kitendo hiki.",
+    "codeLabel": "Msimbo wa uthibitisho",
+    "verify": "Thibitisha",
+    "verifying": "Inathibitisha…",
+    "cancel": "Ghairi",
+    "failed": "Msimbo huo haukukubaliwa. Weka msimbo mpya na ujaribu tena."
+  },
+  "quickLogistics": {
+    "deadline": "Inahitajika kufikia",
+    "label": "Unataka kutafuta nini?",
+    "note": "Ufikiaji wa njia na ukaguzi wa kufuata sheria bado unatumika. Chagua njia katika fomu ya kina ikiwa unaihitaji.",
+    "placeholder": "Mfano: fulana 500 za pamba zenye nembo yetu, takriban $4 kila moja, zinahitajika kufikia Machi",
+    "quantity": "Kiasi",
+    "targetPrice": "Bei lengwa kwa kila kipimo (USD)",
+    "unit": "Kipimo"
   }
 }

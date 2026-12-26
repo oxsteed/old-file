@@ -59414,5 +59414,23 @@
     "franchise": "特许经营",
     "franchiseTerritory": "特许经营区域",
     "exitHome": "退出到 OxSteed 主页"
+  },
+  "stepUp": {
+    "title": "验证您的身份",
+    "body": "输入验证码以授权此操作。",
+    "codeLabel": "验证码",
+    "verify": "验证",
+    "verifying": "验证中…",
+    "cancel": "取消",
+    "failed": "该验证码未被接受。请输入新的验证码并重试。"
+  },
+  "quickLogistics": {
+    "deadline": "需要日期",
+    "label": "您想采购什么？",
+    "note": "线路准入和合规检查仍然适用。如有需要，请在详细表单中选择线路。",
+    "placeholder": "示例：500 件印有我们标志的棉质 T 恤，每件约 $4，需要在 3 月前交付",
+    "quantity": "数量",
+    "targetPrice": "目标单价（USD）",
+    "unit": "单位"
   }
 }

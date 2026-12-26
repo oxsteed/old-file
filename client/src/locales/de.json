@@ -59438,5 +59438,23 @@
     "franchise": "Franchise",
     "franchiseTerritory": "Franchisegebiet",
     "exitHome": "Zur OxSteed-Startseite"
+  },
+  "stepUp": {
+    "title": "Bestätigen Sie Ihre Identität",
+    "body": "Geben Sie den Verifizierungscode ein, um diese Aktion zu autorisieren.",
+    "codeLabel": "Verifizierungscode",
+    "verify": "Verifizieren",
+    "verifying": "Wird verifiziert…",
+    "cancel": "Abbrechen",
+    "failed": "Dieser Code wurde nicht akzeptiert. Geben Sie einen neuen Code ein und versuchen Sie es erneut."
+  },
+  "quickLogistics": {
+    "deadline": "Benötigt bis",
+    "label": "Was möchten Sie beschaffen?",
+    "note": "Zugang zur Route und Compliance-Prüfungen gelten weiterhin. Wählen Sie im ausführlichen Formular eine Route aus, wenn Sie eine benötigen.",
+    "placeholder": "Beispiel: 500 Baumwoll-T-Shirts mit unserem Logo, etwa $4 pro Stück, benötigt bis März",
+    "quantity": "Menge",
+    "targetPrice": "Zielpreis pro Einheit (USD)",
+    "unit": "Einheit"
   }
 }
