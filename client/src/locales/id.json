@@ -175,7 +175,49 @@
     "restart": "Mulai ulang pendaftaran",
     "resendWait": "Coba lagi dalam {{seconds}} dtk",
     "verifying": "Memverifikasi kode Anda…",
-    "sending": "Mengirim kode baru…"
+    "sending": "Mengirim kode baru…",
+    "inviteAccept": "Terima undangan",
+    "inviteAccepted": "Selamat datang di tim. Undangan Anda diterima.",
+    "inviteDecline": "Tolak undangan",
+    "inviteDeclined": "Undangan ditolak.",
+    "inviteFound": "Anda diundang untuk bergabung dengan {{business}} sebagai {{role}}.",
+    "inviteLoading": "Memeriksa undangan Anda…",
+    "inviteMissing": "Kami tidak dapat menemukan undangan tertunda untuk tautan ini. Undangan mungkin telah kedaluwarsa atau sudah diputuskan.",
+    "inviteOpenWorkspace": "Buka ruang kerja",
+    "inviteTitle": "Undangan tim",
+    "resumeCode": "Kode 6 digit",
+    "resumeFailed": "Email dan kode tersebut tidak cocok. Periksa dan coba lagi.",
+    "resumeHelp": "Mulai di perangkat lain? Masukkan email dan kode 6 digit dari pendaftaran tersebut untuk melanjutkan dari tempat Anda berhenti.",
+    "resumeRestored": "Detail pendaftaran Anda dipulihkan. Masukkan kata sandi Anda untuk melanjutkan.",
+    "resumeSubmit": "Lanjutkan pendaftaran",
+    "resumeTitle": "Lanjutkan pendaftaran yang Anda mulai",
+    "invitedGoal": "Bergabung dengan tim undangan Anda",
+    "invitedGoalHelp": "Buat akun pelanggan Anda dan verifikasi email Anda. Kemudian tinjau dan tanggapi undangan Anda.",
+    "admission": {
+      "baseline": "Akses pelanggan tersedia segera.",
+      "platform_review": "Setelah verifikasi email, selesaikan tinjauan platform untuk jalur ini. Alat yang dilindungi tetap terkunci hingga persetujuan dan aktivasi.",
+      "organization_invitation": "Jalur ini dimulai dengan undangan atau persetujuan keanggotaan dari sebuah organisasi.",
+      "domain_enrollment": "Jalur ini didaftarkan oleh program pemiliknya. Akun Anda dapat melacak status tanpa membuka alat yang dilindungi.",
+      "staff_provisioning": "Akses staf internal disediakan oleh administrator OxSteed yang berwenang. Permintaan Anda dicatat untuk ditinjau.",
+      "nonhuman_provisioning": "Minta administrator Anda untuk menyediakan kredensial perangkat; pendaftaran ini membuat akun pribadi Anda untuk permintaan tersebut."
+    },
+    "intentConfirmed": "Akun Anda siap untuk jalur ini",
+    "intentConfirmationNote": "Tidak ada alat yang dilindungi yang diaktifkan. Lanjutkan melalui alur penerimaan pemilik saat diundang atau memenuhi syarat.",
+    "viewNextStep": "Lihat langkah berikutnya",
+    "referralLink": {
+      "termsTitle": "Direferensikan oleh mitra",
+      "referredBy": "Anda direferensikan oleh {name}.",
+      "termsLine": "Referensi di bawah tautan ini mendapatkan komisi {rate}% berdasarkan ketentuan program versi {version}.",
+      "claimTitle": "Dukung mitra ini?",
+      "claimBody": "Anda sudah memiliki akun. Konfirmasi untuk mengatribusikan pembelian Anda ke {name} selama 90 hari ke depan. Mereka mungkin mendapatkan komisi atas pembelian yang memenuhi syarat.",
+      "claimButton": "Konfirmasi mitra",
+      "claimDecline": "Tidak sekarang",
+      "claimDone": "Mitra dikonfirmasi. Pembelian Anda diatribusikan selama 90 hari ke depan.",
+      "claimAlready": "Mitra ini sudah dikonfirmasi untuk akun Anda.",
+      "claimConflict": "Mitra lain sudah memegang atribusi aktif Anda, jadi tidak ada yang berubah.",
+      "claimSelf": "Anda tidak dapat mengatribusikan pembelian Anda ke tautan mitra Anda sendiri.",
+      "claimFailed": "Kami tidak dapat mengonfirmasi mitra ini. Tidak ada yang berubah."
+    }
   },
   "statementCenter": {
     "title": "Pusat Pernyataan",
@@ -55720,5 +55762,58 @@
     "support_agent": "Agen dukungan",
     "representative": "Perwakilan",
     "manager": "Manajer"
+  },
+  "applications": {
+    "lead": "Lacak undangan dan permohonan Anda untuk lebih banyak cara menggunakan OxSteed.",
+    "filter": {
+      "all": "Semua",
+      "action": "Perlu tindakan",
+      "inReview": "Sedang ditinjau",
+      "approved": "Disetujui",
+      "closed": "Ditutup"
+    },
+    "group": {
+      "action": "Perlu perhatian Anda",
+      "inReview": "Sedang ditinjau",
+      "ready": "Siap digunakan",
+      "closed": "Ditutup"
+    },
+    "status": {
+      "invited": "Undangan"
+    },
+    "steps": {
+      "start": "Dimulai",
+      "submit": "Dikirim",
+      "review": "Sedang ditinjau",
+      "decision": "Keputusan",
+      "needs": "Perlu info"
+    },
+    "whatNeeded": "Yang dibutuhkan:",
+    "cta": {
+      "upload": "Unggah dokumen",
+      "details": "Lihat detail",
+      "openSector": "Buka sektor"
+    },
+    "emptyTitle": "Anda belum memiliki permohonan.",
+    "emptyLead": "Jelajahi area yang dapat Anda buka sekarang, atau ajukan permohonan untuk area yang memerlukan beberapa detail tambahan.",
+    "emptyCta": "Buka Akses",
+    "emptyFilter": "Tidak ada dalam filter ini.",
+    "reapplyAfter": "Ajukan lagi setelah {{date}}",
+    "proofTitle": "Bukti identitas.",
+    "proofBody": "Harap berikan bukti identitas yang sesuai dengan nama pada permohonan ini.",
+    "responseDue": "Tanggapan jatuh tempo {{date}}",
+    "noFiles": "Belum ada file terlampir. PDF, gambar, atau foto ID Anda, hingga 10 MB.",
+    "afterSend": "Setelah Anda mengirim dokumen",
+    "waitingOnYou": "Menunggu Anda",
+    "toast": {
+      "uploaded": "Dokumen ditambahkan. Permohonan Anda kini sedang ditinjau.",
+      "accepted": "Undangan diterima. {{name}} siap digunakan.",
+      "declined": "Undangan ditolak.",
+      "open": "Membuka {{name}}…"
+    },
+    "loadError": "Kami tidak dapat memuat permohonan Anda. Silakan coba lagi.",
+    "partialError": "Beberapa permohonan tidak dapat dimuat.",
+    "photoUpdated": "Foto profil diperbarui.",
+    "photoError": "Kami tidak dapat memperbarui foto Anda. Silakan coba lagi."
   }
 }

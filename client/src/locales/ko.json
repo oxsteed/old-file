@@ -175,7 +175,49 @@
     "restart": "가입 다시 시작",
     "resendWait": "{{seconds}}초 후 다시 시도",
     "verifying": "코드 확인 중…",
-    "sending": "새 코드 전송 중…"
+    "sending": "새 코드 전송 중…",
+    "admission": {
+      "baseline": "고객 액세스는 즉시 이용할 수 있습니다.",
+      "domain_enrollment": "이 경로는 소유 프로그램이 등록합니다. 계정에서 상태를 확인할 수 있지만 보호된 도구는 잠금 해제되지 않습니다.",
+      "nonhuman_provisioning": "관리자에게 기기 자격 증명을 프로비저닝해 달라고 요청하세요. 이 가입은 요청을 위한 개인 계정을 만듭니다.",
+      "organization_invitation": "이 경로는 조직의 초대 또는 멤버십 승인으로 시작됩니다.",
+      "platform_review": "이메일 인증 후 이 경로에 대한 플랫폼 검토를 완료하세요. 보호된 도구는 승인 및 활성화 전까지 잠겨 있습니다.",
+      "staff_provisioning": "내부 직원 액세스는 권한 있는 OxSteed 관리자가 프로비저닝합니다. 요청이 검토를 위해 기록됩니다."
+    },
+    "intentConfirmationNote": "활성화된 보호된 도구는 없습니다. 초대받거나 자격이 있을 때 소유 승인 절차를 통해 계속 진행하세요.",
+    "intentConfirmed": "이 경로를 위한 계정이 준비되었습니다",
+    "inviteAccept": "초대 수락",
+    "inviteAccepted": "팀에 오신 것을 환영합니다. 초대를 수락했습니다.",
+    "inviteDecline": "초대 거절",
+    "inviteDeclined": "초대를 거절했습니다.",
+    "inviteFound": "{{business}}에 {{role}}(으)로 합류하도록 초대받았습니다.",
+    "inviteLoading": "초대를 확인하는 중…",
+    "inviteMissing": "이 링크에 대한 대기 중인 초대를 찾을 수 없습니다. 만료되었거나 이미 결정되었을 수 있습니다.",
+    "inviteOpenWorkspace": "워크스페이스 열기",
+    "inviteTitle": "팀 초대",
+    "invitedGoal": "초대받은 팀에 합류하기",
+    "invitedGoalHelp": "고객 계정을 만들고 이메일을 인증하세요. 그런 다음 초대를 검토하고 응답하세요.",
+    "referralLink": {
+      "claimAlready": "이 파트너는 이미 회원님의 계정에 확인되어 있습니다.",
+      "claimBody": "이미 계정이 있습니다. 확인하면 향후 90일 동안 회원님의 구매가 {name}님에게 귀속됩니다. 적격 구매에 대해 수수료를 받을 수 있습니다.",
+      "claimButton": "파트너 확인",
+      "claimConflict": "다른 파트너가 이미 회원님의 활성 귀속을 보유하고 있어 변경된 사항이 없습니다.",
+      "claimDecline": "나중에",
+      "claimDone": "파트너가 확인되었습니다. 향후 90일 동안 구매가 귀속됩니다.",
+      "claimFailed": "이 파트너를 확인하지 못했습니다. 변경된 사항이 없습니다.",
+      "claimSelf": "본인의 파트너 링크에 구매를 귀속시킬 수 없습니다.",
+      "claimTitle": "이 파트너를 지원하시겠습니까?",
+      "referredBy": "{name}님이 추천했습니다.",
+      "termsLine": "이 링크를 통한 추천은 프로그램 약관 버전 {version}에 따라 {rate}%의 수수료를 받습니다.",
+      "termsTitle": "파트너의 추천"
+    },
+    "resumeCode": "6자리 코드",
+    "resumeFailed": "이메일과 코드가 일치하지 않습니다. 확인 후 다시 시도해 주세요.",
+    "resumeHelp": "다른 기기에서 시작하셨나요? 해당 가입 시 사용한 이메일과 6자리 코드를 입력하면 중단한 부분부터 이어서 진행할 수 있습니다.",
+    "resumeRestored": "가입 정보가 복원되었습니다. 계속하려면 비밀번호를 입력하세요.",
+    "resumeSubmit": "가입 계속하기",
+    "resumeTitle": "시작한 가입 계속하기",
+    "viewNextStep": "다음 단계 보기"
   },
   "statementCenter": {
     "title": "명세서 센터",
@@ -55695,5 +55737,58 @@
     "support_agent": "지원 에이전트",
     "representative": "담당자",
     "manager": "매니저"
+  },
+  "applications": {
+    "afterSend": "문서를 보낸 후",
+    "cta": {
+      "details": "세부 정보 보기",
+      "openSector": "섹터 열기",
+      "upload": "문서 업로드"
+    },
+    "emptyCta": "액세스로 이동",
+    "emptyFilter": "이 필터에 해당하는 항목이 없습니다.",
+    "emptyLead": "지금 바로 열 수 있는 영역을 둘러보거나, 몇 가지 세부 정보가 더 필요한 영역에 신청하세요.",
+    "emptyTitle": "아직 신청이 없습니다.",
+    "filter": {
+      "action": "조치 필요",
+      "all": "전체",
+      "approved": "승인됨",
+      "closed": "종료됨",
+      "inReview": "검토 중"
+    },
+    "group": {
+      "action": "확인이 필요합니다",
+      "closed": "종료됨",
+      "inReview": "검토 중",
+      "ready": "사용 준비 완료"
+    },
+    "lead": "OxSteed를 더 다양하게 활용할 수 있도록 초대와 신청을 확인하세요.",
+    "loadError": "신청서를 불러오지 못했습니다. 다시 시도해 주세요.",
+    "noFiles": "아직 첨부된 파일이 없습니다. PDF, 이미지 또는 신분증 사진, 최대 10MB.",
+    "partialError": "일부 신청서를 불러오지 못했습니다.",
+    "photoError": "사진을 업데이트하지 못했습니다. 다시 시도해 주세요.",
+    "photoUpdated": "프로필 사진이 업데이트되었습니다.",
+    "proofBody": "이 신청서에 적힌 이름과 일치하는 신분 증명을 제출해 주세요.",
+    "proofTitle": "신분 증명.",
+    "reapplyAfter": "{{date}} 이후 다시 신청",
+    "responseDue": "{{date}}까지 응답 필요",
+    "status": {
+      "invited": "초대"
+    },
+    "steps": {
+      "decision": "결정",
+      "needs": "정보 필요",
+      "review": "검토 중",
+      "start": "시작됨",
+      "submit": "제출됨"
+    },
+    "toast": {
+      "accepted": "초대를 수락했습니다. {{name}}을(를) 사용할 준비가 되었습니다.",
+      "declined": "초대를 거절했습니다.",
+      "open": "{{name}} 여는 중…",
+      "uploaded": "문서가 추가되었습니다. 이제 신청서가 검토 중입니다."
+    },
+    "waitingOnYou": "회원님의 응답을 기다리는 중",
+    "whatNeeded": "필요한 사항:"
   }
 }

@@ -64,7 +64,49 @@
     "restart": "Anzisha usajili upya",
     "resendWait": "Jaribu tena baada ya sekunde {{seconds}}",
     "verifying": "Inathibitisha msimbo wako…",
-    "sending": "Inatuma msimbo mpya…"
+    "sending": "Inatuma msimbo mpya…",
+    "inviteAccept": "Kubali mwaliko",
+    "inviteAccepted": "Karibu kwenye timu. Mwaliko wako umekubaliwa.",
+    "inviteDecline": "Kataa mwaliko",
+    "inviteDeclined": "Mwaliko umekataliwa.",
+    "inviteFound": "Umealikwa kujiunga na {{business}} kama {{role}}.",
+    "inviteLoading": "Inakagua mwaliko wako…",
+    "inviteMissing": "Hatukuweza kupata mwaliko unaosubiri kwa kiungo hiki. Huenda umeisha muda au tayari umeamuliwa.",
+    "inviteOpenWorkspace": "Fungua eneo la kazi",
+    "inviteTitle": "Mwaliko wa timu",
+    "resumeCode": "Msimbo wa tarakimu 6",
+    "resumeFailed": "Barua pepe na msimbo huo havikulingana. Viangalie na ujaribu tena.",
+    "resumeHelp": "Ulifungua kwenye kifaa kingine? Ingiza barua pepe na msimbo wa tarakimu 6 kutoka kwenye usajili huo ili kuendelea ulipoishia.",
+    "resumeRestored": "Maelezo yako ya usajili yamerejeshwa. Ingiza nenosiri lako ili kuendelea.",
+    "resumeSubmit": "Endelea na usajili",
+    "resumeTitle": "Endelea na usajili ulioanza",
+    "invitedGoal": "Jiunge na timu uliyoalikwa",
+    "invitedGoalHelp": "Unda akaunti yako ya mteja na uthibitishe barua pepe yako. Kisha pitia na ujibu mwaliko wako.",
+    "admission": {
+      "baseline": "Ufikiaji wa mteja unapatikana mara moja.",
+      "platform_review": "Baada ya kuthibitisha barua pepe, kamilisha ukaguzi wa jukwaa kwa njia hii. Zana zilizolindwa hubaki zimefungwa hadi kuidhinishwa na kuamilishwa.",
+      "organization_invitation": "Njia hii huanza na mwaliko au idhini ya uanachama kutoka kwa shirika.",
+      "domain_enrollment": "Njia hii husajiliwa na programu inayomiliki. Akaunti yako inaweza kufuatilia hali bila kufungua zana zilizolindwa.",
+      "staff_provisioning": "Ufikiaji wa wafanyakazi wa ndani hutolewa na msimamizi aliyeidhinishwa wa OxSteed. Ombi lako limeandikwa kwa ajili ya ukaguzi.",
+      "nonhuman_provisioning": "Mwombe msimamizi wako atoe vitambulisho vya kifaa; usajili huu huunda akaunti yako binafsi kwa ajili ya ombi."
+    },
+    "intentConfirmed": "Akaunti yako iko tayari kwa njia hii",
+    "intentConfirmationNote": "Hakuna zana zilizolindwa zilizoamilishwa. Endelea kupitia mtiririko wa uandikishaji unaomiliki ukialikwa au ukistahiki.",
+    "viewNextStep": "Tazama hatua inayofuata",
+    "referralLink": {
+      "termsTitle": "Umeelekezwa na mshirika",
+      "referredBy": "Ulielekezwa na {name}.",
+      "termsLine": "Mielekezo chini ya kiungo hiki hupata kamisheni ya {rate}% chini ya masharti ya programu toleo {version}.",
+      "claimTitle": "Uunge mkono mshirika huyu?",
+      "claimBody": "Tayari una akaunti. Thibitisha ili kuhusisha ununuzi wako na {name} kwa siku 90 zijazo. Anaweza kupata kamisheni kwa ununuzi unaostahiki.",
+      "claimButton": "Thibitisha mshirika",
+      "claimDecline": "Si sasa",
+      "claimDone": "Mshirika amethibitishwa. Ununuzi wako umehusishwa kwa siku 90 zijazo.",
+      "claimAlready": "Mshirika huyu tayari amethibitishwa kwa akaunti yako.",
+      "claimConflict": "Mshirika mwingine tayari ana uhusishaji wako unaotumika, kwa hivyo hakuna kilichobadilika.",
+      "claimSelf": "Huwezi kuhusisha ununuzi wako na kiungo chako mwenyewe cha mshirika.",
+      "claimFailed": "Hatukuweza kumthibitisha mshirika huyu. Hakuna kilichobadilika."
+    }
   },
   "statementCenter": {
     "title": "Kituo cha taarifa",
@@ -55694,5 +55736,58 @@
     "support_agent": "Wakala wa usaidizi",
     "representative": "Mwakilishi",
     "manager": "Meneja"
+  },
+  "applications": {
+    "lead": "Fuatilia mialiko na maombi yako kwa njia zaidi za kutumia OxSteed.",
+    "filter": {
+      "all": "Yote",
+      "action": "Inahitaji hatua",
+      "inReview": "Inakaguliwa",
+      "approved": "Imeidhinishwa",
+      "closed": "Imefungwa"
+    },
+    "group": {
+      "action": "Inahitaji umakini wako",
+      "inReview": "Inakaguliwa",
+      "ready": "Tayari kutumika",
+      "closed": "Imefungwa"
+    },
+    "status": {
+      "invited": "Mwaliko"
+    },
+    "steps": {
+      "start": "Imeanza",
+      "submit": "Imewasilishwa",
+      "review": "Inakaguliwa",
+      "decision": "Uamuzi",
+      "needs": "Inahitaji taarifa"
+    },
+    "whatNeeded": "Kinachohitajika:",
+    "cta": {
+      "upload": "Pakia hati",
+      "details": "Tazama maelezo",
+      "openSector": "Fungua sekta"
+    },
+    "emptyTitle": "Bado huna maombi yoyote.",
+    "emptyLead": "Vinjari maeneo unayoweza kufungua sasa, au omba eneo linalohitaji maelezo machache zaidi.",
+    "emptyCta": "Nenda kwenye Ufikiaji",
+    "emptyFilter": "Hakuna chochote katika kichujio hiki.",
+    "reapplyAfter": "Omba tena baada ya {{date}}",
+    "proofTitle": "Uthibitisho wa utambulisho.",
+    "proofBody": "Tafadhali toa uthibitisho wa utambulisho unaolingana na jina lililo kwenye ombi hili.",
+    "responseDue": "Jibu linahitajika kufikia {{date}}",
+    "noFiles": "Bado hakuna faili zilizoambatishwa. PDF, picha, au picha za kitambulisho chako, hadi MB 10.",
+    "afterSend": "Baada ya kutuma hati",
+    "waitingOnYou": "Inakusubiri wewe",
+    "toast": {
+      "uploaded": "Hati imeongezwa. Ombi lako sasa linakaguliwa.",
+      "accepted": "Mwaliko umekubaliwa. {{name}} iko tayari kutumika.",
+      "declined": "Mwaliko umekataliwa.",
+      "open": "Inafungua {{name}}…"
+    },
+    "loadError": "Hatukuweza kupakia maombi yako. Tafadhali jaribu tena.",
+    "partialError": "Baadhi ya maombi hayakuweza kupakiwa.",
+    "photoUpdated": "Picha ya wasifu imesasishwa.",
+    "photoError": "Hatukuweza kusasisha picha yako. Tafadhali jaribu tena."
   }
 }

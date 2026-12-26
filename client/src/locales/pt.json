@@ -175,7 +175,49 @@
     "restart": "Reiniciar cadastro",
     "resendWait": "Tente novamente em {{seconds}}s",
     "verifying": "Verificando seu código…",
-    "sending": "Enviando um novo código…"
+    "sending": "Enviando um novo código…",
+    "inviteAccept": "Aceitar convite",
+    "inviteAccepted": "Bem-vindo à equipe. Seu convite foi aceito.",
+    "inviteDecline": "Recusar convite",
+    "inviteDeclined": "Convite recusado.",
+    "inviteFound": "Você foi convidado para entrar em {{business}} como {{role}}.",
+    "inviteLoading": "Verificando seu convite…",
+    "inviteMissing": "Não encontramos um convite pendente para este link. Ele pode ter expirado ou já ter sido decidido.",
+    "inviteOpenWorkspace": "Abrir espaço de trabalho",
+    "inviteTitle": "Convite de equipe",
+    "resumeCode": "Código de 6 dígitos",
+    "resumeFailed": "Esse e-mail e código não corresponderam. Verifique-os e tente novamente.",
+    "resumeHelp": "Começou em outro dispositivo? Digite o e-mail e o código de 6 dígitos desse cadastro para continuar de onde parou.",
+    "resumeRestored": "Os dados do seu cadastro foram restaurados. Digite sua senha para continuar.",
+    "resumeSubmit": "Continuar cadastro",
+    "resumeTitle": "Continue um cadastro que você começou",
+    "invitedGoal": "Entrar na equipe que convidou você",
+    "invitedGoalHelp": "Crie sua conta de cliente e verifique seu e-mail. Depois, revise e responda ao seu convite.",
+    "admission": {
+      "baseline": "O acesso de cliente fica disponível imediatamente.",
+      "platform_review": "Após a verificação do e-mail, conclua a análise da plataforma para este caminho. As ferramentas protegidas permanecem bloqueadas até a aprovação e a ativação.",
+      "organization_invitation": "Este caminho começa com um convite ou aprovação de associação de uma organização.",
+      "domain_enrollment": "Este caminho é inscrito pelo programa responsável. Sua conta pode acompanhar o status sem desbloquear ferramentas protegidas.",
+      "staff_provisioning": "O acesso interno da equipe é provisionado por um administrador autorizado da OxSteed. Sua solicitação é registrada para análise.",
+      "nonhuman_provisioning": "Peça ao seu administrador para provisionar as credenciais do dispositivo; este cadastro cria sua conta pessoal para a solicitação."
+    },
+    "intentConfirmed": "Sua conta está pronta para este caminho",
+    "intentConfirmationNote": "Nenhuma ferramenta protegida foi ativada. Continue pelo fluxo de admissão responsável quando for convidado ou estiver elegível.",
+    "viewNextStep": "Ver próxima etapa",
+    "referralLink": {
+      "termsTitle": "Indicado por um parceiro",
+      "referredBy": "Você foi indicado por {name}.",
+      "termsLine": "As indicações feitas por este link rendem uma comissão de {rate}% conforme os termos do programa, versão {version}.",
+      "claimTitle": "Apoiar este parceiro?",
+      "claimBody": "Você já tem uma conta. Confirme para atribuir suas compras a {name} pelos próximos 90 dias. Essa pessoa pode ganhar uma comissão sobre compras qualificadas.",
+      "claimButton": "Confirmar parceiro",
+      "claimDecline": "Agora não",
+      "claimDone": "Parceiro confirmado. Suas compras serão atribuídas pelos próximos 90 dias.",
+      "claimAlready": "Este parceiro já está confirmado para a sua conta.",
+      "claimConflict": "Outro parceiro já detém sua atribuição ativa, então nada mudou.",
+      "claimSelf": "Você não pode atribuir suas compras ao seu próprio link de parceiro.",
+      "claimFailed": "Não conseguimos confirmar este parceiro. Nada mudou."
+    }
   },
   "statementCenter": {
     "title": "Central de extratos",
@@ -55695,5 +55737,58 @@
     "support_agent": "Agente de suporte",
     "representative": "Representante",
     "manager": "Gerente"
+  },
+  "applications": {
+    "lead": "Acompanhe seus convites e candidaturas para mais formas de usar a OxSteed.",
+    "filter": {
+      "all": "Todos",
+      "action": "Precisa de ação",
+      "inReview": "Em análise",
+      "approved": "Aprovado",
+      "closed": "Encerrado"
+    },
+    "group": {
+      "action": "Precisa da sua atenção",
+      "inReview": "Em análise",
+      "ready": "Pronto para usar",
+      "closed": "Encerrado"
+    },
+    "status": {
+      "invited": "Convite"
+    },
+    "steps": {
+      "start": "Iniciado",
+      "submit": "Enviado",
+      "review": "Em análise",
+      "decision": "Decisão",
+      "needs": "Precisa de informações"
+    },
+    "whatNeeded": "O que é necessário:",
+    "cta": {
+      "upload": "Enviar documento",
+      "details": "Ver detalhes",
+      "openSector": "Abrir setor"
+    },
+    "emptyTitle": "Você ainda não tem candidaturas.",
+    "emptyLead": "Navegue pelas áreas que você pode abrir agora ou candidate-se a uma que precise de mais alguns detalhes.",
+    "emptyCta": "Ir para Acesso",
+    "emptyFilter": "Nada neste filtro.",
+    "reapplyAfter": "Candidate-se novamente após {{date}}",
+    "proofTitle": "Comprovante de identidade.",
+    "proofBody": "Forneça um comprovante de identidade que corresponda ao nome nesta candidatura.",
+    "responseDue": "Resposta até {{date}}",
+    "noFiles": "Nenhum arquivo anexado ainda. PDF, imagens ou fotos do seu documento de identidade, até 10 MB.",
+    "afterSend": "Depois de enviar o documento",
+    "waitingOnYou": "Aguardando você",
+    "toast": {
+      "uploaded": "Documento adicionado. Sua candidatura agora está em análise.",
+      "accepted": "Convite aceito. {{name}} está pronto para usar.",
+      "declined": "Convite recusado.",
+      "open": "Abrindo {{name}}…"
+    },
+    "loadError": "Não conseguimos carregar suas candidaturas. Tente novamente.",
+    "partialError": "Algumas candidaturas não puderam ser carregadas.",
+    "photoUpdated": "Foto de perfil atualizada.",
+    "photoError": "Não conseguimos atualizar sua foto. Tente novamente."
   }
 }
