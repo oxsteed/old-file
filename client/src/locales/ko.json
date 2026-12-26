@@ -46562,7 +46562,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "통화별 잔액",
+      "requestTitle": "지급 요청",
+      "currency": "통화",
+      "amount": "금액",
+      "submit": "지급 요청",
+      "submitting": "요청 중…",
+      "requestFailed": "지급 요청을 기록하지 못했습니다. 금액을 확인하고 다시 시도하세요.",
+      "errorCodes": {
+        "payout_currency_mismatch": "해당 통화가 기록된 수익 통화와 일치하지 않습니다.",
+        "payout_currency_required": "이 지급 요청의 통화를 선택하세요.",
+        "payout_currency_unknown": "이 계정에 기록된 수익 통화가 없어 지급 요청을 기록할 수 없습니다.",
+        "payout_currency_invalid": "해당 통화를 인식할 수 없습니다. 기록된 수익 통화를 선택하세요.",
+        "payout_user_not_found": "이 지급 요청에 대한 계정을 찾을 수 없습니다. 다시 로그인한 후 재시도하세요."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46581,7 +46595,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "결제 수단",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "카드 결제",
+      "railOffline": "직접 결제",
+      "railUnknown": "결제 수단이 기록되지 않음",
+      "recordedAt": "{{date}}에 기록됨.",
+      "reference": "참조 {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46608,7 +46629,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "이 작업의 예약된 시간이 종료되어 더 이상 도착을 기록할 수 없습니다.",
+      "arrivalLate": "도착이 기록되었습니다. 예약된 시작 시간보다 {{minutes}}분 늦게 체크인했습니다."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46652,7 +46675,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "참고: 해당 시간이 현재 헬퍼의 가능 시간과 겹칩니다. 제안은 전송되었지만, 해당 시간이 비지 않으면 수락할 수 없습니다.",
+      "unavailable": "헬퍼가 해당 시간에 가능하지 않아 새 시간이 수락되지 않았습니다. 다른 시간을 제안하세요.",
+      "dailyCapacity": "헬퍼가 해당 날짜의 일일 예약 한도에 도달하여 새 시간이 수락되지 않았습니다.",
+      "useAppointment": "이 작업에는 이제 캘린더 약속이 있습니다. 대신 약속 일정을 변경하세요.",
+      "openCalendar": "캘린더를 열어 일정 변경하기"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46676,7 +46704,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "이 작업에 이미 금액이 캡처된 경우, 자금이 몰래 이동하지 않도록 설계상 반환이 거부됩니다.",
+      "supportCta": "이 작업에 대해 지원팀에 문의"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46758,7 +46788,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "이 변경에 대한 계약서에 서명"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46766,6 +46797,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "노쇼 신고는 예약된 시작 시간과 짧은 유예 기간이 지난 후에만 할 수 있습니다.",
+      "attendance_window_passed": "예약된 시간이 종료되어 더 이상 출석을 기록할 수 없습니다.",
+      "no_show_subject_invalid": "나타나지 않은 사람을 선택한 후 다시 시도하세요.",
+      "no_show_self_confirm_forbidden": "본인의 노쇼 신고는 본인이 확인할 수 없습니다. 상대방이 결정해야 합니다.",
+      "no_show_report_not_found": "해당 노쇼 신고를 찾을 수 없습니다. 새로고침한 후 다시 시도하세요.",
+      "no_show_report_closed": "해당 노쇼 신고는 이미 종료되었습니다.",
+      "business_capacity_reached": "해당 시간에 이 비즈니스의 수용 인원이 가득 찼습니다. 다른 시간을 선택하세요.",
+      "business_daily_limit": "이 비즈니스가 해당 날짜의 일일 예약 한도에 도달했습니다. 다른 날짜를 선택하세요."
+    },
+    "noShow": {
+      "whoLabel": "누가 나타나지 않았나요?",
+      "whoOther": "상대방",
+      "whoSelf": "나",
+      "pending": "노쇼 신고가 상대방의 확인을 기다리고 있습니다.",
+      "confirmTitle": "노쇼 신고 확인",
+      "confirmBody": "상대방이 나타나지 않았다고 신고했습니다. 이 신고를 확인하거나 거부하세요.",
+      "confirm": "노쇼 확인",
+      "reject": "신고 거부",
+      "confirmed": "노쇼가 확인되었습니다.",
+      "rejected": "노쇼 신고가 거부되었습니다."
     }
   },
   "bizG56": {
@@ -55058,5 +55111,60 @@
     "reserveHint": "선불 크레딧 재고와 미결제 고객 크레딧을 검토하세요. 이 잔액은 은행 지급 수익과 별개입니다.",
     "notEnrolled": "OxSteed Credit 파트너로 등록되어 있지 않습니다",
     "notEnrolledHint": "파트너 활동 및 정산 기록은 등록 후 사용할 수 있습니다. 레스토랑 고객 크레딧은 위에서 별도로 관리됩니다."
+  },
+  "consultantChange": {
+    "title": "변경 사항",
+    "requestChange": "변경 요청",
+    "resume": "계약 재개",
+    "pause": "계약 일시 중지",
+    "paused": "계약이 일시 중지되었습니다.",
+    "resumed": "계약이 재개되었습니다.",
+    "pausedNotice": "이 계약은 일시 중지 상태입니다. 계약이 재개될 때까지 마일스톤 작업과 변경 승인이 보류됩니다.",
+    "pauseReasonPlaceholder": "일시 중지 이유 (10자 이상)",
+    "requestType": "변경 유형",
+    "types": {
+      "scope_revision": "범위 수정",
+      "deadline_adjustment": "마감일 조정",
+      "additional_fee": "추가 요금",
+      "engagement_deadline": "계약 마감일"
+    },
+    "milestone": "마일스톤",
+    "wholeEngagement": "계약 전체",
+    "newTitlePlaceholder": "새 마일스톤 제목 (선택 사항)",
+    "newDescriptionPlaceholder": "새 범위 또는 설명",
+    "newDueDate": "새 마감일",
+    "amountPlaceholder": "추가 요금 (달러)",
+    "reasonPlaceholder": "이 변경이 필요한 이유 (10자 이상)",
+    "submitRequest": "변경 요청 보내기",
+    "requested": "변경 요청을 보냈습니다.",
+    "approved": "변경 요청이 승인되었습니다.",
+    "rejected": "변경 요청이 거절되었습니다.",
+    "withdrawn": "변경 요청이 철회되었습니다.",
+    "empty": "아직 변경 사항이 없습니다.",
+    "status": {
+      "pending": "대기 중",
+      "approved": "승인됨",
+      "rejected": "거절됨",
+      "withdrawn": "철회됨"
+    },
+    "requestedBy": "요청자: {{role}}",
+    "roles": {
+      "consultant": "컨설턴트",
+      "client": "클라이언트"
+    },
+    "decisionReason": "결정: {{reason}}",
+    "rejectReasonPlaceholder": "거절 사유 (필수)",
+    "approve": "승인",
+    "reject": "거절",
+    "withdraw": "요청 철회",
+    "history": "변경 내역",
+    "loadError": "변경 사항을 불러오지 못했습니다.",
+    "reasonRequired": "10자 이상의 사유가 필요합니다.",
+    "amountPlaceholderCurrency": "추가 요금 ({{currency}})",
+    "feeInvoiceDraft": "{{invoiceNumber}}번 청구서는 계약 일정이 잡힐 때까지 초안 상태이며, 이후 관리자가 보낼 수 있습니다.",
+    "feeInvoiceOverdue": "{{invoiceNumber}}번 청구서가 연체되었습니다.",
+    "feeInvoicePaid": "{{invoiceNumber}}번 청구서가 결제되었습니다.",
+    "feeInvoiceRecorded": "{{invoiceNumber}}번 청구서가 기록되었습니다.",
+    "feeInvoiceSent": "{{invoiceNumber}}번 청구서를 클라이언트에게 보냈습니다. 결제가 기록되면 정산됩니다."
   }
 }

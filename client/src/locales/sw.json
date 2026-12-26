@@ -46561,7 +46561,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Salio kwa sarafu",
+      "requestTitle": "Omba malipo",
+      "currency": "Sarafu",
+      "amount": "Kiasi",
+      "submit": "Omba malipo",
+      "submitting": "Inaomba…",
+      "requestFailed": "Ombi la malipo halikuweza kurekodiwa. Angalia kiasi na ujaribu tena.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Sarafu hiyo hailingani na sarafu ya mapato yako iliyorekodiwa.",
+        "payout_currency_required": "Chagua sarafu ya ombi hili la malipo.",
+        "payout_currency_unknown": "Hakuna sarafu ya mapato iliyorekodiwa kwa akaunti hii, kwa hivyo ombi la malipo haliwezi kurekodiwa.",
+        "payout_currency_invalid": "Sarafu hiyo haitambuliki. Chagua sarafu ya mapato iliyorekodiwa.",
+        "payout_user_not_found": "Akaunti yako haikupatikana kwa ombi hili la malipo. Ingia tena na ujaribu upya."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46580,7 +46594,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Imelipwa kupitia",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Malipo ya kadi",
+      "railOffline": "Imelipwa moja kwa moja",
+      "railUnknown": "Mbinu ya malipo haijarekodiwa",
+      "recordedAt": "Imerekodiwa {{date}}.",
+      "reference": "Rejarejeo {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46607,7 +46628,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "Muda uliopangwa wa kazi hii umeisha, kwa hivyo kuwasili hakuwezi kurekodiwa tena.",
+      "arrivalLate": "Kuwasili kumerekodiwa. Uliingia dakika {{minutes}} baada ya muda uliopangwa wa kuanza."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46651,7 +46674,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Angalia: muda huo kwa sasa unakinzana na upatikanaji wa msaidizi. Pendekezo limetumwa, lakini haliwezi kukubaliwa isipokuwa muda huo upatikane.",
+      "unavailable": "Msaidizi hayupo kwa muda huo, kwa hivyo muda mpya haukukubaliwa. Pendekeza muda tofauti.",
+      "dailyCapacity": "Msaidizi amefikia kikomo chake cha uhifadhi wa kila siku kwa siku hiyo, kwa hivyo muda mpya haukukubaliwa.",
+      "useAppointment": "Kazi hii sasa ina miadi ya kalenda. Badilisha ratiba ya miadi badala yake.",
+      "openCalendar": "Fungua kalenda yako ili kuibadilisha ratiba"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46675,7 +46703,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "Ikiwa pesa tayari zimechukuliwa kwa kazi hii, kurejesha kunakataliwa kwa makusudi ili fedha zisihamishwe kimya kimya kamwe.",
+      "supportCta": "Uliza usaidizi kuhusu kazi hii"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46757,7 +46787,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Saini makubaliano ya mabadiliko haya"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46765,6 +46796,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Unaweza kuripoti kutofika tu baada ya muda uliopangwa wa kuanza na kipindi kifupi cha rehema.",
+      "attendance_window_passed": "Muda uliopangwa umeisha, kwa hivyo mahudhurio hayawezi kurekodiwa tena.",
+      "no_show_subject_invalid": "Chagua ni nani hakufika, kisha ujaribu tena.",
+      "no_show_self_confirm_forbidden": "Huwezi kuthibitisha ripoti yako mwenyewe ya kutofika. Mhusika mwingine lazima aamue.",
+      "no_show_report_not_found": "Ripoti hiyo ya kutofika haikupatikana. Pakia upya na ujaribu tena.",
+      "no_show_report_closed": "Ripoti hiyo ya kutofika tayari imefungwa.",
+      "business_capacity_reached": "Biashara hii imejaa kwa muda huo. Chagua muda mwingine.",
+      "business_daily_limit": "Biashara hii imefikia kikomo chake cha uhifadhi wa kila siku kwa siku hiyo. Chagua siku nyingine."
+    },
+    "noShow": {
+      "whoLabel": "Ni nani hakufika?",
+      "whoOther": "Mhusika mwingine",
+      "whoSelf": "Mimi",
+      "pending": "Ripoti yako ya kutofika inasubiri mhusika mwingine aithibitishe.",
+      "confirmTitle": "Thibitisha ripoti ya kutofika",
+      "confirmBody": "Mhusika mwingine ameripoti kwamba hakufika. Thibitisha au kataa ripoti hii.",
+      "confirm": "Thibitisha kutofika",
+      "reject": "Kataa ripoti",
+      "confirmed": "Kutofika kumethibitishwa.",
+      "rejected": "Ripoti ya kutofika imekataliwa."
     }
   },
   "bizG56": {
@@ -55057,5 +55110,60 @@
     "reserveHint": "Pitia orodha ya mikopo iliyolipiwa mapema na mikopo ya wateja ambayo haijalipwa. Salio hizi ni tofauti na mapato ya malipo ya benki.",
     "notEnrolled": "Hujaandikishwa kama mshirika wa OxSteed Credit",
     "notEnrolledHint": "Shughuli za mshirika na rekodi za malipo ya makazi hupatikana baada ya kuandikishwa. Mikopo ya wateja wa mkahawa husimamiwa tofauti hapo juu."
+  },
+  "consultantChange": {
+    "title": "Mabadiliko",
+    "requestChange": "Omba mabadiliko",
+    "resume": "Endelea na ushirikiano",
+    "pause": "Sitisha ushirikiano",
+    "paused": "Ushirikiano umesitishwa.",
+    "resumed": "Ushirikiano umeendelea.",
+    "pausedNotice": "Ushirikiano huu umesitishwa. Kazi ya hatua na uidhinishaji wa mabadiliko vimesimamishwa hadi uendelee.",
+    "pauseReasonPlaceholder": "Kwa nini kusitisha? (angalau herufi 10)",
+    "requestType": "Aina ya mabadiliko",
+    "types": {
+      "scope_revision": "Marekebisho ya wigo",
+      "deadline_adjustment": "Marekebisho ya tarehe ya mwisho",
+      "additional_fee": "Ada ya ziada",
+      "engagement_deadline": "Tarehe ya mwisho ya ushirikiano"
+    },
+    "milestone": "Hatua",
+    "wholeEngagement": "Ushirikiano wote",
+    "newTitlePlaceholder": "Kichwa kipya cha hatua (hiari)",
+    "newDescriptionPlaceholder": "Wigo au maelezo mapya",
+    "newDueDate": "Tarehe mpya ya kukamilisha",
+    "amountPlaceholder": "Ada ya ziada kwa dola",
+    "reasonPlaceholder": "Kwa nini mabadiliko haya yanahitajika? (angalau herufi 10)",
+    "submitRequest": "Tuma ombi la mabadiliko",
+    "requested": "Ombi la mabadiliko limetumwa.",
+    "approved": "Ombi la mabadiliko limeidhinishwa.",
+    "rejected": "Ombi la mabadiliko limekataliwa.",
+    "withdrawn": "Ombi la mabadiliko limeondolewa.",
+    "empty": "Hakuna mabadiliko bado.",
+    "status": {
+      "pending": "inasubiri",
+      "approved": "imeidhinishwa",
+      "rejected": "imekataliwa",
+      "withdrawn": "imeondolewa"
+    },
+    "requestedBy": "Imeombwa na {{role}}",
+    "roles": {
+      "consultant": "mshauri",
+      "client": "mteja"
+    },
+    "decisionReason": "Uamuzi: {{reason}}",
+    "rejectReasonPlaceholder": "Sababu ya kukataa (inahitajika)",
+    "approve": "Idhinisha",
+    "reject": "Kataa",
+    "withdraw": "Ondoa ombi",
+    "history": "Historia ya mabadiliko",
+    "loadError": "Imeshindwa kupakia mabadiliko.",
+    "reasonRequired": "Sababu ya angalau herufi 10 inahitajika.",
+    "amountPlaceholderCurrency": "Ada ya ziada kwa {{currency}}",
+    "feeInvoiceDraft": "Ankara {{invoiceNumber}} ni rasimu hadi ushirikiano upangiwe ratiba; msimamizi anaweza kuituma baada ya hapo.",
+    "feeInvoiceOverdue": "Ankara {{invoiceNumber}} imechelewa kulipwa.",
+    "feeInvoicePaid": "Ankara {{invoiceNumber}} imelipwa.",
+    "feeInvoiceRecorded": "Ankara {{invoiceNumber}} imerekodiwa.",
+    "feeInvoiceSent": "Ankara {{invoiceNumber}} imetumwa kwa mteja. Inakamilika mara malipo yanaporekodiwa."
   }
 }

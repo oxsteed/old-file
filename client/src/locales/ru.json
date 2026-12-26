@@ -46654,7 +46654,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Балансы по валютам",
+      "requestTitle": "Запросить выплату",
+      "currency": "Валюта",
+      "amount": "Сумма",
+      "submit": "Запросить выплату",
+      "submitting": "Отправка запроса…",
+      "requestFailed": "Не удалось зафиксировать запрос на выплату. Проверьте сумму и попробуйте снова.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Эта валюта не соответствует валюте вашего зафиксированного дохода.",
+        "payout_currency_required": "Выберите валюту для этого запроса на выплату.",
+        "payout_currency_unknown": "Для этой учётной записи не зафиксирована валюта дохода, поэтому запрос на выплату нельзя зафиксировать.",
+        "payout_currency_invalid": "Эта валюта не распознана. Выберите зафиксированную валюту дохода.",
+        "payout_user_not_found": "Не удалось найти вашу учётную запись для этого запроса на выплату. Войдите снова и повторите попытку."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46673,7 +46687,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Способ оплаты",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Оплата картой",
+      "railOffline": "Оплачено напрямую",
+      "railUnknown": "Способ оплаты не зафиксирован",
+      "recordedAt": "Зафиксировано {{date}}.",
+      "reference": "Ссылка {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46700,7 +46721,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "Запланированное окно для этой работы закончилось, поэтому прибытие больше нельзя зафиксировать.",
+      "arrivalLate": "Прибытие зафиксировано. Вы отметили прибытие через {{minutes}} мин. после запланированного начала."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46744,7 +46767,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Внимание: это время сейчас конфликтует с доступностью помощника. Предложение отправлено, но его нельзя принять, пока время не освободится.",
+      "unavailable": "Помощник недоступен в это время, поэтому новое время не было принято. Предложите другое время.",
+      "dailyCapacity": "Помощник достиг дневного лимита бронирований на этот день, поэтому новое время не было принято.",
+      "useAppointment": "У этой работы теперь есть встреча в календаре. Перенесите встречу вместо этого.",
+      "openCalendar": "Откройте календарь, чтобы перенести встречу"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46768,7 +46796,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "Если деньги по этой работе уже удержаны, возврат отклоняется по замыслу, чтобы средства никогда не перемещались молча.",
+      "supportCta": "Спросить поддержку об этой работе"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46850,7 +46880,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Подписать соглашение для этого изменения"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46858,6 +46889,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Сообщить о неявке можно только после запланированного начала и короткого льготного периода.",
+      "attendance_window_passed": "Запланированное окно закончилось, поэтому посещаемость больше нельзя зафиксировать.",
+      "no_show_subject_invalid": "Выберите, кто не явился, и попробуйте снова.",
+      "no_show_self_confirm_forbidden": "Вы не можете подтвердить собственное сообщение о неявке. Решение должна принять другая сторона.",
+      "no_show_report_not_found": "Это сообщение о неявке не найдено. Перезагрузите страницу и попробуйте снова.",
+      "no_show_report_closed": "Это сообщение о неявке уже закрыто.",
+      "business_capacity_reached": "Это предприятие заполнено на это время. Выберите другое время.",
+      "business_daily_limit": "Это предприятие достигло дневного лимита бронирований на этот день. Выберите другой день."
+    },
+    "noShow": {
+      "whoLabel": "Кто не явился?",
+      "whoOther": "Другая сторона",
+      "whoSelf": "Я",
+      "pending": "Ваше сообщение о неявке ожидает подтверждения другой стороной.",
+      "confirmTitle": "Подтвердить сообщение о неявке",
+      "confirmBody": "Другая сторона сообщила, что не явилась. Подтвердите или отклоните это сообщение.",
+      "confirm": "Подтвердить неявку",
+      "reject": "Отклонить сообщение",
+      "confirmed": "Неявка подтверждена.",
+      "rejected": "Сообщение о неявке отклонено."
     }
   },
   "bizG56": {
@@ -55082,5 +55135,60 @@
     "reserveHint": "Просматривайте запас предоплаченного кредита и непогашенный кредит клиентов. Эти балансы отделены от дохода банковских выплат.",
     "notEnrolled": "Не зарегистрирован как партнёр OxSteed Credit",
     "notEnrolledHint": "Активность партнёра и записи о расчётах становятся доступны после регистрации. Кредит клиентов ресторана управляется отдельно выше."
+  },
+  "consultantChange": {
+    "title": "Изменения",
+    "requestChange": "Запросить изменение",
+    "resume": "Возобновить договор",
+    "pause": "Приостановить договор",
+    "paused": "Договор приостановлен.",
+    "resumed": "Договор возобновлён.",
+    "pausedNotice": "Этот договор приостановлен. Работа по вехам и утверждение изменений приостановлены до возобновления.",
+    "pauseReasonPlaceholder": "Причина приостановки? (не менее 10 символов)",
+    "requestType": "Тип изменения",
+    "types": {
+      "scope_revision": "Изменение объёма работ",
+      "deadline_adjustment": "Корректировка срока",
+      "additional_fee": "Дополнительная плата",
+      "engagement_deadline": "Срок договора"
+    },
+    "milestone": "Веха",
+    "wholeEngagement": "Весь договор",
+    "newTitlePlaceholder": "Новое название вехи (необязательно)",
+    "newDescriptionPlaceholder": "Новый объём работ или описание",
+    "newDueDate": "Новая дата сдачи",
+    "amountPlaceholder": "Дополнительная плата в долларах",
+    "reasonPlaceholder": "Почему нужно это изменение? (не менее 10 символов)",
+    "submitRequest": "Отправить запрос на изменение",
+    "requested": "Запрос на изменение отправлен.",
+    "approved": "Запрос на изменение одобрен.",
+    "rejected": "Запрос на изменение отклонён.",
+    "withdrawn": "Запрос на изменение отозван.",
+    "empty": "Изменений пока нет.",
+    "status": {
+      "pending": "ожидает",
+      "approved": "одобрено",
+      "rejected": "отклонено",
+      "withdrawn": "отозвано"
+    },
+    "requestedBy": "Запрошено: {{role}}",
+    "roles": {
+      "consultant": "консультант",
+      "client": "клиент"
+    },
+    "decisionReason": "Решение: {{reason}}",
+    "rejectReasonPlaceholder": "Причина отклонения (обязательно)",
+    "approve": "Одобрить",
+    "reject": "Отклонить",
+    "withdraw": "Отозвать запрос",
+    "history": "История изменений",
+    "loadError": "Не удалось загрузить изменения.",
+    "reasonRequired": "Требуется причина длиной не менее 10 символов.",
+    "amountPlaceholderCurrency": "Дополнительная плата в {{currency}}",
+    "feeInvoiceDraft": "Счёт {{invoiceNumber}} является черновиком, пока договор не запланирован; затем администратор сможет его отправить.",
+    "feeInvoiceOverdue": "Счёт {{invoiceNumber}} просрочен.",
+    "feeInvoicePaid": "Счёт {{invoiceNumber}} оплачен.",
+    "feeInvoiceRecorded": "Счёт {{invoiceNumber}} зафиксирован.",
+    "feeInvoiceSent": "Счёт {{invoiceNumber}} отправлен клиенту. Он будет погашен после фиксации оплаты."
   }
 }

@@ -46655,7 +46655,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Para birimine göre bakiyeler",
+      "requestTitle": "Ödeme talep et",
+      "currency": "Para birimi",
+      "amount": "Tutar",
+      "submit": "Ödeme talep et",
+      "submitting": "Talep ediliyor…",
+      "requestFailed": "Ödeme talebi kaydedilemedi. Tutarı kontrol edip tekrar deneyin.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Bu para birimi, kayıtlı kazanç para biriminizle eşleşmiyor.",
+        "payout_currency_required": "Bu ödeme talebi için para birimini seçin.",
+        "payout_currency_unknown": "Bu hesap için kayıtlı bir kazanç para birimi yok, bu nedenle ödeme talebi kaydedilemez.",
+        "payout_currency_invalid": "Bu para birimi tanınmıyor. Kayıtlı bir kazanç para birimi seçin.",
+        "payout_user_not_found": "Bu ödeme talebi için hesabınız bulunamadı. Tekrar giriş yapıp yeniden deneyin."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46674,7 +46688,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Şu yolla ödendi",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Kart ödemesi",
+      "railOffline": "Doğrudan ödendi",
+      "railUnknown": "Ödeme yöntemi kaydedilmedi",
+      "recordedAt": "{{date}} tarihinde kaydedildi.",
+      "reference": "Referans {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46701,7 +46722,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "Bu iş için planlanan zaman aralığı sona erdi, bu nedenle varış artık kaydedilemez.",
+      "arrivalLate": "Varış kaydedildi. Planlanan başlangıçtan {{minutes}} dakika sonra giriş yaptınız."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46745,7 +46768,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Dikkat: o saat şu anda yardımcının müsaitliğiyle çakışıyor. Teklif gönderildi, ancak saat boşalmazsa kabul edilemez.",
+      "unavailable": "Yardımcı o saatte müsait değil, bu nedenle yeni saat kabul edilmedi. Farklı bir saat önerin.",
+      "dailyCapacity": "Yardımcı o gün için günlük rezervasyon sınırına ulaştı, bu nedenle yeni saat kabul edilmedi.",
+      "useAppointment": "Bu işin artık bir takvim randevusu var. Bunun yerine randevuyu yeniden planlayın.",
+      "openCalendar": "Yeniden planlamak için takviminizi açın"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46769,7 +46797,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "Bu işte para zaten tahsil edilmişse, fonların sessizce hareket etmemesi için iade tasarım gereği reddedilir.",
+      "supportCta": "Bu iş hakkında destek ekibine sorun"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46851,7 +46881,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Bu değişiklik için sözleşmeyi imzalayın"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46859,6 +46890,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Gelmemeyi yalnızca planlanan başlangıçtan ve kısa bir tolerans süresinden sonra bildirebilirsiniz.",
+      "attendance_window_passed": "Planlanan zaman aralığı sona erdi, bu nedenle katılım artık kaydedilemez.",
+      "no_show_subject_invalid": "Kimin gelmediğini seçip tekrar deneyin.",
+      "no_show_self_confirm_forbidden": "Kendi gelmeme bildiriminizi onaylayamazsınız. Diğer taraf karar vermelidir.",
+      "no_show_report_not_found": "Bu gelmeme bildirimi bulunamadı. Sayfayı yenileyip tekrar deneyin.",
+      "no_show_report_closed": "Bu gelmeme bildirimi zaten kapatıldı.",
+      "business_capacity_reached": "Bu işletme o saat için kapasitesine ulaştı. Başka bir saat seçin.",
+      "business_daily_limit": "Bu işletme o gün için günlük rezervasyon sınırına ulaştı. Başka bir gün seçin."
+    },
+    "noShow": {
+      "whoLabel": "Kim gelmedi?",
+      "whoOther": "Diğer taraf",
+      "whoSelf": "Ben",
+      "pending": "Gelmeme bildiriminiz diğer tarafın onayını bekliyor.",
+      "confirmTitle": "Gelmeme bildirimini onayla",
+      "confirmBody": "Diğer taraf gelmediğini bildirdi. Bu bildirimi onaylayın veya reddedin.",
+      "confirm": "Gelmemeyi onayla",
+      "reject": "Bildirimi reddet",
+      "confirmed": "Gelmeme onaylandı.",
+      "rejected": "Gelmeme bildirimi reddedildi."
     }
   },
   "bizG56": {
@@ -55083,5 +55136,60 @@
     "reserveHint": "Ön ödemeli kredi envanterini ve ödenmemiş müşteri kredisini inceleyin. Bu bakiyeler banka ödemesi kazançlarından ayrıdır.",
     "notEnrolled": "OxSteed Credit partneri olarak kayıtlı değil",
     "notEnrolledHint": "Partner etkinliği ve uzlaşma kayıtları kayıttan sonra kullanılabilir olur. Restoran müşteri kredisi yukarıda ayrıca yönetilir."
+  },
+  "consultantChange": {
+    "title": "Değişiklikler",
+    "requestChange": "Değişiklik talep et",
+    "resume": "Çalışmayı sürdür",
+    "pause": "Çalışmayı duraklat",
+    "paused": "Çalışma duraklatıldı.",
+    "resumed": "Çalışma sürdürüldü.",
+    "pausedNotice": "Bu çalışma duraklatıldı. Kilometre taşı çalışmaları ve değişiklik onayları, çalışma sürdürülene kadar beklemede.",
+    "pauseReasonPlaceholder": "Neden duraklatılıyor? (en az 10 karakter)",
+    "requestType": "Değişiklik türü",
+    "types": {
+      "scope_revision": "Kapsam revizyonu",
+      "deadline_adjustment": "Son tarih ayarlaması",
+      "additional_fee": "Ek ücret",
+      "engagement_deadline": "Çalışma son tarihi"
+    },
+    "milestone": "Kilometre taşı",
+    "wholeEngagement": "Çalışmanın tamamı",
+    "newTitlePlaceholder": "Yeni kilometre taşı başlığı (isteğe bağlı)",
+    "newDescriptionPlaceholder": "Yeni kapsam veya açıklama",
+    "newDueDate": "Yeni son tarih",
+    "amountPlaceholder": "Dolar cinsinden ek ücret",
+    "reasonPlaceholder": "Bu değişiklik neden gerekli? (en az 10 karakter)",
+    "submitRequest": "Değişiklik talebini gönder",
+    "requested": "Değişiklik talebi gönderildi.",
+    "approved": "Değişiklik talebi onaylandı.",
+    "rejected": "Değişiklik talebi reddedildi.",
+    "withdrawn": "Değişiklik talebi geri çekildi.",
+    "empty": "Henüz değişiklik yok.",
+    "status": {
+      "pending": "beklemede",
+      "approved": "onaylandı",
+      "rejected": "reddedildi",
+      "withdrawn": "geri çekildi"
+    },
+    "requestedBy": "{{role}} tarafından talep edildi",
+    "roles": {
+      "consultant": "danışman",
+      "client": "müşteri"
+    },
+    "decisionReason": "Karar: {{reason}}",
+    "rejectReasonPlaceholder": "Reddetme nedeni (zorunlu)",
+    "approve": "Onayla",
+    "reject": "Reddet",
+    "withdraw": "Talebi geri çek",
+    "history": "Değişiklik geçmişi",
+    "loadError": "Değişiklikler yüklenemedi.",
+    "reasonRequired": "En az 10 karakterlik bir neden gereklidir.",
+    "amountPlaceholderCurrency": "{{currency}} cinsinden ek ücret",
+    "feeInvoiceDraft": "{{invoiceNumber}} numaralı fatura, çalışma planlanana kadar taslaktır; bir yönetici daha sonra gönderebilir.",
+    "feeInvoiceOverdue": "{{invoiceNumber}} numaralı faturanın vadesi geçti.",
+    "feeInvoicePaid": "{{invoiceNumber}} numaralı fatura ödendi.",
+    "feeInvoiceRecorded": "{{invoiceNumber}} numaralı fatura kaydedildi.",
+    "feeInvoiceSent": "{{invoiceNumber}} numaralı fatura müşteriye gönderildi. Ödeme kaydedildiğinde kapanır."
   }
 }

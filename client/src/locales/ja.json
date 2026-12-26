@@ -46561,7 +46561,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "通貨別の残高",
+      "requestTitle": "支払いをリクエスト",
+      "currency": "通貨",
+      "amount": "金額",
+      "submit": "支払いをリクエスト",
+      "submitting": "リクエスト中…",
+      "requestFailed": "支払いリクエストを記録できませんでした。金額を確認して、もう一度お試しください。",
+      "errorCodes": {
+        "payout_currency_mismatch": "その通貨は、記録されている収益の通貨と一致しません。",
+        "payout_currency_required": "この支払いリクエストの通貨を選択してください。",
+        "payout_currency_unknown": "このアカウントには収益の通貨が記録されていないため、支払いリクエストを記録できません。",
+        "payout_currency_invalid": "その通貨は認識できません。記録されている収益の通貨を選択してください。",
+        "payout_user_not_found": "この支払いリクエスト用のアカウントが見つかりませんでした。再度サインインして、もう一度お試しください。"
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46580,7 +46594,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "支払い方法",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "カード支払い",
+      "railOffline": "直接支払い",
+      "railUnknown": "支払い方法が記録されていません",
+      "recordedAt": "{{date}}に記録されました。",
+      "reference": "参照番号 {{reference}}。"
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46607,7 +46628,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "この仕事の予定時間枠は終了したため、到着を記録できません。",
+      "arrivalLate": "到着を記録しました。予定開始時刻の{{minutes}}分後にチェックインしました。"
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46651,7 +46674,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "ご注意：その時間は現在、ヘルパーの空き状況と競合しています。提案は送信されましたが、その時間に空きが出ない限り承認できません。",
+      "unavailable": "ヘルパーはその時間に対応できないため、新しい時間は承認されませんでした。別の時間を提案してください。",
+      "dailyCapacity": "ヘルパーはその日の1日の予約上限に達しているため、新しい時間は承認されませんでした。",
+      "useAppointment": "この仕事にはカレンダーの予定が作成されています。代わりに予定の日時を変更してください。",
+      "openCalendar": "カレンダーを開いて日時を変更する"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46675,7 +46703,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "この仕事で既にお金が確定している場合、資金が知らないうちに移動することのないよう、設計上、返却は拒否されます。",
+      "supportCta": "この仕事についてサポートに問い合わせる"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46757,7 +46787,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "この変更の契約書に署名する"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46765,6 +46796,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "無断欠席は、予定開始時刻と短い猶予期間の経過後にのみ報告できます。",
+      "attendance_window_passed": "予定時間枠は終了したため、出席を記録できません。",
+      "no_show_subject_invalid": "来なかった人を選択して、もう一度お試しください。",
+      "no_show_self_confirm_forbidden": "自分自身の無断欠席報告を確認することはできません。相手が判断する必要があります。",
+      "no_show_report_not_found": "その無断欠席報告が見つかりませんでした。再読み込みして、もう一度お試しください。",
+      "no_show_report_closed": "その無断欠席報告は既に終了しています。",
+      "business_capacity_reached": "この事業者はその時間帯の受け入れ上限に達しています。別の時間を選択してください。",
+      "business_daily_limit": "この事業者はその日の1日の予約上限に達しています。別の日を選択してください。"
+    },
+    "noShow": {
+      "whoLabel": "来なかったのは誰ですか？",
+      "whoOther": "相手",
+      "whoSelf": "自分",
+      "pending": "あなたの無断欠席報告は、相手の確認待ちです。",
+      "confirmTitle": "無断欠席報告の確認",
+      "confirmBody": "相手が来なかったことを報告しました。この報告を確認するか却下してください。",
+      "confirm": "無断欠席を確認",
+      "reject": "報告を却下",
+      "confirmed": "無断欠席が確認されました。",
+      "rejected": "無断欠席報告が却下されました。"
     }
   },
   "bizG56": {
@@ -55057,5 +55110,60 @@
     "reserveHint": "プリペイドクレジットの在庫と未払いの顧客クレジットを確認します。これらの残高は銀行出金の収益とは別です。",
     "notEnrolled": "OxSteed Credit パートナーとして登録されていません",
     "notEnrolledHint": "パートナーのアクティビティと決済記録は、登録後に利用できます。レストランの顧客クレジットは上記で別途管理されます。"
+  },
+  "consultantChange": {
+    "title": "変更",
+    "requestChange": "変更をリクエスト",
+    "resume": "エンゲージメントを再開",
+    "pause": "エンゲージメントを一時停止",
+    "paused": "エンゲージメントを一時停止しました。",
+    "resumed": "エンゲージメントを再開しました。",
+    "pausedNotice": "このエンゲージメントは一時停止中です。再開されるまで、マイルストーンの作業と変更の承認は保留されます。",
+    "pauseReasonPlaceholder": "一時停止の理由（10文字以上）",
+    "requestType": "変更の種類",
+    "types": {
+      "scope_revision": "スコープの改訂",
+      "deadline_adjustment": "期限の調整",
+      "additional_fee": "追加料金",
+      "engagement_deadline": "エンゲージメントの期限"
+    },
+    "milestone": "マイルストーン",
+    "wholeEngagement": "エンゲージメント全体",
+    "newTitlePlaceholder": "新しいマイルストーンのタイトル（任意）",
+    "newDescriptionPlaceholder": "新しいスコープまたは説明",
+    "newDueDate": "新しい期日",
+    "amountPlaceholder": "追加料金（ドル）",
+    "reasonPlaceholder": "この変更が必要な理由（10文字以上）",
+    "submitRequest": "変更リクエストを送信",
+    "requested": "変更リクエストを送信しました。",
+    "approved": "変更リクエストが承認されました。",
+    "rejected": "変更リクエストが却下されました。",
+    "withdrawn": "変更リクエストが取り下げられました。",
+    "empty": "変更はまだありません。",
+    "status": {
+      "pending": "保留中",
+      "approved": "承認済み",
+      "rejected": "却下済み",
+      "withdrawn": "取り下げ済み"
+    },
+    "requestedBy": "{{role}}がリクエスト",
+    "roles": {
+      "consultant": "コンサルタント",
+      "client": "クライアント"
+    },
+    "decisionReason": "決定：{{reason}}",
+    "rejectReasonPlaceholder": "却下の理由（必須）",
+    "approve": "承認",
+    "reject": "却下",
+    "withdraw": "リクエストを取り下げる",
+    "history": "変更履歴",
+    "loadError": "変更を読み込めませんでした。",
+    "reasonRequired": "10文字以上の理由が必要です。",
+    "amountPlaceholderCurrency": "追加料金（{{currency}}）",
+    "feeInvoiceDraft": "請求書 {{invoiceNumber}} は、エンゲージメントのスケジュールが決まるまで下書きです。その後、管理者が送信できます。",
+    "feeInvoiceOverdue": "請求書 {{invoiceNumber}} は支払期限を過ぎています。",
+    "feeInvoicePaid": "請求書 {{invoiceNumber}} は支払い済みです。",
+    "feeInvoiceRecorded": "請求書 {{invoiceNumber}} を記録しました。",
+    "feeInvoiceSent": "請求書 {{invoiceNumber}} をクライアントに送信しました。支払いが記録されると精算されます。"
   }
 }

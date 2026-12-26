@@ -46655,7 +46655,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "Saldo berdasarkan mata uang",
+      "requestTitle": "Minta pembayaran",
+      "currency": "Mata uang",
+      "amount": "Jumlah",
+      "submit": "Minta pembayaran",
+      "submitting": "Mengirim permintaan…",
+      "requestFailed": "Permintaan pembayaran tidak dapat dicatat. Periksa jumlahnya dan coba lagi.",
+      "errorCodes": {
+        "payout_currency_mismatch": "Mata uang tersebut tidak sesuai dengan mata uang penghasilan Anda yang tercatat.",
+        "payout_currency_required": "Pilih mata uang untuk permintaan pembayaran ini.",
+        "payout_currency_unknown": "Tidak ada mata uang penghasilan yang tercatat untuk akun ini, sehingga permintaan pembayaran tidak dapat dicatat.",
+        "payout_currency_invalid": "Mata uang tersebut tidak dikenali. Pilih mata uang penghasilan yang tercatat.",
+        "payout_user_not_found": "Akun Anda tidak ditemukan untuk permintaan pembayaran ini. Masuk kembali dan coba lagi."
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46674,7 +46688,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "Dibayar melalui",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "Pembayaran kartu",
+      "railOffline": "Dibayar langsung",
+      "railUnknown": "Metode pembayaran tidak tercatat",
+      "recordedAt": "Tercatat {{date}}.",
+      "reference": "Referensi {{reference}}."
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46701,7 +46722,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "Jendela waktu terjadwal untuk pekerjaan ini telah berakhir, sehingga kedatangan tidak dapat lagi dicatat.",
+      "arrivalLate": "Kedatangan tercatat. Anda tiba {{minutes}} menit setelah waktu mulai yang dijadwalkan."
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46745,7 +46768,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "Perhatian: waktu tersebut saat ini bentrok dengan ketersediaan helper. Proposal telah dikirim, tetapi tidak dapat diterima kecuali waktunya menjadi tersedia.",
+      "unavailable": "Helper tidak tersedia pada waktu tersebut, sehingga waktu baru tidak diterima. Usulkan waktu lain.",
+      "dailyCapacity": "Helper telah mencapai batas pemesanan harian untuk hari itu, sehingga waktu baru tidak diterima.",
+      "useAppointment": "Pekerjaan ini sekarang memiliki janji temu kalender. Jadwalkan ulang janji temunya.",
+      "openCalendar": "Buka kalender Anda untuk menjadwalkan ulang"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46769,7 +46797,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "Jika dana sudah terambil pada pekerjaan ini, pengembalian tugas ditolak secara desain agar dana tidak pernah berpindah secara diam-diam.",
+      "supportCta": "Tanya dukungan tentang pekerjaan ini"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46851,7 +46881,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "Tandatangani perjanjian untuk perubahan ini"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46859,6 +46890,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "Anda hanya dapat melaporkan ketidakhadiran setelah waktu mulai terjadwal dan masa tenggang singkat.",
+      "attendance_window_passed": "Jendela waktu terjadwal telah berakhir, sehingga kehadiran tidak dapat lagi dicatat.",
+      "no_show_subject_invalid": "Pilih siapa yang tidak hadir, lalu coba lagi.",
+      "no_show_self_confirm_forbidden": "Anda tidak dapat mengonfirmasi laporan ketidakhadiran Anda sendiri. Pihak lain yang harus memutuskan.",
+      "no_show_report_not_found": "Laporan ketidakhadiran tersebut tidak ditemukan. Muat ulang dan coba lagi.",
+      "no_show_report_closed": "Laporan ketidakhadiran tersebut sudah ditutup.",
+      "business_capacity_reached": "Bisnis ini sudah penuh pada waktu tersebut. Pilih waktu lain.",
+      "business_daily_limit": "Bisnis ini telah mencapai batas pemesanan harian untuk hari itu. Pilih hari lain."
+    },
+    "noShow": {
+      "whoLabel": "Siapa yang tidak hadir?",
+      "whoOther": "Pihak lain",
+      "whoSelf": "Saya",
+      "pending": "Laporan ketidakhadiran Anda menunggu konfirmasi dari pihak lain.",
+      "confirmTitle": "Konfirmasi laporan ketidakhadiran",
+      "confirmBody": "Pihak lain melaporkan bahwa mereka tidak hadir. Konfirmasi atau tolak laporan ini.",
+      "confirm": "Konfirmasi ketidakhadiran",
+      "reject": "Tolak laporan",
+      "confirmed": "Ketidakhadiran dikonfirmasi.",
+      "rejected": "Laporan ketidakhadiran ditolak."
     }
   },
   "bizG56": {
@@ -55083,5 +55136,60 @@
     "reserveHint": "Tinjau inventaris kredit prabayar dan kredit pelanggan yang belum lunas. Saldo ini terpisah dari penghasilan penarikan bank.",
     "notEnrolled": "Belum terdaftar sebagai mitra OxSteed Credit",
     "notEnrolledHint": "Aktivitas mitra dan catatan penyelesaian tersedia setelah pendaftaran. Kredit pelanggan restoran dikelola secara terpisah di atas."
+  },
+  "consultantChange": {
+    "title": "Perubahan",
+    "requestChange": "Minta perubahan",
+    "resume": "Lanjutkan keterlibatan",
+    "pause": "Jeda keterlibatan",
+    "paused": "Keterlibatan dijeda.",
+    "resumed": "Keterlibatan dilanjutkan.",
+    "pausedNotice": "Keterlibatan ini dijeda. Pekerjaan tonggak dan persetujuan perubahan ditunda hingga keterlibatan dilanjutkan.",
+    "pauseReasonPlaceholder": "Mengapa dijeda? (minimal 10 karakter)",
+    "requestType": "Jenis perubahan",
+    "types": {
+      "scope_revision": "Revisi cakupan",
+      "deadline_adjustment": "Penyesuaian tenggat",
+      "additional_fee": "Biaya tambahan",
+      "engagement_deadline": "Tenggat keterlibatan"
+    },
+    "milestone": "Tonggak",
+    "wholeEngagement": "Seluruh keterlibatan",
+    "newTitlePlaceholder": "Judul tonggak baru (opsional)",
+    "newDescriptionPlaceholder": "Cakupan atau deskripsi baru",
+    "newDueDate": "Tanggal jatuh tempo baru",
+    "amountPlaceholder": "Biaya tambahan dalam dolar",
+    "reasonPlaceholder": "Mengapa perubahan ini diperlukan? (minimal 10 karakter)",
+    "submitRequest": "Kirim permintaan perubahan",
+    "requested": "Permintaan perubahan terkirim.",
+    "approved": "Permintaan perubahan disetujui.",
+    "rejected": "Permintaan perubahan ditolak.",
+    "withdrawn": "Permintaan perubahan ditarik.",
+    "empty": "Belum ada perubahan.",
+    "status": {
+      "pending": "tertunda",
+      "approved": "disetujui",
+      "rejected": "ditolak",
+      "withdrawn": "ditarik"
+    },
+    "requestedBy": "Diminta oleh {{role}}",
+    "roles": {
+      "consultant": "konsultan",
+      "client": "klien"
+    },
+    "decisionReason": "Keputusan: {{reason}}",
+    "rejectReasonPlaceholder": "Alasan penolakan (wajib)",
+    "approve": "Setujui",
+    "reject": "Tolak",
+    "withdraw": "Tarik permintaan",
+    "history": "Riwayat perubahan",
+    "loadError": "Gagal memuat perubahan.",
+    "reasonRequired": "Alasan minimal 10 karakter wajib diisi.",
+    "amountPlaceholderCurrency": "Biaya tambahan dalam {{currency}}",
+    "feeInvoiceDraft": "Faktur {{invoiceNumber}} masih berupa draf hingga keterlibatan dijadwalkan; admin kemudian dapat mengirimnya.",
+    "feeInvoiceOverdue": "Faktur {{invoiceNumber}} telah melewati jatuh tempo.",
+    "feeInvoicePaid": "Faktur {{invoiceNumber}} telah dibayar.",
+    "feeInvoiceRecorded": "Faktur {{invoiceNumber}} tercatat.",
+    "feeInvoiceSent": "Faktur {{invoiceNumber}} terkirim ke klien. Faktur lunas setelah pembayaran tercatat."
   }
 }

@@ -46655,7 +46655,21 @@
         "failed": "Failed — contact support",
         "cancelled": "Cancelled"
       },
-      "settlementNote": "A payout is complete only after the bank or payout partner settles it."
+      "settlementNote": "A payout is complete only after the bank or payout partner settles it.",
+      "balancesTitle": "মুদ্রা অনুযায়ী ব্যালেন্স",
+      "requestTitle": "পেআউটের অনুরোধ করুন",
+      "currency": "মুদ্রা",
+      "amount": "পরিমাণ",
+      "submit": "পেআউট অনুরোধ করুন",
+      "submitting": "অনুরোধ করা হচ্ছে…",
+      "requestFailed": "পেআউটের অনুরোধটি রেকর্ড করা যায়নি। পরিমাণটি যাচাই করে আবার চেষ্টা করুন।",
+      "errorCodes": {
+        "payout_currency_mismatch": "সেই মুদ্রাটি আপনার রেকর্ড করা আয়ের মুদ্রার সাথে মেলে না।",
+        "payout_currency_required": "এই পেআউট অনুরোধের জন্য মুদ্রা বেছে নিন।",
+        "payout_currency_unknown": "এই অ্যাকাউন্টের জন্য কোনো আয়ের মুদ্রা রেকর্ড করা নেই, তাই পেআউটের অনুরোধ রেকর্ড করা যাবে না।",
+        "payout_currency_invalid": "সেই মুদ্রাটি স্বীকৃত নয়। রেকর্ড করা আয়ের একটি মুদ্রা বেছে নিন।",
+        "payout_user_not_found": "এই পেআউট অনুরোধের জন্য আপনার অ্যাকাউন্ট খুঁজে পাওয়া যায়নি। আবার সাইন ইন করে পুনরায় চেষ্টা করুন।"
+      }
     },
     "breakdown": {
       "show": "Show breakdown",
@@ -46674,7 +46688,14 @@
         "other_recorded_difference": "Other recorded difference — ask support if unclear",
         "not_priced": "This job has no recorded price yet"
       },
-      "none": "No deductions or adjustments on this job."
+      "none": "No deductions or adjustments on this job.",
+      "rail": "যার মাধ্যমে পরিশোধ করা হয়েছে",
+      "railCredit": "OxSteed Credit",
+      "railStripe": "কার্ড পেমেন্ট",
+      "railOffline": "সরাসরি পরিশোধ করা হয়েছে",
+      "railUnknown": "পেমেন্ট পদ্ধতি রেকর্ড করা হয়নি",
+      "recordedAt": "{{date}} তারিখে রেকর্ড করা হয়েছে।",
+      "reference": "রেফারেন্স {{reference}}।"
     },
     "jobSupport": {
       "title": "Get help with this job",
@@ -46701,7 +46722,9 @@
     },
     "timeGuards": {
       "arrivalTooEarly": "You can check in from 2 hours before the scheduled start.",
-      "noShowTooEarly": "You can report a no-show only after the scheduled start time."
+      "noShowTooEarly": "You can report a no-show only after the scheduled start time.",
+      "arrivalWindowPassed": "এই কাজের নির্ধারিত সময়সীমা শেষ হয়ে গেছে, তাই আর আগমন রেকর্ড করা যাবে না।",
+      "arrivalLate": "আগমন রেকর্ড করা হয়েছে। আপনি নির্ধারিত শুরুর {{minutes}} মিনিট পরে চেক ইন করেছেন।"
     },
     "endorsements": {
       "publicCount": "· {{count}} endorsed",
@@ -46745,7 +46768,12 @@
         "withdrawn": "Withdrawn",
         "superseded": "Replaced by a newer proposal"
       },
-      "failed": "That didn't work. Check the time and try again."
+      "failed": "That didn't work. Check the time and try again.",
+      "availabilityWarning": "খেয়াল করুন: সেই সময়টি বর্তমানে হেল্পারের উপলব্ধতার সাথে সাংঘর্ষিক। প্রস্তাবটি পাঠানো হয়েছে, তবে সময়টি ফাঁকা না হলে এটি গ্রহণ করা যাবে না।",
+      "unavailable": "হেল্পার সেই সময়ে উপলব্ধ নন, তাই নতুন সময়টি গৃহীত হয়নি। অন্য একটি সময় প্রস্তাব করুন।",
+      "dailyCapacity": "হেল্পার সেই দিনের জন্য তার দৈনিক বুকিং সীমায় পৌঁছে গেছেন, তাই নতুন সময়টি গৃহীত হয়নি।",
+      "useAppointment": "এই কাজের এখন একটি ক্যালেন্ডার অ্যাপয়েন্টমেন্ট আছে। এর পরিবর্তে অ্যাপয়েন্টমেন্টটি পুনঃনির্ধারণ করুন।",
+      "openCalendar": "পুনঃনির্ধারণ করতে আপনার ক্যালেন্ডার খুলুন"
     },
     "handback": {
       "title": "Can't do this job?",
@@ -46769,7 +46797,9 @@
         "handback_agreement_signed": "The work agreement is signed. Cancel the job instead.",
         "handback_after_start": "The start time has passed. Cancel the job or contact support instead.",
         "generic": "Could not hand the job back. Reload and try again."
-      }
+      },
+      "supportPath": "এই কাজে ইতিমধ্যে অর্থ ক্যাপচার করা থাকলে, হ্যান্ড-ব্যাক ডিজাইন অনুযায়ী প্রত্যাখ্যান করা হয় যাতে তহবিল কখনো নীরবে স্থানান্তরিত না হয়।",
+      "supportCta": "এই কাজ সম্পর্কে সাপোর্টকে জিজ্ঞাসা করুন"
     },
     "growth": {
       "title": "Grow into a business",
@@ -46851,7 +46881,8 @@
       "errors": {
         "use_work_agreement_change_order": "This job has a work agreement. Use its change orders instead.",
         "generic": "That didn't work. Check the details and try again."
-      }
+      },
+      "signAgreement": "এই পরিবর্তনের জন্য চুক্তিতে স্বাক্ষর করুন"
     },
     "handbackAdmin": {
       "title": "Job hand-backs (Trust & Safety, private)",
@@ -46859,6 +46890,28 @@
       "counts": "Last 30 days: {{last30}} · Last 90 days: {{last90}} · Total: {{total}}",
       "empty": "No hand-backs.",
       "failed": "Could not load hand-backs."
+    },
+    "errorCodes": {
+      "no_show_too_early": "আপনি শুধুমাত্র নির্ধারিত শুরুর সময় এবং একটি সংক্ষিপ্ত গ্রেস পিরিয়ডের পরেই অনুপস্থিতির প্রতিবেদন করতে পারবেন।",
+      "attendance_window_passed": "নির্ধারিত সময়সীমা শেষ হয়ে গেছে, তাই আর উপস্থিতি রেকর্ড করা যাবে না।",
+      "no_show_subject_invalid": "কে উপস্থিত হননি তা বেছে নিন, তারপর আবার চেষ্টা করুন।",
+      "no_show_self_confirm_forbidden": "আপনি নিজের অনুপস্থিতির প্রতিবেদন নিজে নিশ্চিত করতে পারবেন না। অন্য পক্ষকে সিদ্ধান্ত নিতে হবে।",
+      "no_show_report_not_found": "সেই অনুপস্থিতির প্রতিবেদনটি খুঁজে পাওয়া যায়নি। পুনরায় লোড করে আবার চেষ্টা করুন।",
+      "no_show_report_closed": "সেই অনুপস্থিতির প্রতিবেদনটি ইতিমধ্যে বন্ধ হয়ে গেছে।",
+      "business_capacity_reached": "সেই সময়ের জন্য এই ব্যবসাটি পূর্ণ ধারণক্ষমতায় আছে। অন্য একটি সময় বেছে নিন।",
+      "business_daily_limit": "এই ব্যবসাটি সেই দিনের জন্য তার দৈনিক বুকিং সীমায় পৌঁছে গেছে। অন্য একটি দিন বেছে নিন।"
+    },
+    "noShow": {
+      "whoLabel": "কে উপস্থিত হননি?",
+      "whoOther": "অন্য পক্ষ",
+      "whoSelf": "আমি",
+      "pending": "আপনার অনুপস্থিতির প্রতিবেদনটি অন্য পক্ষের নিশ্চিতকরণের অপেক্ষায় আছে।",
+      "confirmTitle": "অনুপস্থিতির প্রতিবেদন নিশ্চিত করুন",
+      "confirmBody": "অন্য পক্ষ জানিয়েছে যে তারা উপস্থিত হননি। এই প্রতিবেদনটি নিশ্চিত করুন বা প্রত্যাখ্যান করুন।",
+      "confirm": "অনুপস্থিতি নিশ্চিত করুন",
+      "reject": "প্রতিবেদন প্রত্যাখ্যান করুন",
+      "confirmed": "অনুপস্থিতি নিশ্চিত করা হয়েছে।",
+      "rejected": "অনুপস্থিতির প্রতিবেদন প্রত্যাখ্যান করা হয়েছে।"
     }
   },
   "bizG56": {
@@ -55083,5 +55136,60 @@
     "reserveHint": "প্রিপেইড ক্রেডিট ইনভেন্টরি এবং বকেয়া গ্রাহক ক্রেডিট পর্যালোচনা করুন। এই ব্যালেন্সগুলি ব্যাংক পে-আউট আয় থেকে আলাদা।",
     "notEnrolled": "OxSteed Credit অংশীদার হিসেবে নথিভুক্ত নয়",
     "notEnrolledHint": "নথিভুক্তির পর অংশীদার কার্যকলাপ এবং নিষ্পত্তি রেকর্ড উপলব্ধ হবে। রেস্টুরেন্ট গ্রাহক ক্রেডিট উপরে আলাদাভাবে পরিচালিত হয়।"
+  },
+  "consultantChange": {
+    "title": "পরিবর্তনসমূহ",
+    "requestChange": "পরিবর্তনের অনুরোধ করুন",
+    "resume": "এনগেজমেন্ট পুনরায় শুরু করুন",
+    "pause": "এনগেজমেন্ট বিরতি দিন",
+    "paused": "এনগেজমেন্ট বিরতিতে আছে।",
+    "resumed": "এনগেজমেন্ট পুনরায় শুরু হয়েছে।",
+    "pausedNotice": "এই এনগেজমেন্টটি বিরতিতে আছে। পুনরায় শুরু না হওয়া পর্যন্ত মাইলফলকের কাজ এবং পরিবর্তনের অনুমোদন স্থগিত থাকবে।",
+    "pauseReasonPlaceholder": "কেন বিরতি দিচ্ছেন? (কমপক্ষে ১০টি অক্ষর)",
+    "requestType": "পরিবর্তনের ধরন",
+    "types": {
+      "scope_revision": "পরিধি সংশোধন",
+      "deadline_adjustment": "সময়সীমা সমন্বয়",
+      "additional_fee": "অতিরিক্ত ফি",
+      "engagement_deadline": "এনগেজমেন্টের সময়সীমা"
+    },
+    "milestone": "মাইলফলক",
+    "wholeEngagement": "সম্পূর্ণ এনগেজমেন্ট",
+    "newTitlePlaceholder": "নতুন মাইলফলকের শিরোনাম (ঐচ্ছিক)",
+    "newDescriptionPlaceholder": "নতুন পরিধি বা বিবরণ",
+    "newDueDate": "নতুন নির্ধারিত তারিখ",
+    "amountPlaceholder": "ডলারে অতিরিক্ত ফি",
+    "reasonPlaceholder": "এই পরিবর্তনটি কেন প্রয়োজন? (কমপক্ষে ১০টি অক্ষর)",
+    "submitRequest": "পরিবর্তনের অনুরোধ পাঠান",
+    "requested": "পরিবর্তনের অনুরোধ পাঠানো হয়েছে।",
+    "approved": "পরিবর্তনের অনুরোধ অনুমোদিত হয়েছে।",
+    "rejected": "পরিবর্তনের অনুরোধ প্রত্যাখ্যান করা হয়েছে।",
+    "withdrawn": "পরিবর্তনের অনুরোধ প্রত্যাহার করা হয়েছে।",
+    "empty": "এখনও কোনো পরিবর্তন নেই।",
+    "status": {
+      "pending": "অপেক্ষমান",
+      "approved": "অনুমোদিত",
+      "rejected": "প্রত্যাখ্যাত",
+      "withdrawn": "প্রত্যাহার করা হয়েছে"
+    },
+    "requestedBy": "{{role}} দ্বারা অনুরোধ করা হয়েছে",
+    "roles": {
+      "consultant": "পরামর্শদাতা",
+      "client": "ক্লায়েন্ট"
+    },
+    "decisionReason": "সিদ্ধান্ত: {{reason}}",
+    "rejectReasonPlaceholder": "প্রত্যাখ্যানের কারণ (আবশ্যক)",
+    "approve": "অনুমোদন করুন",
+    "reject": "প্রত্যাখ্যান করুন",
+    "withdraw": "অনুরোধ প্রত্যাহার করুন",
+    "history": "পরিবর্তনের ইতিহাস",
+    "loadError": "পরিবর্তনগুলো লোড করা যায়নি।",
+    "reasonRequired": "কমপক্ষে ১০ অক্ষরের একটি কারণ আবশ্যক।",
+    "amountPlaceholderCurrency": "{{currency}}-এ অতিরিক্ত ফি",
+    "feeInvoiceDraft": "এনগেজমেন্ট নির্ধারিত না হওয়া পর্যন্ত ইনভয়েস {{invoiceNumber}} একটি খসড়া; এরপর একজন অ্যাডমিন এটি পাঠাতে পারবেন।",
+    "feeInvoiceOverdue": "ইনভয়েস {{invoiceNumber}} মেয়াদোত্তীর্ণ।",
+    "feeInvoicePaid": "ইনভয়েস {{invoiceNumber}} পরিশোধিত হয়েছে।",
+    "feeInvoiceRecorded": "ইনভয়েস {{invoiceNumber}} রেকর্ড করা হয়েছে।",
+    "feeInvoiceSent": "ইনভয়েস {{invoiceNumber}} ক্লায়েন্টের কাছে পাঠানো হয়েছে। পেমেন্ট রেকর্ড হলেই এটি নিষ্পত্তি হবে।"
   }
 }
