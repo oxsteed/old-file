@@ -8942,5 +8942,16 @@
     "amountPlaceholder": "Montan an inite minè (opsyonèl)",
     "amountMinorInvalid": "Antre yon kantite antye ki pa negatif an inite minè nan lajan ki anrejistre a.",
     "noRestaurants": "Pa gen restoran aksesib."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Nou pa t kapab verifye total ou. Modifye kòmann nan oswa eseye ankò.",
+    "modifierRange": "Chwazi {{min}}–{{max}}",
+    "modifierExact": "Chwazi {{count}}",
+    "cancelPreviewUnavailable": "Nou pa t kapab verifye detay anilasyon an. Fèmen epi eseye ankò.",
+    "cancelConsentRequired": "Restoran an dwe dakò pou anile apre li fin aksepte kòmann nan. Kontakte sipò pou jwenn èd.",
+    "cancelBonusPreview": "Bonis ki pral retounen: {{amount}}",
+    "cancelFeePreview": "Frè anilasyon pou preparasyon: {{amount}}",
+    "cancelChanged": "Kòmann nan chanje. Fèmen epi revize nouvo estimasyon anilasyon an.",
+    "paidDraftChanged": "Peman pou premye kòmann nan te reyisi. Retabli kòmann sa a oswa kontakte sipò; pa peye ankò."
   }
 }

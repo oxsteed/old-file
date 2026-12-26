@@ -651,6 +651,9 @@ test('loaded redesigned Media surfaces fit 320/390 mobile and desktop in five la
         ['profile','/media/@local',async()=>{await resolveRequest(page,'actor','local',{actor:{id:'local',handle:long,display_name:long,actor_type:'helper',follower_count:2},posts:[actualPost]});await page.locator('.media-actor-header').waitFor();}],
         ['space','/media/communities/fixture',async()=>{await resolveRequest(page,'community','fixture',{community:{id:1,slug:'fixture',title:long,geo_scope:long,member_count:2,joined:true},posts:[actualPost]});await page.locator('.media-community-detail-header').waitFor();}],
         ['saved','/media/bookmarks',async()=>{await resolveRequest(page,'bookmarks','viewer',{posts:[actualPost]});await page.locator('.media-post-card').waitFor();}],
+        ['detail','/media/post/sample',async()=>{await resolveRequest(page,'post','sample',{post:actualPost});await resolveRequest(page,'replies','sample:latest',{replies:[{...actualPost,id:'reply-sample',body:'Synthetic reply content '+long}]});await page.locator('.media-reply-composer textarea').waitFor();}],
+        ['appeal','/media/post/held',async()=>{await page.waitForFunction(()=>window.requests.some(r=>r.kind==='post'&&r.key==='held'));await page.evaluate(()=>window.requests.find(r=>r.kind==='post'&&r.key==='held').reject({response:{status:404,data:{error:'Post not found'}}}));await resolveRequest(page,'replies','held:latest',{replies:[]});await page.locator('.media-moderation-appeal textarea').waitFor();}],
+
         ['verification','/media/verification',async()=>{await page.locator('.media-verification-card').first().waitFor();}],
         ['alerts','/media/notifications?alerts',async()=>{await page.locator('.media-notification-row').first().waitFor();}],
         ['communities','/media/communities',async()=>{await resolveRequest(page,'suggestions','viewer',{suggestions:[]});await page.locator('.media-community-card').first().waitFor();}],

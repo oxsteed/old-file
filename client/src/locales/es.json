@@ -59973,5 +59973,16 @@
   "adminFranchiseWorkspaceNavigation": "Secciones del espacio de trabajo",
   "adminFranchiseSectionUnavailable": "No se pudo cargar esta sección. Actualiza antes de continuar.",
   "adminFranchiseMetricScope": "Los recuentos por estado corresponden a los registros de esta página. El total incluye todas las coincidencias con los filtros aplicados.",
-  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados."
+  "adminFranchiseMatchingLeadsHint": "Todos los prospectos que coinciden con los filtros aplicados.",
+  "foodAcceptance": {
+    "quoteUnavailable": "No se pudo verificar el total. Edita tu pedido o inténtalo de nuevo.",
+    "modifierRange": "Elige entre {{min}} y {{max}}",
+    "modifierExact": "Elige {{count}}",
+    "cancelPreviewUnavailable": "No se pudieron verificar los detalles de cancelación. Cierra y vuelve a intentarlo.",
+    "cancelConsentRequired": "El restaurante debe aceptar la cancelación después de aceptar el pedido. Contacta con soporte para recibir ayuda.",
+    "cancelBonusPreview": "Bono que se devolverá: {{amount}}",
+    "cancelFeePreview": "Cargo de cancelación por preparación: {{amount}}",
+    "cancelChanged": "El pedido cambió. Cierra y revisa una nueva estimación de cancelación.",
+    "paidDraftChanged": "El pago del pedido anterior se completó. Recupera ese pedido o contacta con soporte; no vuelvas a pagar."
+  }
 }

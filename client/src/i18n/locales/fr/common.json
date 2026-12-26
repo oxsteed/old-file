@@ -8942,5 +8942,16 @@
     "amountPlaceholder": "Montant en unités mineures (facultatif)",
     "amountMinorInvalid": "Saisissez un nombre entier non négatif d’unités mineures dans la devise enregistrée.",
     "noRestaurants": "Aucun restaurant accessible."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Impossible de vérifier le total. Modifiez votre commande ou réessayez.",
+    "modifierRange": "Choisissez de {{min}} à {{max}}",
+    "modifierExact": "Choisissez {{count}}",
+    "cancelPreviewUnavailable": "Impossible de vérifier les détails de l’annulation. Fermez et réessayez.",
+    "cancelConsentRequired": "Le restaurant doit accepter l’annulation après avoir accepté la commande. Contactez l’assistance pour obtenir de l’aide.",
+    "cancelBonusPreview": "Bonus à restituer : {{amount}}",
+    "cancelFeePreview": "Frais d’annulation liés à la préparation : {{amount}}",
+    "cancelChanged": "La commande a changé. Fermez et consultez une nouvelle estimation d’annulation.",
+    "paidDraftChanged": "Le paiement de la commande précédente a réussi. Restaurez cette commande ou contactez l’assistance ; ne payez pas à nouveau."
   }
 }

@@ -8,6 +8,7 @@ const { build } = require('esbuild');
 const postcss = require('postcss');
 const tailwind = require('@tailwindcss/postcss');
 const { chromium } = require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root = path.resolve(__dirname, '..');
 const entry = `
 import React,{useState} from 'react';
@@ -57,7 +58,7 @@ export default {
   throw Error('unexpected POST '+url);
  }
 };`;
-const mockTranslation = `const t=(key,options={})=>{const value=key.split('.').reduce((x,k)=>x?.[k],window.catalog||{}); return typeof value==='string' ? value.replace(/\\{\\{?(\\w+)\\}\\}?/g,(_,k)=>options[k]??'') : key;};export const useTranslation=()=>({t,i18n:{resolvedLanguage:document.documentElement.lang,language:document.documentElement.lang,dir:()=>document.documentElement.dir}});export default {t};`;
+const mockTranslation = `const t=(key,options={})=>{const value=window.catalog?.[key]??key.split('.').reduce((x,k)=>x?.[k],window.catalog||{}); return typeof value==='string' ? value.replace(/\\{\\{?(\\w+)\\}\\}?/g,(_,k)=>options[k]??'') : key;};export const useTranslation=()=>({t,i18n:{resolvedLanguage:document.documentElement.lang,language:document.documentElement.lang,dir:()=>document.documentElement.dir}});export default {t};`;
 const mocks={
  'react-i18next':mockTranslation,'../../../../i18n':mockTranslation,
  '../../../../lib/adminApi':api,
@@ -174,6 +175,12 @@ test('governance records preserve amount, maker separation, grant and exact scop
    await page.waitForTimeout(150);
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,route+' overflow');
    await page.screenshot({path:'/tmp/credit-governance-'+route+'-rtl.png'});
+  }
+  for(const scenario of [{width:320,height:844,q:'dir=rtl&theme=dark&lang=ar',name:'320-ar',large:true},{width:1360,height:900,q:'dir=ltr&theme=light&lang=en',name:'desktop',large:false}]){
+    await page.setViewportSize({width:scenario.width,height:scenario.height});
+    await page.goto('http://localhost/licence?visual&grant&super&'+scenario.q);
+    await page.getByRole('tablist').waitFor();
+    await verifyLayout(page,'credit-licence-shell-'+scenario.name,{large:scenario.large});
   }
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  }finally{await browser.close();}

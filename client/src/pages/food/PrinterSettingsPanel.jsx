@@ -4,7 +4,7 @@
 // fire-and-forget: a failed print shows a clear error and never affects the
 // order or payment it was printed from.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../../api/axios';
 import './RestaurantPOSExperience.css';
 import { Printer } from 'lucide-react';
@@ -51,6 +51,8 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
   const [locationId, setLocationId] = useState(primaryLocation?.id ? String(primaryLocation.id) : '');
   const [testResult, setTestResult] = useState(null); // { ok, message }
   const [labelOrderId, setLabelOrderId] = useState('');
+  const requestVersion = useRef(0);
+  const busy = saving || testing || printingLabels;
 
   useEffect(() => {
     setLocationId(primaryLocation?.id ? String(primaryLocation.id) : '');
@@ -58,30 +60,36 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
 
   const load = useCallback(async () => {
     if (!restaurantId) return;
+    const version = ++requestVersion.current;
     setLoading(true);
     setTestResult(null);
     try {
       const res = await api.get(`/restaurants/${restaurantId}/printer-settings`, {
         params: locationId ? { locationId } : undefined,
       });
+      if (version !== requestVersion.current) return;
       const s = res.data?.settings || {};
       setLoadError(false);
-      if (s.locationId != null) setLocationId(String(s.locationId));
       setEnabled(Boolean(s.enabled));
       setHost(s.host || '');
       setPort(String(s.port ?? 9100));
       setDrawerKick(s.drawerKickOnCash !== false);
     } catch (err) {
+      if (version !== requestVersion.current) return;
       setLoadError(true);
       setTestResult({ ok: false, message: apiErr(err, t('printer.loadError')) });
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [restaurantId, locationId, t]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => { requestVersion.current += 1; };
+  }, [load]);
 
   const save = async () => {
+    if (busy || loadError || loading) return;
     setSaving(true);
     setTestResult(null);
     try {
@@ -106,6 +114,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
   };
 
   const printTest = async () => {
+    if (busy || loadError || loading || !enabled) return;
     setTesting(true);
     setTestResult(null);
     try {
@@ -129,6 +138,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
   };
 
   const printAllergenLabels = async () => {
+    if (busy || loadError || loading || !enabled) return;
     const orderId = labelOrderId.trim();
     if (!/^\d+$/.test(orderId) || Number(orderId) < 1) {
       setTestResult({ ok: false, message: t('printer.labelOrderRequired') });
@@ -180,7 +190,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
             id={`printer-location-${restaurantId}`}
             value={locationId}
             onChange={(e) => setLocationId(e.target.value)}
-            disabled={saving || testing}
+            disabled={busy}
           >
             {locations.map((location) => (
               <option key={location.id} value={location.id}>{location.name}</option>
@@ -190,7 +200,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
       )}
         <div className="fd-settings-switch-row">
           <span className="fd-settings-switch-label">{t('printer.enable')}</span>
-          <Switch checked={enabled} onChange={setEnabled} disabled={saving} label={t('printer.enable')} />
+          <Switch checked={enabled} onChange={setEnabled} disabled={busy || loadError} label={t('printer.enable')} />
         </div>
 
         <div className="fd-field">
@@ -200,7 +210,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
             value={host}
             onChange={(e) => setHost(e.target.value)}
             placeholder={t('printer.hostPlaceholder')}
-            disabled={saving}
+            disabled={busy || loadError}
             inputMode="text"
             autoComplete="off"
           />
@@ -213,7 +223,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
             id={`printer-port-${restaurantId}`}
             value={port}
             onChange={(e) => setPort(e.target.value.replace(/[^0-9]/g, '').slice(0, 5))}
-            disabled={saving}
+            disabled={busy || loadError}
             inputMode="numeric"
             autoComplete="off"
           />
@@ -221,7 +231,7 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
 
         <div className="fd-settings-switch-row">
           <span className="fd-settings-switch-label">{t('printer.drawerKick')}</span>
-          <Switch checked={drawerKick} onChange={setDrawerKick} disabled={saving} label={t('printer.drawerKick')} />
+          <Switch checked={drawerKick} onChange={setDrawerKick} disabled={busy || loadError} label={t('printer.drawerKick')} />
         </div>
         <p className="fd-settings-hint">{t('printer.drawerKickHint')}</p>
 
@@ -232,39 +242,30 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
             value={labelOrderId}
             onChange={(e) => setLabelOrderId(e.target.value.replace(/[^0-9]/g, '').slice(0, 12))}
             placeholder={t('printer.labelOrderPlaceholder')}
-            disabled={saving || testing || printingLabels}
+            disabled={busy || loadError}
             inputMode="numeric"
             autoComplete="off"
           />
           <p className="fd-settings-hint">{t('printer.labelOrderHint')}</p>
         </div>
 
-        {testResult && (
+        {testResult && !loadError && (
           <div
-            role="status"
-            style={{
-              margin: '0.75rem 0',
-              padding: '0.65rem 0.8rem',
-              borderRadius: 10,
-              fontSize: '0.85rem',
-              lineHeight: 1.5,
-              background: testResult.ok ? '#f0fdf4' : '#fef2f2',
-              border: `1px solid ${testResult.ok ? '#86efac' : '#fca5a5'}`,
-              color: testResult.ok ? '#166534' : '#991b1b',
-            }}
+            role={testResult.ok ? 'status' : 'alert'}
+            className={`fd-pos-printer-result ${testResult.ok ? 'fd-pos-printer-result--success' : 'fd-pos-printer-result--error'}`}
           >
             {testResult.message}
           </div>
         )}
 
         <div className="fd-settings-actions">
-          <button type="button" className="fd-btn" disabled={saving || loadError} onClick={save} data-track="ui.e34bf5675e.2">
+          <button type="button" className="fd-btn" disabled={busy || loadError} onClick={save} data-track="ui.e34bf5675e.2">
             {saving ? t('food.common.saving') : t('printer.save')}
           </button>
           <button
             type="button"
-            className="fd-btn-secondary"
-            disabled={testing || loadError || !enabled}
+            className="fd-btn fd-btn-secondary"
+            disabled={busy || loadError || !enabled}
             onClick={printTest}
             title={!enabled ? t('printer.enableFirst') : undefined} data-track="ui.e34bf5675e.3"
           >
@@ -272,8 +273,8 @@ export default function PrinterSettingsPanel({ t, restaurant }) {
           </button>
           <button
             type="button"
-            className="fd-btn-secondary"
-            disabled={saving || testing || printingLabels || loadError || !enabled || !/^\d+$/.test(labelOrderId.trim())}
+            className="fd-btn fd-btn-secondary"
+            disabled={busy || loadError || !enabled || !/^\d+$/.test(labelOrderId.trim())}
             onClick={printAllergenLabels}
             title={!enabled ? t('printer.enableFirst') : undefined}
             data-track="ui.e34bf5675e.4"

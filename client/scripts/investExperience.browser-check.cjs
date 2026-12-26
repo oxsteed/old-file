@@ -8,6 +8,7 @@ const { build } = require('esbuild');
 const postcss = require('postcss');
 const tailwind = require('@tailwindcss/postcss');
 const { chromium } = require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root = path.resolve(__dirname, '..');
 const entry=`
 import React from 'react';
@@ -213,6 +214,13 @@ test('Invest current agreement, exact cents, idempotent confirmation, entity sco
   await page.getByText('Fixture raise A',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await page.screenshot({path:'/tmp/invest-experience-directory-desktop.png'});
+  for(const scenario of [{width:320,height:844,q:'dir=rtl&theme=dark&lang=ar',name:'320-ar',large:true},{width:1360,height:900,q:'dir=ltr&theme=light&lang=en',name:'desktop',large:false}]){
+    await page.setViewportSize({width:scenario.width,height:scenario.height});
+    await page.goto(rootPath+'/entity/raises?visual&'+scenario.q);
+    await page.getByText('Fixture raise A',{exact:true}).first().waitFor();
+    await verifyLayout(page,'invest-entity-raises-'+scenario.name,{large:scenario.large});
+    assert.equal(await page.evaluate(()=>window.requests.filter(r=>r.method==='POST').length),0);
+  }
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  }finally{await browser.close();}
 });

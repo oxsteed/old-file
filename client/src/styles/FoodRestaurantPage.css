@@ -409,3 +409,20 @@ html.dark .rp-root [style*="background: rgb(255, 248, 237)"] {
 .food-experience .rp-hero-wrap { height: clamp(125px, 12vw, 175px); }
 .food-experience .rp-meta-dot { color: var(--food-border); }
 .food-experience .rp-start-order { margin-block-start: .8rem; width: 100%; }
+/* Checkout retry and keyboard focus are scoped to the restaurant journey. */
+.food-experience .rp-quote-retry{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-bottom:.65rem}
+.food-experience .rp-quote-retry .rp-quote-error{flex:1 1 180px;overflow-wrap:anywhere;margin:0}
+.food-experience .rp-quote-retry .rp-checkout-btn{min-height:44px;flex:0 1 auto;padding:.65rem 1rem}
+.food-experience .rp-sheet[role=dialog]:focus{outline:none}
+.food-experience .rp-sheet[role=dialog] :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--food-action);outline-offset:2px}
+.food-experience .rp-sheet[role=dialog] button{min-width:44px;min-height:44px}
+.food-experience .rp-sheet[role=dialog] :is(input:not([type=checkbox]):not([type=radio]),select,textarea){max-width:100%;min-height:44px;box-sizing:border-box}
+.food-experience .rp-quote-retry,.food-experience .rp-checkout-footer,.food-experience .rp-sheet-tenant,.food-experience .rp-total-row{min-width:0;overflow-wrap:anywhere}
+.food-experience .rp-modifier-range{color:var(--food-muted);font-size:.875rem;margin:0 0 .65rem;line-height:1.4}
+.food-experience .rp-sheet[role=dialog] button[aria-pressed=true]{font-weight:650}
+.food-experience .rp-sheet[role=dialog] button[aria-pressed][disabled]{opacity:.55;cursor:not-allowed}
+/* Keep purchased item names and preparation notes readable alongside the
+   full-sized quantity controls; wrap the controls rather than truncate. */
+.food-experience .rp-cart-line > div:nth-child(2){flex:1 1 110px!important;min-width:0}
+.food-experience .rp-cart-line > div:nth-child(2) > p{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere}
+.food-experience .rp-cart-quantity{flex-wrap:wrap;max-width:100%}

@@ -8,6 +8,7 @@ const { build } = require('esbuild');
 const postcss = require('postcss');
 const tailwind = require('@tailwindcss/postcss');
 const { chromium } = require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root = path.resolve(__dirname, '..');
 const entry = `
 import React, {useState} from 'react';
@@ -64,7 +65,7 @@ export default {
    }
    if(url.endsWith('/overview')) {if(window.location.pathname==='/participants'||window.location.pathname==='/ledger')return {data:{supportedCurrencies:['JPY','KWD'],summary:{currencyCode:'JPY'}}};if(window.failOverview) throw Error('fixture failure'); await new Promise(r=>window.pendingOverview=r);return {data:{summary:{currencyCode:'JPY',customerBalanceCents:1234,customerAvailableCents:1234,customerReservedCents:0,partnerPayableCents:3000,customerAccounts:1,partnerAccounts:1,inactiveAccounts:0},partnerCounts:{total:1,active:1},coverageAlerts:{pendingPartners:0,activePartnersWithoutAgreement:0,expiringAgreements:0},notificationHealth:{pending:0,sending:0,failed:0,failedNotifications:[]}}};}
    if(url.endsWith('/rail'))return {data:{rail:{enabled:true,frozen:false}}};
-   if(url.endsWith('/audit-events')){if(window.failAudit) throw Error('fixture failure'); await new Promise(r=>window.pendingAudit=r);return {data:{auditEvents:[],pagination:{hasMore:false}}};}
+   if(url.endsWith('/audit-events')){if(window.failAudit) throw Error('fixture failure'); await new Promise(r=>window.pendingAudit=r);return {data:{auditEvents:window.location.search.includes('visual')?[{id:'fixture-audit',createdAt:'2026-01-02T00:00:00Z',actionType:'credit_fixture_audit',resourceType:'account',resourceId:'fixture-audit-record',reason:'Synthetic read-only event'}]:[],pagination:{hasMore:false}}};}
    if(url.endsWith('/participants')){
       const kind=options.params.type||'all';
       if(kind==='logistics')await new Promise(r=>window.pendingParticipant=r);
@@ -75,7 +76,7 @@ export default {
    if(url.endsWith('/partners')||url.endsWith('/partners/directory')) return {data:{partners:[]}};
    if(url.endsWith('/agreements'))return {data:{agreements:[]}};
    if(url.endsWith('/accounts'))return {data:{accounts:[]}};
-   if(url.endsWith('/accounts/fixture-customer'))return {data:{account:{customerId:'fixture-customer',name:'Fixture profile',currencyCode:'KWD',balanceCents:'1005',availableCents:'1005',reservedCents:0},transactions:[],holds:[],auditEvents:[],entitlements:[],disputes:[]}};
+   if(url.endsWith('/accounts/fixture-customer'))return {data:{account:{customerId:'fixture-customer',name:'Fixture profile',currencyCode:'KWD',balanceCents:'1005',availableBalanceCents:'1005',reservedCents:0,ledgerVersion:7,status:'active'},transactions:[],holds:[],auditEvents:[],entitlements:[],disputes:[]}};
    if(url.endsWith('/eligible-partners'))return {data:{partners:[],pagination:{hasMore:false}}};
    if(url.endsWith('/entitlements')){if(window.failEntitlements)throw Error('fixture entitlements unavailable');return {data:{entitlements:[{id:'ent-1',customerName:'Fixture entitlement',customerId:'customer',businessName:'Fixture retailer',partnerId:'p-1',currencyCode:'JPY',status:'active',maxTransactionCents:1234}],total:1,hasMore:false}};}
    if(url.endsWith('/submissions'))return {data:{submissions:[]}};
@@ -90,7 +91,7 @@ export default {
  },
  async post(url,body,options){record('POST',url,body,options);if(url.endsWith('/participants'))return {status:201,data:{participant:{status:'active'},replayed:true}};if(url.endsWith('/stepup-challenges'))return {data:{challenge:{id:'synthetic-challenge'}}};if(url.endsWith('/funding'))return {status:202,data:{}};throw Error('Unexpected POST '+url);}
 };`;
-const mockTranslation = `const t=(key,options={})=>{const value=key.split('.').reduce((x,k)=>x?.[k],window.catalog||{}); return typeof value==='string' ? value.replace(/\\{\\{?(\\w+)\\}\\}?/g,(_,k)=>options[k]??'') : key+(options.currency?' '+options.currency:'')+(options.amount?' '+options.amount:'')+(options.id?' '+options.id:'');};export const useTranslation=()=>({t,i18n:{resolvedLanguage:'en',language:'en',dir:()=>document.documentElement.dir}});export default {t};`;
+const mockTranslation = `const t=(key,options={})=>{const value=window.catalog?.[key]??key.split('.').reduce((x,k)=>x?.[k],window.catalog||{}); return typeof value==='string' ? value.replace(/\\{\\{?(\\w+)\\}\\}?/g,(_,k)=>options[k]??'') : key+(options.currency?' '+options.currency:'')+(options.amount?' '+options.amount:'')+(options.id?' '+options.id:'');};export const useTranslation=()=>({t,i18n:{resolvedLanguage:'en',language:'en',dir:()=>document.documentElement.dir}});export default {t};`;
 const mocks = {
   'react-i18next':mockTranslation, '../../../../i18n':mockTranslation, '../../../i18n':mockTranslation, '../../i18n':mockTranslation, '../i18n':mockTranslation,
   '../../../../lib/adminApi':api,'../../../lib/adminApi':api,'../../lib/adminApi':api,
@@ -272,4 +273,28 @@ test('cross-sector credit overlap preserves nonrestaurant identity, exact money,
   assert.equal(await page.getByText('—',{exact:true}).count(),1);
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  }finally{await browser.close();}
+});
+
+
+test('low-touch credit customer ledger, oversight summary and audit routes fit real Arabic and English loaded records', {timeout:120000}, async()=>{
+ const {browser,page,errors,unexpected}=await fixture();
+ try {
+   for(const scenario of [{width:320,height:844,q:'dir=rtl&theme=dark&lang=ar',name:'320-ar',large:true},{width:1360,height:900,q:'dir=ltr&theme=light&lang=en',name:'desktop',large:false}]){
+     await page.setViewportSize({width:scenario.width,height:scenario.height});
+     for(const route of ['customer','ledger','overview','audit']){
+       await page.goto('http://localhost/'+route+'?visual&'+scenario.q);
+       if(route==='overview' || route==='audit'){
+         await page.waitForFunction(key=>typeof window[key]==='function',route==='overview'?'pendingOverview':'pendingAudit');
+         await page.evaluate(key=>window[key](),route==='overview'?'pendingOverview':'pendingAudit');
+       }
+       if(route==='overview'){await page.locator('.credit-admin-metric').first().waitFor();const title=await page.evaluate(()=>window.catalog.adminPartnerAgreementHealth);await page.getByRole('heading',{name:title,exact:true}).waitFor();}
+       if(route==='audit'){await page.getByText('credit_fixture_audit',{exact:true}).waitFor();const title=await page.evaluate(()=>window.catalog.adminCreditControlTrail);await page.getByRole('heading',{name:title,exact:true}).waitFor();}
+       if(route==='customer')await page.getByText('Fixture profile',{exact:false}).first().waitFor();
+       if(route==='ledger')await page.getByText('partner-retail',{exact:false}).first().waitFor();
+       await verifyLayout(page,'credit-'+route+'-'+scenario.name,{large:scenario.large});
+       assert.deepEqual(await page.evaluate(()=>window.requests.filter(r=>r.method!=='GET')),[]);
+     }
+   }
+   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+ } finally{await browser.close();}
 });

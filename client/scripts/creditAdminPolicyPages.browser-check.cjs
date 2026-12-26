@@ -8,6 +8,7 @@ const { build } = require('esbuild');
 const postcss = require('postcss');
 const tailwind = require('@tailwindcss/postcss');
 const { chromium } = require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root = path.resolve(__dirname, '..');
 const entry=`
 import React,{useState} from 'react';
@@ -32,7 +33,7 @@ export default {
   if(mode==='fail')throw Error('mock failure');
   if(url===base+'overview')return response({supportedCurrencies:['USD','JPY','KWD']});
   if(url===base+'reserve-policies'){let currencyCode=options.params.currencyCode;return response({policies:[{id:currencyCode,partnerId:null,currencyCode,ratioBps:0,floorCents:currencyCode==='KWD'?1005:100}]});}
-  if(url===base+'cards')return response({cards:[]});
+  if(url===base+'cards')return response({cards:location.search.includes('visual')?[{id:'synthetic-metadata-card',customerId:'11111111-1111-4111-8111-111111111111',cardType:'virtual',nickname:'Synthetic metadata only',status:'active',currencyCode:'KWD',credentialLast4:'0000',issuedAt:'2026-01-02T12:00:00Z'}]:[]});
   if(url===base+'accounts')return response({accounts:[],total:0,hasMore:false});
   if(url.startsWith(base+'customers/'))return response({recipient:{customerId:url.split('/').pop(),displayName:'Fixture customer'}});
   if(url==='/credit-cashback/admin/report')return response({config:{enabled:true},reconciliation:[]});
@@ -171,4 +172,23 @@ test('reserve exact scope and explicit zero; station bond omission; read-only ac
   assert.equal(await page.evaluate(()=>window.requests.filter(x=>x.url.endsWith('/verify'))[1].body.bondMinor),0);
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  }catch(err){console.log('DEBUG',errors,await page.locator('body').innerText().catch(()=>''),await page.evaluate(()=>window.requests).catch(()=>[]));await page.screenshot({path:'/tmp/credit-admin-policy-failed.png',fullPage:true}).catch(()=>{});throw err;}finally{await browser.close();}
+});
+
+test('low-touch cards route fits a loaded metadata-only record without exposing credentials or controls', {timeout:120000}, async()=>{
+ const {browser,page,errors,unexpected}=await fixture();
+ try {
+  for(const scenario of [{width:320,height:844,q:'dir=rtl&theme=dark&lang=ar',name:'320-ar',large:true},{width:1360,height:900,q:'dir=ltr&theme=light&lang=en',name:'desktop',large:false}]){
+    await page.setViewportSize({width:scenario.width,height:scenario.height});
+    await page.goto('http://localhost/cards?visual&'+scenario.q);
+    await page.getByText('Synthetic metadata only',{exact:true}).waitFor();
+    const desc=await page.evaluate(()=>window.catalog.cards.adminDescription);
+    assert.equal(await page.getByText(desc,{exact:true}).count(),1,'Duplicate description removed from route wrapper');
+    const labels=await page.evaluate(()=>({freeze:window.catalog.cards.freeze,revoke:window.catalog.cards.revoke,issue:window.catalog.cards.issueVirtual}));
+    for(const name of Object.values(labels))assert.equal(await page.getByRole('button',{name,exact:true}).count(),0);
+    assert.equal(await page.getByText('SYNTHETIC-SECRET-NOT-A-CARD',{exact:true}).count(),0);
+    await verifyLayout(page,'credit-cards-'+scenario.name,{large:scenario.large});
+    assert.equal(await page.evaluate(()=>window.requests.filter(r=>r.method==='POST').length),0);
+  }
+  assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
+ } finally {await browser.close();}
 });

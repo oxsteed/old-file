@@ -8942,5 +8942,16 @@
     "amountPlaceholder": "Amount in minor units (optional)",
     "amountMinorInvalid": "Enter a nonnegative whole number of minor units in the recorded currency.",
     "noRestaurants": "No accessible restaurants."
+  },
+  "foodAcceptance": {
+    "quoteUnavailable": "Could not verify your total. Edit your order or try again.",
+    "modifierRange": "Choose {{min}}–{{max}}",
+    "modifierExact": "Choose {{count}}",
+    "cancelPreviewUnavailable": "Cancellation details could not be verified. Close and try again.",
+    "cancelConsentRequired": "The restaurant must agree to cancel after accepting the order. Contact support to request help.",
+    "cancelBonusPreview": "Bonus to be returned: {{amount}}",
+    "cancelFeePreview": "Preparation cancellation fee: {{amount}}",
+    "cancelChanged": "The order changed. Close and review a fresh cancellation estimate.",
+    "paidDraftChanged": "Payment succeeded for the earlier checkout. Restore that order or contact support; do not pay again."
   }
 }

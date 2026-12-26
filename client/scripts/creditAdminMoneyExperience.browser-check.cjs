@@ -1,5 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {build}=require('esbuild'),{chromium}=require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root=path.resolve(__dirname,'..');
 test('money admin scope, precise amounts, dual approval and exact synthetic backfill/withdrawals',async()=>{
  const auth=`import React,{createContext,useContext,useState} from 'react';const C=createContext();export const useAuth=()=>useContext(C);export function AuthProvider({children}){const [user,setUser]=useState({id:'checker-synthetic',role:'super_admin'});window.user=user.id;window.changeUser=setUser;return <C.Provider value={{user}}>{children}</C.Provider>}`;
@@ -60,12 +61,14 @@ test('money admin scope, precise amounts, dual approval and exact synthetic back
     // identifier in the review note into a page-wide horizontal scroller.
     await page.addStyleTag({content:'html{font-size:20px}body{font-family:sans-serif;font-size:20px}'});
     await page.evaluate(()=>document.fonts.ready);await assertNoOverflow(route+' enlarged text');
+    if(['backfill','out'].includes(route)) await verifyLayout(page,'credit-'+route+'-320-ar');
     if(route==='approvals'){
       const policyNote=page.locator('.ca-money-approvals > p').filter({hasText:'money_dual_approval_threshold_cents'});
       await policyNote.waitFor();
       assert.equal(await policyNote.evaluate(e=>e.scrollWidth<=e.clientWidth),true,'configuration identifier must wrap without hiding the note');
     }
   }
+  for(const [route,ready] of [['backfill','JPY'],['out','fixture@example.invalid']]){await page.setViewportSize({width:1360,height:900});await page.goto(base+'/'+route+'?lang=en');await page.getByText(ready,{exact:false}).first().waitFor();await verifyLayout(page,'credit-'+route+'-desktop');}
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r));}
 });

@@ -693,7 +693,9 @@ test('credit and wallet secondary: sections fail named, never false-zero (D-3140
     assert.match(wallet, new RegExp(`sectionErrors\\.${section}`), section);
   }
   assert.match(wallet, /\(loadError \|\| sectionErrors\.account\) && !account/);
-  assert.match(wallet, /!sectionErrors\.rail && railStatus\?\.enabled !== false/);
+  assert.match(wallet, /!sectionErrors\.account && !sectionErrors\.rail && railStatus\?\.enabled === true/);
+  assert.match(wallet, /accountRecord\?\.currencyCode === currency/);
+  assert.match(wallet, /!account \? \(/);
   // Cards: failed funded-account read never reads as no funded balance.
   assert.match(cards, /fundedAccounts\.length === 0 && !sectionErrors\.accounts/);
   assert.match(cards, /disabled=\{issuing \|\| !form\.currencyCode \|\| sectionErrors\.accounts\}/);

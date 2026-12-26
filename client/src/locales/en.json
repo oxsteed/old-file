@@ -59973,5 +59973,16 @@
   "adminFranchiseWorkspaceNavigation": "Workspace sections",
   "adminFranchiseSectionUnavailable": "This section could not be loaded. Refresh before continuing.",
   "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
-  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters."
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters.",
+  "foodAcceptance": {
+    "quoteUnavailable": "Could not verify your total. Edit your order or try again.",
+    "modifierRange": "Choose {{min}}–{{max}}",
+    "modifierExact": "Choose {{count}}",
+    "cancelPreviewUnavailable": "Cancellation details could not be verified. Close and try again.",
+    "cancelConsentRequired": "The restaurant must agree to cancel after accepting the order. Contact support to request help.",
+    "cancelBonusPreview": "Bonus to be returned: {{amount}}",
+    "cancelFeePreview": "Preparation cancellation fee: {{amount}}",
+    "cancelChanged": "The order changed. Close and review a fresh cancellation estimate.",
+    "paidDraftChanged": "Payment succeeded for the earlier checkout. Restore that order or contact support; do not pay again."
+  }
 }
