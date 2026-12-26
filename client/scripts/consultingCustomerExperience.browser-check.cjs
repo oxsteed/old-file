@@ -141,6 +141,11 @@ test('consulting customer live components: exact fees, current account and addre
   for(const [width,search,route,shot] of [[320,'&lang=ar&dark','/consulting?empty','portal-empty-rtl'],[390,'&lang=fr','/consulting/portal?scheduled','portal-active-mobile'],[1440,'&lang=en','/consulting/portal?scheduled','portal-active-desktop'],[320,'&lang=ar&dark','/consulting-intake?','intake-rtl'],[390,'&lang=es','/consulting-intake?','intake-mobile'],[1440,'&lang=en','/consulting-intake?','intake-desktop']]){
    await page.setViewportSize({width,height:900});await goto(route+'&visual'+search);await page.locator('.consulting-experience h1').waitFor();await page.waitForTimeout(250);
    const dimensions=await page.evaluate(()=>({vw:innerWidth,scroll:document.documentElement.scrollWidth}));assert.ok(dimensions.scroll<=dimensions.vw+1,JSON.stringify({shot,...dimensions}));
+   if(route.startsWith('/consulting-intake')){
+    for(const id of ['email','first_name','last_name','phone']){const label=await page.locator('label[for="co-intake-'+id+'"]').innerText();assert.equal((label.match(/\*/g)||[]).length,1,shot+' '+id+' required marker');}
+    assert.equal(await page.locator('.co-intake-mobile-stage').isVisible(),width<=480,shot+' current step compact label');
+   }
+
    await page.screenshot({path:'/tmp/consulting-customer-'+shot+'.png',fullPage:false});
   }
   assert.deepEqual(f.errors,[]);assert.deepEqual(f.unexpected,[]);

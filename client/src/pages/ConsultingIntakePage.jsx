@@ -537,13 +537,17 @@ function ConsultingIntakeForm() {
             <div style={{ maxWidth: '800px', margin: '0 auto' }}>
           {/* Progress Bar */}
           <div className="co-intake-progress co-card">
-            <p className="co-intake-step" role="status">{t('consulting.intake.redesign.stepOf', { step, total: 5 })}</p>
+            <p className="co-intake-step" role="status">{t('consulting.intake.redesign.stepOf', { step, total: 5 })}<span className="co-intake-mobile-stage"> · {[
+              t('consulting.intake.progressContact'), t('consulting.intake.progressSkillOffer'),
+              t('consulting.intake.progressSetupNeeds'), t('consulting.intake.progressPackage'),
+              t('consulting.intake.progressConfirm'),
+            ][step - 1]}</span></p>
             <ol className="co-intake-steps">
-              <li aria-current={step === 1 ? 'step' : undefined} data-complete={step > 1}><span>1</span>{t('consulting.intake.progressContact')}</li>
-              <li aria-current={step === 2 ? 'step' : undefined} data-complete={step > 2}><span>2</span>{t('consulting.intake.progressSkillOffer')}</li>
-              <li aria-current={step === 3 ? 'step' : undefined} data-complete={step > 3}><span>3</span>{t('consulting.intake.progressSetupNeeds')}</li>
-              <li aria-current={step === 4 ? 'step' : undefined} data-complete={step > 4}><span>4</span>{t('consulting.intake.progressPackage')}</li>
-              <li aria-current={step === 5 ? 'step' : undefined} data-complete={step > 5}><span>5</span>{t('consulting.intake.progressConfirm')}</li>
+              <li aria-current={step === 1 ? 'step' : undefined} data-complete={step > 1}><span className="co-intake-step-number">1</span><span className="co-intake-step-label">{t('consulting.intake.progressContact')}</span></li>
+              <li aria-current={step === 2 ? 'step' : undefined} data-complete={step > 2}><span className="co-intake-step-number">2</span><span className="co-intake-step-label">{t('consulting.intake.progressSkillOffer')}</span></li>
+              <li aria-current={step === 3 ? 'step' : undefined} data-complete={step > 3}><span className="co-intake-step-number">3</span><span className="co-intake-step-label">{t('consulting.intake.progressSetupNeeds')}</span></li>
+              <li aria-current={step === 4 ? 'step' : undefined} data-complete={step > 4}><span className="co-intake-step-number">4</span><span className="co-intake-step-label">{t('consulting.intake.progressPackage')}</span></li>
+              <li aria-current={step === 5 ? 'step' : undefined} data-complete={step > 5}><span className="co-intake-step-number">5</span><span className="co-intake-step-label">{t('consulting.intake.progressConfirm')}</span></li>
             </ol>
             <div role="progressbar" aria-label={t('consulting.intake.redesign.stepOf', { step, total: 5 })} aria-valuemin={0} aria-valuemax={5} aria-valuenow={step} style={{ width: '100%', height: '4px', background: 'var(--color-border)', borderRadius: '2px', overflow: 'hidden' }}>
               <div style={{
@@ -873,7 +877,7 @@ function Step1Contact({ form, handleInputChange, t }) {
   return (
     <>
       <div style={{ marginBottom: '1.5rem' }}>
-        <label htmlFor="co-intake-email" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.emailLabel')} *</label>
+        <label htmlFor="co-intake-email" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.emailLabel')}</label>
         <input
           id="co-intake-email" type="email"
           name="email"
@@ -886,7 +890,7 @@ function Step1Contact({ form, handleInputChange, t }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
         <div>
-          <label htmlFor="co-intake-first_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.firstNameLabel')} *</label>
+          <label htmlFor="co-intake-first_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.firstNameLabel')}</label>
           <input
             id="co-intake-first_name" type="text"
             name="first_name"
@@ -897,7 +901,7 @@ function Step1Contact({ form, handleInputChange, t }) {
           />
         </div>
         <div>
-          <label htmlFor="co-intake-last_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.lastNameLabel')} *</label>
+          <label htmlFor="co-intake-last_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.lastNameLabel')}</label>
           <input
             id="co-intake-last_name" type="text"
             name="last_name"
@@ -910,7 +914,7 @@ function Step1Contact({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label htmlFor="co-intake-phone" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.phoneLabel')} *</label>
+        <label htmlFor="co-intake-phone" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.phoneLabel')}</label>
         <input
           id="co-intake-phone" type="tel"
           name="phone"
@@ -973,7 +977,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
   return (
     <>
       <div style={{ marginBottom: '1.5rem' }}>
-        <label htmlFor="co-intake-skill" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.skillQuestion')} *</label>
+        <label htmlFor="co-intake-skill" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.skillQuestion')}</label>
         <select id="co-intake-skill"
           value={dropdownValue}
           onChange={handleSkillSelect}
@@ -1001,7 +1005,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label htmlFor="co-intake-target_market" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.targetMarketQuestion')} *</label>
+        <label htmlFor="co-intake-target_market" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.targetMarketQuestion')}</label>
         <input
           id="co-intake-target_market" type="text"
           name="target_market"
@@ -1014,7 +1018,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.revenueQuestion')} *</label>
+        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.revenueQuestion')}</label>
         <div style={{ display: 'flex', gap: '1rem' }}>
           {revenueOptions.map(opt => (
             <label key={opt.value} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
@@ -1032,7 +1036,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.businessNameQuestion')} *</label>
+        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.businessNameQuestion')}</label>
         <div style={{ display: 'flex', gap: '1rem' }}>
           {businessNameOptions.map(opt => (
             <label key={opt.value} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
@@ -1051,7 +1055,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
 
       {form.business_name_decided === 'yes' && (
         <div style={{ marginBottom: '1.5rem' }}>
-          <label htmlFor="co-intake-business_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.businessNameInputLabel')} *</label>
+          <label htmlFor="co-intake-business_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.businessNameInputLabel')}</label>
           <input
             id="co-intake-business_name" type="text"
             name="business_name"
@@ -1065,7 +1069,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       )}
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label htmlFor="co-intake-operating_country" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.countryQuestion')} *</label>
+        <label htmlFor="co-intake-operating_country" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.countryQuestion')}</label>
         <select
           id="co-intake-operating_country" name="operating_country"
           value={form.operating_country}
