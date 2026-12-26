@@ -1,4 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState,useEffect,useRef } from 'react';
+import { ConsultingBadge,useConsultingCurrent,useConsultingScopeKey } from '../lib/ConsultingAdminScope';
+import AdminErrorState from '../lib/AdminErrorState';
+import '../../styles/ConsultingExperience.css';
+import './ConsultingAdminExperience.css';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from '../../api/axios';
 import toast from 'react-hot-toast';
@@ -16,8 +21,16 @@ const STATUS_COLORS = {
   cancelled: '#EF4444',
 };
 
-export default function ConsultingSessionDetail({ session, onClose, onStatusUpdate }) {
-  const { t } = useTranslation();
+export default function ConsultingSessionDetail(props){const scope=useConsultingScopeKey();return <DetailBody key={JSON.stringify([scope,props.session?.id])} {...props}/>;}
+function DetailBody({session,onClose,onStatusUpdate,allowed=true,onBusyChange}){
+  const {t,i18n}=useTranslation();const locale=i18n.resolvedLanguage||i18n.language||'en';
+  const current=useConsultingCurrent(allowed),readCurrent=useConsultingCurrent(),actionLock=useRef(false),seq=useRef({});
+  const [readErrors,setReadErrors]=useState({}),[scheduledLoading,setScheduledLoading]=useState(true);
+  const beginRead=key=>{const n=(seq.current[key]||0)+1;seq.current[key]=n;setReadErrors(e=>({...e,[key]:false}));return n;};
+  const readMatches=(key,n)=>readCurrent()&&seq.current[key]===n;
+  const readFail=(key,n)=>{if(readMatches(key,n))setReadErrors(e=>({...e,[key]:true}));};
+  const beginAction=(write=true)=>{if(actionLock.current||!(write?current():readCurrent()))return false;actionLock.current=true;return true;};
+  const finishAction=()=>{actionLock.current=false;};
   const [activeTab, setActiveTab] = useState('overview');
   const [updateLoading, setUpdateLoading] = useState(false);
   const [notes, setNotes] = useState(session.notes || '');
@@ -62,12 +75,14 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
 
   // Refetch and reset per-session state whenever the viewed session changes,
   // so consultants and notes never bleed across sessions.
-  const { data: consultantsData, loading: consultantsLoading } = useAbortableFetch(async (signal) => {
+  const { data: consultantsData, loading: consultantsLoading,error:consultantsError,reload:reloadConsultants } = useAbortableFetch(async (signal) => {
     const response = await axios.get('/consulting/admin/consultants', { signal });
-    return response.data || [];
+    if(!Array.isArray(response.data))throw Error('Consultants unavailable');return response.data;
   }, [session.id]);
 
-  const consultants = consultantsData || [];
+  const consultants=!consultantsLoading&&!consultantsError&&Array.isArray(consultantsData)?consultantsData:[];
+  const anyBusy=!!(updateLoading||notesLoading||assigningConsultant||pauseBusy||confidentialityBusy||closeoutBusy);
+  useEffect(()=>{onBusyChange?.(anyBusy);return()=>onBusyChange?.(false);},[anyBusy,onBusyChange]);
 
   useEffect(() => {
     setNotes(session.notes || '');
@@ -75,119 +90,110 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
     setActiveTab('overview');
   }, [session.id, session.notes, session.consultant_assigned_id]);
 
-  // Resolve the scheduled appointment row (if any) for the Slice C actions.
-  useEffect(() => {
-    let cancelled = false;
-    setScheduledDetail(null);
-    axios.get(`/scheduling/sessions/by-consulting/${session.id}`)
-      .then((r) => { if (!cancelled) setScheduledDetail(r.data); })
-      .catch(() => { if (!cancelled) setScheduledDetail(null); });
-    return () => { cancelled = true; };
-  }, [session.id]);
-
-  // Load the milestone board (Slice E) for this session.
-  const loadDeliverables = () => {
-    setDeliverables([]);
-    setDeliverablesLoading(true);
-    return axios.get(`/consulting/admin/sessions/${session.id}/deliverables`)
-      .then((r) => { setDeliverables(Array.isArray(r.data?.deliverables) ? r.data.deliverables : []); })
-      .catch(() => { setDeliverables([]); })
-      .finally(() => { setDeliverablesLoading(false); });
+  // Missing appointment is a distinct 404; an unavailable read may not
+  // silently switch the cancellation endpoint or claim there are no records.
+  const loadScheduled=()=>{
+    const n=beginRead('scheduled');setScheduledLoading(true);setScheduledDetail(null);
+    return axios.get(`/scheduling/sessions/by-consulting/${session.id}`).then(({data})=>{
+      if(!data||!Object.hasOwn(data,'scheduled'))throw Error('Appointment unavailable');
+      if(readMatches('scheduled',n))setScheduledDetail(data);
+    }).catch(err=>{if(err.response?.status===404&&readMatches('scheduled',n))setScheduledDetail({scheduled:null});else readFail('scheduled',n);}).finally(()=>{if(readMatches('scheduled',n))setScheduledLoading(false);});
   };
-  useEffect(() => { loadDeliverables(); }, [session.id]);
-
-  // Load change requests and history (Slice F) for this session.
-  const loadChanges = () => {
-    setChangesLoading(true);
-    return Promise.all([
-      axios.get(`/consulting/admin/sessions/${session.id}/change-requests`),
-      axios.get(`/consulting/admin/sessions/${session.id}/history`),
-    ])
-      .then(([reqRes, histRes]) => {
-        setChangeRequests(Array.isArray(reqRes.data?.changeRequests) ? reqRes.data.changeRequests : []);
-        setChangeEvents(Array.isArray(histRes.data?.events) ? histRes.data.events : []);
-      })
-      .catch(() => { setChangeRequests([]); setChangeEvents([]); })
-      .finally(() => setChangesLoading(false));
+  useEffect(()=>{loadScheduled();},[session.id]);
+  const loadDeliverables=()=>{
+    const n=beginRead('deliverables');setDeliverables([]);setDeliverablesLoading(true);
+    return axios.get(`/consulting/admin/sessions/${session.id}/deliverables`).then(({data})=>{if(!Array.isArray(data?.deliverables))throw Error('Deliverables unavailable');if(readMatches('deliverables',n))setDeliverables(data.deliverables);})
+    .catch(()=>readFail('deliverables',n)).finally(()=>{if(readMatches('deliverables',n))setDeliverablesLoading(false);});
   };
-  useEffect(() => { loadChanges(); }, [session.id]);
-
-  // Load participants and confidentiality status (Slice G) for this session.
-  const loadConfidentiality = () => {
-    setConfidentialityLoading(true);
-    return Promise.all([
-      confidentialityApi.listAdminParticipants(session.id),
-      confidentialityApi.getAdminConfidentiality(session.id),
-    ])
-      .then(([partRes, confRes]) => {
-        setParticipants(partRes.data);
-        setConfidentiality(confRes.data);
-      })
-      .catch(() => { setParticipants(null); setConfidentiality(null); })
-      .finally(() => setConfidentialityLoading(false));
+  useEffect(()=>{loadDeliverables();},[session.id]);
+  const loadChanges=()=>{
+    const n=beginRead('changes');setChangesLoading(true);setChangeRequests([]);setChangeEvents([]);
+    return Promise.all([axios.get(`/consulting/admin/sessions/${session.id}/change-requests`),axios.get(`/consulting/admin/sessions/${session.id}/history`)]).then(([req,hist])=>{
+      if(!Array.isArray(req.data?.changeRequests)||!Array.isArray(hist.data?.events))throw Error('Changes unavailable');
+      if(readMatches('changes',n)){setChangeRequests(req.data.changeRequests);setChangeEvents(hist.data.events);}
+    }).catch(()=>readFail('changes',n)).finally(()=>{if(readMatches('changes',n))setChangesLoading(false);});
   };
-  useEffect(() => { loadConfidentiality(); }, [session.id]);
-
-  // Load the closeout checklist and follow-ups (Slice H) for this session.
-  const loadCloseout = () => {
-    setCloseoutLoading(true);
-    return closeoutApi.getAdminCloseout(session.id)
-      .then((r) => { setCloseout(r.data); })
-      .catch(() => { setCloseout(null); })
-      .finally(() => { setCloseoutLoading(false); });
+  useEffect(()=>{loadChanges();},[session.id]);
+  const loadConfidentiality=()=>{
+    const n=beginRead('confidentiality');setConfidentialityLoading(true);setParticipants(null);setConfidentiality(null);
+    return Promise.all([confidentialityApi.listAdminParticipants(session.id),confidentialityApi.getAdminConfidentiality(session.id)]).then(([part,conf])=>{
+      if(!Array.isArray(part.data?.core)||!Array.isArray(part.data?.participants)||!Array.isArray(conf.data?.parties))throw Error('Confidentiality unavailable');
+      if(readMatches('confidentiality',n)){setParticipants(part.data);setConfidentiality(conf.data);}
+    }).catch(()=>readFail('confidentiality',n)).finally(()=>{if(readMatches('confidentiality',n))setConfidentialityLoading(false);});
   };
-  useEffect(() => { loadCloseout(); }, [session.id]);
+  useEffect(()=>{loadConfidentiality();},[session.id]);
+  const loadCloseout=()=>{
+    const n=beginRead('closeout');setCloseoutLoading(true);setCloseout(null);
+    return closeoutApi.getAdminCloseout(session.id).then(({data})=>{
+      if(!Array.isArray(data?.checklist)||typeof data?.archiveEligible!=='boolean'||!Array.isArray(data?.followUps))throw Error('Closeout unavailable');if(readMatches('closeout',n))setCloseout(data);
+    }).catch(()=>readFail('closeout',n)).finally(()=>{if(readMatches('closeout',n))setCloseoutLoading(false);});
+  };
+  useEffect(()=>{loadCloseout();},[session.id]);
+  const closeoutReady=!closeoutLoading&&!readErrors.closeout&&!!closeout;
+  const sharingReady=!confidentialityLoading&&!readErrors.confidentiality&&!deliverablesLoading&&!readErrors.deliverables&&!!participants&&!!confidentiality;
+  const changesReady=!changesLoading&&!readErrors.changes;
+  const scheduledReady=!scheduledLoading&&!readErrors.scheduled&&!!scheduledDetail;
+  const errorPanel=key=><AdminErrorState onRetry={{deliverables:loadDeliverables,changes:loadChanges,confidentiality:loadConfidentiality,closeout:loadCloseout,scheduled:loadScheduled}[key]}/>;
 
   async function confirmCloseoutForClient() {
+    if(!closeoutReady||!beginAction(true))return;
     try {
       setCloseoutBusy('confirm-client');
       await closeoutApi.confirmAdminCloseout(session.id, { on_behalf_of: 'client' });
+      if(!readCurrent())return;
       toast.success(t('consultantCloseout.confirmedToast'));
       await loadCloseout();
     } catch (err) {
       toast.error(err.response?.data?.error || t('common.errorUpdating'));
-    } finally {
+    } finally {finishAction();
       setCloseoutBusy('');
     }
   }
 
   async function archiveEngagement() {
+    if(!closeoutReady||!closeout.archiveEligible||!beginAction(true))return;
     try {
       setCloseoutBusy('archive');
       await closeoutApi.archiveAdminEngagement(session.id);
+      if(!readCurrent())return;
       toast.success(t('consultantCloseout.archivedToast'));
       await loadCloseout();
       onStatusUpdate();
     } catch (err) {
       toast.error(err.response?.data?.error || t('common.errorUpdating'));
-    } finally {
+    } finally {finishAction();
       setCloseoutBusy('');
     }
   }
 
   async function unarchiveEngagement() {
+    if(!closeoutReady||!beginAction(true))return;
     try {
       setCloseoutBusy('unarchive');
       await closeoutApi.unarchiveAdminEngagement(session.id);
+      if(!readCurrent())return;
       toast.success(t('consultantCloseout.unarchivedToast'));
       await loadCloseout();
       onStatusUpdate();
     } catch (err) {
       toast.error(err.response?.data?.error || t('common.errorUpdating'));
-    } finally {
+    } finally {finishAction();
       setCloseoutBusy('');
     }
   }
 
   async function exportRecord() {
+    if(!beginAction(false))return;
     try {
       setConfidentialityBusy('export');
       const { data } = await confidentialityApi.exportAdminRecord(session.id);
+      if(!readCurrent())return;
       downloadEngagementRecord(data, session.id);
+      if(!readCurrent())return;
       toast.success(t('consultantConfidentiality.exported'));
     } catch {
       toast.error(t('consultantConfidentiality.exportError'));
-    } finally {
+    } finally {finishAction();
       setConfidentialityBusy('');
     }
   }
@@ -198,19 +204,21 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
     if (clearedExpiry[doc.id]) {
       payload.expires_at = null;
     } else if (expiryDrafts[doc.id]) {
-      payload.expires_at = new Date(`${expiryDrafts[doc.id]}T23:59:59.999Z`).toISOString();
+      const expiry=new Date(expiryDrafts[doc.id]+'T23:59:59.999Z');if(!Number.isFinite(expiry.getTime())||expiry.toISOString().slice(0,10)!==expiryDrafts[doc.id]){toast.error(t('consultingUx.invalidSessionDetails'));return;}payload.expires_at=expiry.toISOString();
     }
     if (visibility === 'limited') {
       payload.shared_with = shareDrafts[doc.id] ?? doc.sharedWith ?? [];
     }
+    if(!sharingReady||!deliverables.some(item=>String(item.id)===String(deliverableId)&&(item.documents||[]).some(d=>String(d.id)===String(doc.id)))||!beginAction(true))return;
     try {
       setConfidentialityBusy(`sharing-${doc.id}`);
       await confidentialityApi.updateAdminDocumentSharing(session.id, deliverableId, doc.id, payload);
+      if(!readCurrent())return;
       toast.success(t('consultantConfidentiality.sharingUpdated'));
       await Promise.all([loadConfidentiality(), loadDeliverables()]);
     } catch (err) {
       toast.error(err.response?.data?.error || t('common.errorUpdating'));
-    } finally {
+    } finally {finishAction();
       setConfidentialityBusy('');
     }
   }
@@ -229,30 +237,34 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       toast.error(t('consultantChange.reasonRequired'));
       return;
     }
+    if(!changesReady||pauseReason.trim().length<10||!beginAction(true))return;
     try {
       setPauseBusy(true);
       await axios.post(`/consulting/admin/sessions/${session.id}/pause`, { reason: pauseReason.trim() });
+      if(!readCurrent())return;
       toast.success(t('consultantChange.paused'));
       setPauseReason('');
       await loadChanges();
       onStatusUpdate();
     } catch (err) {
       toast.error(err.response?.data?.error || t('common.errorUpdating'));
-    } finally {
+    } finally {finishAction();
       setPauseBusy(false);
     }
   }
 
   async function resumeEngagement() {
+    if(!changesReady||!beginAction(true))return;
     try {
       setPauseBusy(true);
       await axios.post(`/consulting/admin/sessions/${session.id}/resume`);
+      if(!readCurrent())return;
       toast.success(t('consultantChange.resumed'));
       await loadChanges();
       onStatusUpdate();
     } catch (err) {
       toast.error(err.response?.data?.error || t('common.errorUpdating'));
-    } finally {
+    } finally {finishAction();
       setPauseBusy(false);
     }
   }
@@ -263,16 +275,18 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       return;
     }
 
+    if(consultantsLoading||!!consultantsError||!consultants.some(c=>String(c.user_id)===String(selectedConsultant))||!beginAction(true))return;
     try {
       setAssigningConsultant(true);
       await axios.patch(`/consulting/admin/sessions/${session.id}`, {
         consultant_assigned_id: selectedConsultant,
       });
+      if(!readCurrent())return;
       toast.success(t('adminConsultingSessionDetail.toast.consultantAssigned'));
       onStatusUpdate();
     } catch (err) {
       toast.error(t('adminConsultingSessionDetail.toast.assignConsultantFailed'));
-    } finally {
+    } finally {finishAction();
       setAssigningConsultant(false);
     }
   }
@@ -284,9 +298,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
   }
 
   async function confirmMarkSessionComplete() {
+    if(false||!beginAction(true))throw Error(t('consultingUx.actionUnavailable'));
     try {
       setUpdateLoading(true);
       await axios.patch(`/consulting/admin/sessions/${session.id}/complete`);
+      if(!readCurrent())return;
       toast.success(t('adminConsultingSessionDetail.toast.markedComplete'));
       onStatusUpdate();
     } catch (err) {
@@ -303,7 +319,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
         toast.error(t('adminConsultingSessionDetail.toast.markCompleteFailed'));
       }
       throw err;
-    } finally {
+    } finally {finishAction();
       setUpdateLoading(false);
     }
   }
@@ -317,7 +333,8 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
   }
 
   async function confirmCancelSession(reason) {
-    const scheduledId = scheduledDetail?.scheduled?.id;
+    const scheduledId=scheduledDetail?.scheduled?.id;
+    if(!scheduledReady||!beginAction(true))throw Error(t('consultingUx.actionUnavailable'));
     try {
       setUpdateLoading(true);
       if (scheduledId) {
@@ -334,13 +351,14 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           refund_requested: false,
         });
       }
+      if(!readCurrent())return;
       toast.success(t('adminConsultingSessionDetail.toast.cancelled'));
       onStatusUpdate();
       onClose();
     } catch (err) {
       toast.error(t('adminConsultingSessionDetail.toast.cancelFailed'));
       throw err;
-    } finally {
+    } finally {finishAction();
       setUpdateLoading(false);
     }
   }
@@ -351,9 +369,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
   }
 
   async function confirmMarkSessionNoShow() {
+    if(false||!beginAction(true))throw Error(t('consultingUx.actionUnavailable'));
     try {
       setUpdateLoading(true);
       await axios.patch(`/consulting/admin/sessions/${session.id}/no-show`);
+      if(!readCurrent())return;
       toast.success(t('adminConsultingSessionDetail.toast.markedNoShow'));
       onStatusUpdate();
     } catch (err) {
@@ -361,23 +381,25 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       // of closing as if the session was marked no-show.
       toast.error(t('adminConsultingSessionDetail.toast.markNoShowFailed'));
       throw err;
-    } finally {
+    } finally {finishAction();
       setUpdateLoading(false);
     }
   }
 
   async function updateSessionStatus(sessionId, newStatus) {
+    if(String(sessionId)!==String(session.id)||!beginAction(true))return;
     try {
       setUpdateLoading(true);
       await axios.patch(`/consulting/admin/sessions/${sessionId}`, {
         status: newStatus,
       });
+      if(!readCurrent())return;
       toast.success(t('adminConsultingSessionDetail.toast.statusUpdated'));
       onStatusUpdate();
       onClose();
     } catch (err) {
       toast.error(t('adminConsultingSessionDetail.toast.statusUpdateFailed'));
-    } finally {
+    } finally {finishAction();
       setUpdateLoading(false);
     }
   }
@@ -388,16 +410,18 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       return;
     }
 
+    if(!notes.trim()||!beginAction(true))return;
     try {
       setNotesLoading(true);
       await axios.patch(`/consulting/admin/sessions/${session.id}`, {
         notes: notes,
       });
+      if(!readCurrent())return;
       toast.success(t('adminConsultingSessionDetail.toast.notesSaved'));
       onStatusUpdate();
     } catch (err) {
       toast.error(t('adminConsultingSessionDetail.toast.saveNotesFailed'));
-    } finally {
+    } finally {finishAction();
       setNotesLoading(false);
     }
   }
@@ -477,89 +501,75 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
   });
 
   return (
-    <div style={containerStyle}>
+    <div className="consulting-experience co-session-detail co-stack" data-track-private>
       {/* Header */}
-      <div style={{ marginBottom: '2rem' }}>
-        <h2 style={{ margin: '0 0 0.5rem', fontSize: '1.5rem', fontWeight: 600 }}>
-          {session.first_name} {session.last_name}
-        </h2>
+      <div style={{ marginBottom: '.25rem' }}>
         <div style={{
           display: 'flex',
           gap: '1rem',
           alignItems: 'center',
           flexWrap: 'wrap',
         }}>
-          <span style={{
-            background: STATUS_COLORS[session.status],
-            color: 'white',
-            padding: '0.4rem 0.8rem',
-            borderRadius: '12px',
-            fontSize: '0.85rem',
-            fontWeight: 600,
-          }}>
-            {session.status}
-          </span>
-          <span style={{ color: 'var(--color-text-muted)', fontSize: '0.9rem' }}>
-            {session.service_tier} • ${session.service_tier === 'initial' ? '100' : 'Custom'}
-          </span>
+          <ConsultingBadge status={session.status} label={t('adminConsultingSessions.status.'+(session.status==='no_show'?'noShow':session.status==='in_progress'?'inProgress':session.status),{defaultValue:session.status})}/>
+          <span className="co-muted">{session.service_tier==='initial'?t('consultingUx.initialTier'):t('adminConsultingSessions.tiers.'+session.service_tier,{defaultValue:session.service_tier||'—'})}</span>
         </div>
       </div>
 
       {/* Tabs */}
-      <div style={tabsStyle} role="tablist">
+      <div className="co-tabs" role="tablist" aria-label={t('consultingUx.detail.consultation')}>
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'overview'}
+          aria-selected={activeTab==='overview'} tabIndex={activeTab==='overview'?0:-1} id="co-detail-overview"
           aria-controls="overview-panel"
           style={tabStyle(activeTab === 'overview')}
           onClick={() => setActiveTab('overview')}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowRight') setActiveTab('action-items');
-            if (e.key === 'ArrowLeft') setActiveTab('overview');
+            if(['ArrowRight','ArrowLeft','End'].includes(e.key)){e.preventDefault();setActiveTab('action-items');document.getElementById('co-detail-action-items')?.focus();}
+            if(e.key==='Home'){e.preventDefault();setActiveTab('overview');document.getElementById('co-detail-overview')?.focus();}
           }}
         >
-          Overview
+          {t('analytics.overview')}
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'action-items'}
+          aria-selected={activeTab==='action-items'} tabIndex={activeTab==='action-items'?0:-1} id="co-detail-action-items"
           aria-controls="action-items-panel"
           style={tabStyle(activeTab === 'action-items')}
           onClick={() => setActiveTab('action-items')}
           onKeyDown={(e) => {
-            if (e.key === 'ArrowRight') setActiveTab('overview');
+            if(['ArrowRight','ArrowLeft','Home'].includes(e.key)){e.preventDefault();setActiveTab('overview');document.getElementById('co-detail-overview')?.focus();}
             if (e.key === 'ArrowLeft') setActiveTab('overview');
           }}
         >
-          Action Items
+          {t('consultingUx.detail.actionItems')}
         </button>
       </div>
 
       {/* Overview Tab */}
       {activeTab === 'overview' && (
-        <div id="overview-panel">
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Contact Information</div>
-            <p><strong>Email:</strong> {session.email}</p>
-            <p><strong>Phone:</strong> {session.phone || '-'}</p>
-            <p><strong>Business Name:</strong> {session.business_name || '-'}</p>
+        <div id="overview-panel" role="tabpanel" aria-labelledby="co-detail-overview" className="co-stack">
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.contact')}</div>
+            <p><strong>{t('consultingUx.detail.email')}</strong> {session.email}</p>
+            <p><strong>{t('consultingUx.detail.phone')}</strong> {session.phone || '-'}</p>
+            <p><strong>{t('consultingUx.detail.business')}</strong> {session.business_name || '-'}</p>
           </div>
 
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Consultation Details</div>
-            <p><strong>Service Tier:</strong> {session.service_tier}</p>
-            <p><strong>Current Phase:</strong> {session.current_phase || 'Not specified'} / 25</p>
-            <p><strong>Description:</strong></p>
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.consultation')}</div>
+            <p><strong>{t('consultingUx.detail.tier')}</strong> {session.service_tier==='initial'?t('consultingUx.initialTier'):t('adminConsultingSessions.tiers.'+session.service_tier,{defaultValue:session.service_tier||'—'})}</p>
+            <p><strong>{t('consultingUx.detail.phase')}</strong> {session.current_phase??'—'}</p>
+            <p><strong>{t('consultingUx.detail.description')}</strong></p>
             <p style={{ fontStyle: 'italic', color: 'var(--color-text-muted)', marginTop: '0.5rem' }}>
-              {session.description || 'No description provided'}
+              {session.description||t('consultingUx.detail.noDescription')}
             </p>
           </div>
 
-          <div className="csd-deliverables-section">
+          <div className="csd-deliverables-section co-card">
             <div className="csd-deliverables-title">{t('consultantDeliverable.title')}</div>
-            {deliverablesLoading ? (
+            {readErrors.deliverables?errorPanel('deliverables'):deliverablesLoading ? (
               <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : deliverables.length === 0 ? (
               <p className="csd-deliverables-note">{t('consultantDeliverable.adminEmpty')}</p>
@@ -604,10 +614,10 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
             )}
           </div>
 
-          <div className="csd-deliverables-section">
+          <div className="csd-deliverables-section co-card">
             <div className="csd-deliverables-title">{t('consultantChange.title')}</div>
             {session.status === 'paused' ? (
-              <button type="button" onClick={resumeEngagement} disabled={pauseBusy} className="csd-changes-button">
+              <button type="button" onClick={resumeEngagement} disabled={anyBusy||!allowed||!changesReady} className="csd-changes-button">
                 {t('consultantChange.resume')}
               </button>
             ) : (
@@ -619,12 +629,12 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   placeholder={t('consultantChange.pauseReasonPlaceholder')}
                   className="csd-changes-input"
                 />
-                <button type="button" onClick={pauseEngagement} disabled={pauseBusy || pauseReason.trim().length < 10} className="csd-changes-button">
+                <button type="button" onClick={pauseEngagement} disabled={anyBusy||!allowed||!changesReady||pauseReason.trim().length<10} className="csd-changes-button">
                   {t('consultantChange.pause')}
                 </button>
               </div>
             )}
-            {changesLoading ? (
+            {readErrors.changes?errorPanel('changes'):changesLoading ? (
               <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : changeRequests.length === 0 && changeEvents.length === 0 ? (
               <p className="csd-deliverables-note">{t('consultantChange.empty')}</p>
@@ -673,12 +683,12 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
 
           {/* Group 10 Slice G (536-540): participants, confidentiality
               acknowledgment, document sharing, and the record export. */}
-          <div className="csd-deliverables-section">
+          <div className="csd-deliverables-section co-card">
             <div className="csd-deliverables-title">{t('consultantConfidentiality.title')}</div>
-            <button type="button" onClick={exportRecord} disabled={confidentialityBusy === 'export'} className="csd-changes-button">
+            <button type="button" onClick={exportRecord} disabled={anyBusy} className="csd-changes-button">
               {t('consultantConfidentiality.export')}
             </button>
-            {confidentialityLoading ? (
+            {readErrors.confidentiality?errorPanel('confidentiality'):confidentialityLoading ? (
               <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : (
               <>
@@ -691,7 +701,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                     </li>
                   ))}
                 </ul>
-                {(confidentiality?.parties || []).filter((party) => !party.acknowledgedAt).length === 0 ? (
+                {!confidentiality?.parties?.length ? <p className="csd-deliverable-meta">—</p> : confidentiality.parties.filter((party) => !party.acknowledgedAt).length === 0 ? (
                   <p className="csd-deliverable-meta">
                     {t('consultantConfidentiality.ackDone')}
                   </p>
@@ -753,7 +763,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                         <button
                           type="button"
                           onClick={() => saveSharing(doc, doc.deliverableId)}
-                          disabled={confidentialityBusy === `sharing-${doc.id}`}
+                          disabled={anyBusy||!allowed||!sharingReady}
                           className="csd-changes-button"
                         >
                           {t('consultantConfidentiality.saveSharing')}
@@ -787,9 +797,9 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           {/* Group 10 Slice H (541-545): the closeout checklist,
               confirmations, follow-ups, feedback request, and archive.
               The admin confirms on the client's behalf only. */}
-          <div className="csd-deliverables-section">
+          <div className="csd-deliverables-section co-card">
             <div className="csd-deliverables-title">{t('consultantCloseout.title')}</div>
-            {closeoutLoading ? (
+            {readErrors.closeout?errorPanel('closeout'):closeoutLoading ? (
               <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : !closeout ? (
               <p className="csd-deliverables-note">{t('consultantCloseout.loadError')}</p>
@@ -799,7 +809,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   <p className="csd-deliverable-meta">{t('consultantCloseout.closedNote')}</p>
                 )}
                 <ul className="csd-deliverable-docs">
-                  {(closeout.checklist?.items || []).map((item) => (
+                  {(closeout.checklist || []).map((item) => (
                     <li key={item.key}>
                       {item.met ? '✓ ' : '• '}
                       {t(`consultantCloseout.item_${item.key}`)}
@@ -810,13 +820,13 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                     </li>
                   ))}
                 </ul>
-                {closeout.checklist?.archiveEligible ? (
+                {closeout.archiveEligible ? (
                   <p className="csd-deliverable-meta">{t('consultantCloseout.archiveEligible')}</p>
                 ) : (
                   <p className="csd-deliverable-meta">{t('consultantCloseout.archiveNotEligible')}</p>
                 )}
                 {session.status === 'completed' && !closeout.closeout?.clientConfirmedAt && (
-                  <button type="button" onClick={confirmCloseoutForClient} disabled={closeoutBusy === 'confirm-client'} className="csd-changes-button">
+                  <button type="button" onClick={confirmCloseoutForClient} disabled={anyBusy||!allowed||!closeoutReady} className="csd-changes-button">
                     {t('consultantCloseout.confirmForClient')}
                   </button>
                 )}
@@ -824,9 +834,9 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   <p className="csd-deliverable-meta">{t('consultantCloseout.confirmed')}</p>
                 )}
                 <div className="csd-deliverables-title">{t('consultantCloseout.feedbackTitle')}</div>
-                {closeout.checklist?.items?.find((item) => item.key === 'feedback_received')?.met ? (
+                {closeout.checklist?.find((item) => item.key === 'feedback_received')?.met ? (
                   <p className="csd-deliverable-meta">{t('consultantCloseout.feedbackReceived')}</p>
-                ) : closeout.feedbackRequest ? (
+                ) : closeout.feedbackRequests?.length ? (
                   <p className="csd-deliverable-meta">{t('consultantCloseout.feedbackPending')}</p>
                 ) : (
                   <p className="csd-deliverable-meta">{t('consultantCloseout.feedbackPending')}</p>
@@ -847,11 +857,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   </>
                 )}
                 {session.status === 'archived' ? (
-                  <button type="button" onClick={unarchiveEngagement} disabled={closeoutBusy === 'unarchive'} className="csd-changes-button">
+                  <button type="button" onClick={unarchiveEngagement} disabled={anyBusy||!allowed||!closeoutReady} className="csd-changes-button">
                     {t('consultantCloseout.unarchive')}
                   </button>
                 ) : (
-                  <button type="button" onClick={archiveEngagement} disabled={!closeout.checklist?.archiveEligible || closeoutBusy === 'archive'} className="csd-changes-button">
+                  <button type="button" onClick={archiveEngagement} disabled={anyBusy||!allowed||!closeoutReady||!closeout.archiveEligible} className="csd-changes-button">
                     {t('consultantCloseout.archive')}
                   </button>
                 )}
@@ -860,8 +870,8 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
             )}
           </div>
 
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Areas of Help</div>
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.areas')}</div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
               {session.areas_of_help && session.areas_of_help.length > 0 ? (
                 session.areas_of_help.map((area, idx) => (
@@ -870,20 +880,20 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   </span>
                 ))
               ) : (
-                <p style={{ color: 'var(--color-text-muted)' }}>No areas selected</p>
+                <p style={{ color: 'var(--color-text-muted)' }}>{t('consultingUx.detail.noAreas')}</p>
               )}
             </div>
           </div>
 
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Scheduling Preference</div>
-            <p><strong>Preferred Date:</strong> {session.preferred_date ? new Date(session.preferred_date).toLocaleDateString() : 'Not specified'}</p>
-            <p><strong>Preferred Time:</strong> {session.preferred_time_slot || 'Not specified'}</p>
-            <p><strong>Booking Confirmed:</strong> {session.booking_confirmed ? 'Yes' : 'No'}</p>
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.preference')}</div>
+            <p><strong>{t('consultingUx.detail.preferredDate')}</strong> {session.preferred_date?new Date(/^\d{4}-\d{2}-\d{2}$/.test(session.preferred_date)?session.preferred_date+'T12:00:00':session.preferred_date).toLocaleDateString(locale):'—'}</p>
+            <p><strong>{t('consultingUx.detail.preferredTime')}</strong> {session.preferred_time_slot||'—'}</p>
+            <p><strong>{t('consultingUx.detail.bookingConfirmed')}</strong> {session.booking_confirmed===true?t('common.yes'):session.booking_confirmed===false?t('common.no'):'—'}</p>
           </div>
 
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Update Status</div>
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.updateStatus')}</div>{readErrors.scheduled&&errorPanel('scheduled')}
             <select
               style={inputStyle}
               value={session.status}
@@ -905,7 +915,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 }
                 updateSessionStatus(session.id, e.target.value);
               }}
-              disabled={updateLoading}
+              disabled={anyBusy||!allowed}
             >
               {/* Only completable moves render: working states the
                   PATCH allowlist accepts from here, plus completed and
@@ -920,8 +930,8 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 // the two dedicated-dialog states. Terminal, paused,
                 // and archived sessions offer no move here.
                 const transitions = {
-                  pending: ['contacted', 'scheduled'],
-                  contacted: ['pending', 'scheduled', 'in_progress'],
+                  pending: ['contacted'],
+                  contacted: ['pending', 'in_progress'],
                   scheduled: ['contacted', 'in_progress'],
                   in_progress: ['scheduled'],
                 };
@@ -944,10 +954,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 ));
               })()}
             </select>
+            {allowed && ['pending','contacted'].includes(session.status) && <Link className="co-secondary" to="/admin/consulting/scheduler">{t('consultingUx.initialScheduleOnly')}</Link>}
           </div>
 
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Internal Notes</div>
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.notes')}</div>
             <textarea
               style={{
                 ...inputStyle,
@@ -958,7 +969,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
               value={notes}
               onChange={e => setNotes(e.target.value)}
               placeholder="Add internal notes about this consultation request..."
-              disabled={notesLoading}
+              disabled={anyBusy||!allowed}
             />
             <button
               style={{
@@ -967,25 +978,25 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 cursor: notesLoading ? 'not-allowed' : 'pointer',
               }}
               onClick={saveNotes}
-              disabled={notesLoading}
+              disabled={anyBusy||!allowed}
             >
-              {notesLoading ? 'Saving...' : 'Save Notes'}
+              {notesLoading?t('common.loading'):t('consultingUx.detail.saveNotes')}
             </button>
           </div>
 
-          <div style={sectionStyle}>
-            <div style={sectionTitleStyle}>Assign Consultant</div>
-            {consultantsLoading ? (
-              <p style={{ color: 'var(--color-text-muted)' }}>Loading consultants...</p>
+          <div className="co-card co-detail-section">
+            <div style={sectionTitleStyle}>{t('consultingUx.detail.assign')}</div>
+            {consultantsError?<AdminErrorState onRetry={reloadConsultants}/>:consultantsLoading ? (
+              <p style={{ color: 'var(--color-text-muted)' }}>{t('consultingUx.detail.loadingConsultants')}</p>
             ) : (
               <>
                 <select
                   style={inputStyle}
                   value={selectedConsultant}
                   onChange={e => setSelectedConsultant(e.target.value)}
-                  disabled={assigningConsultant}
+                  disabled={anyBusy||!allowed}
                 >
-                  <option value="">Select a consultant...</option>
+                  <option value="">{t('consultingUx.detail.chooseConsultant')}</option>
                   {/* F1b: consultant_assigned_id is a UUID user id. The
                       legacy BIGINT consultants.id used to be fed into
                       it and the assign 500d. The list itself is now
@@ -1005,13 +1016,13 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                     cursor: assigningConsultant || !selectedConsultant ? 'not-allowed' : 'pointer',
                   }}
                   onClick={assignConsultant}
-                  disabled={assigningConsultant || !selectedConsultant}
+                  disabled={anyBusy||!allowed||!selectedConsultant||!consultants.some(c=>String(c.user_id)===String(selectedConsultant))}
                 >
-                  {assigningConsultant ? 'Assigning...' : 'Assign Consultant'}
+                  {assigningConsultant?t('common.loading'):t('consultingUx.detail.assign')}
                 </button>
                 {session.consultant_assigned_id && consultants.length > 0 && (
                   <p style={{ color: 'var(--color-text-muted)', marginTop: '0.5rem', fontSize: '0.9rem' }}>
-                    Currently assigned to: {consultants.find(c => c.user_id === session.consultant_assigned_id)?.first_name || 'Unknown'}
+                    {t('consultingUx.detail.currentAssignee',{name:consultants.find(c=>String(c.user_id)===String(session.consultant_assigned_id))?.first_name||'—'})}
                   </p>
                 )}
               </>
@@ -1019,8 +1030,8 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           </div>
 
           {session.status === 'scheduled' && (
-            <div style={sectionStyle}>
-              <div style={sectionTitleStyle}>Session Actions</div>
+            <div className="co-card co-detail-section">
+              <div style={sectionTitleStyle}>{t('consultingUx.detail.actions')}</div>
               <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
                 <button
                   style={{
@@ -1032,9 +1043,9 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                     minWidth: '200px',
                   }}
                   onClick={requestComplete}
-                  disabled={updateLoading}
+                  disabled={anyBusy||!allowed}
                 >
-                  {updateLoading ? 'Processing...' : '✓ Mark Completed'}
+                  {updateLoading?t('common.loading'):t('adminConsultingSessions.actions.complete')}
                 </button>
                 <button
                   style={{
@@ -1046,9 +1057,9 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                     minWidth: '200px',
                   }}
                   onClick={requestNoShow}
-                  disabled={updateLoading}
+                  disabled={anyBusy||!allowed}
                 >
-                  {updateLoading ? 'Processing...' : '✗ Mark No-Show'}
+                  {updateLoading?t('common.loading'):t('consultingUx.detail.noShow')}
                 </button>
               </div>
               <p style={{ color: 'var(--color-text-muted)', marginTop: '0.5rem', fontSize: '0.9rem' }}>
@@ -1059,7 +1070,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   <button
                     className="csd-admin-cancel-btn"
                     onClick={requestCancel}
-                    disabled={updateLoading}
+                    disabled={anyBusy||!allowed||!scheduledReady}
                   >
                     {t('adminConsultingSessionDetail.cancelSession')}
                   </button>
@@ -1089,13 +1100,13 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
 
       {/* Action Items Tab */}
       {activeTab === 'action-items' && (
-        <div id="action-items-panel">
-          {session?.id && <ActionItemsPanel sessionId={session.id} isEditable={true} />}
+        <div id="action-items-panel" role="tabpanel" aria-labelledby="co-detail-action-items">
+          {session?.id && <ActionItemsPanel sessionId={session.id} isEditable={allowed}/>}
         </div>
       )}
 
       {/* Close Button */}
-      <button
+      <button disabled={anyBusy}
         style={{
           ...buttonStyle,
           width: '100%',
@@ -1106,21 +1117,21 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       </button>
 
       <ConfirmDialog
-        open={confirmCompleteOpen}
+        open={confirmCompleteOpen} confirmDisabled={!allowed}
         title={t('adminConsultingSessionDetail.confirm.complete')}
         onConfirm={confirmMarkSessionComplete}
         onClose={() => setConfirmCompleteOpen(false)}
       />
 
       <ConfirmDialog
-        open={confirmNoShowOpen}
+        open={confirmNoShowOpen} confirmDisabled={!allowed}
         title={t('adminConsultingSessionDetail.confirm.noShow')}
         onConfirm={confirmMarkSessionNoShow}
         onClose={() => setConfirmNoShowOpen(false)}
       />
 
       <ConfirmDialog
-        open={confirmCancelOpen}
+        open={confirmCancelOpen} confirmDisabled={!allowed||!scheduledReady}
         title={t('adminConsultingSessionDetail.confirm.cancel')}
         danger
         requireReason

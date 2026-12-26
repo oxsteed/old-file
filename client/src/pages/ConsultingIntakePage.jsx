@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,9 @@ import {
   COUNTRIES_WITH_REGIONS,
   COUNTRY_CODES_SORTED,
 } from '../lib/countries';
+import '../styles/ConsultingExperience.css';
 import './ConsultingIntakePage.css';
+import SectionLoadError from '../components/SectionLoadError';
 import { QuickTextBox } from '../components/quick/QuickCompose';
 import { deriveQuickFields } from '../shared/quickFields';
 
@@ -184,12 +186,23 @@ const SKILL_OPTIONS = [
 // stable so that the rest of this file does not need to be touched.
 
 export default function ConsultingIntakePage() {
+  const { user } = useAuth();
+  const { state } = useLocation();
+  return <ConsultingIntakeForm key={JSON.stringify([user?.id ?? 'guest', currentAuthEpoch(), state?.accessRequestId ?? null])} />;
+}
+
+function ConsultingIntakeForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const { state } = location;
   const { user } = useAuth();
   const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(false);
+  const submitLock = useRef(false);
+  const mounted = useRef(true);
+  const titleRef = useRef(null);
+  const fieldsRef = useRef(null);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [step, setStep] = useState(1);
   // Group 10 audit cycle, slice D (G10-40, item 22): the intake page is
   // the consulting discovery surface. Approved consultants are listed
@@ -197,41 +210,54 @@ export default function ConsultingIntakePage() {
   // intake to them through the existing ?consultant= flow.
   const [directory, setDirectory] = useState([]);
   const [directoryLoaded, setDirectoryLoaded] = useState(false);
+  const [directoryError, setDirectoryError] = useState(false);
+  const [directoryRetry, setDirectoryRetry] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setDirectoryLoaded(false);
+    setDirectoryError(false);
     api.get('/consulting/contractor/public')
       .then(({ data }) => {
         if (!cancelled) {
-          setDirectory(Array.isArray(data?.consultants) ? data.consultants : []);
+          if (!Array.isArray(data?.consultants)) throw new Error('Malformed consultant list');
+          setDirectory(data.consultants);
           setDirectoryLoaded(true);
         }
       })
       .catch(() => {
-        if (!cancelled) setDirectoryLoaded(true);
+        if (!cancelled) { setDirectoryLoaded(true); setDirectoryError(true); }
       });
     return () => { cancelled = true; };
-  }, []);
+  }, [directoryRetry]);
   // Group 10 Slice B (511): an intake addressed to a consultant from their
   // public profile (?consultant=<userId>). The profile must be approved and
   // active; anything else leaves the intake unaddressed rather than
   // mis-addressing it.
-  const [addressedConsultant, setAddressedConsultant] = useState(null);
-  const [addressedConsultantUnavailable, setAddressedConsultantUnavailable] = useState(false);
+  const consultantId = new URLSearchParams(location.search).get('consultant');
+  const [addressed, setAddressed] = useState(null);
+  const [consultantRetry, setConsultantRetry] = useState(0);
+  const resolvedConsultant = addressed?.id === consultantId ? addressed : null;
+  const addressedConsultant = resolvedConsultant?.profile || null;
+  const addressedConsultantUnavailable = resolvedConsultant?.unavailable === true;
+  const addressedLoading = Boolean(consultantId && !resolvedConsultant);
 
   useEffect(() => {
-    const consultantId = new URLSearchParams(location.search).get('consultant');
+    setAddressed(null);
     if (!consultantId) return;
     let cancelled = false;
+    const epoch = currentAuthEpoch();
     api.get(`/consulting/contractor/public/${encodeURIComponent(consultantId)}`)
       .then(({ data }) => {
-        if (!cancelled && data?.profile) setAddressedConsultant(data.profile);
+        if (cancelled || !isCurrentAuthEpoch(epoch)) return;
+        if (!data?.profile || String(data.profile.user_id) !== consultantId) throw new Error('Unverified consultant');
+        setAddressed({ id: consultantId, profile: data.profile });
       })
       .catch(() => {
-        if (!cancelled) setAddressedConsultantUnavailable(true);
+        if (!cancelled && isCurrentAuthEpoch(epoch)) setAddressed({ id: consultantId, unavailable: true });
       });
     return () => { cancelled = true; };
-  }, [location.search]);
+  }, [consultantId, consultantRetry]);
 
   // Build localized business phases
   const businessPhases = BUSINESS_PHASES.map(phase => ({
@@ -364,16 +390,17 @@ export default function ConsultingIntakePage() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
+    setForm(prev => ({ ...prev, [name]: value, ...(name === 'operating_country' && value !== prev.operating_country ? { operating_state: '' } : {}) }));
   };
 
   const handleCheckbox = (itemId) => {
-    setForm(prev => ({
-      ...prev,
-      setup_items_selected: prev.setup_items_selected.includes(itemId)
+    setForm(prev => {
+      const items = prev.setup_items_selected.includes(itemId)
         ? prev.setup_items_selected.filter(id => id !== itemId)
-        : [...prev.setup_items_selected, itemId],
-    }));
+        : [...prev.setup_items_selected, itemId];
+      return { ...prev, setup_items_selected: items,
+        select_all_chosen: items.length === Object.values(SETUP_ITEMS_GROUPED_KEYS).flat().length };
+    });
   };
 
   const handleSelectAll = () => {
@@ -395,6 +422,8 @@ export default function ConsultingIntakePage() {
   };
 
   const validateStep = () => {
+    const invalid = [...(fieldsRef.current?.querySelectorAll('input,select,textarea') || [])].find(field => !field.checkValidity());
+    if (invalid) { invalid.reportValidity(); return false; }
     if (step === 1) {
       if (!form.email || !form.first_name || !form.last_name || !form.phone) {
         toast.error(t('consulting.intake.formErrors.fillContactInfo'));
@@ -430,11 +459,12 @@ export default function ConsultingIntakePage() {
   const handleNext = () => {
     if (validateStep()) {
       setStep(step + 1);
+      requestAnimationFrame(() => { titleRef.current?.focus(); titleRef.current?.scrollIntoView({ block: 'start' }); });
     }
   };
 
   const handleSubmit = async () => {
-    if (!validateStep()) return;
+    if (!validateStep() || submitLock.current || addressedLoading || !packages[form.package_selected]) return;
     const accessRequestId = state?.accessRequestId;
     if (accessRequestId && String(user?.id) !== state.accessAccountId) {
       toast.error(t('consulting.intake.formErrors.failedSubmit'));
@@ -442,6 +472,7 @@ export default function ConsultingIntakePage() {
     }
 
     const epoch = currentAuthEpoch();
+    submitLock.current = true;
     setLoading(true);
     try {
       const packagePrice = packages[form.package_selected].price;
@@ -470,14 +501,15 @@ export default function ConsultingIntakePage() {
         ...(addressedConsultant?.user_id && { consultant_id: addressedConsultant.user_id }),
       });
 
-      if (!isCurrentAuthEpoch(epoch)) return;
+      if (!mounted.current || !isCurrentAuthEpoch(epoch)) return;
       toast.success(t('consulting.intake.formSuccess'));
       if (accessRequestId) navigate('/settings/applications', { replace: true });
-      else setTimeout(() => { if (isCurrentAuthEpoch(epoch)) navigate('/'); }, 2000);
+      else navigate('/');
     } catch (err) {
-      if (isCurrentAuthEpoch(epoch)) toast.error(t('consulting.intake.formErrors.failedSubmit'));
+      if (mounted.current && isCurrentAuthEpoch(epoch)) toast.error(t('consulting.intake.formErrors.failedSubmit'));
     } finally {
-      setLoading(false);
+      submitLock.current = false;
+      if (mounted.current && isCurrentAuthEpoch(epoch)) setLoading(false);
     }
   };
 
@@ -493,9 +525,9 @@ export default function ConsultingIntakePage() {
       />
 
 
-      <div style={{ minHeight: '100vh', background: 'var(--color-bg)' }}>
+      <div className="consulting-experience co-intake" style={{ minHeight: '100vh', background: 'var(--color-bg)' }}>
         {/* ── Split-screen wrapper ────────────────────────────────────────── */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', minHeight: '100vh' }}>
+        <div className="co-intake-layout">
 
           {/* ── Left panel: services list (sticky) ─────────────────────── */}
           <ServicesPanel setupItemsGrouped={setupItemsGrouped} t={t} />
@@ -504,15 +536,20 @@ export default function ConsultingIntakePage() {
           <div className="consulting-form-panel" style={{ flex: 1, minWidth: 0, padding: '2rem 2rem 2rem 1.5rem' }}>
             <div style={{ maxWidth: '800px', margin: '0 auto' }}>
           {/* Progress Bar */}
-          <div style={{ marginBottom: '3rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1rem', fontSize: '0.85rem', fontWeight: 500 }}>
-              <span style={{ opacity: step >= 1 ? 1 : 0.5 }}>{t('consulting.intake.progressContact')}</span>
-              <span style={{ opacity: step >= 2 ? 1 : 0.5 }}>{t('consulting.intake.progressSkillOffer')}</span>
-              <span style={{ opacity: step >= 3 ? 1 : 0.5 }}>{t('consulting.intake.progressSetupNeeds')}</span>
-              <span style={{ opacity: step >= 4 ? 1 : 0.5 }}>{t('consulting.intake.progressPackage')}</span>
-              <span style={{ opacity: step >= 5 ? 1 : 0.5 }}>{t('consulting.intake.progressConfirm')}</span>
-            </div>
-            <div style={{ width: '100%', height: '4px', background: 'var(--color-border)', borderRadius: '2px', overflow: 'hidden' }}>
+          <div className="co-intake-progress co-card">
+            <p className="co-intake-step" role="status">{t('consulting.intake.redesign.stepOf', { step, total: 5 })}<span className="co-intake-mobile-stage"> · {[
+              t('consulting.intake.progressContact'), t('consulting.intake.progressSkillOffer'),
+              t('consulting.intake.progressSetupNeeds'), t('consulting.intake.progressPackage'),
+              t('consulting.intake.progressConfirm'),
+            ][step - 1]}</span></p>
+            <ol className="co-intake-steps">
+              <li aria-current={step === 1 ? 'step' : undefined} data-complete={step > 1}><span className="co-intake-step-number">1</span><span className="co-intake-step-label">{t('consulting.intake.progressContact')}</span></li>
+              <li aria-current={step === 2 ? 'step' : undefined} data-complete={step > 2}><span className="co-intake-step-number">2</span><span className="co-intake-step-label">{t('consulting.intake.progressSkillOffer')}</span></li>
+              <li aria-current={step === 3 ? 'step' : undefined} data-complete={step > 3}><span className="co-intake-step-number">3</span><span className="co-intake-step-label">{t('consulting.intake.progressSetupNeeds')}</span></li>
+              <li aria-current={step === 4 ? 'step' : undefined} data-complete={step > 4}><span className="co-intake-step-number">4</span><span className="co-intake-step-label">{t('consulting.intake.progressPackage')}</span></li>
+              <li aria-current={step === 5 ? 'step' : undefined} data-complete={step > 5}><span className="co-intake-step-number">5</span><span className="co-intake-step-label">{t('consulting.intake.progressConfirm')}</span></li>
+            </ol>
+            <div role="progressbar" aria-label={t('consulting.intake.redesign.stepOf', { step, total: 5 })} aria-valuemin={0} aria-valuemax={5} aria-valuenow={step} style={{ width: '100%', height: '4px', background: 'var(--color-border)', borderRadius: '2px', overflow: 'hidden' }}>
               <div style={{
                 height: '100%',
                 background: 'var(--color-primary)',
@@ -523,7 +560,7 @@ export default function ConsultingIntakePage() {
           </div>
 
           {/* Card */}
-          <div style={{
+          <div className="co-card co-intake-form" style={{
             background: 'var(--color-surface)',
             border: '1px solid var(--color-border)',
             borderRadius: '16px',
@@ -531,7 +568,7 @@ export default function ConsultingIntakePage() {
             boxShadow: 'var(--shadow-md)',
           }}>
             {/* Title & Subtitle */}
-            <h1 style={{ margin: '0 0 1rem', fontSize: '1.75rem', fontWeight: 700 }}>
+            <h1 ref={titleRef} tabIndex={-1} style={{ margin: '0 0 1rem', fontSize: '1.75rem', fontWeight: 700 }}>
               {step === 1 && t('consulting.intake.step1Title')}
               {step === 2 && t('consulting.intake.step2Title')}
               {step === 3 && t('consulting.intake.step3Title')}
@@ -559,28 +596,43 @@ export default function ConsultingIntakePage() {
                 })}
               </div>
             )}
+            {addressedLoading && <p role="status" className="co-intake-note">{t('consulting.intake.redesign.loadingConsultant')}</p>}
             {addressedConsultantUnavailable && (
               <div role="status" style={{
                 margin: '0 0 2rem', padding: '0.9rem 1.1rem', borderRadius: '12px',
                 background: 'var(--color-warning-bg, #fffbeb)', border: '1px solid var(--color-warning-border, #fde68a)',
                 color: 'var(--color-text)', fontSize: '0.95rem', lineHeight: 1.5,
               }}>
-                {t('consulting.intake.addressedUnavailable')}
+                {t('consulting.intake.addressedUnavailable')} <button className="co-secondary" type="button" onClick={() => { setAddressed(null); setConsultantRetry(n => n + 1); }} data-track="ui.b0ba1057d1.13">{t('consulting.intake.redesign.retry')}</button>
               </div>
             )}
+
+            <fieldset ref={fieldsRef} disabled={loading} className="co-intake-fields">
+            {/* STEP 1: CONTACT */}
+            {step === 1 && (
+              <div className="qc-composer qc-consulting-quick">
+                <QuickTextBox id="consulting-quick-describe" label={t('quickConsulting.label')} value={quickDescribe} onChange={setQuickDescribe} placeholder={t('quickConsulting.placeholder')} maxLength={2000} />
+                <div className="qc-compose-actions">
+                  <span className="qc-hint-line">{quickApplied ? t('quickConsulting.applied') : t('quickConsulting.hint')}</span>
+                  <button type="button" className="qc-btn qc-btn-ghost" disabled={quickDescribe.trim().length < 10} onClick={applyQuickDescribe} data-track="ui.b0ba1057d1.12">{t('quickConsulting.apply')}</button>
+                </div>
+              </div>
+            )}
+            {step === 1 && <Step1Contact form={form} handleInputChange={handleInputChange} t={t} />}
 
             {/* Group 10 audit cycle, slice D (G10-40, item 22): approved
                 consultants, linked to their public profiles. Shown on the
                 first step only, and hidden once the intake is addressed to
                 one consultant. */}
-            {step === 1 && !addressedConsultant && directoryLoaded && directory.length > 0 && (
+            {step === 1 && !addressedConsultant && !addressedLoading && (
               <section aria-label={t('consulting.intake.browseConsultants.title')} className="g10d-dir">
                 <h2 className="g10d-dir-title">{t('consulting.intake.browseConsultants.title')}</h2>
                 <p className="g10d-dir-sub">
                   {t('consulting.intake.browseConsultants.subtitle')}
                 </p>
+                {!directoryLoaded ? <p role="status" className="co-muted">{t('consulting.intake.redesign.loadingConsultants')}</p> : directoryError ? <SectionLoadError compact onRetry={() => setDirectoryRetry(n => n + 1)} /> : directory.length === 0 ? <p className="co-muted">{t('consulting.intake.redesign.noConsultants')}</p> : null}
                 <ul className="g10d-dir-list">
-                  {directory.map((consultant) => {
+                  {(directoryLoaded && !directoryError ? directory : []).map((consultant) => {
                     const name = `${consultant.first_name || ''} ${consultant.last_name || ''}`.trim();
                     const pricing = consultant.pricingSummary || {};
                     return (
@@ -593,11 +645,11 @@ export default function ConsultingIntakePage() {
                           >
                             {name}
                           </Link>
-                          <span className="g10d-dir-price">
+                          {pricing.minimum_package_price_cents != null && pricing.currency && <span className="g10d-dir-price">
                             {t('consulting.intake.browseConsultants.minimumPrice', {
-                              amount: moneyMinor(pricing.minimum_package_price_cents || 0, pricing.currency || 'USD', i18n.language || 'en'),
+                              amount: moneyMinor(pricing.minimum_package_price_cents, pricing.currency, i18n.language || 'en'),
                             })}
-                          </span>
+                          </span>}
                         </div>
                         {consultant.headline && (
                           <p className="g10d-dir-headline">{consultant.headline}</p>
@@ -633,17 +685,7 @@ export default function ConsultingIntakePage() {
               </section>
             )}
 
-            {/* STEP 1: CONTACT */}
-            {step === 1 && (
-              <div className="qc-composer qc-consulting-quick">
-                <QuickTextBox id="consulting-quick-describe" label={t('quickConsulting.label')} value={quickDescribe} onChange={setQuickDescribe} placeholder={t('quickConsulting.placeholder')} maxLength={2000} />
-                <div className="qc-compose-actions">
-                  <span className="qc-hint-line">{quickApplied ? t('quickConsulting.applied') : t('quickConsulting.hint')}</span>
-                  <button type="button" className="qc-btn qc-btn-ghost" disabled={quickDescribe.trim().length < 10} onClick={applyQuickDescribe} data-track="ui.b0ba1057d1.12">{t('quickConsulting.apply')}</button>
-                </div>
-              </div>
-            )}
-            {step === 1 && <Step1Contact form={form} handleInputChange={handleInputChange} t={t} />}
+
 
             {/* STEP 2: SKILL & OFFER */}
             {step === 2 && <Step2SkillOffer form={form} handleInputChange={handleInputChange} t={t} />}
@@ -664,16 +706,18 @@ export default function ConsultingIntakePage() {
 
             {/* STEP 4: PACKAGE SELECTION */}
             {step === 4 && suggestedPackage && <p className="qc-hint-line ok" role="status">{t('quickConsulting.suggestedPackage', { name: packages[suggestedPackage]?.name || suggestedPackage })}</p>}
-            {step === 4 && <Step4PackageSelection form={form} setForm={setForm} packages={packages} t={t} />}
+            {step === 4 && <Step4PackageSelection form={form} setForm={setForm} packages={packages} locale={i18n.language} t={t} />}
 
             {/* STEP 5: CONFIRMATION */}
-            {step === 5 && <Step5Confirmation form={form} packages={packages} businessPhases={businessPhases} setupItemsGrouped={setupItemsGrouped} t={t} />}
+            {step === 5 && <Step5Confirmation form={form} packages={packages} businessPhases={businessPhases} setupItemsGrouped={setupItemsGrouped} locale={i18n.language} t={t} />}
 
+            </fieldset>
             {/* Buttons */}
-            <div style={{ display: 'flex', gap: '0.75rem', justifyContent: 'flex-end', marginTop: '2rem' }}>
+            <div className="co-intake-actions">
               {step > 1 && (
                 <button
-                  onClick={() => setStep(step - 1)}
+                  className="co-secondary"
+                  onClick={() => { setStep(step - 1); requestAnimationFrame(() => { titleRef.current?.focus(); titleRef.current?.scrollIntoView({ block: 'start' }); }); }}
                   style={{
                     padding: '0.75rem 1.5rem',
                     borderRadius: '8px',
@@ -690,6 +734,7 @@ export default function ConsultingIntakePage() {
                 </button>
               )}
               <button
+                className="co-secondary"
                 onClick={() => navigate('/')}
                 style={{
                   padding: '0.75rem 1.5rem',
@@ -706,6 +751,7 @@ export default function ConsultingIntakePage() {
                 {t('consulting.intake.buttons.cancel')}
               </button>
               <button
+                className="co-primary"
                 onClick={step === 5 ? handleSubmit : handleNext}
                 style={{
                   padding: '0.75rem 1.5rem',
@@ -719,7 +765,7 @@ export default function ConsultingIntakePage() {
                   opacity: loading ? 0.7 : 1,
                   transition: 'all 0.2s',
                 }}
-                disabled={loading} data-track="ui.b0ba1057d1.3"
+                disabled={loading || addressedLoading} data-track="ui.b0ba1057d1.3"
               >
                 {loading ? t('consulting.intake.buttons.submitting') : step === 5 ? t('consulting.intake.buttons.submit') : t('consulting.intake.buttons.next')}
               </button>
@@ -831,9 +877,9 @@ function Step1Contact({ form, handleInputChange, t }) {
   return (
     <>
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.emailLabel')} *</label>
+        <label htmlFor="co-intake-email" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.emailLabel')}</label>
         <input
-          type="email"
+          id="co-intake-email" type="email"
           name="email"
           value={form.email}
           onChange={handleInputChange}
@@ -844,9 +890,9 @@ function Step1Contact({ form, handleInputChange, t }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1.5rem' }}>
         <div>
-          <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.firstNameLabel')} *</label>
+          <label htmlFor="co-intake-first_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.firstNameLabel')}</label>
           <input
-            type="text"
+            id="co-intake-first_name" type="text"
             name="first_name"
             value={form.first_name}
             onChange={handleInputChange}
@@ -855,9 +901,9 @@ function Step1Contact({ form, handleInputChange, t }) {
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.lastNameLabel')} *</label>
+          <label htmlFor="co-intake-last_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.lastNameLabel')}</label>
           <input
-            type="text"
+            id="co-intake-last_name" type="text"
             name="last_name"
             value={form.last_name}
             onChange={handleInputChange}
@@ -868,9 +914,9 @@ function Step1Contact({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.phoneLabel')} *</label>
+        <label htmlFor="co-intake-phone" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.phoneLabel')}</label>
         <input
-          type="tel"
+          id="co-intake-phone" type="tel"
           name="phone"
           value={form.phone}
           onChange={handleInputChange}
@@ -881,9 +927,9 @@ function Step1Contact({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.howDidYouHear')}</label>
+        <label htmlFor="co-intake-referral_source" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.howDidYouHear')}</label>
         <select
-          name="referral_source"
+          id="co-intake-referral_source" name="referral_source"
           value={form.referral_source}
           onChange={handleInputChange}
           style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem' }}
@@ -931,8 +977,8 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
   return (
     <>
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.skillQuestion')} *</label>
-        <select
+        <label htmlFor="co-intake-skill" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.skillQuestion')}</label>
+        <select id="co-intake-skill"
           value={dropdownValue}
           onChange={handleSkillSelect}
           style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem' }}
@@ -947,7 +993,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
         {showCustom && (
           <input
             type="text"
-            name="skill_description"
+            aria-label={t('consulting.intake.formFields.skillCustomPlaceholder')} name="skill_description"
             value={form.skill_description}
             onChange={handleInputChange}
             style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem', marginTop: '0.75rem' }}
@@ -959,9 +1005,9 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.targetMarketQuestion')} *</label>
+        <label htmlFor="co-intake-target_market" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.targetMarketQuestion')}</label>
         <input
-          type="text"
+          id="co-intake-target_market" type="text"
           name="target_market"
           value={form.target_market}
           onChange={handleInputChange}
@@ -972,7 +1018,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.revenueQuestion')} *</label>
+        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.revenueQuestion')}</label>
         <div style={{ display: 'flex', gap: '1rem' }}>
           {revenueOptions.map(opt => (
             <label key={opt.value} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
@@ -990,7 +1036,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.businessNameQuestion')} *</label>
+        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.75rem' }}>{t('consulting.intake.formFields.businessNameQuestion')}</label>
         <div style={{ display: 'flex', gap: '1rem' }}>
           {businessNameOptions.map(opt => (
             <label key={opt.value} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
@@ -1009,9 +1055,9 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
 
       {form.business_name_decided === 'yes' && (
         <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.businessNameInputLabel')} *</label>
+          <label htmlFor="co-intake-business_name" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.businessNameInputLabel')}</label>
           <input
-            type="text"
+            id="co-intake-business_name" type="text"
             name="business_name"
             value={form.business_name}
             onChange={handleInputChange}
@@ -1023,9 +1069,9 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
       )}
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.countryQuestion')} *</label>
+        <label htmlFor="co-intake-operating_country" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.countryQuestion')}</label>
         <select
-          name="operating_country"
+          id="co-intake-operating_country" name="operating_country"
           value={form.operating_country}
           onChange={handleInputChange}
           style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem' }}
@@ -1040,14 +1086,14 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
 
       {form.operating_country && (
         <div style={{ marginBottom: '1.5rem' }}>
-          <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>
+          <label htmlFor="co-intake-operating_state" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>
             {COUNTRIES_WITH_REGIONS[form.operating_country]?.regionLabel || 'City'} *
           </label>
 
           {COUNTRIES_WITH_REGIONS[form.operating_country] ? (
             // Countries WITH predefined regions/states
             <select
-              name="operating_state"
+              id="co-intake-operating_state" name="operating_state"
               value={form.operating_state}
               onChange={handleInputChange}
               style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem' }}
@@ -1062,7 +1108,7 @@ function Step2SkillOffer({ form, handleInputChange, t }) {
             // Countries WITHOUT predefined regions (show text input for city)
             <input
               type="text"
-              name="operating_state"
+              id="co-intake-operating_state" name="operating_state"
               value={form.operating_state}
               onChange={handleInputChange}
               placeholder={t('consulting.intake.formFields.cityPlaceholder')}
@@ -1090,11 +1136,11 @@ function Step3SetupNeeds({ form, handleInputChange, handleCheckbox, handleSelect
       <div style={{ marginBottom: '2rem', padding: '1rem', background: 'var(--color-bg)', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
         <input
           type="checkbox"
-          checked={form.select_all_chosen}
+          id="co-intake-select-all" checked={form.select_all_chosen}
           onChange={handleSelectAll}
           style={{ cursor: 'pointer', width: '18px', height: '18px' }} data-track="ui.b0ba1057d1.6"
         />
-        <label style={{ cursor: 'pointer', fontWeight: 600, fontSize: '0.95rem' }}>
+        <label htmlFor="co-intake-select-all" style={{ cursor: 'pointer', fontWeight: 600, fontSize: '0.95rem' }}>
           {t('consulting.intake.selectAll')} ({form.setup_items_selected.length} / {allSetupItems.length} items)
         </label>
       </div>
@@ -1120,9 +1166,9 @@ function Step3SetupNeeds({ form, handleInputChange, handleCheckbox, handleSelect
       ))}
 
       <div style={{ marginBottom: '1.5rem', marginTop: '2rem', borderTop: '1px solid var(--color-border)', paddingTop: '2rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.businessPhaseQuestion')}</label>
+        <label htmlFor="co-intake-current_phase" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.businessPhaseQuestion')}</label>
         <select
-          name="current_phase"
+          id="co-intake-current_phase" name="current_phase"
           value={form.current_phase}
           onChange={handleInputChange}
           style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem' }}
@@ -1137,9 +1183,9 @@ function Step3SetupNeeds({ form, handleInputChange, handleCheckbox, handleSelect
       </div>
 
       <div style={{ marginBottom: '1.5rem' }}>
-        <label style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.additionalNotes')}</label>
+        <label htmlFor="co-intake-additional_notes" style={{ display: 'block', fontSize: '0.95rem', fontWeight: 600, marginBottom: '0.5rem' }}>{t('consulting.intake.formFields.additionalNotes')}</label>
         <textarea
-          name="additional_notes"
+          id="co-intake-additional_notes" name="additional_notes"
           value={form.additional_notes}
           onChange={handleInputChange}
           style={{ width: '100%', padding: '0.75rem', border: '1px solid var(--color-border)', borderRadius: '8px', background: 'var(--color-bg)', color: 'var(--color-text)', fontSize: '0.95rem', resize: 'vertical', minHeight: '100px' }}
@@ -1169,19 +1215,19 @@ function Step3SetupNeeds({ form, handleInputChange, handleCheckbox, handleSelect
 }
 
 // STEP 4: PACKAGE SELECTION
-function Step4PackageSelection({ form, setForm, packages, t }) {
+function Step4PackageSelection({ form, setForm, packages, locale, t }) {
   return (
     <>
       <div style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 250px), 1fr))',
         gap: '1.5rem',
         marginBottom: '2rem',
       }}>
         {Object.entries(packages).map(([key, pkg]) => (
-          <div
+          <label
+            className="co-intake-package"
             key={key}
-            onClick={() => setForm(prev => ({ ...prev, package_selected: key }))}
             style={{
               padding: '1.5rem',
               border: form.package_selected === key ? '2px solid var(--color-primary)' : '1px solid var(--color-border)',
@@ -1193,6 +1239,7 @@ function Step4PackageSelection({ form, setForm, packages, t }) {
               backgroundColor: form.package_selected === key ? 'rgba(249, 115, 22, 0.05)' : 'var(--color-bg)',
             }}
           >
+            <input type="radio" name="package_selected" checked={form.package_selected === key} onChange={() => setForm(prev => ({ ...prev, package_selected: key }))} value={key} data-track="ui.b0ba1057d1.14" />
             {pkg.popular && (
               <div style={{ position: 'absolute', top: '-12px', left: '50%', transform: 'translateX(-50%)', background: 'var(--color-primary)', color: 'white', padding: '0.25rem 0.75rem', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 600 }}>
                 {t('consulting.intake.packageDetails.mostPopular')}
@@ -1200,7 +1247,7 @@ function Step4PackageSelection({ form, setForm, packages, t }) {
             )}
 
             <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.25rem', fontWeight: 700 }}>{pkg.name}</h3>
-            <p style={{ margin: '0 0 1.5rem', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-primary)' }}>${pkg.price}</p>
+            <p style={{ margin: '0 0 1.5rem', fontSize: '1.5rem', fontWeight: 700, color: 'var(--color-primary)' }}>{moneyMinor(pkg.price * 100, 'USD', locale)}</p>
             <p style={{ margin: '0 0 1rem', fontSize: '0.85rem', color: 'var(--color-text-muted)' }}>{t('consulting.intake.packageDetails.timeline')}: {pkg.timeline}</p>
             <p style={{ margin: '0 0 1rem', fontSize: '0.9rem', fontWeight: 500 }}>{t('consulting.intake.packageDetails.bestFor')}: {pkg.forWho}</p>
 
@@ -1215,7 +1262,7 @@ function Step4PackageSelection({ form, setForm, packages, t }) {
                 </div>
               ))}
             </div>
-          </div>
+          </label>
         ))}
       </div>
 
@@ -1227,7 +1274,7 @@ function Step4PackageSelection({ form, setForm, packages, t }) {
 }
 
 // STEP 5: CONFIRMATION
-function Step5Confirmation({ form, packages, businessPhases, setupItemsGrouped, t }) {
+function Step5Confirmation({ form, packages, businessPhases, setupItemsGrouped, locale, t }) {
   const pkgName = form.package_selected && packages[form.package_selected]?.name;
   const pkgPrice = form.package_selected && packages[form.package_selected]?.price;
   const selectedCount = form.setup_items_selected.length;
@@ -1259,7 +1306,7 @@ function Step5Confirmation({ form, packages, businessPhases, setupItemsGrouped, 
           <p><strong>{t('consulting.intake.confirmation.country')}:</strong> {ALL_COUNTRIES[form.operating_country] || form.operating_country}</p>
           <p><strong>{COUNTRIES_WITH_REGIONS[form.operating_country]?.regionLabel || 'City'}:</strong> {form.operating_state}</p>
 
-          <p style={{ marginTop: '1rem' }}><strong>{t('consulting.intake.confirmation.selectedPackage')}:</strong> {pkgName} (${pkgPrice})</p>
+          <p style={{ marginTop: '1rem' }}><strong>{t('consulting.intake.confirmation.selectedPackage')}:</strong> {pkgName} ({moneyMinor(pkgPrice * 100, 'USD', locale)})</p>
           <p><strong>{t('consulting.intake.confirmation.urgency')}:</strong> {urgencyLabel}</p>
           <p><strong>{t('consulting.intake.confirmation.setupItems')}:</strong> {form.select_all_chosen ? t('consulting.intake.confirmation.allItems') : `${selectedCount > 5 ? `${selectedCount} ${t('consulting.intake.confirmation.items')} (${t('consulting.intake.confirmation.showingFirstFive')}):` : selectedCount + ' ' + t('consulting.intake.confirmation.items') + ':'}`}</p>
           {!form.select_all_chosen && selectedLabels.map((item, idx) => (

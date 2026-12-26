@@ -138,20 +138,35 @@ exports.getPlatformStats = async (req, res) => {
   }
 };
 
-// Get revenue and stats for a consultant
-// G10-14 residual (item 16, D-1418): this used to COUNT(*) sessions
-// only and call the counts "revenue". It now SUMs consulting_payments
-// joined through the scheduled session the consultant owns, with the
-// same completed/pending/refunded split the consultant's own earnings
-// report uses. Currency comes from the payment rows themselves: a
-// single distinct currency is reported as `currency`, mixed currencies
-// report `currency: null` plus the `currencies` list, never a silently
-// assumed USD.
+// Gross client payments are minor units in their stored denomination, not
+// a platform-wide USD amount. Keep safe numeric JSON values for existing
+// clients and return larger exact integer strings rather than rounding.
+function exactMinor(value) {
+  if (typeof value === 'number') return Number.isSafeInteger(value) ? value : null;
+  if (typeof value !== 'string' || !/^-?\d+$/.test(value)) return null;
+  const integer = BigInt(value);
+  const limit = BigInt(Number.MAX_SAFE_INTEGER);
+  return integer >= -limit && integer <= limit ? Number(integer) : integer.toString();
+}
+
+function countsOf(row) {
+  return {
+    completed_payments: row.completed_payments || 0,
+    pending_payments: row.pending_payments || 0,
+    refunded_payments: row.refunded_payments || 0,
+  };
+}
+
+function addCounts(total, row) {
+  const counts = countsOf(row);
+  for (const key of Object.keys(counts)) total[key] += counts[key];
+  return total;
+}
+
 exports.getConsultantRevenue = async (req, res) => {
   try {
     const { consultantId } = req.params;
 
-    // Count sessions by tier
     const { rows: tierBreakdown } = await db.query(
       `SELECT
         cs.service_tier,
@@ -163,69 +178,134 @@ exports.getConsultantRevenue = async (req, res) => {
       [consultantId]
     );
 
-    // Get historical revenue (if payments table exists)
-    // G10-1 (D-1449): the scheduled row has no completed_at column; the
-    // month groups on updated_at, which completeSession sets when it marks
-    // the session completed.
+    // Group completed sessions independently of the one-to-many payment
+    // rows. A session with supplemental payments still counts only once.
+    // A completed session without a completed payment has no reported
+    // gross denomination. Preserve monthly/tier counts and separate money.
     const { rows: monthlyRevenue } = await db.query(
-      `SELECT
-        DATE_TRUNC('month', css.updated_at)::DATE as month,
-        COUNT(*) as sessions_count,
-        cs.service_tier,
-        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS gross_cents
-       FROM consulting_sessions_scheduled css
-       JOIN consulting_sessions cs ON css.session_id = cs.id
-       LEFT JOIN consulting_payments cp ON cp.session_scheduled_id = css.id
-       WHERE css.consultant_assigned_id = $1 AND css.status = 'completed'
-       GROUP BY DATE_TRUNC('month', css.updated_at)::DATE, cs.service_tier
-       ORDER BY month DESC`,
+      `WITH completed_sessions AS (
+          SELECT css.id, DATE_TRUNC('month', css.updated_at)::DATE AS month,
+                 cs.service_tier
+          FROM consulting_sessions_scheduled css
+          JOIN consulting_sessions cs ON css.session_id = cs.id
+          WHERE css.consultant_assigned_id = $1 AND css.status = 'completed'
+        ), month_counts AS (
+          SELECT month, service_tier, COUNT(*)::int AS sessions_count
+          FROM completed_sessions
+          GROUP BY month, service_tier
+        ), payments_by_currency AS (
+          SELECT s.month, s.service_tier,
+            CASE WHEN UPPER(BTRIM(cp.currency)) ~ '^[A-Z]{3}$'
+                 THEN UPPER(BTRIM(cp.currency)) ELSE NULL END AS currency,
+            COUNT(*)::int AS completed_payments,
+            SUM(cp.amount_cents::numeric)::text AS gross_cents
+          FROM completed_sessions s
+          JOIN consulting_payments cp ON cp.session_scheduled_id = s.id
+          WHERE cp.status = 'completed'
+          GROUP BY s.month, s.service_tier, 3
+        )
+        SELECT m.month, m.service_tier, m.sessions_count,
+          COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
+            'currency', c.currency, 'completed_payments', c.completed_payments,
+            'gross_cents', CASE WHEN c.currency IS NOT NULL THEN c.gross_cents ELSE NULL END
+          ) ORDER BY c.currency NULLS LAST)
+            FILTER (WHERE c.completed_payments IS NOT NULL), '[]'::json) AS by_currency
+        FROM month_counts m
+        LEFT JOIN payments_by_currency c
+          ON c.month IS NOT DISTINCT FROM m.month
+          AND c.service_tier IS NOT DISTINCT FROM m.service_tier
+        GROUP BY m.month, m.service_tier, m.sessions_count
+        ORDER BY m.month DESC, m.service_tier`,
       [consultantId]
     );
 
-    // Revenue totals over the consultant's payments.
-    const { rows: totalsRows } = await db.query(
-      `SELECT
-        COUNT(*) FILTER (WHERE cp.status = 'completed')::int AS completed_payments,
-        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'completed'), 0)::bigint AS total_revenue_cents,
-        COUNT(*) FILTER (WHERE cp.status IN ('pending', 'processing'))::int AS pending_payments,
-        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status IN ('pending', 'processing')), 0)::bigint AS pending_revenue_cents,
-        COUNT(*) FILTER (WHERE cp.status = 'refunded')::int AS refunded_payments,
-        COALESCE(SUM(cp.amount_cents) FILTER (WHERE cp.status = 'refunded'), 0)::bigint AS refunded_revenue_cents,
-        ARRAY_AGG(DISTINCT cp.currency) FILTER (WHERE cp.status = 'completed' AND cp.currency IS NOT NULL) AS currencies
-       FROM consulting_payments cp
-       JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
-       WHERE css.consultant_assigned_id = $1`,
+    // Only actual amounts in one denomination may be combined. This
+    // includes pending and refunded payments, not just completed ones.
+    // Malformed/absent stored codes contribute counts, never money.
+    const { rows: currencyRows } = await db.query(
+      `WITH scoped_payments AS (
+          SELECT cp.status, cp.amount_cents,
+            CASE WHEN UPPER(BTRIM(cp.currency)) ~ '^[A-Z]{3}$'
+                 THEN UPPER(BTRIM(cp.currency)) ELSE NULL END AS currency
+          FROM consulting_payments cp
+          JOIN consulting_sessions_scheduled css ON css.id = cp.session_scheduled_id
+          WHERE css.consultant_assigned_id = $1
+            AND cp.status IN ('completed', 'pending', 'processing', 'refunded')
+        )
+        SELECT currency,
+          COUNT(*) FILTER (WHERE status = 'completed')::int AS completed_payments,
+          CASE WHEN currency IS NOT NULL THEN
+            COALESCE(SUM(amount_cents::numeric) FILTER (WHERE status = 'completed'), 0)::text
+          END AS total_revenue_cents,
+          COUNT(*) FILTER (WHERE status IN ('pending', 'processing'))::int AS pending_payments,
+          CASE WHEN currency IS NOT NULL THEN
+            COALESCE(SUM(amount_cents::numeric) FILTER (WHERE status IN ('pending', 'processing')), 0)::text
+          END AS pending_revenue_cents,
+          COUNT(*) FILTER (WHERE status = 'refunded')::int AS refunded_payments,
+          CASE WHEN currency IS NOT NULL THEN
+            COALESCE(SUM(amount_cents::numeric) FILTER (WHERE status = 'refunded'), 0)::text
+          END AS refunded_revenue_cents
+        FROM scoped_payments
+        GROUP BY currency
+        ORDER BY currency NULLS LAST`,
       [consultantId]
     );
-    const totals = totalsRows[0] || {};
-    const currencies = (totals.currencies || []).filter(Boolean);
-    const cents = (value) => parseInt(value || 0, 10) || 0;
 
-    // G10-1 manual settlement leg (D-1449): the earnings report stays
-    // honest about what is settled vs merely computed. totals above are
-    // gross client payments; settlement below is the consultant's share,
-    // split into paid (two admins marked paid) and pending (computed,
-    // not yet settled). A pending share is not earnings.
+    const known = currencyRows.filter(row => row.currency != null);
+    const unknown = currencyRows.filter(row => row.currency == null);
+    const allCounts = currencyRows.reduce(addCounts, countsOf({}));
+    const unknownCounts = unknown.reduce(addCounts, countsOf({}));
+    const byCurrency = known.map(row => ({
+      currency: row.currency,
+      ...countsOf(row),
+      total_revenue_cents: exactMinor(row.total_revenue_cents),
+      pending_revenue_cents: exactMinor(row.pending_revenue_cents),
+      refunded_revenue_cents: exactMinor(row.refunded_revenue_cents),
+    }));
+    const common = byCurrency.length === 1 && unknown.length === 0 ? byCurrency[0] : null;
+
+    const monthlyByCurrency = [];
+    const monthly = monthlyRevenue.map(row => {
+      const buckets = Array.isArray(row.by_currency) ? row.by_currency : [];
+      const knownBuckets = buckets.filter(bucket => bucket.currency != null);
+      const unknownPayments = buckets.filter(bucket => bucket.currency == null)
+        .reduce((sum, bucket) => sum + (bucket.completed_payments || 0), 0);
+      for (const bucket of knownBuckets) {
+        monthlyByCurrency.push({
+          month: row.month, service_tier: row.service_tier,
+          currency: bucket.currency, completed_payments: bucket.completed_payments,
+          gross_cents: exactMinor(bucket.gross_cents),
+        });
+      }
+      const single = knownBuckets.length === 1 && unknownPayments === 0 ? knownBuckets[0] : null;
+      return {
+        month: row.month, service_tier: row.service_tier, sessions_count: row.sessions_count,
+        currency: single?.currency ?? null,
+        gross_cents: single ? exactMinor(single.gross_cents) : null,
+        unknown_currency_payments: unknownPayments,
+      };
+    });
+
+    // Gross client payments above are distinct from the existing consultant
+    // payable's settled/pending contract. Never alter settlement behavior.
     const settlement = await getSettlementTotals({ consultantId });
 
     res.json({
       consultant_id: consultantId,
       tier_breakdown: tierBreakdown,
-      monthly_revenue: monthlyRevenue.map((row) => ({
-        ...row,
-        gross_cents: cents(row.gross_cents),
-      })),
+      monthly_revenue: monthly,
+      monthly_revenue_by_currency: monthlyByCurrency,
       totals: {
-        completed_payments: totals.completed_payments || 0,
-        total_revenue_cents: cents(totals.total_revenue_cents),
-        pending_payments: totals.pending_payments || 0,
-        pending_revenue_cents: cents(totals.pending_revenue_cents),
-        refunded_payments: totals.refunded_payments || 0,
-        refunded_revenue_cents: cents(totals.refunded_revenue_cents),
+        ...allCounts,
+        total_revenue_cents: common?.total_revenue_cents ?? null,
+        pending_revenue_cents: common?.pending_revenue_cents ?? null,
+        refunded_revenue_cents: common?.refunded_revenue_cents ?? null,
       },
+      by_currency: byCurrency,
+      unknown_currency_counts: unknownCounts,
       settlement,
-      currency: currencies.length === 1 ? currencies[0] : null,
-      currencies,
+      currency: common?.currency ?? null,
+      currencies: byCurrency.map(row => row.currency),
     });
   } catch (err) {
     logger.error('Failed to get consultant revenue', { error: err.message });
