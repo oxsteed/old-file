@@ -39011,6 +39011,51 @@
     "tools": {
       "csat": "CSAT",
       "sla": "SLA"
+    },
+    "aiMetrics": {
+      "days_one": "{{count}} hari terakhir",
+      "days_other": "{{count}} hari terakhir",
+      "deflection": "Pengalihan",
+      "empty": "Tidak ada balasan AI dalam periode ini.",
+      "failed": "Metrik tidak dapat dimuat.",
+      "handoffRate": "Tingkat serah terima",
+      "hide": "Sembunyikan",
+      "locale": "Bahasa",
+      "page": "Halaman",
+      "range": "Rentang waktu",
+      "reasons": "Alasan jempol ke bawah:",
+      "replies": "Balasan",
+      "show": "Tampilkan",
+      "suggestedRate": "Serah terima disarankan",
+      "thumbsDownRate": "Tingkat jempol ke bawah",
+      "title": "Kualitas chat dukungan AI"
+    },
+    "closeDialog": {
+      "cancel": "Batalkan",
+      "confirmClosed": "Tutup tiket",
+      "confirmResolved": "Selesaikan tiket",
+      "moneyReferenceHint": "Wajib diisi saat uang dijanjikan atau dikembalikan pada tiket ini.",
+      "moneyReferenceLabel": "Referensi uang",
+      "moneyReferencePlaceholder": "Referensi pengembalian dana atau pembayaran, jika ada uang yang berpindah",
+      "noteLabel": "Catatan penutup",
+      "notePlaceholder": "Apa yang sudah dilakukan untuk pelanggan?",
+      "requirements": "Catatan penutup (minimal 10 karakter) dan penyebab utama wajib diisi. Pelanggan diberi tahu saat tiket diselesaikan.",
+      "rootCauseLabel": "Penyebab utama",
+      "rootCausePlaceholder": "Mengapa ini terjadi?",
+      "secondPersonHint": "Tiket ini melibatkan uang atau akses akun, jadi harus ditutup oleh orang kedua: pemilik yang ditugaskan tidak boleh menutupnya.",
+      "titleClosed": "Tutup tiket ini",
+      "titleResolved": "Selesaikan tiket ini"
+    },
+    "detail": {
+      "closedNotice": "Tiket ini sudah ditutup. Buka kembali sebelum membalas.",
+      "handoffImage": "Tangkapan layar serah terima",
+      "handoffImageAlt": "Tangkapan layar yang dilampirkan pengguna dalam chat dukungan AI",
+      "handoffPage": "Halaman chat: {{page}}",
+      "informationRequested": "Menunggu informasi yang diminta dari pelanggan",
+      "requestInformation": "Minta informasi dari pelanggan (memindahkan tiket ke status menunggu pelanggan)"
+    },
+    "filters": {
+      "allAreas": "Semua area"
     }
   },
   "adminUserDetail": {
@@ -55980,5 +56025,44 @@
     "title": "Laporkan Masalah",
     "viewTicket": "Lihat tiket Anda",
     "warrantyClaimRequired": "Pekerjaan ini memiliki perjanjian kerja yang ditandatangani. Ajukan klaim garansi pada perjanjian tersebut terlebih dahulu."
+  },
+  "adminLearnAssessments": {
+    "addCriterion": "Tambah kriteria",
+    "appealAssessor": "Dinilai oleh {{name}}",
+    "appealAssessorConflict": "Anda menilai keterampilan ini, jadi admin lain harus memutuskan banding ini.",
+    "appealReason": "Alasan peserta",
+    "appealsEmpty": "Tidak ada banding terbuka.",
+    "appealsTitle": "Banding",
+    "createRubric": "Buat rubrik",
+    "criteriaTitle": "Kriteria",
+    "criterionDescription": "Deskripsi",
+    "criterionDescriptionPlaceholder": "Seperti apa hasil yang baik untuk kriteria ini.",
+    "criterionName": "Nama kriteria",
+    "criterionNamePlaceholder": "Diagnosis",
+    "decideError": "Tidak dapat memutuskan banding.",
+    "decideOverturned": "Batalkan dan buka kembali",
+    "decideUpheld": "Pertahankan keputusan",
+    "decidedOverturned": "Banding diterima; penilaian dibuka kembali.",
+    "decidedUpheld": "Banding ditolak; keputusan dipertahankan.",
+    "decisionNote": "Catatan keputusan",
+    "decisionNotePlaceholder": "Jelaskan keputusan banding.",
+    "deleteError": "Tidak dapat menghapus rubrik.",
+    "deleteRubric": "Hapus",
+    "editingRubric": "Mengedit rubrik untuk {{skill}}",
+    "levelsLabel": "Level (dipisahkan koma)",
+    "levelsPlaceholder": "Belum, Berkembang, Mahir, Teladan",
+    "loadError": "Tidak dapat memuat penilaian.",
+    "newRubric": "Rubrik baru",
+    "removeCriterion": "Hapus",
+    "rubricInUse": "Rubrik ini sudah memiliki penilaian dan tidak dapat diubah.",
+    "rubricSaved": "Rubrik disimpan.",
+    "rubricsEmpty": "Belum ada rubrik. Buat satu untuk keterampilan di bawah.",
+    "rubricsTitle": "Rubrik",
+    "saveError": "Tidak dapat menyimpan rubrik.",
+    "skillLabel": "Keterampilan",
+    "skillPlaceholder": "Penggantian mesin cuci",
+    "subtitle": "Kelola rubrik penilaian dan putuskan banding peserta.",
+    "title": "Penilaian keterampilan",
+    "updateRubric": "Simpan rubrik"
   }
 }

@@ -39010,6 +39010,51 @@
     "tools": {
       "csat": "CSAT",
       "sla": "SLA"
+    },
+    "aiMetrics": {
+      "days_one": "Letzter {{count}} Tag",
+      "days_other": "Letzte {{count}} Tage",
+      "deflection": "Deflection-Quote",
+      "empty": "Keine KI-Antworten in diesem Zeitraum.",
+      "failed": "Kennzahlen konnten nicht geladen werden.",
+      "handoffRate": "Übergabequote",
+      "hide": "Ausblenden",
+      "locale": "Sprache",
+      "page": "Seite",
+      "range": "Zeitraum",
+      "reasons": "Gründe für Daumen runter:",
+      "replies": "Antworten",
+      "show": "Anzeigen",
+      "suggestedRate": "Übergabe vorgeschlagen",
+      "thumbsDownRate": "Daumen-runter-Quote",
+      "title": "Qualität des KI-Support-Chats"
+    },
+    "closeDialog": {
+      "cancel": "Abbrechen",
+      "confirmClosed": "Ticket schließen",
+      "confirmResolved": "Ticket lösen",
+      "moneyReferenceHint": "Erforderlich, wenn für dieses Ticket Geld zugesagt oder erstattet wurde.",
+      "moneyReferenceLabel": "Zahlungsreferenz",
+      "moneyReferencePlaceholder": "Erstattungs- oder Zahlungsreferenz, falls Geld bewegt wurde",
+      "noteLabel": "Abschlussnotiz",
+      "notePlaceholder": "Was wurde für den Kunden getan?",
+      "requirements": "Eine Abschlussnotiz (mindestens 10 Zeichen) und eine Grundursache sind erforderlich. Der Kunde wird benachrichtigt, wenn das Ticket gelöst wird.",
+      "rootCauseLabel": "Grundursache",
+      "rootCausePlaceholder": "Warum ist das passiert?",
+      "secondPersonHint": "Dieses Ticket betrifft Geld oder Kontozugriff, daher muss eine zweite Person es schließen: Die zugewiesene verantwortliche Person kann dies nicht.",
+      "titleClosed": "Dieses Ticket schließen",
+      "titleResolved": "Dieses Ticket lösen"
+    },
+    "detail": {
+      "closedNotice": "Dieses Ticket ist geschlossen. Öffnen Sie es erneut, bevor Sie antworten.",
+      "handoffImage": "Übergabe-Screenshot",
+      "handoffImageAlt": "Screenshot, den der Nutzer im KI-Support-Chat angehängt hat",
+      "handoffPage": "Chat-Seite: {{page}}",
+      "informationRequested": "Warten auf die beim Kunden angeforderten Informationen",
+      "requestInformation": "Informationen vom Kunden anfordern (Ticket wechselt zu „Warten auf Kunde“)"
+    },
+    "filters": {
+      "allAreas": "Alle Bereiche"
     }
   },
   "adminUserDetail": {
@@ -55979,5 +56024,44 @@
     "title": "Problem melden",
     "viewTicket": "Ihr Ticket ansehen",
     "warrantyClaimRequired": "Für diesen Auftrag gibt es eine unterschriebene Arbeitsvereinbarung. Reichen Sie zuerst einen Garantieanspruch zur Vereinbarung ein."
+  },
+  "adminLearnAssessments": {
+    "addCriterion": "Kriterium hinzufügen",
+    "appealAssessor": "Bewertet von {{name}}",
+    "appealAssessorConflict": "Sie haben diese Fähigkeit bewertet, daher muss ein anderer Admin über diesen Einspruch entscheiden.",
+    "appealReason": "Begründung des Lernenden",
+    "appealsEmpty": "Keine offenen Einsprüche.",
+    "appealsTitle": "Einsprüche",
+    "createRubric": "Bewertungsraster erstellen",
+    "criteriaTitle": "Kriterien",
+    "criterionDescription": "Beschreibung",
+    "criterionDescriptionPlaceholder": "Wie gute Arbeit bei diesem Kriterium aussieht.",
+    "criterionName": "Kriterienname",
+    "criterionNamePlaceholder": "Diagnose",
+    "decideError": "Über den Einspruch konnte nicht entschieden werden.",
+    "decideOverturned": "Aufheben und erneut öffnen",
+    "decideUpheld": "Entscheidung bestätigen",
+    "decidedOverturned": "Einspruch stattgegeben; die Bewertung ist wieder offen.",
+    "decidedUpheld": "Entscheidung bestätigt.",
+    "decisionNote": "Entscheidungsnotiz",
+    "decisionNotePlaceholder": "Erläutern Sie die Entscheidung zum Einspruch.",
+    "deleteError": "Das Bewertungsraster konnte nicht gelöscht werden.",
+    "deleteRubric": "Löschen",
+    "editingRubric": "Bewertungsraster für {{skill}} bearbeiten",
+    "levelsLabel": "Stufen (kommagetrennt)",
+    "levelsPlaceholder": "Noch nicht, In Entwicklung, Kompetent, Vorbildlich",
+    "loadError": "Bewertungen konnten nicht geladen werden.",
+    "newRubric": "Neues Bewertungsraster",
+    "removeCriterion": "Entfernen",
+    "rubricInUse": "Dieses Bewertungsraster hat bereits Bewertungen und kann nicht geändert werden.",
+    "rubricSaved": "Bewertungsraster gespeichert.",
+    "rubricsEmpty": "Noch keine Bewertungsraster. Erstellen Sie unten eines für eine Fähigkeit.",
+    "rubricsTitle": "Bewertungsraster",
+    "saveError": "Das Bewertungsraster konnte nicht gespeichert werden.",
+    "skillLabel": "Fähigkeit",
+    "skillPlaceholder": "Dichtungswechsel",
+    "subtitle": "Bewertungsraster verwalten und über Einsprüche von Lernenden entscheiden.",
+    "title": "Kompetenzbewertungen",
+    "updateRubric": "Bewertungsraster speichern"
   }
 }

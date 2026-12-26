@@ -39011,6 +39011,51 @@
     "tools": {
       "csat": "CSAT",
       "sla": "SLA"
+    },
+    "aiMetrics": {
+      "days_one": "Son {{count}} gün",
+      "days_other": "Son {{count}} gün",
+      "deflection": "Saptırma",
+      "empty": "Bu dönemde yapay zeka yanıtı yok.",
+      "failed": "Ölçümler yüklenemedi.",
+      "handoffRate": "Devretme oranı",
+      "hide": "Gizle",
+      "locale": "Yerel ayar",
+      "page": "Sayfa",
+      "range": "Zaman aralığı",
+      "reasons": "Beğenmeme nedenleri:",
+      "replies": "Yanıtlar",
+      "show": "Göster",
+      "suggestedRate": "Devretme önerildi",
+      "thumbsDownRate": "Beğenmeme oranı",
+      "title": "Yapay zeka destek sohbeti kalitesi"
+    },
+    "closeDialog": {
+      "cancel": "İptal",
+      "confirmClosed": "Bileti kapat",
+      "confirmResolved": "Bileti çöz",
+      "moneyReferenceHint": "Bu bilette para sözü verildiyse veya iade edildiyse gereklidir.",
+      "moneyReferenceLabel": "Para referansı",
+      "moneyReferencePlaceholder": "Para taşındıysa iade veya ödeme referansı",
+      "noteLabel": "Kapanış notu",
+      "notePlaceholder": "Müşteri için ne yapıldı?",
+      "requirements": "Bir kapanış notu (en az 10 karakter) ve bir kök neden gereklidir. Bilet çözüldüğünde müşteri bilgilendirilir.",
+      "rootCauseLabel": "Kök neden",
+      "rootCausePlaceholder": "Bu neden oldu?",
+      "secondPersonHint": "Bu bilet para veya hesap erişimi içerdiğinden ikinci bir kişi kapatmalıdır: atanan sahip kapatamaz.",
+      "titleClosed": "Bu bileti kapatın",
+      "titleResolved": "Bu bileti çözün"
+    },
+    "detail": {
+      "closedNotice": "Bu bilet kapalı. Yanıt vermeden önce yeniden açın.",
+      "handoffImage": "Devretme ekran görüntüsü",
+      "handoffImageAlt": "Kullanıcının yapay zeka destek sohbetinde eklediği ekran görüntüsü",
+      "handoffPage": "Sohbet sayfası: {{page}}",
+      "informationRequested": "Müşteriden istenen bilgi bekleniyor",
+      "requestInformation": "Müşteriden bilgi isteyin (bileti müşteri bekleniyor durumuna taşır)"
+    },
+    "filters": {
+      "allAreas": "Tüm alanlar"
     }
   },
   "adminUserDetail": {
@@ -55980,5 +56025,44 @@
     "errorGeneric": "Bildiriminizi gönderemedik. Lütfen tekrar deneyin.",
     "warrantyClaimRequired": "Bu işin imzalı bir iş sözleşmesi var. Önce sözleşme üzerinden garanti talebi oluşturun.",
     "disputeNote": "Bu, imzalı bir iş sözleşmesi kapsamındaki bir işle ilgiliyse önce sözleşme üzerinden garanti talebi oluşturun; bu durum geçerliyse destek sizi oraya yönlendirecektir."
+  },
+  "adminLearnAssessments": {
+    "addCriterion": "Ölçüt ekle",
+    "appealAssessor": "{{name}} tarafından değerlendirildi",
+    "appealAssessorConflict": "Bu beceriyi siz değerlendirdiniz, bu nedenle itiraza başka bir yönetici karar vermelidir.",
+    "appealReason": "Öğrenci nedeni",
+    "appealsEmpty": "Açık itiraz yok.",
+    "appealsTitle": "İtirazlar",
+    "createRubric": "Rubrik oluştur",
+    "criteriaTitle": "Ölçütler",
+    "criterionDescription": "Açıklama",
+    "criterionDescriptionPlaceholder": "Bu ölçüt için iyinin nasıl göründüğünü anlatın.",
+    "criterionName": "Ölçüt adı",
+    "criterionNamePlaceholder": "Teşhis",
+    "decideError": "İtiraz hakkında karar verilemedi.",
+    "decideOverturned": "Boz ve yeniden aç",
+    "decideUpheld": "Kararı onayla",
+    "decidedOverturned": "İtiraz kabul edildi; değerlendirme yeniden açıldı.",
+    "decidedUpheld": "Karar onandı.",
+    "decisionNote": "Karar notu",
+    "decisionNotePlaceholder": "İtiraz kararını açıklayın.",
+    "deleteError": "Rubrik silinemedi.",
+    "deleteRubric": "Sil",
+    "editingRubric": "{{skill}} için rubrik düzenleniyor",
+    "levelsLabel": "Seviyeler (virgülle ayırın)",
+    "levelsPlaceholder": "Henüz değil, Gelişiyor, Yetkin, Örnek",
+    "loadError": "Değerlendirmeler yüklenemedi.",
+    "newRubric": "Yeni rubrik",
+    "removeCriterion": "Kaldır",
+    "rubricInUse": "Bu rubriğin zaten değerlendirmeleri var ve değiştirilemez.",
+    "rubricSaved": "Rubrik kaydedildi.",
+    "rubricsEmpty": "Henüz rubrik yok. Aşağıda bir beceri için bir tane oluşturun.",
+    "rubricsTitle": "Rubrikler",
+    "saveError": "Rubrik kaydedilemedi.",
+    "skillLabel": "Beceri",
+    "skillPlaceholder": "Conta değişimi",
+    "subtitle": "Değerlendirme rubriklerini yönetin ve öğrenci itirazlarına karar verin.",
+    "title": "Beceri değerlendirmeleri",
+    "updateRubric": "Rubriği kaydet"
   }
 }
