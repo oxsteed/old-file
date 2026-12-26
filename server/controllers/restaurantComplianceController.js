@@ -120,9 +120,18 @@ exports.recordTemperatureLog = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireMemberAccess(req.user.id, restaurantId);
     const body = req.body || {};
-    const locationId = body.locationId == null && body.location_id == null
+    let locationId = body.locationId == null && body.location_id == null
       ? null : Number(body.locationId ?? body.location_id);
-    assertLocationInScope(restaurant.locationScope, locationId);
+    const scope = restaurant.locationScope;
+    if (scope?.mode === 'assigned' && locationId == null) {
+      // Like audit creation, a sole assignment is unambiguous. Multiple
+      // assignments must select a store; never create an unscoped log.
+      if (scope.location_ids.length !== 1) {
+        throw new AppError('Choose a store', 400, 'location_required');
+      }
+      locationId = scope.location_ids[0];
+    }
+    assertLocationInScope(scope, locationId);
     const { log, thresholds, breach } = await temperatureService.recordTemperatureLog(pool, {
       restaurantId,
       locationId,
@@ -144,17 +153,16 @@ exports.listTemperatureLogs = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const scope = restaurant.locationScope;
-    let locationId = req.query.locationId == null ? null : Number(req.query.locationId);
-    if (scope?.mode === 'assigned' && locationId == null) {
-      // Assigned-scope readers see their stores; the summary below is
-      // computed per store, so the list defaults to all of them.
-      locationId = null;
-    } else {
-      locationId = scopedLocationId(scope, locationId);
-    }
+    const locationId = scopedLocationId(scope, req.query.locationId == null ? null : Number(req.query.locationId));
+    // Omitted store means the union of assigned stores, not the entire
+    // restaurant. Use the same server-derived scope for list and summary.
+    const locationIds = scope?.mode === 'assigned' && locationId == null
+      ? scope.location_ids
+      : null;
     const logs = await temperatureService.listTemperatureLogs(pool, {
       restaurantId,
       locationId,
+      locationIds,
       fromDate: dateParam(req.query.from, 'from'),
       toDate: dateParam(req.query.to, 'to'),
       breachOnly: req.query.breachOnly === 'true' || req.query.breach_only === 'true',
@@ -164,7 +172,7 @@ exports.listTemperatureLogs = async (req, res, next) => {
     const businessDate = dateParam(req.query.date, 'date')
       || new Intl.DateTimeFormat('en-CA', { timeZone: restaurant.timezone || 'UTC' }).format(new Date());
     const summary = await temperatureService.dailyTemperatureSummary(pool, {
-      restaurantId, locationId, businessDate,
+      restaurantId, locationId, locationIds, businessDate,
     });
     res.json({ logs, summary });
   } catch (err) { next(err); }
@@ -179,6 +187,9 @@ exports.linkTemperatureCorrectiveAction = async (req, res, next) => {
     if (!logId || !actionId) throw new AppError('logId and correctiveActionId are required', 400, 'validation_failed');
     const log = await temperatureService.linkCorrectiveAction(pool, {
       restaurantId, logId, correctiveActionId: actionId,
+      locationIds: restaurant.locationScope?.mode === 'assigned'
+        ? restaurant.locationScope.location_ids
+        : null,
     });
     await logBusinessAction(req, {
       business_id: Number(restaurant.business_id),

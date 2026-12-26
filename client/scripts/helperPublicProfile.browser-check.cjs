@@ -221,8 +221,12 @@ test('public helper profile redesign: collapsed accordion, honest empty states, 
 
     // ── Presence pill follows the real signal, not a static label ────────
     await page.evaluate(() => window.setOnline(false));
+    // React's state setter schedules a render; the evaluate promise alone
+    // does not guarantee the updated DOM has committed under CI load.
+    await page.getByText('Online now', { exact: true }).waitFor({ state: 'detached' });
     assert.equal(await page.getByText('Online now', { exact: true }).count(), 0, 'pill disappears when the helper is offline');
     await page.evaluate(() => window.setOnline(true));
+    await page.getByText('Online now', { exact: true }).waitFor();
 
     // ── Filled-in profile: real numbers everywhere ────────────────────────
     await page.evaluate(() => window.switchProfile('filled'));

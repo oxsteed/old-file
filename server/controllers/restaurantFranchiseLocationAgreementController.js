@@ -20,9 +20,22 @@ const { logBusinessAction } = require('../services/businessAuditLog');
 exports.listFranchiseMappings = async (req, res, next) => {
   try {
     const brandId = brandIdParam(req);
-    await loadBrandRestaurants(req, brandId, { permission: 'reports.view' });
-    const result = await mappings.listBrandLocationAgreements(pool, { brandId });
-    res.json(result);
+    const accessible = await loadBrandRestaurants(req, brandId, { permission: 'reports.view' });
+    const scope = await mappings.resolveBrandMappingScope(pool, { brandId, accessible });
+    const result = await mappings.listBrandLocationAgreements(pool, { brandId, scope });
+    let writeScope = null;
+    if (scope.locationIds.length) {
+      try {
+        const writable = await loadBrandRestaurants(req, brandId, { permission: 'settings.manage' });
+        writeScope = await mappings.resolveBrandMappingScope(pool, { brandId, accessible: writable });
+      } catch (error) {
+        // No settings.manage grant is a normal read-only result. Unexpected
+        // failures must not be represented as successful permission checks.
+        if (error?.code !== 'brand_not_found') throw error;
+      }
+    }
+    const writable = await mappings.intersectWritableMappingScope(pool, { readResult: result, writeScope });
+    res.json({ ...result, scope: { ...result.scope, ...writable } });
   } catch (error) { next(error); }
 };
 
@@ -34,15 +47,19 @@ exports.assignFranchiseMapping = async (req, res, next) => {
     const locationId = body.locationId ?? body.location_id;
     const agreementId = body.agreementId ?? body.agreement_id;
     const saved = await withTransaction(pool, async (client) => {
+      const scope = await mappings.resolveBrandMappingScope(client, { brandId, accessible });
       const mapping = await mappings.assignLocationAgreement(client, {
         brandId,
         locationId,
         agreementId,
         actorUserId: req.user.id,
+        scope,
       });
+      const target = scope.locations.find((row) => Number(row.location_id) === mapping.locationId);
+      const { restaurant } = accessible.find((entry) => Number(entry.restaurant.id) === Number(target.restaurant_id));
       await logBusinessAction(req, {
-        business_id: accessible[0].restaurant.business_id,
-        actor_role: accessible[0].restaurant.effective_role,
+        business_id: restaurant.business_id,
+        actor_role: restaurant.effective_role,
         action: 'restaurant.brand_franchise_mapping.assigned',
         target_type: 'restaurant_brand',
         target_id: brandId,
@@ -62,10 +79,13 @@ exports.removeFranchiseMapping = async (req, res, next) => {
     const accessible = await loadBrandRestaurants(req, brandId, { permission: 'settings.manage' });
     const locationId = Number.parseInt(req.params.locationId, 10);
     const removed = await withTransaction(pool, async (client) => {
-      const result = await mappings.removeLocationAgreement(client, { brandId, locationId });
+      const scope = await mappings.resolveBrandMappingScope(client, { brandId, accessible });
+      const result = await mappings.removeLocationAgreement(client, { brandId, locationId, scope });
+      const target = scope.locations.find((row) => Number(row.location_id) === result.locationId);
+      const { restaurant } = accessible.find((entry) => Number(entry.restaurant.id) === Number(target.restaurant_id));
       await logBusinessAction(req, {
-        business_id: accessible[0].restaurant.business_id,
-        actor_role: accessible[0].restaurant.effective_role,
+        business_id: restaurant.business_id,
+        actor_role: restaurant.effective_role,
         action: 'restaurant.brand_franchise_mapping.removed',
         target_type: 'restaurant_brand',
         target_id: brandId,
