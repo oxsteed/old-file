@@ -10,7 +10,7 @@
 // Drafts can be saved and resumed. Applying changes nothing else about the
 // account: it sets no global gate and never blocks hiring help, ordering
 // food, messaging, or any other ordinary customer activity.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
@@ -21,10 +21,10 @@ import { SearchX } from 'lucide-react';
 import {
   listOpportunities, getOpportunity, listApplications, createApplication,
   updateApplication, submitApplication, withdrawApplication, acceptAgreement,
-  listDocuments, listAgreementVersions,
+  listDocuments, listAgreementVersions, newIdempotencyKey,
 } from '../../api/invest';
-import { investAccessFromProjection, formatInvestCents, applicationStatusLabel, documentVisibilityLabel } from '../../utils/invest';
-import { InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { applicationStatusLabel, documentVisibilityLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 const EMPTY_ELIGIBILITY = {
   usResident: false,
@@ -46,6 +46,10 @@ function CheckRow({ id, checked, onChange, label, disabled }) {
 }
 
 export default function InvestApplicationPage() {
+  return <InvestPageScope Content={InvestApplicationPageContent} />;
+}
+function InvestApplicationPageContent() {
+  const life = useInvestLifecycle();
   const { user } = useAuth();
   const { t } = useTranslation();
   const projection = useAccessProjection(user);
@@ -62,139 +66,149 @@ export default function InvestApplicationPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [actionError, setActionError] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [documentsError, setDocumentsError] = useState(false);
+  const [agreementError, setAgreementError] = useState(false);
+  const [agreementSeen, setAgreementSeen] = useState(false);
+  const createKey = useRef(null);
+  const latestAccess = useRef(access); latestAccess.current = access;
 
   const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+    const token = life.readStart();
+    setLoading(true); setError(null); setOpportunity(null); setChooser(null); setApplication(null);
+    setEligibility(EMPTY_ELIGIBILITY); setDocuments([]); setAgreementVersions([]); setAgreementSeen(false); setDocumentsError(false); setAgreementError(false);
+    const current = () => life.readCurrent(token);
     try {
       if (!opportunityId) {
         const data = await listOpportunities('publication_date');
-        setChooser(Array.isArray(data?.opportunities) ? data.opportunities : []);
+        if (current()) setChooser(investList(data?.opportunities));
         return;
       }
       const data = await getOpportunity(opportunityId);
-      setOpportunity(data?.opportunity || null);
+      if (!current()) return;
+      setOpportunity(investRecord(data?.opportunity, opportunityId));
       const apps = await listApplications();
-      const mine = (Array.isArray(apps?.applications) ? apps.applications : [])
-        .find((a) => String(a.opportunityId) === String(opportunityId));
-      if (mine) {
-        setApplication(mine);
-        setEligibility({ ...EMPTY_ELIGIBILITY, ...(mine.eligibility || {}) });
-      }
+      if (!current()) return;
+      const mine = investList(apps?.applications).find(a => String(a.opportunityId) === String(opportunityId));
+      setApplication(mine || null);
+      setEligibility({ ...EMPTY_ELIGIBILITY, ...(mine?.eligibility || {}) });
       try {
         const docs = await listDocuments(opportunityId);
-        setDocuments(Array.isArray(docs?.documents) ? docs.documents : (Array.isArray(docs) ? docs : []));
-      } catch { setDocuments([]); }
-      try {
-        const versions = await listAgreementVersions(opportunityId);
-        setAgreementVersions(Array.isArray(versions?.versions) ? versions.versions : (Array.isArray(versions) ? versions : []));
-      } catch { setAgreementVersions([]); }
+        if (current()) setDocuments(investList(docs?.documents));
+      } catch { if (current()) setDocumentsError(true); }
+      if (mine) {
+        try {
+          const versions = await listAgreementVersions(opportunityId);
+          if (current()) setAgreementVersions(investList(versions?.agreementVersions).filter(v => String(v.opportunityId) === String(opportunityId)));
+        } catch { if (current()) setAgreementError(true); }
+      }
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.application.error.loadFailed'));
-    } finally {
-      setLoading(false);
-    }
-  }, [opportunityId, t]);
-
+      if (current()) setError(e?.response?.data?.error || e.message || t('invest.application.error.loadFailed'));
+    } finally { if (current()) setLoading(false); }
+  }, [opportunityId, t, life]);
   useEffect(() => {
     if (access.investEnabled) load();
-    else if (projection) setLoading(false);
-  }, [load, access.investEnabled, projection]);
+    else if (!projectionPending(projection)) setLoading(false);
+    return () => life.invalidate();
+  }, [load, access.investEnabled, projection, life]);
 
   const editable = application && ['draft', 'needs_information'].includes(application.status);
-  const currentVersion = agreementVersions.length
-    ? agreementVersions[agreementVersions.length - 1]
-    : null;
-
-  const saveDraft = async () => {
-    setSaving(true);
-    setNotice(null);
-    setError(null);
-    try {
-      let app = application;
-      if (!app) {
-        const created = await createApplication(opportunityId, currentVersion?.id || undefined);
-        app = created?.application || created;
-        setApplication(app);
-      }
-      const updated = await updateApplication(app.id, eligibility);
-      const next = updated?.application || updated;
-      setApplication(next);
-      setEligibility({ ...EMPTY_ELIGIBILITY, ...(next?.eligibility || {}) });
-      setNotice(t('invest.application.draftSaved'));
-    } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.application.error.saveFailed'));
-    } finally {
-      setSaving(false);
-    }
+  const currentVersion = agreementVersions.find(v => String(v.id) === String(opportunity?.currentAgreementVersionId)) || null;
+  const agreementAccepted = Boolean(application?.agreementAcceptedAt && currentVersion && String(application.agreementVersionId) === String(currentVersion.id));
+  // The current legacy endpoint returns only metadata/hash. Without actual
+  // controlling text and an exact version binding, acceptance is unavailable.
+  const reviewableVersion = currentVersion && typeof currentVersion.body === 'string' && currentVersion.body.trim() && currentVersion.contentHash && currentVersion.acceptanceVersionBound === true;
+  const validScope = () => latestAccess.current.investEnabled && !loading && !!opportunity && String(opportunity.id) === String(opportunityId);
+  const action = async (fn, fallback) => {
+    if (!validScope()) return;
+    const token = life.actionStart(); if (!token) return;
+    setSaving(true); setNotice(null); setActionError(null);
+    const current = () => life.actionCurrent(token) && latestAccess.current.investEnabled;
+    try { await fn(current); }
+    catch (e) { if (current()) setActionError(e?.response?.data?.error || e.message || t(fallback)); }
+    finally { life.actionFinish(token); if (life.alive()) setSaving(false); }
   };
 
-  const submit = async () => {
-    setSaving(true);
-    setNotice(null);
-    setError(null);
-    try {
-      if (!application) {
-        setError(t('invest.application.error.saveFirst'));
-        return;
-      }
-      const updated = await submitApplication(application.id);
-      setApplication(updated?.application || updated);
-      setNotice(t('invest.application.submitted'));
-    } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.application.error.submitFailed'));
-    } finally {
-      setSaving(false);
+  const saveDraft = () => action(async current => {
+    if (application && !editable) return;
+    let app = application;
+    if (!app) {
+      if (opportunity.status !== 'published') return;
+      if (!createKey.current) createKey.current = newIdempotencyKey();
+      const created = await createApplication(opportunityId, opportunity.currentAgreementVersionId || undefined, createKey.current);
+      if (!current()) return;
+      app = investRecord(created?.application);
+      if (String(app.opportunityId) !== String(opportunityId) || String(app.userId) !== String(user.id)) throw new Error('Application scope mismatch');
+      setApplication(app);
     }
-  };
+    const updated = await updateApplication(app.id, eligibility);
+    if (!current()) return;
+    const next = investRecord(updated?.application, app.id);
+    if (String(next.opportunityId) !== String(opportunityId)) throw new Error('Application scope mismatch');
+    setApplication(next); setEligibility({ ...EMPTY_ELIGIBILITY, ...(next.eligibility || {}) });
+    setNotice(t('invest.application.draftSaved'));
+    // A newly created application is now a related investor; read the
+    // access-filtered agreement metadata and applicant documents.
+    try {
+      const versions = await listAgreementVersions(opportunityId);
+      if (current()) { setAgreementVersions(investList(versions?.agreementVersions).filter(v => String(v.opportunityId) === String(opportunityId))); setAgreementError(false); }
+    } catch { if (current()) setAgreementError(true); }
+    try {
+      const docs = await listDocuments(opportunityId);
+      if (current()) { setDocuments(investList(docs?.documents)); setDocumentsError(false); }
+    } catch { if (current()) setDocumentsError(true); }
+  }, 'invest.application.error.saveFailed');
 
-  const withdraw = async () => {
-    setSaving(true);
-    setNotice(null);
-    setError(null);
-    try {
-      const updated = await withdrawApplication(application.id);
-      setApplication(updated?.application || updated);
-      setNotice(t('invest.application.withdrawn'));
-    } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.application.error.withdrawFailed'));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const dirty = !!application && JSON.stringify({ ...EMPTY_ELIGIBILITY, ...(application.eligibility || {}) }) !== JSON.stringify(eligibility);
+  const submit = () => action(async current => {
+    if (!editable || dirty) { setActionError(t('invest.application.error.saveFirst')); return; }
+    const updated = await submitApplication(application.id);
+    if (!current()) return;
+    const next = investRecord(updated?.application, application.id);
+    if (next.status !== 'submitted') throw new Error('Application was not submitted');
+    setApplication(next); setNotice(t('invest.application.submitted'));
+  }, 'invest.application.error.submitFailed');
 
-  const accept = async () => {
-    setSaving(true);
-    setNotice(null);
-    setError(null);
-    try {
-      const updated = await acceptAgreement(application.id);
-      setApplication(updated?.application || updated);
-      setNotice(t('invest.application.agreementAccepted'));
-    } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.application.error.acceptFailed'));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const withdraw = () => action(async current => {
+    if (!application || !['draft','submitted','under_review','needs_information','approved'].includes(application.status)) return;
+    const updated = await withdrawApplication(application.id);
+    if (!current()) return;
+    const next = investRecord(updated?.application, application.id);
+    if (next.status !== 'withdrawn') throw new Error('Application was not withdrawn');
+    setApplication(next); setNotice(t('invest.application.withdrawn'));
+  }, 'invest.application.error.withdrawFailed');
+
+  const accept = () => action(async current => {
+    if (!application || !reviewableVersion || !agreementSeen || !['draft','submitted','under_review','needs_information'].includes(application.status)) return;
+    // Recheck the exact version before sending a version-bound acceptance.
+    const latest = await getOpportunity(opportunityId);
+    if (!current()) return;
+    if (String(latest?.opportunity?.currentAgreementVersionId) !== String(currentVersion.id)) { setAgreementSeen(false); setActionError(t('invest.common.agreementUnavailable')); return; }
+    const updated = await acceptAgreement(application.id, currentVersion.id);
+    if (!current()) return;
+    const next = investRecord(updated?.application, application.id);
+    if (!next.agreementAcceptedAt || String(next.agreementVersionId) !== String(currentVersion.id)) throw new Error('Agreement acceptance version mismatch');
+    setApplication(next); setNotice(t('invest.application.agreementAccepted'));
+  }, 'invest.application.error.acceptFailed');
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-fg-white">{t('invest.application.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.application.intro')}</p>
         <div className="mt-4">
           <InvestNotice>{t('invest.application.noBlockNotice')}</InvestNotice>
         </div>
 
-        {loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
-        {projection && !access.investEnabled ? (
+        {(loading || projectionPending(projection)) ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6">
             <InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice>
           </div>
         ) : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /></div> : null}
+        {actionError && <div className="mt-4"><InvestError message={actionError} /></div>}
         {notice ? <div className="mt-6"><InvestNotice tone="ok">{notice}</InvestNotice></div> : null}
 
         {!loading && !error && access.investEnabled && !opportunityId ? (
@@ -262,20 +276,20 @@ export default function InvestApplicationPage() {
                 checked={!!eligibility.usResident}
                 onChange={(v) => setEligibility((c) => ({ ...c, usResident: v }))}
                 label={t('invest.application.sections.eligibility.usResident')}
-                disabled={!editable && !!application}
+                disabled={saving || (!editable && !!application)}
               />
               <CheckRow
                 id="invest-elig-adult"
                 checked={!!eligibility.adult}
                 onChange={(v) => setEligibility((c) => ({ ...c, adult: v }))}
                 label={t('invest.application.sections.eligibility.adult')}
-                disabled={!editable && !!application}
+                disabled={saving || (!editable && !!application)}
               />
               <InvestField label={t('invest.application.sections.eligibility.actingAs')}>
                 <select
                   value={eligibility.actingAs || 'self'}
                   onChange={(e) => setEligibility((c) => ({ ...c, actingAs: e.target.value }))}
-                  disabled={!editable && !!application}
+                  disabled={saving || (!editable && !!application)}
                   className={investInputClassName}
                 >
                   <option value="self">{t('invest.application.sections.eligibility.actingAsSelf')}</option>
@@ -288,7 +302,7 @@ export default function InvestApplicationPage() {
                     type="text"
                     value={eligibility.organizationName || ''}
                     onChange={(e) => setEligibility((c) => ({ ...c, organizationName: e.target.value }))}
-                    disabled={!editable && !!application}
+                    disabled={saving || (!editable && !!application)}
                     className={investInputClassName}
                   />
                 </InvestField>
@@ -298,14 +312,14 @@ export default function InvestApplicationPage() {
                 checked={!!eligibility.creditOnlyAck}
                 onChange={(v) => setEligibility((c) => ({ ...c, creditOnlyAck: v }))}
                 label={t('invest.application.sections.eligibility.creditOnlyAck')}
-                disabled={!editable && !!application}
+                disabled={saving || (!editable && !!application)}
               />
               <CheckRow
                 id="invest-elig-risk"
                 checked={!!eligibility.riskAck}
                 onChange={(v) => setEligibility((c) => ({ ...c, riskAck: v }))}
                 label={t('invest.application.sections.eligibility.riskAck')}
-                disabled={!editable && !!application}
+                disabled={saving || (!editable && !!application)}
               />
             </InvestSection>
 
@@ -333,12 +347,12 @@ export default function InvestApplicationPage() {
                 checked={!!eligibility.opportunityRequirementsAck}
                 onChange={(v) => setEligibility((c) => ({ ...c, opportunityRequirementsAck: v }))}
                 label={t('invest.application.sections.requirements.ack')}
-                disabled={!editable && !!application}
+                disabled={saving || (!editable && !!application)}
               />
             </InvestSection>
 
             <InvestSection title={t('invest.application.sections.documents.title')} hint={t('invest.application.sections.documents.hint')}>
-              {documents.length === 0 ? (
+              {documentsError ? <InvestError message={t('invest.common.sectionLoadFailed')} retryLabel={t('invest.common.retry')} onRetry={load} /> : documents.length === 0 ? (
                 <p className="text-sm text-fg-gray-muted">{t('invest.detail.documents.empty.copy')}</p>
               ) : (
                 <ul className="flex flex-col gap-2">
@@ -353,7 +367,7 @@ export default function InvestApplicationPage() {
             </InvestSection>
 
             <InvestSection title={t('invest.application.sections.agreement.title')} hint={t('invest.application.sections.agreement.hint')}>
-              {currentVersion ? (
+              {agreementError ? <InvestError message={t('invest.common.sectionLoadFailed')} retryLabel={t('invest.common.retry')} onRetry={load} /> : currentVersion ? (
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                   <div>
                     <dt className="text-fg-gray-muted">{t('invest.application.sections.agreement.version')}</dt>
@@ -368,13 +382,15 @@ export default function InvestApplicationPage() {
                 <p className="text-sm text-fg-gray-muted">{t('invest.application.sections.agreement.none')}</p>
               )}
               <p className="text-sm text-fg-gray-muted leading-relaxed">
-                {application?.agreementAcceptedAt
+                {agreementAccepted
                   ? t('invest.application.sections.agreement.acceptedAt', { date: formatInvestDate(application.agreementAcceptedAt) || application.agreementAcceptedAt })
                   : t('invest.application.sections.agreement.notAccepted')}
               </p>
-              {application && !application.agreementAcceptedAt ? (
+              {application?.status === 'approved' && !agreementAccepted && <InvestNotice tone="warn">{t('invest.common.agreementReapply')}</InvestNotice>}
+              {reviewableVersion ? <><pre className="whitespace-pre-wrap text-sm">{currentVersion.body}</pre><CheckRow id="invest-agreement-seen" checked={agreementSeen} onChange={setAgreementSeen} label={t('invest.common.agreementRead')} disabled={saving} /></> : !agreementAccepted && <InvestNotice tone="warn">{t('invest.common.agreementUnavailable')}</InvestNotice>}
+              {application && !agreementAccepted && ['draft','submitted','under_review','needs_information'].includes(application.status) ? (
                 <div>
-                  <button type="button" onClick={accept} disabled={saving} className={investButtonClassName}>
+                  <button type="button" onClick={accept} disabled={saving || !reviewableVersion || !agreementSeen} className={investButtonClassName}>
                     {t('invest.application.sections.agreement.acceptButton')}
                   </button>
                 </div>
@@ -382,15 +398,16 @@ export default function InvestApplicationPage() {
             </InvestSection>
 
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={saveDraft} disabled={saving || (!!application && !editable)} className={investButtonClassName}>
+              {application && ['withdrawn','declined'].includes(application.status) && opportunity.status === 'published' ? <button type="button" disabled={saving} className={investButtonClassName} onClick={() => { createKey.current = null; setApplication(null); setEligibility(EMPTY_ELIGIBILITY); setAgreementSeen(false); setNotice(null); setActionError(null); }}>{t('invest.application.reapply')}</button> : null}
+              <button type="button" onClick={saveDraft} disabled={saving || (!!application && !editable) || (!application && opportunity.status !== 'published')} className={investButtonClassName}>
                 {t('invest.application.saveDraft')}
               </button>
               {editable ? (
-                <button type="button" onClick={submit} disabled={saving} className={investSecondaryButtonClassName}>
+                <button type="button" onClick={submit} disabled={saving || dirty} className={investSecondaryButtonClassName}>
                   {t('invest.application.submit')}
                 </button>
               ) : null}
-              {application && application.status !== 'withdrawn' ? (
+              {application && ['draft','submitted','under_review','needs_information','approved'].includes(application.status) ? (
                 <button type="button" onClick={withdraw} disabled={saving} className={investSecondaryButtonClassName}>
                   {t('invest.application.withdraw')}
                 </button>

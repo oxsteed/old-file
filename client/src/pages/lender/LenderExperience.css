@@ -1,0 +1,89 @@
+/* Only lender journeys (including opt-in admin workspace), not global shell. */
+.lender-experience{--ld-surface:#fff;--ld-bg:#f6f7f7;--ld-ink:#16213e;--ld-muted:#4c5768;--ld-border:#d9dce1;--ld-action:#b83c00;--ld-hover:#973200;--ld-accent:#fff0e6;--ld-accent-ink:#994000;--ld-danger:#ae2828;--ld-warn:#765000;--ld-ok:#17643d;min-width:0;color:var(--ld-ink);width:100%;box-sizing:border-box}
+html.dark .lender-experience,html[data-theme=dark] .lender-experience{--ld-surface:var(--color-surface,#172337);--ld-bg:var(--color-bg,#101826);--ld-ink:var(--color-text,#f6f7fa);--ld-muted:var(--color-text-muted,#c2cbd8);--ld-border:var(--color-border-strong,#536075);--ld-accent:#48281b;--ld-accent-ink:#fed7aa;--ld-danger:#fecaca;--ld-warn:#fde68a;--ld-ok:#bbf7d0}
+.lender-experience .lender-shell{max-width:1200px;margin-inline:auto;padding:clamp(1rem,3vw,2.25rem);display:grid;gap:1.25rem}
+.lender-experience .lender-header{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:1rem;border:1px solid var(--ld-border);border-block-start:3px solid var(--ld-action);border-radius:14px;background:var(--ld-surface);padding:clamp(1rem,2.4vw,1.7rem)}
+.lender-experience h1{font-size:clamp(1.65rem,4vw,2.6rem);line-height:1.15;letter-spacing:-.025em;font-weight:760;color:var(--ld-ink);overflow-wrap:anywhere}
+.lender-experience :is(h2,h3){font-weight:720;color:var(--ld-ink);overflow-wrap:anywhere}
+.lender-experience h2{font-size:clamp(1.12rem,2vw,1.35rem)}
+.lender-experience h3{font-size:1.05rem}
+.lender-experience .lender-header p{font-size:.96rem;max-width:68ch;color:var(--ld-muted);line-height:1.5;margin-block-start:.6rem}
+.lender-experience :is(.lender-card,.lender-panel){background:var(--ld-surface);border:1px solid var(--ld-border);border-radius:12px;padding:clamp(.9rem,2vw,1.35rem);min-width:0}
+.lender-experience :is(.lender-card,.lender-panel) :is(p,dd,dt,li,span){overflow-wrap:anywhere}
+.lender-experience .lender-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem}
+.lender-experience .lender-stack{display:grid;gap:.8rem;min-width:0}
+.lender-experience .lender-actions,.lender-experience .lender-nav{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem}
+.lender-experience .lender-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:.65rem 1rem;border-radius:8px;border:1px solid var(--ld-action);font-weight:680;font-size:.9rem;text-decoration:none;text-align:center;background:var(--ld-action);color:#fff;line-height:1.35}
+.lender-experience .lender-button:hover:not(:disabled){background:var(--ld-hover)}
+.lender-experience .lender-button--secondary{background:var(--ld-surface);border-color:var(--ld-border);color:var(--ld-ink)}
+.lender-experience .lender-button--secondary:hover:not(:disabled){background:var(--ld-accent);color:var(--ld-accent-ink)}
+.lender-experience :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--ld-action);outline-offset:2px}
+.lender-experience button:disabled{opacity:.6;cursor:not-allowed}
+.lender-experience .lender-input{width:100%;min-width:0;min-height:44px;background:var(--ld-surface);border:1px solid var(--ld-border);border-radius:8px;padding:.65rem .8rem;font-size:1rem;color:var(--ld-ink);box-sizing:border-box}
+.lender-experience .lender-notice{border:1px solid var(--ld-border);background:var(--ld-bg);color:var(--ld-muted);border-radius:10px;padding:.85rem 1rem;line-height:1.5;font-size:.9rem}
+.lender-experience .lender-notice[data-tone=warn]{color:var(--ld-warn);border-color:var(--ld-warn)}
+.lender-experience .lender-notice[data-tone=error]{color:var(--ld-danger);border-color:var(--ld-danger)}
+.lender-experience .lender-state{display:grid;gap:.75rem;justify-items:start;color:var(--ld-muted)}
+.lender-experience .lender-meta{font-size:.85rem;color:var(--ld-muted)}
+.lender-experience .lender-amount{font-size:clamp(1.3rem,3vw,2rem);font-weight:750;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;color:var(--ld-ink)}
+.lender-experience .lender-row{display:grid;gap:.4rem;border-block-end:1px solid var(--ld-border);padding:.75rem 0;min-width:0}
+.lender-experience .lender-row:last-child{border-block-end:none}
+.lender-experience .lender-status{display:inline-flex;align-items:center;background:var(--ld-accent);color:var(--ld-accent-ink);border-radius:8px;padding:.35rem .55rem;font-size:.78rem;font-weight:650;max-width:100%;width:fit-content}
+.lender-experience .lender-table{width:100%;border-collapse:collapse;text-align:start;font-size:.87rem}
+.lender-experience .lender-table :is(th,td){padding:.7rem .5rem;border-block-end:1px solid var(--ld-border);text-align:start;overflow-wrap:anywhere}
+.lender-experience .lender-terms{display:grid;gap:.7rem;margin-top:.8rem}
+.lender-experience .lender-terms>div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.35rem}
+.lender-experience .lender-terms dt{color:var(--ld-muted)}
+.lender-experience .lender-terms dd{font-weight:650;margin:0;text-align:end}
+.lender-experience label:has(input[type=checkbox]){min-height:44px;display:flex;align-items:center;gap:.6rem}
+.lender-experience input[type=checkbox]{width:20px;height:20px;accent-color:var(--ld-action);flex:none}
+.lender-experience .lender-progress{height:.65rem;border-radius:8px;background:var(--ld-bg);overflow:hidden}
+.lender-experience .lender-progress>span{display:block;background:var(--ld-action);height:100%}
+.lender-experience input:not([type=checkbox]):not([type=radio]),.lender-experience textarea,.lender-experience select{scroll-margin:80px;max-width:100%}
+.lender-experience .lender-invite{max-width:590px;margin-inline:auto;width:100%;display:grid;gap:1rem}
+.lender-experience .lender-invite label{font-size:.9rem;font-weight:600;color:var(--ld-ink)}
+.lender-experience .lender-steps{display:flex;gap:.5rem;flex-wrap:wrap;list-style:none;margin:0;padding:0}
+.lender-experience .lender-steps li{border:1px solid var(--ld-border);border-radius:8px;padding:.45rem .65rem;color:var(--ld-muted);font-size:.82rem}
+.lender-experience .lender-steps li[aria-current=step]{border-color:var(--ld-action);background:var(--ld-accent);color:var(--ld-accent-ink);font-weight:650}
+@media(max-width:680px){.lender-experience .lender-shell{padding:12px;gap:.9rem}.lender-experience .lender-grid{grid-template-columns:minmax(0,1fr)}.lender-experience .lender-actions>.lender-button{flex:1 1 auto}.lender-experience .lender-nav>.lender-button{flex:1 1 44%}.lender-experience .lender-table :is(th,td){font-size:.8rem;padding:.6rem .3rem}}
+.lender-experience .lender-admin-tabs{white-space:nowrap}
+.lender-experience.lender-admin{max-width:1700px;margin-inline:auto}
+.lender-experience.lender-admin :is(button,summary,input,select,textarea){min-height:44px;border-radius:8px}
+.lender-experience.lender-admin :is(button,summary){min-width:44px}
+.lender-experience.lender-admin :is(h2,h3){font-weight:700;color:var(--ld-ink)}
+.lender-experience.lender-admin .lender-card{box-sizing:border-box;min-width:0}
+.lender-experience.lender-admin .lender-admin-table{table-layout:auto;min-width:620px}
+.lender-experience.lender-admin .lender-admin-table th{font-size:.75rem;overflow-wrap:normal}
+.lender-experience.lender-admin .lender-admin-table td{font-size:.85rem;vertical-align:top}
+.lender-experience.lender-admin .lender-admin-tabs button{flex-shrink:0}
+.lender-experience.lender-admin a{display:inline-flex;align-items:center;min-height:44px}
+.lender-experience .lender-card input:not([type=checkbox]){font-size:1rem}
+.lender-experience .lender-card button:not([type=checkbox]){min-height:44px}
+@media(max-width:680px){
+ .lender-experience.lender-admin .lender-admin-table{min-width:0;display:block}
+ .lender-experience.lender-admin .lender-admin-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+ .lender-experience.lender-admin .lender-admin-table tbody{display:grid;gap:.55rem}
+ .lender-experience.lender-admin .lender-admin-table tr{display:grid;gap:.25rem;border:1px solid var(--ld-border);border-radius:10px;padding:.65rem;min-width:0}
+ .lender-experience.lender-admin .lender-admin-table td[data-label]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:.5rem;align-items:start;border:0;padding:.35rem}
+ .lender-experience.lender-admin .lender-admin-table td[data-label]::before{content:attr(data-label);font-size:.76rem;font-weight:700;color:var(--ld-muted)}
+ .lender-experience.lender-admin .lender-admin-table td[data-label]>div{min-width:0;grid-column:2}
+ .lender-experience.lender-admin .lender-admin-table td[data-label]>p{grid-column:2}
+ .lender-experience.lender-admin .lender-admin-table td[data-label]>svg{grid-column:2}
+ .lender-experience.lender-admin aside{position:static}
+}
+.lender-experience .lender-amount-compact{font-size:clamp(1rem,1.5vw,1.35rem);letter-spacing:0}
+@media(max-width:680px){
+ .lender-experience .lender-raise-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+ .lender-experience .lender-raise-metrics>.lender-card:first-child{grid-column:1/-1}
+ .lender-experience .lender-raise-metrics>.lender-card:not(:first-child) .lender-amount{font-size:clamp(1.02rem,4vw,1.35rem)}
+}
+/* Queue tabs scroll within their card rather than setting the min-content
+   width of the entire RTL/mobile grid. */
+.lender-experience.lender-admin :is(section,aside,.lender-admin-tabs,.overflow-x-auto,.overflow-hidden){min-inline-size:0;max-inline-size:100%}
+.lender-experience.lender-admin .lender-admin-tabs{inline-size:100%;overflow-x:auto}
+@media(max-width:680px){
+ .lender-experience.lender-admin>div.grid{grid-template-columns:minmax(0,1fr)}
+ .lender-experience.lender-admin>div.grid>*{min-inline-size:0}
+ .lender-experience.lender-admin .lender-admin-table{max-inline-size:100%}
+ .lender-experience.lender-admin .lender-admin-table td[data-label]>span{min-inline-size:0;max-inline-size:100%;width:fit-content}
+}

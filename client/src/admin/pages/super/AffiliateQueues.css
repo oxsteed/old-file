@@ -1,0 +1,9 @@
+.affiliate-admin-queues{display:grid;gap:1rem;padding:clamp(.75rem,2vw,1.5rem);min-width:0}
+.affiliate-queue-tabs{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;background:var(--ca-surface);padding:.75rem;border:1px solid var(--ca-border);border-radius:12px}
+.affiliate-queue-tabs .affiliate-queue-filter{width:auto;min-width:min(100%,10rem);flex:1}
+.affiliate-queue-record{overflow-wrap:anywhere;min-width:0}
+.affiliate-queue-record-head{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:.75rem}
+.affiliate-queue-record-head>div{min-width:0}
+.affiliate-queue-empty{text-align:center;padding:2rem}
+.affiliate-admin-queues button{min-height:44px;min-width:44px}
+@media(max-width:680px){.affiliate-queue-tabs>button,.affiliate-admin-queues .ca-actions>button{flex:1 1 auto}.affiliate-queue-tabs .affiliate-queue-filter{flex-basis:100%}}

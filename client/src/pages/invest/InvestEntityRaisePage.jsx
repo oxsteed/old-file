@@ -7,7 +7,7 @@
 // verification and document flows. All rendering is projection-only: the
 // page reads GET /api/me/access through investAccessFromProjection and
 // never checks role or mode.
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../hooks/useAuth';
@@ -17,8 +17,8 @@ import EmptyState from '../../components/EmptyState';
 import { Inbox } from 'lucide-react';
 import { listBusinesses, listManagedBusinesses } from '../../api/businesses';
 import { createOpportunity, createAgreementVersion, getOpportunityPreview, submitOpportunityForReview } from '../../api/invest';
-import { investAccessFromProjection, parseAmountToCents, formatInvestCents, opportunityStatusLabel } from '../../utils/invest';
-import { InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
+import { investAccessFromProjection } from '../../utils/invest';
+import { opportunityStatusLabel, InvestPageScope, useInvestLifecycle, investList, investRecord, projectionPending, formatInvestCents, parseInvestUsd as parseAmountToCents, InvestAnswers, InvestVerificationNote, InvestError, InvestLoading, InvestNotice, InvestSection, InvestField, formatInvestDate, investButtonClassName, investInputClassName, investSecondaryButtonClassName } from './InvestShared';
 
 const EMPTY_FORM = {
   title: '',
@@ -38,6 +38,10 @@ const EMPTY_FORM = {
 };
 
 export default function InvestEntityRaisePage() {
+  return <InvestPageScope Content={InvestEntityRaisePageContent} />;
+}
+function InvestEntityRaisePageContent() {
+  const life = useInvestLifecycle();
   const { user } = useAuth();
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
@@ -54,9 +58,14 @@ export default function InvestEntityRaisePage() {
   const [created, setCreated] = useState(null);
   const [preview, setPreview] = useState(null);
   const [submitted, setSubmitted] = useState(false);
+  const [agreementReady, setAgreementReady] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [creationUnknown, setCreationUnknown] = useState(false);
+  const latestAccess = useRef(access); latestAccess.current = access;
 
   const loadBusinesses = useCallback(async () => {
-    setLoading(true);
+    const token = life.readStart();
+    setLoading(true); setBusinesses(null);
     setError(null);
     try {
       const [owned, managed] = await Promise.all([
@@ -64,33 +73,34 @@ export default function InvestEntityRaisePage() {
         listManagedBusinesses(),
       ]);
       const seen = new Set();
-      const merged = [...(owned || []), ...(managed || [])].filter((b) => {
+      if (!life.readCurrent(token)) return;
+      const merged = [...investList(owned), ...investList(managed).filter(b => ['manager','representative'].includes(b.role))].filter((b) => {
         const key = String(b.id);
         if (seen.has(key)) return false;
         seen.add(key);
         return true;
       });
       setBusinesses(merged);
-      if (!businessId && merged.length === 1) setBusinessId(String(merged[0].id));
+      setBusinessId(previous => { if (merged.some(b => String(b.id) === String(previous))) return previous; return merged.length === 1 ? String(merged[0].id) : ''; });
     } catch (e) {
-      setError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.loadFailed'));
+      if (life.readCurrent(token)) setError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.loadFailed'));
     } finally {
-      setLoading(false);
+      if (life.readCurrent(token)) setLoading(false);
     }
-  }, [businessId, t]);
+  }, [t, life]);
 
-  useEffect(() => { if (access.investEnabled) loadBusinesses(); else if (projection) setLoading(false); }, [access.investEnabled, projection, loadBusinesses]);
+  useEffect(() => { if (access.investEnabled) loadBusinesses(); else if (!projectionPending(projection)) setLoading(false); return () => life.invalidate(); }, [access.investEnabled, projection, loadBusinesses, life]);
 
-  const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
+  const setField = (name, value) => !busy && setForm((prev) => ({ ...prev, [name]: value }));
 
   const validate = () => {
-    if (!businessId) return t('invest.entity.raise.errors.business');
+    if (!businessId || !businesses?.some(b => String(b.id) === String(businessId))) return t('invest.entity.raise.errors.business');
     if (!authority) return t('invest.entity.raise.errors.authority');
     if (!form.title.trim()) return t('invest.entity.raise.errors.title');
     if (!form.purpose.trim()) return t('invest.entity.raise.errors.purpose');
     const targetCents = parseAmountToCents(form.target);
     if (!targetCents) return t('invest.entity.raise.errors.target');
-    const minimumCents = form.minimum.trim() ? parseAmountToCents(form.minimum) : 0;
+    const minimumCents = form.minimum.trim() ? parseAmountToCents(form.minimum, true) : 0;
     if (minimumCents === null || minimumCents > targetCents) return t('invest.entity.raise.errors.minimum');
     if (!form.deadline || Number.isNaN(new Date(form.deadline).getTime()) || new Date(form.deadline) <= new Date()) {
       return t('invest.entity.raise.errors.deadline');
@@ -103,13 +113,15 @@ export default function InvestEntityRaisePage() {
 
   const submit = async (event) => {
     event.preventDefault();
+    if (!access.investEnabled || loading || error || created || creationUnknown) return;
     const problem = validate();
     if (problem) {
       setFormError(problem);
       return;
     }
-    setFormError(null);
-    setBusy(true);
+    const token = life.actionStart(); if (!token) return;
+    const current = () => life.actionCurrent(token) && latestAccess.current.investEnabled;
+    setFormError(null); setBusy(true);
     try {
       const details = {};
       for (const key of ['legalDetails', 'financials', 'ownership', 'risks', 'relatedParties']) {
@@ -120,53 +132,70 @@ export default function InvestEntityRaisePage() {
         title: form.title.trim(),
         purpose: form.purpose.trim(),
         targetCents: parseAmountToCents(form.target),
-        minimumCents: form.minimum.trim() ? parseAmountToCents(form.minimum) : 0,
+        minimumCents: form.minimum.trim() ? parseAmountToCents(form.minimum, true) : 0,
         deadlineAt: new Date(form.deadline).toISOString(),
         valuationRule: form.valuationRule.trim(),
         useOfProceeds: form.useOfProceeds.trim(),
         intermediaryRef: form.intermediaryRef.trim() || null,
         details,
       });
-      setCreated(opportunity);
+      if (!current()) return;
+      const draft = investRecord(opportunity);
+      if (String(draft.businessId) !== String(businessId) || draft.status !== 'draft') throw new Error('Draft scope mismatch');
+      setCreated(draft);
       try {
-        await createAgreementVersion(opportunity.id, form.agreementBody.trim());
+        const versionResponse = await createAgreementVersion(opportunity.id, form.agreementBody.trim());
+        if (!current()) return;
+        const version = investRecord(versionResponse?.agreementVersion);
+        if (String(version.opportunityId) !== String(opportunity.id) || version.becameCurrent !== true) throw new Error('Agreement version was not confirmed current');
+        setAgreementReady(true);
       } catch (e) {
-        setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.agreementFailed'));
+        if (current()) setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.agreementFailed'));
       }
       try {
-        setPreview(await getOpportunityPreview(opportunity.id));
+        if (!current()) return;
+        const loaded = await getOpportunityPreview(opportunity.id);
+        if (current()) { investRecord(loaded?.opportunity, opportunity.id); setPreview(loaded); setAgreementReady(Boolean(loaded.opportunity.currentAgreementVersionId)); }
       } catch {
-        setPreview(null);
+        if (current()) { setPreview(null); setPreviewError(true); }
       }
     } catch (e) {
-      setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.createFailed'));
+      if (current()) {
+        setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.createFailed'));
+        const status = e?.response?.status;
+        if (!status || status >= 500) setCreationUnknown(true);
+      }
     } finally {
-      setBusy(false);
+      life.actionFinish(token); if (life.alive()) setBusy(false);
     }
   };
 
   const submitForReview = async () => {
-    if (!created) return;
+    if (!created || !agreementReady || submitted || !access.investEnabled) return;
+    const token = life.actionStart(); if (!token) return;
     setBusy(true);
     setFormError(null);
     try {
-      await submitOpportunityForReview(created.id);
-      setSubmitted(true);
+      const result = await submitOpportunityForReview(created.id);
+      if (!life.actionCurrent(token)) return;
+      const next = investRecord(result?.opportunity, created.id);
+      if (next.status !== 'submitted' || result.published !== false) throw new Error('Review submission not confirmed');
+      setCreated(next); setSubmitted(true);
     } catch (e) {
-      setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.submitFailed'));
+      if (life.actionCurrent(token)) setFormError(e?.response?.data?.error || e.message || t('invest.entity.raise.error.submitFailed'));
     } finally {
-      setBusy(false);
+      life.actionFinish(token); if (life.alive()) setBusy(false);
     }
   };
 
   return (
     <PageShell>
-      <div className="mx-auto max-w-5xl px-4 py-8">
+      <div className="invest-experience mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-fg-white">{t('invest.entity.raise.title')}</h1>
         <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.raise.intro')}</p>
 
-        {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
-        {projection && !access.investEnabled ? (
+        {(projectionPending(projection) || loading) ? <InvestLoading label={t('invest.common.loading')} /> : null}
+        {!projectionPending(projection) && !access.investEnabled ? (
           <div className="mt-6"><InvestNotice tone="warn">{t('invest.common.notAvailable')}</InvestNotice></div>
         ) : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={loadBusinesses} /></div> : null}
@@ -182,7 +211,7 @@ export default function InvestEntityRaisePage() {
             <InvestNotice tone="info">{t('invest.entity.raise.documentsNotice')}</InvestNotice>
             <InvestSection title={t('invest.entity.raise.sections.entity.title')} hint={t('invest.entity.raise.sections.entity.hint')}>
               <InvestField label={t('invest.entity.raise.business.label')}>
-                <select value={businessId} onChange={(e) => setBusinessId(e.target.value)} className={investInputClassName}>
+                <select value={businessId} onChange={(e) => { setBusinessId(e.target.value); setAuthority(false); }} disabled={busy} className={investInputClassName}>
                   <option value="">{t('invest.entity.raise.business.choose')}</option>
                   {businesses.map((b) => (
                     <option key={b.id} value={String(b.id)}>{b.business_name || b.name || String(b.id)}</option>
@@ -190,7 +219,7 @@ export default function InvestEntityRaisePage() {
                 </select>
               </InvestField>
               <label className="flex items-start gap-2 text-sm text-fg-gray-strong">
-                <input type="checkbox" checked={authority} onChange={(e) => setAuthority(e.target.checked)} className="mt-0.5" />
+                <input type="checkbox" checked={authority} disabled={busy} onChange={(e) => setAuthority(e.target.checked)} className="mt-0.5" />
                 <span>{t('invest.entity.raise.authority.label')}</span>
               </label>
               <p className="text-xs text-fg-gray-muted leading-relaxed">{t('invest.entity.raise.authority.hint')}</p>
@@ -248,15 +277,16 @@ export default function InvestEntityRaisePage() {
             </InvestSection>
 
             {formError ? <p className="text-sm text-fg-red" role="alert">{formError}</p> : null}
+            {creationUnknown && <InvestNotice tone="warn">{t('invest.common.draftOutcomeUnknown')} <Link to="/invest/entity/raises" className={investSecondaryButtonClassName}>{t('invest.entity.raises.title')}</Link></InvestNotice>}
             <div>
-              <button type="submit" disabled={busy} className={investButtonClassName}>
+              <button type="submit" disabled={busy || creationUnknown} className={investButtonClassName}>
                 {busy ? t('invest.entity.raise.creating') : t('invest.entity.raise.submit')}
               </button>
             </div>
           </form>
         ) : null}
 
-        {created ? (
+        {created && access.investEnabled ? (
           <div className="mt-6 flex flex-col gap-6">
             <InvestNotice tone="ok">{t('invest.entity.raise.created.title')}</InvestNotice>
             <InvestSection title={created.title} hint={t('invest.entity.raise.created.copy')}>
@@ -273,7 +303,7 @@ export default function InvestEntityRaisePage() {
                 <>
                   <InvestNotice tone="warn">{t('invest.entity.raise.submitReviewNote')}</InvestNotice>
                   <div>
-                    <button type="button" disabled={busy} onClick={submitForReview} className={investButtonClassName}>
+                    <button type="button" disabled={busy || !agreementReady} onClick={submitForReview} className={investButtonClassName}>
                       {t('invest.entity.raise.submitReview')}
                     </button>
                   </div>
@@ -287,6 +317,7 @@ export default function InvestEntityRaisePage() {
               </div>
             </InvestSection>
 
+            {previewError && <InvestNotice tone="warn">{t('invest.common.sectionLoadFailed')}</InvestNotice>}
             {preview ? (
               <InvestSection title={t('invest.entity.raise.preview.title')} hint={t('invest.entity.raise.preview.hint')}>
                 <InvestAnswers answers={preview.answers || []} />
