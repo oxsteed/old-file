@@ -348,7 +348,8 @@ describe('deployment release identity wiring', () => {
     expect(source).toContain('function CreditAuditHistory({');
     expect(source).toContain('function CreditPayoutRecovery({');
     expect(source).toContain('settlementAgreements={settlementAgreementOptions}');
-    expect(source).toContain('reconciliationRuns={reconciliationRuns}');
+    expect(source).toContain('reconciliationRuns={ledger.runs}');
+    expect(source).toContain('reconciliationPagination={ledger.pagination}');
     expect(source).toContain('expectedStatus: settlement.status');
     for (const key of requiredTranslationKeys) expect(source).toContain(key);
     expect(source).not.toContain('>Create snapshot</button>');
