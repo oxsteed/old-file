@@ -1,17 +1,11 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3j (646, D-347): the franchise-scoped policy-question
 // intake. A policy question IS a support ticket with category
@@ -58,7 +52,7 @@ export default function FranchisePolicyQuestions({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="PolicyQuestions">
       <div className="fr-detail-heading">
         <HelpCircle size={16} className="fr-detail-heading-icon" />
         <div>

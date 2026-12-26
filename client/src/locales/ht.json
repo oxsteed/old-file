@@ -23307,7 +23307,11 @@
       "announcementsUnread": "Poko li",
       "announcementsExpired": "Ekspire",
       "announcementsReadCount": "{{count}} te li l",
-      "announcementsExpires": "Ekspire {{date}}"
+      "announcementsExpires": "Ekspire {{date}}",
+      "sharedLoading": "Ap chaje…",
+      "sharedLoadFailed": "Nou pa t ka chaje enfòmasyon sa yo.",
+      "sharedRetry": "Eseye ankò",
+      "territoryInvitePageUnavailable": "Envitasyon sa a pa disponib ankò."
     },
     "businessOwner": {
       "newMessages": "Nouvo mesaj",
@@ -28483,7 +28487,11 @@
       "timeline": "Objektif delè"
     },
     "labels": {
-      "territoryAndState": "Rejyon / eta"
+      "territoryAndState": "Rejyon / eta",
+      "capitalCurrency": "Lajan kapital",
+      "capitalCurrencyHint": "Itilize lajan kapital ou a. Kite l vid pou itilize lajan nòmal pwogram nan.",
+      "availableCapital": "Kapital disponib",
+      "liquidCapital": "Kapital likid"
     },
     "leadSources": [
       "Platfòm OxSteed",
@@ -28510,13 +28518,16 @@
     },
     "validation": {
       "missingRequired": "Non, siyati, imèl ak peyi obligatwa.",
-      "missingContext": "Tanpri di nou sou teritwa ou, eksperyans ou, ak delè lansman ou."
+      "missingContext": "Tanpri di nou sou teritwa ou, eksperyans ou, ak delè lansman ou.",
+      "invalidAmounts": "Antre montan ki pa negatif ak jiska de chif desimal, yon kòd lajan twa lèt si ou bay li, ak yon kantite magazen antye ki pozitif."
     },
     "messages": {
       "success": "Aplikasyon frankti resevwa.",
       "submitFailed": "Nou pa t ka soumèt aplikasyon frankti a.",
       "identityBlocked": "Konplete verifikasyon idantite anvan ou depoze yon aplikasyon franchiz.",
-      "verifyIdentity": "Konplete verifikasyon idantite"
+      "verifyIdentity": "Konplete verifikasyon idantite",
+      "loading": "Ap chaje kont ou…",
+      "unknownOutcome": "Nou pa t ka konfime si aplikasyon an te kreye. Verifye estati ou anvan ou soumèt ankò."
     },
     "heroCardsFallback": [
       "Revizyon anvan teritwa",
@@ -46573,7 +46584,10 @@
     "noEntries": "Pa gen okenn echèk redevans nan estati sa a.",
     "pagination": "Ap montre {{from}} rive {{to}} sou {{total}} antre",
     "previous": "Anvan",
-    "next": "Apre"
+    "next": "Apre",
+    "thAmountUnits": "Montan anrejistre (inite minè)",
+    "currencyUnavailable": "Lajan an pa anrejistre",
+    "thStatus": "Estati"
   },
   "adminLogisticsLanes": {
     "invalidPricingFields": "Antre yon maj desimal ki pa negatif ak yon nivo konpleksite ladwàn ant 1 ak 5.",
@@ -59843,5 +59857,11 @@
     "timeChoices": "Sa yo se chwa lè, pa yon verifikasyon disponibilite an dirèk.",
     "usdGrossRevenue": "Revni brit anrejistre (USD)",
     "weekOf": "Semèn {{date}}"
-  }
+  },
+  "adminFranchiseInvalidMoney": "Antre yon montan ki pa negatif ak omwen zewo, ak jiska de chif desimal.",
+  "adminFranchiseInitialFeeCurrency": "Frè inisyal ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Seksyon espas travay",
+  "adminFranchiseSectionUnavailable": "Nou pa t ka chaje seksyon sa a. Rafrechi anvan ou kontinye.",
+  "adminFranchiseMetricScope": "Kantite pa estati yo se pou dosye ki nan paj sa a. Kantite total la gen ladan tout rezilta ki koresponn ak filtè yo aplike yo.",
+  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo."
 }

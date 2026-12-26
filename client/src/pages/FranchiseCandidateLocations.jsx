@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MapPin } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 const CANDIDATE_STATUS_KEYS = {
   scouting: 'candidateStatus_scouting',
@@ -99,7 +93,7 @@ export default function FranchiseCandidateLocations({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="CandidateLocations">
       <div className="fr-detail-heading">
         <MapPin size={16} className="fr-detail-heading-icon" />
         <div>
@@ -107,6 +101,7 @@ export default function FranchiseCandidateLocations({
           <p className="fr-detail-subtitle">{copy('candidateSubtitle')}</p>
         </div>
       </div>
+      {!candidates&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {candidates && (
         <p className="fr-doc-file-meta">
@@ -124,7 +119,7 @@ export default function FranchiseCandidateLocations({
       )}
 
       {list.length === 0 ? (
-        <p className="fr-detail-empty">{copy('candidateEmpty')}</p>
+        (candidates&&<p className="fr-detail-empty">{copy('candidateEmpty')}</p>)
       ) : (
         <ul className="fr-doc-files">
           {list.map((candidate) => (

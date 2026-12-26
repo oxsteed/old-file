@@ -1,16 +1,10 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PenLine } from 'lucide-react';
 import './FranchiseApplicationDetail.css';
 
-function formatDate(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-}
+const formatDate=value=>franchiseDate(value);
 
 // Group 12 Slice 3h (640, D-340): expansion readiness notes — the
 // operator's notes per territory or location, shown in one view next to
@@ -76,7 +70,7 @@ export default function FranchiseExpansionNotes({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="ExpansionNotes">
       <div className="fr-detail-heading">
         <PenLine size={16} className="fr-detail-heading-icon" />
         <div>
@@ -84,9 +78,10 @@ export default function FranchiseExpansionNotes({
           <p className="fr-detail-subtitle">{copy('notesSubtitle')}</p>
         </div>
       </div>
+      {!notes&&<p role="status" className="fr-detail-error">{copy("sharedLoadFailed")}</p>}
 
       {list.length === 0 ? (
-        <p className="fr-detail-empty">{copy('notesEmpty')}</p>
+        (notes&&<p className="fr-detail-empty">{copy('notesEmpty')}</p>)
       ) : (
         <ul className="fr-doc-files">
           {list.map((note) => (

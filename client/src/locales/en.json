@@ -23307,7 +23307,11 @@
       "announcementsUnread": "Unread",
       "announcementsExpired": "Expired",
       "announcementsReadCount": "{{count}} read",
-      "announcementsExpires": "Expires {{date}}"
+      "announcementsExpires": "Expires {{date}}",
+      "sharedLoading": "Loading…",
+      "sharedLoadFailed": "Could not load this information.",
+      "sharedRetry": "Try again",
+      "territoryInvitePageUnavailable": "This invitation is no longer available."
     },
     "businessOwner": {
       "newMessages": "New messages",
@@ -28483,7 +28487,11 @@
       "timeline": "Target timeline"
     },
     "labels": {
-      "territoryAndState": "Region / state"
+      "territoryAndState": "Region / state",
+      "capitalCurrency": "Capital currency",
+      "capitalCurrencyHint": "Use the currency of your capital. Leave blank to use the franchise program’s default currency.",
+      "availableCapital": "Available capital",
+      "liquidCapital": "Liquid capital"
     },
     "leadSources": [
       "OxSteed platform",
@@ -28510,13 +28518,16 @@
     },
     "validation": {
       "missingRequired": "First name, last name, email, and country are required.",
-      "missingContext": "Please tell us about your territory, background, and launch timeline."
+      "missingContext": "Please tell us about your territory, background, and launch timeline.",
+      "invalidAmounts": "Enter valid nonnegative amounts with up to two decimal places, a three-letter currency code (if provided), and a positive whole number of stores."
     },
     "messages": {
       "success": "Franchise application received.",
       "submitFailed": "Unable to submit franchise application.",
       "identityBlocked": "Complete identity verification before filing a franchise application.",
-      "verifyIdentity": "Complete identity verification"
+      "verifyIdentity": "Complete identity verification",
+      "loading": "Loading your account…",
+      "unknownOutcome": "We could not confirm whether the application was created. Check your status before submitting again."
     },
     "heroCardsFallback": [
       "Territory-first review",
@@ -46573,7 +46584,10 @@
     "noEntries": "No royalty failures in this status.",
     "pagination": "Showing {{from}} to {{to}} of {{total}} entries",
     "previous": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "thAmountUnits": "Recorded amount (minor units)",
+    "currencyUnavailable": "Currency not recorded",
+    "thStatus": "Status"
   },
   "adminLogisticsLanes": {
     "invalidPricingFields": "Enter a valid nonnegative markup decimal and customs complexity from 1 to 5.",
@@ -59843,5 +59857,11 @@
     "timeChoices": "These are time choices, not a live availability check.",
     "usdGrossRevenue": "Recorded gross revenue (USD)",
     "weekOf": "Week of {{date}}"
-  }
+  },
+  "adminFranchiseInvalidMoney": "Enter a nonnegative amount with at most two decimal places.",
+  "adminFranchiseInitialFeeCurrency": "Initial fee ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "Workspace sections",
+  "adminFranchiseSectionUnavailable": "This section could not be loaded. Refresh before continuing.",
+  "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters."
 }

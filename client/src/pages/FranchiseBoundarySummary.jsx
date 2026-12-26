@@ -12,14 +12,14 @@ function formatArea(area) {
 // the explicit area list (country/region/city), included vs excluded, plus
 // the agreement's exclusivity flag. Shared by the applicant dashboard and
 // the territory ops page; the operator sees it read-only.
-export default function FranchiseBoundarySummary({ areas = [], territoryExclusive = false, territorySummary = null }) {
+export default function FranchiseBoundarySummary({ areas = [], territoryExclusive = null, territorySummary = null }) {
   const { t } = useTranslation();
   const copy = (key, options) => t(`dashboards.franchise.${key}`, options);
   const included = areas.filter((area) => area.area_type !== 'excluded');
   const excluded = areas.filter((area) => area.area_type === 'excluded');
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="BoundarySummary">
       <div className="fr-detail-heading">
         <MapPin size={16} className="fr-detail-heading-icon" />
         <div>
@@ -30,7 +30,7 @@ export default function FranchiseBoundarySummary({ areas = [], territoryExclusiv
 
       <div>
         <span className={`fr-status-badge ${territoryExclusive ? 'fr-status-accepted' : ''}`}>
-          {territoryExclusive ? copy('boundaryExclusive') : copy('boundaryNonExclusive')}
+          {territoryExclusive===true ? copy('boundaryExclusive') : territoryExclusive===false ? copy('boundaryNonExclusive') : '—'}
         </span>
       </div>
 

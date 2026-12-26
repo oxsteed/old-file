@@ -2099,6 +2099,18 @@ async function updateFranchiseApplication(req, res) {
   const applicationId = req.params.id;
   const body = req.body || {};
 
+  // Same applicant-only signature rule as the dedicated admin agreement
+  // upsert (P2-9-F09). The generic HQ status PATCH must not fabricate a
+  // signature, including as part of a combined launch request. Existing
+  // signed rows remain signed when unrelated fields are edited; omit the
+  // status rather than round-tripping it as an administrative assertion.
+  if (body.agreement_status === 'signed') {
+    return res.status(409).json({
+      error: 'The agreement must be signed by the applicant through their own signing step; it cannot be marked signed by an admin.',
+      code: 'franchise_signature_requires_applicant',
+    });
+  }
+
   const updates = [];
   const values = [];
   const touchedColumns = new Set();

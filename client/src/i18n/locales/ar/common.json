@@ -8789,5 +8789,39 @@
     "timeChoices": "هذه خيارات وقت وليست تحققًا مباشرًا من التوفر.",
     "usdGrossRevenue": "الإيرادات الإجمالية المسجلة (USD)",
     "weekOf": "أسبوع {{date}}"
-  }
+  },
+  "dashboards": {
+    "franchise": {
+      "sharedLoading": "جارٍ التحميل…",
+      "sharedLoadFailed": "تعذر تحميل هذه المعلومات.",
+      "sharedRetry": "حاول مرة أخرى",
+      "territoryInvitePageUnavailable": "لم تعد هذه الدعوة متاحة."
+    }
+  },
+  "franchiseIntakePage": {
+    "validation": {
+      "invalidAmounts": "أدخل مبالغ غير سالبة بحد أقصى منزلتين عشريتين ورمز عملة من ثلاثة أحرف إن وجد وعدد متاجر صحيحًا موجبًا."
+    },
+    "messages": {
+      "loading": "جارٍ تحميل حسابك…",
+      "unknownOutcome": "تعذر تأكيد إنشاء الطلب. تحقق من حالته قبل إعادة الإرسال."
+    },
+    "labels": {
+      "capitalCurrency": "عملة رأس المال",
+      "capitalCurrencyHint": "استخدم عملة رأس مالك. اترك الحقل فارغًا لاستخدام العملة الافتراضية للبرنامج.",
+      "availableCapital": "رأس المال المتاح",
+      "liquidCapital": "رأس المال السائل"
+    }
+  },
+  "adminFranchiseInvalidMoney": "أدخل مبلغًا غير سالب يحتوي على منزلتين عشريتين كحد أقصى.",
+  "adminFranchiseInitialFeeCurrency": "الرسوم الأولية ({{currency}})",
+  "adminFranchiseWorkspaceNavigation": "أقسام مساحة العمل",
+  "adminFranchiseSectionUnavailable": "تعذر تحميل هذا القسم. حدّث الصفحة قبل المتابعة.",
+  "adminFranchiseRoyaltyFailures": {
+    "thAmountUnits": "المبلغ المسجل (بالوحدات الصغرى)",
+    "currencyUnavailable": "العملة غير مسجلة",
+    "thStatus": "الحالة"
+  },
+  "adminFranchiseMetricScope": "تعكس أعداد الحالات السجلات في هذه الصفحة. ويشمل الإجمالي جميع النتائج المطابقة للفلاتر المطبقة.",
+  "adminFranchiseMatchingLeadsHint": "جميع العملاء المحتملين المطابقين للفلاتر المطبقة."
 }

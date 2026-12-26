@@ -1,3 +1,4 @@
+import { franchiseDate } from './FranchiseExperience';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CalendarClock } from 'lucide-react';
@@ -11,16 +12,7 @@ const STATUS_BADGE = {
   cancelled: 'fr-status-rejected',
 };
 
-function formatDateTime(value) {
-  if (!value) return '—';
-  return new Date(value).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
-}
+const formatDateTime=value=>franchiseDate(value,undefined,true);
 
 // Group 12 Slice 3j (647, D-348): dedicated HQ operations appointments
 // for the territory — NOT the consulting strategy call (D-300). HQ
@@ -85,7 +77,7 @@ export default function FranchiseOpsAppointments({
   }
 
   return (
-    <section className="fr-detail-card">
+    <section className="fr-detail-card" data-franchise-section="OpsAppointments">
       <div className="fr-detail-heading">
         <CalendarClock size={16} className="fr-detail-heading-icon" />
         <div>
