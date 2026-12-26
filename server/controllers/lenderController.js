@@ -54,6 +54,29 @@ async function previewReturn(req, res, next) {
   } catch (err) { next(err); }
 }
 
+function canResumeLenderPayment(raise, commitment) {
+  if (!raise || raise.status !== 'open'
+    || (raise.deadline_at && new Date(raise.deadline_at) <= new Date())) return false;
+  if (['reserved', 'pending_payment'].includes(commitment.status)) {
+    // Capacity is already reserved for this exact commitment. It would
+    // be incorrect to compare its amount against unreserved capacity.
+    return true;
+  }
+  // Older failed rows may no longer hold a reservation. Preserve the
+  // original fresh capacity/terms check on their existing payment intent;
+  // do not create a new intent for an unreserved failed commitment.
+  if (commitment.status !== 'failed' || !commitment.stripe_payment_intent_id) return false;
+  return computeLenderInterestOnlyReturn({
+    principalCents: Number(commitment.amount_cents),
+    annualRateBps: Number(raise.annual_rate_bps),
+    termMonths: Number(raise.term_months),
+    payoutIntervalMonths: Number(commitment.payout_interval_months),
+    interestStartDate: new Date().toISOString().slice(0, 10),
+    remainingRaiseCents: Number(raise.goal_cents) - Number(raise.funded_cents) - Number(raise.reserved_cents),
+    minimumSliceCents: raise.minimum_slice_cents != null ? Number(raise.minimum_slice_cents) : null,
+  }).ok;
+}
+
 async function fundRaise(req, res, next) {
   try {
     const raiseId = req.params.id;
@@ -67,26 +90,16 @@ async function fundRaise(req, res, next) {
     if (!['card', 'ach', 'proof'].includes(paymentMethod)) {
       throw new AppError('paymentMethod must be card, ach, or proof.', 400, 'validation_failed');
     }
-    if (!Number.isInteger(amountCents) || amountCents <= 0) {
+    if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
       throw new AppError('amountCents must be a positive integer.', 400, 'validation_failed');
     }
-    if (!Number.isInteger(payoutIntervalMonths) || payoutIntervalMonths <= 0 || payoutIntervalMonths > Number(raise.term_months)) {
+    if (!Number.isSafeInteger(payoutIntervalMonths) || payoutIntervalMonths <= 0) {
       throw new AppError('payoutIntervalMonths is invalid for this raise.', 400, 'validation_failed');
     }
-    const remaining = Number(raise.goal_cents) - Number(raise.funded_cents) - Number(raise.reserved_cents);
-    const scheduleCheck = computeLenderInterestOnlyReturn({
-      principalCents: amountCents,
-      annualRateBps: Number(raise.annual_rate_bps),
-      termMonths: Number(raise.term_months),
-      payoutIntervalMonths,
-      interestStartDate: new Date().toISOString().slice(0, 10),
-      remainingRaiseCents: remaining,
-      minimumSliceCents: raise.minimum_slice_cents != null ? Number(raise.minimum_slice_cents) : null,
-    });
-    if (!scheduleCheck.ok) {
-      throw new AppError(scheduleCheck.error || 'Invalid funding parameters.', 400, 'validation_failed');
-    }
-    const commitment = await fundingService.reserveSlice({
+    // reserveSlice first checks the exact scoped idempotent intent and
+    // applies all capacity/term/schedule checks to new reservations under
+    // the raise row lock. The pre-read is only the existing visibility gate.
+    let commitment = await fundingService.reserveSlice({
       raiseId,
       lenderUserId: req.user.id,
       amountCents,
@@ -95,32 +108,60 @@ async function fundRaise(req, res, next) {
       idempotencyKey: String(idempotencyKey),
     });
     let payment = null;
-    if (paymentMethod === 'card' || paymentMethod === 'ach') {
-      if (
-        commitment.stripe_payment_intent_id
-        && ['reserved', 'pending_payment', 'failed'].includes(commitment.status)
-        && process.env.STRIPE_SECRET_KEY
-      ) {
-        const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-        const existingPi = await stripe.paymentIntents.retrieve(commitment.stripe_payment_intent_id);
-        payment = {
-          clientSecret: existingPi.client_secret,
-          paymentIntentId: existingPi.id,
-        };
-      } else {
-        payment = await createCardOrAchPaymentIntent({
-          amountCents,
-          lenderUserId: req.user.id,
-          commitmentId: commitment.id,
-          method: paymentMethod,
-        });
-        await fundingService.attachStripePayment({
-          commitmentId: commitment.id,
-          lenderUserId: req.user.id,
-          stripePaymentIntentId: payment.paymentIntentId,
-        });
+    if (['card', 'ach'].includes(commitment.payment_method)
+      && ['reserved', 'pending_payment', 'failed'].includes(commitment.status)) {
+      const currentRaise = await raiseService.getRaiseForLender(raiseId);
+      if (canResumeLenderPayment(currentRaise, commitment)) {
+        if (commitment.stripe_payment_intent_id) {
+          if (!process.env.STRIPE_SECRET_KEY) {
+            throw new AppError('Card and ACH funding are not configured.', 503, 'lender_stripe_unavailable');
+          }
+          const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+          const existingPi = await stripe.paymentIntents.retrieve(commitment.stripe_payment_intent_id);
+          if (existingPi.id !== commitment.stripe_payment_intent_id
+            || existingPi.amount !== Number(commitment.amount_cents)
+            || existingPi.currency !== 'usd'
+            || existingPi.metadata?.lender_commitment_id !== String(commitment.id)
+            || existingPi.metadata?.lender_user_id !== String(commitment.lender_user_id)
+            || existingPi.metadata?.lender_payment_method !== commitment.payment_method) {
+            throw new AppError('Existing funding payment could not be verified.', 409, 'lender_funding_payment_mismatch');
+          }
+          // A completed, processing or cancelled provider intent is not
+          // another payable request; let the recorded commitment status and
+          // existing webhook lifecycle remain authoritative.
+          if (['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(existingPi.status)) {
+            payment = {
+              clientSecret: existingPi.client_secret,
+              paymentIntentId: existingPi.id,
+            };
+          }
+        } else {
+          // The provider helper's original per-commitment/method key is
+          // unchanged, so concurrent retry of an unattached reservation
+          // uses the same payment intent creation request.
+          payment = await createCardOrAchPaymentIntent({
+            amountCents: Number(commitment.amount_cents),
+            lenderUserId: commitment.lender_user_id,
+            commitmentId: commitment.id,
+            method: commitment.payment_method,
+          });
+          if (typeof payment?.paymentIntentId !== 'string' || !payment.paymentIntentId) {
+            throw new AppError('Funding payment could not be verified.', 409, 'lender_funding_payment_mismatch');
+          }
+          const attached = await fundingService.attachStripePayment({
+            commitmentId: commitment.id,
+            lenderUserId: commitment.lender_user_id,
+            stripePaymentIntentId: payment.paymentIntentId,
+          });
+          if (!attached) {
+            throw new AppError('Funding status changed; refresh before continuing.', 409, 'lender_funding_state_changed');
+          }
+          commitment = attached;
+        }
       }
     }
+    // Terminal commitments, closed raises and expired funding windows can
+    // be replayed as recorded, without opening another payment lifecycle.
     res.status(201).json({ commitment, payment });
   } catch (err) { next(err); }
 }

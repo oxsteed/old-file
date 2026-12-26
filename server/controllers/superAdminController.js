@@ -2024,7 +2024,7 @@ exports.getPayouts = async (req, res) => {
 
     const { rows: payouts } = await db.query(`
       SELECT p.id, p.amount, p.platform_fee, p.helper_payout, p.status,
-             p.currency,
+             p.currency, p.payment_hold_status,
              p.stripe_transfer_id, p.captured_at, p.released_at, p.created_at,
              j.title AS job_title,
              u.first_name || ' ' || u.last_name AS helper_name,
@@ -2285,6 +2285,7 @@ exports.getMoneyOverview = async (req, res) => {
             created_at,
             source_type AS label,
             amount_cents,
+            currency,
             description
           FROM platform_ledger
           WHERE created_at >= now() - $1::interval
@@ -2396,6 +2397,7 @@ exports.getMoneyOverview = async (req, res) => {
               WHEN status = 'refunded' THEN -amount_cents
               ELSE amount_cents
             END AS amount_cents,
+            currency,
             status AS description
           FROM consulting_payments
           WHERE created_at >= now() - $1::interval

@@ -102,6 +102,7 @@ async function listProcurementBusinessIds(userId) {
 
 async function listPrograms({
   userId,
+  programId,
   businessId,
   status,
   cadence,
@@ -119,6 +120,9 @@ async function listPrograms({
     conditions.push(`(rp.business_id IS NOT NULL AND (rp.owner_user_id = $${ownerParam}
       OR sr.user_id = $${ownerParam}
       OR rp.business_id = ANY($${businessParam}::int[])))`);
+  }
+  if (programId != null) {
+    conditions.push(`rp.id = $${params.push(programId)}`);
   }
   if (businessId) {
     if (!includeAll && userId) await assertBusinessProcurementAccess(businessId, userId);
@@ -160,13 +164,23 @@ async function listPrograms({
 }
 
 async function getProgram(id, { userId, includeAll = false } = {}) {
+  // SERIAL ids are positive PostgreSQL integers. Preserve not-found for
+  // invalid routes and never broaden an unauthenticated scoped lookup.
+  const rawId = String(id ?? '');
+  const programId = Number(rawId);
+  if (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(programId) || programId > 2147483647 || (!includeAll && !userId)) return null;
+
+  // The exact id must be part of the same permission-scoped SQL query
+  // BEFORE LIMIT. Picking only the first visible program and searching it
+  // incorrectly made every other authorized program return 404.
   const rows = await listPrograms({
     includeAll,
     userId,
+    programId,
     limit: 1,
     offset: 0,
   });
-  return rows.find((program) => String(program.id) === String(id)) || null;
+  return rows.find((program) => String(program.id) === rawId) || null;
 }
 
 async function createProgram(data, ownerUserId, { includeAll = false } = {}) {

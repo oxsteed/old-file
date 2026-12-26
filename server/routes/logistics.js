@@ -5,6 +5,7 @@
  */
 const router = require('express').Router();
 const crypto = require('crypto');
+const { positiveExactRefundUSD } = require('../utils/logisticsMoneyInput');
 const { requireAuth } = require('../middleware/auth');
 const upload = require('../middleware/logisticsUpload');
 const validateFileUpload = require('../middleware/validateFileUpload');
@@ -245,8 +246,8 @@ router.post('/refund-cases', requireAuth, async (req, res, next) => {
     const referenceIds = [claim_id, purchase_order_id, pooled_order_id, participant_id].filter(
       value => value !== undefined && value !== null && String(value).trim() !== ''
     );
-    const amount = Number(requested_amount_usd);
-    if (!refund_reason || !referenceIds.length || !Number.isFinite(amount) || amount <= 0) {
+    const amount = positiveExactRefundUSD(requested_amount_usd);
+    if (!refund_reason || !referenceIds.length) {
       return next(new (require('../utils/appError'))('refund_reason and requested_amount_usd required', 400, 'validation_failed'));
     }
 
