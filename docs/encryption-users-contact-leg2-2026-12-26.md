@@ -349,3 +349,11 @@ passed. No real message or email sent. Customer360 previously searches threads
 by potentially masked/empty email; separate approved exact user-ID filter
 review pending. Queue 238 unreviewed of 543, 62 staged, 238 direct-reviewed
 noncontact, 5 infrastructure. Gate off.
+Owner-approved non-widening Customer360 conversation lookup: optional exact
+`counterpartyId` UUID constrains the selected counterpart under the same
+existing conversation owner/admin grant in both modes, with identical count
+filter. Customer360 sends the actual selected user ID, never masked/empty
+email. Legacy + strict real Express route checks 3 suites 25/25, actual
+synthetic PostgreSQL 8/8 row and count cases under regular/super-admin and
+reverse-admin counterpart, excluding unrelated/job/business threads. No email
+column was needed in real SQL proof. No real message or data.

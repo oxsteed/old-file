@@ -67,8 +67,12 @@ exports.listConversations = async (req, res) => {
     const limitN  = Math.min(Math.max(1, parseInt(limit, 10)  || 50), 200);
     const offsetN = Math.min(1_000_000, Math.max(0, parseInt(offset, 10) || 0));
     const q = String(req.query.q || '').trim().slice(0, 120);
+    const counterpartyId = String(req.query.counterpartyId || '').trim();
+    if (counterpartyId && !UUID_RE.test(counterpartyId)) return res.status(400).json({ error: 'counterpartyId must be a valid UUID.' });
     const listSearch = counterpartSearch(q, '$1', 7);
     const countSearch = counterpartSearch(q, '$2', 5);
+    const listCounterparty = counterpartyId ? `AND (CASE WHEN c.helper_id = $1 THEN a.id ELSE u.id END) = $${7 + listSearch.params.length}::uuid` : '';
+    const countCounterparty = counterpartyId ? `AND (CASE WHEN c.helper_id = $2 THEN a.id ELSE u.id END) = $${5 + countSearch.params.length}::uuid` : '';
 
     // ADMIN-A1 (D-1971): the helper side may be another admin. The
     // customer side is always the admin who opened the thread, so the
@@ -113,9 +117,10 @@ exports.listConversations = async (req, res) => {
            OR (CASE WHEN c.helper_id = $1 THEN a.first_name ELSE u.first_name END) ILIKE $4 ESCAPE '\\'
            OR (CASE WHEN c.helper_id = $1 THEN a.last_name ELSE u.last_name END) ILIKE $4 ESCAPE '\\'
            OR ${listSearch.sql})
+         ${listCounterparty}
        ORDER BY c.last_message_at DESC NULLS LAST
        LIMIT $5 OFFSET $6`,
-      [adminId, isSuper, q, likeContains(q), limitN, offsetN, ...listSearch.params]
+      [adminId, isSuper, q, likeContains(q), limitN, offsetN, ...listSearch.params, ...(counterpartyId ? [counterpartyId] : [])]
     );
 
     const total = await db.query(
@@ -128,8 +133,9 @@ exports.listConversations = async (req, res) => {
          AND ($3 = ''
            OR (CASE WHEN c.helper_id = $2 THEN a.first_name ELSE u.first_name END) ILIKE $4 ESCAPE '\\'
            OR (CASE WHEN c.helper_id = $2 THEN a.last_name ELSE u.last_name END) ILIKE $4 ESCAPE '\\'
-           OR ${countSearch.sql})`,
-      [isSuper, adminId, q, likeContains(q), ...countSearch.params]
+           OR ${countSearch.sql})
+         ${countCounterparty}`,
+      [isSuper, adminId, q, likeContains(q), ...countSearch.params, ...(counterpartyId ? [counterpartyId] : [])]
     );
 
     res.json({
