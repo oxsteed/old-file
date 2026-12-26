@@ -8823,5 +8823,108 @@
     "thStatus": "Status"
   },
   "adminFranchiseMetricScope": "Status counts reflect records on this page. Total leads reflects all matches to the applied filters.",
-  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters."
+  "adminFranchiseMatchingLeadsHint": "All leads matching the applied filters.",
+  "restaurantSupport": {
+    "createIntro": "Choose the order or restaurant, tell us what happened, and follow your case here.",
+    "subject": "What do you need help with?",
+    "subject_order": "A food order",
+    "subject_restaurant": "A restaurant (without an order)",
+    "recentOrders": "Recent food orders",
+    "recentRestaurants": "Restaurants from your recent orders",
+    "chooseOrder": "Choose an order",
+    "chooseRestaurant": "Choose a restaurant",
+    "ordersLoading": "Loading your recent orders…",
+    "ordersFailed": "Recent orders could not be loaded.",
+    "orderChecking": "Checking the linked order…",
+    "linkUnavailable": "The linked order could not be verified for this restaurant. Choose it from your orders or enter its reference separately.",
+    "noRecentOrders": "No recent orders are available. You can enter a reference instead.",
+    "orderOption": "{{restaurant}} · Order #{{order}} · {{date}}",
+    "restaurantReference": "Restaurant #{{id}}",
+    "enterReference": "Enter a reference instead",
+    "backToRecent": "Choose from recent orders",
+    "manualOrderHelp": "Enter the order number from your receipt. We verify your order and find the restaurant when you submit.",
+    "manualRestaurantHelp": "Enter the restaurant reference if you have it. No order number is required.",
+    "selectRequired": "Choose a valid order or restaurant and describe the issue.",
+    "emptyHelp": "Your open and previous restaurant support cases will appear here.",
+    "viewCase": "View case",
+    "unknown": "Unavailable",
+    "offeredResolution": "Offered resolution: {{resolution}}",
+    "labels": {
+      "issue": {
+        "missing_item": "Missing item",
+        "wrong_item": "Wrong item",
+        "food_quality": "Food quality",
+        "late_order": "Late order",
+        "payment_problem": "Payment problem",
+        "restaurant_closed": "Restaurant closed",
+        "delivery_issue": "Delivery issue",
+        "other": "Other"
+      },
+      "resolution": {
+        "refund": "Refund",
+        "partial_refund": "Partial refund",
+        "store_credit": "Store credit",
+        "replacement_item": "Replacement item",
+        "remake_order": "Remake order",
+        "discount_code": "Discount code",
+        "apology_only": "Apology",
+        "no_action": "No action",
+        "escalate_to_oxsteed": "Escalate to OxSteed"
+      },
+      "status": {
+        "new": "New",
+        "awaiting_restaurant": "Waiting for restaurant",
+        "awaiting_customer": "Waiting for you",
+        "awaiting_oxsteed": "Waiting for OxSteed",
+        "awaiting_runner": "Waiting for delivery partner",
+        "investigating": "Under investigation",
+        "resolution_offered": "Resolution offered",
+        "resolved": "Resolved",
+        "closed": "Closed",
+        "reopened": "Reopened",
+        "escalated": "Escalated",
+        "canceled": "Canceled"
+      },
+      "priority": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High",
+        "urgent": "Urgent"
+      },
+      "sender": {
+        "customer": "Customer",
+        "restaurant": "Restaurant",
+        "oxsteed": "OxSteed",
+        "runner": "Delivery partner",
+        "system": "System",
+        "admin": "Administrator"
+      },
+      "attachment": {
+        "proof": "Evidence",
+        "receipt": "Receipt",
+        "photo": "Photo",
+        "other": "Other"
+      },
+      "event": {
+        "case_created": "Case opened",
+        "message_added": "Message added",
+        "internal_note_added": "Note added",
+        "attachment_added": "Attachment added",
+        "case_reopened": "Case reopened",
+        "resolution_accepted": "Resolution accepted",
+        "restaurant_responded": "Restaurant replied",
+        "case_assigned": "Case assigned",
+        "resolution_offered": "Resolution offered",
+        "case_resolved": "Case resolved",
+        "escalated": "Escalated",
+        "oxsteed_replied": "OxSteed replied",
+        "deescalated": "Escalation removed",
+        "refund_approved": "Refund approved"
+      }
+    },
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "caseSummary": "Case summary",
+    "chooseFile": "Choose file"
+  }
 }
