@@ -1,6 +1,8 @@
 'use strict';
 
 const pool = require('../db');
+const { createHash } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveRestaurantAccess } = require('../services/scopeModel');
 const { getLocationScope, assertLocationAccess } = require('../services/restaurantLocationAccessService');
@@ -434,6 +436,62 @@ async function loadOrderItems(client, orderId) {
   return rows;
 }
 
+// The globally unique client key can collide across customers and tenants.
+// A retry is compatible only with the original actor, effective scope and
+// normalized creation intent. Lifecycle fields (status, owner, SLA, processed
+// refunds, resolutions) can legitimately change and are not creation fields.
+function caseCreationDigest(intent) {
+  return createHash('sha256').update(JSON.stringify(intent)).digest('hex');
+}
+
+function sameCaseScope(row, intent) {
+  return Boolean(row && row.customer_user_id === intent.customerUserId
+    && String(row.restaurant_id) === intent.restaurantId
+    && (row.order_id == null ? null : String(row.order_id)) === intent.orderId);
+}
+
+function legacyCaseIntentMatches(row, intent) {
+  // Older records never stored the submitted cause. It can change routing
+  // even when every stored field matches, so do not guess a replay.
+  if (intent.cause !== null) return false;
+  const persisted = {
+    issueType: row.issue_type,
+    issueSubtype: row.issue_subtype ?? null,
+    title: row.title,
+    description: row.description,
+    source: row.source,
+    language: row.language,
+    customerLocale: row.customer_locale ?? null,
+    countryCode: row.country_code,
+    currencyCode: row.currency_code,
+    requestedResolution: row.requested_resolution ?? null,
+    requestedRefundAmountCents: row.requested_refund_amount_cents == null
+      ? null : Number(row.requested_refund_amount_cents),
+    customerAppVersion: row.metadata?.customerAppVersion ?? null,
+  };
+  const submitted = {
+    issueType: intent.issueType,
+    issueSubtype: intent.issueSubtype,
+    title: intent.title,
+    description: intent.description,
+    source: intent.source,
+    language: intent.language,
+    customerLocale: intent.customerLocale,
+    countryCode: intent.countryCode,
+    currencyCode: intent.currencyCode,
+    requestedResolution: intent.requestedResolution,
+    requestedRefundAmountCents: intent.requestedRefundAmountCents,
+    customerAppVersion: intent.customerAppVersion,
+  };
+  return isDeepStrictEqual(persisted, submitted);
+}
+
+function caseRetryConflict() {
+  // Identical response for inaccessible, absent, or incompatible existing
+  // cases. In particular, never return the other actor's ID or metadata.
+  return new AppError('Support request conflicts with an existing request', 409, 'support_request_conflict');
+}
+
 exports.createCase = async (req, res, next) => {
   try {
     const issueType = normalizeIssueType(req.body.issueType || req.body.issue_type);
@@ -452,7 +510,15 @@ exports.createCase = async (req, res, next) => {
       const orderId = parsePositiveInt(req.body.orderId || req.body.order_id);
       const trackingToken = normalizeString(req.body.trackingToken || req.body.tracking_token, 255);
       const order = await getOrderForCase(client, orderId, req.user.id, trackingToken);
-      const restaurantId = order?.restaurant_id || parsePositiveInt(req.body.restaurantId || req.body.restaurant_id);
+      const providedRestaurants = [req.body.restaurantId, req.body.restaurant_id].filter(value => value != null && value !== '');
+      const submittedRestaurantId = parsePositiveInt(req.body.restaurantId || req.body.restaurant_id);
+      const restaurantId = order?.restaurant_id || submittedRestaurantId;
+      // An order-only link intentionally derives the restaurant from an
+      // authorized order. An explicitly supplied conflicting restaurant is
+      // not the same request and must not be silently ignored.
+      if (order && providedRestaurants.some(value => String(parsePositiveInt(value)) !== String(restaurantId))) {
+        throw new AppError('Validation failed', 400, 'validation_failed', { restaurantId: 'Restaurant must match the order' });
+      }
       if (!restaurantId) throw new AppError('Validation failed', 400, 'validation_failed', { restaurantId: 'Restaurant or order is required' });
 
       const { rows: [restaurant] } = await client.query(
@@ -486,6 +552,23 @@ exports.createCase = async (req, res, next) => {
       const language = normalizeLanguage(req.body.language || req.body.sender_language || req.user.preferred_language);
       const countryCode = normalizeCountry(req.body.countryCode || req.body.country_code || restaurant.address_country);
       const currencyCode = normalizeCurrency(req.body.currencyCode || req.body.currency_code || order?.currency_code || restaurant.currency_code);
+      const source = normalizeString(req.body.source, 40) || 'customer_app';
+      const customerLocale = normalizeString(req.body.customerLocale || req.body.customer_locale, 32);
+      const requestedRefundAmountCents = cents(req.body.requestedRefundAmountCents ?? req.body.requested_refund_amount_cents);
+      const customerAppVersion = req.body.appVersion || req.body.app_version || null;
+      const creationIntent = {
+        customerUserId: req.user.id,
+        restaurantId: String(restaurantId),
+        orderId: order?.id == null ? null : String(order.id),
+        issueType, issueSubtype, title, description, source, language,
+        customerLocale, countryCode, currencyCode, requestedResolution,
+        requestedRefundAmountCents, customerAppVersion,
+        // This original input affects routeIssue but was not persisted. Store
+        // only the digest, not the cause itself or a copy of private text.
+        cause: req.body.cause ? String(req.body.cause) : null,
+      };
+      const creationIntentHash = clientRequestId ? caseCreationDigest(creationIntent) : null;
+
 
       const { rows: [supportCase] } = await client.query(
         `INSERT INTO restaurant_support_cases
@@ -511,13 +594,13 @@ exports.createCase = async (req, res, next) => {
           route.priority,
           route.severity,
           route.ownerType,
-          normalizeString(req.body.source, 40) || 'customer_app',
+          source,
           language,
-          normalizeString(req.body.customerLocale || req.body.customer_locale, 32),
+          customerLocale,
           countryCode,
           currencyCode,
           requestedResolution,
-          cents(req.body.requestedRefundAmountCents ?? req.body.requested_refund_amount_cents),
+          requestedRefundAmountCents,
           requestedResolution && requestedResolution.includes('refund') ? 'requested' : 'not_requested',
           requestedResolution === 'store_credit' ? 'offered' : 'not_requested',
           JSON.stringify(orderSnapshot),
@@ -526,18 +609,26 @@ exports.createCase = async (req, res, next) => {
           route.isEscalated ? new Date() : null,
           route.escalationReason,
           route.dueAt,
-          JSON.stringify({ lowerTrust: !order, customerAppVersion: req.body.appVersion || req.body.app_version || null }),
+          JSON.stringify({ lowerTrust: !order, customerAppVersion, ...(creationIntentHash ? { creationIntentHash } : {}) }),
           clientRequestId,
         ]
       );
 
       if (!supportCase && clientRequestId) {
-        const replay = await client.query(
-          `SELECT * FROM restaurant_support_cases WHERE client_request_id = $1`,
-          [clientRequestId]
+        const { rows: [replay] } = await client.query(
+          `SELECT * FROM restaurant_support_cases WHERE client_request_id = $1
+              AND customer_user_id = $2
+              AND restaurant_id = $3
+              AND order_id IS NOT DISTINCT FROM $4::bigint`,
+          [clientRequestId, req.user.id, restaurantId, order?.id ?? null]
         );
-        if (!replay.rows[0]) throw new AppError('Support case retry could not be recovered', 409, 'support_request_retry_failed');
-        return { case: replay.rows[0], replayed: true };
+        if (!sameCaseScope(replay, creationIntent)) throw caseRetryConflict();
+        const storedHash = replay.metadata?.creationIntentHash;
+        const compatible = storedHash != null
+          ? storedHash === creationIntentHash
+          : legacyCaseIntentMatches(replay, creationIntent);
+        if (!compatible) throw caseRetryConflict();
+        return { case: replay, replayed: true };
       }
 
       await addMessage(client, supportCase, {
