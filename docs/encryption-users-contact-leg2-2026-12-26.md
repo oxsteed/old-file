@@ -192,3 +192,58 @@ or contact. 51/51 focused Jest and 22/22 exact comparisons in actual disposable
 PostgreSQL WASM incl geography/anchor scopes and geography-only restricted
 SELECT role. No production queries or policy changes. Candidate marked staged:
 now 281 unreviewed, 29 staged, 228 direct-reviewed noncontact, 3 infrastructure.
+
+## Checkpoint 5: restoration policy and retained-contact exception
+
+All five current user-restoration callsites share
+`superAdminController.reinstateAfterPendingAdminDeletion`: direct restore,
+cancel pending deletion, unban, reactivate, and the approved admin-account
+executor. Admin soft deletion intentionally retains original user contact
+and writes `original_email_hash`; self-delete and finalized erasure null
+contact ciphertext/index and replace plaintext with tombstones. Active-only
+leg 1 sweep deliberately skipped deleted rows. Existing restore helper cleared
+markers before checking finalization; direct cancel/reactivate/unban also lacked
+the documented recovery-window guard, and direct reactivate could bypass the
+explicit two-person restore policy for deleted admin accounts. Owner-approved
+strict-only mitigation uses a locked preflight and final compare-and-set,
+rejecting self/finalized/expired or raced state, requiring the existing approved
+admin-account executor for pending admin restoration, rechecking locked role,
+allowing ordinary active/suspended admin reactivation as before. Standalone
+restore wraps in a transaction; other callers already transact. The admin
+executor retains existing maker-checker and lone-admin policy. **Legacy mode
+remains unchanged; fixes are not active in production.**
+
+For actual pending admin-deletion rows with future schedule and original-email
+hash, explicit authorized recovery reads retained contact under the same lock,
+checks the normalized original email hash and non-tombstone address, validates
+any existing v2 cipher and current index against exact retained value, refuses
+present corrupt ciphertext or any non-null index mismatch, and fills missing
+representations using the canonical leg1 writer in that same transaction before
+reactivating. Active rows use encrypted-only lookup; erased/self/finalized,
+expired, unknown or unproved deleted legacy contact cannot silently reactivate.
+Database clock checked at lock and final write; final conflict rolls back any
+contact repair. Strict soft-delete uses original authenticated email at the
+actual deletion lock, avoiding a stale recovery hash. The exception is itself
+a leg3 plaintext dependency: do not drop until the replacement authorized
+restore contract is designed, reviewed and proven. Legacy odd-state deleted
+rows without sufficient proof require existing authorized recovery rather than
+inferred contact. No new recovery policy or production restore performed.
+
+`adminAccountRequestService` strict contact projections and joined requester/
+decider IDs migrated; deleted historical identities display no contact, metadata
+removed. `superAdminController` **in-progress**, only deletion/restoration/
+reactivation paths staged, other admin reads/search pending. New infrastructure
+`security/userContactRestoration` is explicitly inventoried, and the leg1
+writer gate includes the sole reviewed new dual-write restoration writer.
+
+Tests: five focused suites 91/91 pass incl leg1 writer coverage and seven
+strict helper cases (role/window, original evidence, corruption, offset/state
+race). Real Express strict direct reactivation/approved service transaction
+suite 3/3 passed, showing rollback on direct bypass, concurrent role change,
+final CAS failure and approval success. Actual disposable PostgreSQL WASM
+`scripts/rehearseUserContactRestorePglite.cjs` 7/7 transactions pass; synthetic
+real repair+restore, self/expired/corrupt/admin-direct deny without row changes,
+approved admin success, and trigger-suppressed final update rolls back real
+contact repair (no partial writes). No real user, admin, restoration or
+financial operation. Current queue: 542 candidates, 279 unreviewed, one
+in-progress, 30 staged, 228 direct-reviewed noncontact, four infrastructure.

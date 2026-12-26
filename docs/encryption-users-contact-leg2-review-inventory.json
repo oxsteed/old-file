@@ -920,7 +920,7 @@
     "wildcardHint": true
   },
   "controllers/superAdminController.js": {
-    "status": "unreviewed",
+    "status": "in-progress",
     "contactHint": true,
     "wildcardHint": true
   },
@@ -1409,6 +1409,11 @@
     "contactHint": true,
     "wildcardHint": false
   },
+  "security/userContactRestoration.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
+  },
   "services/access/accessAreas.js": {
     "status": "unreviewed",
     "contactHint": true,
@@ -1520,7 +1525,7 @@
     "wildcardHint": false
   },
   "services/adminAccountRequestService.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": true
   },

@@ -1,3 +1,5 @@
+const { userContactRead: contactRead } = require('../security/userContactRead');
+const { reinstateStrictUserContact } = require('../security/userContactRestoration');
 const db = require('../db');
 const { tableExists, columnExists, probeSchema, userIdEq, ACTIVE_JOB_STATUS_SQL_IN } = require('../utils/schemaProbe');
 const { logAdminAction, logUserAction } = require('../services/auditService');
@@ -178,7 +180,12 @@ async function clearAdminScheduledDeletionIfPresent(userId, queryRunner = db) {
 }
 
 /** Clears admin-scheduled deletion state and sets the account active (never for self-deletes, never for finalized deletions). */
-async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db) {
+async function reinstateAfterPendingAdminDeletion(userId, queryRunner = db, options = {}) {
+  if (contactRead.encrypted) {
+    return queryRunner === db
+      ? withTransaction(db, client => reinstateStrictUserContact(client, userId, process.env, options), 'restore_user_contact')
+      : reinstateStrictUserContact(queryRunner, userId, process.env, options);
+  }
   await clearAdminScheduledDeletionIfPresent(userId, queryRunner);
   const hasType = await columnExists('users', 'deletion_type');
   const hasFinalized = await columnExists('users', 'deletion_finalized_at');
@@ -1145,7 +1152,7 @@ exports.toggleUserBan = async (req, res) => {
     const result = await applyUserBanState({ userId, newStatus, adminId, reason: reason.trim(), req, beforeRow: before[0] });
     if (!result.ok) return res.status(result.status).json({ error: result.error });
     res.json({ message: `User ${newStatus ? 'unbanned' : 'banned'} successfully.`, is_active: newStatus });
-  } catch (err) { logger.error('toggleUserBan error', { err }); res.status(500).json({ error: 'Failed to update user status.' }); }
+  } catch (err) { logger.error('toggleUserBan error', { err }); if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code }); res.status(500).json({ error: 'Failed to update user status.' }); }
 };
 
 // C10 (D-1025, P2-11): server bulk ban/unban. The client used to loop the
@@ -3201,7 +3208,7 @@ exports.deleteUser = async (req, res) => {
     const hasMig165 = hasDeletionScheduled && hasDeletionType;
 
     // Build SELECT dynamically based on available columns
-    const selectCols = ['id', 'first_name', 'last_name', 'email', 'role', 'deleted_at'];
+    const selectCols = ['id', 'first_name', 'last_name', contactRead.project(['email']), 'role', 'deleted_at'];
     if (hasIsBanned) selectCols.push('is_banned');
     if (hasDeletionScheduled) selectCols.push('deletion_scheduled_at');
 
@@ -3210,7 +3217,7 @@ exports.deleteUser = async (req, res) => {
       [String(userId)],
     );
     if (!userRows.length) return res.status(404).json({ error: 'User not found.' });
-    const user = userRows[0];
+    let user = userRows[0];
 
     if (['admin', 'super_admin'].includes(user.role)) {
       return res.status(403).json({ error: 'Cannot delete admin accounts.' });
@@ -3226,6 +3233,8 @@ exports.deleteUser = async (req, res) => {
         deletion_scheduled_at: user.deletion_scheduled_at,
       });
     }
+
+    user = contactRead.hydrate(user, ['email']);
 
     // ── Pre-deletion guards ────────────────────────────────────────────────
 
@@ -3325,6 +3334,16 @@ exports.deleteUser = async (req, res) => {
     // could land with no record of who ordered it; now an audit failure
     // rolls the delete back.
     await withTransaction(db, async (client) => {
+      if (contactRead.encrypted) {
+        // Bind the recovery hash to the exact contact at the deletion lock,
+        // not a stale address from the preliminary authorization read.
+        const { rows } = await client.query(`SELECT id, ${contactRead.project(['email'])}, role, deleted_at, deletion_scheduled_at
+          FROM users WHERE ${userIdEq('id')} FOR UPDATE`, [String(userId)]);
+        if (!rows[0] || rows[0].deleted_at || rows[0].deletion_scheduled_at || ['admin', 'super_admin'].includes(rows[0].role)) {
+          throw new AppError('User deletion state changed', 409, 'user_deletion_state_changed');
+        }
+        user = { ...user, ...contactRead.hydrate(rows[0], ['email']) };
+      }
       if (hasMig165) {
         // Full soft-delete with 30-day scheduling (migration 165 columns present)
         const originalEmailHash = crypto
@@ -3462,7 +3481,7 @@ exports.restoreUser = async (req, res) => {
     const finalizedSelect = hasFinalized ? ', deletion_finalized_at' : '';
 
     const { rows: userRows } = await db.query(
-      `SELECT id, first_name, last_name, email, role,
+      `SELECT id, first_name, last_name, ${contactRead.encrypted ? '' : 'email, '}role,
               deletion_scheduled_at, deleted_at, deletion_type${finalizedSelect}
        FROM users WHERE id::text = $1`,
       [String(userId)]
@@ -3524,7 +3543,8 @@ exports.restoreUser = async (req, res) => {
       return res.status(202).json({ request, message: 'Admin account restore request filed. A second super-admin must approve it before the account is restored.' });
     }
 
-    await reinstateAfterPendingAdminDeletion(userId);
+    const restored = await reinstateAfterPendingAdminDeletion(userId);
+    const restoredEmail = contactRead.encrypted ? restored.email : user.email;
 
     try {
       await logAdminAction({
@@ -3532,7 +3552,7 @@ exports.restoreUser = async (req, res) => {
         action: 'user_restoration',
         targetType: 'user',
         targetId: userId,
-        description: `Restored account for ${user.email}${reason ? `. Reason: ${reason}` : ''}`,
+        description: `Restored account for ${restoredEmail}${reason ? `. Reason: ${reason}` : ''}`,
         before: { deleted_at: user.deleted_at, deletion_scheduled_at: user.deletion_scheduled_at },
         after: { deleted_at: null, is_active: true },
         req,
@@ -3545,10 +3565,11 @@ exports.restoreUser = async (req, res) => {
     });
 
     res.json({
-      message: `Account for ${user.email} has been restored. The user may log in again.`,
+      message: `Account for ${restoredEmail} has been restored. The user may log in again.`,
     });
   } catch (err) {
     logger.error('restoreUser error', { err });
+    if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code });
     if (err.code === 'admin_account_request_duplicate') {
       return res.status(409).json({ error: err.message, code: err.code });
     }
@@ -3577,7 +3598,7 @@ exports.cancelPendingDeletion = async (req, res) => {
     const { userId } = req.params;
     const adminId = req.user.id;
     const { rows } = await db.query(
-      `SELECT id, email, first_name, role, deletion_scheduled_at, deletion_type
+      `SELECT id, ${contactRead.encrypted ? '' : 'email, '}first_name, role, deletion_scheduled_at, deletion_type
        FROM users WHERE id::text = $1`,
       [String(userId)],
     );
@@ -3593,14 +3614,15 @@ exports.cancelPendingDeletion = async (req, res) => {
         error: 'Cannot cancel a self-service deletion from this endpoint.',
       });
     }
-    await reinstateAfterPendingAdminDeletion(userId);
+    const restored = await reinstateAfterPendingAdminDeletion(userId);
+    const restoredEmail = contactRead.encrypted ? restored.email : rows[0].email;
     try {
       await logAdminAction({
         adminId,
         action: 'user_pending_deletion_cancelled',
         targetType: 'user',
         targetId: userId,
-        description: `Cancelled scheduled deletion for ${rows[0].email}`,
+        description: `Cancelled scheduled deletion for ${restoredEmail}`,
         before: { deletion_scheduled_at: rows[0].deletion_scheduled_at },
         after: { deletion_scheduled_at: null, deleted_at: null },
         req,
@@ -3612,9 +3634,10 @@ exports.cancelPendingDeletion = async (req, res) => {
       action_url: '/login',
     });
 
-    res.json({ message: `Pending deletion cleared for ${rows[0].email}.` });
+    res.json({ message: `Pending deletion cleared for ${restoredEmail}.` });
   } catch (err) {
     logger.error('cancelPendingDeletion error', { err });
+    if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code });
     res.status(500).json({ error: 'Failed to cancel pending deletion.' });
   }
 };
@@ -5089,7 +5112,7 @@ exports.reactivateUser = async (req, res) => {
              ban_reason        = NULL,
              updated_at        = NOW()
          WHERE id::text = $1
-         RETURNING id, email, first_name`,
+         RETURNING id, ${contactRead.encrypted ? '' : 'email, '}first_name`,
         [String(userId)]
       );
       if (!result.rows.length) return result;
@@ -5132,6 +5155,7 @@ exports.reactivateUser = async (req, res) => {
     res.json({ message: 'User account fully reactivated.' });
   } catch (err) {
     logger.error('reactivateUser error', { err });
+    if (err.code === 'user_contact_restore_unavailable') return res.status(409).json({ error: err.message, code: err.code });
     res.status(500).json({ error: 'Failed to reactivate user.' });
   }
 };
