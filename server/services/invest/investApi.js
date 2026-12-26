@@ -639,7 +639,7 @@ async function listAgreementVersions(user, opportunityId, dbPool = pool) {
   const related = await hasInvestorRelationship(dbPool, user.id, opportunityId);
   if (!isReviewer && !isRep && !related) fail('Opportunity not found', 'invest_opportunity_not_found', 404);
   const { rows } = await dbPool.query(
-    `SELECT id, opportunity_id, version_number, content_hash, created_by, created_at
+    `SELECT id, opportunity_id, version_number, content_hash, body, created_by, created_at
        FROM investment_agreement_versions WHERE opportunity_id = $1 ORDER BY version_number DESC`,
     [opportunityId],
   );
@@ -648,6 +648,8 @@ async function listAgreementVersions(user, opportunityId, dbPool = pool) {
     opportunityId: String(row.opportunity_id),
     versionNumber: Number(row.version_number),
     contentHash: row.content_hash,
+    body: row.body,
+    acceptanceVersionBound: true,
     createdBy: row.created_by ? String(row.created_by) : null,
     createdAt: row.created_at || null,
   }));
@@ -712,10 +714,35 @@ async function updateApplicationSections(userId, applicationId, input, dbPool = 
   }, 'invest_update_application_sections');
 }
 
-/** Agreement acceptance is its own step: accept the current version. */
-async function acceptApplicationAgreement(userId, applicationId, dbPool = pool) {
+/**
+ * Agreement acceptance is a separate, explicit step. Record exactly the
+ * version the applicant reviewed, never silently adopt a newly current
+ * agreement. Lock the opportunity before the application (the same order
+ * as commitment and amendment reconfirmation) to serialize its current
+ * version with the acceptance write.
+ */
+async function acceptApplicationAgreement(userId, applicationId, agreementVersionId, dbPool = pool) {
   requireUuid(applicationId, 'invest_application_id_invalid', 'Invalid application id');
+  if (!agreementVersionId) {
+    fail('The reviewed agreement version is required', 'invest_application_agreement_required', 400);
+  }
+  requireUuid(agreementVersionId, 'invest_application_agreement_invalid', 'Invalid agreement version id');
   return withTransaction(dbPool, async (client) => {
+    // Discover the opportunity without a row lock, and deny other users
+    // before looking at any agreement. Recheck the application under lock
+    // after acquiring the opportunity lock.
+    const { rows: scopeRows } = await client.query(
+      `SELECT user_id, opportunity_id FROM investment_participation_applications WHERE id = $1`, [applicationId],
+    );
+    const scope = scopeRows[0];
+    if (!scope) fail('Participation application not found', 'invest_application_not_found', 404);
+    if (String(scope.user_id) !== String(userId)) {
+      fail('Only the applicant may accept the agreement', 'invest_application_not_owner', 403);
+    }
+    const { rows: oppRows } = await client.query(
+      `SELECT current_agreement_version_id FROM investment_opportunities WHERE id = $1 FOR UPDATE`,
+      [scope.opportunity_id],
+    );
     const { rows } = await client.query(
       `SELECT * FROM investment_participation_applications WHERE id = $1 FOR UPDATE`, [applicationId],
     );
@@ -724,15 +751,25 @@ async function acceptApplicationAgreement(userId, applicationId, dbPool = pool) 
     if (String(application.user_id) !== String(userId)) {
       fail('Only the applicant may accept the agreement', 'invest_application_not_owner', 403);
     }
+    if (String(application.opportunity_id) !== String(scope.opportunity_id)) {
+      fail('Application changed since it was read; reload and retry', 'invest_application_version_conflict', 409);
+    }
     if (!['draft', 'submitted', 'under_review', 'needs_information'].includes(application.status)) {
       fail('This application can no longer accept an agreement', 'invest_application_accept_invalid', 409);
     }
-    const { rows: oppRows } = await client.query(
-      `SELECT current_agreement_version_id FROM investment_opportunities WHERE id = $1`,
-      [application.opportunity_id],
-    );
     const currentVersionId = oppRows[0] && oppRows[0].current_agreement_version_id;
     if (!currentVersionId) fail('This opportunity has no agreement version yet', 'invest_agreement_not_found', 409);
+    if (String(currentVersionId).toLowerCase() !== agreementVersionId.toLowerCase()) {
+      fail('The agreement version changed; read the current agreement and accept it explicitly', 'invest_application_agreement_stale', 409);
+    }
+    // The opportunity owns the version: never stamp an acceptance for
+    // an unrelated or missing controlling agreement even if its pointer
+    // is inconsistent with the stored version's opportunity.
+    const { rows: versionRows } = await client.query(
+      `SELECT id FROM investment_agreement_versions WHERE id = $1 AND opportunity_id = $2`,
+      [currentVersionId, application.opportunity_id],
+    );
+    if (!versionRows[0]) fail('This opportunity has no agreement version yet', 'invest_agreement_not_found', 409);
     const { rows: updated } = await client.query(
       `UPDATE investment_participation_applications
           SET agreement_version_id = $2, agreement_accepted_at = NOW(),
