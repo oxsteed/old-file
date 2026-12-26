@@ -2285,6 +2285,7 @@ exports.getMoneyOverview = async (req, res) => {
             created_at,
             source_type AS label,
             amount_cents,
+            currency,
             description
           FROM platform_ledger
           WHERE created_at >= now() - $1::interval
@@ -2396,6 +2397,7 @@ exports.getMoneyOverview = async (req, res) => {
               WHEN status = 'refunded' THEN -amount_cents
               ELSE amount_cents
             END AS amount_cents,
+            currency,
             status AS description
           FROM consulting_payments
           WHERE created_at >= now() - $1::interval
