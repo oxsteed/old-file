@@ -1,4 +1,7 @@
 {
+  "creditApplyManageBusinesses": "إدارة الأعمال",
+  "creditApplyNoOwnedBusiness": "لا توجد أعمال تملكها متاحة للاختيار.",
+  "creditApplyLoading": "تحميل معلومات طلبك…",
   "adminOpsAudit": {
     "fulfillmentTitle": "تأكيد تسليم البطاقة",
     "fulfillmentConfirm": "هل تريد وضع علامة {{status}} على هذه البطاقة؟ أكّد اكتمال هذه الخطوة الفعلية. إذا تم وضع العلامة مبكرا جدا، أعدها من صف البطاقة قبل تفعيل البطاقة.",
@@ -2977,7 +2980,7 @@
   "creditApplyType": "أتقدم بصفتي",
   "creditApplyBusinessId": "العمل",
   "creditApplyBusinessChoose": "اختر عملاً تملكه",
-  "creditApplyBusinessLoadFailed": "تعذّر تحميل أعمالك. أدخل المعرف يدوياً.",
+  "creditApplyBusinessLoadFailed": "تعذر تحميل أعمالك. يرجى المحاولة مرة أخرى.",
   "creditApplyStatusLoadFailed": "تعذّر تحميل حالة طلبك. ما زال بإمكانك تقديم طلب جديد أدناه.",
   "creditApplySurface_food_online": "طعام — الطلب عبر الإنترنت",
   "creditApplySurface_food_pos": "طعام — نقطة البيع",
@@ -3675,6 +3678,9 @@
   "adminComplianceMatchCountries": "الدول",
   "adminComplianceMatchBirthDates": "تواريخ الميلاد",
   "cashback": {
+    "noStationsFound": "لا توجد محطات مدرجة حاليًا.",
+    "stationSubtitle": "اطلع على Bonus Credit أو ابحث عن محطة أو راجع معاملة محطة. يُستخدم Bonus Credit داخل OxSteed فقط.",
+    "invalidExactAmount": "أدخل مبلغًا موجبًا بالدقة العشرية التي تدعمها العملة المحددة.",
     "title": "الاسترداد النقدي والمحطات",
     "subtitle": "احصل على 5% على كل شيء في OxSteed. رصيد المكافأة يُنفق داخل OxSteed فقط.",
     "bonusBalance": "رصيد المكافأة",
