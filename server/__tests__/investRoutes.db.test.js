@@ -222,10 +222,13 @@ describeDatabase('invest routes', () => {
     });
     expect(create.status).toBe(201);
     const applicationId = create.body.application.id;
+    const accepted = await as(userId).post(`/api/invest/applications/${applicationId}/accept-agreement`, { agreementVersionId });
+    expect(accepted.status).toBe(200);
+    expect(accepted.body.application.agreementAcceptedAt).toBeTruthy();
     const submit = await as(userId).post(`/api/invest/applications/${applicationId}/submit`);
     expect(submit.status).toBe(200);
     const review = await as(reviewerId, 'super_admin').post(`/api/invest/applications/${applicationId}/review`, {
-      decision: 'approved', identityVerified: true, authorityVerified: true, expectedVersion: 2,
+      decision: 'approved', identityVerified: true, authorityVerified: true, expectedVersion: 3,
     });
     expect(review.status).toBe(200);
     expect(review.body.application.status).toBe('approved');
@@ -484,7 +487,13 @@ describeDatabase('invest routes', () => {
     });
     expect(patched.status).toBe(200);
     expect(patched.body.application.eligibility).toEqual({ usResident: true, accredited: false });
-    const accepted = await as(userId).post(`/api/invest/applications/${applicationId}/accept-agreement`, {});
+    const unbound = await as(userId).post(`/api/invest/applications/${applicationId}/accept-agreement`, {});
+    expect(unbound.status).toBe(400);
+    expect(unbound.body.code).toBe('invest_application_agreement_required');
+    const stale = await as(userId).post(`/api/invest/applications/${applicationId}/accept-agreement`, { agreementVersionId: crypto.randomUUID() });
+    expect(stale.status).toBe(409);
+    expect(stale.body.code).toBe('invest_application_agreement_stale');
+    const accepted = await as(userId).post(`/api/invest/applications/${applicationId}/accept-agreement`, { agreementVersionId: version.id });
     expect(accepted.status).toBe(200);
     expect(accepted.body.application.agreementVersionId).toBe(version.id);
     const submitted = await as(userId).post(`/api/invest/applications/${applicationId}/submit`, {});

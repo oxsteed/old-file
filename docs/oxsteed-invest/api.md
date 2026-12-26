@@ -116,7 +116,7 @@ Errors: `invest_disabled` 503, `invest_opportunity_not_found` 404.
 | `PUT /api/invest/opportunities/:id` | authenticate, entity representative | Draft only. Direct edits to a non-draft opportunity are 409 `invest_opportunity_amendment_required`: material changes go through amendments. Client: the draft-edit form at `/invest/entity/raises/:id/edit` (Track 5) reuses the raise-page fields, sends the rendered `expectedVersion`, and shows the investor preview after save. |
 | `POST /api/invest/opportunities/:id/submit-for-review` | authenticate, entity representative | Draft to submitted. Submission does NOT publish. |
 | `POST /api/invest/opportunities/:id/agreement-versions` | authenticate, entity representative | Body `body` (agreement text). Creates the next version. A new version becomes the opportunity current version ONLY when its amendment becomes effective (see Amendments below). The exception is the first version on a draft with no live applications and no commitments, which becomes current immediately so the opportunity can be approved and published against it. 201. |
-| `GET /api/invest/opportunities/:id/agreement-versions` | authenticate, representative / reviewer / related investor | Version list (id, version number, SHA-256 content hash). No body text is returned here. |
+| `GET /api/invest/opportunities/:id/agreement-versions` | authenticate, representative / reviewer / related investor | Scoped version list (id, version number, SHA-256 content hash, exact stored agreement text as `body`). The response envelope and each record include `acceptanceVersionBound: true`; the caller must inspect the current version before accepting it. No agreement text is returned to unrelated users. |
 
 ### Participation applications
 
@@ -128,11 +128,12 @@ Errors: `invest_disabled` 503, `invest_opportunity_not_found` 404.
 | `PATCH /api/invest/applications/:id` | authenticate, owner | Draft or needs-information only. Writes the eligibility section only; identity/authority are reviewer findings and agreement acceptance has its own endpoint. |
 | `POST /api/invest/applications/:id/submit` | authenticate, owner | Draft or needs-information to submitted. |
 | `POST /api/invest/applications/:id/withdraw` | authenticate, owner | To withdrawn. Blocked with 409 `invest_application_withdraw_blocked` while a live commitment exists. |
-| `POST /api/invest/applications/:id/accept-agreement` | authenticate, owner | Accepts the opportunity current agreement version and stamps `agreementAcceptedAt`. Separate from the other sections by design. |
+| `POST /api/invest/applications/:id/accept-agreement` | authenticate, owner | Body: required `agreementVersionId` identifying the exact reviewed version. Accepts only if that version is still current under the opportunity and application locks, then stamps `agreementAcceptedAt`. A changed version is 409 `invest_application_agreement_stale`; the caller must review the new text. Separate from the other sections by design. |
 | `POST /api/invest/applications/:id/review` | requireAdmin + `review_invest_participation` | Body `decision`: `approved`, `declined`, or `needs_information`; `identityVerified`, `authorityVerified`, `reviewNote`, `expectedVersion`. Approval requires identity and authority verification (409 otherwise). The reviewer cannot be the applicant (403 `invest_application_self_review`). `needs_information` requires a note and returns the application for more information. |
 
 Errors: `invest_application_opportunity_not_published` 409,
-`invest_application_agreement_stale` 409,
+`invest_application_agreement_stale` 409, `invest_application_agreement_required` or
+`invest_application_agreement_invalid` 400,
 `invest_application_idempotency_conflict` 409,
 `invest_application_version_conflict` 409.
 
@@ -140,7 +141,7 @@ Errors: `invest_application_opportunity_not_published` 409,
 
 | Method and path | Auth | Flags | Notes |
 |---|---|---|---|
-| `POST /api/invest/opportunities/:id/commitments` | authenticate | INVEST_ENABLED + INVEST_COMMITMENTS_ENABLED | Idempotency-Key required. Body `applicationId`, `amountCents`, `agreementVersionId`, `riskAcknowledged: true`. The service rechecks eligibility at commit inside the reservation transaction (eligible lots, overfill guard, opportunity lock). 201 (200 on replay). |
+| `POST /api/invest/opportunities/:id/commitments` | authenticate | INVEST_ENABLED + INVEST_COMMITMENTS_ENABLED | Idempotency-Key required. Body `applicationId`, `amountCents`, `agreementVersionId`, `riskAcknowledged: true`. The service rechecks current agreement acceptance (both matching version ID and non-null acceptance timestamp) and eligibility inside the reservation transaction (eligible lots, overfill guard, opportunity lock). 201 (200 on replay). |
 | `POST /api/invest/commitments/:id/cancel` | authenticate | INVEST_ENABLED | Owner only. Reserved commitments only; the Credit reservation is released back to the original lots. |
 | `GET /api/invest/commitments/:id` | authenticate | INVEST_ENABLED | Owner, reviewer, or entity representative. Others get 404. |
 
@@ -156,7 +157,8 @@ stale version is 409 `invest_commitment_agreement_stale`, and a missing
 risk acknowledgement is 400
 `invest_commitment_risk_acknowledgement_required`.
 
-Errors: `invest_commitments_disabled` 503,
+Errors: `invest_commitment_application_agreement_not_accepted` 409,
+`invest_commitments_disabled` 503,
 `invest_commitment_deadline_passed` 409 (new commitments are refused
 once `deadline_at` has passed, even while the raise is still
 `published`; INV-02),
