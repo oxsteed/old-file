@@ -1,7 +1,7 @@
 // Messages mobile refactor v2 shell fixture: the real shell CSS over the
 // shell DOM structure at 360/390/768/1024/1280, light, dark, and RTL.
 // Asserts single-pane under 1024, two panes to 1279 (details sheet),
-// three panes from 1280, bounded height, and the essential footer.
+// three panes from 1280, bounded height, and the full site footer.
 // Run: node --test scripts/messagesShellV2.browser-check.cjs
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +14,9 @@ const css = [
   '../src/components/messaging/SharedMessengerShell.css',
   '../src/components/messaging/MsgMoney.css',
   '../src/components/messaging/MsgMobile.css',
+  '../src/components/messaging/MsgNotify.css',
   '../src/components/messaging/MsgShellV2.css',
+  '../src/components/messaging/MessagesInbox.css',
   '../src/components/messaging/MsgList.css',
   '../src/components/messaging/MsgMedia.css',
   '../src/components/messaging/MsgTrust.css',
@@ -23,7 +25,7 @@ const css = [
   '../src/components/Footer.css',
 ].map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 
-function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
+function pageHtml({ hasThread, detailsOpen, dark, rtl, guest, embedded }) {
   return `<!doctype html><html lang="en" dir="${rtl ? 'rtl' : 'ltr'}" class="${dark ? 'dark' : ''}">
 <head><meta charset="utf-8"><style>
   * { box-sizing: border-box; } body { margin: 0; font-family: sans-serif; }
@@ -32,8 +34,8 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
   nav { height: 56px; flex: 0 0 auto; }
   ${css}
 </style></head><body>
-<div class="ox-page"><nav>nav</nav><main class="ox-main">
-<div class="messages-page workspace${hasThread ? ' has-thread' : ''}">
+${embedded ? '<div class="messages-embedded-workspace">' : '<div class="ox-page"><nav>nav</nav><main class="ox-main">'}
+<div class="messages-page workspace${embedded ? '' : ' messages-page--inbox'}${hasThread ? ' has-thread' : ''}">
   <div class="messages-workspace${detailsOpen ? ' has-context-panel' : ''}">
     <div class="messages-inbox-pane">
       <div class="msg-inbox-head"><div class="msg-list-title-row"><h1>Messages</h1></div></div>
@@ -45,12 +47,27 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
       </div></div>
     </div>
     <div class="messages-thread-pane">
-      <section class="messages-thread">
-        <header class="messages-thread-head" style="display:flex;justify-content:flex-end;gap:8px">thread head
+      ${guest ? `<div class="messages-guest-panel embedded">
+        <div class="messages-guest-card messages-guest-card--live">
+          <header class="messages-guest-thread-head">Guest</header>
+          <div class="messages-guest-scroll"><div class="messages-guest-thread">${'<p>message</p>'.repeat(40)}</div></div>
+          <form class="messages-guest-composer"><textarea aria-label="Reply"></textarea></form>
+        </div>
+      </div>` : `<section class="messages-thread">
+        <header class="messages-thread-head" style="display:flex;justify-content:flex-end;gap:8px">
+          ${embedded ? `<button class="messages-back mobile-only">Back</button>
+            <div class="messages-thread-person">
+              <div class="msg-notify-avatar-wrap"><div class="messages-avatar">A</div></div>
+              <div style="min-width:0"><span class="messages-thread-name">Contact</span>
+                <p class="msg-notify-reply-time">Typically replies in about 15 minutes</p>
+              </div>
+            </div>
+            <div class="messages-thread-actions">${'<button>Tool</button>'.repeat(4)}</div>` : 'thread head'}
           <details class="messages-thread-overflow" open><summary>More</summary>
             <div class="messages-thread-overflow-menu"><button>Shared files</button></div>
           </details>
         </header>
+        ${embedded ? '<div class="msg-thread-hero" style="min-height:54px">Thread context</div>' : ''}
         <div class="msg-trust-scam-banner"><div class="msg-trust-scam-body"><p class="msg-trust-scam-title">Safety</p><p class="msg-trust-scam-text">Long banner text that must wrap without clipping at narrow widths.</p></div><div class="msg-trust-scam-actions"><button class="msg-trust-btn">Dismiss</button></div></div>
         <div class="messages-thread-scroll" id="thread-scroll">
           <p data-order="1">oldest</p><p data-order="2">middle</p>
@@ -62,13 +79,17 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
         <div style="position:relative"><div class="msg-composer-popover"><div class="msg-composer-gif-grid"><button class="msg-composer-gif">GIF</button></div></div></div>
         <button class="messages-jump-latest">New messages</button>
         <div class="msg-reply-banner"><span class="msg-reply-banner-text">Replying to a long message that must remain fully readable instead of clipped.</span><button>Cancel</button></div>
-        <div class="messages-composer"><form class="messages-composer-row"><textarea aria-label="Message"></textarea><button type="submit" disabled aria-label="Send">Send</button></form></div>
-      </section>
+        <div class="msg-desktop-composer"><div class="messages-composer"><form class="messages-composer-row"><textarea aria-label="Message"></textarea><button type="submit" disabled aria-label="Send">Send</button></form></div></div>
+        <div class="msg-mobile-sheet"><form class="messages-composer-row msg-mobile-sheet-row"><textarea aria-label="Message"></textarea><button type="submit" disabled aria-label="Send">Send</button></form></div>
+      </section>`}
     </div>
     ${detailsOpen ? '<div class="msg-details-pane is-open"><aside class="msg-money-panel">details</aside></div>' : ''}
   </div>
 </div>
-</main><footer class="site-footer"><div class="site-footer__bottom"><p class="site-footer__copyright">© 2026 OxSteed LLC</p><button class="site-footer__support-button">Chat with support</button></div></footer></div>
+${embedded ? '</div>' : `</main><footer class="site-footer">
+  <div style="min-height: 1800px">Site navigation and newsletter</div>
+  <div class="site-footer__bottom"><p class="site-footer__copyright">© 2026 OxSteed LLC</p><button class="site-footer__support-button">Chat with support</button></div>
+</footer></div>`}
 </body></html>`;
 }
 
@@ -83,7 +104,8 @@ async function layout(page, options) {
       const rect = el.getBoundingClientRect();
       return style.display !== 'none' && rect.width > 0 && rect.height > 0;
     };
-    const composer = document.querySelector('.messages-composer')?.getBoundingClientRect();
+    const composer = ['.msg-mobile-sheet', '.messages-guest-composer', '.messages-composer'].find(visible);
+    const composerRect = composer && document.querySelector(composer).getBoundingClientRect();
     const rectOf = (selector) => {
       const el = document.querySelector(selector);
       if (!el) return null;
@@ -98,7 +120,7 @@ async function layout(page, options) {
     };
     const scroll = document.querySelector('#thread-scroll');
     if (scroll) scroll.scrollTop = scroll.scrollHeight;
-    const send = document.querySelector('.messages-composer-row button[type="submit"]');
+    const send = composer && document.querySelector(composer).querySelector('button[type="submit"]');
     return {
       pill: rectOf('.messages-jump-latest'),
       menu: rectOf('.messages-thread-overflow-menu'),
@@ -118,8 +140,14 @@ async function layout(page, options) {
       details: visible('.msg-details-pane'),
       footer: visible('.site-footer'),
       help: visible('.site-footer__support-button'),
-      pageScrolls: document.documentElement.scrollHeight > window.innerHeight + 1,
-      composerBottom: composer ? Math.round(composer.bottom) : null,
+      footerTop: rectOf('.site-footer')?.top,
+      listHeight: rectOf('.msg-pull-refresh')?.height,
+      threadHeight: rectOf('.messages-thread-scroll')?.height,
+      threadBottom: rectOf('.messages-thread-pane')?.bottom,
+      replyWidth: rectOf('.msg-notify-reply-time')?.width,
+      composerTop: composerRect?.top,
+      composerShift: composerRect && rectOf(composer).top - composerRect.top,
+      composerBottom: composerRect ? Math.round(composerRect.bottom) : null,
       viewportHeight: window.innerHeight,
     };
   });
@@ -135,19 +163,39 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
       assert.equal(list.thread, false, `${width} thread hidden in list pane`);
       assert.equal(list.footer, true, `${width} regular site footer visible`);
       assert.equal(list.help, true, `${width} help visible`);
+      assert.ok(list.listHeight > 300, `${width} usable conversation list (${list.listHeight}px)`);
+      assert.ok(list.footerTop >= list.viewportHeight - 1, `${width} footer follows the inbox`);
+      await page.locator('.site-footer__support-button').scrollIntoViewIfNeeded();
+      const footerEnd = await page.locator('.site-footer').boundingBox();
+      assert.ok(footerEnd.y + footerEnd.height <= list.viewportHeight + 1, `${width} footer end reachable`);
 
       const thread = await layout(page, { width, hasThread: true });
       assert.equal(thread.inbox, false, `${width} list hidden in thread pane`);
       assert.equal(thread.thread, true, `${width} thread visible`);
       assert.equal(thread.details, false, `${width} details closed by default`);
       assert.equal(thread.footer, true, `${width} regular site footer visible below thread`);
-      assert.ok(thread.composerBottom <= thread.viewportHeight, `${width} composer pinned in viewport`);
+      assert.ok(thread.threadHeight > 0, `${width} message history visible`);
+      assert.equal(thread.composerShift, 0, `${width} scrolling the history keeps the composer pinned`);
+      assert.ok(thread.composerBottom <= thread.viewportHeight && thread.composerTop > thread.viewportHeight / 2, `${width} composer pinned in viewport`);
+      assert.ok(thread.footerTop >= thread.viewportHeight - 1, `${width} footer follows the thread`);
+
+      const guest = await layout(page, { width, hasThread: true, guest: true });
+      assert.equal(guest.inbox, false, `${width} guest hides list`);
+      assert.ok(guest.composerBottom <= guest.viewportHeight && guest.composerTop > guest.viewportHeight / 2, `${width} guest composer pinned`);
+      assert.ok(guest.footerTop >= guest.viewportHeight - 1, `${width} footer follows guest thread`);
+
+      const embedded = await layout(page, { width, hasThread: true, embedded: true });
+      assert.equal(embedded.footer, false, `${width} embedded thread has no site footer`);
+      assert.ok(embedded.replyWidth > 80, `${width} embedded reply time can wrap at word boundaries (${embedded.replyWidth}px)`);
+      assert.ok(embedded.threadHeight > 0, `${width} embedded history visible`);
+      assert.ok(embedded.composerBottom <= embedded.threadBottom + 1, `${width} embedded composer inside its pane`);
 
       const sheet = await layout(page, { width, hasThread: true, detailsOpen: true });
       assert.equal(sheet.details, true, `${width} details sheet opens`);
     }
 
     const twoPane = await layout(page, { width: 1024, hasThread: true });
+    assert.ok(twoPane.footerTop >= twoPane.viewportHeight - 1, 'tablet footer follows the workspace');
     assert.equal(twoPane.inbox, true, '1024 list visible');
     assert.equal(twoPane.thread, true, '1024 thread visible');
     assert.equal(twoPane.details, false, '1024 details is a sheet, not a third pane');
@@ -155,6 +203,7 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
     const closedDetails = await layout(page, { width: 1280, hasThread: true });
     assert.equal(closedDetails.details, false, '1280 details hidden until opened, no blank column');
     const threePane = await layout(page, { width: 1280, hasThread: true, detailsOpen: true });
+    assert.ok(threePane.footerTop >= threePane.viewportHeight - 1, 'desktop footer follows the workspace');
     assert.equal(threePane.inbox, true, '1280 list visible');
     assert.equal(threePane.thread, true, '1280 thread visible');
     assert.equal(threePane.details, true, '1280 opened details third pane');
