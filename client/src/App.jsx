@@ -254,7 +254,7 @@ const PublicBookingStatusPage = lazyWithRetry(() => import('./pages/PublicBookin
 const PublicPortfolioPage = lazyWithRetry(() => import('./pages/PublicPortfolioPage'));
 const PublicApplicationResultPage = lazyWithRetry(() => import('./pages/PublicApplicationResultPage'));
 const ToolRentalsBrowse = lazyWithRetry(() => import('./pages/ToolRentalsBrowse'));
-const DiscoverPage = lazyWithRetry(() => import('./pages/DiscoverPage'));
+const DiscoverPage = lazyWithRetry(() => import('./pages/DiscoverPage.jsx'));
 const MyBookingsPage = lazyWithRetry(() => import('./pages/MyBookingsPage'));
 const ReceiptsPage = lazyWithRetry(() => import('./pages/ReceiptsPage'));
 const MyQuotesPage = lazyWithRetry(() => import('./pages/MyQuotesPage'));
