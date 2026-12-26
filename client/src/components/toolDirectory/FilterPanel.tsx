@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState,useId,useRef,useEffect } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -99,6 +99,9 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
   const { t } = useTranslation();
   const activeCount = countActiveToolFilters(filters);
   const [locationError, setLocationError] = useState(false);
+  const [locationLoading,setLocationLoading]=useState(false);
+  const geoSequence=useRef(0);const categoryGroup=useId();
+  useEffect(()=>{setLocationLoading(false);return()=>{geoSequence.current++;};},[filters.lat,filters.lng,filters.radius]);
 
   const toggleArrayItem = <T extends string>(
     arr: T[],
@@ -123,7 +126,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         </h2>
         {activeCount > 0 && (
           <button
-            onClick={onReset}
+            onClick={()=>{geoSequence.current++;setLocationLoading(false);setLocationError(false);onReset();}}
             className="flex items-center gap-1 text-xs text-fg-brand-muted hover:text-fg-brand transition-colors"
             aria-label={t('toolRentalsDir.resetAll')} data-track="ui.5fb231fcea.3"
           >
@@ -144,7 +147,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               {t('toolRentalsDir.availableNow')}
             </span>
             <button
-              role="switch"
+              role="switch" aria-label={t('toolRentalsDir.availableNow')}
               aria-checked={filters.availableNow}
               onClick={() => onChange({ availableNow: !filters.availableNow })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
@@ -164,7 +167,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               {t('toolRentalsDir.deliveryAvailable')}
             </span>
             <button
-              role="switch"
+              role="switch" aria-label={t('toolRentalsDir.deliveryAvailable')}
               aria-checked={filters.deliveryAvailable}
               onClick={() => onChange({ deliveryAvailable: !filters.deliveryAvailable })}
               className={`relative w-9 h-5 rounded-full transition-colors ${
@@ -184,11 +187,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <FilterSection title={t('toolRentalsDir.rentalDates')} icon={Calendar}>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="tool-start-date" className="text-xs text-fg-gray-muted mb-1.5 block">
+              <label htmlFor={categoryGroup+"-tool-start-date"} className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.startDateLabel')}
               </label>
               <input
-                id="tool-start-date"
+                id={categoryGroup+"-tool-start-date"}
                 type="date"
                 value={filters.startDate}
                 onChange={(e) => onChange({ startDate: e.target.value })}
@@ -196,11 +199,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               />
             </div>
             <div>
-              <label htmlFor="tool-end-date" className="text-xs text-fg-gray-muted mb-1.5 block">
+              <label htmlFor={categoryGroup+"-tool-end-date"} className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.endDateLabel')}
               </label>
               <input
-                id="tool-end-date"
+                id={categoryGroup+"-tool-end-date"}
                 type="date"
                 value={filters.endDate}
                 min={filters.startDate || undefined}
@@ -222,11 +225,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           <div className="space-y-3">
             <div className="flex gap-2">
               <div className="flex-1">
-                <label htmlFor="tool-capacity-min" className="text-xs text-fg-gray-muted mb-1.5 block">
+                <label htmlFor={categoryGroup+"-tool-capacity-min"} className="text-xs text-fg-gray-muted mb-1.5 block">
                   {t('toolRentalsDir.capacityMinLabel')}
                 </label>
                 <input
-                  id="tool-capacity-min"
+                  id={categoryGroup+"-tool-capacity-min"}
                   type="number"
                   min={0}
                   value={filters.capacityMin ?? ''}
@@ -236,11 +239,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 />
               </div>
               <div className="flex-1">
-                <label htmlFor="tool-capacity-unit" className="text-xs text-fg-gray-muted mb-1.5 block">
+                <label htmlFor={categoryGroup+"-tool-capacity-unit"} className="text-xs text-fg-gray-muted mb-1.5 block">
                   {t('toolRentalsDir.capacityUnitLabel')}
                 </label>
                 <select
-                  id="tool-capacity-unit"
+                  id={categoryGroup+"-tool-capacity-unit"}
                   value={filters.capacityUnit}
                   onChange={(e) => onChange({ capacityUnit: e.target.value })}
                   className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -256,11 +259,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               <p className="text-xs text-fg-amber-muted">{t('toolRentalsDir.capacityUnitRequired')}</p>
             )}
             <div>
-              <label htmlFor="tool-weight-max" className="text-xs text-fg-gray-muted mb-1.5 block">
+              <label htmlFor={categoryGroup+"-tool-weight-max"} className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.weightMaxLabel')}
               </label>
               <input
-                id="tool-weight-max"
+                id={categoryGroup+"-tool-weight-max"}
                 type="number"
                 min={0}
                 value={filters.weightMax ?? ''}
@@ -298,11 +301,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <FilterSection title={t('toolRentalsDir.location')} icon={MapPin}>
           <div className="space-y-3">
             <div>
-              <label htmlFor="tool-city-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
+              <label htmlFor={categoryGroup+"-tool-city-filter"} className="text-xs text-fg-gray-muted mb-1.5 block">
                 {t('toolRentalsDir.city')}
               </label>
               <input
-                id="tool-city-filter"
+                id={categoryGroup+"-tool-city-filter"}
                 type="text"
                 value={filters.city}
                 onChange={(e) => onChange({ city: e.target.value })}
@@ -356,16 +359,17 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                       setLocationError(true);
                       return;
                     }
+                    const generation=++geoSequence.current;setLocationLoading(true);setLocationError(false);
                     navigator.geolocation.getCurrentPosition(
                       (pos) => {
-                        setLocationError(false);
-                        onChange({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+                        if(generation!==geoSequence.current)return;setLocationLoading(false);setLocationError(false);
+                        onChange({ lat: pos.coords.latitude, lng: pos.coords.longitude,radius:filters.radius??25 });
                       },
-                      () => setLocationError(true),
+                      () => {if(generation===geoSequence.current){setLocationLoading(false);setLocationError(true);}},
                       { timeout: 10000 },
                     );
                   }}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 border border-line-gray-700 transition-colors" data-track="ui.5fb231fcea.10"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 border border-line-gray-700 transition-colors" disabled={locationLoading} data-track="ui.5fb231fcea.10"
                 >
                   <Navigation className="w-3 h-3" aria-hidden="true" />
                   {t('toolRentalsDir.useMyLocation')}
@@ -389,11 +393,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
               )}
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label htmlFor="tool-lat-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
+                  <label htmlFor={categoryGroup+"-tool-lat-filter"} className="text-xs text-fg-gray-muted mb-1.5 block">
                     {t('toolRentalsDir.locationLatShort')}
                   </label>
                   <input
-                    id="tool-lat-filter"
+                    id={categoryGroup+"-tool-lat-filter"}
                     type="number"
                     step="any"
                     min={-90}
@@ -405,11 +409,11 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                   />
                 </div>
                 <div>
-                  <label htmlFor="tool-lng-filter" className="text-xs text-fg-gray-muted mb-1.5 block">
+                  <label htmlFor={categoryGroup+"-tool-lng-filter"} className="text-xs text-fg-gray-muted mb-1.5 block">
                     {t('toolRentalsDir.locationLngShort')}
                   </label>
                   <input
-                    id="tool-lng-filter"
+                    id={categoryGroup+"-tool-lng-filter"}
                     type="number"
                     step="any"
                     min={-180}
@@ -432,13 +436,15 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           badge={filters.categories.length}
         >
           <div className="space-y-1.5 max-h-72 overflow-y-auto pe-1">
-            {TOOL_CATEGORIES.map((cat) => (
-              <CheckboxRow
-                key={cat}
-                label={translateToolDirectoryCategory(t, cat)}
-                checked={filters.categories.includes(cat)}
-                onChange={() => toggleArrayItem(filters.categories, cat, 'categories')}
-              />
+            <label className="flex items-center gap-2.5 cursor-pointer group">
+              <input type="radio" name={categoryGroup} checked={filters.categories.length===0} onChange={()=>onChange({categories:[],subTypes:[]})} data-track="ui.5fb231fcea.2"/>
+              <span className="text-sm">{t('common.all')}</span>
+            </label>
+            {TOOL_CATEGORIES.map(cat=>(
+              <label key={cat} className="flex items-center gap-2.5 cursor-pointer group">
+                <input type="radio" name={categoryGroup} checked={filters.categories[0]===cat} onChange={()=>onChange({categories:[cat],subTypes:[]})} data-track="ui.5fb231fcea.2"/>
+                <span className="text-sm">{translateToolDirectoryCategory(t,cat)}</span>
+              </label>
             ))}
           </div>
         </FilterSection>
@@ -508,12 +514,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 <input
                   type="number"
                   min={0}
-                  max={1000}
-                  value={filters.priceRange?.[0] ?? ''}
+                  step="any"
+                  aria-label={t('toolRentalsDir.priceMin')} value={filters.priceRange?.[0] ?? ''}
                   onChange={(e) => {
-                    const min = Number(e.target.value);
-                    const max = filters.priceRange?.[1] ?? 1000;
-                    onChange({ priceRange: min > 0 || max < 1000 ? [min, max] : null });
+                    const min=e.target.value===''?null:Number(e.target.value);
+                    const max=filters.priceRange?.[1]??null;
+                    onChange({priceRange:min===null&&max===null?null:[min,max]});
                   }}
                   placeholder="0"
                   className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"
@@ -525,12 +531,12 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 <input
                   type="number"
                   min={0}
-                  max={9999}
-                  value={filters.priceRange?.[1] ?? ''}
+                  step="any"
+                  aria-label={t('toolRentalsDir.priceMax')} value={filters.priceRange?.[1] ?? ''}
                   onChange={(e) => {
-                    const max = Number(e.target.value);
-                    const min = filters.priceRange?.[0] ?? 0;
-                    onChange({ priceRange: max > 0 ? [min, max] : null });
+                    const max=e.target.value===''?null:Number(e.target.value);
+                    const min=filters.priceRange?.[0]??null;
+                    onChange({priceRange:min===null&&max===null?null:[min,max]});
                   }}
                   placeholder={t('toolRentalsDir.priceAny')}
                   className="w-full bg-surf-gray-800 border border-line-gray-700 rounded-xl px-3 py-2 text-sm text-fg-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-1 focus:ring-brand-500"

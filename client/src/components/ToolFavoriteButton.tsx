@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Heart } from 'lucide-react';
 import { toolRentalsApi } from '../api/toolRentals';
 import toast from 'react-hot-toast';
 import './ToolFavoriteButton.css';
+import useAuth from '../hooks/useAuth';
+import {useNavigate} from 'react-router-dom';
+import {currentAuthEpoch,isCurrentAuthEpoch} from '../api/authSessionEpoch';
 
 interface ToolFavoriteButtonProps {
   toolId: number;
@@ -12,54 +15,43 @@ interface ToolFavoriteButtonProps {
 
 const ToolFavoriteButton: React.FC<ToolFavoriteButtonProps> = ({ toolId, onFavoriteChange }) => {
   const { t } = useTranslation();
-  const [isFavorited, setIsFavorited] = useState(false);
+  const {user}=useAuth();const navigate=useNavigate();const generation=useRef(0),lock=useRef(false);
+  const [isFavorited, setIsFavorited] = useState<boolean|null>(null);
   const [loading, setLoading] = useState(false);
 
-  useEffect(() => {
-    checkFavorited();
-  }, [toolId]);
-
-  const checkFavorited = async () => {
-    try {
-      const favorited = await toolRentalsApi.isFavorited(toolId);
-      setIsFavorited(favorited);
-    } catch (err) {
-      console.error('Failed to check favorite status:', err);
-    }
-  };
-
-  const handleToggleFavorite = async (e: React.MouseEvent) => {
+  const checkFavorited=useCallback(async()=>{
+    const token=++generation.current,epoch=currentAuthEpoch();
+    setIsFavorited(null);
+    if(!user?.id)return;
+    try{const state=await toolRentalsApi.isFavorited(toolId);if(token===generation.current&&isCurrentAuthEpoch(epoch)&&typeof state==='boolean')setIsFavorited(state);}
+    catch{if(token===generation.current&&isCurrentAuthEpoch(epoch))setIsFavorited(null);}
+  },[toolId,user?.id]);
+  useEffect(()=>{void checkFavorited();return()=>{generation.current++;};},[checkFavorited]);
+  const handleToggleFavorite=async(e:React.MouseEvent)=>{
     e.stopPropagation();
-    setLoading(true);
-    try {
-      const result = await toolRentalsApi.toggleFavorite(toolId);
+    if(!user?.id){navigate('/login?next='+encodeURIComponent('/tool-rentals/'+toolId));return;}
+    if(lock.current)return;
+    if(isFavorited===null){void checkFavorited();return;}
+    const token=++generation.current,epoch=currentAuthEpoch();lock.current=true;setLoading(true);
+    try{
+      const result=await toolRentalsApi.toggleFavorite(toolId);
+      if(token!==generation.current||!isCurrentAuthEpoch(epoch))return;
+      if(typeof result?.favorited!=='boolean'){void checkFavorited();return;}
       setIsFavorited(result.favorited);
-
-      // Track analytics event
-      await toolRentalsApi.trackEvent(toolId, 'favorite', {
-        favorited: result.favorited,
-        timestamp: new Date().toISOString(),
-      });
-
-      toast.success(
-        result.favorited
-          ? t('toolRentals.addedToFavorites')
-          : t('toolRentals.removedFromFavorites')
-      );
+      toast.success(result.favorited?t('toolRentals.addedToFavorites'):t('toolRentals.removedFromFavorites'));
       onFavoriteChange?.(result.favorited);
-    } catch (err) {
-      toast.error('Failed to update favorite');
-    } finally {
-      setLoading(false);
-    }
+      // Analytics failure is not failure of a successfully committed favorite.
+      try{await toolRentalsApi.trackEvent(toolId,'favorite',{favorited:result.favorited,timestamp:new Date().toISOString()});}catch{}
+    }catch{
+      if(token===generation.current&&isCurrentAuthEpoch(epoch)){toast.error(t('errors.generic'));void checkFavorited();}
+    }finally{lock.current=false;if(isCurrentAuthEpoch(epoch))setLoading(false);}
   };
-
   return (
     <button
       onClick={handleToggleFavorite}
       disabled={loading}
       className={`tool-favorite-button ${isFavorited ? 'favorited' : ''}`}
-      aria-label={isFavorited ? t('toolRentals.removedFromFavorites') : t('toolRentals.addedToFavorites')} data-track="ui.feb2a59aef.1"
+      aria-pressed={isFavorited??undefined} aria-label={!user?.id?t('toolRentalsDir.signInFavorite'):isFavorited===null?t('toolRentalsDir.favoriteUnknown'):isFavorited?t('toolRentalsDir.removeFavorite'):t('toolRentalsDir.addFavorite')} data-track="ui.feb2a59aef.1"
     >
       <Heart className={`w-5 h-5 ${isFavorited ? 'fill-red-500' : ''}`} />
     </button>

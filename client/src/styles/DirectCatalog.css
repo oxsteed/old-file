@@ -1,142 +1,71 @@
-.direct-catalog-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  height: 560px;
-  max-height: min(560px, calc(100vh - 11rem));
-  overflow: hidden;
+/* Direct's public catalog and embedded home preview, opt-in only. */
+.direct-catalog-experience { min-width:0; color:var(--color-text); padding-block-end:1.5rem; }
+.direct-catalog-experience :is(h1,h2,h3,p,article,section,strong,label) { min-width:0; overflow-wrap:anywhere; }
+.direct-catalog-experience :is(button,a) { max-width:100%; }
+.direct-catalog-experience :is(button,a):focus-visible { outline:2px solid var(--color-primary);outline-offset:2px; }
+.direct-kicker { color:var(--color-primary);font-weight:700;font-size:.8rem;margin-block-end:.5rem; }
+.direct-catalog-hero { display:grid; gap:.65rem; }
+.direct-catalog-hero .ox-explore-subtitle { margin-block-end:.25rem; }
+.direct-catalog-subnav { margin-block-start:.65rem; }
+.direct-preview-grid,.direct-directory-grid { display:grid;gap:1rem;grid-template-columns:minmax(0,1fr);align-items:start; }
+.direct-catalog-card { display:flex; flex-direction:column; min-width:0;gap:1rem; }
+.direct-catalog-card .ox-explore-section-title { margin:0; }
+.direct-category-list { display:grid;gap:.45rem; }
+.direct-category-list .ox-explore-filter { width:100%;justify-content:flex-start;text-align:start;flex-wrap:wrap; }
+.direct-category-list .ox-explore-filter svg { flex:none; }
+.direct-category-list .ox-explore-filter span { min-width:0; }
+.direct-search { display:grid;gap:.375rem;min-width:0; }
+.direct-search-label { font-size:.8rem;font-weight:650;color:var(--color-text-muted); }
+.direct-search-field { position:relative;display:flex;align-items:center;min-width:0; }
+.direct-search-field svg { position:absolute;inset-inline-start:12px;color:var(--color-text-muted);pointer-events:none; }
+.direct-search-field input { width:100%;padding:.6rem .75rem;padding-inline-start:2.5rem; }
+.direct-results { display:grid;gap:.75rem;min-width:0; }
+.direct-record { padding:1rem;display:grid;gap:.75rem;min-width:0; }
+.direct-record-heading { display:flex;justify-content:space-between;gap:.75rem;align-items:flex-start;flex-wrap:wrap; }
+.direct-record-heading > div { flex:1 1 10rem;min-width:0; }
+.direct-record-price { color:var(--color-text);font-size:.95rem;max-width:100%; }
+.direct-record-title { font-size:1rem;line-height:1.35;font-weight:700;color:var(--color-text);margin:0; }
+.direct-record-meta { color:var(--color-text-muted);font-size:.8rem;margin:0; }
+.direct-record-description { color:var(--color-text-muted);font-size:.875rem;line-height:1.55;margin:.35rem 0 0; }
+.direct-record-details { display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;color:var(--color-text-muted);font-size:.8rem; }
+.direct-record-details > span { display:inline-flex;align-items:center;gap:.35rem;min-width:0;overflow-wrap:anywhere; }
+.direct-record-details svg,.direct-icon-title svg { flex:none; }
+.direct-record-actions { padding-block-start:.65rem;border-block-start:1px solid var(--color-border); }
+.direct-state { display:inline-flex;align-items:center;gap:.3rem;font-size:.75rem;font-weight:650;background:var(--color-surface-2);border:1px solid var(--color-border);color:var(--color-text-muted);padding:.25rem .5rem;border-radius:var(--radius-md);min-width:0;overflow-wrap:anywhere; }
+.direct-state[data-tone=ok] { background:var(--tone-success-bg);border-color:var(--tone-success-border);color:var(--tone-success-fg); }
+.direct-state[data-tone=notice] { background:var(--tone-warning-bg);border-color:var(--tone-warning-border);color:var(--tone-warning-fg); }
+.direct-tool { grid-template-columns:auto minmax(0,1fr);align-items:start; }
+.direct-tool .direct-state { margin-block-start:.5rem; }
+.direct-record-icon { display:grid;place-items:center;width:2.75rem;height:2.75rem;color:var(--tone-primary-fg);background:var(--tone-primary-bg);border:1px solid var(--tone-primary-border);border-radius:var(--radius-md);flex:none; }
+.direct-catalog-scroll-region { min-width:0;min-height:0;scrollbar-width:thin; }
+.direct-catalog-view-all { border-block-start:1px solid var(--color-border); }
+.direct-catalog-coverage { display:grid;gap:.75rem;margin-block-start:1rem; }
+.direct-catalog-coverage .ox-explore-action { justify-self:start; }
+.direct-icon-title,.direct-section-heading,.direct-directory-header { display:flex;gap:.75rem;align-items:center;flex-wrap:wrap; }
+.direct-section-heading,.direct-directory-header { justify-content:space-between; }
+.direct-directory-header { padding-block-start:1rem; }
+.direct-skills-grid { display:grid;gap:.75rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.direct-skill-tile { display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.75rem;align-items:center;padding:1rem; }
+.direct-skill-tile h3 { margin:0; }
+.direct-skill-tile .direct-state { margin-block-start:.5rem; }
+.direct-scroll-wrapper { display:flex; flex-direction:column;min-height:0;min-width:0;gap:.5rem; }
+.direct-scroll-more { align-self:center; flex:none; }
+.direct-rental-note { font-size:.875rem;line-height:1.5; }
+.direct-rental-note p { margin-block-end:.5rem; }
+.direct-catalog-experience .ox-explore-state { display:grid;gap:.75rem;justify-items:center; }
+.direct-catalog-experience:dir(rtl) .direct-directional { transform:rotate(180deg); }
+@media(min-width:900px) {
+  .direct-directory-grid { grid-template-columns:minmax(12rem,1fr) minmax(0,3fr); }
+  .direct-directory .direct-catalog-scroll-region { max-height:34rem;overflow-y:auto;padding-inline-end:.35rem; }
 }
-
-.direct-catalog-header.product-header {
-  --product-header-width: 1500px;
-  min-height: 0;
-  border-radius: 1.5rem;
-  border-color: rgba(255, 255, 255, .1);
+@media(min-width:1150px) {
+  .direct-preview-grid { grid-template-columns:minmax(12rem,1fr) minmax(0,2.3fr) minmax(0,1.45fr);align-items:stretch; }
+  .direct-preview-grid .direct-catalog-card { min-height:32rem;max-height:max(32rem,70vh); }
+  .direct-preview-grid .direct-catalog-scroll-region { overflow-y:auto;flex:1 1 auto;padding-inline-end:.35rem; }
 }
-
-.direct-catalog-header .product-header-link {
-  border-radius: 999px;
-  padding: .5rem 1rem;
-  color: rgb(203, 213, 225);
-  background: transparent;
+@media(max-width:899px) {
+  .direct-category-list { display:flex;flex-wrap:wrap; }
+  .direct-category-list .ox-explore-filter { width:auto;flex:0 1 auto; }
+  .direct-preview-grid .direct-category-list { max-height:15rem;overflow-y:auto; }
 }
-
-.direct-catalog-header .product-header-link:first-child {
-  color: #fff;
-  background: rgb(249, 115, 22);
-}
-
-.direct-catalog-header .product-header-link:hover { color: #fff; background: rgba(255, 255, 255, .1); }
-.direct-catalog-header .product-header-link:first-child:hover { background: rgb(234, 88, 12); }
-
-.direct-catalog-scroll-region {
-  position: relative;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding-inline-end: .35rem;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, .55) transparent;
-}
-
-.direct-catalog-scroll-region::after {
-  content: '';
-  position: sticky;
-  z-index: 1;
-  inset-inline-end: 0;
-  bottom: 0;
-  display: block;
-  height: 2.25rem;
-  margin-top: -2.25rem;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent, rgba(15, 23, 42, .9));
-}
-
-.direct-catalog-scroll-region::-webkit-scrollbar { width: 6px; }
-.direct-catalog-scroll-region::-webkit-scrollbar-track { background: transparent; }
-.direct-catalog-scroll-region::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, .55);
-  border-radius: 999px;
-}
-
-.direct-catalog-view-all {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  gap: .35rem;
-  border-top: 1px solid rgba(255, 255, 255, .1);
-  padding-top: .75rem;
-  color: rgb(253, 186, 116);
-  font-size: .78rem;
-  font-weight: 700;
-}
-
-.direct-catalog-view-all:hover { color: rgb(251, 146, 60); }
-
-/* The shared light-mode utility bridge remaps most slate classes, but the
-   translucent catalog surfaces need scoped values to avoid muddy cards and
-   dark text on darkened backgrounds. */
-html:not(.dark) .direct-catalog-content .direct-catalog-header,
-html:not(.dark) .direct-catalog-content .direct-catalog-hero,
-html:not(.dark) .direct-catalog-content .direct-catalog-coverage,
-html:not(.dark) .direct-catalog-content .direct-catalog-card {
-  border-color: var(--color-border) !important;
-  box-shadow: var(--shadow-sm) !important;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-header,
-html:not(.dark) .direct-catalog-content .direct-catalog-coverage {
-  background: rgba(255, 255, 255, .96) !important;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-header .product-header-brand {
-  color: #0f172a !important;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-header .product-header-link {
-  color: #334155;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-header .product-header-link:first-child {
-  color: #ffffff;
-  background: #ea580c;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-header .product-header-link:hover {
-  color: #0f172a;
-  background: #f1f5f9;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-header .product-header-link:first-child:hover {
-  color: #ffffff;
-  background: #c2410c;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-hero {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 58%, #eef2f7 100%) !important;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-card {
-  background: #ffffff !important;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-scroll-region::after {
-  background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, .96));
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-view-all {
-  border-top-color: var(--color-border) !important;
-  color: #c2410c;
-}
-
-html:not(.dark) .direct-catalog-content .direct-catalog-view-all:hover {
-  color: #9a3412;
-}
-
-@media (max-width: 640px) {
-  .direct-catalog-card {
-    height: 500px;
-    max-height: 70vh;
-  }
-}
+.direct-category-list,.direct-results { align-content:start; }

@@ -21,13 +21,14 @@ export default function useDirectoryPages(scope, request, initialPage = 1) {
     try {
       const response = await request(page);
       if (!current()) return false;
-      if (!Array.isArray(response.rows) || !Number.isSafeInteger(response.total) || response.total < 0 || !Number.isSafeInteger(response.limit) || response.limit < 1) throw Error('Invalid directory response');
+      if (!Array.isArray(response.rows) || !Number.isSafeInteger(response.limit) || response.limit < 1 || !(Number.isSafeInteger(response.total) && response.total >= 0 || response.total === null && typeof response.hasMore === 'boolean')) throw Error('Invalid directory response');
+      const more = response.total === null ? response.hasMore : page * response.limit < response.total;
       setRecord(prev => {
         const rows = append && prev?.scope === scope ? [...prev.rows, ...response.rows] : response.rows;
         const unique = [...new Map(rows.map(row => [String(row.id), row])).values()];
-        return { scope, rows: unique, extras: append ? prev.extras : response.extras || [], page, total: response.total, limit: response.limit, state: 'success' };
+        return { scope, rows: unique, extras: append ? prev.extras : response.extras || [], page, total: response.total, limit: response.limit, more, state: 'success' };
       });
-      return page * response.limit < response.total;
+      return more;
     } catch {
       if (current()) setRecord(prev => ({ ...prev, state: append ? 'append-error' : 'error' }));
       return false;
@@ -51,10 +52,10 @@ export default function useDirectoryPages(scope, request, initialPage = 1) {
   }, [scope, load, initialPage, retry]);
 
   const current = record?.scope === scope ? record : null;
-  const hasMore = Boolean(current?.page && current.page * current.limit < current.total);
+  const hasMore = Boolean(current?.page && current.more);
   const showMore = useCallback(() => {
     const current = recordRef.current;
-    if (lock.current || current?.scope !== scope || !['success', 'append-error'].includes(current.state) || current.page * current.limit >= current.total) return;
+    if (lock.current || current?.scope !== scope || !['success', 'append-error'].includes(current.state) || !current.more) return;
     void load(current.page + 1, generation.current, true);
   }, [scope, load]);
   return {
