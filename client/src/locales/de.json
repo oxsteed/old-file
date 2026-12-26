@@ -56818,5 +56818,89 @@
     },
     "subtitle": "Entscheiden Sie über Anfragen für geschützte Aktionen innerhalb eines Modus. Genehmigungen, Ablehnungen und Widerrufe werden protokolliert.",
     "title": "Modus-Genehmigungen"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | Berater",
+      "fallbackTitle": "Beraterprofil",
+      "fallbackDescription": "Sehen Sie sich die Schwerpunkte, das Portfolio und die Preise dieses OxSteed-Beraters an."
+    },
+    "eyebrow": "OxSteed-Berater",
+    "loading": "Beraterprofil wird geladen …",
+    "notFound": {
+      "title": "Berater nicht gefunden",
+      "body": "Dieses Beraterprofil ist nicht verfügbar. Es ist möglicherweise noch nicht freigegeben oder wurde entfernt.",
+      "intakeLink": "Stattdessen eine Beratungsanfrage starten"
+    },
+    "notAccepting": "Dieser Berater nimmt derzeit keine neuen Anfragen an.",
+    "sections": {
+      "about": "Über",
+      "specialties": "Schwerpunkte und Einsatzgebiete",
+      "pricing": "Preise",
+      "portfolio": "Portfolio",
+      "availability": "Verfügbarkeit"
+    },
+    "fields": {
+      "coverage": "Abdeckung",
+      "languages": "Sprachen",
+      "experience": "Erfahrung",
+      "basedIn": "Ansässig in",
+      "virtual": "Virtuelle Beratung"
+    },
+    "experienceYears": "{{count}} Jahre Erfahrung",
+    "virtualYes": "Für virtuelle Beratung verfügbar",
+    "pricing": {
+      "minimum": "Mindestpaketpreis: {{amount}}",
+      "note": "Der Endpreis hängt vom Paket und dem Umfang ab, den Sie mit dem Berater vereinbaren."
+    },
+    "portfolio": {
+      "viewWork": "Arbeit ansehen"
+    },
+    "empty": {
+      "specialties": "Noch keine Schwerpunkte aufgeführt.",
+      "coverage": "Nicht aufgeführt",
+      "languages": "Nicht aufgeführt",
+      "portfolio": "Noch keine öffentlichen Arbeitsproben.",
+      "availability": "Keine anstehende Verfügbarkeit aufgeführt."
+    },
+    "bookLink": "Beratungsanfrage bei diesem Berater starten",
+    "errors": {
+      "load": "Das Beraterprofil konnte nicht geladen werden."
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "Kit-Vorschau",
+    "loading": "Kit wird geladen …",
+    "loadFailed": "Das Kit konnte nicht geladen werden. Bitte versuchen Sie es erneut.",
+    "notFoundTitle": "Dieses Kit ist nicht verfügbar",
+    "notFoundBody": "Es wurde möglicherweise zurückgezogen oder der Link ist falsch.",
+    "browseProducts": "Produkte entdecken",
+    "buyKit": "Dieses Kit kaufen",
+    "signInToBuy": "Melden Sie sich an, um dieses Kit zu kaufen",
+    "buyFailed": "Dieses Kit konnte nicht in den Warenkorb gelegt werden.",
+    "addingKit": "Kit wird in den Warenkorb gelegt …",
+    "availabilityFull": "Vollständig verfügbar",
+    "availabilityPartial": "Teilweise verfügbar",
+    "availabilityNone": "Derzeit nicht verfügbar",
+    "estimatedTotal": "Geschätzte Gesamtsumme: {total}",
+    "noItems": "Dieses Kit enthält noch keine Artikel.",
+    "unknownProduct": "Unbekanntes Produkt",
+    "available": "Verfügbar",
+    "unavailable": "Nicht verfügbar",
+    "availabilityPaused": "Pausiert",
+    "pausedBanner": "Dieses Kit ist derzeit pausiert.",
+    "pausedWithReason": "Dieses Kit ist pausiert: {reason}",
+    "paused": "Pausiert",
+    "leadTimeDays_one": "Vorlaufzeit: {{count}} Tag",
+    "leadTimeDays_other": "Vorlaufzeit: {{count}} Tage",
+    "substitutedWith": "Ersetzt durch {name}: {reason}",
+    "fallbackWithProgram": "{label} — siehe das {programType}-Programm",
+    "table": {
+      "product": "Produkt",
+      "quantity": "Menge",
+      "unitPrice": "Stückpreis",
+      "lineTotal": "Zeilensumme",
+      "status": "Status"
+    }
   }
 }

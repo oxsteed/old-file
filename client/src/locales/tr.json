@@ -56819,5 +56819,89 @@
     },
     "subtitle": "Bir mod içindeki kısıtlı işlemler için istekler hakkında karar verin. Onaylar, retler ve iptaller kaydedilir.",
     "title": "Mod onayları"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | Danışman",
+      "fallbackTitle": "Danışman profili",
+      "fallbackDescription": "Bu OxSteed danışmanının uzmanlık alanlarını, portföyünü ve fiyatlandırmasını görüntüleyin."
+    },
+    "eyebrow": "OxSteed danışmanı",
+    "loading": "Danışman profili yükleniyor…",
+    "notFound": {
+      "title": "Danışman bulunamadı",
+      "body": "Bu danışman profili kullanılamıyor. Henüz onaylanmamış veya kaldırılmış olabilir.",
+      "intakeLink": "Bunun yerine bir danışmanlık başvurusu başlatın"
+    },
+    "notAccepting": "Bu danışman şu anda yeni yönlendirme kabul etmiyor.",
+    "sections": {
+      "about": "Hakkında",
+      "specialties": "Uzmanlık alanları ve kapsam",
+      "pricing": "Fiyatlandırma",
+      "portfolio": "Portföy",
+      "availability": "Müsaitlik"
+    },
+    "fields": {
+      "coverage": "Kapsam",
+      "languages": "Diller",
+      "experience": "Deneyim",
+      "basedIn": "Bulunduğu yer",
+      "virtual": "Sanal danışmanlık"
+    },
+    "experienceYears": "{{count}} yıllık deneyim",
+    "virtualYes": "Sanal danışmanlık için müsait",
+    "pricing": {
+      "minimum": "Minimum paket fiyatı: {{amount}}",
+      "note": "Nihai fiyat, danışmanla üzerinde anlaştığınız pakete ve kapsama bağlıdır."
+    },
+    "portfolio": {
+      "viewWork": "Çalışmayı görüntüle"
+    },
+    "empty": {
+      "specialties": "Henüz listelenen uzmanlık alanı yok.",
+      "coverage": "Listelenmemiş",
+      "languages": "Listelenmemiş",
+      "portfolio": "Henüz herkese açık çalışma örneği yok.",
+      "availability": "Yaklaşan müsaitlik listelenmemiş."
+    },
+    "bookLink": "Bu danışmanla bir danışmanlık başvurusu başlatın",
+    "errors": {
+      "load": "Danışman profili yüklenemedi."
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "Kit önizlemesi",
+    "loading": "Kit yükleniyor…",
+    "loadFailed": "Kit yüklenemedi. Lütfen tekrar deneyin.",
+    "notFoundTitle": "Bu kit kullanılamıyor",
+    "notFoundBody": "Geri çekilmiş olabilir veya bağlantı yanlış olabilir.",
+    "browseProducts": "Ürünlere göz at",
+    "buyKit": "Bu kiti satın al",
+    "signInToBuy": "Bu kiti satın almak için giriş yapın",
+    "buyFailed": "Bu kit sepetinize eklenemedi.",
+    "addingKit": "Kit sepete ekleniyor…",
+    "availabilityFull": "Tamamen mevcut",
+    "availabilityPartial": "Kısmen mevcut",
+    "availabilityNone": "Şu anda mevcut değil",
+    "estimatedTotal": "Tahmini toplam: {total}",
+    "noItems": "Bu kitte henüz ürün yok.",
+    "unknownProduct": "Bilinmeyen ürün",
+    "available": "Mevcut",
+    "unavailable": "Mevcut değil",
+    "availabilityPaused": "Duraklatıldı",
+    "pausedBanner": "Bu kit şu anda duraklatıldı.",
+    "pausedWithReason": "Bu kit duraklatıldı: {reason}",
+    "paused": "Duraklatıldı",
+    "leadTimeDays_one": "Teslim süresi: {{count}} gün",
+    "leadTimeDays_other": "Teslim süresi: {{count}} gün",
+    "substitutedWith": "{name} ile değiştirildi: {reason}",
+    "fallbackWithProgram": "{label} — {programType} programına bakın",
+    "table": {
+      "product": "Ürün",
+      "quantity": "Adet",
+      "unitPrice": "Birim fiyat",
+      "lineTotal": "Satır toplamı",
+      "status": "Durum"
+    }
   }
 }

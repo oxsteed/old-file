@@ -56794,5 +56794,89 @@
     },
     "subtitle": "किसी मोड के भीतर नियंत्रित कार्रवाइयों के अनुरोधों पर निर्णय लें। स्वीकृतियाँ, अस्वीकृतियाँ और निरस्तीकरण दर्ज किए जाते हैं।",
     "title": "मोड अनुमोदन"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | परामर्शदाता",
+      "fallbackTitle": "परामर्शदाता प्रोफ़ाइल",
+      "fallbackDescription": "इस OxSteed परामर्शदाता की विशेषज्ञताएं, पोर्टफोलियो और मूल्य निर्धारण देखें।"
+    },
+    "eyebrow": "OxSteed परामर्शदाता",
+    "loading": "परामर्शदाता प्रोफ़ाइल लोड हो रही है…",
+    "notFound": {
+      "title": "परामर्शदाता नहीं मिला",
+      "body": "यह परामर्शदाता प्रोफ़ाइल उपलब्ध नहीं है। हो सकता है यह अभी स्वीकृत न हुई हो या हटा दी गई हो।",
+      "intakeLink": "इसके बजाय परामर्श इनटेक शुरू करें"
+    },
+    "notAccepting": "यह परामर्शदाता अभी नए रेफ़रल स्वीकार नहीं कर रहे हैं।",
+    "sections": {
+      "about": "परिचय",
+      "specialties": "विशेषज्ञताएं और कवरेज",
+      "pricing": "मूल्य निर्धारण",
+      "portfolio": "पोर्टफोलियो",
+      "availability": "उपलब्धता"
+    },
+    "fields": {
+      "coverage": "कवरेज",
+      "languages": "भाषाएं",
+      "experience": "अनुभव",
+      "basedIn": "स्थित",
+      "virtual": "वर्चुअल परामर्श"
+    },
+    "experienceYears": "{{count}} वर्षों का अनुभव",
+    "virtualYes": "वर्चुअल परामर्श के लिए उपलब्ध",
+    "pricing": {
+      "minimum": "न्यूनतम पैकेज मूल्य: {{amount}}",
+      "note": "अंतिम मूल्य उस पैकेज और दायरे पर निर्भर करता है जिस पर आप परामर्शदाता से सहमत होते हैं।"
+    },
+    "portfolio": {
+      "viewWork": "कार्य देखें"
+    },
+    "empty": {
+      "specialties": "अभी कोई विशेषज्ञता सूचीबद्ध नहीं है।",
+      "coverage": "सूचीबद्ध नहीं",
+      "languages": "सूचीबद्ध नहीं",
+      "portfolio": "अभी कोई सार्वजनिक कार्य नमूने नहीं हैं।",
+      "availability": "कोई आगामी उपलब्धता सूचीबद्ध नहीं है।"
+    },
+    "bookLink": "इस परामर्शदाता के साथ परामर्श इनटेक शुरू करें",
+    "errors": {
+      "load": "परामर्शदाता प्रोफ़ाइल लोड नहीं हो सकी।"
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "किट पूर्वावलोकन",
+    "loading": "किट लोड हो रही है…",
+    "loadFailed": "किट लोड नहीं हो सकी। कृपया फिर से प्रयास करें।",
+    "notFoundTitle": "यह किट उपलब्ध नहीं है",
+    "notFoundBody": "हो सकता है इसे वापस ले लिया गया हो या लिंक गलत हो।",
+    "browseProducts": "उत्पाद ब्राउज़ करें",
+    "buyKit": "यह किट खरीदें",
+    "signInToBuy": "यह किट खरीदने के लिए साइन इन करें",
+    "buyFailed": "यह किट आपकी कार्ट में नहीं जोड़ी जा सकी।",
+    "addingKit": "किट कार्ट में जोड़ी जा रही है…",
+    "availabilityFull": "पूरी तरह उपलब्ध",
+    "availabilityPartial": "आंशिक रूप से उपलब्ध",
+    "availabilityNone": "अभी उपलब्ध नहीं",
+    "estimatedTotal": "अनुमानित कुल: {total}",
+    "noItems": "इस किट में अभी कोई आइटम नहीं है।",
+    "unknownProduct": "अज्ञात उत्पाद",
+    "available": "उपलब्ध",
+    "unavailable": "अनुपलब्ध",
+    "availabilityPaused": "रोका गया",
+    "pausedBanner": "यह किट अभी रोकी गई है।",
+    "pausedWithReason": "यह किट रोकी गई है: {reason}",
+    "paused": "रोका गया",
+    "leadTimeDays_one": "लीड समय: {{count}} दिन",
+    "leadTimeDays_other": "लीड समय: {{count}} दिन",
+    "substitutedWith": "{name} से बदला गया: {reason}",
+    "fallbackWithProgram": "{label} — {programType} कार्यक्रम देखें",
+    "table": {
+      "product": "उत्पाद",
+      "quantity": "मात्रा",
+      "unitPrice": "इकाई मूल्य",
+      "lineTotal": "पंक्ति कुल",
+      "status": "स्थिति"
+    }
   }
 }

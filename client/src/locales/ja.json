@@ -56793,5 +56793,89 @@
     },
     "subtitle": "モード内のゲート対象アクションに対するリクエストを決定します。承認、却下、取り消しは記録されます。",
     "title": "モード承認"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | コンサルタント",
+      "fallbackTitle": "コンサルタントプロフィール",
+      "fallbackDescription": "この OxSteed コンサルタントの専門分野、ポートフォリオ、料金をご覧ください。"
+    },
+    "eyebrow": "OxSteed コンサルタント",
+    "loading": "コンサルタントプロフィールを読み込み中…",
+    "notFound": {
+      "title": "コンサルタントが見つかりません",
+      "body": "このコンサルタントプロフィールはご利用いただけません。まだ承認されていないか、削除された可能性があります。",
+      "intakeLink": "代わりにコンサルティングの申し込みを開始する"
+    },
+    "notAccepting": "このコンサルタントは現在、新しい紹介を受け付けていません。",
+    "sections": {
+      "about": "概要",
+      "specialties": "専門分野と対応範囲",
+      "pricing": "料金",
+      "portfolio": "ポートフォリオ",
+      "availability": "対応可能日時"
+    },
+    "fields": {
+      "coverage": "対応範囲",
+      "languages": "言語",
+      "experience": "経験",
+      "basedIn": "拠点",
+      "virtual": "オンラインコンサルティング"
+    },
+    "experienceYears": "経験 {{count}} 年",
+    "virtualYes": "オンラインコンサルティング対応可能",
+    "pricing": {
+      "minimum": "最低パッケージ料金: {{amount}}",
+      "note": "最終的な料金は、コンサルタントと合意したパッケージと範囲によって異なります。"
+    },
+    "portfolio": {
+      "viewWork": "実績を見る"
+    },
+    "empty": {
+      "specialties": "専門分野はまだ登録されていません。",
+      "coverage": "未登録",
+      "languages": "未登録",
+      "portfolio": "公開されている実績サンプルはまだありません。",
+      "availability": "今後の対応可能日時は登録されていません。"
+    },
+    "bookLink": "このコンサルタントへのコンサルティング申し込みを開始する",
+    "errors": {
+      "load": "コンサルタントプロフィールを読み込めませんでした。"
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "キットプレビュー",
+    "loading": "キットを読み込み中…",
+    "loadFailed": "キットを読み込めませんでした。もう一度お試しください。",
+    "notFoundTitle": "このキットはご利用いただけません",
+    "notFoundBody": "取り下げられたか、リンクが間違っている可能性があります。",
+    "browseProducts": "商品を見る",
+    "buyKit": "このキットを購入",
+    "signInToBuy": "このキットを購入するにはサインインしてください",
+    "buyFailed": "このキットをカートに追加できませんでした。",
+    "addingKit": "キットをカートに追加中…",
+    "availabilityFull": "すべて在庫あり",
+    "availabilityPartial": "一部在庫あり",
+    "availabilityNone": "現在ご利用いただけません",
+    "estimatedTotal": "合計（概算）: {total}",
+    "noItems": "このキットにはまだアイテムがありません。",
+    "unknownProduct": "不明な商品",
+    "available": "在庫あり",
+    "unavailable": "在庫なし",
+    "availabilityPaused": "一時停止中",
+    "pausedBanner": "このキットは現在一時停止中です。",
+    "pausedWithReason": "このキットは一時停止中です: {reason}",
+    "paused": "一時停止中",
+    "leadTimeDays_one": "納期: {{count}} 日",
+    "leadTimeDays_other": "納期: {{count}} 日",
+    "substitutedWith": "{name} に代替: {reason}",
+    "fallbackWithProgram": "{label} — {programType} プログラムを見る",
+    "table": {
+      "product": "商品",
+      "quantity": "数量",
+      "unitPrice": "単価",
+      "lineTotal": "小計",
+      "status": "ステータス"
+    }
   }
 }

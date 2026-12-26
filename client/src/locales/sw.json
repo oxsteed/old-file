@@ -56793,5 +56793,89 @@
     },
     "subtitle": "Amua maombi ya vitendo vilivyowekewa vizuizi ndani ya modi. Idhini, kukataliwa, na ubatilishaji hurekodiwa.",
     "title": "Idhini za modi"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | Mshauri",
+      "fallbackTitle": "Wasifu wa mshauri",
+      "fallbackDescription": "Tazama utaalam, kazi za mfano, na bei za mshauri huyu wa OxSteed."
+    },
+    "eyebrow": "Mshauri wa OxSteed",
+    "loading": "Inapakia wasifu wa mshauri…",
+    "notFound": {
+      "title": "Mshauri hajapatikana",
+      "body": "Wasifu huu wa mshauri haupatikani. Huenda bado haujaidhinishwa au umeondolewa.",
+      "intakeLink": "Anzisha ombi la ushauri badala yake"
+    },
+    "notAccepting": "Mshauri huyu hakubali rufaa mpya kwa sasa.",
+    "sections": {
+      "about": "Kuhusu",
+      "specialties": "Utaalam na maeneo anayohudumia",
+      "pricing": "Bei",
+      "portfolio": "Kazi za mfano",
+      "availability": "Upatikanaji"
+    },
+    "fields": {
+      "coverage": "Maeneo anayohudumia",
+      "languages": "Lugha",
+      "experience": "Uzoefu",
+      "basedIn": "Anaishi",
+      "virtual": "Ushauri wa mtandaoni"
+    },
+    "experienceYears": "Miaka {{count}} ya uzoefu",
+    "virtualYes": "Anapatikana kwa ushauri wa mtandaoni",
+    "pricing": {
+      "minimum": "Bei ya chini ya kifurushi: {{amount}}",
+      "note": "Bei ya mwisho inategemea kifurushi na upeo unaokubaliana na mshauri."
+    },
+    "portfolio": {
+      "viewWork": "Tazama kazi"
+    },
+    "empty": {
+      "specialties": "Hakuna utaalam ulioorodheshwa bado.",
+      "coverage": "Haijaorodheshwa",
+      "languages": "Haijaorodheshwa",
+      "portfolio": "Hakuna mifano ya kazi ya umma bado.",
+      "availability": "Hakuna upatikanaji ujao ulioorodheshwa."
+    },
+    "bookLink": "Anzisha ombi la ushauri na mshauri huyu",
+    "errors": {
+      "load": "Wasifu wa mshauri haukuweza kupakiwa."
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "Hakiki ya kifurushi",
+    "loading": "Inapakia kifurushi…",
+    "loadFailed": "Kifurushi hakikuweza kupakiwa. Tafadhali jaribu tena.",
+    "notFoundTitle": "Kifurushi hiki hakipatikani",
+    "notFoundBody": "Huenda kimeondolewa au kiungo si sahihi.",
+    "browseProducts": "Vinjari bidhaa",
+    "buyKit": "Nunua kifurushi hiki",
+    "signInToBuy": "Ingia ili kununua kifurushi hiki",
+    "buyFailed": "Kifurushi hiki hakikuweza kuongezwa kwenye kikapu chako.",
+    "addingKit": "Inaongeza kifurushi kwenye kikapu…",
+    "availabilityFull": "Kinapatikana kikamilifu",
+    "availabilityPartial": "Kinapatikana kwa sehemu",
+    "availabilityNone": "Hakipatikani kwa sasa",
+    "estimatedTotal": "Jumla inayokadiriwa: {total}",
+    "noItems": "Kifurushi hiki hakina bidhaa bado.",
+    "unknownProduct": "Bidhaa isiyojulikana",
+    "available": "Inapatikana",
+    "unavailable": "Haipatikani",
+    "availabilityPaused": "Imesitishwa",
+    "pausedBanner": "Kifurushi hiki kimesitishwa kwa sasa.",
+    "pausedWithReason": "Kifurushi hiki kimesitishwa: {reason}",
+    "paused": "Imesitishwa",
+    "leadTimeDays_one": "Muda wa kusubiri: siku {{count}}",
+    "leadTimeDays_other": "Muda wa kusubiri: siku {{count}}",
+    "substitutedWith": "Imebadilishwa na {name}: {reason}",
+    "fallbackWithProgram": "{label} — tazama programu ya {programType}",
+    "table": {
+      "product": "Bidhaa",
+      "quantity": "Kiasi",
+      "unitPrice": "Bei ya kitengo",
+      "lineTotal": "Jumla ya mstari",
+      "status": "Hali"
+    }
   }
 }

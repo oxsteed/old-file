@@ -56819,5 +56819,89 @@
     },
     "subtitle": "Putuskan permintaan untuk tindakan terbatas di dalam mode. Persetujuan, penolakan, dan pencabutan dicatat.",
     "title": "Persetujuan mode"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | Konsultan",
+      "fallbackTitle": "Profil konsultan",
+      "fallbackDescription": "Lihat keahlian, portofolio, dan harga konsultan OxSteed ini."
+    },
+    "eyebrow": "Konsultan OxSteed",
+    "loading": "Memuat profil konsultan…",
+    "notFound": {
+      "title": "Konsultan tidak ditemukan",
+      "body": "Profil konsultan ini tidak tersedia. Profil mungkin belum disetujui atau telah dihapus.",
+      "intakeLink": "Mulai pendaftaran konsultasi sebagai gantinya"
+    },
+    "notAccepting": "Konsultan ini saat ini tidak menerima rujukan baru.",
+    "sections": {
+      "about": "Tentang",
+      "specialties": "Keahlian dan cakupan",
+      "pricing": "Harga",
+      "portfolio": "Portofolio",
+      "availability": "Ketersediaan"
+    },
+    "fields": {
+      "coverage": "Cakupan",
+      "languages": "Bahasa",
+      "experience": "Pengalaman",
+      "basedIn": "Berbasis di",
+      "virtual": "Konsultasi virtual"
+    },
+    "experienceYears": "{{count}} tahun pengalaman",
+    "virtualYes": "Tersedia untuk konsultasi virtual",
+    "pricing": {
+      "minimum": "Harga paket minimum: {{amount}}",
+      "note": "Harga akhir bergantung pada paket dan cakupan yang Anda sepakati dengan konsultan."
+    },
+    "portfolio": {
+      "viewWork": "Lihat karya"
+    },
+    "empty": {
+      "specialties": "Belum ada keahlian yang dicantumkan.",
+      "coverage": "Tidak dicantumkan",
+      "languages": "Tidak dicantumkan",
+      "portfolio": "Belum ada contoh karya publik.",
+      "availability": "Tidak ada ketersediaan mendatang yang dicantumkan."
+    },
+    "bookLink": "Mulai pendaftaran konsultasi dengan konsultan ini",
+    "errors": {
+      "load": "Profil konsultan tidak dapat dimuat."
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "Pratinjau kit",
+    "loading": "Memuat kit…",
+    "loadFailed": "Tidak dapat memuat kit. Silakan coba lagi.",
+    "notFoundTitle": "Kit ini tidak tersedia",
+    "notFoundBody": "Kit mungkin telah ditarik atau tautannya salah.",
+    "browseProducts": "Telusuri Produk",
+    "buyKit": "Beli kit ini",
+    "signInToBuy": "Masuk untuk membeli kit ini",
+    "buyFailed": "Tidak dapat menambahkan kit ini ke keranjang Anda.",
+    "addingKit": "Menambahkan kit ke keranjang…",
+    "availabilityFull": "Tersedia sepenuhnya",
+    "availabilityPartial": "Tersedia sebagian",
+    "availabilityNone": "Tidak tersedia saat ini",
+    "estimatedTotal": "Perkiraan total: {total}",
+    "noItems": "Kit ini belum memiliki item.",
+    "unknownProduct": "Produk tidak dikenal",
+    "available": "Tersedia",
+    "unavailable": "Tidak tersedia",
+    "availabilityPaused": "Dijeda",
+    "pausedBanner": "Kit ini sedang dijeda saat ini.",
+    "pausedWithReason": "Kit ini dijeda: {reason}",
+    "paused": "Dijeda",
+    "leadTimeDays_one": "Waktu tunggu: {{count}} hari",
+    "leadTimeDays_other": "Waktu tunggu: {{count}} hari",
+    "substitutedWith": "Diganti dengan {name}: {reason}",
+    "fallbackWithProgram": "{label} — lihat program {programType}",
+    "table": {
+      "product": "Produk",
+      "quantity": "Jml",
+      "unitPrice": "Harga satuan",
+      "lineTotal": "Total baris",
+      "status": "Status"
+    }
   }
 }

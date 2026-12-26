@@ -56793,5 +56793,89 @@
     },
     "subtitle": "کسی موڈ کے اندر محدود اقدامات کی درخواستوں کا فیصلہ کریں۔ منظوریاں، مستردیاں اور منسوخیاں ریکارڈ کی جاتی ہیں۔",
     "title": "موڈ کی منظوریاں"
+  },
+  "consultantPublicProfile": {
+    "page": {
+      "title": "{{name}} | کنسلٹنٹ",
+      "fallbackTitle": "کنسلٹنٹ پروفائل",
+      "fallbackDescription": "اس OxSteed کنسلٹنٹ کی مہارتیں، پورٹ فولیو اور قیمتیں دیکھیں۔"
+    },
+    "eyebrow": "OxSteed کنسلٹنٹ",
+    "loading": "کنسلٹنٹ پروفائل لوڈ ہو رہا ہے…",
+    "notFound": {
+      "title": "کنسلٹنٹ نہیں ملا",
+      "body": "یہ کنسلٹنٹ پروفائل دستیاب نہیں ہے۔ ہو سکتا ہے یہ ابھی منظور نہ ہوا ہو یا ہٹا دیا گیا ہو۔",
+      "intakeLink": "اس کے بجائے کنسلٹنگ انٹیک شروع کریں"
+    },
+    "notAccepting": "یہ کنسلٹنٹ اس وقت نئے ریفرل قبول نہیں کر رہا۔",
+    "sections": {
+      "about": "تعارف",
+      "specialties": "مہارتیں اور کوریج",
+      "pricing": "قیمتیں",
+      "portfolio": "پورٹ فولیو",
+      "availability": "دستیابی"
+    },
+    "fields": {
+      "coverage": "کوریج",
+      "languages": "زبانیں",
+      "experience": "تجربہ",
+      "basedIn": "مقام",
+      "virtual": "ورچوئل کنسلٹنگ"
+    },
+    "experienceYears": "{{count}} سال کا تجربہ",
+    "virtualYes": "ورچوئل کنسلٹنگ کے لیے دستیاب",
+    "pricing": {
+      "minimum": "کم از کم پیکیج کی قیمت: {{amount}}",
+      "note": "حتمی قیمت اس پیکیج اور اسکوپ پر منحصر ہے جس پر آپ کنسلٹنٹ کے ساتھ متفق ہوں۔"
+    },
+    "portfolio": {
+      "viewWork": "کام دیکھیں"
+    },
+    "empty": {
+      "specialties": "ابھی کوئی مہارت درج نہیں۔",
+      "coverage": "درج نہیں",
+      "languages": "درج نہیں",
+      "portfolio": "ابھی کوئی عوامی کام کے نمونے نہیں۔",
+      "availability": "آنے والی کوئی دستیابی درج نہیں۔"
+    },
+    "bookLink": "اس کنسلٹنٹ کے ساتھ کنسلٹنگ انٹیک شروع کریں",
+    "errors": {
+      "load": "کنسلٹنٹ پروفائل لوڈ نہیں ہو سکا۔"
+    }
+  },
+  "kitPreview": {
+    "pageTitle": "کٹ کا پیش نظارہ",
+    "loading": "کٹ لوڈ ہو رہی ہے…",
+    "loadFailed": "کٹ لوڈ نہیں ہو سکی۔ براہ کرم دوبارہ کوشش کریں۔",
+    "notFoundTitle": "یہ کٹ دستیاب نہیں ہے",
+    "notFoundBody": "ہو سکتا ہے یہ واپس لے لی گئی ہو یا لنک غلط ہو۔",
+    "browseProducts": "پروڈکٹس دیکھیں",
+    "buyKit": "یہ کٹ خریدیں",
+    "signInToBuy": "یہ کٹ خریدنے کے لیے سائن ان کریں",
+    "buyFailed": "یہ کٹ آپ کی کارٹ میں شامل نہیں ہو سکی۔",
+    "addingKit": "کٹ کارٹ میں شامل کی جا رہی ہے…",
+    "availabilityFull": "مکمل دستیاب",
+    "availabilityPartial": "جزوی طور پر دستیاب",
+    "availabilityNone": "اس وقت دستیاب نہیں",
+    "estimatedTotal": "تخمینی کل: {total}",
+    "noItems": "اس کٹ میں ابھی کوئی آئٹم نہیں۔",
+    "unknownProduct": "نامعلوم پروڈکٹ",
+    "available": "دستیاب",
+    "unavailable": "دستیاب نہیں",
+    "availabilityPaused": "روکا گیا",
+    "pausedBanner": "یہ کٹ اس وقت روکی گئی ہے۔",
+    "pausedWithReason": "یہ کٹ روکی گئی ہے: {reason}",
+    "paused": "روکا گیا",
+    "leadTimeDays_one": "لیڈ ٹائم: {{count}} دن",
+    "leadTimeDays_other": "لیڈ ٹائم: {{count}} دن",
+    "substitutedWith": "{name} سے تبدیل کیا گیا: {reason}",
+    "fallbackWithProgram": "{label} — {programType} پروگرام دیکھیں",
+    "table": {
+      "product": "پروڈکٹ",
+      "quantity": "مقدار",
+      "unitPrice": "فی یونٹ قیمت",
+      "lineTotal": "لائن کل",
+      "status": "حیثیت"
+    }
   }
 }
