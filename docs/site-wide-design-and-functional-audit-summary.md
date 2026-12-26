@@ -45,3 +45,7 @@ Representative evidence-backed limitations are documented in the area reports. H
 ## Verification limits
 
 All protected merges are verified against GitHub's required CI/CodeQL, with any optional skipped suite identified where relevant. Source-only cases and primary/alias/shared component scope are identified in the underlying inventories. Synthetic tests establish controlled behavior, not proof of every production role, locale, real invoice/payment/provider, mobile browser, regulatory obligation or real data condition. No claim that every route was independently rendered or that deployed production is already identical to default. No real registration, verification, job/application, order, charge, payout, support message, opt-out or deletion was performed by these tests.
+
+## Final cumulative local acceptance
+
+The complete staged footer stack (bdbf667ce1df02a6751b056ed31ed18981a05956) includes the last Account owner-booking router-history correction inherited by Services, Support and Legal. Full build:ci and 1,605 emitted assets verified; 1,750/1,750 smoke tests and 9/9 actual combined targeted browser checks (actual Home handoff, dashboard and booking history, footer invitation/cookie integration, and the Legal reader/consent/export suites). This is cumulative acceptance evidence alongside the independently documented sector tests, not a count of distinct live production pages. Comparison to the pre-Company release parent confirms no changes to global Navbar, Footer, PageShell, AuthNavbar, MediaFooter or SupportLauncher source in this staged stack.
