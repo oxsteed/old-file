@@ -217,7 +217,10 @@
       "claimConflict": "Một đối tác khác đã nắm giữ ghi nhận đang hoạt động của bạn, vì vậy không có gì thay đổi.",
       "claimSelf": "Bạn không thể ghi nhận các giao dịch mua của mình cho liên kết đối tác của chính bạn.",
       "claimFailed": "Chúng tôi không thể xác nhận đối tác này. Không có gì thay đổi."
-    }
+    },
+    "inviteLoadFailed": "Không thể kiểm tra lời mời của bạn. Hãy thử lại.",
+    "inviteActionFailed": "Không thể xác nhận thao tác lời mời. Hãy kiểm tra lại lời mời đang chờ của bạn.",
+    "referralPreviewFailed": "Không thể tải thông tin giới thiệu. Bạn có thể thử lại hoặc tiếp tục mà không cần thông tin này."
   },
   "statementCenter": {
     "title": "Trung tâm sao kê",
@@ -1212,7 +1215,10 @@
     "deleted": "Đã xóa",
     "continue": "Tiếp tục",
     "confirmDeleteRule": "Xóa quy tắc này?",
-    "confirmDeleteProduct": "Xóa sản phẩm này?"
+    "confirmDeleteProduct": "Xóa sản phẩm này?",
+    "sectionLoadFailed": "Không thể tải phần này. Không có gì bị xóa; hãy thử lại.",
+    "hide": "Ẩn",
+    "pageStatus": "Hiển thị {from} đến {to} trong tổng số {total}"
   },
   "jobs": {
     "title": "Chi tiết công việc",

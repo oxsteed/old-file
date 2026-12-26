@@ -217,7 +217,10 @@
       "claimConflict": "Ein anderer Partner hält bereits Ihre aktive Zuordnung, daher hat sich nichts geändert.",
       "claimSelf": "Sie können Ihre Käufe nicht Ihrem eigenen Partnerlink zuordnen.",
       "claimFailed": "Wir konnten diesen Partner nicht bestätigen. Es hat sich nichts geändert."
-    }
+    },
+    "inviteLoadFailed": "Ihre Einladung konnte nicht überprüft werden. Erneut versuchen.",
+    "inviteActionFailed": "Die Einladungsaktion konnte nicht bestätigt werden. Überprüfen Sie Ihre ausstehende Einladung erneut.",
+    "referralPreviewFailed": "Die Empfehlungsinformationen konnten nicht geladen werden. Sie können es erneut versuchen oder ohne sie fortfahren."
   },
   "statementCenter": {
     "title": "Abrechnungszentrum",
@@ -1212,7 +1215,10 @@
     "deleted": "Gelöscht",
     "continue": "Weiter",
     "confirmDeleteRule": "Diese Regel löschen?",
-    "confirmDeleteProduct": "Dieses Produkt löschen?"
+    "confirmDeleteProduct": "Dieses Produkt löschen?",
+    "sectionLoadFailed": "Dieser Abschnitt konnte nicht geladen werden. Es wurde nichts entfernt; versuchen Sie es erneut.",
+    "hide": "Ausblenden",
+    "pageStatus": "Zeige {from} bis {to} von {total}"
   },
   "jobs": {
     "title": "Auftragsdetails",

@@ -217,7 +217,10 @@
       "claimConflict": "Başka bir iş ortağı aktif ilişkilendirmenizi zaten elinde tutuyor, bu yüzden hiçbir şey değişmedi.",
       "claimSelf": "Satın alımlarınızı kendi iş ortağı bağlantınıza kaydedemezsiniz.",
       "claimFailed": "Bu iş ortağını onaylayamadık. Hiçbir şey değişmedi."
-    }
+    },
+    "inviteLoadFailed": "Davetiniz kontrol edilemedi. Tekrar deneyin.",
+    "inviteActionFailed": "Davet işlemi onaylanamadı. Bekleyen davetinizi tekrar kontrol edin.",
+    "referralPreviewFailed": "Yönlendirme bilgileri yüklenemedi. Tekrar deneyebilir veya onsuz devam edebilirsiniz."
   },
   "statementCenter": {
     "title": "Ekstre merkezi",
@@ -1212,7 +1215,10 @@
     "deleted": "Silindi",
     "continue": "Devam Et",
     "confirmDeleteRule": "Bu kural silinsin mi?",
-    "confirmDeleteProduct": "Bu ürün silinsin mi?"
+    "confirmDeleteProduct": "Bu ürün silinsin mi?",
+    "sectionLoadFailed": "Bu bölüm yüklenemedi. Hiçbir şey kaldırılmadı; tekrar deneyin.",
+    "hide": "Gizle",
+    "pageStatus": "Toplam {total} öğeden {from} - {to} arası gösteriliyor"
   },
   "jobs": {
     "title": "İş Detayları",

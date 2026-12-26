@@ -106,7 +106,10 @@
       "claimConflict": "Mshirika mwingine tayari ana uhusishaji wako unaotumika, kwa hivyo hakuna kilichobadilika.",
       "claimSelf": "Huwezi kuhusisha ununuzi wako na kiungo chako mwenyewe cha mshirika.",
       "claimFailed": "Hatukuweza kumthibitisha mshirika huyu. Hakuna kilichobadilika."
-    }
+    },
+    "inviteLoadFailed": "Hatukuweza kukagua mwaliko wako. Jaribu tena.",
+    "inviteActionFailed": "Kitendo cha mwaliko hakikuweza kuthibitishwa. Angalia mwaliko wako unaosubiri tena.",
+    "referralPreviewFailed": "Taarifa za rufaa hazikuweza kupakiwa. Unaweza kujaribu tena au kuendelea bila hizo."
   },
   "statementCenter": {
     "title": "Kituo cha taarifa",
@@ -1101,7 +1104,10 @@
     "deleted": "Imefutwa",
     "continue": "Endelea",
     "confirmDeleteRule": "Ungependa kufuta sheria hii?",
-    "confirmDeleteProduct": "Ungependa kufuta bidhaa hii?"
+    "confirmDeleteProduct": "Ungependa kufuta bidhaa hii?",
+    "sectionLoadFailed": "Sehemu hii haikuweza kupakiwa. Hakuna kilichoondolewa; jaribu tena.",
+    "hide": "Ficha",
+    "pageStatus": "Inaonyesha {from} hadi {to} kati ya {total}"
   },
   "jobs": {
     "title": "Maelezo ya Kazi",

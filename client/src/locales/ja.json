@@ -217,7 +217,10 @@
       "claimConflict": "別のパートナーがすでに有効な帰属を保持しているため、何も変更されませんでした。",
       "claimSelf": "自分のパートナーリンクに自分の購入を帰属させることはできません。",
       "claimFailed": "このパートナーを確認できませんでした。何も変更されませんでした。"
-    }
+    },
+    "inviteLoadFailed": "招待を確認できませんでした。もう一度お試しください。",
+    "inviteActionFailed": "招待の操作を確認できませんでした。保留中の招待をもう一度ご確認ください。",
+    "referralPreviewFailed": "紹介情報を読み込めませんでした。再試行するか、そのまま続行できます。"
   },
   "statementCenter": {
     "title": "明細書センター",
@@ -1212,7 +1215,10 @@
     "deleted": "削除済み",
     "continue": "続行",
     "confirmDeleteRule": "このルールを削除しますか？",
-    "confirmDeleteProduct": "この商品を削除しますか？"
+    "confirmDeleteProduct": "この商品を削除しますか？",
+    "sectionLoadFailed": "このセクションを読み込めませんでした。何も削除されていません。もう一度お試しください。",
+    "hide": "非表示",
+    "pageStatus": "{total}件中 {from}〜{to} を表示しています"
   },
   "jobs": {
     "title": "仕事の詳細",

@@ -217,7 +217,10 @@
       "claimConflict": "Mitra lain sudah memegang atribusi aktif Anda, jadi tidak ada yang berubah.",
       "claimSelf": "Anda tidak dapat mengatribusikan pembelian Anda ke tautan mitra Anda sendiri.",
       "claimFailed": "Kami tidak dapat mengonfirmasi mitra ini. Tidak ada yang berubah."
-    }
+    },
+    "inviteLoadFailed": "Tidak dapat memeriksa undangan Anda. Coba lagi.",
+    "inviteActionFailed": "Tindakan undangan tidak dapat dikonfirmasi. Periksa kembali undangan Anda yang tertunda.",
+    "referralPreviewFailed": "Informasi rujukan tidak dapat dimuat. Anda dapat mencoba lagi atau melanjutkan tanpanya."
   },
   "statementCenter": {
     "title": "Pusat Pernyataan",
@@ -1212,7 +1215,10 @@
     "deleted": "Dihapus",
     "continue": "Lanjutkan",
     "confirmDeleteRule": "Hapus aturan ini?",
-    "confirmDeleteProduct": "Hapus produk ini?"
+    "confirmDeleteProduct": "Hapus produk ini?",
+    "sectionLoadFailed": "Bagian ini tidak dapat dimuat. Tidak ada yang dihapus; coba lagi.",
+    "hide": "Sembunyikan",
+    "pageStatus": "Menampilkan {from} hingga {to} dari {total}"
   },
   "jobs": {
     "title": "Detail Pekerjaan",

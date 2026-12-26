@@ -217,7 +217,10 @@
       "claimConflict": "Outro parceiro já detém sua atribuição ativa, então nada mudou.",
       "claimSelf": "Você não pode atribuir suas compras ao seu próprio link de parceiro.",
       "claimFailed": "Não conseguimos confirmar este parceiro. Nada mudou."
-    }
+    },
+    "inviteLoadFailed": "Não foi possível verificar seu convite. Tente novamente.",
+    "inviteActionFailed": "Não foi possível confirmar a ação do convite. Verifique seu convite pendente novamente.",
+    "referralPreviewFailed": "Não foi possível carregar as informações da indicação. Você pode tentar novamente ou continuar sem elas."
   },
   "statementCenter": {
     "title": "Central de extratos",
@@ -1212,7 +1215,10 @@
     "deleted": "Excluído",
     "continue": "Continuar",
     "confirmDeleteRule": "Excluir esta regra?",
-    "confirmDeleteProduct": "Excluir este produto?"
+    "confirmDeleteProduct": "Excluir este produto?",
+    "sectionLoadFailed": "Não foi possível carregar esta seção. Nada foi removido; tente novamente.",
+    "hide": "Ocultar",
+    "pageStatus": "Mostrando {from} a {to} de {total}"
   },
   "jobs": {
     "title": "Detalhes do trabalho",

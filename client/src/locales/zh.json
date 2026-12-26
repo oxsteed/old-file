@@ -217,7 +217,10 @@
     "resumeRestored": "您的注册信息已恢复。输入密码即可继续。",
     "resumeSubmit": "继续注册",
     "resumeTitle": "继续您已开始的注册",
-    "viewNextStep": "查看下一步"
+    "viewNextStep": "查看下一步",
+    "inviteLoadFailed": "无法核查您的邀请。请重试。",
+    "inviteActionFailed": "无法确认邀请操作。请再次检查您待处理的邀请。",
+    "referralPreviewFailed": "无法加载推荐信息。您可以重试，或不使用该信息继续。"
   },
   "statementCenter": {
     "title": "对账单中心",
@@ -1212,7 +1215,10 @@
     "deleted": "已删除",
     "continue": "继续",
     "confirmDeleteRule": "删除这条规则？",
-    "confirmDeleteProduct": "删除该产品？"
+    "confirmDeleteProduct": "删除该产品？",
+    "sectionLoadFailed": "此部分无法加载。未删除任何内容；请重试。",
+    "hide": "隐藏",
+    "pageStatus": "显示第 {from} 至 {to} 项，共 {total} 项"
   },
   "jobs": {
     "title": "职位详情",

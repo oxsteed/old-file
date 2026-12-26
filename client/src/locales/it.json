@@ -217,7 +217,10 @@
       "claimConflict": "Un altro partner detiene già la tua attribuzione attiva, quindi non è cambiato nulla.",
       "claimSelf": "Non puoi attribuire i tuoi acquisti al tuo stesso link partner.",
       "claimFailed": "Non siamo riusciti a confermare questo partner. Non è cambiato nulla."
-    }
+    },
+    "inviteLoadFailed": "Impossibile verificare il tuo invito. Riprova.",
+    "inviteActionFailed": "Impossibile confermare l'azione dell'invito. Controlla di nuovo il tuo invito in sospeso.",
+    "referralPreviewFailed": "Impossibile caricare le informazioni sul referral. Puoi riprovare o continuare senza."
   },
   "statementCenter": {
     "title": "Centro estratti conto",
@@ -1212,7 +1215,10 @@
     "deleted": "Eliminato",
     "continue": "Continuare",
     "confirmDeleteRule": "Eliminare questa regola?",
-    "confirmDeleteProduct": "Eliminare questo prodotto?"
+    "confirmDeleteProduct": "Eliminare questo prodotto?",
+    "sectionLoadFailed": "Impossibile caricare questa sezione. Non è stato rimosso nulla; riprova.",
+    "hide": "Nascondi",
+    "pageStatus": "Da {from} a {to} di {total}"
   },
   "jobs": {
     "title": "Dettagli del lavoro",
