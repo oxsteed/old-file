@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { exactAdminInteger } from '../../../../lib/creditAdminAmounts';
 import adminApi from '../../../../../lib/adminApi';
 import { AdminActionDialog, useCreditDialog } from '../shared';
 import {
-  ActionButton, LICENCE_API, LicenceTable, Notices, Panel, requestOversight, useLicenceAction, useLicenceGet,
+  ActionButton, LICENCE_API, LicenceTable, Notices, Panel, useOversightRequest, useLicenceAction, useLicenceGet,
 } from './licenceShared';
 
 /**
@@ -13,14 +14,15 @@ import {
  */
 export default function AccessReviewSection() {
   const { t } = useTranslation('credit');
-  const reviews = useLicenceGet('/access-reviews');
+  const reviews = useLicenceGet('/access-reviews', undefined, data => Array.isArray(data.reviews));
   const [openId, setOpenId] = useState(null);
   const action = useLicenceAction();
+  const requestOversight = useOversightRequest();
   const { dialog, requestDialog, resolveDialog } = useCreditDialog();
 
   const ensure = async () => {
-    await action.run(() => adminApi.post(`${LICENCE_API}/access-reviews/ensure`), 'adminLicence.done');
-    reviews.reload();
+    const result = await action.run(() => adminApi.post(`${LICENCE_API}/access-reviews/ensure`), 'adminLicence.done');
+    if (result) reviews.reload();
   };
 
   return (
@@ -29,7 +31,7 @@ export default function AccessReviewSection() {
       <Panel
         title={t('adminLicence.reviewsTitle')}
         detail={t('adminLicence.reviewsDetail')}
-        actions={<ActionButton disabled={action.busy} onClick={ensure}>{t('adminLicence.ensureReview')}</ActionButton>}
+        actions={<ActionButton disabled={action.busy || !action.canWrite || !reviews.ready} onClick={ensure}>{t('adminLicence.ensureReview')}</ActionButton>}
       >
         <LicenceTable
           loading={reviews.loading}
@@ -46,34 +48,38 @@ export default function AccessReviewSection() {
           ]}
           actions={(row) => (
             <>
-              <ActionButton onClick={() => setOpenId(openId === row.id ? null : row.id)}>{openId === row.id ? t('adminLicence.hide') : t('adminLicence.open')}</ActionButton>
-              {row.status === 'open' && Number(row.undecided) === 0 && (
-                <ActionButton tone="primary" disabled={action.busy} onClick={() => action.run(() => requestOversight('credit_access_review_complete', { reviewId: row.id }), 'adminLicence.requested')}>{t('adminLicence.requestCompletion')}</ActionButton>
+              <ActionButton disabled={action.busy || !reviews.ready} onClick={() => setOpenId(openId === row.id ? null : row.id)}>{openId === row.id ? t('adminLicence.hide') : t('adminLicence.open')}</ActionButton>
+              {row.status === 'open' && exactAdminInteger(row.undecided) === 0n && (
+                <ActionButton tone="primary" disabled={action.busy || !action.canWrite || !reviews.ready} onClick={() => action.run(() => reviews.isCurrent() && action.guard() ? requestOversight('credit_access_review_complete', { reviewId: row.id }) : null, 'adminLicence.requested')}>{t('adminLicence.requestCompletion')}</ActionButton>
               )}
             </>
           )}
         />
       </Panel>
-      {openId && <ReviewItems reviewId={openId} action={action} requestDialog={requestDialog} onChanged={reviews.reload} />}
-      <AdminActionDialog dialog={dialog} onResolve={resolveDialog} />
+      {openId && reviews.ready && reviews.data.reviews.some(row => String(row.id) === String(openId)) && <ReviewItems key={openId} reviewId={openId} action={action} requestDialog={requestDialog} onChanged={reviews.reload} />}
+      <AdminActionDialog redesigned dialog={dialog} onResolve={resolveDialog} />
     </div>
   );
 }
 
 function ReviewItems({ reviewId, action, requestDialog, onChanged }) {
   const { t } = useTranslation('credit');
-  const review = useLicenceGet(`/access-reviews/${encodeURIComponent(reviewId)}`);
-  const decide = async (item, decision) => {
+  const review = useLicenceGet(`/access-reviews/${encodeURIComponent(reviewId)}`, undefined,
+    data => String(data.review?.id) === String(reviewId) && Array.isArray(data.items) && data.items.every(item => String(item.review_id) === String(reviewId)));
+  const decide = (item, decision) => action.run(async () => {
+    if (!review.isCurrent() || !action.guard() || !item.user_id || String(item.user_id) === String(action.actorId)) return null;
     let note = null;
     if (decision === 'revoke') {
       note = await requestDialog({ kind: 'text', title: t('adminLicence.revoke'), description: t('adminLicence.revokeHelp'), label: t('adminLicence.col.reason'), maxLength: 1000 });
-      if (!note) return;
+      if (!note || !review.isCurrent() || !action.guard()) return null;
+      if (note.trim().length < 5) { action.setError(t('adminLicence.revokeHelp')); return null; }
     }
-    await action.run(() => adminApi.post(`${LICENCE_API}/access-reviews/${encodeURIComponent(reviewId)}/items/${encodeURIComponent(item.id)}/decision`, { decision, note }), 'adminLicence.done');
-    review.reload();
-    onChanged();
-  };
-  const open = review.data?.review?.status === 'open';
+    if (!review.isCurrent() || !action.guard()) return null;
+    const result = await adminApi.post(`${LICENCE_API}/access-reviews/${encodeURIComponent(reviewId)}/items/${encodeURIComponent(item.id)}/decision`, { decision, note });
+    if (result && action.guard()) { review.reload(); onChanged(); }
+    return result;
+  }, 'adminLicence.done');
+  const open = review.ready && review.data?.review?.status === 'open';
   return (
     <Panel title={t('adminLicence.reviewItemsTitle', { period: review.data?.review?.period_label || '' })}>
       <LicenceTable
@@ -89,12 +95,12 @@ function ReviewItems({ reviewId, action, requestDialog, onChanged }) {
           { key: 'note', label: 'reason' },
           { key: 'decided_at', label: 'date', kind: 'date' },
         ]}
-        actions={(item) => open && (
+        actions={(item) => open && (String(item.user_id) === String(action.actorId) ? <span className="ca-muted">{t('adminLicence.ownAccessReview')}</span> : (
           <>
-            <ActionButton disabled={action.busy} onClick={() => decide(item, 'keep')}>{t('adminLicence.keep')}</ActionButton>
-            <ActionButton tone="danger" disabled={action.busy} onClick={() => decide(item, 'revoke')}>{t('adminLicence.revoke')}</ActionButton>
+            <ActionButton disabled={action.busy || !action.canWrite || !item.user_id || !review.ready} onClick={() => decide(item, 'keep')}>{t('adminLicence.keep')}</ActionButton>
+            <ActionButton tone="danger" disabled={action.busy || !action.canWrite || !item.user_id || !review.ready} onClick={() => decide(item, 'revoke')}>{t('adminLicence.revoke')}</ActionButton>
           </>
-        )}
+        ))}
       />
     </Panel>
   );
