@@ -43529,7 +43529,15 @@
     "lowStockAlerts": "在庫僅少アラート",
     "reorderLevel": "発注点",
     "stock": "在庫",
-    "updated": "在庫を更新しました"
+    "updated": "在庫を更新しました",
+    "stockHistory": "在庫履歴",
+    "movementSale": "販売",
+    "movementReturn": "返品",
+    "movementRestock": "補充",
+    "movementInitial": "初期在庫",
+    "movementAdjustment": "調整",
+    "movementDamage": "破損",
+    "noStockHistory": "在庫の動きはまだありません"
   },
   "closeMenu": "メニューを閉じます",
   "openMenu": "メニューを開く",
@@ -44369,12 +44377,20 @@
       "approved": "承認済み",
       "completed": "完了済み",
       "failed": "失敗",
-      "rejected": "却下済み"
+      "rejected": "却下済み",
+      "processing": "処理中"
     },
     "stepupFailed": "確認チャレンジを発行できませんでした。",
     "stepupPrompt": "確認コードをメールで送信しました。この支払いを承認するために入力してください：",
     "pendingApproval": "支払いは2人目の管理者の承認待ちです（二重承認）。資金はまだ移動していません。",
-    "stepupRequired": "支払いを承認するには確認コードが必要です。"
+    "stepupRequired": "支払いを承認するには確認コードが必要です。",
+    "subtitleQueued": "レストランへのウォレット収益の出金を承認します。承認すると、レストランのConnectアカウントへの送金がキューに追加されます。送金は非同期で送信され、Stripeによって確認されます。即時ではありません。",
+    "transferAttempts": "送金試行 {{count}} 回",
+    "retry": "再試行",
+    "fail": "出金を失敗にする",
+    "confirmFailTitle": "この出金を失敗にしますか？",
+    "confirmFailBody": "出金は失敗状態に戻り、承認時の仕訳が取り消されるため、レストランは再度リクエストできます。資金は送信されません。",
+    "confirmApproveBodyQueued": "{{amount}}をレストランのStripeアカウントへ送金する処理をキューに追加し、台帳に記録します。送金は非同期で送信され、Stripeによって確認されます。即時ではなく、まだ確定していません。"
   },
   "statementOps": {
     "title": "ステートメント運用",

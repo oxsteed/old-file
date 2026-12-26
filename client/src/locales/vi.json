@@ -43530,7 +43530,15 @@
     "lowStockAlerts": "Cảnh báo sắp hết hàng",
     "reorderLevel": "Mức đặt hàng lại",
     "stock": "Tồn kho",
-    "updated": "Đã cập nhật kho hàng"
+    "updated": "Đã cập nhật kho hàng",
+    "stockHistory": "Lịch sử tồn kho",
+    "movementSale": "Bán hàng",
+    "movementReturn": "Hoàn trả",
+    "movementRestock": "Bổ sung hàng",
+    "movementInitial": "Tồn kho ban đầu",
+    "movementAdjustment": "Điều chỉnh",
+    "movementDamage": "Hư hỏng",
+    "noStockHistory": "Chưa có biến động tồn kho"
   },
   "closeMenu": "Đóng menu",
   "openMenu": "Mở menu",
@@ -44370,12 +44378,20 @@
       "approved": "Đã duyệt",
       "completed": "Hoàn tất",
       "failed": "Thất bại",
-      "rejected": "Bị từ chối"
+      "rejected": "Bị từ chối",
+      "processing": "Đang xử lý"
     },
     "stepupFailed": "Không thể gửi mã xác minh.",
     "stepupPrompt": "Mã xác minh đã được gửi đến email của bạn. Nhập mã để phê duyệt khoản thanh toán này:",
     "pendingApproval": "Khoản chi trả đang chờ quản trị viên thứ hai phê duyệt (phê duyệt kép). Chưa có khoản tiền nào được chuyển.",
-    "stepupRequired": "Cần có mã xác minh để phê duyệt khoản thanh toán."
+    "stepupRequired": "Cần có mã xác minh để phê duyệt khoản thanh toán.",
+    "subtitleQueued": "Duyệt chi trả thu nhập ví cho các nhà hàng. Việc duyệt đưa khoản chuyển vào hàng đợi đến tài khoản Connect của nhà hàng; khoản chuyển được gửi bất đồng bộ và được Stripe xác nhận, không phải tức thì.",
+    "transferAttempts": "{{count}} lần thử chuyển",
+    "retry": "Thử lại",
+    "fail": "Đánh dấu chi trả là thất bại",
+    "confirmFailTitle": "Đánh dấu khoản chi trả này là thất bại?",
+    "confirmFailBody": "Việc này đưa khoản chi trả về trạng thái thất bại và hoàn ngược bút toán duyệt của nó, để nhà hàng có thể yêu cầu lại. Việc này không gửi tiền.",
+    "confirmApproveBodyQueued": "Việc này đưa khoản chuyển {{amount}} vào hàng đợi đến tài khoản Stripe của nhà hàng và ghi bút toán sổ cái. Khoản chuyển được gửi bất đồng bộ và được Stripe xác nhận; nó không tức thì và chưa phải là cuối cùng."
   },
   "statementOps": {
     "title": "Vận hành sao kê",

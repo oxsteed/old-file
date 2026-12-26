@@ -43530,7 +43530,15 @@
     "lowStockAlerts": "Alertas de estoque baixo",
     "reorderLevel": "Nível de recompra",
     "stock": "Estoque",
-    "updated": "Estoque atualizado"
+    "updated": "Estoque atualizado",
+    "stockHistory": "Histórico de estoque",
+    "movementSale": "Venda",
+    "movementReturn": "Devolução",
+    "movementRestock": "Reposição de estoque",
+    "movementInitial": "Estoque inicial",
+    "movementAdjustment": "Ajuste",
+    "movementDamage": "Dano",
+    "noStockHistory": "Ainda não há movimentações de estoque"
   },
   "closeMenu": "Fechar menu",
   "openMenu": "Abrir menu",
@@ -44370,12 +44378,20 @@
       "approved": "Aprovado",
       "completed": "Concluído",
       "failed": "Falhou",
-      "rejected": "Rejeitado"
+      "rejected": "Rejeitado",
+      "processing": "Em processamento"
     },
     "stepupFailed": "Não foi possível emitir um desafio de verificação.",
     "stepupPrompt": "Um código de verificação foi enviado para seu e-mail. Digite-o para aprovar este pagamento:",
     "pendingApproval": "Pagamento na fila para aprovação de um segundo administrador (aprovação dupla). Nenhum valor foi movido.",
-    "stepupRequired": "É necessário um código de verificação para aprovar o pagamento."
+    "stepupRequired": "É necessário um código de verificação para aprovar o pagamento.",
+    "subtitleQueued": "Aprove pagamentos de ganhos da carteira para restaurantes. A aprovação coloca na fila uma transferência para a conta Connect do restaurante; a transferência é enviada de forma assíncrona e confirmada pela Stripe, não é instantânea.",
+    "transferAttempts": "{{count}} tentativas de transferência",
+    "retry": "Tentar novamente",
+    "fail": "Marcar pagamento como falho",
+    "confirmFailTitle": "Marcar este pagamento como falho?",
+    "confirmFailBody": "Isso retorna o pagamento ao estado de falha e reverte seu lançamento contábil de aprovação, para que o restaurante possa solicitar novamente. Não envia dinheiro.",
+    "confirmApproveBodyQueued": "Isso coloca na fila uma transferência de {{amount}} para a conta Stripe do restaurante e registra o lançamento contábil. A transferência é enviada de forma assíncrona e confirmada pela Stripe; não é instantânea e ainda não é definitiva."
   },
   "statementOps": {
     "title": "Operações de extratos",

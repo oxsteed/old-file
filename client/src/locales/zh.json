@@ -43530,7 +43530,15 @@
     "lowStockAlerts": "低库存提醒",
     "reorderLevel": "补货点",
     "stock": "库存",
-    "updated": "库存已更新"
+    "updated": "库存已更新",
+    "stockHistory": "库存记录",
+    "movementSale": "销售",
+    "movementReturn": "退货",
+    "movementRestock": "补货",
+    "movementInitial": "初始库存",
+    "movementAdjustment": "调整",
+    "movementDamage": "损坏",
+    "noStockHistory": "暂无库存变动"
   },
   "closeMenu": "关闭菜单",
   "openMenu": "打开菜单",
@@ -44370,12 +44378,20 @@
       "approved": "已批准",
       "completed": "已完成",
       "failed": "失败",
-      "rejected": "已拒绝"
+      "rejected": "已拒绝",
+      "processing": "处理中"
     },
     "stepupFailed": "无法发起验证挑战。",
     "stepupPrompt": "验证码已发送至您的邮箱，请输入以批准这笔付款：",
     "pendingApproval": "付款已排队，等待第二位管理员批准（双人审批）。资金尚未划转。",
-    "stepupRequired": "批准付款需要输入验证码。"
+    "stepupRequired": "批准付款需要输入验证码。",
+    "subtitleQueued": "审批向餐厅发放的钱包收益结算。批准后将排队向餐厅的 Connect 账户转账；转账异步发送并由 Stripe 确认，并非即时到账。",
+    "transferAttempts": "{{count}} 次转账尝试",
+    "retry": "重试",
+    "fail": "将结算标记为失败",
+    "confirmFailTitle": "将这笔结算标记为失败？",
+    "confirmFailBody": "这会将结算恢复为失败状态并冲销其批准记账分录，餐厅可重新申请。此操作不会发送资金。",
+    "confirmApproveBodyQueued": "这将排队向餐厅的 Stripe 账户转账 {{amount}} 并记账。转账异步发送并由 Stripe 确认；并非即时到账，也尚未最终完成。"
   },
   "statementOps": {
     "title": "对账单运营",

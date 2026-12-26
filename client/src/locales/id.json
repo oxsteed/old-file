@@ -43550,7 +43550,15 @@
     "lowStockAlerts": "Peringatan Stok Rendah",
     "reorderLevel": "Tingkat Pemesanan Ulang",
     "stock": "Stok",
-    "updated": "Inventaris diperbarui"
+    "updated": "Inventaris diperbarui",
+    "stockHistory": "Riwayat Stok",
+    "movementSale": "Penjualan",
+    "movementReturn": "Pengembalian",
+    "movementRestock": "Pengisian Ulang",
+    "movementInitial": "Stok Awal",
+    "movementAdjustment": "Penyesuaian",
+    "movementDamage": "Kerusakan",
+    "noStockHistory": "Belum ada pergerakan stok"
   },
   "closeMenu": "Tutup menu",
   "openMenu": "Buka menu",
@@ -44390,12 +44398,20 @@
       "approved": "Disetujui",
       "completed": "Selesai",
       "failed": "Gagal",
-      "rejected": "Ditolak"
+      "rejected": "Ditolak",
+      "processing": "Diproses"
     },
     "stepupFailed": "Tidak dapat menerbitkan tantangan verifikasi.",
     "stepupPrompt": "Kode verifikasi telah dikirim ke email Anda. Masukkan untuk menyetujui pembayaran ini:",
     "pendingApproval": "Pembayaran diantrekan untuk persetujuan admin kedua (persetujuan ganda). Belum ada dana yang berpindah.",
-    "stepupRequired": "Kode verifikasi diperlukan untuk menyetujui pembayaran."
+    "stepupRequired": "Kode verifikasi diperlukan untuk menyetujui pembayaran.",
+    "subtitleQueued": "Setujui pembayaran penghasilan dompet ke restoran. Persetujuan mengantrekan transfer ke akun Connect restoran; transfer dikirim secara asinkron dan dikonfirmasi oleh Stripe, tidak instan.",
+    "transferAttempts": "{{count}} percobaan transfer",
+    "retry": "Coba Lagi",
+    "fail": "Gagalkan pembayaran",
+    "confirmFailTitle": "Gagalkan pembayaran ini?",
+    "confirmFailBody": "Ini mengembalikan pembayaran ke status gagal dan membalik entri jurnal persetujuannya, sehingga restoran dapat meminta lagi. Ini tidak mengirim uang.",
+    "confirmApproveBodyQueued": "Ini mengantrekan transfer sebesar {{amount}} ke akun Stripe restoran dan mencatat entri buku besar. Transfer dikirim secara asinkron dan dikonfirmasi oleh Stripe; tidak instan dan belum final."
   },
   "statementOps": {
     "title": "Operasi Pernyataan",

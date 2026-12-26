@@ -43549,7 +43549,15 @@
     "lowStockAlerts": "Warnungen bei niedrigem Bestand",
     "reorderLevel": "Nachbestellniveau",
     "stock": "Bestand",
-    "updated": "Inventar aktualisiert"
+    "updated": "Inventar aktualisiert",
+    "stockHistory": "Bestandsverlauf",
+    "movementSale": "Verkauf",
+    "movementReturn": "Retoure",
+    "movementRestock": "Auffüllung",
+    "movementInitial": "Anfangsbestand",
+    "movementAdjustment": "Anpassung",
+    "movementDamage": "Schaden",
+    "noStockHistory": "Noch keine Bestandsbewegungen"
   },
   "closeMenu": "Menü schließen",
   "openMenu": "Menü öffnen",
@@ -44389,12 +44397,20 @@
       "approved": "Genehmigt",
       "completed": "Abgeschlossen",
       "failed": "Fehlgeschlagen",
-      "rejected": "Abgelehnt"
+      "rejected": "Abgelehnt",
+      "processing": "In Bearbeitung"
     },
     "stepupFailed": "Verifizierungsanfrage konnte nicht gesendet werden.",
     "stepupPrompt": "Ein Bestätigungscode wurde an Ihre E-Mail-Adresse gesendet. Geben Sie ihn ein, um diese Auszahlung zu genehmigen:",
     "pendingApproval": "Auszahlung zur Genehmigung durch einen zweiten Administrator vorgemerkt (doppelte Genehmigung). Es wurden noch keine Gelder bewegt.",
-    "stepupRequired": "Zur Genehmigung der Auszahlung ist ein Bestätigungscode erforderlich."
+    "stepupRequired": "Zur Genehmigung der Auszahlung ist ein Bestätigungscode erforderlich.",
+    "subtitleQueued": "Genehmigen Sie Auszahlungen von Wallet-Einnahmen an Restaurants. Die Genehmigung reiht eine Überweisung auf das Connect-Konto des Restaurants ein; die Überweisung wird asynchron gesendet und von Stripe bestätigt, sie erfolgt nicht sofort.",
+    "transferAttempts": "{{count}} Überweisungsversuche",
+    "retry": "Erneut versuchen",
+    "fail": "Als fehlgeschlagen markieren",
+    "confirmFailTitle": "Diese Auszahlung als fehlgeschlagen markieren?",
+    "confirmFailBody": "Dadurch wird die Auszahlung in einen fehlgeschlagenen Status zurückversetzt und ihr Genehmigungs-Buchungseintrag storniert, sodass das Restaurant erneut eine Anfrage stellen kann. Es wird kein Geld gesendet.",
+    "confirmApproveBodyQueued": "Dadurch wird eine Überweisung von {{amount}} auf das Stripe-Konto des Restaurants eingereiht und der Buchungseintrag erstellt. Die Überweisung wird asynchron gesendet und von Stripe bestätigt; sie erfolgt nicht sofort und ist noch nicht endgültig."
   },
   "statementOps": {
     "title": "Abrechnungsoperationen",

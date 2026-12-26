@@ -43530,7 +43530,15 @@
     "lowStockAlerts": "Avvisi di scorta minima",
     "reorderLevel": "Livello di riordino",
     "stock": "Scorta",
-    "updated": "Inventario aggiornato"
+    "updated": "Inventario aggiornato",
+    "stockHistory": "Cronologia delle scorte",
+    "movementSale": "Vendita",
+    "movementReturn": "Reso",
+    "movementRestock": "Riassortimento",
+    "movementInitial": "Scorta iniziale",
+    "movementAdjustment": "Rettifica",
+    "movementDamage": "Danno",
+    "noStockHistory": "Nessun movimento di scorta finora"
   },
   "closeMenu": "Chiudi menù",
   "openMenu": "Aprire il menu",
@@ -44370,12 +44378,20 @@
       "approved": "Approvato",
       "completed": "Completato",
       "failed": "Non riuscito",
-      "rejected": "Rifiutato"
+      "rejected": "Rifiutato",
+      "processing": "In elaborazione"
     },
     "stepupFailed": "Non è stato possibile emettere una sfida di verifica.",
     "stepupPrompt": "Un codice di verifica è stato inviato alla tua email. Inseriscilo per approvare questo pagamento:",
     "pendingApproval": "Pagamento in coda per l'approvazione di un secondo amministratore (doppia approvazione). Nessun fondo è stato spostato.",
-    "stepupRequired": "È richiesto un codice di verifica per approvare il pagamento."
+    "stepupRequired": "È richiesto un codice di verifica per approvare il pagamento.",
+    "subtitleQueued": "Approvare i pagamenti dei guadagni del portafoglio ai ristoranti. L'approvazione mette in coda un trasferimento sull'account Connect del ristorante; il trasferimento viene inviato in modo asincrono e confermato da Stripe, non è istantaneo.",
+    "transferAttempts": "{{count}} tentativi di trasferimento",
+    "retry": "Riprova",
+    "fail": "Imposta pagamento come non riuscito",
+    "confirmFailTitle": "Impostare questo pagamento come non riuscito?",
+    "confirmFailBody": "Ciò riporta il pagamento allo stato non riuscito e annulla la relativa voce di giornale di approvazione, in modo che il ristorante possa richiederlo nuovamente. Non invia denaro.",
+    "confirmApproveBodyQueued": "Ciò mette in coda un trasferimento di {{amount}} sul conto Stripe del ristorante e registra la voce del registro. Il trasferimento viene inviato in modo asincrono e confermato da Stripe; non è istantaneo e non è ancora definitivo."
   },
   "statementOps": {
     "title": "Operazioni sugli estratti conto",

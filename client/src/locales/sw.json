@@ -43348,7 +43348,15 @@
     "lowStockAlerts": "Arifa za Hisa Chini",
     "reorderLevel": "Kiwango cha Kuagiza Tena",
     "stock": "Hisa",
-    "updated": "Hesabu imesasishwa"
+    "updated": "Hesabu imesasishwa",
+    "stockHistory": "Historia ya hisa",
+    "movementSale": "Mauzo",
+    "movementReturn": "Marejesho",
+    "movementRestock": "Kujaza hisa tena",
+    "movementInitial": "Hisa ya kwanza",
+    "movementAdjustment": "Marekebisho",
+    "movementDamage": "Uharibifu",
+    "noStockHistory": "Hakuna mienendo ya hisa bado"
   },
   "closeMenu": "Funga menyu",
   "openMenu": "Fungua menyu",
@@ -44188,12 +44196,20 @@
       "approved": "Imekubaliwa",
       "completed": "Imekamilika",
       "failed": "Imeshindwa",
-      "rejected": "Imekataliwa"
+      "rejected": "Imekataliwa",
+      "processing": "Inachakatwa"
     },
     "stepupFailed": "Imeshindwa kutoa changamoto ya uthibitishaji.",
     "stepupPrompt": "Msimbo wa uthibitishaji umetumwa kwenye barua pepe yako. Uingize kuidhinisha malipo haya:",
     "pendingApproval": "Malipo yamewekwa kwenye foleni ya idhini ya msimamizi wa pili (idhini mbili). Hakuna fedha zilizohamishwa.",
-    "stepupRequired": "Msimbo wa uthibitishaji unahitajika kuidhinisha malipo."
+    "stepupRequired": "Msimbo wa uthibitishaji unahitajika kuidhinisha malipo.",
+    "subtitleQueued": "Idhinisha malipo ya mapato ya pochi kwa migahawa. Kuidhinisha huweka uhamisho kwenye foleni kwenda akaunti ya Connect ya mgahawa; uhamisho hutumwa bila kusawazishwa na huthibitishwa na Stripe, si wa papo hapo.",
+    "transferAttempts": "Majaribio {{count}} ya uhamisho",
+    "retry": "Jaribu tena",
+    "fail": "Shindisha malipo",
+    "confirmFailTitle": "Kufanya malipo haya yashindwe?",
+    "confirmFailBody": "Hii hurudisha malipo katika hali ya kushindwa na hubatilisha ingizo lake la jarida la idhini, ili mgahawa uweze kuomba tena. Haitumi fedha.",
+    "confirmApproveBodyQueued": "Hii huweka kwenye foleni uhamisho wa {{amount}} kwenda akaunti ya Stripe ya mgahawa na huandika ingizo la leja. Uhamisho hutumwa bila kusawazishwa na huthibitishwa na Stripe; si wa papo hapo na bado si wa mwisho."
   },
   "statementOps": {
     "title": "Uendeshaji wa taarifa",

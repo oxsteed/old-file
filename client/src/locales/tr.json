@@ -43550,7 +43550,15 @@
     "lowStockAlerts": "Düşük Stok Uyarıları",
     "reorderLevel": "Yeniden Sipariş Seviyesi",
     "stock": "Stok",
-    "updated": "Stok güncellendi"
+    "updated": "Stok güncellendi",
+    "stockHistory": "Stok Geçmişi",
+    "movementSale": "Satış",
+    "movementReturn": "İade",
+    "movementRestock": "Stok Yenileme",
+    "movementInitial": "Başlangıç Stoğu",
+    "movementAdjustment": "Düzeltme",
+    "movementDamage": "Hasar",
+    "noStockHistory": "Henüz stok hareketi yok"
   },
   "closeMenu": "Menüyü kapatın",
   "openMenu": "Menüyü aç",
@@ -44390,12 +44398,20 @@
       "approved": "Onaylandı",
       "completed": "Tamamlandı",
       "failed": "Başarısız oldu",
-      "rejected": "Reddedildi"
+      "rejected": "Reddedildi",
+      "processing": "İşleniyor"
     },
     "stepupFailed": "Doğrulama sorusu gönderilemedi.",
     "stepupPrompt": "E-postanıza bir doğrulama kodu gönderildi. Bu ödemeyi onaylamak için girin:",
     "pendingApproval": "Ödeme, ikinci yönetici onayı için kuyruğa alındı (çift onay). Henüz para hareketi olmadı.",
-    "stepupRequired": "Ödemeyi onaylamak için bir doğrulama kodu gereklidir."
+    "stepupRequired": "Ödemeyi onaylamak için bir doğrulama kodu gereklidir.",
+    "subtitleQueued": "Restoranlara cüzdan kazancı ödemelerini onaylayın. Onay, restoranın Connect hesabına bir transfer kuyruğa alır; transfer eşzamanlı olmadan gönderilir ve Stripe tarafından onaylanır, anında gerçekleşmez.",
+    "transferAttempts": "{{count}} transfer denemesi",
+    "retry": "Yeniden dene",
+    "fail": "Ödemeyi başarısız yap",
+    "confirmFailTitle": "Bu ödeme başarısız yapılsın mı?",
+    "confirmFailBody": "Bu, ödemeyi başarısız duruma döndürür ve onay defter kaydını tersine çevirir, böylece restoran yeniden talepte bulunabilir. Para göndermez.",
+    "confirmApproveBodyQueued": "Bu, {{amount}} tutarının restoranın Stripe hesabına transferini kuyruğa alır ve defter kaydını işler. Transfer eşzamanlı olmadan gönderilir ve Stripe tarafından onaylanır; anında gerçekleşmez ve henüz kesinleşmemiştir."
   },
   "statementOps": {
     "title": "Ekstre operasyonları",
