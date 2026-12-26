@@ -168,7 +168,11 @@ export default function SupportHubPage() {
                   </li>
                 ))}
               </ul>
-            ) : user&&(recentStatus==='loading'||recentStatus==='idle')?(<p role="status" className="ox-account-state">{t('support.hub.casesLoading')}</p>):user&&(recentStatus==='error'||recentStatus==='not_found')?<SectionLoadError compact onRetry={reloadRecent}/>: (
+            ) : user && (recentStatus === 'loading' || recentStatus === 'idle') ? (
+              <p role="status" className="ox-account-state">{t('support.hub.casesLoading')}</p>
+            ) : user && (recentStatus === 'error' || recentStatus === 'not_found') ? (
+              <SectionLoadError compact onRetry={reloadRecent} />
+            ) : (
               <p className="mt-2 text-sm text-fg-slate">
                 {user ? t('support.hub.casesEmpty') : t('support.hub.myCasesGuestNote')}
               </p>
