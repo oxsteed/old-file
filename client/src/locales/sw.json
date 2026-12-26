@@ -57630,7 +57630,35 @@
     },
     "findHelp": "Tafuta msaada",
     "postJob": "Chapisha kazi",
-    "learn": "Jifunze"
+    "learn": "Jifunze",
+    "resources": {
+      "aboutBody": "Rasilimali hizi zinakuunganisha na vipengele vilivyopo tayari kwenye OxSteed. Hakuna mipasho au jukwaa tofauti la jamii la kujiunga.",
+      "aboutTitle": "Shiriki katika jamii yako",
+      "reportBody": "Tujulishe ikiwa kitu kinahitaji uangalizi.",
+      "reportTitle": "Ripoti wasiwasi",
+      "respectBody": "Matarajio yetu ya jamii.",
+      "respectTitle": "Heshima",
+      "privacyBody": "Jinsi tunavyoshughulikia taarifa zako.",
+      "privacyTitle": "Faragha",
+      "welcomeTitle": "Ifanye jamii yetu iwe yenye kukaribisha.",
+      "storiesCta": "Soma blogu",
+      "storiesBody": "Mifano halisi na maarifa yenye manufaa kutoka kwa watu wanaofanya kazi katika jamii zao.",
+      "storiesTitle": "Hadithi za wenyeji",
+      "learnCta": "Gundua miongozo ya DIY",
+      "learnBody": "Jenga ujuzi wa vitendo kwa miongozo iliyo wazi, ya hatua kwa hatua kwa kazi halisi.",
+      "learnTitle": "Jifunze ujuzi",
+      "careersCta": "Tazama nafasi za kazi",
+      "careersBody": "Chunguza nafasi za kazi na njia za kushiriki na biashara katika eneo lako.",
+      "careersTitle": "Tafuta fursa za wenyeji",
+      "offerBody": "Tuma unachohitaji, kutoka miradi ya muda mfupi hadi msaada unaoendelea.",
+      "offerTitle": "Toa au omba msaada",
+      "helpersCta": "Vinjari wasaidizi",
+      "helpersBody": "Ungana na wasaidizi wa wenyeji kwa kazi za kila siku karibu na nyumba yako, mali yako au biashara yako.",
+      "helpersTitle": "Tafuta msaada wa wenyeji",
+      "lead": "Tafuta watu, fursa na hadithi zinazofanya ujirani wako ufanikiwe.",
+      "headline": "Ungana na jamii yako.",
+      "kicker": "Rasilimali za wenyeji"
+    }
   },
   "adminWebhookReceipts": {
     "title": "Risiti za Webhook",
@@ -58052,5 +58080,35 @@
     "unknownInvoiceCurrency": "Ankara {{count}} hazina sarafu iliyorekodiwa na zimeondolewa kwenye jumla hizi.",
     "pageAmountsNote": "Kiasi vimepangwa kwa sarafu iliyorekodiwa kwa ankara zilizopakiwa tu.",
     "loadedInvoiceTotals": "Jumla kwenye ukurasa huu"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Imeshirikiwa",
+      "runner": "Mkimbiaji",
+      "oxsteed": "OxSteed",
+      "restaurant": "Mgahawa"
+    },
+    "statusLabels": {
+      "escalated": "Imepandishwa",
+      "reopened": "Imefunguliwa tena",
+      "closed": "Imefungwa",
+      "resolved": "Imetatuliwa",
+      "resolution_offered": "Suluhisho limetolewa",
+      "investigating": "Inachunguzwa",
+      "awaiting_oxsteed": "Inasubiri OxSteed",
+      "awaiting_customer": "Inasubiri mteja",
+      "awaiting_restaurant": "Inasubiri mgahawa",
+      "new": "Mpya"
+    },
+    "ownerLabel": "Mmiliki",
+    "statusLabel": "Hali",
+    "title": "Kesi za msaada wa mgahawa",
+    "subtitle": "Kesi zilizowasilishwa na wateja wa mgahawa, zinazoshughulikiwa na migahawa na OxSteed.",
+    "allStatuses": "Hali zote",
+    "allOwners": "Wamiliki wote",
+    "restaurantIdPlaceholder": "Kitambulisho cha mgahawa",
+    "loadFailed": "Imeshindwa kupakia kesi za msaada.",
+    "empty": "Hakuna kesi za msaada zinazolingana na vichujio hivi.",
+    "restaurant": "Mgahawa {{id}}"
   }
 }

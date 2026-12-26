@@ -57656,7 +57656,35 @@
     },
     "findHelp": "Yardım bul",
     "postJob": "İş ilanı ver",
-    "learn": "Öğren"
+    "learn": "Öğren",
+    "resources": {
+      "aboutBody": "Bu kaynaklar sizi OxSteed'de zaten mevcut olan özelliklere bağlar. Katılacağınız ayrı bir topluluk akışı veya panosu yoktur.",
+      "aboutTitle": "Topluluğunuza katılın",
+      "reportBody": "Bir şeyin ilgilenilmesi gerekiyorsa bize bildirin.",
+      "reportTitle": "Bir endişeyi bildirin",
+      "respectBody": "Topluluk beklentilerimiz.",
+      "respectTitle": "Saygı",
+      "privacyBody": "Bilgilerinizi nasıl işlediğimiz.",
+      "privacyTitle": "Gizlilik",
+      "welcomeTitle": "Topluluğumuzu sıcak tutun.",
+      "storiesCta": "Blogu okuyun",
+      "storiesBody": "Topluluklarında iş yapan insanlardan gerçek örnekler ve faydalı bilgiler.",
+      "storiesTitle": "Yerel hikayeler",
+      "learnCta": "Kendin yap rehberlerini keşfedin",
+      "learnBody": "Gerçek işler için net, adım adım rehberlerle pratik beceriler kazanın.",
+      "learnTitle": "Bir beceri öğrenin",
+      "careersCta": "Kariyerlere göz atın",
+      "careersBody": "İş ilanlarını ve bölgenizdeki işletmelerle çalışma yollarını keşfedin.",
+      "careersTitle": "Yerel fırsatları bulun",
+      "offerBody": "Kısa vadeli projelerden sürekli desteğe kadar ihtiyacınız olanı paylaşın.",
+      "offerTitle": "Yardım sunun veya isteyin",
+      "helpersCta": "Yardımcılara göz atın",
+      "helpersBody": "Eviniz, mülkünüz veya işletmeniz çevresindeki günlük işler için yerel yardımcılarla bağlantı kurun.",
+      "helpersTitle": "Yerel yardım bulun",
+      "lead": "Mahallenizi işler kılan insanları, fırsatları ve hikayeleri bulun.",
+      "headline": "Topluluğunuzla bağlantı kurun.",
+      "kicker": "Yerel kaynaklar"
+    }
   },
   "adminWebhookReceipts": {
     "title": "Webhook kayıtları",
@@ -58078,5 +58106,35 @@
     "statusUnavailable": "Durum kullanılamıyor",
     "taxCurrencyUnknown": "Raporda kayıtlı bir para birimi veya dönüştürme esası yok. Aşağıdaki değerler yalnızca bildirilen rakamlardır; para birimine göre normalize edilmiş tutarlar değildir.",
     "unknownInvoiceCurrency": "{{count}} faturanın kayıtlı para birimi yok ve bu toplamlara dahil edilmedi."
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Paylaşılan",
+      "runner": "Kurye",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restoran"
+    },
+    "statusLabels": {
+      "escalated": "Yükseltildi",
+      "reopened": "Yeniden açıldı",
+      "closed": "Kapalı",
+      "resolved": "Çözüldü",
+      "resolution_offered": "Çözüm sunuldu",
+      "investigating": "İnceleniyor",
+      "awaiting_oxsteed": "OxSteed bekleniyor",
+      "awaiting_customer": "Müşteri bekleniyor",
+      "awaiting_restaurant": "Restoran bekleniyor",
+      "new": "Yeni"
+    },
+    "ownerLabel": "Sahip",
+    "statusLabel": "Durum",
+    "title": "Restoran destek vakaları",
+    "subtitle": "Restoran müşterileri tarafından açılan, restoranlar ve OxSteed tarafından yürütülen vakalar.",
+    "allStatuses": "Tüm durumlar",
+    "allOwners": "Tüm sahipler",
+    "restaurantIdPlaceholder": "Restoran kimliği",
+    "loadFailed": "Destek vakaları yüklenemedi.",
+    "empty": "Bu filtrelere uyan destek vakası yok.",
+    "restaurant": "Restoran {{id}}"
   }
 }

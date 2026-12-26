@@ -57655,7 +57655,35 @@
     },
     "findHelp": "Hilfe finden",
     "postJob": "Auftrag einstellen",
-    "learn": "Lernen"
+    "learn": "Lernen",
+    "resources": {
+      "aboutBody": "Diese Ressourcen verbinden Sie mit Funktionen, die bereits auf OxSteed verfügbar sind. Es gibt keinen separaten Community-Feed und kein Board, dem Sie beitreten müssten.",
+      "aboutTitle": "Werden Sie Teil Ihrer Community",
+      "reportBody": "Sagen Sie uns Bescheid, wenn etwas Aufmerksamkeit erfordert.",
+      "reportTitle": "Ein Anliegen melden",
+      "respectBody": "Unsere Erwartungen an die Community.",
+      "respectTitle": "Respekt",
+      "privacyBody": "Wie wir mit Ihren Informationen umgehen.",
+      "privacyTitle": "Datenschutz",
+      "welcomeTitle": "Sorgen wir für eine einladende Community.",
+      "storiesCta": "Blog lesen",
+      "storiesBody": "Echte Beispiele und hilfreiche Einblicke von Menschen, die in ihren Communities arbeiten.",
+      "storiesTitle": "Lokale Geschichten",
+      "learnCta": "DIY-Anleitungen entdecken",
+      "learnBody": "Erwerben Sie praktische Fähigkeiten mit klaren Schritt-für-Schritt-Anleitungen für reale Arbeiten.",
+      "learnTitle": "Eine Fähigkeit lernen",
+      "careersCta": "Stellenangebote durchsuchen",
+      "careersBody": "Entdecken Sie offene Stellen und Möglichkeiten, sich bei Unternehmen in Ihrer Nähe einzubringen.",
+      "careersTitle": "Lokale Möglichkeiten finden",
+      "offerBody": "Stellen Sie ein, was Sie brauchen, von kurzfristigen Projekten bis zu laufender Unterstützung.",
+      "offerTitle": "Hilfe anbieten oder anfragen",
+      "helpersCta": "Helfer durchsuchen",
+      "helpersBody": "Vernetzen Sie sich mit lokalen Helfern für alltägliche Arbeiten rund um Ihr Zuhause, Ihr Grundstück oder Ihr Unternehmen.",
+      "helpersTitle": "Lokale Hilfe finden",
+      "lead": "Finden Sie die Menschen, Möglichkeiten und Geschichten, die Ihre Nachbarschaft ausmachen.",
+      "headline": "Vernetzen Sie sich mit Ihrer Community.",
+      "kicker": "Lokale Ressourcen"
+    }
   },
   "adminWebhookReceipts": {
     "account": "Konto {{id}}",
@@ -58077,5 +58105,35 @@
     "unknownInvoiceCurrency": "{{count}} Rechnungen haben keine erfasste Währung und sind von diesen Summen ausgeschlossen.",
     "pageAmountsNote": "Beträge sind nur für geladene Rechnungen nach erfasster Währung gruppiert.",
     "loadedInvoiceTotals": "Summen auf dieser Seite"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Geteilt",
+      "runner": "Runner",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurant"
+    },
+    "statusLabels": {
+      "escalated": "Eskaliert",
+      "reopened": "Wieder geöffnet",
+      "closed": "Abgeschlossen",
+      "resolved": "Gelöst",
+      "resolution_offered": "Lösung angeboten",
+      "investigating": "In Untersuchung",
+      "awaiting_oxsteed": "Warten auf OxSteed",
+      "awaiting_customer": "Warten auf Kunde",
+      "awaiting_restaurant": "Warten auf Restaurant",
+      "new": "Neu"
+    },
+    "ownerLabel": "Inhaber",
+    "statusLabel": "Status",
+    "title": "Restaurant-Supportfälle",
+    "subtitle": "Von Restaurantkunden eingereichte Fälle, bearbeitet von Restaurants und OxSteed.",
+    "allStatuses": "Alle Status",
+    "allOwners": "Alle Inhaber",
+    "restaurantIdPlaceholder": "Restaurant-ID",
+    "loadFailed": "Supportfälle konnten nicht geladen werden.",
+    "empty": "Keine Supportfälle entsprechen diesen Filtern.",
+    "restaurant": "Restaurant {{id}}"
   }
 }

@@ -57631,7 +57631,35 @@
     },
     "findHelp": "Encontrar ajuda",
     "postJob": "Publicar um trabalho",
-    "learn": "Aprender"
+    "learn": "Aprender",
+    "resources": {
+      "aboutBody": "Esses recursos conectam você a recursos já disponíveis no OxSteed. Não há um feed ou mural da comunidade separado para participar.",
+      "aboutTitle": "Participe da sua comunidade",
+      "reportBody": "Avise-nos se algo precisar de atenção.",
+      "reportTitle": "Relatar uma preocupação",
+      "respectBody": "Nossas expectativas para a comunidade.",
+      "respectTitle": "Respeito",
+      "privacyBody": "Como lidamos com suas informações.",
+      "privacyTitle": "Privacidade",
+      "welcomeTitle": "Mantenha nossa comunidade acolhedora.",
+      "storiesCta": "Ler o blog",
+      "storiesBody": "Exemplos reais e insights úteis de pessoas que trabalham em suas comunidades.",
+      "storiesTitle": "Histórias locais",
+      "learnCta": "Explorar guias de faça você mesmo",
+      "learnBody": "Desenvolva habilidades práticas com guias claros, passo a passo, para o trabalho no mundo real.",
+      "learnTitle": "Aprenda uma habilidade",
+      "careersCta": "Explorar carreiras",
+      "careersBody": "Explore vagas de emprego e maneiras de se envolver com negócios da sua região.",
+      "careersTitle": "Encontre oportunidades locais",
+      "offerBody": "Publique o que você precisa, de projetos de curto prazo a suporte contínuo.",
+      "offerTitle": "Ofereça ou solicite ajuda",
+      "helpersCta": "Explorar ajudantes",
+      "helpersBody": "Conecte-se com ajudantes locais para o trabalho do dia a dia em sua casa, propriedade ou negócio.",
+      "helpersTitle": "Encontre ajuda local",
+      "lead": "Encontre as pessoas, oportunidades e histórias que fazem seu bairro funcionar.",
+      "headline": "Conecte-se com sua comunidade.",
+      "kicker": "Recursos locais"
+    }
   },
   "adminWebhookReceipts": {
     "account": "Conta {{id}}",
@@ -58053,5 +58081,35 @@
     "unknownInvoiceCurrency": "{{count}} faturas não têm moeda registrada e estão excluídas destes totais.",
     "pageAmountsNote": "Os valores são agrupados pela moeda registrada apenas para as faturas carregadas.",
     "loadedInvoiceTotals": "Totais nesta página"
+  },
+  "adminRestaurantSupport": {
+    "ownerLabels": {
+      "shared": "Compartilhado",
+      "runner": "Runner",
+      "oxsteed": "OxSteed",
+      "restaurant": "Restaurante"
+    },
+    "statusLabels": {
+      "escalated": "Escalado",
+      "reopened": "Reaberto",
+      "closed": "Fechado",
+      "resolved": "Resolvido",
+      "resolution_offered": "Resolução oferecida",
+      "investigating": "Investigando",
+      "awaiting_oxsteed": "Aguardando OxSteed",
+      "awaiting_customer": "Aguardando cliente",
+      "awaiting_restaurant": "Aguardando restaurante",
+      "new": "Novo"
+    },
+    "ownerLabel": "Proprietário",
+    "statusLabel": "Status",
+    "title": "Casos de suporte de restaurantes",
+    "subtitle": "Casos abertos por clientes de restaurantes, atendidos por restaurantes e pelo OxSteed.",
+    "allStatuses": "Todos os status",
+    "allOwners": "Todos os proprietários",
+    "restaurantIdPlaceholder": "ID do restaurante",
+    "loadFailed": "Falha ao carregar os casos de suporte.",
+    "empty": "Nenhum caso de suporte corresponde a esses filtros.",
+    "restaurant": "Restaurante {{id}}"
   }
 }

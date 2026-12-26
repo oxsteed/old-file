@@ -57630,7 +57630,35 @@
     },
     "findHelp": "手助けを探す",
     "postJob": "仕事を投稿",
-    "learn": "学ぶ"
+    "learn": "学ぶ",
+    "resources": {
+      "aboutBody": "これらのリソースは、OxSteedですでに利用できる機能へのリンクです。別途参加するコミュニティフィードや掲示板はありません。",
+      "aboutTitle": "コミュニティに参加しましょう",
+      "careersBody": "お住まいの地域の求人や、地元ビジネスに関わる方法を探しましょう。",
+      "careersCta": "求人を見る",
+      "careersTitle": "地域の機会を見つける",
+      "headline": "コミュニティとつながりましょう。",
+      "helpersBody": "自宅や所有地、ビジネスの日常的な作業に、地元のヘルパーとつながりましょう。",
+      "helpersCta": "ヘルパーを探す",
+      "helpersTitle": "地域の手助けを見つける",
+      "kicker": "地域のリソース",
+      "lead": "ご近所を支える人々、機会、ストーリーを見つけましょう。",
+      "learnBody": "実際の仕事に役立つスキルを、わかりやすいステップバイステップのガイドで身につけましょう。",
+      "learnCta": "DIYガイドを見る",
+      "learnTitle": "スキルを学ぶ",
+      "offerBody": "短期のプロジェクトから継続的なサポートまで、必要なことを投稿しましょう。",
+      "offerTitle": "手助けを提供・リクエスト",
+      "privacyBody": "お客様の情報の取り扱いについて。",
+      "privacyTitle": "プライバシー",
+      "reportBody": "気になる点があればお知らせください。",
+      "reportTitle": "問題を報告",
+      "respectBody": "コミュニティで大切にしていることです。",
+      "respectTitle": "尊重",
+      "storiesBody": "地域で活動する人々の実例や役立つヒントをご紹介します。",
+      "storiesCta": "ブログを読む",
+      "storiesTitle": "地域のストーリー",
+      "welcomeTitle": "誰もが心地よいコミュニティにしましょう。"
+    }
   },
   "adminWebhookReceipts": {
     "title": "ウェブフック受信記録",
@@ -58052,5 +58080,35 @@
     "statusUnavailable": "ステータスを取得できません",
     "taxCurrencyUnknown": "このレポートには記録された通貨や換算基準がありません。以下の値は報告された数値のみで、通貨換算された金額ではありません。",
     "unknownInvoiceCurrency": "{{count}}件の請求書には通貨が記録されておらず、これらの合計には含まれていません。"
+  },
+  "adminRestaurantSupport": {
+    "allOwners": "すべての担当者",
+    "allStatuses": "すべてのステータス",
+    "empty": "これらのフィルターに一致するサポートケースはありません。",
+    "loadFailed": "サポートケースを読み込めませんでした。",
+    "ownerLabel": "担当者",
+    "ownerLabels": {
+      "oxsteed": "OxSteed",
+      "restaurant": "レストラン",
+      "runner": "ランナー",
+      "shared": "共有"
+    },
+    "restaurant": "レストラン {{id}}",
+    "restaurantIdPlaceholder": "レストランID",
+    "statusLabel": "ステータス",
+    "statusLabels": {
+      "awaiting_customer": "お客様待ち",
+      "awaiting_oxsteed": "OxSteed待ち",
+      "awaiting_restaurant": "レストラン待ち",
+      "closed": "クローズ済み",
+      "escalated": "エスカレーション済み",
+      "investigating": "調査中",
+      "new": "新規",
+      "reopened": "再開済み",
+      "resolution_offered": "解決案提示済み",
+      "resolved": "解決済み"
+    },
+    "subtitle": "レストランのお客様から寄せられたケースで、レストランとOxSteedが対応します。",
+    "title": "レストランサポートケース"
   }
 }
