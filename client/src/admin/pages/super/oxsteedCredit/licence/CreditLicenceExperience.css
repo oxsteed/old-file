@@ -1,0 +1,25 @@
+/* The licence panels are shared across their own route only. */
+.licence-experience.credit-admin-experience { min-width:0; }
+.licence-experience > div:first-child > div { min-width:0; max-width:100%; }
+.licence-experience :is(p,li,dt,dd,td,th,code,pre,bdi) { min-width:0; overflow-wrap:anywhere; }
+.licence-experience :is(button,input,select,textarea,summary) { min-block-size:44px; }
+.licence-experience :is(button,summary) { min-inline-size:44px; }
+.licence-experience .licence-input { min-width:0; max-width:100%; }
+.licence-experience .licence-table :is(td,th) { vertical-align:top; }
+.licence-experience .licence-table td bdi { display:inline-block; max-width:100%; }
+.licence-experience .licence-table-wrap { max-inline-size:100%; }
+.licence-experience .ca-actions { align-items:flex-start; }
+.licence-experience form { min-width:0; }
+.licence-experience :is(label,form>div) { min-width:0; max-width:100%; }
+.licence-experience .licence-action { white-space:normal; overflow-wrap:anywhere; }
+.licence-experience .ca-row-actions[data-label]::before { content:attr(data-label);display:none }
+@media(max-width:680px) {
+ .licence-experience .licence-table td[data-label] { display:block; }
+ .licence-experience .licence-table td[data-label]::before { display:block;margin-block-end:.2rem; }
+ .licence-experience .ca-actions > button { flex:1 1 auto; }
+}
+.licence-experience.ca-card { background:var(--ca-surface);border:1px solid var(--ca-border);border-radius:var(--ca-card-radius);padding:var(--ca-pad);box-sizing:border-box; }
+@media(max-width:680px) {
+ .licence-experience .licence-table td[data-label]:not(.ca-row-actions) { display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);gap:.6rem; }
+ .licence-experience .licence-table td.ca-row-actions[data-label] { display:block; }
+}

@@ -5,21 +5,17 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
-import { formatCreditMinorUnits, parseOptionalCreditMajorAmount } from '../../../lib/creditCurrency';
+import { parseOptionalCreditMajorAmount } from '../../../lib/creditCurrency';
 import { createStableIdempotencyKeyStore } from './creditIdempotency';
 import { SuggestDropdown } from '../../../components/SuggestDropdown';
 import '../../lib/suggestDropdownAdmin.css';
 import { formatCreditDateTime } from '../../../lib/creditDateTime';
-import { localizeCreditStatus } from '../../../lib/creditStatus';
+import { partnerDisplayName, localizeCreditStatus } from '../../../lib/creditStatus';
 import { safeCreditErrorMessage } from '../../../lib/creditErrors';
-import { AdminActionDialog, requestStepupChallengeCode, useCreditDialog } from './oxsteedCredit/shared';
+import { AdminActionDialog, requestStepupChallengeCode, useCreditDialog, money } from './oxsteedCredit/shared';
 
 const ENTITLEMENT_STATUSES = ['active', 'suspended', 'revoked', 'expired'];
 const ENTITLEMENT_PAGE_SIZE = 250;
-
-function money(cents, currency = 'USD', currencyMetadata = {}) {
-  return formatCreditMinorUnits(cents, currency, currencyMetadata);
-}
 
 function dateTime(value, t) {
   return formatCreditDateTime(value, value ? t('statusUnknown') : t('notAvailable'), t.lng);
@@ -76,7 +72,9 @@ export default function OxsteedCreditEntitlements({ agreements = [], customerAcc
   const agreementLookupRequestRef = useRef(0);
   const idempotencyKeysRef = useRef(createStableIdempotencyKeyStore());
 
+  const entitlementReadRef = useRef(0);
   const load = async () => {
+    const generation = ++entitlementReadRef.current;
     setLoading(true);
     setError('');
     try {
@@ -84,13 +82,15 @@ export default function OxsteedCreditEntitlements({ agreements = [], customerAcc
       if (statusFilter !== 'all') params.status = statusFilter;
       if (appliedSearch) params.search = appliedSearch;
       const response = await adminApi.get('/admin/super/oxsteed-credit/entitlements', { params });
-      setEntitlements(response.data?.entitlements || []);
-      setTotal(Number(response.data?.total || 0));
+      if (generation !== entitlementReadRef.current) return;
+      if (!Array.isArray(response.data?.entitlements)) throw Error(t('adminUnableLoadAccess'));
+      setEntitlements(response.data.entitlements);
+      setTotal(Number(response.data?.total ?? response.data.entitlements.length));
       setHasMore(Boolean(response.data?.hasMore));
     } catch (err) {
-      setError(safeCreditErrorMessage(err, t('adminUnableLoadAccess')));
+      if (generation === entitlementReadRef.current) setError(safeCreditErrorMessage(err, t('adminUnableLoadAccess')));
     } finally {
-      setLoading(false);
+      if (generation === entitlementReadRef.current) setLoading(false);
     }
   };
 
@@ -119,7 +119,7 @@ export default function OxsteedCreditEntitlements({ agreements = [], customerAcc
     }
   };
 
-  useEffect(() => { load(); }, [statusFilter, offset, appliedSearch]);
+  useEffect(() => { load(); return () => { ++entitlementReadRef.current; }; }, [statusFilter, offset, appliedSearch]);
 
   const visibleEntitlements = entitlements;
 
@@ -328,7 +328,7 @@ export default function OxsteedCreditEntitlements({ agreements = [], customerAcc
           /></span><button type="button" onClick={() => { setAppliedSearch(search.trim()); setOffset(0); }} disabled={loading || saving} className="rounded-lg bg-solid-sky px-3 py-2 text-xs font-semibold text-on-solid hover:bg-solid-sky-hover disabled:opacity-85">{t('search')}</button><select value={statusFilter} onChange={(event) => { setStatusFilter(event.target.value); setOffset(0); }} className="rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-xs text-gray-900 dark:text-white outline-none focus:border-line-orange-400"><option value="all">{t('allStatuses')}</option>{ENTITLEMENT_STATUSES.map((status) => <option key={status} value={status}>{status === 'active' ? t('activeStatus') : status === 'suspended' ? t('suspendedStatus') : status === 'expired' ? t('expiredStatus') : t('rejectedStatus')}</option>)}</select><button type="button" onClick={() => setOffset((current) => Math.max(0, current - ENTITLEMENT_PAGE_SIZE))} disabled={loading || saving || offset === 0} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminPrevious')}</button><button type="button" onClick={() => setOffset((current) => current + ENTITLEMENT_PAGE_SIZE)} disabled={loading || saving || !hasMore} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-85">{t('adminNext')}</button></div>
     </div>
     <div role="region" tabIndex={0} aria-label={t('adminCustomerAccessTitle')} className="admin-experience-table-wrap mt-3 overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-      <table className="admin-experience-table min-w-[1000px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminCustomer')}</th><th className="px-3 py-3 font-medium">{t('restaurant')}</th><th className="px-3 py-3 font-medium">{t('adminPartnerAgreement')}</th><th className="px-3 py-3 font-medium">{t('adminAccessState')}</th><th className="px-3 py-3 font-medium">{t('adminLimits')}</th><th className="px-3 py-3 font-medium">{t('adminValidity')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{loading ? <tr><td colSpan="6" className="px-3 py-10 text-center text-fg-gray-muted">{t('loading')}</td></tr> : !visibleEntitlements.length ? <tr><td colSpan="6" className="px-3 py-10 text-center text-fg-gray-muted">{t('adminNoAccessMatches')}</td></tr> : visibleEntitlements.map((entitlement) => <tr key={entitlement.id}><td className="px-3 py-3"><strong className="text-gray-900 dark:text-white">{entitlement.customerName || t('notProvided')}</strong><p className="mt-1 text-fg-gray-muted">{entitlement.customerEmail || t('notProvided')}</p><p className="mt-1 font-mono text-[10px] text-gray-700">{entitlement.customerId}</p></td><td className="px-3 py-3 text-gray-900 dark:text-white">{entitlement.restaurantName || t('adminRestaurantFallback', { id: entitlement.restaurantId })}<p className="mt-1 text-fg-gray">{entitlement.currencyCode || 'USD'}</p></td><td className="px-3 py-3 text-fg-gray dark:text-gray-400">v{entitlement.agreementVersion || '?'}<p className="mt-1 text-fg-gray">{localizeCreditStatus(entitlement.agreementStatus, t)}</p></td><td className="px-3 py-3"><Badge status={entitlement.status} /></td><td className="px-3 py-3 text-fg-gray dark:text-gray-400">{entitlement.maxTransactionCents ? `${t('adminMaxAmount', { amount: money(entitlement.maxTransactionCents, entitlement.currencyCode, currencyMetadata) })}` : t('adminAgreementCap')}{entitlement.dailyLimitCents ? <p className="mt-1 text-fg-gray">{t('adminDailyAmount', { amount: money(entitlement.dailyLimitCents, entitlement.currencyCode, currencyMetadata) })}</p> : null}</td><td className="px-3 py-3 text-fg-gray-muted">{dateTime(entitlement.startsAt, t)}<br />{t('adminTo')} {dateTime(entitlement.endsAt, t)}</td></tr>)}</tbody></table>
+      <table className="admin-experience-table min-w-[1000px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-fg-gray-muted"><tr><th className="px-3 py-3 font-medium">{t('adminCustomer')}</th><th className="px-3 py-3 font-medium">{t('adminPartner')}</th><th className="px-3 py-3 font-medium">{t('adminPartnerAgreement')}</th><th className="px-3 py-3 font-medium">{t('adminAccessState')}</th><th className="px-3 py-3 font-medium">{t('adminLimits')}</th><th className="px-3 py-3 font-medium">{t('adminValidity')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{loading ? <tr><td colSpan="6" className="px-3 py-10 text-center text-fg-gray-muted">{t('loading')}</td></tr> : error ? <tr><td colSpan="6" role="alert" className="credit-admin-state">{error}</td></tr> : !visibleEntitlements.length ? <tr><td colSpan="6" className="px-3 py-10 text-center text-fg-gray-muted">{t('adminNoAccessMatches')}</td></tr> : visibleEntitlements.map((entitlement) => <tr key={entitlement.id}><td className="px-3 py-3"><strong className="text-gray-900 dark:text-white">{entitlement.customerName || t('notProvided')}</strong><p className="mt-1 text-fg-gray-muted">{entitlement.customerEmail || t('notProvided')}</p><p className="mt-1 font-mono text-[10px] text-gray-700">{entitlement.customerId}</p></td><td className="px-3 py-3 text-gray-900 dark:text-white">{partnerDisplayName(entitlement, t)}<p className="mt-1 text-fg-gray">{entitlement.currencyCode || '—'}</p></td><td className="px-3 py-3 text-fg-gray dark:text-gray-400">v{entitlement.agreementVersion || '?'}<p className="mt-1 text-fg-gray">{localizeCreditStatus(entitlement.agreementStatus, t)}</p></td><td className="px-3 py-3"><Badge status={entitlement.status} /></td><td className="px-3 py-3 text-fg-gray dark:text-gray-400">{entitlement.maxTransactionCents ? `${t('adminMaxAmount', { amount: money(entitlement.maxTransactionCents, entitlement.currencyCode, currencyMetadata) })}` : t('adminAgreementCap')}{entitlement.dailyLimitCents ? <p className="mt-1 text-fg-gray">{t('adminDailyAmount', { amount: money(entitlement.dailyLimitCents, entitlement.currencyCode, currencyMetadata) })}</p> : null}</td><td className="px-3 py-3 text-fg-gray-muted">{dateTime(entitlement.startsAt, t)}<br />{t('adminTo')} {dateTime(entitlement.endsAt, t)}</td></tr>)}</tbody></table>
     </div>
   </section>
   </>;
