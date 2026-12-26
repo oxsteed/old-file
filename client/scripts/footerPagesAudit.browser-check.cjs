@@ -12,7 +12,7 @@ const root = path.resolve(__dirname, '..');
 // no duplicate visible link (same label + destination) shares a page, and
 // primary buttons keep readable contrast. Harmless controls only: nothing
 // here submits, sends, or mutates data.
-const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'common', 'footer', 'pricingPage', 'nav', 'homePage'];
+const NAMESPACES = ['community', 'blog', 'press', 'faqs', 'safety', 'trust', 'referrals', 'foodTrucks', 'common', 'footer', 'resourcesRedesign', 'pricingPage', 'nav', 'homePage'];
 const catalogs = Object.fromEntries(['en', 'es', 'fr', 'ht', 'ar'].map((language) => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
   return [language, { translation: Object.fromEntries(NAMESPACES.map((key) => [key, legacy[key]])) }];
@@ -83,11 +83,13 @@ test('footer information pages: locales, themes, widths, accordions, duplicates,
     + fs.readFileSync(path.join(root, 'src/pages/FooterMissingPages.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'src/styles/CompanyPages.css'), 'utf8')
     + fs.readFileSync(path.join(root, 'src/styles/CompanyEditorial.css'), 'utf8')
-    + fs.readFileSync(path.join(root, 'src/pages/ReferralsPage.css'), 'utf8');
+    + fs.readFileSync(path.join(root, 'src/pages/ReferralsPage.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/pages/TrustPage.css'), 'utf8')
+    + fs.readFileSync(path.join(root, 'src/pages/CommunityPage.css'), 'utf8');
   const server = http.createServer((req, res) => {
     if (req.url === '/app.js') { res.setHeader('Content-Type', 'application/javascript'); res.end(bundle.outputFiles[0].contents); }
-    else if (req.url.startsWith('/company-media/')) {
-      const image = path.join(root, 'public/company-media', path.basename(req.url));
+    else if (req.url.startsWith('/company-media/') || req.url.startsWith('/resources-media/')) {
+      const image = path.join(root, 'public', req.url.startsWith('/resources-media/') ? 'resources-media' : 'company-media', path.basename(req.url));
       if (!fs.existsSync(image)) { res.writeHead(404); res.end(); return; }
       res.setHeader('Content-Type', 'image/webp'); res.end(fs.readFileSync(image));
     }

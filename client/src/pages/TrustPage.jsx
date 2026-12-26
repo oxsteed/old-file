@@ -1,81 +1,130 @@
+import { ClipboardCheck, Layers, MessageSquare, Shield, ShieldCheck, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
-import FmAccordion from '../components/FmAccordion';
+import ResourcesPage from '../components/resources/ResourcesPage';
 import { useAuth } from '../hooks/useAuth';
-import './FooterMissingPages.css';
+import './TrustPage.css';
 
-// D-1791: one page serves both footer links (/trust and Trust &
-// Verification). Verification is described only as the site actually runs
-// it: a Didit identity check (POST /api/didit/session, status on the auth
-// user as didit_status / id_verified) plus background-check eligibility
-// through Pro (upgrade.proF5). Per D-1230, a Didit review shows the verdict
-// and match summary only, never document numbers, national IDs, addresses,
-// or document images. The signed-in view shows the visitor's own stored
-// verification state, nothing inferred.
-const SECTIONS = ['identity', 'background', 'reviews'];
+// D-1791: describe only verification the site actually runs. The current
+// signed-in visitor's badges reflect the auth record; identity checks are
+// not a guarantee of future conduct and a passed background check is only
+// a signal at the time it ran. Never expose identity-document details.
+const SIGNALS = [
+  { key: 'identity', title: 'trust.identityLabel', body: 'trust.identityBody', icon: UserRound },
+  { key: 'background', title: 'trust.backgroundTitle', body: 'trust.backgroundBody', detail: 'trust.backgroundBody2', icon: Layers },
+  { key: 'reviews', title: 'trust.reviewsTitle', body: 'trust.pillarReviewsBody', icon: MessageSquare },
+];
 
 export default function TrustPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const didit = user?.didit_status || 'pending';
-  const verified = didit === 'verified' || !!user?.id_verified;
+  const verified = didit === 'verified' || user?.id_verified === true;
+  const backgroundPassed = user?.background_check_passed === true;
+
   return (
     <PageShell>
       <PageMeta title={t('trust.metaTitle')} description={t('trust.metaDesc')} />
-      <div className="fm-page">
-        <div className="fm-wrap">
-          <div className="fm-hero">
-            <h1>{t('trust.title')}</h1>
-            <p className="fm-lead">{t('trust.lead')}</p>
+      <ResourcesPage className="trust-resource">
+        <header className="company-hero trust-resource__hero">
+          <div className="company-hero__copy">
+            <p className="trust-resource__kicker">{t('footer.trustVerification')}</p>
+            <h1 className="company-heading">{t('trust.headline')}</h1>
+            <p className="company-lead">{t('trust.redesignLead')}</p>
           </div>
+          <img className="company-image" src="/resources-media/trust-neighbors.webp" width={626} height={237} alt="" decoding="async" fetchPriority="high" />
+        </header>
 
+        <section className="company-surface trust-resource__status" aria-labelledby="trust-status-heading">
+          <h2 className="company-section-title" id="trust-status-heading">{t('trust.yourStatusTitle')}</h2>
           {user ? (
-            <div className="fm-card">
-              <h2>{t('trust.yourStatusTitle')}</h2>
-              <p>
-                <span className={`fm-chip ${verified ? 'fm-chip-good' : 'fm-chip-warn'}`}>
-                  {verified ? t('trust.verifiedBadge') : t('trust.notVerifiedBadge')}
-                </span>
-                <span className={`fm-chip ${user?.background_check_passed ? 'fm-chip-good' : ''}`}>
-                  {user?.background_check_passed ? t('trust.backgroundPassed') : t('trust.backgroundNotPassed')}
-                </span>
-              </p>
-              <p>{t('trust.yourStatusBody')}</p>
-              <div className="fm-actions">
-                <Link className="ox-btn ox-btn-primary" to="/upgrade">{t('trust.upgradeCta')}</Link>
+            <>
+              <div className="trust-resource__status-content">
+                {verified ? (
+                  <ShieldCheck className="trust-resource__status-icon" size={44} strokeWidth={1.7} aria-hidden="true" />
+                ) : (
+                  <Shield className="trust-resource__status-icon" size={44} strokeWidth={1.7} aria-hidden="true" />
+                )}
+                <div className="trust-resource__status-details">
+                  <div className="trust-resource__badges">
+                    <span className={`trust-resource__badge${verified ? ' trust-resource__badge--success' : ''}`}>
+                      {t(verified ? 'trust.verifiedBadge' : 'trust.notVerifiedBadge')}
+                    </span>
+                    <span className={`trust-resource__badge${backgroundPassed ? ' trust-resource__badge--success' : ''}`}>
+                      {t(backgroundPassed ? 'trust.backgroundPassed' : 'trust.backgroundNotPassed')}
+                    </span>
+                  </div>
+                  <p className="company-copy">{t('trust.yourStatusBody')}</p>
+                </div>
               </div>
-            </div>
-          ) : null}
+              <Link className="company-button company-button--primary trust-resource__status-action" to="/upgrade">
+                {t('trust.upgradeCta')}
+              </Link>
+            </>
+          ) : (
+            <>
+              <div className="trust-resource__status-content">
+                <Shield className="trust-resource__status-icon" size={44} strokeWidth={1.7} aria-hidden="true" />
+                <p className="trust-resource__guest-status">{t('trust.guestStatus')}</p>
+              </div>
+              <Link className="company-button company-button--primary trust-resource__status-action" to="/login?next=%2Ftrust">
+                {t('nav.signIn')}
+              </Link>
+            </>
+          )}
+        </section>
 
-          <div className="fm-grid fm-grid-3">
-            <div className="fm-card">
-              <h2>{t('trust.pillarIdentityTitle')}</h2>
-              <p>{t('trust.pillarIdentityBody')}</p>
-            </div>
-            <div className="fm-card">
-              <h2>{t('trust.pillarReviewsTitle')}</h2>
-              <p>{t('trust.pillarReviewsBody')}</p>
-            </div>
-            <div className="fm-card">
-              <h2>{t('trust.pillarSupportTitle')}</h2>
-              <p>{t('trust.pillarSupportBody')}</p>
-            </div>
+        <section className="company-surface trust-resource__signals" aria-label={t('footer.trustVerification')}>
+          <div className="company-three">
+            {SIGNALS.map(({ key, title, body, detail, icon: Icon }) => (
+              <article className="company-column company-pair trust-resource__signal" key={key}>
+                <Icon className="company-accent-icon" size={34} strokeWidth={1.8} aria-hidden="true" />
+                <div>
+                  <h2 className="company-card-title">{t(title)}</h2>
+                  <p className="company-copy">{t(body)}</p>
+                  {detail && <p className="company-copy trust-resource__additional">{t(detail)}</p>}
+                </div>
+              </article>
+            ))}
           </div>
+        </section>
 
-          <FmAccordion sections={SECTIONS} ns="trust" />
-
-          <div className="fm-card">
-            <h2>{t('trust.reportTitle')}</h2>
-            <p>{t('trust.reportBody')}</p>
-            <div className="fm-actions">
-              <Link className="ox-btn ox-btn-primary" to="/support/report">{t('trust.reportCta')}</Link>
-              <Link className="ox-btn ox-btn-secondary" to="/safety">{t('trust.safetyCta')}</Link>
-            </div>
+        <section className="company-surface trust-resource__look-for" aria-labelledby="trust-look-heading">
+          <h2 className="company-section-title" id="trust-look-heading">{t('trust.knowWhatTitle')}</h2>
+          <div className="trust-resource__checks">
+            <article className="company-column company-pair trust-resource__signal">
+              <ShieldCheck className="company-accent-icon" size={38} strokeWidth={1.8} aria-hidden="true" />
+              <div>
+                <h3 className="company-card-title">{t('trust.pillarIdentityTitle')}</h3>
+                <p className="company-copy">{t('trust.pillarIdentityBody')}</p>
+                <p className="company-copy trust-resource__additional">{t('trust.identityBody2')}</p>
+              </div>
+            </article>
+            <article className="company-column company-pair trust-resource__signal">
+              <ClipboardCheck className="company-accent-icon" size={38} strokeWidth={1.8} aria-hidden="true" />
+              <div>
+                <h3 className="company-card-title">{t('trust.workLabel')}</h3>
+                <p className="company-copy">{t('trust.reviewsBody')}</p>
+                <p className="company-copy trust-resource__additional">{t('trust.reviewsBody2')}</p>
+              </div>
+            </article>
           </div>
-        </div>
-      </div>
+        </section>
+
+        <section className="company-surface trust-resource__safety" aria-labelledby="trust-safety-heading">
+          <h2 className="company-section-title" id="trust-safety-heading">{t('trust.safetyPrompt')}</h2>
+          <div className="trust-resource__safety-copy">
+            <p className="company-copy">{t('trust.safetySummary')}</p>
+            <p className="company-copy trust-resource__additional">{t('trust.pillarSupportBody')}</p>
+          </div>
+          <div className="company-actions trust-resource__safety-actions">
+            <Link className="company-button company-button--primary" to="/safety">{t('trust.safetyCta')}</Link>
+            <Link className="company-button" to="/support/report">{t('trust.reportCta')}</Link>
+          </div>
+        </section>
+      </ResourcesPage>
     </PageShell>
   );
 }

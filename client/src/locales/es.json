@@ -1,4 +1,8 @@
 {
+    "resourcesRedesign": {
+      "trust": "Confianza y verificación",
+      "community": "Comunidad"
+    },
   "writingAssistant": {"open": "Escritura", "title": "Asistente de escritura", "close": "Cerrar el asistente de escritura", "privacy": "Revise ortografía, gramática, puntuación y mayúsculas gratis. Su texto se revisa solo cuando usted lo pide, nunca se guarda y nunca se usa para entrenar nada. Actívelo para empezar.", "privacyShort": "El texto nunca se guarda ni se usa para entrenar.", "enable": "Activar la ayuda de escritura", "turnOff": "Desactivar", "empty": "Escriba algo primero y revíselo aquí.", "checking": "Revisando su texto", "working": "Trabajando en ello", "noIssues": "No se encontraron problemas. Buena escritura.", "apply": "Corregir", "applyAll": "Corregir todo", "rewrite": "Reescribir", "clarity": "Hacer más claro", "tone": "Tono", "applyTone": "Cambiar tono", "translateTo": "Traducir a", "translate": "Traducir", "useThis": "Usar esto", "dismiss": "Descartar", "error": "La ayuda de escritura no pudo terminar. Inténtelo de nuevo.", "styleGuide": "Guía de estilo", "styleGuideHint": "Un término por línea: palabra a evitar = palabra a usar. Se aplica a cada revisión.", "styleGuidePlaceholder": "barato = asequible", "saveGuide": "Guardar guía de estilo", "styleGuidePro": "Las guías de estilo con sus términos preferidos forman parte de Pro y de las cuentas de empresa. La revisión básica sigue siendo gratis.", "issues": {"spelling": "Ortografía: {{original}} debería ser {{suggestion}}", "grammar": "Gramática: {{original}} debería ser {{suggestion}}", "punctuation": "Puntuación: corrija {{original}}", "capitalization": "Mayúsculas: {{original}} debería ser {{suggestion}}", "repeatedWord": "Palabra repetida: {{original}}", "styleGuide": "Guía de estilo: use {{suggestion}} en lugar de {{original}}"}, "tones": {"friendly": "Amable", "professional": "Profesional", "concise": "Conciso", "confident": "Seguro", "warm": "Cálido"}, "locales": {"en": "Inglés", "es": "Español", "fr": "Francés", "ht": "Criollo haitiano", "ar": "Árabe"}, "surfaces": {"messages": "Mensajes", "listings": "Anuncios", "menus": "Menús", "support": "Soporte", "learn": "Aprender", "profiles": "Perfiles", "jobs": "Trabajos", "other": "Otro"}, "actions": {"check": "Revisión", "rewrite": "Reescritura", "tone": "Tono", "clarity": "Claridad", "translate": "Traducción"}},
   "adminWritingAssistant": {"title": "Asistente de escritura", "subtitle": "Revisión básica gratuita en cinco idiomas, con reescritura, tono, claridad y traducción de Ollama solo mientras el servidor del modelo esté sano.", "enabled": "El asistente está activado", "disabled": "El asistente está desactivado", "turnOn": "Activar", "turnOff": "Desactivar", "aiAvailable": "Acciones de escritura de Ollama disponibles", "aiUnavailable": "Acciones de escritura de Ollama ocultas (servidor del modelo no verificado)", "window": "Últimos 30 días", "events": "Usos", "users": "Personas", "issues": "Problemas encontrados", "optedIn": "Con consentimiento", "styleGuides": "Guías de estilo", "bySurface": "Por superficie", "byAction": "Por acción", "byLocale": "Por idioma", "privacyNote": "Solo conteos. El texto revisado y reescrito nunca se guarda, así que no hay texto de usuarios para revisar aquí.", "loadError": "No se pudieron cargar los datos del asistente de escritura.", "updated": "Ajuste del asistente de escritura guardado.", "none": "Aún no hay usos."},
   "franchiseApplicantDashboard": {"title": "Estado de la solicitud", "territory": "Territorio"},
@@ -156,9 +160,37 @@
     "browseFood": "Ver toda la comida"
   },
   "community": {
+    "resources": {
+      "aboutBody": "Estos recursos te conectan con funciones que ya están disponibles en OxSteed. No hay un tablón ni un canal comunitario independiente al que unirse.",
+      "aboutTitle": "Participa en tu comunidad",
+      "reportBody": "Avísanos si algo requiere atención.",
+      "reportTitle": "Informa de un problema",
+      "respectBody": "Las normas de nuestra comunidad.",
+      "respectTitle": "Respeto",
+      "privacyBody": "Cómo gestionamos tu información.",
+      "privacyTitle": "Privacidad",
+      "welcomeTitle": "Hagamos que nuestra comunidad sea acogedora.",
+      "storiesCta": "Leer el blog",
+      "storiesBody": "Ejemplos reales y consejos útiles de personas que trabajan en sus comunidades.",
+      "storiesTitle": "Historias locales",
+      "learnCta": "Explorar guías de bricolaje",
+      "learnBody": "Desarrolla habilidades prácticas con guías claras, paso a paso, para trabajos reales.",
+      "learnTitle": "Aprende una habilidad",
+      "careersCta": "Explorar empleos",
+      "careersBody": "Explora ofertas de empleo y formas de participar en los negocios de tu zona.",
+      "careersTitle": "Encuentra oportunidades locales",
+      "offerBody": "Publica lo que necesitas, desde proyectos a corto plazo hasta apoyo continuo.",
+      "offerTitle": "Ofrece o solicita ayuda",
+      "helpersCta": "Explorar colaboradores",
+      "helpersBody": "Conecta con colaboradores locales para tareas cotidianas en tu hogar, propiedad o negocio.",
+      "helpersTitle": "Encuentra ayuda local",
+      "lead": "Encuentra a las personas, oportunidades e historias que hacen funcionar tu vecindario.",
+      "headline": "Conecta con tu comunidad.",
+      "kicker": "Recursos locales"
+    },
     "kicker": "Vecinos",
-    "metaTitle": "Tablón comunitario | OxSteed",
-    "metaDesc": "Recomendaciones, ayuda, empleo y noticias locales en OxSteed.",
+    "metaTitle": "Comunidad | OxSteed",
+    "metaDesc": "Explora colaboradores locales, empleos, habilidades, historias del vecindario y normas de la comunidad en OxSteed.",
     "title": "Tablón comunitario",
     "lead": "El tablón comunitario es donde los vecinos se ayudan: recomendaciones, ayuda ofrecida, avisos de empleo y noticias locales. Participar es usar las funciones de OxSteed, enlazadas abajo.",
     "sections": {
@@ -21025,6 +21057,11 @@
   },
   "howOxsteedWorks": {
     "experience": {
+      "redesign": {
+        "guidesTitle": "Explora las guías de uso.",
+        "lead": "Elige cómo usas OxSteed y sigue los pasos de principio a fin.",
+        "kicker": "Una guía práctica"
+      },
       "metaTitle": "Cómo funciona OxSteed - Tu próximo paso, claro",
       "metaDescription": "Conoce el recorrido actual de OxSteed para clientes, helpers y negocios, y da el siguiente paso.",
       "kicker": "Cómo funciona OxSteed",
@@ -39680,6 +39717,7 @@
       "yes": "Sí"
     },
     "mk": {
+      "resourcesKicker": "Recursos profesionales",
       "common": {
         "save": "Guardar",
         "edit": "Editar"
@@ -40248,6 +40286,15 @@
         "reply": "Responder"
       },
       "salaries": {
+        "locationHint": "Se usa para el enlace de puestos abiertos, no para calcular los salarios.",
+        "findInsightsBody": "Busca un puesto y elige una moneda o un país para ver los datos salariales disponibles.",
+        "findInsights": "Consulta datos salariales",
+        "aggregation": "Cómo se usan los informes",
+        "workerReports": "Informes salariales anónimos",
+        "postedRangesBody": "Rangos salariales de las ofertas de empleo de OxSteed que incluyen detalles de remuneración.",
+        "postedRanges": "Rangos salariales publicados",
+        "howInsightsWork": "Cómo funcionan los datos salariales",
+        "insightTitle": "Descubre cuánto se paga por el trabajo.",
         "metaTitle": "Salarios por puesto",
         "metaDesc": "Mira cuánto pagan los empleos, según los rangos publicados e informes anónimos.",
         "title": "Salarios",
@@ -57887,16 +57934,24 @@
     "wrongBody2": "Para disputas de dinero, el acuerdo de trabajo firmado es el primer paso: presenta una reclamación de garantía sobre el acuerdo, y soporte puede ayudar si no se resuelve allí."
   },
   "trust": {
-    "metaTitle": "Confianza y seguridad | OxSteed",
+    "safetySummary": "Encuentra consejos prácticos para contratar, trabajar con otros y mantenerte a salvo en OxSteed.",
+    "safetyPrompt": "¿Necesitas consejos de seguridad?",
+    "workLabel": "Reseñas y trabajos completados",
+    "identityLabel": "Verificación de identidad",
+    "knowWhatTitle": "Qué debes comprobar",
+    "guestStatus": "Inicia sesión para ver tu estado",
+    "redesignLead": "Entiende qué significa la verificación, qué puedes comprobar y dónde obtener ayuda.",
+    "headline": "La confianza se gana, no se proclama.",
+    "metaTitle": "Confianza y verificación | OxSteed",
     "metaDesc": "Cómo OxSteed verifica la identidad, revisa antecedentes y mantiene la contratación confiable.",
-    "title": "Confianza y seguridad",
+    "title": "Confianza y verificación",
     "lead": "La confianza se gana, no se declara. Así es como OxSteed verifica quiénes son las personas, muestra historiales reales y resuelve problemas.",
-    "yourStatusTitle": "Tu verificación",
+    "yourStatusTitle": "Tu estado de verificación",
     "yourStatusBody": "Este es tu estado de verificación actual en OxSteed. Las verificaciones de identidad y de antecedentes se gestionan desde tus páginas de mejora y configuración.",
     "verifiedBadge": "Identidad verificada",
     "notVerifiedBadge": "Identidad no verificada",
     "backgroundPassed": "Verificación de antecedentes aprobada",
-    "backgroundNotPassed": "Verificación de antecedentes no aprobada",
+    "backgroundNotPassed": "No consta una verificación de antecedentes aprobada",
     "upgradeCta": "Ver Pro y verificación",
     "pillarIdentityTitle": "Identidad verificada",
     "pillarIdentityBody": "Los ayudantes pueden completar una verificación de identidad con Didit, y los miembros Pro muestran una insignia verificada en su perfil.",
