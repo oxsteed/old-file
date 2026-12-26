@@ -35385,6 +35385,19 @@
       "offlineSyncing": "Synchronisation..."
     },
     "employeePortal": {
+      "scheduleRedesign": {
+        "noSwapTargets": "Aucun collègue admissible n’est disponible pour un échange.",
+        "disputesLoadError": "Impossible de charger vos contestations. Réessayez avant d’en ouvrir une nouvelle.",
+        "weekView": "Vue hebdomadaire",
+        "noPublishedShift": "Aucun service publié",
+        "today": "Aujourd’hui",
+        "nextWeek": "Semaine suivante",
+        "previousWeek": "Semaine précédente",
+        "week": "Semaine",
+        "thisWeek": "Cette semaine",
+        "allPublished": "Tous les services publiés",
+        "upcoming": "Prochain service"
+      },
       "ledger": {
         "title": "Mon registre de quarts",
         "note": "Chaque pointage, pause, publication d'horaire et changement d'un responsable sur votre registre, dans l'ordre. Les registres ne peuvent pas être modifiés ni supprimés ; si l'un est faux, contestez-le et un responsable le vérifiera.",
@@ -35454,6 +35467,7 @@
         "stubPeriodNote": "Ce sont les mêmes dates qu'une paie finalisée. Les totaux sont recalculés et peuvent différer de ce qui a été payé."
       },
       "myTips": {
+        "declareReviewHint": "Une déclaration est prise en compte dans votre paie uniquement après confirmation par un responsable.",
         "grossTips": "Pourboires gagnés",
         "tipOut": "Pourboires reversés",
         "tipIn": "Pourboires reçus",

@@ -2761,7 +2761,7 @@ function BusinessHubInner() {
 
             {/* ── Staff Scheduler ──────────────────────────────────── */}
             {tab === 'staff' && bizId && canEditBizProfile && (
-              <StaffScheduler businessId={bizId} isManager={canEditBizProfile} />
+              <StaffScheduler businessId={bizId} isManager={canEditBizProfile} restaurantExperience={isRestaurantBusiness} />
             )}
 
             {/* ── Review Manager ───────────────────────────────────── */}
