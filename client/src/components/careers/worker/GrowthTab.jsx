@@ -1,12 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { getCareerGrowth, getJobsForYou } from '../../../api/careers';
+import { getCareerGrowth } from '../../../api/careers';
 import { factValueText } from '../../../features/careers/careersModel';
 import { Empty, Loading, LoadError, Notice, useLoad } from '../ui';
 import OpeningCard from '../OpeningCard';
 
-export default function GrowthTab({ onEditProfile }) {
+export default function GrowthTab({ onEditProfile, jobs }) {
   const { t, i18n } = useTranslation();
-  const jobs = useLoad(() => getJobsForYou(), []);
   const growth = useLoad(() => getCareerGrowth(), []);
   return (
     <div className="ox-careers-grid">
