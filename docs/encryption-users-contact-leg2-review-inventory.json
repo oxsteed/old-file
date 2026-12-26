@@ -435,7 +435,7 @@
     "wildcardHint": true
   },
   "controllers/franchiseTerritoryController.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -1125,7 +1125,7 @@
     "wildcardHint": false
   },
   "jobs/franchiseStandardReminders.js": {
-    "status": "unreviewed",
+    "status": "staged",
     "contactHint": true,
     "wildcardHint": false
   },
@@ -2043,6 +2043,11 @@
     "status": "not-contact-reader",
     "contactHint": false,
     "wildcardHint": true
+  },
+  "services/franchiseInviteContactLookup.js": {
+    "status": "writer-or-audit-only",
+    "contactHint": true,
+    "wildcardHint": false
   },
   "services/guestProfileChatVerification.js": {
     "status": "unreviewed",

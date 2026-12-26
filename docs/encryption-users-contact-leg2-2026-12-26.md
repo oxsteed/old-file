@@ -357,3 +357,10 @@ email. Legacy + strict real Express route checks 3 suites 25/25, actual
 synthetic PostgreSQL 8/8 row and count cases under regular/super-admin and
 reverse-admin counterpart, excluding unrelated/job/business threads. No email
 column was needed in real SQL proof. No real message or data.
+Partial franchise root batch `c2b72a4c1` integrated as `c624e4f4f`: territory
+controller, standard reminders and new scoped invitation contact lookup helper;
+8 legacy suites 45/45, 5 strict entrypoint cases, actual synthetic PostgreSQL
+7/7. Exact accepted invitation, current BI+AAD and authorized owner rechecked
+before mutation; root continues franchiseController independently. See
+`encryption-users-contact-leg2-franchise-invites.md`. Queue 544 candidates,
+236 unreviewed, 64 staged, 238 direct-reviewed noncontact, 6 infrastructure.
