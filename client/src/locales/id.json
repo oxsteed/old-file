@@ -46137,7 +46137,9 @@
       "credit_erasure_no_balance": "Anda tidak memiliki saldo OxSteed Credit.",
       "credit_escheat_reserved_funds": "Tunggu hingga pembayaran tertunda Anda selesai terlebih dahulu.",
       "credit_rail_frozen": "OxSteed Credit sedang dijeda.",
-      "validation_failed": "Harap periksa detailnya dan coba lagi."
+      "validation_failed": "Harap periksa detailnya dan coba lagi.",
+      "credit_payout_destination_unsupported": "Kami belum dapat membayar ke rekening bank di negara itu. Pilih rekening di negara yang kami dukung.",
+      "credit_payout_destination_currency_mismatch": "Mata uang itu tidak sesuai dengan negara rekening tersebut. Gunakan mata uang untuk negara itu dan coba lagi."
     },
     "common": {
       "close": "Tutup"
@@ -46244,7 +46246,15 @@
       "unclaimed": "Serahkan saldo saya sebagai harta tak diklaim",
       "unclaimedConfirm": "Serahkan saldo Anda ke proses harta tak diklaim?",
       "unclaimedDone": "Selesai. Permintaan penghapusan Anda akan dilanjutkan."
-    }
+    },
+    "cashbackPreview": "Dapatkan {{amount}} dalam Bonus Credit saat pekerjaan ini selesai dan dibayar.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} dalam Bonus Credit sedang menunggu dan dapat dibelanjakan pada {{date}}.",
+    "cashbackVested": "{{amount}} dalam Bonus Credit dari pekerjaan ini siap dibelanjakan.",
+    "cashbackFoodPreview": "Dapatkan {{amount}} dalam Bonus Credit saat pesanan ini selesai dan dibayar.",
+    "cashbackRetailPreview": "Dapatkan {{amount}} dalam Bonus Credit saat pesanan ini dibayar.",
+    "cashbackOrderPending": "{{amount}} dalam Bonus Credit sedang menunggu dan dapat dibelanjakan pada {{date}}.",
+    "cashbackOrderVested": "{{amount}} dalam Bonus Credit dari pesanan ini siap dibelanjakan."
   },
   "w9": {
     "title": "Dokumen pajak (W-9)",
@@ -59307,5 +59317,16 @@
     "operations": "Operasi",
     "learn": "Learn",
     "platform": "Platform"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Mengunduh data Anda…",
+    "downloadingBody": "Ekspor Anda sedang diunduh sekarang.",
+    "downloadedTitle": "Unduhan dimulai",
+    "downloadedBody": "File data privasi Anda telah diunduh. Simpan di tempat yang aman. Tautan hanya berfungsi sekali dan kedaluwarsa 24 jam setelah dikirim.",
+    "successToast": "Data privasi Anda sedang diunduh.",
+    "errorTitle": "Tautan Tidak Valid atau Kedaluwarsa",
+    "errorInvalidLink": "Tautan unduhan ini tidak valid. Minta ekspor baru kepada dukungan.",
+    "errorExpired": "Tautan unduhan ini telah kedaluwarsa atau sudah digunakan (tautan hanya berfungsi sekali dan berlaku 24 jam). Minta ekspor baru kepada dukungan.",
+    "backToPrivacy": "Kembali ke pengaturan privasi"
   }
 }

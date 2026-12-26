@@ -46116,7 +46116,9 @@
       "credit_erasure_no_balance": "Huna salio la OxSteed Credit.",
       "credit_escheat_reserved_funds": "Subiri malipo yako yanayosubiri yakamilike kwanza.",
       "credit_rail_frozen": "OxSteed Credit imesitishwa kwa sasa.",
-      "validation_failed": "Tafadhali kagua maelezo na ujaribu tena."
+      "validation_failed": "Tafadhali kagua maelezo na ujaribu tena.",
+      "credit_payout_destination_unsupported": "Bado hatuwezi kulipa kwenye akaunti ya benki katika nchi hiyo. Chagua akaunti katika nchi tunayounga mkono.",
+      "credit_payout_destination_currency_mismatch": "Sarafu hiyo hailingani na nchi ya akaunti. Tumia sarafu ya nchi hiyo na ujaribu tena."
     },
     "common": {
       "close": "Funga"
@@ -46223,7 +46225,15 @@
       "unclaimed": "Kabidhi salio langu kama mali isiyodaiwa",
       "unclaimedConfirm": "Kabidhi salio lako kwa utaratibu wa mali isiyodaiwa?",
       "unclaimedDone": "Imekamilika. Ombi lako la kufuta litaendelea."
-    }
+    },
+    "cashbackPreview": "Pata {{amount}} ya Bonus Credit kazi hii ikikamilika na kulipwa.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "Bonus Credit ya {{amount}} inasubiri na itaweza kutumika tarehe {{date}}.",
+    "cashbackVested": "Bonus Credit ya {{amount}} kutoka kazi hii iko tayari kutumika.",
+    "cashbackFoodPreview": "Pata {{amount}} ya Bonus Credit oda hii ikikamilika na kulipwa.",
+    "cashbackRetailPreview": "Pata {{amount}} ya Bonus Credit oda hii ikilipwa.",
+    "cashbackOrderPending": "Bonus Credit ya {{amount}} inasubiri na itaweza kutumika tarehe {{date}}.",
+    "cashbackOrderVested": "Bonus Credit ya {{amount}} kutoka oda hii iko tayari kutumika."
   },
   "w9": {
     "title": "Nyaraka za kodi (W-9)",
@@ -59281,5 +59291,16 @@
     "operations": "Uendeshaji",
     "learn": "Jifunze",
     "platform": "Jukwaa"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Inapakua data yako…",
+    "downloadingBody": "Faili yako ya data inapakuliwa sasa.",
+    "downloadedTitle": "Upakuaji umeanza",
+    "downloadedBody": "Faili yako ya data ya faragha imepakuliwa. Ihifadhi mahali salama. Kiungo hufanya kazi mara moja na huisha saa 24 baada ya kutumwa.",
+    "successToast": "Data yako ya faragha inapakuliwa.",
+    "errorTitle": "Kiungo si sahihi au kimeisha muda",
+    "errorInvalidLink": "Kiungo hiki cha kupakua si sahihi. Omba faili mpya ya data kutoka timu ya msaada.",
+    "errorExpired": "Kiungo hiki cha kupakua kimeisha muda au tayari kimetumika (viungo hufanya kazi mara moja na hudumu saa 24). Omba faili mpya ya data kutoka timu ya msaada.",
+    "backToPrivacy": "Rudi kwenye mipangilio ya faragha"
   }
 }

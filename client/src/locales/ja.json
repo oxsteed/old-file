@@ -46116,7 +46116,9 @@
       "credit_erasure_no_balance": "OxSteed Credit の残高がありません。",
       "credit_escheat_reserved_funds": "保留中の支払いが完了するまでお待ちください。",
       "credit_rail_frozen": "OxSteed Credit は現在一時停止中です。",
-      "validation_failed": "内容を確認して、もう一度お試しください。"
+      "validation_failed": "内容を確認して、もう一度お試しください。",
+      "credit_payout_destination_unsupported": "その国の銀行口座への支払いにはまだ対応していません。対応している国の口座を選択してください。",
+      "credit_payout_destination_currency_mismatch": "その通貨は口座の国と一致していません。その国の通貨を使用して、もう一度お試しください。"
     },
     "common": {
       "close": "閉じる"
@@ -46223,7 +46225,15 @@
       "unclaimed": "残高を未請求財産として引き渡す",
       "unclaimedConfirm": "残高を未請求財産の手続きに引き渡しますか？",
       "unclaimedDone": "完了しました。削除リクエストは引き続き処理されます。"
-    }
+    },
+    "cashbackPreview": "この仕事が完了し、支払いが済むと、Bonus Creditで{{amount}}を獲得できます。",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "Bonus Creditの{{amount}}は保留中で、{{date}}から使えるようになります。",
+    "cashbackVested": "この仕事で獲得したBonus Creditの{{amount}}が使えるようになりました。",
+    "cashbackFoodPreview": "この注文が完了し、支払いが済むと、Bonus Creditで{{amount}}を獲得できます。",
+    "cashbackRetailPreview": "この注文の支払いが済むと、Bonus Creditで{{amount}}を獲得できます。",
+    "cashbackOrderPending": "Bonus Creditの{{amount}}は保留中で、{{date}}から使えるようになります。",
+    "cashbackOrderVested": "この注文で獲得したBonus Creditの{{amount}}が使えるようになりました。"
   },
   "w9": {
     "title": "税務書類（W-9）",
@@ -59281,5 +59291,16 @@
     "operations": "運営",
     "learn": "学習",
     "platform": "プラットフォーム"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "データをダウンロードしています…",
+    "downloadingBody": "エクスポートをダウンロードしています。",
+    "downloadedTitle": "ダウンロードを開始しました",
+    "downloadedBody": "プライバシーデータのファイルがダウンロードされました。安全な場所に保管してください。リンクは1回のみ有効で、送信から24時間後に期限切れになります。",
+    "successToast": "プライバシーデータをダウンロードしています。",
+    "errorTitle": "リンクが無効か、期限切れです",
+    "errorInvalidLink": "このダウンロードリンクは無効です。サポートに新しいエクスポートを依頼してください。",
+    "errorExpired": "このダウンロードリンクは期限切れか、すでに使用されています（リンクは1回のみ有効で、24時間で期限切れになります）。サポートに新しいエクスポートを依頼してください。",
+    "backToPrivacy": "プライバシー設定に戻る"
   }
 }

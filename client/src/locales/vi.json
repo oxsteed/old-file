@@ -46117,7 +46117,9 @@
       "credit_erasure_no_balance": "Bạn không có số dư OxSteed Credit.",
       "credit_escheat_reserved_funds": "Hãy chờ các khoản thanh toán đang xử lý hoàn tất trước.",
       "credit_rail_frozen": "OxSteed Credit hiện đang tạm dừng.",
-      "validation_failed": "Vui lòng kiểm tra thông tin và thử lại."
+      "validation_failed": "Vui lòng kiểm tra thông tin và thử lại.",
+      "credit_payout_destination_unsupported": "Chúng tôi chưa thể chi trả vào tài khoản ngân hàng ở quốc gia đó. Hãy chọn tài khoản ở quốc gia chúng tôi hỗ trợ.",
+      "credit_payout_destination_currency_mismatch": "Loại tiền đó không khớp với quốc gia của tài khoản. Hãy dùng loại tiền của quốc gia đó và thử lại."
     },
     "common": {
       "close": "Đóng"
@@ -46224,7 +46226,15 @@
       "unclaimed": "Chuyển số dư của tôi thành tài sản không người nhận",
       "unclaimedConfirm": "Chuyển số dư của bạn sang quy trình tài sản không người nhận?",
       "unclaimedDone": "Xong. Yêu cầu xóa của bạn sẽ được tiếp tục."
-    }
+    },
+    "cashbackPreview": "Nhận {{amount}} Bonus Credit khi công việc này hoàn thành và được thanh toán.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} Bonus Credit đang chờ và sẽ có thể sử dụng vào {{date}}.",
+    "cashbackVested": "{{amount}} Bonus Credit từ công việc này đã sẵn sàng để sử dụng.",
+    "cashbackFoodPreview": "Nhận {{amount}} Bonus Credit khi đơn hàng này hoàn thành và được thanh toán.",
+    "cashbackRetailPreview": "Nhận {{amount}} Bonus Credit khi đơn hàng này được thanh toán.",
+    "cashbackOrderPending": "{{amount}} Bonus Credit đang chờ và sẽ có thể sử dụng vào {{date}}.",
+    "cashbackOrderVested": "{{amount}} Bonus Credit từ đơn hàng này đã sẵn sàng để sử dụng."
   },
   "w9": {
     "title": "Tài liệu thuế (W-9)",
@@ -59282,5 +59292,16 @@
     "operations": "Vận hành",
     "learn": "Học tập",
     "platform": "Nền tảng"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Đang tải dữ liệu của bạn xuống…",
+    "downloadingBody": "Bản xuất của bạn đang được tải xuống.",
+    "downloadedTitle": "Đã bắt đầu tải xuống",
+    "downloadedBody": "Tệp dữ liệu quyền riêng tư của bạn đã được tải xuống. Hãy giữ nó ở nơi an toàn. Liên kết chỉ hoạt động một lần và hết hạn 24 giờ sau khi được gửi.",
+    "successToast": "Dữ liệu quyền riêng tư của bạn đang được tải xuống.",
+    "errorTitle": "Liên kết không hợp lệ hoặc đã hết hạn",
+    "errorInvalidLink": "Liên kết tải xuống này không hợp lệ. Hãy liên hệ bộ phận hỗ trợ để xin bản xuất mới.",
+    "errorExpired": "Liên kết tải xuống này đã hết hạn hoặc đã được sử dụng (liên kết chỉ hoạt động một lần và có hiệu lực 24 giờ). Hãy liên hệ bộ phận hỗ trợ để xin bản xuất mới.",
+    "backToPrivacy": "Quay lại cài đặt quyền riêng tư"
   }
 }

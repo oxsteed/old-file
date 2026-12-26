@@ -46117,7 +46117,9 @@
       "credit_erasure_no_balance": "OxSteed Credit 잔액이 없습니다.",
       "credit_escheat_reserved_funds": "대기 중인 결제가 완료될 때까지 기다리세요.",
       "credit_rail_frozen": "OxSteed Credit이 현재 일시 중지되었습니다.",
-      "validation_failed": "정보를 확인한 후 다시 시도하세요."
+      "validation_failed": "정보를 확인한 후 다시 시도하세요.",
+      "credit_payout_destination_unsupported": "해당 국가의 은행 계좌로는 아직 지급할 수 없습니다. 지원하는 국가의 계좌를 선택하세요.",
+      "credit_payout_destination_currency_mismatch": "해당 통화는 계좌의 국가와 일치하지 않습니다. 그 국가의 통화를 사용하고 다시 시도하세요."
     },
     "common": {
       "close": "닫기"
@@ -46224,7 +46226,15 @@
       "unclaimed": "잔액을 미청구 재산으로 넘기기",
       "unclaimedConfirm": "잔액을 미청구 재산 절차에 넘길까요?",
       "unclaimedDone": "완료되었습니다. 삭제 요청이 계속 진행됩니다."
-    }
+    },
+    "cashbackPreview": "이 작업이 완료되고 결제되면 보너스 크레딧 {{amount}}를 받습니다.",
+    "cashbackReceiptTitle": "보너스 크레딧",
+    "cashbackPending": "보너스 크레딧 {{amount}}는 대기 중이며 {{date}}부터 사용할 수 있습니다.",
+    "cashbackVested": "이 작업에서 받은 보너스 크레딧 {{amount}}를 사용할 수 있습니다.",
+    "cashbackFoodPreview": "이 주문이 완료되고 결제되면 보너스 크레딧 {{amount}}를 받습니다.",
+    "cashbackRetailPreview": "이 주문이 결제되면 보너스 크레딧 {{amount}}를 받습니다.",
+    "cashbackOrderPending": "보너스 크레딧 {{amount}}는 대기 중이며 {{date}}부터 사용할 수 있습니다.",
+    "cashbackOrderVested": "이 주문에서 받은 보너스 크레딧 {{amount}}를 사용할 수 있습니다."
   },
   "w9": {
     "title": "세금 문서 (W-9)",
@@ -59282,5 +59292,16 @@
     "operations": "운영",
     "learn": "학습",
     "platform": "플랫폼"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "데이터를 다운로드하는 중…",
+    "downloadingBody": "내보내기 파일이 지금 다운로드되고 있습니다.",
+    "downloadedTitle": "다운로드가 시작되었습니다",
+    "downloadedBody": "개인정보 데이터 파일이 다운로드되었습니다. 안전한 곳에 보관하세요. 링크는 한 번만 사용할 수 있으며 발송 후 24시간이 지나면 만료됩니다.",
+    "successToast": "개인정보 데이터가 다운로드되고 있습니다.",
+    "errorTitle": "링크가 유효하지 않거나 만료되었습니다",
+    "errorInvalidLink": "이 다운로드 링크는 유효하지 않습니다. 지원팀에 새 내보내기를 요청하세요.",
+    "errorExpired": "이 다운로드 링크는 만료되었거나 이미 사용되었습니다(링크는 한 번만 사용할 수 있으며 24시간 동안 유효합니다). 지원팀에 새 내보내기를 요청하세요.",
+    "backToPrivacy": "개인정보 설정으로 돌아가기"
   }
 }

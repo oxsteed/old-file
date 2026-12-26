@@ -46117,7 +46117,9 @@
       "credit_erasure_no_balance": "Você não tem saldo de OxSteed Credit.",
       "credit_escheat_reserved_funds": "Aguarde primeiro a conclusão dos seus pagamentos pendentes.",
       "credit_rail_frozen": "O OxSteed Credit está pausado no momento.",
-      "validation_failed": "Verifique os dados e tente novamente."
+      "validation_failed": "Verifique os dados e tente novamente.",
+      "credit_payout_destination_unsupported": "Ainda não podemos pagar para uma conta bancária nesse país. Escolha uma conta em um país que atendemos.",
+      "credit_payout_destination_currency_mismatch": "Essa moeda não corresponde ao país da conta. Use a moeda desse país e tente novamente."
     },
     "common": {
       "close": "Fechar"
@@ -46224,7 +46226,15 @@
       "unclaimed": "Entregar meu saldo como bem não reclamado",
       "unclaimedConfirm": "Entregar seu saldo ao processo de bens não reclamados?",
       "unclaimedDone": "Pronto. Seu pedido de exclusão continuará."
-    }
+    },
+    "cashbackPreview": "Ganhe {{amount}} em Bonus Credit quando este trabalho for concluído e pago.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} em Bonus Credit está pendente e poderá ser gasto em {{date}}.",
+    "cashbackVested": "{{amount}} em Bonus Credit deste trabalho está pronto para gastar.",
+    "cashbackFoodPreview": "Ganhe {{amount}} em Bonus Credit quando este pedido for concluído e pago.",
+    "cashbackRetailPreview": "Ganhe {{amount}} em Bonus Credit quando este pedido for pago.",
+    "cashbackOrderPending": "{{amount}} em Bonus Credit está pendente e poderá ser gasto em {{date}}.",
+    "cashbackOrderVested": "{{amount}} em Bonus Credit deste pedido está pronto para gastar."
   },
   "w9": {
     "title": "Documentos fiscais (W-9)",
@@ -59282,5 +59292,16 @@
     "operations": "Operações",
     "learn": "Aprender",
     "platform": "Plataforma"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Baixando seus dados…",
+    "downloadingBody": "Sua exportação está sendo baixada agora.",
+    "downloadedTitle": "Download iniciado",
+    "downloadedBody": "Seu arquivo de dados de privacidade foi baixado. Guarde-o em um local seguro. O link funciona uma vez e expira 24 horas após o envio.",
+    "successToast": "Seus dados de privacidade estão sendo baixados.",
+    "errorTitle": "Link inválido ou expirado",
+    "errorInvalidLink": "Este link de download é inválido. Peça uma nova exportação ao suporte.",
+    "errorExpired": "Este link de download expirou ou já foi usado (os links funcionam uma vez e duram 24 horas). Peça uma nova exportação ao suporte.",
+    "backToPrivacy": "Voltar às configurações de privacidade"
   }
 }

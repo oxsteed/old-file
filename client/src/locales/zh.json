@@ -46117,7 +46117,9 @@
       "credit_erasure_no_balance": "您没有 OxSteed Credit 余额。",
       "credit_escheat_reserved_funds": "请等待您的待处理付款完成。",
       "credit_rail_frozen": "OxSteed Credit 目前已暂停。",
-      "validation_failed": "请检查信息后重试。"
+      "validation_failed": "请检查信息后重试。",
+      "credit_payout_destination_unsupported": "我们暂时无法向该国家的银行账户付款。请选择我们支持的国家/地区的账户。",
+      "credit_payout_destination_currency_mismatch": "该货币与账户所在国家/地区不匹配。请使用该国家/地区的货币并重试。"
     },
     "common": {
       "close": "关闭"
@@ -46224,7 +46226,15 @@
       "unclaimed": "将我的余额移交为无人认领财产",
       "unclaimedConfirm": "要将您的余额移交无人认领财产程序吗？",
       "unclaimedDone": "已完成。您的删除请求将继续处理。"
-    }
+    },
+    "cashbackPreview": "此工作完成并付款后，您将获得 {{amount}} 的 Bonus Credit。",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} 的 Bonus Credit 正在处理中，将于 {{date}} 起可使用。",
+    "cashbackVested": "此工作获得的 {{amount}} Bonus Credit 已可使用。",
+    "cashbackFoodPreview": "此订单完成并付款后，您将获得 {{amount}} 的 Bonus Credit。",
+    "cashbackRetailPreview": "此订单付款后，您将获得 {{amount}} 的 Bonus Credit。",
+    "cashbackOrderPending": "{{amount}} 的 Bonus Credit 正在处理中，将于 {{date}} 起可使用。",
+    "cashbackOrderVested": "此订单获得的 {{amount}} Bonus Credit 已可使用。"
   },
   "w9": {
     "title": "税务文件（W-9）",
@@ -59282,5 +59292,16 @@
     "operations": "运营",
     "learn": "学习",
     "platform": "平台"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "正在下载你的数据…",
+    "downloadingBody": "你的导出文件正在下载。",
+    "downloadedTitle": "下载已开始",
+    "downloadedBody": "你的隐私数据文件已下载。请妥善保管。该链接仅可使用一次，并在发送后 24 小时过期。",
+    "successToast": "你的隐私数据正在下载。",
+    "errorTitle": "链接无效或已过期",
+    "errorInvalidLink": "此下载链接无效。请联系客服获取新的导出文件。",
+    "errorExpired": "此下载链接已过期或已被使用（链接仅可使用一次，有效期为 24 小时）。请联系客服获取新的导出文件。",
+    "backToPrivacy": "返回隐私设置"
   }
 }

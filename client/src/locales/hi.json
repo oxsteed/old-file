@@ -46117,7 +46117,9 @@
       "credit_erasure_no_balance": "आपके पास OxSteed Credit बैलेंस नहीं है।",
       "credit_escheat_reserved_funds": "पहले अपने लंबित भुगतानों के पूरा होने की प्रतीक्षा करें।",
       "credit_rail_frozen": "OxSteed Credit अभी रुका हुआ है।",
-      "validation_failed": "कृपया विवरण जाँचें और फिर से कोशिश करें।"
+      "validation_failed": "कृपया विवरण जाँचें और फिर से कोशिश करें।",
+      "credit_payout_destination_unsupported": "हम अभी उस देश के बैंक खाते में भुगतान नहीं कर सकते। ऐसे देश का खाता चुनें जिसे हम सपोर्ट करते हैं।",
+      "credit_payout_destination_currency_mismatch": "वह मुद्रा खाते के देश से मेल नहीं खाती। उस देश की मुद्रा का उपयोग करें और फिर से प्रयास करें।"
     },
     "common": {
       "close": "बंद करें"
@@ -46224,7 +46226,15 @@
       "unclaimed": "मेरा बैलेंस लावारिस संपत्ति को सौंपें",
       "unclaimedConfirm": "अपना बैलेंस लावारिस संपत्ति प्रक्रिया को सौंपें?",
       "unclaimedDone": "हो गया। आपका हटाने का अनुरोध जारी रहेगा।"
-    }
+    },
+    "cashbackPreview": "यह काम पूरा होने और भुगतान होने पर Bonus Credit में {{amount}} कमाएं।",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "Bonus Credit में {{amount}} लंबित है और {{date}} को खर्च करने योग्य हो जाएगा।",
+    "cashbackVested": "इस काम से Bonus Credit में {{amount}} खर्च करने के लिए तैयार है।",
+    "cashbackFoodPreview": "यह ऑर्डर पूरा होने और भुगतान होने पर Bonus Credit में {{amount}} कमाएं।",
+    "cashbackRetailPreview": "इस ऑर्डर का भुगतान होने पर Bonus Credit में {{amount}} कमाएं।",
+    "cashbackOrderPending": "Bonus Credit में {{amount}} लंबित है और {{date}} को खर्च करने योग्य हो जाएगा।",
+    "cashbackOrderVested": "इस ऑर्डर से Bonus Credit में {{amount}} खर्च करने के लिए तैयार है।"
   },
   "w9": {
     "title": "कर दस्तावेज़ (W-9)",
@@ -59282,5 +59292,16 @@
     "operations": "संचालन",
     "learn": "सीखें",
     "platform": "प्लेटफ़ॉर्म"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "आपका डेटा डाउनलोड हो रहा है…",
+    "downloadingBody": "आपका एक्सपोर्ट अभी डाउनलोड हो रहा है।",
+    "downloadedTitle": "डाउनलोड शुरू हो गया",
+    "downloadedBody": "आपकी गोपनीयता डेटा फ़ाइल डाउनलोड हो गई है। इसे किसी सुरक्षित जगह पर रखें। लिंक एक बार काम करता है और भेजे जाने के 24 घंटे बाद समाप्त हो जाता है।",
+    "successToast": "आपका गोपनीयता डेटा डाउनलोड हो रहा है।",
+    "errorTitle": "लिंक अमान्य या समाप्त",
+    "errorInvalidLink": "यह डाउनलोड लिंक अमान्य है। नए एक्सपोर्ट के लिए सपोर्ट से कहें।",
+    "errorExpired": "यह डाउनलोड लिंक समाप्त हो गया है या पहले ही उपयोग किया जा चुका है (लिंक एक बार काम करते हैं और 24 घंटे तक रहते हैं)। नए एक्सपोर्ट के लिए सपोर्ट से कहें।",
+    "backToPrivacy": "गोपनीयता सेटिंग्स पर वापस जाएं"
   }
 }

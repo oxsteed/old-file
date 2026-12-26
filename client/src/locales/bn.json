@@ -46137,7 +46137,9 @@
       "credit_erasure_no_balance": "আপনার কোনো OxSteed Credit ব্যালেন্স নেই।",
       "credit_escheat_reserved_funds": "প্রথমে আপনার অপেক্ষমাণ পেমেন্টগুলো শেষ হওয়া পর্যন্ত অপেক্ষা করুন।",
       "credit_rail_frozen": "OxSteed Credit এখন বিরতিতে আছে।",
-      "validation_failed": "অনুগ্রহ করে বিবরণ পরীক্ষা করে আবার চেষ্টা করুন।"
+      "validation_failed": "অনুগ্রহ করে বিবরণ পরীক্ষা করে আবার চেষ্টা করুন।",
+      "credit_payout_destination_unsupported": "আমরা এখনও ওই দেশের ব্যাংক অ্যাকাউন্টে পেমেন্ট পাঠাতে পারি না। আমরা সমর্থন করি এমন কোনো দেশের অ্যাকাউন্ট বেছে নিন।",
+      "credit_payout_destination_currency_mismatch": "ওই মুদ্রা অ্যাকাউন্টের দেশের সঙ্গে মেলে না। ওই দেশের মুদ্রা ব্যবহার করে আবার চেষ্টা করুন।"
     },
     "common": {
       "close": "বন্ধ করুন"
@@ -46244,7 +46246,15 @@
       "unclaimed": "আমার ব্যালেন্স দাবিহীন সম্পত্তি হিসেবে হস্তান্তর করুন",
       "unclaimedConfirm": "আপনার ব্যালেন্স দাবিহীন সম্পত্তির প্রক্রিয়ায় হস্তান্তর করবেন?",
       "unclaimedDone": "সম্পন্ন। আপনার মুছে ফেলার অনুরোধ চলতে থাকবে।"
-    }
+    },
+    "cashbackPreview": "এই কাজটি সম্পন্ন হয়ে পেমেন্ট করা হলে Bonus Credit-এ {{amount}} উপার্জন করুন।",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "Bonus Credit-এ {{amount}} অপেক্ষমাণ আছে এবং {{date}} তারিখ থেকে খরচ করা যাবে।",
+    "cashbackVested": "এই কাজ থেকে পাওয়া Bonus Credit-এ {{amount}} খরচের জন্য প্রস্তুত।",
+    "cashbackFoodPreview": "এই অর্ডারটি সম্পন্ন হয়ে পেমেন্ট করা হলে Bonus Credit-এ {{amount}} উপার্জন করুন।",
+    "cashbackRetailPreview": "এই অর্ডারের পেমেন্ট করা হলে Bonus Credit-এ {{amount}} উপার্জন করুন।",
+    "cashbackOrderPending": "Bonus Credit-এ {{amount}} অপেক্ষমাণ আছে এবং {{date}} তারিখ থেকে খরচ করা যাবে।",
+    "cashbackOrderVested": "এই অর্ডার থেকে পাওয়া Bonus Credit-এ {{amount}} খরচের জন্য প্রস্তুত।"
   },
   "w9": {
     "title": "কর নথি (W-9)",
@@ -59307,5 +59317,16 @@
     "operations": "পরিচালনা",
     "learn": "শেখা",
     "platform": "প্ল্যাটফর্ম"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "আপনার ডেটা ডাউনলোড হচ্ছে…",
+    "downloadingBody": "আপনার এক্সপোর্ট এখন ডাউনলোড হচ্ছে।",
+    "downloadedTitle": "ডাউনলোড শুরু হয়েছে",
+    "downloadedBody": "আপনার গোপনীয়তা ডেটার ফাইলটি ডাউনলোড হয়েছে। এটি নিরাপদ জায়গায় রাখুন। লিঙ্কটি একবারই কাজ করে এবং পাঠানোর ২৪ ঘণ্টা পর মেয়াদ শেষ হয়ে যায়।",
+    "successToast": "আপনার গোপনীয়তা ডেটা ডাউনলোড হচ্ছে।",
+    "errorTitle": "লিঙ্কটি অবৈধ বা মেয়াদ শেষ",
+    "errorInvalidLink": "এই ডাউনলোড লিঙ্কটি অবৈধ। নতুন এক্সপোর্টের জন্য সাপোর্টকে বলুন।",
+    "errorExpired": "এই ডাউনলোড লিঙ্কের মেয়াদ শেষ হয়ে গেছে বা এটি ইতিমধ্যে ব্যবহার করা হয়েছে (লিঙ্ক একবারই কাজ করে এবং ২৪ ঘণ্টা থাকে)। নতুন এক্সপোর্টের জন্য সাপোর্টকে বলুন।",
+    "backToPrivacy": "গোপনীয়তা সেটিংসে ফিরে যান"
   }
 }

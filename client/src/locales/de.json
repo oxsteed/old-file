@@ -46136,7 +46136,9 @@
       "credit_erasure_no_balance": "Sie haben kein OxSteed-Credit-Guthaben.",
       "credit_escheat_reserved_funds": "Warten Sie zuerst, bis Ihre ausstehenden Zahlungen abgeschlossen sind.",
       "credit_rail_frozen": "OxSteed Credit ist derzeit pausiert.",
-      "validation_failed": "Bitte prüfen Sie die Angaben und versuchen Sie es erneut."
+      "validation_failed": "Bitte prüfen Sie die Angaben und versuchen Sie es erneut.",
+      "credit_payout_destination_unsupported": "Wir können noch nicht auf ein Bankkonto in diesem Land auszahlen. Wählen Sie ein Konto in einem Land, das wir unterstützen.",
+      "credit_payout_destination_currency_mismatch": "Diese Währung stimmt nicht mit dem Land des Kontos überein. Verwenden Sie die Währung für dieses Land und versuchen Sie es erneut."
     },
     "common": {
       "close": "Schließen"
@@ -46243,7 +46245,15 @@
       "unclaimed": "Mein Guthaben als nicht beanspruchtes Vermögen übergeben",
       "unclaimedConfirm": "Ihr Guthaben dem Verfahren für nicht beanspruchtes Vermögen übergeben?",
       "unclaimedDone": "Erledigt. Ihre Löschanfrage wird fortgesetzt."
-    }
+    },
+    "cashbackPreview": "Verdienen Sie {{amount}} als Bonus Credit, wenn dieser Auftrag abgeschlossen und bezahlt ist.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} als Bonus Credit ist ausstehend und kann ab {{date}} ausgegeben werden.",
+    "cashbackVested": "{{amount}} als Bonus Credit aus diesem Auftrag kann jetzt ausgegeben werden.",
+    "cashbackFoodPreview": "Verdienen Sie {{amount}} als Bonus Credit, wenn diese Bestellung abgeschlossen und bezahlt ist.",
+    "cashbackRetailPreview": "Verdienen Sie {{amount}} als Bonus Credit, wenn diese Bestellung bezahlt ist.",
+    "cashbackOrderPending": "{{amount}} als Bonus Credit ist ausstehend und kann ab {{date}} ausgegeben werden.",
+    "cashbackOrderVested": "{{amount}} als Bonus Credit aus dieser Bestellung kann jetzt ausgegeben werden."
   },
   "w9": {
     "title": "Steuerdokumente (W-9)",
@@ -59306,5 +59316,16 @@
     "operations": "Betrieb",
     "learn": "Lernen",
     "platform": "Plattform"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Ihre Daten werden heruntergeladen…",
+    "downloadingBody": "Ihr Export wird jetzt heruntergeladen.",
+    "downloadedTitle": "Download gestartet",
+    "downloadedBody": "Ihre Datenschutzdatei wurde heruntergeladen. Bewahren Sie sie an einem sicheren Ort auf. Der Link funktioniert einmal und läuft 24 Stunden nach dem Versand ab.",
+    "successToast": "Ihre Datenschutzdaten werden heruntergeladen.",
+    "errorTitle": "Link ungültig oder abgelaufen",
+    "errorInvalidLink": "Dieser Download-Link ist ungültig. Fordern Sie beim Support einen neuen Export an.",
+    "errorExpired": "Dieser Download-Link ist abgelaufen oder wurde bereits verwendet (Links funktionieren einmal und gelten 24 Stunden). Fordern Sie beim Support einen neuen Export an.",
+    "backToPrivacy": "Zurück zu den Datenschutzeinstellungen"
   }
 }

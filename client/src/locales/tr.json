@@ -46137,7 +46137,9 @@
       "credit_erasure_no_balance": "OxSteed Credit bakiyeniz yok.",
       "credit_escheat_reserved_funds": "Önce bekleyen ödemelerinizin tamamlanmasını bekleyin.",
       "credit_rail_frozen": "OxSteed Credit şu anda duraklatıldı.",
-      "validation_failed": "Lütfen bilgileri kontrol edip tekrar deneyin."
+      "validation_failed": "Lütfen bilgileri kontrol edip tekrar deneyin.",
+      "credit_payout_destination_unsupported": "O ülkedeki bir banka hesabına henüz ödeme yapamıyoruz. Desteklediğimiz bir ülkedeki bir hesap seçin.",
+      "credit_payout_destination_currency_mismatch": "Bu para birimi, hesabın ülkesiyle eşleşmiyor. O ülkenin para birimini kullanıp tekrar deneyin."
     },
     "common": {
       "close": "Kapat"
@@ -46244,7 +46246,15 @@
       "unclaimed": "Bakiyemi sahipsiz mal olarak devret",
       "unclaimedConfirm": "Bakiyeniz sahipsiz mal sürecine devredilsin mi?",
       "unclaimedDone": "Tamam. Silme talebiniz devam edecek."
-    }
+    },
+    "cashbackPreview": "Bu iş tamamlanıp ödendiğinde {{amount}} Bonus Credit kazanın.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} Bonus Credit beklemede ve {{date}} tarihinde harcanabilir olacak.",
+    "cashbackVested": "Bu işten kazandığınız {{amount}} Bonus Credit harcamaya hazır.",
+    "cashbackFoodPreview": "Bu sipariş tamamlanıp ödendiğinde {{amount}} Bonus Credit kazanın.",
+    "cashbackRetailPreview": "Bu sipariş ödendiğinde {{amount}} Bonus Credit kazanın.",
+    "cashbackOrderPending": "{{amount}} Bonus Credit beklemede ve {{date}} tarihinde harcanabilir olacak.",
+    "cashbackOrderVested": "Bu siparişten kazandığınız {{amount}} Bonus Credit harcamaya hazır."
   },
   "w9": {
     "title": "Vergi belgeleri (W-9)",
@@ -59307,5 +59317,16 @@
     "operations": "Operasyonlar",
     "learn": "Öğrenme",
     "platform": "Platform"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Verileriniz indiriliyor…",
+    "downloadingBody": "Dışa aktarımınız şimdi indiriliyor.",
+    "downloadedTitle": "İndirme başladı",
+    "downloadedBody": "Gizlilik verileri dosyanız indirildi. Güvenli bir yerde saklayın. Bağlantı bir kez çalışır ve gönderildikten 24 saat sonra süresi dolar.",
+    "successToast": "Gizlilik verileriniz indiriliyor.",
+    "errorTitle": "Bağlantı Geçersiz veya Süresi Dolmuş",
+    "errorInvalidLink": "Bu indirme bağlantısı geçersiz. Yeni bir dışa aktarım için destek ekibine başvurun.",
+    "errorExpired": "Bu indirme bağlantısının süresi dolmuş veya zaten kullanılmış (bağlantılar bir kez çalışır ve 24 saat geçerlidir). Yeni bir dışa aktarım için destek ekibine başvurun.",
+    "backToPrivacy": "Gizlilik ayarlarına geri dön"
   }
 }

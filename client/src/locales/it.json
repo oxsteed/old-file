@@ -46117,7 +46117,9 @@
       "credit_erasure_no_balance": "Non hai un saldo OxSteed Credit.",
       "credit_escheat_reserved_funds": "Attendi prima che i pagamenti in sospeso siano completati.",
       "credit_rail_frozen": "OxSteed Credit è sospeso al momento.",
-      "validation_failed": "Controlla i dati e riprova."
+      "validation_failed": "Controlla i dati e riprova.",
+      "credit_payout_destination_unsupported": "Non possiamo ancora versare su un conto bancario in quel paese. Scegli un conto in un paese che supportiamo.",
+      "credit_payout_destination_currency_mismatch": "Quella valuta non corrisponde al paese del conto. Usa la valuta di quel paese e riprova."
     },
     "common": {
       "close": "Chiudi"
@@ -46224,7 +46226,15 @@
       "unclaimed": "Affida il mio saldo ai beni non reclamati",
       "unclaimedConfirm": "Affidare il tuo saldo alla procedura dei beni non reclamati?",
       "unclaimedDone": "Fatto. La tua richiesta di cancellazione proseguirà."
-    }
+    },
+    "cashbackPreview": "Guadagna {{amount}} in Bonus Credit quando questo lavoro è completato e pagato.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} in Bonus Credit è in attesa e diventa spendibile il {{date}}.",
+    "cashbackVested": "{{amount}} in Bonus Credit da questo lavoro è pronto da spendere.",
+    "cashbackFoodPreview": "Guadagna {{amount}} in Bonus Credit quando questo ordine è completato e pagato.",
+    "cashbackRetailPreview": "Guadagna {{amount}} in Bonus Credit quando questo ordine viene pagato.",
+    "cashbackOrderPending": "{{amount}} in Bonus Credit è in attesa e diventa spendibile il {{date}}.",
+    "cashbackOrderVested": "{{amount}} in Bonus Credit da questo ordine è pronto da spendere."
   },
   "w9": {
     "title": "Documenti fiscali (W-9)",
@@ -59282,5 +59292,16 @@
     "operations": "Operazioni",
     "learn": "Learn",
     "platform": "Piattaforma"
+  },
+  "privacyDataDownload": {
+    "downloadingTitle": "Download dei tuoi dati in corso…",
+    "downloadingBody": "La tua esportazione è in download.",
+    "downloadedTitle": "Download avviato",
+    "downloadedBody": "Il file dei tuoi dati sulla privacy è stato scaricato. Conservalo in un luogo sicuro. Il link funziona una sola volta e scade 24 ore dopo l'invio.",
+    "successToast": "I tuoi dati sulla privacy sono in download.",
+    "errorTitle": "Link non valido o scaduto",
+    "errorInvalidLink": "Questo link di download non è valido. Chiedi all'assistenza una nuova esportazione.",
+    "errorExpired": "Questo link di download è scaduto o è già stato usato (i link funzionano una sola volta e durano 24 ore). Chiedi all'assistenza una nuova esportazione.",
+    "backToPrivacy": "Torna alle impostazioni sulla privacy"
   }
 }
