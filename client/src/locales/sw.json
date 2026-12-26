@@ -11407,7 +11407,9 @@
     "passkeyRevokeConfirmBtn": "Batilisha ufunguo wa kupita",
     "passkeyRevokeCancel": "Ghairi",
     "passkeysPageTitle": "Funguo za kupita",
-    "passkeysPageSubtitle": "Simamia funguo za kupita za kuingia kwa akaunti yako"
+    "passkeysPageSubtitle": "Simamia funguo za kupita za kuingia kwa akaunti yako",
+    "setupPasswordLabel": "Nenosiri la sasa",
+    "setupPasswordRequired": "Weka nenosiri lako la sasa ili uendelee."
   },
   "homePage": {
     "company": {
@@ -14594,7 +14596,9 @@
     "next_completed_3": "Wasiliana wakati wowote kama una maswali ya kufuatilia",
     "next_cancelled_1": "Ombi hili limeghairiwa",
     "next_cancelled_2": "Wasilisha fomu mpya ya kuingia wakati wowote ili kuanza upya mchakato",
-    "activeLaunch": "Uzinduzi unaoendelea"
+    "activeLaunch": "Uzinduzi unaoendelea",
+    "contactSupportInApp": "Una maswali? Tuma ujumbe kwa timu yetu ya usaidizi katika programu.",
+    "openSupport": "Fungua usaidizi"
   },
   "portal": {
     "myConsultingSessions": "Vipindi Vyangu vya Ushauri",

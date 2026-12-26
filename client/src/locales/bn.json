@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "পাসকি প্রত্যাহার করুন",
     "passkeyRevokeCancel": "বাতিল করুন",
     "passkeysPageTitle": "পাসকি",
-    "passkeysPageSubtitle": "আপনার অ্যাকাউন্টের সাইন-ইন পাসকি পরিচালনা করুন"
+    "passkeysPageSubtitle": "আপনার অ্যাকাউন্টের সাইন-ইন পাসকি পরিচালনা করুন",
+    "setupPasswordLabel": "বর্তমান পাসওয়ার্ড",
+    "setupPasswordRequired": "চালিয়ে যেতে আপনার বর্তমান পাসওয়ার্ড লিখুন।"
   },
   "sessions": {
     "pageTitle": "সক্রিয় সেশন",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "আপনার ফলো-আপ প্রশ্ন থাকলে যেকোনো সময় যোগাযোগ করুন",
     "next_cancelled_1": "এই অনুরোধ বাতিল করা হয়েছে",
     "next_cancelled_2": "প্রক্রিয়াটি পুনরায় চালু করতে যে কোনো সময় একটি নতুন ইনটেক ফর্ম জমা দিন",
-    "activeLaunch": "সক্রিয় লঞ্চ"
+    "activeLaunch": "সক্রিয় লঞ্চ",
+    "contactSupportInApp": "প্রশ্ন আছে? অ্যাপে আমাদের সাপোর্ট দলকে বার্তা পাঠান।",
+    "openSupport": "সাপোর্ট খুলুন"
   },
   "portal": {
     "myConsultingSessions": "আমার পরামর্শ সেশন",

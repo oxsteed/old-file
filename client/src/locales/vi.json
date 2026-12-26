@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Thu hồi mật mã",
     "passkeyRevokeCancel": "Hủy bỏ",
     "passkeysPageTitle": "Mật mã",
-    "passkeysPageSubtitle": "Quản lý mật mã đăng nhập cho tài khoản của bạn"
+    "passkeysPageSubtitle": "Quản lý mật mã đăng nhập cho tài khoản của bạn",
+    "setupPasswordLabel": "Mật khẩu hiện tại",
+    "setupPasswordRequired": "Nhập mật khẩu hiện tại của bạn để tiếp tục."
   },
   "sessions": {
     "pageTitle": "Phiên đang hoạt động",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Liên hệ bất cứ lúc nào nếu quý khách có câu hỏi tiếp theo",
     "next_cancelled_1": "Yêu cầu này đã bị hủy",
     "next_cancelled_2": "Gửi biểu mẫu tiếp nhận mới bất cứ lúc nào để bắt đầu lại quy trình",
-    "activeLaunch": "Khởi động đang hoạt động"
+    "activeLaunch": "Khởi động đang hoạt động",
+    "contactSupportInApp": "Có câu hỏi? Nhắn tin cho đội ngũ hỗ trợ của chúng tôi trong ứng dụng.",
+    "openSupport": "Mở hỗ trợ"
   },
   "portal": {
     "myConsultingSessions": "Buổi tư vấn của tôi",

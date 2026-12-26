@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "撤销通行密钥",
     "passkeyRevokeCancel": "取消",
     "passkeysPageTitle": "通行密钥",
-    "passkeysPageSubtitle": "管理您账户的登录通行密钥"
+    "passkeysPageSubtitle": "管理您账户的登录通行密钥",
+    "setupPasswordLabel": "当前密码",
+    "setupPasswordRequired": "输入当前密码以继续。"
   },
   "sessions": {
     "pageTitle": "活跃会话",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "如有后续问题，随时联系我们",
     "next_cancelled_1": "该申请已取消",
     "next_cancelled_2": "随时提交新的意向表以重新开始流程",
-    "activeLaunch": "进行中的启动"
+    "activeLaunch": "进行中的启动",
+    "contactSupportInApp": "有问题？在应用内联系我们的支持团队。",
+    "openSupport": "打开支持"
   },
   "portal": {
     "myConsultingSessions": "我的咨询会话",

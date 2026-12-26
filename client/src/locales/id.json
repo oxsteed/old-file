@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Cabut passkey",
     "passkeyRevokeCancel": "Batal",
     "passkeysPageTitle": "Passkey",
-    "passkeysPageSubtitle": "Kelola passkey masuk untuk akun Anda"
+    "passkeysPageSubtitle": "Kelola passkey masuk untuk akun Anda",
+    "setupPasswordLabel": "Kata sandi saat ini",
+    "setupPasswordRequired": "Masukkan kata sandi Anda saat ini untuk melanjutkan."
   },
   "sessions": {
     "pageTitle": "Sesi aktif",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Hubungi kapan saja jika Anda memiliki pertanyaan lanjutan",
     "next_cancelled_1": "Permintaan ini telah dibatalkan",
     "next_cancelled_2": "Kirim formulir intake baru kapan saja untuk memulai ulang proses",
-    "activeLaunch": "Peluncuran aktif"
+    "activeLaunch": "Peluncuran aktif",
+    "contactSupportInApp": "Ada pertanyaan? Kirim pesan ke tim dukungan kami di aplikasi.",
+    "openSupport": "Buka dukungan"
   },
   "portal": {
     "myConsultingSessions": "Sesi Konsultasi Saya",

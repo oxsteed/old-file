@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Revogar chave de acesso",
     "passkeyRevokeCancel": "Cancelar",
     "passkeysPageTitle": "Chaves de acesso",
-    "passkeysPageSubtitle": "Gerencie as chaves de acesso de login da sua conta"
+    "passkeysPageSubtitle": "Gerencie as chaves de acesso de login da sua conta",
+    "setupPasswordLabel": "Senha atual",
+    "setupPasswordRequired": "Digite sua senha atual para continuar."
   },
   "sessions": {
     "pageTitle": "Sessões ativas",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Entre em contato a qualquer momento se tiver perguntas de acompanhamento",
     "next_cancelled_1": "Esta solicitação foi cancelada",
     "next_cancelled_2": "Envie um novo formulário de admissão a qualquer momento para reiniciar o processo",
-    "activeLaunch": "Lançamento ativo"
+    "activeLaunch": "Lançamento ativo",
+    "contactSupportInApp": "Dúvidas? Envie uma mensagem para nossa equipe de suporte no aplicativo.",
+    "openSupport": "Abrir suporte"
   },
   "portal": {
     "myConsultingSessions": "Minhas sessões de consultoria",

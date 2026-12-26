@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Passkey widerrufen",
     "passkeyRevokeCancel": "Abbrechen",
     "passkeysPageTitle": "Passkeys",
-    "passkeysPageSubtitle": "Anmelde-Passkeys für Ihr Konto verwalten"
+    "passkeysPageSubtitle": "Anmelde-Passkeys für Ihr Konto verwalten",
+    "setupPasswordLabel": "Aktuelles Passwort",
+    "setupPasswordRequired": "Geben Sie Ihr aktuelles Passwort ein, um fortzufahren."
   },
   "sessions": {
     "pageTitle": "Aktive Sitzungen",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Melden Sie sich jederzeit bei Folgefragen",
     "next_cancelled_1": "Diese Anfrage wurde storniert",
     "next_cancelled_2": "Reichen Sie jederzeit ein neues Aufnahmeformular ein, um den Prozess neu zu starten",
-    "activeLaunch": "Aktiver Start"
+    "activeLaunch": "Aktiver Start",
+    "contactSupportInApp": "Fragen? Schreiben Sie unserem Support-Team eine Nachricht in der App.",
+    "openSupport": "Support öffnen"
   },
   "portal": {
     "myConsultingSessions": "Meine Beratungssitzungen",

@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "پاس کی منسوخ کریں",
     "passkeyRevokeCancel": "منسوخ کریں",
     "passkeysPageTitle": "پاس کیز",
-    "passkeysPageSubtitle": "اپنے اکاؤنٹ کے لیے سائن ان پاس کیز کا انتظام کریں"
+    "passkeysPageSubtitle": "اپنے اکاؤنٹ کے لیے سائن ان پاس کیز کا انتظام کریں",
+    "setupPasswordLabel": "موجودہ پاس ورڈ",
+    "setupPasswordRequired": "جاری رکھنے کے لیے اپنا موجودہ پاس ورڈ درج کریں۔"
   },
   "sessions": {
     "pageTitle": "فعال سیشنز",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "اگر آپ کے مزید سوالات ہوں تو کسی بھی وقت رابطہ کریں",
     "next_cancelled_1": "یہ درخواست منسوخ کر دی گئی ہے",
     "next_cancelled_2": "عمل دوبارہ شروع کرنے کے لیے کسی بھی وقت نیا انٹیک فارم جمع کرائیں",
-    "activeLaunch": "فعال آغاز"
+    "activeLaunch": "فعال آغاز",
+    "contactSupportInApp": "سوالات ہیں؟ ایپ میں ہماری سپورٹ ٹیم کو پیغام بھیجیں۔",
+    "openSupport": "سپورٹ کھولیں"
   },
   "portal": {
     "myConsultingSessions": "میرے مشاورتی سیشنز",

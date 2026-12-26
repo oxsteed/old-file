@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Geçiş anahtarını iptal et",
     "passkeyRevokeCancel": "İptal",
     "passkeysPageTitle": "Geçiş Anahtarları",
-    "passkeysPageSubtitle": "Hesabınızın giriş geçiş anahtarlarını yönetin"
+    "passkeysPageSubtitle": "Hesabınızın giriş geçiş anahtarlarını yönetin",
+    "setupPasswordLabel": "Mevcut şifre",
+    "setupPasswordRequired": "Devam etmek için mevcut şifrenizi girin."
   },
   "sessions": {
     "pageTitle": "Aktif oturumlar",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Takip sorularınız olursa her zaman bize ulaşın",
     "next_cancelled_1": "Bu talep iptal edildi",
     "next_cancelled_2": "Süreci yeniden başlatmak için istediğiniz zaman yeni bir başvuru formu gönderin",
-    "activeLaunch": "Aktif kurulum"
+    "activeLaunch": "Aktif kurulum",
+    "contactSupportInApp": "Sorularınız mı var? Uygulamadan destek ekibimize mesaj gönderin.",
+    "openSupport": "Desteği aç"
   },
   "portal": {
     "myConsultingSessions": "Danışmanlık Oturumlarım",

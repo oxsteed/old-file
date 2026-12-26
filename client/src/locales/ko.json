@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "패스키 취소",
     "passkeyRevokeCancel": "취소",
     "passkeysPageTitle": "패스키",
-    "passkeysPageSubtitle": "계정의 로그인 패스키 관리"
+    "passkeysPageSubtitle": "계정의 로그인 패스키 관리",
+    "setupPasswordLabel": "현재 비밀번호",
+    "setupPasswordRequired": "계속하려면 현재 비밀번호를 입력하세요."
   },
   "sessions": {
     "pageTitle": "활성 세션",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "후속 질문이 있으면 언제든 연락하세요",
     "next_cancelled_1": "이 신청이 취소되었습니다",
     "next_cancelled_2": "언제든 새 인테이크 양식을 제출하여 프로세스를 다시 시작하세요",
-    "activeLaunch": "진행 중인 런칭"
+    "activeLaunch": "진행 중인 런칭",
+    "contactSupportInApp": "궁금한 점이 있으신가요? 앱에서 지원팀에 메시지를 보내세요.",
+    "openSupport": "지원 열기"
   },
   "portal": {
     "myConsultingSessions": "내 컨설팅 세션",

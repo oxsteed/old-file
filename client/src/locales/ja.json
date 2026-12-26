@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "パスキーを取り消す",
     "passkeyRevokeCancel": "キャンセル",
     "passkeysPageTitle": "パスキー",
-    "passkeysPageSubtitle": "アカウントのサインインパスキーを管理"
+    "passkeysPageSubtitle": "アカウントのサインインパスキーを管理",
+    "setupPasswordLabel": "現在のパスワード",
+    "setupPasswordRequired": "続行するには、現在のパスワードを入力してください。"
   },
   "sessions": {
     "pageTitle": "アクティブなセッション",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "追加のご質問があれば、いつでもご連絡ください",
     "next_cancelled_1": "このリクエストはキャンセルされました",
     "next_cancelled_2": "いつでも新しいインテークフォームを送信して、プロセスを再開できます",
-    "activeLaunch": "進行中の立ち上げ"
+    "activeLaunch": "進行中の立ち上げ",
+    "contactSupportInApp": "ご質問はありますか？アプリからサポートチームにメッセージを送信してください。",
+    "openSupport": "サポートを開く"
   },
   "portal": {
     "myConsultingSessions": "自分のコンサルティングセッション",

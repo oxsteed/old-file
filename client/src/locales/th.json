@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "เพิกถอนพาสคีย์",
     "passkeyRevokeCancel": "ยกเลิก",
     "passkeysPageTitle": "พาสคีย์",
-    "passkeysPageSubtitle": "จัดการพาสคีย์เข้าสู่ระบบสำหรับบัญชีของคุณ"
+    "passkeysPageSubtitle": "จัดการพาสคีย์เข้าสู่ระบบสำหรับบัญชีของคุณ",
+    "setupPasswordLabel": "รหัสผ่านปัจจุบัน",
+    "setupPasswordRequired": "ป้อนรหัสผ่านปัจจุบันของคุณเพื่อดำเนินการต่อ"
   },
   "sessions": {
     "pageTitle": "เซสชันที่ใช้งานอยู่",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "ติดต่อเราได้ทุกเมื่อหากมีคำถามเพิ่มเติม",
     "next_cancelled_1": "คำขอนี้ถูกยกเลิกแล้ว",
     "next_cancelled_2": "ส่งแบบฟอร์มคำขอใหม่ได้ทุกเมื่อเพื่อเริ่มกระบวนการใหม่",
-    "activeLaunch": "การเปิดที่ใช้งานอยู่"
+    "activeLaunch": "การเปิดที่ใช้งานอยู่",
+    "contactSupportInApp": "มีคำถาม? ส่งข้อความถึงทีมสนับสนุนของเราในแอป",
+    "openSupport": "ติดต่อฝ่ายสนับสนุน"
   },
   "portal": {
     "myConsultingSessions": "เซสชันที่ปรึกษาของฉัน",

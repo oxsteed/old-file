@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Отозвать ключ доступа",
     "passkeyRevokeCancel": "Отмена",
     "passkeysPageTitle": "Ключи доступа",
-    "passkeysPageSubtitle": "Управление ключами входа в свою учетную запись"
+    "passkeysPageSubtitle": "Управление ключами входа в свою учетную запись",
+    "setupPasswordLabel": "Текущий пароль",
+    "setupPasswordRequired": "Введите текущий пароль, чтобы продолжить."
   },
   "sessions": {
     "pageTitle": "Активные сессии",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Обращайтесь в любое время, если возникнут вопросы",
     "next_cancelled_1": "Этот запрос отменён",
     "next_cancelled_2": "Отправьте новую форму приёма в любое время, чтобы перезапустить процесс",
-    "activeLaunch": "Активный запуск"
+    "activeLaunch": "Активный запуск",
+    "contactSupportInApp": "Есть вопросы? Напишите нашей службе поддержки в приложении.",
+    "openSupport": "Открыть поддержку"
   },
   "portal": {
     "myConsultingSessions": "Мои консультационные сессии",

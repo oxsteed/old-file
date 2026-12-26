@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "Revochi la passkey",
     "passkeyRevokeCancel": "Annulla",
     "passkeysPageTitle": "Passkey",
-    "passkeysPageSubtitle": "Gestisci le passkey di accesso del tuo account"
+    "passkeysPageSubtitle": "Gestisci le passkey di accesso del tuo account",
+    "setupPasswordLabel": "Password attuale",
+    "setupPasswordRequired": "Inserisci la tua password attuale per continuare."
   },
   "sessions": {
     "pageTitle": "Sessioni attive",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "Ci contatti in qualsiasi momento se ha domande di follow-up",
     "next_cancelled_1": "Questa richiesta è stata annullata",
     "next_cancelled_2": "Invi un nuovo modulo di assunzione in qualsiasi momento per riavviare il processo",
-    "activeLaunch": "Lancio attivo"
+    "activeLaunch": "Lancio attivo",
+    "contactSupportInApp": "Domande? Scrivi al nostro team di assistenza nell'app.",
+    "openSupport": "Apri l'assistenza"
   },
   "portal": {
     "myConsultingSessions": "Le mie sessioni di consulenza",

@@ -11518,7 +11518,9 @@
     "passkeyRevokeConfirmBtn": "पासकी निरस्त करें",
     "passkeyRevokeCancel": "रद्द करें",
     "passkeysPageTitle": "पासकी",
-    "passkeysPageSubtitle": "अपने खाते की साइन इन पासकी प्रबंधित करें"
+    "passkeysPageSubtitle": "अपने खाते की साइन इन पासकी प्रबंधित करें",
+    "setupPasswordLabel": "वर्तमान पासवर्ड",
+    "setupPasswordRequired": "जारी रखने के लिए अपना वर्तमान पासवर्ड दर्ज करें।"
   },
   "sessions": {
     "pageTitle": "सक्रिय सत्र",
@@ -14732,7 +14734,9 @@
     "next_completed_3": "यदि आपके कोई अनुवर्ती प्रश्न हों तो कभी भी संपर्क करें",
     "next_cancelled_1": "यह अनुरोध रद्द कर दिया गया है",
     "next_cancelled_2": "प्रक्रिया फिर से शुरू करने के लिए कभी भी नया इंटेक फॉर्म जमा करें",
-    "activeLaunch": "सक्रिय लॉन्च"
+    "activeLaunch": "सक्रिय लॉन्च",
+    "contactSupportInApp": "कोई प्रश्न है? ऐप में हमारी सपोर्ट टीम को संदेश भेजें।",
+    "openSupport": "सपोर्ट खोलें"
   },
   "portal": {
     "myConsultingSessions": "मेरे परामर्श सत्र",
