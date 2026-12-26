@@ -137,7 +137,7 @@ describe('Direct catalog', () => {
 
   test('public catalog output excludes admin flags and localizes records', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical', es: 'Electricidad' }, icon_key: 'zap', sort_order: 1, is_active: true, is_published: true }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ inventory_count: '1', category_service_count: '1', category_available_service_count: '1', category_visible_service_count: '1', id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical', es: 'Electricidad' }, icon_key: 'zap', sort_order: 1, is_active: true, is_published: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [{ id: 'svc-1', category_id: 'cat-1', slug: 'fan', name_i18n: { en: 'Fan', es: 'Ventilador' }, description_i18n: { en: 'Install fan.', es: 'Instalar ventilador.' }, price_cents: 7500, currency_code: 'USD', availability_days: ['Monday'], sort_order: 1, is_active: true, is_published: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [{ id: 'tool-1', slug: 'drill', category_slug: 'carpentry', name_i18n: { en: 'Drill', es: 'Taladro' }, description_i18n: { en: 'Power drill.', es: 'Taladro eléctrico.' }, icon_key: 'drill', availability_days: ['Monday'], sort_order: 1, is_active: true, is_published: true }], rowCount: 1 });
 
@@ -165,8 +165,8 @@ describe('Direct catalog', () => {
   test('marks categories without live inventory as coming soon and live unavailable services as non-requestable', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [
-        { id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true },
-        { id: 'cat-2', slug: 'plumbing', name_i18n: { en: 'Plumbing' }, icon_key: 'droplets', sort_order: 2, lifecycle_status: 'live', is_active: true, is_published: true },
+        { inventory_count: '1', category_service_count: '1', category_available_service_count: '0', category_visible_service_count: '1', id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true },
+        { inventory_count: '0', category_service_count: '0', category_available_service_count: '0', category_visible_service_count: '0', id: 'cat-2', slug: 'plumbing', name_i18n: { en: 'Plumbing' }, icon_key: 'droplets', sort_order: 2, lifecycle_status: 'live', is_active: true, is_published: true },
       ], rowCount: 2 })
       .mockResolvedValueOnce({ rows: [{ id: 'svc-1', category_id: 'cat-1', slug: 'fan', name_i18n: { en: 'Fan' }, description_i18n: { en: 'Install fan.' }, price_cents: null, currency_code: 'USD', available_days: ['Monday'], lifecycle_status: 'live', is_operationally_available: false, is_active: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [] });
@@ -180,8 +180,8 @@ describe('Direct catalog', () => {
 
   test('supports bounded localized service search without losing category totals', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
-      .mockResolvedValueOnce({ rows: [{ id: 'svc-2', category_id: 'cat-1', slug: 'fan-service-2', name_i18n: { en: 'Fan Service' }, description_i18n: { en: 'Install a fan.' }, price_cents: null, currency_code: 'USD', available_days: ['Monday'], lifecycle_status: 'live', is_operationally_available: true, is_active: true, category_service_count: '5', category_available_service_count: '4', service_rank: '1' }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ inventory_count: '8', category_service_count: '5', category_available_service_count: '4', category_visible_service_count: '5', id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ id: 'svc-2', category_id: 'cat-1', slug: 'fan-service-2', name_i18n: { en: 'Fan Service' }, description_i18n: { en: 'Install a fan.' }, price_cents: null, currency_code: 'USD', available_days: ['Monday'], lifecycle_status: 'live', is_operationally_available: true, is_active: true, service_rank: '1' }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 });
 
     const catalog = await getCatalog({ ...parseCatalogQuery({ category: 'Electrical', q: 'fan', limit: '2', offset: '1' }) });
@@ -189,13 +189,15 @@ describe('Direct catalog', () => {
     expect(catalog.servicePagination).toEqual({ categorySlug: 'electrical', search: 'fan', limit: 2, offset: 1 });
     expect(catalog.categories[0]).toEqual(expect.objectContaining({ liveServiceCount: 5, availableServiceCount: 4 }));
     expect(catalog.categories[0].services).toHaveLength(1);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['en', 'electrical', '%fan%']);
+    expect(mockQuery.mock.calls[0][0]).toContain('COUNT(*) FILTER');
     expect(mockQuery.mock.calls[1][1]).toEqual(['en', 'electrical', '%fan%', 1, 3]);
     expect(mockQuery.mock.calls[1][0]).toContain('ROW_NUMBER() OVER');
   });
 
   test('scopes supporting tools to the selected relational category', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ inventory_count: '1', category_service_count: '1', category_available_service_count: '1', category_visible_service_count: '1', id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [{ id: 'tool-1', slug: 'circuit-tester', category_slug: 'electrical', name_i18n: { en: 'Circuit Tester' }, description_i18n: { en: 'Electrical tester.' }, availability_days: ['Monday'], lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 });
 
@@ -209,13 +211,14 @@ describe('Direct catalog', () => {
 
   test('supports bounded localized tool directories without returning services', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ inventory_count: '1', category_service_count: '1', category_available_service_count: '1', category_visible_service_count: '1', id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [], rowCount: 0 })
       .mockResolvedValueOnce({ rows: [{ id: 'tool-1', category_slug: 'electrical', slug: 'drill', name_i18n: { en: 'Drill' }, description_i18n: { en: 'Power drill.' }, availability_days: ['Monday'], lifecycle_status: 'live', is_operationally_available: true, is_active: true, is_published: true, tool_total_count: '3', tool_rank: '0' }], rowCount: 1 });
 
     const catalog = await getCatalog({ ...parseCatalogQuery({ view: 'tools', category: 'Electrical', q: 'drill', limit: '1', offset: '0' }) });
 
     expect(catalog.categories[0].services).toEqual([]);
+    expect(catalog.categories[0]).toMatchObject({ lifecycleStatus: 'live', liveServiceCount: 1 });
     expect(catalog.tools).toHaveLength(1);
     expect(catalog.toolPagination).toEqual({ categorySlug: 'electrical', search: 'drill', limit: 1, offset: 0, total: 3 });
     expect(mockQuery.mock.calls[2][1]).toEqual(['en', '%drill%', 'electrical', 0, 1]);
@@ -240,6 +243,40 @@ describe('Direct catalog', () => {
 
     expect(mockQuery.mock.calls[2][0]).toContain('WHERE FALSE');
     expect(mockQuery.mock.calls[2][1]).toEqual([]);
+  });
+
+  test.each([0, 1, 99])('preserves global filtered counts and category lifecycle independent of service page offset %s', async (offset) => {
+    const categories = [
+      { id: 'cat-1', slug: 'electrical', lifecycle_status: 'live', inventory_count: '6', category_service_count: '2', category_available_service_count: '1', category_visible_service_count: '2' },
+      { id: 'cat-2', slug: 'plumbing', lifecycle_status: 'live', inventory_count: '7', category_service_count: '3', category_available_service_count: '2', category_visible_service_count: '3' },
+      { id: 'cat-3', slug: 'carpentry', lifecycle_status: 'live', inventory_count: '1', category_service_count: '0', category_available_service_count: '0', category_visible_service_count: '0' },
+      { id: 'cat-4', slug: 'painting', lifecycle_status: 'live', inventory_count: '0', category_service_count: '0', category_available_service_count: '0', category_visible_service_count: '0' },
+    ];
+    mockQuery
+      .mockResolvedValueOnce({ rows: categories })
+      .mockResolvedValueOnce({ rows: offset === 99 ? [] : [{ id: 'service-' + offset, slug: 'fan-' + offset, category_id: offset === 0 ? 'cat-1' : 'cat-2', lifecycle_status: 'live', is_operationally_available: true }] })
+      .mockResolvedValueOnce({ rows: [] });
+    const catalog = await getCatalog({ ...parseCatalogQuery({ view: 'services', q: 'fan', limit: '1', offset }) });
+    expect(catalog.servicePagination).toMatchObject({ total: 5, offset, limit: 1 });
+    expect(catalog.categories.map(c => [c.lifecycleStatus, c.visibleServiceCount])).toEqual([['live', 2], ['live', 3], ['live', 0], ['coming_soon', 0]]);
+    expect(catalog.categories.flatMap(c => c.services)).toHaveLength(offset === 99 ? 0 : 1);
+    expect(mockQuery.mock.calls[0][1]).toEqual(['en', '%fan%']);
+    expect(mockQuery.mock.calls[1][1]).toEqual(['en', '%fan%', offset, offset + 1]);
+  });
+
+  test.each([3, 0])('tools out-of-range metadata returns total %s without phantom item or false lifecycle', async (total) => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ id: 'cat-1', slug: 'electrical', lifecycle_status: 'live', inventory_count: '8', category_service_count: '8', category_available_service_count: '6', category_visible_service_count: '8' }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ id: null, tool_total_count: String(total) }] });
+    const catalog = await getCatalog({ ...parseCatalogQuery({ view: 'tools', category: 'electrical', q: 'drill', limit: '1', offset: '99' }) });
+    expect(catalog.toolPagination).toMatchObject({ total, offset: 99, limit: 1 });
+    expect(catalog.tools).toEqual([]);
+    expect(catalog.categories[0]).toMatchObject({ lifecycleStatus: 'live', liveServiceCount: 8, services: [] });
+    expect(mockQuery.mock.calls[0][1]).toEqual([]);
+    expect(mockQuery.mock.calls[1][1]).toEqual([]);
+    expect(mockQuery.mock.calls[2][1]).toEqual(['en', '%drill%', 'electrical', 99, 100]);
+    expect(mockQuery.mock.calls[2][0]).toContain('LEFT JOIN tool_page ON TRUE');
   });
 
   test('rejects unsafe catalog pagination values', () => {
@@ -314,7 +351,7 @@ describe('Direct catalog', () => {
 
   test('public service capability fields include visible/requestable/bookable', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
+      .mockResolvedValueOnce({ rows: [{ inventory_count: '1', category_service_count: '1', category_available_service_count: '1', category_visible_service_count: '1', id: 'cat-1', slug: 'electrical', name_i18n: { en: 'Electrical' }, icon_key: 'zap', sort_order: 1, lifecycle_status: 'live', is_active: true, is_published: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [{ id: 'svc-1', category_id: 'cat-1', category_slug: 'electrical', category_lifecycle_status: 'live', category_is_active: true, slug: 'fan', name_i18n: { en: 'Fan' }, description_i18n: { en: 'Install fan.' }, price_cents: null, currency_code: 'USD', available_days: ['Monday'], lifecycle_status: 'live', is_operationally_available: true, is_bookable: false, is_active: true }], rowCount: 1 })
       .mockResolvedValueOnce({ rows: [] });
 
