@@ -17,13 +17,13 @@ function catalog(locale) {
 // and the pager disappeared with it. The pager must always render when
 // not loading, and the list endpoint total must drive it.
 test('payment-disputes pager always renders when loaded and is driven by the server total', () => {
-  assert.match(source, /total: body\?\.total \|\| 0/);
+  assert.match(source, /total: reportCount\(body\.total\)/);
   assert.match(source, /offset \+ disputes\.length < total/);
   // The pager block itself must not be gated on a non-empty page; the
   // dispute-list block above it legitimately keeps its own length gate.
   assert.match(source, /\{!loading && !loadError && \(\s*<div className="flex items-center gap-3 mt-4">/);
   assert.doesNotMatch(source, /!loading && !loadError && disputes\.length > 0 && \(\s*<div className="flex items-center gap-3 mt-4">/);
-  assert.match(source, /adminMoneyDisputes\.pageInfo', \{ count: disputes\.length, total \}/);
+  assert.match(source, /adminMoneyDisputes\.pageInfo', \{ count: disputes\.length, total: total \?\? '—' \}/);
 });
 
 test('payment-disputes pageInfo catalog carries the total in every supported locale', () => {
@@ -42,7 +42,7 @@ test('payment-disputes pageInfo catalog carries the total in every supported loc
 // server 400. The confirm must show the amount, and the client must
 // pre-block the empty-fields case before the confirm opens.
 test('payment-dispute confirm shows the requested amount', () => {
-  assert.match(source, /amount: adminMoney\(Number\(selected\.requested_refund_cents \|\| 0\) \/ 100, selected\.currency_code \|\| 'USD'\)/);
+  assert.match(source, /amount: reportMinor\(selected\.requested_refund_cents, selected\.currency_code, locale\)/);
   assert.match(source, /decideConfirmBody', \{[\s\S]*?amount:/);
 });
 

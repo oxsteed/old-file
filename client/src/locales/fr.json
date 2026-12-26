@@ -44197,6 +44197,11 @@
     "unknownActions": "Inconnues : {{actions}}"
   },
   "superMoney": {
+    "currencyNotReported": "Devise indisponible ; montant en unité minimale indiqué",
+    "reportingCurrency": "Devise des totaux principaux : USD. Les devises différentes ne sont pas combinées.",
+    "reportedMinorUnits": "montant en unité minimale indiqué",
+    "perCurrency": "Données par devise",
+    "metricUnknown": "Statut indisponible",
     "operationalEstimateNote": "Les cartes ci-dessous sont des estimations opérationnelles, toutes sources et devises confondues. Ce ne sont pas des indicateurs gouvernés ; utilisez les cartes gouvernées ci-dessus pour les chiffres officiels.",
     "channelsNotGoverned": "Les vignettes par canal sont des estimations opérationnelles, pas des indicateurs gouvernés.",
     "badge": "Argent du super-admin",
@@ -44266,6 +44271,7 @@
     "trackedCount": "{{count}} suivis"
   },
   "superPayouts": {
+    "chargeStatus": "Statut du paiement",
     "close": "Fermer",
     "colAmount": "MONTANT",
     "colHelper": "PRESTATAIRE",
@@ -46230,6 +46236,9 @@
     "requiresBusinessOnly": "Acheteurs professionnels uniquement"
   },
   "adminConsultingPayments": {
+    "latestRecords": "Affichage des {{count}} derniers enregistrements.",
+    "currencyBreakdown": "Totaux dans les autres devises",
+    "statCompletedPurchases": "Achats terminés",
     "markPaid": "Marquer payée",
     "markPaidMethod": "Méthode",
     "markPaidReference": "Référence",
@@ -50282,6 +50291,7 @@
     }
   },
   "affiliatePayouts": {
+    "submittedNotice": "Demande de versement soumise ; consultez le dernier statut.",
     "title": "Paiements des affiliés",
     "subtitle": "Traitez les paiements des affiliés. Le traitement déplace les fonds immédiatement, sauf si le paiement dépasse le seuil de double approbation, auquel cas il est mis en attente d'un second administrateur.",
     "empty": "Aucun paiement dans cet état.",
@@ -53267,6 +53277,7 @@
     "confirmReview": "Marquer ce signal comme révisé avec la note ci-dessus ?"
   },
   "adminWebhookReceipts": {
+    "invalidRestaurant": "Saisissez un identifiant de restaurant positif valide.",
     "title": "Reçus de webhook",
     "subtitle": "Reçus de webhook en file, échoués, en lettre morte ou bloqués, récupérés par rejeu ou résolution manuelle.",
     "resolveWarning": "La résolution ferme un reçu sans le rejouer. L’événement n’est pas traité par la résolution ; utilisez le rejeu quand l’événement doit encore s’exécuter.",

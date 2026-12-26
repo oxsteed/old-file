@@ -1,3 +1,5 @@
+import '../../../../styles/CreditAdminExperience.css';
+import './CreditGovernanceExperience.css';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CreditSubNav } from './shared';
@@ -29,14 +31,14 @@ export default function OxsteedCreditLicencePage() {
   const [tab, setTab] = useState(LICENCE_TABS[0].id);
   const Active = LICENCE_TABS.find((x) => x.id === tab)?.Component || OversightSection;
   return (
-    <main className="mx-auto w-full max-w-[1500px] space-y-6 pb-10">
+    <main className="credit-admin-experience credit-governance mx-auto w-full max-w-[1500px] space-y-6 pb-10">
       <CreditSubNav />
-      <header className="rounded-3xl border border-line-gray-800 bg-gradient-to-br from-surf-hex-17131d via-surf-hex-111318 to-surf-hex-101923 p-5 sm:p-7">
+      <header className="ca-card ca-governance-header">
         <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminSuperAdmin')}</p>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-fg-white sm:text-3xl">{t('adminLicence.title')}</h1>
+        <h1 className="ca-heading mt-2">{t('adminLicence.title')}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-fg-gray-muted">{t('adminLicence.intro')}</p>
       </header>
-      <div role="tablist" aria-label={t('adminLicence.title')} className="flex gap-2 overflow-x-auto pb-1">
+      <div role="tablist" aria-label={t('adminLicence.title')} className="ca-tablist" onKeyDown={(event) => { const index = LICENCE_TABS.findIndex(x => x.id === tab); const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'; const delta = event.key === 'ArrowRight' ? (rtl ? -1 : 1) : event.key === 'ArrowLeft' ? (rtl ? 1 : -1) : 0; const target = event.key === 'Home' ? 0 : event.key === 'End' ? LICENCE_TABS.length - 1 : delta ? (index + delta + LICENCE_TABS.length) % LICENCE_TABS.length : -1; if (target < 0) return; event.preventDefault(); const id = LICENCE_TABS[target].id; setTab(id); document.getElementById(`licence-tab-${id}`)?.focus(); }}>
         {LICENCE_TABS.map((x) => (
           <button
             key={x.id}
@@ -44,9 +46,10 @@ export default function OxsteedCreditLicencePage() {
             role="tab"
             id={`licence-tab-${x.id}`}
             aria-selected={tab === x.id}
+            tabIndex={tab === x.id ? 0 : -1}
             aria-controls={`licence-panel-${x.id}`}
             onClick={() => setTab(x.id)}
-            className={`whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold ${tab === x.id ? 'border-line-orange-500/85 bg-orange-500/15 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300'}`}
+            className="ca-secondary"
           >
             {t(`adminLicence.tabs.${x.id}`)}
           </button>

@@ -8476,5 +8476,26 @@
     "creditPaidConfirmed": "Your OxSteed Credit payment was received.",
     "receiptUnavailable": "This receipt could not be verified. Check the link or try again.",
     "amountRange": "Enter an amount between {{min}} and {{max}}."
+  },
+  "adminConsultingPayments": {
+    "latestRecords": "Showing latest {{count}} records.",
+    "currencyBreakdown": "Additional currency totals",
+    "statCompletedPurchases": "Completed purchases"
+  },
+  "adminWebhookReceipts": {
+    "invalidRestaurant": "Enter a valid positive restaurant ID."
+  },
+  "affiliatePayouts": {
+    "submittedNotice": "Payout request submitted; check the latest status."
+  },
+  "superPayouts": {
+    "chargeStatus": "Charge status"
+  },
+  "superMoney": {
+    "currencyNotReported": "Currency unavailable; reported smallest-unit amount",
+    "reportingCurrency": "Headline reporting currency: USD. Separate currency records are not combined.",
+    "reportedMinorUnits": "reported smallest-unit amount",
+    "perCurrency": "Reported by currency",
+    "metricUnknown": "Status unavailable"
   }
 }
