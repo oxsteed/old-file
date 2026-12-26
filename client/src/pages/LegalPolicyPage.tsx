@@ -47,6 +47,7 @@ function firstParagraphText(blocks: TermsBlock[]): string {
   if (paragraph.text) return paragraph.text;
   return (paragraph.segments || [])
     .map((segment) => {
+      if (segment === null) return '';
       if (typeof segment === 'string') return segment;
       if ('strong' in segment) return segment.strong;
       if ('mailto' in segment) return segment.mailto;

@@ -140,11 +140,11 @@
         {
           "type": "p",
           "segments": [
-            "OxSteed no está diseñado para que lo utilicen menores de 18 años. No recopilamos intencionalmente información personal de niños menores de 18 años. Si descubrimos que hemos recopilado información personal de un niño menor de 18 años, la eliminaremos de inmediato. Si cree que un niño menor de 18 años nos ha proporcionado información personal, contáctenos en ",
+            "OxSteed no está diseñado para que lo utilicen menores de 18 años. No recopilamos intencionalmente información personal de niños menores de 18 años. Si descubrimos que hemos recopilado información personal de un niño menor de 18 años, la eliminaremos de inmediato. Si cree que un niño menor de 18 años nos ha proporcionado información personal, contáctenos en",
             {
               "mailto": "legal@oxsteed.com"
             },
-            "."
+            null
           ]
         }
       ]

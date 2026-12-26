@@ -5,16 +5,23 @@ import type { TermsBlock, TextSeg } from './termsTypes';
 
 function renderSegments(segments: TextSeg[]): ReactNode[] {
   return segments.map((seg, i) => {
+    if (seg === null) return null;
     if (typeof seg === 'string') return <span key={i}>{seg}</span>;
     if ('mailto' in seg) {
+      const previous = segments[i - 1];
+      // Existing section 11 translations end in a null placeholder after the
+      // email. Render a separating space without changing policy source bytes.
+      const needsSpace = segments[i + 1] === null && typeof previous === 'string' && !/\s$/.test(previous);
       return (
-        <a
-          key={i}
-          href={`mailto:${seg.mailto}`}
-          className="text-fg-orange-muted underline" data-track="ui.3961b9bc8d.1"
-        >
-          {seg.mailto}
-        </a>
+        <Fragment key={i}>
+          {needsSpace ? ' ' : null}
+          <a
+            href={`mailto:${seg.mailto}`}
+            className="text-fg-orange-muted underline" data-track="ui.3961b9bc8d.1"
+          >
+            {seg.mailto}
+          </a>
+        </Fragment>
       );
     }
     if ('routeLink' in seg) {

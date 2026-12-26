@@ -140,11 +140,11 @@
         {
           "type": "p",
           "segments": [
-            "OxSteed pa fèt pou itilize pa nenpòt moun ki poko gen 18 an. Nou pa fè espre kolekte enfòmasyon pèsonèl nan men timoun ki poko gen 18 an. Si nou dekouvri ke nou te kolekte enfòmasyon pèsonèl nan men yon timoun ki poko gen 18 an, nou pral efase li imedyatman. Si ou kwè yon timoun ki poko gen 18 an te ba nou enfòmasyon pèsonèl, kontakte nou nan ",
+            "OxSteed pa fèt pou itilize pa nenpòt moun ki poko gen 18 an. Nou pa fè espre kolekte enfòmasyon pèsonèl nan men timoun ki poko gen 18 an. Si nou dekouvri ke nou te kolekte enfòmasyon pèsonèl nan men yon timoun ki poko gen 18 an, nou pral efase li imedyatman. Si ou kwè yon timoun ki poko gen 18 an te ba nou enfòmasyon pèsonèl, kontakte nou nan",
             {
               "mailto": "legal@oxsteed.com"
             },
-            "."
+            null
           ]
         }
       ]
