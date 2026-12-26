@@ -59382,5 +59382,25 @@
     "undo": "Urungkan",
     "summary": "Ringkasan",
     "unknown": "Belum diketahui"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Anda tidak memiliki izin untuk menggunakan kasir (POS) di sini. Minta manajer menambahkan akses POS ke peran Anda.",
+    "kitchen": "Anda tidak memiliki izin untuk memperbarui layar dapur di sini. Minta manajer menambahkan akses dapur ke peran Anda.",
+    "runner": "Anda tidak memiliki izin untuk memperbarui pengiriman dan runner di sini. Minta manajer menambahkan akses runner ke peran Anda.",
+    "menu": "Anda tidak memiliki izin untuk mengubah menu di sini. Minta akses menu kepada manajer.",
+    "settings": "Anda tidak memiliki izin untuk mengubah pengaturan restoran ini. Minta kepada pemilik atau manajer.",
+    "refunds": "Anda tidak memiliki izin untuk menerbitkan pengembalian dana di sini. Minta manajer menyetujui pengembalian dana tersebut.",
+    "display": "Anda tidak memiliki izin untuk mengelola layar di sini. Minta akses layar kepada manajer.",
+    "orders": "Anda tidak memiliki izin untuk mengelola pesanan di sini. Minta manajer menambahkan akses pesanan ke peran Anda."
+  },
+  "quickDirect": {
+    "addDetails": "Tambahkan detail lainnya",
+    "noChargeNote": "Meminta penawaran gratis. Tidak ada biaya yang dikenakan hingga Anda menerima penawaran.",
+    "placeholder": "Contoh: Ganti dua kipas langit-langit di ruang keluarga, kabelnya sudah terpasang.",
+    "send": "Minta penawaran",
+    "sendingAs": "Mengirim sebagai {{name}} ({{email}}).",
+    "suggestedHint": "Disarankan dari kata-kata Anda. Ketuk untuk menambahkan.",
+    "whatDoYouNeed": "Apa yang Anda butuhkan?",
+    "whatHint": "Beberapa kalimat saja cukup. Tambahkan foto jika membantu."
   }
 }

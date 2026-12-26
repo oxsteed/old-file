@@ -59356,5 +59356,25 @@
     "undo": "Tendua",
     "summary": "Muhtasari",
     "unknown": "Haijulikani bado"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Huna ruhusa ya kutumia rejista (POS) hapa. Mwombe meneja aongeze ufikiaji wa POS kwenye jukumu lako.",
+    "kitchen": "Huna ruhusa ya kusasisha onyesho la jikoni hapa. Mwombe meneja aongeze ufikiaji wa jiko kwenye jukumu lako.",
+    "runner": "Huna ruhusa ya kusasisha uwasilishaji na wakimbiaji hapa. Mwombe meneja aongeze ufikiaji wa mkimbiaji kwenye jukumu lako.",
+    "menu": "Huna ruhusa ya kubadilisha menyu hapa. Mwombe meneja ufikiaji wa menyu.",
+    "settings": "Huna ruhusa ya kubadilisha mipangilio ya mgahawa huu. Mwombe mmiliki au meneja.",
+    "refunds": "Huna ruhusa ya kutoa marejesho hapa. Mwombe meneja aidhinishe rejesho.",
+    "display": "Huna ruhusa ya kusimamia maonyesho hapa. Mwombe meneja ufikiaji wa onyesho.",
+    "orders": "Huna ruhusa ya kusimamia maagizo hapa. Mwombe meneja aongeze ufikiaji wa maagizo kwenye jukumu lako."
+  },
+  "quickDirect": {
+    "addDetails": "Ongeza maelezo zaidi",
+    "noChargeNote": "Kuomba nukuu ni bure. Hakuna kinachotozwa hadi ukubali nukuu.",
+    "placeholder": "Mfano: Badilisha feni mbili za dari sebuleni, nyaya tayari zipo.",
+    "send": "Omba nukuu",
+    "sendingAs": "Inatumwa kama {{name}} ({{email}}).",
+    "suggestedHint": "Imependekezwa kutoka kwa maneno yako. Gusa ili kuongeza.",
+    "whatDoYouNeed": "Unahitaji nini?",
+    "whatHint": "Sentensi chache zinatosha. Ongeza picha ikiwa zitasaidia."
   }
 }

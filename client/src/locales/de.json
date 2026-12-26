@@ -59381,5 +59381,25 @@
     "undo": "Rückgängig",
     "summary": "Zusammenfassung",
     "unknown": "Noch nicht bekannt"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Sie haben keine Berechtigung, die Kasse (POS) hier zu verwenden. Bitten Sie einen Manager, den POS-Zugriff zu Ihrer Rolle hinzuzufügen.",
+    "kitchen": "Sie haben keine Berechtigung, die Küchenanzeige hier zu aktualisieren. Bitten Sie einen Manager, den Küchenzugriff zu Ihrer Rolle hinzuzufügen.",
+    "runner": "Sie haben keine Berechtigung, Lieferungen und Runner hier zu aktualisieren. Bitten Sie einen Manager, den Runner-Zugriff zu Ihrer Rolle hinzuzufügen.",
+    "menu": "Sie haben keine Berechtigung, die Speisekarte hier zu ändern. Bitten Sie einen Manager um Zugriff auf die Speisekarte.",
+    "settings": "Sie haben keine Berechtigung, die Einstellungen dieses Restaurants zu ändern. Fragen Sie den Inhaber oder einen Manager.",
+    "refunds": "Sie haben keine Berechtigung, hier Rückerstattungen auszustellen. Bitten Sie einen Manager, die Rückerstattung zu genehmigen.",
+    "display": "Sie haben keine Berechtigung, Anzeigen hier zu verwalten. Bitten Sie einen Manager um Anzeigezugriff.",
+    "orders": "Sie haben keine Berechtigung, Bestellungen hier zu verwalten. Bitten Sie einen Manager, den Bestellzugriff zu Ihrer Rolle hinzuzufügen."
+  },
+  "quickDirect": {
+    "addDetails": "Weitere Details hinzufügen",
+    "noChargeNote": "Ein Angebot anzufordern ist kostenlos. Es wird nichts berechnet, bis Sie ein Angebot annehmen.",
+    "placeholder": "Beispiel: Zwei Deckenventilatoren im Wohnzimmer ersetzen, die Verkabelung ist bereits vorhanden.",
+    "send": "Angebot anfordern",
+    "sendingAs": "Senden als {{name}} ({{email}}).",
+    "suggestedHint": "Aus Ihren Worten vorgeschlagen. Tippen, um hinzuzufügen.",
+    "whatDoYouNeed": "Was brauchen Sie?",
+    "whatHint": "Ein paar Sätze genügen. Fügen Sie Fotos hinzu, wenn sie helfen."
   }
 }

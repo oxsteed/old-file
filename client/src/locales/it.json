@@ -59357,5 +59357,25 @@
     "undo": "Annulla",
     "summary": "Riepilogo",
     "unknown": "Non ancora noto"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Non hai il permesso di usare la cassa (POS) qui. Chiedi a un manager di aggiungere l'accesso POS al tuo ruolo.",
+    "kitchen": "Non hai il permesso di aggiornare il display della cucina qui. Chiedi a un manager di aggiungere l'accesso alla cucina al tuo ruolo.",
+    "runner": "Non hai il permesso di aggiornare consegne e runner qui. Chiedi a un manager di aggiungere l'accesso runner al tuo ruolo.",
+    "menu": "Non hai il permesso di modificare il menu qui. Chiedi a un manager l'accesso al menu.",
+    "settings": "Non hai il permesso di modificare le impostazioni di questo ristorante. Chiedi al proprietario o a un manager.",
+    "refunds": "Non hai il permesso di emettere rimborsi qui. Chiedi a un manager di approvare il rimborso.",
+    "display": "Non hai il permesso di gestire i display qui. Chiedi a un manager l'accesso ai display.",
+    "orders": "Non hai il permesso di gestire gli ordini qui. Chiedi a un manager di aggiungere l'accesso agli ordini al tuo ruolo."
+  },
+  "quickDirect": {
+    "addDetails": "Aggiungi altri dettagli",
+    "noChargeNote": "Richiedere un preventivo è gratuito. Non ti viene addebitato nulla finché non accetti un preventivo.",
+    "placeholder": "Esempio: Sostituire due ventilatori da soffitto in soggiorno, il cablaggio è già presente.",
+    "send": "Richiedi un preventivo",
+    "sendingAs": "Invio come {{name}} ({{email}}).",
+    "suggestedHint": "Suggerito dalle tue parole. Tocca per aggiungere.",
+    "whatDoYouNeed": "Di cosa hai bisogno?",
+    "whatHint": "Bastano poche frasi. Aggiungi foto se possono aiutare."
   }
 }

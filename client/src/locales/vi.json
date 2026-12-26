@@ -59357,5 +59357,25 @@
     "undo": "Hoàn tác",
     "summary": "Tóm tắt",
     "unknown": "Chưa biết"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Bạn không có quyền sử dụng máy tính tiền (POS) tại đây. Hãy nhờ quản lý thêm quyền truy cập POS vào vai trò của bạn.",
+    "kitchen": "Bạn không có quyền cập nhật màn hình bếp tại đây. Hãy nhờ quản lý thêm quyền truy cập bếp vào vai trò của bạn.",
+    "runner": "Bạn không có quyền cập nhật giao hàng và người chạy bàn tại đây. Hãy nhờ quản lý thêm quyền truy cập người chạy bàn vào vai trò của bạn.",
+    "menu": "Bạn không có quyền thay đổi thực đơn tại đây. Hãy nhờ quản lý cấp quyền truy cập thực đơn.",
+    "settings": "Bạn không có quyền thay đổi cài đặt của nhà hàng này. Hãy nhờ chủ nhà hàng hoặc quản lý.",
+    "refunds": "Bạn không có quyền thực hiện hoàn tiền tại đây. Hãy nhờ quản lý phê duyệt khoản hoàn tiền.",
+    "display": "Bạn không có quyền quản lý màn hình hiển thị tại đây. Hãy nhờ quản lý cấp quyền truy cập màn hình hiển thị.",
+    "orders": "Bạn không có quyền quản lý đơn hàng tại đây. Hãy nhờ quản lý thêm quyền truy cập đơn hàng vào vai trò của bạn."
+  },
+  "quickDirect": {
+    "addDetails": "Thêm chi tiết",
+    "noChargeNote": "Yêu cầu báo giá là miễn phí. Bạn sẽ không bị tính phí cho đến khi chấp nhận báo giá.",
+    "placeholder": "Ví dụ: Thay hai quạt trần trong phòng khách, hệ thống dây điện đã có sẵn.",
+    "send": "Yêu cầu báo giá",
+    "sendingAs": "Gửi với tên {{name}} ({{email}}).",
+    "suggestedHint": "Được gợi ý từ nội dung của bạn. Nhấn để thêm.",
+    "whatDoYouNeed": "Bạn cần gì?",
+    "whatHint": "Chỉ cần vài câu là đủ. Thêm ảnh nếu hữu ích."
   }
 }

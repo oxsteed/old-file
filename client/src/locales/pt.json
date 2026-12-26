@@ -59357,5 +59357,25 @@
     "undo": "Desfazer",
     "summary": "Resumo",
     "unknown": "Ainda não se sabe"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Você não tem permissão para usar o caixa (POS) aqui. Peça a um gerente para adicionar o acesso ao POS à sua função.",
+    "kitchen": "Você não tem permissão para atualizar a tela da cozinha aqui. Peça a um gerente para adicionar o acesso à cozinha à sua função.",
+    "runner": "Você não tem permissão para atualizar entregas e entregadores aqui. Peça a um gerente para adicionar o acesso de entregador à sua função.",
+    "menu": "Você não tem permissão para alterar o cardápio aqui. Peça acesso ao cardápio a um gerente.",
+    "settings": "Você não tem permissão para alterar as configurações deste restaurante. Fale com o proprietário ou um gerente.",
+    "refunds": "Você não tem permissão para emitir reembolsos aqui. Peça a um gerente para aprovar o reembolso.",
+    "display": "Você não tem permissão para gerenciar telas aqui. Peça acesso às telas a um gerente.",
+    "orders": "Você não tem permissão para gerenciar pedidos aqui. Peça a um gerente para adicionar o acesso a pedidos à sua função."
+  },
+  "quickDirect": {
+    "addDetails": "Adicionar mais detalhes",
+    "noChargeNote": "Solicitar um orçamento é gratuito. Nada é cobrado até você aceitar um orçamento.",
+    "placeholder": "Exemplo: Trocar dois ventiladores de teto na sala de estar, a fiação já está pronta.",
+    "send": "Solicitar orçamento",
+    "sendingAs": "Enviando como {{name}} ({{email}}).",
+    "suggestedHint": "Sugerido a partir das suas palavras. Toque para adicionar.",
+    "whatDoYouNeed": "Do que você precisa?",
+    "whatHint": "Algumas frases são suficientes. Adicione fotos se ajudarem."
   }
 }

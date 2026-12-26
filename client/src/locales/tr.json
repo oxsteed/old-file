@@ -59382,5 +59382,25 @@
     "undo": "Geri al",
     "summary": "Özet",
     "unknown": "Henüz bilinmiyor"
+  },
+  "restaurantPermissionDenied": {
+    "pos": "Burada kasayı (POS) kullanma izniniz yok. Rolünüze POS erişimi eklemesi için bir yöneticiden isteyin.",
+    "kitchen": "Burada mutfak ekranını güncelleme izniniz yok. Rolünüze mutfak erişimi eklemesi için bir yöneticiden isteyin.",
+    "runner": "Burada teslimatları ve kuryeleri güncelleme izniniz yok. Rolünüze kurye erişimi eklemesi için bir yöneticiden isteyin.",
+    "menu": "Burada menüyü değiştirme izniniz yok. Bir yöneticiden menü erişimi isteyin.",
+    "settings": "Bu restoranın ayarlarını değiştirme izniniz yok. Sahibinden veya bir yöneticiden isteyin.",
+    "refunds": "Burada iade yapma izniniz yok. İadeyi onaylaması için bir yöneticiden isteyin.",
+    "display": "Burada ekranları yönetme izniniz yok. Bir yöneticiden ekran erişimi isteyin.",
+    "orders": "Burada siparişleri yönetme izniniz yok. Rolünüze sipariş erişimi eklemesi için bir yöneticiden isteyin."
+  },
+  "quickDirect": {
+    "addDetails": "Daha fazla ayrıntı ekleyin",
+    "noChargeNote": "Teklif istemek ücretsizdir. Bir teklifi kabul edene kadar sizden ücret alınmaz.",
+    "placeholder": "Örnek: Oturma odasındaki iki tavan vantilatörünü değiştirin, kablolama zaten hazır.",
+    "send": "Teklif iste",
+    "sendingAs": "{{name}} ({{email}}) olarak gönderiliyor.",
+    "suggestedHint": "Sözlerinizden önerildi. Eklemek için dokunun.",
+    "whatDoYouNeed": "Neye ihtiyacınız var?",
+    "whatHint": "Birkaç cümle yeterli. Yardımcı olacaksa fotoğraf ekleyin."
   }
 }
