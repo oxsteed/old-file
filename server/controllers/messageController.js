@@ -27,7 +27,7 @@ const { msgMediaKind } = require('../utils/msgMediaKind');
 const memberScope = require('../services/businessMemberScope');
 const { businessMessageScopeSql, businessHelperPartySql, helperPartyAllowed } = memberScope;
 
-function normalizeMessageAttachments(value, { conversationId } = {}) {
+function normalizeMessageAttachments(value, { conversationId, attachmentFolder } = {}) {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 10).flatMap((item) => {
     if (!item || typeof item !== 'object') return [];
@@ -61,8 +61,11 @@ function normalizeMessageAttachments(value, { conversationId } = {}) {
     // when it was minted under this conversation's scoped folder. This stops
     // a client from planting another conversation's (or any unrelated)
     // storage key in their own message and getting it re-signed on read.
-    if (key && conversationId) {
-      key = scopedChatAttachmentKey(key, conversationId);
+    if (key && (conversationId || attachmentFolder)) {
+      key = scopedAttachmentKey(
+        key,
+        attachmentFolder || chatAttachmentFolder(conversationId),
+      );
       if (!key) {
         throw new AppError(
           'Attachment key was not issued for this conversation',
@@ -99,12 +102,20 @@ function chatAttachmentFolder(conversationId) {
   return `chat-attachments/c-${sanitizeScopeId(conversationId)}`;
 }
 
+function guestChatAttachmentFolder(inquiryId) {
+  return `guest-chat-attachments/s-${sanitizeScopeId(inquiryId)}`;
+}
+
 // Returns the normalized key when it was minted under this conversation's
 // attachment folder, otherwise null. Uploaded file bytes always win (minted
 // under the same folder by construction); this only gates caller-supplied keys.
 function scopedChatAttachmentKey(attachmentKey, conversationId) {
+  return scopedAttachmentKey(attachmentKey, chatAttachmentFolder(conversationId));
+}
+
+function scopedAttachmentKey(attachmentKey, folder) {
   const normalized = normalizeStorageKey(attachmentKey);
-  if (!normalized || !normalized.startsWith(`${chatAttachmentFolder(conversationId)}/`)) return null;
+  if (!normalized || !normalized.startsWith(`${folder}/`)) return null;
   return normalized;
 }
 
@@ -130,9 +141,9 @@ function isLegacyChatAttachmentKey(normalizedKey) {
  * conversations, other storage areas, or with path traversal are rejected
  * and their URL is nulled instead of signed.
  */
-async function refreshAttachmentUrls(attachments, conversationId) {
+async function refreshAttachmentUrlsInFolder(attachments, folder, { allowLegacy = false } = {}) {
   if (!Array.isArray(attachments) || attachments.length === 0) return attachments;
-  const scopePrefix = conversationId ? `${chatAttachmentFolder(conversationId)}/` : null;
+  const scopePrefix = folder ? `${folder}/` : null;
   return Promise.all(attachments.map(async (item) => {
     if (!item || typeof item !== 'object' || typeof item.key !== 'string' || !item.key) {
       return item;
@@ -149,7 +160,7 @@ async function refreshAttachmentUrls(attachments, conversationId) {
     const belongsToConversation = Boolean(
       normalized
       && scopePrefix
-      && (normalized.startsWith(scopePrefix) || isLegacyChatAttachmentKey(normalized))
+      && (normalized.startsWith(scopePrefix) || (allowLegacy && isLegacyChatAttachmentKey(normalized)))
     );
     if (!belongsToConversation) {
       logger.warn('Rejected attachment key outside conversation scope', {
@@ -165,6 +176,16 @@ async function refreshAttachmentUrls(attachments, conversationId) {
       return item;
     }
   }));
+}
+
+async function refreshAttachmentUrls(attachments, conversationId) {
+  return refreshAttachmentUrlsInFolder(attachments, chatAttachmentFolder(conversationId), {
+    allowLegacy: true,
+  });
+}
+
+async function refreshGuestAttachmentUrls(attachments, inquiryId) {
+  return refreshAttachmentUrlsInFolder(attachments, guestChatAttachmentFolder(inquiryId));
 }
 
 /**
@@ -2165,7 +2186,7 @@ const getGuestInquiryMessages = async (req, res) => {
     await markGuestInquiryReadCursor(inquiryId, userId);
 
     const { rows } = await pool.query(
-      `SELECT id, session_id, sender_type, sender_name, message, created_at
+      `SELECT id, session_id, sender_type, sender_name, message, attachments, created_at
        FROM guest_profile_chat_messages
        WHERE session_id = $1
        ORDER BY created_at ASC
@@ -2195,17 +2216,17 @@ const getGuestInquiryMessages = async (req, res) => {
       }
     }
 
-    res.json(
-      rows.map((m) => ({
+    const messages = await Promise.all(rows.map(async (m) => ({
         id: m.id,
         session_id: m.session_id,
         sender_type: m.sender_type,
         sender_name: m.sender_name,
         message: m.message,
         content: m.message,
+        attachments: await refreshGuestAttachmentUrls(m.attachments, inquiryId),
         created_at: m.created_at,
-      }))
-    );
+      })));
+    res.json(messages);
   } catch (error) {
     if (error.status === 404) return res.status(404).json({ error: 'Not found' });
     if (error.status === 403) return res.status(403).json({ error: 'Forbidden' });
@@ -2231,6 +2252,67 @@ const markGuestInquiryRead = async (req, res) => {
     return res.status(500).json({ error: 'Failed to mark guest inquiry as read' });
   }
 };
+
+/**
+ * POST /api/messages/guest-inquiries/:id/attachments
+ * Upload a private image or voice-note attachment for a helper reply.
+ * The returned key is accepted only by this same guest inquiry's reply route.
+ */
+const uploadGuestInquiryAttachment = async (req, res) => {
+  let uploadedKey = null;
+  try {
+    const userId = req.user.id;
+    const inquiryId = String(req.params.id || '').replace(/^guest-/i, '');
+    if (!inquiryId) return res.status(400).json({ error: 'Invalid inquiry id' });
+    if (!req.file) return res.status(400).json({ error: 'No file provided' });
+
+    await assertGuestInquiryAccess(userId, inquiryId, 'reply');
+
+    const { buffer, originalname, mimetype, size } = req.file;
+    uploadedKey = await uploadFile(
+      buffer,
+      guestChatAttachmentFolder(inquiryId),
+      originalname,
+      mimetype,
+    );
+
+    const scan = req.file.scan && typeof req.file.scan === 'object' ? req.file.scan : null;
+    if (scan && scan.clean === true) {
+      await recordScan(pool, {
+        conversationId: `guest-${inquiryId}`,
+        filename: originalname,
+        mimeType: mimetype,
+        sizeBytes: size,
+        provider: scan.provider,
+        clean: true,
+        signature: scan.signature || null,
+      });
+    }
+
+    if (!uploadedKey) {
+      return res.json({
+        url: `data:${mimetype};base64,${buffer.toString('base64')}`,
+        key: null,
+        name: originalname,
+        size,
+        mimeType: mimetype,
+      });
+    }
+
+    const url = await getSignedDownloadUrl(uploadedKey, 900);
+    if (!url) throw new Error('Signed attachment URL unavailable');
+    const key = uploadedKey;
+    uploadedKey = null;
+    return res.json({ url, key, name: originalname, size, mimeType: mimetype });
+  } catch (error) {
+    if (uploadedKey) await deleteFile(uploadedKey).catch(() => {});
+    if (error.status === 404) return res.status(404).json({ error: 'Not found' });
+    if (error.status === 403) return res.status(403).json({ error: 'Forbidden' });
+    logger.error('uploadGuestInquiryAttachment error', { err: error.message });
+    return res.status(500).json({ error: 'Upload failed' });
+  }
+};
+
 /**
  * POST /api/messages/guest-inquiries/:id/messages
  * Helper/business reply into a guest live thread; emits to guest_session_* room.
@@ -2240,12 +2322,17 @@ const replyGuestInquiryMessage = async (req, res) => {
     const userId = req.user.id;
     const inquiryId = String(req.params.id || '').replace(/^guest-/i, '');
     const message = String(req.body?.message || req.body?.content || '').trim();
+    const attachments = normalizeMessageAttachments(req.body?.attachments, {
+      attachmentFolder: guestChatAttachmentFolder(inquiryId),
+    });
     const clientMessageId = req.body?.clientMessageId
       || req.body?.client_message_id
       || req.get?.('Idempotency-Key')
       || null;
     if (!inquiryId) return res.status(400).json({ error: 'Invalid inquiry id' });
-    if (!message) return res.status(400).json({ error: 'Message is required' });
+    if (!message && attachments.length === 0) {
+      return res.status(400).json({ error: 'Message or attachment is required' });
+    }
     if (message.length > 4000) return res.status(400).json({ error: 'Message too long (max 4000 characters)' });
     if (clientMessageId && !isUuid(clientMessageId)) {
       return res.status(400).json({ error: 'clientMessageId must be a valid UUID', code: 'validation_failed' });
@@ -2260,19 +2347,19 @@ const replyGuestInquiryMessage = async (req, res) => {
 
     const { rows } = await pool.query(
       `INSERT INTO guest_profile_chat_messages
-         (session_id, sender_type, sender_name, message, created_at, client_message_id)
-       VALUES ($1, 'helper', $2, $3, CURRENT_TIMESTAMP, $4)
+         (session_id, sender_type, sender_name, message, attachments, created_at, client_message_id)
+       VALUES ($1, 'helper', $2, $3, $4::jsonb, CURRENT_TIMESTAMP, $5)
        ON CONFLICT (session_id, client_message_id)
        WHERE client_message_id IS NOT NULL
        DO NOTHING
-       RETURNING id, session_id, sender_type, sender_name, message, created_at`,
-      [inquiryId, senderName, message, clientMessageId]
+       RETURNING id, session_id, sender_type, sender_name, message, attachments, created_at`,
+      [inquiryId, senderName, message, JSON.stringify(attachments), clientMessageId]
     );
     let msg = rows[0];
     const replayed = !msg && Boolean(clientMessageId);
     if (replayed) {
       const existing = await pool.query(
-        `SELECT id, session_id, sender_type, sender_name, message, created_at
+        `SELECT id, session_id, sender_type, sender_name, message, attachments, created_at
          FROM guest_profile_chat_messages
          WHERE session_id = $1 AND client_message_id = $2
          LIMIT 1`,
@@ -2310,12 +2397,14 @@ const replyGuestInquiryMessage = async (req, res) => {
     }
 
     const createdAt = msg.created_at instanceof Date ? msg.created_at.toISOString() : msg.created_at;
+    const responseAttachments = await refreshGuestAttachmentUrls(msg.attachments, inquiryId);
     if (!replayed) {
       broadcastGuestChatMessage(inquiryId, {
         messageId: msg.id,
         senderType: 'helper',
         senderName,
         message,
+        attachments: responseAttachments,
         createdAt,
       });
     }
@@ -2332,6 +2421,7 @@ const replyGuestInquiryMessage = async (req, res) => {
             content: message,
             sender_type: 'helper',
             sender_name: senderName,
+            attachments: responseAttachments,
             created_at: createdAt,
           },
           senderName,
@@ -2346,6 +2436,7 @@ const replyGuestInquiryMessage = async (req, res) => {
       sender_name: senderName,
       message,
       content: message,
+      attachments: responseAttachments,
       created_at: createdAt,
       idempotent: replayed,
     });
@@ -2586,6 +2677,7 @@ module.exports = {
   getGuestInquiryById,
   getGuestInquiryMessages,
   markGuestInquiryRead,
+  uploadGuestInquiryAttachment,
   replyGuestInquiryMessage,
   getOrCreateConversation,
   getConversationMeta,
