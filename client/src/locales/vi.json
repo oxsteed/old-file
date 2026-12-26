@@ -19624,7 +19624,8 @@
         "warehouse": "Kho",
         "releaseMethod": "Phương thức xuất kho",
         "quantity": "Số lượng"
-      }
+      },
+      "share": "Chia sẻ"
     },
     "adminControl": {
       "error": "Hiện không tải được chỉ số kiểm soát. Vui lòng thử lại.",
@@ -19993,6 +19994,73 @@
       },
       "routes": {
         "finance": "Vận hành hậu cần"
+      },
+      "driverPayouts": {
+        "title": "Chi trả cho tài xế",
+        "copy": "Duyệt các khoản chi trả đã tích lũy, đánh dấu các khoản đã duyệt là đã trả kèm mã tham chiếu thanh toán, hoặc hủy các khoản không nên chi trả. Các khoản đã trả và đã hủy không thể thay đổi.",
+        "refresh": "Làm mới",
+        "filterLabel": "Lọc khoản chi trả theo trạng thái",
+        "filterAll": "Tất cả",
+        "filterAccrued": "Đã tích lũy",
+        "filterApproved": "Đã duyệt",
+        "filterPaid": "Đã trả",
+        "filterVoided": "Đã hủy",
+        "loading": "Đang tải khoản chi trả cho tài xế…",
+        "loadFailed": "Không thể tải khoản chi trả cho tài xế.",
+        "empty": "Không có khoản chi trả cho tài xế nào ở trạng thái này.",
+        "amount": "{{amount}}",
+        "job": "Công việc {{reference}}",
+        "reference": "Mã tham chiếu {{reference}}",
+        "unknownDriver": "Tài xế không xác định",
+        "statusAccrued": "Đã tích lũy",
+        "statusApproved": "Đã duyệt",
+        "statusPaid": "Đã trả",
+        "statusVoided": "Đã hủy",
+        "paymentReferenceLabel": "Mã tham chiếu thanh toán",
+        "paymentReferencePlaceholder": "Stripe transfer ID (tr_...)",
+        "noteLabel": "Ghi chú (không bắt buộc)",
+        "notePlaceholder": "Ghi chú cho hành động này",
+        "approve": "Duyệt",
+        "markPaid": "Đánh dấu đã trả",
+        "void": "Hủy bỏ",
+        "confirmVoid": "Hủy khoản chi trả này? Khoản này sẽ không được trả.",
+        "confirmApprove": "Duyệt khoản chi trả {{amount}} cho {{driver}}?",
+        "confirmMarkPaid": "Đánh dấu khoản chi trả {{amount}} cho {{driver}} là đã trả?",
+        "approveDone": "Đã duyệt khoản chi trả.",
+        "markPaidDone": "Đã đánh dấu khoản chi trả là đã trả.",
+        "voidDone": "Đã hủy khoản chi trả.",
+        "referenceRequired": "Nhập mã tham chiếu thanh toán trước khi đánh dấu khoản chi trả là đã trả.",
+        "actionFailed": "Hành động chi trả đó đã thất bại. Vui lòng thử lại.",
+        "showing": "Hiển thị {{from}}–{{to}} trong {{total}}",
+        "previous": "Trước",
+        "next": "Tiếp",
+        "externalCopy": "Đã trả ngoài Stripe (ngân hàng, Venmo hoặc phương thức khác)? Hãy ghi lại điểm đến và mã tham chiếu. Một người vận hành thứ hai phải xác nhận trước khi khoản chi trả được đóng là đã trả. Việc ghi lại không chuyển tiền.",
+        "methodLabel": "Phương thức thanh toán",
+        "methodBank": "Chuyển khoản ngân hàng",
+        "methodVenmo": "Venmo",
+        "methodOther": "Khác",
+        "destinationLabel": "Điểm đến",
+        "destinationPlaceholder": "Tên người dùng Venmo, hoặc tên ngân hàng kèm 4 số cuối",
+        "externalReferenceLabel": "Mã tham chiếu thanh toán bên ngoài",
+        "externalReferencePlaceholder": "Mã tham chiếu xác nhận của ngân hàng hoặc Venmo",
+        "recordEvidence": "Ghi lại bằng chứng thanh toán",
+        "recordEvidenceDone": "Đã ghi lại bằng chứng thanh toán. Một người vận hành thứ hai phải xác nhận để đóng khoản chi trả này.",
+        "evidencePending": "Bằng chứng đang chờ xác nhận",
+        "evidenceSummary": "{{method}} tới {{destination}}, mã tham chiếu {{reference}}, số tiền {{amount}}",
+        "evidenceAmountLabel": "Số tiền đã trả",
+        "evidenceAmountPlaceholder": "Phải khớp {{amount}}",
+        "evidenceAmountMismatch": "Số tiền đã trả phải khớp với số tiền chi trả là {{amount}}.",
+        "evidenceAmountMissing": "chưa ghi số tiền",
+        "recordedBy": "Được ghi bởi {{name}}",
+        "waitingAttestation": "Bạn đã ghi bằng chứng này, vì vậy một người vận hành khác phải xác nhận.",
+        "attestEvidence": "Xác nhận và đánh dấu đã trả",
+        "attestDone": "Đã xác nhận bằng chứng. Khoản chi trả đã được đánh dấu là đã trả.",
+        "withdrawEvidence": "Thu hồi bằng chứng",
+        "withdrawDone": "Đã thu hồi bằng chứng thanh toán.",
+        "evidenceRequired": "Nhập điểm đến, mã tham chiếu thanh toán bên ngoài và số tiền đã trả.",
+        "confirmAttest": "Xác nhận khoản thanh toán bên ngoài này đã được thực hiện và đánh dấu khoản chi trả là đã trả?",
+        "confirmWithdraw": "Thu hồi bằng chứng thanh toán này? Sau đó có thể nộp một bản ghi đã sửa.",
+        "pagerLabel": "Các trang chi trả cho tài xế"
       }
     },
     "orderDetail": {
@@ -20156,7 +20224,10 @@
         "noLinkedRequest": "Không có yêu cầu liên kết",
         "notes": "Ghi chú",
         "saving": "Đang lưu…",
-        "create": "Tạo chương trình"
+        "create": "Tạo chương trình",
+        "business": "Ngữ cảnh doanh nghiệp",
+        "chooseBusiness": "Chọn một doanh nghiệp",
+        "businessRequired": "Chọn một doanh nghiệp và thêm tiêu đề chương trình"
       },
       "program": {
         "statusChanged": "Chương trình {{status}}"
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "Bộ phận vận hành chưa phát hành báo giá có thể thanh toán cho đơn hàng này. Chúng tôi sẽ thông báo khi sẵn sàng. Hiện không có khoản thanh toán nào đến hạn.",
         "title": "Chưa có báo giá sẵn sàng"
+      },
+      "countryRequired": {
+        "title": "Thêm quốc gia của bạn để tiếp tục",
+        "body": "Tuyến thương mại và quy định sản phẩm phụ thuộc vào nơi bạn mua hàng, vì vậy thanh toán logistics cần quốc gia trong tài khoản của bạn. Thông tin này được lưu vào hồ sơ của bạn và bạn có thể thay đổi sau trong cài đặt tài khoản.",
+        "label": "Quốc gia",
+        "save": "Lưu quốc gia và tiếp tục",
+        "saving": "Đang lưu…",
+        "error": "Không thể lưu quốc gia của bạn. Hãy chọn một quốc gia và thử lại.",
+        "required": "Chọn một quốc gia để tiếp tục."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "Khoản thu trùng cần xét duyệt",
       "empty": "Không có mục đang mở",
       "reviewHint": "Ghi nhận xét duyệt không chuyển tiền hoặc xuất hàng."
+    },
+    "marketplace": {
+      "createRoute": "Tạo tuyến",
+      "destination": "Điểm đến",
+      "error": "Đã xảy ra lỗi. Vui lòng thử lại.",
+      "listings": "Danh sách bán sỉ của nhà cung cấp",
+      "listingsEmpty": "Chưa có danh sách bán sỉ nào được duyệt.",
+      "moq": "Đơn hàng tối thiểu",
+      "origin": "Điểm đi",
+      "pause": "Tạm dừng",
+      "resume": "Tiếp tục",
+      "returnReason": "Lý do",
+      "returns": "Trả hàng",
+      "returnsEmpty": "Chưa có lượt trả hàng nào.",
+      "returnsHint": "Gửi trả tại một trạm. Hàng chỉ được nhập lại kho sau khi kiểm tra; hoàn tiền tuân theo quy trình xử lý hoàn tiền hiện có.",
+      "routeTitle": "Tên tuyến",
+      "routes": "Tuyến định kỳ",
+      "routesEmpty": "Chưa có tuyến định kỳ nào.",
+      "routesHint": "Chỉ là mẫu lịch trình. Không có điều phối hay thanh toán nào diễn ra tại đây.",
+      "startReturn": "Bắt đầu trả hàng",
+      "subtitle": "Danh sách nhà cung cấp đã duyệt, trả hàng tại trạm với nhập kho sau kiểm tra, và các mẫu tuyến định kỳ.",
+      "title": "Chợ bán sỉ, trả hàng và tuyến định kỳ",
+      "weekday": "Ngày trong tuần (0-6)"
     }
   },
   "investorLogin": {

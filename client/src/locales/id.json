@@ -19624,7 +19624,8 @@
         "warehouse": "Gudang",
         "releaseMethod": "Metode pelepasan",
         "quantity": "Jumlah"
-      }
+      },
+      "share": "Bagikan"
     },
     "adminControl": {
       "error": "Kami tidak dapat memuat metrik kontrol saat ini. Silakan coba lagi.",
@@ -19993,6 +19994,73 @@
       "title": "Workspace Operasi",
       "routes": {
         "finance": "Operasi logistik"
+      },
+      "driverPayouts": {
+        "title": "Pembayaran pengemudi",
+        "copy": "Setujui pembayaran yang terakumulasi, tandai pembayaran yang disetujui sebagai dibayar dengan referensi pembayaran, atau batalkan pembayaran yang tidak seharusnya dibayarkan. Pembayaran yang sudah dibayar dan dibatalkan tidak dapat diubah.",
+        "refresh": "Muat ulang",
+        "filterLabel": "Filter pembayaran berdasarkan status",
+        "filterAll": "Semua",
+        "filterAccrued": "Terakumulasi",
+        "filterApproved": "Disetujui",
+        "filterPaid": "Dibayar",
+        "filterVoided": "Dibatalkan",
+        "loading": "Memuat pembayaran pengemudi…",
+        "loadFailed": "Kami tidak dapat memuat pembayaran pengemudi.",
+        "empty": "Tidak ada pembayaran pengemudi dengan status ini.",
+        "amount": "{{amount}}",
+        "job": "Pekerjaan {{reference}}",
+        "reference": "Referensi {{reference}}",
+        "unknownDriver": "Pengemudi tidak dikenal",
+        "statusAccrued": "Terakumulasi",
+        "statusApproved": "Disetujui",
+        "statusPaid": "Dibayar",
+        "statusVoided": "Dibatalkan",
+        "paymentReferenceLabel": "Referensi pembayaran",
+        "paymentReferencePlaceholder": "Stripe transfer ID (tr_...)",
+        "noteLabel": "Catatan (opsional)",
+        "notePlaceholder": "Catatan untuk tindakan ini",
+        "approve": "Setujui",
+        "markPaid": "Tandai dibayar",
+        "void": "Batalkan",
+        "confirmVoid": "Batalkan pembayaran ini? Pembayaran ini tidak akan dibayarkan.",
+        "confirmApprove": "Setujui pembayaran sebesar {{amount}} untuk {{driver}}?",
+        "confirmMarkPaid": "Tandai pembayaran sebesar {{amount}} untuk {{driver}} sebagai dibayar?",
+        "approveDone": "Pembayaran disetujui.",
+        "markPaidDone": "Pembayaran ditandai dibayar.",
+        "voidDone": "Pembayaran dibatalkan.",
+        "referenceRequired": "Masukkan referensi pembayaran sebelum menandai pembayaran sebagai dibayar.",
+        "actionFailed": "Tindakan pembayaran itu gagal. Silakan coba lagi.",
+        "showing": "Menampilkan {{from}}–{{to}} dari {{total}}",
+        "previous": "Sebelumnya",
+        "next": "Berikutnya",
+        "externalCopy": "Dibayar di luar Stripe (bank, Venmo, atau lainnya)? Catat tujuan dan referensinya. Operator kedua harus memberikan pengesahan sebelum pembayaran ini ditutup sebagai dibayar. Pencatatan tidak memindahkan uang.",
+        "methodLabel": "Metode pembayaran",
+        "methodBank": "Transfer bank",
+        "methodVenmo": "Venmo",
+        "methodOther": "Lainnya",
+        "destinationLabel": "Tujuan",
+        "destinationPlaceholder": "Nama pengguna Venmo, atau nama bank dengan 4 digit terakhir",
+        "externalReferenceLabel": "Referensi pembayaran eksternal",
+        "externalReferencePlaceholder": "Referensi konfirmasi bank atau Venmo",
+        "recordEvidence": "Catat bukti pembayaran",
+        "recordEvidenceDone": "Bukti pembayaran tercatat. Operator kedua harus memberikan pengesahan untuk menutup pembayaran ini.",
+        "evidencePending": "Bukti menunggu pengesahan",
+        "evidenceSummary": "{{method}} ke {{destination}}, referensi {{reference}}, jumlah {{amount}}",
+        "evidenceAmountLabel": "Jumlah yang dibayar",
+        "evidenceAmountPlaceholder": "Harus sesuai dengan {{amount}}",
+        "evidenceAmountMismatch": "Jumlah yang dibayar harus sesuai dengan jumlah pembayaran sebesar {{amount}}.",
+        "evidenceAmountMissing": "jumlah belum dicatat",
+        "recordedBy": "Dicatat oleh {{name}}",
+        "waitingAttestation": "Anda mencatat bukti ini, jadi operator lain yang harus mengesahkannya.",
+        "attestEvidence": "Sahkan dan tandai dibayar",
+        "attestDone": "Bukti disahkan. Pembayaran ditandai dibayar.",
+        "withdrawEvidence": "Tarik bukti",
+        "withdrawDone": "Bukti pembayaran ditarik.",
+        "evidenceRequired": "Masukkan tujuan, referensi pembayaran eksternal, dan jumlah yang dibayar.",
+        "confirmAttest": "Sahkan bahwa pembayaran eksternal ini telah dilakukan dan tandai pembayaran sebagai dibayar?",
+        "confirmWithdraw": "Tarik bukti pembayaran ini? Catatan yang diperbaiki kemudian dapat diajukan.",
+        "pagerLabel": "Halaman pembayaran pengemudi"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "Jumlah target",
         "title": "Perencana pengadaan rutin",
         "titleRequired": "Judul program diperlukan",
-        "unit": "Unit"
+        "unit": "Unit",
+        "business": "Konteks bisnis",
+        "chooseBusiness": "Pilih bisnis",
+        "businessRequired": "Pilih bisnis dan tambahkan judul program"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "Operasi belum menerbitkan penawaran yang dapat dibayar untuk pesanan ini. Kami akan memberi tahu saat sudah siap. Tidak ada pembayaran yang jatuh tempo saat ini.",
         "title": "Belum ada penawaran yang siap"
+      },
+      "countryRequired": {
+        "title": "Tambahkan negara Anda untuk melanjutkan",
+        "body": "Jalur perdagangan dan aturan produk bergantung pada negara tempat Anda membeli, jadi checkout logistik memerlukan negara di akun Anda. Negara disimpan ke profil Anda dan dapat diubah nanti di pengaturan akun.",
+        "label": "Negara",
+        "save": "Simpan negara dan lanjutkan",
+        "saving": "Menyimpan…",
+        "error": "Negara Anda tidak dapat disimpan. Pilih negara dan coba lagi.",
+        "required": "Pilih negara untuk melanjutkan."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "Tagihan ganda perlu ditinjau",
       "empty": "Tidak ada item terbuka",
       "reviewHint": "Mencatat tinjauan tidak memindahkan dana atau melepas barang."
+    },
+    "marketplace": {
+      "createRoute": "Buat rute",
+      "destination": "Tujuan",
+      "error": "Terjadi kesalahan. Silakan coba lagi.",
+      "listings": "Daftar grosir pemasok",
+      "listingsEmpty": "Belum ada daftar grosir yang disetujui.",
+      "moq": "Pesanan minimum",
+      "origin": "Asal",
+      "pause": "Jeda",
+      "resume": "Lanjutkan",
+      "returnReason": "Alasan",
+      "returns": "Pengembalian",
+      "returnsEmpty": "Belum ada pengembalian.",
+      "returnsHint": "Serahkan di stasiun. Restok hanya dilakukan setelah pemeriksaan; pengembalian dana mengikuti alur kasus pengembalian dana yang sudah ada.",
+      "routeTitle": "Judul rute",
+      "routes": "Rute berulang",
+      "routesEmpty": "Belum ada rute berulang.",
+      "routesHint": "Hanya templat jadwal. Tidak ada pengiriman atau pembayaran yang terjadi dari sini.",
+      "startReturn": "Mulai pengembalian",
+      "subtitle": "Daftar pemasok yang disetujui, pengembalian di stasiun dengan restok setelah pemeriksaan, dan templat rute berulang.",
+      "title": "Pasar grosir, pengembalian, dan rute berulang",
+      "weekday": "Hari kerja (0-6)"
     }
   },
   "investorLogin": {

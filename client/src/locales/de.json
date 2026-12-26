@@ -19624,7 +19624,8 @@
         "warehouse": "Lager",
         "releaseMethod": "Freigabemethode",
         "quantity": "Menge"
-      }
+      },
+      "share": "Teilen"
     },
     "adminControl": {
       "error": "Die Kontrollmetriken konnten derzeit nicht geladen werden. Bitte versuchen Sie es erneut.",
@@ -19993,6 +19994,73 @@
       "title": "Operations-Arbeitsbereich",
       "routes": {
         "finance": "Logistikbetrieb"
+      },
+      "driverPayouts": {
+        "title": "Fahrerauszahlungen",
+        "copy": "Genehmigen Sie aufgelaufene Auszahlungen, markieren Sie genehmigte Auszahlungen mit einer Zahlungsreferenz als bezahlt oder stornieren Sie Auszahlungen, die nicht ausgezahlt werden sollen. Bezahlte und stornierte Auszahlungen können nicht geändert werden.",
+        "refresh": "Aktualisieren",
+        "filterLabel": "Auszahlungen nach Status filtern",
+        "filterAll": "Alle",
+        "filterAccrued": "Aufgelaufen",
+        "filterApproved": "Genehmigt",
+        "filterPaid": "Bezahlt",
+        "filterVoided": "Storniert",
+        "loading": "Fahrerauszahlungen werden geladen …",
+        "loadFailed": "Fahrerauszahlungen konnten nicht geladen werden.",
+        "empty": "Keine Fahrerauszahlungen mit diesem Status.",
+        "amount": "{{amount}}",
+        "job": "Auftrag {{reference}}",
+        "reference": "Referenz {{reference}}",
+        "unknownDriver": "Unbekannter Fahrer",
+        "statusAccrued": "Aufgelaufen",
+        "statusApproved": "Genehmigt",
+        "statusPaid": "Bezahlt",
+        "statusVoided": "Storniert",
+        "paymentReferenceLabel": "Zahlungsreferenz",
+        "paymentReferencePlaceholder": "Stripe-Überweisungs-ID (tr_...)",
+        "noteLabel": "Notiz (optional)",
+        "notePlaceholder": "Notiz für diese Aktion",
+        "approve": "Genehmigen",
+        "markPaid": "Als bezahlt markieren",
+        "void": "Stornieren",
+        "confirmVoid": "Diese Auszahlung stornieren? Sie wird nicht ausgezahlt.",
+        "confirmApprove": "Eine Auszahlung von {{amount}} für {{driver}} genehmigen?",
+        "confirmMarkPaid": "Eine Auszahlung von {{amount}} für {{driver}} als bezahlt markieren?",
+        "approveDone": "Auszahlung genehmigt.",
+        "markPaidDone": "Auszahlung als bezahlt markiert.",
+        "voidDone": "Auszahlung storniert.",
+        "referenceRequired": "Geben Sie eine Zahlungsreferenz ein, bevor Sie eine Auszahlung als bezahlt markieren.",
+        "actionFailed": "Diese Auszahlungsaktion ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+        "showing": "Anzeige von {{from}}–{{to}} von {{total}}",
+        "previous": "Zurück",
+        "next": "Weiter",
+        "externalCopy": "Außerhalb von Stripe bezahlt (Bank, Venmo oder andere)? Erfassen Sie Ziel und Referenz. Ein zweiter Operator muss bestätigen, bevor die Auszahlung als bezahlt abgeschlossen wird. Durch die Erfassung wird kein Geld bewegt.",
+        "methodLabel": "Zahlungsmethode",
+        "methodBank": "Banküberweisung",
+        "methodVenmo": "Venmo",
+        "methodOther": "Andere",
+        "destinationLabel": "Ziel",
+        "destinationPlaceholder": "Venmo-Benutzername oder Bankname mit den letzten 4 Ziffern",
+        "externalReferenceLabel": "Externe Zahlungsreferenz",
+        "externalReferencePlaceholder": "Bestätigungsreferenz der Bank oder von Venmo",
+        "recordEvidence": "Zahlungsnachweis erfassen",
+        "recordEvidenceDone": "Zahlungsnachweis erfasst. Ein zweiter Operator muss bestätigen, um diese Auszahlung abzuschließen.",
+        "evidencePending": "Nachweis wartet auf Bestätigung",
+        "evidenceSummary": "{{method}} an {{destination}}, Referenz {{reference}}, Betrag {{amount}}",
+        "evidenceAmountLabel": "Ausgezahlter Betrag",
+        "evidenceAmountPlaceholder": "Muss mit {{amount}} übereinstimmen",
+        "evidenceAmountMismatch": "Der ausgezahlte Betrag muss mit dem Auszahlungsbetrag von {{amount}} übereinstimmen.",
+        "evidenceAmountMissing": "Betrag nicht erfasst",
+        "recordedBy": "Erfasst von {{name}}",
+        "waitingAttestation": "Sie haben diesen Nachweis erfasst, daher muss ein anderer Operator ihn bestätigen.",
+        "attestEvidence": "Bestätigen und als bezahlt markieren",
+        "attestDone": "Nachweis bestätigt. Auszahlung als bezahlt markiert.",
+        "withdrawEvidence": "Nachweis zurückziehen",
+        "withdrawDone": "Zahlungsnachweis zurückgezogen.",
+        "evidenceRequired": "Geben Sie ein Ziel, eine externe Zahlungsreferenz und den ausgezahlten Betrag ein.",
+        "confirmAttest": "Bestätigen Sie, dass diese externe Zahlung erfolgt ist, und die Auszahlung als bezahlt markieren?",
+        "confirmWithdraw": "Diesen Zahlungsnachweis zurückziehen? Anschließend kann ein korrigierter Eintrag eingereicht werden.",
+        "pagerLabel": "Seiten der Fahrerauszahlungen"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "Zielmenge",
         "title": "Planer für wiederkehrende Beschaffung",
         "titleRequired": "Programmtitel ist erforderlich",
-        "unit": "Einheit"
+        "unit": "Einheit",
+        "business": "Geschäftskontext",
+        "chooseBusiness": "Unternehmen auswählen",
+        "businessRequired": "Wählen Sie ein Unternehmen aus und fügen Sie einen Programmtitel hinzu"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "Operations hat noch kein zahlbares Angebot für diese Bestellung veröffentlicht. Wir benachrichtigen Sie, sobald es bereit ist. Derzeit ist keine Zahlung fällig.",
         "title": "Noch kein Angebot bereit"
+      },
+      "countryRequired": {
+        "title": "Fügen Sie Ihr Land hinzu, um fortzufahren",
+        "body": "Handelsrouten und Produktregeln hängen davon ab, wo Sie einkaufen, daher benötigt der Logistik-Checkout das Land in Ihrem Konto. Es wird in Ihrem Profil gespeichert und Sie können es später in den Kontoeinstellungen ändern.",
+        "label": "Land",
+        "save": "Land speichern und fortfahren",
+        "saving": "Wird gespeichert …",
+        "error": "Ihr Land konnte nicht gespeichert werden. Wählen Sie ein Land aus und versuchen Sie es erneut.",
+        "required": "Wählen Sie ein Land aus, um fortzufahren."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "Doppelte Belastung prüfen",
       "empty": "Keine offenen Einträge",
       "reviewHint": "Eine Prüfung bewegt kein Geld und gibt keine Waren frei."
+    },
+    "marketplace": {
+      "createRoute": "Route erstellen",
+      "destination": "Zielort",
+      "error": "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
+      "listings": "Sammelangebote von Lieferanten",
+      "listingsEmpty": "Noch keine genehmigten Sammelangebote.",
+      "moq": "Mindestbestellmenge",
+      "origin": "Startort",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "returnReason": "Grund",
+      "returns": "Rückgaben",
+      "returnsEmpty": "Noch keine Rückgaben.",
+      "returnsHint": "An einer Station abgeben. Die Wiederauffüllung erfolgt erst nach Prüfung; Rückerstattungen folgen dem bestehenden Ablauf für Rückerstattungsfälle.",
+      "routeTitle": "Routentitel",
+      "routes": "Wiederkehrende Routen",
+      "routesEmpty": "Noch keine wiederkehrenden Routen.",
+      "routesHint": "Nur Zeitplanvorlagen. Von hier aus erfolgt kein Versand und keine Zahlung.",
+      "startReturn": "Rückgabe starten",
+      "subtitle": "Genehmigte Lieferantenangebote, Stationsrückgaben mit Wiederauffüllung nach Prüfung und Vorlagen für wiederkehrende Routen.",
+      "title": "Sammelmarktplatz, Rückgaben und wiederkehrende Routen",
+      "weekday": "Wochentag (0-6)"
     }
   },
   "investorLogin": {

@@ -19624,7 +19624,8 @@
         "warehouse": "Depo",
         "releaseMethod": "Serbest bırakma yöntemi",
         "quantity": "Miktar"
-      }
+      },
+      "share": "Paylaş"
     },
     "adminControl": {
       "error": "Kontrol metriklerini şu anda yükleyemedik. Lütfen tekrar deneyin.",
@@ -19993,6 +19994,73 @@
       "title": "Operasyon Çalışma Alanı",
       "routes": {
         "finance": "Lojistik operasyonları"
+      },
+      "driverPayouts": {
+        "title": "Sürücü ödemeleri",
+        "copy": "Biriken ödemeleri onaylayın, onaylanmış ödemeleri bir ödeme referansıyla ödendi olarak işaretleyin veya ödenmemesi gereken ödemeleri iptal edin. Ödenmiş ve iptal edilmiş ödemeler değiştirilemez.",
+        "refresh": "Yenile",
+        "filterLabel": "Ödemeleri duruma göre filtrele",
+        "filterAll": "Tümü",
+        "filterAccrued": "Birikmiş",
+        "filterApproved": "Onaylanmış",
+        "filterPaid": "Ödenmiş",
+        "filterVoided": "İptal edilmiş",
+        "loading": "Sürücü ödemeleri yükleniyor…",
+        "loadFailed": "Sürücü ödemeleri yüklenemedi.",
+        "empty": "Bu durumda sürücü ödemesi yok.",
+        "amount": "{{amount}}",
+        "job": "İş {{reference}}",
+        "reference": "Referans {{reference}}",
+        "unknownDriver": "Bilinmeyen sürücü",
+        "statusAccrued": "Birikmiş",
+        "statusApproved": "Onaylanmış",
+        "statusPaid": "Ödenmiş",
+        "statusVoided": "İptal edilmiş",
+        "paymentReferenceLabel": "Ödeme referansı",
+        "paymentReferencePlaceholder": "Stripe transfer ID (tr_...)",
+        "noteLabel": "Not (isteğe bağlı)",
+        "notePlaceholder": "Bu işlem için not",
+        "approve": "Onayla",
+        "markPaid": "Ödendi olarak işaretle",
+        "void": "İptal et",
+        "confirmVoid": "Bu ödeme iptal edilsin mi? Ödeme yapılmayacak.",
+        "confirmApprove": "{{driver}} için {{amount}} tutarındaki ödeme onaylansın mı?",
+        "confirmMarkPaid": "{{driver}} için {{amount}} tutarındaki ödeme ödendi olarak işaretlensin mi?",
+        "approveDone": "Ödeme onaylandı.",
+        "markPaidDone": "Ödeme ödendi olarak işaretlendi.",
+        "voidDone": "Ödeme iptal edildi.",
+        "referenceRequired": "Bir ödemeyi ödendi olarak işaretlemeden önce bir ödeme referansı girin.",
+        "actionFailed": "Bu ödeme işlemi başarısız oldu. Lütfen tekrar deneyin.",
+        "showing": "{{total}} kayıttan {{from}}–{{to}} arası gösteriliyor",
+        "previous": "Önceki",
+        "next": "Sonraki",
+        "externalCopy": "Stripe dışında ödendi mi (banka, Venmo veya başka bir yol)? Varış noktasını ve referansı kaydedin. Ödemenin ödendi olarak kapanması için ikinci bir operatörün onaylaması gerekir. Kayıt, para hareketi oluşturmaz.",
+        "methodLabel": "Ödeme yöntemi",
+        "methodBank": "Banka havalesi",
+        "methodVenmo": "Venmo",
+        "methodOther": "Diğer",
+        "destinationLabel": "Varış noktası",
+        "destinationPlaceholder": "Venmo kullanıcı adı veya son 4 haneyle banka adı",
+        "externalReferenceLabel": "Harici ödeme referansı",
+        "externalReferencePlaceholder": "Banka veya Venmo onay referansı",
+        "recordEvidence": "Ödeme kanıtını kaydet",
+        "recordEvidenceDone": "Ödeme kanıtı kaydedildi. Bu ödemeyi kapatmak için ikinci bir operatörün onaylaması gerekir.",
+        "evidencePending": "Onay bekleyen kanıt",
+        "evidenceSummary": "{{destination}} adresine {{method}}, referans {{reference}}, tutar {{amount}}",
+        "evidenceAmountLabel": "Ödenen tutar",
+        "evidenceAmountPlaceholder": "{{amount}} ile eşleşmeli",
+        "evidenceAmountMismatch": "Ödenen tutar, {{amount}} tutarındaki ödeme tutarıyla eşleşmeli.",
+        "evidenceAmountMissing": "tutar kaydedilmedi",
+        "recordedBy": "Kaydeden: {{name}}",
+        "waitingAttestation": "Bu kanıtı siz kaydettiniz, bu yüzden başka bir operatörün onaylaması gerekir.",
+        "attestEvidence": "Onayla ve ödendi olarak işaretle",
+        "attestDone": "Kanıt onaylandı. Ödeme ödendi olarak işaretlendi.",
+        "withdrawEvidence": "Kanıtı geri çek",
+        "withdrawDone": "Ödeme kanıtı geri çekildi.",
+        "evidenceRequired": "Bir varış noktası, bir harici ödeme referansı ve ödenen tutarı girin.",
+        "confirmAttest": "Bu harici ödemenin yapıldığı onaylanıp ödeme ödendi olarak işaretlensin mi?",
+        "confirmWithdraw": "Bu ödeme kanıtı geri çekilsin mi? Ardından düzeltilmiş bir kayıt oluşturulabilir.",
+        "pagerLabel": "Sürücü ödemesi sayfaları"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "Hedef miktar",
         "title": "Yinelenen tedarik planlayıcı",
         "titleRequired": "Program başlığı gerekli",
-        "unit": "Birim"
+        "unit": "Birim",
+        "business": "İşletme bağlamı",
+        "chooseBusiness": "Bir işletme seçin",
+        "businessRequired": "Bir işletme seçin ve bir program başlığı ekleyin"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "Operasyon bu sipariş için henüz ödenebilir bir teklif yayınlamadı. Hazır olduğunda sizi bilgilendireceğiz. Şu anda ödenmesi gereken bir tutar yok.",
         "title": "Henüz hazır teklif yok"
+      },
+      "countryRequired": {
+        "title": "Devam etmek için ülkenizi ekleyin",
+        "body": "Ticaret hatları ve ürün kuralları nereden satın aldığınıza bağlıdır, bu yüzden lojistik ödeme işlemi hesabınızdaki ülkeyi gerektirir. Ülke profilinize kaydedilir ve daha sonra hesap ayarlarından değiştirebilirsiniz.",
+        "label": "Ülke",
+        "save": "Ülkeyi kaydet ve devam et",
+        "saving": "Kaydediliyor…",
+        "error": "Ülkeniz kaydedilemedi. Bir ülke seçin ve tekrar deneyin.",
+        "required": "Devam etmek için bir ülke seçin."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "Çift tahsilat inceleme gerektiriyor",
       "empty": "Açık öğe yok",
       "reviewHint": "İnceleme kaydı para taşımaz veya malları serbest bırakmaz."
+    },
+    "marketplace": {
+      "createRoute": "Güzergah oluştur",
+      "destination": "Varış noktası",
+      "error": "Bir şeyler ters gitti. Lütfen tekrar deneyin.",
+      "listings": "Tedarikçi toplu ilanları",
+      "listingsEmpty": "Henüz onaylanmış toplu ilan yok.",
+      "moq": "Minimum sipariş",
+      "origin": "Çıkış noktası",
+      "pause": "Duraklat",
+      "resume": "Devam ettir",
+      "returnReason": "Sebep",
+      "returns": "İadeler",
+      "returnsEmpty": "Henüz iade yok.",
+      "returnsHint": "Bir istasyona teslim edin. Yeniden stoklama yalnızca incelemeden sonra yapılır; iadeler mevcut iade süreci üzerinden ilerler.",
+      "routeTitle": "Güzergah başlığı",
+      "routes": "Tekrarlayan güzergahlar",
+      "routesEmpty": "Henüz tekrarlayan güzergah yok.",
+      "routesHint": "Yalnızca zamanlama şablonları. Buradan sevkiyat veya ödeme yapılmaz.",
+      "startReturn": "İade başlat",
+      "subtitle": "Onaylanmış tedarikçi ilanları, incelemeden sonra yeniden stoklanan istasyon iadeleri ve tekrarlayan güzergah şablonları.",
+      "title": "Toplu pazar yeri, iadeler ve tekrarlayan güzergahlar",
+      "weekday": "Haftanın günü (0-6)"
     }
   },
   "investorLogin": {

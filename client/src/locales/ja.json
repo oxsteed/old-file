@@ -19624,7 +19624,8 @@
         "warehouse": "倉庫",
         "releaseMethod": "出庫方法",
         "quantity": "数量"
-      }
+      },
+      "share": "共有"
     },
     "adminControl": {
       "error": "コントロール指標を現在読み込めませんでした。もう一度お試しください。",
@@ -19993,6 +19994,73 @@
       "title": "運用ワークスペース",
       "routes": {
         "finance": "物流運用"
+      },
+      "driverPayouts": {
+        "title": "ドライバーへの支払い",
+        "copy": "発生した支払いを承認し、承認済みの支払いを支払い参照番号で支払い済みにし、支払うべきでない支払いを無効にします。支払い済みおよび無効化された支払いは変更できません。",
+        "refresh": "更新",
+        "filterLabel": "ステータスで支払いを絞り込む",
+        "filterAll": "すべて",
+        "filterAccrued": "発生済み",
+        "filterApproved": "承認済み",
+        "filterPaid": "支払い済み",
+        "filterVoided": "無効",
+        "loading": "ドライバーへの支払いを読み込んでいます…",
+        "loadFailed": "ドライバーへの支払いを読み込めませんでした。",
+        "empty": "このステータスのドライバーへの支払いはありません。",
+        "amount": "{{amount}}",
+        "job": "仕事 {{reference}}",
+        "reference": "参照 {{reference}}",
+        "unknownDriver": "不明なドライバー",
+        "statusAccrued": "発生済み",
+        "statusApproved": "承認済み",
+        "statusPaid": "支払い済み",
+        "statusVoided": "無効",
+        "paymentReferenceLabel": "支払い参照番号",
+        "paymentReferencePlaceholder": "Stripe送金ID（tr_...)",
+        "noteLabel": "メモ（任意）",
+        "notePlaceholder": "この操作のメモ",
+        "approve": "承認",
+        "markPaid": "支払い済みにする",
+        "void": "無効にする",
+        "confirmVoid": "この支払いを無効にしますか？支払われなくなります。",
+        "confirmApprove": "{{driver}}への{{amount}}の支払いを承認しますか？",
+        "confirmMarkPaid": "{{driver}}への{{amount}}の支払いを支払い済みにしますか？",
+        "approveDone": "支払いを承認しました。",
+        "markPaidDone": "支払いを支払い済みにしました。",
+        "voidDone": "支払いを無効にしました。",
+        "referenceRequired": "支払い済みにする前に支払い参照番号を入力してください。",
+        "actionFailed": "その支払い操作に失敗しました。もう一度お試しください。",
+        "showing": "{{total}}件中{{from}}–{{to}}件を表示",
+        "previous": "前へ",
+        "next": "次へ",
+        "externalCopy": "Stripe以外（銀行、Venmoなど）で支払いましたか？支払先と参照番号を記録してください。支払いが支払い済みとして完了するには、2人目の運営者による確認が必要です。記録しても資金は移動しません。",
+        "methodLabel": "支払い方法",
+        "methodBank": "銀行振込",
+        "methodVenmo": "Venmo",
+        "methodOther": "その他",
+        "destinationLabel": "支払先",
+        "destinationPlaceholder": "Venmoのハンドル、または銀行名と下4桁",
+        "externalReferenceLabel": "外部支払い参照番号",
+        "externalReferencePlaceholder": "銀行またはVenmoの確認参照番号",
+        "recordEvidence": "支払い証跡を記録",
+        "recordEvidenceDone": "支払い証跡を記録しました。この支払いを完了するには2人目の運営者による確認が必要です。",
+        "evidencePending": "確認待ちの証跡",
+        "evidenceSummary": "{{method}}で{{destination}}へ、参照 {{reference}}、金額 {{amount}}",
+        "evidenceAmountLabel": "支払い金額",
+        "evidenceAmountPlaceholder": "{{amount}}と一致する必要があります",
+        "evidenceAmountMismatch": "支払い金額は支払額{{amount}}と一致する必要があります。",
+        "evidenceAmountMissing": "金額が記録されていません",
+        "recordedBy": "{{name}}が記録",
+        "waitingAttestation": "この証跡はあなたが記録したため、別の担当者が確認する必要があります。",
+        "attestEvidence": "確認して支払い済みにする",
+        "attestDone": "証跡を確認しました。支払いを支払い済みにしました。",
+        "withdrawEvidence": "証跡を取り下げる",
+        "withdrawDone": "支払い証跡を取り下げました。",
+        "evidenceRequired": "支払先、外部支払い参照番号、支払い金額を入力してください。",
+        "confirmAttest": "この外部支払いが行われたことを確認し、支払いを支払い済みにしますか？",
+        "confirmWithdraw": "この支払い証跡を取り下げますか？その後、修正した記録を提出できます。",
+        "pagerLabel": "ドライバー支払いページ"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "目標数量",
         "title": "定期調達プランナー",
         "titleRequired": "プログラム名は必須です",
-        "unit": "単位"
+        "unit": "単位",
+        "business": "対象ビジネス",
+        "chooseBusiness": "ビジネスを選択",
+        "businessRequired": "ビジネスを選択し、プログラム名を追加してください"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "オペレーションはまだこの注文の支払可能な見積を公開していません。準備ができたらお知らせします。現時点でお支払いは不要です。",
         "title": "見積はまだ準備できていません"
+      },
+      "countryRequired": {
+        "title": "続けるには国を追加してください",
+        "body": "貿易レーンと商品ルールは購入元の国によって異なるため、物流のチェックアウトにはアカウントの国が必要です。プロフィールに保存され、アカウント設定で後から変更できます。",
+        "label": "国",
+        "save": "国を保存して続ける",
+        "saving": "保存しています…",
+        "error": "国を保存できませんでした。国を選択してもう一度お試しください。",
+        "required": "続けるには国を選択してください。"
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "重複請求の確認が必要です",
       "empty": "未処理項目はありません",
       "reviewHint": "確認の記録だけでは送金や商品の出庫は行われません。"
+    },
+    "marketplace": {
+      "createRoute": "ルートを作成",
+      "destination": "目的地",
+      "error": "問題が発生しました。もう一度お試しください。",
+      "listings": "サプライヤーのバルク出品",
+      "listingsEmpty": "承認済みのバルク出品はまだありません。",
+      "moq": "最小注文数量",
+      "origin": "出発地",
+      "pause": "一時停止",
+      "resume": "再開",
+      "returnReason": "理由",
+      "returns": "返品",
+      "returnsEmpty": "まだ返品はありません。",
+      "returnsHint": "ステーションにお持ちください。再入庫は検査後にのみ行われ、返金は既存の返金ケースフローに従います。",
+      "routeTitle": "ルート名",
+      "routes": "定期ルート",
+      "routesEmpty": "まだ定期ルートはありません。",
+      "routesHint": "スケジュールテンプレートのみです。ここから発送や支払いは行われません。",
+      "startReturn": "返品を開始",
+      "subtitle": "承認済みサプライヤーの出品、検査後の再入庫を伴うステーション返品、定期ルートテンプレート。",
+      "title": "バルクマーケットプレイス、返品、定期ルート",
+      "weekday": "曜日（0-6）"
     }
   },
   "investorLogin": {

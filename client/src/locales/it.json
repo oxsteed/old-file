@@ -19624,7 +19624,8 @@
         "warehouse": "Magazzino",
         "releaseMethod": "Metodo di rilascio",
         "quantity": "Quantità"
-      }
+      },
+      "share": "Condividi"
     },
     "adminControl": {
       "error": "Non riusciamo a caricare le metriche di controllo in questo momento. Riprova.",
@@ -19993,6 +19994,73 @@
       "title": "Workspace Operazioni",
       "routes": {
         "finance": "Operazioni logistiche"
+      },
+      "driverPayouts": {
+        "title": "Pagamenti ai conducenti",
+        "copy": "Approva i pagamenti maturati, segna come pagati quelli approvati indicando un riferimento di pagamento, oppure annulla i pagamenti che non devono essere erogati. I pagamenti già pagati o annullati non possono essere modificati.",
+        "refresh": "Aggiorna",
+        "filterLabel": "Filtra i pagamenti per stato",
+        "filterAll": "Tutti",
+        "filterAccrued": "Maturati",
+        "filterApproved": "Approvati",
+        "filterPaid": "Pagati",
+        "filterVoided": "Annullati",
+        "loading": "Caricamento dei pagamenti ai conducenti…",
+        "loadFailed": "Non è stato possibile caricare i pagamenti ai conducenti.",
+        "empty": "Nessun pagamento ai conducenti in questo stato.",
+        "amount": "{{amount}}",
+        "job": "Lavoro {{reference}}",
+        "reference": "Riferimento {{reference}}",
+        "unknownDriver": "Conducente sconosciuto",
+        "statusAccrued": "Maturato",
+        "statusApproved": "Approvato",
+        "statusPaid": "Pagato",
+        "statusVoided": "Annullato",
+        "paymentReferenceLabel": "Riferimento di pagamento",
+        "paymentReferencePlaceholder": "ID del trasferimento Stripe (tr_...)",
+        "noteLabel": "Nota (facoltativa)",
+        "notePlaceholder": "Nota per questa azione",
+        "approve": "Approva",
+        "markPaid": "Segna come pagato",
+        "void": "Annulla",
+        "confirmVoid": "Annullare questo pagamento? Non verrà erogato.",
+        "confirmApprove": "Approvare un pagamento di {{amount}} per {{driver}}?",
+        "confirmMarkPaid": "Segnare come pagato un pagamento di {{amount}} per {{driver}}?",
+        "approveDone": "Pagamento approvato.",
+        "markPaidDone": "Pagamento segnato come pagato.",
+        "voidDone": "Pagamento annullato.",
+        "referenceRequired": "Inserisci un riferimento di pagamento prima di segnare un pagamento come pagato.",
+        "actionFailed": "L'azione sul pagamento non è riuscita. Riprova.",
+        "showing": "Visualizzazione da {{from}} a {{to}} di {{total}}",
+        "previous": "Precedente",
+        "next": "Successivo",
+        "externalCopy": "Pagato fuori da Stripe (banca, Venmo o altro)? Registra la destinazione e il riferimento. Un secondo operatore deve attestare prima che il pagamento risulti pagato. La registrazione non sposta denaro.",
+        "methodLabel": "Metodo di pagamento",
+        "methodBank": "Bonifico bancario",
+        "methodVenmo": "Venmo",
+        "methodOther": "Altro",
+        "destinationLabel": "Destinazione",
+        "destinationPlaceholder": "Nome utente Venmo, oppure nome della banca con le ultime 4 cifre",
+        "externalReferenceLabel": "Riferimento di pagamento esterno",
+        "externalReferencePlaceholder": "Riferimento di conferma della banca o di Venmo",
+        "recordEvidence": "Registra la prova di pagamento",
+        "recordEvidenceDone": "Prova di pagamento registrata. Un secondo operatore deve attestarla per chiudere questo pagamento.",
+        "evidencePending": "Prova in attesa di attestazione",
+        "evidenceSummary": "{{method}} verso {{destination}}, riferimento {{reference}}, importo {{amount}}",
+        "evidenceAmountLabel": "Importo pagato",
+        "evidenceAmountPlaceholder": "Deve corrispondere a {{amount}}",
+        "evidenceAmountMismatch": "L'importo pagato deve corrispondere all'importo del pagamento di {{amount}}.",
+        "evidenceAmountMissing": "importo non registrato",
+        "recordedBy": "Registrato da {{name}}",
+        "waitingAttestation": "Hai registrato tu questa prova, quindi deve attestarla un altro operatore.",
+        "attestEvidence": "Attesta e segna come pagato",
+        "attestDone": "Prova attestata. Pagamento segnato come pagato.",
+        "withdrawEvidence": "Ritira la prova",
+        "withdrawDone": "Prova di pagamento ritirata.",
+        "evidenceRequired": "Inserisci una destinazione, un riferimento di pagamento esterno e l'importo pagato.",
+        "confirmAttest": "Attestare che questo pagamento esterno è stato effettuato e segnare il pagamento come pagato?",
+        "confirmWithdraw": "Ritirare questa prova di pagamento? Potrà poi essere registrata una versione corretta.",
+        "pagerLabel": "Pagine dei pagamenti ai conducenti"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "Quantità obiettivo",
         "title": "Pianificatore procurement ricorrente",
         "titleRequired": "Il titolo del programma è obbligatorio",
-        "unit": "Unità"
+        "unit": "Unità",
+        "business": "Contesto aziendale",
+        "chooseBusiness": "Scegli un'azienda",
+        "businessRequired": "Scegli un'azienda e aggiungi un titolo al programma"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "Operations non ha ancora pubblicato un preventivo pagabile per questo ordine. Ti avviseremo quando sarà pronto. Nessun pagamento dovuto al momento.",
         "title": "Nessun preventivo ancora pronto"
+      },
+      "countryRequired": {
+        "title": "Aggiungi il tuo Paese per continuare",
+        "body": "Le rotte commerciali e le regole sui prodotti dipendono dal Paese da cui acquisti, quindi il checkout logistico richiede il Paese associato al tuo account. Viene salvato nel tuo profilo e potrai modificarlo in seguito nelle impostazioni dell'account.",
+        "label": "Paese",
+        "save": "Salva il Paese e continua",
+        "saving": "Salvataggio…",
+        "error": "Non è stato possibile salvare il tuo Paese. Scegli un Paese e riprova.",
+        "required": "Scegli un Paese per continuare."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "Addebito duplicato da verificare",
       "empty": "Nessuna voce aperta",
       "reviewHint": "Registrare una revisione non sposta denaro né autorizza il rilascio delle merci."
+    },
+    "marketplace": {
+      "createRoute": "Crea rotta",
+      "destination": "Destinazione",
+      "error": "Qualcosa è andato storto. Riprova.",
+      "listings": "Annunci all'ingrosso dei fornitori",
+      "listingsEmpty": "Nessun annuncio all'ingrosso approvato per ora.",
+      "moq": "Ordine minimo",
+      "origin": "Origine",
+      "pause": "Pausa",
+      "resume": "Riprendi",
+      "returnReason": "Motivo",
+      "returns": "Resi",
+      "returnsEmpty": "Nessun reso per ora.",
+      "returnsHint": "Consegna il reso presso una stazione. Il rifornimento avviene solo dopo l'ispezione; i rimborsi seguono il normale flusso dei casi di rimborso.",
+      "routeTitle": "Titolo della rotta",
+      "routes": "Rotte ricorrenti",
+      "routesEmpty": "Nessuna rotta ricorrente per ora.",
+      "routesHint": "Solo modelli di pianificazione. Da qui non partono spedizioni né pagamenti.",
+      "startReturn": "Avvia un reso",
+      "subtitle": "Annunci approvati dei fornitori, resi in stazione con rifornimento dopo l'ispezione e modelli di rotte ricorrenti.",
+      "title": "Marketplace all'ingrosso, resi e rotte ricorrenti",
+      "weekday": "Giorno della settimana (0-6)"
     }
   },
   "investorLogin": {

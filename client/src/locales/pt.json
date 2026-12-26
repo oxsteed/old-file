@@ -19624,7 +19624,8 @@
         "warehouse": "Armazém",
         "releaseMethod": "Método de liberação",
         "quantity": "Quantidade"
-      }
+      },
+      "share": "Compartilhar"
     },
     "adminControl": {
       "error": "Não foi possível carregar as métricas de controle agora. Tente novamente.",
@@ -19993,6 +19994,73 @@
       "title": "Workspace de operações",
       "routes": {
         "finance": "Operações logísticas"
+      },
+      "driverPayouts": {
+        "title": "Repasses de motoristas",
+        "copy": "Aprove repasses acumulados, marque repasses aprovados como pagos com uma referência de pagamento ou anule repasses que não devem ser pagos. Repasses pagos e anulados não podem ser alterados.",
+        "refresh": "Atualizar",
+        "filterLabel": "Filtrar repasses por status",
+        "filterAll": "Todos",
+        "filterAccrued": "Acumulados",
+        "filterApproved": "Aprovados",
+        "filterPaid": "Pagos",
+        "filterVoided": "Anulados",
+        "loading": "Carregando repasses de motoristas…",
+        "loadFailed": "Não foi possível carregar os repasses de motoristas.",
+        "empty": "Nenhum repasse de motorista neste status.",
+        "amount": "{{amount}}",
+        "job": "Trabalho {{reference}}",
+        "reference": "Referência {{reference}}",
+        "unknownDriver": "Motorista desconhecido",
+        "statusAccrued": "Acumulado",
+        "statusApproved": "Aprovado",
+        "statusPaid": "Pago",
+        "statusVoided": "Anulado",
+        "paymentReferenceLabel": "Referência de pagamento",
+        "paymentReferencePlaceholder": "ID de transferência do Stripe (tr_...)",
+        "noteLabel": "Observação (opcional)",
+        "notePlaceholder": "Observação para esta ação",
+        "approve": "Aprovar",
+        "markPaid": "Marcar como pago",
+        "void": "Anular",
+        "confirmVoid": "Anular este repasse? Ele não será pago.",
+        "confirmApprove": "Aprovar um repasse de {{amount}} para {{driver}}?",
+        "confirmMarkPaid": "Marcar um repasse de {{amount}} para {{driver}} como pago?",
+        "approveDone": "Repasse aprovado.",
+        "markPaidDone": "Repasse marcado como pago.",
+        "voidDone": "Repasse anulado.",
+        "referenceRequired": "Informe uma referência de pagamento antes de marcar um repasse como pago.",
+        "actionFailed": "Essa ação de repasse falhou. Tente novamente.",
+        "showing": "Exibindo {{from}}–{{to}} de {{total}}",
+        "previous": "Anterior",
+        "next": "Próximo",
+        "externalCopy": "Pago fora do Stripe (banco, Venmo ou outro)? Registre o destino e a referência. Um segundo operador deve atestar antes que o repasse seja encerrado como pago. O registro não movimenta dinheiro.",
+        "methodLabel": "Método de pagamento",
+        "methodBank": "Transferência bancária",
+        "methodVenmo": "Venmo",
+        "methodOther": "Outro",
+        "destinationLabel": "Destino",
+        "destinationPlaceholder": "Usuário do Venmo ou nome do banco com os 4 últimos dígitos",
+        "externalReferenceLabel": "Referência de pagamento externo",
+        "externalReferencePlaceholder": "Referência de confirmação do banco ou do Venmo",
+        "recordEvidence": "Registrar comprovante de pagamento",
+        "recordEvidenceDone": "Comprovante de pagamento registrado. Um segundo operador deve atestar para encerrar este repasse.",
+        "evidencePending": "Comprovante aguardando atestado",
+        "evidenceSummary": "{{method}} para {{destination}}, referência {{reference}}, valor {{amount}}",
+        "evidenceAmountLabel": "Valor pago",
+        "evidenceAmountPlaceholder": "Deve corresponder a {{amount}}",
+        "evidenceAmountMismatch": "O valor pago deve corresponder ao valor do repasse de {{amount}}.",
+        "evidenceAmountMissing": "valor não registrado",
+        "recordedBy": "Registrado por {{name}}",
+        "waitingAttestation": "Você registrou este comprovante, então outro operador deve atestá-lo.",
+        "attestEvidence": "Atestar e marcar como pago",
+        "attestDone": "Comprovante atestado. Repasse marcado como pago.",
+        "withdrawEvidence": "Retirar comprovante",
+        "withdrawDone": "Comprovante de pagamento retirado.",
+        "evidenceRequired": "Informe um destino, uma referência de pagamento externo e o valor pago.",
+        "confirmAttest": "Atestar que este pagamento externo foi feito e marcar o repasse como pago?",
+        "confirmWithdraw": "Retirar este comprovante de pagamento? Um registro corrigido poderá ser enviado em seguida.",
+        "pagerLabel": "Páginas de repasses de motoristas"
       }
     },
     "orderDetail": {
@@ -20173,7 +20241,10 @@
         "targetQty": "Quantidade alvo",
         "title": "Planejador de compras recorrentes",
         "titleRequired": "O título do programa é necessário",
-        "unit": "Unidade"
+        "unit": "Unidade",
+        "business": "Contexto da empresa",
+        "chooseBusiness": "Escolha uma empresa",
+        "businessRequired": "Escolha uma empresa e adicione um título ao programa"
       },
       "guidance": {
         "authority": {
@@ -20495,6 +20566,15 @@
       "noQuote": {
         "body": "A Operações ainda não publicou uma cotação pagável para este pedido. Avisaremos quando estiver pronta. Nenhum pagamento é devido agora.",
         "title": "Nenhuma cotação pronta ainda"
+      },
+      "countryRequired": {
+        "title": "Adicione seu país para continuar",
+        "body": "As rotas comerciais e as regras de produtos dependem de onde você compra, por isso o checkout de logística precisa do país na sua conta. Ele é salvo no seu perfil e você pode alterá-lo depois nas configurações da conta.",
+        "label": "País",
+        "save": "Salvar país e continuar",
+        "saving": "Salvando…",
+        "error": "Não foi possível salvar seu país. Escolha um país e tente novamente.",
+        "required": "Escolha um país para continuar."
       }
     },
     "quotes": {
@@ -20658,6 +20738,29 @@
       "reconciled": "Cobrança duplicada exige revisão",
       "empty": "Nenhum item aberto",
       "reviewHint": "Registrar uma revisão não movimenta dinheiro nem libera mercadorias."
+    },
+    "marketplace": {
+      "createRoute": "Criar rota",
+      "destination": "Destino",
+      "error": "Algo deu errado. Tente novamente.",
+      "listings": "Anúncios em atacado de fornecedores",
+      "listingsEmpty": "Nenhum anúncio em atacado aprovado ainda.",
+      "moq": "Pedido mínimo",
+      "origin": "Origem",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "returnReason": "Motivo",
+      "returns": "Devoluções",
+      "returnsEmpty": "Nenhuma devolução ainda.",
+      "returnsHint": "Entregue em uma estação. A reposição no estoque acontece somente após a inspeção; os reembolsos seguem o fluxo de casos de reembolso existente.",
+      "routeTitle": "Título da rota",
+      "routes": "Rotas recorrentes",
+      "routesEmpty": "Nenhuma rota recorrente ainda.",
+      "routesHint": "Apenas modelos de agendamento. Nenhum despacho ou pagamento acontece a partir daqui.",
+      "startReturn": "Iniciar uma devolução",
+      "subtitle": "Anúncios de fornecedores aprovados, devoluções em estações com reposição após inspeção e modelos de rotas recorrentes.",
+      "title": "Marketplace em atacado, devoluções e rotas recorrentes",
+      "weekday": "Dia da semana (0-6)"
     }
   },
   "investorLogin": {
