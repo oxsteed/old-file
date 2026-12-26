@@ -59921,5 +59921,15 @@
     "openFullPage": "Abrir página completa",
     "loading": "Abrindo a política…",
     "loadError": "Esta política não pôde ser aberta aqui. Use Abrir página completa para lê-la."
+  },
+  "helperWorkNotice": {
+    "title": "Conclua a configuração de prestador para usar esta página",
+    "body": "Lances, faturas e clientes são desbloqueados quando a sua configuração de prestador estiver completa: e-mail verificado, termos aceitos, perfil concluído e verificação de identidade com a Didit. Até lá, as solicitações nesta página podem ser recusadas.",
+    "cta": "Continuar configuração"
+  },
+  "adminNotFound": {
+    "title": "Página não encontrada",
+    "message": "Esta página de administração não existe ou foi movida. Verifique o endereço ou volte ao painel.",
+    "backToDashboard": "Voltar ao painel"
   }
 }

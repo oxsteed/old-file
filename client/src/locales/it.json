@@ -59921,5 +59921,15 @@
     "openFullPage": "Apri pagina completa",
     "loading": "Apertura della normativa…",
     "loadError": "Impossibile aprire questa normativa qui. Usa Apri pagina completa per leggerla."
+  },
+  "helperWorkNotice": {
+    "title": "Completa la configurazione dell'assistente per usare questa pagina",
+    "body": "Offerte, fatture e clienti si sbloccano quando la configurazione dell'assistente è completa: email verificata, termini accettati, un profilo completato e la verifica dell'identità con Didit. Fino ad allora, le richieste in questa pagina potrebbero essere rifiutate.",
+    "cta": "Continua la configurazione"
+  },
+  "adminNotFound": {
+    "title": "Pagina non trovata",
+    "message": "Questa pagina di amministrazione non esiste o è stata spostata. Controlla l'indirizzo o torna alla dashboard.",
+    "backToDashboard": "Torna alla dashboard"
   }
 }

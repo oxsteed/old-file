@@ -59945,5 +59945,15 @@
     "openFullPage": "Vollständige Seite öffnen",
     "loading": "Richtlinie wird geöffnet …",
     "loadError": "Diese Richtlinie konnte hier nicht geöffnet werden. Nutzen Sie „Vollständige Seite öffnen“, um sie zu lesen."
+  },
+  "helperWorkNotice": {
+    "title": "Helfer-Einrichtung abschließen, um diese Seite zu nutzen",
+    "body": "Angebote, Rechnungen und Kunden werden freigeschaltet, sobald Ihre Helfer-Einrichtung abgeschlossen ist: bestätigte E-Mail, akzeptierte Bedingungen, ein vollständiges Profil und Identitätsprüfung mit Didit. Bis dahin können Anfragen auf dieser Seite abgelehnt werden.",
+    "cta": "Einrichtung fortsetzen"
+  },
+  "adminNotFound": {
+    "title": "Seite nicht gefunden",
+    "message": "Diese Admin-Seite existiert nicht oder wurde verschoben. Überprüfen Sie die Adresse oder kehren Sie zum Dashboard zurück.",
+    "backToDashboard": "Zurück zum Dashboard"
   }
 }

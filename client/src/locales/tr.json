@@ -59946,5 +59946,15 @@
     "openFullPage": "Tam sayfayı aç",
     "loading": "Politika açılıyor…",
     "loadError": "Bu politika burada açılamadı. Okumak için Tam sayfayı aç seçeneğini kullanın."
+  },
+  "helperWorkNotice": {
+    "title": "Bu sayfayı kullanmak için yardımcı kurulumunu tamamlayın",
+    "body": "Yardımcı kurulumunuz tamamlandığında tekliflerin, faturaların ve müşterilerin kilidi açılır: doğrulanmış e-posta, kabul edilmiş şartlar, tamamlanmış bir profil ve Didit ile kimlik doğrulama. O zamana kadar bu sayfadaki talepler reddedilebilir.",
+    "cta": "Kuruluma Devam Et"
+  },
+  "adminNotFound": {
+    "title": "Sayfa bulunamadı",
+    "message": "Bu yönetici sayfası mevcut değil veya taşındı. Adresi kontrol edin ya da panele dönün.",
+    "backToDashboard": "Panele Dön"
   }
 }

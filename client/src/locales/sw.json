@@ -59920,5 +59920,15 @@
     "openFullPage": "Fungua ukurasa mzima",
     "loading": "Inafungua sera…",
     "loadError": "Sera hii haikuweza kufunguka hapa. Tumia Fungua ukurasa mzima kuisoma."
+  },
+  "helperWorkNotice": {
+    "title": "Kamilisha usanidi wa msaidizi ili kutumia ukurasa huu",
+    "body": "Zabuni, ankara na wateja hufunguka usanidi wako wa msaidizi ukikamilika: barua pepe iliyothibitishwa, masharti yaliyokubaliwa, wasifu uliokamilika na uthibitishaji wa utambulisho kupitia Didit. Hadi wakati huo, maombi kwenye ukurasa huu yanaweza kukataliwa.",
+    "cta": "Endelea na usanidi"
+  },
+  "adminNotFound": {
+    "title": "Ukurasa haukupatikana",
+    "message": "Ukurasa huu wa msimamizi haupo au ulihamishwa. Angalia anwani au rudi kwenye dashibodi.",
+    "backToDashboard": "Rudi kwenye dashibodi"
   }
 }

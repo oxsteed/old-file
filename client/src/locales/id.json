@@ -59946,5 +59946,15 @@
     "openFullPage": "Buka halaman penuh",
     "loading": "Membuka kebijakan…",
     "loadError": "Kebijakan ini tidak dapat dibuka di sini. Gunakan Buka halaman penuh untuk membacanya."
+  },
+  "helperWorkNotice": {
+    "title": "Selesaikan penyiapan helper untuk menggunakan halaman ini",
+    "body": "Penawaran, faktur, dan klien terbuka saat penyiapan helper Anda selesai: email terverifikasi, syarat yang diterima, profil yang lengkap, dan verifikasi identitas dengan Didit. Sampai saat itu, permintaan di halaman ini mungkin ditolak.",
+    "cta": "Lanjutkan penyiapan"
+  },
+  "adminNotFound": {
+    "title": "Halaman tidak ditemukan",
+    "message": "Halaman admin ini tidak ada atau telah dipindahkan. Periksa alamatnya atau kembali ke dasbor.",
+    "backToDashboard": "Kembali ke Dasbor"
   }
 }

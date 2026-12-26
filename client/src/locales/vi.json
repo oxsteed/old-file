@@ -59921,5 +59921,15 @@
     "openFullPage": "Mở toàn bộ trang",
     "loading": "Đang mở chính sách…",
     "loadError": "Không thể mở chính sách này tại đây. Dùng Mở toàn bộ trang để đọc."
+  },
+  "helperWorkNotice": {
+    "title": "Hoàn tất thiết lập người hỗ trợ để sử dụng trang này",
+    "body": "Báo giá, hóa đơn và khách hàng sẽ được mở khóa khi bạn hoàn tất thiết lập người hỗ trợ: email đã xác minh, điều khoản đã chấp nhận, hồ sơ hoàn chỉnh và xác minh danh tính với Didit. Cho đến lúc đó, các yêu cầu trên trang này có thể bị từ chối.",
+    "cta": "Tiếp tục thiết lập"
+  },
+  "adminNotFound": {
+    "title": "Không tìm thấy trang",
+    "message": "Trang quản trị này không tồn tại hoặc đã bị di chuyển. Kiểm tra địa chỉ hoặc quay lại bảng điều khiển.",
+    "backToDashboard": "Quay lại bảng điều khiển"
   }
 }
