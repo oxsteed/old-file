@@ -92,7 +92,7 @@ test("gap fill 13: public Credit terms page is routed, linked, translated and fl
   const page = read(client, "pages/CreditTermsPage.jsx");
   assert.match(page, /api\.get\('\/payment-layers\/credit\/disclosures', \{ params: \{ lang, currency \}/);
   assert.doesNotMatch(page, /disclosures\/mine|disclosures\/accept/);
-  assert.match(page, /noIndex=\{state\.status !== 'ready' \|\| pending\}/);
+  assert.match(page, /noIndex=\{state\.status !== 'ready' \|\| state\.items\.length===0 \|\| pending\}/);
   // D-2472: footer legal links render from the single LEGAL_LINKS registry.
   assert.match(read(client, "components/Footer.jsx"), /legalLinksForSurface\('footer'/);
   assert.match(read(client, "shared/legalLinks.js"), /path: '\/legal\/credit-terms'[\s\S]*?labelKey: 'footer\.creditTerms'/);
