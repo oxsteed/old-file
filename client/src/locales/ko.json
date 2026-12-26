@@ -38443,7 +38443,8 @@
       "empty": "감사 이벤트가 없습니다.",
       "system": "체계",
       "title": "감사 추적",
-      "userActivity": "계정 활동"
+      "userActivity": "계정 활동",
+      "firstHundred": "처음 100개의 이벤트를 표시합니다. 이전 이벤트는 표시되지 않습니다."
     },
     "backToCustomer": "고객에게 돌아가기",
     "bookings": {
@@ -38525,7 +38526,11 @@
       "statusActive": "활동적인",
       "statusSuspended": "정지된",
       "statusBanned": "금지됨",
-      "statusRestricted": "제한된"
+      "statusRestricted": "제한된",
+      "statLifetimeValue": "생애 가치",
+      "statOpenDisputes": "진행 중인 분쟁",
+      "viewTab": "탭 열기",
+      "recentVolumeHint": "최근 작업 (최근 10개)"
     },
     "payments": {
       "amount": "양",
@@ -38547,7 +38552,12 @@
       "incidents": "사건",
       "overview": "개요",
       "payments": "결제",
-      "tickets": "지원 티켓"
+      "tickets": "지원 티켓",
+      "notes": "메모",
+      "investigation": "조사",
+      "trust": "신뢰",
+      "devices": "기기",
+      "network": "네트워크"
     },
     "tickets": {
       "created": "생성됨",
@@ -38561,7 +38571,185 @@
       "title": "지원 티켓",
       "updated": "업데이트됨"
     },
-    "title": "고객 360"
+    "title": "고객 360",
+    "governedTitle": "이 고객에 대한 관리 지표",
+    "header": {
+      "avatarFallback": "고객 아바타"
+    },
+    "actions": {
+      "title": "빠른 작업",
+      "message": "메시지",
+      "warn": "경고",
+      "suspend": "정지",
+      "restrict": "제한",
+      "reactivate": "재활성화",
+      "adjustCredit": "크레딧 조정",
+      "messageTitle": "{name}님에게 메시지",
+      "messagePlaceholder": "고객에게 메시지를 작성하세요...",
+      "messageSend": "메시지 보내기",
+      "messageSent": "메시지를 보냈습니다.",
+      "cancel": "취소",
+      "close": "닫기",
+      "warnTitle": "{name}님에게 경고",
+      "warnMessage": "{name}님에게 공식 경고를 발령합니다. 이 조치는 해당 계정에 기록됩니다.",
+      "suspendTitle": "{name}님 정지",
+      "suspendMessage": "{name}님을 정지하시겠습니까? 모든 기기에서 즉시 로그아웃되며 재활성화될 때까지 다시 로그인할 수 없습니다.",
+      "restrictTitle": "{name}님 제한",
+      "restrictMessage": "{name}님을 제한하시겠습니까? 계정은 활성 상태로 유지되지만 제한됨으로 표시됩니다.",
+      "reactivateTitle": "{name}님 재활성화",
+      "reactivateMessage": "{name}님을 재활성화하시겠습니까? 계정의 정지 또는 제한이 해제됩니다.",
+      "reasonLabel": "사유",
+      "reasonPlaceholder": "이유를 설명하세요. 감사 로그에 저장됩니다.",
+      "impersonate": "사용자로 보기",
+      "impersonateConfirm": "새 탭에서 {name}님의 계정을 여시겠습니까? 이 작업은 기록됩니다.",
+      "impersonateFailed": "사용자 보기를 시작할 수 없습니다.",
+      "exportPdf": "내보내기 / 인쇄"
+    },
+    "watch": {
+      "watch": "주시",
+      "watching": "주시 중",
+      "hint": "이 사용자가 새 분쟁에 연루되거나, 티켓을 열거나, 작업을 게시할 때 알림을 받습니다.",
+      "since": "{date}부터 주시 중"
+    },
+    "caseOwner": {
+      "owner": "케이스 담당자: {name}",
+      "release": "담당 해제",
+      "claim": "담당 맡기"
+    },
+    "trust": {
+      "title": "신뢰 기록",
+      "subtitle": "사유가 포함된 경고, 정지 및 제한 기록입니다.",
+      "empty": "기록된 신뢰 조치가 없습니다."
+    },
+    "devices": {
+      "title": "기기 및 IP",
+      "subtitle": "공유 IP 사기 플래그가 포함된 로그인 기록입니다.",
+      "empty": "로그인 기록이 없습니다.",
+      "totalLogins": "로그인",
+      "distinctIps": "IP",
+      "distinctDevices": "기기",
+      "failedAttempts": "실패",
+      "sharedIp": "다른 계정 {count}개와 공유됨",
+      "unknownDevice": "알 수 없는 기기",
+      "failed": "로그인 실패"
+    },
+    "network": {
+      "duplicatesTitle": "중복 가능성",
+      "duplicatesSubtitle": "신원 확인으로 연결된 계정입니다.",
+      "duplicatesEmpty": "중복 계정이 감지되지 않았습니다.",
+      "entitiesTitle": "연결된 사업체",
+      "entitiesSubtitle": "이 사람이 소유하거나 관리하는 사업체입니다.",
+      "entitiesEmpty": "연결된 사업체가 없습니다.",
+      "searchTitle": "다른 곳에서 언급됨",
+      "searchSubtitle": "다른 기록에서 이 사람에 대한 메모, 분쟁 및 티켓을 찾습니다.",
+      "searchPlaceholder": "이름, 이메일 또는 키워드 (최소 3자)",
+      "search": "검색",
+      "searchEmpty": "이 사람을 언급한 다른 기록이 없습니다."
+    },
+    "health": {
+      "title": "고객 상태",
+      "subtitle": "보정을 위한 플랫폼 평균과 함께 제공되는 행동 지표입니다.",
+      "jobs": "작업",
+      "completed": "{count}개 완료",
+      "cancelRate": "취소율",
+      "platformAvg": "플랫폼 평균: {value}",
+      "avgJobValue": "평균 작업 금액",
+      "disputes": "분쟁"
+    },
+    "helperSide": {
+      "title": "헬퍼로서",
+      "subtitle": "공급자 측 기록입니다.",
+      "rating": "평점",
+      "reviews": "리뷰",
+      "completedJobs": "완료한 작업",
+      "tier": "등급",
+      "idVerified": "신원 확인 완료",
+      "bgPassed": "신원 조회 통과"
+    },
+    "onboarding": {
+      "title": "온보딩",
+      "subtitle": "{total}단계 중 {done}단계 완료",
+      "contact": "연락처 정보",
+      "profile": "프로필",
+      "identity": "신원 확인 완료",
+      "w9": "W-9 제출됨"
+    },
+    "conversations": {
+      "title": "최근 대화",
+      "subtitle": "지원 및 사용자 메시지 스레드입니다.",
+      "unknownUser": "알 수 없는 사용자"
+    },
+    "risk": {
+      "title": "위험 및 인증",
+      "didit": "Didit",
+      "identity": "신원",
+      "background": "신원 조회",
+      "email": "이메일",
+      "w9": "W-9",
+      "warnings": "경고",
+      "lastLogin": "마지막 로그인",
+      "verified": "인증됨",
+      "unverified": "미인증",
+      "passed": "통과",
+      "complete": "완료",
+      "incomplete": "미완료"
+    },
+    "timeline": {
+      "title": "타임라인",
+      "subtitle": "예약, 결제, 지원, 분쟁, 사기, 사고, 리뷰 및 관리자 조치를 하나의 피드로 보여줍니다.",
+      "empty": "아직 활동이 없습니다.",
+      "filterAll": "전체",
+      "booking": "예약",
+      "payout": "정산",
+      "review": "리뷰 ({rating}/5)",
+      "activity": "활동",
+      "adminAction": "관리자 조치",
+      "kind": {
+        "booking": "예약",
+        "payment": "결제",
+        "support": "지원",
+        "dispute": "분쟁",
+        "fraud": "사기",
+        "incident": "사고",
+        "review": "리뷰",
+        "activity": "활동",
+        "admin": "관리자"
+      }
+    },
+    "notes": {
+      "title": "케이스 메모",
+      "subtitle": "다음 조사자를 위해 고정된 메모입니다. 관리자에게만 표시됩니다.",
+      "empty": "아직 메모가 없습니다. 첫 메모를 남겨보세요.",
+      "placeholder": "케이스 메모를 작성하세요... (관리자에게만 표시)",
+      "add": "메모 추가",
+      "edited": "수정됨",
+      "pinToggle": "메모 고정 / 고정 해제",
+      "pinned": "고정됨"
+    },
+    "investigation": {
+      "title": "조사",
+      "subtitle": "상세 프로필 열람입니다. 모든 접근은 목적 및 승인자와 함께 기록됩니다.",
+      "needGrant": "이 보기를 보려면 목적이 제한된 조사 권한이 필요합니다. 아래에서 요청하세요. 권한 있는 승인자가 활성화해야 상세 프로필을 읽을 수 있습니다.",
+      "purposeLabel": "목적",
+      "purposePlaceholder": "이 프로필에 대한 상세 접근이 필요한 이유는 무엇인가요? (예: 사기 케이스 #...)",
+      "requestGrant": "권한 요청",
+      "grantRequested": "권한을 요청했습니다. 권한 있는 승인자가 활성화해야 상세 프로필이 표시됩니다.",
+      "colEmail": "이메일",
+      "colPhone": "전화번호",
+      "colLocation": "위치",
+      "colDidit": "Didit",
+      "colIdentity": "신원",
+      "colBackground": "신원 조회",
+      "colTier": "등급",
+      "colSubscription": "구독",
+      "colOnboarding": "온보딩",
+      "colLastLogin": "마지막 로그인"
+    },
+    "reviews": {
+      "title": "리뷰",
+      "subtitle": "고객이 이 사용자의 작업에 대해 남긴 평가입니다.",
+      "rating": "5점 만점에 {rating}점"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

@@ -38463,7 +38463,8 @@
       "empty": "Tidak ada peristiwa audit ditemukan.",
       "system": "Sistem",
       "title": "Jejak audit",
-      "userActivity": "Aktivitas akun"
+      "userActivity": "Aktivitas akun",
+      "firstHundred": "Menampilkan 100 peristiwa pertama. Peristiwa yang lebih lama tidak ditampilkan."
     },
     "backToCustomer": "Kembali ke pelanggan",
     "bookings": {
@@ -38545,7 +38546,11 @@
       "statusActive": "Aktif",
       "statusSuspended": "Ditangguhkan",
       "statusBanned": "Diblokir",
-      "statusRestricted": "Dibatasi"
+      "statusRestricted": "Dibatasi",
+      "statLifetimeValue": "Nilai seumur hidup",
+      "statOpenDisputes": "Sengketa terbuka",
+      "viewTab": "Buka tab",
+      "recentVolumeHint": "Pekerjaan terbaru (10 terakhir)"
     },
     "payments": {
       "amount": "Jumlah",
@@ -38567,7 +38572,12 @@
       "incidents": "Insiden",
       "overview": "Gambaran",
       "payments": "Pembayaran",
-      "tickets": "Tiket dukungan"
+      "tickets": "Tiket dukungan",
+      "notes": "Catatan",
+      "investigation": "Investigasi",
+      "trust": "Kepercayaan",
+      "devices": "Perangkat",
+      "network": "Jaringan"
     },
     "tickets": {
       "created": "Dibuat",
@@ -38581,7 +38591,185 @@
       "title": "Tiket dukungan",
       "updated": "Diperbarui"
     },
-    "title": "Pelanggan 360"
+    "title": "Pelanggan 360",
+    "governedTitle": "Metrik terkelola untuk pelanggan ini",
+    "header": {
+      "avatarFallback": "Avatar pelanggan"
+    },
+    "actions": {
+      "title": "Tindakan cepat",
+      "message": "Pesan",
+      "warn": "Peringatkan",
+      "suspend": "Tangguhkan",
+      "restrict": "Batasi",
+      "reactivate": "Aktifkan kembali",
+      "adjustCredit": "Sesuaikan kredit",
+      "messageTitle": "Pesan untuk {name}",
+      "messagePlaceholder": "Tulis pesan untuk pelanggan...",
+      "messageSend": "Kirim pesan",
+      "messageSent": "Pesan terkirim.",
+      "cancel": "Batal",
+      "close": "Tutup",
+      "warnTitle": "Peringatkan {name}",
+      "warnMessage": "Berikan peringatan resmi kepada {name}. Ini dicatat di akun mereka.",
+      "suspendTitle": "Tangguhkan {name}",
+      "suspendMessage": "Tangguhkan {name}? Mereka akan dikeluarkan dari semua sesi seketika dan tidak dapat masuk kembali hingga diaktifkan kembali.",
+      "restrictTitle": "Batasi {name}",
+      "restrictMessage": "Batasi {name}? Akun mereka tetap aktif tetapi ditandai sebagai dibatasi.",
+      "reactivateTitle": "Aktifkan kembali {name}",
+      "reactivateMessage": "Aktifkan kembali {name}? Ini menghapus penangguhan atau pembatasan pada akun mereka.",
+      "reasonLabel": "Alasan",
+      "reasonPlaceholder": "Jelaskan alasannya - ini disimpan ke log audit.",
+      "impersonate": "Lihat sebagai pengguna",
+      "impersonateConfirm": "Buka akun {name} di tab baru? Ini dicatat.",
+      "impersonateFailed": "Tidak dapat memulai peniruan.",
+      "exportPdf": "Ekspor / cetak"
+    },
+    "watch": {
+      "watch": "Pantau",
+      "watching": "Dipantau",
+      "hint": "Dapatkan pemberitahuan ketika pengguna ini terlibat dalam sengketa baru, membuka tiket, atau memposting pekerjaan.",
+      "since": "Dipantau sejak {date}"
+    },
+    "caseOwner": {
+      "owner": "Pemilik kasus: {name}",
+      "release": "Lepaskan",
+      "claim": "Ambil kepemilikan"
+    },
+    "trust": {
+      "title": "Riwayat kepercayaan",
+      "subtitle": "Peringatan, penangguhan, dan pembatasan beserta alasannya.",
+      "empty": "Tidak ada tindakan kepercayaan yang tercatat."
+    },
+    "devices": {
+      "title": "Perangkat & IP",
+      "subtitle": "Riwayat login dengan tanda penipuan IP bersama.",
+      "empty": "Tidak ada riwayat login.",
+      "totalLogins": "Login",
+      "distinctIps": "IP",
+      "distinctDevices": "Perangkat",
+      "failedAttempts": "Gagal",
+      "sharedIp": "Dibagikan dengan {count} akun lain",
+      "unknownDevice": "Perangkat tidak dikenal",
+      "failed": "Login gagal"
+    },
+    "network": {
+      "duplicatesTitle": "Kemungkinan duplikat",
+      "duplicatesSubtitle": "Akun yang terhubung melalui verifikasi identitas.",
+      "duplicatesEmpty": "Tidak ada akun duplikat yang terdeteksi.",
+      "entitiesTitle": "Bisnis terkait",
+      "entitiesSubtitle": "Bisnis yang dimiliki atau dikelola orang ini.",
+      "entitiesEmpty": "Tidak ada bisnis terkait.",
+      "searchTitle": "Disebutkan di tempat lain",
+      "searchSubtitle": "Temukan catatan, sengketa, dan tiket tentang orang ini di catatan lain.",
+      "searchPlaceholder": "Nama, email, atau kata kunci (min 3 karakter)",
+      "search": "Cari",
+      "searchEmpty": "Tidak ada catatan lain yang menyebutkan ini."
+    },
+    "health": {
+      "title": "Kesehatan pelanggan",
+      "subtitle": "Metrik perilaku dengan rata-rata platform untuk kalibrasi.",
+      "jobs": "Pekerjaan",
+      "completed": "{count} selesai",
+      "cancelRate": "Tingkat pembatalan",
+      "platformAvg": "Rata-rata platform: {value}",
+      "avgJobValue": "Nilai pekerjaan rata-rata",
+      "disputes": "Sengketa"
+    },
+    "helperSide": {
+      "title": "Sebagai helper",
+      "subtitle": "Catatan mereka di sisi penyedia.",
+      "rating": "Peringkat",
+      "reviews": "Ulasan",
+      "completedJobs": "Pekerjaan selesai",
+      "tier": "Tingkatan",
+      "idVerified": "ID terverifikasi",
+      "bgPassed": "Pemeriksaan latar belakang lulus"
+    },
+    "onboarding": {
+      "title": "Orientasi",
+      "subtitle": "{done} dari {total} langkah selesai",
+      "contact": "Info kontak",
+      "profile": "Profil",
+      "identity": "Identitas terverifikasi",
+      "w9": "W-9 tersimpan"
+    },
+    "conversations": {
+      "title": "Percakapan terbaru",
+      "subtitle": "Utas pesan dukungan dan pengguna.",
+      "unknownUser": "Pengguna tidak dikenal"
+    },
+    "risk": {
+      "title": "Risiko & verifikasi",
+      "didit": "Didit",
+      "identity": "ID",
+      "background": "Latar belakang",
+      "email": "Email",
+      "w9": "W-9",
+      "warnings": "Peringatan",
+      "lastLogin": "Login terakhir",
+      "verified": "Terverifikasi",
+      "unverified": "Belum terverifikasi",
+      "passed": "Lulus",
+      "complete": "Lengkap",
+      "incomplete": "Belum lengkap"
+    },
+    "timeline": {
+      "title": "Linimasa",
+      "subtitle": "Pemesanan, pembayaran, dukungan, sengketa, penipuan, insiden, ulasan, dan tindakan admin dalam satu umpan.",
+      "empty": "Belum ada aktivitas.",
+      "filterAll": "Semua",
+      "booking": "Pemesanan",
+      "payout": "Pembayaran keluar",
+      "review": "Ulasan ({rating}/5)",
+      "activity": "Aktivitas",
+      "adminAction": "Tindakan admin",
+      "kind": {
+        "booking": "Pemesanan",
+        "payment": "Pembayaran",
+        "support": "Dukungan",
+        "dispute": "Sengketa",
+        "fraud": "Penipuan",
+        "incident": "Insiden",
+        "review": "Ulasan",
+        "activity": "Aktivitas",
+        "admin": "Admin"
+      }
+    },
+    "notes": {
+      "title": "Catatan kasus",
+      "subtitle": "Catatan yang disematkan untuk penyelidik berikutnya. Hanya terlihat oleh admin.",
+      "empty": "Belum ada catatan. Tinggalkan yang pertama.",
+      "placeholder": "Tulis catatan kasus... (hanya terlihat oleh admin)",
+      "add": "Tambah catatan",
+      "edited": "diedit",
+      "pinToggle": "Sematkan / lepaskan catatan",
+      "pinned": "Disematkan"
+    },
+    "investigation": {
+      "title": "Investigasi",
+      "subtitle": "Pembacaan profil tingkat lanjut. Setiap akses dicatat dengan tujuan dan penyetuju.",
+      "needGrant": "Tampilan ini memerlukan izin investigasi dengan tujuan terbatas. Ajukan di bawah ini; penyetuju yang berwenang harus mengaktifkannya sebelum Anda dapat membaca profil tingkat lanjut.",
+      "purposeLabel": "Tujuan",
+      "purposePlaceholder": "Mengapa Anda memerlukan akses tingkat lanjut ke profil ini? (mis. kasus penipuan #...)",
+      "requestGrant": "Ajukan izin",
+      "grantRequested": "Izin diajukan. Penyetuju yang berwenang harus mengaktifkannya sebelum profil tingkat lanjut menjadi terlihat.",
+      "colEmail": "Email",
+      "colPhone": "Telepon",
+      "colLocation": "Lokasi",
+      "colDidit": "Didit",
+      "colIdentity": "Identitas",
+      "colBackground": "Pemeriksaan latar belakang",
+      "colTier": "Tingkatan",
+      "colSubscription": "Langganan",
+      "colOnboarding": "Orientasi",
+      "colLastLogin": "Login terakhir"
+    },
+    "reviews": {
+      "title": "Ulasan",
+      "subtitle": "Apa yang dikatakan pelanggan tentang pekerjaan pengguna ini.",
+      "rating": "{rating} dari 5"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {

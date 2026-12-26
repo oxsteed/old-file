@@ -38442,7 +38442,8 @@
       "empty": "کوئی آڈٹ واقعہ نہیں ملا۔",
       "system": "سسٹم",
       "title": "آڈٹ ٹریل",
-      "userActivity": "کھاتہ سرگرمی"
+      "userActivity": "کھاتہ سرگرمی",
+      "firstHundred": "پہلے 100 ایونٹس دکھائے جا رہے ہیں۔ پرانے ایونٹس نہیں دکھائے جاتے۔"
     },
     "backToCustomer": "گاہک پر واپس",
     "bookings": {
@@ -38524,7 +38525,11 @@
       "statusActive": "فعال",
       "statusSuspended": "معطل",
       "statusBanned": "پابندی شدہ",
-      "statusRestricted": "محدود"
+      "statusRestricted": "محدود",
+      "statLifetimeValue": "لائف ٹائم ویلیو",
+      "statOpenDisputes": "کھلے تنازعات",
+      "viewTab": "ٹیب کھولیں",
+      "recentVolumeHint": "حالیہ جابز (آخری 10)"
     },
     "payments": {
       "amount": "رقم",
@@ -38546,7 +38551,12 @@
       "incidents": "واقعات",
       "overview": "جائزہ",
       "payments": "ادائیگیاں",
-      "tickets": "سپورٹ ٹکٹس"
+      "tickets": "سپورٹ ٹکٹس",
+      "notes": "نوٹس",
+      "investigation": "تحقیقات",
+      "trust": "اعتماد",
+      "devices": "ڈیوائسز",
+      "network": "نیٹ ورک"
     },
     "tickets": {
       "created": "تخلیق شدہ",
@@ -38560,7 +38570,185 @@
       "title": "سپورٹ ٹکٹس",
       "updated": "اپ ڈیٹ شدہ"
     },
-    "title": "گاہک 360"
+    "title": "گاہک 360",
+    "governedTitle": "اس گاہک کے زیرِ نظم میٹرکس",
+    "header": {
+      "avatarFallback": "گاہک کا اوتار"
+    },
+    "actions": {
+      "title": "فوری اقدامات",
+      "message": "پیغام",
+      "warn": "وارن کریں",
+      "suspend": "معطل کریں",
+      "restrict": "محدود کریں",
+      "reactivate": "دوبارہ فعال کریں",
+      "adjustCredit": "کریڈٹ ایڈجسٹ کریں",
+      "messageTitle": "{name} کو پیغام بھیجیں",
+      "messagePlaceholder": "گاہک کو پیغام لکھیں...",
+      "messageSend": "پیغام بھیجیں",
+      "messageSent": "پیغام بھیج دیا گیا۔",
+      "cancel": "منسوخ کریں",
+      "close": "بند کریں",
+      "warnTitle": "{name} کو وارن کریں",
+      "warnMessage": "{name} کو باضابطہ وارننگ جاری کریں۔ یہ ان کے اکاؤنٹ پر ریکارڈ ہو جاتی ہے۔",
+      "suspendTitle": "{name} کو معطل کریں",
+      "suspendMessage": "{name} کو معطل کریں؟ وہ فوری طور پر ہر جگہ سے سائن آؤٹ ہو جائیں گے اور دوبارہ فعال کیے جانے تک سائن ان نہیں کر سکیں گے۔",
+      "restrictTitle": "{name} کو محدود کریں",
+      "restrictMessage": "{name} کو محدود کریں؟ ان کا اکاؤنٹ فعال رہے گا لیکن محدود کے طور پر نشان زد ہو جائے گا۔",
+      "reactivateTitle": "{name} کو دوبارہ فعال کریں",
+      "reactivateMessage": "{name} کو دوبارہ فعال کریں؟ اس سے ان کے اکاؤنٹ کی معطلی یا پابندی ختم ہو جائے گی۔",
+      "reasonLabel": "وجہ",
+      "reasonPlaceholder": "وجہ بیان کریں - یہ آڈٹ لاگ میں محفوظ ہو جاتی ہے۔",
+      "impersonate": "صارف کے طور پر دیکھیں",
+      "impersonateConfirm": "{name} کا اکاؤنٹ نئے ٹیب میں کھولیں؟ یہ لاگ ہو جاتا ہے۔",
+      "impersonateFailed": "امپرسونیشن شروع نہیں ہو سکی۔",
+      "exportPdf": "ایکسپورٹ / پرنٹ"
+    },
+    "watch": {
+      "watch": "نگرانی کریں",
+      "watching": "نگرانی جاری ہے",
+      "hint": "جب یہ صارف کسی نئے تنازعے میں ہو، ٹکٹ کھولے، یا جاب پوسٹ کرے تو مطلع ہوں۔",
+      "since": "{date} سے نگرانی جاری ہے"
+    },
+    "caseOwner": {
+      "owner": "کیس کا مالک: {name}",
+      "release": "چھوڑیں",
+      "claim": "ذمہ داری لیں"
+    },
+    "trust": {
+      "title": "اعتماد کی تاریخ",
+      "subtitle": "وجوہات کے ساتھ وارننگز، معطلیاں اور پابندیاں۔",
+      "empty": "ریکارڈ میں اعتماد سے متعلق کوئی کارروائی نہیں۔"
+    },
+    "devices": {
+      "title": "ڈیوائسز اور IPs",
+      "subtitle": "مشترکہ IP فراڈ فلیگز کے ساتھ لاگ ان کی تاریخ۔",
+      "empty": "لاگ ان کی کوئی تاریخ نہیں۔",
+      "totalLogins": "لاگ انز",
+      "distinctIps": "IPs",
+      "distinctDevices": "ڈیوائسز",
+      "failedAttempts": "ناکام",
+      "sharedIp": "{count} دیگر اکاؤنٹ(اکاؤنٹس) کے ساتھ مشترکہ",
+      "unknownDevice": "نامعلوم ڈیوائس",
+      "failed": "ناکام لاگ ان"
+    },
+    "network": {
+      "duplicatesTitle": "ممکنہ ڈپلیکیٹس",
+      "duplicatesSubtitle": "شناخت کی تصدیق سے منسلک اکاؤنٹس۔",
+      "duplicatesEmpty": "کوئی ڈپلیکیٹ اکاؤنٹ نہیں ملا۔",
+      "entitiesTitle": "منسلک کاروبار",
+      "entitiesSubtitle": "وہ کاروبار جن کا یہ شخص مالک ہے یا جنہیں یہ منظم کرتا ہے۔",
+      "entitiesEmpty": "کوئی منسلک کاروبار نہیں۔",
+      "searchTitle": "دیگر جگہوں پر ذکر",
+      "searchSubtitle": "دیگر ریکارڈز میں اس شخص کے بارے میں نوٹس، تنازعات اور ٹکٹس تلاش کریں۔",
+      "searchPlaceholder": "نام، ای میل، یا کلیدی لفظ (کم از کم 3 حروف)",
+      "search": "تلاش کریں",
+      "searchEmpty": "کسی اور ریکارڈ میں اس کا ذکر نہیں۔"
+    },
+    "health": {
+      "title": "گاہک کی صحت",
+      "subtitle": "کیلیبریشن کے لیے پلیٹ فارم اوسط کے ساتھ رویے کے میٹرکس۔",
+      "jobs": "جابز",
+      "completed": "{count} مکمل",
+      "cancelRate": "منسوخی کی شرح",
+      "platformAvg": "پلیٹ فارم اوسط: {value}",
+      "avgJobValue": "اوسط جاب ویلیو",
+      "disputes": "تنازعات"
+    },
+    "helperSide": {
+      "title": "بطور ہیلپر",
+      "subtitle": "ان کا فراہم کنندہ کی طرف کا ریکارڈ۔",
+      "rating": "ریٹنگ",
+      "reviews": "جائزے",
+      "completedJobs": "مکمل جابز",
+      "tier": "ٹیئر",
+      "idVerified": "شناخت کی تصدیق ہو گئی",
+      "bgPassed": "بیک گراؤنڈ چیک پاس"
+    },
+    "onboarding": {
+      "title": "آن بورڈنگ",
+      "subtitle": "{total} میں سے {done} مراحل مکمل",
+      "contact": "رابطے کی معلومات",
+      "profile": "پروفائل",
+      "identity": "شناخت کی تصدیق ہو گئی",
+      "w9": "W-9 فائل پر موجود"
+    },
+    "conversations": {
+      "title": "حالیہ گفتگوئیں",
+      "subtitle": "سپورٹ اور صارف کے پیغامات کی تھریڈز۔",
+      "unknownUser": "نامعلوم صارف"
+    },
+    "risk": {
+      "title": "خطرہ اور تصدیق",
+      "didit": "Didit",
+      "identity": "شناخت",
+      "background": "بیک گراؤنڈ",
+      "email": "ای میل",
+      "w9": "W-9",
+      "warnings": "وارننگز",
+      "lastLogin": "آخری لاگ ان",
+      "verified": "تصدیق شدہ",
+      "unverified": "غیر تصدیق شدہ",
+      "passed": "پاس",
+      "complete": "مکمل",
+      "incomplete": "نامکمل"
+    },
+    "timeline": {
+      "title": "ٹائم لائن",
+      "subtitle": "بکنگز، ادائیگیاں، سپورٹ، تنازعات، فراڈ، واقعات، جائزے اور ایڈمن کارروائیاں ایک ہی فیڈ میں۔",
+      "empty": "ابھی کوئی سرگرمی نہیں۔",
+      "filterAll": "تمام",
+      "booking": "بکنگ",
+      "payout": "پے آؤٹ",
+      "review": "جائزہ ({rating}/5)",
+      "activity": "سرگرمی",
+      "adminAction": "ایڈمن کارروائی",
+      "kind": {
+        "booking": "بکنگ",
+        "payment": "ادائیگی",
+        "support": "سپورٹ",
+        "dispute": "تنازعہ",
+        "fraud": "فراڈ",
+        "incident": "واقعہ",
+        "review": "جائزہ",
+        "activity": "سرگرمی",
+        "admin": "ایڈمن"
+      }
+    },
+    "notes": {
+      "title": "کیس نوٹس",
+      "subtitle": "اگلے تفتیش کار کے لیے پن کیے گئے نوٹس۔ صرف ایڈمنز کو نظر آتے ہیں۔",
+      "empty": "ابھی کوئی نوٹ نہیں۔ پہلا نوٹ لکھیں۔",
+      "placeholder": "کیس نوٹ لکھیں... (صرف ایڈمنز کو نظر آتا ہے)",
+      "add": "نوٹ شامل کریں",
+      "edited": "ترمیم شدہ",
+      "pinToggle": "نوٹ پن / ان پن کریں",
+      "pinned": "پن شدہ"
+    },
+    "investigation": {
+      "title": "تحقیقات",
+      "subtitle": "بلند سطحی پروفائل تک رسائی۔ ہر رسائی مقصد اور منظور کنندہ کے ساتھ لاگ ہوتی ہے۔",
+      "needGrant": "اس ویو کے لیے مقصد تک محدود تحقیقی گرانٹ درکار ہے۔ نیچے درخواست دیں؛ بلند سطحی پروفائل پڑھنے سے پہلے کسی مجاز منظور کنندہ کو اسے فعال کرنا ہوگا۔",
+      "purposeLabel": "مقصد",
+      "purposePlaceholder": "آپ کو اس پروفائل تک بلند سطحی رسائی کیوں درکار ہے؟ (مثلاً فراڈ کیس نمبر...)",
+      "requestGrant": "گرانٹ کی درخواست دیں",
+      "grantRequested": "گرانٹ کی درخواست دے دی گئی۔ بلند سطحی پروفائل نظر آنے سے پہلے کسی مجاز منظور کنندہ کو اسے فعال کرنا ہوگا۔",
+      "colEmail": "ای میل",
+      "colPhone": "فون",
+      "colLocation": "مقام",
+      "colDidit": "Didit",
+      "colIdentity": "شناخت",
+      "colBackground": "بیک گراؤنڈ چیک",
+      "colTier": "ٹیئر",
+      "colSubscription": "سبسکرپشن",
+      "colOnboarding": "آن بورڈنگ",
+      "colLastLogin": "آخری لاگ ان"
+    },
+    "reviews": {
+      "title": "جائزے",
+      "subtitle": "اس صارف کے کام کے بارے میں گاہکوں نے کیا کہا۔",
+      "rating": "5 میں سے {rating}"
+    }
   },
   "adminSettingsChanges": {
     "buttons": {
