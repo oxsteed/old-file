@@ -59863,5 +59863,16 @@
   "adminFranchiseWorkspaceNavigation": "Seksyon espas travay",
   "adminFranchiseSectionUnavailable": "Nou pa t ka chaje seksyon sa a. Rafrechi anvan ou kontinye.",
   "adminFranchiseMetricScope": "Kantite pa estati yo se pou dosye ki nan paj sa a. Kantite total la gen ladan tout rezilta ki koresponn ak filtè yo aplike yo.",
-  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo."
+  "adminFranchiseMatchingLeadsHint": "Tout kliyan potansyèl ki koresponn ak filtè yo aplike yo.",
+  "foodAcceptance": {
+    "quoteUnavailable": "Nou pa t kapab verifye total ou. Modifye kòmann nan oswa eseye ankò.",
+    "modifierRange": "Chwazi {{min}}–{{max}}",
+    "modifierExact": "Chwazi {{count}}",
+    "cancelPreviewUnavailable": "Nou pa t kapab verifye detay anilasyon an. Fèmen epi eseye ankò.",
+    "cancelConsentRequired": "Restoran an dwe dakò pou anile apre li fin aksepte kòmann nan. Kontakte sipò pou jwenn èd.",
+    "cancelBonusPreview": "Bonis ki pral retounen: {{amount}}",
+    "cancelFeePreview": "Frè anilasyon pou preparasyon: {{amount}}",
+    "cancelChanged": "Kòmann nan chanje. Fèmen epi revize nouvo estimasyon anilasyon an.",
+    "paidDraftChanged": "Peman pou premye kòmann nan te reyisi. Retabli kòmann sa a oswa kontakte sipò; pa peye ankò."
+  }
 }

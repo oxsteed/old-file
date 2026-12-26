@@ -123,3 +123,11 @@ html.dark .food-experience.order-details-page .order-details-status.tone-active 
 .food-track-shell .food-track-payment { display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px;border:1px solid var(--food-border,var(--color-border));background:var(--food-accent-bg,var(--color-primary-bg));color:var(--food-ink,var(--color-text));border-radius:12px;margin-block-end:14px; }
 .food-confirmation-device .fd-queue-big { color:var(--food-brand,#e65100); }
 .food-confirmation-device button { min-height:56px;min-width:56px; }
+/* Food cancellation is a scoped accessible dialog; marketplace styles remain untouched. */
+.food-experience.order-help-overlay [role=dialog]{overflow-wrap:anywhere;min-width:0;max-height:calc(var(--pwa-viewport-height,100dvh)*.95)}
+.food-experience.order-help-overlay [role=dialog] :is(button,a){min-height:44px;min-width:44px}
+.food-experience.order-help-overlay [role=dialog]:focus-visible{outline:2px solid var(--food-action,var(--color-primary));outline-offset:-2px}
+@media(max-width:640px){
+  .food-experience.order-help-overlay [role=dialog]{height:auto;max-height:calc(var(--pwa-viewport-height,100dvh)*.94);padding:1.15rem 1rem max(1.15rem,env(safe-area-inset-bottom));border-radius:14px 14px 0 0}
+  .food-experience.order-help-overlay [role=dialog] .order-help-actions{flex-wrap:wrap;gap:.65rem}
+}

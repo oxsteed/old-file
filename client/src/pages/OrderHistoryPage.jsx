@@ -1,5 +1,6 @@
 import useAppResume from '../hooks/useAppResume';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useAuth } from '../context/AuthContext';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -58,9 +59,10 @@ function itemCount(order) {
 }
 
 export default function OrderHistoryPage() {
+  const {user}=useAuth();
   return (
     <OrderErrorBoundary componentNameKey="orderErrorBoundary.componentNames.orderHistory">
-      <OrderHistoryPageContent />
+      <OrderHistoryPageContent key={user?.id || 'guest'} />
     </OrderErrorBoundary>
   );
 }
@@ -75,13 +77,20 @@ function OrderHistoryPageContent() {
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
   const [serverStats, setServerStats] = useState(null);
+  const [loadedKey,setLoadedKey]=useState(null);
+  const requestSeq=useRef(0);
+  const queryKey=JSON.stringify([page,filter]);
+  const currentKey=useRef(queryKey);currentKey.current=queryKey;
   const PAGE_SIZE = 30;
 
   useEffect(() => {
     loadOrders();
+    return () => { ++requestSeq.current; };
   }, [page, filter]);
 
   const loadOrders = async () => {
+    const seq=++requestSeq.current;
+    const current=()=>seq===requestSeq.current&&currentKey.current===queryKey;
     try {
       setLoading(true);
       setError(null);
@@ -90,13 +99,16 @@ function OrderHistoryPageContent() {
         offset: page * PAGE_SIZE,
         status: filter === 'all' ? undefined : filter,
       });
-      setOrders(result.orders || []);
-      setTotal(result.total || 0);
+      if(!current())return;
+      if(!Array.isArray(result?.orders)||!Number.isSafeInteger(result?.total)||result.total<0)throw Error('Order history unavailable');
+      setOrders(result.orders);
+      setTotal(result.total);
       setServerStats(result.stats || null);
+      setLoadedKey(queryKey);
     } catch (err) {
-      setError(err.response?.data?.error || t('orders.loadError'));
+      if(current())setError(typeof err.response?.data?.error==='string'?err.response.data.error:t('orders.loadError'));
     } finally {
-      setLoading(false);
+      if(current())setLoading(false);
     }
   };
 
@@ -104,7 +116,8 @@ function OrderHistoryPageContent() {
 
   const language = i18n.resolvedLanguage || i18n.language;
   const notSetText = t('orders.notSet');
-  const visibleOrders = orders;
+  const ready=!loading&&!error&&loadedKey===queryKey;
+  const visibleOrders = ready?orders:[];
 
   // RB1 — One-tap reorder: jump to the restaurant with the past order; the
   // restaurant page rebuilds the cart from the current menu and opens it.
@@ -120,9 +133,9 @@ function OrderHistoryPageContent() {
 
   const derivedStats = {
     // Totals come from the server over all orders, never from the loaded page.
-    total_orders: serverStats ? serverStats.total : total,
-    completed_orders: serverStats ? serverStats.completed : 0,
-    active_orders: serverStats ? serverStats.active : 0,
+    total_orders: ready ? serverStats?.total ?? (filter==='all'?total:null) : null,
+    completed_orders: ready ? serverStats?.completed ?? null : null,
+    active_orders: ready ? serverStats?.active ?? null : null,
   };
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const showingFrom = total === 0 ? 0 : page * PAGE_SIZE + 1;
@@ -177,7 +190,7 @@ function OrderHistoryPageContent() {
             </div>
           </div>
 
-          {loading ? (
+          {(!ready&&!error) ? (
             <div className="orders-loading">
               <div className="orders-spinner" />
               <p>{t('common.loading')}</p>
@@ -208,7 +221,7 @@ function OrderHistoryPageContent() {
                   </div>
                   <span className="orders-row-date"><small>{t('orders.date')}</small>{formatDate(order.created_at, language, notSetText)}</span>
                   <span className="orders-row-quantity"><small>{t('orders.items')}</small>{itemCount(order) || '-'}</span>
-                  <span className="orders-total"><small>{t('orders.total')}</small>{formatMinorUnits(order.total_cents, order.currency_code || 'USD', language)}</span>
+                  <span className="orders-total"><small>{t('orders.total')}</small>{/^[A-Z]{3}$/.test(order.currency_code||'')&&order.total_cents!=null?formatMinorUnits(order.total_cents,order.currency_code,language):'—'}</span>
                   <span className={`orders-status orders-status-${order.status}`}>
                     {statusLabel(order.status, t)}
                   </span>
@@ -252,7 +265,7 @@ function SummaryCard({ label, value, icon: Icon, tone = 'neutral' }) {
         <Icon size={18} />
       </div>
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong>{value??'—'}</strong>
     </div>
   );
 }
