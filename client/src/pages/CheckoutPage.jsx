@@ -28,6 +28,9 @@ import {
 import { legalLinksForSurface } from '../shared/legalLinks.js';
 import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
 import './CheckoutPage.css';
+import '../styles/CreditCustomerExperience.css';
+import '../styles/CreditPaymentPages.css';
+import {useKeyboardOpen} from '../utils/keyboardOpen';
 
 // D-2468..D-2470: checkout after-fixes. One session state machine owns
 // phase truth; an intent is valid only for the snapshot hash of the inputs
@@ -35,13 +38,16 @@ import './CheckoutPage.css';
 // Credit edit clears it. The server session and PaymentIntent remain the
 // money authority and re-verify amount, currency, and ownership.
 
-function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onCardConfirmed }) {
+function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onCardConfirmed, onCardReadyChange }) {
   const { t, i18n } = useTranslation();
   const stripe = useStripe();
   const elements = useElements();
   const [paying, setPaying] = useState(false);
   const [cardError, setCardError] = useState('');
   const [needsServerConfirm, setNeedsServerConfirm] = useState(false);
+  const [cardComplete,setCardComplete]=useState(false);
+  const cardReady=Boolean(stripe && elements && cardComplete);
+  useEffect(()=>{onCardReadyChange?.(cardReady||needsServerConfirm);return()=>onCardReadyChange?.(false);},[cardReady,needsServerConfirm,onCardReadyChange]);
   // Express Checkout (Apple Pay / Google Pay, batch C): rendered
   // only when Stripe itself reports a wallet available on this
   // device/browser (onReady). No wallet, no button, no claim.
@@ -59,6 +65,8 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
       paymentIntentId: intent.paymentIntentId,
       orderId: intent.orderId,
     });
+    const result=response.data?.data;
+    if(response.data?.success!==true||String(result?.orderId)!==String(intent.orderId)||!['paid','processing','completed'].includes(result?.status))throw new Error(t('checkout.cardPayConfirmRetry',{order:intent.orderId}));
     onPaid(response.data);
   };
 
@@ -79,13 +87,15 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
       }
       return;
     }
-    if (!stripe || !elements || disabled) return;
+    if (!cardReady || disabled) return;
     if (!submitGuardRef.current.tryAcquire()) return;
     setPaying(true);
     onPayingChange?.(true);
     setCardError('');
+    let providerSucceeded=false;
     try {
       const card = elements.getElement(CardElement);
+      if (!card) {setCardError(t('checkout.cardPayUnavailable'));return;}
       const confirmed = await stripe.confirmCardPayment(intent.clientSecret, {
         payment_method: { card },
       });
@@ -100,13 +110,14 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
       // Card confirmed with the provider: from here on the user must not
       // be able to cancel back to "start payment" while the server
       // confirm is still in flight.
+      providerSucceeded=true;
       onCardConfirmed?.();
       setNeedsServerConfirm(true);
       // Server re-verifies the PaymentIntent (amount, currency, ownership)
       // before marking the order paid; a client-side success alone never pays.
       await confirmWithServer();
     } catch (error) {
-      setCardError(needsServerConfirm || error?.response
+      setCardError(providerSucceeded || needsServerConfirm || error?.response
         ? t('checkout.cardPayConfirmRetry', { order: intent.orderId })
         : error?.message || t('checkout.cardPayConfirmFailed'));
     } finally {
@@ -131,6 +142,7 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
     setPaying(true);
     onPayingChange?.(true);
     setCardError('');
+    let providerSucceeded=false;
     try {
       const confirmed = await stripe.confirmPayment({
         elements,
@@ -143,12 +155,13 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
         setCardError(confirmed.error?.message || t('checkout.expressPayFailed'));
         return;
       }
+      providerSucceeded=true;
       onCardConfirmed?.();
       setNeedsServerConfirm(true);
       await confirmWithServer();
     } catch (error) {
-      event?.paymentFailed?.({ reason: 'fail' });
-      setCardError(error?.response
+      if(!providerSucceeded)event?.paymentFailed?.({ reason: 'fail' });
+      setCardError(providerSucceeded||error?.response
         ? t('checkout.cardPayConfirmRetry', { order: intent.orderId })
         : t('checkout.expressPayFailed'));
     } finally {
@@ -188,8 +201,8 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
           )}
         </div>
       )}
-      <div className="ox-checkout__card-element">
-        <CardElement options={{
+      <div className="ox-checkout__card-element" hidden={needsServerConfirm}>
+        <CardElement onChange={event=>{setCardComplete(event.complete===true);if(event.error?.message)setCardError(event.error.message);else setCardError('');}} options={{
           hidePostalCode: false,
           style: {
             base: {
@@ -204,7 +217,7 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
       <button
         type="submit"
         className="ox-checkout__pay-btn ox-checkout__mt-4"
-        disabled={!stripe || paying || disabled}
+        disabled={paying || disabled || (!needsServerConfirm && !cardReady)}
         data-track="ui.137ad6cada.6"
       >
         {paying ? t('checkout.cardPayProcessing')
@@ -216,9 +229,10 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
 }
 
 export default function CheckoutPage() {
+  const {cartId}=useParams();const {user}=useAuth();
   return (
     <OrderErrorBoundary componentNameKey="orderErrorBoundary.componentNames.checkout">
-      <CheckoutPageContent />
+      <CheckoutPageContent key={JSON.stringify([cartId,user?.id||'guest'])}/>
     </OrderErrorBoundary>
   );
 }
@@ -229,6 +243,15 @@ function CheckoutPageContent() {
   const { cartId } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const storageKey=`ox-checkout:${encodeURIComponent(cartId||'')}:${encodeURIComponent(user?.id||'guest')}`;
+  const keyboardOpen=useKeyboardOpen();
+  const activeRef=useRef(true);
+  useEffect(()=>{activeRef.current=true;return()=>{activeRef.current=false;};},[]);
+  const prepareGuard=useRef(createSubmitGuard());
+  const promoGuard=useRef(createSubmitGuard());
+  const manualGuard=useRef(createSubmitGuard());
+  const snapshotRef=useRef(null);
+  const [cardReady,setCardReady]=useState(false);
   const [orderDetails, setOrderDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -248,17 +271,18 @@ function CheckoutPageContent() {
     let restored = null;
     try {
       restored = restoreCheckoutInputs(
-        window.sessionStorage.getItem(`ox-checkout:${cartId}`), cartId);
+        window.sessionStorage.getItem(storageKey), cartId);
     } catch (_) { restored = null; }
     return createCheckoutSession(restored || { cartId });
   });
   useEffect(() => {
     try {
-      if (session.cardPaid) window.sessionStorage.removeItem(`ox-checkout:${cartId}`);
-      else window.sessionStorage.setItem(`ox-checkout:${cartId}`, serializeCheckoutInputs(session));
+      if (session.cardPaid) window.sessionStorage.removeItem(storageKey);
+      else window.sessionStorage.setItem(storageKey, serializeCheckoutInputs(session));
     } catch (_) { /* persistence is best-effort */ }
-  }, [session, cartId]);
+  }, [session, storageKey]);
 
+  snapshotRef.current=session.snapshotHash;
   const { inputs } = session;
   const { fulfillmentMethod, address, pickupWindow, bonus, credit } = inputs;
   const items = orderDetails?.items || [];
@@ -291,6 +315,7 @@ function CheckoutPageContent() {
   // The only edit path: every input change flows through the state
   // machine, which invalidates a stale intent by snapshot hash.
   const edit = useCallback((patch) => {
+    if(prepareGuard.current.isHeld||manualGuard.current.isHeld)return;
     setSession((current) => {
       const next = editCheckoutSession(current, patch);
       if (current.intent && !next.intent) setEditedAfterIntent(true);
@@ -299,6 +324,7 @@ function CheckoutPageContent() {
   }, []);
 
   const onBonusChange = useCallback((nextBonus) => {
+    if(prepareGuard.current.isHeld||manualGuard.current.isHeld)return;
     setSession((current) => {
       const candidate = { ...current.inputs, bonus: nextBonus };
       if (checkoutSnapshotHash(candidate) === current.snapshotHash) return current;
@@ -313,6 +339,8 @@ function CheckoutPageContent() {
     async function loadSession() {
       try {
         setLoading(true);
+        lastDestinationRef.current='';
+        setOrderDetails(null);
         setError(null);
         const response = await api.get(`/carts/${cartId}/session`);
         const data = response.data?.data;
@@ -346,7 +374,7 @@ function CheckoutPageContent() {
     : derived.prerequisites.complete ? `shipping:${address.state}:${address.country}` : '';
   const lastDestinationRef = useRef('');
   useEffect(() => {
-    if (!destinationKey || !cartId || lastDestinationRef.current === destinationKey) return;
+    if (loading || error || !destinationKey || !cartId || lastDestinationRef.current === destinationKey) return;
     lastDestinationRef.current = destinationKey;
     let active = true;
     const params = fulfillmentMethod === 'pickup'
@@ -354,13 +382,13 @@ function CheckoutPageContent() {
       : { fulfillmentMethod: 'shipping', state: address.state, country: address.country };
     api.get(`/carts/${cartId}/session`, { params })
       .then((response) => { if (active && response.data?.data) setOrderDetails(response.data.data); })
-      .catch(() => { lastDestinationRef.current = ''; });
+      .catch(() => { if(active)lastDestinationRef.current = ''; });
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [destinationKey, cartId]);
+  }, [destinationKey, cartId, loading, error, reloadKey]);
 
   const startCardPayment = async () => {
-    if (!derived.canPrepare) {
+    if (!derived.canPrepare || taxBlocked || paymentRecordOpen || manualBusy || promoBusy || manualGuard.current.isHeld || promoGuard.current.isHeld) {
       if (!derived.prerequisites.complete) {
         setFulfillmentError(t(
           derived.prerequisites.reason === 'pickupWindowInvalid'
@@ -370,6 +398,7 @@ function CheckoutPageContent() {
       }
       return;
     }
+    if(!prepareGuard.current.tryAcquire())return;
     setFulfillmentError('');
     setEditedAfterIntent(false);
     setIntentLoading(true);
@@ -389,6 +418,7 @@ function CheckoutPageContent() {
         useCredit: credit.useCredit,
         bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
       });
+      if(!activeRef.current)return;
       const created = response.data?.data;
       if ((created?.paidByBonus || created?.paidInFull) && created?.orderId) {
         setSession((current) => (current.snapshotHash === snapshotHash
@@ -417,6 +447,7 @@ function CheckoutPageContent() {
           : err.response?.data?.message || err.response?.data?.error || err.message || t('checkout.cardPayIntentFailed'),
       }));
     } finally {
+      prepareGuard.current.release();
       setIntentLoading(false);
     }
   };
@@ -453,7 +484,7 @@ function CheckoutPageContent() {
     : fulfillmentMethod === 'shipping' && orderDetails?.shippingIsEstimate !== false;
   const cashbackPreview = intent?.cashback_preview || orderDetails?.cashback_preview || null;
   const checkoutCurrency = resolveCheckoutCurrency({ intent, session: orderDetails });
-  const money = (cents) => formatMoney(cents, checkoutCurrency, i18n.language);
+  const money = (cents) => error&&!intent?'—':formatMoney(cents, checkoutCurrency, i18n.language)||'—';
   const legalLinks = legalLinksForSurface('checkout', { isHidden: isPageHiddenCached });
   const footerLinks = legalLinksForSurface('footer', { isHidden: isPageHiddenCached })
     .filter((link) => ['terms', 'creditTerms', 'privacy'].includes(link.key));
@@ -476,7 +507,9 @@ function CheckoutPageContent() {
       : t('checkout.cardPayStart', { total: t('checkout.subtotal') + ' ' + money(subtotalCents) });
 
   const onMobilePrimary = () => {
+    if(taxBlocked && !cardConfirmed)return;
     if (intent) {
+      if(cardPaying||(!cardConfirmed&&!cardReady))return;
       document.getElementById('ox-checkout-card-form')?.requestSubmit();
     } else {
       startCardPayment();
@@ -491,6 +524,8 @@ function CheckoutPageContent() {
       setPromoError(t(fulfillmentMethod === 'pickup' ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
       return;
     }
+    if(!promoGuard.current.tryAcquire())return;
+    const snapshot=session.snapshotHash;
     setPromoBusy(true);
     try {
       const response = await api.post(`/carts/${cartId}/promo-quote`, {
@@ -501,11 +536,10 @@ function CheckoutPageContent() {
       });
       const quote = response.data?.data;
       if (!quote || !Number.isSafeInteger(quote.discount)) throw new Error(t('checkout.promoInvalid'));
-      setPromoPreview({ code: inputs.promoCode.trim(), discount: quote.discount, snapshotHash: session.snapshotHash });
+      if(activeRef.current&&snapshotRef.current===snapshot)setPromoPreview({ code: inputs.promoCode.trim(), discount: quote.discount, snapshotHash: snapshot });
     } catch (err) {
-      setPromoPreview(null);
-      setPromoError(t('checkout.promoInvalid'));
-    } finally { setPromoBusy(false); }
+      if(activeRef.current&&snapshotRef.current===snapshot){setPromoPreview(null);setPromoError(t('checkout.promoInvalid'));}
+    } finally { promoGuard.current.release();setPromoBusy(false); }
   };
 
   // D-2581: a manual proof with a promo code records the discounted
@@ -514,6 +548,7 @@ function CheckoutPageContent() {
   // code stops here instead of recording unpriced terms.
   const openManualProof = async () => {
     setManualError('');
+    if(!derived.canRecordManual||prepareGuard.current.isHeld||paymentRecordOpen||promoBusy)return;
     if (!derived.prerequisites.complete) {
       setManualError(t(fulfillmentMethod === 'pickup'
         ? 'checkout.pickupWindowInvalid' : 'checkout.addressRequired'));
@@ -524,6 +559,8 @@ function CheckoutPageContent() {
       setPaymentRecordOpen(true);
       return;
     }
+    if(!manualGuard.current.tryAcquire())return;
+    const snapshot=session.snapshotHash;
     setManualBusy(true);
     try {
       const response = await api.post(`/carts/${cartId}/promo-quote`, {
@@ -537,14 +574,13 @@ function CheckoutPageContent() {
       if (!quote || !Number.isSafeInteger(quote.discountedTotal)) {
         throw new Error(t('checkout.promoInvalid'));
       }
-      setManualQuote({ ...quote, snapshotHash: session.snapshotHash });
-      setPaymentRecordOpen(true);
+      if(activeRef.current&&snapshotRef.current===snapshot){setManualQuote({ ...quote, snapshotHash: snapshot });setPaymentRecordOpen(true);}
     } catch (err) {
       setManualError(err.response?.data?.fields?.discountCode
         ? t('checkout.promoInvalid')
         : err.response?.data?.message || err.message || t('checkout.promoInvalid'));
     } finally {
-      setManualBusy(false);
+      manualGuard.current.release();setManualBusy(false);
     }
   };
 
@@ -555,11 +591,8 @@ function CheckoutPageContent() {
     try {
       const response = await api.post(`/main-app/payment-requests/${manualRecord.id}/cancel`, {});
       const updated = response.data?.paymentRequest;
-      setManualRecord((current) => ({
-        ...current,
-        status: updated?.status || 'cancelled',
-        promoStatus: updated?.promoStatus || 'released',
-      }));
+      if(response.data?.contract?.cancelled!==true||String(updated?.id)!==String(manualRecord.id))throw new Error(t('checkout.promoInvalid'));
+      setManualRecord((current) => ({ ...current, ...updated }));
       setSession((current) => ({ ...current, paymentRecorded: false }));
     } catch (err) {
       setManualError(err.response?.data?.error?.message
@@ -572,7 +605,7 @@ function CheckoutPageContent() {
   return (
     <>
       <PageMeta title={t('checkout.title')} description={t('checkout.pageDescription')} />
-      <div className="ox-checkout" data-checkout-phase={derived.phase}>
+      <div className={`ox-checkout credit-customer-experience${keyboardOpen?' credit-keyboard-open':''}`} data-checkout-phase={derived.phase}>
         <div className="ox-checkout__wrap">
           <p className="ox-checkout__crumbs">
             <span className="is-done">✓ {t('checkout.crumbCart')}</span>
@@ -680,7 +713,7 @@ function CheckoutPageContent() {
                     {t('checkout.fulfillmentTitle')}
                   </h2>
                   <p className="ox-checkout__hint">{t('checkout.shippingTaxNote')}</p>
-                  <fieldset className="ox-checkout__body ox-checkout__fieldset" disabled={cardPaying || cardConfirmed}>
+                  <fieldset className="ox-checkout__body ox-checkout__fieldset" disabled={cardPaying || cardConfirmed || intentLoading || manualBusy || paymentRecordOpen}>
                     <div className="ox-checkout__choices" role="radiogroup" aria-label={t('checkout.fulfillmentTitle')}
                       onKeyDown={(e) => {
                         if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
@@ -833,7 +866,7 @@ function CheckoutPageContent() {
                         type="button"
                         onClick={startCardPayment}
                         className="ox-checkout__pay-btn"
-                        disabled={!derived.canPrepare || taxBlocked}
+                        disabled={!derived.canPrepare || taxBlocked || manualBusy || paymentRecordOpen || promoBusy}
                         aria-describedby="ox-checkout-pay-why"
                         data-track="ui.137ad6cada.7"
                       >
@@ -855,7 +888,8 @@ function CheckoutPageContent() {
                           <CardPaymentForm
                             cartId={cartId}
                             intent={intent}
-                            disabled={!derived.canPay && !cardPaying}
+                            disabled={!derived.canPay && !cardPaying && !cardConfirmed}
+                            onCardReadyChange={setCardReady}
                             onPayingChange={(paying) => setSession((current) => ({ ...current, cardPaying: paying }))}
                             onCardConfirmed={() => setSession((current) => ({ ...current, cardConfirmed: true }))}
                             onPaid={(data) => {
@@ -911,7 +945,7 @@ function CheckoutPageContent() {
                         <button
                           type="button"
                           className="ox-checkout__ghost"
-                          disabled={manualBusy || !derived.canRecordManual || !derived.prerequisites.complete}
+                          disabled={manualBusy || promoBusy || paymentRecordOpen || !derived.canRecordManual || !derived.prerequisites.complete}
                           aria-describedby={!derived.canRecordManual || !derived.prerequisites.complete ? 'ox-checkout-manual-why' : undefined}
                           onClick={openManualProof}
                           data-track="ui.137ad6cada.3"
@@ -993,11 +1027,11 @@ function CheckoutPageContent() {
                               autoCapitalize="characters"
                               spellCheck={false}
                               maxLength={50}
-                              disabled={cardPaying || cardConfirmed}
+                              disabled={cardPaying || cardConfirmed || intentLoading || manualBusy || paymentRecordOpen}
                               aria-describedby="ox-checkout-promo-hint"
                             />
                           </label>
-                          <button type="button" className="ox-checkout__ghost ox-checkout__promo-apply" onClick={applyPromo} disabled={!inputs.promoCode.trim() || promoBusy || cardPaying || cardConfirmed} data-track-private>
+                          <button type="button" className="ox-checkout__ghost ox-checkout__promo-apply" onClick={applyPromo} disabled={!inputs.promoCode.trim() || promoBusy || cardPaying || cardConfirmed || intentLoading || manualBusy || paymentRecordOpen} data-track-private>
                             {t('checkout.promoApply')}
                           </button>
                           {promoError && <p className="ox-checkout__error" role="alert">{promoError}</p>}
@@ -1013,7 +1047,7 @@ function CheckoutPageContent() {
                               type="button"
                               className="ox-checkout__ghost ox-checkout__promo-remove"
                               onClick={() => edit({ promoCode: '' })}
-                              disabled={cardPaying || cardConfirmed} data-track="ui.137ad6cada.13"
+                              disabled={cardPaying || cardConfirmed || intentLoading || manualBusy || paymentRecordOpen} data-track="ui.137ad6cada.13"
                             >
                               {t('checkout.promoRemove')}
                             </button>
@@ -1091,13 +1125,13 @@ function CheckoutPageContent() {
                         </div>
                       )}
                       {!intent && !cardPaid && (
-                        <div className="ox-checkout__mt-4">
+                        <fieldset className="ox-checkout__mt-4 ox-checkout__fieldset" disabled={intentLoading||manualBusy||paymentRecordOpen}>
                           <BonusTenderToggle
                             currency={checkoutCurrency}
                             totalMinor={totalCents}
                             onChange={onBonusChange}
                           />
-                        </div>
+                        </fieldset>
                       )}
                       <div className="ox-checkout__credit">
                         <h3>{t('checkout.creditTenderTitle')}</h3>
@@ -1110,7 +1144,7 @@ function CheckoutPageContent() {
                               })}</p>
                             )}
                             <label>
-                              <input type="checkbox" checked={credit.useCredit} disabled={cardPaying || cardConfirmed}
+                              <input type="checkbox" checked={credit.useCredit} disabled={cardPaying || cardConfirmed || intentLoading || manualBusy || paymentRecordOpen}
                                 onChange={(e) => edit({ credit: { useCredit: e.target.checked } })} data-track-private />
                               {' '}{t('checkout.creditTenderUse')}
                             </label>
@@ -1160,11 +1194,11 @@ function CheckoutPageContent() {
             </span>
             <button
               type="button"
-              disabled={derived.primaryDisabled}
+              disabled={cardPaying || (cardConfirmed?false:derived.primaryDisabled || taxBlocked || manualBusy || paymentRecordOpen || promoBusy || (Boolean(intent)&&!cardReady))}
               onClick={onMobilePrimary}
               data-track="ui.137ad6cada.7"
             >
-              {intent
+              {cardConfirmed ? t('checkout.cardPayConfirmRetryButton') : intent
                 ? t('checkout.cardPayButton', { total: money(dueCents) })
                 : primaryLabel}
             </button>

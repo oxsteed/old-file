@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
+import useAccessProjection, { ACCESS_PROJECTION_STATES, notifyAccessChanged } from '../hooks/useAccessProjection';
+import { currentAuthEpoch } from '../api/authSessionEpoch';
+import { exactMajorToMinor, exactMinorMoney, scopedCreditKey, sessionCurrent } from './creditQrSurface';
 import {
   AlertCircle,
   BadgeDollarSign,
@@ -21,21 +26,14 @@ import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import usePayments from '../hooks/usePayments';
 import './QrPaySetupPage.css';
+import '../styles/CreditCustomerExperience.css';
+import './CreditQrSurface.css';
 
 const MAX_LABEL_LENGTH = 80;
 const MIN_AMOUNT_CENTS = 600; // $6
 const MAX_AMOUNT_CENTS = 10_000_000; // $100,000
 
-function formatMoney(cents, currency = 'USD', language = 'en') {
-  try {
-    return new Intl.NumberFormat(language, {
-      style: 'currency',
-      currency,
-    }).format((cents || 0) / 100);
-  } catch {
-    return `$${((cents || 0) / 100).toFixed(2)}`;
-  }
-}
+const formatMoney=exactMinorMoney;
 
 function QrPreview({ payUrl, size = 180 }) {
   const ref = useRef(null);
@@ -66,7 +64,7 @@ function QrPreview({ payUrl, size = 180 }) {
   return <div ref={ref} className="qrp-qr" aria-hidden="true" />;
 }
 
-async function downloadQrPng(payUrl, label) {
+async function downloadQrPng(payUrl, label, isCurrent = () => true) {
   const qr = new QRCodeStyling({
     width: 640,
     height: 640,
@@ -78,6 +76,7 @@ async function downloadQrPng(payUrl, label) {
   });
   const blob = await qr.getRawData('png');
   if (!blob || !blob.size) throw new Error('empty qr');
+  if(!isCurrent())return;
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
   const safe = (label || 'qr-payment').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || 'qr-payment';
@@ -90,8 +89,28 @@ async function downloadQrPng(payUrl, label) {
 }
 
 export default function QrPaySetupPage() {
+  const {user}=useAuth();
+  return <QrPaySetupBody key={scopedCreditKey(user)} user={user}/>;
+}
+function QrPaySetupBody({user}) {
   const { t, i18n } = useTranslation();
   const { fetchConnectStatus, createConnectAccount } = usePayments();
+  const projection=useAccessProjection(user);
+  const readyProjection=projection?.status===ACCESS_PROJECTION_STATES.ready;
+  const [accessDenied,setAccessDenied]=useState(false);
+  // The projection describes held access; the server still verifies effective
+  // activation and canonical ownership on creation/reactivation.
+  const heldAccess=Boolean(['admin','super_admin'].includes(user?.role) || (readyProjection&&(projection.access?.personal?.includes('helper.offer_services')||projection.access?.organizations?.some(o=>o.role==='owner'))));
+  const accessKnownMissing=accessDenied||(readyProjection&&!heldAccess);
+  const accessPending=!['admin','super_admin'].includes(user?.role)&&!readyProjection&&projection?.status!==ACCESS_PROJECTION_STATES.rollback;
+  const canAttemptCreation=!accessKnownMissing&&!accessPending;
+  const epoch=useRef(currentAuthEpoch()).current;
+  const alive=useRef(true);
+  useEffect(()=>{alive.current=true;return()=>{alive.current=false;}},[]);
+  const current=()=>alive.current&&sessionCurrent(epoch);
+  const onboardingReturn=useRef(new URLSearchParams(window.location.search).get('onboarding')==='complete');
+  const statusSequence=useRef(0),codeSequence=useRef(0),mutationLock=useRef(false);
+  const [mutating,setMutating]=useState(false);
 
   const [connectState, setConnectState] = useState('loading'); // loading | ready | blocked | error
   const [connecting, setConnecting] = useState(false);
@@ -110,32 +129,39 @@ export default function QrPaySetupPage() {
   const cardRefs = useRef({});
 
   const loadStatus = useCallback(async () => {
+    const seq=++statusSequence.current;
     setConnectState('loading');
     try {
       const status = await fetchConnectStatus();
-      const ready = Boolean(status && status.connected && (status.charges_enabled || status.stripe_connect_ready));
+      if(!current()||seq!==statusSequence.current)return;
+      if(!status||typeof status.connected!=='boolean')throw new Error('Connect status unavailable');
+      if(status.connected&&typeof status.charges_enabled!=='boolean'&&typeof status.stripe_connect_ready!=='boolean')throw new Error('Connect charges readiness unavailable');
+      const ready = Boolean(status.connected && (status.charges_enabled === true || status.stripe_connect_ready === true));
       if (ready) {
         setConnectState('ready');
+        if(onboardingReturn.current){onboardingReturn.current=false;toast.success(t('qrPay.onboardingComplete'));}
       } else if (status?.connected) {
         setConnectState('incomplete');
       } else {
         setConnectState('blocked');
       }
     } catch {
-      setConnectState('error');
+      if(current()&&seq===statusSequence.current)setConnectState('error');
     }
   }, [fetchConnectStatus]);
 
   const loadCodes = useCallback(async () => {
+    const seq=++codeSequence.current;
     setCodesLoading(true);
     setCodesError(false);
     try {
       const { data } = await api.get('/qr-payments/codes');
-      setCodes(Array.isArray(data?.codes) ? data.codes : []);
+      if(!Array.isArray(data?.codes))throw new Error('Codes unavailable');
+      if(current()&&seq===codeSequence.current)setCodes(data.codes);
     } catch {
-      setCodesError(true);
+      if(current()&&seq===codeSequence.current)setCodesError(true);
     } finally {
-      setCodesLoading(false);
+      if(current()&&seq===codeSequence.current)setCodesLoading(false);
     }
   }, []);
 
@@ -145,7 +171,7 @@ export default function QrPaySetupPage() {
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('onboarding') === 'complete') {
-        toast.success(t('qrPay.onboardingComplete'));
+        // Do not claim completion until the refreshed status verifies it.
         params.delete('onboarding');
         const next = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
         window.history.replaceState(null, '', next);
@@ -154,8 +180,8 @@ export default function QrPaySetupPage() {
   }, [loadStatus, t]);
 
   useEffect(() => {
-    if (connectState === 'ready') loadCodes();
-  }, [connectState, loadCodes]);
+    loadCodes();
+  }, [loadCodes]);
 
   // Print flow: render the print sheet, then print, then clean up.
   useEffect(() => {
@@ -177,9 +203,11 @@ export default function QrPaySetupPage() {
   }, [printCode]);
 
   const handleConnect = async () => {
-    setConnecting(true);
+    if(!current()||!canAttemptCreation||mutationLock.current)return;
+    mutationLock.current=true;setConnecting(true);
     try {
       const data = await createConnectAccount('/qr-payments');
+      if(!current())return;
       const url = data?.url || data?.onboarding_url;
       if (url) {
         window.location.href = url;
@@ -190,12 +218,13 @@ export default function QrPaySetupPage() {
     } catch {
       toast.error(t('qrPay.connectError'));
     } finally {
-      setConnecting(false);
+      mutationLock.current=false;setConnecting(false);
     }
   };
 
   const handleCreate = async (event) => {
     event.preventDefault();
+    if(!current()||!canAttemptCreation||connectState!=='ready'||mutationLock.current)return;
     setFormError('');
     const trimmed = label.trim();
     if (!trimmed) {
@@ -204,25 +233,24 @@ export default function QrPaySetupPage() {
     }
     let amountCents = null;
     if (amountMode === 'fixed') {
-      const parsed = Number.parseFloat(amountDollars);
-      if (!Number.isFinite(parsed)) {
-        setFormError(t('qrPay.amountInvalid'));
-        return;
-      }
-      amountCents = Math.round(parsed * 100);
-      if (amountCents < MIN_AMOUNT_CENTS || amountCents > MAX_AMOUNT_CENTS) {
+      amountCents=exactMajorToMinor(amountDollars,'USD');
+      if (amountCents == null || amountCents < MIN_AMOUNT_CENTS || amountCents > MAX_AMOUNT_CENTS) {
         setFormError(t('qrPay.amountInvalid'));
         return;
       }
     }
-    setCreating(true);
+    mutationLock.current=true;setCreating(true);
     try {
       const { data } = await api.post('/qr-payments/codes', {
         label: trimmed.slice(0, MAX_LABEL_LENGTH),
         ...(amountCents != null ? { amount_cents: amountCents } : {}),
       });
       const created = data?.code || data;
+      if(!current())return;
+      if(!created?.id||!created.pay_url)throw new Error('Code unavailable');
+      ++codeSequence.current;
       setCodes((prev) => [created, ...prev]);
+      loadCodes();
       setLabel('');
       setAmountDollars('');
       setAmountMode('open');
@@ -232,14 +260,17 @@ export default function QrPaySetupPage() {
         const el = created?.id != null ? cardRefs.current[created.id] : null;
         el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 120);
-    } catch {
-      setFormError(t('qrPay.createError'));
+    } catch (err) {
+      if(err.response?.data?.code==='access_required'){setAccessDenied(true);setFormError(t('qrPay.accessRequired'));}
+      else if(err.response?.data?.code==='connect_required'){await loadStatus();setFormError(t('qrPay.createError'));}
+      else setFormError(t('qrPay.createError'));
     } finally {
-      setCreating(false);
+      mutationLock.current=false;setCreating(false);
     }
   };
 
   const handleCopy = async (code) => {
+    if(!current()||!code.pay_url)return;
     try {
       await navigator.clipboard.writeText(code.pay_url);
       setCopiedId(code.id);
@@ -251,35 +282,48 @@ export default function QrPaySetupPage() {
   };
 
   const handleDownload = async (code) => {
+    if(!current()||!code.pay_url)return;
     try {
-      await downloadQrPng(code.pay_url, code.label);
+      await downloadQrPng(code.pay_url, code.label,current);
     } catch {
       toast.error(t('qrPay.createError'));
     }
   };
 
   const handleToggle = async (code) => {
+    if(!current()||mutationLock.current||typeof code.is_active!=='boolean'||(!code.is_active&&(!canAttemptCreation||connectState!=='ready')))return;
+    mutationLock.current=true;setMutating(true);
     try {
       const { data } = await api.patch(`/qr-payments/codes/${code.id}`, { is_active: !code.is_active });
       const updated = data?.code || data;
+      if(!current())return;
+      ++codeSequence.current;setCodesLoading(false);
       setCodes((prev) => prev.map((item) => (item.id === code.id ? { ...item, ...updated } : item)));
-    } catch {
-      toast.error(t('qrPay.toggleError'));
-    }
+    } catch (err) {
+      if(err.response?.data?.code==='access_required'){setAccessDenied(true);toast.error(t('qrPay.accessRequired'));}
+      else toast.error(t('qrPay.toggleError'));
+    } finally { mutationLock.current=false;setMutating(false); }
   };
 
   const handleDelete = async (code) => {
-    if (!window.confirm(t('qrPay.confirmDelete'))) return;
+    if (!current()||mutationLock.current||!window.confirm(t('qrPay.confirmDelete'))) return;
+    mutationLock.current=true;setMutating(true);
     try {
       await api.delete(`/qr-payments/codes/${code.id}`);
+      if(!current())return;
+      ++codeSequence.current;setCodesLoading(false);
       setCodes((prev) => prev.filter((item) => item.id !== code.id));
       toast.success(t('qrPay.deleteSuccess'));
     } catch {
       toast.error(t('qrPay.deleteError'));
-    }
+    } finally {mutationLock.current=false;setMutating(false);}
   };
 
   const renderConnectGate = () => {
+    if(accessKnownMissing||accessPending)return <section className="qrp-connect" role="status">
+      <AlertCircle size={25} aria-hidden="true"/><div><h2>{t(accessKnownMissing?'qrPay.accessTitle':'qrPay.accessChecking')}</h2><p>{t(accessKnownMissing?'qrPay.accessRequired':'qrPay.accessUnknown')}</p></div>
+      {accessKnownMissing?<Link className="qrp-btn qrp-btn-secondary" to="/settings/applications">{t('qrPay.accessApplications')}</Link>:<button className="qrp-btn qrp-btn-secondary" type="button" onClick={()=>{setAccessDenied(false);notifyAccessChanged();loadStatus();}} data-track-private>{t('common.retry')}</button>}
+    </section>;
     if (connectState === 'loading') {
       return (
         <div className="qrp-state" role="status">
@@ -392,9 +436,9 @@ export default function QrPaySetupPage() {
                   <span>{formatMoney(code.total_received_cents, code.currency, i18n.language)} {t('qrPay.totalReceived')}</span>
                   <span aria-hidden="true"> · </span>
                   <span>
-                    {(code.succeeded_count ?? code.payment_count) === 1
+                    {Number(code.succeeded_count ?? code.payment_count) === 1
                       ? t('qrPay.paymentCountOne')
-                      : t('qrPay.paymentCountOther', { count: code.succeeded_count ?? code.payment_count ?? 0, defaultValue: '{{count}} payments' })}
+                      : t('qrPay.paymentCountOther', { count: code.succeeded_count ?? code.payment_count ?? '—', defaultValue: '{{count}} payments' })}
                   </span>
                 </p>
                 <p className="qrp-link">
@@ -424,6 +468,7 @@ export default function QrPaySetupPage() {
                 aria-checked={Boolean(code.is_active)}
                 className={`qrp-toggle${code.is_active ? ' is-on' : ''}`}
                 onClick={() => handleToggle(code)}
+                disabled={mutating || typeof code.is_active!=='boolean' || (!code.is_active&&(!canAttemptCreation||connectState!=='ready'))}
                 aria-label={code.is_active
                   ? t('qrPay.deactivate')
                   : t('qrPay.activate')}
@@ -435,7 +480,7 @@ export default function QrPaySetupPage() {
                     : t('qrPay.activate')}
                 </span>
               </button>
-              <button type="button" className="qrp-btn qrp-btn-danger-ghost qrp-btn-sm" onClick={() => handleDelete(code)}>
+              <button type="button" className="qrp-btn qrp-btn-danger-ghost qrp-btn-sm" onClick={() => handleDelete(code)} disabled={mutating}>
                 <Trash2 size={15} aria-hidden="true" />
                 {t('qrPay.delete')}
               </button>
@@ -449,7 +494,7 @@ export default function QrPaySetupPage() {
   return (
     <PageShell>
       <PageMeta title={t('qrPay.setupTitle')} />
-      <div className="qrpay-page">
+      <div className="qrpay-page credit-customer-experience credit-qr-surface">
         <header className="qrp-header">
           <span className="qrp-header-icon" aria-hidden="true">
             <BadgeDollarSign size={26} />
@@ -460,7 +505,7 @@ export default function QrPaySetupPage() {
           </div>
         </header>
 
-        {connectState !== 'ready' ? renderConnectGate() : (
+        {!canAttemptCreation || connectState !== 'ready' ? renderConnectGate() : (
           <>
             <section className="qrp-panel" aria-labelledby="qrp-create-title">
               <h2 id="qrp-create-title">
@@ -513,11 +558,11 @@ export default function QrPaySetupPage() {
                   <div className="qrp-field">
                     <label htmlFor="qrp-amount">{t('qrPay.amountLabel')}</label>
                     <div className="qrp-amount-input">
-                      <span aria-hidden="true">$</span>
+                      <span aria-hidden="true">USD</span>
                       <input
                         id="qrp-amount"
                         type="number"
-                        min="1"
+                        min="6"
                         max="100000"
                         step="0.01"
                         inputMode="decimal"
@@ -537,7 +582,7 @@ export default function QrPaySetupPage() {
                   </p>
                 )}
 
-                <button type="submit" className="qrp-btn qrp-btn-primary" disabled={creating}>
+                <button type="submit" className="qrp-btn qrp-btn-primary" disabled={creating || mutating}>
                   {creating
                     ? t('qrPay.creating')
                     : t('qrPay.createCta')}
@@ -545,14 +590,12 @@ export default function QrPaySetupPage() {
               </form>
             </section>
 
-            <section aria-labelledby="qrp-codes-title">
-              <h2 id="qrp-codes-title" className="qrp-section-title">
-                {t('qrPay.codesTitle')}
-              </h2>
-              {renderCodes()}
-            </section>
           </>
         )}
+        <section aria-labelledby="qrp-codes-title">
+          <h2 id="qrp-codes-title" className="qrp-section-title">{t('qrPay.codesTitle')}</h2>
+          {renderCodes()}
+        </section>
       </div>
 
       {printCode && (

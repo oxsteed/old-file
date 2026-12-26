@@ -1,4 +1,7 @@
 {
+  "creditApplyManageBusinesses": "Gestionar negocios",
+  "creditApplyNoOwnedBusiness": "No hay negocios propios disponibles para seleccionar.",
+  "creditApplyLoading": "Cargando la información de tu solicitud…",
   "adminOpsAudit": {
     "fulfillmentTitle": "Confirmar entrega de tarjeta",
     "fulfillmentConfirm": "¿Marcar esta tarjeta como {{status}}? Confirma que este paso físico está completo. Si se marcó demasiado pronto, vuelve a moverla desde la fila de la tarjeta antes de que la tarjeta se active.",
@@ -2977,7 +2980,7 @@
   "creditApplyType": "Solicito como",
   "creditApplyBusinessId": "Negocio",
   "creditApplyBusinessChoose": "Selecciona un negocio que posees",
-  "creditApplyBusinessLoadFailed": "No pudimos cargar tus negocios. Ingresa el ID manualmente.",
+  "creditApplyBusinessLoadFailed": "No pudimos cargar tus negocios. Inténtalo de nuevo.",
   "creditApplyStatusLoadFailed": "No pudimos cargar el estado de tu solicitud. Aún puedes enviar una nueva solicitud abajo.",
   "creditApplySurface_food_online": "Comida — pedidos en línea",
   "creditApplySurface_food_pos": "Comida — punto de venta",
@@ -3675,6 +3678,9 @@
   "adminComplianceMatchCountries": "Países",
   "adminComplianceMatchBirthDates": "Fechas de nacimiento",
   "cashback": {
+    "noStationsFound": "No hay estaciones en la lista en este momento.",
+    "stationSubtitle": "Consulta Bonus Credit, encuentra una estación o revisa una transacción de estación. Bonus Credit solo puede gastarse en OxSteed.",
+    "invalidExactAmount": "Introduce un importe positivo con la precisión decimal de la moneda seleccionada.",
     "title": "Recompensas y Estaciones",
     "subtitle": "Recibe 5% de vuelta en todo en OxSteed. El Crédito Bonus solo se gasta dentro de OxSteed.",
     "bonusBalance": "Crédito Bonus",

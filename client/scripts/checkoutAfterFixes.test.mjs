@@ -323,7 +323,7 @@ test('promo apply in place, manual reason, totals truth, stripe theme', () => {
   const src = fs.readFileSync(new URL('../src/pages/CheckoutPage.jsx', import.meta.url), 'utf8');
   assert.match(src, /ox-checkout__promo-apply/);
   assert.doesNotMatch(src, /inputs\.promoCode\.trim\(\) && \(\s*<button[^>]*promoApply/s);
-  assert.match(src, /disabled=\{manualBusy \|\| !derived\.canRecordManual \|\| !derived\.prerequisites\.complete\}/);
+  assert.match(src, /disabled=\{manualBusy \|\| promoBusy \|\| paymentRecordOpen \|\| !derived\.canRecordManual \|\| !derived\.prerequisites\.complete\}/);
   assert.match(src, /checkout\.subtotalBeforeTaxShipping/);
   assert.doesNotMatch(src, /<span className="k">\{t\('checkout\.total'\)\}<\/span>/);
   const persona = fs.readFileSync(new URL('../src/components/PersonaActions.jsx', import.meta.url), 'utf8');

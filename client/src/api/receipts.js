@@ -17,12 +17,15 @@ export const receiptsApi = {
     }
     const suffix = query.toString() ? `?${query.toString()}` : '';
     const response = await api.get(`/receipts${suffix}`);
-    return {
-      receipts: Array.isArray(response.data?.data) ? response.data.data : [],
-      total: Number(response.data?.total ?? 0),
-      limit: Number(response.data?.limit ?? 50),
-      offset: Number(response.data?.offset ?? 0),
-    };
+    const data = response.data;
+    // This endpoint's page envelope is authoritative. A malformed/partial
+    // response is unavailable data, not a successful empty receipt vault.
+    if (data?.success === false || !Array.isArray(data?.data) || !Number.isSafeInteger(data.total) || data.total < 0
+      || !Number.isSafeInteger(data.limit) || data.limit < 1
+      || !Number.isSafeInteger(data.offset) || data.offset < 0) {
+      throw new Error('Invalid receipt archive response');
+    }
+    return { receipts: data.data, total: data.total, limit: data.limit, offset: data.offset };
   },
 
   getHelperBookingReceipt: async (bookingId) => {

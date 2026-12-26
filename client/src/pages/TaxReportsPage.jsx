@@ -1,65 +1,53 @@
-import { useEffect, useMemo, useState } from 'react';
+import {useState,useCallback} from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import SectionLoadError from '../components/SectionLoadError';
+import {useAuth} from '../hooks/useAuth';
 import api from '../api/axios';
+import {accountScope,useCreditRead,currencyCode,formatMajorExact,hundredthsToMajor} from '../lib/creditCustomerRead';
+import '../styles/CreditCustomerExperience.css';
+import '../styles/CreditRecordsExperience.css';
 
-function money(value, language) {
-  return new Intl.NumberFormat(language, { style: 'currency', currency: 'USD' }).format(Number(value || 0) / 100);
+export default function TaxReportsPage(){
+ const {user}=useAuth();return <TaxReport key={accountScope(user)} scope={accountScope(user)} signedIn={!!user}/>;
 }
-
-export default function TaxReportsPage() {
-  const { t, i18n } = useTranslation();
-  const [year, setYear] = useState(new Date().getUTCFullYear() - 1);
-  const [state, setState] = useState({ status: 'loading', value: null });
-  const language = i18n.resolvedLanguage || i18n.language || 'en';
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: 'loading', value: null });
-    api.get('/tax/summary', { params: { year }, signal: controller.signal })
-      .then(response => {
-        if (!controller.signal.aborted) setState({ status: 'ready', value: response.data });
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setState({ status: 'error', value: null });
-      });
-    return () => controller.abort();
-  }, [year]);
-
-  const value = state.value;
-  const cards = useMemo(() => value ? [
-    ['helper_earnings', t('taxReports.helperEarnings'), money(value.helper_earnings?.gross_cents, language)],
-    ['business_revenue', t('taxReports.businessRevenue'), money(value.business_revenue?.revenue_cents, language)],
-    ['expenses', t('taxReports.expenses'), money(value.total_expense_cents, language)],
-    ['net', t('taxReports.netIncome'), money(value.net_income_cents, language)],
-  ] : [], [language, t, value]);
-
-  return <PageShell>
-    <PageMeta title={t('taxReports.title')} description={t('taxReports.description')} noIndex />
-    <main className="statement-tax-page" dir={i18n.dir()}>
-      <header className="statement-tax-header">
-        <div>
-          <Link to="/statements">{t('taxReports.backToStatements')}</Link>
-          <h1>{t('taxReports.title')}</h1>
-          <p>{t('taxReports.description')}</p>
-        </div>
-        <label>{t('taxReports.year')}
-          <select value={year} onChange={event => setYear(Number(event.target.value))}>
-            {[0, 1, 2, 3].map(offset => <option key={offset} value={new Date().getUTCFullYear() - offset - 1}>{new Date().getUTCFullYear() - offset - 1}</option>)}
-          </select>
-        </label>
-      </header>
-      {state.status === 'loading' && <p role="status">{t('taxReports.loading')}</p>}
-      {state.status === 'error' && <p role="alert">{t('taxReports.error')}</p>}
-      {state.status === 'ready' && value && <>
-        <section className="statement-tax-grid" aria-label={t('taxReports.summary')}>
-          {cards.map(([key, label, amount]) => <article key={key} className="statement-tax-card"><span>{label}</span><strong>{amount}</strong></article>)}
-        </section>
-        <p className="statement-tax-note">{value.form_1099_required ? t('taxReports.formRequired') : t('taxReports.formNotRequired')}</p>
-        <p className="statement-tax-disclaimer">{value.disclaimer || t('taxReports.disclaimer')}</p>
-      </>}
-    </main>
-  </PageShell>;
+function TaxReport({scope,signedIn}){
+ const {t,i18n}=useTranslation();
+ const [year,setYear]=useState(new Date().getUTCFullYear()-1);
+ const locale=i18n.resolvedLanguage||i18n.language||'en';
+ const query=useCallback(async()=>{
+   const {data}=await api.get('/tax/summary',{params:{year}});
+   if(!data||Number(data.year)!==year)throw Error('Tax report year mismatch');
+   return data;
+ },[year]);
+ const read=useCreditRead(JSON.stringify([scope,year]),query,signedIn);
+ const value=read.data;
+ const currency=currencyCode(value?.currency_code??value?.currency);
+ // The legacy reporting API returns fixed hundredths but does not attach
+ // a currency or normalize different ledgers. Never label it USD or compute
+ // new totals/filing conclusions in the browser.
+ const fmt=amount=>formatMajorExact(hundredthsToMajor(amount),currency,locale);
+ const cards=value?[
+  [t('taxReports.helperEarnings'),value.helper_earnings?.gross_cents],
+  [t('taxReports.businessRevenue'),value.business_revenue?.revenue_cents],
+  [t('taxReports.expenses'),value.total_expense_cents],
+  [t('taxReports.netIncome'),value.net_income_cents],
+ ]:[];
+ return <PageShell><PageMeta title={t('taxReports.title')} description={t('taxReports.description')} noIndex/>
+  <main className="credit-customer-experience credit-records-page" dir={i18n.dir()}>
+   <header className="credit-records-header"><div><Link className="credit-experience-secondary" to="/statements">{t('taxReports.backToStatements')}</Link><h1 className="credit-experience-heading">{t('taxReports.title')}</h1><p className="credit-experience-muted">{t('taxReports.description')}</p></div><label className="credit-experience-label">{t('taxReports.year')}<select className="credit-experience-select" value={year} onChange={e=>setYear(Number(e.target.value))}>{[0,1,2,3].map(offset=><option key={offset} value={new Date().getUTCFullYear()-offset-1}>{new Date().getUTCFullYear()-offset-1}</option>)}</select></label></header>
+   {read.status==='loading'&&<div className="credit-experience-loading" role="status">{t('taxReports.loading')}</div>}
+   {['error','not_found'].includes(read.status)&&<SectionLoadError onRetry={read.refresh}/>}
+   {read.status==='ready'&&value&&<>
+    <section className="credit-experience-card credit-records-stack" aria-label={t('taxReports.summary')}><div className="credit-records-section-head"><h2 className="credit-experience-section-title">{t('taxReports.summary')} · {value.year}</h2>{currency&&<strong>{currency}</strong>}</div>
+     {!currency&&<p className="credit-experience-muted">{t('creditRecords.taxCurrencyUnknown')}</p>}
+     <div className="credit-records-metrics">{cards.map(([label,amount])=><article key={label} className="credit-experience-card credit-records-metric"><span className="credit-experience-muted">{label}</span><strong>{fmt(amount)}</strong></article>)}</div>
+    </section>
+    {Array.isArray(value.expense_by_category)&&value.expense_by_category.length>0&&<section className="credit-experience-card credit-records-stack"><h2 className="credit-experience-section-title">{t('creditRecords.expenseBreakdown')}</h2>{value.expense_by_category.map((row,index)=><div className="credit-records-section-head" key={row.category??index}><span>{row.category??'—'}</span><strong>{fmt(row.total_cents)}</strong></div>)}</section>}
+    <section className="credit-experience-card credit-records-stack"><h2 className="credit-experience-section-title">{t('creditRecords.reportNotice')}</h2><p>{t('creditRecords.reportedFormFlag')}: {value.form_1099_required===true?t('common.yes'):value.form_1099_required===false?t('common.no'):'—'}</p><p className="credit-experience-muted">{value.disclaimer||t('taxReports.disclaimer')}</p></section>
+   </>}
+  </main>
+ </PageShell>;
 }

@@ -1,0 +1,82 @@
+/* These rules opt in only the three payment page bodies. Neither global
+ * navigation nor footer components are modified. Hosted fields remain Stripe. */
+.credit-customer-experience:is(.ox-checkout,.piv-page) {background:var(--credit-bg);color:var(--credit-ink);}
+.credit-customer-experience:is(.ox-checkout,.piv-page,.pbq-page) :is(h1,h2,h3) {color:var(--credit-ink);}
+.credit-customer-experience:is(.ox-checkout,.piv-page) h1 {font-size:clamp(1.75rem,3vw,2.6rem);line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere;}
+.credit-customer-experience :is(.ox-checkout__card,.pbq-card,.piv-panel,.piv-amount-card,.piv-business-block,.piv-state-card) {
+  border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);background:var(--credit-surface);color:var(--credit-ink);
+  padding:var(--credit-pad);box-shadow:0 1px 3px rgb(22 33 62 / 5%);min-width:0;
+}
+.credit-customer-experience :is(.ox-checkout__hint,.ox-checkout__muted,.ox-checkout__sub,.pbq-recipient-label,.pbq-for-label,.pbq-amount-label,.pbq-secure-note,.piv-panel p,.piv-details-grid span) {color:var(--credit-muted);line-height:1.5;}
+.credit-customer-experience :is(.ox-checkout__choice,.ox-checkout__panel,.ox-checkout__pay-total,.ox-checkout__card-element,.pbq-amount-display) {
+  background:var(--credit-bg);border:1px solid var(--credit-border);border-radius:var(--credit-radius);color:var(--credit-ink);
+}
+.credit-customer-experience .ox-checkout__choice[aria-checked=true] {background:var(--credit-accent-bg);border:2px solid var(--credit-accent-fg);}
+.credit-customer-experience .ox-checkout__step {background:var(--credit-action);color:var(--credit-on-action);}
+.credit-customer-experience :is(.ox-checkout__pay-btn,.ox-checkout__mobile-bar button,.pbq-btn-primary,.piv-button-primary,.invoice-stripe-card-cta) {
+  background:var(--credit-action);color:var(--credit-on-action);border:1px solid var(--credit-action);border-radius:var(--credit-radius);
+  min-height:48px;min-width:44px;font-weight:700;white-space:normal;overflow-wrap:anywhere;
+}
+.credit-customer-experience :is(.ox-checkout__pay-btn,.ox-checkout__mobile-bar button,.pbq-btn-primary,.piv-button-primary,.invoice-stripe-card-cta):hover:not(:disabled) {background:var(--credit-action-hover);color:var(--credit-on-action);}
+.credit-customer-experience :is(.ox-checkout__ghost,.pbq-btn-secondary,.piv-button-secondary) {
+  border:1px solid var(--credit-border);border-radius:var(--credit-radius);background:var(--credit-surface);color:var(--credit-ink);
+  min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;overflow-wrap:anywhere;text-align:center;
+}
+.credit-customer-experience :is(.ox-checkout__ghost,.pbq-btn-secondary,.piv-button-secondary):hover:not(:disabled) {background:var(--credit-accent-bg);color:var(--credit-accent-fg);}
+.credit-customer-experience :is(.ox-checkout__pay-btn,.ox-checkout__mobile-bar button,.pbq-btn-primary,.piv-button-primary,.invoice-stripe-card-cta):disabled {background:var(--credit-bg);border-color:var(--credit-border);color:var(--credit-muted);opacity:1;cursor:not-allowed;}
+.credit-customer-experience :is(.ox-checkout__field input,.ox-checkout__field select,.pbq-input,.invoice-credit-pay-partial-field input) {
+  min-height:48px;background:var(--credit-surface);border:1px solid var(--credit-border);border-radius:var(--credit-radius);color:var(--credit-ink);font-size:16px;min-width:0;
+}
+.credit-customer-experience :is(.ox-checkout__item-price,.ox-checkout__total .v,.pbq-amount-display strong,.piv-amount-card strong,.piv-total-due strong) {font-variant-numeric:tabular-nums;color:var(--credit-ink);overflow-wrap:anywhere;max-width:100%;}
+.credit-customer-experience :is(.pbq-back,.piv-back-link,.piv-question-card a,.piv-business-meta a,.ox-checkout__footer a,.ox-checkout__pickup-location a) {min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere;color:var(--credit-accent-fg);}
+.credit-customer-experience .ox-checkout__pickup-location a {margin-inline-end:.35rem;}
+.credit-customer-experience :is(.pbq-error,.ox-checkout__error,.invoice-stripe-card-error) {color:var(--credit-error-fg);}
+.credit-customer-experience :is(.pbq-success-icon,.piv-status-paid) {color:var(--credit-ok-fg);}
+.credit-customer-experience .piv-status-paid {background:var(--credit-ok-bg);}
+.credit-customer-experience .piv-status-partial,.credit-customer-experience .piv-status-overdue {background:var(--credit-accent-bg);color:var(--credit-accent-fg);}
+.credit-customer-experience .piv-line-type {display:block;color:var(--credit-muted);font-weight:600;margin-top:.25rem;}
+.credit-customer-experience .piv-line-items th {background:var(--credit-bg);color:var(--credit-muted);}
+.credit-customer-experience .piv-line-items td {border-color:var(--credit-border);overflow-wrap:anywhere;}
+.credit-customer-experience .piv-total-due {background:var(--credit-accent-bg);color:var(--credit-accent-fg);border-radius:var(--credit-radius);}
+.credit-customer-experience .piv-layout,.credit-customer-experience .piv-hero {gap:var(--credit-gap);}
+.credit-customer-experience :is(.invoice-stripe-card-pay,.invoice-credit-pay) {border:1px solid var(--credit-border);border-radius:var(--credit-card-radius);padding:.85rem;margin-block-start:1rem;background:var(--credit-bg);min-width:0;}
+.credit-customer-experience .invoice-stripe-card-element {border:1px solid var(--credit-border);padding:.85rem;border-radius:var(--credit-radius);background:var(--credit-surface);}
+.credit-customer-experience .invoice-credit-pay-mode {min-height:44px;display:flex;align-items:center;gap:.5rem;}
+.credit-customer-experience .invoice-credit-pay-mode input {inline-size:20px;block-size:20px;}
+.credit-customer-experience .invoice-credit-pay-btn {width:100%;}
+.credit-customer-experience .pbq-amount-input {width:100%;min-width:0;}
+.credit-customer-experience .pbq-recipient>div {min-width:0;overflow-wrap:anywhere;}
+.credit-customer-experience .pbq-amount-input .pbq-input {font-size:1.5rem;min-width:0;}
+.credit-customer-experience .pbq-btn {width:100%;white-space:normal;}
+.credit-customer-experience .ox-checkout__credit label {display:flex;align-items:center;gap:.5rem;min-height:44px;}
+.credit-customer-experience .ox-checkout__credit label input {inline-size:20px;block-size:20px;}
+.credit-customer-experience .ox-checkout__card-element {min-height:56px;}
+@media(max-width:900px) {
+ .credit-customer-experience .ox-checkout__mobile-bar {background:var(--credit-surface);border-color:var(--credit-border);padding-bottom:calc(.75rem + env(safe-area-inset-bottom,0px));}
+ .credit-customer-experience .ox-checkout__mobile-bar .mt {flex:0 1 48%;min-width:0;overflow-wrap:anywhere;}
+ .credit-customer-experience .ox-checkout__mobile-bar button {min-width:0;}
+ .credit-customer-experience.credit-keyboard-open .ox-checkout__mobile-bar,html.pwa-keyboard-open .credit-customer-experience .ox-checkout__mobile-bar {display:none;}
+ .credit-customer-experience.credit-keyboard-open .ox-checkout__col .ox-checkout__pay-btn,html.pwa-keyboard-open .credit-customer-experience .ox-checkout__col .ox-checkout__pay-btn {display:flex;}
+}
+@media(max-width:600px) {
+ .credit-customer-experience.piv-page {padding:1rem .8rem 2rem;}
+ .credit-customer-experience .piv-hero,.credit-customer-experience .piv-layout {grid-template-columns:minmax(0,1fr);}
+ .credit-customer-experience .piv-table-wrap {overflow:visible;}
+ .credit-customer-experience .piv-line-items,.credit-customer-experience .piv-line-items tbody {display:block;width:100%;}
+ .credit-customer-experience .piv-line-items thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);}
+ .credit-customer-experience .piv-line-items tr {display:grid;gap:.3rem;padding:.65rem;border:1px solid var(--credit-border);border-radius:var(--credit-radius);margin-block-end:.75rem;}
+ .credit-customer-experience .piv-line-items td {display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:.6rem;text-align:start!important;white-space:normal;padding:.3rem 0;border:0;}
+ .credit-customer-experience .piv-line-items td[data-label]::before {content:attr(data-label);color:var(--credit-muted);font-size:.8rem;}
+ .credit-customer-experience .piv-line-items td[colspan] {display:block;}
+ .credit-customer-experience .piv-business-block {align-items:flex-start;gap:.75rem;}
+ .credit-customer-experience .piv-business-block>div {min-width:0;}
+ .credit-customer-experience .ox-checkout__total .v {white-space:normal;}
+ .credit-customer-experience .ox-checkout__title-row {align-items:center;}
+ .credit-customer-experience .piv-line-items td .piv-line-type {grid-column:2;}
+}
+@media(max-width:600px){
+ .credit-customer-experience .piv-line-items {min-width:0;}
+ .credit-customer-experience .piv-details-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .credit-customer-experience .piv-details-grid>div {min-width:0;overflow-wrap:anywhere;}
+ .credit-customer-experience .piv-totals div {gap:.5rem;overflow-wrap:anywhere;}
+}
