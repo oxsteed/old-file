@@ -3624,7 +3624,7 @@ function FoodRestaurantPageBody({ customerSnapshot = null, snapshotTab = 'menu',
                   </div>
                   <div className="rp-checkout-footer">
                     {(quoteError || (quoteExpired && !hasCurrentQuote)) && (
-                      <div className="rp-quote-retry"><p role="alert" className="rp-quote-error">{quoteError || t('food.restaurant.quoteExpired')}</p><button type="button" className="rp-checkout-btn" onClick={retryQuote} disabled={quoteLoading || placing || !!recoveryQuoteId}>{t('common.retry')}</button></div>
+                      <div className="rp-quote-retry"><p role="alert" className="rp-quote-error">{quoteError || t('food.restaurant.quoteExpired')}</p><button type="button" className="rp-checkout-btn" onClick={retryQuote} disabled={quoteLoading || placing || !!recoveryQuoteId} data-track="ui.a612ceb6f0.79">{t('common.retry')}</button></div>
                     )}
                     <button
                       onClick={submitOrder}
