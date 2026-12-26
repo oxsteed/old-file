@@ -478,7 +478,7 @@ function MoneyWorkspace() {
               recentMovements.map((item) => {
                 const raw=exactAdminInteger(item.amount_cents);
                 const positive=raw!==null&&raw>=0n;
-                const currency=item.currency||item.currency_code||(item.source==='consulting'?'USD':null);
+                const currency=item.currency||item.currency_code||null;
                 return (
                   <div key={`${item.source}-${item.id}`} className="ca-card px-4 py-4">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
