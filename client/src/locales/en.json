@@ -26168,6 +26168,8 @@
       "unavailable": "The security check couldn't load. Refresh the page and try again."
     },
     "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No payout adjustments on this page.",
+      "adjustmentsPageOnly": "Adjustments on this page",
       "title": "My payout history",
       "subtitle": "Payouts accrued from deliveries you completed. Operations approves payouts and records the payment reference; paid and voided payouts cannot change.",
       "totalPaid": "Total paid",
@@ -58165,6 +58167,11 @@
     "payoutBoostLine": "Credit payout boost: payouts settled in OxSteed Credit earn 2% back in Bonus Credit. Bank and card payouts do not earn the boost."
   },
   "oxsteedParcels": {
+    "updateDriverBond": "Update driver bond",
+    "offersEmpty": "No available parcel runs right now.",
+    "driverNotRegistered": "Register as a driver to see available runs.",
+    "quoteRequired": "Get an up-to-date price before sending. Choose both stations and confirm the contents declaration.",
+    "quoteEstimate": "Estimated total: {{total}}. The server recalculates the price when you send the parcel.",
     "title": "OxSteed Parcels",
     "subtitle": "Send it home. Track it. They pick it up with their ID and code.",
     "noCash": "Drivers never carry cash. Pay in OxSteed Credit or prepaid, never cash at the door.",

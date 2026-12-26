@@ -1,4 +1,17 @@
 {
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No hay ajustes de pagos en esta página.",
+      "adjustmentsPageOnly": "Ajustes en esta página"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Actualizar la fianza del conductor",
+    "offersEmpty": "No hay recorridos de paquetes disponibles ahora.",
+    "driverNotRegistered": "Regístrate como conductor para ver los recorridos disponibles.",
+    "quoteRequired": "Obtén un precio actualizado antes de enviar. Elige ambas estaciones y confirma la declaración del contenido.",
+    "quoteEstimate": "Total estimado: {{total}}. El servidor vuelve a calcular el precio cuando envías el paquete."
+  },
   "adminFoodOrderDetail": {
     "refundAmountInvalid": "Introduce un importe entero de entre 1 y {{max}} unidades menores.",
     "refundFullPlaceholder": "Deja en blanco para un reembolso completo",

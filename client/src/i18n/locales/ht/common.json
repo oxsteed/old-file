@@ -1,4 +1,17 @@
 {
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "Pa gen ajisteman peman sou paj sa a.",
+      "adjustmentsPageOnly": "Ajisteman sou paj sa a"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Mete garanti chofè a ajou",
+    "offersEmpty": "Pa gen wout pakè ki disponib kounye a.",
+    "driverNotRegistered": "Enskri kòm chofè pou wè wout ki disponib yo.",
+    "quoteRequired": "Jwenn yon pri ki ajou anvan ou voye pakè a. Chwazi toude estasyon yo epi konfime deklarasyon sa ki nan pakè a.",
+    "quoteEstimate": "Total estimasyon: {{total}}. Sèvè a rekalkile pri a lè ou voye pakè a."
+  },
   "adminFoodOrderDetail": {
     "refundAmountInvalid": "Antre yon montan antye ant 1 ak {{max}} inite minè.",
     "refundFullPlaceholder": "Kite vid pou yon ranbousman konplè",

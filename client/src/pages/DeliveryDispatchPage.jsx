@@ -18,6 +18,8 @@ import {
   listDeviceStrands, reconcileDeviceStrand,
 } from '../api/delivery';
 import '../styles/DeliveryPage.css';
+import '../styles/LogisticsExperience.css';
+import '../styles/DeliveryOperatorExperience.css';
 
 const HANDLING = ['stairs', 'loadingHelp', 'dolly', 'liftgate', 'parkingRequired', 'temperatureControl'];
 const emptyResource = () => ({
@@ -202,10 +204,14 @@ function ReturnProof({ item, job, busy, run, t }) {
 function CapacityOverview({ drivers, t, language }) {
   const [driverId, setDriverId] = useState('');
   const [ledger, setLedger] = useState(null);
+  const [ledgerError, setLedgerError] = useState(false);
+  const sequence = useRef(0);
   const loadLedger = async (id) => {
-    setDriverId(id); setLedger(null);
+    const request = ++sequence.current;
+    setDriverId(id); setLedger(null); setLedgerError(false);
     if (!id) return;
-    try { setLedger(await listInternalDriverHandoffs(id)); } catch { setLedger({ assignments: [] }); }
+    try { const response = await listInternalDriverHandoffs(id); if (request === sequence.current) setLedger(response); }
+    catch { if (request === sequence.current) setLedgerError(true); }
   };
   const area = (driver) => {
     const serviceArea = driver.service_area || {};
@@ -218,25 +224,26 @@ function CapacityOverview({ drivers, t, language }) {
     {!drivers.length && <p>{t('delivery.dispatch.capacityEmpty')}</p>}
     {drivers.map((driver) => {
       const name = [driver.first_name, driver.last_name].filter(Boolean).join(' ') || driver.email || driver.user_id;
-      const readiness = driver.readiness || { state: 'not_ready', reasons: [] };
+      const readiness = driver.readiness || null;
       // G9-N5: the Didit column. The server list carries didit_status;
       // the label reuses the driver diditStatuses keys so ops and the
       // driver read the same words for the same state.
-      const diditStatus = driver.didit_status || 'pending';
-      const diditLabelKey = ['verified', 'pending', 'skipped', 'failed', 'duplicate', 'expired'].includes(diditStatus) ? diditStatus : 'pending';
+      const diditStatus = driver.didit_status;
+      const diditLabelKey = ['verified', 'pending', 'skipped', 'failed', 'duplicate', 'expired'].includes(diditStatus) ? diditStatus : null;
       return <article key={driver.user_id} className="delivery-review-item">
-        <h4>{name} · {readiness.state === 'ready' ? t('delivery.dispatch.capacityReady') : t('delivery.dispatch.capacityNotReady')}</h4>
-        <p>{t('delivery.dispatch.capacityActiveJobs', { count: driver.activeJobs ?? 0 })} · {t('delivery.dispatch.capacityPieces', { committed: driver.committedPieces ?? 0, max: driver.max_pieces ?? 0 })} · {t('delivery.dispatch.capacityPayload', { committed: driver.committedPayloadLbs ?? 0, max: driver.max_payload_lbs ?? 0 })}</p>
-        <p>{t('delivery.dispatch.capacityDidit')}: {t(`delivery.driver.diditStatuses.${diditLabelKey}`)}</p>
+        <h4>{name} · {!readiness ? t('delivery.ui.unknown') : readiness.state === 'ready' ? t('delivery.dispatch.capacityReady') : t('delivery.dispatch.capacityNotReady')}</h4>
+        <p>{t('delivery.dispatch.capacityActiveJobs', { count: driver.activeJobs ?? '—' })} · {t('delivery.dispatch.capacityPieces', { committed: driver.committedPieces ?? '—', max: driver.max_pieces ?? '—' })} · {t('delivery.dispatch.capacityPayload', { committed: driver.committedPayloadLbs ?? '—', max: driver.max_payload_lbs ?? '—' })}</p>
+        <p>{t('delivery.dispatch.capacityDidit')}: {diditLabelKey ? t(`delivery.driver.diditStatuses.${diditLabelKey}`) : t('delivery.ui.unknown')}</p>
         <p>{t('delivery.dispatch.capacityAvailability')}: {availability(driver)}</p>
         <p>{t('delivery.dispatch.capacityServiceArea')}: {area(driver)}</p>
-        {readiness.reasons?.length > 0 && <p>{readiness.reasons.map((reason) => t(`delivery.ui.readinessReasons.${reason}`)).join(' · ')}</p>}
+        {readiness?.reasons?.length > 0 && <p>{readiness.reasons.map((reason) => t(`delivery.ui.readinessReasons.${reason}`)).join(' · ')}</p>}
         <button className="delivery-button delivery-button--secondary" onClick={() => loadLedger(driver.user_id)} data-track="ui.49bdb74b31.22">{t('delivery.dispatch.handoffsView')}</button>
       </article>;
     })}
-    {driverId && <div>
+    {driverId && drivers.some(driver => String(driver.user_id) === String(driverId)) && <div className="delivery-operator-detail">
       <h3>{t('delivery.dispatch.handoffsTitle')}</h3>
-      {!ledger && <p role="status">{t('delivery.helper.loading')}</p>}
+      {ledgerError && <OperatorLoadError t={t} retry={() => loadLedger(driverId)} />}
+      {!ledgerError && !ledger && <p role="status">{t('delivery.helper.loading')}</p>}
       {ledger && (!ledger.assignments || ledger.assignments.length === 0) && <p>{t('delivery.dispatch.handoffsEmpty')}</p>}
       {(ledger?.assignments || []).map((assignment) => <p key={assignment.id}>{assignment.job_reference} · {assignment.job_status} · {assignment.status} · {deliveryDate(assignment.started_at, language)}{assignment.ended_at ? ` – ${deliveryDate(assignment.ended_at, language)}` : ''}{assignment.ended_reason ? ` · ${assignment.ended_reason}` : ''}</p>)}
     </div>}
@@ -248,16 +255,20 @@ function CapacityOverview({ drivers, t, language }) {
 // over the existing issue store.
 function ExceptionsOverview({ t, language, busy, onReview }) {
   const [summary, setSummary] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [retry, setRetry] = useState(0);
   useEffect(() => {
+    setSummary(null); setLoadError(false);
     let cancelled = false;
     listInternalExceptions()
       .then((data) => { if (!cancelled) setSummary(data); })
-      .catch(() => { if (!cancelled) setSummary({ byCode: [], jobs: [], delayedActiveCount: 0 }); });
+      .catch(() => { if (!cancelled) setLoadError(true); });
     return () => { cancelled = true; };
-  }, []);
+  }, [retry]);
   const label = (group, value) => t(`delivery.${group}.${value}`, { defaultValue: t('delivery.ui.unknown') });
   return <section className="delivery-panel"><h2>{t('delivery.dispatch.exceptionsTitle')}</h2><p>{t('delivery.dispatch.exceptionsSubtitle')}</p>
-    {!summary && <p role="status">{t('delivery.helper.loading')}</p>}
+    {loadError && <OperatorLoadError t={t} retry={() => setRetry(value => value + 1)} />}
+    {!loadError && !summary && <p role="status">{t('delivery.helper.loading')}</p>}
     {summary && summary.byCode.length === 0 && summary.jobs.length === 0 && <p>{t('delivery.dispatch.exceptionsEmpty')}</p>}
     {summary && summary.byCode.length > 0 && <div className="delivery-extra-list">{summary.byCode.map((entry) => <div key={entry.code}>
       <span>{label('ui.issueCodes', entry.code)}</span>
@@ -279,14 +290,17 @@ function ExceptionsOverview({ t, language, busy, onReview }) {
 function DisputesQueue({ t, language, busy, run }) {
   const [disputes, setDisputes] = useState(null);
   const [form, setForm] = useState({});
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
-    try { setDisputes(await listInternalDisputes()); } catch { setDisputes({ disputes: [] }); }
+    setDisputes(null); setLoadError(false);
+    try { setDisputes(await listInternalDisputes()); } catch { setLoadError(true); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const open = (disputes?.disputes || []).filter((dispute) => dispute.status !== 'resolved');
   const set = (id, key, value) => setForm((previous) => ({ ...previous, [id]: { ...previous[id], [key]: value } }));
   return <section className="delivery-panel"><h2>{t('delivery.dispatch.disputesTitle')}</h2><p>{t('delivery.dispatch.disputesSubtitle')}</p>
-    {!disputes && <p role="status">{t('delivery.helper.loading')}</p>}
+    {loadError && <OperatorLoadError t={t} retry={load} />}
+    {!loadError && !disputes && <p role="status">{t('delivery.helper.loading')}</p>}
     {disputes && open.length === 0 && <p>{t('delivery.dispatch.disputesEmpty')}</p>}
     {open.map((dispute) => {
       const entry = form[dispute.id] || {};
@@ -312,14 +326,17 @@ function DisputesQueue({ t, language, busy, run }) {
 function DocumentVerificationQueue({ t, language, busy, run }) {
   const [documents, setDocuments] = useState(null);
   const [form, setForm] = useState({});
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
-    try { setDocuments(await listInternalDriverDocuments('pending')); } catch { setDocuments({ documents: [] }); }
+    setDocuments(null); setLoadError(false);
+    try { setDocuments(await listInternalDriverDocuments('pending')); } catch { setLoadError(true); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const pending = documents?.documents || [];
   const set = (id, key, value) => setForm((previous) => ({ ...previous, [id]: { ...previous[id], [key]: value } }));
   return <section className="delivery-panel"><h2>{t('delivery.dispatch.docVerifyTitle')}</h2><p>{t('delivery.dispatch.docVerifySubtitle')}</p>
-    {!documents && <p role="status">{t('delivery.helper.loading')}</p>}
+    {loadError && <OperatorLoadError t={t} retry={load} />}
+    {!loadError && !documents && <p role="status">{t('delivery.helper.loading')}</p>}
     {documents && pending.length === 0 && <p>{t('delivery.dispatch.docVerifyEmpty')}</p>}
     {pending.map((doc) => {
       const entry = form[doc.id] || {};
@@ -345,14 +362,17 @@ function DocumentVerificationQueue({ t, language, busy, run }) {
 function PayoutAdjustments({ t, language, busy, run }) {
   const [rows, setRows] = useState(null);
   const [form, setForm] = useState({});
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
-    try { setRows(await listInternalDriverPayouts(null, { limit: 50 })); } catch { setRows({ payouts: [] }); }
+    setRows(null); setLoadError(false);
+    try { setRows(await listInternalDriverPayouts(null, { limit: 50 })); } catch { setLoadError(true); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const payouts = rows?.payouts || [];
   const set = (id, key, value) => setForm((previous) => ({ ...previous, [id]: { ...previous[id], [key]: value } }));
   return <section className="delivery-panel"><h2>{t('delivery.dispatch.payoutAdjustTitle')}</h2><p>{t('delivery.dispatch.payoutAdjustSubtitle')}</p>
-    {!rows && <p role="status">{t('delivery.helper.loading')}</p>}
+    {loadError && <OperatorLoadError t={t} retry={load} />}
+    {!loadError && !rows && <p role="status">{t('delivery.helper.loading')}</p>}
     {rows && payouts.length === 0 && <p>{t('delivery.dispatch.payoutAdjustEmpty')}</p>}
     {payouts.map((payout) => {
       const entry = form[payout.id] || {};
@@ -380,14 +400,17 @@ function PayoutAdjustments({ t, language, busy, run }) {
 function DeviceStrands({ t, language, busy, run }) {
   const [rows, setRows] = useState(null);
   const [form, setForm] = useState({});
+  const [loadError, setLoadError] = useState(false);
   const load = useCallback(async () => {
-    try { setRows(await listDeviceStrands('pending', 1, 25)); } catch { setRows({ strands: [] }); }
+    setRows(null); setLoadError(false);
+    try { setRows(await listDeviceStrands('pending', 1, 25)); } catch { setLoadError(true); }
   }, []);
   useEffect(() => { load(); }, [load]);
   const strands = rows?.strands || [];
   const set = (id, key, value) => setForm((previous) => ({ ...previous, [id]: { ...previous[id], [key]: value } }));
   return <section className="delivery-panel"><h2>{t('delivery.dispatch.deviceStrandsTitle')}</h2><p>{t('delivery.dispatch.deviceStrandsSubtitle')}</p>
-    {!rows && <p role="status">{t('delivery.helper.loading')}</p>}
+    {loadError && <OperatorLoadError t={t} retry={load} />}
+    {!loadError && !rows && <p role="status">{t('delivery.helper.loading')}</p>}
     {rows && strands.length === 0 && <p>{t('delivery.dispatch.deviceStrandsEmpty')}</p>}
     {strands.map((strand) => {
       const entry = form[strand.id] || {};
@@ -410,9 +433,20 @@ function DeviceStrands({ t, language, busy, run }) {
   </section>;
 }
 
-export default function DeliveryDispatchPage() {  const { t, i18n } = useTranslation();
+function OperatorLoadError({ t, retry }) {
+  return <div className="delivery-alert delivery-alert--error" role="alert"><p>{t('delivery.dispatch.loadError')}</p><button type="button" className="delivery-button delivery-button--secondary" onClick={retry} data-track="ui.49bdb74b31.33">{t('delivery.helper.refresh')}</button></div>;
+}
+
+export default function DeliveryDispatchPage() {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const allowed = canAccessOperationsWorkspace(user);
+  if (!allowed) return <PageShell><div className="delivery-page logistics-experience logistics-operator delivery-operator-workspace" dir={i18n.dir()}><h1>{t('delivery.ui.permission')}</h1><p>{t('delivery.ui.permissionHint')}</p><Link className="delivery-button delivery-button--primary" to="/logistics/login?mode=operations&next=%2Fdelivery%2Foperations">{t('delivery.ui.operationsLogin')}</Link><Link to="/delivery">{t('delivery.detail.back')}</Link></div></PageShell>;
+  return <DispatchWorkspace key={user?.id ?? user?.user_id} />;
+}
+
+function DispatchWorkspace() {
+  const { t, i18n } = useTranslation();
   const [jobs, setJobs] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [vehicles, setVehicles] = useState([]);
@@ -433,26 +467,46 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
   const [notice, setNotice] = useState('');
   const lock = useRef(false);
   const reviewSequence = useRef(0);
+  const reviewTrigger = useRef(null);
+  const focusPendingReview = useRef(false);
+  const reviewPanel = useRef(null);
+  useEffect(() => {
+    if (detail && focusPendingReview.current) {
+      focusPendingReview.current = false;
+      reviewPanel.current?.focus();
+    }
+  }, [detail]);
+  const queueSequence = useRef(0);
+  const [queueError, setQueueError] = useState(false);
+  const [accessDenied, setAccessDenied] = useState(false);
+  const [loadedPage, setLoadedPage] = useState(null);
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; ++reviewSequence.current; }; }, []);
 
   const load = useCallback(async ({ silent = false } = {}) => {
-    if (!allowed) { setLoading(false); return; }
+    if (!mounted.current) return;
+    const sequence = ++queueSequence.current;
     if (!silent) setLoading(true);
     try {
       const [queue, driverList, vehicleList] = await Promise.all([listInternalDeliveryQueue(page, PAGE_LIMIT), listDeliveryDrivers(), listDeliveryVehicles()]);
-      setJobs(queue.jobs || []); setTotal(Number(queue.total || 0)); setDrivers(driverList.drivers || []); setVehicles(vehicleList.vehicles || []); setError('');
+      if (sequence !== queueSequence.current) return;
+      setJobs(queue.jobs || []); setTotal(Number(queue.total || 0)); setDrivers(driverList.drivers || []); setVehicles(vehicleList.vehicles || []); setError(''); setQueueError(false); setAccessDenied(false); setLoadedPage(page);
     } catch (failure) {
-      setError(deliveryError(failure, t, 'delivery.dispatch.loadError'));
-      if ([401, 403].includes(failure?.response?.status)) { setJobs([]); setDrivers([]); setVehicles([]); setDetail(null); setHandoffs(null); }
-    } finally { if (!silent) setLoading(false); }
-  }, [allowed, t, page]);
-  useEffect(() => { load(); }, [load]);
+      if (sequence !== queueSequence.current) return;
+      setQueueError(true); setLoadedPage(null); setError(deliveryError(failure, t, 'delivery.dispatch.loadError'));
+      if ([401, 403].includes(failure?.response?.status)) { setAccessDenied(true); ++reviewSequence.current; setJobs([]); setDrivers([]); setVehicles([]); setDetail(null); setHandoffs(null); }
+    } finally { if (sequence === queueSequence.current) setLoading(false); }
+  }, [t, page]);
+  useEffect(() => { load(); return () => { queueSequence.current += 1; }; }, [load]);
   // D-4: the dispatch board follows claims, pickups, exceptions and drops
   // without a manual reload.
-  useLiveRefresh(() => load({ silent: true }), { notificationTypes: ['delivery_*'], enabled: allowed });
+  useLiveRefresh(() => load({ silent: true }), { notificationTypes: ['delivery_*'], enabled: true });
   const totalPages = Math.max(1, Math.ceil(total / PAGE_LIMIT));
 
   const openReview = async (id) => {
     const sequence = ++reviewSequence.current;
+    reviewTrigger.current = document.activeElement;
+    focusPendingReview.current = true;
     setBusy(true); setError(''); setDetail(null); setHandoffs(null);
     try {
       const [response, handoffResponse] = await Promise.all([getInternalDelivery(id), getInternalDeliveryHandoffs(id)]);
@@ -464,34 +518,40 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
 
   const run = async (operation) => {
     if (lock.current) return;
+    if (busy || accessDenied) return;
     lock.current = true; setBusy(true); setError(''); setNotice('');
     try {
       const result = await operation();
+      if (!mounted.current) return;
       setNotice(t(result?.pendingSecondApproval ? 'delivery.ui.driverApprovalPending' : 'delivery.ui.saved'));
       if (detail?.job?.id) { setDetail(await getInternalDelivery(detail.job.id)); setHandoffs(await getInternalDeliveryHandoffs(detail.job.id)); }
-      await load();
+      if (mounted.current) await load();
     } catch (failure) { setError(deliveryError(failure, t)); }
     finally { lock.current = false; setBusy(false); }
   };
   const choiceFor = (id, key, value) => setSelection((previous) => ({ ...previous, [id]: { ...previous[id], [key]: value } }));
-  const shown = jobs.filter((job) => filter === 'all' || (filter === 'exception' ? job.dispatch_state === 'exception' : filter === 'delayed' ? Boolean(job.delay_escalated_at) && ['assigned', 'picked_up', 'in_transit'].includes(job.status) : ['posted', 'assigned'].includes(job.status)));
+  const queueReady = loadedPage === page && !queueError && !loading;
+  const shown = (queueReady ? jobs : []).filter((job) => filter === 'all' || (filter === 'exception' ? job.dispatch_state === 'exception' : filter === 'delayed' ? Boolean(job.delay_escalated_at) && ['assigned', 'picked_up', 'in_transit'].includes(job.status) : ['posted', 'assigned'].includes(job.status)));
   const label = (group, value) => t(`delivery.${group}.${value}`, { defaultValue: t('delivery.ui.unknown') });
 
-  if (!allowed) return <PageShell><div className="delivery-page" dir={i18n.dir()}><h1>{t('delivery.ui.permission')}</h1><p>{t('delivery.ui.permissionHint')}</p><Link className="delivery-button delivery-button--primary" to="/logistics/login?mode=operations&next=%2Fdelivery%2Foperations">{t('delivery.ui.operationsLogin')}</Link><Link to="/delivery">{t('delivery.detail.back')}</Link></div></PageShell>;
-
   return <PageShell><PageMeta title={t('delivery.dispatch.metaTitle')} description={t('delivery.dispatch.subtitle')} />
-    <div className="delivery-page delivery-dispatch-page" dir={i18n.dir()}>
+    <div className="delivery-page delivery-dispatch-page logistics-experience logistics-operator delivery-operator-workspace" dir={i18n.dir()}>
       <header className="delivery-hero"><div><Link className="delivery-back-link" to="/delivery">{t('delivery.detail.back')}</Link><h1>{t('delivery.dispatch.title')}</h1><p>{t('delivery.dispatch.subtitle')}</p></div><button className="delivery-button delivery-button--secondary" disabled={loading || busy} onClick={load} data-track="ui.49bdb74b31.13">{t('delivery.helper.refresh')}</button></header>
       {error && <p className="delivery-alert delivery-alert--error" role="alert">{error}</p>}
       {notice && <p className="delivery-alert delivery-alert--success" role="status">{notice}</p>}
-      <section className="delivery-panel"><div className="delivery-stop-grid">
+      {!accessDenied && <>
+      <nav className="delivery-operator-nav" aria-label={t('delivery.dispatch.title')}>{[['queue','delivery.ui.queueFilter'],['capacity','delivery.dispatch.capacityTitle'],['exceptions','delivery.dispatch.exceptionsTitle'],['disputes','delivery.dispatch.disputesTitle'],['documents','delivery.dispatch.docVerifyTitle'],['payouts','delivery.dispatch.payoutAdjustTitle'],['devices','delivery.dispatch.deviceStrandsTitle'],['resources','delivery.ui.resources']].map(([id,key]) => <a key={id} href={`#dispatch-${id}`} data-track="ui.49bdb74b31.34">{t(key)}</a>)}</nav>
+      <section id="dispatch-queue" className="delivery-panel delivery-operator-filter"><div className="delivery-stop-grid">
         <label className="delivery-field">{t('delivery.ui.queueFilter')}<select className="delivery-input" value={filter} onChange={(event) => setFilter(event.target.value)}>{['all', 'exception', 'dispatch', 'delayed'].map((value) => <option key={value} value={value}>{t(`delivery.ui.filters.${value}`)}</option>)}</select></label>
         <form className="delivery-form" onSubmit={(event) => { event.preventDefault(); openReview(lookup); }} data-track="ui.49bdb74b31.14"><label className="delivery-field">{t('delivery.ui.lookup')}<input className="delivery-input" value={lookup} onChange={(event) => setLookup(event.target.value)} required pattern="[1-9][0-9]*" /></label><button className="delivery-button delivery-button--secondary" disabled={busy} data-track="ui.49bdb74b31.15">{t('delivery.ui.review')}</button></form>
       </div></section>
-      {loading && <p role="status">{t('delivery.helper.loading')}</p>}
-      {!loading && !error && !shown.length && <p>{t('delivery.dispatch.empty')}</p>}
-      <div className="delivery-dispatch-grid">{shown.map((job) => {
+      {(loading || (!queueError && loadedPage !== page)) && <p className="delivery-operator-state" role="status">{t('delivery.helper.loading')}</p>}
+      {queueReady && !shown.length && <p className="delivery-operator-state">{t('delivery.dispatch.empty')}</p>}
+      {queueReady && <p className="delivery-operator-queue-count" role="status">{t('delivery.dispatch.queueTotal', { count: total })}</p>}
+      <div className={`delivery-operator-board ${detail ? 'delivery-operator-board--detail' : ''}`}><div><div className="delivery-dispatch-grid">{shown.map((job) => {
         const choice = selection[job.id] || {};
+        const validDriver = drivers.some(item => item.active !== false && item.approved !== false && String(item.user_id) === String(choice.driverUserId));
+        const validVehicle = vehicles.some(item => item.active !== false && String(item.id) === String(choice.vehicleId));
         // Group 9 partials Wave 2 Batch P (482, G9-B4, D-556): a
         // marketplace-claimed job (dispatch_state 'assigned') is
         // dispatchable before pickup: ops can reassign it to an
@@ -501,7 +561,7 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
         const transferable = ['picked_up', 'in_transit'].includes(job.status);
         const claimedDriverName = [job.helper_first_name, job.helper_last_name].filter(Boolean).join(' ') || job.helper_email || job.helper_user_id;
         return <article className="delivery-panel" key={job.id}>
-          <div className="delivery-job-card__topline"><h2>{job.reference}</h2><span className="delivery-status">{label('dispatchStates', job.dispatch_state)}</span></div>
+          <div className="delivery-job-card__topline"><h2>{job.reference}</h2><span className="delivery-status logistics-status" data-tone={job.dispatch_state === 'exception' ? 'error' : job.dispatch_state === 'completed' ? 'ok' : job.dispatch_state === 'internal_review' ? 'pending' : 'info'}>{label('dispatchStates', job.dispatch_state)}</span></div>
           <p>{job.origin_city} → {job.destination_city}</p><p>{deliveryUnit(job.weight_lbs, 'pound', i18n.language)} · {deliveryUnit(job.distance_miles, 'mile', i18n.language)}</p>
           <p>{deliveryDate(job.pickup_window_start, i18n.language)} – {deliveryDate(job.delivery_window_end, i18n.language)}</p>
           {/* Group 9 partials Wave 2 Batch P (481, G9-B5, D-553): a
@@ -514,10 +574,10 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
           {job.delay_escalated_at && <p>{t('delivery.dispatch.delayed')}</p>}
           {Number(job.decline_count) > 0 && <p>{t('delivery.dispatch.declinesCount', { count: Number(job.decline_count) })}</p>}
           {dispatchable && <fieldset className="delivery-form-fields" disabled={busy || loading}>
-            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={choice.driverUserId || ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
-              <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={choice.vehicleId || ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label></div>
+            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={validDriver ? choice.driverUserId : ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
+              <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={validVehicle ? choice.vehicleId : ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label></div>
             <p>{t('delivery.ui.capacityHint')}</p>
-            <button className="delivery-button delivery-button--primary" disabled={!choice.driverUserId || !choice.vehicleId} onClick={() => run(() => assignInternalDelivery(job.id, { driverUserId: choice.driverUserId, vehicleId: choice.vehicleId }))} data-track="ui.49bdb74b31.16">{t('delivery.dispatch.assign')}</button>
+            <button className="delivery-button delivery-button--primary" disabled={!validDriver || !validVehicle} onClick={() => run(() => assignInternalDelivery(job.id, { driverUserId: choice.driverUserId, vehicleId: choice.vehicleId }))} data-track="ui.49bdb74b31.16">{t('delivery.dispatch.assign')}</button>
             {/* Batch P (D-556): the release form is offered for claimed
               jobs too — releasing one pulls the claim back and re-posts
               it to the marketplace with a fresh offer deadline. */}
@@ -531,11 +591,11 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
             <h3>{t('delivery.dispatch.transferTitle')}</h3>
             <p>{t('delivery.dispatch.transferHint')}</p>
             <label className="delivery-field">{t('delivery.dispatch.transferTarget')}<select className="delivery-input" value={choice.transferTarget || 'internal'} onChange={(event) => choiceFor(job.id, 'transferTarget', event.target.value)}><option value="internal">{t('delivery.dispatch.transferTargetInternal')}</option><option value="marketplace">{t('delivery.dispatch.transferTargetMarketplace')}</option></select></label>
-            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={choice.driverUserId || ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
-              {(choice.transferTarget || 'internal') === 'internal' && <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={choice.vehicleId || ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label>}</div>
+            <div className="delivery-stop-grid"><label className="delivery-field">{t('delivery.dispatch.driver')}<select className="delivery-input" value={validDriver ? choice.driverUserId : ''} onChange={(event) => choiceFor(job.id, 'driverUserId', event.target.value)}><option value="">{t('delivery.dispatch.chooseDriver')}</option>{drivers.filter((item) => item.active !== false && item.approved !== false).map((item) => <option key={item.user_id} value={item.user_id}>{[item.first_name, item.last_name].filter(Boolean).join(' ') || item.email || item.user_id}{item.approved === true ? '' : ` · ${t('delivery.ui.driverAwaitingApproval')}`}</option>)}</select></label>
+              {(choice.transferTarget || 'internal') === 'internal' && <label className="delivery-field">{t('delivery.dispatch.vehicle')}<select className="delivery-input" value={validVehicle ? choice.vehicleId : ''} onChange={(event) => choiceFor(job.id, 'vehicleId', event.target.value)}><option value="">{t('delivery.dispatch.chooseVehicle')}</option>{vehicles.filter((item) => item.active !== false).map((item) => <option key={item.id} value={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</option>)}</select></label>}</div>
             {(choice.transferTarget || 'internal') === 'marketplace' && <p>{t('delivery.dispatch.transferMarketplaceHint')}</p>}
             <label className="delivery-field">{t('delivery.dispatch.transferReason')}<input className="delivery-input" maxLength={1000} value={choice.transferReason || ''} onChange={(event) => choiceFor(job.id, 'transferReason', event.target.value)} /></label>
-            <button className="delivery-button delivery-button--primary" disabled={!choice.driverUserId || ((choice.transferTarget || 'internal') === 'internal' && !choice.vehicleId)} onClick={() => run(() => transferInternalDelivery(job.id, { driverUserId: choice.driverUserId, vehicleId: (choice.transferTarget || 'internal') === 'internal' ? choice.vehicleId : undefined, targetSource: choice.transferTarget || 'internal', reason: choice.transferReason || '' }))} data-track="ui.49bdb74b31.30">{t('delivery.dispatch.transferSubmit')}</button>
+            <button className="delivery-button delivery-button--primary" disabled={!validDriver || ((choice.transferTarget || 'internal') === 'internal' && !validVehicle)} onClick={() => run(() => transferInternalDelivery(job.id, { driverUserId: choice.driverUserId, vehicleId: (choice.transferTarget || 'internal') === 'internal' ? choice.vehicleId : undefined, targetSource: choice.transferTarget || 'internal', reason: choice.transferReason || '' }))} data-track="ui.49bdb74b31.30">{t('delivery.dispatch.transferSubmit')}</button>
           </fieldset>}
           {/* Group 9 Slice B (item 457): an expired offer is back with
             dispatch. Re-offering stamps a fresh deadline (default 24h)
@@ -550,28 +610,31 @@ export default function DeliveryDispatchPage() {  const { t, i18n } = useTransla
       {/* Group 9 partials Wave 2 Batch P (481, G9-B5, D-553): the
         board pager — the 200-row silent drop is gone; every queued
         job is reachable page by page. */}
-      {!loading && total > PAGE_LIMIT && <div className="delivery-dispatch-actions">
+      {queueReady && total > PAGE_LIMIT && <div className="delivery-dispatch-actions">
         <button className="delivery-button delivery-button--secondary" disabled={busy || page <= 1} onClick={() => setPage(page - 1)} data-track="ui.49bdb74b31.28">{t('delivery.dispatch.queuePrev')}</button>
         <span>{t('delivery.dispatch.queuePage', { page, pages: totalPages })} · {t('delivery.dispatch.queueTotal', { count: total })}</span>
         <button className="delivery-button delivery-button--secondary" disabled={busy || page >= totalPages} onClick={() => setPage(page + 1)} data-track="ui.49bdb74b31.29">{t('delivery.dispatch.queueNext')}</button>
       </div>}
-      {detail && <JobReview key={detail.job.id} detail={detail} handoffs={handoffs} busy={busy} run={run} t={t} language={i18n.language} />}
+      </div>
+      {detail && !queueError && <aside className="delivery-operator-detail" id="dispatch-review" ref={reviewPanel} tabIndex={-1} aria-label={t('delivery.ui.review')}><div className="delivery-operator-detail-toolbar"><button type="button" className="delivery-button delivery-button--secondary" disabled={busy} onClick={() => { ++reviewSequence.current; setDetail(null); setHandoffs(null); requestAnimationFrame(() => reviewTrigger.current?.focus()); }} data-track="ui.49bdb74b31.35">{t('delivery.tracking.ops.common.close')}</button></div><JobReview key={detail.job.id} detail={detail} handoffs={handoffs} busy={busy} run={run} t={t} language={i18n.language} /></aside>}
+      </div>
       {/* Group 9 Slice F (item 483): the dispatcher capacity overview —
         read-only; assignment stays on the board cards above. */}
-      <CapacityOverview drivers={drivers} t={t} language={i18n.language} />
+      <div id="dispatch-capacity">{queueReady ? <CapacityOverview drivers={drivers} t={t} language={i18n.language} /> : <section className="delivery-panel"><h2>{t('delivery.dispatch.capacityTitle')}</h2>{queueError ? <OperatorLoadError t={t} retry={load} /> : <p role="status">{t('delivery.helper.loading')}</p>}</section>}</div>
       {/* Group 9 Slice F (items 488/493/494): the aggregate exceptions
         view, the driver dispute queue, and the payout adjustment form.
         All three read the stores the board already used; none creates
         a second issue or payout system. */}
-      <ExceptionsOverview t={t} language={i18n.language} busy={busy} onReview={openReview} />
-      <DisputesQueue t={t} language={i18n.language} busy={busy} run={run} />
-      <DocumentVerificationQueue t={t} language={i18n.language} busy={busy} run={run} />
-      <PayoutAdjustments t={t} language={i18n.language} busy={busy} run={run} />
-      <DeviceStrands t={t} language={i18n.language} busy={busy} run={run} />
-      <section className="delivery-panel"><h2>{t('delivery.ui.resources')}</h2><p>{t('delivery.ui.resourceHint')}</p>
-        <div className="delivery-detail-grid"><ResourceForm kind="driver" drivers={drivers} busy={busy} run={run} t={t} /><ResourceForm kind="vehicle" drivers={drivers} busy={busy} run={run} t={t} /></div>
-        <h3>{t('delivery.ui.vehicles')}</h3><ul>{vehicles.map((item) => <li key={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</li>)}</ul>
+      <div id="dispatch-exceptions"><ExceptionsOverview t={t} language={i18n.language} busy={busy} onReview={openReview} /></div>
+      <div id="dispatch-disputes"><DisputesQueue t={t} language={i18n.language} busy={busy} run={run} /></div>
+      <div id="dispatch-documents"><DocumentVerificationQueue t={t} language={i18n.language} busy={busy} run={run} /></div>
+      <div id="dispatch-payouts"><PayoutAdjustments t={t} language={i18n.language} busy={busy} run={run} /></div>
+      <div id="dispatch-devices"><DeviceStrands t={t} language={i18n.language} busy={busy} run={run} /></div>
+      <section id="dispatch-resources" className="delivery-panel"><h2>{t('delivery.ui.resources')}</h2><p>{t('delivery.ui.resourceHint')}</p>
+        <div className="delivery-detail-grid"><ResourceForm kind="driver" drivers={queueReady ? drivers : []} busy={busy || !queueReady} run={run} t={t} /><ResourceForm kind="vehicle" drivers={queueReady ? drivers : []} busy={busy || !queueReady} run={run} t={t} /></div>
+        <h3>{t('delivery.ui.vehicles')}</h3><ul>{queueReady && vehicles.map((item) => <li key={item.id}>{item.label} · {deliveryUnit(item.max_payload_lbs, 'pound', i18n.language)}</li>)}</ul>
       </section>
+      </>}
     </div>
   </PageShell>;
 }

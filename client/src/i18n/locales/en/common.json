@@ -1,4 +1,17 @@
 {
+  "delivery": {
+    "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "No payout adjustments on this page.",
+      "adjustmentsPageOnly": "Adjustments on this page"
+    }
+  },
+  "oxsteedParcels": {
+    "updateDriverBond": "Update driver bond",
+    "offersEmpty": "No available parcel runs right now.",
+    "driverNotRegistered": "Register as a driver to see available runs.",
+    "quoteRequired": "Get an up-to-date price before sending. Choose both stations and confirm the contents declaration.",
+    "quoteEstimate": "Estimated total: {{total}}. The server recalculates the price when you send the parcel."
+  },
   "adminFoodOrderDetail": {
     "refundAmountInvalid": "Enter a whole-number amount between 1 and {{max}} minor units.",
     "refundFullPlaceholder": "Leave blank for full refund",

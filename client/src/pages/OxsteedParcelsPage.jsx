@@ -2,7 +2,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import SectionLoadError from '../components/SectionLoadError';
+import { useAuth } from '../context/AuthContext';
+import { Package, MapPin, Search, Truck, ShieldCheck } from 'lucide-react';
+import { deliveryMoney } from '../api/delivery';
 import './OxsteedVerifyPage.css';
+import '../styles/LogisticsExperience.css';
+import '../styles/DriverParcelExperience.css';
 
 // OxSteed Logistics parcels (approved spec 2026-12-15, section 17;
 // fix round D-2280). Price is posted before confirm in the chosen
@@ -15,6 +20,11 @@ const CURRENCIES = ['USD', 'HTG', 'EUR'];
 const CATEGORIES = ['general', 'documents', 'clothing', 'electronics',
   'food_nonperishable', 'merchant_stock', 'other'];
 export default function OxsteedParcelsPage() {
+  const { user } = useAuth();
+  return <ParcelWorkspace key={user?.id || 'none'} />;
+}
+
+function ParcelWorkspace() {
   const { t, i18n } = useTranslation();
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
@@ -25,6 +35,17 @@ export default function OxsteedParcelsPage() {
   // stay, and no failure renders as an empty list or missing bond.
   const [sectionErrors, setSectionErrors] = useState({});
   const [mineLoaded, setMineLoaded] = useState(false);
+  const [stationsLoading, setStationsLoading] = useState(true);
+  const [mineLoading, setMineLoading] = useState(true);
+  const [offerState, setOfferState] = useState('loading');
+  const [offerLoading, setOfferLoading] = useState(true);
+  const mounted = useRef(true);
+  const bondEdited = useRef(false);
+  const draftRevision = useRef(0);
+  const readRevision = useRef({});
+  const busyRef = useRef(false);
+  const trackRevision = useRef(0);
+  const [busyKind, setBusyKind] = useState('');
   const markSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: true }));
   const clearSectionError = (section) => setSectionErrors((prev) => ({ ...prev, [section]: false }));
   const [error, setError] = useState('');
@@ -39,7 +60,7 @@ export default function OxsteedParcelsPage() {
   const [myCode, setMyCode] = useState({});
   const [actualWeights, setActualWeights] = useState({});
   const [exceptionNote, setExceptionNote] = useState('');
-  const [bond, setBond] = useState({ amount: '0', currency: 'USD' });
+  const [bond, setBond] = useState({ amount: '', currency: 'USD' });
   const idempotencyRef = useRef(null);
   const bondIdempotencyRef = useRef(null);
   const [form, setForm] = useState({
@@ -52,28 +73,57 @@ export default function OxsteedParcelsPage() {
   });
 
   const loadStations = useCallback(async () => {
+    const revision = (readRevision.current.stations || 0) + 1;
+    readRevision.current.stations = revision;
+    setStationsLoading(true);
     try {
       const res = await api.get('/parcels/stations');
+      if (!mounted.current || readRevision.current.stations !== revision) return;
       setStations(res.data.stations || []); clearSectionError('stations');
-    } catch { markSectionError('stations'); }
+    } catch { if (mounted.current && readRevision.current.stations === revision) markSectionError('stations'); }
+    finally { if (mounted.current && readRevision.current.stations === revision) setStationsLoading(false); }
   }, []);
   const loadMine = useCallback(async () => {
+    const revision = (readRevision.current.mine || 0) + 1;
+    readRevision.current.mine = revision;
+    setMineLoading(true);
     try {
       const res = await api.get('/parcels/shipments/mine');
-      setMine(res.data.shipments || []); setMineLoaded(true); clearSectionError('mine');
-    } catch { markSectionError('mine'); }
+      if (!mounted.current || readRevision.current.mine !== revision) return;
+      const shipments = res.data.shipments || [];
+      setMine(shipments); setMineLoaded(true); clearSectionError('mine');
+      // A code remains visible only while this account still has the
+      // recipient role on that parcel and it is not terminal.
+      const allowed = new Set(shipments.filter(s => (s.roles || []).includes('recipient') && !['delivered','returned','cancelled','lost'].includes(s.status)).map(s => String(s.id)));
+      setMyCode(previous => Object.fromEntries(Object.entries(previous).filter(([key]) => allowed.has(String(key)))));
+    } catch { if (mounted.current && readRevision.current.mine === revision) markSectionError('mine'); }
+    finally { if (mounted.current && readRevision.current.mine === revision) setMineLoading(false); }
   }, []);
   const loadOffers = useCallback(async () => {
+    const revision = (readRevision.current.offers || 0) + 1;
+    readRevision.current.offers = revision;
+    setOfferLoading(true);
     try {
       const res = await api.get('/parcels/driver/offers');
-      setOffers(res.data.offers || []); setDriverBond(res.data || null);
-      clearSectionError('offers');
-    } catch { markSectionError('offers'); }
+      if (!mounted.current || readRevision.current.offers !== revision) return;
+      if (!Array.isArray(res.data?.offers) || res.data?.bondMinor == null || !Number.isSafeInteger(Number(res.data.bondMinor)) || !CURRENCIES.includes(res.data.bondCurrency)) throw new Error('Missing authorized bond');
+      setOffers(res.data.offers); setDriverBond(res.data);
+      setOfferState('registered'); clearSectionError('offers');
+      if (!bondEdited.current && res.data?.bondMinor != null && CURRENCIES.includes(res.data?.bondCurrency)) {
+        setBond({ amount: String(Number(res.data.bondMinor) / 100), currency: res.data.bondCurrency });
+      }
+    } catch (failure) {
+      if (!mounted.current || readRevision.current.offers !== revision) return;
+      if (failure?.response?.status === 403 && failure?.response?.data?.code === 'parcel_driver_required') {
+        setOfferState('required'); clearSectionError('offers');
+      } else { setOfferState('error'); markSectionError('offers'); }
+    } finally { if (mounted.current && readRevision.current.offers === revision) setOfferLoading(false); }
   }, []);
   const load = useCallback(async () => {
+    if (!mounted.current) return;
     await Promise.all([loadStations(), loadMine(), loadOffers()]);
   }, [loadStations, loadMine, loadOffers]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { mounted.current = true; load(); return () => { mounted.current = false; }; }, [load]);
 
   const speak = (text) => {
     if (!assisted || !window.speechSynthesis) return;
@@ -83,20 +133,21 @@ export default function OxsteedParcelsPage() {
   };
   // One action at a time: a double click cannot double-create,
   // double-pay, or double-deliver.
-  const run = async (fn, spoken) => {
-    if (busy) return null;
+  const run = async (fn, spoken, kind = 'mutation') => {
+    if (busyRef.current || !mounted.current) return null;
+    busyRef.current = true;
+    setBusyKind(kind);
     setBusy(true);
     setError(''); setNotice('');
     try {
       const out = await fn();
-      setNotice(t('oxsteedParcels.success'));
-      if (spoken) speak(spoken);
-      await load();
+      if (!mounted.current) return null;
+      if (kind === 'mutation') { setNotice(t('oxsteedParcels.success')); if (spoken) speak(spoken); await load(); }
       return out;
     } catch {
-      setError(t('oxsteedParcels.error'));
+      if (mounted.current) setError(t('oxsteedParcels.error'));
       return null;
-    } finally { setBusy(false); }
+    } finally { busyRef.current = false; if (mounted.current) { setBusy(false); setBusyKind(''); } }
   };
   const payload = () => ({
     recipientName: form.recipientName,
@@ -118,23 +169,28 @@ export default function OxsteedParcelsPage() {
     ] : [],
     currency: form.currency,
   });
-  const money = (minor, currency = 'USD') => new Intl.NumberFormat(
-    i18n.language, { style: 'currency', currency }).format((minor || 0) / 100);
+  const money = (minor, currency) => currency && minor != null ? deliveryMoney(minor, i18n.language, currency) : '—';
   const set = (key) => (e) => {
+    draftRevision.current += 1;
     idempotencyRef.current = null;
     setQuote(null);
+    setCreated(null);
     setForm((f) => ({
       ...f, [key]: e.target.type === 'checkbox' ? e.target.checked : e.target.value,
     }));
   };
 
+  const quoteCurrent = quote && quote.draftRevision === draftRevision.current && quote.currency === form.currency;
+  const canSend = Boolean(quoteCurrent && quote.distanceKnown === true && quote.totalMinor != null && Number.isFinite(Number(quote.totalMinor)) && form.attested && form.originStationId && form.destStationId && form.recipientName.trim() && form.recipientUserId.trim() && !stationsLoading && !sectionErrors.stations);
+  const mineActionDisabled = busy || mineLoading || sectionErrors.mine;
+  const driverActionDisabled = busy || offerLoading || !['registered','required'].includes(offerState);
+  const bondTargetValid = bond.amount.trim() !== '' && Number.isFinite(Number(bond.amount)) && Number(bond.amount) >= 0 && CURRENCIES.includes(bond.currency);
+  const statusTone = status => status === 'delivered' ? 'ok' : ['cancelled','lost','exception','returned'].includes(status) ? 'error' : ['created','dropped_off','at_dest_station'].includes(status) ? 'pending' : 'info';
   return (
-    <main className={`oxsteed-verify-page${assisted ? ' assisted' : ''}`}>
-      <h1>{t('oxsteedParcels.title')}</h1>
-      <p>{t('oxsteedParcels.subtitle')}</p>
-      <p>{t('oxsteedParcels.noCash')}</p>
-      <p>{t('oxsteedParcels.recipientCodeOnly')}</p>
-      <label>
+    <main dir={i18n.dir()} className={`logistics-experience dpx-page dpx-parcels oxsteed-verify-page${assisted ? ' assisted' : ''}`}>
+      <header className="dpx-parcels-hero"><div><p className="logistics-kicker">OxSteed Logistics</p><h1 className="logistics-heading">{t('oxsteedParcels.title')}</h1><p className="logistics-muted">{t('oxsteedParcels.subtitle')}</p></div><div className="dpx-parcel-trust"><ShieldCheck size={22} aria-hidden="true" /><p>{t('oxsteedParcels.noCash')}</p><p>{t('oxsteedParcels.recipientCodeOnly')}</p></div></header>
+      <nav className="logistics-toolbar dpx-parcel-nav" aria-label={t('oxsteedParcels.title')}><a href="#parcel-send"><Package size={18} aria-hidden="true" /> {t('oxsteedParcels.sendTitle')}</a><a href="#parcel-track"><Search size={18} aria-hidden="true" /> {t('oxsteedParcels.trackTitle')}</a><a href="#parcel-mine"><MapPin size={18} aria-hidden="true" /> {t('oxsteedParcels.mineTitle')}</a><a href="#parcel-driver"><Truck size={18} aria-hidden="true" /> {t('oxsteedParcels.driverTitle')}</a></nav>
+      <label className="dpx-check">
         <input type="checkbox" checked={assisted}
           onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('oxsteedParcels.assisted')}
@@ -142,24 +198,25 @@ export default function OxsteedParcelsPage() {
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
-      <section className="verify-card">
-        <h2>{t('oxsteedParcels.sendTitle')}</h2>
+      <div className="dpx-parcel-layout"><section className="verify-card logistics-panel dpx-parcel-send" id="parcel-send">
+        <h2 className="logistics-section">{t('oxsteedParcels.sendTitle')}</h2>
         {sectionErrors.stations && <SectionLoadError onRetry={loadStations} />}
-        <div className="verify-form">
+        {stationsLoading && <p role="status">{t('common.loading')}</p>}
+        <fieldset className="verify-form dpx-parcel-form" disabled={busy && busyKind !== 'quote'}>
           <label>{t('oxsteedParcels.recipientName')}
-            <input value={form.recipientName} onChange={set('recipientName')} /></label>
+            <input autoComplete="name" value={form.recipientName} onChange={set('recipientName')} /></label>
           <label>{t('oxsteedParcels.recipientPhone')}
-            <input value={form.recipientPhone} onChange={set('recipientPhone')} /></label>
+            <input type="tel" autoComplete="tel" value={form.recipientPhone} onChange={set('recipientPhone')} /></label>
           <label>{t('oxsteedParcels.recipientAccountId')}
             <input value={form.recipientUserId} onChange={set('recipientUserId')} /></label>
           <label>{t('oxsteedParcels.originStation')}
-            <select value={form.originStationId} onChange={set('originStationId')}>
+            <select aria-label={t('oxsteedParcels.originStation')} value={form.originStationId} onChange={set('originStationId')}>
               <option value="">{t('oxsteedParcels.chooseStation')}</option>
               {stations.map((s) => (
                 <option key={s.id} value={s.id}>{s.name} ({s.country_code})</option>))}
             </select></label>
           <label>{t('oxsteedParcels.destStation')}
-            <select value={form.destStationId} onChange={set('destStationId')}>
+            <select aria-label={t('oxsteedParcels.destStation')} value={form.destStationId} onChange={set('destStationId')}>
               <option value="">{t('oxsteedParcels.chooseStation')}</option>
               {stations.map((s) => (
                 <option key={s.id} value={s.id}>{s.name} ({s.country_code})</option>))}
@@ -195,13 +252,13 @@ export default function OxsteedParcelsPage() {
               <option value="prepaid_partner">{t('oxsteedParcels.payPrepaid')}</option>
             </select></label>
           {form.paymentMode === 'recipient_credit' && (
-            <fieldset>
+            <fieldset className="dpx-span-two dpx-inner-fieldset">
               <legend>{t('oxsteedParcels.namedFeesTitle')}</legend>
-              <label>
+              <label className="dpx-check">
                 <input type="checkbox" checked={form.feeHandlingDest}
                   onChange={set('feeHandlingDest')} />
                 {' '}{t('oxsteedParcels.feeHandlingDest')}</label>
-              <label>
+              <label className="dpx-check">
                 <input type="checkbox" checked={form.feeInsurance}
                   onChange={set('feeInsurance')} />
                 {' '}{t('oxsteedParcels.feeInsurance')}</label>
@@ -218,30 +275,23 @@ export default function OxsteedParcelsPage() {
               <option value="standard">{t('oxsteedParcels.urgencyStandard')}</option>
               <option value="urgent">{t('oxsteedParcels.urgencyUrgent')}</option>
             </select></label>
-          <label>
+          <label className="dpx-check dpx-span-two">
             <input type="checkbox" checked={form.attested} onChange={set('attested')} />
             {' '}{t('oxsteedParcels.attestation')}
           </label>
+        </fieldset>
+        <div className="verify-actions dpx-quote-actions">
+          <button type="button" className="logistics-button logistics-button--secondary" disabled={busy || stationsLoading || sectionErrors.stations} onClick={() => run(async () => {
+            const revision = draftRevision.current;
+            const draft = payload();
+            setQuote(null);
+            const res = await api.post('/parcels/quote', draft);
+            if (mounted.current && revision === draftRevision.current) setQuote(res.data.quote ? { ...res.data.quote, draftRevision: revision } : null);
+          }, null, 'quote')}>{busyKind === 'quote' ? t('common.loading') : t('oxsteedParcels.getQuote')}</button>
         </div>
-        <div className="verify-actions">
-          <button type="button" disabled={busy} onClick={() => run(async () => {
-            const res = await api.post('/parcels/quote', payload());
-            setQuote(res.data.quote);
-          })}>{t('oxsteedParcels.getQuote')}</button>
-          <button type="button" disabled={busy} onClick={() => run(async () => {
-            if (!idempotencyRef.current) {
-              idempotencyRef.current = `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-            }
-            const res = await api.post('/parcels/shipments', {
-              ...payload(), idempotencyKey: idempotencyRef.current,
-            });
-            idempotencyRef.current = null;
-            setCreated(res.data);
-            speak(t('oxsteedParcels.createdSpoken'));
-          })}>{t('oxsteedParcels.sendButton')}</button>
-        </div>
-        {quote && (
-          <div>
+        {!canSend && <p className="dpx-quote-hint">{t('oxsteedParcels.quoteRequired')}</p>}
+        {quoteCurrent && (
+          <div className="dpx-quote-summary">
             {!quote.distanceKnown && <p>{t('oxsteedParcels.distanceUnknown')}</p>}
             <ul className="verify-list">
               <li><span>{t('oxsteedParcels.breakdownTransport')}</span>
@@ -253,55 +303,74 @@ export default function OxsteedParcelsPage() {
               <li><span>{t('oxsteedParcels.breakdownInsurance')}</span>
                 <span>{money(quote.insuranceMinor, quote.currency)}</span></li>
             </ul>
-          <p>{t('oxsteedParcels.quoteTotal', { total: money(quote.totalMinor, quote.currency) })}
+          <p className="dpx-quote-total">{t('oxsteedParcels.quoteEstimate', { total: money(quote.totalMinor, quote.currency) })}
             {' '}{t('oxsteedParcels.storageTerms', {
               days: quote.storageFreeDays,
               fee: money(quote.storageFeePerDayMinor, quote.currency),
             })}</p>
           </div>
         )}
+        <div className="verify-actions dpx-send-actions">
+          <button type="button" className="logistics-button logistics-button--primary" disabled={busy || !canSend} onClick={() => run(async () => {
+            if (!canSend) return;
+            if (!idempotencyRef.current) {
+              idempotencyRef.current = `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            }
+            const res = await api.post('/parcels/shipments', {
+              ...payload(), idempotencyKey: idempotencyRef.current,
+            });
+            if (!mounted.current) return;
+            idempotencyRef.current = null;
+            setCreated(res.data);
+            setQuote(null);
+            speak(t('oxsteedParcels.createdSpoken'));
+          })}>{t('oxsteedParcels.sendButton')}</button>
+        </div>
         {created?.shipment && (
-          <p>{t('oxsteedParcels.trackingCode')}: <strong>{created.shipment.tracking_code}</strong>
+          <p className="dpx-created" role="status">{t('oxsteedParcels.trackingCode')}: <strong>{created.shipment.tracking_code}</strong>{created.shipment.total_minor != null && <> · {money(created.shipment.total_minor, created.shipment.currency)} {created.shipment.currency}</>}
             {' '}{t('oxsteedParcels.recipientCodeOnly')}</p>
         )}
       </section>
 
-      <section className="verify-card">
-        <h2>{t('oxsteedParcels.trackTitle')}</h2>
+      <section className="verify-card logistics-panel dpx-parcel-track" id="parcel-track">
+        <h2 className="logistics-section">{t('oxsteedParcels.trackTitle')}</h2>
         <div className="verify-form">
           <label>{t('oxsteedParcels.trackingCode')}
-            <input value={trackCode} onChange={(e) => setTrackCode(e.target.value)} /></label>
+            <input value={trackCode} onChange={(e) => { trackRevision.current += 1; setTracked(null); setTrackCode(e.target.value); }} /></label>
         </div>
         <div className="verify-actions">
-          <button type="button" disabled={busy} onClick={() => run(async () => {
+          <button type="button" disabled={busy || !trackCode.trim()} className="logistics-button logistics-button--primary" onClick={() => run(async () => {
+            const revision = trackRevision.current;
+            setTracked(null);
             const res = await api.get(`/parcels/track/${encodeURIComponent(trackCode.trim())}`);
-            setTracked(res.data);
-          })}>{t('oxsteedParcels.trackButton')}</button>
+            if (mounted.current && trackRevision.current === revision) setTracked(res.data);
+          }, null, 'track')}>{t('oxsteedParcels.trackButton')}</button>
         </div>
         {tracked?.shipment && (
           <div>
-            <p>{tracked.shipment.tracking_code}: {t(`oxsteedParcels.status_${tracked.shipment.status}`)}</p>
+            <div className="logistics-toolbar"><strong>{tracked.shipment.tracking_code}</strong><span className="logistics-status" data-tone={statusTone(tracked.shipment.status)}>{t(`oxsteedParcels.status_${tracked.shipment.status}`)}</span></div>
             <ul className="verify-list">
-              {tracked.custody.map((c, i) => (
+              {(tracked.custody || []).map((c, i) => (
                 <li key={i}><span>{c.event_type}</span>
                   <span>{new Date(c.created_at).toLocaleString(i18n.language)}</span></li>
               ))}
             </ul>
           </div>
         )}
-      </section>
+      </section></div>
 
-      <section className="verify-card">
-        <h2>{t('oxsteedParcels.mineTitle')}</h2>
+      <section className="verify-card logistics-panel" id="parcel-mine">
+        <h2 className="logistics-section">{t('oxsteedParcels.mineTitle')}</h2>
         <label>{t('oxsteedParcels.exceptionNote')}
           <input value={exceptionNote}
             onChange={(e) => setExceptionNote(e.target.value)} /></label>
         {sectionErrors.mine && <SectionLoadError onRetry={loadMine} />}
-        {mineLoaded && mine.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
+        {mineLoading && <p role="status">{t('common.loading')}</p>}
+        {!mineLoading && mineLoaded && mine.length === 0 && !sectionErrors.mine && <p>{t('oxsteedParcels.mineEmpty')}</p>}
         <ul className="verify-list">
           {mine.map((s) => (
-            <li key={s.id}>
-              <span>{s.tracking_code} · {t(`oxsteedParcels.status_${s.status}`)}
+            <li key={s.id} className="dpx-parcel-record">
+              <div className="dpx-parcel-record-summary"><strong><bdi>{s.tracking_code}</bdi></strong> <span className="logistics-status" data-tone={statusTone(s.status)}>{t(`oxsteedParcels.status_${s.status}`)}</span>
                 {s.total_minor != null && (<>{' '}· {money(s.total_minor, s.currency)}</>)}
                 {s.sender_reweigh_due_minor > 0 && (
                   <> · {t('oxsteedParcels.reweighDue', {
@@ -315,8 +384,8 @@ export default function OxsteedParcelsPage() {
                 {s.storage_fee_due_minor > 0 && (
                   <> · {t('oxsteedParcels.storageDue', {
                     fee: money(s.storage_fee_due_minor, s.currency) })}</>)}
-              </span>
-              <span className="verify-actions">
+              </div>
+              <span className="verify-actions dpx-parcel-record-actions">
                 {(() => {
                   const roles = s.roles || [];
                   const has = (...r) => r.some((x) => roles.includes(x));
@@ -324,23 +393,23 @@ export default function OxsteedParcelsPage() {
                   return (<>
                 {has('recipient') && s.payment_mode === 'recipient_credit'
                   && !s.recipient_consent_at && !terminal && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/recipient-consent`,
                       { expectedAmountMinor: s.recipient_fee_minor }))}>
                     {t('oxsteedParcels.actionConsent', {
                       fee: money(s.recipient_fee_minor, s.currency) })}</button>)}
                 {has('sender') && s.sender_reweigh_due_minor > 0 && !terminal && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/sender-consent`,
                       { expectedAmountMinor: s.sender_reweigh_due_minor }))}>
                     {t('oxsteedParcels.actionSenderConsent', {
                       fee: money(s.sender_reweigh_due_minor, s.currency) })}</button>)}
                 {has('recipient') && !terminal && (
-                  <button type="button" disabled={busy} onClick={() => run(async () => {
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(async () => {
                     const res = await api.post(`/parcels/shipments/${s.id}/pickup-code`, {});
                     setMyCode((p) => ({ ...p, [s.id]: res.data.pickupCode }));
                   })}>{t('oxsteedParcels.actionPickupCode')}</button>)}
-                {myCode[s.id] && (
+                {has('recipient') && !terminal && !mineLoading && !sectionErrors.mine && myCode[s.id] && (
                   <strong>{t('oxsteedParcels.yourPickupCode')}: {myCode[s.id]}</strong>)}
                 {has('origin_station') && s.status === 'created' && (
                   <>
@@ -350,7 +419,7 @@ export default function OxsteedParcelsPage() {
                       value={actualWeights[s.id] || ''}
                       onChange={(e) => setActualWeights(
                         (p) => ({ ...p, [s.id]: e.target.value }))} />
-                    <button type="button" disabled={busy} onClick={() => run(
+                    <button type="button" disabled={mineActionDisabled} onClick={() => run(
                       () => api.post(`/parcels/shipments/${s.id}/intake`, {
                         actualWeightGrams: actualWeights[s.id]
                           ? Math.round(Number(actualWeights[s.id]) * 1000) : null,
@@ -358,7 +427,7 @@ export default function OxsteedParcelsPage() {
                   </>)}
                 {s.pending_handoff && !s.pending_handoff_by_me
                   && has('driver', 'origin_station', 'dest_station') && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/confirm-handoff`, {}))}>
                     {t('oxsteedParcels.actionConfirmHandoff')}</button>)}
                 {s.pending_handoff && s.pending_handoff_by_me && (
@@ -366,16 +435,16 @@ export default function OxsteedParcelsPage() {
                 {s.pending_handoff && !s.pending_handoff_by_me && (
                   <span>{t('oxsteedParcels.pendingHandoff')}</span>)}
                 {has('driver') && s.status === 'in_transit' && !s.pending_handoff && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/arrive`, {}))}>
                     {t('oxsteedParcels.actionArrive')}</button>)}
                 {has('driver', 'dest_station') && s.status === 'at_dest_station'
                   && !s.pending_handoff && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/out-for-delivery`, {}))}>
                     {t('oxsteedParcels.actionOutForDelivery')}</button>)}
                 {has('sender', 'recipient') && s.storage_fee_due_minor > 0 && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/pay-storage`, {}))}>
                     {t('oxsteedParcels.actionPayStorage')}</button>)}
                 {has('driver', 'dest_station')
@@ -386,7 +455,7 @@ export default function OxsteedParcelsPage() {
                       value={pickupCodes[s.id] || ''}
                       onChange={(e) => setPickupCodes(
                         (p) => ({ ...p, [s.id]: e.target.value }))} />
-                    <button type="button" disabled={busy} onClick={() => run(
+                    <button type="button" disabled={mineActionDisabled} onClick={() => run(
                       () => api.post(`/parcels/shipments/${s.id}/deliver`,
                         { pickupCode: pickupCodes[s.id] || '' }))}>
                       {t('oxsteedParcels.actionDeliver')}</button>
@@ -394,17 +463,17 @@ export default function OxsteedParcelsPage() {
                 {has('driver', 'origin_station', 'dest_station')
                   && ['dropped_off', 'in_transit', 'at_dest_station', 'out_for_delivery']
                     .includes(s.status) && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/exception`,
                       { note: exceptionNote }))}>
                     {t('oxsteedParcels.actionException')}</button>)}
                 {has('driver', 'origin_station', 'dest_station')
                   && s.status === 'exception' && (
                   <>
-                    <button type="button" disabled={busy} onClick={() => run(
+                    <button type="button" disabled={mineActionDisabled} onClick={() => run(
                       () => api.post(`/parcels/shipments/${s.id}/resume-exception`, {}))}>
                       {t('oxsteedParcels.actionResume')}</button>
-                    <button type="button" disabled={busy} onClick={() => run(
+                    <button type="button" disabled={mineActionDisabled} onClick={() => run(
                       () => api.post(`/parcels/shipments/${s.id}/return`,
                         { note: exceptionNote }))}>
                       {t('oxsteedParcels.actionReturn')}</button>
@@ -414,7 +483,7 @@ export default function OxsteedParcelsPage() {
                     && (s.sender_reweigh_due_minor > 0
                       || (s.payment_mode === 'prepaid_partner'
                         && s.prepaid_funded_minor < s.total_minor)))) && (
-                  <button type="button" disabled={busy} onClick={() => run(
+                  <button type="button" disabled={mineActionDisabled} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/cancel`, {}))}>
                     {t('oxsteedParcels.actionCancel')}</button>)}
                   </>);
@@ -425,24 +494,26 @@ export default function OxsteedParcelsPage() {
         </ul>
       </section>
 
-      <section className="verify-card">
-        <h2>{t('oxsteedParcels.driverTitle')}</h2>
+      <section className="verify-card logistics-panel" id="parcel-driver">
+        <div className="logistics-toolbar dpx-driver-heading"><h2 className="logistics-section">{t('oxsteedParcels.driverTitle')}</h2><button type="button" className="logistics-button logistics-button--secondary" disabled={busy || offerLoading} onClick={loadOffers} data-track-private>{t('common.refresh')}</button></div>
         {sectionErrors.offers && <SectionLoadError onRetry={loadOffers} />}
         <p>{t('oxsteedParcels.driverBody')}</p>
         <p>{t('oxsteedParcels.stationOwnerDriverNote')}</p>
         <p>{t('oxsteedParcels.bondHeldNote')}</p>
         <p>{t('oxsteedParcels.bondSlashNote')}</p>
-        {driverBond && driverBond.bondMinor != null && (
+        {offerLoading && <p role="status">{t('common.loading')}</p>}
+        {!offerLoading && offerState === 'required' && <p>{t('oxsteedParcels.driverNotRegistered')}</p>}
+        {!offerLoading && offerState === 'registered' && driverBond && driverBond.bondMinor != null && (
           <p>{t('oxsteedParcels.bondStatusLine', {
             bond: money(driverBond.bondMinor, driverBond.bondCurrency),
-            reserved: money(driverBond.bondReservedMinor || 0,
+            reserved: money(driverBond.bondReservedMinor,
               driverBond.bondCurrency),
-            available: money(driverBond.bondAvailableMinor || 0,
+            available: money(driverBond.bondAvailableMinor,
               driverBond.bondCurrency),
           })}</p>)}
-        {driverBond?.bondReductionBlocked && (
+        {offerState === 'registered' && driverBond?.bondReductionBlocked && (
           <p role="alert">{t('oxsteedParcels.bondReductionBlocked')}</p>)}
-        {(driverBond?.recentBondSlashes || []).length > 0 && (
+        {offerState === 'registered' && (driverBond?.recentBondSlashes || []).length > 0 && (
           <>
             <h3>{t('oxsteedParcels.bondSlashedTitle')}</h3>
             <ul className="verify-list">
@@ -457,16 +528,17 @@ export default function OxsteedParcelsPage() {
           </>)}
         <div className="verify-form">
           <label>{t('oxsteedParcels.bondAmount')}
-            <input type="number" min="0" step="1" value={bond.amount}
-              onChange={(e) => { bondIdempotencyRef.current = null; setBond((b) => ({ ...b, amount: e.target.value })); }} /></label>
+            <input type="number" min="0" step="0.01" value={bond.amount}
+              disabled={driverActionDisabled} onChange={(e) => { bondEdited.current = true; bondIdempotencyRef.current = null; setBond((b) => ({ ...b, amount: e.target.value })); }} /></label>
           <label>{t('oxsteedParcels.bondCurrency')}
-            <select value={bond.currency}
-              onChange={(e) => { bondIdempotencyRef.current = null; setBond((b) => ({ ...b, currency: e.target.value })); }}>
+            <select aria-label={t('oxsteedParcels.bondCurrency')} value={bond.currency}
+              disabled={driverActionDisabled} onChange={(e) => { bondEdited.current = true; bondIdempotencyRef.current = null; setBond((b) => ({ ...b, currency: e.target.value })); }}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select></label>
         </div>
         <div className="verify-actions">
-          <button type="button" disabled={busy} onClick={() => run(async () => {
+          <button type="button" className="logistics-button logistics-button--primary" disabled={driverActionDisabled || !bondTargetValid} onClick={() => run(async () => {
+            if (driverActionDisabled || !bondTargetValid) return;
             if (!bondIdempotencyRef.current) {
               bondIdempotencyRef.current = window.crypto?.randomUUID
                 ? window.crypto.randomUUID() : `bond-${Date.now()}`;
@@ -478,11 +550,13 @@ export default function OxsteedParcelsPage() {
               idempotencyKey: bondIdempotencyRef.current,
             });
             bondIdempotencyRef.current = null;
+            bondEdited.current = false;
           })}>
-            {t('oxsteedParcels.driverRegister')}</button>
+            {t((offerState === 'registered' || (offerState === 'error' && driverBond)) ? 'oxsteedParcels.updateDriverBond' : 'oxsteedParcels.driverRegister')}</button>
         </div>
+        {!offerLoading && offerState === 'registered' && !offers.length && <p className="dpx-empty">{t('oxsteedParcels.offersEmpty')}</p>}
         <ul className="verify-list">
-          {offers.map((o) => (
+          {offerState === 'registered' && offers.map((o) => (
             <li key={o.id}>
               <span>{o.tracking_code} · {o.origin_station_name || ''}
                 {' → '}{o.dest_station_name || ''}
@@ -491,7 +565,7 @@ export default function OxsteedParcelsPage() {
                 {o.required_bond_minor > 0 && (
                   <> · {t('oxsteedParcels.requiredBond', {
                     bond: money(o.required_bond_minor, o.currency) })}</>)}</span>
-              <button type="button" disabled={busy} onClick={() => run(
+              <button type="button" disabled={driverActionDisabled} onClick={() => run(
                 () => api.post(`/parcels/shipments/${o.id}/driver-accept`, {}))}>
                 {t('oxsteedParcels.driverAccept')}</button>
             </li>

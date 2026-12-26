@@ -26168,6 +26168,8 @@
       "unavailable": "Verifikasyon sekirite a pa t ka chaje. Rafrechi paj la epi eseye ankò."
     },
     "driverPayoutHistory": {
+      "adjustmentsPageEmpty": "Pa gen ajisteman peman sou paj sa a.",
+      "adjustmentsPageOnly": "Ajisteman sou paj sa a",
       "title": "Istwa peman mwen",
       "subtitle": "Peman ki akimile pou livrezon ou te konplete yo. Operasyon apwouve peman yo epi anrejistre referans peman an; peman ki peye ak ki anile pa ka chanje.",
       "totalPaid": "Total peye",
@@ -58165,6 +58167,11 @@
     "payoutBoostLine": "Bonis peman an Kredi: peman ki regle an Kredi OxSteed genyen 2% an Kredi Bonis. Peman labank oswa kat pa genyen bonis la."
   },
   "oxsteedParcels": {
+    "updateDriverBond": "Mete garanti chofè a ajou",
+    "offersEmpty": "Pa gen wout pakè ki disponib kounye a.",
+    "driverNotRegistered": "Enskri kòm chofè pou wè wout ki disponib yo.",
+    "quoteRequired": "Jwenn yon pri ki ajou anvan ou voye pakè a. Chwazi toude estasyon yo epi konfime deklarasyon sa ki nan pakè a.",
+    "quoteEstimate": "Total estimasyon: {{total}}. Sèvè a rekalkile pri a lè ou voye pakè a.",
     "title": "Pakè OxSteed",
     "subtitle": "Voye l lakay. Swiv li. Yo pran l ak pyès idantite ak kòd yo.",
     "noCash": "Chofè pa janm pote lajan kach. Peye ak Kredi OxSteed oswa davans, pa janm kach nan pòt la.",
