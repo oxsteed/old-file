@@ -59432,5 +59432,22 @@
     "quantity": "Quantidade",
     "targetPrice": "Preço-alvo por unidade (USD)",
     "unit": "Unidade"
+  },
+  "quickProfile": {
+    "draft": "Criar rascunho do meu perfil",
+    "drafted": "Rascunho criado. Edite o título e a biografia abaixo e depois salve.",
+    "hint": "Nada é salvo até você tocar em Salvar.",
+    "label": "Descreva o que você faz",
+    "placeholder": "Exemplo: Sou faz-tudo com 8 anos de experiência. Conserto portas, drywall e torneiras com vazamento e monto móveis.",
+    "replaceConfirm": "Substituir seu título e biografia atuais pelo rascunho?",
+    "suggestedSkills": "Habilidades sugeridas (toque para adicionar)"
+  },
+  "adminHome": {
+    "support": "Início do Suporte",
+    "trust": "Início de Confiança e Segurança",
+    "finance": "Início de Finanças",
+    "operations": "Início de Operações",
+    "subtitle": "As páginas que suas permissões permitem nesta área.",
+    "empty": "Nenhuma página nesta área está disponível para sua conta."
   }
 }

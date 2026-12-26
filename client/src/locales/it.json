@@ -59432,5 +59432,22 @@
     "quantity": "Quantità",
     "targetPrice": "Prezzo target per unità (USD)",
     "unit": "Unità"
+  },
+  "quickProfile": {
+    "draft": "Crea una bozza del mio profilo",
+    "drafted": "Bozza creata. Modifica il titolo e la bio qui sotto, poi salva.",
+    "hint": "Niente viene salvato finché non premi Salva.",
+    "label": "Descrivi cosa fai",
+    "placeholder": "Esempio: Sono un tuttofare con 8 anni di esperienza. Riparo porte, cartongesso e rubinetti che perdono e monto mobili.",
+    "replaceConfirm": "Sostituire il titolo e la bio attuali con la bozza?",
+    "suggestedSkills": "Competenze suggerite (tocca per aggiungere)"
+  },
+  "adminHome": {
+    "support": "Home assistenza",
+    "trust": "Home fiducia e sicurezza",
+    "finance": "Home finanze",
+    "operations": "Home operazioni",
+    "subtitle": "Le pagine consentite dalle tue autorizzazioni in quest'area.",
+    "empty": "Nessuna pagina in quest'area è disponibile per il tuo account."
   }
 }

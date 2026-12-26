@@ -59456,5 +59456,22 @@
     "quantity": "Menge",
     "targetPrice": "Zielpreis pro Einheit (USD)",
     "unit": "Einheit"
+  },
+  "quickProfile": {
+    "draft": "Mein Profil entwerfen",
+    "drafted": "Entwurf erstellt. Bearbeiten Sie unten die Überschrift und die Beschreibung und speichern Sie dann.",
+    "hint": "Nichts wird gespeichert, bis Sie auf „Speichern“ drücken.",
+    "label": "Beschreiben Sie, was Sie tun",
+    "placeholder": "Beispiel: Ich bin Handwerker mit 8 Jahren Erfahrung. Ich repariere Türen, Trockenbauwände und undichte Wasserhähne und baue Möbel zusammen.",
+    "replaceConfirm": "Ihre aktuelle Überschrift und Beschreibung durch den Entwurf ersetzen?",
+    "suggestedSkills": "Vorgeschlagene Fähigkeiten (zum Hinzufügen tippen)"
+  },
+  "adminHome": {
+    "support": "Support – Startseite",
+    "trust": "Vertrauen & Sicherheit – Startseite",
+    "finance": "Finanzen – Startseite",
+    "operations": "Betrieb – Startseite",
+    "subtitle": "Die Seiten, die Ihre Zugriffsberechtigungen in diesem Bereich erlauben.",
+    "empty": "In diesem Bereich sind für Ihr Konto keine Seiten verfügbar."
   }
 }

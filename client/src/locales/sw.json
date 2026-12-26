@@ -59431,5 +59431,22 @@
     "quantity": "Kiasi",
     "targetPrice": "Bei lengwa kwa kila kipimo (USD)",
     "unit": "Kipimo"
+  },
+  "quickProfile": {
+    "draft": "Andaa rasimu ya wasifu wangu",
+    "drafted": "Rasimu imeandaliwa. Hariri kichwa na wasifu mfupi hapa chini, kisha uhifadhi.",
+    "hint": "Hakuna kinachohifadhiwa hadi ubonyeze Hifadhi.",
+    "label": "Eleza unachofanya",
+    "placeholder": "Mfano: Mimi ni fundi mwenye uzoefu wa miaka 8. Natengeneza milango, kuta za ndani na mabomba yanayovuja na kuunganisha samani.",
+    "replaceConfirm": "Badilisha kichwa chako cha sasa na wasifu mfupi kwa rasimu?",
+    "suggestedSkills": "Ujuzi unaopendekezwa (gusa kuongeza)"
+  },
+  "adminHome": {
+    "support": "Mwanzo wa Usaidizi",
+    "trust": "Mwanzo wa Uaminifu na Usalama",
+    "finance": "Mwanzo wa Fedha",
+    "operations": "Mwanzo wa Uendeshaji",
+    "subtitle": "Kurasa ambazo ruhusa zako zinakuruhusu katika eneo hili.",
+    "empty": "Hakuna kurasa katika eneo hili zinazopatikana kwa akaunti yako."
   }
 }

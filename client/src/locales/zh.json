@@ -59432,5 +59432,22 @@
     "quantity": "数量",
     "targetPrice": "目标单价（USD）",
     "unit": "单位"
+  },
+  "quickProfile": {
+    "draft": "为我起草个人资料",
+    "drafted": "已起草。请编辑下方的标题和简介，然后保存。",
+    "hint": "在您点击“保存”之前，不会保存任何内容。",
+    "label": "描述您的工作",
+    "placeholder": "示例：我是一名有8年经验的杂工。我修理门、石膏板和漏水的水龙头，还组装家具。",
+    "replaceConfirm": "是否用草稿替换您当前的标题和简介？",
+    "suggestedSkills": "建议技能（点按添加）"
+  },
+  "adminHome": {
+    "support": "支持主页",
+    "trust": "信任与安全主页",
+    "finance": "财务主页",
+    "operations": "运营主页",
+    "subtitle": "您的授权在此区域允许访问的页面。",
+    "empty": "此区域没有可供您的账户访问的页面。"
   }
 }

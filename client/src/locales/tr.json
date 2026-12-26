@@ -59457,5 +59457,22 @@
     "quantity": "Miktar",
     "targetPrice": "Birim başına hedef fiyat (USD)",
     "unit": "Birim"
+  },
+  "quickProfile": {
+    "draft": "Profil taslağımı oluştur",
+    "drafted": "Taslak oluşturuldu. Aşağıdaki başlığı ve biyografiyi düzenleyin, ardından kaydedin.",
+    "hint": "Kaydet'e basana kadar hiçbir şey kaydedilmez.",
+    "label": "Ne iş yaptığınızı anlatın",
+    "placeholder": "Örnek: 8 yıllık deneyime sahip bir tamirciyim. Kapıları, alçıpanları ve sızdıran muslukları onarır, mobilya montajı yaparım.",
+    "replaceConfirm": "Mevcut başlığınız ve biyografiniz taslakla değiştirilsin mi?",
+    "suggestedSkills": "Önerilen beceriler (eklemek için dokunun)"
+  },
+  "adminHome": {
+    "support": "Destek ana sayfası",
+    "trust": "Güven ve Güvenlik ana sayfası",
+    "finance": "Finans ana sayfası",
+    "operations": "Operasyonlar ana sayfası",
+    "subtitle": "Yetkilerinizin bu alanda izin verdiği sayfalar.",
+    "empty": "Bu alanda hesabınız için kullanılabilir sayfa yok."
   }
 }

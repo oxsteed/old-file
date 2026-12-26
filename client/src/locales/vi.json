@@ -59432,5 +59432,22 @@
     "quantity": "Số lượng",
     "targetPrice": "Giá mục tiêu mỗi đơn vị (USD)",
     "unit": "Đơn vị"
+  },
+  "quickProfile": {
+    "draft": "Soạn hồ sơ của tôi",
+    "drafted": "Đã soạn xong. Chỉnh sửa tiêu đề và tiểu sử bên dưới, rồi lưu lại.",
+    "hint": "Chưa có gì được lưu cho đến khi bạn nhấn Lưu.",
+    "label": "Mô tả công việc bạn làm",
+    "placeholder": "Ví dụ: Tôi là thợ sửa chữa đa năng với 8 năm kinh nghiệm. Tôi sửa cửa, tường thạch cao và vòi nước rò rỉ, đồng thời lắp ráp đồ nội thất.",
+    "replaceConfirm": "Thay thế tiêu đề và tiểu sử hiện tại của bạn bằng bản nháp?",
+    "suggestedSkills": "Kỹ năng gợi ý (chạm để thêm)"
+  },
+  "adminHome": {
+    "support": "Trang chủ Hỗ trợ",
+    "trust": "Trang chủ Tin cậy và An toàn",
+    "finance": "Trang chủ Tài chính",
+    "operations": "Trang chủ Vận hành",
+    "subtitle": "Các trang mà quyền được cấp cho phép bạn truy cập trong khu vực này.",
+    "empty": "Không có trang nào trong khu vực này khả dụng cho tài khoản của bạn."
   }
 }

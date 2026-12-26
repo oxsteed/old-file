@@ -59457,5 +59457,22 @@
     "quantity": "Jumlah",
     "targetPrice": "Harga target per unit (USD)",
     "unit": "Unit"
+  },
+  "quickProfile": {
+    "draft": "Buat draf profil saya",
+    "drafted": "Draf selesai. Edit judul utama dan bio di bawah, lalu simpan.",
+    "hint": "Tidak ada yang disimpan sampai Anda menekan Simpan.",
+    "label": "Jelaskan pekerjaan Anda",
+    "placeholder": "Contoh: Saya tukang dengan pengalaman 8 tahun. Saya memperbaiki pintu, dinding gipsum, dan keran bocor serta merakit furnitur.",
+    "replaceConfirm": "Ganti judul utama dan bio Anda saat ini dengan draf ini?",
+    "suggestedSkills": "Keterampilan yang disarankan (ketuk untuk menambahkan)"
+  },
+  "adminHome": {
+    "support": "Beranda Dukungan",
+    "trust": "Beranda Kepercayaan dan Keselamatan",
+    "finance": "Beranda Keuangan",
+    "operations": "Beranda Operasional",
+    "subtitle": "Halaman yang diizinkan oleh pemberian akses Anda di area ini.",
+    "empty": "Tidak ada halaman di area ini yang tersedia untuk akun Anda."
   }
 }
