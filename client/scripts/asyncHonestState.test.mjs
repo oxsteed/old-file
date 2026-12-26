@@ -570,7 +570,7 @@ test('restaurant panels, switcher, palette, support: secondary reads fail named 
     ops: read('src/pages/food/RestaurantOpsPanels.jsx'),
     reports: read('src/pages/food/RestaurantReportsPanel.jsx'),
     switcher: read('src/components/BusinessSwitcher.jsx'),
-    palette: read('src/components/CommandPalette.jsx'),
+    palette: read('src/components/CommandPaletteExperience.jsx'),
     paletteItems: read('src/components/commandPaletteItems.js'),
     helperSupport: read('src/components/HelperJobSupport.jsx'),
     widget: read('src/components/SupportWidget.jsx'),

@@ -11,7 +11,7 @@ import GrantGuard from './lib/GrantGuard';
 import AdminErrorState from './lib/AdminErrorState';
 import { adminRoute } from './adminRouteManifest';
 import TwoFactorSetup from '../pages/Settings/TwoFactorSetup';
-import CommandPalette from '../components/CommandPalette';
+import CommandPalette from '../components/CommandPaletteExperience';
 import SessionRecoveryPanel from '../components/SessionRecoveryPanel';
 
 const adminQueryClient = new QueryClient({

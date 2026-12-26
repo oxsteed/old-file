@@ -43,7 +43,9 @@ function visit(node) {
   ts.forEachChild(node, visit);
 }
 visit(app);
-const seeds = [];
+// The globally mounted palette is interaction-lazy, no longer reachable
+// through the Navbar's synchronous trigger module. Keep its existing keys.
+const seeds = [path.resolve(root, 'src/components/CommandPaletteExperience')];
 for (const match of appText.matchAll(
   /const (\w+) = lazyWithRetry\(\(\) => import\('([^']+)'\)/g,
 ))
