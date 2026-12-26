@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
+import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
+import { isSignupPasswordValid } from '../utils/signupValidation';
+import '../styles/InvestorExperience.css';
 
 const inputClass = 'w-full rounded-lg border border-line-gray-700 bg-surf-gray-950 px-3 py-2 text-sm text-fg-white';
 const labelClass = 'block text-sm font-medium text-fg-gray-strong';
@@ -12,19 +15,19 @@ const labelClass = 'block text-sm font-medium text-fg-gray-strong';
 // only in React state, the sign-in link dropped them, the form
 // required new-account fields, and the signed-in accept-existing
 // endpoint had no caller. The pending proof now survives the sign-in
-// round trip in sessionStorage (tab-scoped, dropped after 25 minutes,
+// round trip in sessionStorage (tab-scoped, dropped at the server verification expiry (15 minutes),
 // inside the 30-minute proof lifetime), the sign-in link returns here
 // through the login next parameter, and a signed-in invited account
 // finishes through accept-existing with no new-account fields.
 const PENDING_KEY = 'oxsteed.investorInvite.pending';
-const PENDING_TTL_MS = 25 * 60 * 1000;
+const PENDING_TTL_MS = 15 * 60 * 1000;
 
 function readPending() {
   try {
     const raw = sessionStorage.getItem(PENDING_KEY);
     if (!raw) return null;
     const pending = JSON.parse(raw);
-    if (!pending?.proof || !pending?.email || Date.now() - Number(pending.savedAt || 0) > PENDING_TTL_MS) {
+    if (!pending?.proof || !pending?.email || Date.now() - Number(pending.savedAt || 0) > PENDING_TTL_MS || !(Date.parse(pending.expiresAt)>Date.now())) {
       sessionStorage.removeItem(PENDING_KEY);
       return null;
     }
@@ -36,7 +39,7 @@ function readPending() {
 
 function savePending(pending) {
   try {
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ ...pending, savedAt: Date.now() }));
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify(pending));
   } catch {
     // Storage can be unavailable (private mode); the in-page flow
     // still works without the sign-in round trip.
@@ -52,10 +55,14 @@ function clearPending() {
 }
 
 export default function InvestorInvitePage() {
-  const { t, i18n } = useTranslation();
-  const { user } = useAuth();
   const [params] = useSearchParams();
   const invitationId = params.get('id') || '';
+  return <InvitationWorkspace key={invitationId} invitationId={invitationId}/>;
+}
+
+function InvitationWorkspace({invitationId}) {
+  const { t, i18n } = useTranslation();
+  const { user } = useAuth();
   const [email, setEmail] = useState('');
   const [inviteCode, setInviteCode] = useState('');
   const [proof, setProof] = useState('');
@@ -66,12 +73,17 @@ export default function InvestorInvitePage() {
   const [created, setCreated] = useState(false);
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const proofTime = useRef(null);
+  const generation = useRef(0);
+  const running = useRef(false);
+  useEffect(()=>()=>{++generation.current;},[]);
 
   // Restore a pending invitation after the sign-in round trip.
   useEffect(() => {
     const pending = readPending();
     if (!pending) return;
-    if (invitationId && pending.invitationId && pending.invitationId !== invitationId) return;
+    if ((pending.invitationId || '') !== invitationId) return;
+    proofTime.current={savedAt:pending.savedAt,expiresAt:pending.expiresAt};
     setEmail(pending.email);
     setProof(pending.proof);
     setVerificationCode(pending.verificationCode || '');
@@ -83,7 +95,7 @@ export default function InvestorInvitePage() {
   const invitedEmail = email.trim().toLowerCase();
   const signedInAsInvited = !!signedInEmail && signedInEmail === invitedEmail;
   const signedInAsOther = !!signedInEmail && !!invitedEmail && signedInEmail !== invitedEmail;
-  const existingMode = signedInAsInvited || mode === 'existing';
+  const existingMode = signedInAsInvited || signedInAsOther || mode === 'existing';
 
   const returnPath = useMemo(
     () => `/investor/invite${invitationId ? `?id=${encodeURIComponent(invitationId)}` : ''}`,
@@ -98,6 +110,7 @@ export default function InvestorInvitePage() {
       verificationCode,
       invitationId,
       mode,
+      ...proofTime.current,
       ...next,
     });
   }
@@ -111,7 +124,9 @@ export default function InvestorInvitePage() {
 
   async function verify(event) {
     event.preventDefault();
-    if (busy) return;
+    if (running.current || !invitedEmail || !/^\d{8}$/.test(inviteCode.trim())) return;
+    running.current=true; const mine=++generation.current,epoch=currentAuthEpoch();
+    const current=()=>mine===generation.current && isCurrentAuthEpoch(epoch);
     setBusy(true); setMessage('');
     try {
       const { data } = await api.post('/investor-invitations/verify', {
@@ -120,6 +135,9 @@ export default function InvestorInvitePage() {
         inviteCode: inviteCode.trim(),
         language: i18n.language,
       });
+      if (!current()) return;
+      if (!data?.proof || !(Date.parse(data.verificationExpiresAt)>Date.now()) || String(data.email||'').toLowerCase()!==invitedEmail) throw Error('Invalid verification result');
+      proofTime.current={savedAt:Date.now(),expiresAt:data.verificationExpiresAt};
       setProof(data.proof);
       setStep('email');
       savePending({
@@ -128,32 +146,43 @@ export default function InvestorInvitePage() {
         verificationCode: '',
         invitationId,
         mode: signedInEmail === invitedEmail ? 'existing' : mode,
+        ...proofTime.current,
       });
       if (signedInEmail === invitedEmail) setMode('existing');
     } catch (error) {
-      setMessage(errorMessage(error));
-    } finally { setBusy(false); }
+      if(current())setMessage(errorMessage(error));
+    } finally { if(mine===generation.current){running.current=false;setBusy(false);} }
   }
 
   async function complete(event) {
     event.preventDefault();
-    if (busy) return;
+    if (running.current || signedInAsOther || !proof || !/^\d{8}$/.test(verificationCode.trim())) return;
+    if (!(Date.parse(proofTime.current?.expiresAt)>Date.now())) { setMessage(t('investorInvite.errorGeneric'));return; }
+    if (existingMode&&!signedInAsInvited) return;
+    if (!signedInAsInvited && (!account.firstName.trim() || !account.lastName.trim() || !isSignupPasswordValid(account.password) || !account.ageConfirmed || !account.termsAccepted)) return;
+    running.current=true; const mine=++generation.current,epoch=currentAuthEpoch();
+    const current=()=>mine===generation.current && isCurrentAuthEpoch(epoch);
     setBusy(true); setMessage('');
     try {
       if (signedInAsInvited) {
-        await api.post('/investor-invitations/accept-existing', {
+        const {data}=await api.post('/investor-invitations/accept-existing', {
           email: invitedEmail, proof, verificationCode: verificationCode.trim(),
         });
+        if(!current())return;
+        if(data?.status!=='approved')throw Error('Admission not approved');
         setCreated(false);
       } else {
         const { data } = await api.post('/investor-invitations/accept', {
           email: invitedEmail, proof, verificationCode: verificationCode.trim(), ...account,
         });
-        setCreated(data?.created !== false);
+        if(!current())return;
+        if(data?.status!=='approved'||typeof data.created!=='boolean')throw Error('Admission not confirmed');
+        setCreated(data.created);
       }
       clearPending();
       setStep('done');
     } catch (error) {
+      if(!current())return;
       if (error?.response?.data?.code === 'sign_in_required') {
         // Existing account: keep the proof, switch to the existing
         // account path, and send them to sign in and back.
@@ -161,10 +190,11 @@ export default function InvestorInvitePage() {
         persist({ mode: 'existing' });
       }
       setMessage(errorMessage(error));
-    } finally { setBusy(false); }
+    } finally { if(mine===generation.current){running.current=false;setBusy(false);} }
   }
 
   function startOver() {
+    ++generation.current;running.current=false;setBusy(false);proofTime.current=null;
     clearPending();
     setProof('');
     setVerificationCode('');
@@ -175,8 +205,8 @@ export default function InvestorInvitePage() {
   }
 
   return (
-    <main className="min-h-screen bg-surf-gray-950 px-4 py-16 text-fg-white">
-      <div className="mx-auto w-full max-w-lg rounded-2xl border border-line-gray-800 bg-surf-gray-900 p-6 shadow-2xl">
+    <main className="investor-experience investor-auth investor-invite">
+      <div className="investor-auth-card investor-invite-card">
         <Link to="/" className="inline-flex items-center gap-2" aria-label={t('investorInvite.homeLabel')}>
           <img src="/icons/icon.svg" alt="" width="36" height="36" className="rounded-lg" />
           <span className="text-lg font-extrabold tracking-tight">OxSteed</span>
@@ -185,7 +215,7 @@ export default function InvestorInvitePage() {
         <h1 className="mt-2 text-2xl font-bold">{t('investorInvite.title')}</h1>
 
         {step === 'invite' && (
-          <form onSubmit={verify} className="mt-6 space-y-4">
+          <form onSubmit={verify} className="mt-6 space-y-4" data-track-private>
             <p className="text-sm text-fg-gray-muted">{t('investorInvite.intro')}</p>
             <div>
               <label htmlFor="investor-invite-email" className={labelClass}>{t('investorInvite.emailLabel')}</label>
@@ -198,6 +228,7 @@ export default function InvestorInvitePage() {
                 required
                 placeholder={t('investorInvite.emailPlaceholder')}
                 value={email}
+                disabled={busy}
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
@@ -212,17 +243,18 @@ export default function InvestorInvitePage() {
                 required
                 placeholder={t('investorInvite.inviteCodePlaceholder')}
                 value={inviteCode}
+                disabled={busy}
                 onChange={(e) => setInviteCode(e.target.value)}
               />
             </div>
-            <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-85" disabled={busy}>
+            <button type="submit" className="investor-primary w-full" disabled={busy || !invitedEmail || !/^\d{8}$/.test(inviteCode.trim())}>
               {busy ? t('investorInvite.checking') : t('investorInvite.continue')}
             </button>
           </form>
         )}
 
         {step === 'email' && (
-          <form onSubmit={complete} className="mt-6 space-y-4">
+          <form onSubmit={complete} className="mt-6 space-y-4" data-track-private>
             <p className="text-sm text-fg-gray-muted">{t('investorInvite.verificationIntro', { email: invitedEmail })}</p>
             <div>
               <label htmlFor="investor-invite-verification" className={labelClass}>{t('investorInvite.verificationCodeLabel')}</label>
@@ -251,23 +283,23 @@ export default function InvestorInvitePage() {
             {existingMode ? (
               <>
                 {signedInAsInvited ? (
-                  <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-85" disabled={busy}>
+                  <button type="submit" className="investor-primary w-full" disabled={busy || !/^\d{8}$/.test(verificationCode.trim())}>
                     {busy ? t('investorInvite.finishing') : t('investorInvite.finishExisting')}
                   </button>
                 ) : (
                   <Link
                     to={signInHref}
                     onClick={() => persist({ mode: 'existing' })}
-                    className="block w-full rounded-lg bg-orange-500 px-4 py-2 text-center font-semibold text-gray-950"
+                    className="investor-primary w-full"
                   >
                     {t('investorInvite.signInToFinish')}
                   </Link>
                 )}
-                {!signedInAsInvited && (
+                {!signedInAsInvited && !signedInAsOther && (
                   <button
                     type="button"
-                    className="w-full text-sm text-fg-orange underline"
-                    onClick={() => { setMode('new'); persist({ mode: 'new' }); }}
+                    className="investor-secondary w-full"
+                    disabled={busy} onClick={() => { setMode('new'); persist({ mode: 'new' }); }}
                   >
                     {t('investorInvite.createAccountInstead')}
                   </button>
@@ -331,15 +363,15 @@ export default function InvestorInvitePage() {
                     checked={account.termsAccepted}
                     onChange={(e) => setAccount({ ...account, termsAccepted: e.target.checked })}
                   />
-                  <label htmlFor="investor-invite-terms">{t('investorInvite.termsConfirm')}</label>
+                  <label htmlFor="investor-invite-terms">{t('login.termsAgreeLabel')}{' '}<Link to="/terms" target="_blank" rel="noopener noreferrer">{t('login.termsLink')}</Link>{' '}{t('login.termsAgreeAnd')}{' '}<Link to="/privacy" target="_blank" rel="noopener noreferrer">{t('login.privacyLink')}</Link></label>
                 </div>
-                <button type="submit" className="w-full rounded-lg bg-orange-500 px-4 py-2 font-semibold text-gray-950 disabled:opacity-85" disabled={busy}>
+                <button type="submit" className="investor-primary w-full" disabled={busy || !/^\d{8}$/.test(verificationCode.trim()) || !account.firstName.trim() || !account.lastName.trim() || !isSignupPasswordValid(account.password) || !account.ageConfirmed || !account.termsAccepted}>
                   {busy ? t('investorInvite.creating') : t('investorInvite.createAccount')}
                 </button>
                 <button
                   type="button"
-                  className="w-full text-sm text-fg-orange underline"
-                  onClick={() => { setMode('existing'); persist({ mode: 'existing' }); }}
+                  className="investor-secondary w-full"
+                  disabled={busy} onClick={() => { setMode('existing'); persist({ mode: 'existing' }); }}
                 >
                   {t('investorInvite.alreadyHaveAccount')}
                 </button>
@@ -366,7 +398,7 @@ export default function InvestorInvitePage() {
           <div className="mt-4">
             <p role="alert" className="text-sm text-fg-red">{message}</p>
             {step === 'email' && (
-              <button type="button" className="mt-2 text-sm text-fg-orange underline" onClick={startOver}>
+              <button type="button" className="mt-2 text-sm text-fg-orange underline" disabled={busy} onClick={startOver}>
                 {t('investorInvite.startOver')}
               </button>
             )}

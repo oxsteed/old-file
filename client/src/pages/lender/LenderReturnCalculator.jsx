@@ -1,16 +1,7 @@
 import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { computeLenderInterestOnlyReturn } from '../../shared/lenderInterestOnlyReturn.js';
-import { formatUsdCents, lenderInputClassName, LenderNotice } from './LenderShared';
-
-function parseAmountToCents(text) {
-  const cleaned = String(text || '').trim().replace(/[,\s$]/g, '');
-  if (!cleaned) return null;
-  if (!/^\d+(\.\d{0,2})?$/.test(cleaned)) return null;
-  const [whole, frac = ''] = cleaned.split('.');
-  const cents = Number(whole) * 100 + Number((frac + '00').slice(0, 2));
-  return Number.isSafeInteger(cents) ? cents : null;
-}
+import { formatUsdCents, lenderInputClassName, LenderNotice, parseLenderUsdCents, lenderRemaining, lenderScheduleInputs } from './LenderShared';
 
 export default function LenderReturnCalculator({
   raise,
@@ -20,28 +11,16 @@ export default function LenderReturnCalculator({
   onIntervalMonthsChange,
   interestStartDate,
   onInterestStartDateChange,
+  disabled=false,
 }) {
   const { t } = useTranslation();
-  const principalCents = parseAmountToCents(amountText);
-  const remaining = raise
-    ? Number(raise.goal_cents) - Number(raise.funded_cents) - Number(raise.reserved_cents)
-    : null;
-
-  const result = useMemo(() => {
-    if (!raise || principalCents == null) return null;
-    return computeLenderInterestOnlyReturn({
-      principalCents,
-      annualRateBps: Number(raise.annual_rate_bps),
-      termMonths: Number(raise.term_months),
-      payoutIntervalMonths: Number(intervalMonths),
-      interestStartDate,
-      remainingRaiseCents: remaining,
-      minimumSliceCents: raise.minimum_slice_cents != null ? Number(raise.minimum_slice_cents) : null,
-    });
-  }, [raise, principalCents, intervalMonths, interestStartDate, remaining]);
-
+  const principalCents=parseLenderUsdCents(amountText);
+  const remaining=lenderRemaining(raise);
+  const inputs=lenderScheduleInputs(raise,principalCents,intervalMonths,interestStartDate);
+  const result=useMemo(()=>inputs&&principalCents!==null?computeLenderInterestOnlyReturn(inputs):null,[raise,principalCents,intervalMonths,interestStartDate,remaining]);
   return (
-    <div className="flex flex-col gap-6">
+    <div className="lender-stack">
+      <LenderNotice>{t('lender.calculator.illustrationNotice')}</LenderNotice>
       <LenderNotice tone="info">
         {t('lender.calculator.interestStartNotice')}
       </LenderNotice>
@@ -49,12 +28,12 @@ export default function LenderReturnCalculator({
         {t('lender.calculator.withdrawalNotice')}
       </LenderNotice>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="lender-card grid gap-4 md:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-fg-gray-strong">{t('lender.calculator.amountLabel')}</span>
+          <span className="text-sm font-medium">{t('lender.calculator.amountLabel')}</span>
           <input
             className={`${lenderInputClassName} mt-2`}
-            inputMode="decimal"
+            inputMode="decimal" disabled={disabled} placeholder="1000.00"
             value={amountText}
             onChange={(e) => onAmountTextChange(e.target.value)}
             aria-describedby="lender-amount-hint"
@@ -67,36 +46,38 @@ export default function LenderReturnCalculator({
           </span>
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-fg-gray-strong">{t('lender.calculator.intervalLabel')}</span>
+          <span className="text-sm font-medium">{t('lender.calculator.intervalLabel')}</span>
           <input
             className={`${lenderInputClassName} mt-2`}
             type="number"
             min={1}
-            max={raise?.term_months || 600}
+            max={Math.min(Number(raise?.term_months)||120,120)} disabled={disabled}
             value={intervalMonths}
-            onChange={(e) => onIntervalMonthsChange(Number(e.target.value))}
+            onChange={(e) => onIntervalMonthsChange(e.target.value)}
           />
         </label>
         <label className="block md:col-span-2">
-          <span className="text-sm font-medium text-fg-gray-strong">{t('lender.calculator.interestStartLabel')}</span>
+          <span className="text-sm font-medium">{t('lender.calculator.interestStartLabel')}</span>
           <input
             className={`${lenderInputClassName} mt-2`}
-            type="date"
+            type="date" disabled={disabled}
             value={interestStartDate}
             onChange={(e) => onInterestStartDateChange(e.target.value)}
           />
         </label>
       </div>
 
+      {amountText.trim()&&principalCents===null?<LenderNotice tone="warn">{t('lender.calculator.errors.invalid_principal')}</LenderNotice>:null}
+      {!inputs?<LenderNotice tone="warn">{t('lender.calculator.invalidTerms')}</LenderNotice>:null}
       {result && !result.ok ? (
         <LenderNotice tone="warn">{t(`lender.calculator.errors.${result.errors[0]}`, { defaultValue: result.errors[0] })}</LenderNotice>
       ) : null}
 
       {result?.ok ? (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-            <h3 className="text-base font-semibold text-fg-white">{t('lender.calculator.summaryTitle')}</h3>
-            <dl className="mt-3 space-y-2 text-sm text-fg-gray">
+        <div className="lender-grid">
+          <section className="lender-card">
+            <h3 className="">{t('lender.calculator.summaryTitle')}</h3>
+            <dl className="lender-terms">
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.paymentPerPayout')}</dt><dd>{formatUsdCents(result.schedule.paymentPerFullPeriodCents)}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.payoutCount')}</dt><dd>{result.schedule.interestPayoutCount}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.totalInterest')}</dt><dd>{formatUsdCents(result.schedule.totalInterestCents)}</dd></div>
@@ -105,11 +86,11 @@ export default function LenderReturnCalculator({
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.maturityDate')}</dt><dd>{result.schedule.maturityDate}</dd></div>
             </dl>
           </section>
-          <section className="rounded-2xl border border-line-gray-700 bg-surf-gray-900 p-5">
-            <h3 className="text-base font-semibold text-fg-white">{t('lender.calculator.scheduleTitle')}</h3>
+          <section className="lender-card">
+            <h3 className="">{t('lender.calculator.scheduleTitle')}</h3>
             <div className="mt-3 max-h-80 overflow-auto">
-              <table className="w-full text-left text-sm text-fg-gray">
-                <thead className="sticky top-0 bg-surf-gray-900 text-xs uppercase text-fg-gray-muted">
+              <table className="lender-table">
+                <thead className="text-xs uppercase">
                   <tr>
                     <th className="py-2 pr-2">{t('lender.calculator.table.date')}</th>
                     <th className="py-2 pr-2">{t('lender.calculator.table.kind')}</th>
@@ -140,17 +121,17 @@ function MotionBars({ payouts }) {
   return (
     <div className="mt-4 flex h-24 items-end gap-1" aria-hidden="true">
       {payouts.map((p) => {
-        const barHeight = Math.max(8, Math.round((p.amountCents / max) * 96));
+        const barHeight = Math.max(0, Math.round((p.amountCents / max) * 96));
         return (
           <svg
             key={`bar-${p.sequence}-${p.kind}`}
             className="flex-1 text-fg-orange-muted/70"
-            viewBox={`0 0 1 ${barHeight}`}
+            viewBox="0 0 1 96"
             preserveAspectRatio="none"
             role="img"
             aria-label={`${p.paymentDate}: ${p.amountCents}`}
           >
-            <rect width="1" height={barHeight} className="fill-current" rx="0.15" />
+            <rect width="1" height={barHeight} y={96-barHeight} className="fill-current" rx="0.15" />
           </svg>
         );
       })}
