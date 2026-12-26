@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "Entdeckung, Ausrichtung und Paketanpassung",
     "emptyStat1Label": "Beginnt mit Klarheit",
     "emptyPreviewTitle": "Was dieses Portal nach dem Kauf wird",
-    "emptyEyebrow": "Beratung zur Unternehmensgründung"
+    "emptyEyebrow": "Beratung zur Unternehmensgründung",
+    "reschedule": "Termin verschieben",
+    "scheduleSession": "Termin planen",
+    "bookReschedule": "Termin buchen oder verschieben",
+    "schedulePanelTitle": "Ihr Termin",
+    "pendingProposals": "Verschiebung vorgeschlagen",
+    "proposedByYou": "Von Ihnen vorgeschlagen",
+    "proposedByConsultant": "Von Ihrem Berater vorgeschlagen",
+    "proposedByOxsteed": "Von OxSteed vorgeschlagen",
+    "redesign": {
+      "loadingPortal": "Ihr Beratungsbereich wird geladen…",
+      "loadingEngagements": "Gemeinsame Mandate werden geladen…",
+      "loadingSchedule": "Termindetails werden geladen…",
+      "loadingItems": "Aufgaben werden geladen…",
+      "noPackages": "Derzeit sind keine Sitzungspakete verfügbar.",
+      "phaseTitle": "Fortschritt der aktiven Phase",
+      "phaseBody": "Sehen Sie, wo sich Ihr Unternehmen in der Beratungs-Roadmap befindet.",
+      "itemsTitle": "Aufgaben und Fälligkeitstermine",
+      "itemsBody": "Behalten Sie die nächsten Schritte zwischen den Terminen im Blick.",
+      "filesTitle": "Ergebnisse und Beraterkontakt",
+      "filesBody": "Laden Sie gemeinsame Dateien herunter und überprüfen Sie die nächsten Schritte.",
+      "intakeLabel": "1. Aufnahme",
+      "intakeTitle": "Erzählen Sie uns, was Sie aufbauen",
+      "intakeBody": "Teilen Sie uns Ihre Fähigkeit, Ihren Markt, Ihren Einrichtungsbedarf, Ihre Dringlichkeit und Ihre Paketwahl mit.",
+      "strategyLabel": "2. Strategie",
+      "strategyTitle": "Erhalten Sie eine Roadmap",
+      "strategyBody": "Ihr Berater gliedert die Arbeit in Phasen, Ergebnisse und Aufgaben.",
+      "executionLabel": "3. Umsetzung",
+      "executionTitle": "Verfolgen Sie Ihre Arbeit hier",
+      "executionBody": "Überprüfen Sie Termine, gemeinsame Dateien, Verantwortlichkeiten und nächste Schritte in einem Arbeitsbereich."
+    }
   },
   "logistics": {
     "forms": {
@@ -58562,5 +58592,33 @@
     "timeChoices": "Dies sind Zeitoptionen, keine Live-Verfügbarkeitsprüfung.",
     "usdGrossRevenue": "Erfasster Bruttoumsatz (USD)",
     "weekOf": "Woche vom {{date}}"
+  },
+  "consultingFeedbackPage": {
+    "meta": "Feedback zur Sitzung - OxSteed Consulting",
+    "submittedMeta": "Feedback übermittelt - OxSteed Consulting",
+    "thankYou": "Vielen Dank!",
+    "thanksBody": "Ihr Feedback wurde übermittelt. Es hilft uns, unsere Beratungsleistungen zu verbessern.",
+    "invalid": "Dieser Feedback-Link ist ungültig, abgelaufen oder wurde bereits verwendet.",
+    "error": "Ihr Feedback konnte nicht übermittelt werden. Bitte versuchen Sie es erneut.",
+    "eyebrow": "Beratungstermin",
+    "heading": "Wie war Ihr Beratungstermin?",
+    "intro": "Ihr Feedback hilft uns, unsere Leistungen zu verbessern.",
+    "ratingLabel": "Bewerten Sie Ihren Termin",
+    "ratingChoice": "Bewertung: {{count}} von 5",
+    "selectRating": "Wählen Sie eine Bewertung",
+    "rating": {
+      "1": "Schlecht",
+      "2": "Ausreichend",
+      "3": "Gut",
+      "4": "Sehr gut",
+      "5": "Ausgezeichnet"
+    },
+    "comments": "Weitere Kommentare (optional)",
+    "placeholder": "Erzählen Sie uns von Ihrem Termin…",
+    "name": "Ihr Name (optional)",
+    "email": "Ihre E-Mail (optional)",
+    "privacy": "Name und E-Mail sind optional. Ihr Feedback wird mit Ihrem Beratungstermin verknüpft.",
+    "submitting": "Wird übermittelt…",
+    "submit": "Feedback absenden"
   }
 }

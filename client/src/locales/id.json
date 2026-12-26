@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "Penemuan, arahan, dan kesesuaian paket",
     "emptyStat1Label": "Dimulai dengan kejelasan",
     "emptyPreviewTitle": "Apa yang menjadi portal ini setelah pembelian",
-    "emptyEyebrow": "Konsultasi peluncuran bisnis"
+    "emptyEyebrow": "Konsultasi peluncuran bisnis",
+    "reschedule": "Jadwalkan ulang",
+    "scheduleSession": "Jadwalkan sesi",
+    "bookReschedule": "Pesan atau jadwalkan ulang sesi",
+    "schedulePanelTitle": "Janji temu Anda",
+    "pendingProposals": "Penjadwalan ulang diusulkan",
+    "proposedByYou": "Diusulkan oleh Anda",
+    "proposedByConsultant": "Diusulkan oleh konsultan Anda",
+    "proposedByOxsteed": "Diusulkan oleh OxSteed",
+    "redesign": {
+      "loadingPortal": "Memuat ruang kerja konsultasi Anda…",
+      "loadingEngagements": "Memuat keterlibatan bersama…",
+      "loadingSchedule": "Memuat detail janji temu…",
+      "loadingItems": "Memuat item tindakan…",
+      "noPackages": "Tidak ada paket sesi yang tersedia saat ini.",
+      "phaseTitle": "Kemajuan fase aktif",
+      "phaseBody": "Lihat posisi bisnis Anda dalam peta jalan konsultasi.",
+      "itemsTitle": "Item tindakan dan tanggal jatuh tempo",
+      "itemsBody": "Pantau langkah selanjutnya di antara sesi.",
+      "filesTitle": "Hasil kerja dan kontak konsultan",
+      "filesBody": "Unduh file yang dibagikan dan tinjau langkah selanjutnya.",
+      "intakeLabel": "1. Intake",
+      "intakeTitle": "Ceritakan apa yang sedang Anda bangun",
+      "intakeBody": "Bagikan keahlian, pasar, kebutuhan penyiapan, urgensi, dan pilihan paket Anda.",
+      "strategyLabel": "2. Strategi",
+      "strategyTitle": "Terima peta jalan",
+      "strategyBody": "Konsultan Anda menyusun pekerjaan menjadi fase, hasil kerja, dan item tindakan.",
+      "executionLabel": "3. Eksekusi",
+      "executionTitle": "Lacak pekerjaan Anda di sini",
+      "executionBody": "Tinjau sesi, file yang dibagikan, tanggung jawab, dan langkah selanjutnya dalam satu ruang kerja."
+    }
   },
   "logistics": {
     "forms": {
@@ -58563,5 +58593,33 @@
     "timeChoices": "Ini adalah pilihan waktu, bukan pemeriksaan ketersediaan langsung.",
     "usdGrossRevenue": "Pendapatan kotor tercatat (USD)",
     "weekOf": "Minggu {{date}}"
+  },
+  "consultingFeedbackPage": {
+    "meta": "Umpan balik sesi - Konsultasi OxSteed",
+    "submittedMeta": "Umpan balik terkirim - Konsultasi OxSteed",
+    "thankYou": "Terima kasih!",
+    "thanksBody": "Umpan balik Anda telah terkirim. Umpan balik ini membantu kami meningkatkan layanan konsultasi kami.",
+    "invalid": "Tautan umpan balik ini tidak valid, telah kedaluwarsa, atau sudah digunakan.",
+    "error": "Umpan balik Anda tidak dapat dikirim. Silakan coba lagi.",
+    "eyebrow": "Sesi konsultasi",
+    "heading": "Bagaimana sesi konsultasi Anda?",
+    "intro": "Umpan balik Anda membantu kami meningkatkan layanan kami.",
+    "ratingLabel": "Nilai sesi Anda",
+    "ratingChoice": "Penilaian: {{count}} dari 5",
+    "selectRating": "Pilih penilaian",
+    "rating": {
+      "1": "Buruk",
+      "2": "Cukup",
+      "3": "Baik",
+      "4": "Sangat baik",
+      "5": "Luar biasa"
+    },
+    "comments": "Komentar tambahan (opsional)",
+    "placeholder": "Ceritakan tentang sesi Anda…",
+    "name": "Nama Anda (opsional)",
+    "email": "Email Anda (opsional)",
+    "privacy": "Nama dan email bersifat opsional. Umpan balik Anda terhubung dengan sesi konsultasi Anda.",
+    "submitting": "Mengirim…",
+    "submit": "Kirim umpan balik"
   }
 }

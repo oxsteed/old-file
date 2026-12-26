@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "現状把握、方向性、パッケージの適合性",
     "emptyStat1Label": "まずは明確にすることから",
     "emptyPreviewTitle": "購入後、このポータルはこうなります",
-    "emptyEyebrow": "ビジネス立ち上げコンサルティング"
+    "emptyEyebrow": "ビジネス立ち上げコンサルティング",
+    "reschedule": "日程を変更する",
+    "scheduleSession": "セッションを予約する",
+    "bookReschedule": "セッションの予約または日程変更",
+    "schedulePanelTitle": "ご予約内容",
+    "pendingProposals": "日程変更の提案",
+    "proposedByYou": "あなたからの提案",
+    "proposedByConsultant": "担当コンサルタントからの提案",
+    "proposedByOxsteed": "OxSteedからの提案",
+    "redesign": {
+      "loadingPortal": "コンサルティングワークスペースを読み込んでいます…",
+      "loadingEngagements": "共有案件を読み込んでいます…",
+      "loadingSchedule": "予約の詳細を読み込んでいます…",
+      "loadingItems": "アクションアイテムを読み込んでいます…",
+      "noPackages": "現在利用できるセッションパッケージはありません。",
+      "phaseTitle": "進行中のフェーズの進捗",
+      "phaseBody": "コンサルティングのロードマップで、ビジネスがどの段階にあるかを確認できます。",
+      "itemsTitle": "アクションアイテムと期限",
+      "itemsBody": "セッションとセッションの間の次のステップをここで管理できます。",
+      "filesTitle": "成果物とコンサルタントの連絡先",
+      "filesBody": "共有ファイルをダウンロードし、次のステップを確認できます。",
+      "intakeLabel": "1. ヒアリング",
+      "intakeTitle": "構築したいものをお聞かせください",
+      "intakeBody": "スキル、市場、セットアップのご要望、緊急度、パッケージの選択をお知らせください。",
+      "strategyLabel": "2. 戦略",
+      "strategyTitle": "ロードマップを受け取る",
+      "strategyBody": "コンサルタントが作業をフェーズ、成果物、アクションアイテムに整理します。",
+      "executionLabel": "3. 実行",
+      "executionTitle": "ここで進捗を管理する",
+      "executionBody": "セッション、共有ファイル、担当範囲、次のステップをひとつのワークスペースで確認できます。"
+    }
   },
   "logistics": {
     "forms": {
@@ -58537,5 +58567,33 @@
     "timeChoices": "これらは時刻の選択肢であり、リアルタイムの空き状況確認ではありません。",
     "usdGrossRevenue": "記録された総収益（USD）",
     "weekOf": "{{date}} の週"
+  },
+  "consultingFeedbackPage": {
+    "meta": "セッションのフィードバック - OxSteedコンサルティング",
+    "submittedMeta": "フィードバックを送信しました - OxSteedコンサルティング",
+    "thankYou": "ありがとうございました！",
+    "thanksBody": "フィードバックを送信しました。コンサルティングサービスの改善に役立てます。",
+    "invalid": "このフィードバックリンクは無効か、期限切れ、またはすでに使用されています。",
+    "error": "フィードバックを送信できませんでした。もう一度お試しください。",
+    "eyebrow": "コンサルティングセッション",
+    "heading": "コンサルティングセッションはいかがでしたか？",
+    "intro": "フィードバックはサービス改善に役立てます。",
+    "ratingLabel": "セッションを評価する",
+    "ratingChoice": "評価: {{count}} / 5",
+    "selectRating": "評価を選択してください",
+    "rating": {
+      "1": "悪い",
+      "2": "あまり良くない",
+      "3": "良い",
+      "4": "とても良い",
+      "5": "素晴らしい"
+    },
+    "comments": "追加コメント（任意）",
+    "placeholder": "セッションについてお聞かせください…",
+    "name": "お名前（任意）",
+    "email": "メールアドレス（任意）",
+    "privacy": "お名前とメールアドレスは任意です。フィードバックはコンサルティングセッションに紐付けられます。",
+    "submitting": "送信中…",
+    "submit": "フィードバックを送信"
   }
 }

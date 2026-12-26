@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "Scoperta, direzione e adattamento del pacchetto",
     "emptyStat1Label": "Inizia con chiarezza",
     "emptyPreviewTitle": "Cosa diventa questo portale dopo l'acquisto",
-    "emptyEyebrow": "Consulenza per il lancio d'impresa"
+    "emptyEyebrow": "Consulenza per il lancio d'impresa",
+    "reschedule": "Riprogramma",
+    "scheduleSession": "Programma una sessione",
+    "bookReschedule": "Prenota o riprogramma la sessione",
+    "schedulePanelTitle": "Il suo appuntamento",
+    "pendingProposals": "Riprogrammazione proposta",
+    "proposedByYou": "Proposto da lei",
+    "proposedByConsultant": "Proposto dal suo consulente",
+    "proposedByOxsteed": "Proposto da OxSteed",
+    "redesign": {
+      "loadingPortal": "Caricamento del suo spazio di lavoro di consulenza…",
+      "loadingEngagements": "Caricamento degli impegni condivisi…",
+      "loadingSchedule": "Caricamento dei dettagli dell'appuntamento…",
+      "loadingItems": "Caricamento delle azioni da intraprendere…",
+      "noPackages": "Al momento non sono disponibili pacchetti di sessioni.",
+      "phaseTitle": "Progressi della fase attiva",
+      "phaseBody": "Veda a che punto si trova la sua attività nella roadmap di consulenza.",
+      "itemsTitle": "Azioni da intraprendere e scadenze",
+      "itemsBody": "Tenga traccia dei prossimi passi tra una sessione e l'altra.",
+      "filesTitle": "Deliverable e contatto del consulente",
+      "filesBody": "Scarichi i file condivisi e riveda i prossimi passi.",
+      "intakeLabel": "1. Intake",
+      "intakeTitle": "Ci dica cosa sta costruendo",
+      "intakeBody": "Condivida le sue competenze, il mercato, le esigenze di configurazione, l'urgenza e la scelta del pacchetto.",
+      "strategyLabel": "2. Strategia",
+      "strategyTitle": "Riceva una roadmap",
+      "strategyBody": "Il suo consulente organizza il lavoro in fasi, deliverable e azioni da intraprendere.",
+      "executionLabel": "3. Esecuzione",
+      "executionTitle": "Tenga traccia del suo lavoro qui",
+      "executionBody": "Riveda sessioni, file condivisi, responsabilità e prossimi passi in un unico spazio di lavoro."
+    }
   },
   "logistics": {
     "forms": {
@@ -58538,5 +58568,33 @@
     "timeChoices": "Queste sono opzioni di orario, non una verifica della disponibilità in tempo reale.",
     "usdGrossRevenue": "Ricavi lordi registrati (USD)",
     "weekOf": "Settimana del {{date}}"
+  },
+  "consultingFeedbackPage": {
+    "meta": "Feedback sulla sessione - OxSteed Consulting",
+    "submittedMeta": "Feedback inviato - OxSteed Consulting",
+    "thankYou": "Grazie!",
+    "thanksBody": "Il suo feedback è stato inviato. Ci aiuta a migliorare i nostri servizi di consulenza.",
+    "invalid": "Questo link di feedback non è valido, è scaduto o è già stato utilizzato.",
+    "error": "Non è stato possibile inviare il suo feedback. Riprovi.",
+    "eyebrow": "Sessione di consulenza",
+    "heading": "Com'è andata la sua sessione di consulenza?",
+    "intro": "Il suo feedback ci aiuta a migliorare i nostri servizi.",
+    "ratingLabel": "Valuti la sua sessione",
+    "ratingChoice": "Valutazione: {{count}} su 5",
+    "selectRating": "Selezioni una valutazione",
+    "rating": {
+      "1": "Scarsa",
+      "2": "Sufficiente",
+      "3": "Buona",
+      "4": "Molto buona",
+      "5": "Eccellente"
+    },
+    "comments": "Commenti aggiuntivi (facoltativo)",
+    "placeholder": "Ci racconti della sua sessione…",
+    "name": "Il suo nome (facoltativo)",
+    "email": "La sua email (facoltativo)",
+    "privacy": "Nome ed email sono facoltativi. Il suo feedback è collegato alla sua sessione di consulenza.",
+    "submitting": "Invio in corso…",
+    "submit": "Invia feedback"
   }
 }

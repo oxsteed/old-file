@@ -19314,7 +19314,37 @@
     "emptyStat1Value": "Ugunduzi, mwelekeo, na kifurushi kinafaa",
     "emptyStat1Label": "Huanza na uwazi",
     "emptyPreviewTitle": "Lango hii inakuwaje baada ya ununuzi",
-    "emptyEyebrow": "Ushauri wa uzinduzi wa biashara"
+    "emptyEyebrow": "Ushauri wa uzinduzi wa biashara",
+    "reschedule": "Panga upya",
+    "scheduleSession": "Panga kipindi",
+    "bookReschedule": "Hifadhi au panga upya kipindi",
+    "schedulePanelTitle": "Miadi yako",
+    "pendingProposals": "Kupanga upya kumependekezwa",
+    "proposedByYou": "Imependekezwa na wewe",
+    "proposedByConsultant": "Imependekezwa na mshauri wako",
+    "proposedByOxsteed": "Imependekezwa na OxSteed",
+    "redesign": {
+      "loadingPortal": "Inapakia nafasi yako ya kazi ya ushauri…",
+      "loadingEngagements": "Inapakia ushiriki wa pamoja…",
+      "loadingSchedule": "Inapakia maelezo ya miadi…",
+      "loadingItems": "Inapakia vipengee vya kushughulikia…",
+      "noPackages": "Hakuna vifurushi vya vipindi vinavyopatikana kwa sasa.",
+      "phaseTitle": "Maendeleo ya awamu hai",
+      "phaseBody": "Tazama biashara yako ilipo katika ramani ya ushauri.",
+      "itemsTitle": "Vipengee vya kushughulikia na tarehe za mwisho",
+      "itemsBody": "Fuatilia hatua zinazofuata kati ya vipindi.",
+      "filesTitle": "Vitu vinavyotolewa na mawasiliano ya mshauri",
+      "filesBody": "Pakua faili zilizoshirikiwa na kagua hatua zinazofuata.",
+      "intakeLabel": "1. Upokeaji",
+      "intakeTitle": "Tuambie unachojenga",
+      "intakeBody": "Shiriki ujuzi wako, soko, mahitaji ya kuanzisha, uharaka na chaguo la kifurushi.",
+      "strategyLabel": "2. Mkakati",
+      "strategyTitle": "Pokea ramani ya njia",
+      "strategyBody": "Mshauri wako hupanga kazi katika awamu, vitu vinavyotolewa na vipengee vya kushughulikia.",
+      "executionLabel": "3. Utekelezaji",
+      "executionTitle": "Fuatilia kazi yako hapa",
+      "executionBody": "Kagua vipindi, faili zilizoshirikiwa, majukumu na hatua zinazofuata katika nafasi moja ya kazi."
+    }
   },
   "logistics": {
     "forms": {
@@ -58537,5 +58567,33 @@
     "timeChoices": "Hizi ni chaguo za wakati, si ukaguzi wa upatikanaji wa moja kwa moja.",
     "usdGrossRevenue": "Mapato ghafi yaliyorekodiwa (USD)",
     "weekOf": "Wiki ya {{date}}"
+  },
+  "consultingFeedbackPage": {
+    "meta": "Maoni ya kipindi - Ushauri wa OxSteed",
+    "submittedMeta": "Maoni yamewasilishwa - Ushauri wa OxSteed",
+    "thankYou": "Asante!",
+    "thanksBody": "Maoni yako yamewasilishwa. Yanatusaidia kuboresha huduma zetu za ushauri.",
+    "invalid": "Kiungo hiki cha maoni si sahihi, kimeisha muda wake, au tayari kimetumika.",
+    "error": "Maoni yako hayakuweza kuwasilishwa. Tafadhali jaribu tena.",
+    "eyebrow": "Kipindi cha ushauri",
+    "heading": "Kipindi chako cha ushauri kilikuwaje?",
+    "intro": "Maoni yako yanatusaidia kuboresha huduma zetu.",
+    "ratingLabel": "Kadiria kipindi chako",
+    "ratingChoice": "Ukadiriaji: {{count}} kati ya 5",
+    "selectRating": "Chagua ukadiriaji",
+    "rating": {
+      "1": "Mbaya",
+      "2": "Wastani",
+      "3": "Nzuri",
+      "4": "Nzuri sana",
+      "5": "Bora kabisa"
+    },
+    "comments": "Maoni ya ziada (hiari)",
+    "placeholder": "Tuambie kuhusu kipindi chako…",
+    "name": "Jina lako (hiari)",
+    "email": "Barua pepe yako (hiari)",
+    "privacy": "Jina na barua pepe ni hiari. Maoni yako yameunganishwa na kipindi chako cha ushauri.",
+    "submitting": "Inawasilisha…",
+    "submit": "Wasilisha maoni"
   }
 }

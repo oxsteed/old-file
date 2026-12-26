@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "Khám phá, định hướng và gói phù hợp",
     "emptyStat1Label": "Bắt đầu với sự rõ ràng",
     "emptyPreviewTitle": "Cổng này sẽ trở thành gì sau khi mua",
-    "emptyEyebrow": "Tư vấn ra mắt doanh nghiệp"
+    "emptyEyebrow": "Tư vấn ra mắt doanh nghiệp",
+    "reschedule": "Đổi lịch",
+    "scheduleSession": "Lên lịch phiên",
+    "bookReschedule": "Đặt hoặc đổi lịch phiên",
+    "schedulePanelTitle": "Cuộc hẹn của bạn",
+    "pendingProposals": "Đã đề xuất đổi lịch",
+    "proposedByYou": "Do bạn đề xuất",
+    "proposedByConsultant": "Do cố vấn của bạn đề xuất",
+    "proposedByOxsteed": "Do OxSteed đề xuất",
+    "redesign": {
+      "loadingPortal": "Đang tải không gian tư vấn của bạn…",
+      "loadingEngagements": "Đang tải các tương tác chung…",
+      "loadingSchedule": "Đang tải chi tiết cuộc hẹn…",
+      "loadingItems": "Đang tải hạng mục hành động…",
+      "noPackages": "Hiện không có gói phiên nào khả dụng.",
+      "phaseTitle": "Tiến độ giai đoạn đang hoạt động",
+      "phaseBody": "Xem doanh nghiệp của bạn đang ở đâu trong lộ trình tư vấn.",
+      "itemsTitle": "Hạng mục hành động và hạn chót",
+      "itemsBody": "Theo dõi các bước tiếp theo giữa các phiên.",
+      "filesTitle": "Sản phẩm bàn giao và liên hệ cố vấn",
+      "filesBody": "Tải xuống các tệp đã chia sẻ và xem lại các bước tiếp theo.",
+      "intakeLabel": "1. Tiếp nhận",
+      "intakeTitle": "Cho chúng tôi biết bạn đang xây dựng điều gì",
+      "intakeBody": "Chia sẻ kỹ năng, thị trường, nhu cầu thiết lập, mức độ khẩn cấp và lựa chọn gói của bạn.",
+      "strategyLabel": "2. Chiến lược",
+      "strategyTitle": "Nhận lộ trình",
+      "strategyBody": "Cố vấn của bạn sắp xếp công việc thành các giai đoạn, sản phẩm bàn giao và hạng mục hành động.",
+      "executionLabel": "3. Thực hiện",
+      "executionTitle": "Theo dõi công việc của bạn tại đây",
+      "executionBody": "Xem các phiên, tệp đã chia sẻ, trách nhiệm và các bước tiếp theo trong một không gian làm việc."
+    }
   },
   "logistics": {
     "forms": {
@@ -58538,5 +58568,33 @@
     "timeChoices": "Đây là các lựa chọn giờ, không phải kiểm tra tình trạng trống trực tiếp.",
     "usdGrossRevenue": "Doanh thu gộp đã ghi nhận (USD)",
     "weekOf": "Tuần của {{date}}"
+  },
+  "consultingFeedbackPage": {
+    "meta": "Phản hồi phiên - Tư vấn OxSteed",
+    "submittedMeta": "Đã gửi phản hồi - Tư vấn OxSteed",
+    "thankYou": "Cảm ơn bạn!",
+    "thanksBody": "Phản hồi của bạn đã được gửi. Nó giúp chúng tôi cải thiện dịch vụ tư vấn.",
+    "invalid": "Liên kết phản hồi này không hợp lệ, đã hết hạn hoặc đã được sử dụng.",
+    "error": "Không thể gửi phản hồi của bạn. Vui lòng thử lại.",
+    "eyebrow": "Phiên tư vấn",
+    "heading": "Phiên tư vấn của bạn thế nào?",
+    "intro": "Phản hồi của bạn giúp chúng tôi cải thiện dịch vụ.",
+    "ratingLabel": "Đánh giá phiên của bạn",
+    "ratingChoice": "Đánh giá: {{count}} trên 5",
+    "selectRating": "Chọn mức đánh giá",
+    "rating": {
+      "1": "Kém",
+      "2": "Trung bình",
+      "3": "Tốt",
+      "4": "Rất tốt",
+      "5": "Xuất sắc"
+    },
+    "comments": "Nhận xét thêm (tùy chọn)",
+    "placeholder": "Cho chúng tôi biết về phiên của bạn…",
+    "name": "Tên của bạn (tùy chọn)",
+    "email": "Email của bạn (tùy chọn)",
+    "privacy": "Tên và email là tùy chọn. Phản hồi của bạn được liên kết với phiên tư vấn của bạn.",
+    "submitting": "Đang gửi…",
+    "submit": "Gửi phản hồi"
   }
 }

@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "发现、方向和整体配合",
     "emptyStat1Label": "从清晰开始",
     "emptyPreviewTitle": "购买后该门户会变成什么",
-    "emptyEyebrow": "业务启动咨询"
+    "emptyEyebrow": "业务启动咨询",
+    "reschedule": "重新安排",
+    "scheduleSession": "安排会议",
+    "bookReschedule": "预约或重新安排会议",
+    "schedulePanelTitle": "您的预约",
+    "pendingProposals": "已提议改期",
+    "proposedByYou": "由您提议",
+    "proposedByConsultant": "由您的顾问提议",
+    "proposedByOxsteed": "由 OxSteed 提议",
+    "redesign": {
+      "loadingPortal": "正在加载您的咨询工作区…",
+      "loadingEngagements": "正在加载共享项目…",
+      "loadingSchedule": "正在加载预约详情…",
+      "loadingItems": "正在加载行动项目…",
+      "noPackages": "目前没有可用的会议套餐。",
+      "phaseTitle": "当前阶段进度",
+      "phaseBody": "查看您的企业在咨询路线图中的进展。",
+      "itemsTitle": "行动项目和截止日期",
+      "itemsBody": "跟踪会议之间的后续步骤。",
+      "filesTitle": "可交付成果和顾问联系方式",
+      "filesBody": "下载共享文件并查看后续步骤。",
+      "intakeLabel": "1. 申请",
+      "intakeTitle": "告诉我们您正在打造什么",
+      "intakeBody": "分享您的技能、市场、开办需求、紧迫程度和套餐选择。",
+      "strategyLabel": "2. 策略",
+      "strategyTitle": "获取一份路线图",
+      "strategyBody": "您的顾问将工作整理为阶段、可交付成果和行动项目。",
+      "executionLabel": "3. 执行",
+      "executionTitle": "在这里跟踪您的工作",
+      "executionBody": "在一个工作区中查看会议、共享文件、职责和后续步骤。"
+    }
   },
   "logistics": {
     "forms": {
@@ -58538,5 +58568,33 @@
     "timeChoices": "这些是时间选项，并非实时可用情况查询。",
     "usdGrossRevenue": "已记录的总收入（美元）",
     "weekOf": "{{date}} 所在周"
+  },
+  "consultingFeedbackPage": {
+    "meta": "会议反馈 - OxSteed 咨询",
+    "submittedMeta": "反馈已提交 - OxSteed 咨询",
+    "thankYou": "谢谢您！",
+    "thanksBody": "您的反馈已提交。它有助于我们改进咨询服务。",
+    "invalid": "此反馈链接无效、已过期或已被使用。",
+    "error": "您的反馈无法提交。请重试。",
+    "eyebrow": "咨询会议",
+    "heading": "您的咨询会议体验如何？",
+    "intro": "您的反馈有助于我们改进服务。",
+    "ratingLabel": "为您的会议评分",
+    "ratingChoice": "评分：{{count}} / 5",
+    "selectRating": "请选择评分",
+    "rating": {
+      "1": "差",
+      "2": "一般",
+      "3": "好",
+      "4": "很好",
+      "5": "优秀"
+    },
+    "comments": "其他评论（可选）",
+    "placeholder": "告诉我们您的会议体验…",
+    "name": "您的姓名（可选）",
+    "email": "您的电子邮箱（可选）",
+    "privacy": "姓名和电子邮箱为可选项。您的反馈将与您的咨询会议关联。",
+    "submitting": "正在提交…",
+    "submit": "提交反馈"
   }
 }

@@ -19452,7 +19452,37 @@
     "emptyStat1Value": "Keşif, yön ve paket uyumu",
     "emptyStat1Label": "Netlikle başlar",
     "emptyPreviewTitle": "Satın alma sonrasında bu portalın dönüşeceği şey",
-    "emptyEyebrow": "İşletme lansman danışmanlığı"
+    "emptyEyebrow": "İşletme lansman danışmanlığı",
+    "reschedule": "Yeniden planla",
+    "scheduleSession": "Oturum planla",
+    "bookReschedule": "Oturum ayırtın veya yeniden planlayın",
+    "schedulePanelTitle": "Randevunuz",
+    "pendingProposals": "Yeniden planlama önerildi",
+    "proposedByYou": "Sizin tarafınızdan önerildi",
+    "proposedByConsultant": "Danışmanınız tarafından önerildi",
+    "proposedByOxsteed": "OxSteed tarafından önerildi",
+    "redesign": {
+      "loadingPortal": "Danışmanlık çalışma alanınız yükleniyor…",
+      "loadingEngagements": "Paylaşılan etkileşimler yükleniyor…",
+      "loadingSchedule": "Randevu ayrıntıları yükleniyor…",
+      "loadingItems": "Eylem öğeleri yükleniyor…",
+      "noPackages": "Şu anda kullanılabilir oturum paketi yok.",
+      "phaseTitle": "Aktif aşama ilerlemesi",
+      "phaseBody": "İşletmenizin danışmanlık yol haritasında nerede olduğunu görün.",
+      "itemsTitle": "Eylem öğeleri ve bitiş tarihleri",
+      "itemsBody": "Oturumlar arasındaki sonraki adımları takip edin.",
+      "filesTitle": "Çıktılar ve danışman iletişimi",
+      "filesBody": "Paylaşılan dosyaları indirin ve sonraki adımları gözden geçirin.",
+      "intakeLabel": "1. Başvuru",
+      "intakeTitle": "Bize ne inşa ettiğinizi anlatın",
+      "intakeBody": "Becerinizi, pazarınızı, kurulum ihtiyaçlarınızı, aciliyetinizi ve paket seçiminizi paylaşın.",
+      "strategyLabel": "2. Strateji",
+      "strategyTitle": "Bir yol haritası alın",
+      "strategyBody": "Danışmanınız işi aşamalara, çıktılara ve eylem öğelerine ayırır.",
+      "executionLabel": "3. Uygulama",
+      "executionTitle": "Çalışmanızı buradan takip edin",
+      "executionBody": "Oturumları, paylaşılan dosyaları, sorumlulukları ve sonraki adımları tek bir çalışma alanında inceleyin."
+    }
   },
   "logistics": {
     "forms": {
@@ -58563,5 +58593,33 @@
     "timeChoices": "Bunlar saat seçenekleridir, canlı müsaitlik kontrolü değildir.",
     "usdGrossRevenue": "Kaydedilen brüt gelir (USD)",
     "weekOf": "{{date}} haftası"
+  },
+  "consultingFeedbackPage": {
+    "meta": "Oturum geri bildirimi - OxSteed Danışmanlık",
+    "submittedMeta": "Geri bildirim gönderildi - OxSteed Danışmanlık",
+    "thankYou": "Teşekkürler!",
+    "thanksBody": "Geri bildiriminiz gönderildi. Danışmanlık hizmetlerimizi geliştirmemize yardımcı oluyor.",
+    "invalid": "Bu geri bildirim bağlantısı geçersiz, süresi dolmuş veya zaten kullanılmış.",
+    "error": "Geri bildiriminiz gönderilemedi. Lütfen tekrar deneyin.",
+    "eyebrow": "Danışmanlık oturumu",
+    "heading": "Danışmanlık oturumunuz nasıldı?",
+    "intro": "Geri bildiriminiz hizmetlerimizi geliştirmemize yardımcı olur.",
+    "ratingLabel": "Oturumunuzu puanlayın",
+    "ratingChoice": "Puan: 5 üzerinden {{count}}",
+    "selectRating": "Bir puan seçin",
+    "rating": {
+      "1": "Kötü",
+      "2": "Orta",
+      "3": "İyi",
+      "4": "Çok iyi",
+      "5": "Mükemmel"
+    },
+    "comments": "Ek yorumlar (isteğe bağlı)",
+    "placeholder": "Bize oturumunuzdan bahsedin…",
+    "name": "Adınız (isteğe bağlı)",
+    "email": "E-postanız (isteğe bağlı)",
+    "privacy": "Ad ve e-posta isteğe bağlıdır. Geri bildiriminiz danışmanlık oturumunuzla ilişkilendirilir.",
+    "submitting": "Gönderiliyor…",
+    "submit": "Geri bildirimi gönder"
   }
 }
