@@ -3,17 +3,12 @@ const AppError = require('../utils/appError');
 const promoRedemption = require('../services/promoRedemptionService');
 const {
   isInvoicePayer,
-  stripeInvoiceCurrency,
   businessInvoiceStripeConnectEnabled,
   invoiceBalanceCents: sharedInvoiceBalanceCents,
 } = require('../utils/businessInvoiceHelpers');
-const { withTransaction } = require('../utils/transaction');
 const {
   createOrReuseInvoicePaymentIntent,
-  resolveInvoiceStripeConnectDestination,
-  assertConnectDestinationReady,
-  assertPaymentIntentMatchesInvoice,
-  applyInvoiceCardPayment,
+  confirmLinkedInvoiceCardPayment,
 } = require('../services/businessInvoiceStripeConnectService');
 const { uploadFile, getPublicUrl, deleteFile } = require('../utils/storage');
 const countriesUtil = require('../utils/countries');
@@ -556,13 +551,9 @@ exports.createInvoicePaymentIntent = async (req, res, next) => {
       throw new AppError('Invoice is already paid', 409, 'invoice_already_paid');
     }
 
-    const idempotencyKey = normalizeString(req.body?.idempotencyKey, 160)
-      || `invoice-card:${invoice.id}:${req.user.id}:${balanceCents}`;
-
     const { paymentIntent, balanceCents: intentCents, connect } = await createOrReuseInvoicePaymentIntent({
       invoice,
-      payerUserId: req.user.id,
-      idempotencyKey,
+      payerUser: req.user,
     });
 
     res.json({
@@ -598,31 +589,13 @@ exports.confirmInvoicePayment = async (req, res, next) => {
       });
     }
 
-    const connect = assertConnectDestinationReady(
-      await resolveInvoiceStripeConnectDestination(invoice),
-    );
-    const paymentIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
-    const expectedAmountCents = invoiceBalanceCents(invoice);
-    const check = assertPaymentIntentMatchesInvoice({
-      paymentIntent,
-      invoice,
-      payerUserId: req.user.id,
-      connect,
-      expectedAmountCents,
+    const result = await confirmLinkedInvoiceCardPayment({
+      invoiceId: invoice.id, payerUser: req.user, paymentIntentId,
     });
-    if (!check.ok) {
-      return res.status(409).json({
-        success: false,
-        error: `Payment status: ${paymentIntent.status}`,
-        status: paymentIntent.status,
-      });
+    if (!result.ok) {
+      return res.status(409).json({ success: false, error: `Payment status: ${result.status}`, status: result.status });
     }
-
-    const amountPaid = expectedAmountCents / 100;
-    const updated = await withTransaction(pool, (client) => applyInvoiceCardPayment(client, {
-      invoiceId: invoice.id,
-      amountDollars: amountPaid,
-    }));
+    const updated = result.invoice;
 
     res.json({
       success: true,
