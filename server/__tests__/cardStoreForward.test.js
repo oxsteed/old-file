@@ -102,7 +102,7 @@ function installState({ policy = null, offlineStatus = 'recorded', posStatus = '
       if (sql.includes('restaurant_terminal_offline_payments')) return { rows: [{ status: 'recorded', n: 2 }, { status: 'requires_reconciliation', n: 1 }] };
       return { rows: [{ status: 'issued', n: 1 }] };
     }
-    if (sql.includes('FROM restaurant_terminal_offline_payments WHERE restaurant_id=$1 AND status IN')) {
+    if (sql.includes('FROM restaurant_terminal_offline_payments p') && sql.includes('WHERE p.restaurant_id=$1 AND p.status IN')) {
       return { rows: state.listPayments };
     }
     if (sql.includes('FROM restaurant_terminal_offline_permits WHERE restaurant_id=$1 AND status IN')) {
@@ -385,6 +385,29 @@ describe('policy endpoint and queue depth', () => {
     t2.req.params = { restaurantId: '7' };
     await controller.openQueue(t2.req, t2.res, t2.next);
     expect(t2.getJson().depth).toMatchObject({ payments: { recorded: 2, requires_reconciliation: 1 }, permits: { issued: 1 } });
+  });
+
+  test('open queue returns recorded currencies and keeps the assigned location scope on both queries', async () => {
+    mockAccess();
+    locationAccess.getLocationScope.mockResolvedValue({ mode: 'assigned', location_ids: [5] });
+    const state = installState();
+    state.listPayments = [{ offline_id: OFFLINE_ID, amount_cents: 1200, currency_code: 'JPY', location_id: 5 }];
+    state.listPermits = [{ id: 'other-permit', amount_cents: 1234, currency_code: 'KWD', location_id: 5 }];
+    setFlag(false);
+    const ctx = reqRes({});
+    ctx.req.params = { restaurantId: '7' };
+    await controller.openQueue(ctx.req, ctx.res, ctx.next);
+    expect(ctx.getError()).toBeUndefined();
+    expect(ctx.getJson()).toMatchObject({ payments: state.listPayments, permits: state.listPermits });
+    const payment = mockQueries.pool.mock.calls.find(([sql]) => sql.includes('FROM restaurant_terminal_offline_payments p'));
+    const permit = mockQueries.pool.mock.calls.find(([sql]) => sql.includes('FROM restaurant_terminal_offline_permits WHERE restaurant_id=$1 AND status IN'));
+    expect(payment[0]).toContain('l.currency_code');
+    expect(payment[0]).toContain('l.restaurant_id=p.restaurant_id AND l.location_id=p.location_id');
+    expect(payment[0]).toContain('p.location_id=ANY($2::bigint[])');
+    expect(payment[1]).toEqual([7, [5]]);
+    expect(permit[0]).toContain('amount_cents,currency_code');
+    expect(permit[0]).toContain('location_id=ANY($2::bigint[])');
+    expect(permit[1]).toEqual([7, [5]]);
   });
 
   test('reconcile endpoint holds in manual_review mode only when the flag is on', async () => {

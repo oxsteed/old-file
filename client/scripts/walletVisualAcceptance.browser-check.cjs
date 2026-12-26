@@ -1,0 +1,51 @@
+// Actual WalletPage and restaurant wallet list with isolated synthetic reads.
+// Global chrome and transactional/legal panels are replaced with inert markers.
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),os=require('node:os');
+const {build}=require('esbuild'),{chromium}=require('playwright-core');
+const root=path.resolve(__dirname,'..');
+const langs=['en','ar','fr'];
+const catalogs=Object.fromEntries(langs.map(l=>[l,{credit:require(`../src/i18n/locales/${l}/credit.json`),common:require(`../src/i18n/locales/${l}/common.json`),translation:require(`../src/locales/${l}.json`)}]));
+const captures=process.env.WALLET_ACCEPTANCE_ARTIFACT_DIR||fs.mkdtempSync(path.join(os.tmpdir(),'wallet-acceptance-'));
+const mocks={
+  '../../hooks/useAuth':'export const useAuth=()=>({user:{id:window.actor}});','../../hooks/useAppResume':'export default ()=>{};',
+  '../../components/Navbar':'export default ()=>null;','../../components/Footer':'export default ()=>null;','../../components/PageMeta':'export default ()=>null;',
+  '../../components/credit/OxsteedCreditTopupPanel':'export default ({currency})=><div data-topup={currency}>Fixture top-up panel</div>;',
+  '../../components/credit/IdentityVerificationPanel':'export default ({currency})=><div data-identity={currency}>Fixture identity panel</div>;',
+  '../../components/paymentLayers/CreditCashoutPanel':'export default ()=>null;','../../components/paymentLayers/CreditWindDownBanner':'export default ()=>null;','../../components/paymentLayers/CreditWindDownDestinations':'export default ()=>null;','../../components/paymentLayers/CreditWageConsentPanel':'export default ()=>null;','../../components/paymentLayers/CreditDisclosuresPanel':'export default ()=>null;','../../components/paymentLayers/CreditErasurePanel':'export default ()=>null;',
+  '../../api/oxsteedCredit':`export const getOxsteedCreditAccount=({currencyCode})=>window.read('account',currencyCode),getOxsteedCreditAccountDetails=({currencyCode})=>window.read('details',currencyCode),getOxsteedCreditStatus=()=>window.read('rail'),listOxsteedCreditAccounts=()=>window.read('accounts'),getTopupCurrency=()=>window.read('home');`,
+  '../../api/food':`export const listMyFoodRestaurantWallets=()=>window.read('restaurant');export const formatFoodMoney=(n,c)=>new Intl.NumberFormat('en',{style:'currency',currency:c}).format(Number(n||0)/100);`,
+  '../../api/axios':'export default {get:()=>window.read("bonus")};',
+  'react-hot-toast':'export default {error:()=>{}};'
+};
+const entry=`import React from 'react';import {createRoot} from 'react-dom/client';import {BrowserRouter} from 'react-router-dom';import i18n from 'i18next';import {initReactI18next} from 'react-i18next';import Wallet from './src/pages/food/WalletPage';i18n.use(initReactI18next).init({lng:'en',fallbackLng:'en',resources:window.catalogs,interpolation:{escapeValue:false}}).then(()=>{const root=createRoot(document.getElementById('root'));window.i18n=i18n;window.render=()=>root.render(<BrowserRouter><Wallet/></BrowserRouter>);window.render()});`;
+const mockScript=`window.actor='A';window.calls=[];window.pending=[];window.modes={};window.railEnabled=true;
+window.read=async(kind,currency)=>{const actor=window.actor;window.calls.push({kind,currency,actor});const mode=window.modes[kind+':'+currency];if(mode==='defer')await new Promise((resolve,reject)=>window.pending.push({kind,currency,actor,resolve,reject}));if(mode==='fail'||window.modes[kind+':'+currency]==='fail')throw Error('Synthetic unavailable');
+if(kind==='accounts')return actor==='A'?[{currencyCode:'JPY'},{currencyCode:'KWD'}]:[];
+if(kind==='home')return {currencyCode:'JPY'};
+if(kind==='rail')return {enabled:window.railEnabled};
+if(kind==='account')return actor==='A'?{accountId:'account-'+currency,currencyCode:currency,status:'active',balanceCents:currency==='JPY'?1200:1234,reservedCents:100,availableBalanceCents:currency==='JPY'?1100:1134}:null;
+if(kind==='details')return {currencyCode:currency,accountId:actor==='A'?'account-'+currency:null,lastStatement:{balanceCents:currency==='JPY'?999:2345,to:'2026-11-30'},pendingDeposits:{totalCents:0,count:0},pendingWithdrawals:{totalCents:0,count:0},lastDeposit:null};
+if(kind==='restaurant')return [];if(kind==='bonus')return {data:{config:{enabled:true},balances:[]}};throw Error('Unexpected read');};
+window.release=(kind,currency,fail)=>{const i=window.pending.findIndex(p=>p.kind===kind&&p.currency===currency);if(i<0)throw Error('No pending read '+kind+':'+currency);const p=window.pending.splice(i,1)[0];fail?p.reject(Error('Synthetic failure')):p.resolve();};`;
+
+test('wallet account switch never borrows prior currency balance/details or exposes blind top-up; zero restaurant count is plural and coherent', {timeout:120000},async()=>{
+ const bundle=await build({stdin:{resolveDir:root,loader:'jsx',contents:entry},bundle:true,write:false,outfile:'app.js',jsx:'automatic',plugins:[{name:'wallet-review-mocks',setup(b){b.onResolve({filter:/.*/},args=>Object.hasOwn(mocks,args.path)?{path:args.path,namespace:'fixture'}:undefined);b.onLoad({filter:/.*/,namespace:'fixture'},args=>({contents:mocks[args.path],loader:'jsx',resolveDir:root}));}}]});
+ const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text,css=bundle.outputFiles.find(f=>f.path.endsWith('.css')).text,baseCss=fs.readFileSync(path.join(root,'src/index.css'),'utf8').replace(/^@(?:import|config).*$/gm,'');
+ const html=`<!doctype html><html lang="en" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${baseCss}\n*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}${css}</style></head><body><div id="root"></div><script>window.catalogs=${JSON.stringify(catalogs).replace(/</g,'\\u003c')};${mockScript}</script><script src="/app.js"></script></body></html>`;
+ fs.mkdirSync(captures,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true});
+ try{const page=await browser.newPage({viewport:{width:1280,height:900}}),errors=[],unexpected=[];page.on('pageerror',e=>errors.push(e.message));await page.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin!=='http://wallet-review.test'||!['/wallet','/app.js'].includes(u.pathname)){unexpected.push(u.origin+u.pathname);return route.abort();}return route.fulfill(u.pathname==='/app.js'?{contentType:'text/javascript',body:js}:{contentType:'text/html',body:html});});
+ await page.goto('http://wallet-review.test/wallet');const wallet=page.locator('.cc-wallet'),platform=wallet.locator('.cc-platform-balance'),restaurant=wallet.locator('.ox-credit-balance-card--restaurant');await platform.locator('.ox-credit-balance-top strong').waitFor();assert.match(await platform.locator('.ox-credit-balance-top strong').innerText(),/JPY\s*1,200/);await restaurant.getByText('0 restaurants',{exact:true}).waitFor();
+ assert.equal(await platform.evaluate(e=>Math.round(e.getBoundingClientRect().width)),await restaurant.evaluate(e=>Math.round(e.getBoundingClientRect().width)));
+ const picker=wallet.locator('.ox-credit-currency-picker select');
+ await wallet.locator('[data-topup=JPY]').waitFor();
+ await page.evaluate(()=>{window.modes['account:KWD']='defer';window.modes['details:JPY']='defer'});
+ await wallet.getByRole('button',{name:catalogs.en.credit.refresh,exact:true}).click();await page.waitForFunction(()=>window.pending.some(p=>p.kind==='details'&&p.currency==='JPY'));await picker.selectOption('KWD');await page.waitForFunction(()=>window.pending.some(p=>p.kind==='account'&&p.currency==='KWD'));
+ assert.equal(await platform.locator('.ox-credit-balance-top').count(),0);assert.equal(await wallet.locator('[data-topup]').count(),0);
+ await page.evaluate(()=>window.release('account','KWD',true));await platform.getByRole('alert').first().waitFor();assert.equal(await platform.locator('.ox-credit-balance-top').count(),0);assert.equal(await wallet.locator('[data-topup]').count(),0);
+ await page.evaluate(()=>{window.modes['account:KWD']='good'});await wallet.getByRole('button',{name:catalogs.en.credit.refresh,exact:true}).click();await wallet.locator('[data-topup=KWD]').waitFor();assert.match(await platform.locator('.ox-credit-balance-top strong').innerText(),/KWD\s*1\.234/);
+ await page.evaluate(()=>window.release('details','JPY',false));await wallet.getByRole('button',{name:catalogs.en.credit.accountDetails,exact:true}).click();assert.match(await wallet.locator('.ox-credit-details-list').innerText(),/2\.345/);assert.doesNotMatch(await wallet.locator('.ox-credit-details-list').innerText(),/JPY/);
+ for(const [width,lang,theme,size] of [[1280,'en','light',16],[390,'en','light',16],[320,'ar','dark',20],[390,'fr','dark',20]]){await page.setViewportSize({width,height:900});await page.evaluate(async({lang,theme,size})=>{document.documentElement.lang=lang;document.documentElement.dir=lang==='ar'?'rtl':'ltr';document.documentElement.className=theme==='dark'?'dark':'';document.documentElement.dataset.theme=theme;document.documentElement.style.fontSize=size+'px';await window.i18n.changeLanguage(lang)},{lang,theme,size});await platform.locator('.ox-credit-balance-top strong').waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,`wallet ${width} ${lang} overflow`);await page.screenshot({path:path.join(captures,`wallet-${width}-${lang}-${theme}-${size}.png`),fullPage:true});}
+ await page.evaluate(async()=>{document.documentElement.lang='en';document.documentElement.dir='ltr';document.documentElement.className='';document.documentElement.dataset.theme='light';document.documentElement.style.fontSize='16px';await window.i18n.changeLanguage('en');window.actor='B';window.modes={};window.render()});await platform.getByText(catalogs.en.credit.statements.noAccounts,{exact:true}).waitFor();assert.equal(await platform.locator('.ox-credit-balance-top').count(),0);assert.equal(await wallet.locator('[data-topup],[data-identity]').count(),0);assert.doesNotMatch(await wallet.innerText(),/KWD\s*1\.234/);
+ assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);console.log('Wallet acceptance screenshots:',captures);
+ }finally{await browser.close()}
+});

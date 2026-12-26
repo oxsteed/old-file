@@ -1,6 +1,7 @@
 // All accounts, invitations, reporting and review writes are mocked in-page.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path');
 const {build}=require('esbuild'),postcss=require('postcss'),tailwind=require('@tailwindcss/postcss'),{chromium}=require('playwright-core');
+const {verifyLayout}=require('./uxAcceptanceVisual.cjs');
 const root=path.resolve(__dirname,'..');
 const entry=`
 import React from 'react';
@@ -80,6 +81,14 @@ test('investor login MFA, invite proof isolation, reporting freshness and review
   for(const route of ['investor/login','investor/invite','investments','investor/dashboard','review']){await page.goto('http://localhost/'+route+'?lang=ar&dark&visual');await page.locator('.investor-experience').first().waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,route);await page.screenshot({path:'/tmp/investor-'+route.replace('/','-')+'-rtl.png'});}
   await page.setViewportSize({width:1280,height:900});
   for(const route of ['investor/login','investor/invite','investments','investor/dashboard','review']){await page.goto('http://localhost/'+route+'?lang=en&visual');await page.locator('.investor-experience').first().waitFor();assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,route);await page.screenshot({path:'/tmp/investor-'+route.replace('/','-')+'-desktop.png'});}
+  await page.setViewportSize({width:320,height:844});
+  await page.goto('http://localhost/investments?lang=ar&dark&visual');
+  await page.locator('.investor-experience a[href="/investor/dashboard"]').waitFor();
+  await verifyLayout(page,'investments-workspace-320-ar',{large:true});
+  await page.setViewportSize({width:1360,height:900});
+  await page.goto('http://localhost/investments?lang=en&visual');
+  await page.locator('.investor-experience a[href="/investor/dashboard"]').waitFor();
+  await verifyLayout(page,'investments-workspace-desktop');
   assert.deepEqual(errors,[]);assert.deepEqual(unexpected,[]);
  }finally{await browser.close();}
 });
