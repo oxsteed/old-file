@@ -52386,6 +52386,34 @@
     "businessProfile": {
       "title": "OxSteed-এ ব্যবসা",
       "description": "OxSteed-এ এই ব্যবসাটি দেখুন, সেবাগুলো দেখুন এবং যোগাযোগ করুন।"
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "OxSteed কমিউনিটির পোস্ট ও আপডেট দেখুন।"
+    },
+    "mediaPost": {
+      "title": "OxSteed Media-তে পোস্ট",
+      "description": "OxSteed Media-তে এই পোস্টটি দেখুন।"
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media-তে কমিউনিটি",
+      "description": "OxSteed Media-তে কমিউনিটিগুলো ব্রাউজ করুন।"
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media-তে কমিউনিটি",
+      "description": "OxSteed Media-তে এই কমিউনিটিটি দেখুন।"
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media খুঁজুন",
+      "description": "OxSteed Media-তে পোস্ট ও মানুষ খুঁজুন।"
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media-তে ক্রিয়েটর",
+      "description": "OxSteed Media-তে ক্রিয়েটরদের আবিষ্কার করুন।"
+    },
+    "mediaActor": {
+      "title": "OxSteed Media-তে প্রোফাইল",
+      "description": "OxSteed Media-তে এই প্রোফাইলটি দেখুন।"
     }
   },
   "queryBuilder": {

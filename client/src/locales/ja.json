@@ -52356,6 +52356,34 @@
     "businessProfile": {
       "title": "OxSteed のビジネス",
       "description": "OxSteed でこのビジネスを表示し、サービスを確認して連絡を取りましょう。"
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "OxSteed コミュニティの投稿や最新情報をご覧ください。"
+    },
+    "mediaPost": {
+      "title": "OxSteed Media の投稿",
+      "description": "OxSteed Media でこの投稿を表示しましょう。"
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media のコミュニティ",
+      "description": "OxSteed Media でコミュニティを閲覧しましょう。"
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media のコミュニティ",
+      "description": "OxSteed Media でこのコミュニティを表示しましょう。"
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media を検索",
+      "description": "OxSteed Media で投稿や人を検索しましょう。"
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media のクリエイター",
+      "description": "OxSteed Media でクリエイターを見つけましょう。"
+    },
+    "mediaActor": {
+      "title": "OxSteed Media のプロフィール",
+      "description": "OxSteed Media でこのプロフィールを表示しましょう。"
     }
   },
   "queryBuilder": {

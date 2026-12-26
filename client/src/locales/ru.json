@@ -52385,6 +52385,34 @@
     "businessProfile": {
       "title": "Бизнес на OxSteed",
       "description": "Просмотрите этот бизнес на OxSteed, ознакомьтесь с услугами и свяжитесь с ним."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "Смотрите публикации и обновления от сообщества OxSteed."
+    },
+    "mediaPost": {
+      "title": "Публикация в OxSteed Media",
+      "description": "Просмотрите эту публикацию в OxSteed Media."
+    },
+    "mediaCommunities": {
+      "title": "Сообщества в OxSteed Media",
+      "description": "Просматривайте сообщества в OxSteed Media."
+    },
+    "mediaCommunity": {
+      "title": "Сообщество в OxSteed Media",
+      "description": "Просмотрите это сообщество в OxSteed Media."
+    },
+    "mediaSearch": {
+      "title": "Поиск в OxSteed Media",
+      "description": "Ищите публикации и людей в OxSteed Media."
+    },
+    "mediaCreator": {
+      "title": "Авторы в OxSteed Media",
+      "description": "Открывайте для себя авторов в OxSteed Media."
+    },
+    "mediaActor": {
+      "title": "Профиль в OxSteed Media",
+      "description": "Просмотрите этот профиль в OxSteed Media."
     }
   },
   "queryBuilder": {

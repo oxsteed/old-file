@@ -52386,6 +52386,34 @@
     "businessProfile": {
       "title": "OxSteed'de İşletme",
       "description": "Bu işletmeyi OxSteed'de görüntüleyin, hizmetleri görün ve iletişime geçin."
+    },
+    "media": {
+      "title": "OxSteed Media",
+      "description": "OxSteed topluluğundan gönderileri ve güncellemeleri görün."
+    },
+    "mediaPost": {
+      "title": "OxSteed Media'da Gönderi",
+      "description": "Bu gönderiyi OxSteed Media'da görüntüleyin."
+    },
+    "mediaCommunities": {
+      "title": "OxSteed Media'da Topluluklar",
+      "description": "OxSteed Media'da topluluklara göz atın."
+    },
+    "mediaCommunity": {
+      "title": "OxSteed Media'da Topluluk",
+      "description": "Bu topluluğu OxSteed Media'da görüntüleyin."
+    },
+    "mediaSearch": {
+      "title": "OxSteed Media'da Ara",
+      "description": "OxSteed Media'da gönderileri ve kişileri arayın."
+    },
+    "mediaCreator": {
+      "title": "OxSteed Media'da İçerik Üreticileri",
+      "description": "OxSteed Media'da içerik üreticilerini keşfedin."
+    },
+    "mediaActor": {
+      "title": "OxSteed Media'da Profil",
+      "description": "Bu profili OxSteed Media'da görüntüleyin."
     }
   },
   "queryBuilder": {
