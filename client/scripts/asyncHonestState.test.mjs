@@ -463,7 +463,7 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
   const media = read('src/pages/media/MediaCommunitiesPage.jsx');
   const owned = { toolDash, maintain, cashout, jobPanel, banner, windDest, marketplace, logisticsHome, sourcing, newRequest, media };
   for (const [name, source] of Object.entries(owned)) {
-    assert.match(source, /SectionLoadError/, name);
+    assert.match(source, name === "sourcing" ? /<WorkspaceList state=\{state\}/ : /SectionLoadError/, name);
     // Deleted failure class: silent secondary catches and raw server
     // English reaching the user on owned surfaces.
     assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
@@ -521,14 +521,27 @@ test('tool owner, payment layers, logistics remainder, media: secondary reads fa
   // Logistics remainder: marketplace sections, business access,
   // suppliers, lanes, and lane access fail named; advancing blocks
   // while lane access is unknown; exact retry replaces page reload.
-  for (const section of ['listings', 'returns', 'routes']) {
-    assert.match(marketplace, new RegExp(`markSectionError\\('${section}'\\)`), section);
+  for (const [section, loader] of [['listings','getListings'], ['returns','getReturns'], ['routes','getRoutes']]) {
+    assert.match(marketplace, new RegExp(`const ${section}=useFulfillmentRead\\([^;]*${loader}\\)`), section);
+    assert.match(marketplace, new RegExp(`<ReadSection read=\\{${section}\\}`), section);
   }
-  assert.match(marketplace, /returns\.length === 0 && !sectionErrors\.returns/);
-  assert.match(marketplace, /routes\.length === 0 && !sectionErrors\.routes/);
+  assert.match(marketplace, /if\(read.status==='loading'\) return/);
+  assert.match(marketplace, /if\(read.status!=='ready'\) return <SectionLoadError compact onRetry=\{read.refresh\}/);
+  assert.match(marketplace, /if\(\(read.data\?\.rows \|\| read.data\)\?\.length===0\) return/);
+  assert.match(marketplace, /returnBusy\|\|returns.status!=='ready'/);
+  assert.match(marketplace, /routeBusy\|\|routes.status!=='ready'/);
+  const fulfillmentReads = read('src/components/logistics/fulfillmentReads.js');
+  assert.match(fulfillmentReads, /current === generation.current/);
+  assert.match(fulfillmentReads, /state.scope === scope && enabled/);
   assert.match(logisticsHome, /businessAccessError/);
-  assert.match(sourcing, /suppliersError/);
-  assert.match(sourcing, /suppliers\.length === 0 && !suppliersError/);
+  assert.match(sourcing, /useFulfillmentList\(requests\?requestRead:supplierRead,offset\)/);
+  const selectedReads = read('src/pages/logistics/fulfillmentWorkspaceReads.js');
+  const selectedPanels = read('src/pages/logistics/FulfillmentWorkspacePanels.jsx');
+  assert.match(selectedReads, /revision\.current !== v/);
+  assert.match(selectedReads, /records:null,total:null,error:err\?\.response\?\.status === 403/);
+  assert.match(selectedPanels, /if\(state\.loading\)return/);
+  assert.match(selectedPanels, /if\(state\.error\)return[\s\S]*onClick=\{state\.retry\}/);
+  assert.match(selectedPanels, /rows\.length===0\?<div className="lx-fulfillment-empty"/);
   assert.doesNotMatch(sourcing, /window\.location\.reload/);
   assert.match(newRequest, /lanesError/);
   assert.match(newRequest, /laneAccessError/);

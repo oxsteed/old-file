@@ -1,159 +1,109 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState, useRef, useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { getShipment } from '../../api/logistics';
+import axios from '../../api/axios';
+import { useAuth } from '../../context/AuthContext';
 import { useTranslation } from 'react-i18next';
 import PageShell from '../../components/PageShell';
 import LogisticsLayout from '../../components/logistics/LogisticsLayout';
 import LogisticsStatusPill from '../../components/logistics/LogisticsStatusPill';
+import SectionLoadError from '../../components/SectionLoadError';
+import { actualRecord, actualDate, actualNumber, useFulfillmentRead, viewerScope } from '../../components/logistics/fulfillmentReads';
 import '../../styles/logistics/LogisticsHomePage.css';
 import '../../styles/logistics/LogisticsWorkspaces.css';
+import '../../styles/logistics/FulfillmentExperience.css';
 
-/**
- * ShipmentDetailPage - shipment detail (Phase 2 refactor).
- *
- * Now renders inside PageShell + the shared LogisticsLayout (previously it
- * skipped the site chrome entirely). Milestones, documents, and detail rows
- * use token-based classes; status pills use theme tones.
- */
 export default function ShipmentDetailPage() {
-  const { t } = useTranslation();
-  const tx = (key, fallback, opts = {}) => t(key, { defaultValue: fallback, ...opts });
-  const { id } = useParams();
-  const [shipment, setShipment] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const {id}=useParams();
+  const {user}=useAuth();
+  const scope=JSON.stringify([viewerScope(user),id]);
+  return <ShipmentRecord key={scope} id={id} scope={scope}/>;
+}
+function ShipmentRecord({id,scope}) {
+  const {t,i18n}=useTranslation();
+  const tx=(key,opts)=>t('logistics.shipmentDetail.'+key,opts);
+  const tr=(key,opts)=>t('logisticsFulfillment.'+key,opts);
+  const locale=i18n.resolvedLanguage||i18n.language;
+  const query=useCallback(async()=>actualRecord(await getShipment(id),id),[id]);
+  const read=useFulfillmentRead(scope,query);
+  const shipment=read.data;
+  const statusText=s=>s?t('logistics.status.'+s,{defaultValue:tr('status.'+s,{defaultValue:s.replace(/_/g,' ')})}):undefined;
+  const details=shipment ? [
+    ['carrier',shipment.carrier||'—'],
+    ['trackingNumber',shipment.tracking_number||'—'],
+    ['bookingRef',shipment.carrier_booking_ref||'—'],
+    ['originPort',shipment.origin_port||'—'],
+    ['destinationPort',shipment.destination_port||'—'],
+    ['totalCartons',actualNumber(shipment.total_cartons,locale)],
+    ['totalWeight',actualNumber(shipment.total_weight_kg,locale)+(shipment.total_weight_kg!=null?' '+tx('labels.kg'):'')],
+    ['totalCbm',actualNumber(shipment.total_cbm,locale)],
+    ['eta',actualDate(shipment.eta,locale,true)],
+  ]:[];
+  return <PageShell><LogisticsLayout className="logistics-experience lx-fulfillment" showNav={false}>
+    <div className="lx-workspaces lx-fu-stack">
+      <Link to="/logistics/shipments" className="lx-link lx-fu-back">{tx('backToShipments')}</Link>
+      {read.status==='loading'&&<div className="lx-loading" role="status"><span className="lx-spinner" aria-hidden="true"/>{tx('loading')}</div>}
+      {read.status==='not_found'&&<div className="lx-empty" role="alert"><p>{tx('notFound')}</p></div>}
+      {read.status==='error'&&<div className="lx-data-error-banner" role="alert"><p>{tx('loadError')}</p><button type="button" className="lx-btn-secondary" onClick={read.refresh} data-track="ui.d47697dc72.1">{t('common.retry')}</button></div>}
+      {read.status==='ready'&&shipment&&<>
+        <header className="logistics-panel lx-fu-stack">
+          <div className="lx-fu-section-head"><div><p className="lx-fu-kicker">{shipment.reference}</p><h1 className="logistics-heading">{shipment.lane_name||tx('defaults.shipment')}</h1><p className="logistics-muted">{shipment.origin_country||'—'} → {shipment.destination_country||'—'} {shipment.freight_option&&' · '+tr('freight.'+shipment.freight_option,{defaultValue:shipment.freight_option.replace(/_/g,' ')})}</p></div><LogisticsStatusPill status={shipment.status} label={statusText(shipment.status)}/></div>
+          <dl className="lx-fu-mini-grid lx-fu-summary">
+            <div><dt>{tx('labels.carrier')}</dt><dd>{shipment.carrier||'—'}</dd></div>
+            <div><dt>{tx('labels.trackingNumber')}</dt><dd dir="auto">{shipment.tracking_number||'—'}</dd></div>
+            <div><dt>{tx('labels.eta')}</dt><dd>{actualDate(shipment.eta,locale,true)}</dd></div>
+          </dl>
+        </header>
+        <div className="lx-fu-detail-grid">
+          <section className="logistics-panel lx-fu-stack">
+            <h2 className="logistics-section">{tx('sections.details')}</h2>
+            <dl className="lx-fu-detail-list">{details.map(([key,value])=><div key={key}><dt>{tx('labels.'+key)}</dt><dd dir="auto">{value}</dd></div>)}</dl>
+          </section>
+          <section className="logistics-panel lx-fu-stack">
+            <h2 className="logistics-section">{Array.isArray(shipment.documents)?tx('sections.documents',{count:shipment.documents.length}):tr('documents')}</h2>
+            {!Array.isArray(shipment.documents)?<SectionLoadError compact onRetry={read.refresh}/>:shipment.documents.length===0?<p className="lx-empty">{tx('empty.documents')}</p>:shipment.documents.map(doc=><DocumentItem key={doc.id} doc={doc} id={id}/>)}
+          </section>
+        </div>
+        <section className="logistics-panel lx-fu-stack">
+          <h2 className="logistics-section">{tx('sections.milestones')}</h2>
+          {!Array.isArray(shipment.milestones)?<SectionLoadError compact onRetry={read.refresh}/>:shipment.milestones.length===0?<p className="lx-empty">{tx('empty.milestones')}</p>:<ol className="lx-fu-timeline">
+            {shipment.milestones.map(m=><li key={m.id}><div className="lx-fu-section-head"><LogisticsStatusPill status={m.milestone} label={statusText(m.milestone)}/><time dateTime={m.occurred_at||undefined}>{actualDate(m.occurred_at,locale,true)}</time></div><p><strong>{m.location||tx('defaults.noLocation')}</strong></p><p>{m.notes||tx('defaults.noNotes')}</p></li>)}
+          </ol>}
+        </section>
+      </>}
+    </div>
+  </LogisticsLayout></PageShell>;
+}
 
-  const load = () => {
-    setLoading(true);
-    setError(null);
-    getShipment(id)
-      .then((r) => setShipment(r.data))
-      .catch((err) => setError(err.response?.data?.error || tx('logistics.shipmentDetail.loadError', 'Failed to load shipment.')))
-      .finally(() => setLoading(false));
+// Use the existing scoped signed-download endpoint, not the raw storage key.
+// Opening a blank tab synchronously avoids popup blockers. Closing/unmounting
+// a stale record cancels navigation before a previously requested URL arrives.
+function DocumentItem({doc,id}) {
+  const {t}=useTranslation();
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState(false);
+  const pending=useRef(null);
+  useEffect(()=>()=>{if(pending.current){pending.current.close();pending.current=null;}},[]);
+  const download=async()=>{
+    if(pending.current||busy)return;
+    const tab=window.open('about:blank','_blank');
+    if(!tab){setError(true);return;}
+    tab.opener=null;
+    pending.current=tab;setBusy(true);setError(false);
+    try{
+      const res=await axios.get(`/logistics/shipments/${encodeURIComponent(id)}/documents/${encodeURIComponent(doc.id)}/download`);
+      const url=new URL(res.data?.data?.download_url);
+      if(url.protocol!=='https:'&&url.protocol!=='http:')throw new Error('Invalid document URL');
+      if(pending.current!==tab)return;
+      if(tab.closed){pending.current=null;return;}
+      pending.current=null;
+      tab.location.replace(url.href);
+    }catch{if(pending.current===tab){tab.close();pending.current=null;setError(true);}}
+    finally{if(!pending.current)setBusy(false);}
   };
-
-  useEffect(() => { load(); }, [id]);
-
-  const renderBody = () => {
-    if (loading) {
-      return (
-        <div className="lx-loading" role="status" aria-live="polite">
-          <span className="lx-spinner" aria-hidden="true" />
-          {tx('logistics.shipmentDetail.loading', 'Loading…')}
-        </div>
-      );
-    }
-    if (error) {
-      return (
-        <div className="lx-empty" role="alert">
-          <p>{error}</p>
-          <button type="button" onClick={load} className="lx-action-secondary" data-track="ui.d47697dc72.1">
-            {tx('logistics.workspace.dataError.retry', 'Try again')}
-          </button>
-        </div>
-      );
-    }
-    if (!shipment) {
-      return (
-        <div className="lx-empty" role="alert">
-          <p>{tx('logistics.shipmentDetail.notFound', 'Shipment not found.')}</p>
-          <Link to="/logistics/shipments" className="lx-link">{tx('logistics.shipmentDetail.backToShipments', '← Back to Shipments')}</Link>
-        </div>
-      );
-    }
-
-    return (
-      <>
-        <div className="lx-card lx-mb-6">
-          <div className="lx-detail-head">
-            <div>
-              <p className="lx-detail-kicker">{shipment.reference}</p>
-              <h2 className="lx-detail-title" style={{ fontSize: 'var(--text-2xl)' }}>
-                {shipment.lane_name || tx('logistics.shipmentDetail.defaults.shipment', 'Shipment')}
-              </h2>
-              <p className="lx-detail-sub">{shipment.origin_country} → {shipment.destination_country} · {shipment.freight_option?.replace(/_/g, ' ')}</p>
-            </div>
-            <LogisticsStatusPill status={shipment.status} />
-          </div>
-        </div>
-
-        <div className="lx-two-col">
-          <div className="lx-card">
-            <h3 className="lx-card-title lx-mb-4">{tx('logistics.shipmentDetail.sections.details', 'Shipment details')}</h3>
-            <div className="lx-kv-list">
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.carrier', 'Carrier')}</span><span className="lx-kv-value">{shipment.carrier || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.trackingNumber', 'Tracking number')}</span><span className="lx-kv-value">{shipment.tracking_number || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.bookingRef', 'Booking ref')}</span><span className="lx-kv-value">{shipment.carrier_booking_ref || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.originPort', 'Origin port')}</span><span className="lx-kv-value">{shipment.origin_port || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.destinationPort', 'Destination port')}</span><span className="lx-kv-value">{shipment.destination_port || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.totalCartons', 'Total cartons')}</span><span className="lx-kv-value">{shipment.total_cartons || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.totalWeight', 'Total weight')}</span><span className="lx-kv-value">{shipment.total_weight_kg ? `${shipment.total_weight_kg} ${tx('logistics.shipmentDetail.labels.kg', 'kg')}` : '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.totalCbm', 'Total CBM')}</span><span className="lx-kv-value">{shipment.total_cbm || '—'}</span></div>
-              <div className="lx-kv-row"><span className="lx-kv-label">{tx('logistics.shipmentDetail.labels.eta', 'ETA')}</span><span className="lx-kv-value">{shipment.eta ? new Date(shipment.eta).toLocaleDateString() : '—'}</span></div>
-            </div>
-          </div>
-
-          <div className="lx-card">
-            <h3 className="lx-card-title lx-mb-4">
-              {tx('logistics.shipmentDetail.sections.documents', 'Documents ({{count}})', { count: shipment.documents?.length || 0 })}
-            </h3>
-            {!shipment.documents?.length && (
-              <div className="lx-empty">
-                <div className="lx-empty-icon" aria-hidden="true">📄</div>
-                <p>{tx('logistics.shipmentDetail.empty.documents', 'No shipping documents uploaded.')}</p>
-              </div>
-            )}
-            {!!shipment.documents?.length && (
-              <div className="lx-compact-stack">
-                {shipment.documents.map((doc) => (
-                  <a key={doc.id} href={doc.file_url} target="_blank" rel="noreferrer" className="lx-item-card" style={{ textDecoration: 'none', padding: 'var(--space-3)' }} data-track="ui.d47697dc72.2">
-                    <div className="lx-t-semibold lx-t-small" style={{ color: 'var(--color-text)' }}>{doc.doc_type || tx('logistics.shipmentDetail.defaults.document', 'Document')}</div>
-                    <div className="lx-t-xs lx-t-faint">{doc.filename}</div>
-                  </a>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="lx-card lx-mt-6">
-          <h3 className="lx-card-title lx-mb-4">{tx('logistics.shipmentDetail.sections.milestones', 'Milestones')}</h3>
-          {(shipment.milestones || []).length === 0 && (
-            <p className="lx-overview-empty">{tx('logistics.shipmentDetail.empty.milestones', 'No milestones recorded yet.')}</p>
-          )}
-          <div className="lx-compact-stack">
-            {(shipment.milestones || []).map((m) => (
-              <div key={m.id} className="lx-item-card-head" style={{ borderBlockEnd: '1px solid var(--color-border-faint)', paddingBlockEnd: 'var(--space-3)' }}>
-                <div>
-                  <LogisticsStatusPill status={m.milestone} />
-                  <div className="lx-t-xs lx-t-faint lx-mt-6" style={{ marginTop: '.35rem' }}>
-                    {m.occurred_at ? new Date(m.occurred_at).toLocaleString() : '—'}
-                  </div>
-                </div>
-                <div>
-                  <div className="lx-t-semibold lx-t-small">{m.location || tx('logistics.shipmentDetail.defaults.noLocation', 'No location')}</div>
-                  <div className="lx-t-faint lx-t-small">{m.notes || tx('logistics.shipmentDetail.defaults.noNotes', 'No notes.')}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </>
-    );
-  };
-
-  return (
-    <PageShell>
-      <LogisticsLayout showNav={false}>
-        <div className="lx-workspaces">
-          <div className="lx-back-row">
-            <Link to="/logistics/shipments" className="lx-link">
-              {tx('logistics.shipmentDetail.backToShipments', '← Back to Shipments')}
-            </Link>
-          </div>
-          {renderBody()}
-        </div>
-      </LogisticsLayout>
-    </PageShell>
-  );
+  return <div className="lx-fu-item lx-fu-document">
+    <div><strong>{doc.doc_type?.replace(/_/g,' ')||t('logistics.shipmentDetail.defaults.document')}</strong><p className="logistics-muted" dir="auto">{doc.filename||'—'}</p></div>
+    <button type="button" className="lx-btn-secondary" disabled={busy||!doc.id} onClick={download} data-track="ui.d47697dc72.2">{busy?t('common.loading'):t('logisticsFulfillment.downloadDocument')}</button>
+    {error&&<p className="lx-fu-error" role="alert">{t('logisticsFulfillment.documentError')}</p>}
+  </div>;
 }
