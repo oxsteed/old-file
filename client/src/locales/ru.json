@@ -26401,7 +26401,8 @@
       "allocation_ready": "Распределение готово",
       "distributed": "Распределенный",
       "completed": "Завершено",
-      "exception": "Исключение"
+      "exception": "Исключение",
+      "delayed": "Задержано"
     },
     "milestones": {
       "planned": "Планируется",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Загрузка лежалых шкур",
     "noStaleHides": "Несвежих шкур не обнаружено.",
     "staleHiddenFor": "Скрытый {{days}} дней назад",
-    "restoring": "Восстановление"
+    "restoring": "Восстановление",
+    "appealSelfDecision": "Вы скрыли этот профиль, поэтому решение по его апелляции должен принять другой администратор."
   },
   "adminVisitors": {
     "title": "История посетителей",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Неудачные",
     "tabPending": "Ожидающие",
     "tabProcessing": "В обработке",
-    "title": "Выплаты"
+    "title": "Выплаты",
+    "chargeStatus": "Статус списания"
   },
   "superPlatformSettings": {
     "cardFlags": "Фиче-флаги",
@@ -40401,7 +40404,8 @@
     "selectedLanguages": "Выбранные языки",
     "noLanguagesSelected": "Языки пока не выбраны.",
     "snapshotTip": "Охватите здесь достаточную специализацию, чтобы планирование, маршрутизация и отчеты о будущей производительности начинались с чистых базовых данных.",
-    "errorInvalidEmail": "Введите действительный адрес электронной почты."
+    "errorInvalidEmail": "Введите действительный адрес электронной почты.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Все документы",

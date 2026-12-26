@@ -26401,7 +26401,8 @@
       "allocation_ready": "Tahsis hazır",
       "distributed": "Dağıtıldı",
       "completed": "Tamamlandı",
-      "exception": "İstisna"
+      "exception": "İstisna",
+      "delayed": "Gecikti"
     },
     "milestones": {
       "planned": "Planlandı",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Eskimiş gizlemeler yükleniyor",
     "noStaleHides": "Eskimiş gizleme bulunamadı.",
     "staleHiddenFor": "{{days}} gün önce gizlendi",
-    "restoring": "Geri yükleniyor"
+    "restoring": "Geri yükleniyor",
+    "appealSelfDecision": "Bu profili siz gizlediniz, bu yüzden itirazına başka bir yönetici karar vermelidir."
   },
   "adminVisitors": {
     "title": "Ziyaretçi geçmişi",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Başarısız",
     "tabPending": "Beklemede",
     "tabProcessing": "İşleniyor",
-    "title": "Ödemeler"
+    "title": "Ödemeler",
+    "chargeStatus": "Ücret durumu"
   },
   "superPlatformSettings": {
     "cardFlags": "Özellik Bayrakları",
@@ -40401,7 +40404,8 @@
     "selectedLanguages": "Seçilen diller",
     "noLanguagesSelected": "Henüz dil seçilmedi.",
     "snapshotTip": "Burada yeterli uzmanlaşmayı yakalayın; böylece programlama, yönlendirme ve gelecekteki performans raporlaması temiz temel verilerle başlar.",
-    "errorInvalidEmail": "Geçerli bir e-posta adresi girin."
+    "errorInvalidEmail": "Geçerli bir e-posta adresi girin.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Tüm Belgeler",

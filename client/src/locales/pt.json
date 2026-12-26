@@ -26401,7 +26401,8 @@
       "allocation_ready": "Pronto para alocação",
       "distributed": "Distribuído",
       "completed": "Concluído",
-      "exception": "Exceção"
+      "exception": "Exceção",
+      "delayed": "Atrasado"
     },
     "milestones": {
       "planned": "Planejado",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Carregando ocultações antigas",
     "noStaleHides": "Nenhuma ocultação antiga encontrada.",
     "staleHiddenFor": "Oculto há {{days}} dias",
-    "restoring": "Restaurando"
+    "restoring": "Restaurando",
+    "appealSelfDecision": "Você ocultou este perfil, portanto outro administrador deve decidir o recurso dele."
   },
   "adminVisitors": {
     "title": "Histórico de visitantes",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Com falha",
     "tabPending": "Pendentes",
     "tabProcessing": "Processando",
-    "title": "Pagamentos"
+    "title": "Pagamentos",
+    "chargeStatus": "Status da cobrança"
   },
   "superPlatformSettings": {
     "cardFlags": "Flags de recursos",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "Idiomas selecionados",
     "noLanguagesSelected": "Nenhum idioma selecionado ainda.",
     "snapshotTip": "Registre especialização suficiente aqui para que o agendamento, o roteamento e os futuros relatórios de desempenho partam de dados de base consistentes.",
-    "errorInvalidEmail": "Insira um endereço de e-mail válido."
+    "errorInvalidEmail": "Insira um endereço de e-mail válido.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Todos os documentos",

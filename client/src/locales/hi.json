@@ -26401,7 +26401,8 @@
       "allocation_ready": "आवंटन के लिए तैयार",
       "distributed": "वितरित",
       "completed": "पूर्ण",
-      "exception": "अपवाद"
+      "exception": "अपवाद",
+      "delayed": "विलंबित"
     },
     "milestones": {
       "planned": "नियोजित",
@@ -38444,7 +38445,8 @@
     "staleLoading": "लंबे समय से छिपे हुए आइटम लोड किए जा रहे हैं",
     "noStaleHides": "कोई पुराना छिपाव नहीं मिला।",
     "staleHiddenFor": "{{days}} दिन पहले छिपाया गया",
-    "restoring": "बहाल किया जा रहा है"
+    "restoring": "बहाल किया जा रहा है",
+    "appealSelfDecision": "आपने यह प्रोफ़ाइल छिपाई है, इसलिए किसी अन्य एडमिन को इसकी अपील पर निर्णय लेना होगा।"
   },
   "adminVisitors": {
     "title": "विज़िटर इतिहास",
@@ -39037,7 +39039,8 @@
     "tabFailed": "विफल",
     "tabPending": "लंबित",
     "tabProcessing": "प्रसंस्करण",
-    "title": "पेआउट"
+    "title": "पेआउट",
+    "chargeStatus": "शुल्क स्थिति"
   },
   "superPlatformSettings": {
     "cardFlags": "फ़ीचर फ़्लैग",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "चयनित भाषाएँ",
     "noLanguagesSelected": "अभी तक कोई भाषा नहीं चुनी गई है।",
     "snapshotTip": "यहाँ पर्याप्त विशेषज्ञता दर्ज करें ताकि शेड्यूलिंग, रूटिंग और भविष्य की प्रदर्शन रिपोर्टिंग सही आधार डेटा से शुरू हो।",
-    "errorInvalidEmail": "कृपया मान्य ईमेल पता दर्ज करें।"
+    "errorInvalidEmail": "कृपया मान्य ईमेल पता दर्ज करें।",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "सभी दस्तावेज़",

@@ -26401,7 +26401,8 @@
       "allocation_ready": "Zuordnung bereit",
       "distributed": "Verteilt",
       "completed": "Abgeschlossen",
-      "exception": "Ausnahme"
+      "exception": "Ausnahme",
+      "delayed": "Verspätet"
     },
     "milestones": {
       "planned": "Geplant",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Veraltete Ausblendungen werden geladen",
     "noStaleHides": "Keine veralteten Ausblendungen gefunden.",
     "staleHiddenFor": "Vor {{days}} Tagen ausgeblendet",
-    "restoring": "Wird wiederhergestellt"
+    "restoring": "Wird wiederhergestellt",
+    "appealSelfDecision": "Sie haben dieses Profil ausgeblendet, daher muss ein anderer Admin über dessen Einspruch entscheiden."
   },
   "adminVisitors": {
     "title": "Besucherverlauf",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Fehlgeschlagen",
     "tabPending": "Ausstehend",
     "tabProcessing": "Wird verarbeitet",
-    "title": "Auszahlungen"
+    "title": "Auszahlungen",
+    "chargeStatus": "Belastungsstatus"
   },
   "superPlatformSettings": {
     "cardFlags": "Feature-Flags",
@@ -40401,7 +40404,8 @@
     "selectedLanguages": "Ausgewählte Sprachen",
     "noLanguagesSelected": "Noch keine Sprachen ausgewählt.",
     "snapshotTip": "Erfassen Sie hier genug Spezialisierung, damit Planung, Routing und zukünftige Leistungsberichte alle von sauberen Basisdaten ausgehen.",
-    "errorInvalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein."
+    "errorInvalidEmail": "Geben Sie eine gültige E-Mail-Adresse ein.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Alle Dokumente",

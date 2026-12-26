@@ -26401,7 +26401,8 @@
       "allocation_ready": "할당 준비 완료",
       "distributed": "배분됨",
       "completed": "완료됨",
-      "exception": "예외"
+      "exception": "예외",
+      "delayed": "지연됨"
     },
     "milestones": {
       "planned": "계획됨",
@@ -38444,7 +38445,8 @@
     "staleLoading": "오래된 숨김 불러오는 중",
     "noStaleHides": "오래된 숨김을 찾을 수 없습니다.",
     "staleHiddenFor": "{{days}}일 전에 숨겨짐",
-    "restoring": "복원 중"
+    "restoring": "복원 중",
+    "appealSelfDecision": "이 프로필을 숨기셨으므로 다른 관리자가 이의 제기를 결정해야 합니다."
   },
   "adminVisitors": {
     "title": "방문자 내역",
@@ -39037,7 +39039,8 @@
     "tabFailed": "실패",
     "tabPending": "보류 중",
     "tabProcessing": "처리",
-    "title": "지불금"
+    "title": "지불금",
+    "chargeStatus": "청구 상태"
   },
   "superPlatformSettings": {
     "cardFlags": "기능 플래그",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "선택한 언어",
     "noLanguagesSelected": "아직 선택된 언어가 없습니다.",
     "snapshotTip": "여기에서 충분한 전문성을 확보하여 일정 관리, 라우팅 및 향후 성과 보고가 모두 깨끗한 기준 데이터에서 시작되도록 하세요.",
-    "errorInvalidEmail": "유효한 이메일 주소를 입력하세요."
+    "errorInvalidEmail": "유효한 이메일 주소를 입력하세요.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "모든 문서",

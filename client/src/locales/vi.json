@@ -26401,7 +26401,8 @@
       "allocation_ready": "Đã sẵn sàng phân bổ",
       "distributed": "Phân phối",
       "completed": "Đã hoàn thành",
-      "exception": "Ngoại lệ"
+      "exception": "Ngoại lệ",
+      "delayed": "Bị trì hoãn"
     },
     "milestones": {
       "planned": "Đã lên kế hoạch",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Đang tải da cũ",
     "noStaleHides": "Không tìm thấy da cũ.",
     "staleHiddenFor": "Ẩn {{days}} ngày trước",
-    "restoring": "Đang khôi phục"
+    "restoring": "Đang khôi phục",
+    "appealSelfDecision": "Bạn đã ẩn hồ sơ này, vì vậy một quản trị viên khác phải quyết định khiếu nại của nó."
   },
   "adminVisitors": {
     "title": "Lịch sử khách truy cập",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Thất bại",
     "tabPending": "Đang chờ",
     "tabProcessing": "Đang xử lý",
-    "title": "Chi trả"
+    "title": "Chi trả",
+    "chargeStatus": "Trạng thái khoản thu"
   },
   "superPlatformSettings": {
     "cardFlags": "Cờ tính năng",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "Ngôn ngữ đã chọn",
     "noLanguagesSelected": "Chưa có ngôn ngữ nào được chọn.",
     "snapshotTip": "Nắm bắt đủ chuyên môn ở đây để lập kế hoạch, định tuyến và báo cáo hiệu suất trong tương lai đều bắt đầu từ dữ liệu cơ sở rõ ràng.",
-    "errorInvalidEmail": "Nhập địa chỉ email hợp lệ."
+    "errorInvalidEmail": "Nhập địa chỉ email hợp lệ.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Tất cả tài liệu",

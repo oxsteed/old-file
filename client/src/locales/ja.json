@@ -26401,7 +26401,8 @@
       "allocation_ready": "配分の準備完了",
       "distributed": "配送済み",
       "completed": "完了",
-      "exception": "例外"
+      "exception": "例外",
+      "delayed": "遅延"
     },
     "milestones": {
       "planned": "計画中",
@@ -38444,7 +38445,8 @@
     "staleLoading": "古くなった非表示を読み込み中",
     "noStaleHides": "古くなった非表示は見つかりませんでした。",
     "staleHiddenFor": "{{days}}日前に非表示",
-    "restoring": "復元中"
+    "restoring": "復元中",
+    "appealSelfDecision": "このプロフィールはあなたが非表示にしたため、その異議申し立ては別の管理者が判断する必要があります。"
   },
   "adminVisitors": {
     "title": "訪問履歴",
@@ -39037,7 +39039,8 @@
     "tabFailed": "失敗しました",
     "tabPending": "保留中",
     "tabProcessing": "処理中",
-    "title": "支払い（出金）"
+    "title": "支払い（出金）",
+    "chargeStatus": "請求ステータス"
   },
   "superPlatformSettings": {
     "cardFlags": "機能フラグ",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "選択された言語",
     "noLanguagesSelected": "まだ言語が選択されていません。",
     "snapshotTip": "スケジュール、ルーティング、将来のパフォーマンスレポートがすべてクリーンなベースラインデータから始まるよう、ここで十分な専門性を記録しましょう。",
-    "errorInvalidEmail": "有効なメールアドレスを入力してください。"
+    "errorInvalidEmail": "有効なメールアドレスを入力してください。",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "すべての文書",

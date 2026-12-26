@@ -26401,7 +26401,8 @@
       "allocation_ready": "分配就绪",
       "distributed": "已分发",
       "completed": "已完成",
-      "exception": "异常"
+      "exception": "异常",
+      "delayed": "已延迟"
     },
     "milestones": {
       "planned": "计划中",
@@ -38444,7 +38445,8 @@
     "staleLoading": "正在加载过期隐藏",
     "noStaleHides": "未找到过期隐藏。",
     "staleHiddenFor": "{{days}} 天前隐藏",
-    "restoring": "恢复中"
+    "restoring": "恢复中",
+    "appealSelfDecision": "您隐藏了此个人资料，因此必须由另一位管理员决定其申诉。"
   },
   "adminVisitors": {
     "title": "访客历史记录",
@@ -39037,7 +39039,8 @@
     "tabFailed": "失败",
     "tabPending": "待处理",
     "tabProcessing": "处理中",
-    "title": "付款"
+    "title": "付款",
+    "chargeStatus": "扣款状态"
   },
   "superPlatformSettings": {
     "cardFlags": "功能标志",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "选定的语言",
     "noLanguagesSelected": "尚未选择语言。",
     "snapshotTip": "此处捕获足够的专业知识，因此调度、路由和未来性能报告都从干净的基线数据开始。",
-    "errorInvalidEmail": "输入有效的电子邮件地址。"
+    "errorInvalidEmail": "输入有效的电子邮件地址。",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "所有文档",

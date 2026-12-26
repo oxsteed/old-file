@@ -26401,7 +26401,8 @@
       "allocation_ready": "বরাদ্দ প্রস্তুত",
       "distributed": "বিতরণ করা হয়েছে",
       "completed": "সম্পন্ন",
-      "exception": "ব্যতিক্রম"
+      "exception": "ব্যতিক্রম",
+      "delayed": "বিলম্বিত"
     },
     "milestones": {
       "planned": "পরিকল্পিত",
@@ -38444,7 +38445,8 @@
     "staleLoading": "পুরনো লুকানো লোড হচ্ছে",
     "noStaleHides": "কোনো পুরনো লুকানো পাওয়া যায়নি।",
     "staleHiddenFor": "{{days}} দিন আগে লুকানো",
-    "restoring": "পুনরুদ্ধার হচ্ছে"
+    "restoring": "পুনরুদ্ধার হচ্ছে",
+    "appealSelfDecision": "আপনি এই প্রোফাইলটি লুকিয়েছেন, তাই অন্য একজন অ্যাডমিনকে এর আপিলের সিদ্ধান্ত নিতে হবে।"
   },
   "adminVisitors": {
     "title": "দর্শনার্থীর ইতিহাস",
@@ -39037,7 +39039,8 @@
     "tabFailed": "ব্যর্থ",
     "tabPending": "অপেক্ষমাণ",
     "tabProcessing": "প্রক্রিয়াকরণ",
-    "title": "পেআউট"
+    "title": "পেআউট",
+    "chargeStatus": "চার্জের অবস্থা"
   },
   "superPlatformSettings": {
     "cardFlags": "বৈশিষ্ট্য ফ্ল্যাগ",
@@ -40401,7 +40404,8 @@
     "selectedLanguages": "নির্বাচিত ভাষা",
     "noLanguagesSelected": "এখনও কোনো ভাষা নির্বাচন করা হয়নি।",
     "snapshotTip": "এখানে যথেষ্ট বিশেষায়ন সংগ্রহ করুন যাতে সময়সূচি, রাউটিং ও ভবিষ্যৎ পারফরম্যান্স রিপোর্টিং সব পরিষ্কার বেসলাইন ডেটা থেকে শুরু হয়।",
-    "errorInvalidEmail": "একটি বৈধ ইমেল ঠিকানা লিখুন।"
+    "errorInvalidEmail": "একটি বৈধ ইমেল ঠিকানা লিখুন।",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "সব নথি",

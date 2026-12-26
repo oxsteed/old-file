@@ -26262,7 +26262,8 @@
       "allocation_ready": "Ugawaji uko tayari",
       "distributed": "Imesambazwa",
       "completed": "Imekamilika",
-      "exception": "Hitilafu"
+      "exception": "Hitilafu",
+      "delayed": "Imechelewa"
     },
     "milestones": {
       "planned": "Imepangwa",
@@ -38305,7 +38306,8 @@
     "staleLoading": "Inapakia maficho yaliyopitwa na wakati",
     "noStaleHides": "Hakuna maficho yaliyopitwa na wakati yaliyopatikana.",
     "staleHiddenFor": "Imefichwa siku {{days}} zilizopita",
-    "restoring": "Inarejesha"
+    "restoring": "Inarejesha",
+    "appealSelfDecision": "Ulificha wasifu huu, kwa hivyo msimamizi mwingine lazima aamue rufaa yake."
   },
   "adminVisitors": {
     "title": "Historia ya mgeni",
@@ -38898,7 +38900,8 @@
     "tabFailed": "Imeshindwa",
     "tabPending": "Inasubiri",
     "tabProcessing": "Inachakata",
-    "title": "Malipo"
+    "title": "Malipo",
+    "chargeStatus": "Hali ya malipo"
   },
   "superPlatformSettings": {
     "cardFlags": "Bendera za Kipengele",
@@ -40242,7 +40245,8 @@
     "selectedLanguages": "Lugha zilizochaguliwa",
     "noLanguagesSelected": "Bado hakuna lugha zilizochaguliwa.",
     "snapshotTip": "Nasa utaalam wa kutosha hapa ili kuratibu, kuelekeza, na kuripoti utendaji wa siku zijazo zote zianze kutoka kwa data safi ya msingi.",
-    "errorInvalidEmail": "Weka barua pepe halali."
+    "errorInvalidEmail": "Weka barua pepe halali.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Nyaraka Zote",

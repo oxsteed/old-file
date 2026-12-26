@@ -26401,7 +26401,8 @@
       "allocation_ready": "Allocazione pronta",
       "distributed": "Distribuita",
       "completed": "Completata",
-      "exception": "Eccezione"
+      "exception": "Eccezione",
+      "delayed": "Ritardata"
     },
     "milestones": {
       "planned": "Pianificata",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Caricamento occultamenti obsoleti",
     "noStaleHides": "Nessun occultamento obsoleto trovato.",
     "staleHiddenFor": "Nascosto {{days}} giorni fa",
-    "restoring": "Ripristino in corso"
+    "restoring": "Ripristino in corso",
+    "appealSelfDecision": "Hai nascosto questo profilo, quindi un altro amministratore deve decidere sul suo ricorso."
   },
   "adminVisitors": {
     "title": "Storia dei visitatori",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Non riusciti",
     "tabPending": "In sospeso",
     "tabProcessing": "In elaborazione",
-    "title": "Pagamenti in uscita"
+    "title": "Pagamenti in uscita",
+    "chargeStatus": "Stato dell'addebito"
   },
   "superPlatformSettings": {
     "cardFlags": "Flag di funzionalità",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "Lingue selezionate",
     "noLanguagesSelected": "Nessuna lingua ancora selezionata.",
     "snapshotTip": "Raccolga qui abbastanza specializzazione così programmazione, instradamento e futuri report sulle prestazioni partono tutti da dati di base puliti.",
-    "errorInvalidEmail": "Inserisci un indirizzo e-mail valido."
+    "errorInvalidEmail": "Inserisci un indirizzo e-mail valido.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Tutti i documenti",

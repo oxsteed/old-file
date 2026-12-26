@@ -26401,7 +26401,8 @@
       "allocation_ready": "الاٹمنٹ تیار",
       "distributed": "تقسیم شدہ",
       "completed": "مکمل",
-      "exception": "استثناء"
+      "exception": "استثناء",
+      "delayed": "تاخیر شدہ"
     },
     "milestones": {
       "planned": "منصوبہ بند",
@@ -38444,7 +38445,8 @@
     "staleLoading": "پرانی چھپاؤ لوڈ ہو رہی ہے",
     "noStaleHides": "کوئی پرانی چھپاؤ نہیں ملی۔",
     "staleHiddenFor": "{{days}} دن پہلے چھپایا گیا",
-    "restoring": "بحال کیا جا رہا ہے"
+    "restoring": "بحال کیا جا رہا ہے",
+    "appealSelfDecision": "آپ نے یہ پروفائل چھپایا تھا، اس لیے اس کی اپیل کا فیصلہ کسی اور ایڈمن کو کرنا ہوگا۔"
   },
   "adminVisitors": {
     "title": "وزیٹر ہسٹری",
@@ -39037,7 +39039,8 @@
     "tabFailed": "ناکام",
     "tabPending": "زیر التواء",
     "tabProcessing": "پروسیسنگ",
-    "title": "ادائیگیاں"
+    "title": "ادائیگیاں",
+    "chargeStatus": "چارج کی حیثیت"
   },
   "superPlatformSettings": {
     "cardFlags": "فیچر فلیگز",
@@ -40381,7 +40384,8 @@
     "selectedLanguages": "منتخب زبانیں",
     "noLanguagesSelected": "ابھی تک کوئی زبان منتخب نہیں۔",
     "snapshotTip": "یہاں کافی تخصص حاصل کریں تاکہ شیڈولنگ، روٹنگ، اور مستقبل کی کارکردگی کی رپورٹنگ سب صاف بنیادی ڈیٹا سے شروع ہوں۔",
-    "errorInvalidEmail": "درست ای میل پتہ درج کریں۔"
+    "errorInvalidEmail": "درست ای میل پتہ درج کریں۔",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "تمام دستاویزات",

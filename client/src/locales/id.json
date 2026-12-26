@@ -26401,7 +26401,8 @@
       "allocation_ready": "Alokasi siap",
       "distributed": "Didistribusikan",
       "completed": "Selesai",
-      "exception": "Pengecualian"
+      "exception": "Pengecualian",
+      "delayed": "Tertunda"
     },
     "milestones": {
       "planned": "Direncanakan",
@@ -38444,7 +38445,8 @@
     "staleLoading": "Memuat penyembunyian basi",
     "noStaleHides": "Tidak ada penyembunyian basi ditemukan.",
     "staleHiddenFor": "Disembunyikan {{days}} hari yang lalu",
-    "restoring": "Memulihkan"
+    "restoring": "Memulihkan",
+    "appealSelfDecision": "Anda menyembunyikan profil ini, jadi admin lain harus memutuskan bandingnya."
   },
   "adminVisitors": {
     "title": "Riwayat pengunjung",
@@ -39037,7 +39039,8 @@
     "tabFailed": "Gagal",
     "tabPending": "Tertunda",
     "tabProcessing": "Memproses",
-    "title": "Pembayaran"
+    "title": "Pembayaran",
+    "chargeStatus": "Status tagihan"
   },
   "superPlatformSettings": {
     "cardFlags": "Feature flag",
@@ -40401,7 +40404,8 @@
     "selectedLanguages": "Bahasa terpilih",
     "noLanguagesSelected": "Belum ada bahasa yang dipilih.",
     "snapshotTip": "Tangkap spesialisasi yang cukup di sini agar penjadwalan, perutean, dan pelaporan kinerja di masa depan semuanya dimulai dari data dasar yang bersih.",
-    "errorInvalidEmail": "Masukkan alamat email yang valid."
+    "errorInvalidEmail": "Masukkan alamat email yang valid.",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "Semua Dokumen",

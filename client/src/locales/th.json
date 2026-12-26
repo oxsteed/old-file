@@ -26401,7 +26401,8 @@
       "allocation_ready": "พร้อมจัดสรร",
       "distributed": "กระจายแล้ว",
       "completed": "เสร็จแล้ว",
-      "exception": "ข้อยกเว้น"
+      "exception": "ข้อยกเว้น",
+      "delayed": "ล่าช้า"
     },
     "milestones": {
       "planned": "วางแผนแล้ว",
@@ -38444,7 +38445,8 @@
     "staleLoading": "กำลังโหลดการซ่อนที่นานเกินไป",
     "noStaleHides": "ไม่พบการซ่อนที่นานเกินไป",
     "staleHiddenFor": "ซ่อนเมื่อ {{days}} วันที่แล้ว",
-    "restoring": "กำลังกู้คืน"
+    "restoring": "กำลังกู้คืน",
+    "appealSelfDecision": "คุณเป็นผู้ซ่อนโปรไฟล์นี้ ดังนั้นผู้ดูแลระบบอีกคนต้องเป็นผู้ตัดสินการอุทธรณ์นี้"
   },
   "adminVisitors": {
     "title": "ประวัติผู้เยี่ยมชม",
@@ -39037,7 +39039,8 @@
     "tabFailed": "ไม่สำเร็จ",
     "tabPending": "รอดำเนินการ",
     "tabProcessing": "กำลังดำเนินการ",
-    "title": "การจ่ายเงิน"
+    "title": "การจ่ายเงิน",
+    "chargeStatus": "สถานะการเรียกเก็บเงิน"
   },
   "superPlatformSettings": {
     "cardFlags": "แฟล็กฟีเจอร์",
@@ -40401,7 +40404,8 @@
     "selectedLanguages": "ภาษาที่เลือก",
     "noLanguagesSelected": "ยังไม่ได้เลือกภาษา",
     "snapshotTip": "บันทึกความเชี่ยวชาญให้เพียงพอที่นี่ เพื่อให้การจัดตาราง การกำหนดเส้นทาง และการรายงานประสิทธิภาพในอนาคตเริ่มจากข้อมูลพื้นฐานที่สะอาด",
-    "errorInvalidEmail": "ป้อนที่อยู่อีเมลที่ถูกต้อง"
+    "errorInvalidEmail": "ป้อนที่อยู่อีเมลที่ถูกต้อง",
+    "timezoneUtc": "UTC"
   },
   "adminLegalAcceptancesPage": {
     "docAll": "เอกสารทั้งหมด",
