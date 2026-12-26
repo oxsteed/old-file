@@ -2024,7 +2024,7 @@ exports.getPayouts = async (req, res) => {
 
     const { rows: payouts } = await db.query(`
       SELECT p.id, p.amount, p.platform_fee, p.helper_payout, p.status,
-             p.currency,
+             p.currency, p.payment_hold_status,
              p.stripe_transfer_id, p.captured_at, p.released_at, p.created_at,
              j.title AS job_title,
              u.first_name || ' ' || u.last_name AS helper_name,
