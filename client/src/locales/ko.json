@@ -39293,7 +39293,53 @@
     "tickets.load": "티켓 불러오기",
     "tickets.loading": "불러오는 중…",
     "tickets.title": "지원 티켓",
-    "tickets.view": "보기"
+    "tickets.view": "보기",
+    "delete": {
+      "forceJobsConfirmLead": "이 사용자에게는 진행 중인 작업이 {{count}}개 있습니다:",
+      "forceJobsConfirmTail": "그래도 강제 삭제하시겠습니까? 상대방은 이 작업 기록에 대한 접근 권한을 잃게 됩니다. 계정은 아직 잠긴 상태이며 30일 후 영구 삭제될 예정입니다. 그 기간 내에는 복원할 수 있습니다.",
+      "stepupBody": "이 계정을 강제 삭제하면 진행 중인 작업이나 보류 중인 결제가 무시됩니다. 확인하려면 현재 인증 코드를 입력하세요.",
+      "stepupCancel": "취소",
+      "stepupCode": "인증 코드",
+      "stepupFailed": "코드가 확인되지 않았습니다. 계정이 삭제되지 않았습니다.",
+      "stepupTitle": "본인 확인",
+      "stepupVerify": "확인하고 계속"
+    },
+    "impersonate": {
+      "stepupTitle": "본인 확인",
+      "stepupBody": "이 사용자로 대리 로그인을 시작하려면 현재 인증 코드를 입력하세요. 인증은 15분간 유효합니다.",
+      "stepupCode": "인증 코드",
+      "stepupVerify": "확인하고 계속",
+      "stepupFailed": "코드가 확인되지 않았습니다. 대리 로그인이 시작되지 않았습니다.",
+      "stepupCancel": "취소",
+      "purposePrompt": "이 사용자로 대리 로그인하는 이유는 무엇입니까? (필수, 감사 추적에 기록됨)",
+      "ticketPrompt": "지원 티켓 참조 (선택 사항, 없으면 비워 두세요)",
+      "purposeRequired": "대리 로그인 세션을 시작하려면 목적이 필요합니다."
+    },
+    "piiMaskedNotice": "연락처 식별 정보는 마스킹되어 있습니다. 전체 이메일, 전화번호, IP, 우편번호는 이 사용자에 대한 활성 조사 권한이 있을 때만 표시됩니다.",
+    "password": {
+      "stepupTitle": "본인 확인",
+      "stepupBody": "이 사용자의 비밀번호를 설정하려면 새로 인증해야 합니다. 현재 인증 코드를 입력하세요. 인증은 짧은 시간 동안 유효합니다.",
+      "stepupCode": "인증 코드",
+      "stepupVerify": "확인하고 계속",
+      "stepupFailed": "코드가 확인되지 않았습니다. 비밀번호가 변경되지 않았습니다.",
+      "stepupCancel": "취소"
+    },
+    "adminAccountRequest": {
+      "stepupTitle": "본인 확인",
+      "stepupBody": "이 관리자 계정 변경에는 최고 관리자 두 명이 필요합니다. 요청을 제출하려면 현재 인증 코드를 입력하세요.",
+      "stepupCode": "인증 코드",
+      "stepupCancel": "취소",
+      "stepupVerify": "확인하고 계속",
+      "stepupFailed": "코드가 확인되지 않았습니다. 요청이 제출되지 않았습니다."
+    },
+    "adminAccountChange": {
+      "stepupTitle": "본인 확인",
+      "stepupBody": "이 직원 계정 변경에는 새 인증 코드가 필요합니다. 계속하려면 현재 코드를 입력하세요.",
+      "stepupCode": "인증 코드",
+      "stepupCancel": "취소",
+      "stepupVerify": "확인하고 계속",
+      "stepupFailed": "코드가 확인되지 않았습니다. 변경이 이루어지지 않았습니다."
+    }
   },
   "adminSupportSettings": {
     "pageTitle": "설정",
@@ -56196,5 +56242,43 @@
       "food": "음식",
       "marketplace": "마켓플레이스"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "사진 추가",
+    "back": "뒤로",
+    "change": "변경",
+    "checkSuggestion": "일부 세부 사항이 확실하지 않습니다. 확인해 주세요.",
+    "city": "도시",
+    "continue": "검토 단계로 계속",
+    "countdown": "{{count}}자가 더 필요합니다",
+    "country": "국가",
+    "detailed": "상세 작성",
+    "dictate": "음성 입력",
+    "done": "완료",
+    "fromProfile": "프로필에서 가져옴",
+    "listening": "듣는 중… 중지하려면 탭하세요",
+    "loading": "불러오는 중…",
+    "locationMissing": "계속하려면 도시와 국가를 추가하세요.",
+    "locationNotSet": "위치가 설정되지 않음",
+    "looksGood": "좋습니다 ({{count}}자)",
+    "modeLabel": "어떤 방식으로 작성하시겠습니까?",
+    "notSet": "설정되지 않음",
+    "photoLimit": "사진은 최대 {{max}}장까지 추가할 수 있습니다.",
+    "photoTooLarge": "{{name}}이(가) {{mb}}MB보다 큽니다.",
+    "photoType": "여기에는 사진(JPG, PNG, WebP 또는 GIF)만 추가할 수 있습니다.",
+    "quick": "빠른 작성",
+    "removePhoto": "사진 {{n}} 삭제",
+    "required": "필수",
+    "reviewHeading": "보내기 전에 검토하세요",
+    "reviewing": "세부 사항을 채우는 중…",
+    "send": "보내기",
+    "sending": "전송 중…",
+    "state": "주 또는 지역",
+    "submitFailed": "보내지 못했습니다. 세부 사항을 확인하고 다시 시도하세요.",
+    "suggested": "말씀하신 내용을 바탕으로 채웠습니다. 잘못된 부분이 있으면 수정하세요.",
+    "switchDetailed": "상세 양식 사용하기",
+    "voiceDenied": "마이크 접근이 차단되었습니다. 계속 입력할 수 있습니다.",
+    "voiceFailed": "텍스트로 변환하지 못했습니다. 직접 입력해 주세요.",
+    "zip": "우편번호"
   }
 }

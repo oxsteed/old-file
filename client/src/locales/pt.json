@@ -39293,7 +39293,53 @@
     "tickets.load": "Carregar chamados",
     "tickets.loading": "Carregando…",
     "tickets.title": "Chamados de suporte",
-    "tickets.view": "Visualizar"
+    "tickets.view": "Visualizar",
+    "delete": {
+      "forceJobsConfirmLead": "Este usuário possui {{count}} trabalho(s) ativo(s):",
+      "forceJobsConfirmTail": "Forçar a exclusão mesmo assim? As contrapartes perderão o acesso a esses registros de trabalho. A conta ainda está apenas bloqueada e agendada para exclusão permanente em 30 dias; ela pode ser restaurada dentro desse prazo.",
+      "stepupBody": "Forçar a exclusão desta conta ignora seus trabalhos ativos ou pagamentos pendentes. Digite seu código atual do autenticador para confirmar.",
+      "stepupCancel": "Cancelar",
+      "stepupCode": "Código do autenticador",
+      "stepupFailed": "Esse código não foi verificado. A conta não foi excluída.",
+      "stepupTitle": "Confirme que é você",
+      "stepupVerify": "Verificar e continuar"
+    },
+    "impersonate": {
+      "stepupTitle": "Confirme que é você",
+      "stepupBody": "Digite seu código atual do autenticador para começar a personificar este usuário. A verificação permanece válida por 15 minutos.",
+      "stepupCode": "Código do autenticador",
+      "stepupVerify": "Verificar e continuar",
+      "stepupFailed": "Esse código não foi verificado. A personificação não foi iniciada.",
+      "stepupCancel": "Cancelar",
+      "purposePrompt": "Por que você está personificando este usuário? (obrigatório, registrado na trilha de auditoria)",
+      "ticketPrompt": "Referência do chamado de suporte (opcional, deixe em branco se não houver)",
+      "purposeRequired": "É necessário informar um motivo para iniciar uma sessão de personificação."
+    },
+    "piiMaskedNotice": "Os identificadores de contato estão mascarados. E-mail completo, telefone, IP e código postal são exibidos apenas com uma autorização de investigação ativa para este usuário.",
+    "password": {
+      "stepupTitle": "Confirme que é você",
+      "stepupBody": "Definir a senha deste usuário exige uma nova autenticação. Digite seu código atual do autenticador. A verificação permanece válida por um curto período.",
+      "stepupCode": "Código do autenticador",
+      "stepupVerify": "Verificar e continuar",
+      "stepupFailed": "Esse código não foi verificado. A senha não foi alterada.",
+      "stepupCancel": "Cancelar"
+    },
+    "adminAccountRequest": {
+      "stepupTitle": "Confirme que é você",
+      "stepupBody": "Esta alteração de conta de administrador exige dois superadministradores. Digite seu código atual do autenticador para registrar a solicitação.",
+      "stepupCode": "Código do autenticador",
+      "stepupCancel": "Cancelar",
+      "stepupVerify": "Verificar e continuar",
+      "stepupFailed": "Esse código não foi verificado. A solicitação não foi registrada."
+    },
+    "adminAccountChange": {
+      "stepupTitle": "Confirme que é você",
+      "stepupBody": "Esta alteração de conta da equipe exige um novo código do autenticador. Digite seu código atual para continuar.",
+      "stepupCode": "Código do autenticador",
+      "stepupCancel": "Cancelar",
+      "stepupVerify": "Verificar e continuar",
+      "stepupFailed": "Esse código não foi verificado. A alteração não foi feita."
+    }
   },
   "adminSupportSettings": {
     "pageTitle": "Configurações",
@@ -56196,5 +56242,43 @@
       "food": "Comida",
       "marketplace": "Marketplace"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "Adicionar uma foto",
+    "back": "Voltar",
+    "change": "Alterar",
+    "checkSuggestion": "Não tínhamos certeza sobre alguns detalhes. Por favor, verifique-os.",
+    "city": "Cidade",
+    "continue": "Continuar para revisão",
+    "countdown": "Faltam mais {{count}} caracteres",
+    "country": "País",
+    "detailed": "Detalhado",
+    "dictate": "Ditar",
+    "done": "Concluído",
+    "fromProfile": "Do seu perfil",
+    "listening": "Ouvindo… toque para parar",
+    "loading": "Carregando…",
+    "locationMissing": "Adicione sua cidade e seu país para continuar.",
+    "locationNotSet": "Localização não definida",
+    "looksGood": "Parece bom ({{count}} caracteres)",
+    "modeLabel": "Como você quer preencher isto?",
+    "notSet": "Não definido",
+    "photoLimit": "Você pode adicionar até {{max}} fotos.",
+    "photoTooLarge": "{{name}} é maior que {{mb}} MB.",
+    "photoType": "Somente fotos (JPG, PNG, WebP ou GIF) podem ser adicionadas aqui.",
+    "quick": "Rápido",
+    "removePhoto": "Remover foto {{n}}",
+    "required": "Obrigatório",
+    "reviewHeading": "Revise antes de enviar",
+    "reviewing": "Preenchendo os detalhes…",
+    "send": "Enviar",
+    "sending": "Enviando…",
+    "state": "Estado ou região",
+    "submitFailed": "Não foi possível enviar. Verifique os detalhes e tente novamente.",
+    "suggested": "Preenchemos isto a partir das suas palavras. Edite o que estiver incorreto.",
+    "switchDetailed": "Usar o formulário detalhado",
+    "voiceDenied": "O acesso ao microfone foi bloqueado. Você pode continuar digitando.",
+    "voiceFailed": "Não foi possível transformar isso em texto. Digite, por favor.",
+    "zip": "CEP ou código postal"
   }
 }

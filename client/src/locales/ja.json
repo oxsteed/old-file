@@ -39292,7 +39292,53 @@
     "tickets.load": "チケットを読み込む",
     "tickets.loading": "読み込み中…",
     "tickets.title": "サポートチケット",
-    "tickets.view": "表示"
+    "tickets.view": "表示",
+    "delete": {
+      "forceJobsConfirmLead": "このユーザーには{{count}}件の進行中の仕事があります：",
+      "forceJobsConfirmTail": "それでも強制削除しますか？相手方はこれらの仕事の記録にアクセスできなくなります。アカウントは現時点ではロックされ、30日後に完全削除が予定されているだけです。その期間内であれば復元できます。",
+      "stepupBody": "このアカウントを強制削除すると、進行中の仕事や保留中の支払いよりも優先されます。確認のため、現在の認証アプリのコードを入力してください。",
+      "stepupCancel": "キャンセル",
+      "stepupCode": "認証アプリのコード",
+      "stepupFailed": "コードを確認できませんでした。アカウントは削除されていません。",
+      "stepupTitle": "ご本人確認",
+      "stepupVerify": "確認して続行"
+    },
+    "impersonate": {
+      "stepupTitle": "ご本人確認",
+      "stepupBody": "このユーザーへのなりすましを開始するには、現在の認証アプリのコードを入力してください。確認は15分間有効です。",
+      "stepupCode": "認証アプリのコード",
+      "stepupVerify": "確認して続行",
+      "stepupFailed": "コードを確認できませんでした。なりすましは開始されていません。",
+      "stepupCancel": "キャンセル",
+      "purposePrompt": "このユーザーになりすます理由を入力してください（必須、監査証跡に記録されます）",
+      "ticketPrompt": "サポートチケットの参照（任意、なければ空欄）",
+      "purposeRequired": "なりすましセッションを開始するには目的が必要です。"
+    },
+    "piiMaskedNotice": "連絡先の識別情報はマスクされています。メールアドレス、電話番号、IP、郵便番号の全体は、このユーザーに対する有効な調査許可がある場合にのみ表示されます。",
+    "password": {
+      "stepupTitle": "ご本人確認",
+      "stepupBody": "このユーザーのパスワードを設定するには、新たな認証が必要です。現在の認証アプリのコードを入力してください。確認は短時間のみ有効です。",
+      "stepupCode": "認証アプリのコード",
+      "stepupVerify": "確認して続行",
+      "stepupFailed": "コードを確認できませんでした。パスワードは変更されていません。",
+      "stepupCancel": "キャンセル"
+    },
+    "adminAccountRequest": {
+      "stepupTitle": "ご本人確認",
+      "stepupBody": "この管理者アカウントの変更には2人のスーパー管理者が必要です。リクエストを申請するには、現在の認証アプリのコードを入力してください。",
+      "stepupCode": "認証アプリのコード",
+      "stepupCancel": "キャンセル",
+      "stepupVerify": "確認して続行",
+      "stepupFailed": "コードを確認できませんでした。リクエストは申請されていません。"
+    },
+    "adminAccountChange": {
+      "stepupTitle": "ご本人確認",
+      "stepupBody": "このスタッフアカウントの変更には新しい認証アプリのコードが必要です。続行するには現在のコードを入力してください。",
+      "stepupCode": "認証アプリのコード",
+      "stepupCancel": "キャンセル",
+      "stepupVerify": "確認して続行",
+      "stepupFailed": "コードを確認できませんでした。変更は行われていません。"
+    }
   },
   "adminSupportSettings": {
     "pageTitle": "設定",
@@ -56195,5 +56241,43 @@
     },
     "title": "プロモライフサイクル",
     "when": "日時"
+  },
+  "quickCompose": {
+    "addPhoto": "写真を追加",
+    "back": "戻る",
+    "change": "変更",
+    "checkSuggestion": "一部の詳細が不確かでした。ご確認ください。",
+    "city": "市区町村",
+    "continue": "確認画面へ進む",
+    "countdown": "あと{{count}}文字必要です",
+    "country": "国",
+    "detailed": "詳細",
+    "dictate": "音声入力",
+    "done": "完了",
+    "fromProfile": "プロフィールから",
+    "listening": "聞き取り中…タップで停止",
+    "loading": "読み込み中…",
+    "locationMissing": "続行するには市区町村と国を追加してください。",
+    "locationNotSet": "場所は未設定",
+    "looksGood": "問題ありません（{{count}}文字）",
+    "modeLabel": "どのように入力しますか？",
+    "notSet": "未設定",
+    "photoLimit": "写真は最大{{max}}枚まで追加できます。",
+    "photoTooLarge": "{{name}}は{{mb}} MBを超えています。",
+    "photoType": "ここに追加できるのは写真（JPG、PNG、WebP、GIF）のみです。",
+    "quick": "クイック",
+    "removePhoto": "写真{{n}}を削除",
+    "required": "必須",
+    "reviewHeading": "送信前に確認",
+    "reviewing": "詳細を入力中…",
+    "send": "送信",
+    "sending": "送信中…",
+    "state": "州または地域",
+    "submitFailed": "送信できませんでした。詳細を確認して、もう一度お試しください。",
+    "suggested": "あなたの言葉からこちらを入力しました。違うところがあれば編集してください。",
+    "switchDetailed": "詳細フォームを使う",
+    "voiceDenied": "マイクへのアクセスがブロックされました。そのまま入力を続けられます。",
+    "voiceFailed": "テキストに変換できませんでした。代わりに入力してください。",
+    "zip": "郵便番号"
   }
 }

@@ -39313,7 +39313,53 @@
     "tickets.view": "Lihat",
     "activity": {
       "ip": "IP: {{ip}}"
-    }
+    },
+    "adminAccountChange": {
+      "stepupBody": "Perubahan akun staf ini memerlukan kode autentikator baru. Masukkan kode Anda saat ini untuk melanjutkan.",
+      "stepupCancel": "Batal",
+      "stepupCode": "Kode autentikator",
+      "stepupFailed": "Kode tersebut tidak terverifikasi. Perubahan tidak dilakukan.",
+      "stepupTitle": "Verifikasi bahwa ini Anda",
+      "stepupVerify": "Verifikasi dan lanjutkan"
+    },
+    "adminAccountRequest": {
+      "stepupBody": "Perubahan akun admin ini memerlukan dua super-admin. Masukkan kode autentikator Anda saat ini untuk mengajukan permintaan.",
+      "stepupCancel": "Batal",
+      "stepupCode": "Kode autentikator",
+      "stepupFailed": "Kode tersebut tidak terverifikasi. Permintaan tidak diajukan.",
+      "stepupTitle": "Verifikasi bahwa ini Anda",
+      "stepupVerify": "Verifikasi dan lanjutkan"
+    },
+    "delete": {
+      "forceJobsConfirmLead": "Pengguna ini memiliki {{count}} pekerjaan aktif:",
+      "forceJobsConfirmTail": "Tetap paksa hapus? Pihak lawan mereka akan kehilangan akses ke catatan pekerjaan ini. Akun ini tetap hanya dikunci dan dijadwalkan untuk dihapus permanen dalam 30 hari; akun dapat dipulihkan dalam jangka waktu tersebut.",
+      "stepupBody": "Menghapus paksa akun ini akan mengesampingkan pekerjaan aktif atau pembayaran tertundanya. Masukkan kode autentikator Anda saat ini untuk mengonfirmasi.",
+      "stepupCancel": "Batal",
+      "stepupCode": "Kode autentikator",
+      "stepupFailed": "Kode tersebut tidak terverifikasi. Akun tidak dihapus.",
+      "stepupTitle": "Verifikasi bahwa ini Anda",
+      "stepupVerify": "Verifikasi dan lanjutkan"
+    },
+    "impersonate": {
+      "purposePrompt": "Mengapa Anda menyamar sebagai pengguna ini? (wajib, dicatat dalam jejak audit)",
+      "purposeRequired": "Tujuan wajib diisi untuk memulai sesi penyamaran.",
+      "stepupBody": "Masukkan kode autentikator Anda saat ini untuk mulai menyamar sebagai pengguna ini. Verifikasi tetap berlaku selama 15 menit.",
+      "stepupCancel": "Batal",
+      "stepupCode": "Kode autentikator",
+      "stepupFailed": "Kode tersebut tidak terverifikasi. Penyamaran tidak dimulai.",
+      "stepupTitle": "Verifikasi bahwa ini Anda",
+      "stepupVerify": "Verifikasi dan lanjutkan",
+      "ticketPrompt": "Referensi tiket dukungan (opsional, kosongkan jika tidak ada)"
+    },
+    "password": {
+      "stepupBody": "Mengatur kata sandi pengguna ini memerlukan autentikasi baru. Masukkan kode autentikator Anda saat ini. Verifikasi tetap berlaku untuk waktu singkat.",
+      "stepupCancel": "Batal",
+      "stepupCode": "Kode autentikator",
+      "stepupFailed": "Kode tersebut tidak terverifikasi. Kata sandi tidak diubah.",
+      "stepupTitle": "Verifikasi bahwa ini Anda",
+      "stepupVerify": "Verifikasi dan lanjutkan"
+    },
+    "piiMaskedNotice": "Pengenal kontak disamarkan. Email, telepon, IP, dan kode pos lengkap hanya ditampilkan berdasarkan izin investigasi aktif untuk pengguna ini."
   },
   "adminSupportSettings": {
     "pageTitle": "Pengaturan",
@@ -56221,5 +56267,43 @@
       "food": "Makanan",
       "marketplace": "Marketplace"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "Tambahkan foto",
+    "back": "Kembali",
+    "change": "Ubah",
+    "checkSuggestion": "Kami tidak yakin tentang beberapa detail. Silakan periksa detail tersebut.",
+    "city": "Kota",
+    "continue": "Lanjutkan ke peninjauan",
+    "countdown": "Perlu {{count}} karakter lagi",
+    "country": "Negara",
+    "detailed": "Terperinci",
+    "dictate": "Dikte",
+    "done": "Selesai",
+    "fromProfile": "Dari profil Anda",
+    "listening": "Mendengarkan… ketuk untuk berhenti",
+    "loading": "Memuat…",
+    "locationMissing": "Tambahkan kota dan negara Anda untuk melanjutkan.",
+    "locationNotSet": "Lokasi belum diatur",
+    "looksGood": "Sudah bagus ({{count}} karakter)",
+    "modeLabel": "Bagaimana Anda ingin mengisinya?",
+    "notSet": "Belum diatur",
+    "photoLimit": "Anda dapat menambahkan hingga {{max}} foto.",
+    "photoTooLarge": "{{name}} lebih besar dari {{mb}} MB.",
+    "photoType": "Hanya foto (JPG, PNG, WebP, atau GIF) yang dapat ditambahkan di sini.",
+    "quick": "Cepat",
+    "removePhoto": "Hapus foto {{n}}",
+    "required": "Wajib",
+    "reviewHeading": "Tinjau sebelum mengirim",
+    "reviewing": "Mengisi detail…",
+    "send": "Kirim",
+    "sending": "Mengirim…",
+    "state": "Negara bagian atau wilayah",
+    "submitFailed": "Tidak dapat mengirim. Periksa detailnya dan coba lagi.",
+    "suggested": "Kami mengisinya dari kata-kata Anda. Edit apa pun yang kurang tepat.",
+    "switchDetailed": "Gunakan formulir terperinci",
+    "voiceDenied": "Akses mikrofon diblokir. Anda dapat terus mengetik.",
+    "voiceFailed": "Tidak dapat mengubahnya menjadi teks. Silakan ketik saja.",
+    "zip": "Kode ZIP atau kode pos"
   }
 }

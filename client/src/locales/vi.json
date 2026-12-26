@@ -39293,7 +39293,53 @@
     "tickets.load": "Tải ticket",
     "tickets.loading": "Đang tải…",
     "tickets.title": "Ticket hỗ trợ",
-    "tickets.view": "Xem"
+    "tickets.view": "Xem",
+    "adminAccountChange": {
+      "stepupBody": "Thay đổi tài khoản nhân viên này cần mã xác thực mới. Nhập mã hiện tại của bạn để tiếp tục.",
+      "stepupCancel": "Hủy",
+      "stepupCode": "Mã xác thực",
+      "stepupFailed": "Mã đó không xác minh được. Thay đổi chưa được thực hiện.",
+      "stepupTitle": "Xác minh đó là bạn",
+      "stepupVerify": "Xác minh và tiếp tục"
+    },
+    "adminAccountRequest": {
+      "stepupBody": "Thay đổi tài khoản quản trị này cần hai siêu quản trị viên. Nhập mã xác thực hiện tại của bạn để gửi yêu cầu.",
+      "stepupCancel": "Hủy",
+      "stepupCode": "Mã xác thực",
+      "stepupFailed": "Mã đó không xác minh được. Yêu cầu chưa được gửi.",
+      "stepupTitle": "Xác minh đó là bạn",
+      "stepupVerify": "Xác minh và tiếp tục"
+    },
+    "delete": {
+      "forceJobsConfirmLead": "Người dùng này có {{count}} công việc đang hoạt động:",
+      "forceJobsConfirmTail": "Vẫn xóa bắt buộc? Các đối tác của họ sẽ mất quyền truy cập vào các hồ sơ công việc này. Tài khoản vẫn chỉ bị khóa và được lên lịch xóa vĩnh viễn sau 30 ngày; có thể khôi phục trong khoảng thời gian đó.",
+      "stepupBody": "Xóa bắt buộc tài khoản này sẽ ghi đè các công việc đang hoạt động hoặc các khoản thanh toán đang chờ của tài khoản. Nhập mã xác thực hiện tại của bạn để xác nhận.",
+      "stepupCancel": "Hủy",
+      "stepupCode": "Mã xác thực",
+      "stepupFailed": "Mã đó không xác minh được. Tài khoản chưa bị xóa.",
+      "stepupTitle": "Xác minh đó là bạn",
+      "stepupVerify": "Xác minh và tiếp tục"
+    },
+    "impersonate": {
+      "purposePrompt": "Tại sao bạn mạo danh người dùng này? (bắt buộc, được ghi vào nhật ký kiểm toán)",
+      "purposeRequired": "Cần nêu mục đích để bắt đầu phiên mạo danh.",
+      "stepupBody": "Nhập mã xác thực hiện tại của bạn để bắt đầu mạo danh người dùng này. Việc xác minh có hiệu lực trong 15 phút.",
+      "stepupCancel": "Hủy",
+      "stepupCode": "Mã xác thực",
+      "stepupFailed": "Mã đó không xác minh được. Phiên mạo danh chưa được bắt đầu.",
+      "stepupTitle": "Xác minh đó là bạn",
+      "stepupVerify": "Xác minh và tiếp tục",
+      "ticketPrompt": "Tham chiếu phiếu hỗ trợ (không bắt buộc, để trống nếu không có)"
+    },
+    "password": {
+      "stepupBody": "Đặt mật khẩu cho người dùng này yêu cầu xác thực mới. Nhập mã xác thực hiện tại của bạn. Việc xác minh có hiệu lực trong thời gian ngắn.",
+      "stepupCancel": "Hủy",
+      "stepupCode": "Mã xác thực",
+      "stepupFailed": "Mã đó không xác minh được. Mật khẩu chưa được thay đổi.",
+      "stepupTitle": "Xác minh đó là bạn",
+      "stepupVerify": "Xác minh và tiếp tục"
+    },
+    "piiMaskedNotice": "Thông tin liên hệ định danh bị che. Email, số điện thoại, IP và mã bưu chính đầy đủ chỉ hiển thị khi có quyền điều tra đang hoạt động đối với người dùng này."
   },
   "adminSupportSettings": {
     "pageTitle": "Cài đặt",
@@ -56196,5 +56242,43 @@
       "food": "Đồ ăn",
       "marketplace": "Sàn giao dịch"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "Thêm ảnh",
+    "back": "Quay lại",
+    "change": "Thay đổi",
+    "checkSuggestion": "Chúng tôi chưa chắc chắn về một số chi tiết. Vui lòng kiểm tra lại.",
+    "city": "Thành phố",
+    "continue": "Tiếp tục để xem lại",
+    "countdown": "Cần thêm {{count}} ký tự nữa",
+    "country": "Quốc gia",
+    "detailed": "Chi tiết",
+    "dictate": "Đọc để nhập",
+    "done": "Xong",
+    "fromProfile": "Từ hồ sơ của bạn",
+    "listening": "Đang nghe… chạm để dừng",
+    "loading": "Đang tải…",
+    "locationMissing": "Thêm thành phố và quốc gia của bạn để tiếp tục.",
+    "locationNotSet": "Chưa đặt vị trí",
+    "looksGood": "Ổn rồi ({{count}} ký tự)",
+    "modeLabel": "Bạn muốn điền thông tin bằng cách nào?",
+    "notSet": "Chưa đặt",
+    "photoLimit": "Bạn có thể thêm tối đa {{max}} ảnh.",
+    "photoTooLarge": "{{name}} lớn hơn {{mb}} MB.",
+    "photoType": "Chỉ có thể thêm ảnh (JPG, PNG, WebP hoặc GIF) tại đây.",
+    "quick": "Nhanh",
+    "removePhoto": "Xóa ảnh {{n}}",
+    "required": "Bắt buộc",
+    "reviewHeading": "Xem lại trước khi gửi",
+    "reviewing": "Đang điền chi tiết…",
+    "send": "Gửi",
+    "sending": "Đang gửi…",
+    "state": "Bang hoặc khu vực",
+    "submitFailed": "Không thể gửi. Kiểm tra lại chi tiết và thử lại.",
+    "suggested": "Chúng tôi đã điền những thông tin này từ lời bạn nói. Chỉnh sửa bất cứ điều gì chưa đúng.",
+    "switchDetailed": "Dùng biểu mẫu chi tiết",
+    "voiceDenied": "Quyền truy cập micrô đã bị chặn. Bạn có thể tiếp tục nhập văn bản.",
+    "voiceFailed": "Không thể chuyển nội dung đó thành văn bản. Vui lòng nhập thay thế.",
+    "zip": "Mã ZIP hoặc mã bưu chính"
   }
 }

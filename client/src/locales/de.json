@@ -39312,7 +39312,53 @@
     "tickets.view": "Ansehen",
     "activity": {
       "ip": "IP: {{ip}}"
-    }
+    },
+    "adminAccountChange": {
+      "stepupBody": "Diese Änderung eines Mitarbeiterkontos erfordert einen frischen Authenticator-Code. Geben Sie Ihren aktuellen Code ein, um fortzufahren.",
+      "stepupCancel": "Abbrechen",
+      "stepupCode": "Authenticator-Code",
+      "stepupFailed": "Dieser Code konnte nicht verifiziert werden. Die Änderung wurde nicht vorgenommen.",
+      "stepupTitle": "Bestätigen Sie, dass Sie es sind",
+      "stepupVerify": "Verifizieren und fortfahren"
+    },
+    "adminAccountRequest": {
+      "stepupBody": "Diese Änderung eines Admin-Kontos erfordert zwei Super-Admins. Geben Sie Ihren aktuellen Authenticator-Code ein, um den Antrag einzureichen.",
+      "stepupCancel": "Abbrechen",
+      "stepupCode": "Authenticator-Code",
+      "stepupFailed": "Dieser Code konnte nicht verifiziert werden. Der Antrag wurde nicht eingereicht.",
+      "stepupTitle": "Bestätigen Sie, dass Sie es sind",
+      "stepupVerify": "Verifizieren und fortfahren"
+    },
+    "delete": {
+      "forceJobsConfirmLead": "Dieser Benutzer hat {{count}} aktive Aufträge:",
+      "forceJobsConfirmTail": "Löschung trotzdem erzwingen? Ihre Vertragspartner verlieren den Zugriff auf diese Auftragsdatensätze. Das Konto wird zunächst nur gesperrt und in 30 Tagen zur endgültigen Löschung vorgemerkt; innerhalb dieses Zeitraums kann es wiederhergestellt werden.",
+      "stepupBody": "Das erzwungene Löschen dieses Kontos setzt dessen aktive Aufträge oder ausstehende Zahlungen außer Kraft. Geben Sie zur Bestätigung Ihren aktuellen Authenticator-Code ein.",
+      "stepupCancel": "Abbrechen",
+      "stepupCode": "Authenticator-Code",
+      "stepupFailed": "Dieser Code konnte nicht verifiziert werden. Das Konto wurde nicht gelöscht.",
+      "stepupTitle": "Bestätigen Sie, dass Sie es sind",
+      "stepupVerify": "Verifizieren und fortfahren"
+    },
+    "impersonate": {
+      "purposePrompt": "Warum übernehmen Sie die Stellvertretung für diesen Benutzer? (erforderlich, wird im Prüfprotokoll festgehalten)",
+      "purposeRequired": "Ein Grund ist erforderlich, um eine Stellvertretungssitzung zu starten.",
+      "stepupBody": "Geben Sie Ihren aktuellen Authenticator-Code ein, um die Stellvertretung für diesen Benutzer zu starten. Die Verifizierung bleibt 15 Minuten gültig.",
+      "stepupCancel": "Abbrechen",
+      "stepupCode": "Authenticator-Code",
+      "stepupFailed": "Dieser Code konnte nicht verifiziert werden. Die Stellvertretung wurde nicht gestartet.",
+      "stepupTitle": "Bestätigen Sie, dass Sie es sind",
+      "stepupVerify": "Verifizieren und fortfahren",
+      "ticketPrompt": "Referenz des Support-Tickets (optional, leer lassen, falls keines vorhanden)"
+    },
+    "password": {
+      "stepupBody": "Das Festlegen des Passworts dieses Benutzers erfordert eine frische Authentifizierung. Geben Sie Ihren aktuellen Authenticator-Code ein. Die Verifizierung bleibt für kurze Zeit gültig.",
+      "stepupCancel": "Abbrechen",
+      "stepupCode": "Authenticator-Code",
+      "stepupFailed": "Dieser Code konnte nicht verifiziert werden. Das Passwort wurde nicht geändert.",
+      "stepupTitle": "Bestätigen Sie, dass Sie es sind",
+      "stepupVerify": "Verifizieren und fortfahren"
+    },
+    "piiMaskedNotice": "Kontaktkennungen sind maskiert. Die vollständige E-Mail-Adresse, Telefonnummer, IP-Adresse und Postleitzahl werden nur mit einer aktiven Ermittlungsfreigabe für diesen Benutzer angezeigt."
   },
   "adminSupportSettings": {
     "pageTitle": "Einstellungen",
@@ -56220,5 +56266,43 @@
       "food": "Essen",
       "marketplace": "Marktplatz"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "Fügen Sie ein Foto hinzu",
+    "back": "Zurück",
+    "change": "Ändern",
+    "checkSuggestion": "Bei einigen Angaben waren wir uns nicht sicher. Bitte überprüfen Sie sie.",
+    "city": "Stadt",
+    "continue": "Weiter zur Überprüfung",
+    "countdown": "Noch {{count}} Zeichen erforderlich",
+    "country": "Land",
+    "detailed": "Detailliert",
+    "dictate": "Diktieren",
+    "done": "Erledigt",
+    "fromProfile": "Aus Ihrem Profil",
+    "listening": "Aufnahme läuft… zum Stoppen tippen",
+    "loading": "Wird geladen…",
+    "locationMissing": "Fügen Sie Ihre Stadt und Ihr Land hinzu, um fortzufahren.",
+    "locationNotSet": "Standort nicht festgelegt",
+    "looksGood": "Sieht gut aus ({{count}} Zeichen)",
+    "modeLabel": "Wie möchten Sie dies ausfüllen?",
+    "notSet": "Nicht festgelegt",
+    "photoLimit": "Sie können bis zu {{max}} Fotos hinzufügen.",
+    "photoTooLarge": "{{name}} ist größer als {{mb}} MB.",
+    "photoType": "Hier können nur Fotos (JPG, PNG, WebP oder GIF) hinzugefügt werden.",
+    "quick": "Schnell",
+    "removePhoto": "Foto {{n}} entfernen",
+    "required": "Erforderlich",
+    "reviewHeading": "Vor dem Senden überprüfen",
+    "reviewing": "Details werden ausgefüllt…",
+    "send": "Senden",
+    "sending": "Wird gesendet…",
+    "state": "Bundesland oder Region",
+    "submitFailed": "Senden nicht möglich. Überprüfen Sie die Angaben und versuchen Sie es erneut.",
+    "suggested": "Wir haben diese Angaben aus Ihren Worten übernommen. Korrigieren Sie alles, was nicht stimmt.",
+    "switchDetailed": "Das detaillierte Formular verwenden",
+    "voiceDenied": "Der Mikrofonzugriff wurde blockiert. Sie können weiter tippen.",
+    "voiceFailed": "Das konnte nicht in Text umgewandelt werden. Bitte tippen Sie es stattdessen.",
+    "zip": "ZIP- oder Postleitzahl"
   }
 }

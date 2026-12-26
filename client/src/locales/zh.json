@@ -39293,7 +39293,53 @@
     "tickets.load": "加载工单",
     "tickets.loading": "加载中…",
     "tickets.title": "客服工单",
-    "tickets.view": "查看"
+    "tickets.view": "查看",
+    "delete": {
+      "forceJobsConfirmLead": "该用户有 {{count}} 个进行中的工作：",
+      "forceJobsConfirmTail": "仍要强制删除吗？相关交易方将无法再访问这些工作记录。该账户目前仅被锁定，并计划在 30 天后永久删除；在此期间可以恢复。",
+      "stepupBody": "强制删除此账户将覆盖其进行中的工作或待处理付款。请输入您当前的身份验证器代码以确认。",
+      "stepupCancel": "取消",
+      "stepupCode": "身份验证器代码",
+      "stepupFailed": "该代码验证未通过。账户未被删除。",
+      "stepupTitle": "验证您的身份",
+      "stepupVerify": "验证并继续"
+    },
+    "impersonate": {
+      "stepupTitle": "验证您的身份",
+      "stepupBody": "请输入您当前的身份验证器代码，以开始以该用户身份登录。此验证在 15 分钟内有效。",
+      "stepupCode": "身份验证器代码",
+      "stepupVerify": "验证并继续",
+      "stepupFailed": "该代码验证未通过。未开始以该用户身份登录。",
+      "stepupCancel": "取消",
+      "purposePrompt": "您为什么要以该用户身份登录？（必填，将记录在审计日志中）",
+      "ticketPrompt": "支持工单编号（选填，如无请留空）",
+      "purposeRequired": "开始以该用户身份登录前必须填写原因。"
+    },
+    "piiMaskedNotice": "联系方式标识已被遮蔽。完整的电子邮箱、电话、IP 和邮政编码仅在针对该用户的有效调查授权下显示。",
+    "password": {
+      "stepupTitle": "验证您的身份",
+      "stepupBody": "设置此用户的密码需要重新进行身份验证。请输入您当前的身份验证器代码。此验证在短时间内有效。",
+      "stepupCode": "身份验证器代码",
+      "stepupVerify": "验证并继续",
+      "stepupFailed": "该代码验证未通过。密码未被更改。",
+      "stepupCancel": "取消"
+    },
+    "adminAccountRequest": {
+      "stepupTitle": "验证您的身份",
+      "stepupBody": "此管理员账户变更需要两名超级管理员批准。请输入您当前的身份验证器代码以提交申请。",
+      "stepupCode": "身份验证器代码",
+      "stepupCancel": "取消",
+      "stepupVerify": "验证并继续",
+      "stepupFailed": "该代码验证未通过。申请未提交。"
+    },
+    "adminAccountChange": {
+      "stepupTitle": "验证您的身份",
+      "stepupBody": "此员工账户变更需要新的身份验证器代码。请输入您当前的代码以继续。",
+      "stepupCode": "身份验证器代码",
+      "stepupCancel": "取消",
+      "stepupVerify": "验证并继续",
+      "stepupFailed": "该代码验证未通过。未进行此变更。"
+    }
   },
   "adminSupportSettings": {
     "pageTitle": "设置",
@@ -56196,5 +56242,43 @@
       "food": "餐饮",
       "marketplace": "市场"
     }
+  },
+  "quickCompose": {
+    "addPhoto": "添加照片",
+    "back": "返回",
+    "change": "更改",
+    "checkSuggestion": "我们对某些细节不太确定，请您核对一下。",
+    "city": "城市",
+    "continue": "继续并确认",
+    "countdown": "还需 {{count}} 个字符",
+    "country": "国家",
+    "detailed": "详细",
+    "dictate": "语音输入",
+    "done": "完成",
+    "fromProfile": "来自您的个人资料",
+    "listening": "正在聆听…点按停止",
+    "loading": "加载中…",
+    "locationMissing": "请添加您的城市和国家以继续。",
+    "locationNotSet": "未设置位置",
+    "looksGood": "很好（{{count}} 个字符）",
+    "modeLabel": "您想如何填写？",
+    "notSet": "未设置",
+    "photoLimit": "您最多可以添加 {{max}} 张照片。",
+    "photoTooLarge": "{{name}} 大于 {{mb}} MB。",
+    "photoType": "此处只能添加照片（JPG、PNG、WebP 或 GIF）。",
+    "quick": "快速",
+    "removePhoto": "移除照片 {{n}}",
+    "required": "必填",
+    "reviewHeading": "发送前请确认",
+    "reviewing": "正在填写详细信息…",
+    "send": "发送",
+    "sending": "发送中…",
+    "state": "州或地区",
+    "submitFailed": "发送失败。请检查详细信息后重试。",
+    "suggested": "我们根据您的描述填写了这些内容。如有不准确之处，请修改。",
+    "switchDetailed": "使用详细表单",
+    "voiceDenied": "麦克风访问被阻止。您可以继续打字输入。",
+    "voiceFailed": "无法将语音转换为文字。请改为打字输入。",
+    "zip": "ZIP 或邮政编码"
   }
 }
