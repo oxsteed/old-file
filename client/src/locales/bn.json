@@ -23867,7 +23867,9 @@
       "receiptHeader": "রসিদ",
       "detailHeader": "বিস্তারিত",
       "viewDetail": "বিস্তারিত দেখুন",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}} দ্বারা"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}} দ্বারা",
+      "adjustmentsPageEmpty": "এই পৃষ্ঠায় কোনো পেআউট সমন্বয় নেই।",
+      "adjustmentsPageOnly": "এই পৃষ্ঠায় সমন্বয়"
     },
     "driverPayoutDetail": {
       "title": "পেআউটের বিস্তারিত",
@@ -26153,8 +26155,10 @@
         "jobs": "কাজ",
         "platform_ledger": "রাজস্ব",
         "subscriptions": "সাবস্ক্রিপশন",
-        "payouts": "পেআউট"
-      }
+        "payouts": "পেআউট",
+        "franchise_applications": "ফ্র্যাঞ্চাইজি আবেদন"
+      },
+      "recordsUnverified": "কোনো রেকর্ড পাওয়া যায়নি। ডেটার সম্পূর্ণতা নিশ্চিত করা হয়নি।"
     },
     "entityReporting": {
       "title": "সত্তার প্রতিবেদন",

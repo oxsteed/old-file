@@ -23867,7 +23867,9 @@
       "receiptHeader": "Beleg",
       "detailHeader": "Detail",
       "viewDetail": "Detail ansehen",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · von {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · von {{by}}",
+      "adjustmentsPageEmpty": "Keine Auszahlungsanpassungen auf dieser Seite.",
+      "adjustmentsPageOnly": "Anpassungen auf dieser Seite"
     },
     "driverPayoutDetail": {
       "title": "Auszahlungsdetail",
@@ -26152,8 +26154,10 @@
         "jobs": "Aufträge",
         "platform_ledger": "Umsatz",
         "subscriptions": "Abonnements",
-        "payouts": "Auszahlungen"
-      }
+        "payouts": "Auszahlungen",
+        "franchise_applications": "Franchise-Bewerbungen"
+      },
+      "recordsUnverified": "Keine Datensätze zurückgegeben. Die Vollständigkeit der Daten wurde nicht bestätigt."
     },
     "entityReporting": {
       "title": "Unternehmensberichte",

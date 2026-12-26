@@ -23867,7 +23867,9 @@
       "receiptHeader": "Makbuz",
       "detailHeader": "Detay",
       "viewDetail": "Detayı görüntüle",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}} tarafından"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}} tarafından",
+      "adjustmentsPageEmpty": "Bu sayfada ödeme düzeltmesi yok.",
+      "adjustmentsPageOnly": "Bu sayfadaki düzeltmeler"
     },
     "driverPayoutDetail": {
       "title": "Ödeme detayı",
@@ -26153,8 +26155,10 @@
         "jobs": "İşler",
         "platform_ledger": "Gelir",
         "subscriptions": "Abonelikler",
-        "payouts": "Ödemeler"
-      }
+        "payouts": "Ödemeler",
+        "franchise_applications": "Franchise başvuruları"
+      },
+      "recordsUnverified": "Hiçbir kayıt döndürülmedi. Veri eksiksizliği doğrulanmadı."
     },
     "entityReporting": {
       "title": "Kuruluş raporlaması",

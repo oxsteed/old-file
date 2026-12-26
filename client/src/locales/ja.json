@@ -23867,7 +23867,9 @@
       "receiptHeader": "領収書",
       "detailHeader": "詳細",
       "viewDetail": "詳細を見る",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}}",
+      "adjustmentsPageEmpty": "このページに支払いの調整はありません。",
+      "adjustmentsPageOnly": "このページの調整"
     },
     "driverPayoutDetail": {
       "title": "支払いの詳細",
@@ -26152,8 +26154,10 @@
         "jobs": "仕事",
         "platform_ledger": "収益",
         "subscriptions": "サブスクリプション",
-        "payouts": "支払い"
-      }
+        "payouts": "支払い",
+        "franchise_applications": "フランチャイズ申請"
+      },
+      "recordsUnverified": "レコードが返されませんでした。データの完全性は確認されていません。"
     },
     "entityReporting": {
       "title": "事業体レポート",

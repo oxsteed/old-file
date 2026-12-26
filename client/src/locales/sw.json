@@ -23729,7 +23729,9 @@
       "receiptHeader": "Risiti",
       "detailHeader": "Maelezo",
       "viewDetail": "Tazama maelezo",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · na {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · na {{by}}",
+      "adjustmentsPageEmpty": "Hakuna marekebisho ya malipo kwenye ukurasa huu.",
+      "adjustmentsPageOnly": "Marekebisho kwenye ukurasa huu"
     },
     "driverPayoutDetail": {
       "title": "Maelezo ya malipo",
@@ -26014,8 +26016,10 @@
         "jobs": "Kazi",
         "platform_ledger": "Mapato",
         "subscriptions": "Usajili",
-        "payouts": "Malipo"
-      }
+        "payouts": "Malipo",
+        "franchise_applications": "Maombi ya franchise"
+      },
+      "recordsUnverified": "Hakuna rekodi zilizorudishwa. Ukamilifu wa data haujathibitishwa."
     },
     "entityReporting": {
       "title": "Kuripoti kwa taasisi",

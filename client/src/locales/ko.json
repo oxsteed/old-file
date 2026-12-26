@@ -23867,7 +23867,9 @@
       "receiptHeader": "영수증",
       "detailHeader": "상세",
       "viewDetail": "상세 보기",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · 변경자 {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · 변경자 {{by}}",
+      "adjustmentsPageEmpty": "이 페이지에는 지급 조정 내역이 없습니다.",
+      "adjustmentsPageOnly": "이 페이지의 조정 내역"
     },
     "driverPayoutDetail": {
       "title": "지급 상세",
@@ -26153,8 +26155,10 @@
         "jobs": "작업",
         "platform_ledger": "수익",
         "subscriptions": "구독",
-        "payouts": "지급"
-      }
+        "payouts": "지급",
+        "franchise_applications": "프랜차이즈 신청"
+      },
+      "recordsUnverified": "반환된 기록이 없습니다. 데이터 완전성이 확인되지 않았습니다."
     },
     "entityReporting": {
       "title": "법인 보고",

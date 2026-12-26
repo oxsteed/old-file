@@ -23867,7 +23867,9 @@
       "receiptHeader": "收据",
       "detailHeader": "详情",
       "viewDetail": "查看详情",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · 操作人 {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · 操作人 {{by}}",
+      "adjustmentsPageEmpty": "本页暂无报酬调整。",
+      "adjustmentsPageOnly": "本页的调整"
     },
     "driverPayoutDetail": {
       "title": "报酬详情",
@@ -26153,8 +26155,10 @@
         "jobs": "任务",
         "platform_ledger": "收入",
         "subscriptions": "订阅",
-        "payouts": "付款"
-      }
+        "payouts": "付款",
+        "franchise_applications": "特许经营申请"
+      },
+      "recordsUnverified": "未返回任何记录。数据完整性尚未确认。"
     },
     "entityReporting": {
       "title": "实体报告",

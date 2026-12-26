@@ -23867,7 +23867,9 @@
       "receiptHeader": "Recibo",
       "detailHeader": "Detalhe",
       "viewDetail": "Ver detalhe",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · por {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · por {{by}}",
+      "adjustmentsPageEmpty": "Nenhum ajuste de pagamento nesta página.",
+      "adjustmentsPageOnly": "Ajustes nesta página"
     },
     "driverPayoutDetail": {
       "title": "Detalhe do pagamento",
@@ -26153,8 +26155,10 @@
         "jobs": "Trabalhos",
         "platform_ledger": "Receita",
         "subscriptions": "Assinaturas",
-        "payouts": "Pagamentos"
-      }
+        "payouts": "Pagamentos",
+        "franchise_applications": "Candidaturas de franquia"
+      },
+      "recordsUnverified": "Nenhum registro foi retornado. A completude dos dados não foi confirmada."
     },
     "entityReporting": {
       "title": "Relatórios de entidades",

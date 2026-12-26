@@ -23867,7 +23867,9 @@
       "receiptHeader": "Kwitansi",
       "detailHeader": "Detail",
       "viewDetail": "Lihat detail",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · oleh {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · oleh {{by}}",
+      "adjustmentsPageEmpty": "Tidak ada penyesuaian pembayaran di halaman ini.",
+      "adjustmentsPageOnly": "Penyesuaian di halaman ini"
     },
     "driverPayoutDetail": {
       "title": "Detail pembayaran",
@@ -26153,8 +26155,10 @@
         "jobs": "Pekerjaan",
         "platform_ledger": "Pendapatan",
         "subscriptions": "Langganan",
-        "payouts": "Pembayaran"
-      }
+        "payouts": "Pembayaran",
+        "franchise_applications": "Aplikasi waralaba"
+      },
+      "recordsUnverified": "Tidak ada catatan yang dikembalikan. Kelengkapan data belum dikonfirmasi."
     },
     "entityReporting": {
       "title": "Pelaporan entitas",

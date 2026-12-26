@@ -23867,7 +23867,9 @@
       "receiptHeader": "ใบเสร็จ",
       "detailHeader": "รายละเอียด",
       "viewDetail": "ดูรายละเอียด",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · โดย {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · โดย {{by}}",
+      "adjustmentsPageEmpty": "ไม่มีรายการปรับปรุงการจ่ายเงินในหน้านี้",
+      "adjustmentsPageOnly": "รายการปรับปรุงในหน้านี้"
     },
     "driverPayoutDetail": {
       "title": "รายละเอียดการจ่ายเงิน",
@@ -26153,8 +26155,10 @@
         "jobs": "งาน",
         "platform_ledger": "รายได้",
         "subscriptions": "การสมัครสมาชิก",
-        "payouts": "การจ่ายเงิน"
-      }
+        "payouts": "การจ่ายเงิน",
+        "franchise_applications": "ใบสมัครแฟรนไชส์"
+      },
+      "recordsUnverified": "ไม่มีรายการข้อมูลที่ส่งคืน ยังไม่ได้ยืนยันความสมบูรณ์ของข้อมูล"
     },
     "entityReporting": {
       "title": "รายงานนิติบุคคล",

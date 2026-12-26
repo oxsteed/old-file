@@ -23867,7 +23867,9 @@
       "receiptHeader": "Квитанция",
       "detailHeader": "Подробности",
       "viewDetail": "Подробнее",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · автор: {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · автор: {{by}}",
+      "adjustmentsPageEmpty": "На этой странице нет корректировок выплат.",
+      "adjustmentsPageOnly": "Корректировки на этой странице"
     },
     "driverPayoutDetail": {
       "title": "Детали выплаты",
@@ -26152,8 +26154,10 @@
         "jobs": "Заказы",
         "platform_ledger": "Выручка",
         "subscriptions": "Подписки",
-        "payouts": "Выплаты"
-      }
+        "payouts": "Выплаты",
+        "franchise_applications": "Заявки на франшизу"
+      },
+      "recordsUnverified": "Записей не получено. Полнота данных не подтверждена."
     },
     "entityReporting": {
       "title": "Отчётность по организациям",

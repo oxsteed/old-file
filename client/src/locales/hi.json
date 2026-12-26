@@ -23867,7 +23867,9 @@
       "receiptHeader": "रसीद",
       "detailHeader": "विवरण",
       "viewDetail": "विवरण देखें",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}} द्वारा"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · {{by}} द्वारा",
+      "adjustmentsPageEmpty": "इस पेज पर कोई भुगतान समायोजन नहीं है।",
+      "adjustmentsPageOnly": "इस पेज पर समायोजन"
     },
     "driverPayoutDetail": {
       "title": "भुगतान विवरण",
@@ -26153,8 +26155,10 @@
         "jobs": "काम",
         "platform_ledger": "राजस्व",
         "subscriptions": "सदस्यताएं",
-        "payouts": "भुगतान"
-      }
+        "payouts": "भुगतान",
+        "franchise_applications": "फ्रेंचाइज़ी आवेदन"
+      },
+      "recordsUnverified": "कोई रिकॉर्ड वापस नहीं मिला। डेटा की पूर्णता की पुष्टि नहीं हुई है।"
     },
     "entityReporting": {
       "title": "इकाई रिपोर्टिंग",

@@ -23867,7 +23867,9 @@
       "receiptHeader": "رسید",
       "detailHeader": "تفصیل",
       "viewDetail": "تفصیل دیکھیں",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · از {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · از {{by}}",
+      "adjustmentsPageEmpty": "اس صفحے پر کوئی ادائیگی ایڈجسٹمنٹ نہیں۔",
+      "adjustmentsPageOnly": "اس صفحے پر ایڈجسٹمنٹس"
     },
     "driverPayoutDetail": {
       "title": "ادائیگی کی تفصیل",
@@ -26152,8 +26154,10 @@
         "jobs": "ملازمتیں",
         "platform_ledger": "آمدنی",
         "subscriptions": "سبسکرپشنز",
-        "payouts": "ادائیگیاں"
-      }
+        "payouts": "ادائیگیاں",
+        "franchise_applications": "فرنچائز درخواستیں"
+      },
+      "recordsUnverified": "کوئی ریکارڈ واپس نہیں آیا۔ ڈیٹا کی مکملیت کی تصدیق نہیں ہوئی۔"
     },
     "entityReporting": {
       "title": "ادارے کی رپورٹنگ",

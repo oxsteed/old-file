@@ -23867,7 +23867,9 @@
       "receiptHeader": "Biên lai",
       "detailHeader": "Chi tiết",
       "viewDetail": "Xem chi tiết",
-      "adjustment": "{{from}} → {{to}} · {{reason}} · bởi {{by}}"
+      "adjustment": "{{from}} → {{to}} · {{reason}} · bởi {{by}}",
+      "adjustmentsPageEmpty": "Không có điều chỉnh thanh toán nào trên trang này.",
+      "adjustmentsPageOnly": "Các điều chỉnh trên trang này"
     },
     "driverPayoutDetail": {
       "title": "Chi tiết khoản thanh toán",
@@ -26153,8 +26155,10 @@
         "jobs": "Công việc",
         "platform_ledger": "Doanh thu",
         "subscriptions": "Gói đăng ký",
-        "payouts": "Chi trả"
-      }
+        "payouts": "Chi trả",
+        "franchise_applications": "Đơn đăng ký nhượng quyền"
+      },
+      "recordsUnverified": "Không có bản ghi nào được trả về. Tính đầy đủ của dữ liệu chưa được xác nhận."
     },
     "entityReporting": {
       "title": "Báo cáo theo tổ chức",
