@@ -51897,5 +51897,183 @@
     "unstarConversation": "Batalkan bintang percakapan",
     "unstarredToast": "Bintang percakapan dibatalkan",
     "writingTools": "Penulisan"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - Dapatkan Bantuan Lokal Hari Ini",
+      "description": "Pasang pekerjaan, bandingkan penawaran dari helper lokal terampil, dan bayar di OxSteed. Gratis untuk memulai."
+    },
+    "about": {
+      "title": "Tentang OxSteed",
+      "description": "Pelajari apa yang sedang dibangun OxSteed: marketplace layanan lokal yang menghubungkan orang dengan helper terampil."
+    },
+    "howItWorks": {
+      "title": "Cara Kerja OxSteed",
+      "description": "Pasang pekerjaan, bandingkan penawaran, rekrut dengan percaya diri, dan bayar melalui OxSteed. Lihat cara kerjanya, langkah demi langkah."
+    },
+    "howItWorksArea": {
+      "title": "Cara Kerja {{area}} di OxSteed",
+      "description": "Pelajari cara kerja pekerjaan {{area}} di OxSteed, dari pemasangan hingga pembayaran."
+    },
+    "helpers": {
+      "title": "Temukan Helper Lokal",
+      "description": "Jelajahi helper lokal terampil di OxSteed, bandingkan profil, dan minta penawaran."
+    },
+    "helperProfile": {
+      "title": "Helper Lokal di OxSteed",
+      "description": "Lihat profil helper ini di OxSteed, lihat keahlian dan ulasannya, dan minta penawaran."
+    },
+    "profile": {
+      "title": "Profil Publik di OxSteed",
+      "description": "Lihat profil publik ini di OxSteed dan hubungi pemiliknya."
+    },
+    "jobs": {
+      "title": "Temukan Pekerjaan Lokal",
+      "description": "Jelajahi pekerjaan yang tersedia di OxSteed dan lamar pekerjaan di dekat Anda."
+    },
+    "jobPublic": {
+      "title": "Lowongan Pekerjaan di OxSteed",
+      "description": "Lihat pekerjaan yang tersedia ini di OxSteed dan cara melamarnya."
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "Pesan layanan lokal langsung di OxSteed, dari keahlian hingga peralatan hingga penawaran."
+    },
+    "directSkills": {
+      "title": "Keahlian Direct di OxSteed",
+      "description": "Jelajahi keahlian yang tersedia melalui OxSteed Direct dan temukan bantuan yang tepat."
+    },
+    "directServices": {
+      "title": "Layanan Direct di OxSteed",
+      "description": "Jelajahi layanan yang tersedia melalui OxSteed Direct dan minta penawaran."
+    },
+    "directTools": {
+      "title": "Peralatan Direct di OxSteed",
+      "description": "Jelajahi peralatan yang tersedia melalui OxSteed Direct."
+    },
+    "directRequestQuote": {
+      "title": "Minta Penawaran di OxSteed Direct",
+      "description": "Beritahu OxSteed Direct apa yang Anda butuhkan dan dapatkan penawaran dari penyedia lokal."
+    },
+    "restaurants": {
+      "title": "Restoran Lokal di OxSteed",
+      "description": "Jelajahi restoran lokal di OxSteed dan pesan makanan untuk diambil atau diantar."
+    },
+    "restaurantDetail": {
+      "title": "Restoran di OxSteed",
+      "description": "Lihat restoran ini di OxSteed, jelajahi menunya, dan pesan."
+    },
+    "careers": {
+      "title": "Karier di OxSteed",
+      "description": "Lihat posisi yang tersedia di OxSteed dan lamar untuk bergabung dengan tim."
+    },
+    "careerDetail": {
+      "title": "Lowongan Pekerjaan di OxSteed",
+      "description": "Lihat posisi yang tersedia ini di OxSteed dan lamar."
+    },
+    "help": {
+      "title": "Pusat Bantuan OxSteed",
+      "description": "Temukan bantuan untuk alat restoran OxSteed, dari POS dan dapur hingga kru dan inventaris."
+    },
+    "terms": {
+      "title": "Ketentuan Layanan",
+      "description": "Baca ketentuan layanan OxSteed."
+    },
+    "privacy": {
+      "title": "Kebijakan Privasi",
+      "description": "Baca cara OxSteed mengumpulkan, menggunakan, dan melindungi informasi Anda."
+    },
+    "security": {
+      "title": "Keamanan di OxSteed",
+      "description": "Pelajari cara OxSteed melindungi akun dan data Anda."
+    },
+    "accessibility": {
+      "title": "Aksesibilitas di OxSteed",
+      "description": "Pelajari tentang aksesibilitas di OxSteed dan cara mendapatkan bantuan."
+    },
+    "cookiePolicy": {
+      "title": "Kebijakan Cookie",
+      "description": "Baca cara OxSteed menggunakan cookie dan teknologi serupa."
+    },
+    "doNotSell": {
+      "title": "Jangan Jual Informasi Pribadi Saya",
+      "description": "Pelajari cara menolak penjualan atau pembagian informasi pribadi Anda di OxSteed."
+    },
+    "enforcementPolicy": {
+      "title": "Kebijakan Penegakan",
+      "description": "Baca cara OxSteed menegakkan aturannya."
+    },
+    "legalBackgroundCheck": {
+      "title": "Kebijakan Pemeriksaan Latar Belakang",
+      "description": "Baca kebijakan pemeriksaan latar belakang OxSteed."
+    },
+    "legalArbitration": {
+      "title": "Perjanjian Arbitrase",
+      "description": "Baca perjanjian arbitrase OxSteed."
+    },
+    "legalEscrowPolicy": {
+      "title": "Kebijakan Escrow",
+      "description": "Baca cara OxSteed menangani pembayaran escrow."
+    },
+    "legalAccountTermination": {
+      "title": "Kebijakan Penutupan Akun",
+      "description": "Baca kapan dan bagaimana OxSteed dapat menutup sebuah akun."
+    },
+    "legalDisputeResolution": {
+      "title": "Penyelesaian Sengketa",
+      "description": "Baca cara sengketa diselesaikan di OxSteed."
+    },
+    "legalIndependentContractor": {
+      "title": "Perjanjian Kontraktor Independen",
+      "description": "Baca perjanjian kontraktor independen OxSteed."
+    },
+    "legalCreditTerms": {
+      "title": "Ketentuan OxSteed Credit",
+      "description": "Baca ketentuan OxSteed Credit, termasuk Bonus Credit, cashback, pengembalian dana, dan masa berlaku."
+    },
+    "join": {
+      "title": "Bergabung dengan OxSteed",
+      "description": "Buat akun OxSteed gratis Anda dan mulai merekrut atau membantu hari ini."
+    },
+    "status": {
+      "title": "Status OxSteed",
+      "description": "Periksa status layanan OxSteed saat ini."
+    },
+    "delivery": {
+      "title": "OxSteed Delivery",
+      "description": "Pelajari tentang pengantaran di OxSteed, untuk pelanggan dan pengemudi."
+    },
+    "qrGenerator": {
+      "title": "Pembuat Kode QR",
+      "description": "Buat kode QR di OxSteed untuk pembayaran dan tautan."
+    },
+    "support": {
+      "title": "Dukungan OxSteed",
+      "description": "Dapatkan bantuan dari dukungan OxSteed atau eskalasikan masalah."
+    },
+    "consultingIntake": {
+      "title": "Formulir Konsultasi",
+      "description": "Mulai formulir konsultasi dengan OxSteed."
+    },
+    "toolRentals": {
+      "title": "Penyewaan Peralatan di OxSteed",
+      "description": "Jelajahi peralatan untuk disewa di OxSteed."
+    },
+    "toolRentalDetail": {
+      "title": "Penyewaan Peralatan di OxSteed",
+      "description": "Lihat penyewaan peralatan ini di OxSteed dan periksa ketersediaannya."
+    },
+    "campaigns": {
+      "title": "Kampanye Logistik di OxSteed",
+      "description": "Jelajahi kampanye logistik di OxSteed."
+    },
+    "campaignDetail": {
+      "title": "Kampanye Logistik di OxSteed",
+      "description": "Lihat kampanye logistik ini di OxSteed."
+    },
+    "businessProfile": {
+      "title": "Bisnis di OxSteed",
+      "description": "Lihat bisnis ini di OxSteed, lihat layanannya, dan hubungi pemiliknya."
+    }
   }
 }

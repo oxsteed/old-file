@@ -51868,5 +51868,183 @@
     "unstarConversation": "대화 별표 표시 해제",
     "starredToast": "대화에 별표가 표시되었습니다",
     "unstarredToast": "대화 별표 표시가 해제되었습니다"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - 오늘 바로 지역 도우미를 고용하세요",
+      "description": "작업을 게시하고, 숙련된 지역 도우미들의 입찰을 비교하고, OxSteed에서 결제하세요. 무료로 시작할 수 있습니다."
+    },
+    "about": {
+      "title": "OxSteed 소개",
+      "description": "OxSteed가 무엇을 만들고 있는지 알아보세요. 사람과 숙련된 도우미를 연결하는 지역 서비스 마켓플레이스입니다."
+    },
+    "howItWorks": {
+      "title": "OxSteed 이용 방법",
+      "description": "작업을 게시하고, 입찰을 비교하고, 안심하고 고용하고, OxSteed를 통해 결제하세요. 단계별로 이용 방법을 확인하세요."
+    },
+    "howItWorksArea": {
+      "title": "OxSteed에서 {{area}} 이용 방법",
+      "description": "게시부터 결제까지, OxSteed에서 {{area}} 작업이 어떻게 진행되는지 알아보세요."
+    },
+    "helpers": {
+      "title": "지역 도우미 찾기",
+      "description": "OxSteed에서 숙련된 지역 도우미를 둘러보고, 프로필을 비교하고, 견적을 요청하세요."
+    },
+    "helperProfile": {
+      "title": "OxSteed의 지역 도우미",
+      "description": "OxSteed에서 이 도우미의 프로필을 보고, 기술과 리뷰를 확인하고, 견적을 요청하세요."
+    },
+    "profile": {
+      "title": "OxSteed의 공개 프로필",
+      "description": "OxSteed에서 이 공개 프로필을 보고 연락해 보세요."
+    },
+    "jobs": {
+      "title": "지역 작업 찾기",
+      "description": "OxSteed에서 열린 작업을 둘러보고 가까운 곳에서 일할 수 있도록 지원하세요."
+    },
+    "jobPublic": {
+      "title": "OxSteed의 채용 공고",
+      "description": "OxSteed에서 이 열린 작업을 보고 지원 방법을 확인하세요."
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "기술부터 도구, 견적까지 OxSteed에서 지역 서비스를 직접 예약하세요."
+    },
+    "directSkills": {
+      "title": "OxSteed의 Direct 기술",
+      "description": "OxSteed Direct를 통해 제공되는 기술을 둘러보고 알맞은 도움을 찾으세요."
+    },
+    "directServices": {
+      "title": "OxSteed의 Direct 서비스",
+      "description": "OxSteed Direct를 통해 제공되는 서비스를 둘러보고 견적을 요청하세요."
+    },
+    "directTools": {
+      "title": "OxSteed의 Direct 도구",
+      "description": "OxSteed Direct를 통해 제공되는 도구를 둘러보세요."
+    },
+    "directRequestQuote": {
+      "title": "OxSteed Direct에서 견적 요청하기",
+      "description": "필요한 것을 OxSteed Direct에 알려 주시면 지역 업체로부터 견적을 받으실 수 있습니다."
+    },
+    "restaurants": {
+      "title": "OxSteed의 지역 음식점",
+      "description": "OxSteed에서 지역 음식점을 둘러보고 픽업 또는 배달로 음식을 주문하세요."
+    },
+    "restaurantDetail": {
+      "title": "OxSteed의 음식점",
+      "description": "OxSteed에서 이 음식점을 보고, 메뉴를 둘러보고, 주문하세요."
+    },
+    "careers": {
+      "title": "OxSteed 채용",
+      "description": "OxSteed의 채용 중인 직무를 보고 팀 합류를 지원하세요."
+    },
+    "careerDetail": {
+      "title": "OxSteed의 채용 공고",
+      "description": "OxSteed에서 이 채용 중인 직무를 보고 지원하세요."
+    },
+    "help": {
+      "title": "OxSteed 도움말 센터",
+      "description": "POS와 주방부터 직원, 재고까지 OxSteed 음식점 도구에 대한 도움말을 찾으세요."
+    },
+    "terms": {
+      "title": "서비스 이용약관",
+      "description": "OxSteed 서비스 이용약관을 읽어 보세요."
+    },
+    "privacy": {
+      "title": "개인정보 처리방침",
+      "description": "OxSteed가 정보를 수집, 사용, 보호하는 방법을 읽어 보세요."
+    },
+    "security": {
+      "title": "OxSteed 보안",
+      "description": "OxSteed가 계정과 데이터를 보호하는 방법을 알아보세요."
+    },
+    "accessibility": {
+      "title": "OxSteed 접근성",
+      "description": "OxSteed의 접근성과 도움받는 방법을 알아보세요."
+    },
+    "cookiePolicy": {
+      "title": "쿠키 정책",
+      "description": "OxSteed가 쿠키와 유사 기술을 사용하는 방법을 읽어 보세요."
+    },
+    "doNotSell": {
+      "title": "내 개인정보를 판매하지 마세요",
+      "description": "OxSteed에서 개인정보의 판매 또는 공유를 거부하는 방법을 알아보세요."
+    },
+    "enforcementPolicy": {
+      "title": "집행 정책",
+      "description": "OxSteed가 규칙을 집행하는 방법을 읽어 보세요."
+    },
+    "legalBackgroundCheck": {
+      "title": "신원 조회 정책",
+      "description": "OxSteed 신원 조회 정책을 읽어 보세요."
+    },
+    "legalArbitration": {
+      "title": "중재 합의",
+      "description": "OxSteed 중재 합의를 읽어 보세요."
+    },
+    "legalEscrowPolicy": {
+      "title": "에스크로 정책",
+      "description": "OxSteed가 에스크로 결제를 처리하는 방법을 읽어 보세요."
+    },
+    "legalAccountTermination": {
+      "title": "계정 해지 정책",
+      "description": "OxSteed가 계정을 해지할 수 있는 경우와 방법을 읽어 보세요."
+    },
+    "legalDisputeResolution": {
+      "title": "분쟁 해결",
+      "description": "OxSteed에서 분쟁이 해결되는 방법을 읽어 보세요."
+    },
+    "legalIndependentContractor": {
+      "title": "독립 계약자 계약",
+      "description": "OxSteed 독립 계약자 계약을 읽어 보세요."
+    },
+    "legalCreditTerms": {
+      "title": "OxSteed Credit 약관",
+      "description": "보너스 크레딧, 캐시백, 환불, 만료를 포함한 OxSteed Credit 약관을 읽어 보세요."
+    },
+    "join": {
+      "title": "OxSteed 가입하기",
+      "description": "무료 OxSteed 계정을 만들고 오늘 바로 고용하거나 도움을 시작하세요."
+    },
+    "status": {
+      "title": "OxSteed 상태",
+      "description": "OxSteed 서비스의 현재 상태를 확인하세요."
+    },
+    "delivery": {
+      "title": "OxSteed 배달",
+      "description": "고객과 배달원을 위한 OxSteed 배달에 대해 알아보세요."
+    },
+    "qrGenerator": {
+      "title": "QR 코드 생성기",
+      "description": "결제와 링크를 위한 QR 코드를 OxSteed에서 만드세요."
+    },
+    "support": {
+      "title": "OxSteed 지원",
+      "description": "OxSteed 지원팀의 도움을 받거나 문제를 에스컬레이션하세요."
+    },
+    "consultingIntake": {
+      "title": "컨설팅 접수",
+      "description": "OxSteed와 컨설팅 접수를 시작하세요."
+    },
+    "toolRentals": {
+      "title": "OxSteed의 도구 대여",
+      "description": "OxSteed에서 대여 가능한 도구를 둘러보세요."
+    },
+    "toolRentalDetail": {
+      "title": "OxSteed의 도구 대여",
+      "description": "OxSteed에서 이 도구 대여를 보고 이용 가능 여부를 확인하세요."
+    },
+    "campaigns": {
+      "title": "OxSteed의 물류 캠페인",
+      "description": "OxSteed에서 물류 캠페인을 둘러보세요."
+    },
+    "campaignDetail": {
+      "title": "OxSteed의 물류 캠페인",
+      "description": "OxSteed에서 이 물류 캠페인을 확인하세요."
+    },
+    "businessProfile": {
+      "title": "OxSteed의 비즈니스",
+      "description": "OxSteed에서 이 비즈니스를 보고, 서비스를 확인하고, 연락해 보세요."
+    }
   }
 }

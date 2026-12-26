@@ -51897,5 +51897,183 @@
     "unstarConversation": "Konuşmanın yıldızını kaldır",
     "starredToast": "Konuşma yıldızlandı",
     "unstarredToast": "Konuşmanın yıldızı kaldırıldı"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - Bugün Yerel Yardım Bulun",
+      "description": "İş ilanı verin, becerikli yerel yardımcıların tekliflerini karşılaştırın ve OxSteed üzerinden ödeme yapın. Başlamak ücretsiz."
+    },
+    "about": {
+      "title": "OxSteed Hakkında",
+      "description": "OxSteed'in ne inşa ettiğini keşfedin: insanları becerikli yardımcılarla buluşturan bir yerel hizmetler pazaryeri."
+    },
+    "howItWorks": {
+      "title": "OxSteed Nasıl Çalışır",
+      "description": "İş ilanı verin, teklifleri karşılaştırın, güvenle işe alın ve OxSteed üzerinden ödeme yapın. Adım adım nasıl çalıştığını görün."
+    },
+    "howItWorksArea": {
+      "title": "OxSteed'de {{area}} Nasıl Çalışır",
+      "description": "{{area}} işlerinin OxSteed'de ilan vermeden ödemeye kadar nasıl yürüdüğünü öğrenin."
+    },
+    "helpers": {
+      "title": "Yerel Yardımcılar Bulun",
+      "description": "OxSteed'de becerikli yerel yardımcılara göz atın, profilleri karşılaştırın ve fiyat teklifi isteyin."
+    },
+    "helperProfile": {
+      "title": "OxSteed'de Yerel Yardımcı",
+      "description": "Bu yardımcı profilini OxSteed'de görüntüleyin, becerileri ve yorumları görün ve fiyat teklifi isteyin."
+    },
+    "profile": {
+      "title": "OxSteed'de Herkese Açık Profil",
+      "description": "Bu herkese açık profili OxSteed'de görüntüleyin ve iletişime geçin."
+    },
+    "jobs": {
+      "title": "Yerel İşler Bulun",
+      "description": "OxSteed'de açık işlere göz atın ve yakınınızdaki işlere başvurun."
+    },
+    "jobPublic": {
+      "title": "OxSteed'de İş İlanı",
+      "description": "Bu açık işi OxSteed'de görüntüleyin ve nasıl başvuracağınızı öğrenin."
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "OxSteed'de yerel hizmetleri doğrudan ayırtın; becerilerden aletlere ve tekliflere kadar."
+    },
+    "directSkills": {
+      "title": "OxSteed'de Direct Beceriler",
+      "description": "OxSteed Direct üzerinden sunulan becerilere göz atın ve doğru yardımı bulun."
+    },
+    "directServices": {
+      "title": "OxSteed'de Direct Hizmetler",
+      "description": "OxSteed Direct üzerinden sunulan hizmetlere göz atın ve fiyat teklifi isteyin."
+    },
+    "directTools": {
+      "title": "OxSteed'de Direct Aletler",
+      "description": "OxSteed Direct üzerinden sunulan aletlere göz atın."
+    },
+    "directRequestQuote": {
+      "title": "OxSteed Direct'te Fiyat Teklifi İsteyin",
+      "description": "OxSteed Direct'e ihtiyacınızı anlatın ve yerel bir sağlayıcıdan fiyat teklifi alın."
+    },
+    "restaurants": {
+      "title": "OxSteed'de Yerel Restoranlar",
+      "description": "OxSteed'de yerel restoranlara göz atın ve paket servis veya teslimat için yemek sipariş edin."
+    },
+    "restaurantDetail": {
+      "title": "OxSteed'de Restoran",
+      "description": "Bu restoranı OxSteed'de görüntüleyin, menüye göz atın ve sipariş verin."
+    },
+    "careers": {
+      "title": "OxSteed'de Kariyer",
+      "description": "OxSteed'de açık pozisyonları görün ve ekibe katılmak için başvurun."
+    },
+    "careerDetail": {
+      "title": "OxSteed'de İş İlanı",
+      "description": "Bu açık pozisyonu OxSteed'de görüntüleyin ve başvurun."
+    },
+    "help": {
+      "title": "OxSteed Yardım Merkezi",
+      "description": "POS ve mutfaktan ekip ve envantere kadar OxSteed restoran araçları için yardım bulun."
+    },
+    "terms": {
+      "title": "Hizmet Şartları",
+      "description": "OxSteed hizmet şartlarını okuyun."
+    },
+    "privacy": {
+      "title": "Gizlilik Politikası",
+      "description": "OxSteed'in bilgilerinizi nasıl topladığını, kullandığını ve koruduğunu okuyun."
+    },
+    "security": {
+      "title": "OxSteed'de Güvenlik",
+      "description": "OxSteed'in hesabınızı ve verilerinizi nasıl koruduğunu öğrenin."
+    },
+    "accessibility": {
+      "title": "OxSteed'de Erişilebilirlik",
+      "description": "OxSteed'de erişilebilirlik hakkında bilgi edinin ve nasıl yardım alacağınızı öğrenin."
+    },
+    "cookiePolicy": {
+      "title": "Çerez Politikası",
+      "description": "OxSteed'in çerezleri ve benzer teknolojileri nasıl kullandığını okuyun."
+    },
+    "doNotSell": {
+      "title": "Kişisel Bilgilerimi Satmayın",
+      "description": "Kişisel bilgilerinizin OxSteed'de satışından veya paylaşımından nasıl vazgeçeceğinizi öğrenin."
+    },
+    "enforcementPolicy": {
+      "title": "Uygulama Politikası",
+      "description": "OxSteed'in kurallarını nasıl uyguladığını okuyun."
+    },
+    "legalBackgroundCheck": {
+      "title": "Geçmiş Kontrolü Politikası",
+      "description": "OxSteed geçmiş kontrolü politikasını okuyun."
+    },
+    "legalArbitration": {
+      "title": "Tahkim Sözleşmesi",
+      "description": "OxSteed tahkim sözleşmesini okuyun."
+    },
+    "legalEscrowPolicy": {
+      "title": "Emanet Politikası",
+      "description": "OxSteed'in emanet ödemelerini nasıl yönettiğini okuyun."
+    },
+    "legalAccountTermination": {
+      "title": "Hesap Sonlandırma Politikası",
+      "description": "OxSteed'in bir hesabı ne zaman ve nasıl sonlandırabileceğini okuyun."
+    },
+    "legalDisputeResolution": {
+      "title": "Uyuşmazlık Çözümü",
+      "description": "OxSteed'de uyuşmazlıkların nasıl çözüldüğünü okuyun."
+    },
+    "legalIndependentContractor": {
+      "title": "Bağımsız Yüklenici Sözleşmesi",
+      "description": "OxSteed bağımsız yüklenici sözleşmesini okuyun."
+    },
+    "legalCreditTerms": {
+      "title": "OxSteed Credit Şartları",
+      "description": "Bonus Credit, para iadesi, iadeler ve son kullanma dahil OxSteed Credit şartlarını okuyun."
+    },
+    "join": {
+      "title": "OxSteed'e Katılın",
+      "description": "Ücretsiz OxSteed hesabınızı oluşturun ve bugün işe almaya veya yardım etmeye başlayın."
+    },
+    "status": {
+      "title": "OxSteed Durumu",
+      "description": "OxSteed hizmetlerinin güncel durumunu kontrol edin."
+    },
+    "delivery": {
+      "title": "OxSteed Delivery",
+      "description": "Müşteriler ve sürücüler için OxSteed'de teslimat hakkında bilgi edinin."
+    },
+    "qrGenerator": {
+      "title": "QR Kod Oluşturucu",
+      "description": "OxSteed'de ödemeler ve bağlantılar için bir QR kodu oluşturun."
+    },
+    "support": {
+      "title": "OxSteed Destek",
+      "description": "OxSteed desteğinden yardım alın veya bir sorunu üst düzeye taşıyın."
+    },
+    "consultingIntake": {
+      "title": "Danışmanlık Başvurusu",
+      "description": "OxSteed ile bir danışmanlık başvurusu başlatın."
+    },
+    "toolRentals": {
+      "title": "OxSteed'de Alet Kiralama",
+      "description": "OxSteed'de kiralanabilir aletlere göz atın."
+    },
+    "toolRentalDetail": {
+      "title": "OxSteed'de Alet Kiralama",
+      "description": "Bu alet kiralamasını OxSteed'de görüntüleyin ve uygunluğunu kontrol edin."
+    },
+    "campaigns": {
+      "title": "OxSteed'de Lojistik Kampanyaları",
+      "description": "OxSteed'de lojistik kampanyalarına göz atın."
+    },
+    "campaignDetail": {
+      "title": "OxSteed'de Lojistik Kampanyası",
+      "description": "Bu lojistik kampanyasını OxSteed'de görüntüleyin."
+    },
+    "businessProfile": {
+      "title": "OxSteed'de İşletme",
+      "description": "Bu işletmeyi OxSteed'de görüntüleyin, hizmetleri görün ve iletişime geçin."
+    }
   }
 }

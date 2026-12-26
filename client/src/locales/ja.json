@@ -51867,5 +51867,183 @@
     "unstarConversation": "会話のスターを外す",
     "starredToast": "会話にスターを付けました",
     "unstarredToast": "会話のスターを外しました"
+  },
+  "seoRoute": {
+    "home": {
+      "title": "OxSteed - 今すぐ地元のヘルプを依頼",
+      "description": "仕事を投稿し、熟練した地元のヘルパーからの入札を比較して、OxSteed でお支払いください。無料で始められます。"
+    },
+    "about": {
+      "title": "OxSteed について",
+      "description": "OxSteed が構築しているものをご紹介します。人々と熟練したヘルパーをつなぐ、地元サービスのマーケットプレイスです。"
+    },
+    "howItWorks": {
+      "title": "OxSteed の仕組み",
+      "description": "仕事を投稿し、入札を比較して、安心して依頼し、OxSteed を通してお支払いください。仕組みをステップごとにご案内します。"
+    },
+    "howItWorksArea": {
+      "title": "OxSteed での {{area}} の仕組み",
+      "description": "投稿から支払いまで、OxSteed での {{area}} の仕事の流れをご紹介します。"
+    },
+    "helpers": {
+      "title": "地元のヘルパーを探す",
+      "description": "OxSteed で熟練した地元のヘルパーを閲覧し、プロフィールを比較して、見積もりを依頼しましょう。"
+    },
+    "helperProfile": {
+      "title": "OxSteed の地元ヘルパー",
+      "description": "OxSteed でこのヘルパーのプロフィールを表示し、スキルやレビューを確認して、見積もりを依頼しましょう。"
+    },
+    "profile": {
+      "title": "OxSteed の公開プロフィール",
+      "description": "OxSteed でこの公開プロフィールを表示して、連絡を取りましょう。"
+    },
+    "jobs": {
+      "title": "地元の仕事を探す",
+      "description": "OxSteed で募集中の仕事を閲覧し、お近くの仕事に応募しましょう。"
+    },
+    "jobPublic": {
+      "title": "OxSteed の求人情報",
+      "description": "OxSteed でこの募集中の仕事を表示し、応募方法を確認しましょう。"
+    },
+    "direct": {
+      "title": "OxSteed Direct",
+      "description": "スキルからツール、見積もりまで、OxSteed で地元サービスを直接予約しましょう。"
+    },
+    "directSkills": {
+      "title": "OxSteed の Direct スキル",
+      "description": "OxSteed Direct で利用できるスキルを閲覧し、ぴったりのヘルプを見つけましょう。"
+    },
+    "directServices": {
+      "title": "OxSteed の Direct サービス",
+      "description": "OxSteed Direct で利用できるサービスを閲覧し、見積もりを依頼しましょう。"
+    },
+    "directTools": {
+      "title": "OxSteed の Direct ツール",
+      "description": "OxSteed Direct で利用できるツールを閲覧しましょう。"
+    },
+    "directRequestQuote": {
+      "title": "OxSteed Direct で見積もりを依頼",
+      "description": "OxSteed Direct に必要な内容を伝えて、地元の事業者から見積もりを受け取りましょう。"
+    },
+    "restaurants": {
+      "title": "OxSteed の地元レストラン",
+      "description": "OxSteed で地元のレストランを閲覧し、受け取りまたは配達で料理を注文しましょう。"
+    },
+    "restaurantDetail": {
+      "title": "OxSteed のレストラン",
+      "description": "OxSteed でこのレストランを表示し、メニューを閲覧して注文しましょう。"
+    },
+    "careers": {
+      "title": "OxSteed の採用情報",
+      "description": "OxSteed の募集中の職種を確認し、チームへの参加に応募しましょう。"
+    },
+    "careerDetail": {
+      "title": "OxSteed の求人情報",
+      "description": "OxSteed でこの募集中の職種を表示して応募しましょう。"
+    },
+    "help": {
+      "title": "OxSteed ヘルプセンター",
+      "description": "POS やキッチンからクルーや在庫まで、OxSteed のレストラン向けツールのヘルプをご覧ください。"
+    },
+    "terms": {
+      "title": "利用規約",
+      "description": "OxSteed の利用規約をお読みください。"
+    },
+    "privacy": {
+      "title": "プライバシーポリシー",
+      "description": "OxSteed がお客様の情報をどのように収集、利用、保護するかをお読みください。"
+    },
+    "security": {
+      "title": "OxSteed のセキュリティ",
+      "description": "OxSteed がアカウントとデータをどのように保護するかをご紹介します。"
+    },
+    "accessibility": {
+      "title": "OxSteed のアクセシビリティ",
+      "description": "OxSteed のアクセシビリティとサポートの受け方についてご紹介します。"
+    },
+    "cookiePolicy": {
+      "title": "Cookie ポリシー",
+      "description": "OxSteed が Cookie および類似の技術をどのように使用するかをお読みください。"
+    },
+    "doNotSell": {
+      "title": "個人情報を販売しないでください",
+      "description": "OxSteed における個人情報の販売または共有をオプトアウトする方法をご紹介します。"
+    },
+    "enforcementPolicy": {
+      "title": "執行ポリシー",
+      "description": "OxSteed がルールをどのように執行するかをお読みください。"
+    },
+    "legalBackgroundCheck": {
+      "title": "身元調査ポリシー",
+      "description": "OxSteed の身元調査ポリシーをお読みください。"
+    },
+    "legalArbitration": {
+      "title": "仲裁合意",
+      "description": "OxSteed の仲裁合意をお読みください。"
+    },
+    "legalEscrowPolicy": {
+      "title": "エスクローポリシー",
+      "description": "OxSteed がエスクロー支払いをどのように取り扱うかをお読みください。"
+    },
+    "legalAccountTermination": {
+      "title": "アカウント終了ポリシー",
+      "description": "OxSteed がアカウントを終了する場合とその方法をお読みください。"
+    },
+    "legalDisputeResolution": {
+      "title": "紛争解決",
+      "description": "OxSteed における紛争の解決方法をお読みください。"
+    },
+    "legalIndependentContractor": {
+      "title": "独立請負業者契約",
+      "description": "OxSteed の独立請負業者契約をお読みください。"
+    },
+    "legalCreditTerms": {
+      "title": "OxSteed Credit 利用規約",
+      "description": "Bonus Credit、キャッシュバック、返金、有効期限を含む OxSteed Credit の利用規約をお読みください。"
+    },
+    "join": {
+      "title": "OxSteed に参加",
+      "description": "無料の OxSteed アカウントを作成し、今すぐ依頼やヘルプを始めましょう。"
+    },
+    "status": {
+      "title": "OxSteed ステータス",
+      "description": "OxSteed サービスの現在のステータスを確認しましょう。"
+    },
+    "delivery": {
+      "title": "OxSteed Delivery",
+      "description": "顧客とドライバーのための、OxSteed の配達についてご紹介します。"
+    },
+    "qrGenerator": {
+      "title": "QR コード生成ツール",
+      "description": "OxSteed で支払いやリンク用の QR コードを作成しましょう。"
+    },
+    "support": {
+      "title": "OxSteed サポート",
+      "description": "OxSteed サポートからヘルプを受けるか、問題をエスカレーションしましょう。"
+    },
+    "consultingIntake": {
+      "title": "コンサルティング受付",
+      "description": "OxSteed でコンサルティングの受付を開始しましょう。"
+    },
+    "toolRentals": {
+      "title": "OxSteed のツールレンタル",
+      "description": "OxSteed でレンタルできるツールを閲覧しましょう。"
+    },
+    "toolRentalDetail": {
+      "title": "OxSteed のツールレンタル",
+      "description": "OxSteed でこのツールレンタルを表示し、空き状況を確認しましょう。"
+    },
+    "campaigns": {
+      "title": "OxSteed の物流キャンペーン",
+      "description": "OxSteed で物流キャンペーンを閲覧しましょう。"
+    },
+    "campaignDetail": {
+      "title": "OxSteed の物流キャンペーン",
+      "description": "OxSteed でこの物流キャンペーンを表示しましょう。"
+    },
+    "businessProfile": {
+      "title": "OxSteed のビジネス",
+      "description": "OxSteed でこのビジネスを表示し、サービスを確認して連絡を取りましょう。"
+    }
   }
 }
