@@ -51414,5 +51414,191 @@
       "approved": "Rasimu imeidhinishwa na inatumika.",
       "rollbackDrafted": "Urejeshaji umeandaliwa kama rasimu. Msimamizi mkuu wa pili lazima aidhinishe."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Tazama makubaliano"
+    },
+    "analytics": {
+      "view_financial": "Tazama uchambuzi wa fedha",
+      "view_ops": "Tazama uchambuzi wa uendeshaji",
+      "view_summary": "Tazama uchambuzi wa muhtasari"
+    },
+    "audit": {
+      "manage": "Dhibiti ukaguzi",
+      "view": "Tazama kumbukumbu ya ukaguzi"
+    },
+    "bookings": {
+      "manage": "Dhibiti uhifadhi"
+    },
+    "business": {
+      "edit_branding": "Hariri chapa",
+      "edit_profile": "Hariri wasifu wa biashara",
+      "manage_hours": "Dhibiti saa za biashara",
+      "manage_locations": "Dhibiti maeneo",
+      "view": "Tazama nafasi ya kazi ya biashara"
+    },
+    "calendar": {
+      "manage_all": "Dhibiti kalenda zote",
+      "manage_self": "Dhibiti kalenda yako",
+      "view_all": "Tazama kalenda zote",
+      "view_self": "Tazama kalenda yako"
+    },
+    "careers": {
+      "approve_above_range": "Idhinisha ofa zilizo juu ya kiwango",
+      "manage_hiring": "Dhibiti uajiri"
+    },
+    "credit": {
+      "manage": "Dhibiti mkopo wa mgahawa",
+      "view": "Tazama mkopo wa mgahawa"
+    },
+    "crew": {
+      "manage": "Dhibiti kazi za wafanyakazi",
+      "update": "Fanya kazi za wafanyakazi"
+    },
+    "customers": {
+      "edit_notes": "Hariri maelezo ya wateja",
+      "export": "Hamisha data ya wateja",
+      "view_all": "Tazama wateja wote",
+      "view_assigned": "Tazama wateja waliokabidhiwa"
+    },
+    "display": {
+      "manage": "Dhibiti maonyesho",
+      "view": "Tazama maonyesho"
+    },
+    "documents": {
+      "manage": "Dhibiti nyaraka",
+      "view": "Tazama nyaraka"
+    },
+    "inventory": {
+      "manage": "Dhibiti hesabu ya bidhaa",
+      "update": "Sasisha hesabu ya bidhaa",
+      "view": "Tazama hesabu ya bidhaa"
+    },
+    "invoices": {
+      "create": "Unda ankara",
+      "view": "Tazama ankara"
+    },
+    "jobs": {
+      "assign": "Kabidhi kazi",
+      "cancel": "Ghairi kazi",
+      "change_status": "Sasisha hali ya kazi",
+      "close": "Funga kazi",
+      "create": "Unda kazi",
+      "edit": "Hariri kazi",
+      "reassign": "Kabidhi kazi upya",
+      "view_all": "Tazama kazi zote",
+      "view_assigned": "Tazama kazi zilizokabidhiwa"
+    },
+    "kitchen": {
+      "manage": "Dhibiti jikoni",
+      "update": "Sasisha oda za jikoni",
+      "view": "Tazama foleni ya jikoni"
+    },
+    "leads": {
+      "create": "Unda waongozaji",
+      "edit": "Hariri waongozaji",
+      "view": "Tazama waongozaji"
+    },
+    "menu": {
+      "manage": "Dhibiti menyu",
+      "view": "Tazama menyu"
+    },
+    "messages": {
+      "assign_threads": "Kabidhi mazungumzo",
+      "reply": "Jibu mazungumzo",
+      "use_ai": "Tumia usaidizi wa AI",
+      "view_all": "Tazama mazungumzo yote",
+      "view_assigned": "Tazama mazungumzo yaliyokabidhiwa",
+      "view_internal_notes": "Tazama maelezo ya ndani"
+    },
+    "orders": {
+      "manage": "Dhibiti oda",
+      "view": "Tazama oda"
+    },
+    "owner": {
+      "change_legal_entity": "Badilisha hulka ya kisheria",
+      "delete_business": "Futa biashara",
+      "transfer": "Hamisha umiliki"
+    },
+    "payments": {
+      "view": "Tazama malipo"
+    },
+    "payouts": {
+      "manage": "Dhibiti malipo yanayotolewa",
+      "view": "Tazama malipo yanayotolewa"
+    },
+    "payroll": {
+      "manage": "Dhibiti mishahara",
+      "view": "Tazama mishahara"
+    },
+    "pos": {
+      "manage": "Dhibiti POS",
+      "use": "Tumia POS"
+    },
+    "products": {
+      "manage": "Dhibiti bidhaa",
+      "view": "Tazama bidhaa"
+    },
+    "quotes": {
+      "approve_discounts": "Idhinisha punguzo za nukuu",
+      "create": "Unda nukuu",
+      "edit": "Hariri nukuu",
+      "send": "Tuma nukuu"
+    },
+    "refunds": {
+      "approve": "Idhinisha marejesho",
+      "request": "Omba marejesho"
+    },
+    "representative": {
+      "manage_pipeline": "Dhibiti mtiririko wa mauzo"
+    },
+    "restaurant": {
+      "manage": "Dhibiti mipangilio ya mgahawa"
+    },
+    "runner": {
+      "manage": "Dhibiti kazi za wakimbiaji",
+      "update": "Fanya kazi za wakimbiaji"
+    },
+    "settings": {
+      "billing": "Dhibiti bili",
+      "general": "Dhibiti mipangilio ya jumla",
+      "integrations": "Dhibiti miunganisho",
+      "manage": "Dhibiti mipangilio",
+      "notifications": "Dhibiti arifa",
+      "security": "Dhibiti usalama",
+      "view": "Tazama mipangilio"
+    },
+    "statements": {
+      "view": "Tazama taarifa"
+    },
+    "support": {
+      "escalate": "Pandisha tiketi za msaada",
+      "manage": "Dhibiti rekodi za msaada",
+      "manage_help_center": "Dhibiti kituo cha msaada",
+      "manage_macros": "Dhibiti majibu yaliyohifadhiwa",
+      "resolve": "Tatua tiketi za msaada",
+      "view": "Tazama rekodi za msaada",
+      "view_queue": "Tazama foleni ya msaada"
+    },
+    "team": {
+      "assign_permissions": "Kabidhi ruhusa",
+      "assign_roles": "Kabidhi majukumu",
+      "edit_member": "Hariri wanatimu",
+      "invite": "Alika wanatimu",
+      "remove_member": "Ondoa wanatimu",
+      "view": "Tazama orodha ya timu"
+    },
+    "templates": {
+      "apply": "Tumia violezo",
+      "view": "Tazama violezo"
+    },
+    "tips": {
+      "manage": "Dhibiti bakshishi",
+      "view": "Tazama ripoti za bakshishi"
+    },
+    "tools": {
+      "manage": "Dhibiti zana"
+    }
   }
 }

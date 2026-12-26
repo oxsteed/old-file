@@ -51415,5 +51415,191 @@
       "approved": "Rascunho aprovado e ativo.",
       "rollbackDrafted": "Reversão criada como rascunho. Um segundo superadministrador deve aprová-la."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Ver acordos"
+    },
+    "analytics": {
+      "view_financial": "Ver análises financeiras",
+      "view_ops": "Ver análises operacionais",
+      "view_summary": "Ver análises de resumo"
+    },
+    "audit": {
+      "manage": "Gerenciar auditorias",
+      "view": "Ver registro de auditoria"
+    },
+    "bookings": {
+      "manage": "Gerenciar reservas"
+    },
+    "business": {
+      "edit_branding": "Editar marca",
+      "edit_profile": "Editar perfil da empresa",
+      "manage_hours": "Gerenciar horário de funcionamento",
+      "manage_locations": "Gerenciar locais",
+      "view": "Ver espaço de trabalho da empresa"
+    },
+    "calendar": {
+      "manage_all": "Gerenciar todos os calendários",
+      "manage_self": "Gerenciar próprio calendário",
+      "view_all": "Ver todos os calendários",
+      "view_self": "Ver próprio calendário"
+    },
+    "careers": {
+      "approve_above_range": "Aprovar ofertas acima da faixa",
+      "manage_hiring": "Gerenciar contratações"
+    },
+    "credit": {
+      "manage": "Gerenciar crédito do restaurante",
+      "view": "Ver crédito do restaurante"
+    },
+    "crew": {
+      "manage": "Gerenciar tarefas da equipe",
+      "update": "Executar tarefas da equipe"
+    },
+    "customers": {
+      "edit_notes": "Editar notas de clientes",
+      "export": "Exportar dados de clientes",
+      "view_all": "Ver todos os clientes",
+      "view_assigned": "Ver clientes atribuídos"
+    },
+    "display": {
+      "manage": "Gerenciar telas",
+      "view": "Ver telas"
+    },
+    "documents": {
+      "manage": "Gerenciar documentos",
+      "view": "Ver documentos"
+    },
+    "inventory": {
+      "manage": "Gerenciar estoque",
+      "update": "Atualizar contagens de estoque",
+      "view": "Ver estoque"
+    },
+    "invoices": {
+      "create": "Criar faturas",
+      "view": "Ver faturas"
+    },
+    "jobs": {
+      "assign": "Atribuir trabalhos",
+      "cancel": "Cancelar trabalhos",
+      "change_status": "Atualizar status do trabalho",
+      "close": "Encerrar trabalhos",
+      "create": "Criar trabalhos",
+      "edit": "Editar trabalhos",
+      "reassign": "Reatribuir trabalhos",
+      "view_all": "Ver todos os trabalhos",
+      "view_assigned": "Ver trabalhos atribuídos"
+    },
+    "kitchen": {
+      "manage": "Gerenciar cozinha",
+      "update": "Atualizar pedidos da cozinha",
+      "view": "Ver fila da cozinha"
+    },
+    "leads": {
+      "create": "Criar leads",
+      "edit": "Editar leads",
+      "view": "Ver leads"
+    },
+    "menu": {
+      "manage": "Gerenciar cardápio",
+      "view": "Ver cardápio"
+    },
+    "messages": {
+      "assign_threads": "Atribuir conversas",
+      "reply": "Responder a conversas",
+      "use_ai": "Usar assistência de IA",
+      "view_all": "Ver todas as conversas",
+      "view_assigned": "Ver conversas atribuídas",
+      "view_internal_notes": "Ver notas internas"
+    },
+    "orders": {
+      "manage": "Gerenciar pedidos",
+      "view": "Ver pedidos"
+    },
+    "owner": {
+      "change_legal_entity": "Alterar entidade jurídica",
+      "delete_business": "Excluir empresa",
+      "transfer": "Transferir propriedade"
+    },
+    "payments": {
+      "view": "Ver pagamentos"
+    },
+    "payouts": {
+      "manage": "Gerenciar repasses",
+      "view": "Ver repasses"
+    },
+    "payroll": {
+      "manage": "Gerenciar folha de pagamento",
+      "view": "Ver folha de pagamento"
+    },
+    "pos": {
+      "manage": "Gerenciar POS",
+      "use": "Usar POS"
+    },
+    "products": {
+      "manage": "Gerenciar produtos",
+      "view": "Ver produtos"
+    },
+    "quotes": {
+      "approve_discounts": "Aprovar descontos em orçamentos",
+      "create": "Criar orçamentos",
+      "edit": "Editar orçamentos",
+      "send": "Enviar orçamentos"
+    },
+    "refunds": {
+      "approve": "Aprovar reembolsos",
+      "request": "Solicitar reembolsos"
+    },
+    "representative": {
+      "manage_pipeline": "Gerenciar pipeline de vendas"
+    },
+    "restaurant": {
+      "manage": "Gerenciar configurações do restaurante"
+    },
+    "runner": {
+      "manage": "Gerenciar tarefas de entregadores",
+      "update": "Executar tarefas de entregadores"
+    },
+    "settings": {
+      "billing": "Gerenciar cobrança",
+      "general": "Gerenciar configurações gerais",
+      "integrations": "Gerenciar integrações",
+      "manage": "Gerenciar configurações",
+      "notifications": "Gerenciar notificações",
+      "security": "Gerenciar segurança",
+      "view": "Ver configurações"
+    },
+    "statements": {
+      "view": "Ver extratos"
+    },
+    "support": {
+      "escalate": "Escalar chamados de suporte",
+      "manage": "Gerenciar registros de suporte",
+      "manage_help_center": "Gerenciar central de ajuda",
+      "manage_macros": "Gerenciar respostas salvas",
+      "resolve": "Resolver chamados de suporte",
+      "view": "Ver registros de suporte",
+      "view_queue": "Ver fila de suporte"
+    },
+    "team": {
+      "assign_permissions": "Atribuir permissões",
+      "assign_roles": "Atribuir funções",
+      "edit_member": "Editar membros da equipe",
+      "invite": "Convidar membros da equipe",
+      "remove_member": "Remover membros da equipe",
+      "view": "Ver lista da equipe"
+    },
+    "templates": {
+      "apply": "Aplicar modelos",
+      "view": "Ver modelos"
+    },
+    "tips": {
+      "manage": "Gerenciar gorjetas",
+      "view": "Ver relatórios de gorjetas"
+    },
+    "tools": {
+      "manage": "Gerenciar ferramentas"
+    }
   }
 }

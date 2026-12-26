@@ -51415,5 +51415,191 @@
       "approved": "Bản nháp đã được phê duyệt và đang áp dụng.",
       "rollbackDrafted": "Đã tạo bản nháp hoàn nguyên. Một quản trị viên cấp cao thứ hai phải phê duyệt."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Xem thỏa thuận"
+    },
+    "analytics": {
+      "view_financial": "Xem phân tích tài chính",
+      "view_ops": "Xem phân tích vận hành",
+      "view_summary": "Xem phân tích tổng quan"
+    },
+    "audit": {
+      "manage": "Quản lý kiểm toán",
+      "view": "Xem nhật ký kiểm toán"
+    },
+    "bookings": {
+      "manage": "Quản lý đặt chỗ"
+    },
+    "business": {
+      "edit_branding": "Chỉnh sửa thương hiệu",
+      "edit_profile": "Chỉnh sửa hồ sơ doanh nghiệp",
+      "manage_hours": "Quản lý giờ làm việc của doanh nghiệp",
+      "manage_locations": "Quản lý địa điểm",
+      "view": "Xem không gian làm việc của doanh nghiệp"
+    },
+    "calendar": {
+      "manage_all": "Quản lý tất cả lịch",
+      "manage_self": "Quản lý lịch của mình",
+      "view_all": "Xem tất cả lịch",
+      "view_self": "Xem lịch của mình"
+    },
+    "careers": {
+      "approve_above_range": "Phê duyệt đề nghị vượt khung lương",
+      "manage_hiring": "Quản lý tuyển dụng"
+    },
+    "credit": {
+      "manage": "Quản lý tín dụng nhà hàng",
+      "view": "Xem tín dụng nhà hàng"
+    },
+    "crew": {
+      "manage": "Quản lý công việc của đội ngũ",
+      "update": "Thực hiện công việc của đội ngũ"
+    },
+    "customers": {
+      "edit_notes": "Chỉnh sửa ghi chú khách hàng",
+      "export": "Xuất dữ liệu khách hàng",
+      "view_all": "Xem tất cả khách hàng",
+      "view_assigned": "Xem khách hàng được giao"
+    },
+    "display": {
+      "manage": "Quản lý màn hình hiển thị",
+      "view": "Xem màn hình hiển thị"
+    },
+    "documents": {
+      "manage": "Quản lý tài liệu",
+      "view": "Xem tài liệu"
+    },
+    "inventory": {
+      "manage": "Quản lý hàng tồn kho",
+      "update": "Cập nhật số lượng tồn kho",
+      "view": "Xem hàng tồn kho"
+    },
+    "invoices": {
+      "create": "Tạo hóa đơn",
+      "view": "Xem hóa đơn"
+    },
+    "jobs": {
+      "assign": "Giao việc",
+      "cancel": "Hủy việc",
+      "change_status": "Cập nhật trạng thái công việc",
+      "close": "Đóng công việc",
+      "create": "Tạo công việc",
+      "edit": "Chỉnh sửa công việc",
+      "reassign": "Giao lại công việc",
+      "view_all": "Xem tất cả công việc",
+      "view_assigned": "Xem công việc được giao"
+    },
+    "kitchen": {
+      "manage": "Quản lý bếp",
+      "update": "Cập nhật đơn hàng bếp",
+      "view": "Xem hàng đợi bếp"
+    },
+    "leads": {
+      "create": "Tạo khách hàng tiềm năng",
+      "edit": "Chỉnh sửa khách hàng tiềm năng",
+      "view": "Xem khách hàng tiềm năng"
+    },
+    "menu": {
+      "manage": "Quản lý thực đơn",
+      "view": "Xem thực đơn"
+    },
+    "messages": {
+      "assign_threads": "Phân công cuộc trò chuyện",
+      "reply": "Trả lời cuộc trò chuyện",
+      "use_ai": "Sử dụng hỗ trợ AI",
+      "view_all": "Xem tất cả cuộc trò chuyện",
+      "view_assigned": "Xem cuộc trò chuyện được giao",
+      "view_internal_notes": "Xem ghi chú nội bộ"
+    },
+    "orders": {
+      "manage": "Quản lý đơn hàng",
+      "view": "Xem đơn hàng"
+    },
+    "owner": {
+      "change_legal_entity": "Thay đổi pháp nhân",
+      "delete_business": "Xóa doanh nghiệp",
+      "transfer": "Chuyển quyền sở hữu"
+    },
+    "payments": {
+      "view": "Xem thanh toán"
+    },
+    "payouts": {
+      "manage": "Quản lý chi trả",
+      "view": "Xem chi trả"
+    },
+    "payroll": {
+      "manage": "Quản lý bảng lương",
+      "view": "Xem bảng lương"
+    },
+    "pos": {
+      "manage": "Quản lý POS",
+      "use": "Sử dụng POS"
+    },
+    "products": {
+      "manage": "Quản lý sản phẩm",
+      "view": "Xem sản phẩm"
+    },
+    "quotes": {
+      "approve_discounts": "Phê duyệt giảm giá báo giá",
+      "create": "Tạo báo giá",
+      "edit": "Chỉnh sửa báo giá",
+      "send": "Gửi báo giá"
+    },
+    "refunds": {
+      "approve": "Phê duyệt hoàn tiền",
+      "request": "Yêu cầu hoàn tiền"
+    },
+    "representative": {
+      "manage_pipeline": "Quản lý quy trình bán hàng"
+    },
+    "restaurant": {
+      "manage": "Quản lý cài đặt nhà hàng"
+    },
+    "runner": {
+      "manage": "Quản lý công việc của người giao hàng",
+      "update": "Thực hiện công việc của người giao hàng"
+    },
+    "settings": {
+      "billing": "Quản lý thanh toán hóa đơn",
+      "general": "Quản lý cài đặt chung",
+      "integrations": "Quản lý tích hợp",
+      "manage": "Quản lý cài đặt",
+      "notifications": "Quản lý thông báo",
+      "security": "Quản lý bảo mật",
+      "view": "Xem cài đặt"
+    },
+    "statements": {
+      "view": "Xem sao kê"
+    },
+    "support": {
+      "escalate": "Chuyển cấp phiếu hỗ trợ",
+      "manage": "Quản lý hồ sơ hỗ trợ",
+      "manage_help_center": "Quản lý trung tâm trợ giúp",
+      "manage_macros": "Quản lý câu trả lời mẫu",
+      "resolve": "Giải quyết phiếu hỗ trợ",
+      "view": "Xem hồ sơ hỗ trợ",
+      "view_queue": "Xem hàng đợi hỗ trợ"
+    },
+    "team": {
+      "assign_permissions": "Gán quyền",
+      "assign_roles": "Gán vai trò",
+      "edit_member": "Chỉnh sửa thành viên nhóm",
+      "invite": "Mời thành viên nhóm",
+      "remove_member": "Xóa thành viên nhóm",
+      "view": "Xem danh sách nhóm"
+    },
+    "templates": {
+      "apply": "Áp dụng mẫu",
+      "view": "Xem mẫu"
+    },
+    "tips": {
+      "manage": "Quản lý tiền boa",
+      "view": "Xem báo cáo tiền boa"
+    },
+    "tools": {
+      "manage": "Quản lý công cụ"
+    }
   }
 }

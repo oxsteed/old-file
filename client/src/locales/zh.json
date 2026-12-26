@@ -51415,5 +51415,191 @@
       "approved": "草稿已批准并生效。",
       "rollbackDrafted": "回滚已生成草稿。需要第二位超级管理员批准。"
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "查看协议"
+    },
+    "analytics": {
+      "view_financial": "查看财务分析",
+      "view_ops": "查看运营分析",
+      "view_summary": "查看汇总分析"
+    },
+    "audit": {
+      "manage": "管理审计",
+      "view": "查看审计日志"
+    },
+    "bookings": {
+      "manage": "管理预订"
+    },
+    "business": {
+      "edit_branding": "编辑品牌形象",
+      "edit_profile": "编辑企业资料",
+      "manage_hours": "管理营业时间",
+      "manage_locations": "管理门店地点",
+      "view": "查看企业工作区"
+    },
+    "calendar": {
+      "manage_all": "管理所有日历",
+      "manage_self": "管理自己的日历",
+      "view_all": "查看所有日历",
+      "view_self": "查看自己的日历"
+    },
+    "careers": {
+      "approve_above_range": "批准超出范围的录用待遇",
+      "manage_hiring": "管理招聘"
+    },
+    "credit": {
+      "manage": "管理餐厅信用额度",
+      "view": "查看餐厅信用额度"
+    },
+    "crew": {
+      "manage": "管理员工任务",
+      "update": "处理员工任务"
+    },
+    "customers": {
+      "edit_notes": "编辑客户备注",
+      "export": "导出客户数据",
+      "view_all": "查看所有客户",
+      "view_assigned": "查看已分配的客户"
+    },
+    "display": {
+      "manage": "管理展示屏",
+      "view": "查看展示屏"
+    },
+    "documents": {
+      "manage": "管理文档",
+      "view": "查看文档"
+    },
+    "inventory": {
+      "manage": "管理库存",
+      "update": "更新库存数量",
+      "view": "查看库存"
+    },
+    "invoices": {
+      "create": "创建发票",
+      "view": "查看发票"
+    },
+    "jobs": {
+      "assign": "分配工作",
+      "cancel": "取消工作",
+      "change_status": "更新工作状态",
+      "close": "关闭工作",
+      "create": "创建工作",
+      "edit": "编辑工作",
+      "reassign": "重新分配工作",
+      "view_all": "查看所有工作",
+      "view_assigned": "查看已分配的工作"
+    },
+    "kitchen": {
+      "manage": "管理厨房",
+      "update": "更新厨房订单",
+      "view": "查看厨房队列"
+    },
+    "leads": {
+      "create": "创建潜在客户",
+      "edit": "编辑潜在客户",
+      "view": "查看潜在客户"
+    },
+    "menu": {
+      "manage": "管理菜单",
+      "view": "查看菜单"
+    },
+    "messages": {
+      "assign_threads": "分配会话",
+      "reply": "回复会话",
+      "use_ai": "使用 AI 辅助",
+      "view_all": "查看所有会话",
+      "view_assigned": "查看已分配的会话",
+      "view_internal_notes": "查看内部备注"
+    },
+    "orders": {
+      "manage": "管理订单",
+      "view": "查看订单"
+    },
+    "owner": {
+      "change_legal_entity": "更改法律实体",
+      "delete_business": "删除企业",
+      "transfer": "转让所有权"
+    },
+    "payments": {
+      "view": "查看付款"
+    },
+    "payouts": {
+      "manage": "管理打款",
+      "view": "查看打款"
+    },
+    "payroll": {
+      "manage": "管理薪资",
+      "view": "查看薪资"
+    },
+    "pos": {
+      "manage": "管理 POS",
+      "use": "使用 POS"
+    },
+    "products": {
+      "manage": "管理产品",
+      "view": "查看产品"
+    },
+    "quotes": {
+      "approve_discounts": "批准报价折扣",
+      "create": "创建报价",
+      "edit": "编辑报价",
+      "send": "发送报价"
+    },
+    "refunds": {
+      "approve": "批准退款",
+      "request": "申请退款"
+    },
+    "representative": {
+      "manage_pipeline": "管理销售管道"
+    },
+    "restaurant": {
+      "manage": "管理餐厅设置"
+    },
+    "runner": {
+      "manage": "管理跑腿任务",
+      "update": "处理跑腿任务"
+    },
+    "settings": {
+      "billing": "管理账单",
+      "general": "管理通用设置",
+      "integrations": "管理集成",
+      "manage": "管理设置",
+      "notifications": "管理通知",
+      "security": "管理安全",
+      "view": "查看设置"
+    },
+    "statements": {
+      "view": "查看对账单"
+    },
+    "support": {
+      "escalate": "升级支持工单",
+      "manage": "管理支持记录",
+      "manage_help_center": "管理帮助中心",
+      "manage_macros": "管理快捷回复",
+      "resolve": "解决支持工单",
+      "view": "查看支持记录",
+      "view_queue": "查看支持队列"
+    },
+    "team": {
+      "assign_permissions": "分配权限",
+      "assign_roles": "分配角色",
+      "edit_member": "编辑团队成员",
+      "invite": "邀请团队成员",
+      "remove_member": "移除团队成员",
+      "view": "查看团队名单"
+    },
+    "templates": {
+      "apply": "应用模板",
+      "view": "查看模板"
+    },
+    "tips": {
+      "manage": "管理小费",
+      "view": "查看小费报告"
+    },
+    "tools": {
+      "manage": "管理工具"
+    }
   }
 }

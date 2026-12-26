@@ -51443,5 +51443,191 @@
       "approved": "Entwurf genehmigt und aktiv.",
       "rollbackDrafted": "Rollback als Entwurf erstellt. Ein zweiter Super-Admin muss ihn genehmigen."
     }
+  },
+  "businessPermissionLabels": {
+    "agreements": {
+      "view": "Vereinbarungen anzeigen"
+    },
+    "analytics": {
+      "view_financial": "Finanzanalysen anzeigen",
+      "view_ops": "Betriebsanalysen anzeigen",
+      "view_summary": "Übersichtsanalysen anzeigen"
+    },
+    "audit": {
+      "manage": "Prüfungen verwalten",
+      "view": "Prüfprotokoll anzeigen"
+    },
+    "bookings": {
+      "manage": "Buchungen verwalten"
+    },
+    "business": {
+      "edit_branding": "Branding bearbeiten",
+      "edit_profile": "Unternehmensprofil bearbeiten",
+      "manage_hours": "Geschäftszeiten verwalten",
+      "manage_locations": "Standorte verwalten",
+      "view": "Unternehmens-Arbeitsbereich anzeigen"
+    },
+    "calendar": {
+      "manage_all": "Alle Kalender verwalten",
+      "manage_self": "Eigenen Kalender verwalten",
+      "view_all": "Alle Kalender anzeigen",
+      "view_self": "Eigenen Kalender anzeigen"
+    },
+    "careers": {
+      "approve_above_range": "Angebote oberhalb der Spanne genehmigen",
+      "manage_hiring": "Einstellungen verwalten"
+    },
+    "credit": {
+      "manage": "Restaurantkredit verwalten",
+      "view": "Restaurantkredit anzeigen"
+    },
+    "crew": {
+      "manage": "Crew-Aufgaben verwalten",
+      "update": "Crew-Aufgaben bearbeiten"
+    },
+    "customers": {
+      "edit_notes": "Kundennotizen bearbeiten",
+      "export": "Kundendaten exportieren",
+      "view_all": "Alle Kunden anzeigen",
+      "view_assigned": "Zugewiesene Kunden anzeigen"
+    },
+    "display": {
+      "manage": "Displays verwalten",
+      "view": "Displays anzeigen"
+    },
+    "documents": {
+      "manage": "Dokumente verwalten",
+      "view": "Dokumente anzeigen"
+    },
+    "inventory": {
+      "manage": "Lagerbestand verwalten",
+      "update": "Lagerbestände aktualisieren",
+      "view": "Lagerbestand anzeigen"
+    },
+    "invoices": {
+      "create": "Rechnungen erstellen",
+      "view": "Rechnungen anzeigen"
+    },
+    "jobs": {
+      "assign": "Aufträge zuweisen",
+      "cancel": "Aufträge stornieren",
+      "change_status": "Auftragsstatus aktualisieren",
+      "close": "Aufträge schließen",
+      "create": "Aufträge erstellen",
+      "edit": "Aufträge bearbeiten",
+      "reassign": "Aufträge neu zuweisen",
+      "view_all": "Alle Aufträge anzeigen",
+      "view_assigned": "Zugewiesene Aufträge anzeigen"
+    },
+    "kitchen": {
+      "manage": "Küche verwalten",
+      "update": "Küchenbestellungen aktualisieren",
+      "view": "Küchenwarteschlange anzeigen"
+    },
+    "leads": {
+      "create": "Leads erstellen",
+      "edit": "Leads bearbeiten",
+      "view": "Leads anzeigen"
+    },
+    "menu": {
+      "manage": "Speisekarte verwalten",
+      "view": "Speisekarte anzeigen"
+    },
+    "messages": {
+      "assign_threads": "Unterhaltungen zuweisen",
+      "reply": "Auf Unterhaltungen antworten",
+      "use_ai": "KI-Assistenten verwenden",
+      "view_all": "Alle Unterhaltungen anzeigen",
+      "view_assigned": "Zugewiesene Unterhaltungen anzeigen",
+      "view_internal_notes": "Interne Notizen anzeigen"
+    },
+    "orders": {
+      "manage": "Bestellungen verwalten",
+      "view": "Bestellungen anzeigen"
+    },
+    "owner": {
+      "change_legal_entity": "Rechtsform ändern",
+      "delete_business": "Unternehmen löschen",
+      "transfer": "Eigentümerschaft übertragen"
+    },
+    "payments": {
+      "view": "Zahlungen anzeigen"
+    },
+    "payouts": {
+      "manage": "Auszahlungen verwalten",
+      "view": "Auszahlungen anzeigen"
+    },
+    "payroll": {
+      "manage": "Gehaltsabrechnung verwalten",
+      "view": "Gehaltsabrechnung anzeigen"
+    },
+    "pos": {
+      "manage": "POS verwalten",
+      "use": "POS verwenden"
+    },
+    "products": {
+      "manage": "Produkte verwalten",
+      "view": "Produkte anzeigen"
+    },
+    "quotes": {
+      "approve_discounts": "Angebotsrabatte genehmigen",
+      "create": "Angebote erstellen",
+      "edit": "Angebote bearbeiten",
+      "send": "Angebote senden"
+    },
+    "refunds": {
+      "approve": "Rückerstattungen genehmigen",
+      "request": "Rückerstattungen anfordern"
+    },
+    "representative": {
+      "manage_pipeline": "Vertriebspipeline verwalten"
+    },
+    "restaurant": {
+      "manage": "Restauranteinstellungen verwalten"
+    },
+    "runner": {
+      "manage": "Runner-Aufgaben verwalten",
+      "update": "Runner-Aufgaben bearbeiten"
+    },
+    "settings": {
+      "billing": "Abrechnung verwalten",
+      "general": "Allgemeine Einstellungen verwalten",
+      "integrations": "Integrationen verwalten",
+      "manage": "Einstellungen verwalten",
+      "notifications": "Benachrichtigungen verwalten",
+      "security": "Sicherheit verwalten",
+      "view": "Einstellungen anzeigen"
+    },
+    "statements": {
+      "view": "Abrechnungen anzeigen"
+    },
+    "support": {
+      "escalate": "Support-Tickets eskalieren",
+      "manage": "Support-Vorgänge verwalten",
+      "manage_help_center": "Hilfezentrum verwalten",
+      "manage_macros": "Gespeicherte Antworten verwalten",
+      "resolve": "Support-Tickets lösen",
+      "view": "Support-Vorgänge anzeigen",
+      "view_queue": "Support-Warteschlange anzeigen"
+    },
+    "team": {
+      "assign_permissions": "Berechtigungen zuweisen",
+      "assign_roles": "Rollen zuweisen",
+      "edit_member": "Teammitglieder bearbeiten",
+      "invite": "Teammitglieder einladen",
+      "remove_member": "Teammitglieder entfernen",
+      "view": "Teamliste anzeigen"
+    },
+    "templates": {
+      "apply": "Vorlagen anwenden",
+      "view": "Vorlagen anzeigen"
+    },
+    "tips": {
+      "manage": "Trinkgelder verwalten",
+      "view": "Trinkgeldberichte anzeigen"
+    },
+    "tools": {
+      "manage": "Werkzeuge verwalten"
+    }
   }
 }
