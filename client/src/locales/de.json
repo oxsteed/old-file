@@ -33171,7 +33171,8 @@
         "urgency": "Dringlichkeit",
         "timelineNotes": "Hinweise zum Zeitplan",
         "accessNotes": "Hinweise zum Zugang",
-        "details": "Was sollten wir wissen?"
+        "details": "Was sollten wir wissen?",
+        "responseDeadline": "Antwortfrist"
       },
       "hints": {
         "outsideServiceArea": "Diese PLZ liegt außerhalb unserer üblichen Einsatzgebiete. Sie können die Anfrage trotzdem senden, und wir bestätigen sie.",
@@ -33179,7 +33180,8 @@
         "workLocation": "Stadt, Stadtteil oder vollständige Adresse.",
         "serviceZipCode": "Wird später Ihrem Angebot zugeordnet.",
         "accessNotes": "Torcode, Parkplätze, Haustiere, Treppen oder sonstige hilfreiche Hinweise.",
-        "details": "Eine kurze Beschreibung genügt für den Anfang."
+        "details": "Eine kurze Beschreibung genügt für den Anfang.",
+        "responseDeadline": "Optional. Helfer sehen das Datum, bis zu dem Sie eine Antwort benötigen, bis zu 30 Tage im Voraus."
       },
       "placeholders": {
         "optional": "Optional",
@@ -36070,8 +36072,10 @@
       "paid": "Bezahlt",
       "overdue": "Überfällig",
       "void": "Ungültig",
-      "cancelled": "Storniert"
-    }
+      "cancelled": "Storniert",
+      "partial": "Teilweise bezahlt"
+    },
+    "loadUnavailable": "Diese Rechnung konnte gerade nicht geladen werden. Bitte versuchen Sie es erneut."
   },
   "templateWorkflowContent": {
     "general": {

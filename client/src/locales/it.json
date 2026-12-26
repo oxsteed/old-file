@@ -33172,7 +33172,8 @@
         "urgency": "Urgenza",
         "timelineNotes": "Note sulla tempistica",
         "accessNotes": "Note di accesso",
-        "details": "Cosa dovremmo sapere?"
+        "details": "Cosa dovremmo sapere?",
+        "responseDeadline": "Scadenza per la risposta"
       },
       "hints": {
         "outsideServiceArea": "Questo CAP è fuori dalle nostre abituali zone di servizio. Puoi comunque inviare la richiesta e la confermeremo.",
@@ -33180,7 +33181,8 @@
         "workLocation": "Città, quartiere o indirizzo completo.",
         "serviceZipCode": "Usato per abbinare il suo preventivo in seguito.",
         "accessNotes": "Codice del cancello, parcheggio, animali domestici, scale o qualsiasi cosa utile.",
-        "details": "Una breve descrizione è sufficiente per iniziare."
+        "details": "Una breve descrizione è sufficiente per iniziare.",
+        "responseDeadline": "Facoltativo. Gli aiutanti vedono la data entro cui hai bisogno di una risposta, fino a 30 giorni da oggi."
       },
       "placeholders": {
         "optional": "Facoltativo",
@@ -36071,8 +36073,10 @@
       "paid": "Pagato",
       "overdue": "Scaduta",
       "void": "Annullata",
-      "cancelled": "Annullato"
-    }
+      "cancelled": "Annullato",
+      "partial": "Pagato parzialmente"
+    },
+    "loadUnavailable": "Non è stato possibile caricare questa fattura al momento. Riprova."
   },
   "templateWorkflowContent": {
     "general": {

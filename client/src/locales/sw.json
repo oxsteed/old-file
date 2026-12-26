@@ -33033,7 +33033,8 @@
         "urgency": "Uharaka",
         "timelineNotes": "Maelezo ya ratiba",
         "accessNotes": "Maelezo ya ufikiaji",
-        "details": "Tunapaswa kujua nini?"
+        "details": "Tunapaswa kujua nini?",
+        "responseDeadline": "Tarehe ya mwisho ya kujibu"
       },
       "hints": {
         "selectedServices": "Chagua huduma za katalogi unazotaka zijumuishwe. Unaweza kuongeza zaidi ya moja.",
@@ -33041,7 +33042,8 @@
         "serviceZipCode": "Inatumika kulinganisha nukuu yako baadaye.",
         "accessNotes": "Msimbo wa geti, maegesho, wanyama, ngazi, au chochote kinachosaidia.",
         "details": "Maelezo mafupi yanatosha kuanza.",
-        "outsideServiceArea": "ZIP hii iko nje ya maeneo yetu ya kawaida ya huduma. Bado unaweza kutuma ombi na tutathibitisha."
+        "outsideServiceArea": "ZIP hii iko nje ya maeneo yetu ya kawaida ya huduma. Bado unaweza kutuma ombi na tutathibitisha.",
+        "responseDeadline": "Hiari. Wasaidizi huona tarehe unayohitaji jibu kufikia, hadi siku 30 zijazo."
       },
       "placeholders": {
         "optional": "Hiari",
@@ -35932,8 +35934,10 @@
       "paid": "Imelipwa",
       "overdue": "Imepitwa na wakati",
       "void": "Batili",
-      "cancelled": "Imeghairiwa"
-    }
+      "cancelled": "Imeghairiwa",
+      "partial": "Imelipwa kiasi"
+    },
+    "loadUnavailable": "Hatukuweza kupakia ankara hii sasa hivi. Tafadhali jaribu tena."
   },
   "templateWorkflowContent": {
     "general": {

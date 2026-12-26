@@ -33172,7 +33172,8 @@
         "urgency": "Urgensi",
         "timelineNotes": "Catatan linimasa",
         "accessNotes": "Catatan akses",
-        "details": "Apa yang perlu kami ketahui?"
+        "details": "Apa yang perlu kami ketahui?",
+        "responseDeadline": "Batas waktu respons"
       },
       "hints": {
         "outsideServiceArea": "ZIP ini di luar area layanan umum kami. Anda tetap dapat mengirim permintaan dan kami akan mengonfirmasi.",
@@ -33180,7 +33181,8 @@
         "workLocation": "Kota, lingkungan, atau alamat lengkap.",
         "serviceZipCode": "Digunakan untuk mencocokkan penawaran Anda nanti.",
         "accessNotes": "Kode gerbang, parkir, hewan peliharaan, tangga, atau hal lain yang membantu.",
-        "details": "Deskripsi singkat sudah cukup untuk memulai."
+        "details": "Deskripsi singkat sudah cukup untuk memulai.",
+        "responseDeadline": "Opsional. Helper melihat tanggal terakhir Anda membutuhkan jawaban, hingga 30 hari ke depan."
       },
       "placeholders": {
         "optional": "Opsional",
@@ -36071,8 +36073,10 @@
       "paid": "Lunas",
       "overdue": "Terlambat",
       "void": "Batal",
-      "cancelled": "Dibatalkan"
-    }
+      "cancelled": "Dibatalkan",
+      "partial": "Dibayar sebagian"
+    },
+    "loadUnavailable": "Kami tidak dapat memuat faktur ini saat ini. Silakan coba lagi."
   },
   "templateWorkflowContent": {
     "general": {

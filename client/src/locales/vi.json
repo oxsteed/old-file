@@ -33172,7 +33172,8 @@
         "urgency": "Mức độ gấp",
         "timelineNotes": "Ghi chú về tiến độ",
         "accessNotes": "Ghi chú tiếp cận",
-        "details": "Chúng tôi nên biết gì?"
+        "details": "Chúng tôi nên biết gì?",
+        "responseDeadline": "Hạn chót phản hồi"
       },
       "hints": {
         "outsideServiceArea": "Mã ZIP này nằm ngoài khu vực phục vụ thông thường của chúng tôi. Bạn vẫn có thể gửi yêu cầu và chúng tôi sẽ xác nhận.",
@@ -33180,7 +33181,8 @@
         "workLocation": "Thành phố, khu vực hoặc địa chỉ đầy đủ.",
         "serviceZipCode": "Dùng để khớp báo giá của bạn sau này.",
         "accessNotes": "Mã cổng, chỗ đậu xe, thú cưng, cầu thang hoặc bất cứ điều gì hữu ích.",
-        "details": "Một mô tả ngắn là đủ để bắt đầu."
+        "details": "Một mô tả ngắn là đủ để bắt đầu.",
+        "responseDeadline": "Không bắt buộc. Người hỗ trợ sẽ thấy ngày bạn cần nhận câu trả lời, tối đa 30 ngày kể từ hôm nay."
       },
       "placeholders": {
         "optional": "Tùy chọn",
@@ -36071,8 +36073,10 @@
       "paid": "Đã thanh toán",
       "overdue": "Quá hạn",
       "void": "Vô hiệu",
-      "cancelled": "Đã hủy"
-    }
+      "cancelled": "Đã hủy",
+      "partial": "Đã thanh toán một phần"
+    },
+    "loadUnavailable": "Hiện tại chúng tôi không thể tải hóa đơn này. Vui lòng thử lại."
   },
   "templateWorkflowContent": {
     "general": {

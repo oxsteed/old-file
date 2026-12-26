@@ -33172,7 +33172,8 @@
         "urgency": "Aciliyet",
         "timelineNotes": "Zaman çizelgesi notları",
         "accessNotes": "Erişim notları",
-        "details": "Bilmemiz gereken nedir?"
+        "details": "Bilmemiz gereken nedir?",
+        "responseDeadline": "Yanıt son tarihi"
       },
       "hints": {
         "outsideServiceArea": "Bu ZIP, olağan hizmet bölgelerimizin dışında. Yine de isteği gönderebilirsiniz, biz onaylayacağız.",
@@ -33180,7 +33181,8 @@
         "workLocation": "Şehir, mahalle veya tam adres.",
         "serviceZipCode": "Teklifinizi daha sonra eşleştirmek için kullanılır.",
         "accessNotes": "Kapı kodu, park yeri, evcil hayvanlar, merdivenler veya faydalı herhangi bir şey.",
-        "details": "Başlamak için kısa bir açıklama yeterlidir."
+        "details": "Başlamak için kısa bir açıklama yeterlidir.",
+        "responseDeadline": "İsteğe bağlı. Yardımcılar, 30 güne kadar, yanıt istediğiniz tarihi görür."
       },
       "placeholders": {
         "optional": "İsteğe bağlı",
@@ -36071,8 +36073,10 @@
       "paid": "Ödendi",
       "overdue": "Vadesi geçmiş",
       "void": "Geçersiz",
-      "cancelled": "İptal edildi"
-    }
+      "cancelled": "İptal edildi",
+      "partial": "Kısmen ödendi"
+    },
+    "loadUnavailable": "Bu faturayı şu anda yükleyemedik. Lütfen tekrar deneyin."
   },
   "templateWorkflowContent": {
     "general": {

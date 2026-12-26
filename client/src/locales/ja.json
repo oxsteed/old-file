@@ -33171,7 +33171,8 @@
         "urgency": "緊急度",
         "timelineNotes": "日程に関するメモ",
         "accessNotes": "アクセスに関するメモ",
-        "details": "事前にお知らせいただきたいことはありますか。"
+        "details": "事前にお知らせいただきたいことはありますか。",
+        "responseDeadline": "返答期限"
       },
       "hints": {
         "outsideServiceArea": "この郵便番号は通常のサービスエリア外です。リクエストを送信していただければ確認します。",
@@ -33179,7 +33180,8 @@
         "workLocation": "市区町村、地域名、または住所全体をご入力ください。",
         "serviceZipCode": "後の見積もり照合に使用します。",
         "accessNotes": "ゲートコード、駐車場、ペット、階段など、参考になる情報をご記入ください。",
-        "details": "まずは簡単な説明で大丈夫です。"
+        "details": "まずは簡単な説明で大丈夫です。",
+        "responseDeadline": "任意です。回答が必要な日付がヘルパーに表示されます（最大30日先まで）。"
       },
       "placeholders": {
         "optional": "任意",
@@ -36070,8 +36072,10 @@
       "paid": "支払い済み",
       "overdue": "期限超過",
       "void": "無効",
-      "cancelled": "キャンセル済み"
-    }
+      "cancelled": "キャンセル済み",
+      "partial": "一部支払い済み"
+    },
+    "loadUnavailable": "現在この請求書を読み込めませんでした。もう一度お試しください。"
   },
   "templateWorkflowContent": {
     "general": {

@@ -33172,7 +33172,8 @@
         "urgency": "Urgência",
         "timelineNotes": "Observações sobre prazo",
         "accessNotes": "Observações de acesso",
-        "details": "O que você precisa nos contar?"
+        "details": "O que você precisa nos contar?",
+        "responseDeadline": "Prazo para resposta"
       },
       "hints": {
         "outsideServiceArea": "Este CEP está fora das nossas áreas de atendimento habituais. Você ainda pode enviar a solicitação e vamos confirmar.",
@@ -33180,7 +33181,8 @@
         "workLocation": "Cidade, bairro ou endereço completo.",
         "serviceZipCode": "Usado para localizar seu orçamento depois.",
         "accessNotes": "Código do portão, estacionamento, pets, escadas ou qualquer informação útil.",
-        "details": "Uma breve descrição já é suficiente para começar."
+        "details": "Uma breve descrição já é suficiente para começar.",
+        "responseDeadline": "Opcional. Os ajudantes veem a data até a qual você precisa de uma resposta, com limite de até 30 dias."
       },
       "placeholders": {
         "optional": "Opcional",
@@ -36071,8 +36073,10 @@
       "paid": "Pago",
       "overdue": "Vencido",
       "void": "Nulo",
-      "cancelled": "Cancelado"
-    }
+      "cancelled": "Cancelado",
+      "partial": "Parcialmente pago"
+    },
+    "loadUnavailable": "Não foi possível carregar esta fatura no momento. Tente novamente."
   },
   "templateWorkflowContent": {
     "general": {

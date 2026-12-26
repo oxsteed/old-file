@@ -33172,7 +33172,8 @@
         "urgency": "紧急程度",
         "timelineNotes": "时间安排说明",
         "accessNotes": "进场说明",
-        "details": "我们应该了解什么？"
+        "details": "我们应该了解什么？",
+        "responseDeadline": "回复截止日期"
       },
       "hints": {
         "outsideServiceArea": "该邮编不在我们常用的服务区域内。您仍可发送请求，我们会予以确认。",
@@ -33180,7 +33181,8 @@
         "workLocation": "城市、街区或完整地址。",
         "serviceZipCode": "用于日后匹配您的报价。",
         "accessNotes": "大门密码、停车、宠物、楼梯或任何有用的信息。",
-        "details": "简短描述即可开始。"
+        "details": "简短描述即可开始。",
+        "responseDeadline": "选填。服务人员会看到您需要得到答复的日期，最远可设置为30天后。"
       },
       "placeholders": {
         "optional": "选填",
@@ -36071,8 +36073,10 @@
       "paid": "已付款",
       "overdue": "逾期",
       "void": "作废",
-      "cancelled": "取消"
-    }
+      "cancelled": "取消",
+      "partial": "部分付款"
+    },
+    "loadUnavailable": "目前无法加载此发票，请重试。"
   },
   "templateWorkflowContent": {
     "general": {
